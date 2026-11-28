@@ -15,6 +15,7 @@ import (
 	intgraph "architecture-cartographer/internal/graph"
 	intslice "architecture-cartographer/internal/slice"
 	"architecture-cartographer/internal/zones"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"google.golang.org/protobuf/proto"
 
 	graphv1 "github.com/vrooli/vrooli/packages/proto/gen/go/architecture-cartographer/v1/graph"
@@ -27,7 +28,6 @@ const (
 )
 
 var sliceSearchTokens = regexp.MustCompile(`[a-zA-Z0-9]+`)
-var scenarioSlugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
 type sliceSearchRequest struct {
 	Query      string `json:"query"`
@@ -192,7 +192,7 @@ func scenarioFromScope(scope string) (string, error) {
 		return "", errors.New("scope must be scenario:<slug>")
 	}
 	scenario := strings.TrimPrefix(scope, "scenario:")
-	if !scenarioSlugPattern.MatchString(scenario) {
+	if !repocontract.IsScenarioSlug(scenario) {
 		return "", errors.New("scope must contain exactly one scenario slug")
 	}
 	return scenario, nil

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
 )
 
@@ -22,7 +23,6 @@ const (
 )
 
 var (
-	invariantScenarioPattern       = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 	invariantTypePattern           = regexp.MustCompile(`(?i)\b(type\s+[A-Z]\w*\s+(struct|interface)|interface\s+[A-Z]\w*|type\s+[A-Z]\w*\s*=)`)
 	invariantDBPattern             = regexp.MustCompile(`(?i)\b(check\s*\(|unique|not\s+null|foreign\s+key|gorm:"[^"]*(unique|not null))`)
 	invariantRuntimePattern        = regexp.MustCompile(`(?i)^\s*(if|switch)\b.*(<|>|==|!=|<=|>=|nil|empty|len\()`)
@@ -82,7 +82,7 @@ func (e InvalidInvariantCandidateScopeError) Error() string { return string(e) }
 // hit is a candidate, never an assertion that the invariant is enforced.
 func (s *Service) SearchInvariantCandidates(_ context.Context, query, scenario, relativePath string, limit int) (*InvariantCandidateResponse, error) {
 	query, scenario, relativePath = strings.TrimSpace(query), strings.TrimSpace(scenario), filepath.Clean(strings.TrimSpace(relativePath))
-	if query == "" || !invariantScenarioPattern.MatchString(scenario) || relativePath == "." || filepath.IsAbs(relativePath) || relativePath == ".." || strings.HasPrefix(relativePath, ".."+string(filepath.Separator)) {
+	if query == "" || !repocontract.IsScenarioSlug(scenario) || relativePath == "." || filepath.IsAbs(relativePath) || relativePath == ".." || strings.HasPrefix(relativePath, ".."+string(filepath.Separator)) {
 		return nil, InvalidInvariantCandidateScopeError("query, scenario slug, and relative source path are required")
 	}
 	if limit <= 0 || limit > maxInvariantHits {

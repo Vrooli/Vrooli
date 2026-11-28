@@ -464,19 +464,22 @@ type OptionArg struct { Name string; Aliases []string; ValueName string; Repeata
 	if err != nil {
 		t.Fatal(err)
 	}
-	state, summary, line := cliResolveArgsSchema("commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: \"path\", Required: true}}, Options: []commandtree.OptionArg{{Name: \"--format\", Aliases: []string{\"-f\"}, ValueName: \"kind\"}}}", file, fset)
+	unit := cliSourceUnit{file: file, fset: fset}
+	resolved := cliResolveArgsSchemaInPackage("commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: \"path\", Required: true}}, Options: []commandtree.OptionArg{{Name: \"--format\", Aliases: []string{\"-f\"}, ValueName: \"kind\"}}}", unit, nil)
+	state, summary, line := resolved.state, resolved.summary, resolved.line
 	if state != "STATIC_SCHEMA_EXACT" || line < 1 || !strings.Contains(summary, "positionals=1..1") || !strings.Contains(summary, "path(required=true,repeatable=false; description=\"\")") || !strings.Contains(summary, "option[--format|-f](value=\"kind\",repeatable=false; description=\"\")") {
 		t.Fatalf("exact literal schema not summarized: state=%s summary=%q line=%d", state, summary, line)
 	}
-	state, _, _ = cliResolveArgsSchema("probeArgs()", file, fset)
+	state = cliResolveArgsSchemaInPackage("probeArgs()", unit, nil).state
 	if state != "UNKNOWN" {
 		t.Fatalf("helper call must stay UNKNOWN, got %q", state)
 	}
-	state, summary, _ = cliResolveArgsSchema("commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: \"--same\"}, {Name: \"--same\"}}}", file, fset)
+	resolved = cliResolveArgsSchemaInPackage("commandtree.ArgSchema{Options: []commandtree.OptionArg{{Name: \"--same\"}, {Name: \"--same\"}}}", unit, nil)
+	state, summary = resolved.state, resolved.summary
 	if state != "AMBIGUOUS" || !strings.Contains(summary, "duplicate option spelling") {
 		t.Fatalf("duplicate option did not fail closed: %s %q", state, summary)
 	}
-	state, _, _ = cliResolveArgsSchema("commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: \"tail\", Repeatable:true}, {Name: \"next\"}}}", file, fset)
+	state = cliResolveArgsSchemaInPackage("commandtree.ArgSchema{Positionals: []commandtree.PositionalArg{{Name: \"tail\", Repeatable:true}, {Name: \"next\"}}}", unit, nil).state
 	if state != "INVALID" {
 		t.Fatalf("non-final repeatable positional not rejected: %q", state)
 	}

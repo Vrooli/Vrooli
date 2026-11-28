@@ -11,21 +11,25 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/google/uuid"
 )
 
-// Repository SQL access is owned by API Core.
+type snapshotDB interface {
+	database.SQLExecutor
+	sqlitemaintenance.Handle
+}
 
 type sqliteRepository struct {
-	db                     database.SQLExecutor
+	db                     snapshotDB
 	clock                  schedule.Clock
 	sourceFingerprintReady atomic.Bool
 }
 
 // NewSQLiteRepository constructs the production Repository.
-func NewSQLiteRepository(db database.SQLExecutor, clk schedule.Clock) Repository {
+func NewSQLiteRepository(db snapshotDB, clk schedule.Clock) Repository {
 	return &sqliteRepository{db: db, clock: clk}
 }
 

@@ -12,18 +12,13 @@ During scaffold validation, run `make orient` to check these gates. It delegates
 all required gates pass, run `template-manager orient architecture-cartographer
 --finalize` to remove only that temporary orientation metadata.
 
-The generated scaffold is intentionally not the product. Treat every
-generated UI surface as placeholder unless it is explicitly listed as
-durable infrastructure below. In particular:
+The original scaffold has since grown into Architecture Cartographer's
+product UI: a responsive `AppShell`, overview and domain workflows, and a
+settings page with theme and locale controls. Treat those as current
+behavior. For a new generated scenario, re-check each surface against its
+own requirements before calling it a placeholder.
 
-- The `notes` domain is a worked example. Build one real domain beside
-  it, prove that domain is green, then remove the example.
-- The `AppShell` layout, the centered single-panel home page, the title
-  / description / eyebrow text, and the bare-minimum settings surface
-  are placeholders. They exist so the template boots green; they are
-  **not** a reasonable end-state for your scenario. Replace the shell
-  (or rewrite it heavily) when you build the real UX.
-- Durable seams you should keep: i18n wiring (`SUPPORTED_LOCALES`,
+- Durable seams to preserve as the product evolves: i18n wiring (`SUPPORTED_LOCALES`,
   `useTranslation`, the locale switcher behavior), accessibility
   primitives (`role`, `aria-*`, `data-testid` selectors), the
   design-token plumbing (`bg-app-background`, `rounded-panel`, etc.),
@@ -31,9 +26,8 @@ durable infrastructure below. In particular:
   these into whatever shell/pages you design — do not delete the
   behaviors just because you delete the visual placeholder.
 
-Binding contract vs. illustrative example: every reference doc this
-scenario ships with — `DESIGN.md`, `PRD.md`, the placeholder shell,
-and the `notes` example — mixes two kinds of guidance. Tokens, motion,
+Binding contracts and illustrative examples: reference docs such as
+`DESIGN.md` and `PRD.md` distinguish required behavior from examples. Tokens, motion,
 status-color semantics, accessibility floors, i18n, and the
 domain/proto/API/CLI/UI shape are **binding contracts**: respect them.
 Specific lists of components, settings, page surfaces, or copy
@@ -188,21 +182,20 @@ implementation agents clear `[REQ:ID]` targets for tests.
 Use `docs/concepts/DOMAINS.md` as the durable domain-map artifact. Do
 the thinking before coding.
 
-- [ ] Name the real bounded contexts for this scenario.
+- [ ] Confirm the current bounded contexts still match the product.
 - [ ] For each domain, identify the data it owns, proto operations, API
       behavior, CLI commands, UI surface, storage needs, and test
       evidence.
 - [ ] Confirm each domain maps back to at least one operational target
       or requirement.
-- [ ] Update `docs/concepts/DOMAINS.md` so the Domain Inventory and
-      Domain Details sections describe this scenario rather than only
-      the starter reference domains.
+- [ ] Update `docs/concepts/DOMAINS.md` when Domain Inventory,
+      Domain Details, implementation paths, or ownership change.
 - [ ] Review `docs/concepts/DATA.md`, `docs/concepts/FLOWS.md`, and
       `docs/concepts/INTEGRATIONS.md`; fill the relevant sections or
       leave explicit deferred/not-applicable entries.
 
-**Exit criteria:** you can explain what the first real domain is, why
-it exists, and which files it will touch before writing code.
+**Exit criteria:** the affected domain's responsibility and source
+paths are clear before changing its implementation.
 
 ### Gate 4 — Dependency Decisions
 
@@ -211,8 +204,8 @@ it exists, and which files it will touch before writing code.
       in `PRD.md` during the charter gate and in
       `docs/concepts/INTEGRATIONS.md` before editing
       `.vrooli/service.json`.
-- [ ] Confirm no dependency is added only because the example `notes`
-      domain happens to use a local SQLite store.
+- [ ] Confirm each dependency is needed by a current product capability
+      and is documented by its owning domain.
 
 **Exit criteria:** `.vrooli/service.json` reflects only dependencies
 the real scenario needs.
@@ -248,25 +241,16 @@ governs how they should look and behave, not which ones exist.
 - [ ] Keep `ui/src/design-tokens.css`, `ui/tailwind.theme.json`,
       `ui/tailwind.config.ts`, and reusable `ui/src/components/ui/`
       primitives aligned with `DESIGN.md`.
-- [ ] Replace the placeholder `AppShell` and home page. Design the
-      real shell, navigation, and surfaces your scenario needs.
-      Preserve the durable seams listed above (i18n, locale switcher
-      behavior, accessibility selectors, design tokens) inside
-      whatever new layout you build.
-- [ ] Audit settings. The placeholder shell ships with the bare
-      minimum (currently just locale switching). Inventory every
-      preference your scenario needs (theme, font scale, locale,
-      a11y, account, notifications, scenario-specific toggles) and
-      build the full settings surface — do not constrain yourself to
-      whatever happens to be shown as an example in `DESIGN.md`.
+- [ ] Review the current `AppShell`, route table, and settings against
+      the product requirements. Extend existing navigation and theme /
+      locale controls only when a real scenario need calls for it.
 - [ ] Do not create `docs/DESIGN_LANGUAGE.md`; root `DESIGN.md` is the
       canonical design contract.
 
-**Exit criteria:** UI work has a reviewed root `DESIGN.md`, the
-placeholder shell has been replaced with scenario-specific layout, the
-settings surface covers everything this scenario actually needs, and
-the global styles, Tailwind theme, primitives, selectors, and
-accessibility tests all point back to the design contract.
+**Exit criteria:** UI work has a reviewed root `DESIGN.md`, current
+navigation and settings meet the product requirements, and global
+styles, Tailwind theme, primitives, selectors, and accessibility tests
+point back to the design contract.
 
 ### Gate 5b — Business And Operations Stubs
 
@@ -291,49 +275,27 @@ implementation hardens around them.
 **Exit criteria:** every generated documentation stub is either active,
 deferred, or explicitly not-applicable for a reason.
 
-### Gate 6 — First Real Vertical Slice
+### Gate 6 — Extend A Product Domain
 
-- [ ] Add the first real domain beside the example `notes` domain.
-- [ ] **Start in proto.** Author `packages/proto/schemas/architecture-cartographer/v1/<domain>/<domain>.proto`
-      with a `service` block FIRST, run `make generate`, then write
-      handlers/CLI/UI against the generated `*Procedure` constants and
-      `*Service` clients. If you find yourself writing `Path:` as a
-      literal string in an `EndpointDescriptor`, stop — codegen will
-      reject it. The only exceptions are the four `RESTReason` values
-      in `packages/api-core/module/module.go`.
-- [ ] **Register the proto file** in `api/internal/modules/registry.go`
-      by appending a `ProtoFileEntry` to `AllProtoFiles()`. The global
-      parity test (`TestProtoConnectParity`) then covers the new
-      domain automatically — no per-domain parity test required.
-- [ ] Mirror the pattern across proto, API domain, API handler module,
-      CLI domain, UI API client, UI feature, i18n strings, selectors,
-      and tests.
-- [ ] Run code generation, endpoint generation, string generation, and
-      tests as needed.
-- [ ] Run `make test`.
+Architecture Cartographer already has live domain and UI owners. Start
+with the current domain map and requirements; do not build a parallel
+domain beside a nonexistent example.
 
-**Exit criteria:** the first real domain is green across API, CLI, UI,
-and scenario tests.
+- [ ] Update `docs/concepts/DOMAINS.md` and requirements when ownership
+      or capability scope changes.
+- [ ] For a new RPC, follow the owner workflow in
+      [`ARCHITECTURE.md`](concepts/ARCHITECTURE.md#proto-as-the-canonical-contract),
+      register its schema and module, then implement API behavior beside
+      the domain.
+- [ ] Add CLI bindings in `cli/manifest.json` and UI behavior through
+      `ui/src/app/routes.tsx` and `ui/src/features/`; keep business rules
+      in the API owner.
+- [ ] Regenerate and check the API/CLI reference tables with
+      `make endpoints`, `make endpoint-docs`, and `make cli-docs`.
+- [ ] Run focused owner tests, then `make test`.
 
-### Gate 7 — Remove The Example Domain
-
-- [ ] Delete `api/internal/notes`, `api/handlers/notes`,
-      `cli/domains/notes`, `ui/src/features/notes`,
-      `ui/src/api/notes.ts`, and `ui/src/api/notes.test.ts`.
-- [ ] Remove `notes` imports, module registrations, schema entries, CLI
-      registration, and `<NotesCard />` render.
-- [ ] Remove `notes` command rows from
-      `api/cmd/gen-endpoints/cli_commands_seed.json`, then run
-      `make endpoints`.
-- [ ] Remove notes-specific i18n keys and run `pnpm strings:gen` from
-      `ui/`.
-- [ ] Remove the `notes` block from `ui/src/consts/selectors.ts`.
-- [ ] Verify no product residue remains with focused searches for
-      `notes`, `Notes`, and `NOTES` in `api/`, `cli/`, `ui/src/`,
-      `.vrooli/`, and the scenario's proto schema directory.
-- [ ] Run `make test`.
-
-**Exit criteria:** only health plus real scenario domains remain.
+**Exit criteria:** the change has a clear domain owner, current
+documentation and generated contracts, and passing focused checks.
 
 ### Gate 7b — Contribute Back To The Component Canon
 
@@ -342,8 +304,8 @@ anything generic this scenario built goes back, so the next scenario adopts it
 instead of rebuilding it. Skipping this is how a shared library starves while
 every scenario grows its own copy of the same component.
 
-It runs after the example domain is gone, because a component is harvested from
-this tree and the tree has to be real first.
+Review shared components after a real product change; contribute generic
+improvements to their owner so other scenarios can adopt them.
 
 - [ ] Inventory every component built under `ui/src/components/` and
       `ui/src/features/` during Gates 6–7. The test is one question:
@@ -432,42 +394,16 @@ complete, and what remains.
   business rules.
 - Domain-owned schemas live next to the domain code.
 - Generated files are regenerated, not hand-edited.
-- `notes` is a worked example, not product functionality.
 
 Read `docs/concepts/ARCHITECTURE.md` before changing structure, and
 read `docs/internal/TESTING.md` before adding non-trivial tests.
 
-## Replacing The Example Domain
+## Extending Product Domains
 
-Build your first real domain side-by-side with `notes`, then remove
-`notes`. Use plural package/folder names such as `tasks`, `profiles`,
-or `orders`; use PascalCase for components and Go exported names.
-
-For a normal proto-backed CRUD domain:
-
-1. Add proto messages and a service under
-   `packages/proto/schemas/architecture-cartographer/v1/<domain>/`, then run
-   `make generate` from `packages/proto`.
-2. Add `api/internal/<domain>/` with `types.go`, `repository.go`,
-   storage implementation, `service.go`, `schema.sql`, `schema.go`,
-   tests, and co-located mocks.
-3. Add `api/handlers/<domain>/` with a thin generated Connect handler,
-   `module.go`, conversion helpers if needed, endpoint descriptors, and
-   tests.
-4. Register the domain schema/endpoints in
-   `api/internal/modules/registry.go` and mount the module in
-   `api/main.go`.
-5. Add `cli/domains/<domain>/` with declarative `cliapp.ArgSchema`
-   commands that call generated Connect clients, then register the
-   domain in `cli/domains/domains.go`.
-6. Add endpoint-to-command seed rows in
-   `api/cmd/gen-endpoints/cli_commands_seed.json`, then run
-   `make endpoints`.
-7. Add `ui/src/api/<domain>.ts` and `ui/src/features/<domain>/` with
-   feature components, mocks, factories, selectors, i18n strings, and
-   tests.
-8. Run string/code generation as needed, then run `make test`.
-
-If the domain needs opaque binary uploads, keep bytes on a REST
-multipart edge and keep metadata proto-typed. The example `notes`
-attachments path demonstrates that exception.
+Use [`DOMAINS.md`](concepts/DOMAINS.md) to select the owner and
+[`ARCHITECTURE.md`](concepts/ARCHITECTURE.md) for layer boundaries.
+The Proto workflow, API route contract, and CLI manifest each have an
+owner reference; update those sources first and regenerate their tables.
+REST routes require a supported explicit exception reason. Preserve
+domain behavior in the API and validate the touched UI, CLI, and API
+owners with focused tests before the scenario suite.

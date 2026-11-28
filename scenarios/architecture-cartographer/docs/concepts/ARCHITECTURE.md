@@ -134,31 +134,12 @@ Use Connect-RPC by default:
 - CLI to API for proto-typed payloads,
 - API to API / inter-scenario calls with Vrooli-owned protos.
 
-REST is allowed only for enumerated reasons, defined as
-`RESTReason` constants in `packages/api-core/module/module.go`:
-
-| Reason | When it applies |
-|---|---|
-| `RESTReasonMultipartUpload` | Opaque file bytes via `multipart/form-data`. The notes attachments endpoint is the worked example. |
-| `RESTReasonWebhookReceiver` | Endpoint shape is dictated by a third-party system (Stripe, GitHub, etc.) we do not own. |
-| `RESTReasonThirdPartyShape` | Request or response is an externally-defined contract (OAuth callbacks, OpenAPI passthrough). |
-| `RESTReasonOpsProbe` | Lifecycle systems, load balancers, and `curl` must reach the endpoint without a generated client (plain `GET /health`, static iframe-facing HTML wrappers). |
-
-Mechanical enforcement: `cmd/gen-endpoints` rejects any
-`EndpointDescriptor.Path` that is not a generated Connect procedure
-constant (i.e. does not start with `/vrooli.`) unless the descriptor
-carries a `RESTException` with one of the enumerated reasons. A REST
-endpoint without that tag fails `make endpoints`, which fails
-`make test`, which fails CI. The fix is either to author a proto
-service method (the preferred path) or to tag the exception
-explicitly. There is no "internal endpoint, REST is fine" path —
-that rationalization is exactly what the validation pass prevents.
-
-Note: even for REST exceptions, the **payload shape** stays
-proto-typed wherever possible. The notes attachments handler returns
-the proto `UploadAttachmentResponse` message; only the request
-transport is multipart. Drift between API/UI/CLI is eliminated as
-long as the wire payload type is shared.
+Connect-RPC is the default. REST routes require one of the explicit
+`RESTException` reasons in `packages/api-core/module/module.go`; the
+`cmd/gen-endpoints` owner rejects untagged literal paths. Keep payloads
+proto-typed where possible. Current Architecture Cartographer routes
+and exceptions are in the generated
+[`API endpoint reference`](../reference/api-endpoints.md#current-api-surface).
 
 ## Code-Facts Substrate
 
@@ -276,7 +257,10 @@ depend on it.
   which is hash-aware: the response's `snapshot_freshness` reports
   `cached` (hash matched a persisted snapshot), `re-extracted` (prior
   snapshot existed with a different hash), or `fresh` (no prior).
-  Stale-snapshot reuse is impossible.
+  If the prior-snapshot lookup fails for a reason other than not-found and
+  extraction does not confirm a cache hit, the response reports
+  `unspecified`; it does not claim that no snapshot existed. Stale-snapshot
+  reuse is impossible.
 - **Authority confidence is an outcome axis.** A scenario with
   `authority_confidence=low` (no curated DOMAINS.md or API manifest)
   flips the outcome to `FINDINGS` with `outcome_reason` set; callers

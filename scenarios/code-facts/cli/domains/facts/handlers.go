@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliutil"
+	repocontract "github.com/vrooli/repo-contract-go"
 
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
 	factsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts/facts_v1connect"
@@ -418,26 +419,10 @@ func validateImportSearchTarget(target *factsv1.CodeTarget, families []factsv1.F
 	if !importsRequested {
 		return nil
 	}
-	if target == nil || target.GetKind() != factsv1.TargetKind_TARGET_KIND_SCENARIO || !validCLIImportScenarioSlug(target.GetScenario()) {
+	if target == nil || target.GetKind() != factsv1.TargetKind_TARGET_KIND_SCENARIO || !repocontract.IsScenarioSlug(target.GetScenario()) {
 		return fmt.Errorf("include=imports requires target scenario:<slug>; project, path, and default targets are not supported")
 	}
 	return nil
-}
-
-func validCLIImportScenarioSlug(value string) bool {
-	if value == "" || len(value) > 64 {
-		return false
-	}
-	first := value[0]
-	if (first < 'a' || first > 'z') && (first < '0' || first > '9') {
-		return false
-	}
-	for _, char := range value {
-		if (char < 'a' || char > 'z') && (char < '0' || char > '9') && char != '-' {
-			return false
-		}
-	}
-	return true
 }
 
 func parseSearchLimit(raw string) int {

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"go/ast"
 	"go/build/constraint"
 	"go/format"
@@ -90,7 +91,7 @@ type ambientCandidate struct{ seam AmbientSeam }
 // that a test file is executed or substitutes a production dependency.
 func (s *Service) SearchAmbientSeams(_ context.Context, query, scenario string, limit int) (*AmbientSeamResponse, error) {
 	query, scenario = strings.TrimSpace(query), strings.TrimSpace(scenario)
-	if query == "" || !invariantScenarioPattern.MatchString(scenario) {
+	if query == "" || !repocontract.IsScenarioSlug(scenario) {
 		return nil, fmt.Errorf("query and one scenario slug are required")
 	}
 	if limit <= 0 || limit > maxAmbientHits {

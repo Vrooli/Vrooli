@@ -112,7 +112,7 @@ One cycle work-record via `vrooli-memory journal note --kind work-record` names
 trigger, changed layer/owner, before/after sensor readings, immutable run IDs,
 comparison selectors, limits, and outcome. Usage attempts remain in the existing
 learning projection, not a second journal. File out-of-owner defects through
-report-bug. After three consecutive unreachable cycles, record the owner failure
+vrooli-memory remember. After three consecutive unreachable cycles, record the owner failure
 in the existing problems document.
 
 ### 8. Stop rules

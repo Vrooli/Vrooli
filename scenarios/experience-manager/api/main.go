@@ -19,6 +19,7 @@ import (
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/preflight"
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	apiserver "github.com/vrooli/api-core/server"
 	_ "modernc.org/sqlite"
 
@@ -63,11 +64,8 @@ func main() {
 		log.Fatalf("Database connection failed: %v", err)
 	}
 
-	// auto_vacuum=INCREMENTAL takes effect on a new database immediately and on
-	// an existing one after its next full VACUUM; evidence retention then
-	// returns freed pages to the filesystem instead of leaving a high-water mark.
-	if err := ensureIncrementalOnNewDatabase(context.Background(), db.Primary()); err != nil {
-		log.Printf("set auto_vacuum=INCREMENTAL: %v", err)
+	if err := sqlitemaintenance.Initialize(context.Background(), db); err != nil {
+		log.Printf("initialize SQLite reclamation: %v", err)
 	}
 	if err := reconcile.EnsureMigrations(context.Background(), db.Primary()); err != nil {
 		log.Fatalf("reconcile evidence migration failed: %v", err)

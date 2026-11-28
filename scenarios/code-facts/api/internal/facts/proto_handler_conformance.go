@@ -3,6 +3,7 @@ package facts
 import (
 	"context"
 	"fmt"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -110,7 +111,7 @@ type protoHandlerMethodContract struct {
 // freshness, endpoint registration, route mounting, or runtime behavior.
 func (s *Service) ProtoHandlerConformance(_ context.Context, scenario string) (*ProtoHandlerConformanceResponse, error) {
 	scenario = strings.TrimSpace(scenario)
-	if !invariantScenarioPattern.MatchString(scenario) {
+	if !repocontract.IsScenarioSlug(scenario) {
 		return nil, fmt.Errorf("one scenario slug is required")
 	}
 	target, err := resolveTarget(&factsv1.CodeTarget{Kind: factsv1.TargetKind_TARGET_KIND_SCENARIO, Scenario: scenario})

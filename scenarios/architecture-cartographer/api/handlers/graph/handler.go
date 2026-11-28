@@ -469,13 +469,6 @@ func orDash(s string) string {
 	return s
 }
 
-func firstPath(paths []string) string {
-	if len(paths) > 0 {
-		return paths[0]
-	}
-	return ""
-}
-
 type sliceClassifier struct {
 	cfg     zones.Config
 	domains intdomains.DerivedDomainMap

@@ -98,7 +98,7 @@ func TestImportSearchScopeRejectsBroadMismatchedAndUnsupportedRequests(t *testin
 		}},
 		{name: "invalid slug rejected", edit: func(request *factsv1.SearchRequest) { request.Target.Scenario = "../outside" }},
 		{name: "mismatched scope rejected", edit: func(request *factsv1.SearchRequest) { request.Scope = "scenario:other" }},
-		{name: "unsupported language rejected", edit: func(request *factsv1.SearchRequest) { request.Languages = []string{"typescript"} }},
+		{name: "unsupported language rejected", edit: func(request *factsv1.SearchRequest) { request.Languages = []string{"rust"} }},
 		{name: "all family cannot be mixed", edit: func(request *factsv1.SearchRequest) {
 			request.Families = append(request.Families, factsv1.FactFamily_FACT_FAMILY_ALL)
 		}},

@@ -355,9 +355,15 @@ func (s *service) freshSnapshot(ctx context.Context, scenario string, skipTS boo
 	// historical scenario corpus, and this path must remain independent of that
 	// cache's size or SQLite read latency.
 	priorExists := false
+	metadataKnown := true
 	if scenario != "control-plane" {
 		_, lsErr := s.graph.LatestSnapshotMeta(ctx, scenario)
-		priorExists = lsErr == nil
+		if lsErr == nil {
+			priorExists = true
+		} else {
+			var notFound graph.ErrSnapshotNotFound
+			metadataKnown = errors.As(lsErr, &notFound)
+		}
 	}
 	snap, cacheHit, err := s.graph.ExtractGraph(ctx, graph.ExtractGraphInput{Scenario: scenario, SkipTS: skipTS, SkipPersistence: scenario == "control-plane"})
 	if err != nil {
@@ -366,6 +372,8 @@ func (s *service) freshSnapshot(ctx context.Context, scenario string, skipTS boo
 	switch {
 	case cacheHit:
 		return snap, SnapshotFreshnessCached, nil
+	case !metadataKnown:
+		return snap, SnapshotFreshnessUnspecified, nil
 	case priorExists:
 		return snap, SnapshotFreshnessReExtracted, nil
 	default:

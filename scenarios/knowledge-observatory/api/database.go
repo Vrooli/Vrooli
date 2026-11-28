@@ -6,10 +6,10 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
-	"path/filepath"
+	"time"
 
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	"github.com/vrooli/api-core/storage"
 
 	_ "modernc.org/sqlite" // pure-Go, CGO-free SQLite driver
@@ -70,13 +70,14 @@ func resolveStorageLayout() (storageLayout, error) {
 // concurrent readers, a busy timeout so a contended write waits instead of
 // failing, and NORMAL synchronous, which is safe under WAL.
 func openScenarioDatabase(ctx context.Context, layout storageLayout) (*database.RoutedDB, error) {
-	if err := os.MkdirAll(filepath.Dir(layout.DatabasePath), 0o755); err != nil {
-		return nil, fmt.Errorf("create database directory: %w", err)
+	dsn, err := storage.SQLiteDSNAt(layout.DatabasePath, storage.SQLiteTuning{BusyTimeout: 5 * time.Second})
+	if err != nil {
+		return nil, fmt.Errorf("build SQLite connection: %w", err)
 	}
 
 	db, err := database.Open(ctx, database.Config{
 		Driver:       database.DriverSQLite,
-		DSN:          layout.DatabasePath,
+		DSN:          dsn,
 		MaxOpenConns: 1,
 		MaxIdleConns: 1,
 	})
@@ -84,17 +85,9 @@ func openScenarioDatabase(ctx context.Context, layout storageLayout) (*database.
 		return nil, fmt.Errorf("failed to connect to database: %w", err)
 	}
 
-	primary := db.Primary()
-	for _, pragma := range []string{
-		"PRAGMA journal_mode=WAL",
-		"PRAGMA busy_timeout=5000",
-		"PRAGMA synchronous=NORMAL",
-		"PRAGMA foreign_keys=ON",
-	} {
-		if _, err := primary.ExecContext(ctx, pragma); err != nil {
-			_ = db.Close()
-			return nil, fmt.Errorf("apply %s: %w", pragma, err)
-		}
+	if err := sqlitemaintenance.Initialize(ctx, db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("initialize SQLite reclamation: %w", err)
 	}
 
 	log.Printf("SQLite database opened at %s", layout.DatabasePath)

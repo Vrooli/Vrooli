@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -85,7 +86,7 @@ type apiRoute struct {
 // static source evidence; it does not prove the module is mounted at runtime.
 func (s *Service) SearchEndpointAnatomy(_ context.Context, query, scenario string, limit int) (*EndpointAnatomyResponse, error) {
 	query, scenario = strings.TrimSpace(query), strings.TrimSpace(scenario)
-	if query == "" || !invariantScenarioPattern.MatchString(scenario) {
+	if query == "" || !repocontract.IsScenarioSlug(scenario) {
 		return nil, fmt.Errorf("query and one scenario slug are required")
 	}
 	if limit <= 0 || limit > maxEndpointAnatomyResults {

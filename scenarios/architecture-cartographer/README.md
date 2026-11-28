@@ -12,9 +12,8 @@ the standard full-stack Vrooli scenario shape:
 - Requirements registry + progress log (`requirements/`, `docs/internal/PROGRESS.md`)
 
 > **Start here:** open [`docs/START-HERE.md`](docs/START-HERE.md). It
-> owns the first-session initialization protocol — charter, requirements,
-> domain map, design language, placeholder replacement, and first real
-> vertical slice. Run `make orient` for a machine-readable gate status.
+> owns the initialization and current-scenario maintenance routes. Run
+> `make orient` only when working through the generated-scenario gates.
 
 ## What You Get
 
@@ -39,37 +38,15 @@ the standard full-stack Vrooli scenario shape:
   runbooks, observability, security, performance, and durable
   decisions.
 
-## Customize Safely
+## Maintain The Scenario
 
-The generated scaffold is intentionally not the product. When you build
-the real UX, treat these as **placeholders** to replace:
-
-- The `notes` domain (proto, API, CLI, UI feature) — a worked vertical
-  slice meant to be copied once and then deleted.
-- The `AppShell` and the centered single-panel home page in `ui/src/`.
-- The bare-minimum settings surface (currently just locale switching).
-
-Treat these as **durable seams** to preserve, even as you rewrite the
-visual layout:
-
-- i18n wiring (`SUPPORTED_LOCALES`, `useTranslation`, `setLocale`).
-- Accessibility primitives (`role`, `aria-*`, `data-testid` selectors).
-- Design tokens (`bg-app-background`, `rounded-panel`, etc.).
-- The feature-folder pattern under `ui/src/features/<name>/`.
-- The proto → API → CLI → UI vertical-slice shape.
-
-**Connect-RPC is the default transport.** Every domain endpoint goes
-through a proto service and generated Connect handlers/clients. If
-you find yourself writing `Path: "/api/v1/..."` as a literal string in
-an `EndpointDescriptor`, stop — use a proto service method instead.
-Codegen rejects literal Paths that lack an explicit `RESTException`
-tag; the four allowed REST reasons (multipart upload, webhook
-receiver, third-party shape, ops probe) are enumerated in
-`api/internal/module/module.go`. The notes attachments endpoint is
-the worked REST example.
-
-[`docs/START-HERE.md`](docs/START-HERE.md) describes the replacement
-workflow in full.
+Architecture Cartographer has moved beyond its initial scaffold: it has a
+responsive product shell, overview/target/graph/campaign/history routes,
+and settings for theme and locale. Review the current behavior and owner
+docs before treating any surface as a placeholder. The initialization and
+design checklist lives in [`docs/START-HERE.md`](docs/START-HERE.md);
+architecture and transport boundaries live in
+[`docs/concepts/ARCHITECTURE.md`](docs/concepts/ARCHITECTURE.md).
 
 ## Running The Scenario
 

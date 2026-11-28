@@ -12,152 +12,89 @@ Proto-typed calls use generated Connect-RPC handlers and clients.
 Tests, handlers, UI clients, and CLI handlers all consume generated
 types — no hand-written struct mirror exists to drift.
 
-Connect-RPC errors use Connect's canonical error envelope and code set.
-REST exceptions, such as multipart uploads, use the template error
-envelope (`packages/proto/schemas/architecture-cartographer/v1/errors/errors.proto`):
-
-```json
-{ "code": "<canonical_code>", "message": "<human readable>", "details": [...] }
-```
-
-Canonical REST codes used today: `invalid_request` (400),
-`not_found` (404), `internal` (500). Add to the proto enum when a new
-REST-exception failure mode appears.
+Connect-RPC owns its canonical error envelope. The current `/health`
+probe is the only REST exception; its proto response and error contracts
+are in `packages/proto/schemas/architecture-cartographer/v1/health/health.proto`
+and `.../errors/errors.proto`.
 
 ---
 
-## System
+## Health probe
 
-### `GET /health`
-
-Service health check. Returns API readiness plus dependency status.
-Also mounted at `/api/v1/health` for client callers.
-This is an operational REST exception by design: lifecycle systems,
-load balancers, and curl probes must be able to read it without a Connect
-client.
-
-| | |
-|---|---|
-| **Auth** | None |
-| **Response** | `Response { status: string, readiness: bool, service: string, timestamp: string, version: string, uptime_seconds: int64, dependencies: map<string, DependencyStatus> }` |
-| **Errors** | None — always returns 200 with `status: "unhealthy"` if a dependency fails |
-| **CLI** | `architecture-cartographer status` |
-
-```bash
-curl "http://localhost:${API_PORT}/health"
-```
-
-The proto type lives at `packages/proto/schemas/architecture-cartographer/v1/health/health.proto`
-and mirrors `api-core/health.Response` field-for-field.
+The generated inventory below lists the health route and its CLI mirror.
+It is an operational probe that returns 200 with `status: "unhealthy"`
+when a dependency fails, so lifecycle systems, load balancers, and curl
+can use it without a Connect client. Its typed response contract lives at
+`packages/proto/schemas/architecture-cartographer/v1/health/health.proto`
+and mirrors `api-core/health.Response`.
 
 ---
 
-## Notes (CRUD reference)
+## Current API surface
 
-The `notes` domain is the canonical worked example. Copy its layering
-when adding the first non-trivial mutation in your scenario.
+The endpoint inventory below is generated from [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json), which `make endpoints` derives from registered API modules and validates against the CLI manifest. Run `make endpoint-docs-check` to verify this table is current. Proto messages and transport policy remain documented in the linked owner references.
 
-### `POST /vrooli.architecture_cartographer.v1.notes.NotesService/ListNotes`
-
-List notes through the generated Connect-RPC service, newest-first.
-
-| | |
-|---|---|
-| **Auth** | None (template default; scenarios add auth as needed) |
-| **Response** | `ListNotesResponse { notes: Note[] }` (capped at 100 by `notes.Service`) |
-| **Errors** | `500 internal` — repository read failure |
-| **CLI** | `architecture-cartographer notes list` |
-
-```bash
-curl -X POST "http://localhost:${API_PORT}/vrooli.architecture_cartographer.v1.notes.NotesService/ListNotes" \
-  -H 'Content-Type: application/json' \
-  -d '{}'
-```
-
-UI and CLI code should normally use the generated client instead of
-calling this path by hand.
-
-### `POST /vrooli.architecture_cartographer.v1.notes.NotesService/CreateNote`
-
-Create a note through the generated Connect-RPC service.
-
-| | |
-|---|---|
-| **Auth** | None (template default) |
-| **Request** | `CreateNoteRequest { title: string (required), body: string (optional) }` |
-| **Response** | `CreateNoteResponse { note: Note }` |
-| **Errors** | `invalid_argument` — missing/whitespace-only title<br>`internal` — repository write failure |
-| **CLI** | `architecture-cartographer notes create --title <title> [--body <body>]` |
-
-```bash
-curl -X POST "http://localhost:${API_PORT}/vrooli.architecture_cartographer.v1.notes.NotesService/CreateNote" \
-  -H 'Content-Type: application/json' \
-  -d '{"title":"first","body":"hello"}'
-```
-
-Title validation (non-empty after whitespace trim) lives in
-`internal/notes/service.go`, **not** the handler. The Connect handler
-only translates `notes.ErrInvalidNote` into `invalid_argument`.
-
-### `POST /vrooli.architecture_cartographer.v1.notes.NotesService/GetNote`
-
-Fetch a note by id through the generated Connect-RPC service.
-
-| | |
-|---|---|
-| **Auth** | None (template default) |
-| **Request** | `GetNoteRequest { id: string }` |
-| **Response** | `GetNoteResponse { note: Note }` |
-| **Errors** | `not_found` — no note with that id<br>`internal` — repository read failure |
-| **CLI** | `architecture-cartographer notes get <id>` |
-
-```bash
-curl -X POST "http://localhost:${API_PORT}/vrooli.architecture_cartographer.v1.notes.NotesService/GetNote" \
-  -H 'Content-Type: application/json' \
-  -d '{"id":"abc123"}'
-```
-
-`notes.ErrNoteNotFound` returned by the service is translated into the
-typed `not_found` Connect error at the handler edge.
-
-### `POST /api/v1/notes/{id}/attachments`
-
-Upload opaque file bytes through the documented REST multipart exception.
-The response is still proto-typed metadata.
-
-| | |
-|---|---|
-| **Auth** | None (template default) |
-| **Path params** | `id` — note identifier |
-| **Request** | `multipart/form-data` with `file` part |
-| **Response** | `UploadAttachmentResponse { attachment: Attachment }` |
-| **Errors** | `400 invalid_request` — malformed multipart or missing file<br>`404 not_found` — no note with that id<br>`500 internal` — blob or metadata persistence failure |
-| **CLI** | `architecture-cartographer notes attach <id> --file <path>` |
-
-```bash
-curl -X POST "http://localhost:${API_PORT}/api/v1/notes/abc123/attachments" \
-  -F file=@./example.png
-```
-
-### `Note` shape
-
-| Field | Type | Notes |
+<!-- BEGIN GENERATED ENDPOINT TABLE -->
+| Method | Path | Summary |
 |---|---|---|
-| `id` | string (UUID) | Server-generated |
-| `title` | string | Required, non-empty after trim |
-| `body` | string | Optional |
-| `created_at` | `google.protobuf.Timestamp` | Server-set on create |
-| `updated_at` | `google.protobuf.Timestamp` | Server-set on create / future update |
-| `attachment_keys` | `string[]` | Keys of uploaded note attachments |
-
-Defined in `packages/proto/schemas/architecture-cartographer/v1/notes/notes.proto`.
-
----
+| `POST` | `/vrooli.architecture_cartographer.v1.analytics.AnalyticsService/GetStats` | Get stats roll-up |
+| `POST` | `/vrooli.architecture_cartographer.v1.analytics.AnalyticsService/ListEvents` | List append-only events |
+| `POST` | `/vrooli.architecture_cartographer.v1.analytics.AnalyticsService/ListPlacements` | List placement outcomes |
+| `POST` | `/vrooli.architecture_cartographer.v1.analytics.AnalyticsService/RecordOverride` | Record an operator override |
+| `POST` | `/vrooli.architecture_cartographer.v1.apply.ApplyService/GetBuildBaseline` | Get the current build baseline |
+| `POST` | `/vrooli.architecture_cartographer.v1.apply.ApplyService/ListApplyHistory` | List apply runs |
+| `POST` | `/vrooli.architecture_cartographer.v1.apply.ApplyService/PlanApply` | Plan a per-domain apply |
+| `POST` | `/vrooli.architecture_cartographer.v1.apply.ApplyService/RunApply` | Run an apply plan (v0.1: unimplemented) |
+| `POST` | `/vrooli.architecture_cartographer.v1.apply.ApplyService/WriteSuppression` | Write an in-repo suppression marker |
+| `POST` | `/vrooli.architecture_cartographer.v1.graph.GraphService/InferArchetype` | Infer and converge each domain's archetype (Q20) |
+| `POST` | `/vrooli.architecture_cartographer.v1.audit.AuditService/Run` | Run a CI-shaped drift audit |
+| `POST` | `/vrooli.architecture_cartographer.v1.audit.AuditService/RunAll` | Sweep every discoverable scenario |
+| `POST` | `/vrooli.architecture_cartographer.v1.campaign.CampaignService/ApplyItem` | Apply an item fix (status-only) |
+| `POST` | `/vrooli.architecture_cartographer.v1.campaign.CampaignService/CloseCampaign` | Close a campaign |
+| `POST` | `/vrooli.architecture_cartographer.v1.campaign.CampaignService/CreateCampaign` | Open a campaign and ingest findings |
+| `POST` | `/vrooli.architecture_cartographer.v1.campaign.CampaignService/ListCampaigns` | List a scenario's campaigns |
+| `POST` | `/vrooli.architecture_cartographer.v1.campaign.CampaignService/NextCampaignStep` | Get the next worklist chunk |
+| `POST` | `/vrooli.architecture_cartographer.v1.campaign.CampaignService/ReauditCampaign` | Reconcile a re-audit |
+| `POST` | `/vrooli.architecture_cartographer.v1.campaign.CampaignService/ResolveItem` | Mark an item resolved |
+| `POST` | `/vrooli.architecture_cartographer.v1.campaign.CampaignService/GetCampaignStatus` | Get campaign status |
+| `POST` | `/vrooli.architecture_cartographer.v1.conflicts.ConflictsService/DetectConflicts` | Detect conflicts |
+| `POST` | `/vrooli.architecture_cartographer.v1.conflicts.ConflictsService/GetConflict` | Get one conflict |
+| `POST` | `/vrooli.architecture_cartographer.v1.conflicts.ConflictsService/ListConflicts` | List persisted conflicts |
+| `POST` | `/vrooli.architecture_cartographer.v1.conflicts.ConflictsService/ListDetectors` | List registered detectors |
+| `POST` | `/vrooli.architecture_cartographer.v1.conflicts.ConflictsService/ListResolvers` | List registered resolvers |
+| `POST` | `/vrooli.architecture_cartographer.v1.conflicts.ConflictsService/ValidateConflicts` | Validate cartographer-clean closure |
+| `POST` | `/vrooli.architecture_cartographer.v1.domains.DomainsService/ConvergenceReport` | Report cross-surface domain convergence |
+| `POST` | `/vrooli.architecture_cartographer.v1.domains.DomainsService/DraftDomains` | Draft a DOMAINS.md inventory |
+| `POST` | `/vrooli.architecture_cartographer.v1.domains.DomainsService/ExtractDomains` | Derive the domain map for a scenario |
+| `POST` | `/vrooli.architecture_cartographer.v1.domains.DomainsService/GetDomainMap` | Show the derived domain map |
+| `POST` | `/vrooli.architecture_cartographer.v1.graph.GraphService/ClearGraphSnapshots` | Clear cached snapshots |
+| `POST` | `/vrooli.architecture_cartographer.v1.graph.GraphService/ExportGraph` | Export snapshot bytes |
+| `POST` | `/vrooli.architecture_cartographer.v1.graph.GraphService/ExtractGraph` | Extract and persist a graph snapshot |
+| `POST` | `/vrooli.architecture_cartographer.v1.graph.GraphService/GetGraphSnapshot` | Get a persisted snapshot by id |
+| `POST` | `/vrooli.architecture_cartographer.v1.graph.GraphService/ListGraphSnapshots` | List persisted snapshots |
+| `POST` | `/vrooli.architecture_cartographer.v1.search.SearchService/Search` | Search scenario domains across the fleet |
+| `POST` | `/vrooli.architecture_cartographer.v1.search.SearchService/Status` | Report search backend availability |
+| `POST` | `/vrooli.search_hub.v1.control.SearchControlService/Reindex` | Start a reindex job (token-gated) |
+| `POST` | `/vrooli.search_hub.v1.control.SearchControlService/ReindexCancel` | Cancel a reindex job (token-gated) |
+| `POST` | `/vrooli.search_hub.v1.control.SearchControlService/ReindexStatus` | Poll reindex job status (token-gated) |
+| `POST` | `/vrooli.search_hub.v1.control.SearchControlService/WriteConfig` | Write a tuning block back to search.json (token-gated) |
+| `POST` | `/vrooli.search_hub.v1.control.SearchControlService/WriteCorpus` | Write an evaluation corpus back to search.json (token-gated) |
+| `POST` | `/vrooli.architecture_cartographer.v1.signals.SignalsService/BoundaryHealth` | Domain boundary-health scores |
+| `POST` | `/vrooli.architecture_cartographer.v1.signals.SignalsService/ExplainVerdict` | Explain a verdict |
+| `POST` | `/vrooli.architecture_cartographer.v1.signals.SignalsService/ListSignals` | List registered signals |
+| `POST` | `/vrooli.architecture_cartographer.v1.signals.SignalsService/ScoreChunk` | Score a chunk |
+| `POST` | `/api/v1/slices/search` | Search one scenario implementation slices |
+| `POST` | `/vrooli.architecture_cartographer.v1.graph.GraphService/GetSlice` | Show the implementation slice for one domain |
+| `GET` | `/health` | Service health check |
+| `POST` | `/vrooli.scenario_validation.v1.ScenarioValidationService/ApplyFix` | Apply architecture autofixes |
+| `POST` | `/vrooli.scenario_validation.v1.ScenarioValidationService/PreviewFix` | Preview architecture autofixes |
+| `POST` | `/vrooli.scenario_validation.v1.ScenarioValidationService/ValidateScenario` | Validate architecture posture |
+| `POST` | `/vrooli.architecture_cartographer.v1.graph.GraphService/GetZoneMap` | Show the template-derived zone map |
+<!-- END GENERATED ENDPOINT TABLE -->
 
 ## Adding a new endpoint
 
-For a new domain, copy the notes vertical slice first, then replace it
-once your real domain is green.
+For a new domain, define its proto contract and domain-owned implementation first; do not copy a generic sample domain.
 
 For an endpoint inside an existing domain:
 
@@ -171,7 +108,7 @@ For an endpoint inside an existing domain:
    `api/cmd/gen-endpoints/cli_commands_seed.json`.
 5. Run `make endpoints`; do not edit
    [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json) by hand.
-6. Update this document and add tests for the touched layers.
+6. After a successful `make endpoints`, run `make endpoint-docs` and `make endpoint-docs-check`; add tests for the touched layers.
 7. Add a row to [`internal/SEAMS.md`](../internal/SEAMS.md) if you
    introduced a new interface that production wires once and tests
    substitute.

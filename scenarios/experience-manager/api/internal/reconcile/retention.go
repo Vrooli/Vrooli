@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 )
 
 // Evidence retention.
@@ -50,8 +51,8 @@ type EvidenceRetentionResult struct {
 	// Kept counts candidates the write-side re-check refused (a newer row
 	// disappeared or the candidate was not actually superseded).
 	Kept int `json:"kept"`
-	// ReleasedBytes are free pages returned to the filesystem after batches;
-	// always 0 until the file is in auto_vacuum=INCREMENTAL mode.
+	// ReleasedBytes counts bytes removed from the logical database. On a WAL
+	// database the file can shrink after checkpointing.
 	ReleasedBytes int64 `json:"released_bytes"`
 }
 
@@ -126,11 +127,11 @@ func PruneSupersededEvidence(ctx context.Context, reader, writer database.SQLTxE
 		// Once the file is incremental, return this batch's pages at once so
 		// the freelist never accumulates a backlog.
 		if deleted > 0 {
-			freed, err := ReleaseFreePages(ctx, writer, ReleasePageBatch)
+			freed, err := releaseFreePages(ctx, writer)
+			result.ReleasedBytes += freed
 			if err != nil {
 				return result, err
 			}
-			result.ReleasedBytes += freed
 		}
 		if policy.Pause > 0 && end < len(ids) {
 			select {
@@ -205,60 +206,17 @@ func deleteSupersededBatch(ctx context.Context, writer database.SQLTxExecutor, i
 	return deleted, nil
 }
 
-// ReleasePageBatch bounds one incremental_vacuum transaction (4 MiB at the
-// default page size).
-const ReleasePageBatch = 1024
-
-// ReleaseFreePages hands pages freed by retention back to the filesystem in
-// bounded incremental_vacuum(batchPages) transactions, so the single API
-// connection is released between batches. On a file still in
-// auto_vacuum=NONE mode it returns at once having released nothing.
-func ReleaseFreePages(ctx context.Context, writer database.SQLTxExecutor, batchPages int64) (int64, error) {
-	if batchPages <= 0 {
-		batchPages = ReleasePageBatch
-	}
-	var mode, pageSize int64
-	if err := writer.QueryRowContext(ctx, "PRAGMA auto_vacuum").Scan(&mode); err != nil {
-		return 0, fmt.Errorf("read auto_vacuum: %w", err)
-	}
-	if mode != 2 {
-		return 0, nil
-	}
-	if err := writer.QueryRowContext(ctx, "PRAGMA page_size").Scan(&pageSize); err != nil {
-		return 0, err
-	}
+// releaseFreePages makes the API connection available between batches.
+func releaseFreePages(ctx context.Context, writer database.SQLExecutor) (int64, error) {
 	var released int64
 	for {
 		if err := ctx.Err(); err != nil {
 			return released, err
 		}
-		var before, after int64
-		if err := writer.QueryRowContext(ctx, "PRAGMA freelist_count").Scan(&before); err != nil {
+		freed, more, err := sqlitemaintenance.ReleaseFreePagesBatch(ctx, writer, sqlitemaintenance.DefaultBatchPages)
+		released += freed
+		if err != nil || !more {
 			return released, err
 		}
-		if before == 0 {
-			return released, nil
-		}
-		if err := incrementalVacuum(ctx, writer, batchPages); err != nil {
-			return released, err
-		}
-		if err := writer.QueryRowContext(ctx, "PRAGMA freelist_count").Scan(&after); err != nil {
-			return released, err
-		}
-		if after >= before {
-			return released, nil
-		}
-		released += (before - after) * pageSize
 	}
-}
-
-func incrementalVacuum(ctx context.Context, writer database.SQLTxExecutor, pages int64) error {
-	rows, err := writer.QueryContext(ctx, fmt.Sprintf("PRAGMA incremental_vacuum(%d)", pages))
-	if err != nil {
-		return fmt.Errorf("incremental vacuum: %w", err)
-	}
-	defer rows.Close()
-	for rows.Next() { //nolint:revive // draining runs the pragma to completion
-	}
-	return rows.Err()
 }

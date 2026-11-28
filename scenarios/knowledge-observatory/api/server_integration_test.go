@@ -32,5 +32,9 @@ func TestNewServerIntegration(t *testing.T) {
 			t.Fatal("NewServer() left the domain repositories unset")
 		}
 		t.Cleanup(func() { _ = srv.db.Close() })
+		var mode int
+		if err := srv.db.Primary().QueryRow("PRAGMA auto_vacuum").Scan(&mode); err != nil || mode != 2 {
+			t.Fatalf("scenario database auto-vacuum = %d, err = %v; want incremental", mode, err)
+		}
 	})
 }

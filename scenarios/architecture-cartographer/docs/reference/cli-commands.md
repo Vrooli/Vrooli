@@ -21,7 +21,7 @@ RPC bindings, governance metadata) is declared in
 `cliapp.LoadFromManifest`, which:
 
 - builds each domain's `SubcommandGroup` from its manifest group
-- wires each command's `binding.method` (e.g. `NotesService.ListNotes`)
+- wires each command's `binding.method` (e.g. `DomainsService.ExtractDomains`)
   to a handler registered in the domain's `register.go` bindings map
 - fails loudly on missing handlers, dead handlers, or unknown groups
 
@@ -36,11 +36,9 @@ The manifest's `governance` block (`effect`, `run_eligible`,
 to derive action certainty automatically; scenarios that adopt the
 manifest don't need hand-classified action-safety lists.
 
-`binding.kind` is currently `connect-rpc` only. REST-exception
-commands (the canonical example is `notes attach`, which uses
-multipart upload) are appended to the loaded group outside the manifest
-path in the domain's `register.go` and documented in the manifest's
-`omitted[]` array.
+The manifest currently declares Connect-RPC commands and one local
+helper. REST routes need explicit API ownership and supported CLI
+registration; do not copy a multipart example into a new domain.
 
 For environment-variable precedence and CLI config-file shape, see
 [`configuration.md`](configuration.md).
@@ -91,12 +89,57 @@ architecture-cartographer configure api_base
 
 ## Scenario commands
 
-> Product-domain commands (`graph`, `manifest`, `conflicts`, `signals`,
-> `apply`, `analytics`) ship as each implementation phase lands. Until
-> then the only scenario-specific command is the auto-provided
-> `status` (health check) inherited from cli-core's
-> `StandardScenarioApp`. Each new domain will be added here when its
-> Phase lands (see the implementation plan).
+These groups and commands are generated from [`cli/manifest.json`](../../cli/manifest.json). The table is kept current by `make cli-docs-check`; after editing the manifest, run `make cli-docs`. Built-in status/configuration commands above are provided by cli-core and are not part of this table.
+
+<!-- BEGIN GENERATED CLI COMMAND TABLE -->
+| Command | Purpose | Arguments | Owner |
+|---|---|---|---|
+| architecture-cartographer domains extract | Derive the domain map for a scenario from the extraction ladder | <scenario> | DomainsService.ExtractDomains |
+| architecture-cartographer domains show | Show the derived domain map for a scenario | <scenario> | DomainsService.GetDomainMap |
+| architecture-cartographer domains convergence | Report where a scenario's surfaces disagree on the domain set (advisory) | <scenario> | DomainsService.ConvergenceReport |
+| architecture-cartographer domains draft | Print a proposed DOMAINS.md inventory from extracted evidence without writing it | <scenario> | DomainsService.DraftDomains |
+| architecture-cartographer graph extract | Extract a normalized cross-language graph for a target scenario | <scenario>, --idempotency-key | GraphService.ExtractGraph |
+| architecture-cartographer graph retention-preview | Preview reclaimable snapshot storage beyond the retention floor | --keep | GraphService.PreviewSnapshotRetention |
+| architecture-cartographer graph retention-apply | Prune snapshots beyond the retention floor and return freed pages to the filesystem | --keep, --confirm | GraphService.ApplySnapshotRetention |
+| architecture-cartographer zones show | Show the package-to-zone map for a target scenario | <scenario>, --snapshot-id | GraphService.GetZoneMap |
+| architecture-cartographer drift search | Find structural docs-versus-API-source path matches, missing candidates, and undocumented source candidates | <scenario>, <query> | local |
+| architecture-cartographer slice show | Show the implementation slice for a target scenario domain | <scenario>, <domain>, --snapshot-id | GraphService.GetSlice |
+| architecture-cartographer archetype infer | Infer each domain's archetype from graph signals and report declared-vs-inferred drift | <scenario>, --domain, --snapshot-id | GraphService.InferArchetype |
+| architecture-cartographer audit run | Audit a scenario for architectural drift and exit 0 (clean) / 1 (findings ≥ threshold) / 2 (tool error) / 3 (usage error) | <scenario>, --fail-on, --include-types, --exclude-types, --allow-low-authority, --skip-ts | AuditService.Run |
+| architecture-cartographer audit run-all | Sweep every discoverable scenario and aggregate the audit reports | --fail-on, --include-types, --exclude-types, --include-scenarios, --exclude-scenarios, --concurrency, --allow-low-authority, --allow-low-authority-scenarios | AuditService.RunAll |
+| architecture-cartographer conflicts detect | Run every registered Detector against a scenario's snapshot + manifest, persist, and list the conflicts | <scenario>, --snapshot-id, --idempotency-key | ConflictsService.DetectConflicts |
+| architecture-cartographer conflicts list | List persisted conflicts for a scenario, filterable by type | <scenario>, --type, --page-size, --page-token | ConflictsService.ListConflicts |
+| architecture-cartographer conflicts show | Show one persisted conflict with evidence and suggested fixes | <id> | ConflictsService.GetConflict |
+| architecture-cartographer conflicts validate | Re-run detection against the current resolution state and report cartographer-clean closure | <scenario> | ConflictsService.ValidateConflicts |
+| architecture-cartographer conflicts detectors | List the registered Detector plug-ins | — | ConflictsService.ListDetectors |
+| architecture-cartographer conflicts resolvers | List the registered Resolver plug-ins | — | ConflictsService.ListResolvers |
+| architecture-cartographer signals score | Run every enabled Signal against a file's chunk and show the aggregated verdict | <scenario>, <file> | SignalsService.ScoreChunk |
+| architecture-cartographer signals explain | Explain a verdict with the full per-signal evidence breakdown | <scenario>, <file> | SignalsService.ExplainVerdict |
+| architecture-cartographer signals list | List registered Signals with default weights and enable/disable state | --scenario | SignalsService.ListSignals |
+| architecture-cartographer signals boundaries | Show per-domain coupling/boundary-health scores (advisory) | <scenario> | SignalsService.BoundaryHealth |
+| architecture-cartographer analytics events | Page the append-only analytics event log for a scenario | <scenario>, --kind, --since, --page-size, --page-token | AnalyticsService.ListEvents |
+| architecture-cartographer analytics stats | Show the analytics roll-up (verdict-success rate suppressed below the N>=5 threshold) | <scenario> | AnalyticsService.GetStats |
+| architecture-cartographer analytics placements | List placement-outcome rows for a scenario | <scenario>, --outcome, --page-size, --page-token | AnalyticsService.ListPlacements |
+| architecture-cartographer analytics override-record | Record an operator override of a verdict | <scenario>, --chunk-id, --verdict-domain, --chosen-domain, --note, --verdict-event-id, --idempotency-key | AnalyticsService.RecordOverride |
+| architecture-cartographer apply plan | Deterministically derive the operation list that would resolve a domain's conflicts (v0.1: read-only, no toolchain) | <scenario>, <domain>, --conflict-id | ApplyService.PlanApply |
+| architecture-cartographer apply run | Execute a planned apply. v0.1 always returns a capability-not-available message (execution lands in the apply-execution plan). | <plan_id>, --acknowledge | ApplyService.RunApply |
+| architecture-cartographer apply history | List apply runs for a scenario (empty in v0.1) | <scenario>, --domain, --page-size, --page-token | ApplyService.ListApplyHistory |
+| architecture-cartographer apply baseline | Show the toolchain build baseline (empty in v0.1; BuildGuard is unwired) | <scenario> | ApplyService.GetBuildBaseline |
+| architecture-cartographer apply suppress | Write an in-repo // arch:allow marker sanctioning a finding as intentional | <scenario>, <file>, <id>, --reason, --expires, --line | ApplyService.WriteSuppression |
+| architecture-cartographer campaign create | Open a campaign for a scenario and ingest findings from a test-genie audit report | <scenario>, --name, --from-audit | CampaignService.CreateCampaign |
+| architecture-cartographer campaign list | List a scenario's campaigns (newest first), or every campaign when --scenario is omitted | --scenario | CampaignService.ListCampaigns |
+| architecture-cartographer campaign status | Show a campaign's items and progress rollups | <campaign-id> | CampaignService.GetCampaignStatus |
+| architecture-cartographer campaign next | Show the profile-ranked worklist of open items (fast = cheapest path to green; balanced = legacy regressions→cycles→severity; long-term = structural root-causes first) | <campaign-id>, --profile | CampaignService.NextCampaignStep |
+| architecture-cartographer campaign resolve | Mark an item resolved with an operator note (the agent fixed it by hand) | <campaign-id>, --stable_id, --note | CampaignService.ResolveItem |
+| architecture-cartographer campaign apply | Record an item fix as a status-only transition (auto-execution stays deferred to the apply-execution plan) | <campaign-id>, --stable_id | CampaignService.ApplyItem |
+| architecture-cartographer campaign reaudit | Reconcile a fresh audit against the tracked items: absent→validated, present→stay, (re)appeared→regression | <campaign-id>, --from-audit | CampaignService.ReauditCampaign |
+| architecture-cartographer campaign close | Close a campaign | <campaign-id> | CampaignService.CloseCampaign |
+| architecture-cartographer search query | Search scenario domains by natural-language intent (e.g. "how does authoring work in plan-manager") | <query>, --limit, --mode | SearchService.Search |
+| architecture-cartographer search status | Report domain-map search backend availability (ollama/qdrant reachability, indexed count) | — | SearchService.Status |
+| architecture-cartographer reindex run | Start a reindex job | --scope, --dry-run, --control-token | SearchControlService.Reindex |
+| architecture-cartographer reindex status | Poll a reindex job's progress | <job_id>, --control-token | SearchControlService.ReindexStatus |
+| architecture-cartographer reindex cancel | Request cooperative cancellation of an in-flight reindex job | <job_id>, --control-token | SearchControlService.ReindexCancel |
+<!-- END GENERATED CLI COMMAND TABLE -->
 
 ## Output contracts
 
@@ -145,16 +188,17 @@ For a command inside an existing domain:
 5. Handler implementation should:
    - Construct generated Connect clients with
      `cliapp.NewConnectHTTPClient(core)` for proto-typed operations.
-   - Use `cliapp.UploadFile` only for documented multipart REST
-     exceptions (append those outside the manifest path in
-     `register.go` and document them in the manifest's `omitted[]`).
+   - Use generated Connect clients for manifest-bound commands. The
+     manifest currently supports Connect-RPC plus a local helper; do not
+     add a REST command without an owner-approved transport and runtime path.
    - Render proto-backed responses with `cliapp.RenderProtoList` or
      `cliapp.RenderProtoMutation`.
 6. Add endpoint metadata in the API handler module and add a matching
    row to `api/cmd/gen-endpoints/cli_commands_seed.json`. Then run
    `make endpoints`; do not edit [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json)
    by hand.
-7. Add a row to this document.
+7. Regenerate and verify the command table with `make cli-docs` and
+   `make cli-docs-check`.
 8. Add a handler test in
    `cli/domains/<domain>/handlers_test.go` using `clitest.NewTestApp`
    + `clitest.NewAPIServer` + `clitest.CaptureStdout` (see
@@ -164,11 +208,10 @@ For a command inside an existing domain:
 
 ## Command structure principles
 
-- **Subcommand groups** (`notes list`, `notes create`) over flat
-  verbs (`list-notes`, `create-note`). Discoverability via `--help`
-  is the goal.
-- **Positional for required, flags for optional.** `notes get <id>`
-  not `notes get --id <id>`.
+- **Subcommand groups** (`domains show`, `campaign create`) over flat
+  verbs. Discoverability via `--help` is the goal.
+- **Positional for required, flags for optional.** Follow the manifest
+  schema and generated help for the selected command.
 - **One command per API endpoint.** If you find yourself making two
   endpoint calls, the API is missing a use-case.
 - **Error messages must be actionable.** "API unreachable" is bad;

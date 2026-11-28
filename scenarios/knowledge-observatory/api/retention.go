@@ -32,9 +32,11 @@ type Retention struct {
 	// Interval is how often the policy runs.
 	Interval time.Duration
 
-	// Now and Sleep exist so tests can drive the loop deterministically.
-	Now   func() time.Time
-	Sleep func(time.Duration)
+	// Now lets tests provide a deterministic retention cutoff.
+	Now func() time.Time
+
+	// Reclaim runs the database owner's bounded physical maintenance.
+	Reclaim func(context.Context) error
 
 	// Log receives a line per pass. Optional.
 	Log func(msg string, fields map[string]interface{})
@@ -71,19 +73,15 @@ func (r *Retention) Run(ctx context.Context) {
 	if r == nil || r.Repo == nil {
 		return
 	}
-	sleep := r.Sleep
-	if sleep == nil {
-		sleep = time.Sleep
-	}
-	for {
+	ticker := time.NewTicker(r.interval())
+	defer ticker.Stop()
+	for ctx.Err() == nil {
+		_ = r.ApplyOnce(ctx)
 		select {
 		case <-ctx.Done():
 			return
-		default:
+		case <-ticker.C:
 		}
-
-		_ = r.ApplyOnce(ctx)
-		sleep(r.interval())
 	}
 }
 
@@ -110,6 +108,9 @@ func (r *Retention) ApplyOnce(ctx context.Context) error {
 			"cutoff":           cutoff.Format(time.RFC3339),
 			"remaining_rows":   remaining,
 		})
+	}
+	if r.Reclaim != nil {
+		return r.Reclaim(ctx)
 	}
 	return nil
 }

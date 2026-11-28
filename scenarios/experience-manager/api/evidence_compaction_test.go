@@ -111,21 +111,3 @@ func TestMaintenancePingerAnswersDuringConversionOnly(t *testing.T) {
 		t.Error("a nil compactor must fall through to the real ping")
 	}
 }
-
-func TestEnsureIncrementalOnNewDatabaseConvertsFreshFileOnly(t *testing.T) {
-	ctx := context.Background()
-	fresh, _ := legacyDBWithFreePages(t) // 4 live rows; small enough to convert at once
-	if _, err := fresh.Exec("DELETE FROM blobs"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fresh.Exec("VACUUM"); err != nil {
-		t.Fatal(err)
-	}
-	if err := ensureIncrementalOnNewDatabase(ctx, fresh); err != nil {
-		t.Fatal(err)
-	}
-	var mode int
-	if err := fresh.QueryRow("PRAGMA auto_vacuum").Scan(&mode); err != nil || mode != 2 {
-		t.Errorf("fresh database auto_vacuum = %d (%v), want 2", mode, err)
-	}
-}

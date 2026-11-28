@@ -416,7 +416,7 @@ func validateImportSearchScope(req *factsv1.SearchRequest) error {
 		return fmt.Errorf("FACT_FAMILY_IMPORTS cannot be combined with FACT_FAMILY_ALL")
 	}
 	target := req.GetTarget()
-	if target == nil || target.GetKind() != factsv1.TargetKind_TARGET_KIND_SCENARIO || !validImportScenarioSlug(target.GetScenario()) {
+	if target == nil || target.GetKind() != factsv1.TargetKind_TARGET_KIND_SCENARIO || !repocontract.IsScenarioSlug(target.GetScenario()) {
 		return fmt.Errorf("FACT_FAMILY_IMPORTS requires one valid TARGET_KIND_SCENARIO target")
 	}
 	if scope := strings.TrimSpace(req.GetScope()); scope != "" && scope != "scenario:"+target.GetScenario() {
@@ -428,22 +428,6 @@ func validateImportSearchScope(req *factsv1.SearchRequest) error {
 		}
 	}
 	return nil
-}
-
-func validImportScenarioSlug(value string) bool {
-	if value == "" || len(value) > 64 {
-		return false
-	}
-	first := value[0]
-	if (first < 'a' || first > 'z') && (first < '0' || first > '9') {
-		return false
-	}
-	for _, char := range value {
-		if (char < 'a' || char > 'z') && (char < '0' || char > '9') && char != '-' {
-			return false
-		}
-	}
-	return true
 }
 
 func validateImportSearchQuery(req *factsv1.SearchRequest, query *retrieval.Query) error {

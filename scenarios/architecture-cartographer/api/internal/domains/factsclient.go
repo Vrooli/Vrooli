@@ -2,20 +2,19 @@ package domains
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"path/filepath"
 	"strings"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/codefacts"
 	"github.com/vrooli/api-core/discovery"
 	repocontract "github.com/vrooli/repo-contract-go"
 
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
-	factsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts/facts_v1connect"
 )
-
-const codeFactsScenario = "code-facts"
 
 type URLResolver interface {
 	ResolveScenarioURLDefault(ctx context.Context, scenarioSlug string) (string, error)
@@ -53,22 +52,15 @@ func (p *CodeFactsSurfaceProvider) Inspect(ctx context.Context, scenarioDir stri
 }
 
 func (p *CodeFactsSurfaceProvider) inspectUncached(ctx context.Context, scenarioDir string) (SurfaceInventory, error) {
-	baseURL, err := p.resolver.ResolveScenarioURLDefault(ctx, codeFactsScenario)
+	report, err := (codefacts.Client{Resolver: p.resolver, HTTPClient: p.httpClient}).Describe(ctx, codefacts.SurfaceRequest(codeFactsTarget(scenarioDir), true))
 	if err != nil {
-		return p.fallbackWithWarning(ctx, scenarioDir, fmt.Errorf("resolve code-facts: %w", err))
-	}
-	client := factsconnect.NewCodeFactsServiceClient(p.httpClient, baseURL)
-	resp, err := client.DescribeCodeFacts(ctx, connect.NewRequest(&factsv1.DescribeCodeFactsRequest{
-		Target: codeFactsTarget(scenarioDir),
-		Include: []factsv1.FactFamily{
-			factsv1.FactFamily_FACT_FAMILY_SURFACES,
-		},
-		UseCache: true,
-	}))
-	if err != nil {
+		var resolutionError *codefacts.ResolutionError
+		if errors.As(err, &resolutionError) {
+			return p.fallbackWithWarning(ctx, scenarioDir, fmt.Errorf("resolve code-facts: %w", err))
+		}
 		return p.fallbackWithWarning(ctx, scenarioDir, fmt.Errorf("describe code facts: %w", err))
 	}
-	return inventoryFromCodeFacts(resp.Msg), nil
+	return inventoryFromCodeFacts(report), nil
 }
 
 func codeFactsTarget(scenarioDir string) *factsv1.CodeTarget {

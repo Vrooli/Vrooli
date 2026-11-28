@@ -1,10 +1,8 @@
 package audit_test
 
 import (
-	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"architecture-cartographer/internal/audit"
 	conflictsmocks "architecture-cartographer/internal/conflicts/mocks"
@@ -12,8 +10,6 @@ import (
 	domainsmocks "architecture-cartographer/internal/domains/mocks"
 	"architecture-cartographer/internal/graph"
 	graphmocks "architecture-cartographer/internal/graph/mocks"
-
-	"github.com/vrooli/api-core/scheduletest"
 )
 
 // TestRun_SkippedAdaptersFlipCleanToPartial proves that when graph
@@ -37,12 +33,7 @@ func TestRun_SkippedAdaptersFlipCleanToPartial(t *testing.T) {
 		AuthorityConfidence: domains.ConfidenceHigh,
 	}}
 	c := &conflictsmocks.FakeService{}
-	svc := audit.NewService(g, d, c, nil, nil, nil, scheduletest.New(time.Time{}))
-
-	rep, err := svc.Run(context.Background(), audit.RunInput{Scenario: "demo"})
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
+	rep := runAudit(t, newAuditServiceForTest(g, d, c, nil), audit.RunInput{Scenario: "demo"})
 	if rep.Outcome != audit.OutcomePartial {
 		t.Fatalf("outcome=%s want %s", rep.Outcome, audit.OutcomePartial)
 	}
@@ -66,12 +57,7 @@ func TestRun_SkippedAdaptersStillFindingsOnReal(t *testing.T) {
 		AuthorityConfidence: domains.ConfidenceHigh,
 	}}
 	cmock := &conflictsmocks.FakeService{}
-	svc := audit.NewService(g, d, cmock, nil, nil, nil, scheduletest.New(time.Time{}))
-
-	rep, err := svc.Run(context.Background(), audit.RunInput{Scenario: "demo"})
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
+	rep := runAudit(t, newAuditServiceForTest(g, d, cmock, nil), audit.RunInput{Scenario: "demo"})
 	// No conflicts seeded → outcome partial (not clean).
 	if rep.Outcome != audit.OutcomePartial {
 		t.Fatalf("outcome=%s want %s", rep.Outcome, audit.OutcomePartial)

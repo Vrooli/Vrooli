@@ -9,9 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	"github.com/vrooli/api-core/schedule"
-
-	"github.com/vrooli/api-core/retention"
 	_ "modernc.org/sqlite"
 )
 
@@ -38,28 +37,19 @@ func newRetentionDB(t *testing.T) (*sql.DB, string) {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 
-	// A single connection keeps pragma state (notably auto_vacuum) stable
-	// across statements, matching how the scenario opens its database.
+	// Use the same single-writer pool and initialization order as production.
 	db.SetMaxOpenConns(1)
+	if err := sqlitemaintenance.Initialize(context.Background(), db); err != nil {
+		t.Fatalf("initialize SQLite maintenance: %v", err)
+	}
 
-	if _, err := db.ExecContext(context.Background(), snapshotSchemaForTest); err != nil {
+	if _, err := db.ExecContext(context.Background(), Schema()+unrelatedTableForTest); err != nil {
 		t.Fatalf("create schema: %v", err)
 	}
 	return db, path
 }
 
-const snapshotSchemaForTest = `
-CREATE TABLE IF NOT EXISTS graph_snapshots (
-  id TEXT PRIMARY KEY,
-  scenario TEXT NOT NULL,
-  content_hash TEXT NOT NULL,
-  source_fingerprint TEXT NOT NULL DEFAULT '',
-  payload BLOB NOT NULL,
-  payload_codec TEXT NOT NULL DEFAULT '',
-  extracted_at TEXT NOT NULL,
-  extraction_ms INTEGER NOT NULL DEFAULT 0,
-  UNIQUE(scenario, content_hash)
-);
+const unrelatedTableForTest = `
 CREATE TABLE IF NOT EXISTS unrelated_table (
   id INTEGER PRIMARY KEY,
   value TEXT NOT NULL
@@ -288,17 +278,13 @@ func TestPruneSnapshots_ReturnsPagesToFilesystem(t *testing.T) {
 	db, path := newRetentionDB(t)
 	ctx := context.Background()
 
-	if err := retention.EnsureIncrementalAutoVacuum(ctx, db, nil); err != nil {
-		t.Fatalf("enable incremental auto-vacuum: %v", err)
-	}
-
 	repo := NewSQLiteRepository(db, schedule.System()).(*sqliteRepository)
 
 	// Write enough payload that the file growth is unambiguous.
 	base := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
-	const rows = 60
+	const rows = 36
 	for i := 0; i < rows; i++ {
-		insertSnapshot(t, db, "demo", fmt.Sprintf("h-%03d", i), base.Add(time.Duration(i)*time.Hour), 128*1024)
+		insertSnapshot(t, db, "demo", fmt.Sprintf("h-%03d", i), base.Add(time.Duration(i)*time.Hour), 2<<20)
 	}
 	if _, err := db.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
 		t.Fatalf("checkpoint: %v", err)
@@ -313,16 +299,15 @@ func TestPruneSnapshots_ReturnsPagesToFilesystem(t *testing.T) {
 	if result.RowsRemoved != rows-2 {
 		t.Fatalf("RowsRemoved = %d, want %d", result.RowsRemoved, rows-2)
 	}
-	if _, err := db.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
-		t.Fatalf("checkpoint after prune: %v", err)
-	}
-
 	after := fileSize(t, path)
 	if after >= before {
 		t.Errorf("database file did not shrink: %d bytes before, %d after — retention pruned rows but returned no pages", before, after)
 	}
 	if result.PagesFreed <= 0 {
 		t.Errorf("PagesFreed = %d, want a positive count", result.PagesFreed)
+	}
+	if got := snapshotCount(t, db, "demo"); got != 2 {
+		t.Errorf("retained snapshots = %d, want 2", got)
 	}
 }
 
@@ -338,6 +323,13 @@ func TestReclaimableSnapshotBytes_ReportsWithoutDeleting(t *testing.T) {
 	for i := 0; i < 7; i++ {
 		insertSnapshot(t, db, "demo", fmt.Sprintf("h-%d", i), base.Add(time.Duration(i)*time.Hour), 1024)
 	}
+	// Legacy raw JSON can be stored as TEXT despite the BLOB affinity.
+	if _, err := db.ExecContext(ctx, `UPDATE graph_snapshots SET payload = 'é' WHERE id = 'demo-h-0'`); err != nil {
+		t.Fatal(err)
+	}
+	if bytes, err := repo.SnapshotPayloadBytes(ctx); err != nil || bytes != 6*1024+2 {
+		t.Fatalf("total snapshot payload = %d bytes, error = %v", bytes, err)
+	}
 
 	bytes, rows, err := repo.ReclaimableSnapshotBytes(ctx, policy)
 	if err != nil {
@@ -346,8 +338,8 @@ func TestReclaimableSnapshotBytes_ReportsWithoutDeleting(t *testing.T) {
 	if rows != 4 {
 		t.Errorf("reclaimable rows = %d, want 4", rows)
 	}
-	if bytes != 4*1024 {
-		t.Errorf("reclaimable bytes = %d, want %d", bytes, 4*1024)
+	if bytes != 3*1024+2 {
+		t.Errorf("reclaimable bytes = %d, want %d", bytes, 3*1024+2)
 	}
 	// Estimating must not delete.
 	if got := snapshotCount(t, db, "demo"); got != 7 {

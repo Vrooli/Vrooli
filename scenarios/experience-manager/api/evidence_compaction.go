@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
+	"math"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -14,6 +14,7 @@ import (
 
 	emdb "experience-manager/internal/database"
 
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	"github.com/vrooli/api-core/storage"
 )
 
@@ -105,30 +106,22 @@ func (c *evidenceCompactor) recordRetention(candidates int, err error) {
 // Active reports whether the conversion VACUUM is running.
 func (c *evidenceCompactor) Active() bool { return c != nil && c.active.Load() }
 
-func (c *evidenceCompactor) footprint(ctx context.Context, q interface {
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-},
-) (dbFootprint, error) {
-	var f dbFootprint
-	for _, p := range []struct {
-		pragma string
-		dest   *int64
-	}{{"page_size", &f.PageSize}, {"page_count", &f.PageCount}, {"freelist_count", &f.FreelistCount}, {"auto_vacuum", &f.AutoVacuum}} {
-		if err := q.QueryRowContext(ctx, "PRAGMA "+p.pragma).Scan(p.dest); err != nil {
-			return f, fmt.Errorf("PRAGMA %s: %w", p.pragma, err)
-		}
+func compactionFootprint(stats sqlitemaintenance.Stats) dbFootprint {
+	var mode int64
+	switch stats.AutoVacuum {
+	case "incremental":
+		mode = 2
+	case "full":
+		mode = 1
 	}
-	if info, err := os.Stat(c.path); err == nil {
-		f.FileBytes = info.Size()
+	return dbFootprint{
+		PageSize: stats.PageSize, PageCount: stats.PageCount, FreelistCount: stats.FreePages,
+		AutoVacuum: mode, FileBytes: stats.DatabaseBytes, WALBytes: stats.WALBytes,
 	}
-	if info, err := os.Stat(c.path + "-wal"); err == nil {
-		f.WALBytes = info.Size()
-	}
-	return f, nil
 }
 
 // MaybeCompact evaluates every gate and performs the conversion when all hold.
-// Only performed and failed outcomes are persisted.
+// Outcomes of attempted maintenance are persisted, including blocked checkpoints.
 func (c *evidenceCompactor) MaybeCompact(ctx context.Context) (evidenceCompactionReceipt, error) {
 	now := c.now()
 	receipt := evidenceCompactionReceipt{DecidedAt: now.UTC()}
@@ -136,10 +129,11 @@ func (c *evidenceCompactor) MaybeCompact(ctx context.Context) (evidenceCompactio
 	if db == nil {
 		return receipt, errors.New("database pool is closed")
 	}
-	before, err := c.footprint(ctx, db)
+	stats, err := sqlitemaintenance.Measure(ctx, db)
 	if err != nil {
 		return receipt, err
 	}
+	before := compactionFootprint(stats)
 	receipt.Before = before
 
 	c.mu.Lock()
@@ -185,44 +179,39 @@ func (c *evidenceCompactor) MaybeCompact(ctx context.Context) (evidenceCompactio
 	defer c.run.Unlock()
 
 	start := c.now()
-	after, err := c.convert(ctx, db)
-	receipt.DurationMillis = c.now().Sub(start).Milliseconds()
-	if err != nil {
-		receipt.Decision, receipt.Error = compactionFailed, err.Error()
-		c.persist(receipt)
-		return receipt, err
+	policy := sqlitemaintenance.DefaultPolicy()
+	policy.SpaceMarginBytes = c.policy.SpaceMarginBytes
+	opts := sqlitemaintenance.Options{
+		Policy: policy, AllowConversion: true, ForceConversion: true,
+		FreeSpace: func(dir string) (int64, error) {
+			free, err := c.freeSpace(dir)
+			return int64(min(free, math.MaxInt64)), err
+		},
 	}
-	receipt.After = &after
-	receipt.ReclaimedBytes = (before.PageCount - after.PageCount) * before.PageSize
-	receipt.Decision, receipt.Reason = compactionPerformed, "converted to auto_vacuum=INCREMENTAL"
-	c.persist(receipt)
-	return receipt, nil
-}
-
-// convert runs the rewrite on one pinned connection: auto_vacuum, temp_store
-// and VACUUM are per-connection state.
-func (c *evidenceCompactor) convert(ctx context.Context, db *sql.DB) (dbFootprint, error) {
-	conn, err := db.Conn(ctx)
-	if err != nil {
-		return dbFootprint{}, fmt.Errorf("pin compaction connection: %w", err)
-	}
-	defer conn.Close()
-
 	c.active.Store(true)
 	defer c.active.Store(false)
-	for _, stmt := range []string{"PRAGMA temp_store=FILE", "PRAGMA auto_vacuum=INCREMENTAL", "VACUUM", "PRAGMA wal_checkpoint(TRUNCATE)"} {
-		if _, err := conn.ExecContext(ctx, stmt); err != nil {
-			return dbFootprint{}, fmt.Errorf("%s: %w", stmt, err)
-		}
+	result, err := sqlitemaintenance.Maintain(ctx, db, opts)
+	receipt.DurationMillis = c.now().Sub(start).Milliseconds()
+	if result.After.Path != "" {
+		after := compactionFootprint(result.After)
+		receipt.After = &after
 	}
-	after, err := c.footprint(ctx, conn)
-	if err != nil {
-		return after, err
+	receipt.ReclaimedBytes = result.ReclaimedBytes
+	switch {
+	case errors.Is(err, sqlitemaintenance.ErrInsufficientSpace):
+		receipt.Decision, receipt.Reason = compactionDeferred, err.Error()
+		err = nil
+	case err != nil:
+		receipt.Decision, receipt.Error = compactionFailed, err.Error()
+	case result.Deferred != "":
+		receipt.Decision, receipt.Reason = compactionDeferred, result.Deferred
+	case result.Converted:
+		receipt.Decision, receipt.Reason = compactionPerformed, "converted to auto_vacuum=INCREMENTAL"
+	default:
+		receipt.Decision, receipt.Reason = compactionNotNeeded, "database mode changed before conversion"
 	}
-	if after.AutoVacuum != 2 {
-		return after, fmt.Errorf("auto_vacuum is %d after compaction, want 2 (INCREMENTAL)", after.AutoVacuum)
-	}
-	return after, nil
+	c.persist(receipt)
+	return receipt, err
 }
 
 func (c *evidenceCompactor) persist(receipt evidenceCompactionReceipt) {
@@ -268,39 +257,4 @@ func (p maintenancePinger) PingContext(ctx context.Context) error {
 		return nil
 	}
 	return p.inner.PingContext(ctx)
-}
-
-// newDatabasePageLimit is the size below which converting a database with an
-// immediate VACUUM is effectively free (a fresh or nearly empty file).
-const newDatabasePageLimit = 256
-
-// ensureIncrementalOnNewDatabase makes a fresh database incremental at once.
-// The connection DSN already put the file in WAL mode, which initializes the
-// header, so the auto_vacuum pragma alone stays pending until a VACUUM. On a
-// tiny file that VACUUM is instant; a large legacy file is left to the gated
-// owner conversion instead of rewriting it during startup.
-func ensureIncrementalOnNewDatabase(ctx context.Context, db *sql.DB) error {
-	conn, err := db.Conn(ctx)
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	var mode, pages int64
-	if err := conn.QueryRowContext(ctx, "PRAGMA auto_vacuum").Scan(&mode); err != nil {
-		return err
-	}
-	if mode == 2 {
-		return nil
-	}
-	if _, err := conn.ExecContext(ctx, "PRAGMA auto_vacuum=INCREMENTAL"); err != nil {
-		return err
-	}
-	if err := conn.QueryRowContext(ctx, "PRAGMA page_count").Scan(&pages); err != nil {
-		return err
-	}
-	if pages > newDatabasePageLimit {
-		return nil
-	}
-	_, err = conn.ExecContext(ctx, "VACUUM")
-	return err
 }

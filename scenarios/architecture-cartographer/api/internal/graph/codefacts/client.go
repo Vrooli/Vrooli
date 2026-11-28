@@ -4,16 +4,16 @@ package codefacts
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"net/http"
 	"path/filepath"
 	"strings"
 
 	"architecture-cartographer/internal/graph"
 	"connectrpc.com/connect"
+	apicodefacts "github.com/vrooli/api-core/codefacts"
 	"github.com/vrooli/api-core/factgraph"
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
-	"github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts/facts_v1connect"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 )
 
@@ -27,9 +27,6 @@ type Client struct {
 }
 
 func New(urls graph.ScenarioURLResolver, repoRoot string, language graph.Language, httpClient connect.HTTPClient) *Client {
-	if httpClient == nil {
-		httpClient = http.DefaultClient
-	}
 	return &Client{urls: urls, repoRoot: repoRoot, language: language, httpClient: httpClient}
 }
 
@@ -46,21 +43,21 @@ func (c *Client) Extract(ctx context.Context, scenario string) (graph.RawGraph, 
 	if c.urls == nil {
 		return graph.RawGraph{}, graph.IntegrationError{Kind: "internal", Scenario: ScenarioName, Cause: fmt.Errorf("missing Code Facts URL resolver")}
 	}
-	baseURL, err := c.urls.ResolveScenarioURLDefault(ctx, ScenarioName)
-	if err != nil {
-		return graph.RawGraph{}, graph.ClassifyResolveError(err, ScenarioName)
-	}
 	target := &factsv1.CodeTarget{Kind: factsv1.TargetKind_TARGET_KIND_SCENARIO, Scenario: scenario, RepoRoot: c.repoRoot, LanguageFilter: []string{c.Name()}}
 	if scenario == "control-plane" {
 		target.Kind = factsv1.TargetKind_TARGET_KIND_CONTROL_PLANE
 	}
-	response, err := facts_v1connect.NewCodeFactsServiceClient(c.httpClient, baseURL).DescribeCodeFacts(ctx, connect.NewRequest(&factsv1.DescribeCodeFactsRequest{
+	report, err := (apicodefacts.Client{Resolver: c.urls, HTTPClient: c.httpClient}).Describe(ctx, &factsv1.DescribeCodeFactsRequest{
 		Target: target, Include: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_PARSE_UNITS}, IncludeGraphs: true, UseCache: true,
-	}))
+	})
 	if err != nil {
+		var resolutionError *apicodefacts.ResolutionError
+		if errors.As(err, &resolutionError) {
+			return graph.RawGraph{}, graph.ClassifyResolveError(err, ScenarioName)
+		}
 		return graph.RawGraph{}, graph.ClassifyConnectError(err, ScenarioName)
 	}
-	return project(response.Msg, c.language)
+	return project(report, c.language)
 }
 
 func project(report *factsv1.CodeFactsReport, language graph.Language) (graph.RawGraph, error) {

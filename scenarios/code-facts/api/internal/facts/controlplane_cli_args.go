@@ -10,15 +10,6 @@ import (
 	"strings"
 )
 
-// cliResolveArgsSchema preserves the legacy direct-literal-only contract used
-// by focused callers. Production composition may also resolve a unique local
-// helper whose body is exactly one direct return of an ArgSchema literal.
-func cliResolveArgsSchema(expression string, file *ast.File, fset *token.FileSet) (string, string, int) {
-	unit := cliSourceUnit{file: file, fset: fset}
-	result := cliResolveArgsSchemaInPackage(expression, unit, nil)
-	return result.state, result.summary, result.line
-}
-
 type cliArgsSchemaResolution struct {
 	state, summary string
 	line           int
@@ -432,10 +423,6 @@ func cliValidateArgSchema(positionals []cliSchemaPositional, options []cliSchema
 	return "STATIC_SCHEMA_EXACT", ""
 }
 
-func cliReadPositional(row *ast.CompositeLit) (cliSchemaPositional, string, string) {
-	return cliReadPositionalWithBindings(row, nil)
-}
-
 func cliReadPositionalWithBindings(row *ast.CompositeLit, bindings map[string]string) (cliSchemaPositional, string, string) {
 	var out cliSchemaPositional
 	seen := map[string]bool{}
@@ -482,10 +469,6 @@ func cliReadPositionalWithBindings(row *ast.CompositeLit, bindings map[string]st
 		}
 	}
 	return out, "STATIC_SCHEMA_EXACT", ""
-}
-
-func cliReadOption(row *ast.CompositeLit) (cliSchemaOption, string, string) {
-	return cliReadOptionWithBindings(row, nil)
 }
 
 func cliReadOptionWithBindings(row *ast.CompositeLit, bindings map[string]string) (cliSchemaOption, string, string) {

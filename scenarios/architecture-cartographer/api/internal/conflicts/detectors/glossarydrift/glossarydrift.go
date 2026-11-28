@@ -165,10 +165,4 @@ func contains(values []string, want string) bool {
 	return false
 }
 
-func uniqueSorted(values []string) []string {
-	out := appendUnique(nil, values...)
-	sort.Strings(out)
-	return out
-}
-
 var _ conflicts.Detector = (*Detector)(nil)

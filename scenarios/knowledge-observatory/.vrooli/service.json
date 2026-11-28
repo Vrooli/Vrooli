@@ -14,6 +14,47 @@
           "rationale": "Durable storage is bounded by the workload byte ceiling; it is alarm-only because the data is not regenerable."
         }
       },
+      "database": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "knowledge-observatory.db",
+        "format": "sqlite",
+        "regenerable": false,
+        "sqlite_maintenance": {
+          "mode": "incremental",
+          "rationale": "Quality metric downsampling releases pages on every retention cycle.",
+          "owner": "scenarios/knowledge-observatory/api/server.go"
+        },
+        "rationale": "Authoritative knowledge metadata, quality trends, and scenario job state."
+      },
+      "database_wal": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "knowledge-observatory.db-wal",
+        "agent_removal": "deny",
+        "regenerable": false,
+        "rationale": "SQLite-managed WAL may contain the latest committed transactions."
+      },
+      "database_shm": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "knowledge-observatory.db-shm",
+        "agent_removal": "deny",
+        "regenerable": false,
+        "rationale": "SQLite-managed shared memory coordinates active writers and readers."
+      },
+      "retention_receipt": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "state",
+        "subpath": "retention/enforcement-receipt.json",
+        "format": "json",
+        "regenerable": true,
+        "rationale": "Latest Storage Manager retention enforcement receipt for this scenario."
+      },
       "logs": {
         "rung": "owned",
         "kind": "dir",

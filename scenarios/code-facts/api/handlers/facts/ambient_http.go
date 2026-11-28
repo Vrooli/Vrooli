@@ -9,18 +9,13 @@ import (
 	"strings"
 
 	internalfacts "code-facts/internal/facts"
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 const maxAmbientSearchRequestBytes = 8 << 10
 
 type ambientSeamService interface {
 	SearchAmbientSeams(context.Context, string, string, int) (*internalfacts.AmbientSeamResponse, error)
-}
-
-type ambientSeamRequest struct {
-	Query    string `json:"query"`
-	Scenario string `json:"scenario"`
-	Limit    int    `json:"limit"`
 }
 
 // SearchAmbientSeamsHTTPHandler exposes bounded source-call-site evidence. It
@@ -34,7 +29,7 @@ func SearchAmbientSeamsHTTPHandler(service ambientSeamService) http.HandlerFunc 
 		}
 		decoder := json.NewDecoder(io.LimitReader(r.Body, maxAmbientSearchRequestBytes))
 		decoder.DisallowUnknownFields()
-		var request ambientSeamRequest
+		var request scenarioQueryRequest
 		if err := decoder.Decode(&request); err != nil {
 			http.Error(w, "invalid request body", http.StatusBadRequest)
 			return
@@ -45,7 +40,7 @@ func SearchAmbientSeamsHTTPHandler(service ambientSeamService) http.HandlerFunc 
 		}
 		request.Query = strings.TrimSpace(request.Query)
 		request.Scenario = strings.TrimSpace(request.Scenario)
-		if request.Query == "" || !invariantScenarioPattern.MatchString(request.Scenario) || request.Limit < 0 || request.Limit > 12 {
+		if request.Query == "" || !repocontract.IsScenarioSlug(request.Scenario) || request.Limit < 0 || request.Limit > 12 {
 			http.Error(w, "query and scenario are required; limit must be from 0 to 12", http.StatusBadRequest)
 			return
 		}

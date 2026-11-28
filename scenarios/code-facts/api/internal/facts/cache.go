@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -70,12 +71,14 @@ type CacheScopeStats struct {
 }
 
 type CacheSweepResult struct {
-	StaleRows     int64
-	ExpiredRows   int64
-	EvictedRows   int64
-	ReclaimedByte int64
-	RemainingByte int64
-	SweptAtUnix   int64
+	StaleRows           int64
+	ExpiredRows         int64
+	EvictedRows         int64
+	ReclaimedByte       int64
+	RemainingByte       int64
+	SweptAtUnix         int64
+	DiskBytesReclaimed  int64
+	MaintenanceDeferred string
 }
 
 type cacheEntry struct {
@@ -789,13 +792,11 @@ func (r *SQLiteCacheRepository) Sweep(ctx context.Context) (CacheSweepResult, er
 	result.RemainingByte = evicted.RemainingByte
 	result.SweptAtUnix = time.Now().Unix()
 	lastCacheSweepAtUnix.Store(result.SweptAtUnix)
-	if result.StaleRows > 0 || result.ExpiredRows > 0 || result.EvictedRows > 0 {
-		if _, err := r.db.ExecContext(ctx, `PRAGMA wal_checkpoint(PASSIVE)`); err != nil {
-			return result, fmt.Errorf("checkpoint cache storage: %w", err)
-		}
-		if _, err := r.db.ExecContext(ctx, `PRAGMA incremental_vacuum(128)`); err != nil {
-			return result, fmt.Errorf("reclaim cache storage: %w", err)
-		}
+	maintenance, err := sqlitemaintenance.Maintain(ctx, r.db, sqlitemaintenance.Options{})
+	result.DiskBytesReclaimed = maintenance.ReclaimedBytes
+	result.MaintenanceDeferred = maintenance.Deferred
+	if err != nil {
+		return result, fmt.Errorf("reclaim cache storage: %w", err)
 	}
 	return result, nil
 }
@@ -1052,7 +1053,9 @@ func sourceFingerprint(target *factsv1.TargetContext, units []*factsv1.ParseUnit
 			configs[unit.GetConfigPath()] = true
 		}
 		if unit.GetRootPath() != "" && unit.GetStatus() == factsv1.EvidenceStatus_EVIDENCE_STATUS_PROVEN {
-			roots[unit.GetRootPath()] = true
+			for root := range sourceRootsForUnit(unit) {
+				roots[root] = true
+			}
 		}
 	}
 	for root := range roots {
@@ -1086,12 +1089,74 @@ func sourceFingerprintForUnit(unit *factsv1.ParseUnit) (sourceHash string, confi
 	if unit.GetConfigPath() != "" {
 		configs[unit.GetConfigPath()] = true
 	}
-	return fileStatSignature(root, sourceFiles(map[string]bool{root: true})), fileStatSignature(root, keys(configs))
+	return fileStatSignature(root, sourceFiles(sourceRootsForUnit(unit))), fileStatSignature(root, keys(configs))
+}
+
+// sourceRootsForUnit narrows source identity to the package patterns the Go
+// provider actually parses. ParseUnit.RootPath is the module root for many
+// scoped targets, so hashing it directly can walk unrelated scenarios and
+// packages. Unknown pattern forms conservatively retain the full module root.
+func sourceRootsForUnit(unit *factsv1.ParseUnit) map[string]bool {
+	moduleRoot := filepath.Clean(unit.GetRootPath())
+	if moduleRoot == "." || moduleRoot == "" {
+		return map[string]bool{}
+	}
+	patterns := unit.GetPackagePatterns()
+	if unit.GetLanguage() != "go" || len(patterns) == 0 {
+		return map[string]bool{moduleRoot: true}
+	}
+	roots := make(map[string]bool, len(patterns))
+	for _, pattern := range patterns {
+		pattern = filepath.ToSlash(strings.TrimSpace(pattern))
+		if pattern == "./..." {
+			return map[string]bool{moduleRoot: true}
+		}
+		if !strings.HasPrefix(pattern, "./") {
+			return map[string]bool{moduleRoot: true}
+		}
+		relative := strings.TrimPrefix(pattern, "./")
+		recursive := strings.HasSuffix(relative, "/...")
+		if recursive {
+			relative = strings.TrimSuffix(relative, "/...")
+		}
+		if relative == "" || strings.Contains(relative, "...") || strings.ContainsAny(relative, "*?[]{}") {
+			return map[string]bool{moduleRoot: true}
+		}
+		candidate := filepath.Clean(filepath.Join(moduleRoot, filepath.FromSlash(relative)))
+		contained, err := filepath.Rel(moduleRoot, candidate)
+		if err != nil || contained == ".." || strings.HasPrefix(contained, ".."+string(filepath.Separator)) || filepath.IsAbs(contained) {
+			return map[string]bool{moduleRoot: true}
+		}
+		if info, err := os.Stat(candidate); err != nil || !info.IsDir() {
+			return map[string]bool{moduleRoot: true}
+		}
+		roots[candidate] = recursive
+	}
+	if len(roots) == 0 {
+		return map[string]bool{moduleRoot: true}
+	}
+	return roots
 }
 
 func sourceFiles(roots map[string]bool) []string {
 	seen := map[string]bool{}
-	for root := range roots {
+	for root, recursive := range roots {
+		if !recursive {
+			entries, err := os.ReadDir(root)
+			if err != nil {
+				continue
+			}
+			for _, entry := range entries {
+				if entry.IsDir() {
+					continue
+				}
+				path := filepath.Join(root, entry.Name())
+				if isSourceFile(path) {
+					seen[path] = true
+				}
+			}
+			continue
+		}
 		_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return nil

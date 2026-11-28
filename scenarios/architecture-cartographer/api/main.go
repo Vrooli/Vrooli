@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"log"
 	"log/slog"
 	"net/http"
@@ -27,6 +28,7 @@ import (
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/retention"
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	apiserver "github.com/vrooli/api-core/server"
 	repocontract "github.com/vrooli/repo-contract-go"
 	searchregister "github.com/vrooli/searchregister-go"
@@ -62,10 +64,7 @@ func main() {
 		log.Fatalf("Database connection failed: %v", err)
 	}
 
-	if err := graph.MigrateSchema(context.Background(), db.Primary()); err != nil {
-		log.Fatalf("schema migration failed: %v", err)
-	}
-	if err := database.EnsureSchemas(context.Background(), db.Primary(), modules.AllSchemas()...); err != nil {
+	if err := prepareDatabase(context.Background(), db.Primary()); err != nil {
 		log.Fatalf("schema initialization failed: %v", err)
 	}
 
@@ -136,11 +135,24 @@ func main() {
 		WriteTimeout: 5 * time.Minute,
 		Cleanup: func(ctx context.Context) error {
 			searchModules.cancel()
+			if retentionManager != nil {
+				retentionManager.Stop()
+			}
 			return db.Close()
 		},
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}
+}
+
+func prepareDatabase(ctx context.Context, db *sql.DB) error {
+	if err := sqlitemaintenance.Initialize(ctx, db); err != nil {
+		return err
+	}
+	if err := graph.MigrateSchema(ctx, db); err != nil {
+		return err
+	}
+	return database.EnsureSchemas(ctx, db, modules.AllSchemas()...)
 }
 
 // searchBundle carries the assembled search/searchcontrol modules plus the

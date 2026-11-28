@@ -1,10 +1,8 @@
 package audit_test
 
 import (
-	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"architecture-cartographer/internal/audit"
 	"architecture-cartographer/internal/conflicts"
@@ -12,8 +10,6 @@ import (
 	"architecture-cartographer/internal/domains"
 	domainsmocks "architecture-cartographer/internal/domains/mocks"
 	graphmocks "architecture-cartographer/internal/graph/mocks"
-
-	"github.com/vrooli/api-core/scheduletest"
 )
 
 // TestRun_NoLadderRungs_ReportsMissingAuthority models the LPBS-shaped
@@ -25,12 +21,7 @@ func TestRun_NoLadderRungs_ReportsMissingAuthority(t *testing.T) {
 	g := &graphmocks.FakeService{Snapshots: nil, FromCache: false}
 	d := &domainsmocks.FakeService{Err: domains.ErrNoAuthority{Scenario: "demo"}}
 	c := &conflictsmocks.FakeService{}
-	svc := audit.NewService(g, d, c, nil, nil, nil, scheduletest.New(time.Time{}))
-
-	rep, err := svc.Run(context.Background(), audit.RunInput{Scenario: "demo"})
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
+	rep := runAudit(t, newAuditServiceForTest(g, d, c, nil), audit.RunInput{Scenario: "demo"})
 	if rep.Outcome != audit.OutcomeFindings {
 		t.Fatalf("outcome=%s want %s — missing authority must not silently pass",
 			rep.Outcome, audit.OutcomeFindings)
@@ -50,14 +41,9 @@ func TestRun_NoLadderRungs_AllowLowBypasses(t *testing.T) {
 	g := &graphmocks.FakeService{Snapshots: nil, FromCache: false}
 	d := &domainsmocks.FakeService{Err: domains.ErrNoAuthority{Scenario: "demo"}}
 	c := &conflictsmocks.FakeService{}
-	svc := audit.NewService(g, d, c, nil, nil, nil, scheduletest.New(time.Time{}))
-
-	rep, err := svc.Run(context.Background(), audit.RunInput{
+	rep := runAudit(t, newAuditServiceForTest(g, d, c, nil), audit.RunInput{
 		Scenario: "demo", AllowLowAuthority: true,
 	})
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
 	if rep.Outcome != audit.OutcomeClean {
 		t.Fatalf("outcome=%s want %s — --allow-low-authority must bypass",
 			rep.Outcome, audit.OutcomeClean)
@@ -73,12 +59,7 @@ func TestRun_NoLadderRungs_FindingsStillFlipOutcome(t *testing.T) {
 	c := &conflictsmocks.FakeService{Conflicts: []conflicts.Conflict{{
 		Type: "cycle", Severity: conflicts.SeverityError, Locations: []string{"a"},
 	}}}
-	svc := audit.NewService(g, d, c, nil, nil, nil, scheduletest.New(time.Time{}))
-
-	rep, err := svc.Run(context.Background(), audit.RunInput{Scenario: "demo"})
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
+	rep := runAudit(t, newAuditServiceForTest(g, d, c, nil), audit.RunInput{Scenario: "demo"})
 	if rep.Outcome != audit.OutcomeFindings {
 		t.Fatalf("outcome=%s want %s", rep.Outcome, audit.OutcomeFindings)
 	}

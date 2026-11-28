@@ -98,16 +98,39 @@
   },
   "storage": {
     "entries": {
-      "data": {
+      "database": {
         "rung": "owned",
-        "kind": "dir",
+        "kind": "file",
         "class": "data",
+        "subpath": "architecture-cartographer.db",
+        "format": "sqlite",
         "regenerable": false,
-        "rationale": "Scenario-owned durable data observed in the canonical data directory.",
+        "rationale": "Stores graph snapshots, campaigns, apply history, and other scenario records.",
         "budget": {
           "max_bytes": "5GiB",
           "rationale": "Durable storage is bounded by the workload byte ceiling; it is alarm-only because the data is not regenerable."
+        },
+        "sqlite_maintenance": {
+          "mode": "incremental",
+          "rationale": "Snapshot retention returns excess free pages in incremental-mode files. Legacy files reuse freed pages until an owner-authorized conversion.",
+          "owner": "scenarios/architecture-cartographer/api/internal/graph/retention.go"
         }
+      },
+      "database_wal": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "architecture-cartographer.db-wal",
+        "regenerable": false,
+        "rationale": "SQLite write-ahead log owned by the database lifecycle."
+      },
+      "database_shm": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "architecture-cartographer.db-shm",
+        "regenerable": false,
+        "rationale": "SQLite shared memory owned by the database lifecycle."
       }
     },
     "cleanup_providers": [

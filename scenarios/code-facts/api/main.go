@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log"
 	"net/http"
@@ -20,6 +21,8 @@ import (
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/module"
 	"github.com/vrooli/api-core/preflight"
+	"github.com/vrooli/api-core/retention"
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	apiserver "github.com/vrooli/api-core/server"
 	_ "modernc.org/sqlite"
 
@@ -63,14 +66,9 @@ func main() {
 		logger.Fatalf("Database connection failed: %v", err)
 	}
 
-	ctx := context.Background()
-	if err := factsH.MigrateSchema(ctx, db.Primary()); err != nil {
-		logger.Fatalf("schema migration failed: %v", err)
-	}
-	if err := catalog.Migrate(ctx, db.Primary()); err != nil {
-		logger.Fatalf("catalog schema migration failed: %v", err)
-	}
-	if err := database.EnsureSchemas(ctx, db.Primary(), modules.AllSchemas()...); err != nil {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	if err := prepareDatabase(ctx, db.Primary()); err != nil {
 		logger.Fatalf("schema initialization failed: %v", err)
 	}
 	cacheMaxBytes, err := cacheMaxBytesFromEnv()
@@ -79,15 +77,10 @@ func main() {
 	}
 	searchTokens := registration.NewTokenStore()
 	admission := factsH.NewAdmission()
+	cacheSweepsDone := make(chan struct{})
 	go func() {
-		time.Sleep(10 * time.Second)
-		sweep, err := factsH.SweepCache(context.Background(), db.Primary(), cacheMaxBytes)
-		if err != nil {
-			logger.Printf("code-facts cache startup sweep failed: %v", err)
-			return
-		}
-		logger.Printf("code-facts cache startup sweep: stale_rows=%d evicted_rows=%d reclaimed_bytes=%d remaining_bytes=%d max_bytes=%d",
-			sweep.StaleRows, sweep.EvictedRows, sweep.ReclaimedByte, sweep.RemainingByte, cacheMaxBytes)
+		defer close(cacheSweepsDone)
+		runCacheSweeps(ctx, db.Primary(), cacheMaxBytes, logger)
 	}()
 
 	apiModules := []module.Module{
@@ -131,9 +124,50 @@ func main() {
 		// write budget on a cold generation; the server must not cut the
 		// response off mid-scan and make the client see an empty reply.
 		WriteTimeout: 2 * time.Minute,
-		Cleanup:      func(ctx context.Context) error { return db.Close() },
+		Cleanup: func(ctx context.Context) error {
+			cancel()
+			<-cacheSweepsDone
+			return db.Close()
+		},
 	}); err != nil {
 		logger.Fatalf("Server error: %v", err)
+	}
+}
+
+func prepareDatabase(ctx context.Context, db *sql.DB) error {
+	if err := sqlitemaintenance.Initialize(ctx, db); err != nil {
+		return err
+	}
+	if err := factsH.MigrateSchema(ctx, db); err != nil {
+		return fmt.Errorf("migrate facts schema: %w", err)
+	}
+	if err := catalog.Migrate(ctx, db); err != nil {
+		return fmt.Errorf("migrate catalog schema: %w", err)
+	}
+	return database.EnsureSchemas(ctx, db, modules.AllSchemas()...)
+}
+
+func runCacheSweeps(ctx context.Context, db *sql.DB, maxBytes int64, logger *log.Logger) {
+	timer := time.NewTimer(10 * time.Second)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		}
+		sweep, err := factsH.SweepCache(ctx, db, maxBytes)
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			logger.Printf("code-facts cache sweep failed: %v", err)
+		} else if sweep.StaleRows+sweep.ExpiredRows+sweep.EvictedRows > 0 || sweep.DiskBytesReclaimed > 0 || sweep.MaintenanceDeferred != "" {
+			logger.Printf("code-facts cache sweep: stale_rows=%d expired_rows=%d evicted_rows=%d evicted_payload_bytes=%d remaining_payload_bytes=%d max_bytes=%d disk_bytes_reclaimed=%d maintenance_deferred=%q",
+				sweep.StaleRows, sweep.ExpiredRows, sweep.EvictedRows, sweep.ReclaimedByte, sweep.RemainingByte,
+				maxBytes, sweep.DiskBytesReclaimed, sweep.MaintenanceDeferred)
+		}
+		timer.Reset(retention.DefaultInterval)
 	}
 }
 

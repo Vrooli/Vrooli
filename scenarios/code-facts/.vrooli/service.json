@@ -8,16 +8,39 @@
   },
   "storage": {
     "entries": {
-      "data": {
+      "database": {
         "rung": "owned",
-        "kind": "dir",
+        "kind": "file",
         "class": "data",
+        "subpath": "code-facts.db",
+        "format": "sqlite",
         "regenerable": false,
-        "rationale": "Scenario-owned durable data observed in the canonical data directory.",
+        "rationale": "Stores durable index control state alongside the Code Facts cache.",
         "budget": {
           "max_bytes": "3GiB",
           "rationale": "Durable storage is bounded by the workload byte ceiling; it is alarm-only because the data is not regenerable."
+        },
+        "sqlite_maintenance": {
+          "mode": "incremental",
+          "rationale": "Periodic cache sweeps return excess free pages in incremental-mode files. Legacy files reuse freed pages until an owner-authorized conversion.",
+          "owner": "scenarios/code-facts/api/internal/facts/cache.go"
         }
+      },
+      "database_wal": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "code-facts.db-wal",
+        "regenerable": false,
+        "rationale": "SQLite write-ahead log owned by the database lifecycle."
+      },
+      "database_shm": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "code-facts.db-shm",
+        "regenerable": false,
+        "rationale": "SQLite shared memory owned by the database lifecycle."
       }
     },
     "rationale": "Storage surfaces are declared from observed canonical scenario directories; external resource databases are not claimed by this scenario."

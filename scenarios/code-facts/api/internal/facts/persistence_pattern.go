@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	repocontract "github.com/vrooli/repo-contract-go"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -73,7 +74,7 @@ type PersistencePatternResponse struct {
 // It does not inspect or claim the state of a running database.
 func (s *Service) SearchPersistencePatterns(_ context.Context, query, scenario string, limit int) (*PersistencePatternResponse, error) {
 	query, scenario = strings.TrimSpace(query), strings.TrimSpace(scenario)
-	if query == "" || !invariantScenarioPattern.MatchString(scenario) {
+	if query == "" || !repocontract.IsScenarioSlug(scenario) {
 		return nil, fmt.Errorf("query and one scenario slug are required")
 	}
 	if limit <= 0 || limit > maxPersistencePatternHits {

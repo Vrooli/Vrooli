@@ -3,15 +3,12 @@ package audit_test
 import (
 	"context"
 	"testing"
-	"time"
 
 	"architecture-cartographer/internal/audit"
 	conflictsmocks "architecture-cartographer/internal/conflicts/mocks"
 	"architecture-cartographer/internal/domains"
 	domainsmocks "architecture-cartographer/internal/domains/mocks"
 	graphmocks "architecture-cartographer/internal/graph/mocks"
-
-	"github.com/vrooli/api-core/scheduletest"
 )
 
 // fakeLister returns the configured list of scenario names verbatim.
@@ -30,14 +27,9 @@ func TestRunAll_AllowLowAuthorityScenarios_SilencesOnlyListed(t *testing.T) {
 	d := &domainsmocks.FakeService{Err: domains.ErrNoAuthority{Scenario: ""}}
 	c := &conflictsmocks.FakeService{}
 	lister := &fakeLister{names: []string{"a", "b"}}
-	svc := audit.NewService(g, d, c, nil, nil, lister, scheduletest.New(time.Time{}))
-
-	sweep, err := svc.RunAll(context.Background(), audit.RunAllInput{
+	sweep := runAuditAll(t, newAuditServiceForTest(g, d, c, lister), audit.RunAllInput{
 		AllowLowAuthorityScenarios: []string{"a"},
 	})
-	if err != nil {
-		t.Fatalf("RunAll: %v", err)
-	}
 	if len(sweep.Reports) != 2 {
 		t.Fatalf("want 2 reports, got %d", len(sweep.Reports))
 	}
@@ -60,14 +52,9 @@ func TestRunAll_GlobalAllowLowAuthorityOverridesAll(t *testing.T) {
 	d := &domainsmocks.FakeService{Err: domains.ErrNoAuthority{Scenario: ""}}
 	c := &conflictsmocks.FakeService{}
 	lister := &fakeLister{names: []string{"a", "b"}}
-	svc := audit.NewService(g, d, c, nil, nil, lister, scheduletest.New(time.Time{}))
-
-	sweep, err := svc.RunAll(context.Background(), audit.RunAllInput{
+	sweep := runAuditAll(t, newAuditServiceForTest(g, d, c, lister), audit.RunAllInput{
 		AllowLowAuthority: true,
 	})
-	if err != nil {
-		t.Fatalf("RunAll: %v", err)
-	}
 	for _, r := range sweep.Reports {
 		if r.Outcome != audit.OutcomeClean {
 			t.Errorf("scenario %s: outcome=%s want %s (global allow-low-authority)", r.Scenario, r.Outcome, audit.OutcomeClean)

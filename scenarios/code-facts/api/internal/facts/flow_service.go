@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
+	repocontract "github.com/vrooli/repo-contract-go"
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
 )
 
@@ -15,8 +15,6 @@ const (
 	maxFlowSourceFiles = 120
 	maxFlowSourceBytes = 16 << 20
 )
-
-var flowScenarioPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
 
 // SearchFeatureFlow reads one bounded source path in one scenario and derives
 // at most five short traces from the Go call nodes in Code Facts' graph.
@@ -27,7 +25,7 @@ func (s *Service) SearchFeatureFlow(ctx context.Context, query, scenario, relati
 	if query == "" {
 		return nil, fmt.Errorf("query is required")
 	}
-	if !flowScenarioPattern.MatchString(scenario) {
+	if !repocontract.IsScenarioSlug(scenario) {
 		return nil, fmt.Errorf("scenario must be one scenario slug")
 	}
 	if relativePath == "." || filepath.IsAbs(relativePath) || relativePath == ".." || strings.HasPrefix(relativePath, ".."+string(filepath.Separator)) {

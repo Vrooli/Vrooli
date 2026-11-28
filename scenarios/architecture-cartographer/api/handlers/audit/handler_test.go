@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/maturity-go/assessment"
+	auditv1 "github.com/vrooli/vrooli/packages/proto/gen/go/architecture-cartographer/v1/audit"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 )
 
@@ -25,6 +26,16 @@ func (s *stubAuditService) Run(_ context.Context, in audit.RunInput) (audit.Repo
 
 func (s *stubAuditService) RunAll(_ context.Context, _ audit.RunAllInput) (audit.SweepReport, error) {
 	return audit.SweepReport{}, nil
+}
+
+type unspecifiedFreshnessAuditService struct{ *stubAuditService }
+
+func (unspecifiedFreshnessAuditService) Run(_ context.Context, in audit.RunInput) (audit.Report, error) {
+	return audit.Report{
+		Scenario:          in.Scenario,
+		Outcome:           audit.OutcomeClean,
+		SnapshotFreshness: audit.SnapshotFreshnessUnspecified,
+	}, nil
 }
 
 func testAuditMaturitySpec() *assessment.Spec {
@@ -82,6 +93,23 @@ func TestValidateScenarioAttachesMetrics(t *testing.T) {
 	}
 	if env.GetNumCpu() != int32(runtime.NumCPU()) {
 		t.Fatalf("env num_cpu = %d, want %d", env.GetNumCpu(), runtime.NumCPU())
+	}
+}
+
+func TestRunPreservesUnspecifiedSnapshotFreshness(t *testing.T) {
+	h := NewHandler(HandlerDeps{
+		Svc:          unspecifiedFreshnessAuditService{stubAuditService: &stubAuditService{}},
+		MaturitySpec: testAuditMaturitySpec(),
+	})
+
+	resp, err := h.Run(context.Background(), connect.NewRequest(&auditv1.AuditRunRequest{
+		Scenario: "architecture-cartographer",
+	}))
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := resp.Msg.GetSnapshotFreshness(); got != auditv1.SnapshotFreshness_SNAPSHOT_FRESHNESS_UNSPECIFIED {
+		t.Fatalf("snapshot_freshness = %v, want SNAPSHOT_FRESHNESS_UNSPECIFIED", got)
 	}
 }
 

@@ -3,6 +3,35 @@
   "version": "1.0.0",
   "storage": {
     "entries": {
+      "database": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "experience-manager.db",
+        "format": "sqlite",
+        "regenerable": false,
+        "sqlite_maintenance": {
+          "mode": "incremental",
+          "owner": "scenarios/experience-manager/api/internal/reconcile/retention.go",
+          "rationale": "Evidence retention removes superseded data and returns pages in bounded batches."
+        }
+      },
+      "database_wal": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "experience-manager.db-wal",
+        "regenerable": false,
+        "agent_removal": "deny"
+      },
+      "database_shm": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "experience-manager.db-shm",
+        "regenerable": false,
+        "agent_removal": "deny"
+      },
       "data": {
         "rung": "owned",
         "kind": "dir",

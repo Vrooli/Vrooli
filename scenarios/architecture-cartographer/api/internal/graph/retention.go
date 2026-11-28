@@ -5,7 +5,10 @@ package graph
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
+
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 )
 
 // DefaultSnapshotRetentionKeep is how many snapshots per scenario are kept when
@@ -60,8 +63,8 @@ type RetentionResult struct {
 	// BytesReclaimed is the summed payload length of the deleted rows. It is
 	// measured before deletion, because afterwards there is nothing to measure.
 	BytesReclaimed int64
-	// PagesFreed is how many database pages incremental vacuum returned to the
-	// filesystem. Deleting rows alone does not shrink the file.
+	// PagesFreed counts pages returned by incremental vacuum and its WAL
+	// checkpoint, measured from the database file's size.
 	PagesFreed int64
 }
 
@@ -72,14 +75,17 @@ const (
 	//
 	// Ordering matches the read path (extracted_at DESC, id DESC) so the rows
 	// kept are exactly the rows a reader would consider newest.
+	// Rank against the scenario/time index before reading byte lengths so the
+	// window never carries snapshot payloads through its temporary table.
 	selectDoomedSnapshotsSQL = `
-SELECT id, length(payload) FROM (
+WITH ranked AS (
   SELECT id,
-         payload,
          ROW_NUMBER() OVER (PARTITION BY scenario ORDER BY extracted_at DESC, id DESC) AS rn
   FROM graph_snapshots
 )
-WHERE rn > ?`
+SELECT ranked.id, octet_length(snapshot.payload)
+FROM ranked JOIN graph_snapshots AS snapshot ON snapshot.id = ranked.id
+WHERE ranked.rn > ?`
 
 	countSnapshotScenariosSQL = `SELECT COUNT(DISTINCT scenario) FROM graph_snapshots`
 )
@@ -111,10 +117,6 @@ func (r *sqliteRepository) PruneSnapshots(ctx context.Context, policy RetentionP
 	if err != nil {
 		return RetentionResult{}, err
 	}
-	if len(doomed) == 0 {
-		return result, nil
-	}
-
 	for _, row := range doomed {
 		result.BytesReclaimed += row.payloadBytes
 	}
@@ -125,14 +127,19 @@ func (r *sqliteRepository) PruneSnapshots(ctx context.Context, policy RetentionP
 		return result, err
 	}
 
-	pages, err := r.reclaimFreePages(ctx)
+	// A previous pass or explicit clear can leave pages on the freelist even
+	// when today's keep rule finds nothing to delete.
+	maintenance, err := sqlitemaintenance.Maintain(ctx, r.db, sqlitemaintenance.Options{})
+	if before := maintenance.Before; before.AutoVacuum == "incremental" && before.PageSize > 0 {
+		result.PagesFreed = max(before.DatabaseBytes-maintenance.After.DatabaseBytes, 0) / before.PageSize
+	}
 	if err != nil {
-		// Freed pages that stay in the file are a space problem, not a
-		// correctness one: the rows are gone either way. Report it without
-		// discarding the prune that already succeeded.
 		return result, fmt.Errorf("reclaim free pages: %w", err)
 	}
-	result.PagesFreed = pages
+	if maintenance.Deferred != "" || maintenance.ReclaimedBytes > 0 {
+		slog.InfoContext(ctx, "snapshot database maintenance", "reclaimed_bytes", maintenance.ReclaimedBytes,
+			"returned_pages", maintenance.ReturnedPages, "deferred", maintenance.Deferred)
+	}
 
 	return result, nil
 }
@@ -199,47 +206,6 @@ func (r *sqliteRepository) deleteSnapshotsByID(ctx context.Context, doomed []doo
 	return removed, nil
 }
 
-// reclaimFreePages returns freed pages to the filesystem.
-//
-// Deleting rows does not shrink the file: the pages go on the freelist and are
-// reused later. After the incident's manual prune the payload total was 3.26
-// GB while the file still measured 73 GB, and only a full VACUUM recovered it.
-//
-// A full VACUUM is the wrong tool for scheduled retention: it rewrites the
-// whole database, needs free space to do it, and takes the database offline
-// for the duration — exactly what is unavailable during a disk-full event.
-// incremental_vacuum releases pages a chunk at a time with the database live.
-func (r *sqliteRepository) reclaimFreePages(ctx context.Context) (int64, error) {
-	before, err := r.freelistCount(ctx)
-	if err != nil {
-		return 0, err
-	}
-	if before == 0 {
-		return 0, nil
-	}
-
-	if _, err := r.db.ExecContext(ctx, `PRAGMA incremental_vacuum`); err != nil {
-		return 0, fmt.Errorf("incremental_vacuum: %w", err)
-	}
-
-	after, err := r.freelistCount(ctx)
-	if err != nil {
-		return 0, err
-	}
-	if after > before {
-		return 0, nil
-	}
-	return before - after, nil
-}
-
-func (r *sqliteRepository) freelistCount(ctx context.Context) (int64, error) {
-	var count int64
-	if err := r.db.QueryRowContext(ctx, `PRAGMA freelist_count`).Scan(&count); err != nil {
-		return 0, fmt.Errorf("read freelist_count: %w", err)
-	}
-	return count, nil
-}
-
 // SnapshotCounts reports how many snapshots each scenario holds. It backs the
 // retention preview command and the owner cleanup provider's estimate.
 func (r *sqliteRepository) SnapshotCounts(ctx context.Context) (map[string]int, error) {
@@ -298,7 +264,7 @@ func (r *sqliteRepository) ReclaimableSnapshotBytes(ctx context.Context, policy 
 // so a zero policy reports what is reclaimable beyond the floor, not the total.
 func (r *sqliteRepository) SnapshotPayloadBytes(ctx context.Context) (int64, error) {
 	var total int64
-	err := r.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(LENGTH(payload)), 0) FROM graph_snapshots`).Scan(&total)
+	err := r.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(octet_length(payload)), 0) FROM graph_snapshots`).Scan(&total)
 	if err != nil {
 		return 0, fmt.Errorf("sum snapshot payload bytes: %w", err)
 	}

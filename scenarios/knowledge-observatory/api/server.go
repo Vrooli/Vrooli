@@ -29,6 +29,7 @@ import (
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/health"
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	"github.com/vrooli/api-core/storage"
 	"github.com/vrooli/maturity-go/assessment"
 	searchregister "github.com/vrooli/searchregister-go"
@@ -156,6 +157,7 @@ func NewServer() (*Server, error) {
 		// under internal/<domain>/schema.sql, so there is no central schema
 		// file and a domain can be deleted by removing its folder.
 		if err := database.EnsureSchemas(context.Background(), db.Primary(), modules.AllSchemas()...); err != nil {
+			_ = db.Close()
 			return nil, fmt.Errorf("failed to apply schemas: %w", err)
 		}
 		stores = modules.NewSQLiteStores(db)
@@ -434,6 +436,18 @@ func (s *Server) setupServices() {
 		s.retention = &Retention{
 			Repo: s.stores.Quality,
 			Log:  s.log,
+			Reclaim: func(ctx context.Context) error {
+				result, err := sqlitemaintenance.Maintain(ctx, s.db, sqlitemaintenance.Options{})
+				switch {
+				case err != nil:
+					s.log("SQLite retention reclamation failed", map[string]interface{}{"error": err.Error()})
+				case result.Deferred != "":
+					s.log("SQLite retention reclamation deferred", map[string]interface{}{"reason": result.Deferred})
+				case result.ReclaimedBytes > 0:
+					s.log("SQLite retention reclaimed space", map[string]interface{}{"bytes": result.ReclaimedBytes})
+				}
+				return err
+			},
 		}
 	}
 }

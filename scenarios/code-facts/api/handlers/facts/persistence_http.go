@@ -9,17 +9,12 @@ import (
 	"strings"
 
 	internalfacts "code-facts/internal/facts"
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 type persistencePatternService interface {
 	SearchPersistencePatterns(context.Context, string, string, int) (*internalfacts.PersistencePatternResponse, error)
 }
-type persistencePatternRequest struct {
-	Query    string `json:"query"`
-	Scenario string `json:"scenario"`
-	Limit    int    `json:"limit"`
-}
-
 // SearchPersistencePatternsHTTPHandler returns bounded, static persistence-source joins.
 func SearchPersistencePatternsHTTPHandler(service persistencePatternService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +24,7 @@ func SearchPersistencePatternsHTTPHandler(service persistencePatternService) htt
 		}
 		decoder := json.NewDecoder(io.LimitReader(r.Body, 8<<10))
 		decoder.DisallowUnknownFields()
-		var request persistencePatternRequest
+		var request scenarioQueryRequest
 		if err := decoder.Decode(&request); err != nil {
 			http.Error(w, "invalid request body", http.StatusBadRequest)
 			return
@@ -40,7 +35,7 @@ func SearchPersistencePatternsHTTPHandler(service persistencePatternService) htt
 		}
 		request.Query = strings.TrimSpace(request.Query)
 		request.Scenario = strings.TrimSpace(request.Scenario)
-		if request.Query == "" || !invariantScenarioPattern.MatchString(request.Scenario) || request.Limit < 0 || request.Limit > 5 {
+		if request.Query == "" || !repocontract.IsScenarioSlug(request.Scenario) || request.Limit < 0 || request.Limit > 5 {
 			http.Error(w, "query and scenario are required; limit must be from 0 to 5", http.StatusBadRequest)
 			return
 		}

@@ -3,6 +3,7 @@ package reconcile
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	apidb "github.com/vrooli/api-core/database"
 	testdb "github.com/vrooli/api-core/databasetest"
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	"github.com/vrooli/api-core/storage"
 	_ "modernc.org/sqlite"
 )
@@ -86,6 +88,58 @@ func TestPruneSupersededEvidenceKeepsNewestPerClaimKeyAndRecentRows(t *testing.T
 	if orphans != 0 {
 		t.Errorf("orphaned viewport rows = %d, want 0", orphans)
 	}
+}
+
+func TestPruneSupersededEvidenceRecordsCompletedReclamationBeforeError(t *testing.T) {
+	ctx := context.Background()
+	db := testdb.NewSQLite(t)
+	if err := sqlitemaintenance.Initialize(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if err := apidb.EnsureSchemas(ctx, db, apidb.SchemaProviderFunc(Schema)); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewSQLiteRepository(db)
+	now := time.Date(2026, 10, 28, 12, 0, 0, 0, time.UTC)
+	evidence := Evidence{
+		ID: "old", Scenario: "demo", DocumentKind: "page", PageID: "home",
+		StateID: "s", ClaimID: "c", Verdict: "passed", AXNodeJSON: strings.Repeat("a", 6*1024*1024),
+		CheckedAt: now.Add(-48 * time.Hour).Format(evidenceTimeFormat),
+	}
+	if err := repo.SaveEvidence(ctx, evidence); err != nil {
+		t.Fatal(err)
+	}
+	evidence.ID, evidence.CheckedAt, evidence.AXNodeJSON = "new", now.Format(evidenceTimeFormat), "{}"
+	if err := repo.SaveEvidence(ctx, evidence); err != nil {
+		t.Fatal(err)
+	}
+
+	batchError := errors.New("second reclamation batch failed")
+	writer := &failSecondVacuum{DB: db, err: batchError}
+	policy := EvidenceRetentionPolicy{KeepPerClaim: 1, MinAge: 24 * time.Hour, Batch: 1}
+	result, err := PruneSupersededEvidence(ctx, db, writer, policy, now)
+	if !errors.Is(err, batchError) {
+		t.Fatalf("prune error = %v, want %v", err, batchError)
+	}
+	if result.DeletedRows != 1 || result.ReleasedBytes == 0 {
+		t.Errorf("deleted=%d released=%d, want the committed delete and reclamation batch", result.DeletedRows, result.ReleasedBytes)
+	}
+}
+
+type failSecondVacuum struct {
+	*sql.DB
+	err     error
+	batches int
+}
+
+func (w *failSecondVacuum) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	if strings.Contains(query, "incremental_vacuum(") {
+		w.batches++
+		if w.batches == 2 {
+			return nil, w.err
+		}
+	}
+	return w.DB.QueryContext(ctx, query, args...)
 }
 
 func TestPruneSupersededEvidenceRecheckRefusesStaleCandidates(t *testing.T) {

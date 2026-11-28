@@ -9,17 +9,12 @@ import (
 	"strings"
 
 	internalfacts "code-facts/internal/facts"
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 type endpointAnatomyService interface {
 	SearchEndpointAnatomy(context.Context, string, string, int) (*internalfacts.EndpointAnatomyResponse, error)
 }
-type endpointAnatomyRequest struct {
-	Query    string `json:"query"`
-	Scenario string `json:"scenario"`
-	Limit    int    `json:"limit"`
-}
-
 // SearchEndpointAnatomyHTTPHandler returns bounded declaration/route/handler source joins.
 func SearchEndpointAnatomyHTTPHandler(service endpointAnatomyService) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +24,7 @@ func SearchEndpointAnatomyHTTPHandler(service endpointAnatomyService) http.Handl
 		}
 		decoder := json.NewDecoder(io.LimitReader(r.Body, 8<<10))
 		decoder.DisallowUnknownFields()
-		var request endpointAnatomyRequest
+		var request scenarioQueryRequest
 		if err := decoder.Decode(&request); err != nil {
 			http.Error(w, "invalid request body", http.StatusBadRequest)
 			return
@@ -40,7 +35,7 @@ func SearchEndpointAnatomyHTTPHandler(service endpointAnatomyService) http.Handl
 		}
 		request.Query = strings.TrimSpace(request.Query)
 		request.Scenario = strings.TrimSpace(request.Scenario)
-		if request.Query == "" || !invariantScenarioPattern.MatchString(request.Scenario) || request.Limit < 0 || request.Limit > 10 {
+		if request.Query == "" || !repocontract.IsScenarioSlug(request.Scenario) || request.Limit < 0 || request.Limit > 10 {
 			http.Error(w, "query and scenario are required; limit must be from 0 to 10", http.StatusBadRequest)
 			return
 		}

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	internalfacts "code-facts/internal/facts"
+	repocontract "github.com/vrooli/repo-contract-go"
 )
 
 type protoHandlerConformanceService interface {
@@ -44,7 +45,7 @@ func ProtoHandlerConformanceHTTPHandler(service protoHandlerConformanceService) 
 			return
 		}
 		request.Scenario = strings.TrimSpace(request.Scenario)
-		if !invariantScenarioPattern.MatchString(request.Scenario) {
+		if !repocontract.IsScenarioSlug(request.Scenario) {
 			http.Error(w, "one scenario slug is required", http.StatusBadRequest)
 			return
 		}
