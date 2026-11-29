@@ -11,15 +11,6 @@ import type { RunOrigin } from "../hooks/useApi.js";
 import { makeRun } from "../test-utils/fixtures/runs.js";
 import { answerConfirmDialog, getErrorNotice, waitForConfirmDialogClosed } from "../test-utils/feedback.js";
 
-/** The open confirmation dialog, found by attribute (role queries are slow with library stylesheets). */
-async function openConfirmDialog(): Promise<HTMLElement> {
-  return vi.waitFor(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]');
-    if (!dialog) throw new Error("No confirmation dialog is open");
-    return dialog;
-  });
-}
-
 const state = vi.hoisted(() => ({
   useRunsPageState: vi.fn(),
   useSelectedRunController: vi.fn(),
@@ -160,8 +151,8 @@ test("RunsPage performs list lifecycle actions and preserves the deliberate dele
   assert.ok(screen.getByLabelText("Resume run Lifecycle task from failure"));
   await user.click(screen.getByLabelText("Stop run Lifecycle task"));
   assert.equal(stopped.mock.calls.length, 0, "stop waits for confirmation");
-  assert.ok((await openConfirmDialog()).textContent?.includes("Stop run?"));
-  await answerConfirmDialog(user, "confirm");
+  assert.ok((await screen.findByRole("alertdialog")).textContent?.includes("Stop run?"));
+  await answerConfirmDialog(user, "Stop run?", "Stop run");
   await vi.waitFor(() => assert.equal(stopped.mock.calls[0]?.[0], run.id));
   await vi.waitFor(() => assert.equal(refresh.mock.calls.length, 1));
   assert.equal(deleted.mock.calls.length, 0);
@@ -291,7 +282,7 @@ test("RunsPage retains the delete dialog and reports an API failure", async () =
   }), { initialEntries: ["/runs/undeletable"] });
   const user = userEvent.setup();
   await user.click(screen.getByText("Delete from detail"));
-  const dialog = await answerConfirmDialog(user, "confirm");
+  const dialog = await answerConfirmDialog(user, "Delete run?", "Delete run");
   await vi.waitFor(() => assert.ok(dialog.textContent?.includes("run history is retained")));
   assert.ok(document.querySelector('[role="alertdialog"]'), "a failed delete keeps the confirmation open");
 });
@@ -349,12 +340,12 @@ test("RunsPage propagates detail actions and refreshes its event snapshot after 
 
   const user = userEvent.setup();
   await user.click(screen.getByText("Stop from detail"));
-  await answerConfirmDialog(user, "confirm");
+  await answerConfirmDialog(user, "Stop run?", "Stop run");
   await vi.waitFor(() => assert.deepEqual(stop.mock.calls, [[run.id]]));
   await vi.waitFor(() => assert.equal(refresh.mock.calls.length, 2));
   await waitForConfirmDialogClosed();
   await user.click(screen.getByText("Delete from detail"));
-  assert.ok((await openConfirmDialog()).textContent?.includes("Delete run?"));
+  assert.ok((await screen.findByRole("alertdialog")).textContent?.includes("Delete run?"));
 });
 
 test("RunsPage filters status and forwards row selection using the visible run order", () => {
@@ -422,7 +413,7 @@ test("RunsPage keeps the destructive confirmation open and reports a delete fail
   const user = userEvent.setup();
   await user.click(screen.getByText("Delete from detail"));
   assert.equal(remove.mock.calls.length, 0);
-  const dialog = await answerConfirmDialog(user, "confirm");
+  const dialog = await answerConfirmDialog(user, "Delete run?", "Delete run");
   await vi.waitFor(() => assert.deepEqual(remove.mock.calls, [[run.id]]));
   await vi.waitFor(() => assert.ok(dialog.textContent?.includes("retention policy prevented deletion")));
   assert.ok(document.querySelector('[role="alertdialog"]'));
@@ -525,11 +516,11 @@ test("RunsPage makes stop cancellation and stop failures non-destructive", async
 
   const user = userEvent.setup();
   await user.click(screen.getByLabelText("Stop run Stoppable task"));
-  await answerConfirmDialog(user, "cancel");
+  await answerConfirmDialog(user, "Stop run?", "Cancel");
   await waitForConfirmDialogClosed();
   assert.equal(stop.mock.calls.length, 0);
   await user.click(screen.getByLabelText("Stop run Stoppable task"));
-  const dialog = await answerConfirmDialog(user, "confirm");
+  const dialog = await answerConfirmDialog(user, "Stop run?", "Stop run");
   await vi.waitFor(() => assert.deepEqual(stop.mock.calls, [[run.id]]));
   await vi.waitFor(() => assert.ok(dialog.textContent?.includes("runner no longer accepts stop requests")));
   assert.equal(refresh.mock.calls.length, 0);

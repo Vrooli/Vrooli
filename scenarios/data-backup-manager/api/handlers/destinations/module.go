@@ -28,6 +28,7 @@ import (
 	destinationsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/destinations/destinations_v1connect"
 
 	internaldestinations "data-backup-manager/internal/destinations"
+	"data-backup-manager/internal/workgate"
 )
 
 // Module returns the destinations domain's contribution to the API: the
@@ -60,6 +61,7 @@ func ModuleWithRecoveryWorker(db *database.RoutedDB, clk schedule.Clock, eng eng
 // destination that stops backups, asking the operator one question, and warning
 // when backups stall. A zero value leaves it off.
 type BackupFailureConfig struct {
+	Work           *workgate.Gate
 	History        BackupHistory
 	Usage          *repohealth.UsageEngine
 	Exceptions     repohealth.ExceptionStore
@@ -135,6 +137,7 @@ func ModuleWithBackupRecoveryLifecycle(lifecycle context.Context, db *database.R
 	if failureCfg.History != nil && failureCfg.Usage != nil && failureCfg.Exceptions != nil {
 		incidents := &repohealth.FileIncidentStore{Root: filepath.Join(recoveryStateRoot, "backup-failure")}
 		backupFlow = newBackupFailureFlow(BackupFailureFlowDeps{
+			Work:      failureCfg.Work,
 			Readiness: readinessSvc, Volume: decisions, Recoveries: recoveryStore,
 			Asks:      &destinationreadiness.FileDecisionStore{Root: filepath.Join(recoveryStateRoot, "backup-failure-decisions")},
 			Publisher: publisher, Incidents: incidents, Exceptions: failureCfg.Exceptions, RepoRepair: failureCfg.RepoRepair,
@@ -151,6 +154,7 @@ func ModuleWithBackupRecoveryLifecycle(lifecycle context.Context, db *database.R
 	connectPath, connectHandler := destinationsconnect.NewDestinationsServiceHandler(NewConnectHandler(Deps{
 		Service:       svc,
 		Readiness:     readinessSvc,
+		Work:          failureCfg.Work,
 		RecoveryStore: recoveryStore,
 		DecisionFlow:  decisions,
 		Logger:        logger,

@@ -46,6 +46,17 @@ jest.mock('@vrooli/react-component-library/AppShell/2', () => {
   };
 }, { virtual: true });
 
+jest.mock('@vrooli/react-component-library/BaseStyles/1', () => ({
+  BaseStyles: () => null,
+}), { virtual: true });
+
+jest.mock('@vrooli/react-component-library/Button/2.2.14', () => {
+  const React = require('react');
+  return {
+    Button: ({ children, ...props }) => React.createElement('button', props, children),
+  };
+}, { virtual: true });
+
 describe('API Library shell', () => {
   beforeEach(() => {
     jest.clearAllMocks();

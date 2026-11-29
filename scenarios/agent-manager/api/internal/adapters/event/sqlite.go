@@ -655,6 +655,8 @@ func (s *SQLiteStore) Get(ctx context.Context, runID uuid.UUID, opts GetOptions)
 	if opts.Limit > 0 {
 		query += " LIMIT ?"
 		args = append(args, opts.Limit)
+	} else if opts.Offset > 0 {
+		query += " LIMIT -1"
 	}
 
 	// Apply offset (must come after LIMIT)
@@ -840,6 +842,52 @@ func (s *SQLiteStore) ListMetadata(ctx context.Context, runID uuid.UUID, opts Ge
 		items = items[:opts.Limit]
 	}
 	return items, hasMore, nil
+}
+
+// GetCodeTaskSourceMetadata reads one message's safe source identity fields
+// plus deletion state using scalar JSON paths only; it never selects `data`.
+func (s *SQLiteStore) GetCodeTaskSourceMetadata(ctx context.Context, runID, eventID uuid.UUID) (Metadata, bool, error) {
+	const query = `SELECT e.id,e.run_id,e.sequence,e.event_type,e.timestamp,
+		COALESCE(CAST(json_extract(e.data,'$.role') AS TEXT),'') AS role,
+		COALESCE(CAST(json_extract(e.data,'$.source') AS TEXT),'') AS source,
+		COALESCE(CAST(json_extract(e.data,'$.conversationId') AS TEXT),'') AS conversation_id,
+		COALESCE(CAST(json_extract(e.data,'$.sender') AS TEXT),'') AS sender,
+		COALESCE(CAST(json_extract(e.data,'$.evidenceOnly') AS INTEGER),0) AS evidence_only,
+		COALESCE(CAST(json_extract(e.data,'$.senderSubjectSha256') AS TEXT),'') AS sender_subject_sha256,
+		COALESCE(CAST(json_extract(e.data,'$.senderSubjectDigestVersion') AS TEXT),'') AS sender_subject_digest_version,
+		COALESCE(CAST(json_extract(e.data,'$.messageSha256') AS TEXT),'') AS message_sha256,
+		EXISTS(SELECT 1 FROM run_events d WHERE d.run_id=e.run_id AND d.event_type='message_deleted'
+			AND json_extract(d.data,'$.targetEventId')=e.id) AS deleted
+		FROM run_events e WHERE e.run_id=? AND e.id=? AND e.event_type='message' LIMIT 1`
+	type metadataRow struct {
+		EventID                    uuid.UUID  `db:"id"`
+		RunID                      uuid.UUID  `db:"run_id"`
+		Sequence                   int64      `db:"sequence"`
+		EventType                  string     `db:"event_type"`
+		Timestamp                  sqliteTime `db:"timestamp"`
+		Role                       string     `db:"role"`
+		Source                     string     `db:"source"`
+		ConversationID             string     `db:"conversation_id"`
+		Sender                     string     `db:"sender"`
+		EvidenceOnly               bool       `db:"evidence_only"`
+		SenderSubjectSHA256        string     `db:"sender_subject_sha256"`
+		SenderSubjectDigestVersion string     `db:"sender_subject_digest_version"`
+		MessageSHA256              string     `db:"message_sha256"`
+		Deleted                    bool       `db:"deleted"`
+	}
+	var row metadataRow
+	if err := s.db.GetContext(ctx, &row, query, runID, eventID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Metadata{}, false, nil
+		}
+		return Metadata{}, false, dbError("get_code_task_source_metadata", err)
+	}
+	return Metadata{
+		EventID: row.EventID, RunID: row.RunID, Sequence: row.Sequence, EventType: row.EventType,
+		Timestamp: row.Timestamp.Time(), Role: row.Role, Source: row.Source,
+		ConversationID: row.ConversationID, Sender: row.Sender, EvidenceOnly: row.EvidenceOnly,
+		SenderSubjectSHA256: row.SenderSubjectSHA256, SenderSubjectDigestVersion: row.SenderSubjectDigestVersion, MessageSHA256: row.MessageSHA256,
+	}, !row.Deleted, nil
 }
 
 func eventSelection(runID uuid.UUID, opts GetOptions) (string, []interface{}) {

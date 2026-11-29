@@ -26,6 +26,7 @@ type FakeKopiaEngine struct {
 	RepoCreateFn         func(ctx context.Context, spec engine.RepoSpec) error
 	RepoConnectFn        func(ctx context.Context, spec engine.RepoSpec) error
 	RepoRebindFn         func(ctx context.Context, repo, absolutePath string) error
+	RepoInventoryAtFn    func(ctx context.Context, repo, absolutePath string) ([]engine.Snapshot, error)
 	RepoStatusFn         func(ctx context.Context, repo string) (engine.RepoStatus, error)
 	PassphraseRefFn      func(repo string) string
 	RepoStatsFn          func(ctx context.Context, repo string) (engine.RepoStats, error)
@@ -142,6 +143,14 @@ func (f *FakeKopiaEngine) SnapshotList(ctx context.Context, repo, path string) (
 	f.record("SnapshotList(%s,%s)", repo, path)
 	if f.SnapshotListFn != nil {
 		return f.SnapshotListFn(ctx, repo, path)
+	}
+	return nil, nil
+}
+
+func (f *FakeKopiaEngine) RepoInventoryAt(ctx context.Context, repo, absolutePath string) ([]engine.Snapshot, error) {
+	f.record("RepoInventoryAt(%s,%s)", repo, absolutePath)
+	if f.RepoInventoryAtFn != nil {
+		return f.RepoInventoryAtFn(ctx, repo, absolutePath)
 	}
 	return nil, nil
 }

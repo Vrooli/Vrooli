@@ -83,6 +83,7 @@ type BundleMetadata struct {
 	CreatedAt           time.Time
 	Host                string
 	User                string
+	copiedRepositoryID  string
 }
 
 // bundleManifest is the JSON shape persisted to vrooli-backup-destination.json.
@@ -304,89 +305,78 @@ func (w *FSBundleWriter) RefreshMetadata(_ context.Context, meta BundleMetadata)
 	return nil
 }
 
-// RebindMetadata updates only generated path fields after the caller has
-// independently verified stable volume identity and the existing repository.
-// The destination ID, name, backend, and volume-relative path remain immutable.
+// RebindMetadata updates generated path fields after the caller has independently
+// verified the mounted volume and the identity of the existing repository.
 func (w *FSBundleWriter) RebindMetadata(_ context.Context, meta BundleMetadata) error {
-	manifestPath := filepath.Join(meta.BundleRoot, BundleManifestFile)
-	manifestBytes, err := os.ReadFile(manifestPath)
+	existing, uniqueID, err := relocationManifest(meta)
 	if err != nil {
-		return fmt.Errorf("read destination manifest for path rebind: %w", err)
-	}
-	var existing bundleManifest
-	if err := json.Unmarshal(manifestBytes, &existing); err != nil {
-		return fmt.Errorf("decode destination manifest for path rebind: %w", err)
-	}
-	if existing.Kind != "vrooli.data-backup-manager.destination" || existing.Producer != "data-backup-manager" || existing.DestinationID != meta.DestinationID || existing.DestinationName != meta.Name || existing.Backend != meta.Backend {
-		return fmt.Errorf("refusing path rebind: destination manifest identity or relative locator differs")
-	}
-	// A bundle written before relative_path was recorded carries an empty field.
-	// It is the same destination when the recorded absolute paths resolve
-	// unchanged and the caller has already proven the mounted volume, so accept
-	// it and stamp the locator below instead of refusing every write forever.
-	if existing.RelativePath != "" && existing.RelativePath != meta.RelativePath {
-		return fmt.Errorf("refusing path rebind: destination manifest identity or relative locator differs")
-	}
-	uniqueID, err := repositoryUniqueID(meta.RepositoryPath)
-	if err != nil {
-		return fmt.Errorf("read rebound Kopia repository identity: %w", err)
-	}
-	if existing.RepositoryUniqueID != "" && existing.RepositoryUniqueID != uniqueID {
-		return fmt.Errorf("refusing path rebind: Kopia repository identity differs from the bundle anchor")
-	}
-	if existing.RepositoryUniqueID == "" && (filepath.Clean(existing.BundleRoot) != filepath.Clean(meta.BundleRoot) || filepath.Clean(existing.RepositoryPath) != filepath.Clean(meta.RepositoryPath)) {
-		return fmt.Errorf("refusing relocation: legacy bundle has no repository identity anchor")
+		return err
 	}
 	existing.RepositoryUniqueID = uniqueID
 	existing.BundleRoot = meta.BundleRoot
+	existing.RelativePath = meta.RelativePath
 	existing.RepositoryPath = meta.RepositoryPath
+	if meta.copiedRepositoryID != "" {
+		existing.SecretRef = meta.SecretRef
+	}
 	updated, err := json.MarshalIndent(existing, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode rebound destination manifest: %w", err)
 	}
 	updated = append(updated, '\n')
-	if err := w.replaceManagedFile(manifestPath, updated); err != nil {
+	if err := w.replaceManagedFile(filepath.Join(meta.BundleRoot, BundleManifestFile), updated); err != nil {
 		return err
 	}
 	if err := w.replaceManagedFile(filepath.Join(meta.BundleRoot, BundleReadmeFile), []byte(renderReadme(meta))); err != nil {
 		return err
 	}
-	if err := w.replaceManagedFile(filepath.Join(meta.BundleRoot, BundleRecoveryFile), []byte(renderRecovery(meta))); err != nil {
-		return err
-	}
-	return nil
+	return w.replaceManagedFile(filepath.Join(meta.BundleRoot, BundleRecoveryFile), []byte(renderRecovery(meta)))
 }
 
-// ValidateRelocation is the read-only half of path recovery. It accepts stale
-// absolute path projections only when the stable destination identity and
-// relative locator still match the manifest at the newly resolved bundle root.
+// ValidateRelocation checks bundle ownership and a matching repository marker
+// without changing metadata or opening the repository for writes.
 func (w *FSBundleWriter) ValidateRelocation(_ context.Context, meta BundleMetadata) error {
-	manifestPath := filepath.Join(meta.BundleRoot, BundleManifestFile)
-	manifestBytes, err := os.ReadFile(manifestPath)
+	_, _, err := relocationManifest(meta)
+	return err
+}
+
+func relocationManifest(meta BundleMetadata) (bundleManifest, string, error) {
+	if err := ensureBundleAdoptable(meta.BundleRoot); err != nil {
+		return bundleManifest{}, "", err
+	}
+	manifestBytes, err := os.ReadFile(filepath.Join(meta.BundleRoot, BundleManifestFile))
 	if err != nil {
-		return fmt.Errorf("read destination manifest for path validation: %w", err)
+		return bundleManifest{}, "", fmt.Errorf("read destination manifest for path validation: %w", err)
 	}
 	var existing bundleManifest
 	if err := json.Unmarshal(manifestBytes, &existing); err != nil {
-		return fmt.Errorf("decode destination manifest for path validation: %w", err)
+		return bundleManifest{}, "", fmt.Errorf("decode destination manifest for path validation: %w", err)
 	}
-	// Legacy bundles predate the relative-path field. An empty value is not a
-	// mismatch when the stable destination identity, name, and backend agree;
-	// the repository identity/locator checks below still prove the same bundle.
-	if existing.Kind != "vrooli.data-backup-manager.destination" || existing.Producer != "data-backup-manager" || existing.DestinationID != meta.DestinationID || existing.DestinationName != meta.Name || existing.Backend != meta.Backend || (existing.RelativePath != "" && existing.RelativePath != meta.RelativePath) {
-		return fmt.Errorf("destination manifest identity or relative locator differs")
+	if existing.Kind != "vrooli.data-backup-manager.destination" || existing.Producer != "data-backup-manager" || existing.DestinationID != meta.DestinationID || existing.DestinationName != meta.Name || existing.Backend != meta.Backend {
+		return bundleManifest{}, "", fmt.Errorf("destination manifest identity differs")
 	}
 	uniqueID, err := repositoryUniqueID(meta.RepositoryPath)
 	if err != nil {
-		return fmt.Errorf("read Kopia repository identity: %w", err)
+		return bundleManifest{}, "", fmt.Errorf("read Kopia repository identity: %w", err)
 	}
 	if existing.RepositoryUniqueID != "" && existing.RepositoryUniqueID != uniqueID {
-		return fmt.Errorf("Kopia repository identity differs from the bundle anchor")
+		return bundleManifest{}, "", fmt.Errorf("Kopia repository identity differs from the bundle anchor")
+	}
+	// Explicit cross-volume relocation has an independent anchor from the
+	// current catalog's repository, including for bundles predating the anchor.
+	if meta.copiedRepositoryID != "" {
+		if meta.copiedRepositoryID != uniqueID {
+			return bundleManifest{}, "", fmt.Errorf("copied Kopia repository identity differs from the current repository")
+		}
+		return existing, uniqueID, nil
+	}
+	if existing.RelativePath != "" && existing.RelativePath != meta.RelativePath {
+		return bundleManifest{}, "", fmt.Errorf("destination manifest relative locator differs")
 	}
 	if existing.RepositoryUniqueID == "" && (filepath.Clean(existing.BundleRoot) != filepath.Clean(meta.BundleRoot) || filepath.Clean(existing.RepositoryPath) != filepath.Clean(meta.RepositoryPath)) {
-		return fmt.Errorf("legacy bundle has no repository identity anchor for relocation")
+		return bundleManifest{}, "", fmt.Errorf("legacy bundle has no repository identity anchor for relocation")
 	}
-	return nil
+	return existing, uniqueID, nil
 }
 
 // ValidatePendingCreate requires the strict repository identity anchor needed

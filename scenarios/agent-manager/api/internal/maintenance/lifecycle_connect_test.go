@@ -53,8 +53,9 @@ func TestLifecycleConnectFenceDrainResumeAndStaleResume(t *testing.T) {
 	if err != nil || resumed.GetStanding().GetAdmissionClosed() {
 		t.Fatalf("resume standing = %+v err=%v", resumed.GetStanding(), err)
 	}
-	if _, err := client.Resume(t.Context(), &commonv1.LifecycleResumeRequest{OperationId: operation, FenceToken: drained.GetStanding().GetFenceToken(), Revision: drained.GetStanding().GetRevision()}); connect.CodeOf(err) != connect.CodeAborted {
-		t.Fatalf("stale resume code = %v", connect.CodeOf(err))
+	replay, err := client.Resume(t.Context(), &commonv1.LifecycleResumeRequest{OperationId: operation, FenceToken: drained.GetStanding().GetFenceToken(), Revision: drained.GetStanding().GetRevision()})
+	if err != nil || replay.GetStanding().GetRevision() != resumed.GetStanding().GetRevision() || replay.GetStanding().GetOperationId() != operation {
+		t.Fatalf("release retry lost exact receipt: %+v %v", replay, err)
 	}
 }
 
@@ -183,12 +184,12 @@ func TestLifecycleConnectEmergencyOverrideAdoptsStaleClosedFence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if prepared.Msg.GetStanding().GetRevision() != 1 || !prepared.Msg.GetStanding().GetAdmissionClosed() || prepared.Msg.GetStanding().GetInventoryComplete() {
+	if prepared.Msg.GetStanding().GetRevision() != 2 || !prepared.Msg.GetStanding().GetAdmissionClosed() || prepared.Msg.GetStanding().GetInventoryComplete() {
 		t.Fatalf("stale fence adoption standing = %+v", prepared.Msg.GetStanding())
 	}
 }
 
-func TestLifecycleConnectFailedPrepareDoesNotLeaveFence(t *testing.T) {
+func TestLifecycleConnectFailedPrepareRetainsMatchingFence(t *testing.T) {
 	gate, _ := openGate(t, t.TempDir()+"/lifecycle-failed-prepare.db")
 	observeErr := true
 	service, err := NewLifecycleService(gate, func(context.Context) (Inventory, error) {
@@ -204,13 +205,20 @@ func TestLifecycleConnectFailedPrepareDoesNotLeaveFence(t *testing.T) {
 	if _, err := service.Prepare(t.Context(), connect.NewRequest(&commonv1.LifecyclePrepareRequest{OperationId: "failed-operation", Reason: "startup"})); err == nil {
 		t.Fatal("failed inventory unexpectedly prepared")
 	}
-	observeErr = false
-	prepared, err := service.Prepare(t.Context(), connect.NewRequest(&commonv1.LifecyclePrepareRequest{OperationId: "replacement-operation", Reason: "retry"}))
-	if err != nil {
+	if _, err := service.Prepare(t.Context(), connect.NewRequest(&commonv1.LifecyclePrepareRequest{OperationId: "replacement-operation", Reason: "retry"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("unrelated prepare adopted partial fence: %v", err)
+	}
+	status, err := service.Status(t.Context(), connect.NewRequest(&commonv1.LifecycleStatusRequest{OperationId: "failed-operation"}))
+	if err != nil || !status.Msg.GetStanding().GetAdmissionClosed() || status.Msg.GetStanding().GetInventoryComplete() {
+		t.Fatalf("partial fence is not discoverable: %+v %v", status, err)
+	}
+	fence := status.Msg.GetStanding()
+	if _, err := service.Resume(t.Context(), connect.NewRequest(&commonv1.LifecycleResumeRequest{OperationId: fence.GetOperationId(), FenceToken: fence.GetFenceToken(), Revision: fence.GetRevision()})); err != nil {
 		t.Fatal(err)
 	}
-	if prepared.Msg.GetStanding().GetOperationId() != "replacement-operation" {
-		t.Fatalf("replacement operation=%q", prepared.Msg.GetStanding().GetOperationId())
+	observeErr = false
+	if _, err := service.Prepare(t.Context(), connect.NewRequest(&commonv1.LifecyclePrepareRequest{OperationId: "replacement-operation", Reason: "retry"})); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -269,7 +277,7 @@ func TestLifecycleStandingRequiresSettledAdmission(t *testing.T) {
 		t.Fatalf("unsettled admission reported safe: %+v", s)
 	}
 	release()
-	settled, err := service.Status(t.Context(), connect.NewRequest(&commonv1.LifecycleStatusRequest{OperationId: "fixture-op", Revision: s.GetRevision()}))
+	settled, err := service.Drain(t.Context(), connect.NewRequest(&commonv1.LifecycleDrainRequest{OperationId: "fixture-op", FenceToken: s.GetFenceToken(), Revision: s.GetRevision()}))
 	if err != nil || !settled.Msg.GetStanding().GetDrained() {
 		t.Fatalf("settled admission not drained: %+v %v", settled, err)
 	}
@@ -291,7 +299,7 @@ func TestLifecycleStandingRefusesRevisionChangeDuringObservation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := service.Status(t.Context(), connect.NewRequest(&commonv1.LifecycleStatusRequest{OperationId: "fixture-op", Revision: state.Revision}))
+	result, err := service.Status(t.Context(), connect.NewRequest(&commonv1.LifecycleStatusRequest{Revision: state.Revision}))
 	if connect.CodeOf(err) != connect.CodeAborted || result != nil {
 		t.Fatalf("changed revision reported as old proof: %+v %v", result, err)
 	}
@@ -337,5 +345,154 @@ func TestLifecycleStandingStatusDiscoversDurableRevision(t *testing.T) {
 	result, err = service.Status(t.Context(), connect.NewRequest(&commonv1.LifecycleStatusRequest{}))
 	if err != nil || result.Msg.GetStanding().GetInventoryComplete() || result.Msg.GetStanding().GetDrained() {
 		t.Fatalf("negative count became complete: %+v %v", result, err)
+	}
+}
+
+func TestOperationCheckpointAndReleaseSurviveProcessRollover(t *testing.T) {
+	path := t.TempDir() + "/operation.db"
+	remaining := 1
+	start := func(instance string) (*Gate, *LifecycleService) {
+		t.Helper()
+		gate, _ := openGate(t, path)
+		service, err := NewLifecycleService(gate, func(context.Context) (Inventory, error) {
+			return Inventory{Remaining: &remaining}, nil
+		}, "agent-manager", "agent-manager", instance)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return gate, service
+	}
+	ctx := t.Context()
+	_, first := start("first")
+	req := &commonv1.LifecyclePrepareRequest{OperationId: "reboot-1", Reason: "planned reboot"}
+	prepared, err := first.Prepare(ctx, connect.NewRequest(req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fence := prepared.Msg.GetStanding()
+	if fence.GetDrained() || fence.GetFencePersistence() != commonv1.LifecycleFencePersistence_LIFECYCLE_FENCE_PERSISTENCE_OPERATION_DURABLE {
+		t.Fatalf("prepare = %+v", fence)
+	}
+	gate, second := start("second")
+	remaining = 0
+	statusReq := &commonv1.LifecycleStatusRequest{OperationId: req.OperationId}
+	status, err := second.Status(ctx, connect.NewRequest(statusReq))
+	if err != nil || status.Msg.GetStanding().GetFenceToken() != fence.GetFenceToken() || status.Msg.GetStanding().GetDrained() {
+		t.Fatalf("status invented or lost checkpoint: %+v %v", status, err)
+	}
+	drained, err := second.Drain(ctx, connect.NewRequest(&commonv1.LifecycleDrainRequest{OperationId: req.OperationId, FenceToken: fence.GetFenceToken(), Revision: fence.GetRevision()}))
+	if err != nil || !drained.Msg.GetStanding().GetDrained() {
+		t.Fatalf("drain failed: %+v %v", drained, err)
+	}
+	if _, err := gate.Resume(ctx, "operator", fence.GetRevision()); !errors.Is(err, ErrConflict) {
+		t.Fatalf("operation-owned fence released without receipt: %v", err)
+	}
+	_, third := start("third")
+	status, err = third.Status(ctx, connect.NewRequest(statusReq))
+	if err != nil || !status.Msg.GetStanding().GetDrained() || status.Msg.GetStanding().GetFenceToken() != fence.GetFenceToken() {
+		t.Fatalf("checkpoint not retained: %+v %v", status, err)
+	}
+	release := &commonv1.LifecycleResumeRequest{OperationId: req.OperationId, FenceToken: fence.GetFenceToken(), Revision: fence.GetRevision()}
+	released, err := third.Resume(ctx, connect.NewRequest(release))
+	if err != nil || released.Msg.GetStanding().GetAdmissionClosed() {
+		t.Fatalf("release failed: %+v %v", released, err)
+	}
+	_, fourth := start("fourth")
+	next, err := fourth.Prepare(ctx, connect.NewRequest(&commonv1.LifecyclePrepareRequest{OperationId: "reboot-2", Reason: "later reboot"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry, err := fourth.Resume(ctx, connect.NewRequest(release))
+	if err != nil || retry.Msg.GetStanding().GetRevision() != released.Msg.GetStanding().GetRevision() {
+		t.Fatalf("release retry failed: %+v %v", retry, err)
+	}
+	current, err := fourth.Status(ctx, connect.NewRequest(&commonv1.LifecycleStatusRequest{}))
+	if err != nil || current.Msg.GetStanding().GetOperationId() != next.Msg.GetStanding().GetOperationId() || !current.Msg.GetStanding().GetAdmissionClosed() {
+		t.Fatalf("release retry changed newer fence: %+v %v", current, err)
+	}
+}
+
+func TestHostOperationAuthorityDoesNotCrossTCP(t *testing.T) {
+	gate, _ := openGate(t, t.TempDir()+"/host.db")
+	observe := func(context.Context) (Inventory, error) {
+		zero := 0
+		return Inventory{Remaining: &zero}, nil
+	}
+	host, err := NewHostLifecycleService(gate, observe, "registered-instance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tcp, err := NewLifecycleService(gate, observe, "agent-manager", "agent-manager", "tcp-instance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	req := &commonv1.LifecyclePrepareRequest{OperationId: "host-op", Reason: "planned reboot"}
+	prepared, err := host.Prepare(ctx, connect.NewRequest(req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fence := prepared.Msg.GetStanding()
+	if !fence.GetDrained() || fence.GetProviderInstanceId() != "registered-instance" || fence.GetInstanceId() != "registered-instance" {
+		t.Fatalf("host proof = %+v", fence)
+	}
+	_, err = tcp.Status(ctx, connect.NewRequest(&commonv1.LifecycleStatusRequest{OperationId: req.OperationId}))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("TCP recovered host proof: %v", err)
+	}
+	_, err = tcp.Prepare(ctx, connect.NewRequest(&commonv1.LifecyclePrepareRequest{
+		OperationId: "tcp-op", Reason: "replacement", EmergencyOverride: true, OverrideReason: "test",
+	}))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("TCP adopted host fence: %v", err)
+	}
+	release := &commonv1.LifecycleResumeRequest{OperationId: req.OperationId, FenceToken: fence.GetFenceToken(), Revision: fence.GetRevision()}
+	if _, err := tcp.Resume(ctx, connect.NewRequest(release)); connect.CodeOf(err) != connect.CodeAborted {
+		t.Fatalf("TCP released host fence: %v", err)
+	}
+	if _, err := host.Resume(ctx, connect.NewRequest(release)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOperationReceiptFailureRollsBackGateTransition(t *testing.T) {
+	gate, db := openGate(t, t.TempDir()+"/rollback.db")
+	host, err := NewHostLifecycleService(gate, func(context.Context) (Inventory, error) {
+		zero := 0
+		return Inventory{Remaining: &zero}, nil
+	}, "registered-instance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if _, err := db.ExecContext(ctx, `CREATE TRIGGER refuse_receipt BEFORE INSERT ON maintenance_operations BEGIN SELECT RAISE(ABORT, 'test'); END`); err != nil {
+		t.Fatal(err)
+	}
+	req := &commonv1.LifecyclePrepareRequest{OperationId: "host-op", Reason: "planned reboot"}
+	if _, err := host.Prepare(ctx, connect.NewRequest(req)); err == nil {
+		t.Fatal("failed receipt write was reported as prepared")
+	}
+	state, err := gate.Status(ctx)
+	if err != nil || state.Closed || state.Revision != 0 {
+		t.Fatalf("receipt failure closed admission: %+v %v", state, err)
+	}
+	if _, err := db.ExecContext(ctx, `DROP TRIGGER refuse_receipt`); err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := host.Prepare(ctx, connect.NewRequest(req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fence := prepared.Msg.GetStanding()
+	if _, err := db.ExecContext(ctx, `CREATE TRIGGER refuse_release BEFORE UPDATE OF released_revision ON maintenance_operations BEGIN SELECT RAISE(ABORT, 'test'); END`); err != nil {
+		t.Fatal(err)
+	}
+	_, err = host.Resume(ctx, connect.NewRequest(&commonv1.LifecycleResumeRequest{OperationId: fence.GetOperationId(), FenceToken: fence.GetFenceToken(), Revision: fence.GetRevision()}))
+	if err == nil {
+		t.Fatal("failed release receipt write was reported as open")
+	}
+	state, err = gate.Status(ctx)
+	if err != nil || !state.Closed || state.Revision != fence.GetRevision() {
+		t.Fatalf("receipt failure reopened admission: %+v %v", state, err)
 	}
 }

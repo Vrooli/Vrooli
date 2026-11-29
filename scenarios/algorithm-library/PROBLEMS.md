@@ -160,7 +160,6 @@ Fixed by marshaling the metadata map to JSON before inserting into PostgreSQL. T
 - ✅ **Fixed**: ExecuteCPP function detects complete C++ programs with `int main()` and includes
 - ✅ **Improved**: Java tests now skip gracefully when Java compiler not installed (optional dependency)
 - ✅ **Result**: All executor unit tests now pass (Python, JavaScript, Go, C++ + Java skipped appropriately)
-- ℹ️ **Note**: 2 handler unit tests still fail due to strict SQL mocking (documented as known limitation)
 
 ### Code Quality Fixes
 - ✅ **Fixed**: analyzeComplexity function now correctly classifies O(n²) algorithms

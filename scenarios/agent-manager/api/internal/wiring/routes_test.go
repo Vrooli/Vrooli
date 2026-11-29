@@ -59,6 +59,33 @@ func TestSetupRoutesRegistersProviderReadiness(t *testing.T) {
 	}
 }
 
+func TestDeviceTargetStatusUsesOnlyPrivateWorkspaceMux(t *testing.T) {
+	router := mux.NewRouter()
+	privateMux := http.NewServeMux()
+	SetupRoutes(router, RouteDependencies{WorkspaceProviderMux: privateMux})
+
+	const path = "/api/v1/device/targets/status"
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader("{}"))
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, req)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("public grant status = %d: %s", response.Code, response.Body.String())
+	}
+
+	response = httptest.NewRecorder()
+	privateMux.ServeHTTP(response, req)
+	if response.Code != http.StatusBadRequest {
+		t.Fatalf("private grant status = %d: %s", response.Code, response.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/device/targets/authorize", strings.NewReader("{}"))
+	response = httptest.NewRecorder()
+	privateMux.ServeHTTP(response, req)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("private target authorization = %d: %s", response.Code, response.Body.String())
+	}
+}
+
 func TestSetupRoutesHookReceiptUsesCanonicalServerProvenanceAndAuthnChain(t *testing.T) {
 	db, cleanup := testutil.SetupTestDB(t)
 	t.Cleanup(cleanup)

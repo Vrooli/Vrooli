@@ -225,3 +225,43 @@ func TestFilesystemArchitectureEvidence_StaleWhenManifestChanged(t *testing.T) {
 		t.Fatalf("stale artifact must not be trusted for evidence")
 	}
 }
+
+// The CLI tolerates a command with no handler at runtime; the committed
+// evidence is how CLI Health learns of it.
+func TestFilesystemArchitectureEvidence_CarriesUnavailableCommandsAndOrphans(t *testing.T) {
+	group, err := cliapp.LoadFromManifestPrimitives([]byte(provManifest), "g1", map[string]cliapp.PrimitiveHandler{
+		"Svc.Phantom": cliapp.ProtoList(
+			func(cliapp.OperationContext) (*wrapperspb.StringValue, error) { return wrapperspb.String(""), nil },
+			func(cliapp.OperationContext, *wrapperspb.StringValue) cliapp.ListReport { return cliapp.ListReport{} },
+		),
+	})
+	if err != nil {
+		t.Fatalf("assemble command tree: %v", err)
+	}
+	artifact, err := cliapp.BuildPrimitiveEvidence(cliapp.EvidenceExportInput{Scenario: "demo", ManifestRaw: []byte(provManifest), Groups: []cliapp.SubcommandGroup{group}})
+	if err != nil {
+		t.Fatalf("build evidence: %v", err)
+	}
+	body, err := cliapp.MarshalPrimitiveEvidence(artifact)
+	if err != nil {
+		t.Fatalf("marshal evidence: %v", err)
+	}
+	ev, err := NewFilesystemArchitectureEvidence(t.TempDir()).Evidence(writeScenario(t, provManifest, string(body)), "demo")
+	if err != nil {
+		t.Fatalf("Evidence: %v", err)
+	}
+	if ev.Unavailable["g1 list"] != "Svc.List" {
+		t.Fatalf("Unavailable = %v", ev.Unavailable)
+	}
+	if len(ev.OrphanBindings) != 1 || ev.OrphanBindings[0] != "g1 Svc.Phantom" {
+		t.Fatalf("OrphanBindings = %v", ev.OrphanBindings)
+	}
+	m, err := cliapp.ParseManifest([]byte(provManifest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := architectureStaticFindings(m, ev, "cli/manifest.json", "")
+	if findingByCode(got, CodeArchCommandUnavailable) == nil || findingByCode(got, CodeArchHandlerOrphaned) == nil {
+		t.Fatalf("both defects surface as findings, got %+v", got)
+	}
+}

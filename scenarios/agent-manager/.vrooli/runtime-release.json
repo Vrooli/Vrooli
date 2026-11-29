@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "state_contract": "agent-manager-sqlite-transcripts-v1",
+  "paths": [
+    "api/agent-manager-api",
+    "ui/dist",
+    "ui/server.js",
+    "ui/package.json",
+    "ui/node_modules"
+  ],
+  "interpreters": ["node"]
+}

@@ -19,16 +19,12 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/provenance"
-	"github.com/vrooli/cli-core/teamattribution"
-	heartbeatv1 "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/heartbeat"
-	heartbeatconnect "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/heartbeat/heartbeat_v1connect"
 	skillsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/skills"
 	skillsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/skills/skills_v1connect"
 	teamsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/teams"
 	teamsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/teams/teams_v1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/structpb"
 )
 
 // ErrSkillSourceMissing marks a definitive answer from prompt-manager: the
@@ -60,26 +56,6 @@ type FrictionReport struct {
 // workflow execution.
 type FrictionIntakeClient interface {
 	PublishFriction(context.Context, FrictionReport) (string, error)
-}
-
-// ScenarioQABug is the typed, complete payload used by scheduled safeguards.
-// The deterministic idempotency key is also reflected in the title so the
-// prompt-manager bug inbox remains deduplicated if the local state is lost.
-type ScenarioQABug struct {
-	Title          string            `json:"title"`
-	SignalType     string            `json:"signal_type"`
-	Severity       string            `json:"severity"`
-	Repro          []string          `json:"repro"`
-	Expected       string            `json:"expected"`
-	Actual         string            `json:"actual"`
-	Description    string            `json:"description"`
-	Context        map[string]string `json:"context"`
-	HonestyFlags   []string          `json:"honesty_flags"`
-	IdempotencyKey string            `json:"idempotency_key"`
-}
-
-type ScenarioQAReporter interface {
-	PublishScenarioQABug(context.Context, ScenarioQABug) (string, error)
 }
 
 // Client reads skill prompts from prompt-manager.
@@ -271,42 +247,6 @@ func (c *HTTPClient) PublishFriction(ctx context.Context, report FrictionReport)
 		return "", fmt.Errorf("promptmanager: friction status %d: %s", resp.StatusCode, string(payload))
 	}
 	return topic, nil
-}
-
-// PublishScenarioQABug files a complete typed report in scenario-qa's
-// canonical bug inbox. It intentionally does not attempt to repair partial
-// reports: scheduled safeguard findings have enough evidence to publish.
-func (c *HTTPClient) PublishScenarioQABug(ctx context.Context, report ScenarioQABug) (string, error) {
-	baseURL, err := c.baseURLResolver(ctx)
-	if err != nil {
-		return "", fmt.Errorf("promptmanager: resolve URL: %w", err)
-	}
-	body, err := json.Marshal(report)
-	if err != nil {
-		return "", err
-	}
-	value := new(structpb.Value)
-	if err := protojson.Unmarshal(body, value); err != nil {
-		return "", err
-	}
-	req := connect.NewRequest(&heartbeatv1.TeamMutationRequest{TeamId: "scenario-qa", Body: value})
-	attribution := teamattribution.WriterSkill(teamattribution.Info{SpawnOrigin: teamattribution.SpawnOriginHeartbeat}, "report-bug", "scenario-qa")
-	if err := teamattribution.Validate(attribution, "scenario-qa"); err != nil {
-		return "", err
-	}
-	req.Header().Set(teamattribution.HeaderName, teamattribution.Encode(attribution))
-	req.Header().Set("X-Vrooli-Invocation-ID", report.IdempotencyKey)
-	client := heartbeatconnect.NewHeartbeatServiceClient(c.httpClient, strings.TrimRight(baseURL, "/"))
-	response, err := client.CaptureBug(ctx, req)
-	if err != nil {
-		return "", fmt.Errorf("promptmanager: capture scenario-qa bug: %w", err)
-	}
-	data := response.Msg.GetData().GetStructValue().GetFields()
-	id := data["knowledge"].GetStructValue().GetFields()["id"].GetStringValue()
-	if data["disposition"].GetStringValue() != "published" || strings.TrimSpace(id) == "" {
-		return "", fmt.Errorf("promptmanager: scenario-qa capture not published (disposition=%s draft=%s)", data["disposition"].GetStringValue(), data["draft_id"].GetStringValue())
-	}
-	return id, nil
 }
 
 func shortFingerprint(fingerprint string) string {

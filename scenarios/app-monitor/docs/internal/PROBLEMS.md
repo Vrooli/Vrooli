@@ -3,9 +3,9 @@
 ## Active
 - `AppPreviewView` remains high-complexity and high-churn.
 - Workspace layout state has partial implementation (no layout mode controls in view yet).
-- Route-level coverage for redirects (`/logs/:appId` -> preview with `paneLogs=1`) is still light.
 
 ## Recently Addressed
+- Verified legacy redirects in `ui/src/App.test.tsx`.
 - Removed dead legacy hooks:
   - `ui/src/hooks/useAppLifecycle.ts`
   - `ui/src/hooks/useFullscreenMode.ts`

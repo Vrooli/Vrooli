@@ -2,6 +2,8 @@ package orchestration
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +14,7 @@ import (
 	"github.com/vrooli/api-core/identity"
 
 	"agent-manager/internal/domain"
+	agentidentity "agent-manager/internal/identity"
 )
 
 func principalContext(kind identity.ActorKind, subject string, verified bool) context.Context {
@@ -37,13 +40,28 @@ func TestNewUserMessageRecordsTheVerifiedSender(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			event := newUserMessage(tc.ctx, uuid.New(), "please continue", tc.attachments)
+			event := newUserMessage(tc.ctx, uuid.New(), "please continue", tc.attachments, []byte("test-secret-for-source-identity-0123456789"))
 			data, ok := event.Data.(*domain.MessageEventData)
 			if !ok || data.Role != "user" || data.Content != "please continue" {
 				t.Fatalf("event = %+v", event.Data)
 			}
 			if data.Sender != tc.sender || data.SenderID != tc.id {
 				t.Fatalf("sender = %q/%q, want %q/%q", data.Sender, data.SenderID, tc.sender, tc.id)
+			}
+			messageDigest := sha256.Sum256([]byte(data.Content))
+			if data.MessageSHA256 != hex.EncodeToString(messageDigest[:]) {
+				t.Fatalf("message digest was not recorded at ingress: %q", data.MessageSHA256)
+			}
+			if tc.id != "" {
+				want, err := agentidentity.CodeTaskSourceSubjectDigest([]byte("test-secret-for-source-identity-0123456789"), tc.id)
+				if err != nil || data.SenderSubjectSHA256 != want || data.SenderSubjectSHA256 == tc.id {
+					t.Fatalf("keyed sender digest=%q want=%q err=%v", data.SenderSubjectSHA256, want, err)
+				}
+				if data.SenderSubjectDigestVersion != agentidentity.CodeTaskSourceSubjectDigestVersion {
+					t.Fatalf("sender digest version=%q", data.SenderSubjectDigestVersion)
+				}
+			} else if data.SenderSubjectSHA256 != "" {
+				t.Fatalf("unverified/absent sender got identity digest %q", data.SenderSubjectSHA256)
 			}
 			if len(data.Attachments) != tc.wantAttached {
 				t.Fatalf("attachments = %d, want %d", len(data.Attachments), tc.wantAttached)

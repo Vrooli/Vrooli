@@ -74,12 +74,14 @@ export function encodeFrame(
   capturedAt: number,
   timing?: Record<string, string | number | boolean>,
   viewport?: FrameViewport | null,
+  pageURL?: string,
 ): Buffer {
   const header = Buffer.from(JSON.stringify({
     version: 1,
     source,
     captured_at: new Date(capturedAt).toISOString(),
     timing,
+    page_url: pageURL,
     ...(source.stream_kind === 'recording' && viewport && {
       viewport_width: viewport.width,
       viewport_height: viewport.height,

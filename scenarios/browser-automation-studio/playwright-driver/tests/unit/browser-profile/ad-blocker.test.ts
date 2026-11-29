@@ -1,5 +1,5 @@
 import { PlaywrightBlocker } from '@ghostery/adblocker-playwright';
-import { applyAdBlocking } from '../../../src/browser-profile/ad-blocker';
+import { applyAdBlocking, warmDefaultAdBlocking } from '../../../src/browser-profile/ad-blocker';
 import { createMockContext, createMockPage } from '../../helpers/playwright-mocks';
 
 describe('ad blocker availability', () => {
@@ -17,6 +17,8 @@ describe('ad blocker availability', () => {
     const first = createMockContext();
     const second = createMockContext();
 
+    warmDefaultAdBlocking();
+    expect(load).toHaveBeenCalledTimes(1);
     const pending = Promise.all([
       applyAdBlocking(first, 'ads_only'),
       applyAdBlocking(second, 'ads_only'),

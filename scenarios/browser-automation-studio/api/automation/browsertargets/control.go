@@ -202,7 +202,7 @@ func (s *Service) changeControl(ctx context.Context, owner string, id uuid.UUID,
 		if err := operation(state); err != nil {
 			return err
 		}
-		result = state.describe(Target{ID: id, Name: profile.Name, IsDefault: id == defaultID(owner)}, s.now())
+		result = state.describe(profileTarget(owner, id, profile), s.now())
 		if revealHumanLease {
 			result.LeaseID = state.claim.token
 			expires := state.claim.expires.UTC()

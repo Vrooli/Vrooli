@@ -163,7 +163,7 @@ test("RunTimeline sends a follow-up, copies and deletes a message, and expands g
   const user = userEvent.setup();
   await user.click(screen.getByTitle("Delete message"));
   assert.equal(onDeleteMessage.mock.calls.length, 0, "deletion waits for confirmation");
-  await answerConfirmDialog(user, "confirm");
+  await answerConfirmDialog(user, "Delete message?", "Delete message");
   await waitFor(() => assert.deepEqual(onDeleteMessage.mock.calls, [["message-1"]]));
   fireEvent.click(screen.getByRole("button", { name: /Activity/ }));
   assert.ok(screen.getByText("Read"));
@@ -295,7 +295,7 @@ test("RunTimeline presents attached user evidence and retains a revealed message
   assert.equal(image.getAttribute("src"), "https://example.test/evidence.png");
   const user = userEvent.setup();
   await user.click(screen.getByTitle("Delete message"));
-  await answerConfirmDialog(user, "cancel");
+  await answerConfirmDialog(user, "Delete message?", "Cancel");
   assert.ok(screen.getByText("Screenshot evidence"));
   assert.equal(onDeleteMessage.mock.calls.length, 0);
 });
@@ -454,7 +454,7 @@ test("RunTimeline preserves visible history on failed removal and ignores clipbo
   const user = userEvent.setup();
   await user.click(screen.getByTitle("Copy message"));
   await user.click(screen.getByTitle("Delete message"));
-  const dialog = await answerConfirmDialog(user, "confirm");
+  const dialog = await answerConfirmDialog(user, "Delete message?", "Delete message");
   await waitFor(() => assert.deepEqual(onDeleteMessage.mock.calls, [["removed"]]));
   await waitFor(() => assert.ok(dialog.textContent?.includes("history is read-only"), "the failure stays in the dialog"));
   assert.ok(document.querySelector('[role="alertdialog"]'));

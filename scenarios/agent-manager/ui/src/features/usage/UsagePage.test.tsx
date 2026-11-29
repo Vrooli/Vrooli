@@ -264,7 +264,7 @@ test("friction lists open tool problems in plain words with owner, count, cost a
   assert.match(tools[0]?.textContent ?? "", /identity_refresh_unavailable.*failure.*search-hub query recall notes.*vrooli.*128 calls · 20 runs.*failure 101 calls = 12\.4% of the window's 812 Vrooli CLI failed calls.*degraded 63 calls = 0\.3% of the window's 24041 Vrooli CLI calls/i, "a roll-up states each kind's share over its own base");
   assert.match(tools[1]?.textContent ?? "", /output-weight 19\.3M tokens = 3\.1% of the window's context tax/, "cost is in the unit of the harm");
   assert.doesNotMatch(screen.getByTestId("usage-friction").textContent ?? "", /of the window's command calls/, "no share is labelled with a base it was not divided by");
-  assert.ok(within(tools[0] as HTMLElement).getByRole("button", { name: "Report bug" }), "a tool problem is filed with its owner");
+  assert.ok(within(tools[0] as HTMLElement).getByRole("button", { name: "Report finding" }), "an open tool finding can be reported");
   assert.match(screen.getByTestId("usage-friction-coverage").textContent ?? "", /Seen since 2026-10-22: 175706 commands, outcome known for 40%/);
   assert.doesNotMatch(document.body.textContent ?? "", new RegExp(FRICTION_FINGERPRINT), "the fingerprint is detail, not the headline");
   assert.match(visibleText(screen.getByTestId("usage-friction")), /Reported to owners1/);
@@ -284,27 +284,27 @@ test("an empty friction list says what was seen, never a bare no-problems", asyn
   assert.match((await screen.findByText(/None met its threshold in what was seen/)).textContent ?? "", /175706 commands, outcome known for 40%/);
 });
 
-test("Report bug confirms inline, calls the API once with the listed window, and shows the bug id when the list refreshes", async () => {
+test("Report finding confirms inline, calls the API once with the listed window, and shows the observation ID when the list refreshes", async () => {
   const user = userEvent.setup();
   let answer: (value: unknown) => void = () => undefined;
   frictionWrites.reportFriction.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
   renderUsage("/usage?tab=friction");
   const [row] = await screen.findAllByTestId("usage-tool-finding");
   const first = within(row as HTMLElement);
-  await user.click(first.getByRole("button", { name: "Report bug" }));
+  await user.click(first.getByRole("button", { name: "Report finding" }));
   assert.equal(frictionWrites.reportFriction.mock.calls.length, 0, "the first click only asks");
-  assert.ok(first.getByText(/File a bug with vrooli\?/));
+  assert.ok(first.getByText(/Save this finding in Vrooli Memory\?/));
   await user.click(first.getByRole("button", { name: "Confirm" }));
   await waitFor(() => assert.equal(first.getByRole("button", { name: "Working…" }).hasAttribute("disabled"), true));
   assert.equal(frictionWrites.reportFriction.mock.calls[0]?.[0].fingerprint, FRICTION_FINGERPRINT);
   assert.equal(frictionWrites.reportFriction.mock.calls[0]?.[0].since, "2026-10-22T06:00:00Z", "the finding is looked up in the window the page listed it in");
   const reported = makeUsageFriction();
   reported.toolFindings[0]!.status = "reported";
-  reported.toolFindings[0]!.bugId = "knw-42";
+  reported.toolFindings[0]!.bugId = "mem-42";
   measures.usageFriction.mockResolvedValue(reported);
-  answer({ fingerprint: FRICTION_FINGERPRINT, status: "reported", bugId: "knw-42" });
+  answer({ fingerprint: FRICTION_FINGERPRINT, status: "reported", bugId: "mem-42" });
   await user.click(await screen.findByRole("button", { name: "Reported" }));
-  assert.ok(await screen.findByText("Reported · knw-42"));
+  assert.ok(await screen.findByText("Reported · mem-42"));
 });
 
 test("Dismiss confirms inline and a failed call says so on the row", async () => {

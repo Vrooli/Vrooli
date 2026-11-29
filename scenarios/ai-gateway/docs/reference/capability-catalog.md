@@ -47,7 +47,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 
 | Role | Kind | Timeout (ms) | Candidates |
 | --- | --- | --- | --- |
-| `author.generator` | typed_value | 300000 | 3 |
+| `author.generator` | typed_value | 300000 | 4 |
 | `browser.decide` | decision | 30000 | 5 |
 | `browser.extract` | typed_value | 120000 | 4 |
 | `browser.locate` | typed_value | 90000 | 4 |
@@ -57,6 +57,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `decide.accurate` | decision | 120000 | 6 |
 | `decide.candidates` | decision | 120000 | 15 |
 | `decide.fast` | decision | 30000 | 5 |
+| `decide.memory-observation` | decision | 120000 | 2 |
 | `decide.short` | decision | 30000 | 2 |
 | `decide.short.accurate` | decision | 120000 | 2 |
 | `detect.pii.default` | typed_value | 45000 | 1 |
@@ -94,6 +95,7 @@ Each selectable proto request kind declares its required input modalities, outpu
 | --- | --- | --- | --- |
 | `author.generator` | `openrouter` | `code.default` | A generator is a program: it must stay internally consistent across a few hundred lines. code.default is the provider's exposed code-authoring role, so the concrete model stays a policy decision rather than a slug in a runtime surface. |
 | `author.generator` | `orcarouter` | `code.default` | Hosted OrcaRouter code-authoring fallback. |
+| `author.generator` | `lpbs` | `code.default` | Vrooli credits route through the funded LPBS door when the caller selects that source. |
 | `author.generator` | `ollama` | `code.local` | Local fallback for a host with no hosted credential. Every authored generator is validated before storage — determinism, declared parameters, no active content, composition at both small and large sizes — so a weaker candidate costs a rejection rather than a bad artifact. |
 | `browser.decide` | `ollaya` | `decide.local` | Local fast decision route. |
 | `browser.decide` | `ollaya` | `decide.jev.edenai` | Hosted TypeSafe decision route when provisioned. (role `browser.decide`, provider `ollaya`) |
@@ -143,6 +145,8 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `decide.fast` | `ollaya` | `decide.jev.typesafe` | Hosted TypeSafe Jev direct; skipped until vrooli/typesafe is provisioned. |
 | `decide.fast` | `ollaya` | `decide.clef.cloudflare` | Hosted Cloudflare Clef-flash; skipped until vrooli/cloudflare-workers-ai is provisioned. |
 | `decide.fast` | `ai-gateway` | `classify.fast` | Last resort for choice-only questions: the enum-constrained LLM path, which returns labels without calibrated probabilities. |
+| `decide.memory-observation` | `ollaya` | `decide.local.accurate` | Local Winnow-E4B is the accuracy-first decision model for distinguishing narrow failures, missing capabilities, and later corrections. |
+| `decide.memory-observation` | `ai-gateway` | `classify.fast` | The local-only enum walk follows the category definitions when the accurate decision model cannot serve. |
 | `decide.short` | `ollaya` | `decide.local.coba-400m` | Measured bake-off 2026-11-20 on operator-mood gold: best of the cleared-rights models up to 1.9 GiB on all three mood labels at the same warm latency as Laya (about 0.24 s for three questions). Clears no gate by itself. |
 | `decide.short` | `ollaya` | `decide.local` | Local Laya answers when Coba 400M cannot be admitted; measured below it on every mood label. |
 | `decide.short.accurate` | `ollaya` | `decide.local.coba-1b` | Measured bake-off 2026-11-20: the only measured cleared-rights model larger than Coba 400M (3.5 GiB, about 6 s warm for three questions); its gain over the 400M is within a few gold rows. |

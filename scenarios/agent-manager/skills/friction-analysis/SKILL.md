@@ -53,7 +53,7 @@ Friction has four lenses. Each proves something different; none proves a cause b
    independent lenses over one strong-sounding label.
 6. **Recommend the smallest durable fix.** A CLI alias, a help fix, a skill change, a
    timeout, a blocking sibling, or a corpus/owner fix. File it with `usage friction-report`
-   for tool findings; use `report-bug` for another owner's defect.
+   for tool findings; use `vrooli-memory remember` for another owner's defect.
 7. **Record what remains unknown.** Missing events, older fact versions, unclassified
    messages, and unproven labels are unknowns. State them; never map them to zero.
 

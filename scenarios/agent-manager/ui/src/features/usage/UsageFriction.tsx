@@ -37,7 +37,6 @@ interface Actionable {
   since: string;
   status: string;
   bugId: string;
-  owner: string;
 }
 
 /** The row's actions: one button each, confirmed inline (no dialog) and disabled while the call is out. */
@@ -46,13 +45,13 @@ function RowActions({ item }: { item: Actionable }) {
   const [confirming, setConfirming] = useState<Pending>();
   const busy = report.isPending || dismiss.isPending;
   const error = (report.error ?? dismiss.error) as Error | null;
-  if (item.status === "reported") return <StatusBadge tone="success">Reported · {item.bugId || "filed"}</StatusBadge>;
+  if (item.status === "reported") return <StatusBadge tone="success">Reported · {item.bugId || "saved"}</StatusBadge>;
   if (item.status === "dismissed") return <StatusBadge tone="neutral">Dismissed</StatusBadge>;
   const run = (action: "report" | "dismiss") => (action === "report" ? report : dismiss).mutate({ fingerprint: item.fingerprint, since: item.since }, { onSettled: () => setConfirming(undefined) });
   if (confirming) {
     return (
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirm">
-        <span className="text-sm">{confirming === "report" ? `File a bug with ${item.owner || "its owner"}?` : "Dismiss this problem?"}</span>
+        <span className="text-sm">{confirming === "report" ? "Save this finding in Vrooli Memory?" : "Dismiss this problem?"}</span>
         <button type="button" disabled={busy} onClick={() => run(confirming)} className={`${BUTTON} bg-primary text-primary-foreground hover:bg-primary/90`}>{busy ? "Working…" : "Confirm"}</button>
         <button type="button" disabled={busy} onClick={() => setConfirming(undefined)} className={BUTTON}>Cancel</button>
       </div>
@@ -61,7 +60,7 @@ function RowActions({ item }: { item: Actionable }) {
   return (
     <div className="flex flex-col items-start gap-1 md:items-end">
       <div className="flex gap-2">
-        <button type="button" onClick={() => setConfirming("report")} className={`${BUTTON} bg-primary text-primary-foreground hover:bg-primary/90`}>Report bug</button>
+        <button type="button" onClick={() => setConfirming("report")} className={`${BUTTON} bg-primary text-primary-foreground hover:bg-primary/90`}>Report finding</button>
         <button type="button" onClick={() => setConfirming("dismiss")} className={BUTTON}>Dismiss</button>
       </div>
       {error ? <span role="alert" className="text-xs text-destructive">Could not complete: {error.message}</span> : null}
@@ -124,7 +123,7 @@ function ToolRow({ finding, since }: { finding: UsageToolFinding; since: string 
           {finding.shares.map((share) => <li key={share.kind} className="break-words">{share.sentence}</li>)}
         </ul>
       </td>
-      <td className={`${CELL} md:text-right`}><RowActions item={{ fingerprint: finding.fingerprint, since, status: finding.status, bugId: finding.bugId, owner: finding.owner }} /></td>
+      <td className={`${CELL} md:text-right`}><RowActions item={{ fingerprint: finding.fingerprint, since, status: finding.status, bugId: finding.bugId }} /></td>
     </tr>
   );
 }
@@ -191,7 +190,7 @@ function Header() {
   );
 }
 
-/** Usage › Friction: owner-level tool problems in plain words, each with an owner, a cost, and Report bug or Dismiss, beside what the profiles could see; then the classified operator interventions the accuracy gate admits. */
+/** Usage › Friction: owner-level tool problems in plain words, each with an owner, a cost, and Report finding or Dismiss, beside what the profiles could see; then the classified operator interventions the accuracy gate admits. */
 export function UsageFriction() {
   const [status, setStatus] = useState<FrictionStatus>("open");
   const friction = useUsageFriction();
@@ -236,7 +235,7 @@ export function UsageFriction() {
       {interventions ? <Interventions section={interventions} /> : null}
       <AnnotationsSection />
       <MoodSection />
-      <p className="text-sm text-muted-foreground">Tool problems rank by √(their share of the window's harm in their own unit × the share of runs that show it): failed calls, command time or context tax. Report bug files one to its owner through the report-bug path with example commands and evidence runs, and marks the row Reported. Operator interventions are shown per category only once the classifier has passed its accuracy gate for it.</p>
+      <p className="text-sm text-muted-foreground">Tool problems rank by √(their share of the window's harm in their own unit × the share of runs that show it): failed calls, command time or context tax. Reporting saves the finding, its example commands and evidence runs in Vrooli Memory. Operator interventions are shown per category only once the classifier has passed its accuracy gate for it.</p>
     </div>
   );
 }

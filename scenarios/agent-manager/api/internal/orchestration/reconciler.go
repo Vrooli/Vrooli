@@ -166,7 +166,7 @@ type Reconciler struct {
 	// State
 	mu           sync.Mutex
 	running      bool
-	stopCh       chan struct{}
+	loopCancel   context.CancelFunc
 	doneCh       chan struct{}
 	lastRunTime  time.Time
 	lastRunStats ReconcileStats
@@ -201,6 +201,8 @@ type Reconciler struct {
 	interactiveLiveDrivers    *interactiveDriverRegistry
 	interactiveTailDone       map[uuid.UUID]chan struct{}
 	recoveryMu                sync.Mutex
+	recoveryClosed            bool
+	recoveryWorkers           sync.WaitGroup
 	lastRunStateCleanup       time.Time
 	tailers                   map[uuid.UUID]context.CancelFunc
 	tailerOwners              map[uuid.UUID]context.Context
@@ -273,7 +275,7 @@ type WorkflowWaitingLivenessRecoverer interface {
 // restart. The orchestrator owns this operation because it alone has the task,
 // profile, checkpoint, and spawn-dispatcher dependencies needed to resume it.
 type PendingRunRecoverer interface {
-	ResumeRun(context.Context, uuid.UUID) (*domain.Run, error)
+	RecoverQueuedRun(context.Context, uuid.UUID) (*domain.Run, error)
 }
 
 // NewReconciler creates a new reconciler with the given dependencies.
@@ -291,8 +293,6 @@ func NewReconciler(
 		clock:                 time.Now,
 		processEffects:        inertReconcilerProcessEffects{},
 		levers:                cfgpkg.DefaultLevers(),
-		stopCh:                make(chan struct{}),
-		doneCh:                make(chan struct{}),
 		tailers:               make(map[uuid.UUID]context.CancelFunc),
 		interactiveRecoveryMu: &sync.Mutex{},
 		interactiveTailDone:   make(map[uuid.UUID]chan struct{}),
@@ -473,8 +473,14 @@ func (r *Reconciler) Start(ctx context.Context) error {
 		r.mu.Unlock()
 		return domain.NewStateError("Reconciler", "running", "start", "already running")
 	}
+	r.recoveryMu.Lock()
+	defer r.recoveryMu.Unlock()
+	if r.recoveryClosed {
+		r.mu.Unlock()
+		return domain.NewStateError("Reconciler", "stopped", "start", "recovery observers are closed")
+	}
+	ctx, r.loopCancel = context.WithCancel(ctx)
 	r.running = true
-	r.stopCh = make(chan struct{})
 	r.doneCh = make(chan struct{})
 	r.mu.Unlock()
 
@@ -500,22 +506,29 @@ func formatTimePtr(t *time.Time) string {
 	return t.Format(time.RFC3339)
 }
 
-// Stop gracefully stops the reconciliation loop.
+// Stop joins the reconciliation loop and all recovery observers before storage closes.
 func (r *Reconciler) Stop() error {
 	r.mu.Lock()
-	if !r.running {
-		r.mu.Unlock()
-		return nil
+	r.recoveryMu.Lock()
+	r.recoveryClosed = true
+	for _, cancel := range r.tailers {
+		cancel()
+	}
+	r.recoveryMu.Unlock()
+	done := r.doneCh
+	if r.loopCancel != nil {
+		r.loopCancel()
 	}
 	r.mu.Unlock()
 
-	close(r.stopCh)
-	<-r.doneCh
+	if done != nil {
+		<-done
+	}
+	r.recoveryWorkers.Wait()
 
 	r.mu.Lock()
 	r.running = false
 	r.mu.Unlock()
-
 	r.log().Info("reconciler stopped")
 	return nil
 }
@@ -585,8 +598,6 @@ func (r *Reconciler) loop(ctx context.Context) {
 
 	for {
 		select {
-		case <-r.stopCh:
-			return
 		case <-ctx.Done():
 			return
 		case <-timer.C:

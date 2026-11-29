@@ -15,6 +15,7 @@ import (
 	"agent-manager/internal/orchestration"
 	"agent-manager/internal/supervision"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
@@ -45,7 +46,7 @@ const defaultAskedStandingGrantConcurrency = 3
 func serviceNeedsApproval(w http.ResponseWriter, r *http.Request, subject string) {
 	raiser, ok := ApprovalRaiserFromContext(r.Context())
 	if !ok {
-		writeServiceAdmissionRefusal(w, http.StatusForbidden, "approval_raiser_unavailable")
+		writeRunAdmissionRefusal(w, r, http.StatusForbidden, "approval_raiser_unavailable")
 		return
 	}
 	raised, err := raiser.RaiseAuthorizationApproval(r.Context(), orchestration.AuthorizationApprovalRequest{
@@ -58,12 +59,12 @@ func serviceNeedsApproval(w http.ResponseWriter, r *http.Request, subject string
 	if errors.Is(err, orchestration.ErrAuthorizationFlood) {
 		// Over the per-subject outstanding-ask cap: refuse WITHOUT raising another
 		// operator notification, so a buggy or hostile caller cannot flood.
-		writeServiceAdmissionRefusal(w, http.StatusTooManyRequests, "approval_raise_limited")
+		writeRunAdmissionRefusal(w, r, http.StatusTooManyRequests, "approval_raise_limited")
 		return
 	}
 	if err != nil || !raised {
 		// A raise failure (or no raiser) is a refusal, not an accidental allow.
-		writeServiceAdmissionRefusal(w, http.StatusForbidden, "approval_raise_failed")
+		writeRunAdmissionRefusal(w, r, http.StatusForbidden, "approval_raise_failed")
 		return
 	}
 	if isConnectRunCreationProcedure(r.URL.Path) {
@@ -106,21 +107,38 @@ func writeConnectApprovalPending(w http.ResponseWriter, subject string) {
 	})
 }
 
-// writeServiceAdmissionRefusal adds only a stable category to the existing
-// task/run refusal response. Keep this allowlist local and messages generic:
-// the response must never expose grant, usage, or wrapped store details.
-func writeServiceAdmissionRefusal(w http.ResponseWriter, status int, reason string) {
+// Expose only a stable category and a generic message. The refusal must never
+// carry grant, usage, or wrapped store details.
+func serviceAdmissionReason(reason string) string {
 	switch reason {
 	case "grant_limit_reached", "authority_state_unavailable", "authority_unavailable",
 		"approval_raiser_unavailable", "approval_raise_failed", "approval_raise_limited",
 		"operation_not_admitted":
+		return reason
 	default:
-		reason = "operation_not_admitted"
+		return "operation_not_admitted"
 	}
+}
+
+const serviceAdmissionRefusalMessage = "service authority does not include this operation"
+
+func writeServiceAdmissionRefusal(w http.ResponseWriter, status int, reason string) {
 	writeJSON(w, status, map[string]string{
-		"error":            "service authority does not include this operation",
-		"admission_reason": reason,
+		"error":            serviceAdmissionRefusalMessage,
+		"admission_reason": serviceAdmissionReason(reason),
 	})
+}
+
+var runAdmissionErrors = connect.NewErrorWriter()
+
+func writeRunAdmissionRefusal(w http.ResponseWriter, r *http.Request, status int, reason string) {
+	if !isConnectRunCreationProcedure(r.URL.Path) {
+		writeServiceAdmissionRefusal(w, status, reason)
+		return
+	}
+	refusal := connect.NewError(connectCodeForStatus(status), errors.New(serviceAdmissionRefusalMessage))
+	refusal.Meta().Set(owneridentity.RunAdmissionReasonHeader, serviceAdmissionReason(reason))
+	_ = runAdmissionErrors.Write(w, r, refusal)
 }
 
 // AgentOperationMiddleware prevents coarse write eligibility from opening
@@ -159,6 +177,10 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 		// Vrooli Events webhooks carry no caller identity; each handler
 		// verifies the HMAC signature of the delivery itself.
 		if r.Method == http.MethodPost && signedEventWebhookRoute[r.URL.Path] {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if isNativeTargetVerification(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -212,11 +234,10 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 		// here; each route still checks its exact operation, target and owner evidence.
 		// No grant logic lives here — this delegates.
 		if ok && p.Kind == identity.ActorService {
-			// Web Console may ask Agent Manager to resolve one browser pane for a
-			// human-owned run. The handler independently verifies the dedicated
-			// service role, asserted owner, exact Web Console session/thread, and
-			// saved BrowserCapability before BAS is contacted.
-			if r.Method == http.MethodPost && (r.URL.Path == "/api/v1/browser/pane/resolve" || r.URL.Path == "/api/v1/browser/pane/sessions") && p.IsVerified() && isBrowserPaneDelegator(p) {
+			// The workspace gateway may resolve an exact target turn for a
+			// human-owned run. Each handler checks the conversation and run.
+			if r.Method == http.MethodPost && (r.URL.Path == "/api/v1/browser/pane/resolve" || r.URL.Path == "/api/v1/browser/pane/sessions" ||
+				r.URL.Path == browserTargetAuthorizePath || r.URL.Path == deviceTargetAuthorizePath) && p.IsVerified() && isBrowserPaneDelegator(p) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -260,7 +281,7 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 					next.ServeHTTP(w, r)
 					return
 				case errors.Is(err, errStandingGrantStateUnavailable):
-					writeServiceAdmissionRefusal(w, http.StatusForbidden, "authority_state_unavailable")
+					writeRunAdmissionRefusal(w, r, http.StatusForbidden, "authority_state_unavailable")
 					return
 				case errors.Is(err, authn.ErrNeedsApproval):
 					// Ask, don't block: a verified known caller with no covering grant.
@@ -270,17 +291,17 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 					serviceNeedsApproval(w, r, p.Subject)
 					return
 				case errors.Is(err, authn.ErrStandingGrantLimit):
-					writeServiceAdmissionRefusal(w, http.StatusForbidden, "grant_limit_reached")
+					writeRunAdmissionRefusal(w, r, http.StatusForbidden, "grant_limit_reached")
 					return
 				case errors.Is(err, authn.ErrOperation):
 					if _, present := authn.RequestOperationAuthorityFromContext(r.Context()); !present {
-						writeServiceAdmissionRefusal(w, http.StatusForbidden, "authority_unavailable")
+						writeRunAdmissionRefusal(w, r, http.StatusForbidden, "authority_unavailable")
 						return
 					}
-					writeServiceAdmissionRefusal(w, http.StatusForbidden, "operation_not_admitted")
+					writeRunAdmissionRefusal(w, r, http.StatusForbidden, "operation_not_admitted")
 					return
 				default:
-					writeServiceAdmissionRefusal(w, http.StatusForbidden, "operation_not_admitted")
+					writeRunAdmissionRefusal(w, r, http.StatusForbidden, "operation_not_admitted")
 					return
 				}
 			}
@@ -587,9 +608,9 @@ func agentOperationRoute(r *http.Request, interactive bool) bool {
 		return false
 	}
 	switch r.URL.Path {
-	case "/api/v1/browser/authorize-open", "/api/v1/browser/resolve-caller", "/api/v1/browser/resolve-profile", "/api/v1/browser/resolve-context":
+	case "/api/v1/browser/authorize-open", "/api/v1/browser/resolve-caller", "/api/v1/browser/resolve-profile", "/api/v1/browser/resolve-context", browserTargetAuthorizePath, deviceTargetAuthorizePath:
 		// These exact run-scoped routes authenticate the signed run token and
-		// persisted browser grant inside their handlers. Tab-consent issue and
+		// target grant inside their handlers. Tab-consent issue and
 		// verification use a separate BAS service role below.
 		return true
 	}

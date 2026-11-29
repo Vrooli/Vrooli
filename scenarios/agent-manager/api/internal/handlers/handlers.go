@@ -74,6 +74,7 @@ type Handler struct {
 	investigations           investigation.Repository
 	effortEnrollments        EffortEnrollmentReader
 	modelEvalRunner          model_eval.Runner
+	candidateEvalRunner      model_eval.CandidateRunner
 	browserEvidenceProof     BrowserEvidenceProofVerifier
 	browserSessionSettlement BrowserSessionSettlementClient
 	browserPaneReceipts      BrowserPaneReceiptIssuer
@@ -200,8 +201,7 @@ func WithTranscriptImporter(runner TranscriptImportRunner) HandlerOption {
 	}
 }
 
-// FrictionBoard acts on friction problems and tool findings: filing one in
-// the bug inbox and setting one aside. The usage attribution service implements it.
+// FrictionBoard saves or dismisses tool findings. The usage attribution service implements it.
 //
 // seam: handlers.FrictionBoard
 type FrictionBoard interface {
@@ -227,6 +227,12 @@ func WithInvestigationLifecycle(repository investigation.Repository) HandlerOpti
 // selected and kept inside Agent Manager.
 func WithModelEvalRunner(runner model_eval.Runner) HandlerOption {
 	return func(h *Handler) { h.modelEvalRunner = runner }
+}
+
+// WithCandidateEvalRunner installs the run-bound evaluation API. Its readiness,
+// journal, and candidate dispatcher are independent owner dependencies.
+func WithCandidateEvalRunner(runner model_eval.CandidateRunner) HandlerOption {
+	return func(h *Handler) { h.candidateEvalRunner = runner }
 }
 
 // New creates a new Handler with the given orchestration service.
@@ -257,6 +263,7 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 	// Apply request ID middleware to all routes
 	r.Use(requestIDMiddleware)
 	r.HandleFunc("/api/v1/model-eval/batch", h.RunModelEvalBatch).Methods(http.MethodPost)
+	r.HandleFunc("/api/v1/model-eval/candidates", h.RunCandidateModelEval).Methods(http.MethodPost)
 
 	// NOTE: Health endpoints (/health and /api/v1/health) are now registered in main.go
 	// using api-core/health for standardized response format.
@@ -341,6 +348,7 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/api/v1/runs/{id}/messages/{event_id}/delete", h.DeleteRunMessage).Methods("POST")
 	r.HandleFunc("/api/v1/runs/{id}/events", h.GetRunEvents).Methods("GET")
 	r.HandleFunc("/api/v1/runs/{id}/events/metadata", h.GetRunEventMetadata).Methods("GET")
+	r.HandleFunc("/api/v1/code-task/source-identity-receipts", h.IssueCodeTaskSourceIdentityReceipt).Methods("POST")
 	r.HandleFunc("/api/v1/runs/{id}/diff", h.GetRunDiff).Methods("GET")
 	r.HandleFunc("/api/v1/runs/{id}/approve", h.ApproveRun).Methods("POST")
 	r.HandleFunc("/api/v1/runs/{id}/reject", h.RejectRun).Methods("POST")
@@ -372,6 +380,7 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 	// Attachment endpoints
 	if h.storage != nil {
 		r.HandleFunc("/api/v1/attachments/upload", h.UploadAttachment).Methods("POST")
+		r.HandleFunc("/api/v1/attachments/{id}", h.DeleteAttachment).Methods(http.MethodDelete)
 		r.HandleFunc("/api/v1/uploads/{path:.*}", h.ServeUpload).Methods("GET")
 	}
 
@@ -389,6 +398,9 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/api/v1/browser/evidence/authorize/{run_id}", h.AuthorizeBrowserEvidence).Methods("POST")
 	r.HandleFunc("/api/v1/browser/resolve-profile", h.ResolveBrowserProfile).Methods("POST")
 	r.HandleFunc("/api/v1/browser/resolve-context", h.ResolveBrowserContext).Methods("POST")
+	r.HandleFunc(browserTargetAuthorizePath, h.AuthorizeBrowserTarget).Methods("POST")
+	r.HandleFunc(nativeBrowserTargetStatusPath, h.NativeBrowserTargetStatus).Methods("POST")
+	r.HandleFunc("/api/v1/device/targets/authorize", h.AuthorizeDeviceTarget).Methods("POST")
 	r.HandleFunc("/api/v1/browser/pane/resolve", h.ResolveBrowserPane).Methods("POST")
 	r.HandleFunc("/api/v1/browser/pane/yield", h.YieldBrowserPaneControl).Methods("POST")
 	r.HandleFunc("/api/v1/browser/pane/return", h.ReturnBrowserPaneControl).Methods("POST")

@@ -560,12 +560,16 @@ func (r *Reconciler) handleStaleRun(ctx context.Context, run *domain.Run, stats 
 		"staleThreshold", r.config.StaleThreshold.String(),
 	)
 
-	// reconcile() supplies pruned-column runs (no ResolvedConfig) — re-fetch
-	// with Get so recoverRun has everything recoveryParser needs. See the
-	// matching note in RecoverInFlightRuns for the production bug this guards.
-	if full, err := r.runs.Get(ctx, run.ID); err == nil && full != nil {
-		run = full
+	// The scan projects a partial row without the runner configuration.
+	// Recovery requires a fresh full row before classifying missing evidence.
+	full, err := r.runs.Get(ctx, run.ID)
+	if err != nil || full == nil {
+		message := fmt.Sprintf("stale run %s hydration failed: %s", run.ID, errString(err))
+		stats.Errors = append(stats.Errors, message)
+		r.log().Warn(message)
+		return
 	}
+	run = full
 
 	result, recoveryErr := r.recoverRun(ctx, run, true)
 	if recoveryErr != nil {

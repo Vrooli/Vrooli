@@ -246,6 +246,16 @@
         "degraded_behavior": "Deterministic supervision predicates remain available; inference-dependent decisions return a bounded unavailable or abstaining disposition.",
         "versionRange": ">=0.0.1",
         "description": "Bounded inference for supervision evaluations not resolved by deterministic predicates."
+      },
+      "vrooli-memory": {
+        "degraded_behavior": "The friction action returns an explicit error and remains available to retry. The model-policy check continues to report health and retries undelivered findings.",
+        "description": "Records reported tool friction and scheduled model-policy findings in Vrooli Memory.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Uses the shared API Core journal client over Connect without importing the Vrooli Memory scenario.",
+        "startup_policy": "ignore",
+        "type": "scenario"
       }
     }
   },

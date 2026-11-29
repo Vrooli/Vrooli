@@ -55,7 +55,9 @@ import (
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/memoryclient"
 	"github.com/vrooli/api-core/operatordecision"
+	"github.com/vrooli/api-core/servicetoken"
 	"github.com/vrooli/cli-core/usagemode"
 )
 
@@ -197,7 +199,8 @@ func NewOrchestratorWithTerminalEvents(db *database.DB, hub *handlers.WebSocketH
 	spawnDispatcher := spawn.New(spawnCfg)
 	workspaceEnsurer := orchestration.NewCommandWorkspaceSandboxEnsurer(sandboxProvider, levers.Sandbox)
 
-	interactiveSessions := newInteractiveSessions()
+	webConsoleServiceTokens := webconsole.NewServiceTokens(webconsole.AuthorityServiceCredential)
+	interactiveSessions := newInteractiveSessions(webConsoleServiceTokens)
 	roleResolver := rolepolicy.NewResourceRoleResolver(nil)
 	var artifactCollector *artifact.SQLiteCollector
 	if len(fileRoots) > 0 && fileRoots[0] != nil {
@@ -223,6 +226,7 @@ func NewOrchestratorWithTerminalEvents(db *database.DB, hub *handlers.WebSocketH
 		orchestration.WithOwnerIdentity(ownerIdentity),
 		orchestration.WithAuthorizations(database.NewAuthorizationRepository(db)),
 		orchestration.WithSessionBindingProofReader(orchestration.NewCLISessionBindingProofReader()),
+		orchestration.WithNativeInvocationReader(webconsole.NewNativeInvocationReader(webConsoleServiceTokens)),
 		orchestration.WithStandingGrants(database.NewStandingGrantRepository(db)),
 		orchestration.WithPendingAuthorizations(database.NewPendingAuthorizationRepository(db)),
 		orchestration.WithRuntimeOwnerIdentity(runtimeOwnerIdentity),
@@ -285,7 +289,7 @@ func NewOrchestratorWithTerminalEvents(db *database.DB, hub *handlers.WebSocketH
 	if err != nil {
 		return OrchestratorDependencies{}, err
 	}
-	modelPolicyDrift := modelpolicydrift.New(repoRoot, "", modelPolicyDriftInterval(), modelPolicyReporter{client: promptmanager.NewHTTPClient()})
+	modelPolicyDrift := modelpolicydrift.New(repoRoot, "", modelPolicyDriftInterval(), modelPolicyReporter{client: memoryclient.New(nil, nil)})
 	usageAlerts := newUsageAlerts(db, usageAttributionStore(db, orch), pricingRepository, pricingService, receiptsClient)
 	usageModes := &usagemodes.Service{Tiers: usagemodes.ResourceTiers{Files: roleResolver}, Readings: usageAlerts.Readings}
 	usageAlerts.OnForecasts = func(_ context.Context, forecasts []usageforecast.Forecast, now time.Time) {
@@ -570,12 +574,11 @@ func spawnConfig(levers *agentconfig.Levers, orchConfig orchestration.Orchestrat
 
 // newInteractiveSessions wires the Web Console session controller, or returns
 // nil (interactive runs disabled) when its API base is unresolved.
-func newInteractiveSessions() webconsole.SessionController {
+func newInteractiveSessions(serviceTokens *servicetoken.Tokens) webconsole.SessionController {
 	var interactiveSessions webconsole.SessionController
 	if baseURL := webconsole.ResolveBaseURL(); baseURL != "" {
 		// Present Agent Manager's operator-issued service principal so Web
 		// Console can pin a verified stable-create owner.
-		serviceTokens := webconsole.NewServiceTokens(webconsole.AuthorityServiceCredential)
 		interactiveSessions = webconsole.NewClient(baseURL, webconsole.NewServicePrincipalHTTPClient(serviceTokens))
 		log.Printf("interactive-runner: web-console session controller wired (base=%s)", baseURL)
 	} else {

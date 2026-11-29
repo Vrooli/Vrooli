@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -37,8 +38,14 @@ func TestBrowserTargetsAgainstIsolatedDriver(t *testing.T) {
 	runtime := New(t.TempDir(), session.NewManagerWithClient(client), log)
 	runtime.repository = svc.repository
 
-	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	var secondPageLoads atomic.Int32
+	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if r.URL.Path == "/second" {
+			secondPageLoads.Add(1)
+			_, _ = io.WriteString(w, "<!doctype html><title>Second browser target page</title>")
+			return
+		}
 		_, _ = io.WriteString(w, `<!doctype html><title>Browser target fixture</title>
 		  <button style="position:absolute;top:0;left:0;width:300px;height:140px"
 		    onclick="localStorage.setItem('progress','continued'); document.title='Continued'">Continue</button>
@@ -77,10 +84,49 @@ func TestBrowserTargetsAgainstIsolatedDriver(t *testing.T) {
 			}
 		}
 	}()
-	first, err := runtime.Claim(ctx, ownerA, target.ID, "")
+	addressBody, err := json.Marshal(openAddressRequest{
+		URL: fixture.URL, ControlID: target.ControlID, Viewport: &viewportSize{Width: 1280, Height: 720},
+	})
 	require.NoError(t, err)
-	_, err = runtime.Navigate(ctx, ownerA, target.ID, first.LeaseID, fixture.URL)
+	addressReq := httptest.NewRequest(http.MethodPost, targetPath+"/open-address", bytes.NewReader(addressBody))
+	addressReq.Header.Set(OwnerHeader, ownerA)
+	addressResult := httptest.NewRecorder()
+	handler.ServeHTTP(addressResult, addressReq)
+	require.Equal(t, http.StatusOK, addressResult.Code, addressResult.Body.String())
+	var first openAddressResponse
+	require.NoError(t, json.Unmarshal(addressResult.Body.Bytes(), &first))
+	require.Equal(t, "human", first.Driver)
+	require.Equal(t, fixture.URL+"/", first.URL)
+	require.Equal(t, &viewportSize{Width: 1280, Height: 720}, first.Viewport)
+
+	secondPage := fixture.URL + "/second"
+	_, err = runtime.Navigate(ctx, ownerA, target.ID, first.LeaseID, secondPage)
 	require.NoError(t, err)
+	navigateHistory := func(operation, token string, status int) string {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, targetPath+"/navigate", strings.NewReader(`{"operation":"`+operation+`"}`))
+		req.Header.Set(OwnerHeader, ownerA)
+		req.Header.Set(LeaseHeader, token)
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		require.Equal(t, status, res.Code, res.Body.String())
+		if status == http.StatusOK {
+			var receipt struct{ URL string }
+			require.NoError(t, json.Unmarshal(res.Body.Bytes(), &receipt))
+			return receipt.URL
+		}
+		return ""
+	}
+	navigateHistory("go-back", "wrong-lease", http.StatusConflict)
+	stillSecond, err := runtime.Open(ctx, ownerA, target.ID)
+	require.NoError(t, err)
+	require.Equal(t, secondPage, stillSecond.URL)
+	require.Equal(t, fixture.URL+"/", navigateHistory("go-back", first.LeaseID, http.StatusOK))
+	require.Equal(t, secondPage, navigateHistory("go-forward", first.LeaseID, http.StatusOK))
+	loadsBeforeReload := secondPageLoads.Load()
+	require.Equal(t, secondPage, navigateHistory("reload", first.LeaseID, http.StatusOK))
+	require.Greater(t, secondPageLoads.Load(), loadsBeforeReload)
+	require.Equal(t, fixture.URL+"/", navigateHistory("go-back", first.LeaseID, http.StatusOK))
 
 	request := httptest.NewRequest(http.MethodGet, targetPath+"/frame", nil)
 	request.Header.Set(OwnerHeader, ownerA)
@@ -191,4 +237,22 @@ func TestBrowserTargetsAgainstIsolatedDriver(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEqual(t, target.ID, other.ID)
 	require.True(t, strings.HasPrefix(other.URL, "about:"))
+
+	request = httptest.NewRequest(http.MethodPost, targets, strings.NewReader(
+		`{"name":"From saved profile","session_profile_id":"`+target.ID.String()+`"}`))
+	request.Header.Set(OwnerHeader, ownerA)
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	require.Equal(t, http.StatusCreated, response.Code, response.Body.String())
+	var copied Target
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &copied))
+	require.NotEqual(t, target.ID, copied.ID)
+	require.Equal(t, target.Name, copied.SessionProfileName)
+	require.Equal(t, fixture.URL+"/", copied.URL)
+	require.Equal(t, "ready", copied.Availability)
+	require.NotEqual(t, state.browser.ID(), runtime.lookup(ownerA, copied.ID).browser.ID())
+	require.Eventually(t, func() bool {
+		frame, err := runtime.Frame(ctx, ownerA, copied.ID)
+		return err == nil && frame.PageTitle == "Continued"
+	}, 5*time.Second, 100*time.Millisecond)
 }

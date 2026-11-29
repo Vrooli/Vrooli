@@ -7,15 +7,6 @@ import { renderWithProviders } from "../test-utils/index.js";
 import userEvent from "@testing-library/user-event";
 import { answerConfirmDialog, getErrorNotice } from "../test-utils/feedback.js";
 
-/** The open confirmation dialog, found by attribute (role queries are slow with library stylesheets). */
-async function openConfirmDialog(): Promise<HTMLElement> {
-  return vi.waitFor(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]');
-    if (!dialog) throw new Error("No confirmation dialog is open");
-    return dialog;
-  });
-}
-
 function renderProfiles(overrides: Partial<Parameters<typeof ProfilesPage>[0]> = {}, initialEntries?: string[]) {
   const onRefresh = vi.fn();
   renderWithProviders(createElement(ProfilesPage, {
@@ -58,12 +49,12 @@ test("ProfilesPage preserves an actionable failed delete, then clears the select
   await waitFor(() => assert.ok(screen.getByRole("button", { name: "Delete" })));
   await user.click(screen.getByRole("button", { name: "Delete" }));
   assert.equal(remove.mock.calls.length, 0, "delete waits for confirmation");
-  const dialog = await answerConfirmDialog(user, "confirm");
+  const dialog = await answerConfirmDialog(user, "Delete profile?", "Delete profile");
   await waitFor(() => assert.equal(remove.mock.calls.length, 1));
   await waitFor(() => assert.ok(dialog.textContent?.includes("profile is referenced by an active run")));
   assert.ok(screen.getAllByText("Delete target").length > 0);
 
-  await answerConfirmDialog(user, "confirm");
+  await answerConfirmDialog(user, "Delete profile?", "Delete profile");
   await waitFor(() => assert.equal(remove.mock.calls.length, 2));
   assert.deepEqual(remove.mock.calls[1], ["delete-profile"]);
 });
@@ -75,8 +66,8 @@ test("ProfilesPage does not delete a profile when the confirmation is declined",
   const user = userEvent.setup();
   await waitFor(() => assert.ok(screen.getByRole("button", { name: "Delete" })));
   await user.click(screen.getByRole("button", { name: "Delete" }));
-  assert.ok((await openConfirmDialog()).textContent?.includes("Keep me"), "the dialog names the profile");
-  await answerConfirmDialog(user, "cancel");
+  assert.ok(screen.getByRole("alertdialog").textContent?.includes("Keep me"), "the dialog names the profile");
+  await answerConfirmDialog(user, "Delete profile?", "Cancel");
   assert.equal(remove.mock.calls.length, 0);
 });
 
@@ -110,7 +101,7 @@ test("ProfilesPage edits and deletes a selected profile through its detail contr
   assert.equal(update.mock.calls[0]?.[1].name, "Updated operator");
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Delete" }));
-  await answerConfirmDialog(user, "confirm");
+  await answerConfirmDialog(user, "Delete profile?", "Delete profile");
   await waitFor(() => assert.deepEqual(remove.mock.calls, [["profile-1"]]));
 });
 

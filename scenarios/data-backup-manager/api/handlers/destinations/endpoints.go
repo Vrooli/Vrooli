@@ -113,10 +113,10 @@ var Endpoints = []modulecontract.EndpointDescriptor{
 		Path:        destinationsconnect.DestinationsServiceBindDestinationRecoveryIdentityProcedure,
 		Method:      "POST",
 		Summary:     "Bind a destination to an observed recovery volume",
-		Description: "Re-observes a stable UUID or serial through the host inventory, validates the intended mount root against the destination path, and persists the stable identity plus relative path. It performs no host-volume mutation.",
+		Description: "Re-observes a stable UUID or serial through the host inventory and persists the stable identity and relative path. An optional location relocates the existing catalog entry to a pre-copied filesystem bundle after verifying the repository identity and encrypted snapshot history.",
 		Category:    "destinations",
 		Request: &modulecontract.Schema{Type: "object", Properties: map[string]string{
-			"id": "string (required)", "identity": "DestinationDeviceIdentity (stable UUID or serial and intended mountpoint required)",
+			"id": "string (required)", "identity": "DestinationDeviceIdentity (stable UUID or serial and intended mountpoint required)", "location": "string (optional pre-copied bundle root)",
 		}},
 		Response: &modulecontract.Schema{Type: "object", Properties: map[string]string{"destination": "Destination"}},
 		Errors: []modulecontract.ErrorDesc{

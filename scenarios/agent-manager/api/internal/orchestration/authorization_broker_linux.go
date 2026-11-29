@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -25,6 +26,7 @@ import (
 type authorizationPeer struct {
 	pid, uid int
 	err      error
+	conn     *net.UnixConn
 }
 type authorizationPeerKey struct{}
 
@@ -33,14 +35,34 @@ type authorizationPeerKey struct{}
 // lifecycle and signer; it is not an independent identity daemon.
 func (o *Orchestrator) StartAuthorizationBroker() (func() error, error) {
 	// Only the canonical authority owns the host credential socket. Isolated
-	// scenario variants must not intercept live sessions or stop the owner.
-	if variant := os.Getenv("VROOLI_VARIANT"); variant != "" && variant != "live" && variant != "default" {
-		return func() error { return nil }, nil
+	// variants use their own socket with workspace target delivery only.
+	if !liveAuthorizationBrokerVariant() {
+		return o.StartNativeTargetBroker()
 	}
-	return o.startAuthorizationBrokerAt(cliutil.AgentCredentialSocket())
+	stopOrdinary, err := o.startAuthorizationBrokerAt(cliutil.AgentCredentialSocket())
+	if err != nil {
+		return stopOrdinary, err
+	}
+	stopNative, err := o.StartNativeTargetBroker()
+	if err != nil {
+		// A configured ordinary broker still supports existing conversations.
+		// Availability of a native workspace credential is checked separately.
+		slog.Warn("Native workspace broker unavailable", "error", err)
+		return stopOrdinary, nil
+	}
+	return func() error { return errors.Join(stopNative(), stopOrdinary()) }, nil
+}
+
+func liveAuthorizationBrokerVariant() bool {
+	variant := cliutil.OwnVariant()
+	return variant == cliutil.DefaultVariant || variant == "default"
 }
 
 func (o *Orchestrator) startAuthorizationBrokerAt(path string) (func() error, error) {
+	return o.startCredentialBrokerAt(path, false)
+}
+
+func (o *Orchestrator) startCredentialBrokerAt(path string, nativeOnly bool) (func() error, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
@@ -81,6 +103,7 @@ func (o *Orchestrator) startAuthorizationBrokerAt(path string) (func() error, er
 		ConnContext: func(ctx context.Context, conn net.Conn) context.Context {
 			peer := authorizationPeer{err: errors.New("peer credentials unavailable")}
 			if unix, ok := conn.(*net.UnixConn); ok {
+				peer.conn = unix
 				raw, err := unix.SyscallConn()
 				if err == nil {
 					err = raw.Control(func(fd uintptr) {
@@ -99,13 +122,21 @@ func (o *Orchestrator) startAuthorizationBrokerAt(path string) (func() error, er
 		},
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "no-store")
-			if r.Method != http.MethodGet || r.URL.Path != "/credential" {
+			path := "/credential"
+			if nativeOnly {
+				path = nativeTargetCredentialPath
+			}
+			if r.Method != http.MethodGet || r.URL.Path != path {
 				http.NotFound(w, r)
 				return
 			}
 			peer, ok := r.Context().Value(authorizationPeerKey{}).(authorizationPeer)
 			if !ok || peer.err != nil || peer.uid != os.Getuid() {
 				http.Error(w, "verified local peer required", http.StatusUnauthorized)
+				return
+			}
+			if nativeOnly {
+				o.serveNativeTargetCredential(w, r, peer)
 				return
 			}
 			baselineToken := strings.TrimSpace(r.Header.Get(cliutil.HeaderAgentIdentityToken))

@@ -129,12 +129,13 @@ func (s *LocalService) Upload(ctx context.Context, file multipart.File, header *
 	}
 
 	meta := &AttachmentMeta{
-		ID:          id,
-		FileName:    sanitizeFileName(header.Filename),
-		ContentType: detectedType,
-		FileSize:    written + int64(n), // sniffed bytes were seeked back, but total is header.Size
-		StoragePath: relPath,
-		CreatedAt:   now,
+		ID:           id,
+		OwnerSubject: ownerSubjectFromContext(ctx),
+		FileName:     sanitizeFileName(header.Filename),
+		ContentType:  detectedType,
+		FileSize:     written + int64(n), // sniffed bytes were seeked back, but total is header.Size
+		StoragePath:  relPath,
+		CreatedAt:    now,
 	}
 	// Use the actual bytes written (io.Copy wrote the whole file after seek).
 	meta.FileSize = written
@@ -152,7 +153,7 @@ func (s *LocalService) Get(_ context.Context, id string) (*AttachmentMeta, error
 	defer s.mu.RUnlock()
 	m, ok := s.index[id]
 	if !ok {
-		return nil, fmt.Errorf("attachment %q not found", id)
+		return nil, fmt.Errorf("%w: %q", ErrAttachmentNotFound, id)
 	}
 	return m, nil
 }

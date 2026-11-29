@@ -5,7 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -17,10 +19,10 @@ func TestHostVolumeOperationLeaseWaitsForHandshakeAndTerminatesOnRelease(t *test
 		t.Skip("fixture uses a POSIX executable")
 	}
 	dir := t.TempDir()
-	readyPath := filepath.Join(dir, "ready")
+	pidPath := filepath.Join(dir, "pid")
 	argsPath := filepath.Join(dir, "args")
 	binary := filepath.Join(dir, "vrooli")
-	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" > '" + argsPath + "'\nprintf '{\"status\":\"leased\",\"device\":\"/dev/fixture\"}\\n'\nprintf ready > '" + readyPath + "'\nexec sleep 30\n"
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" > '" + argsPath + "'\nprintf '%s\\n' \"$$\" > '" + pidPath + "'\nprintf '{\"status\":\"leased\",\"device\":\"/dev/fixture\"}\\n'\nexec sleep 30\n"
 	if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -29,6 +31,7 @@ func TestHostVolumeOperationLeaseWaitsForHandshakeAndTerminatesOnRelease(t *test
 	if err != nil {
 		t.Fatalf("Acquire: %v", err)
 	}
+	t.Cleanup(release)
 	args, err := os.ReadFile(argsPath)
 	if err != nil {
 		t.Fatalf("read command args: %v", err)
@@ -38,7 +41,20 @@ func TestHostVolumeOperationLeaseWaitsForHandshakeAndTerminatesOnRelease(t *test
 			t.Errorf("command args %q do not contain %q", args, want)
 		}
 	}
-	if _, err := os.Stat(readyPath); err != nil {
+	rawPID, err := os.ReadFile(pidPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(rawPID)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	proc, err := os.FindProcess(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = proc.Release() })
+	if err := proc.Signal(syscall.Signal(0)); err != nil {
 		t.Fatalf("lease command did not remain alive after handshake: %v", err)
 	}
 	finished := make(chan struct{})

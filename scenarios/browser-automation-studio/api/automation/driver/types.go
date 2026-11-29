@@ -374,6 +374,7 @@ type NavigateRequest struct {
 
 // NavigateResponse is the response from navigation.
 type NavigateResponse struct {
+	SessionID    string  `json:"session_id,omitempty"`
 	DriverPageID string  `json:"driver_page_id"`
 	URL          string  `json:"url"`
 	Title        string  `json:"title"`

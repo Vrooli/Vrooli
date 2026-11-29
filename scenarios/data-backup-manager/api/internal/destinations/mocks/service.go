@@ -38,6 +38,7 @@ type FakeService struct {
 
 	BindRecoveryID    string
 	BindIdentityInput destinationreadiness.DeviceIdentity
+	RelocationPath    string
 	BindRecoveryOut   destinations.Destination
 	BindRecoveryErr   error
 
@@ -144,6 +145,11 @@ func (f *FakeService) BindRecoveryIdentity(_ context.Context, id string, identit
 		return destinations.Destination{}, f.BindRecoveryErr
 	}
 	return f.BindRecoveryOut, nil
+}
+
+func (f *FakeService) RelocateFilesystemDestination(ctx context.Context, id, location string, identity destinationreadiness.DeviceIdentity) (destinations.Destination, error) {
+	f.RelocationPath = location
+	return f.BindRecoveryIdentity(ctx, id, identity)
 }
 
 func (f *FakeService) DeleteDestination(_ context.Context, id string, _ bool) (bool, error) {

@@ -27,6 +27,44 @@ make test
 Do not start API/UI binaries directly. The lifecycle owns process
 naming, ports, health checks, and logs.
 
+### Restrict this machine's backup writes to one volume
+
+Put the external filesystem UUID in the scenario's `required-volume-uuid`
+config file, normally
+`~/.vrooli/config/vrooli/data-backup-manager/required-volume-uuid`. Use the
+filesystem UUID reported by `vrooli host volume inspect`. The API reads the
+file at startup, including lifecycle-managed restarts. A directly configured
+API can also read `DATA_BACKUP_MANAGER_REQUIRED_VOLUME_UUID` from its process
+environment. A scenario config override and the process environment must agree
+with the host policy when set.
+
+With this policy enabled, DBM creates and writes repositories only on the
+configured mounted volume. If the volume is absent or the destination is
+bound to another volume, DBM refuses the write. Managed capture, migration,
+restore, verification, audit, and wallet recovery scratch also use
+`.vrooli-data-backup-manager-scratch` on that volume. Operations requiring
+scratch fail if the volume cannot be opened. A requested restore writes its
+final output to the caller's chosen target. `baseline-safety` reuses its
+existing bundle if it is bound to the required
+volume. When the catalog has no `baseline-safety` entry, automatic
+provisioning uses `vrooli-baseline-safety` at the current mountpoint.
+Configure the same UUID in the Kopia resource storage policy. DBM passes
+its required UUID to every resource-kopia command, which requires a matching
+Kopia policy before opening managed data paths.
+
+Configure the same filesystem UUID in the
+[Kopia resource storage policy](../../../../resources/kopia/docs/OPERATIONS.md#pin-repository-data-to-a-removable-filesystem).
+The resource policy covers direct resource use and places content caches,
+Kopia logs, and command scratch on that volume.
+
+To move an existing repository, copy the complete bundle while its writers
+are idle. Use `destinations bind-recovery-identity --location` with the
+existing destination ID, target mountpoint, and UUID. Relocation compares
+the two snapshot inventories using isolated read-only connections, then
+switches the existing repository registration and destination catalog. Keep
+the old copy available until a new backup and a restore from an existing
+snapshot both succeed through the new binding.
+
 ## Common Incidents
 
 | Symptom | Checks | Fix | Escalation |
@@ -39,6 +77,26 @@ naming, ports, health checks, and logs.
 | Verified-restore failing | Verify-mode run output, checksums, scratch restore logs | Treat the affected target as un-recoverable until verify passes; do **not** remove its committed copy from git | Escalate immediately — this is the gate protecting recoverability. |
 | UI blank or stale | UI port, `ui/dist` freshness, server logs | `make setup` then `make restart` | Add troubleshooting entry if recurring. |
 | CLI talks to old API | `data-backup-manager status`, configured API base | Reinstall via `make setup` | Update CLI reference if command changed. |
+
+### Lifecycle fence remains closed after a failed restart
+
+DBM closes application admission before a controlled replacement. During this
+fence, ordinary run and restore RPCs can return HTTP 503; that does not mean
+their detached work has stopped. Inspect the exact fence through the local
+`LifecycleMaintenanceService/Status` endpoint. Get its ID from
+`vrooli scenario status data-backup-manager --json` at
+`.scenario.start_operation.fence_operation_id`, then submit a read-only Connect
+request to `http://127.0.0.1:<API_PORT>/common.v1.LifecycleMaintenanceService/Status`
+with `{"operationId":"<fence-operation-id>"}`. The standing reports a complete
+active-work inventory (`remaining`, plus each item's ID, kind, and status) even
+while application admission is closed. Do not read or edit the DB directly.
+
+Once the inventory is understood, recover a failed or abandoned fence with the
+ordinary `vrooli scenario restart data-backup-manager` command. It reuses the
+recorded fence and waits for owner work to drain. Do not use
+`--force-lifecycle`, manually call `Resume`, or start a second copy while work
+remains. Keep the host maintenance window closed until the restart succeeds
+and DBM health and backup coverage recover.
 
 ### Linux NTFS destination
 

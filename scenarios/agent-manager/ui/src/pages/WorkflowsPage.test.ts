@@ -115,10 +115,10 @@ test("WorkflowsPage makes malformed signals and failed controls actionable", asy
 
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await answerConfirmDialog(user, "cancel");
+  await answerConfirmDialog(user, "Cancel workflow?", "Keep running");
   assert.equal(workflows.control.mock.calls.length, 0, "declining the confirmation keeps the workflow running");
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await answerConfirmDialog(user, "confirm");
+  await answerConfirmDialog(user, "Cancel workflow?", "Cancel workflow");
   await waitFor(() => getErrorNotice("Failed to cancel workflow"));
   assert.equal(workflows.control.mock.calls[0]?.[1], "cancel");
 });

@@ -32,7 +32,7 @@ type ProblemStatus struct {
 	At          time.Time
 }
 
-// FrictionBug is what a scenario-qa report says about a friction problem.
+// FrictionBug is the observation and evidence for a friction problem.
 type FrictionBug struct {
 	Fingerprint, Title, Owner, OwnerKind string
 	Actual, Description                  string
@@ -40,7 +40,7 @@ type FrictionBug struct {
 	Context                              map[string]string
 }
 
-// bug is the scenario-qa report of a tool problem, filed against its owner.
+// bug describes a tool problem and identifies its owner.
 func (f ToolFinding) bug() FrictionBug {
 	context := map[string]string{"fingerprint": f.Fingerprint, "kind": f.Kind, "owner": f.Owner, "owner_kind": f.OwnerKind, "scenario": f.Owner}
 	if f.CommandPath != "" {

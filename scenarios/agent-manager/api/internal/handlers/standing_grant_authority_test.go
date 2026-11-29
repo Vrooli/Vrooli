@@ -19,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/owneridentity"
 	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	apiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	"google.golang.org/protobuf/proto"
@@ -360,6 +361,42 @@ func TestServiceGrantLimitReasonRemainsHardRefusal(t *testing.T) {
 	assertAdmissionReason(t, response, http.StatusForbidden, "grant_limit_reached")
 	if len(raiser.raised) != 0 {
 		t.Fatalf("grant limit refusal must not raise approval, got %+v", raiser.raised)
+	}
+}
+
+func TestGeneratedConnectClientDecodesServiceAdmissionReason(t *testing.T) {
+	repo := &memStandingGrants{}
+	err := repo.Put(context.Background(), standingGrantRecord("prompt-manager", "operator", time.Now().Add(time.Hour), authn.StandingGrantLimits{MaxConcurrentRuns: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raiser := &fakeRaiser{}
+	authority := NewStandingGrantAuthority(repo, fakeUsage{concurrent: 1}, nil)
+	chain := StandingGrantMiddleware(authority, raiser)(AgentOperationMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		principal := identity.Principal{Kind: identity.ActorService, Subject: "prompt-manager", Verified: true, Scopes: []string{"agent-manager:write"}}
+		chain.ServeHTTP(w, r.WithContext(identity.WithPrincipal(r.Context(), principal)))
+	}))
+	t.Cleanup(server.Close)
+	client := apiconnect.NewAgentManagerServiceClient(server.Client(), server.URL, connect.WithProtoJSON())
+
+	assertRefusal := func(err error) {
+		t.Helper()
+		var refusal *connect.Error
+		if !errors.As(err, &refusal) || refusal.Code() != connect.CodePermissionDenied ||
+			refusal.Meta().Get(owneridentity.RunAdmissionReasonHeader) != "grant_limit_reached" ||
+			refusal.Message() != serviceAdmissionRefusalMessage {
+			t.Fatalf("expected bounded Connect grant-limit refusal, got %v", err)
+		}
+	}
+	_, err = client.CreateTask(context.Background(), connect.NewRequest(&apipb.CreateTaskRequest{}))
+	assertRefusal(err)
+	_, err = client.CreateRun(context.Background(), connect.NewRequest(&apipb.CreateRunRequest{}))
+	assertRefusal(err)
+	if len(raiser.raised) != 0 {
+		t.Fatalf("grant limit refusal raised approval: %+v", raiser.raised)
 	}
 }
 

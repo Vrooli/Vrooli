@@ -65,7 +65,8 @@ CREATE TABLE IF NOT EXISTS route_events (
   -- The observed caller process scope (see RouteEvidence.caller). Empty only
   -- for rows recorded before the column existed or while identification of a
   -- just-written row is still finishing.
-  caller TEXT NOT NULL DEFAULT ''
+  caller TEXT NOT NULL DEFAULT '',
+  resource_attempts_json TEXT NOT NULL DEFAULT '[]'
 );
 
 CREATE INDEX IF NOT EXISTS idx_route_events_created_at ON route_events(created_at DESC);

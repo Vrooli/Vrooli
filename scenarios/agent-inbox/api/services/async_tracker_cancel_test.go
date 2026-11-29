@@ -209,14 +209,9 @@ func TestCancelOperation_NotFound(t *testing.T) {
 	}
 }
 
-// TestCancelOperation_WithCancelTool_NilExecutor verifies behavior when executor is nil.
-// NOTE: This test documents a known limitation - CancelOperation panics when
-// a cancel tool is configured but the executor is nil. This is acceptable since
-// in production, the executor should never be nil when cancellation is configured.
-// Full cancel tool execution requires integration testing with real executor.
+// TestCancelOperation_WithCancelTool_NilExecutor returns a useful error and
+// keeps tracking active when cancellation cannot be sent.
 func TestCancelOperation_WithCancelTool_NilExecutor(t *testing.T) {
-	t.Skip("Skipping: CancelOperation panics with nil executor when cancel tool configured - known limitation")
-
 	svc := NewAsyncTrackerService(nil, nil)
 
 	op := &AsyncOperation{
@@ -235,8 +230,11 @@ func TestCancelOperation_WithCancelTool_NilExecutor(t *testing.T) {
 	svc.AddTestOperation(op)
 
 	err := svc.CancelOperation(context.Background(), "tc-1")
-	if err != nil {
-		t.Logf("CancelOperation returned error (expected): %v", err)
+	if err == nil || err.Error() != "cannot cancel operation tc-1: tool executor is not configured" {
+		t.Fatalf("CancelOperation error = %v, want missing-executor error", err)
+	}
+	if svc.GetOperation("tc-1") != op {
+		t.Fatal("operation was removed even though cancellation could not be sent")
 	}
 }
 

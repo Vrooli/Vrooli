@@ -10,6 +10,7 @@ import (
 
 	"data-backup-manager/internal/engine"
 	"data-backup-manager/internal/sources"
+	"data-backup-manager/internal/workgate"
 
 	"github.com/vrooli/api-core/schedule"
 )
@@ -42,6 +43,7 @@ type Service interface {
 
 // Deps bundles the seams the audit service orchestrates.
 type Deps struct {
+	Work         *workgate.Gate
 	Repo         Repository
 	Targets      TargetLookup
 	Destinations DestinationLookup
@@ -52,6 +54,8 @@ type Deps struct {
 	// ScratchRoot is the base directory scratch restore/capture dirs are created
 	// under. Empty uses the OS temp dir.
 	ScratchRoot string
+	// OpenScratch pins the required volume for both audit materializations.
+	OpenScratch func(context.Context, string, bool) (string, func(), error)
 	// BaseContext is the server-lifetime context the background workers bind to.
 	// Nil uses context.Background(). It must outlive requests.
 	BaseContext context.Context
@@ -105,6 +109,11 @@ func (s *service) logf(format string, args ...any) {
 }
 
 func (s *service) RunSnapshotAudit(ctx context.Context, targetID, destinationID, snapshotID string, includeContentHash, includeSQLiteCheck bool) (Audit, error) {
+	work, err := s.deps.Work.Admit(ctx, "snapshot_audit")
+	if err != nil {
+		return Audit{}, err
+	}
+	defer work.Abort()
 	targetID = strings.TrimSpace(targetID)
 	destinationID = strings.TrimSpace(destinationID)
 	snapshotID = strings.TrimSpace(snapshotID)
@@ -145,7 +154,8 @@ func (s *service) RunSnapshotAudit(ctx context.Context, targetID, destinationID,
 	if err != nil {
 		return Audit{}, fmt.Errorf("create audit: %w", err)
 	}
-	s.executor.Submit(AuditJob{Audit: created, Target: target, DestName: dest.Name})
+	work.Queue(created.ID)
+	s.executor.Submit(AuditJob{work: work, Audit: created, Target: target, DestName: dest.Name})
 	return s.deps.Repo.GetAudit(ctx, created.ID)
 }
 
@@ -154,6 +164,8 @@ func (s *service) RunSnapshotAudit(ctx context.Context, targetID, destinationID,
 // returns an error (failures are persisted onto the record), and ALWAYS cleans
 // up its scratch directories.
 func (s *service) executeJob(ctx context.Context, job AuditJob) {
+	defer job.work.Done()
+	ctx = job.work.Start(ctx)
 	id := job.Audit.ID
 	rec := job.Audit
 	if err := s.deps.Repo.UpdateAuditStatus(ctx, id, AuditStart); err != nil {
@@ -174,10 +186,17 @@ func (s *service) executeJob(ctx context.Context, job AuditJob) {
 		return
 	}
 
-	scratchBase := s.scratchBase()
-	if err := os.MkdirAll(scratchBase, 0o755); err != nil {
+	scratchBase, release, err := s.scratchBase(ctx)
+	if err != nil {
 		s.finishFailed(ctx, rec, fmt.Sprintf("scratch root: %v", err))
 		return
+	}
+	defer release()
+	if s.deps.OpenScratch == nil {
+		if err := os.MkdirAll(scratchBase, 0o755); err != nil {
+			s.finishFailed(ctx, rec, fmt.Sprintf("scratch root: %v", err))
+			return
+		}
 	}
 	restoreDir, err := os.MkdirTemp(scratchBase, "dbm-audit-restore-"+sanitize(job.Audit.SnapshotID)+"-")
 	if err != nil {
@@ -340,11 +359,14 @@ func (s *service) failSync(ctx context.Context, rec Audit, errMsg string) (Audit
 	return saved, nil
 }
 
-func (s *service) scratchBase() string {
-	if s.deps.ScratchRoot != "" {
-		return s.deps.ScratchRoot
+func (s *service) scratchBase(ctx context.Context) (string, func(), error) {
+	if s.deps.OpenScratch != nil {
+		return s.deps.OpenScratch(ctx, "audit", true)
 	}
-	return os.TempDir()
+	if s.deps.ScratchRoot != "" {
+		return s.deps.ScratchRoot, func() {}, nil
+	}
+	return os.TempDir(), func() {}, nil
 }
 
 func withCleanupError(operation string, cleanupErr error) string {

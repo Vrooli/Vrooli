@@ -312,6 +312,10 @@ export class BrowserManager {
           this.audioCapability = capability;
           logger.info('browser: host audio capability detected', capability);
           return capability;
+        })
+        .catch((error: unknown) => {
+          this.audioCapabilityPromise = undefined;
+          throw error;
         });
     }
     return this.audioCapabilityPromise;

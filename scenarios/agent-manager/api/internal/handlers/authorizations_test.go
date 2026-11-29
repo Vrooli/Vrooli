@@ -17,7 +17,24 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/cli-core/cliutil"
 )
+
+func TestObservableConsentStateRequiresOriginalProcess(t *testing.T) {
+	binding, err := cliutil.ObserveProcessBinding(os.Getpid())
+	if err != nil {
+		t.Skipf("process binding unavailable: %v", err)
+	}
+	now := time.Now()
+	grant := &domain.AuthorizationGrant{State: domain.AuthorizationPending, RequestExpiresAt: now.Add(time.Hour), Binding: binding}
+	if state := observableConsentState(grant, now); state != domain.AuthorizationPending {
+		t.Fatalf("live request has state %q", state)
+	}
+	grant.Binding.Start += "-previous"
+	if state := observableConsentState(grant, now); state != "session_ended" {
+		t.Fatalf("reused binding has state %q", state)
+	}
+}
 
 type authorizationFake struct {
 	approvals        int

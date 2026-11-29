@@ -8,15 +8,6 @@ import { RunMode, TaskStatus } from "../types";
 import { makeTask } from "../test-utils/fixtures/tasks";
 import { answerConfirmDialog, waitForConfirmDialogClosed } from "../test-utils/feedback";
 
-/** The open confirmation dialog, found by attribute (role queries are slow with library stylesheets). */
-async function openConfirmDialog(): Promise<HTMLElement> {
-  return vi.waitFor(() => {
-    const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]');
-    if (!dialog) throw new Error("No confirmation dialog is open");
-    return dialog;
-  });
-}
-
 vi.mock("../components/TaskDetail", () => ({
   TaskDetail: ({ task, onRun, onEdit, onCancel, onDelete }: Record<string, (...args: unknown[]) => void> & { task: { title: string } }) => createElement("section", {},
     createElement("h2", {}, task.title),
@@ -183,12 +174,12 @@ describe("TasksPage", () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith("task-1", expect.objectContaining({ title: "Edited task" })));
     await user.click(screen.getByText("Cancel selected task"));
     expect(cancel).not.toHaveBeenCalled();
-    expect(await openConfirmDialog()).toHaveTextContent("Original task");
-    await answerConfirmDialog(user, "confirm");
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Original task");
+    await answerConfirmDialog(user, "Cancel task?", "Cancel task");
     await waitFor(() => expect(cancel).toHaveBeenCalledWith("task-1"));
     await waitForConfirmDialogClosed();
     await user.click(screen.getByText("Delete selected task"));
-    await answerConfirmDialog(user, "confirm");
+    await answerConfirmDialog(user, "Delete task?", "Delete task");
     await waitFor(() => expect(remove).toHaveBeenCalledWith("task-1"));
   });
 
@@ -204,10 +195,10 @@ describe("TasksPage", () => {
     }), { initialEntries: ["/tasks?taskId=task-1"] });
 
     await user.click(screen.getByText("Cancel selected task"));
-    await answerConfirmDialog(user, "cancel");
+    await answerConfirmDialog(user, "Cancel task?", "Cancel");
     await waitForConfirmDialogClosed();
     await user.click(screen.getByText("Delete selected task"));
-    await answerConfirmDialog(user, "cancel");
+    await answerConfirmDialog(user, "Delete task?", "Cancel");
     expect(cancel).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
   });
@@ -389,16 +380,16 @@ describe("TasksPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByText("Cancel selected task"));
-    const cancelDialog = await answerConfirmDialog(user, "confirm");
+    const cancelDialog = await answerConfirmDialog(user, "Cancel task?", "Cancel task");
     await waitFor(() => expect(cancel).toHaveBeenCalledWith("task-1"));
     await waitFor(() => expect(cancelDialog).toHaveTextContent("cancel unavailable"));
-    await answerConfirmDialog(user, "cancel");
+    await answerConfirmDialog(user, "Cancel task?", "Cancel");
     await waitForConfirmDialogClosed();
     await user.click(screen.getByText("Delete selected task"));
-    const deleteDialog = await answerConfirmDialog(user, "confirm");
+    const deleteDialog = await answerConfirmDialog(user, "Delete task?", "Delete task");
     await waitFor(() => expect(remove).toHaveBeenCalledWith("task-1"));
     await waitFor(() => expect(deleteDialog).toHaveTextContent("delete unavailable"));
-    await answerConfirmDialog(user, "cancel");
+    await answerConfirmDialog(user, "Delete task?", "Cancel");
     await waitForConfirmDialogClosed();
     expect(screen.getByRole("heading", { name: "Mutable task" })).toBeInTheDocument();
   });

@@ -6,6 +6,7 @@ import (
 
 	domain "ai-gateway/internal/inventory"
 	"ai-gateway/internal/providers"
+	"ai-gateway/internal/rolecatalog"
 
 	"connectrpc.com/connect"
 	inventoryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inventory"
@@ -16,9 +17,10 @@ type connectHandler struct {
 }
 
 type Deps struct {
-	Service        *domain.Service
-	Runner         providers.CommandRunner
-	InferenceRoles []string
+	Service                *domain.Service
+	Runner                 providers.CommandRunner
+	InferenceRoles         []string
+	ProviderRoleReferences []rolecatalog.ProviderRoleReference
 }
 
 func NewConnectHandler(deps Deps) *connectHandler {
@@ -27,6 +29,7 @@ func NewConnectHandler(deps Deps) *connectHandler {
 		service = domain.NewService(providers.NewDefaultAdapters(deps.Runner))
 	}
 	service.SetLogicalRoles(deps.InferenceRoles)
+	service.SetProviderRoleReferences(deps.ProviderRoleReferences)
 	return &connectHandler{service: service}
 }
 

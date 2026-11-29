@@ -11,7 +11,7 @@ Proof: per row, the command in SPEC §5, output shown. Targeted tests and scoped
 Boundary: scenarios/agent-manager/**, resources/claude-code/**, packages/cli-core/cliutil/agentlauncher.go, agent-manager protos via the governed generator, notification-hub integration through its public contract. Scope policy: extend-with-record in WORKSTREAMS.
 Quality: replace, don't wrap. No shims, dual paths or dead code; net non-test LOC in touched areas falls. A feature that leaves its DEBT rows open is not accepted.
 Operator feedback: append verbatim to FEEDBACK.md before acting; not done while any item is open.
-Adjacent defects outside the boundary: report-bug skill, continue.
+Capture adjacent defects with vrooli-memory remember and continue.
 Blocked means a decision, credential, or approval you lack. Name it. Friction you can diagnose is not blocked.
 Keep going through friction; when progress stalls, step back — write why in WORKSTREAMS, then park, switch or shrink.
 Budget: checkpoint WORKSTREAMS after every acceptance; if Codex usage status is will_exhaust, stop dispatching Codex workers except luna.

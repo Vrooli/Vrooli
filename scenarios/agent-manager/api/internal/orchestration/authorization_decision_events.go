@@ -465,7 +465,9 @@ func (o *Orchestrator) retryPendingAuthorizationNotifications(ctx context.Contex
 			break
 		}
 		legacy := grant.NotificationSnapshot != nil && grant.NotificationSnapshot.EventType != ConsentDecisionEventType
-		if grant.State == domain.AuthorizationPending && grant.EffectiveState(now) == domain.AuthorizationPending && (grant.NotificationPublishedAt == nil || legacy) && grant.Binding.PID > 0 {
+		refresh := grant.NotificationPublishedAt != nil && grant.NotificationSnapshot != nil && !legacy &&
+			grant.NotificationSnapshot.Payload["consent_presentation"] == nil
+		if grant.State == domain.AuthorizationPending && grant.EffectiveState(now) == domain.AuthorizationPending && (grant.NotificationPublishedAt == nil || legacy || refresh) && grant.Binding.PID > 0 {
 			live, err := cliutil.ObserveProcessBinding(grant.Binding.PID)
 			if ctx.Err() != nil {
 				return lastCompletedID, ctx.Err()
@@ -474,6 +476,8 @@ func (o *Orchestrator) retryPendingAuthorizationNotifications(ctx context.Contex
 				attempts++
 				if legacy {
 					err = o.retireLegacyAuthorizationNotice(ctx, grant)
+				} else if refresh {
+					err = o.refreshConsentPresentation(ctx, grant)
 				}
 				if err == nil {
 					err = o.notifyAuthorizationRequested(ctx, grant)
@@ -610,7 +614,31 @@ func (o *Orchestrator) authorizationNotificationSnapshot(ctx context.Context, g 
 	// The request is the operator's decision, with its page; the consent page
 	// stays the only place it is approved (authorization_consent_decision.go).
 	event := operatordecision.BuildEventTyped(runApprovalSource, ConsentDecisionEventType, g.CreatedAt.UTC(), consentFacts(g, consentURL, o.consentSessionLabel(ctx, g)))
+	event.Payload["consent_presentation"] = "exact-scope"
 	return &domain.AuthorizationNotificationSnapshot{Source: event.Source, EventType: event.EventType, EventID: operatordecision.EventID(event), Occurred: event.Occurred, Payload: event.Payload}, nil
+}
+
+// refreshConsentPresentation replaces only the wording of a delivered snapshot.
+// The original link, deadline and request identity survive route configuration
+// changes, and UpdateNotification prevents overwriting an intervening decision.
+func (o *Orchestrator) refreshConsentPresentation(ctx context.Context, g *domain.AuthorizationGrant) error {
+	next := cloneAuthorizationGrant(g)
+	snapshot := next.NotificationSnapshot
+	consentURL, ok := snapshot.Payload["context_url"].(string)
+	if !ok || consentURL == "" {
+		return errors.New("stored consent notification has no approval link")
+	}
+	facts := consentFacts(g, consentURL, o.consentSessionLabel(ctx, g))
+	payload := facts.Payload()
+	for _, field := range []string{"question", "options", "technical_details", "explainer_html"} {
+		snapshot.Payload[field] = payload[field]
+	}
+	snapshot.Payload["consent_presentation"] = "exact-scope"
+	snapshot.EventID = operatordecision.EventID(eventFromAuthorizationNotification(snapshot))
+	next.NotificationPublishedAt = nil
+	next.NotificationUnreached = ""
+	_, err := o.authorizations.UpdateNotification(ctx, g, next)
+	return err
 }
 
 func eventFromAuthorizationNotification(snapshot *domain.AuthorizationNotificationSnapshot) eventbus.DomainEvent {

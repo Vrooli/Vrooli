@@ -85,8 +85,9 @@ effectiveness-measurement columns are removed). Finding-recurrence
 measures window it by `created_at` (not run terminal time), group fingerprints
 within that filtered corpus, and then apply run dimensions through the durable
 terminal summary. `friction_problem_status` holds what the operator did with a
-recurring friction problem (`reported` with its scenario-qa bug id, or
-`dismissed`); a problem with no row is open.
+recurring friction problem. A `reported` row stores the Vrooli Memory receipt or
+the original reference for a historical report. A `dismissed` row records the
+operator disposition. A problem with no row is open.
 
 `investigation_invocation_facts` is a legacy investigation cache retained for
 safe forward migration and compatibility. Startup migration copies recoverable

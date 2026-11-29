@@ -29,6 +29,7 @@ type simulatedBrowser struct {
 	storage              json.RawMessage
 	reused, missing      bool
 	releaseErr           error
+	navigateErr          error
 	releases, inputs     int
 	navigations          []string
 	viewportPage         string
@@ -48,6 +49,7 @@ func (b *simulatedBrowser) GetFrame(context.Context, string) (*driver.GetFrameRe
 	return &driver.GetFrameResponse{
 		Source: &driver.FrameSource{SessionID: b.id, ExecutionID: b.execution, LeaseID: b.lease, PageID: b.InitialDriverPageID()},
 		Mime:   "image/jpeg", Image: "data:image/jpeg;base64,/9j/2Q==", Width: 1280, Height: 720, PageURL: b.url,
+		ContentHash: "0189bd10972299c37e1a104a42a44ece",
 	}, nil
 }
 
@@ -63,9 +65,12 @@ func (b *simulatedBrowser) GetStorageState(context.Context) (json.RawMessage, er
 }
 
 func (b *simulatedBrowser) Navigate(_ context.Context, address string, _ ...session.NavigateOption) (*driver.NavigateResponse, error) {
+	if b.navigateErr != nil {
+		return nil, b.navigateErr
+	}
 	b.url = address
 	b.navigations = append(b.navigations, address)
-	return &driver.NavigateResponse{URL: b.url}, nil
+	return &driver.NavigateResponse{SessionID: b.id, DriverPageID: b.InitialDriverPageID(), URL: b.url}, nil
 }
 
 func (b *simulatedBrowser) UpdateViewport(_ context.Context, width, height int, pageID string) (*driver.UpdateViewportResponse, error) {

@@ -5,9 +5,9 @@
  */
 import { useState } from "react";
 import { FileText, FileJson, File } from "lucide-react";
-import { Dialog, DialogHeader, DialogBody, DialogFooter } from "../ui/dialog";
-import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
-import { Input } from "../ui/input";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
+import { Input } from "@vrooli/react-component-library/Input/1.3.6";
 import { exportChat, type ExportFormat } from "../../lib/api";
 
 interface RenameDialogProps {
@@ -31,9 +31,20 @@ export function RenameDialog({ open, onClose, chatName, onRename }: RenameDialog
   };
 
   return (
-    <Dialog open={open} onClose={onClose}>
-      <DialogHeader onClose={onClose}>Rename Chat</DialogHeader>
-      <DialogBody>
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(next) => { if (!next) onClose(); }}
+      title="Rename Chat"
+      closeLabel="Close"
+      dismissAffordance="close"
+      size="md"
+      testId="rename-chat-dialog"
+      contentClassName="p-4"
+      footer={<OverlayActionBar actions={[
+        { id: "save", label: "Save", onSelect: handleRename, disabled: !newName.trim(), primary: true },
+        { id: "cancel", label: "Cancel", onSelect: onClose },
+      ]} />}
+    >
         <Input
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
@@ -42,14 +53,7 @@ export function RenameDialog({ open, onClose, chatName, onRename }: RenameDialog
           onKeyDown={(e) => { if (e.key === "Enter") handleRename(); }}
           data-testid="rename-chat-input"
         />
-      </DialogBody>
-      <DialogFooter>
-        <OverlayActionBar actions={[
-          { id: "save", label: "Save", onSelect: handleRename, disabled: !newName.trim(), primary: true },
-          { id: "cancel", label: "Cancel", onSelect: onClose },
-        ]} />
-      </DialogFooter>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 
@@ -65,20 +69,24 @@ export function DeleteDialog({ open, onClose, chatName, onDelete, confirmTestId 
   const handleDelete = () => { onDelete(); onClose(); };
 
   return (
-    <Dialog open={open} onClose={onClose}>
-      <DialogHeader onClose={onClose}>Delete Chat</DialogHeader>
-      <DialogBody>
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(next) => { if (!next) onClose(); }}
+      title="Delete Chat"
+      closeLabel="Close"
+      dismissAffordance="close"
+      size="md"
+      testId="delete-chat-dialog"
+      contentClassName="p-4"
+      footer={<OverlayActionBar actions={[
+        { id: "delete", label: "Delete", onSelect: handleDelete, testId: confirmTestId, primary: true },
+        { id: "cancel", label: "Cancel", onSelect: onClose },
+      ]} />}
+    >
         <p className="text-slate-300">
           Are you sure you want to delete <strong>"{chatName}"</strong>? This action cannot be undone.
         </p>
-      </DialogBody>
-      <DialogFooter>
-        <OverlayActionBar actions={[
-          { id: "delete", label: "Delete", onSelect: handleDelete, testId: confirmTestId, primary: true },
-          { id: "cancel", label: "Cancel", onSelect: onClose },
-        ]} />
-      </DialogFooter>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }
 
@@ -105,9 +113,17 @@ export function ExportDialog({ open, onClose, chatId, chatName }: ExportDialogPr
   };
 
   return (
-    <Dialog open={open} onClose={onClose}>
-      <DialogHeader onClose={onClose}>Export Chat</DialogHeader>
-      <DialogBody>
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(next) => { if (!next) onClose(); }}
+      title="Export Chat"
+      closeLabel="Close"
+      dismissAffordance="close"
+      size="md"
+      testId="export-chat-dialog"
+      contentClassName="p-4"
+      footer={<OverlayActionBar actions={[{ id: "cancel", label: "Cancel", onSelect: onClose, primary: true }]} />}
+    >
         <p className="text-slate-400 text-sm mb-4">Choose a format to export "{chatName}"</p>
         <div className="space-y-2">
           <button onClick={() => { void handleExport("markdown"); }} disabled={isExporting} className="w-full flex items-center gap-3 p-3 rounded-lg bg-white/5 hover:bg-white/10 transition-colors text-left" data-testid="export-markdown-button">
@@ -123,10 +139,6 @@ export function ExportDialog({ open, onClose, chatId, chatName }: ExportDialogPr
             <div><div className="font-medium text-white">Plain Text (.txt)</div><div className="text-xs text-slate-500">Simple format for any text editor</div></div>
           </button>
         </div>
-      </DialogBody>
-      <DialogFooter>
-        <OverlayActionBar actions={[{ id: "cancel", label: "Cancel", onSelect: onClose, primary: true }]} />
-      </DialogFooter>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

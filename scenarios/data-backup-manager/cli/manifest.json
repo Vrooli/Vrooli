@@ -372,7 +372,7 @@
         },
         {
           "name": "bind-recovery-identity",
-          "description": "Bind a filesystem destination to a stable volume UUID or serial after read-only host verification",
+          "description": "Bind a filesystem destination to a stable volume UUID or serial, or relocate it to a verified pre-copied bundle",
           "flags": [
             {
               "name": "id",
@@ -401,6 +401,10 @@
               "name": "mountpoint",
               "required": true,
               "description": "Intended volume mount root; destination path must be beneath it"
+            },
+            {
+              "name": "location",
+              "description": "Absolute path to a pre-copied bundle on this volume. Preserves the destination ID and snapshot history."
             }
           ],
           "binding": {

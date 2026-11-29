@@ -110,7 +110,7 @@ current product-owned command surface is:
 | `routing preview --role <role>` | `RoutingService.PreviewRoute` | Explain selected/rejected candidates without inference side effects. |
 | `routing execute --role <role> --input <text>` | `RoutingService.ExecuteRoute` | Execute through the selected resource command and persist redacted evidence. |
 | `routing evidence-list [--scenario <scenario>]` | `RoutingService.ListRouteEvidence` | List recent metadata-only route evidence. |
-| `routing evidence-profile [--scenario <scenario>] [--limit 100] [--input <receipt.json>]` | `RoutingService.ListRouteEvidence` (unless `--input` is set) | Summarize end-to-end and observed route-stage latency by task/resource role, scenario, caller, model, and provider from one bounded metadata snapshot. |
+| `routing evidence-profile [--scenario <scenario>] [--limit 100] [--input <receipt.json>]` | `RoutingService.ListRouteEvidence` (unless `--input` is set) | Summarize end-to-end and observed route-stage latency plus provider-reported input/output token counts by task/resource role, scenario, caller, model, and provider from one bounded metadata snapshot. |
 | `routing evidence-show <event-id>` | `RoutingService.GetRouteEvidence` | Inspect one route evidence event. |
 | `conformance scan --scenario <scenario>` | `ConformanceService.ScanScenario` | Run AI Gateway's native scanner and migration recommendations. |
 | `validation validate --scenario <scenario>` | `ScenarioValidationService.ValidateScenario` | Exercise the shared Test Genie provider contract. |
@@ -131,8 +131,11 @@ ai-gateway routing evidence-profile --input route-events.json --json
 
 `evidence-profile --input` reads the retained `ListRouteEvidenceResponse`
 locally, accepts at most 2 MiB and 100 events, and does not call the gateway.
-The profile preserves missing stage timings as unavailable. Raw API reads still
-return only the latest bounded window; keep the receipt used for any comparison.
+The profile preserves missing stage timings, zero/unavailable route latency,
+and zero/unavailable token counts explicitly. Positive token counts are workload-size observations; they do not
+reveal the model's context limit or whether the request used cached prefill. Raw
+API reads still return only the latest bounded window; keep the receipt used for
+any comparison.
 
 Common gateway request flags on `gateway validate`, `routing preview`,
 and `routing execute`:

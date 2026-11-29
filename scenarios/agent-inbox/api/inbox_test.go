@@ -20,8 +20,7 @@ func TestListChats(t *testing.T) {
 
 	// Test list endpoint
 	req := httptest.NewRequest("GET", "/api/v1/chats", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)
@@ -50,8 +49,7 @@ func TestListChatsWithPreview(t *testing.T) {
 	addTestMessage(t, ts, chat.ID, "user", "Hello, how are you today?")
 
 	req := httptest.NewRequest("GET", "/api/v1/chats", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)
@@ -87,8 +85,7 @@ func TestToggleRead(t *testing.T) {
 	// Toggle read status
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/read", bytes.NewBuffer([]byte(`{"value": true}`)))
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)
@@ -114,8 +111,7 @@ func TestToggleReadWithoutValue(t *testing.T) {
 	// First toggle (false -> true)
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/read", bytes.NewBuffer([]byte(`{}`)))
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)
@@ -133,8 +129,7 @@ func TestToggleReadWithoutValue(t *testing.T) {
 	// Second toggle (true -> false)
 	req = httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/read", bytes.NewBuffer([]byte(`{}`)))
 	req.Header.Set("Content-Type", "application/json")
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
 		t.Fatalf("Failed to parse response: %v", err)
@@ -155,8 +150,7 @@ func TestToggleArchive(t *testing.T) {
 	// Archive the chat
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/archive", bytes.NewBuffer([]byte(`{"value": true}`)))
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", w.Code)
@@ -164,8 +158,7 @@ func TestToggleArchive(t *testing.T) {
 
 	// Verify chat is archived
 	req = httptest.NewRequest("GET", "/api/v1/chats?archived=true", nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	var archivedChats []domain.Chat
 	if err := json.Unmarshal(w.Body.Bytes(), &archivedChats); err != nil {
@@ -194,13 +187,11 @@ func TestArchivedChatsExcludedFromMainList(t *testing.T) {
 	// Archive the chat
 	req := httptest.NewRequest("POST", "/api/v1/chats/"+chat.ID+"/archive", bytes.NewBuffer([]byte(`{"value": true}`)))
 	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	// Verify chat is NOT in main list (archived=false is default)
 	req = httptest.NewRequest("GET", "/api/v1/chats", nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	var chats []domain.Chat
 	if err := json.Unmarshal(w.Body.Bytes(), &chats); err != nil {

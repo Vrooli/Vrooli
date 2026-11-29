@@ -99,6 +99,9 @@ var harnessNames = map[string]string{"claude-code": "Claude Code", "codex": "Cod
 // consentAgentName names the requesting session for a stranger.
 func consentAgentName(harnessKind string) string {
 	if name := harnessNames[strings.ToLower(strings.TrimSpace(harnessKind))]; name != "" {
+		if name == "OpenCode" {
+			return "an OpenCode agent"
+		}
 		return "a " + name + " agent"
 	}
 	if name := decisionpage.Name(harnessKind); name != "" {
@@ -279,13 +282,30 @@ func consentPolicyWords(g *domain.AuthorizationGrant) string {
 	return strings.Join(names, " and ")
 }
 
+func consentDuration(seconds int64) string {
+	var parts []string
+	for _, unit := range []struct {
+		seconds int64
+		name    string
+	}{{3600, "hour"}, {60, "minute"}, {1, "second"}} {
+		if count := seconds / unit.seconds; count > 0 {
+			parts = append(parts, operatordecision.Count(int(count), unit.name, unit.name+"s"))
+		}
+		seconds %= unit.seconds
+	}
+	if len(parts) == 0 {
+		return "0 seconds"
+	}
+	return strings.Join(parts, " ")
+}
+
 // consentFacts is the operator decision for a pending consent request whose
 // approval page is consentURL. sessionLabel is the asking run's label when
 // Agent Manager has one, else "".
 func consentFacts(g *domain.AuthorizationGrant, consentURL, sessionLabel string) operatordecision.Facts {
 	who := consentAgentName(g.HarnessKind)
 	session := consentSession(g, sessionLabel)
-	life := decisionpage.Duration(time.Duration(g.DurationSeconds) * time.Second)
+	life := consentDuration(g.DurationSeconds)
 	deadline := g.RequestExpiresAt.UTC().Format("Mon Jan 2, 15:04 UTC")
 	scope, wildcard, _ := consentScope(g)
 	action, known := consentActionWords(g)
@@ -324,7 +344,7 @@ func consentFacts(g *domain.AuthorizationGrant, consentURL, sessionLabel string)
 		Question: operatordecision.Clip(question, operatordecision.MaxQuestion),
 		Options: []operatordecision.Option{
 			{Key: "approve", Label: "Allow it — confirm with your sign-in on the next screen"},
-			{Key: "decline", Label: "Don't allow it — it stays blocked and may ask again"},
+			{Key: "decline", Label: "Dismiss this card without granting access"},
 		},
 		Recommended: recommended, RecommendationReason: reason,
 		BigPicture:       operatordecision.Clip(big, operatordecision.MaxBigPictureCodePoints),
@@ -337,7 +357,7 @@ func consentFacts(g *domain.AuthorizationGrant, consentURL, sessionLabel string)
 		Correlation:      map[string]string{"authorization_id": g.ID.String(), "run_id": g.RunID.String(), "policy": g.Policy},
 	}
 	f.Packet = consentPacket(g)
-	f.Explainer = consentPage(g, f, session, life, deadline, purpose, wildcard)
+	f.Explainer = consentPage(g, f, session, life, deadline, purpose)
 	return f
 }
 
@@ -427,7 +447,7 @@ func consentTechnicalDetails(g *domain.AuthorizationGrant, consentURL string) st
 		policy, _ := authn.InteractivePolicy(rule.Policy)
 		fmt.Fprintf(&b, "Policy %s: operations %s; targets %s\n", rule.Policy, strings.Join(policy.Operations, ", "), strings.Join(rule.Targets, ", "))
 	}
-	fmt.Fprintf(&b, "Lifetime after approval: %s\nReview deadline: %s\n", humanizeDurationSeconds(g.DurationSeconds), g.RequestExpiresAt.UTC().Format(time.RFC3339))
+	fmt.Fprintf(&b, "Lifetime after approval: %s\nReview deadline: %s\n", consentDuration(g.DurationSeconds), g.RequestExpiresAt.UTC().Format(time.RFC3339))
 	fmt.Fprintf(&b, "Requesting session: %s %s; run %s; process %d\n", g.HarnessKind, g.HarnessSession, g.RunID, g.Binding.PID)
 	if g.RequesterContext != nil && g.RequesterContext.TechnicalDetails != "" {
 		b.WriteString("Requester's details: " + g.RequesterContext.TechnicalDetails)
@@ -435,7 +455,7 @@ func consentTechnicalDetails(g *domain.AuthorizationGrant, consentURL string) st
 	return operatordecision.Clip(b.String(), operatordecision.MaxTechnicalDetailsCodePoints)
 }
 
-func consentPage(g *domain.AuthorizationGrant, f operatordecision.Facts, session, life, deadline, purpose string, wildcard bool) string {
+func consentPage(g *domain.AuthorizationGrant, f operatordecision.Facts, session, life, deadline, purpose string) string {
 	var rows [][]string
 	for _, rule := range g.PolicyRules() {
 		for _, target := range rule.Targets {
@@ -444,46 +464,36 @@ func consentPage(g *domain.AuthorizationGrant, f operatordecision.Facts, session
 			if reach.Wildcard && policyCatalogue[rule.Policy].WideOnly {
 				words += ". This permission only comes in this wide form; what limits it is the " + life + " lifetime"
 			}
-			rows = append(rows, []string{decisionpage.Name(rule.Policy), words})
+			rows = append(rows, []string{decisionpage.Name(rule.Policy), words, target})
 		}
 	}
 	allows := append(consentDoes(g), "For "+life+" from when you approve")
 	if len(consentDoes(g)) == 0 {
 		allows = []string{upperFirst(strings.Join(consentOperations(g), " and ")) + ", only in the places listed below", "For " + life + " from when you approve"}
 	}
-	page := operatordecision.NewPage(f.Question).Raw(decisionpage.Style).
-		Lead(upperFirst(session) + " is blocked until you answer. Approving opens Agent Manager's page, where you confirm with your sign-in.")
+	page := operatordecision.NewPage("What this permission would allow").Raw(decisionpage.Style).
+		Facts(
+			operatordecision.Row{Label: "Who is asking", Value: upperFirst(session)},
+			operatordecision.Row{Label: "For how long", Value: life + ", starting when you approve"},
+			operatordecision.Row{Label: "Decide by", Value: deadline},
+			operatordecision.Row{Label: "End access early", Value: "Revoke the remaining permission in Agent Manager."},
+		).
+		Section("What approving lets it do", "").
+		Raw(`<div class="hub-pair"><section><h3>Approving allows</h3>`+htmlList(allows)+`</section><section><h3>It never allows</h3>`+htmlList(consentNever(g, life))+`</section></div>`).
+		Section("Where it reaches", "").
+		Table([]string{"Permission", "Reaches", "Exact target"}, rows)
 	if purpose != "" {
 		page.Section("What it says it is doing", "").Raw(decisionpage.Quote(purpose) + `<p class="dp-note">Its own words, sent with the request. Agent Manager has not checked them.</p>`)
 	} else {
 		page.Section("What it says it is doing", "It gave no reason with the request.")
 	}
-	page.Facts(
-		operatordecision.Row{Label: "Who is asking", Value: upperFirst(session)},
-		operatordecision.Row{Label: "For how long", Value: life + ", starting when you approve"},
-		operatordecision.Row{Label: "Decide by", Value: deadline},
-		operatordecision.Row{Label: "Can be undone", Value: "Yes. Revoke it any time on Agent Manager's page."},
-	).
-		Section("What approving lets it do", "").
-		Raw(`<div class="hub-pair"><section><h3>Approving allows</h3>`+htmlList(allows)+`</section><section><h3>It never allows</h3>`+htmlList(consentNever(g, life))+`</section></div>`).
-		Section("Where it reaches", "").
-		Table([]string{"Permission", "Reaches"}, rows)
 	// The requester's packet says what approving starts; show its own words,
 	// so what the operator approves is what the packet will run.
 	for _, s := range consentBrief(g) {
 		page.Section(s.Heading, "").Markdown(s.Body)
 	}
-	declineEffect := "Nothing is allowed. The agent stays blocked and may ask again for less."
-	switch {
-	case wildcard && consentWideOnly(g):
-		declineEffect = "Nothing is allowed. The agent stays blocked and may ask again, saying what it is for."
-	case wildcard:
-		declineEffect = "Nothing is allowed. The agent stays blocked and may ask again naming only the items it needs."
-	}
-	return page.Options(f, map[string]string{
-		"approve": "Agent Manager's page opens. Confirm there with your sign-in, and the agent goes ahead.",
-		"decline": declineEffect,
-	}).
+	return page.Section("Recommendation", f.Label(f.Recommended)+". "+f.RecommendationReason).
+		Section("How to respond", "Use the approval link in the answer panel to open Agent Manager and confirm with your sign-in. To close this card without granting access, choose the dismissal option in Notification Hub. The source request stays pending until its review window ends or you act in Agent Manager.").
 		IfNoAnswer("Nothing is allowed. The request lapses at " + deadline + ".").
 		Raw(decisionpage.Details("The exact permission", f.TechnicalDetails)).
 		HTML()

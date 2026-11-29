@@ -852,9 +852,8 @@ Use this shape so entries are scannable. Append newest at the bottom.
 > **Note on scope.** Every entry below is work in *another* scenario that
 > Backdrop Studio depends on. They are recorded here because they were
 > discovered while designing this scenario and they gate its delivery.
-> Each still needs filing against its owning scenario through
-> `prompt-manager skill read report-bug` before it becomes scheduled work —
-> this file is the design-time record, not the work queue.
+> Use `vrooli-memory remember` to capture each defect with its owner and evidence.
+> Schedule agreed work through its owner.
 
 ---
 

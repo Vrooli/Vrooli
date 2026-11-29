@@ -652,6 +652,13 @@ func (f *createRunFlow) freezeRunContract(ctx context.Context) error {
 		resolvedConfig.PreambleInjectedTokens = estimate.Tokens
 		resolvedConfig.PreambleTokenBasis = estimate.Basis
 	}
+	resolvedConfig.QueuedLaunch = nil
+	// The in-place admission path has no workspace-provider effect before
+	// dispatch. Image and other task attachments need their own replay proof.
+	if f.runMode == domain.RunModeInPlace && req.ExecutionMode.Normalized() == domain.ExecutionModeCodecPipe &&
+		req.ExistingSandboxID == nil && f.qualifiedParent == nil && len(task.ContextAttachments) == 0 {
+		resolvedConfig.QueuedLaunch = &domain.QueuedRunLaunch{UserPrompt: f.userMessage, SystemPrompt: f.systemPrompt}
+	}
 	// Bind the caller's requested settings to the owner-resolved effective
 	// settings before persistence so a fresh reader can tell requested from
 	// effective without consulting mutable policy or a transcript.
@@ -1000,7 +1007,7 @@ func (f *createRunFlow) emitInitialPrompt(ctx context.Context, imageAttachments 
 			})
 		}
 	}
-	userEvent := newUserMessage(ctx, run.ID, f.userMessage, attInfo)
+	userEvent := newUserMessage(ctx, run.ID, f.userMessage, attInfo, o.identitySecret)
 	if err := o.appendAndBroadcastEvents(ctx, run.ID, userEvent); err != nil {
 		obs.Component("orchestrator").Warn("failed to append initial user message", obs.KeyRunID, run.ID.String(), "eventType", "message", obs.KeyError, err.Error())
 	}

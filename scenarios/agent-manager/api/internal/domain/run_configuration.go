@@ -163,6 +163,14 @@ type MessageEventData struct {
 	// authorship policy then falls back to the run's lineage.
 	Sender   string `json:"sender,omitempty"`
 	SenderID string `json:"senderId,omitempty"`
+	// SenderSubjectSHA256 is an Agent Manager keyed pseudonym derived from the
+	// verified sender at ingress. Metadata-only readers may expose this digest
+	// without loading SenderID or the message body.
+	SenderSubjectSHA256        string `json:"senderSubjectSha256,omitempty"`
+	SenderSubjectDigestVersion string `json:"senderSubjectDigestVersion,omitempty"`
+	// MessageSHA256 is computed in memory at ingress so source owners can bind
+	// later receipts without returning or rereading the message body.
+	MessageSHA256 string `json:"messageSha256,omitempty"`
 }
 
 // MessageAttachmentInfo stores metadata about attachments included with a message.

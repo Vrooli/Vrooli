@@ -253,6 +253,9 @@ type KopiaEngine interface {
 	// validated absolute path. It must not create a repository or change its
 	// credential identity.
 	RepoRebind(ctx context.Context, repo, absolutePath string) error
+	// RepoInventoryAt enumerates an explicit filesystem repository read-only
+	// without rebinding the registered name or changing repository contents.
+	RepoInventoryAt(ctx context.Context, repo, absolutePath string) ([]Snapshot, error)
 	// RepoStatus reports the repository's encryption algorithm and connection.
 	RepoStatus(ctx context.Context, repo string) (RepoStatus, error)
 	// PassphraseRef returns the credential identity/field reference (never the
@@ -306,7 +309,20 @@ type CommandRunner interface {
 
 // ExecRunner runs the configured binary with os/exec and returns stdout.
 type ExecRunner struct {
-	Binary string
+	Binary                 string
+	RequiredFilesystemUUID string
+}
+
+func (r ExecRunner) command(ctx context.Context, args ...string) *exec.Cmd {
+	bin := r.Binary
+	if bin == "" {
+		bin = kopiaBinary
+	}
+	cmd := exec.CommandContext(ctx, bin, args...)
+	if r.RequiredFilesystemUUID != "" {
+		cmd.Env = append(cmd.Environ(), "KOPIA_REQUIRE_FILESYSTEM_UUID="+r.RequiredFilesystemUUID)
+	}
+	return cmd
 }
 
 // Run executes Binary with args and returns combined stdout. A non-zero exit
@@ -315,11 +331,8 @@ func (r ExecRunner) Run(ctx context.Context, args ...string) ([]byte, error) {
 	if err := effectguard.Check(ctx); err != nil {
 		return nil, err
 	}
-	bin := r.Binary
-	if bin == "" {
-		bin = kopiaBinary
-	}
-	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd := r.command(ctx, args...)
+	bin := cmd.Args[0]
 	out, err := cmd.Output()
 	if err != nil {
 		var exitErr *exec.ExitError
@@ -337,11 +350,8 @@ func (r ExecRunner) RunLimited(ctx context.Context, limit int64, args ...string)
 	if err := effectguard.Check(ctx); err != nil {
 		return nil, err
 	}
-	bin := r.Binary
-	if bin == "" {
-		bin = kopiaBinary
-	}
-	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd := r.command(ctx, args...)
+	bin := cmd.Args[0]
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
@@ -403,8 +413,8 @@ type KopiaCLI struct {
 }
 
 // NewKopiaCLI returns the production engine wired to resource-kopia.
-func NewKopiaCLI() *KopiaCLI {
-	return &KopiaCLI{Runner: ExecRunner{Binary: kopiaBinary}}
+func NewKopiaCLI(requiredFilesystemUUID string) *KopiaCLI {
+	return &KopiaCLI{Runner: ExecRunner{Binary: kopiaBinary, RequiredFilesystemUUID: requiredFilesystemUUID}}
 }
 
 // Compile-time guarantee.
@@ -872,6 +882,13 @@ func (k *KopiaCLI) SnapshotListByTags(ctx context.Context, repo string, tags []s
 	}
 	args = append(args, "--json")
 	return k.snapshotList(ctx, repo, args)
+}
+
+func (k *KopiaCLI) RepoInventoryAt(ctx context.Context, repo, absolutePath string) ([]Snapshot, error) {
+	if strings.TrimSpace(repo) == "" || !filepath.IsAbs(absolutePath) {
+		return nil, fmt.Errorf("repository inventory requires a name and absolute filesystem path")
+	}
+	return k.snapshotList(ctx, repo, []string{"repo", "inventory-filesystem", "--name", repo, "--path", absolutePath, "--json"})
 }
 
 func (k *KopiaCLI) snapshotList(ctx context.Context, repo string, args []string) ([]Snapshot, error) {

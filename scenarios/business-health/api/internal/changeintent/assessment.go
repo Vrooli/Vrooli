@@ -34,9 +34,12 @@ const (
 )
 
 var (
-	requirementID     = regexp.MustCompile(`[A-Z][A-Z0-9]+-[A-Z0-9]+-[0-9]{3}`)
-	requirementLineID = regexp.MustCompile(`"id"\s*:\s*"([A-Z][A-Z0-9]+-[A-Z0-9]+-[0-9]{3})"`)
-	tagPattern        = regexp.MustCompile(`\[REQ:([A-Z][A-Z0-9]+-[A-Z0-9]+-[0-9]{3})\]`)
+	requirementID                = regexp.MustCompile(`[A-Z][A-Z0-9]+-[A-Z0-9]+-[0-9]{3}`)
+	requirementLineID            = regexp.MustCompile(`"id"\s*:\s*"([A-Z][A-Z0-9]+-[A-Z0-9]+-[0-9]{3})"`)
+	tagPattern                   = regexp.MustCompile(`\[REQ:([A-Z][A-Z0-9]+-[A-Z0-9]+-[0-9]{3})\]`)
+	contradictionPhrasePattern   = regexp.MustCompile(`(?i)(?:^|[^[:alnum:]])(?:contradicts?|conflicts with)\s+$`)
+	contradictionNegationPattern = regexp.MustCompile(`(?i)\b(?:not|never|no longer|cannot|can't|isn't|aren't|doesn't|don't|didn't|fails to)(?:\s+(?:directly|actually|really|necessarily|ever|generally|explicitly|actively))*\s*$`)
+	qualifiedNegationPattern     = regexp.MustCompile(`(?i)\b(?:not the case(?: that)?|not true that|isn't true that|is not true that)(?:\s+[[:alnum:]_'-]+){0,3}\s*$`)
 )
 
 type Request struct {
@@ -126,9 +129,11 @@ func Assess(repoRoot string, request Request) (Response, error) {
 	sourceRefs, degradations := scanRequirementTags(scenarioRoot)
 	intentTokens := tokens(request.Intent)
 	ids := make(map[string]bool)
-	for _, id := range exactRequirementIDs(request.Intent) {
+	exactIDs := exactRequirementIDs(request.Intent)
+	for _, id := range exactIDs {
 		ids[id] = true
 	}
+	contradictions := explicitContradictions(request.Intent, exactIDs)
 
 	items := make([]candidate, 0, len(reqs))
 	for _, r := range reqs {
@@ -138,7 +143,7 @@ func Assess(repoRoot string, request Request) (Response, error) {
 		}
 		relation, basis := "unknown", "lexical_candidate_only"
 		switch {
-		case explicitContradiction(request.Intent, r.ID):
+		case contradictions[r.ID]:
 			relation, basis = "contradiction", "explicit_contradiction_phrase_with_requirement_id"
 		case ids[r.ID]:
 			relation, basis = "support", "explicit_requirement_id_reference_in_statement"
@@ -359,11 +364,14 @@ func scanRequirementTags(scenarioRoot string) (map[string][]SourceAnchor, []stri
 	return out, degradations
 }
 
-func explicitContradiction(statement, id string) bool {
-	for _, candidate := range exactRequirementIDs(statement) {
-		if candidate != id {
+func explicitContradictions(statement string, ids []string) map[string]bool {
+	out := make(map[string]bool)
+	seen := make(map[string]bool)
+	for _, id := range ids {
+		if seen[id] {
 			continue
 		}
+		seen[id] = true
 		for offset := 0; offset+len(id) <= len(statement); {
 			relative := strings.Index(statement[offset:], id)
 			if relative < 0 {
@@ -373,19 +381,24 @@ func explicitContradiction(statement, id string) bool {
 			end := start + len(id)
 			if isIDBoundary(statement, start-1) && isIDBoundary(statement, end) {
 				prefix := statement[:start]
-				phrase := regexp.MustCompile(`(?i)(?:^|[^[:alnum:]])(?:contradicts?|conflicts with)\s+$`)
-				if loc := phrase.FindStringIndex(prefix); loc != nil {
-					beforePhrase := prefix[:loc[0]]
-					negation := regexp.MustCompile(`(?i)\b(?:not|never|no longer|cannot|can't|isn't|aren't|doesn't|don't|didn't|fails to)\b`)
-					if !negation.MatchString(beforePhrase) {
-						return true
+				clauseStart := strings.LastIndexAny(prefix, ".?!;,\n\r") + 1
+				clausePrefix := prefix[clauseStart:]
+				for _, phrase := range contradictionPhrasePattern.FindAllStringIndex(clausePrefix, -1) {
+					beforePhrase := clausePrefix[:phrase[0]]
+					if contradictionNegationPattern.MatchString(beforePhrase) || qualifiedNegationPattern.MatchString(beforePhrase) {
+						continue
 					}
+					out[id] = true
+					break
+				}
+				if out[id] {
+					break
 				}
 			}
 			offset = end
 		}
 	}
-	return false
+	return out
 }
 
 func exactRequirementIDs(s string) []string {

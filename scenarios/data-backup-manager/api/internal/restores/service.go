@@ -9,12 +9,14 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
 	"data-backup-manager/internal/engine"
 	"data-backup-manager/internal/platformreceipts"
 	"data-backup-manager/internal/sources"
+	"data-backup-manager/internal/workgate"
 
 	"github.com/vrooli/api-core/schedule"
 )
@@ -55,15 +57,21 @@ type Service interface {
 
 // Deps bundles the seams the restores service orchestrates.
 type Deps struct {
+	Work         *workgate.Gate
 	Repo         Repository
 	Targets      TargetLookup
 	Destinations DestinationLookup
 	Engine       engine.KopiaEngine
 	Sources      *sources.Registry
 	Clock        schedule.Clock
-	// ScratchRoot is the base directory scratch verify dirs are created under.
-	// Empty uses the OS temp dir.
+	// ScratchRoot is the base for restore and verification scratch. An empty
+	// value uses the OS temp directory.
 	ScratchRoot string
+	// VerifyScratchRoot overrides ScratchRoot for verification and scopes
+	// startup cleanup to the scenario-owned root. Startup never scans os.TempDir.
+	VerifyScratchRoot string
+	// OpenScratch pins the required volume for managed restore data.
+	OpenScratch func(context.Context, string, bool) (string, func(), error)
 	// BaseContext is the server-lifetime context the background workers bind to.
 	// Nil uses context.Background(). It must outlive requests — a client
 	// disconnect must not cancel an in-flight restore.
@@ -151,6 +159,11 @@ func removeScratchTree(root string) error {
 		if entry.IsDir() {
 			mode |= 0o700
 		} else {
+			if runtime.GOOS != "windows" {
+				// Unix unlink does not need write permission on the file.
+				// Avoid changing the mode of any other name for a hard link.
+				return nil
+			}
 			// Also clear read-only file attributes on platforms where those
 			// attributes prevent unlinking a restored file.
 			mode |= 0o600
@@ -175,6 +188,11 @@ func (s *service) logf(format string, args ...any) {
 }
 
 func (s *service) RestoreTarget(ctx context.Context, targetID, destinationID, snapshotID, location string) (Restore, error) {
+	work, err := s.deps.Work.Admit(ctx, "restore")
+	if err != nil {
+		return Restore{}, err
+	}
+	defer work.Abort()
 	targetID = strings.TrimSpace(targetID)
 	destinationID = strings.TrimSpace(destinationID)
 	snapshotID = strings.TrimSpace(snapshotID)
@@ -230,11 +248,17 @@ func (s *service) RestoreTarget(ctx context.Context, targetID, destinationID, sn
 	if err != nil {
 		return Restore{}, fmt.Errorf("create restore: %w", err)
 	}
-	s.executor.Submit(RestoreJob{Restore: created, Target: target, DestinationID: dest.ID, DestName: dest.Name})
+	work.Queue(created.ID)
+	s.executor.Submit(RestoreJob{work: work, Restore: created, Target: target, DestinationID: dest.ID, DestName: dest.Name})
 	return s.deps.Repo.GetRestore(ctx, created.ID)
 }
 
 func (s *service) VerifyTarget(ctx context.Context, targetID, destinationID, snapshotID string) (Restore, error) {
+	work, err := s.deps.Work.Admit(ctx, "verify_restore")
+	if err != nil {
+		return Restore{}, err
+	}
+	defer work.Abort()
 	targetID = strings.TrimSpace(targetID)
 	destinationID = strings.TrimSpace(destinationID)
 	snapshotID = strings.TrimSpace(snapshotID)
@@ -275,7 +299,8 @@ func (s *service) VerifyTarget(ctx context.Context, targetID, destinationID, sna
 	if err != nil {
 		return Restore{}, fmt.Errorf("create restore: %w", err)
 	}
-	s.executor.Submit(RestoreJob{Restore: created, Target: target, DestinationID: dest.ID, DestName: dest.Name})
+	work.Queue(created.ID)
+	s.executor.Submit(RestoreJob{work: work, Restore: created, Target: target, DestinationID: dest.ID, DestName: dest.Name})
 	return s.deps.Repo.GetRestore(ctx, created.ID)
 }
 
@@ -285,6 +310,8 @@ func (s *service) VerifyTarget(ctx context.Context, targetID, destinationID, sna
 // server-lifetime context, so a client disconnect cannot cancel it, and it
 // never returns an error — failures are persisted onto the record.
 func (s *service) executeJob(ctx context.Context, job RestoreJob) {
+	defer job.work.Done()
+	ctx = job.work.Start(ctx)
 	// Resolve again in the worker immediately before repository use. Requests
 	// may sit in the queue while a removable volume is unplugged or remounted.
 	dest, err := s.deps.Destinations.DestinationForRestore(ctx, job.DestinationID)
@@ -312,10 +339,17 @@ func (s *service) runRestore(ctx context.Context, job RestoreJob) {
 		return
 	}
 
-	scratchBase := s.scratchBase()
-	if err := os.MkdirAll(scratchBase, 0o755); err != nil {
+	scratchBase, release, err := s.scratchBase(ctx)
+	if err != nil {
 		s.finishFailed(ctx, id, fmt.Sprintf("scratch root: %v", err))
 		return
+	}
+	defer release()
+	if s.deps.OpenScratch == nil {
+		if err := os.MkdirAll(scratchBase, 0o755); err != nil {
+			s.finishFailed(ctx, id, fmt.Sprintf("scratch root: %v", err))
+			return
+		}
 	}
 	artifactDir, err := os.MkdirTemp(scratchBase, "dbm-restore-"+sanitize(job.Restore.SnapshotID)+"-"+sanitize(job.Restore.TargetID)+"-")
 	if err != nil {
@@ -368,20 +402,22 @@ func (s *service) runVerify(ctx context.Context, job RestoreJob) {
 		return
 	}
 
-	scratchBase := s.scratchBase()
-	if err := os.MkdirAll(scratchBase, 0o755); err != nil {
-		s.finishFailed(ctx, id, fmt.Sprintf("scratch root: %v", err))
-		return
-	}
-	scratchDir, err := os.MkdirTemp(scratchBase, "dbm-verify-"+sanitize(job.Restore.SnapshotID)+"-"+sanitize(job.Restore.TargetID)+"-")
+	scratch, err := s.newVerifyScratch(ctx, id)
 	if err != nil {
 		s.finishFailed(ctx, id, fmt.Sprintf("scratch dir: %v", err))
 		return
 	}
+	defer scratch.release()
+	scratchDir := scratch.payload
 	workErr, checksum := func() (error, string) {
 		if err := s.withResolvedDestination(ctx, job, func(name string) error {
 			if err := s.deps.Engine.SnapshotRestore(ctx, name, job.Restore.SnapshotID, scratchDir); err != nil {
 				return fmt.Errorf("snapshot restore: %w", err)
+			}
+			if job.Target.Kind != sources.KindWorkspace {
+				if err := scratch.markCleanupReady(id); err != nil {
+					s.logf("verify scratch %s cleanup proof unavailable: %v", id, err)
+				}
 			}
 			// Full 100% byte-verify. CRITICAL INVARIANT (OT-P0-006): a verify
 			// failure must NEVER set status=verified or last_verified_at.
@@ -397,11 +433,16 @@ func (s *service) runVerify(ctx context.Context, job RestoreJob) {
 			if err != nil {
 				return err, ""
 			}
-			materialized, err := os.MkdirTemp(scratchBase, "dbm-materialized-")
-			if err != nil {
+			materialized := filepath.Join(scratch.dir, verifyScratchMaterialized)
+			if err := os.Mkdir(materialized, 0o700); err != nil {
 				return err, ""
 			}
 			restoreErr := capturer.Restore(ctx, sources.RestoreSpec{ArtifactPath: scratchDir, Target: materialized})
+			if restoreErr == nil {
+				if err := scratch.markCleanupReady(id); err != nil {
+					s.logf("verify scratch %s cleanup proof unavailable: %v", id, err)
+				}
+			}
 			cleanupErr := s.deps.RemoveAll(materialized)
 			if restoreErr != nil {
 				return fmt.Errorf("workspace materialization: %w; cleanup: %v", restoreErr, cleanupErr), ""
@@ -417,7 +458,7 @@ func (s *service) runVerify(ctx context.Context, job RestoreJob) {
 		}
 		return nil, checksum
 	}()
-	cleanupErr := s.deps.RemoveAll(scratchDir)
+	cleanupErr := s.removeVerifyScratch(scratch.dir)
 	if workErr != nil {
 		if cleanupErr != nil {
 			workErr = fmt.Errorf("%w; scratch cleanup: %v", workErr, cleanupErr)
@@ -481,11 +522,14 @@ func (s *service) finishFailed(ctx context.Context, id, errMsg string) {
 	}
 }
 
-func (s *service) scratchBase() string {
-	if s.deps.ScratchRoot != "" {
-		return s.deps.ScratchRoot
+func (s *service) scratchBase(ctx context.Context) (string, func(), error) {
+	if s.deps.OpenScratch != nil {
+		return s.deps.OpenScratch(ctx, "restore", true)
 	}
-	return os.TempDir()
+	if s.deps.ScratchRoot != "" {
+		return s.deps.ScratchRoot, func() {}, nil
+	}
+	return os.TempDir(), func() {}, nil
 }
 
 // Reconcile closes any restore left in a non-terminal state by a crash/restart
@@ -497,15 +541,25 @@ func (s *service) Reconcile(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("reconcile: list non-terminal restores: %w", err)
 	}
+	active, scratchErr := s.reconcileVerifyScratch(ctx)
+	if scratchErr != nil {
+		s.logf("verify scratch reconciliation deferred: %v", scratchErr)
+	}
 	const reason = "reconciled: process restarted while restore was in-flight"
 	now := s.deps.Clock.Now().UTC()
+	failed := 0
 	for _, r := range orphans {
+		if active[r.ID] || (scratchErr != nil && r.Mode == ModeVerify) {
+			continue
+		}
 		if err := s.deps.Repo.FinishRestore(ctx, r.ID, EventFail, "", time.Time{}, now, reason); err != nil {
 			s.logf("reconcile restore %s: %v", r.ID, err)
+			continue
 		}
+		failed++
 	}
-	if len(orphans) > 0 {
-		s.logf("reconciled %d orphaned non-terminal restore(s) to failed", len(orphans))
+	if failed > 0 {
+		s.logf("reconciled %d orphaned non-terminal restore(s) to failed", failed)
 	}
 	return nil
 }

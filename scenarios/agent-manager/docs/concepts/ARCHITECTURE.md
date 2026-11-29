@@ -2,27 +2,18 @@
 
 ## Effort supervision contract
 
-[Effort supervision policy](../../../../docs/agent-system/EFFORT_SUPERVISION.md)
-extends existing supervision to portable effort enrollment, bounded boards and
-attributable cost. Agent Manager owns effort enrollment and observation records;
-product acceptance remains with each effort's owning domain. The SQL-backed
-supervision repository keeps plan-family cohort watches distinct from general
-efforts; general effort subjects do not invent family topology or weaken an
-actual family's validation. CLI, UI and programs consume the same typed projection.
-
-The supervision service persists operator-authenticated enrollment separately
-from bounded workspace observation. A workspace declaration grants observation
-only; it does not grant authority or accept a result. The board is read-only;
-enrollment, reconciliation and delivery actions remain explicit owner operations.
-Goal steering stays with each effort's goal home (`FEEDBACK.md` and epoch
-`## Directives`), and a stopped orchestrator is relaunched through its Prompt
-Manager team heartbeat.
+Agent Manager owns operator-authenticated effort enrollment and bounded
+workspace observation; product acceptance remains with each effort's owner. A
+workspace declaration grants observation only, not authority or acceptance, and
+CLI, UI and programs consume the effort board's read-only typed projection. Goal
+direction stays in each effort home (`FEEDBACK.md`, epoch `## Directives`), and
+Prompt Manager's team heartbeat relaunches stopped orchestrators. Enrollment,
+reconciliation and delivery remain explicit owner operations. Plan-family cohort
+watches stay distinct from general efforts; general subjects cannot invent family
+topology or weaken a family's validation.
 
 The maintained [effort supervision reference](../reference/effort-supervision.md)
-owns manifest schemas, rooted bounded reads, partial-scan and withdrawal behavior,
-run discovery, attribution, observation identities, and native delivery
-commissions. This architecture page keeps the cross-domain authority boundary; it
-does not restate those detailed protocols.
+owns the schemas, protocols, and operator commands.
 
 This document describes the architectural patterns, invariants, and design decisions that make agent-manager robust, maintainable, and extensible.
 

@@ -8,7 +8,7 @@ import {
   Cpu,
   Database,
 } from "lucide-react";
-import { Dialog, DialogHeader, DialogBody } from "../ui/dialog";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { Dropdown, DropdownItem } from "../ui/dropdown";
 import { ModelSelector } from "./ModelSelector";
 import { TemplatesSettingsTab } from "./TemplatesSettingsTab";
@@ -90,6 +90,7 @@ export function Settings({
   }, [open, initialTab]);
 
   const s = useSettingsState(open, activeTab, onClose, onEditTemplate);
+  const childSkillEditorOpen = s.isCreatingSkill || s.editingSkill !== null;
 
   const activeTabDef = useMemo(
     () => SETTINGS_TABS.find((tab) => tab.value === activeTab) ?? FALLBACK_TAB,
@@ -133,9 +134,17 @@ export function Settings({
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} className="max-w-5xl" disableEscape={s.isCreatingSkill || s.editingSkill !== null}>
-        <DialogHeader onClose={onClose}>Settings</DialogHeader>
-        <DialogBody className="space-y-4">
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={(next) => { if (!next && !childSkillEditorOpen) onClose(); }}
+        title="Settings"
+        closeLabel="Close"
+        dismissAffordance="close"
+        size="lg"
+        testId="settings-dialog"
+        panelClassName="max-w-5xl"
+        contentClassName="space-y-4 p-4"
+      >
           <div className="lg:hidden">
             <Dropdown
               className="w-full"
@@ -175,8 +184,7 @@ export function Settings({
               {renderTabContent()}
             </div>
           </div>
-        </DialogBody>
-      </Dialog>
+      </ResponsiveDialog>
 
       <SkillEditorModal
         open={s.isCreatingSkill || s.editingSkill !== null}

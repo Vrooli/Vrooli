@@ -3,7 +3,10 @@ package orchestration
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 
+	agentidentity "agent-manager/internal/identity"
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/identity"
 
@@ -31,7 +34,7 @@ func messageSender(ctx context.Context) (sender, id string) {
 // newUserMessage builds the event for a user-role message accepted from the
 // caller in ctx, with attachments when there are any. Every place Agent Manager
 // accepts a user message builds it here, so the sender is never forgotten.
-func newUserMessage(ctx context.Context, runID uuid.UUID, content string, attachments []domain.MessageAttachmentInfo) *domain.RunEvent {
+func newUserMessage(ctx context.Context, runID uuid.UUID, content string, attachments []domain.MessageAttachmentInfo, identitySecret []byte) *domain.RunEvent {
 	var event *domain.RunEvent
 	if len(attachments) > 0 {
 		event = domain.NewMessageEventWithAttachments(runID, "user", content, attachments)
@@ -40,6 +43,16 @@ func newUserMessage(ctx context.Context, runID uuid.UUID, content string, attach
 	}
 	if data, ok := event.Data.(*domain.MessageEventData); ok {
 		data.Sender, data.SenderID = messageSender(ctx)
+		if len(identitySecret) > 0 {
+			digest := sha256.Sum256([]byte(content))
+			data.MessageSHA256 = hex.EncodeToString(digest[:])
+			if data.SenderID != "" {
+				if subjectDigest, err := agentidentity.CodeTaskSourceSubjectDigest(identitySecret, data.SenderID); err == nil {
+					data.SenderSubjectSHA256 = subjectDigest
+					data.SenderSubjectDigestVersion = agentidentity.CodeTaskSourceSubjectDigestVersion
+				}
+			}
+		}
 	}
 	return event
 }

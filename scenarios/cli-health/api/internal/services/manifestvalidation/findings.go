@@ -86,6 +86,12 @@ const (
 	CodeArchClaimedViolation  = "arch.claimed_maturity_violation" // exceptions[] entry contradicts a normal manifest-bound proto command
 	CodeArchEvidenceMalformed = "arch.evidence_malformed"         // the static primitive-evidence artifact exists but is unparseable/wrong-schema (gating)
 	CodeArchEvidenceStale     = "arch.evidence_stale"             // the artifact's manifest hash no longer matches cli/manifest.json (advisory; regenerate)
+	// A manifest command with no registered handler registers as unavailable
+	// (cli-core tolerates it at runtime so one verb in flight cannot break the
+	// CLI) and fails when used; a registered handler no command binds can never
+	// run. Both are gating: the committed evidence records them.
+	CodeArchCommandUnavailable = "arch.command_unavailable" // a declared command has no registered handler
+	CodeArchHandlerOrphaned    = "arch.handler_orphaned"    // a registered handler has no manifest command
 )
 
 // Finding is a single validation result.

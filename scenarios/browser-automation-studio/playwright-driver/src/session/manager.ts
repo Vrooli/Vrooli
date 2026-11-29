@@ -282,6 +282,11 @@ export class SessionManager {
     return this.browserManager.verifyBrowserLaunch();
   }
 
+  async warmDefaultSessionBrowser(signal: AbortSignal): Promise<void> {
+    const strategy = await this.browserManager.getAudioStrategy();
+    if (!signal.aborted) await this.browserManager.getBrowser(undefined, strategy);
+  }
+
   /**
    * Get browser health status for health endpoint.
    */

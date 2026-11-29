@@ -16,6 +16,7 @@ import (
 	"data-backup-manager/internal/destinations"
 	"data-backup-manager/internal/engine"
 	"data-backup-manager/internal/repohealth"
+	"data-backup-manager/internal/workgate"
 
 	"github.com/vrooli/api-core/eventbus"
 	"github.com/vrooli/api-core/operatordecision"
@@ -41,6 +42,7 @@ const (
 // control-plane volume owner for drive repair, and a retryable result notice.
 // An answer is applied only from a verified human identity.
 type BackupFailureFlow struct {
+	work             *workgate.Gate
 	readiness        *destinationreadiness.Service
 	volume           *RecoveryDecisionFlow
 	recoveries       destinationreadiness.RecoveryStore
@@ -66,6 +68,7 @@ type BackupFailureFlow struct {
 
 // BackupFailureFlowDeps wires the flow. Every field is a seam.
 type BackupFailureFlowDeps struct {
+	Work       *workgate.Gate
 	Readiness  *destinationreadiness.Service
 	Volume     *RecoveryDecisionFlow
 	Recoveries destinationreadiness.RecoveryStore
@@ -96,6 +99,7 @@ func newBackupFailureFlow(d BackupFailureFlowDeps) *BackupFailureFlow {
 		now = time.Now
 	}
 	f := &BackupFailureFlow{
+		work:      d.Work,
 		readiness: d.Readiness, volume: d.Volume, recoveries: d.Recoveries, asks: d.Asks, publisher: d.Publisher,
 		incidents: d.Incidents, exceptions: d.Exceptions, scanner: d.Scanner, usage: d.Usage,
 		repoRepair: d.RepoRepair,

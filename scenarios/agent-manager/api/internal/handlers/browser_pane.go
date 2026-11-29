@@ -152,7 +152,10 @@ func (h *Handler) ListBrowserPaneSessions(w http.ResponseWriter, r *http.Request
 		selected = run
 	}
 	if selected == nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "active_browser_run_unavailable"})
+		// This authenticated, exact-thread lookup had no eligible running run.
+		// Signal terminal/unavailable run state distinctly so clients can remove
+		// reconnect actions that depend on a cached pane selector.
+		writeJSON(w, http.StatusGone, map[string]string{"error": "browser_run_not_active"})
 		return
 	}
 	capability := selected.ResolvedConfig.Features.BrowserCapability

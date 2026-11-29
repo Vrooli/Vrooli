@@ -2,7 +2,9 @@ package conformance
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"sort"
@@ -18,6 +20,7 @@ import (
 )
 
 const (
+	ModelEvalReadinessSchemaVersion = "1.0.0"
 	modelEvalMinimumRetrievalSuites = 35
 	modelEvalMinimumCasesPerRole    = 20
 	modelEvalCorpusValidationMaxAge = 30 * 24 * time.Hour
@@ -31,6 +34,7 @@ type ModelEvalReadinessSource interface {
 }
 
 type ModelEvalReadiness struct {
+	SchemaVersion              string                      `json:"schema_version"`
 	Ready                      bool                        `json:"ready"`
 	RegisteredSuites           int                         `json:"registered_suites"`
 	RequiredRetrievalSuites    int                         `json:"required_retrieval_suites"`
@@ -40,12 +44,64 @@ type ModelEvalReadiness struct {
 	InvalidDenominatorIDs      []string                    `json:"invalid_denominator_suite_ids"`
 	MissingCorpusValidationIDs []string                    `json:"missing_corpus_validation_suite_ids"`
 	InvalidCorpusValidationIDs []string                    `json:"invalid_corpus_validation_suite_ids"`
+	MissingCoverageInventories []string                    `json:"missing_coverage_inventories"`
 	CorpusValidation           []ModelEvalCorpusValidation `json:"corpus_validation"`
 	StaleExpectedDocumentCases int32                       `json:"stale_expected_document_cases"`
 	RoleCoverage               []RoleCoverage              `json:"role_coverage"`
 	TaskRoleCoverage           []RoleCoverage              `json:"task_role_coverage"`
 	ConsumerCoverage           []RoleCoverage              `json:"consumer_coverage"`
+	CallerShapeCoverage        []ModelEvalCallerShape      `json:"caller_shape_coverage"`
 	ObservedRuntimeModels      []ModelEvalRuntimeModel     `json:"observed_runtime_models"`
+}
+
+// ModelEvalCallerShape is a query-free aggregation of real caller cases by
+// their task role, selected policy role, and consuming scenario. The stable
+// identifier does not include prompt text, source identity, or selected model.
+type ModelEvalCallerShape struct {
+	ShapeID       string   `json:"shape_id"`
+	PolicyRole    string   `json:"policy_role"`
+	TaskRole      string   `json:"task_role"`
+	Consumer      string   `json:"consumer"`
+	Cases         int      `json:"accepted_cases"`
+	CaseIDs       []string `json:"case_ids"`
+	CaseSetSHA256 string   `json:"case_set_sha256"`
+}
+
+// Validate checks that the tuple-derived shape ID and its fixed case-set
+// identity agree. Candidate-evaluation consumers can use this before binding
+// a case assignment to a caller shape.
+func (s ModelEvalCallerShape) Validate() error {
+	if s.ShapeID == "" || s.ShapeID != ModelEvalCallerShapeID(s.PolicyRole, s.TaskRole, s.Consumer) {
+		return fmt.Errorf("caller-shape ID does not match its role/task/consumer tuple")
+	}
+	if len(s.CaseIDs) == 0 || s.Cases != len(s.CaseIDs) || !sort.StringsAreSorted(s.CaseIDs) {
+		return fmt.Errorf("caller-shape case IDs are missing, unsorted, or disagree with the case count")
+	}
+	for i, caseID := range s.CaseIDs {
+		if strings.TrimSpace(caseID) == "" || i > 0 && s.CaseIDs[i-1] == caseID {
+			return fmt.Errorf("caller-shape case IDs contain an empty or duplicate identity")
+		}
+	}
+	if s.CaseSetSHA256 != searcheval.CaseIDsDigest(s.CaseIDs) {
+		return fmt.Errorf("caller-shape case-set digest does not match its exact IDs")
+	}
+	return nil
+}
+
+// ValidateCallerShapeCoverage checks the reusable caller-shape section as a
+// whole, including duplicate shape identities.
+func (r ModelEvalReadiness) ValidateCallerShapeCoverage() error {
+	seen := make(map[string]struct{}, len(r.CallerShapeCoverage))
+	for _, shape := range r.CallerShapeCoverage {
+		if err := shape.Validate(); err != nil {
+			return err
+		}
+		if _, exists := seen[shape.ShapeID]; exists {
+			return fmt.Errorf("caller-shape report contains duplicate shape ID %q", shape.ShapeID)
+		}
+		seen[shape.ShapeID] = struct{}{}
+	}
+	return nil
 }
 
 // ModelEvalCorpusValidation is the privacy-safe rollup of Search Hub's latest
@@ -165,17 +221,26 @@ type modelEvalReadinessWork struct {
 	taskRoleCases  map[string]map[string]struct{}
 	consumerSet    map[string]struct{}
 	consumerCases  map[string]map[string]struct{}
+	callerShapes   map[string]modelEvalCallerShapeWork
+}
+
+type modelEvalCallerShapeWork struct {
+	shape ModelEvalCallerShape
+	cases map[string]struct{}
 }
 
 func newModelEvalReadinessWork(suites []*evalv1.EvalSuite, roles ModelEvalRoleDenominators) modelEvalReadinessWork {
 	readiness := ModelEvalReadiness{
+		SchemaVersion:    ModelEvalReadinessSchemaVersion,
 		RegisteredSuites: len(suites), RequiredRetrievalSuites: modelEvalMinimumRetrievalSuites,
 		MissingDenominatorIDs: []string{}, InvalidDenominatorIDs: []string{},
 		MissingCorpusValidationIDs: []string{}, InvalidCorpusValidationIDs: []string{},
-		CorpusValidation: make([]ModelEvalCorpusValidation, 0, len(suites)),
-		RoleCoverage:     make([]RoleCoverage, 0, len(roles.PolicyRoles)),
-		TaskRoleCoverage: make([]RoleCoverage, 0, len(roles.TaskRoles)),
-		ConsumerCoverage: make([]RoleCoverage, 0, len(roles.Consumers)),
+		MissingCoverageInventories: []string{},
+		CorpusValidation:           make([]ModelEvalCorpusValidation, 0, len(suites)),
+		RoleCoverage:               make([]RoleCoverage, 0, len(roles.PolicyRoles)),
+		TaskRoleCoverage:           make([]RoleCoverage, 0, len(roles.TaskRoles)),
+		ConsumerCoverage:           make([]RoleCoverage, 0, len(roles.Consumers)),
+		CallerShapeCoverage:        make([]ModelEvalCallerShape, 0),
 	}
 	if len(suites) < modelEvalMinimumRetrievalSuites {
 		readiness.SuiteInventoryDeficit = modelEvalMinimumRetrievalSuites - len(suites)
@@ -190,11 +255,20 @@ func newModelEvalReadinessWork(suites []*evalv1.EvalSuite, roles ModelEvalRoleDe
 		}
 		return sortedSuites[i].GetSuiteId() < sortedSuites[j].GetSuiteId()
 	})
-	work := modelEvalReadinessWork{readiness: readiness, suites: sortedSuites}
+	work := modelEvalReadinessWork{readiness: readiness, suites: sortedSuites, callerShapes: map[string]modelEvalCallerShapeWork{}}
 	work.markDuplicateSuites()
 	work.roleSet, work.roleCases = modelEvalCoverageSets(roles.PolicyRoles)
 	work.taskRoleSet, work.taskRoleCases = modelEvalCoverageSets(roles.TaskRoles)
 	work.consumerSet, work.consumerCases = modelEvalCoverageSets(roles.Consumers)
+	if len(work.roleSet) == 0 {
+		work.readiness.MissingCoverageInventories = append(work.readiness.MissingCoverageInventories, "policy_roles")
+	}
+	if len(work.taskRoleSet) == 0 {
+		work.readiness.MissingCoverageInventories = append(work.readiness.MissingCoverageInventories, "gateway_task_roles")
+	}
+	if len(work.consumerSet) == 0 {
+		work.readiness.MissingCoverageInventories = append(work.readiness.MissingCoverageInventories, "consumers")
+	}
 	return work
 }
 
@@ -330,15 +404,25 @@ func (w *modelEvalReadinessWork) collectCallerCases(cases []*evalv1.EvalCase) {
 			continue
 		}
 		role := roleForCase(c)
+		taskRole := taskRoleForCase(c)
+		consumer := consumerForCase(c)
+		shapeID := modelEvalCallerShapeID(role, taskRole, consumer)
+		if shapeID != "" {
+			shape := w.callerShapes[shapeID]
+			if shape.cases == nil {
+				shape.shape = ModelEvalCallerShape{ShapeID: shapeID, PolicyRole: role, TaskRole: taskRole, Consumer: consumer}
+				shape.cases = map[string]struct{}{}
+			}
+			shape.cases[c.GetCaseId()] = struct{}{}
+			w.callerShapes[shapeID] = shape
+		}
 		if _, known := w.roleSet[role]; !known {
 			continue
 		}
 		w.roleCases[role][c.GetCaseId()] = struct{}{}
-		taskRole := taskRoleForCase(c)
 		if _, known := w.taskRoleSet[taskRole]; known {
 			w.taskRoleCases[taskRole][c.GetCaseId()] = struct{}{}
 		}
-		consumer := consumerForCase(c)
 		if _, known := w.consumerSet[consumer]; known {
 			w.consumerCases[consumer][c.GetCaseId()] = struct{}{}
 		}
@@ -349,14 +433,52 @@ func (w *modelEvalReadinessWork) finish() {
 	w.readiness.RoleCoverage = coverageRows(w.roleSet, w.roleCases)
 	w.readiness.TaskRoleCoverage = coverageRows(w.taskRoleSet, w.taskRoleCases)
 	w.readiness.ConsumerCoverage = coverageRows(w.consumerSet, w.consumerCases)
+	shapeIDs := make([]string, 0, len(w.callerShapes))
+	for shapeID := range w.callerShapes {
+		shapeIDs = append(shapeIDs, shapeID)
+	}
+	sort.Strings(shapeIDs)
+	for _, shapeID := range shapeIDs {
+		shape := w.callerShapes[shapeID]
+		shape.shape.CaseIDs = make([]string, 0, len(shape.cases))
+		for caseID := range shape.cases {
+			shape.shape.CaseIDs = append(shape.shape.CaseIDs, caseID)
+		}
+		sort.Strings(shape.shape.CaseIDs)
+		shape.shape.Cases = len(shape.shape.CaseIDs)
+		shape.shape.CaseSetSHA256 = searcheval.CaseIDsDigest(shape.shape.CaseIDs)
+		w.readiness.CallerShapeCoverage = append(w.readiness.CallerShapeCoverage, shape.shape)
+	}
 	sort.Strings(w.readiness.MissingDenominatorIDs)
 	sort.Strings(w.readiness.InvalidDenominatorIDs)
 	sort.Strings(w.readiness.MissingCorpusValidationIDs)
 	sort.Strings(w.readiness.InvalidCorpusValidationIDs)
+	sort.Strings(w.readiness.MissingCoverageInventories)
 	w.readiness.Ready = modelEvalEvidenceComplete(w.readiness)
 	if modelEvalDenominatorSetComplete(w.readiness) && len(w.denominatorIDs) == len(w.suites) {
 		w.readiness.FixedDenominatorSetSHA256 = searcheval.CaseIDsDigest(w.denominatorIDs)
 	}
+}
+
+// ModelEvalCallerShapeID returns the stable, query-free identity for one
+// policy-role/task-role/consumer tuple.
+func ModelEvalCallerShapeID(policyRole, taskRole, consumer string) string {
+	policyRole, taskRole, consumer = strings.TrimSpace(policyRole), strings.TrimSpace(taskRole), strings.TrimSpace(consumer)
+	if policyRole == "" || taskRole == "" || consumer == "" {
+		return ""
+	}
+	identity, _ := json.Marshal(struct {
+		Version    string `json:"version"`
+		PolicyRole string `json:"policy_role"`
+		TaskRole   string `json:"task_role"`
+		Consumer   string `json:"consumer"`
+	}{Version: "model-eval-caller-shape/v1", PolicyRole: policyRole, TaskRole: taskRole, Consumer: consumer})
+	digest := sha256.Sum256(identity)
+	return "caller-shape-v1-" + hex.EncodeToString(digest[:])
+}
+
+func modelEvalCallerShapeID(policyRole, taskRole, consumer string) string {
+	return ModelEvalCallerShapeID(policyRole, taskRole, consumer)
 }
 
 func coverageRows(names map[string]struct{}, cases map[string]map[string]struct{}) []RoleCoverage {
@@ -370,6 +492,9 @@ func coverageRows(names map[string]struct{}, cases map[string]map[string]struct{
 
 func modelEvalEvidenceComplete(r ModelEvalReadiness) bool {
 	if !modelEvalDenominatorSetComplete(r) {
+		return false
+	}
+	if len(r.RoleCoverage) == 0 || len(r.TaskRoleCoverage) == 0 || len(r.ConsumerCoverage) == 0 || len(r.MissingCoverageInventories) > 0 {
 		return false
 	}
 	for _, rows := range [][]RoleCoverage{r.RoleCoverage, r.TaskRoleCoverage, r.ConsumerCoverage} {

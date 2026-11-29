@@ -74,6 +74,7 @@ import (
 // point from acquiring presentation or business logic.
 type RouteDependencies struct {
 	LifecycleContext         context.Context
+	WorkspaceProviderMux     *http.ServeMux
 	RuntimeActivityReader    handlers.RuntimeActivityReader
 	UtilizationHistory       *utilizationhistory.Repository
 	Recovery                 *maintenance.Recovery
@@ -252,6 +253,9 @@ func SetupRoutes(router *mux.Router, deps RouteDependencies) {
 		handlerOptions...,
 	)
 	handler.SetWebSocketHub(deps.WebSocketHub)
+	if deps.WorkspaceProviderMux != nil {
+		handler.RegisterDeviceTargetStatus(deps.WorkspaceProviderMux)
+	}
 	router.HandleFunc("/api/v1/runtime/activity", handler.GetRuntimeActivity).Methods(http.MethodGet)
 	router.HandleFunc("/api/v1/runtime/friction", handler.RuntimeFriction).Methods(http.MethodGet)
 	if deps.DB != nil && deps.Orchestrator != nil {

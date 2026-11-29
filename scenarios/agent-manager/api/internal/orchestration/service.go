@@ -49,6 +49,8 @@ import (
 
 // Orchestrator coordinates agent execution using injected dependencies.
 type Orchestrator struct {
+	nativeTargets nativeTargetAuthority
+
 	// usageModes lets run creation consult the operator usage mode file.
 	usageModes            bool
 	authorizations        domain.AuthorizationRepository

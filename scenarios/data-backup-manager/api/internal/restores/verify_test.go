@@ -138,7 +138,8 @@ func TestVerify_WorkspaceRequiresFinalMaterialization(t *testing.T) {
 			clk := scheduletest.New(time.Time{})
 			capt := &sourcesmocks.FakeCapturer{SourceKind: sources.KindWorkspace, RestoreFn: func(_ context.Context, s sources.RestoreSpec) error {
 				called = true
-				if filepath.Dir(s.Target) != root || s.Target == s.ArtifactPath {
+				jobDir := filepath.Dir(s.ArtifactPath)
+				if filepath.Dir(jobDir) != root || filepath.Dir(s.Target) != jobDir || s.Target == s.ArtifactPath {
 					t.Fatal("materialization escaped scratch")
 				}
 				if fail {

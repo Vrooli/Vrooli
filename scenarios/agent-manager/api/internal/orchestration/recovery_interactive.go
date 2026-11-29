@@ -451,6 +451,10 @@ func (r *Reconciler) startInteractiveTailer(ownerCtx context.Context, run *domai
 		return fmt.Errorf("cannot reattach Codex tailer without its run-scoped transcript directory")
 	}
 	r.recoveryMu.Lock()
+	if r.recoveryClosed {
+		r.recoveryMu.Unlock()
+		return domain.NewStateError("Reconciler", "stopped", "attach recovery", "recovery observers are closed")
+	}
 	if cancel, ok := r.tailers[run.ID]; ok {
 		cancel()
 	}
@@ -465,11 +469,14 @@ func (r *Reconciler) startInteractiveTailer(ownerCtx context.Context, run *domai
 		r.tailerOwners = make(map[uuid.UUID]context.Context)
 	}
 	r.tailerOwners[run.ID] = ctx
+	r.recoveryWorkers.Add(1)
 	r.recoveryMu.Unlock()
 
 	runCopy := *run
 	run = &runCopy
 	go func() {
+		defer r.recoveryWorkers.Done()
+		defer cancel()
 		defer close(done)
 		defer func() {
 			r.recoveryMu.Lock()

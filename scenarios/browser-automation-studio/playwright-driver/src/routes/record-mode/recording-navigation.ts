@@ -22,6 +22,7 @@ import { recordingOwner, recordingPermissionDenied, sendRecordingError } from '.
 import { verifyScriptInjection } from '../../recording';
 import { clearFrameCache } from '../../session/frame-cache';
 import { enqueuePageMutation } from '../../session/live-input';
+import { isWorkspaceTarget } from '../../session/workspace-scope';
 import { captureThumbnail, emitHistoryCallback, readFaviconUrl } from './recording-pages';
 import type { NavigateRequest, NavigationResponse, NavigationStateResponse } from './types';
 
@@ -69,6 +70,7 @@ function navigationHandler(operation: NavigationOperation): (
       const body = await parseJsonBody(req, config);
       const ownedSession = recordingOwner(body, sessionId, sessionManager);
       const session = ownedSession();
+      const workspaceTarget = isWorkspaceTarget(session);
       const page = session.page;
       const pageId = session.pageBindings.getId(page);
       if (!pageId) throw new Error('Active recording page is not registered');
@@ -130,7 +132,7 @@ function navigationHandler(operation: NavigationOperation): (
         ownedPage();
       });
       ownedPage();
-      if (operation === 'navigate') {
+      if (operation === 'navigate' && !workspaceTarget) {
         // Verify recording script loaded after navigation
         // This is critical for detecting injection failures on external URLs
         try {
@@ -182,7 +184,9 @@ function navigationHandler(operation: NavigationOperation): (
 
         ownedPage();
       }
-      const [title, faviconUrl] = await Promise.all([page.title().catch(() => ''), readFaviconUrl(page)]);
+      const [title, faviconUrl] = workspaceTarget
+        ? ['', undefined]
+        : await Promise.all([page.title().catch(() => ''), readFaviconUrl(page)]);
       ownedPage();
       let screenshot: string | undefined;
       if (operation === 'navigate' && request.capture) {
@@ -194,7 +198,8 @@ function navigationHandler(operation: NavigationOperation): (
         }
         ownedPage();
       }
-      const thumbnail = operation === 'navigate' && config.history.thumbnailEnabled
+      const recordHistory = operation === 'navigate' && !workspaceTarget && config.history.callbackUrl;
+      const thumbnail = recordHistory && config.history.thumbnailEnabled
         ? await captureThumbnail(page, config.history.thumbnailQuality) : undefined;
       ownedPage();
 
@@ -204,13 +209,15 @@ function navigationHandler(operation: NavigationOperation): (
       const url = page.url();
       // Publish cache/callback/response only after all awaited work is current.
       clearFrameCache(sessionId);
-      if (operation === 'navigate') {
+      if (recordHistory) {
         emitHistoryCallback(config, sessionId, url, title, 'navigate', thumbnail).catch(() => {
           // The callback owner logs delivery failures.
         });
       }
       const response: NavigationResponse = {
-        session_id: sessionId, driver_page_id: pageId, url, title, favicon_url: faviconUrl,
+        session_id: sessionId, driver_page_id: pageId, url,
+        title: workspaceTarget ? history.entries[history.currentIndex]?.title ?? '' : title,
+        favicon_url: faviconUrl,
         ...navigationAbility(history), screenshot,
       };
       sendJson(res, 200, response);

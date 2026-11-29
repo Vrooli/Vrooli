@@ -387,6 +387,14 @@
       "category": "attachments"
     },
     {
+      "id": "delete-api-v1-attachments-id",
+      "path": "/api/v1/attachments/{id}",
+      "method": "DELETE",
+      "summary": "DELETE /api/v1/attachments/{id}",
+      "description": "Generated from Agent Manager route and proto registrations; run make endpoints after route changes.",
+      "category": "attachments"
+    },
+    {
       "id": "post-api-v1-browser-authorize-open",
       "path": "/api/v1/browser/authorize-open",
       "method": "POST",
@@ -483,12 +491,52 @@
       "category": "browser"
     },
     {
+      "id": "post-api-v1-browser-tab-consent-issue",
+      "path": "/api/v1/browser/tab-consent/issue",
+      "method": "POST",
+      "summary": "POST /api/v1/browser/tab-consent/issue",
+      "description": "Generated from Agent Manager route and proto registrations; run make endpoints after route changes.",
+      "category": "browser"
+    },
+    {
+      "id": "post-api-v1-browser-tab-consent-revoke",
+      "path": "/api/v1/browser/tab-consent/revoke",
+      "method": "POST",
+      "summary": "POST /api/v1/browser/tab-consent/revoke",
+      "description": "Generated from Agent Manager route and proto registrations; run make endpoints after route changes.",
+      "category": "browser"
+    },
+    {
+      "id": "post-api-v1-browser-tab-consent-verify",
+      "path": "/api/v1/browser/tab-consent/verify",
+      "method": "POST",
+      "summary": "POST /api/v1/browser/tab-consent/verify",
+      "description": "Generated from Agent Manager route and proto registrations; run make endpoints after route changes.",
+      "category": "browser"
+    },
+    {
       "id": "get-api-v1-capabilities-describe",
       "path": "/api/v1/capabilities/describe",
       "method": "GET",
       "summary": "GET /api/v1/capabilities/describe",
       "description": "Generated from Agent Manager route and proto registrations; run make endpoints after route changes.",
       "category": "capabilities"
+    },
+    {
+      "id": "post-api-v1-code-task-source-identity-receipts",
+      "path": "/api/v1/code-task/source-identity-receipts",
+      "method": "POST",
+      "summary": "POST /api/v1/code-task/source-identity-receipts",
+      "description": "Generated from Agent Manager route and proto registrations; run make endpoints after route changes.",
+      "category": "code-task"
+    },
+    {
+      "id": "post-api-v1-device-targets-authorize",
+      "path": "/api/v1/device/targets/authorize",
+      "method": "POST",
+      "summary": "POST /api/v1/device/targets/authorize",
+      "description": "Generated from Agent Manager route and proto registrations; run make endpoints after route changes.",
+      "category": "device"
     },
     {
       "id": "get-api-v1-execution-options",
@@ -615,6 +663,14 @@
       "path": "/api/v1/model-eval/batch",
       "method": "POST",
       "summary": "POST /api/v1/model-eval/batch",
+      "description": "Generated from Agent Manager route and proto registrations; run make endpoints after route changes.",
+      "category": "model-eval"
+    },
+    {
+      "id": "post-api-v1-model-eval-candidates",
+      "path": "/api/v1/model-eval/candidates",
+      "method": "POST",
+      "summary": "POST /api/v1/model-eval/candidates",
       "description": "Generated from Agent Manager route and proto registrations; run make endpoints after route changes.",
       "category": "model-eval"
     },

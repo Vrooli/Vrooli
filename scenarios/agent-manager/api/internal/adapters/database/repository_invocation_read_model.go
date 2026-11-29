@@ -267,8 +267,18 @@ func (r *invocationReadModelRepository) Replace(ctx context.Context, facts []inv
 
 func (r *invocationReadModelRepository) AdvanceWatermark(ctx context.Context, watermark invocationreadmodel.Watermark) error {
 	_, err := r.db.ExecContext(ctx, `INSERT INTO invocation_read_model_watermarks (run_id,last_event_id,last_event_at,classifier_version,self_report_classifier_version,projection_complete,projected_at) VALUES (?,?,?,?,?,1,?) ON CONFLICT(run_id) DO UPDATE SET classifier_version=excluded.classifier_version,self_report_classifier_version=excluded.self_report_classifier_version,projection_complete=1,projected_at=excluded.projected_at`,
-		watermark.RunID, watermark.LastEventID, SQLiteTime(watermark.LastEventAt), watermark.ClassifierVersion, watermark.SelfReportClassifierVersion, SQLiteTime(watermark.ProjectedAt))
+		watermark.RunID, watermark.LastEventID, requiredSQLiteTime(watermark.LastEventAt), watermark.ClassifierVersion, watermark.SelfReportClassifierVersion, SQLiteTime(watermark.ProjectedAt))
 	return err
+}
+
+// requiredSQLiteTime preserves a zero source timestamp as SQLite's parseable
+// year-one sentinel. SQLiteTime normally maps zero to NULL for nullable
+// columns, but the watermark schema requires a value and zero means unknown.
+func requiredSQLiteTime(value time.Time) any {
+	if value.IsZero() {
+		return value.UTC().Format(time.RFC3339Nano)
+	}
+	return SQLiteTime(value)
 }
 
 func (r *invocationReadModelRepository) ReplaceProjection(ctx context.Context, facts []invocationreadmodel.Fact, spans []invocationreadmodel.SelfReportSpan, watermark invocationreadmodel.Watermark, run invocationreadmodel.RunFact) error {
@@ -321,7 +331,7 @@ func (r *invocationReadModelRepository) replaceFactsTx(ctx context.Context, tx s
 			return fmt.Errorf("insert read-model fact: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO invocation_read_model_watermarks (run_id,last_event_id,last_event_at,classifier_version,self_report_classifier_version,projection_complete,projected_at) VALUES (?,?,?,?,?,1,?) ON CONFLICT(run_id) DO UPDATE SET last_event_id=excluded.last_event_id,last_event_at=excluded.last_event_at,classifier_version=excluded.classifier_version,self_report_classifier_version=excluded.self_report_classifier_version,projection_complete=1,projected_at=excluded.projected_at`, watermark.RunID, watermark.LastEventID, SQLiteTime(watermark.LastEventAt), watermark.ClassifierVersion, watermark.SelfReportClassifierVersion, SQLiteTime(watermark.ProjectedAt)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO invocation_read_model_watermarks (run_id,last_event_id,last_event_at,classifier_version,self_report_classifier_version,projection_complete,projected_at) VALUES (?,?,?,?,?,1,?) ON CONFLICT(run_id) DO UPDATE SET last_event_id=excluded.last_event_id,last_event_at=excluded.last_event_at,classifier_version=excluded.classifier_version,self_report_classifier_version=excluded.self_report_classifier_version,projection_complete=1,projected_at=excluded.projected_at`, watermark.RunID, watermark.LastEventID, requiredSQLiteTime(watermark.LastEventAt), watermark.ClassifierVersion, watermark.SelfReportClassifierVersion, SQLiteTime(watermark.ProjectedAt)); err != nil {
 		return fmt.Errorf("upsert read-model watermark: %w", err)
 	}
 	return nil

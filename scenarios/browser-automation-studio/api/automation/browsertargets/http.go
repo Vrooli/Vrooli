@@ -15,6 +15,7 @@ import (
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/principalrole"
+	"github.com/vrooli/browser-automation-studio/automation/driver"
 )
 
 const (
@@ -77,15 +78,17 @@ func registerTargets(r chi.Router, service *Service, gateway ...func(http.Handle
 			list, err := service.List(req.Header.Get(OwnerHeader))
 			writeResult(w, http.StatusOK, map[string]any{"targets": list}, err)
 		})
+		targets.Get("/profiles", func(w http.ResponseWriter, req *http.Request) {
+			list, err := service.listSessionProfiles(req.Header.Get(OwnerHeader))
+			writeResult(w, http.StatusOK, map[string]any{"profiles": list}, err)
+		})
 		targets.Post("/", func(w http.ResponseWriter, req *http.Request) {
-			var body struct {
-				Name string `json:"name"`
-			}
+			var body createRequest
 			if err := decodeBody(w, req, &body, 2<<10); err != nil {
 				writeError(w, err)
 				return
 			}
-			target, err := service.Create(req.Context(), req.Header.Get(OwnerHeader), body.Name, req.Header.Get("Idempotency-Key"))
+			target, err := service.create(req.Context(), req.Header.Get(OwnerHeader), body, req.Header.Get("Idempotency-Key"))
 			writeResult(w, http.StatusCreated, target, err)
 		})
 		targets.Post("/default/open", func(w http.ResponseWriter, req *http.Request) {
@@ -96,10 +99,12 @@ func registerTargets(r chi.Router, service *Service, gateway ...func(http.Handle
 			registerTargetHandoffRoutes(perTarget, service)
 			registerTargetStateRoute(perTarget, service)
 			registerHistoryRoutes(perTarget, service)
+			perTarget.Get("/frame-stream", targetEndpoint(service.serveFrameStream))
 			perTarget.Post("/open", targetEndpoint(func(w http.ResponseWriter, req *http.Request, owner string, id uuid.UUID) {
 				target, err := service.Open(req.Context(), owner, id)
 				writeResult(w, http.StatusOK, target, err)
 			}))
+			perTarget.Post("/open-address", targetEndpoint(service.serveOpenAddress))
 			perTarget.Post("/claim", targetEndpoint(func(w http.ResponseWriter, req *http.Request, owner string, id uuid.UUID) {
 				target, err := service.Claim(req.Context(), owner, id, req.Header.Get(LeaseHeader))
 				writeResult(w, http.StatusOK, target, err)
@@ -116,6 +121,16 @@ func registerTargets(r chi.Router, service *Service, gateway ...func(http.Handle
 				if err != nil {
 					writeError(w, err)
 					return
+				}
+				// The driver hashes the encoded JPEG. Conditional reads skip
+				// base64 decode and transfer when its pixels have not changed.
+				if hash, err := hex.DecodeString(frame.ContentHash); err == nil && len(hash) == 16 {
+					tag := `"` + frame.ContentHash + `"`
+					w.Header().Set("ETag", tag)
+					if req.Header.Get("If-None-Match") == tag {
+						w.WriteHeader(http.StatusNotModified)
+						return
+					}
 				}
 				encoded, ok := strings.CutPrefix(frame.Image, "data:image/jpeg;base64,")
 				data, err := base64.StdEncoding.DecodeString(encoded)
@@ -145,13 +160,24 @@ func registerTargets(r chi.Router, service *Service, gateway ...func(http.Handle
 			}))
 			perTarget.Post("/navigate", targetEndpoint(func(w http.ResponseWriter, req *http.Request, owner string, id uuid.UUID) {
 				var body struct {
-					URL string `json:"url"`
+					URL       string                   `json:"url"`
+					Operation driver.HistoryNavigation `json:"operation"`
 				}
 				if err := decodeBody(w, req, &body, 8<<10); err != nil {
 					writeError(w, err)
 					return
 				}
-				current, err := service.Navigate(req.Context(), owner, id, req.Header.Get(LeaseHeader), body.URL)
+				if body.Operation != "" && body.URL != "" {
+					writeError(w, ErrInvalid)
+					return
+				}
+				var current string
+				var err error
+				if body.Operation != "" {
+					current, err = service.navigateHistory(req.Context(), owner, id, req.Header.Get(LeaseHeader), body.Operation)
+				} else {
+					current, err = service.Navigate(req.Context(), owner, id, req.Header.Get(LeaseHeader), body.URL)
+				}
 				writeResult(w, http.StatusOK, map[string]string{"url": current}, err)
 			}))
 			perTarget.Post("/viewport", targetEndpoint(func(w http.ResponseWriter, req *http.Request, owner string, id uuid.UUID) {
@@ -241,6 +267,7 @@ func writeError(w http.ResponseWriter, err error) {
 		status  int
 	}{
 		{ErrNotFound, http.StatusNotFound},
+		{ErrCreateConflict, http.StatusConflict},
 		{ErrOffline, http.StatusConflict},
 		{ErrClaimed, http.StatusConflict},
 		{ErrLease, http.StatusConflict},

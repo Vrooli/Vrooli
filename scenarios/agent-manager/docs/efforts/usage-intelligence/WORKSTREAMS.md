@@ -327,7 +327,7 @@ Serialized shared resources as pass 1: API restart (orchestrator only), proto ge
 - F-W6a-3 (→W6b/W8): docs/reference/operational-stats.md:10,191 and token-attribution.md:161,188 still say Stats/`/stats`.
 
 - F-W0-1: docs phase flags this effort folder as misplaced_doc. Register or exempt it in W8 (or when the folder is retired).
-- F-W0-2: docs phase mis-resolves a repo-root code ref in DATA.md:4 (knowledge-observatory resolver; pre-existing). File via report-bug in W8.
+- F-W0-2: docs phase mis-resolves a repo-root code ref in DATA.md:4 (knowledge-observatory resolver; pre-existing). Capture the defect with `vrooli-memory remember` in W8.
 - F-W0-3: effort-supervision.md, token-attribution.md, component-library-gaps.md missing from docs/manifest.json.
 - F-W0-4: module 24 business_status_unearned ×7 (pre-existing).
 

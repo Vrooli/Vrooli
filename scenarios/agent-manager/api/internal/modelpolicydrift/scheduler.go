@@ -30,7 +30,7 @@ type Snapshot struct {
 	Total      int               `json:"total"`
 	Findings   []Finding         `json:"findings,omitempty"`
 	LastErrors map[string]string `json:"last_errors,omitempty"`
-	// Reported retains published receiver capture IDs (older snapshots may contain timestamps).
+	// Reported retains delivery receipts (older snapshots may contain timestamps).
 	Reported      map[string]string `json:"reported,omitempty"`
 	IntervalHours int               `json:"interval_hours"`
 }
@@ -212,7 +212,7 @@ func (s *Scheduler) run(ctx context.Context) {
 		} else {
 			receipt, err = s.reporter.Report(ctx, Report{Finding: item, At: now})
 			if err == nil && strings.TrimSpace(receipt) == "" {
-				err = fmt.Errorf("model-policy receiver returned no published capture ID")
+				err = fmt.Errorf("model-policy receiver returned no observation ID")
 			}
 		}
 		s.mu.Lock()

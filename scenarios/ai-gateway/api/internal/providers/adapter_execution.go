@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+
 	"errors"
 	"fmt"
+	sharedtelemetry "github.com/vrooli/ai-provider-go/telemetry"
 	"strings"
 
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
@@ -27,7 +29,10 @@ func (a Adapter) Execute(ctx context.Context, req ExecutionRequest) (ExecutionRe
 	}
 	result, err := a.runner().Run(ctx, command)
 	if err != nil {
-		return ExecutionResult{ExitCode: result.ExitCode}, mapCommandError(a.Provider, err)
+		// A resource can emit a complete error envelope alongside a nonzero
+		// command exit. Keep its typed timing when present; the failed output is
+		// never returned to the caller or used to change failure classification.
+		return ExecutionResult{ExitCode: result.ExitCode, Timing: reportedProviderTiming(a.Provider, strings.TrimSpace(result.Stdout))}, mapCommandError(a.Provider, err)
 	}
 	output := strings.TrimSpace(result.Stdout)
 	var spendAuthorization *inferencev1.SpendAuthorization
@@ -48,15 +53,26 @@ func reportedProviderTiming(provider, output string) ProviderTiming {
 		return ProviderTiming{}
 	}
 	var reported struct {
-		AdmissionWaitNS        int64 `json:"admission_wait_ns"`
-		ProviderDurationNS     int64 `json:"provider_duration_ns"`
-		RuntimeTotalDurationNS int64 `json:"runtime_total_duration_ns"`
-		TotalDurationNS        int64 `json:"total_duration_ns"`
+		AdmissionWaitNS        int64           `json:"admission_wait_ns"`
+		ProviderDurationNS     int64           `json:"provider_duration_ns"`
+		RuntimeTotalDurationNS int64           `json:"runtime_total_duration_ns"`
+		TotalDurationNS        int64           `json:"total_duration_ns"`
+		RequestTelemetry       json.RawMessage `json:"request_telemetry"`
 	}
 	if err := json.Unmarshal([]byte(output), &reported); err != nil {
 		return ProviderTiming{}
 	}
 	runtimeNS := max(reported.ProviderDurationNS, 0)
+	var telemetry *ResourceRequestTelemetry
+	if provider == ProviderOllama && len(reported.RequestTelemetry) > 0 {
+		var parsed ResourceRequestTelemetry
+		if err := json.Unmarshal(reported.RequestTelemetry, &parsed); err == nil && parsed.ContractVersion == sharedtelemetry.OllamaGatewayContractVersion {
+			telemetry = &parsed
+			if runtimeNS == 0 {
+				runtimeNS = max(parsed.ProviderDurationNS, 0)
+			}
+		}
+	}
 	if runtimeNS == 0 && provider == ProviderOllama {
 		// The Ollama generate command returns its own /api/generate total as
 		// total_duration_ns. Embedding already reports provider_duration_ns
@@ -67,7 +83,11 @@ func reportedProviderTiming(provider, output string) ProviderTiming {
 			runtimeNS = max(reported.TotalDurationNS, 0)
 		}
 	}
-	return ProviderTiming{AdmissionWaitNS: max(reported.AdmissionWaitNS, 0), RuntimeNS: runtimeNS}
+	admissionWaitNS := reported.AdmissionWaitNS
+	if admissionWaitNS == 0 && telemetry != nil {
+		admissionWaitNS = telemetry.AdmissionWaitNS
+	}
+	return ProviderTiming{AdmissionWaitNS: max(admissionWaitNS, 0), RuntimeNS: runtimeNS, RequestTelemetry: telemetry}
 }
 
 func (a Adapter) executeMetered(ctx context.Context, req ExecutionRequest) (ExecutionResult, error) {

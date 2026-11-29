@@ -289,6 +289,7 @@ func TestPolicyValidationAndPreviewReadsDoNotOpenMutationRoutes(t *testing.T) {
 		{name: "browser caller resolution reaches grant owner", path: "/api/v1/browser/resolve-caller", wantStatus: http.StatusNoContent},
 		{name: "browser profile resolution reaches grant owner", path: "/api/v1/browser/resolve-profile", wantStatus: http.StatusNoContent},
 		{name: "browser context resolution reaches grant owner", path: "/api/v1/browser/resolve-context", wantStatus: http.StatusNoContent},
+		{name: "browser target policy reaches grant owner", path: browserTargetAuthorizePath, wantStatus: http.StatusNoContent},
 		{name: "role policy reload Connect stays protected", path: apiconnect.AgentManagerServiceReloadRolePolicyCatalogProcedure, wantStatus: http.StatusForbidden},
 		{name: "permission policy reconcile Connect stays protected", path: apiconnect.AgentManagerServiceReconcilePermissionPolicyProcedure, wantStatus: http.StatusForbidden},
 		{name: "unknown route stays protected", path: "/api/v1/permission-policy/future", wantStatus: http.StatusForbidden},

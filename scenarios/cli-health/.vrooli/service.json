@@ -162,7 +162,10 @@
           "{{bin.api}}"
         ],
         "port": "api",
-        "cwd": "api"
+        "cwd": "api",
+        "env": {
+          "GOMEMLIMIT": "2GiB"
+        }
       }
     },
     "ui": {

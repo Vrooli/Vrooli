@@ -28,9 +28,9 @@ func (c *profileCaptureClient) ListRouteEvidence(_ context.Context, req *connect
 
 func TestProfileEvidenceGroupsByRoleCallerAndModelWithNearestRank(t *testing.T) {
 	rows := profileEvidence([]*routingv1.RouteEvidence{
-		{TaskRole: "chat.small", SelectedResourceRole: "chat.small", Scenario: "agent-manager", Caller: "scenario:agent-manager/api", SelectedModel: "compact", SelectedProvider: "ollama", Status: "succeeded", LatencyMs: 10, ProviderExecutionDurationNs: 10, CreatedAt: "2026-01-01T00:00:00Z"},
-		{TaskRole: "chat.small", SelectedResourceRole: "chat.small", Scenario: "agent-manager", Caller: "scenario:agent-manager/api", SelectedModel: "compact", SelectedProvider: "ollama", Status: "failed", LatencyMs: 20, ProviderExecutionDurationNs: 20, CreatedAt: "2026-01-01T00:00:01Z"},
-		{Role: "chat.small", SelectedResourceRole: "chat.small", Scenario: "agent-manager", Caller: "scenario:agent-manager/api", SelectedModel: "compact", SelectedProvider: "ollama", Status: "blocked", LatencyMs: 100, ProviderExecutionDurationNs: 100, CreatedAt: "2026-01-01T00:00:02Z"},
+		{TaskRole: "chat.small", SelectedResourceRole: "chat.small", Scenario: "agent-manager", Caller: "scenario:agent-manager/api", SelectedModel: "compact", SelectedProvider: "ollama", Status: "succeeded", LatencyMs: 10, ProviderExecutionDurationNs: 10, InputTokens: 10, OutputTokens: 2, CreatedAt: "2026-01-01T00:00:00Z"},
+		{TaskRole: "chat.small", SelectedResourceRole: "chat.small", Scenario: "agent-manager", Caller: "scenario:agent-manager/api", SelectedModel: "compact", SelectedProvider: "ollama", Status: "failed", LatencyMs: 20, ProviderExecutionDurationNs: 20, InputTokens: 20, CreatedAt: "2026-01-01T00:00:01Z"},
+		{Role: "chat.small", SelectedResourceRole: "chat.small", Scenario: "agent-manager", Caller: "scenario:agent-manager/api", SelectedModel: "compact", SelectedProvider: "ollama", Status: "blocked", ProviderExecutionDurationNs: 100, CreatedAt: "2026-01-01T00:00:02Z"},
 		{TaskRole: "chat.small", SelectedResourceRole: "chat.small", Scenario: "web-console", Caller: "scenario:web-console/api", SelectedModel: "compact", SelectedProvider: "ollama", Status: "succeeded", LatencyMs: 30, CreatedAt: "2026-01-01T00:00:02Z"},
 		{TaskRole: "chat.small", SelectedResourceRole: "chat.small", Scenario: "agent-manager", Caller: "scenario:agent-manager/api", SelectedModel: "large", SelectedProvider: "ollama", Status: "succeeded", LatencyMs: 7, CreatedAt: "2026-01-01T00:00:03Z"},
 		{TaskRole: "chat.small", SelectedResourceRole: "chat.small.v2", Scenario: "agent-manager", Caller: "scenario:agent-manager/api", SelectedModel: "compact", SelectedProvider: "ollama", Status: "succeeded", LatencyMs: 50, CreatedAt: "2026-01-01T00:00:04Z"},
@@ -38,11 +38,14 @@ func TestProfileEvidenceGroupsByRoleCallerAndModelWithNearestRank(t *testing.T) 
 	if len(rows) != 4 {
 		t.Fatalf("profile rows = %d, want 4: %v", len(rows), rows)
 	}
-	if !strings.Contains(rows[0], "role=chat.small resource_role=chat.small scenario=agent-manager caller=scenario:agent-manager/api model=compact provider=ollama n=3 succeeded=1 failed=1 blocked=1 latency_ms[p50=20 p95=100 min=10 max=100]") {
+	if !strings.Contains(rows[0], "role=chat.small resource_role=chat.small scenario=agent-manager caller=scenario:agent-manager/api model=compact provider=ollama n=3 succeeded=1 failed=1 blocked=1 latency_ms[p50=10 p95=20 min=10 max=20 n=2 missing=1]") {
 		t.Fatalf("compact profile row missing expected counts/nearest-rank latency: %s", rows[0])
 	}
 	if !strings.Contains(rows[0], "provider[p50=20 p95=100 n=3 missing=0]") {
 		t.Fatalf("provider stage profile missing: %s", rows[0])
+	}
+	if !strings.Contains(rows[0], "usage_tokens[input=p50=10 p95=20 n=2 missing=1 output=p50=2 p95=2 n=1 missing=2]") {
+		t.Fatalf("token usage counts or zero-as-missing signal absent: %s", rows[0])
 	}
 	if !strings.Contains(rows[1], "resource_role=chat.small scenario=agent-manager caller=scenario:agent-manager/api model=large provider=ollama n=1") {
 		t.Fatalf("second model bucket = %s", rows[1])
@@ -87,7 +90,7 @@ func TestEvidenceProfileRejectsLimitAboveAPIWindow(t *testing.T) {
 
 func TestEvidenceProfileReplaysOneFrozenReceiptWithoutAPICall(t *testing.T) {
 	receipt := &routingv1.ListRouteEvidenceResponse{Events: []*routingv1.RouteEvidence{
-		{TaskRole: "chat.default", Scenario: "source-ledger", Caller: "scenario:source-ledger/api", SelectedModel: "qwen3.5:9b", SelectedProvider: "ollama", Status: "succeeded", LatencyMs: 25, ProviderRuntimeDurationNs: 17, ProviderAdmissionWaitNs: 3, CreatedAt: "2026-11-24T12:00:00Z"},
+		{TaskRole: "chat.default", Scenario: "source-ledger", Caller: "scenario:source-ledger/api", SelectedModel: "qwen3.5:9b", SelectedProvider: "ollama", Status: "succeeded", LatencyMs: 25, ProviderRuntimeDurationNs: 17, ProviderAdmissionWaitNs: 3, InputTokens: 123, OutputTokens: 9, CreatedAt: "2026-11-24T12:00:00Z"},
 		{TaskRole: "chat.default", Scenario: "agent-manager", Caller: "scenario:agent-manager/api", SelectedModel: "qwen3.5:9b", SelectedProvider: "ollama", Status: "succeeded", LatencyMs: 40, CreatedAt: "2026-11-24T12:00:01Z"},
 	}}
 	raw, err := protojson.Marshal(receipt)
@@ -114,6 +117,9 @@ func TestEvidenceProfileReplaysOneFrozenReceiptWithoutAPICall(t *testing.T) {
 	}
 	if !strings.Contains(output, "provider_runtime[p50=17 p95=17 n=1 missing=0]") || !strings.Contains(output, "admission_wait[p50=3 p95=3 n=1 missing=0]") {
 		t.Fatalf("profile dropped observed provider timings: %s", output)
+	}
+	if !strings.Contains(output, "usage_tokens[input=p50=123 p95=123 n=1 missing=0 output=p50=9 p95=9 n=1 missing=0]") {
+		t.Fatalf("profile dropped reported token context: %s", output)
 	}
 }
 
@@ -155,8 +161,75 @@ func TestRouteEvidenceProfileReceiptBoundsAndPreservesMissingTiming(t *testing.T
 		t.Fatal(err)
 	}
 	rows := profileEvidence(events)
-	if len(rows) != 1 || !strings.Contains(rows[0], "provider_runtime=unavailable(1/1)") || !strings.Contains(rows[0], "admission_wait=unavailable(1/1)") {
+	if len(rows) != 1 || !strings.Contains(rows[0], "latency_ms[unavailable(1/1)]") || !strings.Contains(rows[0], "provider_runtime=unavailable(1/1)") || !strings.Contains(rows[0], "admission_wait=unavailable(1/1)") {
 		t.Fatalf("unobserved provider timings should stay unavailable: %v", rows)
+	}
+}
+
+func TestProfileEvidenceDoesNotReportBlockedZeroLatencyAsMeasurement(t *testing.T) {
+	rows := profileEvidence([]*routingv1.RouteEvidence{{TaskRole: "rerank.llm_fallback", Status: "blocked", LatencyMs: 0}})
+	if len(rows) != 1 || !strings.Contains(rows[0], "blocked=1 latency_ms[unavailable(1/1)]") {
+		t.Fatalf("blocked event without a duration should remain unavailable: %v", rows)
+	}
+}
+
+func TestProfileEvidenceReportsPerAttemptPhasesAndMissingnessWithoutMergingFallback(t *testing.T) {
+	memAvailable := int64(32_000_000_000)
+	cpuPressure := 0.5
+	rows := profileEvidence([]*routingv1.RouteEvidence{
+		{
+			TaskRole: "chat.small", Scenario: "agent-manager", Caller: "scenario:agent-manager/api",
+			SelectedProvider: "openrouter", SelectedModel: "remote-v1", Status: "succeeded", FallbackUsed: true, LatencyMs: 120,
+			ResourceAttempts: []*routingv1.ResourceAttemptTelemetry{
+				{
+					Attempt: 1, Provider: "ollama", ResourceRole: "chat.small", Operation: "generate", Role: "chat.small", Model: "qwen3.5:4b",
+					RuntimeProfileVersion: 2, ContextWindowTokens: 4096, RequestedMaxTokens: 128, AdmissionWaitNs: 1000,
+					ProviderDurationNs: 90_000_000, LoadDurationNs: 9_000_000, PromptEvalDurationNs: 12_000_000,
+					EvalDurationNs: 47_000_000, TotalDurationNs: 72_000_000, TtftStatus: "unavailable_buffered",
+					GatewayQueueStatus: "outside_resource_scope", RouteTotalStatus: "outside_resource_scope", VramStatus: "not_collected_by_resource",
+					HostPressureBefore: &routingv1.ResourceHostPressureTelemetry{MemAvailableBytes: &memAvailable},
+					HostPressureAfter:  &routingv1.ResourceHostPressureTelemetry{CpuSomeAvg10: &cpuPressure},
+				},
+				{
+					Attempt: 2, Provider: "openrouter", ResourceRole: "chat.remote", Operation: "generate", Role: "chat.small", Model: "remote-v1",
+					ProviderDurationNs: 100_000_000, TotalDurationNs: 100_000_000, GatewayQueueStatus: "outside_resource_scope",
+				},
+			},
+		},
+		{
+			TaskRole: "chat.small", Scenario: "agent-manager", Caller: "scenario:agent-manager/api",
+			SelectedProvider: "ollama", SelectedModel: "qwen3.5:4b", Status: "succeeded", LatencyMs: 100,
+			ResourceAttempts: []*routingv1.ResourceAttemptTelemetry{{
+				Attempt: 1, Provider: "ollama", ResourceRole: "chat.small", Operation: "generate", Role: "chat.small", Model: "qwen3.5:4b",
+				RuntimeProfileVersion: 2, ContextWindowTokens: 4096, RequestedMaxTokens: 128, ProviderDurationNs: 100_000_000,
+				EvalDurationNs: 50_000_000, TotalDurationNs: 80_000_000, TtftAvailable: true, TtftDurationNs: 15_000_000,
+				TtftStatus: "observed", GatewayQueueStatus: "outside_resource_scope",
+			}},
+		},
+	})
+	if len(rows) != 4 {
+		t.Fatalf("expected two route rows and two distinct resource-attempt rows, got %d: %v", len(rows), rows)
+	}
+	ollamaRow := rows[2]
+	if !strings.Contains(ollamaRow, "resource_attempt role=chat.small operation=generate") || !strings.Contains(ollamaRow, "provider=ollama resource_role=chat.small model=qwen3.5:4b runtime_profile=2 n=2") {
+		t.Fatalf("Ollama attempt identity was not kept separate: %s", ollamaRow)
+	}
+	for _, expected := range []string{
+		"load_ns=p50=9000000 p95=9000000 n=1 missing=1",
+		"admission_wait_ns=p50=1000 p95=1000 n=1 missing=1",
+		"prefill_ns=p50=12000000 p95=12000000 n=1 missing=1",
+		"decode_ns=p50=47000000 p95=50000000 n=2 missing=0",
+		"ttft_ns=p50=15000000 p95=15000000 n=1 missing=1",
+		"gateway_queue=outside_resource_scope:2",
+		"mem_available_before_bytes=p50=32000000000 p95=32000000000 n=1 missing=1",
+		"cpu_some_after_avg10=p50=0.5 p95=0.5 n=1 missing=1",
+	} {
+		if !strings.Contains(ollamaRow, expected) {
+			t.Fatalf("Ollama per-attempt profile missing %q: %s", expected, ollamaRow)
+		}
+	}
+	if !strings.Contains(rows[3], "provider=openrouter resource_role=chat.remote model=remote-v1 runtime_profile=0 n=1") {
+		t.Fatalf("fallback attempt must remain a separate provider/model profile: %s", rows[3])
 	}
 }
 

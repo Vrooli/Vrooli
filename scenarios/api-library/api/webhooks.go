@@ -47,6 +47,8 @@ type WebhookDelivery struct {
 // WebhookManager manages webhook subscriptions and delivery
 type WebhookManager struct {
 	db         *sql.DB
+	now        func() time.Time
+	backoff    func(int, time.Time) time.Duration
 	mu         sync.RWMutex
 	deliveryCh chan WebhookEvent
 	retryCh    chan WebhookDelivery
@@ -55,8 +57,16 @@ type WebhookManager struct {
 
 // NewWebhookManager creates a new webhook manager
 func NewWebhookManager(db *sql.DB) *WebhookManager {
+	return newWebhookManager(db, time.Now, calculateBackoffAt)
+}
+
+// newWebhookManager keeps the clock and retry jitter controllable for behavior tests.
+// The public constructor preserves production timing and backoff defaults.
+func newWebhookManager(db *sql.DB, now func() time.Time, backoff func(int, time.Time) time.Duration) *WebhookManager {
 	wm := &WebhookManager{
 		db:         db,
+		now:        now,
+		backoff:    backoff,
 		deliveryCh: make(chan WebhookEvent, 100),
 		retryCh:    make(chan WebhookDelivery, 100),
 		retryQueue: make([]WebhookDelivery, 0),
@@ -103,7 +113,7 @@ func (wm *WebhookManager) processRetryQueue() {
 	wm.mu.Lock()
 	defer wm.mu.Unlock()
 
-	now := time.Now()
+	now := wm.now()
 	readyDeliveries := make([]WebhookDelivery, 0)
 	remainingQueue := make([]WebhookDelivery, 0)
 
@@ -123,8 +133,9 @@ func (wm *WebhookManager) processRetryQueue() {
 	}
 }
 
-// calculateBackoff calculates exponential backoff with jitter
-func calculateBackoff(retryCount int) time.Duration {
+// calculateBackoffAt calculates exponential backoff with time-derived jitter.
+// Passing the clock value keeps retry scheduling reproducible in tests.
+func calculateBackoffAt(retryCount int, now time.Time) time.Duration {
 	// Base delay: 1s, 2s, 4s, 8s, 16s, 32s, 64s (max)
 	baseDelay := time.Duration(1<<uint(retryCount)) * time.Second
 	if baseDelay > 64*time.Second {
@@ -132,7 +143,7 @@ func calculateBackoff(retryCount int) time.Duration {
 	}
 
 	// Add jitter (0-20% of base delay)
-	jitter := time.Duration(float64(baseDelay) * 0.2 * (0.5 + 0.5*float64(time.Now().UnixNano()%1000)/1000))
+	jitter := time.Duration(float64(baseDelay) * 0.2 * (0.5 + 0.5*float64(now.UnixNano()%1000)/1000))
 	return baseDelay + jitter
 }
 
@@ -163,7 +174,7 @@ func (wm *WebhookManager) deliverEvent(event WebhookEvent) {
 			WebhookURL:  url,
 			Event:       event,
 			RetryCount:  0,
-			NextRetryAt: time.Now(),
+			NextRetryAt: wm.now(),
 			MaxRetries:  5, // Maximum of 5 retries
 		}
 
@@ -208,7 +219,7 @@ func (wm *WebhookManager) attemptDelivery(delivery WebhookDelivery) {
 			UPDATE webhook_subscriptions 
 			SET failure_count = 0, last_triggered = $1
 			WHERE id = $2
-		`, time.Now(), delivery.WebhookID)
+		`, wm.now(), delivery.WebhookID)
 
 		// Log successful delivery with retry info
 		if delivery.RetryCount > 0 {
@@ -219,7 +230,8 @@ func (wm *WebhookManager) attemptDelivery(delivery WebhookDelivery) {
 		if delivery.RetryCount < delivery.MaxRetries {
 			// Schedule retry
 			delivery.RetryCount++
-			delivery.NextRetryAt = time.Now().Add(calculateBackoff(delivery.RetryCount))
+			now := wm.now()
+			delivery.NextRetryAt = now.Add(wm.backoff(delivery.RetryCount, now))
 
 			// Add to retry queue
 			select {
@@ -247,7 +259,7 @@ func (wm *WebhookManager) TriggerEvent(eventType string, data map[string]interfa
 	event := WebhookEvent{
 		ID:        uuid.New().String(),
 		Event:     eventType,
-		Timestamp: time.Now(),
+		Timestamp: wm.now(),
 		Data:      data,
 	}
 

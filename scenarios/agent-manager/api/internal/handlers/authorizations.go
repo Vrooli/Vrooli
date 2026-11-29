@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -20,6 +21,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 type AuthorizationService interface {
@@ -114,7 +116,7 @@ func RegisterAuthorizations(r *mux.Router, svc AuthorizationService) {
 			AuthorizationID uuid.UUID `json:"authorization_id"`
 			State           string    `json:"state"`
 			ReviewExpiresAt time.Time `json:"review_expires_at"`
-		}{AuthorizationID: grant.ID, State: grant.EffectiveState(time.Now()), ReviewExpiresAt: grant.RequestExpiresAt})
+		}{AuthorizationID: grant.ID, State: observableConsentState(grant, time.Now()), ReviewExpiresAt: grant.RequestExpiresAt})
 	}).Methods(http.MethodGet)
 	for _, action := range []string{"approve", "revoke"} {
 		action := action
@@ -191,6 +193,21 @@ func RegisterAuthorizations(r *mux.Router, svc AuthorizationService) {
 			writeJSON(w, http.StatusOK, grant)
 		}).Methods(http.MethodGet, http.MethodPost)
 	}
+}
+
+// Report terminal process evidence without changing the stored grant. Other
+// observation errors leave the request pending so a transient failure cannot
+// remove a valid review card.
+func observableConsentState(grant *domain.AuthorizationGrant, now time.Time) string {
+	state := grant.EffectiveState(now)
+	if state != domain.AuthorizationPending || grant.Binding.PID <= 1 {
+		return state
+	}
+	live, err := cliutil.ObserveProcessBinding(grant.Binding.PID)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && live != grant.Binding) {
+		return "session_ended"
+	}
+	return state
 }
 
 // consentRule is one reviewed policy as the owner reviews it.

@@ -86,6 +86,19 @@ For each `running` run it:
 4. If alive, starts a polling tailer so new transcript bytes continue flowing into the event stream
 5. If dead, finalizes from the terminal transcript signal when one exists; otherwise preserves the run as `needs_review` with typed `interruption/crash` state and the actionable handoff `runner exited before terminal event`
 
+A managed run can crash before persisting its transcript path. When process
+discovery confirms the tagged executor is absent, recovery preserves the run as
+`needs_review` with `interruption/crash`, its known session and checkpoint
+evidence, and a handoff that identifies the missing transcript. A live executor,
+failed process discovery, or a recorded path that cannot be read leaves
+recovery unresolved for owner diagnosis. The stale sweep also requires a
+successful full-row reload before making a recovery decision.
+
+During API shutdown, the reconciler closes admission for recovery observers,
+cancels the reconciliation loop and both kinds of reattached transcript
+observers, and waits for their callbacks before SQLite closes. Cancellation here
+ends observation without signalling a runner or a web-console session.
+
 The stale-run reconciler path uses the same drain step before deciding what to
 report. A positively identified detached runner is never killed merely because
 its heartbeat is older than `MaxRecoveryAge`; that threshold is diagnostic so a
@@ -281,3 +294,34 @@ restarted and its recovery-aware `Get` reconciled the terminal Agent Manager
 execution. The row then persisted `WORKFLOW_STATUS_SUCCEEDED`. This proves
 the durable projection can converge after a disconnected waiter; it does not
 turn the red generic Test Genie fixture receipt into a release-readiness pass.
+
+## Planned host maintenance
+
+The managed live Agent Manager instance serves the existing
+`common.v1.LifecycleMaintenanceService` over the control plane's root-peer
+Unix transport. Its standings identify the registered runtime instance. The
+ordinary scenario lifecycle transport and the root-peer transport share the
+admission gate and inventory but have distinct operation authority.
+
+- `Prepare(operation_id, reason)` commits the closed revision and operation
+  receipt together. Retry with the same reason and ID. Use `Drain` with the
+  returned prepared revision and token for a durable checkpoint. The
+  checkpoint requires settled admissions, complete physical observation, and
+  zero remaining owned work and executors. A present or unknown executor blocks
+  the checkpoint.
+- `Status(operation_id)` discovers the exact receipt after a lost response or
+  replacement process. A partial prepare can report a closed fence with unknown
+  inventory. `NotFound` means this transport has no receipt for that ID.
+- `Resume(operation_id, fence_token, prepared_revision)` releases the exact
+  gate or returns its prior release receipt. It can abort partial preparation.
+  An earlier release retry cannot open a newer fence. The coordinator owns the
+  original boot ID and decision. The operation tuple is proof of matching state.
+
+Startup automatically re-enqueues an admitted pending in-place codec-pipe
+attempt only from its saved launch input, exact current task, and pinned
+workspace. It also requires no prior task attachments, runner state, provider
+binding, or phase checkpoint, and asks the control plane to prove the executor
+absent while the dispatcher reservation is held. Legacy queued attempts without
+launch evidence and attempts with ambiguous effects require owner review.
+Startup reattaches or reconciles evidence for already-running executors through
+the normal recovery path. Resting review rows require explicit recovery.

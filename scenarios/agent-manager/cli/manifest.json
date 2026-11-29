@@ -5118,7 +5118,7 @@
         },
         {
           "name": "friction-report",
-          "description": "File a friction finding in the scenario-qa bug inbox",
+          "description": "Save a friction finding in Vrooli Memory",
           "positionals": [
             {
               "name": "fingerprint",

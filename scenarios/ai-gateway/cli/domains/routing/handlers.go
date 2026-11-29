@@ -224,10 +224,9 @@ func (h *handlers) evidenceList(ctx cliapp.RunContext) error {
 	})
 }
 
-// evidenceProfile summarizes the bounded recent route-evidence window by
-// resolved task role and model. It deliberately reports end-to-end latency
-// only; provider load/prefill/decode phases and queue/TTFT are not in this
-// evidence contract.
+// evidenceProfile summarizes bounded route evidence by task/resource role,
+// caller and model. Per-attempt resource telemetry is grouped separately so a
+// failed candidate and its fallback are never merged into one model profile.
 func (h *handlers) evidenceProfile(ctx cliapp.RunContext) error {
 	limit, err := parseLimit(ctx.Flag("limit"))
 	if err != nil {
@@ -251,14 +250,14 @@ func (h *handlers) evidenceProfile(ctx cliapp.RunContext) error {
 		return ctx.RenderList(cliapp.ListReport{
 			Summary:        []string{"No route evidence in " + window + "."},
 			ResultsHeading: "Task/resource role and caller latency profile",
-			RetrievalHints: []string{"This profile includes end-to-end route latency only; it cannot attribute provider phases or queue wait."},
+			RetrievalHints: []string{"This profile includes route timing and resource-reported per-attempt telemetry when present. Missing values remain explicit; a bounded retained window is not a fixed quality-suite comparison."},
 		})
 	}
 	return ctx.RenderList(cliapp.ListReport{
-		Summary:        []string{"Task/resource role and caller end-to-end latency for " + window + ". Nearest-rank p50/p95 are descriptive of this recent sample."},
-		ResultsHeading: "Task/resource role, caller, and model latency",
+		Summary:        []string{"Task/resource role and caller latency/usage profile for " + window + ". Nearest-rank p50/p95 are descriptive of this recent sample."},
+		ResultsHeading: "Route and per-attempt resource timing by role/caller/model",
 		Results:        rows,
-		RetrievalHints: []string{"This is a bounded read of metadata-only route evidence, not a fixed quality-suite comparison. Queue, TTFT, load, prefill, decode, context and host/device peaks are unavailable."},
+		RetrievalHints: []string{"This is a bounded metadata-only read, not a fixed quality-suite comparison. Resource phases are per-attempt observations; queue and TTFT status can report unavailable, and host signals are aggregate context rather than process attribution."},
 	})
 }
 
@@ -316,8 +315,10 @@ type evidenceProfileKey struct {
 
 type evidenceProfileBucket struct {
 	latencies                  []int64
+	inputTokens, outputTokens  []int64
 	stageNS                    map[string][]int64
 	stageMissing               map[string]int
+	latencyMissing             int
 	succeeded, failed, blocked int
 	firstAt, lastAt            string
 }
@@ -345,7 +346,17 @@ func profileEvidence(events []*routingv1.RouteEvidence) []string {
 			bucket = &evidenceProfileBucket{stageNS: map[string][]int64{}, stageMissing: map[string]int{}}
 			buckets[key] = bucket
 		}
-		bucket.latencies = append(bucket.latencies, ev.GetLatencyMs())
+		if ev.GetLatencyMs() > 0 {
+			bucket.latencies = append(bucket.latencies, ev.GetLatencyMs())
+		} else {
+			bucket.latencyMissing++
+		}
+		if ev.GetInputTokens() > 0 {
+			bucket.inputTokens = append(bucket.inputTokens, ev.GetInputTokens())
+		}
+		if ev.GetOutputTokens() > 0 {
+			bucket.outputTokens = append(bucket.outputTokens, ev.GetOutputTokens())
+		}
 		for _, stage := range evidenceStages {
 			if value := stage.value(ev); value > 0 {
 				bucket.stageNS[stage.name] = append(bucket.stageNS[stage.name], value)
@@ -396,11 +407,226 @@ func profileEvidence(events []*routingv1.RouteEvidence) []string {
 		b := buckets[key]
 		values := append([]int64(nil), b.latencies...)
 		sort.Slice(values, func(i, j int) bool { return values[i] < values[j] })
-		lines = append(lines, fmt.Sprintf("role=%s resource_role=%s scenario=%s caller=%s model=%s provider=%s n=%d succeeded=%d failed=%d blocked=%d latency_ms[p50=%d p95=%d min=%d max=%d] stages_ns[%s] span=%s..%s",
-			labelOrUnknown(key.role), labelOrUnknown(key.resourceRole), labelOrUnknown(key.scenario), labelOrUnknown(key.caller), labelOrUnknown(key.model), labelOrUnknown(key.provider), len(values), b.succeeded, b.failed, b.blocked,
-			nearestRank(values, 50), nearestRank(values, 95), values[0], values[len(values)-1], formatStageProfile(b), b.firstAt, b.lastAt))
+		totalEvents := len(values) + b.latencyMissing
+		lines = append(lines, fmt.Sprintf("role=%s resource_role=%s scenario=%s caller=%s model=%s provider=%s n=%d succeeded=%d failed=%d blocked=%d latency_ms[%s] usage_tokens[input=%s output=%s] stages_ns[%s] span=%s..%s",
+			labelOrUnknown(key.role), labelOrUnknown(key.resourceRole), labelOrUnknown(key.scenario), labelOrUnknown(key.caller), labelOrUnknown(key.model), labelOrUnknown(key.provider), totalEvents, b.succeeded, b.failed, b.blocked,
+			formatLatencyProfile(values, totalEvents), formatUsageTokenProfile(b.inputTokens, totalEvents), formatUsageTokenProfile(b.outputTokens, totalEvents), formatStageProfile(b), b.firstAt, b.lastAt))
+	}
+	lines = append(lines, profileResourceAttempts(events)...)
+	return lines
+}
+
+type resourceAttemptProfileKey struct {
+	role, operation, scenario, caller, resourceRole, model, provider string
+	runtimeProfileVersion                                            int32
+}
+
+type resourceAttemptProfileBucket struct {
+	total            int
+	metrics          map[string][]int64
+	missing          map[string]int
+	statuses         map[string]map[string]int
+	hostMetrics      map[string][]int64
+	hostFloatMetrics map[string][]float64
+	hostMissing      map[string]int
+}
+
+func profileResourceAttempts(events []*routingv1.RouteEvidence) []string {
+	buckets := make(map[resourceAttemptProfileKey]*resourceAttemptProfileBucket)
+	for _, event := range events {
+		if event == nil {
+			continue
+		}
+		role := event.GetTaskRole()
+		if strings.TrimSpace(role) == "" {
+			role = event.GetRole()
+		}
+		for _, attempt := range event.GetResourceAttempts() {
+			if attempt == nil {
+				continue
+			}
+			key := resourceAttemptProfileKey{
+				role: shortLabel(role), operation: shortLabel(attempt.GetOperation()),
+				scenario: shortLabel(event.GetScenario()), caller: shortLabel(event.GetCaller()),
+				resourceRole: shortLabel(attempt.GetResourceRole()), model: shortLabel(attempt.GetModel()),
+				provider: shortLabel(attempt.GetProvider()), runtimeProfileVersion: attempt.GetRuntimeProfileVersion(),
+			}
+			bucket := buckets[key]
+			if bucket == nil {
+				bucket = &resourceAttemptProfileBucket{
+					metrics: map[string][]int64{}, missing: map[string]int{},
+					statuses: map[string]map[string]int{}, hostMetrics: map[string][]int64{}, hostFloatMetrics: map[string][]float64{}, hostMissing: map[string]int{},
+				}
+				buckets[key] = bucket
+			}
+			bucket.total++
+			bucket.addMetric("context_window_tokens", int64(attempt.GetContextWindowTokens()), attempt.GetContextWindowTokens() > 0)
+			bucket.addMetric("max_output_tokens", int64(attempt.GetRequestedMaxTokens()), attempt.GetRequestedMaxTokens() > 0)
+			bucket.addMetric("load_ns", attempt.GetLoadDurationNs(), attempt.GetLoadDurationNs() > 0)
+			bucket.addMetric("admission_wait_ns", attempt.GetAdmissionWaitNs(), attempt.GetAdmissionWaitNs() > 0)
+			bucket.addMetric("provider_ns", attempt.GetProviderDurationNs(), attempt.GetProviderDurationNs() > 0)
+			bucket.addMetric("prefill_ns", attempt.GetPromptEvalDurationNs(), attempt.GetPromptEvalDurationNs() > 0)
+			bucket.addMetric("decode_ns", attempt.GetEvalDurationNs(), attempt.GetEvalDurationNs() > 0)
+			bucket.addMetric("total_ns", attempt.GetTotalDurationNs(), attempt.GetTotalDurationNs() > 0)
+			bucket.addMetric("ttft_ns", attempt.GetTtftDurationNs(), attempt.GetTtftAvailable())
+			bucket.addStatus("ttft", attempt.GetTtftStatus())
+			bucket.addStatus("gateway_queue", attempt.GetGatewayQueueStatus())
+			bucket.addStatus("route_total", attempt.GetRouteTotalStatus())
+			bucket.addStatus("vram", attempt.GetVramStatus())
+			before, after := attempt.GetHostPressureBefore(), attempt.GetHostPressureAfter()
+			if before != nil {
+				bucket.addHostIntMetric("mem_available_before_bytes", before.MemAvailableBytes)
+			} else {
+				bucket.addHostIntMetric("mem_available_before_bytes", nil)
+			}
+			if after != nil {
+				bucket.addHostIntMetric("mem_available_after_bytes", after.MemAvailableBytes)
+				bucket.addHostFloatMetric("cpu_some_after_avg10", after.CpuSomeAvg10)
+				bucket.addHostFloatMetric("memory_some_after_avg10", after.MemorySomeAvg10)
+				bucket.addHostFloatMetric("io_some_after_avg10", after.IoSomeAvg10)
+			} else {
+				bucket.addHostIntMetric("mem_available_after_bytes", nil)
+				bucket.addHostFloatMetric("cpu_some_after_avg10", nil)
+				bucket.addHostFloatMetric("memory_some_after_avg10", nil)
+				bucket.addHostFloatMetric("io_some_after_avg10", nil)
+			}
+		}
+	}
+	keys := make([]resourceAttemptProfileKey, 0, len(buckets))
+	for key := range buckets {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := keys[i], keys[j]
+		left := []string{a.role, a.operation, a.scenario, a.caller, a.provider, a.resourceRole, a.model}
+		right := []string{b.role, b.operation, b.scenario, b.caller, b.provider, b.resourceRole, b.model}
+		for index := range left {
+			if left[index] != right[index] {
+				return left[index] < right[index]
+			}
+		}
+		return a.runtimeProfileVersion < b.runtimeProfileVersion
+	})
+	lines := make([]string, 0, len(keys))
+	for _, key := range keys {
+		bucket := buckets[key]
+		metricNames := []string{"context_window_tokens", "max_output_tokens", "load_ns", "admission_wait_ns", "provider_ns", "prefill_ns", "decode_ns", "total_ns", "ttft_ns"}
+		metrics := make([]string, 0, len(metricNames))
+		for _, name := range metricNames {
+			metrics = append(metrics, name+"="+formatObservedMetric(bucket.metrics[name], bucket.missing[name], bucket.total))
+		}
+		statuses := []string{"ttft", "gateway_queue", "route_total", "vram"}
+		statusParts := make([]string, 0, len(statuses))
+		for _, name := range statuses {
+			statusParts = append(statusParts, name+"="+formatStatusCounts(bucket.statuses[name]))
+		}
+		hostIntNames := []string{"mem_available_before_bytes", "mem_available_after_bytes"}
+		hostParts := make([]string, 0, 5)
+		for _, name := range hostIntNames {
+			hostParts = append(hostParts, name+"="+formatObservedMetric(bucket.hostMetrics[name], bucket.hostMissing[name], bucket.total))
+		}
+		hostFloatNames := []string{"cpu_some_after_avg10", "memory_some_after_avg10", "io_some_after_avg10"}
+		for _, name := range hostFloatNames {
+			hostParts = append(hostParts, name+"="+formatObservedFloatMetric(bucket.hostFloatMetrics[name], bucket.hostMissing[name], bucket.total))
+		}
+		lines = append(lines, fmt.Sprintf("resource_attempt role=%s operation=%s scenario=%s caller=%s provider=%s resource_role=%s model=%s runtime_profile=%d n=%d phases[%s] status[%s] host[%s]",
+			labelOrUnknown(key.role), labelOrUnknown(key.operation), labelOrUnknown(key.scenario), labelOrUnknown(key.caller),
+			labelOrUnknown(key.provider), labelOrUnknown(key.resourceRole), labelOrUnknown(key.model), key.runtimeProfileVersion,
+			bucket.total, strings.Join(metrics, ","), strings.Join(statusParts, ","), strings.Join(hostParts, ",")))
 	}
 	return lines
+}
+
+func (bucket *resourceAttemptProfileBucket) addMetric(name string, value int64, known bool) {
+	if !known {
+		bucket.missing[name]++
+		return
+	}
+	bucket.metrics[name] = append(bucket.metrics[name], value)
+}
+
+func (bucket *resourceAttemptProfileBucket) addStatus(name, value string) {
+	if value == "" {
+		value = "unreported"
+	}
+	if bucket.statuses[name] == nil {
+		bucket.statuses[name] = map[string]int{}
+	}
+	bucket.statuses[name][shortLabel(value)]++
+}
+
+func (bucket *resourceAttemptProfileBucket) addHostIntMetric(name string, value *int64) {
+	if value == nil {
+		bucket.hostMissing[name]++
+		return
+	}
+	bucket.hostMetrics[name] = append(bucket.hostMetrics[name], *value)
+}
+
+func (bucket *resourceAttemptProfileBucket) addHostFloatMetric(name string, value *float64) {
+	if value == nil {
+		bucket.hostMissing[name]++
+		return
+	}
+	bucket.hostFloatMetrics[name] = append(bucket.hostFloatMetrics[name], *value)
+}
+
+func formatObservedMetric(values []int64, missing, total int) string {
+	sort.Slice(values, func(i, j int) bool { return values[i] < values[j] })
+	if len(values) == 0 {
+		return fmt.Sprintf("unavailable(%d/%d)", missing, total)
+	}
+	return fmt.Sprintf("p50=%d p95=%d n=%d missing=%d", nearestRank(values, 50), nearestRank(values, 95), len(values), missing)
+}
+
+func formatObservedFloatMetric(values []float64, missing, total int) string {
+	sort.Float64s(values)
+	if len(values) == 0 {
+		return fmt.Sprintf("unavailable(%d/%d)", missing, total)
+	}
+	return fmt.Sprintf("p50=%.4g p95=%.4g n=%d missing=%d", nearestRankFloat(values, 50), nearestRankFloat(values, 95), len(values), missing)
+}
+
+func nearestRankFloat(sortedValues []float64, percentile int) float64 {
+	if len(sortedValues) == 0 {
+		return 0
+	}
+	index := (len(sortedValues)*percentile+99)/100 - 1
+	return sortedValues[index]
+}
+
+func formatStatusCounts(counts map[string]int) string {
+	if len(counts) == 0 {
+		return "unreported"
+	}
+	keys := make([]string, 0, len(counts))
+	for key := range counts {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, key := range keys {
+		parts = append(parts, fmt.Sprintf("%s:%d", key, counts[key]))
+	}
+	return strings.Join(parts, "|")
+}
+
+func formatLatencyProfile(values []int64, total int) string {
+	if len(values) == 0 {
+		return fmt.Sprintf("unavailable(%d/%d)", total, total)
+	}
+	return fmt.Sprintf("p50=%d p95=%d min=%d max=%d n=%d missing=%d", nearestRank(values, 50), nearestRank(values, 95), values[0], values[len(values)-1], len(values), total-len(values))
+}
+
+// formatUsageTokenProfile reports only positive provider-reported token counts;
+// route evidence uses zero when unavailable, so zeros remain explicit missingness.
+func formatUsageTokenProfile(values []int64, total int) string {
+	if len(values) == 0 {
+		return fmt.Sprintf("unavailable(%d/%d)", total, total)
+	}
+	sorted := append([]int64(nil), values...)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
+	return fmt.Sprintf("p50=%d p95=%d n=%d missing=%d", nearestRank(sorted, 50), nearestRank(sorted, 95), len(sorted), total-len(sorted))
 }
 
 // evidenceStages are the recorded route timings, in reporting order: the

@@ -81,6 +81,9 @@ type engineFake struct {
 func (e *engineFake) RepoCreate(context.Context, engine.RepoSpec) error  { return nil }
 func (e *engineFake) RepoConnect(context.Context, engine.RepoSpec) error { return nil }
 func (e *engineFake) RepoRebind(context.Context, string, string) error   { return nil }
+func (e *engineFake) RepoInventoryAt(context.Context, string, string) ([]engine.Snapshot, error) {
+	return nil, nil
+}
 func (e *engineFake) RepoStatus(context.Context, string) (engine.RepoStatus, error) {
 	e.statusCalls++
 	return engine.RepoStatus{}, e.statusErr

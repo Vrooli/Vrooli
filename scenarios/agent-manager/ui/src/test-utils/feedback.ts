@@ -1,4 +1,4 @@
-import { waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 
 /**
@@ -19,17 +19,16 @@ export function getErrorNotice(subject: string | RegExp, detail?: string): HTMLE
   return notice;
 }
 
-/** Confirms (or cancels) the shared destructive-action dialog. */
-export async function answerConfirmDialog(user: UserEvent, answer: "confirm" | "cancel" = "confirm"): Promise<HTMLElement> {
-  // Query by attribute: role queries recompute styles across the library's
-  // injected stylesheets and make overlay tests needlessly slow.
+/** Answers the user-visible action in its titled confirmation dialog. */
+export async function answerConfirmDialog(user: UserEvent, title: string, buttonName: string): Promise<HTMLElement> {
   const dialog = await waitFor(() => {
-    const found = document.querySelector<HTMLElement>('[role="alertdialog"]');
+    const found = screen.queryAllByRole("alertdialog").find((candidate) =>
+      within(candidate).queryByRole("heading", { name: title }),
+    );
     if (!found) throw new Error("No confirmation dialog is open");
     return found;
   });
-  const button = dialog.querySelector<HTMLButtonElement>(answer === "cancel" ? "[data-rcl-alert-dialog-cancel]" : "[data-rcl-alert-dialog-confirm]");
-  if (!button) throw new Error(`No ${answer} button in confirmation dialog`);
+  const button = within(dialog).getByRole("button", { name: buttonName });
   await user.click(button);
   return dialog;
 }

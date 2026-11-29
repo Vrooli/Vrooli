@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"ai-gateway/internal/providers"
+	"ai-gateway/internal/rolecatalog"
 )
 
 type ProviderAdapter interface {
@@ -15,9 +16,10 @@ type ProviderAdapter interface {
 }
 
 type Service struct {
-	adapters     map[string]ProviderAdapter
-	order        []string
-	logicalRoles []providers.Role
+	adapters       map[string]ProviderAdapter
+	order          []string
+	logicalRoles   []providers.Role
+	roleReferences []rolecatalog.ProviderRoleReference
 }
 
 func (s *Service) SetLogicalRoles(roles []string) {
@@ -33,6 +35,22 @@ func (s *Service) SetLogicalRoles(roles []string) {
 		s.logicalRoles = append(s.logicalRoles, providers.Role{Provider: "ai-gateway", Role: role, Capabilities: []string{"typed-inference"}, Locality: "gateway", Status: "declared", PolicySchemaVersion: "catalog-v1"})
 	}
 	sort.Slice(s.logicalRoles, func(i, j int) bool { return s.logicalRoles[i].Role < s.logicalRoles[j].Role })
+}
+
+func (s *Service) SetProviderRoleReferences(references []rolecatalog.ProviderRoleReference) {
+	if s == nil {
+		return
+	}
+	s.roleReferences = append([]rolecatalog.ProviderRoleReference(nil), references...)
+	sort.Slice(s.roleReferences, func(i, j int) bool {
+		if s.roleReferences[i].Provider != s.roleReferences[j].Provider {
+			return s.roleReferences[i].Provider < s.roleReferences[j].Provider
+		}
+		if s.roleReferences[i].ResourceRole != s.roleReferences[j].ResourceRole {
+			return s.roleReferences[i].ResourceRole < s.roleReferences[j].ResourceRole
+		}
+		return s.roleReferences[i].GatewayRole < s.roleReferences[j].GatewayRole
+	})
 }
 
 func NewService(adapters []providers.Adapter) *Service {
@@ -62,10 +80,16 @@ func (s *Service) ListProviderRoles(ctx context.Context, provider string) ([]pro
 	var warnings []string
 	normalizedProvider := strings.ToLower(strings.TrimSpace(provider))
 	if normalizedProvider == "ai-gateway" {
-		return append([]providers.Role(nil), s.logicalRoles...), nil
+		roles = append([]providers.Role(nil), s.logicalRoles...)
+		availableRoles := map[string]map[string]struct{}{"ai-gateway": inventoryRoleSet(roles)}
+		return roles, s.missingRoleReferenceWarnings(map[string]bool{"ai-gateway": true}, availableRoles)
 	}
+	loadedProviders := map[string]bool{}
+	availableRoles := map[string]map[string]struct{}{}
 	if normalizedProvider == "" || normalizedProvider == "all" {
 		roles = append(roles, s.logicalRoles...)
+		loadedProviders["ai-gateway"] = true
+		availableRoles["ai-gateway"] = inventoryRoleSet(s.logicalRoles)
 	}
 	selected := s.selectedProviders(provider)
 	if len(selected) == 0 && strings.TrimSpace(provider) != "" {
@@ -77,9 +101,12 @@ func (s *Service) ListProviderRoles(ctx context.Context, provider string) ([]pro
 			warnings = append(warnings, fmt.Sprintf("%s: %v", name, err))
 			continue
 		}
+		loadedProviders[name] = true
+		availableRoles[name] = inventoryRoleSet(inventory.Roles)
 		roles = append(roles, inventory.Roles...)
 		warnings = append(warnings, inventory.Warnings...)
 	}
+	warnings = append(warnings, s.missingRoleReferenceWarnings(loadedProviders, availableRoles)...)
 	sort.Slice(roles, func(i, j int) bool {
 		if roles[i].Provider == roles[j].Provider {
 			return roles[i].Role < roles[j].Role
@@ -87,6 +114,33 @@ func (s *Service) ListProviderRoles(ctx context.Context, provider string) ([]pro
 		return roles[i].Provider < roles[j].Provider
 	})
 	return roles, warnings
+}
+
+func (s *Service) missingRoleReferenceWarnings(loadedProviders map[string]bool, availableRoles map[string]map[string]struct{}) []string {
+	var warnings []string
+	for _, reference := range s.roleReferences {
+		provider := strings.ToLower(strings.TrimSpace(reference.Provider))
+		resourceRole := strings.TrimSpace(reference.ResourceRole)
+		if !loadedProviders[provider] {
+			continue
+		}
+		if _, ok := availableRoles[provider][resourceRole]; ok {
+			continue
+		}
+		warnings = append(warnings, fmt.Sprintf("gateway role %q references missing %s role %q", reference.GatewayRole, provider, resourceRole))
+	}
+	return warnings
+}
+
+func inventoryRoleSet(roles []providers.Role) map[string]struct{} {
+	available := make(map[string]struct{}, len(roles))
+	for _, role := range roles {
+		name := strings.TrimSpace(role.Role)
+		if name != "" {
+			available[name] = struct{}{}
+		}
+	}
+	return available
 }
 
 func (s *Service) SmokeProvider(ctx context.Context, provider string) providers.SmokeResult {

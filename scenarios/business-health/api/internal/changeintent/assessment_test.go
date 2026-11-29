@@ -90,6 +90,11 @@ func TestAssessChangeIntentEvidenceMatrix(t *testing.T) {
 		{name: "exact-contradiction", intent: "This contradicts BH-SRCH-001", wantRows: 1, want: "contradiction"},
 		{name: "exact-conflict", intent: "This conflicts with BH-SRCH-001", wantRows: 1, want: "contradiction"},
 		{name: "negated-contradiction", intent: "This does not contradict BH-SRCH-001", wantRows: 1, want: "support"},
+		{name: "negated-adverbial-contradiction", intent: "This does not directly contradict BH-SRCH-001", wantRows: 1, want: "support"},
+		{name: "unrelated-prior-negation-does-not-mask-contradiction", intent: "Do not confuse freshness with validity; this change contradicts BH-SRCH-001", wantRows: 1, want: "contradiction"},
+		{name: "comma-separated-prior-negation-does-not-mask-contradiction", intent: "The current release is not validated, but this change contradicts BH-SRCH-001", wantRows: 1, want: "contradiction"},
+		{name: "not-only-is-positive-contradiction", intent: "This not only contradicts BH-SRCH-001, it also changes the workflow", wantRows: 1, want: "contradiction"},
+		{name: "later-unnegated-phrase-controls-same-clause", intent: "This does not contradict but actually contradicts BH-SRCH-001", wantRows: 1, want: "contradiction"},
 		{name: "qualified-negation-is-not-contradiction", intent: "It is not the case that this contradicts BH-SRCH-001", wantRows: 1, want: "support"},
 		{name: "id-suffix-is-not-a-match", intent: "BH-SRCH-001A", wantRows: 0},
 		{name: "id-extension-is-not-a-match", intent: "BH-SRCH-001-999", wantRows: 0},
@@ -111,6 +116,14 @@ func TestAssessChangeIntentEvidenceMatrix(t *testing.T) {
 				t.Fatalf("relation lacks source or scenario identity: %#v", response.Results[0])
 			}
 		})
+	}
+}
+
+func TestExplicitContradictionsAreComputedOncePerUniqueIDAndClause(t *testing.T) {
+	ids := exactRequirementIDs("This contradicts BH-SRCH-001. This contradicts BH-SRCH-001.")
+	got := explicitContradictions("This contradicts BH-SRCH-001. This contradicts BH-SRCH-001.", ids)
+	if len(got) != 1 || !got["BH-SRCH-001"] {
+		t.Fatalf("contradiction map should be stable and deduplicated by exact ID: %#v", got)
 	}
 }
 

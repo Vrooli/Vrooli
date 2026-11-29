@@ -4,11 +4,13 @@ import (
 	"context"
 
 	"data-backup-manager/internal/asyncpool"
+	"data-backup-manager/internal/workgate"
 )
 
 // RunJob is the unit of background backup work. The plan id and trigger travel
 // with it so the worker can execute the run without re-reading the row.
 type RunJob struct {
+	work    *workgate.Ticket
 	RunID   string
 	PlanID  string
 	Trigger TriggerSource

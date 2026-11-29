@@ -8,7 +8,7 @@ export function ModelPolicyDriftStatus({ snapshot }: { snapshot?: ModelPolicyDri
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">Model-policy drift safeguard</h2>
-          <p className="text-xs text-muted-foreground">Scheduled live-catalog detection and scenario-qa reporting.</p>
+          <p className="text-xs text-muted-foreground">Checks the live model catalog on a schedule and records drift in Vrooli Memory.</p>
         </div>
         <span className="rounded-full border px-2 py-1 text-xs uppercase tracking-wide">{label}</span>
       </div>

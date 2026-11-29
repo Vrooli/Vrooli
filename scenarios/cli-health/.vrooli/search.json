@@ -338,17 +338,17 @@
             "note": "leaf 'setup' lands ~rank 5, contested by project-init verbs (mkdir/integrate/create)."
           },
           {
-            "id": "report-bug",
-            "query": "report a bug or defect",
+            "id": "remember-defect",
+            "query": "remember a defect observation in Vrooli Memory",
             "tags": [
               "weak-real",
               "issue"
             ],
             "expect_ids": [
-              "create"
+              "remember"
             ],
             "expect_within_top_k": 5,
-            "note": "app-issue-tracker issue create lands ~rank 4; 'create' leaf is heavily contested."
+            "note": "Shared defect capture resolves to the Vrooli Memory remember command."
           },
           {
             "id": "validate-manifest",

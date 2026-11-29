@@ -12,8 +12,7 @@ import (
 	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 )
 
-// ReportFriction files a tool friction finding in the scenario-qa bug inbox
-// with its evidence and marks it reported.
+// ReportFriction saves a tool friction finding and its evidence in Vrooli Memory.
 func (h *Handler) ReportFriction(ctx context.Context, req *connect.Request[domainpb.ReportFrictionRequest]) (*connect.Response[domainpb.ReportFrictionResponse], error) {
 	fingerprint, since, now, err := h.frictionTarget(req.Msg.GetFingerprint(), req.Msg.GetSince())
 	if err != nil {
@@ -64,7 +63,7 @@ func (h *Handler) frictionTarget(fingerprint, since string) (string, time.Time, 
 }
 
 // frictionError maps a report or dismiss failure: an unknown fingerprint is
-// NotFound, an unreachable inbox or store is Unavailable, anything else is
+// NotFound, an unreachable observation writer or store is Unavailable, anything else is
 // Internal.
 func frictionError(err error) error {
 	switch {

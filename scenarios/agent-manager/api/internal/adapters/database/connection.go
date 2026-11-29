@@ -154,6 +154,14 @@ func (db *DB) PingContext(ctx context.Context) error {
 	return db.Routed.PingContext(ctx)
 }
 
+func (db *DB) BeginTx(ctx context.Context, opts *sql.TxOptions) (*sql.Tx, error) {
+	tx, err := db.BeginTxx(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	return tx.Tx, nil
+}
+
 func (db *DB) BeginTxx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) {
 	if db == nil {
 		return nil, fmt.Errorf("database is not configured")

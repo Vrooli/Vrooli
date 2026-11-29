@@ -9,6 +9,8 @@ import (
 	"sync"
 	"time"
 
+	"data-backup-manager/internal/workgate"
+
 	"github.com/vrooli/api-core/eventbus"
 )
 
@@ -29,6 +31,7 @@ type Service interface {
 }
 
 type Deps struct {
+	Work          *workgate.Gate
 	Repo          Repository
 	Plans         PlanLookup
 	Snapshots     SnapshotLookup
@@ -50,9 +53,14 @@ type DestinationReadiness interface {
 	ReadyForDrill(context.Context, string) (bool, string, error)
 }
 
+type drillJob struct {
+	drill Drill
+	work  *workgate.Ticket
+}
+
 type service struct {
 	deps                    Deps
-	queue                   chan Drill
+	queue                   chan drillJob
 	ctx                     context.Context
 	cancel                  context.CancelFunc
 	wg                      sync.WaitGroup
@@ -94,7 +102,7 @@ func NewService(d Deps) Service {
 		d.Logger = log.Default()
 	}
 	ctx, cancel := context.WithCancel(d.BaseContext)
-	s := &service{deps: d, queue: make(chan Drill, 128), ctx: ctx, cancel: cancel}
+	s := &service{deps: d, queue: make(chan drillJob, 128), ctx: ctx, cancel: cancel}
 	for i := 0; i < d.Workers; i++ {
 		s.wg.Add(1)
 		go s.worker(ctx)
@@ -161,6 +169,11 @@ func (s *service) RunMigrationSnapshot(ctx context.Context, planID, targetID, de
 }
 
 func (s *service) runSnapshot(ctx context.Context, plan Plan, targetID, destinationID, snapshotID, idempotencyKey string, scheduled bool) (Drill, error) {
+	work, admitErr := s.deps.Work.Admit(ctx, "recovery_drill")
+	if admitErr != nil {
+		return Drill{}, admitErr
+	}
+	defer work.Abort()
 	if key := strings.TrimSpace(idempotencyKey); key != "" {
 		if existing, ok, err := s.deps.Repo.FindByIdempotency(ctx, key); err != nil {
 			return Drill{}, err
@@ -214,10 +227,12 @@ func (s *service) runSnapshot(ctx context.Context, plan Plan, targetID, destinat
 	if err != nil {
 		return Drill{}, fmt.Errorf("create recovery drill: %w", err)
 	}
+	work.Queue(created.ID)
 	select {
-	case s.queue <- created:
-	case <-ctx.Done():
-		return Drill{}, ctx.Err()
+	case s.queue <- drillJob{drill: created, work: work}:
+	case <-s.ctx.Done():
+		work.Done()
+		return Drill{}, s.ctx.Err()
 	}
 	return created, nil
 }
@@ -270,9 +285,14 @@ func (s *service) worker(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case d := <-s.queue:
-			s.execute(ctx, d)
+			s.executeJob(ctx, d)
 		}
 	}
+}
+
+func (s *service) executeJob(ctx context.Context, job drillJob) {
+	defer job.work.Done()
+	s.execute(job.work.Start(ctx), job.drill)
 }
 
 func (s *service) execute(ctx context.Context, d Drill) {

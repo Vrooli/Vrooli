@@ -9,6 +9,7 @@ import { sendError, sendJson } from './middleware';
 import { createLogger, setLogger, logger, metrics, createMetricsServer } from './utils';
 import { SERVER_DRAIN_TIMEOUT_MS, SERVER_DRAIN_INTERVAL_MS } from './constants';
 import { FaultController } from './fault-control';
+import { warmDefaultAdBlocking } from './browser-profile/ad-blocker';
 
 function requireRouteParam(
   res: ServerResponse,
@@ -57,12 +58,14 @@ async function main(): Promise<void> {
 
   // Create session manager
   const sessionManager = new SessionManager(config);
+  const startup = new AbortController();
 
   // Start session cleanup task
   const cleanup = new SessionCleanup(sessionManager, config);
   cleanup.start();
 
   // Verify browser can launch (P0 hardening - catch Chromium issues early)
+  warmDefaultAdBlocking();
   const browserError = await sessionManager.verifyBrowserLaunch();
   if (browserError) {
     logger.error('server: browser verification failed - sessions will fail', {
@@ -71,6 +74,14 @@ async function main(): Promise<void> {
     });
     // Continue running - health endpoint will report error state
     // This allows operators to diagnose via /health without restart loops
+  } else {
+    // The ordinary session browser can use a different audio strategy from
+    // the verification browser. Prepare it while the server begins listening.
+    void sessionManager.warmDefaultSessionBrowser(startup.signal).catch((error: unknown) => {
+      logger.warn('browser: default session warmup failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
   }
 
   // Register instruction handlers
@@ -178,6 +189,7 @@ async function main(): Promise<void> {
       return;
     }
     isShuttingDown = true;
+    startup.abort();
 
     logger.info('server: shutdown initiated', { signal, activeRequests });
 
@@ -660,6 +672,13 @@ function setupRoutes(
       return;
     }
     await routes.handleRecordFrame(req, res, sessionId, sessionManager, config);
+  });
+  router.get('/session/:id/record/frame-stream', async (req, res, params) => {
+    const sessionId = requireRouteParam(res, params, 'id');
+    if (!sessionId) {
+      return;
+    }
+    await routes.handleManagedFrameStream(req, res, sessionId, sessionManager, config.frameStreaming);
   });
   router.post('/session/:id/record/viewport', async (req, res, params) => {
     const sessionId = requireRouteParam(res, params, 'id');

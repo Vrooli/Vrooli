@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -35,6 +36,8 @@ import (
 	apireceiptsigning "github.com/vrooli/api-core/receiptsigning"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
+	repocontract "github.com/vrooli/repo-contract-go"
+	destinationsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/destinations/destinations_v1connect"
 	_ "modernc.org/sqlite"
 
 	auditsH "data-backup-manager/handlers/audits"
@@ -65,12 +68,34 @@ import (
 	"data-backup-manager/internal/sysmounts"
 	targetsint "data-backup-manager/internal/targets"
 	"data-backup-manager/internal/walletrecovery"
+	"data-backup-manager/internal/workgate"
 )
 
 func lookupEnvTrimmed(name string) (string, bool) {
 	value, ok := os.LookupEnv(name)
 	value = strings.TrimSpace(value)
 	return value, ok && value != ""
+}
+
+type shutdownStep struct {
+	name string
+	run  func(context.Context) error
+}
+
+// shutdownDBMWorkers drains every DBM-owned worker before closing the DB.
+// A failed drain leaves the handle open so a still-running worker cannot write
+// through a closed database connection.
+func shutdownDBMWorkers(ctx context.Context, steps []shutdownStep, closeDB func() error) error {
+	var shutdownErrors []error
+	for _, step := range steps {
+		if err := step.run(ctx); err != nil {
+			shutdownErrors = append(shutdownErrors, fmt.Errorf("%s shutdown: %w", step.name, err))
+		}
+	}
+	if err := errors.Join(shutdownErrors...); err != nil {
+		return err
+	}
+	return closeDB()
 }
 
 // sqlitePath resolves this scenario's own database path. The path is needed
@@ -222,7 +247,6 @@ func run(ctx context.Context) error {
 	// lifecycle; empty in bare dev runs, which makes the rule permissive.
 	clk := schedule.System()
 	logger := log.Default()
-	kopiaCLI := engine.NewKopiaCLI()
 	protectedRoot, _ := lookupEnvTrimmed("SCENARIO_DATA_DIR")
 	fileResolver, err := storage.NewResolver(storage.ResolverConfig{AppID: "vrooli", Profile: storage.ProfileAuto})
 	if err != nil {
@@ -232,6 +256,20 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("resolve file storage roots: %w", err)
 	}
+	operatorHome, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("resolve operator home for backup volume policy: %w", err)
+	}
+	hostConfigRoot, err := repocontract.RuntimeHomeEntryPath(operatorHome, repocontract.HomeKeyConfig)
+	if err != nil {
+		return fmt.Errorf("resolve host config for backup volume policy: %w", err)
+	}
+	hostPolicyDir := filepath.Join(hostConfigRoot, "vrooli", "data-backup-manager")
+	requiredVolumeUUID, err := destint.LoadRequiredVolumeUUID(hostPolicyDir, filePaths.ConfigDir)
+	if err != nil {
+		return err
+	}
+	kopiaCLI := engine.NewKopiaCLI(requiredVolumeUUID)
 	fileRoots := filerouting.New(filePaths)
 
 	// Every repository usage measurement (preflight, destination usage, cap
@@ -263,14 +301,21 @@ func run(ctx context.Context) error {
 	// Concrete domain services used both for mounting (via each module) and as
 	// the backing for the cross-domain adapters the run orchestration needs.
 	targetsSvc := targetsint.NewService(targetsint.NewSQLiteRepository(db, clk))
+	readinessInspector := destinationreadiness.NewReadOnlyInspector(sysmounts.New())
+	requiredVolume := destint.NewRequiredVolumePolicy(requiredVolumeUUID, readinessInspector)
+	var openScratch func(context.Context, string, bool) (string, func(), error)
+	if requiredVolume != nil {
+		openScratch = requiredVolume.OpenScratch
+	}
 	planReadiness := destinationreadiness.NewService(
-		destinationreadiness.NewReadOnlyInspector(sysmounts.New()),
+		readinessInspector,
 		destinationreadiness.NewLocalPreparer(),
 	).WithWriteProber(destinationreadiness.NewFileWriteProber())
 	destSvc := destint.NewService(
 		destint.NewSQLiteRepository(db, clk), kopia, &destint.FSBundleWriter{}, protectedRoot,
 		destint.WithReadinessGate(planReadiness),
 		destint.WithVolumeOperationLease(destint.NewHostVolumeOperationLease("vrooli")),
+		destint.WithRequiredVolumePolicy(requiredVolume),
 	)
 	destinationCatalog = destSvc
 	if err := destSvc.ReconcileCredentialReferences(ctx); err != nil {
@@ -352,6 +397,7 @@ func run(ctx context.Context) error {
 	// Late-bound: the scheduler is constructed below (it needs runsSvc as its
 	// trigger), then assigned into this adapter before any request runs.
 	nextSched := &nextScheduleAdapter{plans: plansSvc}
+	work := &workgate.Gate{}
 	runsRepo := runsint.NewSQLiteRepository(db, clk)
 	walletReservations := walletrecovery.SQLiteReservations{DB: db.Primary()}
 	if err := walletReservations.EnsureSchema(ctx); err != nil {
@@ -361,6 +407,7 @@ func run(ctx context.Context) error {
 	}
 	platformReceiptSink := platformreceipts.NewFileSink()
 	runsSvc := runsint.NewService(runsint.Deps{
+		Work:                 work,
 		Repo:                 runsRepo,
 		Plans:                planLookup{svc: plansSvc},
 		Targets:              targetLookup{svc: targetsSvc},
@@ -378,6 +425,7 @@ func run(ctx context.Context) error {
 		PreflightSourcePaths: true,
 		Readiness:            planReadiness,
 		RoutedRoots:          fileRoots,
+		OpenScratch:          openScratch,
 		PlatformReceipts:     platformReceiptSink,
 		WalletRecoveryGate:   walletReservations,
 	})
@@ -398,6 +446,7 @@ func run(ctx context.Context) error {
 	// Restore + verify gate: restore a target to a location, or test-restore to
 	// scratch + checksum (verify), recording last-verified (OT-P0-006).
 	restoresSvc := restoresint.NewService(restoresint.Deps{
+		Work:         work,
 		Repo:         restoresint.NewSQLiteRepository(db, clk),
 		Targets:      restoreTargetLookup{svc: targetsSvc},
 		Destinations: restoreDestinationLookup{svc: destSvc},
@@ -407,10 +456,12 @@ func run(ctx context.Context) error {
 		// Restores run async on a background worker bound to the server-lifetime
 		// context, so the request RPC returns immediately and a client disconnect
 		// cannot sever an in-flight restore (no more 6h WriteTimeout).
-		BaseContext:      execCtx,
-		Workers:          concurrency,
-		Logger:           logger,
-		PlatformReceipts: platformReceiptSink,
+		BaseContext:       execCtx,
+		Workers:           concurrency,
+		Logger:            logger,
+		PlatformReceipts:  platformReceiptSink,
+		VerifyScratchRoot: filepath.Join(filePaths.CacheDir, "restore-scratch"),
+		OpenScratch:       openScratch,
 	})
 
 	// Startup reconciliation: close any restore left non-terminal by a prior
@@ -426,6 +477,7 @@ func run(ctx context.Context) error {
 	// signals only. Scenario-agnostic — DBM never learns a domain's objects.
 	// Runs async on a background worker bound to the server-lifetime context.
 	auditsSvc := auditsint.NewService(auditsint.Deps{
+		Work:         work,
 		Repo:         auditsint.NewSQLiteRepository(db, clk),
 		Targets:      auditTargetLookup{svc: targetsSvc},
 		Destinations: auditDestinationLookup{svc: destSvc},
@@ -435,6 +487,7 @@ func run(ctx context.Context) error {
 		BaseContext:  execCtx,
 		Workers:      concurrency,
 		Logger:       logger,
+		OpenScratch:  openScratch,
 	})
 
 	// Startup reconciliation: close any audit left non-terminal by a prior
@@ -449,6 +502,7 @@ func run(ctx context.Context) error {
 	// idempotency, latest-successful-snapshot selection, and scheduled operator
 	// evidence. They never write to a live target.
 	drillsSvc := drillsint.NewService(drillsint.Deps{
+		Work:          work,
 		Repo:          drillsint.NewSQLiteRepository(db),
 		Plans:         drillPlanLookup{svc: plansSvc},
 		Snapshots:     drillSnapshotLookup{svc: runsSvc},
@@ -520,7 +574,8 @@ func run(ctx context.Context) error {
 	// Baseline Modes safety substrate: pure orchestration over the
 	// destinations/targets/plans/runs services (no tables of its own) that the
 	// platform recovery floor shells out to for pre-promote scenario snapshots.
-	safetySvc := safetyint.NewService(safetyint.Deps{
+	safetyDeps := safetyint.Deps{
+		Work:         work,
 		Destinations: safetyDestinations{svc: destSvc},
 		Targets:      safetyTargets{svc: targetsSvc},
 		Plans:        safetyPlans{svc: plansSvc},
@@ -528,7 +583,15 @@ func run(ctx context.Context) error {
 		Restores:     safetyRestores{svc: restoresSvc},
 		Inspector:    safetyScenarioInspector{insp: scenariospecint.NewInspector()},
 		RuntimeRoot:  discoveryint.RuntimeRoot,
-	})
+	}
+	if requiredVolume != nil {
+		safetyDeps.DestinationLocation = requiredVolume.SafetyLocation
+		safetyDeps.ResolveExistingDestination = func(ctx context.Context, id string) (safetyint.DestinationRef, error) {
+			d, err := destSvc.ResolveForUse(ctx, id)
+			return safetyDestRef(d), err
+		}
+	}
+	safetySvc := safetyint.NewService(safetyDeps)
 
 	migrationEffects := &repomigration.DBMEffects{
 		Plans: plansSvc, Destinations: destSvc, Targets: targetsSvc, Readiness: planReadiness,
@@ -543,6 +606,7 @@ func run(ctx context.Context) error {
 	destinationsModule, recoveryWorkers := destinationsH.ModuleWithBackupRecoveryLifecycle(
 		execCtx, db, clk, kopia, protectedRoot, filePaths.StateDir, logger, decisionPublisher, eventsWebhookSecret,
 		destinationsH.BackupFailureConfig{
+			Work:           work,
 			History:        backupHistory{plans: plansSvc, runs: runsSvc, repo: runsRepo, targets: targetsSvc},
 			Usage:          kopia,
 			Exceptions:     backupExceptions,
@@ -600,8 +664,10 @@ func run(ctx context.Context) error {
 	}
 	walletAttestor := walletrecovery.Service{
 		Evidence: dbmWalletRecoveryEvidenceReader{
+			Work: work,
 			Runs: runsSvc, Restores: restoresSvc, Plans: plansSvc, Targets: targetsSvc,
 			Destinations: destSvc, Engine: kopia, Generation: walletReservations,
+			OpenScratch: openScratch,
 		},
 		Reservations: walletReservations,
 		Signer:       walletRecoverySigner,
@@ -636,6 +702,13 @@ func run(ctx context.Context) error {
 	rootMux.Handle("/api/wallet-recovery/read-lease/renew", readLeaseHTTP.Handler("renew"))
 	rootMux.Handle("/api/wallet-recovery/read-lease/release", readLeaseHTTP.Handler("release"))
 	rootMux.HandleFunc("/health", healthHandler(srv.Handler()))
+	// Relocation inventories both filesystems from cold, isolated Kopia
+	// connections. Give this RPC its own bounded response deadline.
+	relocationHandler, err := apiserver.WithOperationBudget(srv.Handler(), 15*time.Minute)
+	if err != nil {
+		return fmt.Errorf("configure repository relocation deadline: %w", err)
+	}
+	rootMux.Handle(destinationsconnect.DestinationsServiceBindDestinationRecoveryIdentityProcedure, relocationHandler)
 	rootMux.Handle("/", srv.Handler())
 
 	// apihttp.TestModeMiddleware reads X-Vrooli-Test-Mode: 1 and marks the
@@ -657,16 +730,15 @@ func run(ctx context.Context) error {
 			// Interrupt and drain in-flight runs + restores before closing the DB
 			// so no worker can write to a closed handle.
 			cancelExec()
-			if err := recoveryWorkers.Stop(cctx); err != nil {
-				logger.Printf("volume recovery monitor shutdown: %v", err)
-			}
-			_ = runsSvc.Shutdown(cctx)
-			_ = restoresSvc.Shutdown(cctx)
-			_ = auditsSvc.Shutdown(cctx)
-			_ = drillsSvc.Shutdown(cctx)
-			return db.Close()
+			return shutdownDBMWorkers(cctx, []shutdownStep{
+				{name: "destination recovery workers", run: recoveryWorkers.Stop},
+				{name: "runs", run: runsSvc.Shutdown},
+				{name: "restores", run: restoresSvc.Shutdown},
+				{name: "audits", run: auditsSvc.Shutdown},
+				{name: "drills", run: drillsSvc.Shutdown},
+			}, db.Close)
 		},
-		LifecycleHooks: recoveryWorkers.LifecycleHooks(),
+		LifecycleHooks: work.Hooks(recoveryWorkers.LifecycleHooks()),
 	}); err != nil {
 		return fmt.Errorf("server error: %w", err)
 	}

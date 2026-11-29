@@ -608,6 +608,21 @@ describe('recording input routes', () => {
     expect(res.statusCode).toBe(200);
   });
 
+  it('moves to the frame-relative wheel point before scrolling', async () => {
+    const req = createMockHttpRequest({
+      method: 'POST',
+      url: '/session/test/record/input',
+      body: { execution_id: 'owner', lease_id: 'lease', type: 'wheel', x: 120, y: 80, delta_y: 40 },
+    });
+    const res = createMockHttpResponse();
+    await handleRecordInput(req, res, 'test', sessionManager as SessionManager, config);
+    expect(mockPage.mouse.move).toHaveBeenCalledWith(120, 80);
+    expect(mockPage.mouse.wheel).toHaveBeenCalledWith(0, 40);
+    expect(jest.mocked(mockPage.mouse.move).mock.invocationCallOrder[0])
+      .toBeLessThan(jest.mocked(mockPage.mouse.wheel).mock.invocationCallOrder[0]);
+    expect(res.statusCode).toBe(200);
+  });
+
   it('updates viewport and responds with current size', async () => {
     const req = createMockHttpRequest({
       method: 'POST',

@@ -8,7 +8,7 @@ import re
 import time
 
 
-def render(recipe, checkpoint, output, device, threads):
+def render(recipe, checkpoint, output, device, threads, decoder_device=None):
     import numpy as np
     import soundfile as sf
     import torch
@@ -27,6 +27,10 @@ def render(recipe, checkpoint, output, device, threads):
     started = time.monotonic()
     model = Qwen3TTSModel.from_pretrained(str(checkpoint), device_map=device,
                                           dtype=torch.bfloat16, attn_implementation="sdpa")
+    if decoder_device and decoder_device != device:
+        tokenizer = model.model.speech_tokenizer
+        tokenizer.model.to(decoder_device)
+        tokenizer.device = torch.device(decoder_device)
     print(f"Checkpoint loaded in {time.monotonic() - started:.1f}s", flush=True)
     output.mkdir(parents=True, exist_ok=True)
     segments = []
@@ -68,7 +72,8 @@ if __name__ == "__main__":
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--decoder-device", help="Move waveform decoding to a separate device")
     parser.add_argument("--threads", type=int, default=8)
     args = parser.parse_args()
     render(json.loads(args.recipe.read_text()), args.checkpoint.resolve(strict=True), args.output,
-           args.device, args.threads)
+           args.device, args.threads, args.decoder_device)

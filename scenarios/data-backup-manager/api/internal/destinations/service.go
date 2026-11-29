@@ -72,6 +72,7 @@ type Service interface {
 	// serial and proves it matches the requested mount root.
 	UpdateDestination(ctx context.Context, in UpdateInput) (Destination, error)
 	BindRecoveryIdentity(ctx context.Context, id string, identity destinationreadiness.DeviceIdentity) (Destination, error)
+	RelocateFilesystemDestination(ctx context.Context, id, location string, identity destinationreadiness.DeviceIdentity) (Destination, error)
 
 	// DeleteDestination removes a destination's catalog row. When
 	// deleteRepository is true, it first removes local resource-kopia metadata
@@ -126,12 +127,18 @@ type service struct {
 	protectedRoot string
 	readiness     ReadinessGate
 	volumeLease   VolumeOperationLease
+	writeVolume   *RequiredVolumePolicy
 }
 
 var destinationLockTable = struct {
 	sync.Mutex
-	locks map[string]*destinationLock
-}{locks: map[string]*destinationLock{}}
+	locks map[destinationLockKey]*destinationLock
+}{locks: map[destinationLockKey]*destinationLock{}}
+
+type destinationLockKey struct {
+	id          string
+	readBinding bool
+}
 
 type destinationLock struct {
 	permit chan struct{}
@@ -139,12 +146,16 @@ type destinationLock struct {
 }
 
 func lockDestination(ctx context.Context, id string) (func(), error) {
+	return acquireDestinationLock(ctx, destinationLockKey{id: id})
+}
+
+func acquireDestinationLock(ctx context.Context, key destinationLockKey) (func(), error) {
 	destinationLockTable.Lock()
-	lock := destinationLockTable.locks[id]
+	lock := destinationLockTable.locks[key]
 	if lock == nil {
 		lock = &destinationLock{permit: make(chan struct{}, 1)}
 		lock.permit <- struct{}{}
-		destinationLockTable.locks[id] = lock
+		destinationLockTable.locks[key] = lock
 	}
 	lock.refs++
 	destinationLockTable.Unlock()
@@ -153,7 +164,7 @@ func lockDestination(ctx context.Context, id string) (func(), error) {
 		destinationLockTable.Lock()
 		lock.refs--
 		if lock.refs == 0 {
-			delete(destinationLockTable.locks, id)
+			delete(destinationLockTable.locks, key)
 		}
 		destinationLockTable.Unlock()
 		return nil, ctx.Err()
@@ -164,7 +175,7 @@ func lockDestination(ctx context.Context, id string) (func(), error) {
 		destinationLockTable.Lock()
 		lock.refs--
 		if lock.refs == 0 {
-			delete(destinationLockTable.locks, id)
+			delete(destinationLockTable.locks, key)
 		}
 		destinationLockTable.Unlock()
 		return nil, err
@@ -174,7 +185,7 @@ func lockDestination(ctx context.Context, id string) (func(), error) {
 		destinationLockTable.Lock()
 		lock.refs--
 		if lock.refs == 0 {
-			delete(destinationLockTable.locks, id)
+			delete(destinationLockTable.locks, key)
 		}
 		destinationLockTable.Unlock()
 	}, nil
@@ -195,6 +206,10 @@ func WithReadinessGate(gate ReadinessGate) Option {
 // filesystem destinations fail closed when no lease provider is configured.
 func WithVolumeOperationLease(lease VolumeOperationLease) Option {
 	return func(s *service) { s.volumeLease = lease }
+}
+
+func WithRequiredVolumePolicy(policy *RequiredVolumePolicy) Option {
+	return func(s *service) { s.writeVolume = policy }
 }
 
 // NewService constructs the production Service. bundle materializes the
@@ -255,6 +270,9 @@ func (s *service) WithResolvedDestinationForWrite(ctx context.Context, id string
 		if resolveErr != nil {
 			return resolveErr
 		}
+		if err := s.writeVolume.validatePaths(ctx, d.Location, d.RepositoryLocation); err != nil {
+			return err
+		}
 		return use(d)
 	})
 }
@@ -263,12 +281,15 @@ func (s *service) WithResolvedDestinationForRead(ctx context.Context, id string,
 	if use == nil {
 		return ErrInvalidDestination{Field: "operation", Reason: "required"}
 	}
-	// Reads do not take the exclusive write lock or the host volume operation
-	// lease. Those exist to serialize writers and to keep an unmount/repair from
-	// racing a write; holding them for a snapshot or usage read lets one slow
-	// writer or recovery probe block every read on the drive. A concurrent
-	// rebind can make a read fail; it is retried after the next resolution.
+	// Resolve the read binding without taking the backup write lock or host
+	// volume lease. An explicit relocation holds this lock while changing the
+	// registered repository so a reader cannot restore its previous path.
+	release, err := acquireDestinationLock(ctx, destinationLockKey{id: id, readBinding: true})
+	if err != nil {
+		return err
+	}
 	d, err := s.resolveForRead(ctx, id)
+	release()
 	if err != nil {
 		return err
 	}
@@ -278,6 +299,9 @@ func (s *service) WithResolvedDestinationForRead(ctx context.Context, id string,
 func (s *service) withVolumeOperationLease(ctx context.Context, id string, use func() error) error {
 	d, err := s.repo.GetByID(ctx, id)
 	if err != nil {
+		return err
+	}
+	if err := s.writeVolume.validateBinding(d); err != nil {
 		return err
 	}
 	if d.BackendKind != BackendFilesystem || d.DeviceIdentity == nil || !d.DeviceIdentity.StrongIdentity() || strings.TrimSpace(d.RelativePath) == "" {
@@ -293,6 +317,9 @@ func (s *service) withVolumeOperationLease(ctx context.Context, id string, use f
 	observed, err := inspector.InspectDevice(ctx, *d.DeviceIdentity)
 	if err != nil {
 		return fmt.Errorf("observe destination before acquiring host volume lease: %w", err)
+	}
+	if s.writeVolume != nil && !s.writeVolume.matches(observed.Identity) {
+		return s.writeVolume.refuse("mounted device did not report the required filesystem UUID")
 	}
 	if !d.DeviceIdentity.MatchesDevice(observed.Identity) || !observed.Identity.StrongIdentity() || !observed.Mounted {
 		return ErrInvalidDestination{Field: "identity", Reason: "destination volume identity or mount is not proven before acquiring the host volume lease"}
@@ -397,12 +424,33 @@ func (s *service) resolveForUse(ctx context.Context, id string) (Destination, er
 	if err != nil {
 		return Destination{}, fmt.Errorf("re-observe destination volume: %w", err)
 	}
+	mountRoot := filepath.Clean(observed.Identity.Mountpoint)
+	if !filepath.IsAbs(mountRoot) || mountRoot == string(filepath.Separator) {
+		return Destination{}, ErrInvalidDestination{Field: "mountpoint", Reason: "verified volume has no safe non-root mountpoint"}
+	}
+	bundleRoot, err := destinationreadiness.ResolveRelativePath(mountRoot, d.RelativePath)
+	if err != nil {
+		return Destination{}, ErrInvalidDestination{Field: "relative_path", Reason: err.Error()}
+	}
+	_, resolvedBundle, err := resolveContainedPath(mountRoot, bundleRoot)
+	if err != nil {
+		return Destination{}, ErrInvalidDestination{Field: "relative_path", Reason: "destination bundle resolves outside its mounted volume: " + err.Error()}
+	}
+	repoPath := RepositoryPathFor(bundleRoot, d.Name)
+	if s.writeVolume != nil {
+		if !observed.Mounted || !s.writeVolume.matches(observed.Identity) {
+			return Destination{}, s.writeVolume.refuse("cannot verify the mounted destination identity")
+		}
+		if err := s.writeVolume.validatePaths(ctx, bundleRoot, repoPath); err != nil {
+			return Destination{}, err
+		}
+	}
 	// One write verdict for every writer. The write probe is the physical proof:
 	// it is run whenever the mount is plausibly writable, so an unobservable
 	// state is decided on evidence instead of being blocked by default.
 	probe := destinationreadiness.WriteProbeResult{}
 	if observed.LocationExists && observed.LocationIsDirectory && observed.Mounted && !observed.ReadOnly && !observed.DeviceWriteProtected {
-		observedProbe, probeErr := s.readiness.WriteProbe(ctx, d.Location)
+		observedProbe, probeErr := s.readiness.WriteProbe(ctx, bundleRoot)
 		if probeErr != nil {
 			observedProbe = destinationreadiness.WriteProbeResult{Ran: true, Error: probeErr.Error()}
 		}
@@ -418,18 +466,6 @@ func (s *service) resolveForUse(ctx context.Context, id string) (Destination, er
 	filesystemReady := verdict == destinationreadiness.WriteReady || verdict == destinationreadiness.WriteDegraded
 	if !d.DeviceIdentity.MatchesDevice(observed.Identity) || !observed.Identity.StrongIdentity() || !filesystemReady {
 		return Destination{}, ErrInvalidDestination{Field: "identity", Reason: "destination volume identity, mount, writable state, or filesystem health is not proven ready: " + verdictReason}
-	}
-	mountRoot := filepath.Clean(observed.Identity.Mountpoint)
-	if !filepath.IsAbs(mountRoot) || mountRoot == string(filepath.Separator) {
-		return Destination{}, ErrInvalidDestination{Field: "mountpoint", Reason: "verified volume has no safe non-root mountpoint"}
-	}
-	bundleRoot, err := destinationreadiness.ResolveRelativePath(mountRoot, d.RelativePath)
-	if err != nil {
-		return Destination{}, ErrInvalidDestination{Field: "relative_path", Reason: err.Error()}
-	}
-	_, resolvedBundle, err := resolveContainedPath(mountRoot, bundleRoot)
-	if err != nil {
-		return Destination{}, ErrInvalidDestination{Field: "relative_path", Reason: "destination bundle resolves outside its mounted volume: " + err.Error()}
 	}
 	readiness, err := s.readiness.Analyze(ctx, destinationreadiness.AnalyzeInput{
 		DestinationID: d.ID, ExpectedDevice: *d.DeviceIdentity, Location: bundleRoot,
@@ -458,7 +494,6 @@ func (s *service) resolveForUse(ctx context.Context, id string) (Destination, er
 			}
 		}
 	}
-	repoPath := RepositoryPathFor(bundleRoot, d.Name)
 	_, resolvedRepo, err := resolveContainedPath(bundleRoot, repoPath)
 	if err != nil {
 		return Destination{}, ErrInvalidDestination{Field: "repository_path", Reason: "repository resolves outside its destination bundle: " + err.Error()}
@@ -466,44 +501,15 @@ func (s *service) resolveForUse(ctx context.Context, id string) (Destination, er
 	if _, err := repositoryUniqueID(resolvedRepo); err != nil {
 		return Destination{}, fmt.Errorf("existing repository marker is unavailable: %w", err)
 	}
-	dests, err := s.repo.List(ctx, defaultListLimit)
-	if err != nil {
-		return Destination{}, fmt.Errorf("check destination locator collisions: %w", err)
-	}
-	for _, other := range dests {
-		if other.ID == d.ID || other.BackendKind != BackendFilesystem {
-			continue
-		}
-		// Two destinations may not share one bundle root (one manifest cannot
-		// describe both), and their repository paths may not overlap. A bundle
-		// nested *inside* another destination's bundle root is legitimate — for
-		// example a per-scope repository under a drive-wide bundle — so bundle
-		// roots are compared for equality, not containment.
-		otherBundle := other.Location
-		if other.DeviceIdentity != nil && other.DeviceIdentity.MatchesDevice(observed.Identity) && strings.TrimSpace(other.RelativePath) != "" {
-			if otherRoot, resolveErr := destinationreadiness.ResolveRelativePath(mountRoot, other.RelativePath); resolveErr == nil {
-				otherBundle = otherRoot
-			}
-		}
-		if otherBundle != "" && sameResolvedPath(resolvedBundle, otherBundle) {
-			return Destination{}, ErrInvalidDestination{Field: "relative_path", Reason: "another destination already claims this bundle path"}
-		}
-		candidates := []string{other.RepositoryLocation}
-		if strings.TrimSpace(other.RelativePath) != "" && otherBundle != "" {
-			candidates = append(candidates, RepositoryPathFor(otherBundle, other.Name))
-		}
-		for _, candidate := range candidates {
-			if strings.TrimSpace(candidate) == "" {
-				continue
-			}
-			if resolvedOther, evalErr := filepath.EvalSymlinks(candidate); evalErr == nil && diskPathsOverlap(resolvedRepo, resolvedOther) {
-				return Destination{}, ErrInvalidDestination{Field: "repository_path", Reason: "another destination already claims the resolved repository path"}
-			}
-		}
+	if err := s.checkFilesystemLocatorCollisions(ctx, d.ID, resolvedBundle, resolvedRepo, observed.Identity); err != nil {
+		return Destination{}, err
 	}
 	meta := BundleMetadata{DestinationID: d.ID, Name: d.Name, Backend: string(d.BackendKind), BundleRoot: bundleRoot, RelativePath: d.RelativePath, RepositoryPath: repoPath, EncryptionAlgorithm: d.EncryptionAlgorithm, SecretRef: d.SecretRef, CreatedAt: d.CreatedAt}
 	if err := s.bundle.ValidateRelocation(ctx, meta); err != nil {
 		return Destination{}, fmt.Errorf("validate relocated destination bundle: %w", err)
+	}
+	if err := s.writeVolume.validatePaths(ctx, bundleRoot, repoPath); err != nil {
+		return Destination{}, err
 	}
 	if err := s.eng.RepoRebind(ctx, d.Name, repoPath); err != nil {
 		return Destination{}, fmt.Errorf("rebind resource-kopia repository path: %w", err)
@@ -518,6 +524,9 @@ func (s *service) resolveForUse(ctx context.Context, id string) (Destination, er
 	if _, err := s.eng.SnapshotList(ctx, d.Name, ""); err != nil {
 		return Destination{}, fmt.Errorf("enumerate snapshots in rebound repository: %w", err)
 	}
+	if err := s.writeVolume.validatePaths(ctx, bundleRoot, repoPath); err != nil {
+		return Destination{}, err
+	}
 	if err := s.bundle.RebindMetadata(ctx, meta); err != nil {
 		return Destination{}, fmt.Errorf("repair destination bundle path metadata: %w", err)
 	}
@@ -525,6 +534,45 @@ func (s *service) resolveForUse(ctx context.Context, id string) (Destination, er
 	d.DeviceIdentity = &observed.Identity
 	d.DeviceIdentityObservedAt = time.Now().UTC()
 	return s.repo.Update(ctx, d)
+}
+
+func (s *service) checkFilesystemLocatorCollisions(ctx context.Context, id, resolvedBundle, resolvedRepo string, identity destinationreadiness.DeviceIdentity) error {
+	dests, err := s.repo.List(ctx, defaultListLimit)
+	if err != nil {
+		return fmt.Errorf("check destination locator collisions: %w", err)
+	}
+	for _, other := range dests {
+		if other.ID == id || other.BackendKind != BackendFilesystem {
+			continue
+		}
+		// Two destinations may not share one bundle root (one manifest cannot
+		// describe both), and their repository paths may not overlap. A bundle
+		// nested *inside* another destination's bundle root is legitimate — for
+		// example a per-scope repository under a drive-wide bundle — so bundle
+		// roots are compared for equality, not containment.
+		otherBundle := other.Location
+		if other.DeviceIdentity != nil && other.DeviceIdentity.MatchesDevice(identity) && strings.TrimSpace(other.RelativePath) != "" {
+			if otherRoot, resolveErr := destinationreadiness.ResolveRelativePath(identity.Mountpoint, other.RelativePath); resolveErr == nil {
+				otherBundle = otherRoot
+			}
+		}
+		if otherBundle != "" && sameResolvedPath(resolvedBundle, otherBundle) {
+			return ErrInvalidDestination{Field: "relative_path", Reason: "another destination already claims this bundle path"}
+		}
+		candidates := []string{other.RepositoryLocation}
+		if strings.TrimSpace(other.RelativePath) != "" && otherBundle != "" {
+			candidates = append(candidates, RepositoryPathFor(otherBundle, other.Name))
+		}
+		for _, candidate := range candidates {
+			if strings.TrimSpace(candidate) == "" {
+				continue
+			}
+			if resolvedOther, evalErr := filepath.EvalSymlinks(candidate); evalErr == nil && diskPathsOverlap(resolvedRepo, resolvedOther) {
+				return ErrInvalidDestination{Field: "repository_path", Reason: "another destination already claims the resolved repository path"}
+			}
+		}
+	}
+	return nil
 }
 
 func diskPathsOverlap(a, b string) bool {
@@ -690,6 +738,9 @@ func (s *service) CreateDestination(ctx context.Context, in CreateInput) (Destin
 	if !in.Backend.Valid() {
 		return Destination{}, ErrInvalidDestination{Field: "backend_kind", Reason: "must be filesystem or s3"}
 	}
+	if err := s.writeVolume.requiresFilesystem(in.Backend); err != nil {
+		return Destination{}, err
+	}
 	location := strings.TrimSpace(in.Location)
 	if location == "" {
 		return Destination{}, ErrInvalidDestination{Field: "location", Reason: "required"}
@@ -710,6 +761,9 @@ func (s *service) CreateDestination(ctx context.Context, in CreateInput) (Destin
 		}
 		if existing.ProvisioningState != ProvisioningCreated {
 			return Destination{}, ErrInvalidDestination{Field: "name", Reason: "destination already exists"}
+		}
+		if err := s.writeVolume.validateBinding(existing); err != nil {
+			return Destination{}, err
 		}
 		return s.reconcilePendingCreate(ctx, existing, in, location, capPolicy)
 	}
@@ -762,6 +816,14 @@ func (s *service) CreateDestination(ctx context.Context, in CreateInput) (Destin
 			defer release()
 		}
 		repositoryLocation = RepositoryPathFor(location, name)
+		if s.writeVolume != nil {
+			if !s.writeVolume.matches(readinessReport.Identity) || readinessReport.Identity.DevicePath == "" {
+				return Destination{}, s.writeVolume.refuse("destination readiness did not establish the required volume identity")
+			}
+			if err := s.writeVolume.validatePaths(ctx, location, repositoryLocation); err != nil {
+				return Destination{}, err
+			}
+		}
 		// Materialize the bundle root + repository directory before creating the
 		// repository so kopia writes into repositories/<slug>.kopia, not the bare
 		// operator-facing root.
@@ -825,6 +887,9 @@ func (s *service) CreateDestination(ctx context.Context, in CreateInput) (Destin
 		}
 	}
 
+	if err := s.writeVolume.validatePaths(ctx, location, repositoryLocation); err != nil {
+		return Destination{}, err
+	}
 	saved, err := s.repo.Create(ctx, d)
 	if err != nil {
 		return Destination{}, err
@@ -950,6 +1015,9 @@ func (s *service) ImportExistingDestination(ctx context.Context, in ImportExisti
 		}
 		meta.BundleRoot = location
 		meta.RepositoryPath = RepositoryPathFor(location, in.Name)
+		if err := s.writeVolume.validatePaths(ctx, location, meta.RepositoryPath); err != nil {
+			return Destination{}, err
+		}
 		if err := s.eng.RepoRebind(ctx, in.Name, meta.RepositoryPath); err != nil {
 			return Destination{}, fmt.Errorf("connect existing filesystem repository %q: %w", in.Name, err)
 		}
@@ -1001,6 +1069,9 @@ func (s *service) ImportExistingDestination(ctx context.Context, in ImportExisti
 		}
 	}
 	if in.Backend == BackendFilesystem {
+		if err := s.writeVolume.validatePaths(ctx, in.Location, meta.RepositoryPath); err != nil {
+			return Destination{}, err
+		}
 		if err := s.bundle.RebindMetadata(ctx, meta); err != nil {
 			return Destination{}, fmt.Errorf("update path projection after repository import: %w", err)
 		}
@@ -1026,6 +1097,12 @@ func (s *service) ImportExistingDestination(ctx context.Context, in ImportExisti
 }
 
 func (s *service) finishPendingCreate(ctx context.Context, pending Destination, acknowledged, allowUnrepairable bool) (Destination, error) {
+	if err := s.writeVolume.validateBinding(pending); err != nil {
+		return Destination{}, err
+	}
+	if err := s.writeVolume.validatePaths(ctx, pending.Location, pending.RepositoryLocation); err != nil {
+		return Destination{}, err
+	}
 	// RepoStatus proves encryption is on (EncryptionAlgorithm must be non-empty).
 	status, err := s.eng.RepoStatus(ctx, pending.Name)
 	if err != nil {
@@ -1050,6 +1127,9 @@ func (s *service) finishPendingCreate(ctx context.Context, pending Destination, 
 		return Destination{}, fmt.Errorf("destination %q has a pending create intent; catalog update failed, so preserve it for owner reconciliation: %w", pending.Name, err)
 	}
 	if saved.BackendKind == BackendFilesystem && s.bundle != nil {
+		if err := s.writeVolume.validatePaths(ctx, saved.Location, saved.RepositoryLocation); err != nil {
+			return Destination{}, err
+		}
 		if err := s.bundle.WriteMetadata(ctx, BundleMetadata{
 			DestinationID:       saved.ID,
 			Name:                saved.Name,
@@ -1168,8 +1248,14 @@ func (s *service) reconcilePendingCreate(ctx context.Context, pending Destinatio
 	if err := s.bundle.ValidatePendingCreate(ctx, meta); err != nil {
 		return Destination{}, fmt.Errorf("pending destination identity is not anchored by its manifest and repository; preserve for explicit reconciliation: %w", err)
 	}
+	if err := s.writeVolume.validatePaths(ctx, bundleRoot, repositoryPath); err != nil {
+		return Destination{}, err
+	}
 	if err := s.eng.RepoRebind(ctx, pending.Name, repositoryPath); err != nil {
 		return Destination{}, fmt.Errorf("connect pending repository without recreating it: %w", err)
+	}
+	if err := s.writeVolume.validatePaths(ctx, bundleRoot, repositoryPath); err != nil {
+		return Destination{}, err
 	}
 	if err := s.bundle.RebindMetadata(ctx, meta); err != nil {
 		return Destination{}, fmt.Errorf("rebind verified pending destination metadata: %w", err)

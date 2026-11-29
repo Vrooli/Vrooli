@@ -71,6 +71,12 @@ export interface StreamingStrategyConfig {
   scale: 'css' | 'device';
   /** Whether to include performance timing headers */
   includePerfHeaders: boolean;
+  /** Observe viewport changes made outside the WebSocket stream manager. */
+  followViewport?: boolean;
+  /** Discard buffered frames after the caller's document changes. */
+  document?: () => { revision: number; url: string };
+  /** Let an observer with its own recovery path replace a failed capture. */
+  stopOnAckFailure?: boolean;
   /**
    * CDP-specific configuration (optional).
    * If not provided, DEFAULT_CDP_CONFIG is used.
@@ -84,7 +90,7 @@ export interface StreamingStrategyConfig {
  */
 export interface WebSocketProvider {
   /** Get current WebSocket (may be null if not connected) */
-  getWebSocket(): FrameWebSocket | null;
+  getWebSocket(): Pick<FrameWebSocket, 'readyState' | 'bufferedAmount' | 'send'> | null;
   /** Check if WebSocket is ready to send */
   isReady(): boolean;
 }

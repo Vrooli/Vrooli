@@ -14,6 +14,7 @@ import (
 	"agent-manager/internal/storage"
 
 	"github.com/gorilla/mux"
+	coreidentity "github.com/vrooli/api-core/identity"
 )
 
 // =============================================================================
@@ -60,6 +61,12 @@ func (h *Handler) UploadAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	metas := make([]*storage.AttachmentMeta, 0, len(files))
+	principal, hasPrincipal := coreidentity.PrincipalFromContext(r.Context())
+	ownerSubject := ""
+	if hasPrincipal && principal.IsVerified() && principal.Kind == coreidentity.ActorHuman && principal.Subject != "" {
+		ownerSubject = principal.Subject
+	}
+	uploadCtx := storage.WithOwnerSubject(r.Context(), ownerSubject)
 	for _, header := range files {
 		file, err := header.Open()
 		if err != nil {
@@ -70,7 +77,7 @@ func (h *Handler) UploadAttachment(w http.ResponseWriter, r *http.Request) {
 			writeSimpleError(w, r, "file", "invalid uploaded file")
 			return
 		}
-		meta, detectedType, err := h.storeAttachment(r.Context(), file, header)
+		meta, detectedType, err := h.storeAttachment(uploadCtx, file, header)
 		_ = file.Close()
 		if err != nil {
 			if rollbackAttachments(r.Context(), h.storage, metas) != nil {
@@ -99,6 +106,49 @@ func (h *Handler) UploadAttachment(w http.ResponseWriter, r *http.Request) {
 		ids[i] = meta.ID
 	}
 	_ = json.NewEncoder(w).Encode(map[string][]string{"ids": ids})
+}
+
+// DeleteAttachment removes an attachment owned by the verified human caller.
+// DELETE /api/v1/attachments/{id}
+func (h *Handler) DeleteAttachment(w http.ResponseWriter, r *http.Request) {
+	if h.storage == nil {
+		writeSimpleError(w, r, "storage", "file storage not configured")
+		return
+	}
+	principal, ok := coreidentity.PrincipalFromContext(r.Context())
+	if !ok || !principal.IsVerified() || principal.Kind != coreidentity.ActorHuman || principal.Subject == "" {
+		writeSimpleError(w, r, "authorization", "verified human identity required")
+		return
+	}
+	id := mux.Vars(r)["id"]
+	meta, err := h.storage.Get(r.Context(), id)
+	if err != nil {
+		// Deletion is idempotent so retries remain safe after a lost response.
+		if errors.Is(err, storage.ErrAttachmentNotFound) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		writeSimpleError(w, r, "storage", "failed to inspect attachment")
+		return
+	}
+	if meta.OwnerSubject == "" || meta.OwnerSubject != principal.Subject {
+		// Hide whether another caller's attachment exists.
+		http.NotFound(w, r)
+		return
+	}
+	if err := h.storage.Delete(r.Context(), id); err != nil {
+		if errors.Is(err, storage.ErrAttachmentNotFound) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if _, lookupErr := h.storage.Get(r.Context(), id); errors.Is(lookupErr, storage.ErrAttachmentNotFound) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		writeSimpleError(w, r, "storage", "failed to delete attachment")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) storeAttachment(ctx context.Context, file multipart.File, header *multipart.FileHeader) (*storage.AttachmentMeta, string, error) {

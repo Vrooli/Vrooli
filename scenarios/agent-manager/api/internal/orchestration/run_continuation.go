@@ -343,7 +343,7 @@ func (o *Orchestrator) typeIntoRunningSession(ctx context.Context, run *domain.R
 		// idempotency reservation: retrying could submit the same directive twice.
 		return true, fmt.Errorf("interactive input transport outcome unknown; reconcile the session before retrying the same key: %w", err)
 	}
-	if aerr := o.appendAndBroadcastEvents(ctx, run.ID, newUserMessage(ctx, run.ID, req.Message, nil)); aerr != nil {
+	if aerr := o.appendAndBroadcastEvents(ctx, run.ID, newUserMessage(ctx, run.ID, req.Message, nil, o.identitySecret)); aerr != nil {
 		obs.Component("interactive").Warn("continuation message event append failed", obs.KeyRunID, run.ID.String(), obs.KeyError, aerr.Error())
 	}
 	if !submission.Verified {
@@ -588,7 +588,7 @@ func (o *Orchestrator) resumeConversation(ctx context.Context, run *domain.Run, 
 				}
 			}
 		}
-		userEvent := newUserMessage(ctx, run.ID, message, attInfo)
+		userEvent := newUserMessage(ctx, run.ID, message, attInfo, o.identitySecret)
 		if err := o.appendAndBroadcastEvents(ctx, run.ID, userEvent); err != nil {
 			obs.Component("orchestrator").Warn("failed to append continuation user message", obs.KeyRunID, run.ID.String(), "eventType", "message", obs.KeyError, err.Error())
 		}

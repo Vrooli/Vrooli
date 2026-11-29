@@ -2,6 +2,7 @@ package providers
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -45,15 +46,12 @@ func (a Adapter) listPolicyRoles(ctx context.Context) (Inventory, error) {
 	if a.Provider == ProviderOllama {
 		currentDigests, err = a.ollamaModelDigests(ctx)
 		if err != nil {
-			currentDigests = map[string]string{}
-			inventory.Warnings = append(inventory.Warnings, "Ollama runtime artifact inventory unavailable; local rights remain unknown")
+			inventory.Warnings = append(inventory.Warnings, "Ollama installed model inventory unavailable; model-tag, digest, and rights state remain unknown")
 		}
 	}
 	for _, entry := range report.Roles {
-		role, warning := a.inventoryRole(entry, currentDigests)
-		if warning != "" {
-			inventory.Warnings = append(inventory.Warnings, warning)
-		}
+		role, warnings := a.inventoryRole(entry, currentDigests)
+		inventory.Warnings = append(inventory.Warnings, warnings...)
 		if role != nil {
 			inventory.Roles = append(inventory.Roles, *role)
 		}
@@ -62,20 +60,45 @@ func (a Adapter) listPolicyRoles(ctx context.Context) (Inventory, error) {
 	return inventory, nil
 }
 
-func (a Adapter) inventoryRole(entry rolePolicyEntry, currentDigests map[string]string) (*Role, string) {
+func (a Adapter) inventoryRole(entry rolePolicyEntry, currentDigests map[string]string) (*Role, []string) {
 	roleName := strings.TrimSpace(entry.Role)
 	if roleName == "" {
-		return nil, fmt.Sprintf("%s policy returned a role without a name", a.Provider)
+		return nil, []string{fmt.Sprintf("%s policy returned a role without a name", a.Provider)}
 	}
 	capabilities := entry.RequiredCapabilities
 	if len(capabilities) == 0 {
 		capabilities = entry.Capabilities
 	}
-	warning := ""
+	var warnings []string
 	if len(capabilities) == 0 {
-		warning = fmt.Sprintf("%s role %q has no declared capabilities", a.Provider, roleName)
+		warnings = append(warnings, fmt.Sprintf("%s role %q has no declared capabilities", a.Provider, roleName))
 	}
 	model := strings.TrimSpace(entry.Model)
+	if a.Provider == ProviderOllama && currentDigests != nil {
+		if model == "" {
+			warnings = append(warnings, fmt.Sprintf("%s role %q has no configured model identity", a.Provider, roleName))
+		} else if digest, exists := currentDigests[model]; !exists {
+			warnings = append(warnings, fmt.Sprintf("%s role %q selects model %q that is absent from installed model inventory", a.Provider, roleName, model))
+		} else {
+			observedDigest := strings.TrimSpace(digest)
+			if observedDigest == "" {
+				warnings = append(warnings, fmt.Sprintf("%s role %q model %q has no observed installed digest", a.Provider, roleName, model))
+			} else if !validRuntimeDigest(observedDigest) {
+				warnings = append(warnings, fmt.Sprintf("%s role %q model %q has a malformed observed installed digest; currency is unknown", a.Provider, roleName, model))
+			} else if entry.RuntimeIdentity == nil {
+				warnings = append(warnings, fmt.Sprintf("%s role %q model %q has no configured runtime artifact identity; currency is unknown", a.Provider, roleName, model))
+			} else {
+				expectedDigest := strings.TrimSpace(entry.RuntimeIdentity.Digest)
+				if expectedDigest == "" {
+					warnings = append(warnings, fmt.Sprintf("%s role %q model %q runtime artifact identity has no configured digest; currency is unknown", a.Provider, roleName, model))
+				} else if !validRuntimeDigest(expectedDigest) {
+					warnings = append(warnings, fmt.Sprintf("%s role %q model %q runtime artifact identity has a malformed digest; currency is unknown", a.Provider, roleName, model))
+				} else if expectedDigest != observedDigest {
+					warnings = append(warnings, fmt.Sprintf("%s role %q model %q has an installed digest different from its configured runtime identity", a.Provider, roleName, model))
+				}
+			}
+		}
+	}
 	return &Role{
 		Provider: a.Provider, Role: roleName, Model: model,
 		Limits: entry.Limits, Placement: entry.Placement,
@@ -84,7 +107,15 @@ func (a Adapter) inventoryRole(entry rolePolicyEntry, currentDigests map[string]
 		Capabilities:          sortedUnique(capabilities), InputModalities: parseModalities(entry.Modalities.Input),
 		Locality: firstNonEmpty(entry.Locality, a.Locality), Status: firstNonEmpty(entry.Status, "available"),
 		PolicySchemaVersion: strings.TrimSpace(entry.SchemaVersion), PolicyFileSHA256: strings.TrimSpace(entry.PolicySHA256),
-	}, warning
+	}, warnings
+}
+
+func validRuntimeDigest(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	decoded, err := hex.DecodeString(value)
+	return err == nil && len(decoded) == 32
 }
 
 func (a Adapter) Smoke(ctx context.Context) SmokeResult {
@@ -109,27 +140,31 @@ func (a Adapter) runPolicyRoles(ctx context.Context) (Result, error) {
 }
 
 func (a Adapter) ollamaModelDigests(ctx context.Context) (map[string]string, error) {
-	result, err := a.runner().Run(ctx, Command{Name: a.CommandName, Args: []string{"models", "inventory", "--json"}, Timeout: DefaultCommandTimeout, Fact: true})
+	command := Command{Name: a.CommandName, Args: []string{"models", "inventory", "--json"}, Timeout: DefaultCommandTimeout, Fact: true}
+	result, err := a.runner().Run(ctx, command)
 	if err != nil {
 		return nil, mapCommandError(a.Provider, err)
 	}
 	var report struct {
-		Models []struct {
+		Models *[]struct {
 			Name   string `json:"name"`
 			Digest string `json:"digest"`
 		} `json:"models"`
 	}
 	if err := json.Unmarshal([]byte(result.Stdout), &report); err != nil {
-		return nil, &CommandError{Code: "malformed_inventory", Command: a.command().String(), ExitCode: result.ExitCode, Stderr: result.Stderr, Err: err}
+		return nil, &CommandError{Code: "malformed_inventory", Command: command.String(), ExitCode: result.ExitCode, Stderr: result.Stderr, Err: err}
 	}
-	digests := make(map[string]string, len(report.Models))
-	for _, model := range report.Models {
+	if report.Models == nil {
+		return nil, &CommandError{Code: "malformed_inventory", Command: command.String(), ExitCode: result.ExitCode, Stderr: result.Stderr, Err: errors.New("models field is required")}
+	}
+	digests := make(map[string]string, len(*report.Models))
+	for index, model := range *report.Models {
 		name := strings.TrimSpace(model.Name)
 		if name == "" {
-			continue
+			return nil, &CommandError{Code: "malformed_inventory", Command: command.String(), ExitCode: result.ExitCode, Stderr: result.Stderr, Err: fmt.Errorf("model entry %d has no name", index+1)}
 		}
 		if _, duplicate := digests[name]; duplicate {
-			return nil, &CommandError{Code: "malformed_inventory", Command: a.command().String(), ExitCode: result.ExitCode, Err: fmt.Errorf("duplicate model identity %q", name)}
+			return nil, &CommandError{Code: "malformed_inventory", Command: command.String(), ExitCode: result.ExitCode, Err: fmt.Errorf("duplicate model identity %q", name)}
 		}
 		digests[name] = strings.TrimSpace(model.Digest)
 	}

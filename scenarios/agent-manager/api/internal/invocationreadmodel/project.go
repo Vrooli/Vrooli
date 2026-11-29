@@ -101,11 +101,7 @@ func Project(run *domain.Run, events []*domain.RunEvent, projectedAt time.Time, 
 			fact.TokenBasis = tokenaccounting.BasisUnknown
 		}
 		fact.ResidencySegment = residencySegments[fact.OutputEventID]
-		occurredAt, ok := timestamps[fact.CallEventID]
-		timeBasis := "call_event"
-		if !ok {
-			occurredAt, timeBasis = projectedAt, "projection_time"
-		}
+		occurredAt, timeBasis := eventOccurrence(timestamps[fact.CallEventID], "call_event", projectedAt)
 		facts = append(facts, Fact{InvocationFact: fact, RunID: run.ID.String(), OccurredAt: occurredAt, TimeBasis: timeBasis, ProfileID: profileID, RunnerType: runnerType, Model: model, Tag: tag, RunStatus: string(run.Status)})
 		if toolfriction.Profiled(fact) {
 			source := toolfriction.Source{Fact: toolfriction.Fact{InvocationFact: fact, RunID: run.ID.String(), At: occurredAt, Runner: runnerType}}
@@ -387,13 +383,19 @@ func ProjectSelfReportSpans(run *domain.Run, events []*domain.RunEvent, projecte
 	spans := runsignal.DeriveSelfReportSpans(events)
 	out := make([]SelfReportSpan, 0, len(spans))
 	for _, span := range spans {
-		occurredAt, basis := timestamps[span.EventID], "message_event"
-		if occurredAt.IsZero() {
-			occurredAt, basis = projectedAt, "projection_time"
-		}
+		occurredAt, basis := eventOccurrence(timestamps[span.EventID], "message_event", projectedAt)
 		out = append(out, SelfReportSpan{SelfReportSpan: span, RunID: run.ID.String(), OccurredAt: occurredAt, TimeBasis: basis, ProfileID: profileID, RunnerType: runnerType, Model: model, Tag: tag, RunStatus: string(run.Status)})
 	}
 	return out
+}
+
+// eventOccurrence keeps call and message facts on the same explicit fallback
+// contract when source events have no persisted timestamp.
+func eventOccurrence(source time.Time, sourceBasis string, projectedAt time.Time) (time.Time, string) {
+	if source.IsZero() {
+		return projectedAt, "projection_time"
+	}
+	return source, sourceBasis
 }
 
 func eventTimestamps(events []*domain.RunEvent) map[string]time.Time {

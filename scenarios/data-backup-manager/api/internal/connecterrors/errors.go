@@ -2,6 +2,7 @@
 package connecterrors
 
 import (
+	"data-backup-manager/internal/workgate"
 	"errors"
 
 	"connectrpc.com/connect"
@@ -20,6 +21,9 @@ func ToConnectError[Invalid, NotFound error](err error) error {
 	var notFound NotFound
 	if errors.As(err, &notFound) {
 		return connect.NewError(connect.CodeNotFound, notFound)
+	}
+	if errors.Is(err, workgate.ErrClosed) {
+		return connect.NewError(connect.CodeUnavailable, err)
 	}
 	return connect.NewError(connect.CodeInternal, err)
 }

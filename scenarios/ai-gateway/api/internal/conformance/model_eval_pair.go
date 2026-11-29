@@ -3,10 +3,15 @@ package conformance
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/vrooli/vrooli/packages/proto/searcheval"
 )
@@ -36,21 +41,95 @@ var codeEvalRequiredStrata = map[string]int{
 // CodeEvalArmIdentity pins the model and the executable recipe. These hashes
 // identify artifacts; they do not grant the right to execute them.
 type CodeEvalArmIdentity struct {
-	Name             string `json:"name"`
-	ModelID          string `json:"model_id"`
-	ArtifactSHA256   string `json:"artifact_sha256"`
-	RuntimeID        string `json:"runtime_id"`
-	RuntimeSHA256    string `json:"runtime_sha256"`
-	RecipeSHA256     string `json:"recipe_sha256"`
-	ContextSHA256    string `json:"context_sha256"`
-	ToolContractHash string `json:"tool_contract_sha256"`
+	Name                          string          `json:"name"`
+	ModelID                       string          `json:"model_id"`
+	ArtifactSHA256                string          `json:"artifact_sha256"`
+	RuntimeID                     string          `json:"runtime_id"`
+	RuntimeSHA256                 string          `json:"runtime_sha256"`
+	RecipeSHA256                  string          `json:"recipe_sha256"`
+	ContextSHA256                 string          `json:"context_sha256"`
+	ToolContractHash              string          `json:"tool_contract_sha256"`
+	RuntimeSelectionReceipt       json.RawMessage `json:"runtime_selection_receipt"`
+	RuntimeSelectionReceiptSHA256 string          `json:"runtime_selection_receipt_sha256"`
+}
+
+// CodeEvalRuntimeSelectionReceipt mirrors the metadata-only result from
+// `resource-opencode local-model select`. The raw body is retained in the arm
+// input so the paired scorer can verify its digest and exact runtime identity;
+// prompts and model outputs are never part of this receipt.
+type CodeEvalRuntimeSelectionReceipt struct {
+	Status                 string                   `json:"status"`
+	Role                   string                   `json:"role"`
+	Runtime                string                   `json:"runtime"`
+	Model                  string                   `json:"model"`
+	SelectedModel          string                   `json:"selected_model"`
+	ReservationID          string                   `json:"reservation_id"`
+	ReservationExpiresAt   string                   `json:"reservation_expires_at"`
+	CapacityClaimID        string                   `json:"capacity_claim_id"`
+	CapacityLeaseExpiresAt string                   `json:"capacity_lease_expires_at"`
+	RequestedBytes         int64                    `json:"requested_bytes"`
+	AdmissionBytes         int64                    `json:"admission_bytes"`
+	Identity               *CodeEvalRuntimeIdentity `json:"runtime_identity"`
+}
+
+// CodeEvalRuntimeIdentity mirrors the identity OpenCode validates before it
+// selects a managed local model. It distinguishes the selected runtime from
+// the runtime resource that owns the process.
+type CodeEvalRuntimeIdentity struct {
+	RuntimeID          string `json:"runtime_id"`
+	RuntimeVersion     string `json:"runtime_version"`
+	RuntimeCommit      string `json:"runtime_commit"`
+	RuntimeSHA256      string `json:"runtime_sha256"`
+	Model              string `json:"model"`
+	ArtifactSHA256     string `json:"artifact_sha256"`
+	ProcessIncarnation string `json:"process_incarnation"`
+	Endpoint           string `json:"endpoint"`
+	Placement          string `json:"placement"`
+	Slots              int    `json:"slots"`
+	ContextTokens      int    `json:"context_tokens"`
+	Ready              bool   `json:"ready"`
 }
 
 // CodeEvalCase is metadata only. Prompt, source and expected patch content stay
-// with their restricted owner; the pair engine accepts only case identities.
+// with their restricted owner; the pair engine accepts source-linked identity
+// and objective-validation references, never task or patch bodies.
 type CodeEvalCase struct {
-	CaseID string   `json:"case_id"`
-	Strata []string `json:"strata"`
+	CaseID                        string   `json:"case_id"`
+	Strata                        []string `json:"strata"`
+	SourceRunID                   string   `json:"source_run_id"`
+	SourceEventID                 string   `json:"source_event_id"`
+	ConversationID                string   `json:"conversation_id"`
+	SourceActorID                 string   `json:"source_actor_id"`
+	SourceRunStatus               string   `json:"source_run_status"`
+	SourceMessageRole             string   `json:"source_message_role"`
+	SourceMessageSource           string   `json:"source_message_source"`
+	GatewayEventID                string   `json:"gateway_event_id"`
+	GatewayRequestID              string   `json:"gateway_request_id"`
+	GatewayRoleEvidenceURI        string   `json:"gateway_role_evidence_uri"`
+	SelectedResourceRole          string   `json:"selected_resource_role"`
+	TaskRole                      string   `json:"task_role"`
+	Consumer                      string   `json:"consumer"`
+	RouteLocality                 string   `json:"route_locality"`
+	CapacityClaimID               string   `json:"capacity_claim_id"`
+	CapacityRequiredBytes         int64    `json:"capacity_required_bytes"`
+	CapacityGrantedBytes          int64    `json:"capacity_granted_bytes"`
+	CapacityVerdict               string   `json:"capacity_verdict"`
+	CapacityEstimateEvidenceURI   string   `json:"capacity_estimate_evidence_uri"`
+	SourceMessageSHA256           string   `json:"source_message_sha256"`
+	TaskSpecSHA256                string   `json:"task_spec_sha256"`
+	ExpectedBehaviorSHA256        string   `json:"expected_behavior_sha256"`
+	RepositoryID                  string   `json:"repository_id"`
+	RepositoryRevision            string   `json:"repository_revision"`
+	RepositoryTreeSHA256          string   `json:"repository_tree_sha256"`
+	ObjectiveSuiteID              string   `json:"objective_suite_id"`
+	ObjectiveSuiteRevision        string   `json:"objective_suite_revision"`
+	ObjectiveSuiteSHA256          string   `json:"objective_suite_sha256"`
+	ObjectiveSuiteReceiptID       string   `json:"objective_suite_receipt_id"`
+	ObjectiveSuiteReceiptSHA256   string   `json:"objective_suite_receipt_sha256"`
+	IndependentLabelReceiptSHA256 string   `json:"independent_label_receipt_sha256"`
+	IndependentReviewerID         string   `json:"independent_reviewer_id"`
+	RightsDecisionID              string   `json:"rights_decision_id"`
+	PrivacyDecisionID             string   `json:"privacy_decision_id"`
 }
 
 // CodeEvalOutcome is the independently graded result of one arm on one case.
@@ -294,6 +373,17 @@ func validateCodeEvalPair(input CodeEvalPairInput) error {
 	if err := validateCodeEvalArm(input.Candidate); err != nil {
 		return fmt.Errorf("candidate: %w", err)
 	}
+	baselineRuntime, err := codeEvalRuntimeIdentity(input.Baseline)
+	if err != nil {
+		return fmt.Errorf("baseline runtime: %w", err)
+	}
+	candidateRuntime, err := codeEvalRuntimeIdentity(input.Candidate)
+	if err != nil {
+		return fmt.Errorf("candidate runtime: %w", err)
+	}
+	if baselineRuntime.Slots != candidateRuntime.Slots || baselineRuntime.ContextTokens != candidateRuntime.ContextTokens {
+		return errors.New("paired runtime identities do not share the same slot and context configuration")
+	}
 	if input.Baseline.Name == input.Candidate.Name || strings.EqualFold(input.Baseline.ArtifactSHA256, input.Candidate.ArtifactSHA256) {
 		return errors.New("baseline and candidate identities are not distinct")
 	}
@@ -308,6 +398,9 @@ func validateCodeEvalPair(input CodeEvalPairInput) error {
 	for _, item := range input.Cases {
 		if strings.TrimSpace(item.CaseID) == "" || len(item.Strata) == 0 {
 			return errors.New("case identity or strata are missing")
+		}
+		if !validCodeEvalSourceIdentity(item) {
+			return fmt.Errorf("case %s lacks source-linked task, repository, objective-suite, label, or rights/privacy identity", item.CaseID)
 		}
 		if _, exists := cases[item.CaseID]; exists {
 			return errors.New("duplicate case identity")
@@ -344,6 +437,42 @@ func validateCodeEvalPair(input CodeEvalPairInput) error {
 	return validateCodeEvalOutcomes("candidate", input.CandidateOutcomes, cases)
 }
 
+func validCodeEvalSourceIdentity(item CodeEvalCase) bool {
+	return validUUID(item.SourceRunID) && validUUID(item.SourceEventID) && strings.TrimSpace(item.ConversationID) != "" && strings.TrimSpace(item.SourceActorID) != "" && item.SourceRunStatus == "complete" && item.SourceMessageRole == "user" && item.SourceMessageSource == "operator" &&
+		strings.TrimSpace(item.GatewayEventID) != "" && strings.TrimSpace(item.GatewayRequestID) != "" &&
+		item.GatewayRoleEvidenceURI == "gateway-ledger://events/"+item.GatewayEventID && item.SelectedResourceRole == CodeEvalRole && strings.TrimSpace(item.TaskRole) != "" && strings.TrimSpace(item.Consumer) != "" && item.RouteLocality == "local" && strings.TrimSpace(item.CapacityClaimID) != "" && item.CapacityRequiredBytes > 0 && item.CapacityGrantedBytes >= item.CapacityRequiredBytes && item.CapacityVerdict == "fit" && strings.HasPrefix(item.CapacityEstimateEvidenceURI, "capacity-footprint://") &&
+		validSHA256(item.SourceMessageSHA256) && validSHA256(item.TaskSpecSHA256) && validSHA256(item.ExpectedBehaviorSHA256) &&
+		strings.TrimSpace(item.RepositoryID) != "" && validGitRevision(item.RepositoryRevision) && validSHA256(item.RepositoryTreeSHA256) &&
+		strings.TrimSpace(item.ObjectiveSuiteID) != "" && validGitRevision(item.ObjectiveSuiteRevision) && strings.EqualFold(item.ObjectiveSuiteRevision, item.RepositoryRevision) && validSHA256(item.ObjectiveSuiteSHA256) && strings.TrimSpace(item.ObjectiveSuiteReceiptID) != "" && validSHA256(item.ObjectiveSuiteReceiptSHA256) &&
+		validSHA256(item.IndependentLabelReceiptSHA256) && strings.TrimSpace(item.IndependentReviewerID) != "" && item.IndependentReviewerID != item.SourceActorID && strings.TrimSpace(item.RightsDecisionID) != "" && strings.TrimSpace(item.PrivacyDecisionID) != ""
+}
+
+func validUUID(value string) bool {
+	if len(value) != 36 {
+		return false
+	}
+	for index, char := range value {
+		if index == 8 || index == 13 || index == 18 || index == 23 {
+			if char != '-' {
+				return false
+			}
+			continue
+		}
+		if !((char >= '0' && char <= '9') || (char >= 'a' && char <= 'f') || (char >= 'A' && char <= 'F')) {
+			return false
+		}
+	}
+	return true
+}
+
+func validGitRevision(value string) bool {
+	if len(value) != 40 && len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
 func validateCodeEvalArm(arm CodeEvalArmIdentity) error {
 	if strings.TrimSpace(arm.Name) == "" || strings.TrimSpace(arm.ModelID) == "" || strings.TrimSpace(arm.RuntimeID) == "" {
 		return errors.New("model/runtime identity is missing")
@@ -356,6 +485,70 @@ func validateCodeEvalArm(arm CodeEvalArmIdentity) error {
 		if !validSHA256(field.hash) {
 			return fmt.Errorf("%s digest is missing or invalid", field.label)
 		}
+	}
+	return validateCodeEvalRuntimeSelection(arm)
+}
+
+func validateCodeEvalRuntimeSelection(arm CodeEvalArmIdentity) error {
+	if len(arm.RuntimeSelectionReceipt) == 0 || !validSHA256(arm.RuntimeSelectionReceiptSHA256) {
+		return errors.New("managed runtime selection receipt or digest is missing")
+	}
+	digest := sha256.Sum256(arm.RuntimeSelectionReceipt)
+	if hex.EncodeToString(digest[:]) != strings.ToLower(arm.RuntimeSelectionReceiptSHA256) {
+		return errors.New("managed runtime selection receipt digest does not match its body")
+	}
+	var receipt CodeEvalRuntimeSelectionReceipt
+	if err := json.Unmarshal(arm.RuntimeSelectionReceipt, &receipt); err != nil {
+		return errors.New("managed runtime selection receipt is invalid JSON")
+	}
+	if receipt.Status != "ready" || receipt.Role != CodeEvalRole || receipt.Runtime != arm.RuntimeID ||
+		receipt.Model != arm.ModelID || receipt.SelectedModel != arm.RuntimeID+"/"+arm.ModelID ||
+		strings.TrimSpace(receipt.ReservationID) == "" || strings.TrimSpace(receipt.CapacityClaimID) == "" || receipt.RequestedBytes <= 0 || receipt.AdmissionBytes < receipt.RequestedBytes ||
+		!validRuntimeLeaseTime(receipt.ReservationExpiresAt) || !validRuntimeLeaseTime(receipt.CapacityLeaseExpiresAt) {
+		return errors.New("managed runtime selection receipt is not ready, role-bound, or capacity-admitted")
+	}
+	identity := receipt.Identity
+	if identity == nil || !identity.Ready || strings.TrimSpace(identity.RuntimeID) == "" ||
+		identity.Model != arm.ModelID || identity.ArtifactSHA256 != strings.ToLower(arm.ArtifactSHA256) ||
+		identity.RuntimeSHA256 != strings.ToLower(arm.RuntimeSHA256) || strings.TrimSpace(identity.RuntimeVersion) == "" ||
+		strings.TrimSpace(identity.RuntimeCommit) == "" || strings.TrimSpace(identity.ProcessIncarnation) == "" ||
+		strings.TrimSpace(identity.Placement) == "" || identity.Slots <= 0 || identity.ContextTokens <= 0 {
+		return errors.New("managed runtime identity does not match the admitted model, artifact, and executable")
+	}
+	if err := validateCodeEvalLoopbackOrigin(identity.Endpoint); err != nil {
+		return err
+	}
+	if !validSHA256(identity.RuntimeSHA256) || !validSHA256(identity.ArtifactSHA256) {
+		return errors.New("managed runtime identity hashes are invalid")
+	}
+	return nil
+}
+
+func codeEvalRuntimeIdentity(arm CodeEvalArmIdentity) (*CodeEvalRuntimeIdentity, error) {
+	var receipt CodeEvalRuntimeSelectionReceipt
+	if err := json.Unmarshal(arm.RuntimeSelectionReceipt, &receipt); err != nil || receipt.Identity == nil {
+		return nil, errors.New("runtime identity receipt is unavailable")
+	}
+	return receipt.Identity, nil
+}
+
+func validRuntimeLeaseTime(raw string) bool {
+	parsed, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(raw))
+	return err == nil && !parsed.IsZero()
+}
+
+func validateCodeEvalLoopbackOrigin(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "http" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Port() == "" {
+		return errors.New("managed runtime endpoint must be a loopback HTTP origin with a port")
+	}
+	port, err := strconv.Atoi(u.Port())
+	if err != nil || port < 1 || port > 65535 {
+		return errors.New("managed runtime endpoint port is invalid")
+	}
+	ip := net.ParseIP(strings.TrimSpace(u.Hostname()))
+	if ip == nil || !ip.IsLoopback() {
+		return errors.New("managed runtime endpoint is not loopback")
 	}
 	return nil
 }

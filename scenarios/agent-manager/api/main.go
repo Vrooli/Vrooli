@@ -55,9 +55,11 @@ import (
 	coredb "github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
+	apilifecycle "github.com/vrooli/api-core/lifecycle"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
 	corestorage "github.com/vrooli/api-core/storage"
+	"github.com/vrooli/api-core/workspaceipc"
 	searchregister "github.com/vrooli/searchregister-go"
 	apiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 )
@@ -98,6 +100,8 @@ type Server struct {
 	recovery                 *maintenance.Recovery
 	maintenance              *maintenance.Handler
 	lifecycleService         *maintenance.LifecycleService
+	hostLifecycleService     *maintenance.LifecycleService
+	stopHostLifecycle        func()
 	runtimeActivity          *runtimeactivity.Reader
 	utilizationSampler       *utilizationhistory.Sampler
 	utilizationHistory       *utilizationhistory.Repository
@@ -105,6 +109,7 @@ type Server struct {
 	db                       *database.DB
 	fileRoots                *filerouting.RoutedRoots
 	router                   *mux.Router
+	workspaceProviderMux     *http.ServeMux
 	orchestrator             *orchestration.Orchestrator
 	statsRepo                repository.StatsRepository
 	pricingService           pricing.Service
@@ -377,7 +382,7 @@ func NewServerWithTerminalEvents(terminal *wiring.TerminalEventsConfig) (*Server
 	srv.runtimeActivity = runtimeactivity.New(inventory)
 	srv.utilizationHistory = utilizationhistory.NewRepository(db)
 	srv.utilizationSampler = utilizationhistory.NewSampler(srv.runtimeActivity, db, srv.utilizationHistory, time.Minute)
-	srv.lifecycleService, err = maintenance.NewLifecycleService(gate, func(ctx context.Context) (maintenance.Inventory, error) {
+	observeLifecycle := func(ctx context.Context) (maintenance.Inventory, error) {
 		state, observeErr := inventory.Observe(ctx)
 		if recovery := srv.recovery.Snapshot(); !recovery.Readiness {
 			state.Remaining = nil
@@ -385,7 +390,18 @@ func NewServerWithTerminalEvents(terminal *wiring.TerminalEventsConfig) (*Server
 			return state, fmt.Errorf("startup recovery is not ready")
 		}
 		return state, observeErr
-	}, "agent-manager", "agent-manager", uuid.NewString())
+	}
+	instance := strings.TrimSpace(os.Getenv("VROOLI_RUNTIME_INSTANCE_ID"))
+	variant := strings.TrimSpace(os.Getenv("VROOLI_VARIANT"))
+	managed := strings.EqualFold(strings.TrimSpace(os.Getenv("VROOLI_LIFECYCLE_MANAGED")), "true")
+	if managed && instance != "" && (variant == "" || variant == "live") {
+		srv.hostLifecycleService, err = maintenance.NewHostLifecycleService(gate, observeLifecycle, instance)
+		if err != nil {
+			_ = db.Close()
+			return nil, err
+		}
+	}
+	srv.lifecycleService, err = maintenance.NewLifecycleService(gate, observeLifecycle, "agent-manager", "agent-manager", uuid.NewString())
 	if err != nil {
 		_ = db.Close()
 		return nil, err
@@ -576,6 +592,7 @@ func (s *Server) recoverySteps() []maintenance.RecoveryStep {
 }
 
 func (s *Server) setupRoutes() {
+	s.workspaceProviderMux = http.NewServeMux()
 	wiring.SetupRoutes(s.router, wiring.RouteDependencies{
 		Recovery:           s.recovery,
 		CapabilityRegistry: s.capabilityRegistry, DB: s.db, Orchestrator: s.orchestrator, StatsRepository: s.statsRepo,
@@ -598,6 +615,7 @@ func (s *Server) setupRoutes() {
 		UtilizationHistory:       s.utilizationHistory,
 		DecisionEffects:          s.decisionEffects(),
 		LifecycleContext:         s.eventsCtx,
+		WorkspaceProviderMux:     s.workspaceProviderMux,
 	})
 	if s.annotationsScheduler != nil {
 		s.annotationsScheduler.RegisterRoutes(s.router)
@@ -631,7 +649,29 @@ func (s *Server) startTerminalEvents(ctx context.Context) error {
 	return s.terminalEvents.Start(ctx)
 }
 
+// Start only for a managed live instance and keep this transport off Router.
+func (s *Server) startHostLifecycle() {
+	if s.hostLifecycleService == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if err := apilifecycle.ServeHostLifecycle(ctx, "agent-manager", s.hostLifecycleService); err != nil && ctx.Err() == nil {
+			obs.Logger().Warn("host maintenance participant unavailable", obs.KeyError, err.Error())
+		}
+	}()
+	s.stopHostLifecycle = func() {
+		cancel()
+		<-done
+	}
+}
+
 func (s *Server) Cleanup() error {
+	if s.stopHostLifecycle != nil {
+		s.stopHostLifecycle()
+	}
 	if s.annotationsScheduler != nil {
 		if err := s.annotationsScheduler.Close(); err != nil {
 			obs.Logger().Warn("close annotation scheduler", "error", err.Error())
@@ -672,6 +712,13 @@ func main() {
 		log.Fatalf("authorization broker startup failed: %v", err)
 	}
 	defer stopAuthorizationBroker()
+	stopWorkspaceProvider, err := workspaceipc.Serve(srv.eventsCtx, "agent-manager", "device-control", srv.workspaceProviderMux)
+	if err != nil {
+		log.Printf("device target status listener unavailable: %v", err)
+	} else {
+		defer stopWorkspaceProvider()
+	}
+	srv.startHostLifecycle()
 	if err := server.Run(server.Config{Handler: srv.Router(), WriteTimeout: 3 * time.Minute, ReadTimeout: time.Minute, Cleanup: func(context.Context) error { return srv.Cleanup() }}); err != nil {
 		log.Fatalf("server error: %v", err)
 	}

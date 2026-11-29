@@ -17,6 +17,7 @@ import (
 	"data-backup-manager/internal/platformreceipts"
 	"data-backup-manager/internal/preflight"
 	"data-backup-manager/internal/sources"
+	"data-backup-manager/internal/workgate"
 
 	"github.com/vrooli/api-core/schedule"
 	"github.com/vrooli/api-core/storage"
@@ -67,6 +68,7 @@ type Service interface {
 
 // Deps bundles the seams the run service orchestrates.
 type Deps struct {
+	Work          *workgate.Gate
 	Repo          Repository
 	Plans         PlanLookup
 	Targets       TargetLookup
@@ -88,6 +90,8 @@ type Deps struct {
 	// test-isolation seam when present. StagingRoot remains an explicit test
 	// override.
 	RoutedRoots FileRootPicker
+	// OpenScratch holds the required-volume pin until staging is cleaned up.
+	OpenScratch func(context.Context, string, bool) (string, func(), error)
 	// BaseContext is the server-lifetime context the background executor binds
 	// its workers to. Nil uses context.Background(). It must outlive requests —
 	// a client disconnect must not cancel an in-flight backup.
@@ -178,6 +182,11 @@ func (s *service) logf(format string, args ...any) {
 }
 
 func (s *service) TriggerRun(ctx context.Context, planID string, trigger TriggerSource) (Run, error) {
+	work, err := s.deps.Work.Admit(ctx, "backup")
+	if err != nil {
+		return Run{}, err
+	}
+	defer work.Abort()
 	planID = strings.TrimSpace(planID)
 	if planID == "" {
 		return Run{}, ErrInvalidRun{Field: "plan_id", Reason: "required"}
@@ -214,11 +223,18 @@ func (s *service) TriggerRun(ctx context.Context, planID string, trigger Trigger
 		return Run{}, fmt.Errorf("create run: %w", err)
 	}
 
-	s.executor.Submit(RunJob{RunID: run.ID, PlanID: planID, Trigger: trigger})
+	work.Queue(run.ID)
+	s.executor.Submit(RunJob{work: work, RunID: run.ID, PlanID: planID, Trigger: trigger})
 	return run, nil
 }
 
 func (s *service) CaptureMigrationTarget(ctx context.Context, planID, targetID, destinationID, migrationKey string) (TargetOutcome, error) {
+	work, err := s.deps.Work.Admit(ctx, "migration_capture")
+	if err != nil {
+		return TargetOutcome{}, err
+	}
+	defer work.Done()
+	ctx = work.Start(ctx)
 	planID, targetID, destinationID, migrationKey = strings.TrimSpace(planID), strings.TrimSpace(targetID), strings.TrimSpace(destinationID), strings.TrimSpace(migrationKey)
 	if planID == "" || targetID == "" || destinationID == "" || migrationKey == "" {
 		return TargetOutcome{}, ErrInvalidRun{Field: "migration capture", Reason: "plan, target, destination, and idempotency key are required"}
@@ -252,7 +268,17 @@ func (s *service) CaptureMigrationTarget(ctx context.Context, planID, targetID, 
 	// operator-selected destination remain untouched until normal plan policy
 	// governs them after the verified binding switch.
 	plan.KeepLatest, plan.KeepHourly, plan.KeepDaily, plan.KeepWeekly, plan.KeepMonthly, plan.KeepAnnual = 0, 0, 0, 0, 0, 0
-	stage, err := os.MkdirTemp(s.deps.StagingRoot, "dbm-migration-")
+	base, release, err := s.stagingBase(ctx, true)
+	if err != nil {
+		return TargetOutcome{}, err
+	}
+	defer release()
+	if s.deps.OpenScratch == nil {
+		if err := os.MkdirAll(base, 0o700); err != nil {
+			return TargetOutcome{}, fmt.Errorf("prepare migration staging root: %w", err)
+		}
+	}
+	stage, err := os.MkdirTemp(base, "dbm-migration-")
 	if err != nil {
 		return TargetOutcome{}, fmt.Errorf("create migration staging root: %w", err)
 	}
@@ -319,6 +345,8 @@ func preflightAllowsProgress(plan PlanForRun, result preflight.Result) bool {
 // runs under the executor's base context, so a client disconnect cannot cancel
 // it. It never returns an error — failures are persisted onto the run/outcomes.
 func (s *service) executeRun(ctx context.Context, job RunJob) {
+	defer job.work.Done()
+	ctx = job.work.Start(ctx)
 	plan, err := s.deps.Plans.PlanForRun(ctx, job.PlanID)
 	if err != nil {
 		s.finishRun(ctx, job, RunFailed, fmt.Sprintf("resolve plan: %v", err), failures.Unknown, failures.CategoryExecution, "inspect the plan catalog and retry", 0, 0, 0, 0)
@@ -727,10 +755,11 @@ const StaleStagingAge = 24 * time.Hour
 // abandoned directory is both wasted space and unnecessary retained data.
 // Only directories older than StaleStagingAge are touched.
 func (s *service) SweepStaleStaging(ctx context.Context) (int, error) {
-	base, err := s.stagingBase(ctx)
+	base, release, err := s.stagingBase(ctx, false)
 	if err != nil || base == "" {
 		return 0, err
 	}
+	defer release()
 	entries, err := os.ReadDir(base)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -741,7 +770,9 @@ func (s *service) SweepStaleStaging(ctx context.Context) (int, error) {
 	cutoff := s.deps.Clock.Now().UTC().Add(-StaleStagingAge)
 	removed := 0
 	for _, entry := range entries {
-		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "dbm-run-") {
+		run := strings.HasPrefix(entry.Name(), "dbm-run-")
+		migration := s.deps.OpenScratch != nil && strings.HasPrefix(entry.Name(), "dbm-migration-")
+		if !entry.IsDir() || (!run && !migration) {
 			continue
 		}
 		info, infoErr := entry.Info()
@@ -814,7 +845,13 @@ func (s *service) runOne(ctx context.Context, plan PlanForRun, runID, targetID, 
 	}
 
 	stageDir := filepath.Join(stageBase, sanitize(targetID)+"_"+sanitize(destID))
-	if mkErr := os.MkdirAll(stageDir, 0o755); mkErr != nil {
+	var mkErr error
+	if s.deps.OpenScratch != nil {
+		mkErr = os.Mkdir(stageDir, 0o700)
+	} else {
+		mkErr = os.MkdirAll(stageDir, 0o755)
+	}
+	if mkErr != nil {
 		out.FailureCode, out.FailureCategory = failures.Unknown, failures.CategoryExecution
 		return finish(OutcomeFailed, "staging directory could not be created")
 	}
@@ -1040,37 +1077,46 @@ func (s *service) BrowseSnapshot(ctx context.Context, destinationID, snapshotID,
 
 // stagingBase resolves the parent directory for per-run staging. It is shared
 // by staging creation and the startup sweep so both always agree.
-func (s *service) stagingBase(ctx context.Context) (string, error) {
+func (s *service) stagingBase(ctx context.Context, create bool) (string, func(), error) {
+	if s.deps.OpenScratch != nil {
+		return s.deps.OpenScratch(ctx, "staging", create)
+	}
 	if s.deps.StagingRoot != "" {
-		return s.deps.StagingRoot, nil
+		return s.deps.StagingRoot, func() {}, nil
 	}
 	if s.deps.RoutedRoots != nil {
 		dataRoot, err := s.deps.RoutedRoots.Pick(ctx, storage.ClassData)
 		if err != nil {
-			return "", fmt.Errorf("staging root: %w", err)
+			return "", nil, fmt.Errorf("staging root: %w", err)
 		}
-		return filepath.Join(dataRoot, "staging"), nil
+		return filepath.Join(dataRoot, "staging"), func() {}, nil
 	}
-	return os.TempDir(), nil
+	return os.TempDir(), func() {}, nil
 }
 
 // stagingDir creates a per-run staging directory and returns a cleanup func.
 func (s *service) stagingDir(ctx context.Context, runID string) (string, func() error, error) {
-	base, err := s.stagingBase(ctx)
+	base, release, err := s.stagingBase(ctx, true)
 	if err != nil {
 		return "", func() error { return nil }, err
 	}
-	if base == "" {
-		base = os.TempDir()
-	}
 	dir := filepath.Join(base, "dbm-run-"+sanitize(runID))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if s.deps.OpenScratch != nil {
+		err = os.Mkdir(dir, 0o700)
+	} else {
+		err = os.MkdirAll(dir, 0o755)
+	}
+	if err != nil {
+		release()
 		return "", func() error { return nil }, fmt.Errorf("staging dir: %w", err)
 	}
-	if s.deps.RoutedRoots != nil && s.deps.StagingRoot == "" {
+	if s.deps.OpenScratch == nil && s.deps.RoutedRoots != nil && s.deps.StagingRoot == "" {
 		s.deps.RoutedRoots.RecordWrite(ctx)
 	}
-	return dir, func() error { return os.RemoveAll(dir) }, nil
+	return dir, func() error {
+		defer release()
+		return os.RemoveAll(dir)
+	}, nil
 }
 
 // snapshotMetadata builds the self-identifying kopia metadata stamped on each

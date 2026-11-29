@@ -238,7 +238,11 @@ func buildGatewayServer(db *database.RoutedDB, consentStore *privacyconsent.Stor
 			Service:           inference.NewService(inferenceRepository, inference.WithRouteRecorder(routeEvidenceRepository, caller.LoadScenarios(repoRoot()))),
 			RunCallerVerifier: lpbsConsumerProvider,
 		}),
-		inventoryH.Module(inventoryH.Deps{Runner: resourceRunner, InferenceRoles: roleCatalog.RoleNames()}),
+		inventoryH.Module(inventoryH.Deps{
+			Runner:                 resourceRunner,
+			InferenceRoles:         roleCatalog.RoleNames(),
+			ProviderRoleReferences: roleCatalog.ProviderRoleReferences(),
+		}),
 		measuresModule,
 		routingH.Module(routingH.Deps{
 			DB:                  db.Primary(),

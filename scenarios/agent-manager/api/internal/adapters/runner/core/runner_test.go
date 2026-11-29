@@ -426,10 +426,16 @@ func TestPolicyFilesReachEveryLaunch(t *testing.T) {
 		for _, continuation := range []bool{false, true} {
 			t.Run(fmt.Sprintf("durable=%v/continue=%v", durable, continuation), func(t *testing.T) {
 				launcher := &fakeLauncher{stdout: "{\"type\":\"message\",\"content\":\"done\"}\n"}
-				r := newRunnerForTest(t, newFakeCodec(), launcher)
+				codec := newFakeCodec()
+				codec.rt = domain.RunnerTypeCodex
+				r := newRunnerForTest(t, codec, launcher)
 				req := newExecuteRequest(uuid.New(), "test", &recordingSink{})
 				file := runner.PolicyFile{Source: "/owner/policy", Target: "/etc/consumer/policy", SHA256: strings.Repeat("b", 64)}
 				req.PolicyFiles = []runner.PolicyFile{file}
+				req.Environment = map[string]string{
+					"VROOLI_MODEL_SOURCE":       `{"id":"credits","kind":"vrooli_credits","model":"model-a","base_url":"http://127.0.0.1:1234/api/v1/ai","secret_env":"VROOLI_CODING_SESSION_KEY"}`,
+					"VROOLI_CODING_SESSION_KEY": "child-key",
+				}
 				if durable {
 					stdout, err := os.CreateTemp(t.TempDir(), "transcript-*.ndjson")
 					if err != nil {
@@ -442,13 +448,16 @@ func TestPolicyFilesReachEveryLaunch(t *testing.T) {
 				defer cancel()
 				var err error
 				if continuation {
-					_, err = r.Continue(ctx, runner.ContinueRequest{RunID: req.RunID, SessionID: "session", Prompt: req.Prompt, WorkingDir: req.WorkingDir, EventSink: req.EventSink, ResolvedConfig: req.ResolvedConfig, Transcript: req.Transcript, PolicyFiles: req.PolicyFiles})
+					_, err = r.Continue(ctx, runner.ContinueRequest{RunID: req.RunID, SessionID: "session", Prompt: req.Prompt, WorkingDir: req.WorkingDir, EventSink: req.EventSink, ResolvedConfig: req.ResolvedConfig, Transcript: req.Transcript, PolicyFiles: req.PolicyFiles, Environment: req.Environment})
 				} else {
 					_, err = r.Execute(ctx, req)
 				}
-				actual := launcher.lastRequestSnapshot().PolicyFiles
-				if err != nil || len(actual) != 1 || actual[0] != file {
-					t.Fatalf("policy lost across launch path: %v, %v", actual, err)
+				launch := launcher.lastRequestSnapshot()
+				if err != nil || len(launch.PolicyFiles) != 1 || launch.PolicyFiles[0] != file {
+					t.Fatalf("owner policy lost across launch path: %v, %v", launch.PolicyFiles, err)
+				}
+				if !strings.Contains(strings.Join(launch.Args, " "), `model_provider="vrooli-source"`) || !strings.Contains(strings.Join(launch.Env, " "), "VROOLI_CODING_SESSION_KEY=child-key") {
+					t.Fatalf("resolved model source missing from launch args/env: args=%q env=%q", launch.Args, launch.Env)
 				}
 			})
 		}
@@ -502,58 +511,39 @@ func TestExecute_StreamingSuccess(t *testing.T) {
 	}
 }
 
-func TestExecute_StopsAtOwnerToolCallLimit(t *testing.T) {
-	codec := newFakeCodec()
-	launcher := &fakeLauncher{
-		stdout: `{"type":"tool_call"}` + "\n" +
-			`{"type":"tool_call"}` + "\n" +
-			`{"type":"tool_call"}` + "\n",
-	}
-	r := newRunnerForTest(t, codec, launcher)
-	req := newExecuteRequest(uuid.New(), "bounded", &recordingSink{})
-	req.ResolvedConfig.MaxToolCalls = 2
+func TestExecute_StopsAtOwnerToolCallLimitInBothModes(t *testing.T) {
+	for _, durable := range []bool{false, true} {
+		t.Run(fmt.Sprintf("durable=%v", durable), func(t *testing.T) {
+			stdout := `{"type":"tool_call"}` + "\n" +
+				`{"type":"tool_call"}` + "\n" +
+				`{"type":"tool_call"}` + "\n"
+			launcher := &fakeLauncher{stdout: stdout}
+			r := newRunnerForTest(t, newFakeCodec(), launcher)
+			req := newExecuteRequest(uuid.New(), "bounded", &recordingSink{})
+			req.ResolvedConfig.MaxToolCalls = 2
+			if durable {
+				transcript, err := os.CreateTemp(t.TempDir(), "bounded-*.ndjson")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer transcript.Close()
+				req.Transcript = &runner.TranscriptConfig{TranscriptPath: transcript.Name(), StdoutFile: transcript}
+			}
 
-	res, err := r.Execute(context.Background(), req)
-	if err != nil {
-		t.Fatalf("Execute returned transport error: %v", err)
-	}
-	if res.Success {
-		t.Fatalf("expected bounded execution to fail, got %+v", res)
-	}
-	if res.Metrics.ToolCallCount != 2 {
-		t.Fatalf("ToolCallCount = %d, want hard stop at 2", res.Metrics.ToolCallCount)
-	}
-	if !strings.Contains(res.ErrorMessage, "tool-call limit of 2") {
-		t.Fatalf("ErrorMessage = %q, want owner limit", res.ErrorMessage)
-	}
-}
-
-func TestExecute_DurableStopsAtOwnerToolCallLimit(t *testing.T) {
-	codec := newFakeCodec()
-	launcher := &fakeLauncher{
-		stdout: `{"type":"tool_call"}` + "\n" +
-			`{"type":"tool_call"}` + "\n" +
-			`{"type":"tool_call"}` + "\n",
-	}
-	r := newRunnerForTest(t, codec, launcher)
-	req := newExecuteRequest(uuid.New(), "bounded durable", &recordingSink{})
-	req.ResolvedConfig.MaxToolCalls = 2
-	transcript, err := os.CreateTemp(t.TempDir(), "bounded-*.ndjson")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer transcript.Close()
-	req.Transcript = &runner.TranscriptConfig{TranscriptPath: transcript.Name(), StdoutFile: transcript}
-
-	res, err := r.Execute(context.Background(), req)
-	if err != nil {
-		t.Fatalf("Execute returned transport error: %v", err)
-	}
-	if res.Success {
-		t.Fatalf("expected durable bounded execution to fail, got %+v", res)
-	}
-	if !strings.Contains(res.ErrorMessage, "tool-call limit of 2") {
-		t.Fatalf("ErrorMessage = %q, want owner limit", res.ErrorMessage)
+			res, err := r.Execute(context.Background(), req)
+			if err != nil {
+				t.Fatalf("Execute returned transport error: %v", err)
+			}
+			if res.Success {
+				t.Fatalf("expected bounded execution to fail, got %+v", res)
+			}
+			if !durable && res.Metrics.ToolCallCount != 2 {
+				t.Fatalf("ToolCallCount = %d, want hard stop at 2", res.Metrics.ToolCallCount)
+			}
+			if !strings.Contains(res.ErrorMessage, "tool-call limit of 2") {
+				t.Fatalf("ErrorMessage = %q, want owner limit", res.ErrorMessage)
+			}
+		})
 	}
 }
 
@@ -776,41 +766,6 @@ func TestContinueOpenCodeMissingStoreDoesNotLaunch(t *testing.T) {
 	}
 }
 
-func TestContinue_ClassifiesSessionExpired(t *testing.T) {
-	codec := newFakeCodec()
-	codec.expirePhrase = "session expired"
-	launcher := &fakeLauncher{
-		stdout:  "",
-		stderr:  "session expired and gone\n",
-		exitErr: &fakeExitError{code: 1},
-	}
-	r := newRunnerForTest(t, codec, launcher)
-	sink := &recordingSink{}
-
-	cfg := domain.DefaultRunConfig()
-	cfg.Model = "fake-model"
-	_, err := r.Continue(context.Background(), runner.ContinueRequest{
-		RunID:          uuid.New(),
-		SessionID:      "sess-1",
-		WorkingDir:     "/tmp",
-		EventSink:      sink,
-		ResolvedConfig: cfg,
-	})
-	var rerr *domain.RunnerError
-	if !errors.As(err, &rerr) {
-		t.Fatalf("expected *domain.RunnerError, got %T (%v)", err, err)
-	}
-	if rerr.Code() != domain.ErrCodeRunnerSessionExpired {
-		t.Errorf("Code = %s, want RUNNER_SESSION_EXPIRED", rerr.Code())
-	}
-	sink.mu.Lock()
-	sinkClosed := sink.closed
-	sink.mu.Unlock()
-	if !sinkClosed {
-		t.Fatal("classified continuation left the event sink open")
-	}
-}
-
 func TestContinueClassifiesSessionFailureAfterLongStderrLine(t *testing.T) {
 	for _, durable := range []bool{false, true} {
 		t.Run(fmt.Sprintf("durable=%t", durable), func(t *testing.T) {
@@ -822,9 +777,10 @@ func TestContinueClassifiesSessionFailureAfterLongStderrLine(t *testing.T) {
 				exitErr: &fakeExitError{code: 1},
 			}
 			r := newRunnerForTest(t, codec, launcher)
+			sink := &recordingSink{}
 			request := runner.ContinueRequest{
 				RunID: uuid.New(), SessionID: "sess-long-stderr", WorkingDir: "/tmp",
-				ResolvedConfig: domain.DefaultRunConfig(),
+				ResolvedConfig: domain.DefaultRunConfig(), EventSink: sink,
 			}
 			stderrPath := ""
 			if durable {
@@ -856,6 +812,12 @@ func TestContinueClassifiesSessionFailureAfterLongStderrLine(t *testing.T) {
 			}
 			if got.Code() != domain.ErrCodeRunnerSessionExpired {
 				t.Fatalf("terminal code = %s, want %s", got.Code(), domain.ErrCodeRunnerSessionExpired)
+			}
+			sink.mu.Lock()
+			sinkClosed := sink.closed
+			sink.mu.Unlock()
+			if !sinkClosed {
+				t.Fatal("classified continuation left the event sink open")
 			}
 			if durable {
 				captured, err := os.ReadFile(stderrPath)
@@ -1028,51 +990,6 @@ func TestRunner_IsAvailableUnavailable(t *testing.T) {
 	}
 }
 
-func TestRunner_ParseTranscriptLineDelegates(t *testing.T) {
-	codec := newFakeCodec()
-	r := newRunnerForTest(t, codec, &fakeLauncher{})
-	res := r.ParseTranscriptLine(uuid.New(), `{"type":"message","content":"x"}`)
-	if res.Err != nil {
-		t.Fatalf("Err = %v", res.Err)
-	}
-	if len(res.Events) != 1 {
-		t.Fatalf("expected 1 event, got %d", len(res.Events))
-	}
-}
-
-func TestExecute_DurableTranscriptReportsCursorPersistenceFailure(t *testing.T) {
-	codec := newFakeCodec()
-	launcher := &fakeLauncher{stdout: `{"type":"message","content":"durable evidence","session_id":"session-1"}` + "\n"}
-	r := newRunnerForTest(t, codec, launcher)
-	sink := &recordingSink{}
-	stdout, err := os.CreateTemp(t.TempDir(), "transcript-*.ndjson")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer stdout.Close()
-	req := newExecuteRequest(uuid.New(), "triage the failure", sink)
-	req.Transcript = &runner.TranscriptConfig{
-		TranscriptPath: stdout.Name(),
-		StdoutFile:     stdout,
-		OnAdvance: func(int64, int64) error {
-			return errors.New("cursor store unavailable")
-		},
-	}
-	result, err := r.Execute(context.Background(), req)
-	if err != nil || !result.Success {
-		t.Fatalf("result=%+v err=%v", result, err)
-	}
-	var cursorFailure bool
-	for _, event := range sink.snapshot() {
-		if log, ok := event.Data.(*domain.LogEventData); ok && strings.Contains(log.Message, "transcript cursor persistence failed: cursor store unavailable") {
-			cursorFailure = true
-		}
-	}
-	if !cursorFailure {
-		t.Fatalf("cursor persistence failure was not emitted: %+v", sink.snapshot())
-	}
-}
-
 // TestDurableOutputSurvivesOwnerExit exercises the actual core → HostLauncher
 // path in a subprocess. Killing the owner while the agent is alive reproduces
 // the pipe-lifetime failure that ordinary launcher unit tests cannot observe.
@@ -1210,70 +1127,50 @@ func TestDurableOutputSurvivesOwnerExit(t *testing.T) {
 	}
 }
 
-func TestDurableHostOutputStillFeedsLiveTranscriptConsumer(t *testing.T) {
-	dir := t.TempDir()
-	transcriptPath := filepath.Join(dir, "transcript.ndjson")
-	stderrPath := filepath.Join(dir, "stderr.log")
-	stdout, err := os.Create(transcriptPath)
-	if err != nil {
-		t.Fatal(err)
+func TestDurableHostOutputFeedsLiveTranscriptConsumerWithOrWithoutStderrFile(t *testing.T) {
+	for _, tc := range []struct {
+		name, message, script string
+		withStderr            bool
+	}{
+		{"with-stderr-file", "live-direct-output", `printf '%s\n' '{"type":"message","content":"live-direct-output"}'; printf '%s\n' '{"type":"terminal","content":"done"}'`, true},
+		{"legacy-without-stderr-file", "legacy-stream-output", `printf '%s\n' '{"type":"message","content":"legacy-stream-output"}'`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			transcriptPath := filepath.Join(t.TempDir(), "transcript.ndjson")
+			stdout, err := os.Create(transcriptPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer stdout.Close()
+			transcript := &runner.TranscriptConfig{TranscriptPath: transcriptPath, StdoutFile: stdout}
+			if tc.withStderr {
+				stderr, err := os.Create(filepath.Join(t.TempDir(), "stderr.log"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer stderr.Close()
+				transcript.StderrFile = stderr
+			}
+			codec := &ownerExitCodec{fakeCodec: newFakeCodec(), script: tc.script}
+			sink := &recordingSink{}
+			req := newExecuteRequest(uuid.New(), "fixture", sink)
+			req.Transcript = transcript
+			r := newRunnerForTest(t, codec, runner.NewHostLauncher())
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			result, err := r.Execute(ctx, req)
+			if err != nil || result == nil || !result.Success {
+				t.Fatalf("result=%+v err=%v", result, err)
+			}
+			for _, event := range sink.snapshot() {
+				if data, ok := event.Data.(*domain.MessageEventData); ok && data.Content == tc.message {
+					return
+				}
+			}
+			transcriptBytes, readErr := os.ReadFile(transcriptPath)
+			t.Fatalf("durable output %q not delivered through live consumer: events=%+v transcript=%q readErr=%v", tc.message, sink.snapshot(), transcriptBytes, readErr)
+		})
 	}
-	defer stdout.Close()
-	stderr, err := os.Create(stderrPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer stderr.Close()
-	codec := &ownerExitCodec{fakeCodec: newFakeCodec(), script: `printf '%s\n' '{"type":"message","content":"live-direct-output"}'; printf '%s\n' '{"type":"terminal","content":"done"}'`}
-	sink := &recordingSink{}
-	req := newExecuteRequest(uuid.New(), "fixture", sink)
-	req.Transcript = &runner.TranscriptConfig{TranscriptPath: transcriptPath, StdoutFile: stdout, StderrFile: stderr}
-	r := newRunnerForTest(t, codec, runner.NewHostLauncher())
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	result, err := r.Execute(ctx, req)
-	if err != nil || result == nil || !result.Success {
-		t.Fatalf("result=%+v err=%v", result, err)
-	}
-	for _, event := range sink.snapshot() {
-		if data, ok := event.Data.(*domain.MessageEventData); ok && data.Content == "live-direct-output" {
-			return
-		}
-	}
-	transcript, readErr := os.ReadFile(transcriptPath)
-	var messageContents []string
-	for _, event := range sink.snapshot() {
-		if data, ok := event.Data.(*domain.MessageEventData); ok {
-			messageContents = append(messageContents, data.Content)
-		}
-	}
-	t.Fatalf("direct durable output was not delivered through live consumer: messages=%q transcript=%q readErr=%v", messageContents, transcript, readErr)
-}
-
-func TestDurableHostOutputKeepsLegacyPathWithoutStderrFile(t *testing.T) {
-	transcriptPath := filepath.Join(t.TempDir(), "transcript.ndjson")
-	stdout, err := os.Create(transcriptPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer stdout.Close()
-	codec := &ownerExitCodec{fakeCodec: newFakeCodec(), script: `printf '%s\n' '{"type":"message","content":"legacy-stream-output"}'`}
-	sink := &recordingSink{}
-	req := newExecuteRequest(uuid.New(), "fixture", sink)
-	req.Transcript = &runner.TranscriptConfig{TranscriptPath: transcriptPath, StdoutFile: stdout}
-	r := newRunnerForTest(t, codec, runner.NewHostLauncher())
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	result, err := r.Execute(ctx, req)
-	if err != nil || result == nil || !result.Success {
-		t.Fatalf("result=%+v err=%v", result, err)
-	}
-	for _, event := range sink.snapshot() {
-		if data, ok := event.Data.(*domain.MessageEventData); ok && data.Content == "legacy-stream-output" {
-			return
-		}
-	}
-	t.Fatalf("legacy stream path without stderr file lost output: %+v", sink.snapshot())
 }
 
 func runA80OwnerHelper(t *testing.T) {

@@ -210,4 +210,11 @@ func TestListBrowserPaneSessionsRequiresOneExactRunningOwnerRun(t *testing.T) {
 	if got.Code != http.StatusConflict || issuer.listed || !strings.Contains(got.Body.String(), "ambiguous_browser_pane_run") {
 		t.Fatalf("large exact lookup did not detect ambiguity: status=%d listed=%t body=%s", got.Code, issuer.listed, got.Body.String())
 	}
+	run.Status = domain.RunStatusComplete
+	issuer.listed = false
+	h.svc.RunService = paneListRunService{runs: []*domain.Run{run}}
+	got = call()
+	if got.Code != http.StatusGone || issuer.listed || !strings.Contains(got.Body.String(), "browser_run_not_active") {
+		t.Fatalf("finished exact run retained browser discovery: status=%d listed=%t body=%s", got.Code, issuer.listed, got.Body.String())
+	}
 }

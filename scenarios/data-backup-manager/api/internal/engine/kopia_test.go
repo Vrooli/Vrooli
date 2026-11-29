@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -153,6 +154,23 @@ func TestSnapshotListByTagsBuildsCrossHostTagFilter(t *testing.T) {
 	want := []string{"snapshot", "list", "--repo", "repo", "--all", "--tags", "dbm.owner:agent-manager", "--tags", "dbm.name:data", "--json"}
 	if !reflect.DeepEqual(runner.args, want) {
 		t.Fatalf("args = %#v, want %#v", runner.args, want)
+	}
+}
+
+func TestRepoInventoryAtUsesReadOnlyResourceCommand(t *testing.T) {
+	repository := filepath.Join(t.TempDir(), "repository")
+	runner := &damageRunner{out: []byte(`[{"id":"snapshot"}]`)}
+	cli := &KopiaCLI{Runner: runner}
+	rows, err := cli.RepoInventoryAt(t.Context(), "baseline-safety", repository)
+	if err != nil || len(rows) != 1 || rows[0].ID != "snapshot" {
+		t.Fatalf("inventory = %+v, %v", rows, err)
+	}
+	want := []string{"repo", "inventory-filesystem", "--name", "baseline-safety", "--path", repository, "--json"}
+	if !reflect.DeepEqual(runner.args, want) {
+		t.Fatalf("resource-kopia args = %#v, want %#v", runner.args, want)
+	}
+	if _, err := cli.RepoInventoryAt(t.Context(), "baseline-safety", "relative"); err == nil {
+		t.Fatal("relative repository path was accepted")
 	}
 }
 

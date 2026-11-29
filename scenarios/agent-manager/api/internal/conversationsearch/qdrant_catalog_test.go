@@ -2,6 +2,10 @@ package conversationsearch
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +25,95 @@ func catalogTestRecipe(t *testing.T, model string, dimensions int) (string, stri
 	})
 	require.NoError(t, err)
 	return recipe.ID(), string(recipe.Canonical())
+}
+
+func TestRuntimeLifecycleInspectionReadsQdrantBytesThroughDurableCatalog(t *testing.T) {
+	ctx := context.Background()
+	const alias = "agent-manager_conversation-search"
+	active := alias + "--generation--active"
+	retired := alias + "--generation--retired"
+	collections := map[string]map[string]any{
+		active:  {"points_count": 59593, "disk_data_size": int64(2_000_000_000)},
+		retired: {"points_count": 59593, "disk_data_size": int64(1_500_000_000)},
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/aliases":
+			_, _ = fmt.Fprintf(w, `{"result":{"aliases":[{"alias_name":%q,"collection_name":%q}]}}`, alias, active)
+		case "/collections":
+			_, _ = fmt.Fprintf(w, `{"result":{"collections":[{"name":%q},{"name":%q}]}}`, active, retired)
+		case "/collections/" + active:
+			_ = json.NewEncoder(w).Encode(map[string]any{"result": collections[active]})
+		case "/collections/" + retired:
+			_ = json.NewEncoder(w).Encode(map[string]any{"result": collections[retired]})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	db := openProjectionTestDB(t)
+	applyProjectionSchema(t, db)
+	catalog := NewSQLiteQdrantCatalog(db)
+	now := time.Now().UTC()
+	for _, record := range []aisearch.GenerationRecord{
+		{Metadata: aisearch.GenerationMetadata{ID: "active", CreatedAt: now, Owner: ConversationSearchProviderID, Namespace: conversationCollectionDomain, Alias: alias}, CollectionName: active, State: aisearch.GenerationStateActive, UpdatedAt: now},
+		{Metadata: aisearch.GenerationMetadata{ID: "retired", CreatedAt: now.Add(-time.Hour), Owner: ConversationSearchProviderID, Namespace: conversationCollectionDomain, Alias: alias}, CollectionName: retired, State: aisearch.GenerationStateRetired, UpdatedAt: now.Add(-time.Hour)},
+	} {
+		require.NoError(t, catalog.SaveGenerationRecord(ctx, record))
+	}
+	store, err := aisearch.NewQdrantGenerationStore(aisearch.QdrantGenerationOptions{
+		BaseURL: server.URL, Alias: alias, Owner: ConversationSearchProviderID,
+		Namespace: conversationCollectionDomain, Catalog: catalog,
+		Spec: aisearch.CollectionSpec{DenseSize: 4, DenseDistance: "Cosine"},
+	})
+	require.NoError(t, err)
+	runtime := &SemanticRuntime{GenerationStore: store}
+	policy := aisearch.DefaultGenerationRetentionPolicy()
+	policy.MaxPhysicalBytes = 4_000_000_000
+	inspection, err := runtime.InspectGenerationLifecycle(ctx, policy)
+	require.NoError(t, err)
+	require.True(t, inspection.QdrantDiskBytesKnown)
+	require.Equal(t, int64(3_500_000_000), inspection.QdrantDiskBytes)
+	require.False(t, inspection.QdrantDiskBytesOverLimit)
+	require.Len(t, inspection.Generations, 2)
+	for _, got := range inspection.Generations {
+		switch got.CollectionName {
+		case active:
+			require.Equal(t, int64(2_000_000_000), got.QdrantDiskBytes)
+			require.True(t, got.QdrantDiskBytesKnown)
+			require.Equal(t, 59593, got.Points)
+		case retired:
+			require.Equal(t, int64(1_500_000_000), got.QdrantDiskBytes)
+			require.True(t, got.QdrantDiskBytesKnown)
+			require.Equal(t, 59593, got.Points)
+		default:
+			t.Fatalf("unexpected generation %q", got.CollectionName)
+		}
+	}
+	delete(collections[retired], "disk_data_size")
+	inspection, err = runtime.InspectGenerationLifecycle(ctx, policy)
+	require.NoError(t, err)
+	require.False(t, inspection.QdrantDiskBytesKnown, "a missing generation metric must invalidate the aggregate")
+	require.Zero(t, inspection.QdrantDiskBytes, "partial byte sums must not be published as complete")
+	for _, got := range inspection.Generations {
+		if got.CollectionName == retired {
+			require.False(t, got.QdrantDiskBytesKnown)
+			require.Equal(t, 59593, got.Points, "missing bytes must not discard the point count")
+		}
+	}
+	collections[retired]["disk_data_size"] = "malformed"
+	inspection, err = runtime.InspectGenerationLifecycle(ctx, policy)
+	require.NoError(t, err)
+	require.False(t, inspection.QdrantDiskBytesKnown, "a malformed generation metric must invalidate the aggregate")
+	require.Zero(t, inspection.QdrantDiskBytes)
+	for _, got := range inspection.Generations {
+		if got.CollectionName == retired {
+			require.False(t, got.QdrantDiskBytesKnown)
+			require.Equal(t, 59593, got.Points, "malformed bytes must not discard the point count")
+		}
+	}
 }
 
 func TestSQLiteQdrantCatalogPersistsLifecycleAndCleanupReceipt(t *testing.T) {

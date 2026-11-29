@@ -505,8 +505,8 @@
         ]
       },
       "provenance": {
-        "source": "policy refresh by agent agent-manager run from Claude Code 2.1.321 built-in model catalog",
-        "observed_at": "2026-11-09"
+        "source": "policy refresh by local user matthalloran8 (no agent signal) from Claude Code 2.1.321 built-in model catalog",
+        "observed_at": "2026-11-24"
       },
       "billing": {
         "mode": "subscription",
@@ -860,16 +860,16 @@
           "canonical_model": "codex/gpt-6.1-sol",
           "provider": "codex"
         },
+        "gpt-6.1-terra": {
+          "canonical_model": "codex/gpt-6.1-terra",
+          "provider": "codex"
+        },
         "gpt-6.2-astra": {
           "canonical_model": "codex/gpt-6.2-astra",
           "provider": "codex"
         },
         "gpt-6.2-sol": {
           "canonical_model": "codex/gpt-6.2-sol",
-          "provider": "codex"
-        },
-        "gpt-6.1-terra": {
-          "canonical_model": "codex/gpt-6.1-terra",
           "provider": "codex"
         },
         "gpt-reserve": {
@@ -879,8 +879,8 @@
       },
       "usage_tiers": {
         "model_map": {
-          "gpt-6.2-sol": "gpt-6-luna",
-          "gpt-6.1-terra": "gpt-6-luna"
+          "gpt-6.1-terra": "gpt-6-luna",
+          "gpt-6.2-sol": "gpt-6-luna"
         },
         "session_model": "gpt-6-luna",
         "exempt_roles": [
@@ -895,8 +895,8 @@
         "effort": "high"
       },
       "provenance": {
-        "source": "Operator-directed update 2026-11-17: use GPT-6.2 Sol as the direct replacement for GPT-6.1 Sol; keep Sol restricted to code.fallback and make it the interactive default. GPT-6.2 Astra replaces the excluded GPT-6 Astra. Availability was reported by the operator; live discovery could not run because the local capacity admission lock is on a read-only filesystem. Prior verified catalog: codex-cli 0.167.0. No automatic provider fallback.",
-        "observed_at": "2026-11-11"
+        "source": "policy refresh by local user matthalloran8 (no agent signal) from codex-cli 0.167.0 codex debug models; earlier: Operator-directed update 2026-11-17: use GPT-6.2 Sol as the direct replacement for GPT-6.1 Sol; keep Sol restricted to code.fallback and make it the interactive default. GPT-6.2 Astra replaces the excluded GPT-6 Astra. Availability was reported by the operator; live discovery could not run because the local capacity admission lock is on a read-only filesystem. Prior verified catalog: codex-cli 0.167.0. No automatic provider fallback.",
+        "observed_at": "2026-11-26"
       },
       "billing": {
         "mode": "subscription",
@@ -7980,11 +7980,10 @@
         },
         "residency": {
           "resident_roles": [
-            "embedding.default",
-            "chat.small"
+            "embedding.default"
           ],
           "idle_unload_seconds": 600,
-          "rationale": "Primary models of resident roles stay loaded: they serve constant traffic and are shared by several roles. Every other model unloads after 10 minutes without a request, so a large, occasionally used model does not hold GPU memory between uses."
+          "rationale": "Primary models of resident roles stay loaded: they serve constant traffic and are shared by several roles. Every other model unloads after 10 minutes without a request, so a large, occasionally used model does not hold GPU memory between uses. chat.small is not resident: it is the shared 4B chat/classify/summarize model, and on hosts whose traffic is embedding-heavy it would otherwise hold several GB between sporadic requests. The 10-minute idle window keeps it loaded across ordinary request gaps and unloads it between bursts."
         }
       }
     },
@@ -11907,6 +11906,23 @@
             "provider": "ai-gateway",
             "resource_role": "classify.fast",
             "reason": "Last resort for choice-only questions through the enum-constrained LLM path."
+          }
+        ]
+      },
+      "decide.memory-observation": {
+        "description": "Classifies durable journal observations using category definitions and evidence. Uses Winnow-E4B when admitted, with the enum-constrained classification route as the precision-preserving fallback.",
+        "kind": "decision",
+        "timeout_ms": 120000,
+        "candidates": [
+          {
+            "provider": "ollaya",
+            "resource_role": "decide.local.accurate",
+            "reason": "Local Winnow-E4B is the accuracy-first decision model for distinguishing narrow failures, missing capabilities, and later corrections."
+          },
+          {
+            "provider": "ai-gateway",
+            "resource_role": "classify.fast",
+            "reason": "The local-only enum walk follows the category definitions when the accurate decision model cannot serve."
           }
         ]
       },

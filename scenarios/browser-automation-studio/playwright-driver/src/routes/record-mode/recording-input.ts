@@ -211,6 +211,11 @@ export async function handleRecordInput(
         }
         case 'wheel':
           assertInputOwner();
+          if (typeof request.x === 'number' && Number.isFinite(request.x)
+              && typeof request.y === 'number' && Number.isFinite(request.y)) {
+            await page.mouse.move(request.x, request.y);
+            assertInputOwner();
+          }
           await page.mouse.wheel(request.delta_x ?? 0, request.delta_y ?? 0);
           break;
         case 'keyboard':

@@ -105,8 +105,7 @@ type StatusStore interface {
 	SetFrictionStatus(ctx context.Context, status ProblemStatus) error
 }
 
-// BugFiler files a friction problem with its evidence in the scenario-qa bug
-// inbox and returns the bug id; the inbox deduplicates on the fingerprint.
+// BugFiler saves a friction problem with its evidence and returns the observation ID.
 type BugFiler interface {
 	FileFrictionBug(ctx context.Context, bug FrictionBug) (string, error)
 }
@@ -267,7 +266,7 @@ type FrictionItem struct {
 // ErrUnknownFinding is a fingerprint no tool finding of the window has.
 var ErrUnknownFinding = errors.New("no tool finding has this fingerprint")
 
-// ErrFrictionUnavailable is a status store or bug inbox that cannot be
+// ErrFrictionUnavailable is a status store or observation writer that cannot be
 // reached: retrying later can succeed.
 var ErrFrictionUnavailable = errors.New("friction reporting is unavailable")
 
@@ -286,11 +285,9 @@ func (s Service) item(ctx context.Context, fingerprint string, since, now time.T
 	return FrictionItem{}, fmt.Errorf("%w %q since %s", ErrUnknownFinding, fingerprint, report.Since.UTC().Format(time.RFC3339))
 }
 
-// ReportFriction files the finding listed since in the bug inbox and records
-// the bug id on it. It files at most once per fingerprint: a reported finding
-// returns its bug unchanged, concurrent calls are serialized, and the filing
-// is keyed on the fingerprint, so a retry after the status write failed gets
-// the bug the inbox already holds.
+// ReportFriction saves the finding listed since and records the observation ID.
+// Calls for a fingerprint are serialized. An already reported finding returns
+// its stored reference, and Vrooli Memory deduplicates identical retries.
 func (s Service) ReportFriction(ctx context.Context, fingerprint string, since, now time.Time) (FrictionItem, error) {
 	if s.Statuses == nil || s.Bugs == nil {
 		return FrictionItem{}, ErrFrictionUnavailable
@@ -309,7 +306,7 @@ func (s Service) ReportFriction(ctx context.Context, fingerprint string, since, 
 }
 
 // DismissFriction sets the finding listed since aside: it stays listed as
-// dismissed and is no longer recommended. A reported problem keeps its bug id.
+// dismissed and is no longer recommended. A reported problem keeps its report reference.
 func (s Service) DismissFriction(ctx context.Context, fingerprint string, since, now time.Time) error {
 	if s.Statuses == nil {
 		return ErrFrictionUnavailable

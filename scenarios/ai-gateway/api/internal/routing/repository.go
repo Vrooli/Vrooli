@@ -108,6 +108,14 @@ func (r *SQLRepository) Create(ctx context.Context, ev *routingv1.RouteEvidence)
 	if err != nil {
 		return err
 	}
+	resourceAttemptsValue := ev.GetResourceAttempts()
+	if resourceAttemptsValue == nil {
+		resourceAttemptsValue = []*routingv1.ResourceAttemptTelemetry{}
+	}
+	resourceAttempts, err := json.Marshal(resourceAttemptsValue)
+	if err != nil {
+		return err
+	}
 	_, err = r.db.ExecContext(ctx, `INSERT INTO route_events (
 event_id, request_id, scenario, operation, role, profile, privacy_class, privacy_provenance, task_role, selected_resource_role,
 selected_provider, selected_locality, status, policy_reasons_json,
@@ -121,8 +129,8 @@ attachments_redacted, attachment_dimensions_json,
 sampling_temperature, sampling_temperature_support,
 preparation_duration_ns, route_plan_duration_ns, role_resolution_duration_ns,
 eligibility_duration_ns, capacity_admission_duration_ns, provider_execution_duration_ns,
-provider_runtime_duration_ns, provider_admission_wait_ns, total_duration_ns, overhead_duration_ns, caller
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+provider_runtime_duration_ns, provider_admission_wait_ns, total_duration_ns, overhead_duration_ns, caller, resource_attempts_json
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		ev.GetEventId(),
 		ev.GetRequestId(),
 		ev.GetScenario(),
@@ -173,6 +181,7 @@ provider_runtime_duration_ns, provider_admission_wait_ns, total_duration_ns, ove
 		ev.GetTotalDurationNs(),
 		ev.GetOverheadDurationNs(),
 		ev.GetCaller(),
+		string(resourceAttempts),
 	)
 	if err == nil && pending {
 		go r.fillCaller(context.WithoutCancel(ctx), ev.GetEventId())
@@ -266,7 +275,7 @@ attachment_bytes, attachment_sha256, attachments_redacted,
 attachment_dimensions_json, sampling_temperature, sampling_temperature_support,
 preparation_duration_ns, route_plan_duration_ns, role_resolution_duration_ns,
 eligibility_duration_ns, capacity_admission_duration_ns, provider_execution_duration_ns,
-provider_runtime_duration_ns, provider_admission_wait_ns, total_duration_ns, overhead_duration_ns, caller
+provider_runtime_duration_ns, provider_admission_wait_ns, total_duration_ns, overhead_duration_ns, caller, resource_attempts_json
 FROM route_events`
 
 type scanner interface {
@@ -275,7 +284,7 @@ type scanner interface {
 
 func scanEvidence(s scanner) (*routingv1.RouteEvidence, error) {
 	var ev routingv1.RouteEvidence
-	var policyJSON, failureJSON string
+	var policyJSON, failureJSON, resourceAttemptsJSON string
 	var profile, privacy int32
 	var privacyProvenance string
 	var fallbackUsed, promptRedacted, responseRedacted, capacityReclaimRequired, attachmentsRedacted int
@@ -333,6 +342,7 @@ func scanEvidence(s scanner) (*routingv1.RouteEvidence, error) {
 		&ev.TotalDurationNs,
 		&ev.OverheadDurationNs,
 		&ev.Caller,
+		&resourceAttemptsJSON,
 	)
 	if err != nil {
 		return nil, err
@@ -352,6 +362,9 @@ func scanEvidence(s scanner) (*routingv1.RouteEvidence, error) {
 	_ = json.Unmarshal([]byte(policyJSON), &ev.PolicyReasons)
 	_ = json.Unmarshal([]byte(failureJSON), &ev.FailureReasons)
 	_ = json.Unmarshal([]byte(dimensionsJSON), &ev.AttachmentDimensions)
+	if err := json.Unmarshal([]byte(resourceAttemptsJSON), &ev.ResourceAttempts); err != nil {
+		return nil, fmt.Errorf("decode route resource attempts: %w", err)
+	}
 	return &ev, nil
 }
 

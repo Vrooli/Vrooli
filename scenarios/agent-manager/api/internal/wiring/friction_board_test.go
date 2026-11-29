@@ -4,32 +4,36 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
-	"agent-manager/internal/promptmanager"
 	"agent-manager/internal/usageattribution"
+	"github.com/vrooli/api-core/memoryclient"
 )
 
-type recordedBugs []promptmanager.ScenarioQABug
+type recordedObservations []memoryclient.Observation
 
-func (r *recordedBugs) PublishScenarioQABug(_ context.Context, bug promptmanager.ScenarioQABug) (string, error) {
-	*r = append(*r, bug)
-	return "knw-1", nil
+func (r *recordedObservations) Remember(_ context.Context, observation memoryclient.Observation) (string, error) {
+	*r = append(*r, observation)
+	return "mem-1", nil
 }
 
-// A friction report reaches scenario-qa as written, keyed by its fingerprint
-// so the inbox files one bug per problem however often it is reported.
-func TestFrictionBugsAreFiledOncePerFingerprint(t *testing.T) {
-	bugs := &recordedBugs{}
-	filer := frictionBugFiler{client: bugs}
+func TestFrictionReportRemembersEvidenceWithStableReplayKey(t *testing.T) {
+	observations := &recordedObservations{}
+	filer := frictionBugFiler{client: observations}
 	report := usageattribution.FrictionBug{Fingerprint: "fp1", Title: "tool friction (failure): vrooli", Owner: "vrooli", Actual: "it failed.", Description: "evidence", Repro: []string{"run it"}, Context: map[string]string{"owner": "vrooli"}}
-	if id, err := filer.FileFrictionBug(context.Background(), report); err != nil || id != "knw-1" {
-		t.Fatalf("file = %q, %v", id, err)
+	for range 2 {
+		if id, err := filer.FileFrictionBug(context.Background(), report); err != nil || id != "mem-1" {
+			t.Fatalf("file = %q, %v", id, err)
+		}
 	}
-	got := (*bugs)[0]
-	if got.IdempotencyKey != "agent-manager-friction/fp1" || got.Title != report.Title || got.Actual != report.Actual || got.Context["owner"] != "vrooli" || len(got.Repro) != 1 {
-		t.Fatalf("bug = %+v", got)
+	got := (*observations)[0]
+	if got.RequestKey != "agent-manager/friction/fp1" || got.RequestKey != (*observations)[1].RequestKey || got.RoutingHint != "defect" ||
+		!strings.Contains(got.Text, report.Title) || !strings.Contains(got.Text, report.Actual) || !strings.Contains(got.Evidence, `"owner":"vrooli"`) ||
+		!strings.Contains(got.Evidence, report.Repro[0]) {
+		t.Fatalf("observation = %+v", got)
 	}
+
 }
 
 // API ports map to the scenario serving them from the control plane's process

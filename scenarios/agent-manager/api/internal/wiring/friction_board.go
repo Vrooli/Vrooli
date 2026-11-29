@@ -3,6 +3,7 @@ package wiring
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -12,27 +13,34 @@ import (
 	"agent-manager/internal/findings"
 	"agent-manager/internal/orchestration"
 	"agent-manager/internal/pricing"
-	"agent-manager/internal/promptmanager"
 	"agent-manager/internal/toolfriction"
 	"agent-manager/internal/usageattribution"
 
+	"github.com/vrooli/api-core/memoryclient"
 	corestorage "github.com/vrooli/api-core/storage"
 )
 
-// frictionBugFiler files a friction problem in scenario-qa's bug inbox through
-// the report-bug writer path (the same one the model-policy drift check uses).
+type observationWriter interface {
+	Remember(context.Context, memoryclient.Observation) (string, error)
+}
+
 type frictionBugFiler struct {
-	client promptmanager.ScenarioQAReporter
+	client observationWriter
 }
 
 func (f frictionBugFiler) FileFrictionBug(ctx context.Context, bug usageattribution.FrictionBug) (string, error) {
-	return f.client.PublishScenarioQABug(ctx, promptmanager.ScenarioQABug{
-		Title: bug.Title, SignalType: "unknown", Severity: "minor",
-		Repro: bug.Repro, Expected: "an agent finishes the work without this friction", Actual: bug.Actual,
-		Description: bug.Description, Context: bug.Context,
-		HonestyFlags: []string{"speculative-cause", "repro-not-attempted"},
-		// One bug per problem: the bug inbox deduplicates on this key.
-		IdempotencyKey: "agent-manager-friction/" + bug.Fingerprint,
+	evidence, err := json.Marshal(map[string]any{
+		"source": "agent-manager", "fingerprint": bug.Fingerprint, "owner": bug.Owner,
+		"reproduction": bug.Repro, "context": bug.Context,
+		"caveats": []string{"speculative cause", "reproduction not attempted"},
+	})
+	if err != nil {
+		return "", fmt.Errorf("encode friction evidence: %w", err)
+	}
+	body := bug.Title + "\n\n" + bug.Actual + "\n\n" + bug.Description
+	return f.client.Remember(ctx, memoryclient.Observation{
+		Text: body, Evidence: string(evidence), RoutingHint: "defect",
+		RequestKey: "agent-manager/friction/" + bug.Fingerprint,
 	})
 }
 
@@ -74,7 +82,7 @@ func newFrictionService(deps RouteDependencies, store *database.UsageAttribution
 		Readings: readings,
 		Pricer:   usageattribution.NewPriceBook(deps.PricingService),
 		Statuses: findings.NewFrictionStatusStore(deps.DB),
-		Bugs:     frictionBugFiler{client: promptmanager.NewHTTPClient()},
+		Bugs:     frictionBugFiler{client: memoryclient.New(nil, nil)},
 		Tools:    store,
 	}, true
 }

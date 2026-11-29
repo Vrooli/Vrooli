@@ -3,6 +3,7 @@ package event_test
 import (
 	"context"
 	"database/sql/driver"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -772,6 +773,47 @@ func TestSQLiteStore_SummarizeUsesRetainedMetadataAndPageSelection(t *testing.T)
 	}
 }
 
+func TestSQLiteStore_GetCodeTaskSourceMetadataSelectsOnlyScalarHashesAndDeletionState(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	defer cleanup()
+	store := event.NewSQLiteStore(db, newTestLogger())
+	ctx := context.Background()
+	runID, eventID := uuid.New(), uuid.New()
+	privateBody := "PRIVATE TASK BODY MUST NOT CROSS THE OWNER BOUNDARY"
+	conversation := uuid.MustParse("00000000-0000-4000-8000-000000000003")
+	data := fmt.Sprintf(`{"role":"user","source":"operator","conversationId":%q,"sender":"person","senderId":"raw-private-subject","senderSubjectSha256":%q,"senderSubjectDigestVersion":"agent-manager-source-author-hmac/v1","messageSha256":%q,"content":%q}`, conversation.String(), strings.Repeat("a", 64), strings.Repeat("b", 64), privateBody)
+	if _, err := db.ExecContext(ctx, `INSERT INTO run_events (id,run_id,sequence,event_type,timestamp,schema_version,data) VALUES (?,?,?,?,?,?,?)`, eventID, runID, 4, string(domain.EventTypeMessage), time.Now().UTC().Format(time.RFC3339Nano), 1, data); err != nil {
+		t.Fatal(err)
+	}
+	metadata, present, err := store.GetCodeTaskSourceMetadata(ctx, runID, eventID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !present || metadata.RunID != runID || metadata.EventID != eventID || metadata.Sequence != 4 || metadata.ConversationID != conversation.String() || metadata.SenderSubjectSHA256 != strings.Repeat("a", 64) || metadata.SenderSubjectDigestVersion != "agent-manager-source-author-hmac/v1" || metadata.MessageSHA256 != strings.Repeat("b", 64) {
+		t.Fatalf("metadata=%+v present=%v", metadata, present)
+	}
+	encoded, err := json.Marshal(metadata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, forbidden := range []string{"raw-private-subject", privateBody} {
+		if strings.Contains(string(encoded), forbidden) {
+			t.Fatalf("metadata JSON leaked %q", forbidden)
+		}
+	}
+	deletion := fmt.Sprintf(`{"targetEventId":%q}`, eventID.String())
+	if _, err := db.ExecContext(ctx, `INSERT INTO run_events (id,run_id,sequence,event_type,timestamp,schema_version,data) VALUES (?,?,?,?,?,?,?)`, uuid.New(), runID, 5, string(domain.EventTypeMessageDeleted), time.Now().UTC().Format(time.RFC3339Nano), 1, deletion); err != nil {
+		t.Fatal(err)
+	}
+	_, present, err = store.GetCodeTaskSourceMetadata(ctx, runID, eventID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if present {
+		t.Fatal("deleted source message remained eligible")
+	}
+}
+
 func TestSQLiteStore_SummarizeReturnsQueryFailure(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
@@ -784,130 +826,99 @@ func TestSQLiteStore_SummarizeReturnsQueryFailure(t *testing.T) {
 	}
 }
 
-func TestSQLiteStore_Get_WithFilters(t *testing.T) {
+func TestSQLiteStoreGetSelectsExpectedSequencesAcrossIndependentOptions(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
-
 	store := event.NewSQLiteStore(db, newTestLogger())
 	ctx := context.Background()
 	runID := uuid.New()
-
-	// Append events of different types
 	events := []*domain.RunEvent{
-		domain.NewLogEvent(runID, "info", "log1"),
-		domain.NewMessageEvent(runID, "user", "hello"),
-		domain.NewLogEvent(runID, "info", "log2"),
+		domain.NewLogEvent(runID, "info", "log-0"),
+		domain.NewMessageEvent(runID, "user", "message-1"),
+		domain.NewLogEvent(runID, "info", "log-2"),
+		domain.NewMessageEvent(runID, "assistant", "message-3"),
+		domain.NewLogEvent(runID, "warn", "log-4"),
+		domain.NewMessageEvent(runID, "user", "message-5"),
 	}
-
 	if err := store.Append(ctx, runID, events...); err != nil {
-		t.Fatalf("Append failed: %v", err)
+		t.Fatal(err)
 	}
 
-	// Filter by type
-	result, err := store.Get(ctx, runID, event.GetOptions{
-		EventTypes:    []domain.RunEventType{domain.EventTypeLog},
-		AfterSequence: -1,
-	})
-	if err != nil {
-		t.Fatalf("Get failed: %v", err)
+	tests := []struct {
+		name string
+		opts event.GetOptions
+		want []int64
+	}{
+		{
+			name: "event type filter selects matching ordered identities",
+			opts: event.GetOptions{AfterSequence: -1, EventTypes: []domain.RunEventType{domain.EventTypeLog}},
+			want: []int64{0, 2, 4},
+		},
+		{
+			name: "cursor is exclusive",
+			opts: event.GetOptions{AfterSequence: 2},
+			want: []int64{3, 4, 5},
+		},
+		{
+			name: "limit selects the first requested rows",
+			opts: event.GetOptions{AfterSequence: -1, Limit: 3},
+			want: []int64{0, 1, 2},
+		},
+		{
+			name: "offset skips rows before a bounded page",
+			opts: event.GetOptions{AfterSequence: -1, Offset: 2, Limit: 100},
+			want: []int64{2, 3, 4, 5},
+		},
+		{
+			name: "offset works without a limit",
+			opts: event.GetOptions{AfterSequence: -1, Offset: 2},
+			want: []int64{2, 3, 4, 5},
+		},
 	}
-
-	if len(result) != 2 {
-		t.Errorf("expected 2 log events, got %d", len(result))
-	}
-}
-
-func TestSQLiteStore_Get_AfterSequence(t *testing.T) {
-	db, cleanup := setupTestDB(t)
-	defer cleanup()
-
-	store := event.NewSQLiteStore(db, newTestLogger())
-	ctx := context.Background()
-	runID := uuid.New()
-
-	// Append events
-	for i := 0; i < 5; i++ {
-		evt := &domain.RunEvent{EventType: domain.EventTypeLog}
-		if err := store.Append(ctx, runID, evt); err != nil {
-			t.Fatalf("Append failed: %v", err)
-		}
-	}
-
-	// Get events after sequence 2
-	result, err := store.Get(ctx, runID, event.GetOptions{AfterSequence: 2})
-	if err != nil {
-		t.Fatalf("Get failed: %v", err)
-	}
-
-	if len(result) != 2 {
-		t.Errorf("expected 2 events after sequence 2, got %d", len(result))
-	}
-
-	// Verify first returned event has sequence 3
-	if len(result) > 0 && result[0].Sequence != 3 {
-		t.Errorf("expected first event sequence 3, got %d", result[0].Sequence)
-	}
-}
-
-func TestSQLiteStore_Get_WithLimit(t *testing.T) {
-	db, cleanup := setupTestDB(t)
-	defer cleanup()
-
-	store := event.NewSQLiteStore(db, newTestLogger())
-	ctx := context.Background()
-	runID := uuid.New()
-
-	// Append events
-	for i := 0; i < 10; i++ {
-		evt := &domain.RunEvent{EventType: domain.EventTypeLog}
-		if err := store.Append(ctx, runID, evt); err != nil {
-			t.Fatalf("Append failed: %v", err)
-		}
-	}
-
-	// Get with limit
-	result, err := store.Get(ctx, runID, event.GetOptions{Limit: 3})
-	if err != nil {
-		t.Fatalf("Get failed: %v", err)
-	}
-
-	if len(result) != 3 {
-		t.Errorf("expected 3 events with limit, got %d", len(result))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := store.Get(ctx, runID, tt.opts)
+			if err != nil {
+				t.Fatalf("Get(%+v): %v", tt.opts, err)
+			}
+			sequences := make([]int64, len(got))
+			for i, evt := range got {
+				sequences[i] = evt.Sequence
+			}
+			if !reflect.DeepEqual(sequences, tt.want) {
+				t.Fatalf("sequences=%v, want %v", sequences, tt.want)
+			}
+		})
 	}
 }
 
-func TestSQLiteStore_Get_WithOffset(t *testing.T) {
+func TestSQLiteStoreGetFiltersSinceStrictlyAfter(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
-
 	store := event.NewSQLiteStore(db, newTestLogger())
 	ctx := context.Background()
-	runID := uuid.New()
-
-	// Append events (sequences 0-9)
-	for i := 0; i < 10; i++ {
-		evt := &domain.RunEvent{EventType: domain.EventTypeLog}
-		if err := store.Append(ctx, runID, evt); err != nil {
-			t.Fatalf("Append failed: %v", err)
-		}
+	runID := uuid.MustParse("10000000-0000-4000-8000-000000000001")
+	cutoff := time.Date(2026, time.January, 2, 3, 4, 5, 0, time.UTC)
+	events := []*domain.RunEvent{
+		{ID: uuid.MustParse("20000000-0000-4000-8000-000000000001"), Timestamp: cutoff.Add(-time.Second), EventType: domain.EventTypeLog, Data: &domain.LogEventData{Level: "info", Message: "before"}},
+		{ID: uuid.MustParse("20000000-0000-4000-8000-000000000002"), Timestamp: cutoff, EventType: domain.EventTypeLog, Data: &domain.LogEventData{Level: "info", Message: "at"}},
+		{ID: uuid.MustParse("20000000-0000-4000-8000-000000000003"), Timestamp: cutoff.Add(time.Second), EventType: domain.EventTypeLog, Data: &domain.LogEventData{Level: "info", Message: "after"}},
+	}
+	if err := store.Append(ctx, runID, events...); err != nil {
+		t.Fatal(err)
 	}
 
-	// Get with offset and limit, starting from sequence -1 (include all)
-	// AfterSequence: -1 means include sequence 0 onwards
-	// Offset: 5 means skip first 5 results
-	// So we get events 5-9 = 5 events
-	result, err := store.Get(ctx, runID, event.GetOptions{AfterSequence: -1, Offset: 5, Limit: 100})
+	got, err := store.Get(ctx, runID, event.GetOptions{AfterSequence: -1, Since: &cutoff})
 	if err != nil {
-		t.Fatalf("Get failed: %v", err)
+		t.Fatalf("Get since %s: %v", cutoff.Format(time.RFC3339Nano), err)
 	}
-
-	if len(result) != 5 {
-		t.Errorf("expected 5 events after offset, got %d", len(result))
+	ids := make([]uuid.UUID, len(got))
+	for i, evt := range got {
+		ids[i] = evt.ID
 	}
-
-	// First event should have sequence 5
-	if len(result) > 0 && result[0].Sequence != 5 {
-		t.Errorf("expected first event sequence 5, got %d", result[0].Sequence)
+	want := []uuid.UUID{uuid.MustParse("20000000-0000-4000-8000-000000000003")}
+	if !reflect.DeepEqual(ids, want) {
+		t.Fatalf("event IDs since %s = %v, want %v", cutoff.Format(time.RFC3339Nano), ids, want)
 	}
 }
 

@@ -835,6 +835,9 @@ type RunConfig struct {
 	// mapping, so continuation must use this snapshot when a deleted sandbox is
 	// replaced. Nil is reserved for legacy rows without a recoverable binding.
 	WorkspaceBinding *RunWorkspaceBinding `json:"workspaceBinding,omitempty"`
+	// QueuedLaunch is owner-written with a fresh task attempt. It captures
+	// the exact input for re-enqueuing an attempt that never entered startup.
+	QueuedLaunch *QueuedRunLaunch `json:"queuedLaunch,omitempty"`
 	// CodexAccountScope is an owner-written opaque identity bound through the
 	// app-server account/rateLimits/read API while using this run's CODEX_HOME.
 	// Empty means unknown; it is never inferred from the host profile.
@@ -935,6 +938,11 @@ type RunConfig struct {
 	// Admission records the requested-versus-effective configuration proven
 	// for this admitted run. Nil on historical rows created before adoption.
 	Admission *RunAdmission `json:"admission,omitempty"`
+}
+
+type QueuedRunLaunch struct {
+	UserPrompt   string `json:"userPrompt"`
+	SystemPrompt string `json:"systemPrompt"`
 }
 
 // RunWorkspaceBinding is the resolved project checkout and sandbox scope for

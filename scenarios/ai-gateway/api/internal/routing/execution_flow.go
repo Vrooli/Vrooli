@@ -26,6 +26,8 @@ type executionState struct {
 	capacityAdmissionDurationNS int64
 	providerExecutionDurationNS int64
 	providerTiming              providers.ProviderTiming
+	resourceAttempts            []*routingv1.ResourceAttemptTelemetry
+	dispatchedAttempts          int
 }
 
 type candidateAttempt struct {
@@ -45,6 +47,7 @@ type candidateAttempt struct {
 	capacityAdmissionDurationNS int64
 	providerExecutionDurationNS int64
 	providerTiming              providers.ProviderTiming
+	resourceAttempt             *routingv1.ResourceAttemptTelemetry
 }
 
 func (s *Service) execute(ctx context.Context, req *sharedv1.GatewayRequest, input string) (*routingv1.ExecuteRouteResponse, error) {
@@ -64,7 +67,7 @@ func (s *Service) execute(ctx context.Context, req *sharedv1.GatewayRequest, inp
 		return s.persistBlockedExecution(ctx, req, plan, started, state)
 	}
 	for i, candidate := range s.executionAttempts(plan) {
-		attempt := s.tryCandidate(ctx, req, input, plan, candidate, i)
+		attempt := s.tryCandidate(ctx, req, input, plan, candidate, i, state.dispatchedAttempts)
 		state.absorb(attempt)
 		if attempt.result != nil {
 			return s.persistSuccessfulExecution(ctx, req, plan, candidate, attempt, state, started, i > 0)
@@ -101,7 +104,7 @@ func (s *Service) persistBlockedExecution(ctx context.Context, req *sharedv1.Gat
 	return &routingv1.ExecuteRouteResponse{Valid: true, Evidence: ev, PolicyReasons: plan.policyReasons, Applied: appliedSettings(ev, req)}, nil
 }
 
-func (s *Service) tryCandidate(ctx context.Context, req *sharedv1.GatewayRequest, input string, plan routePlan, candidate *routingv1.RouteCandidate, index int) candidateAttempt {
+func (s *Service) tryCandidate(ctx context.Context, req *sharedv1.GatewayRequest, input string, plan routePlan, candidate *routingv1.RouteCandidate, index, dispatchedAttempts int) candidateAttempt {
 	adapter, ok := s.adapters[candidate.GetProvider()]
 	if !ok {
 		return candidateAttempt{failureReason: failureReasonAdapterMissing, failureClass: FailurePolicyError}
@@ -136,7 +139,7 @@ func (s *Service) tryCandidate(ctx context.Context, req *sharedv1.GatewayRequest
 		capacity.eligibilityDurationNS = attempt.eligibilityDurationNS
 		return capacity
 	}
-	dispatched := s.dispatchCandidate(ctxExec, req, input, plan, candidate, role, admission.temperature, capacity.capacity)
+	dispatched := s.dispatchCandidate(ctxExec, req, input, plan, candidate, role, admission.temperature, capacity.capacity, dispatchedAttempts)
 	dispatched.roleResolutionDurationNS = attempt.roleResolutionDurationNS
 	dispatched.eligibilityDurationNS = attempt.eligibilityDurationNS
 	dispatched.capacityAdmissionDurationNS = capacity.capacityAdmissionDurationNS
@@ -191,7 +194,7 @@ func (s *Service) admitExecutionCapacity(ctx context.Context, req *sharedv1.Gate
 	return candidateAttempt{capacity: capacity, capacitySeen: true, capacityRejected: true, failureReason: failureReasonCapacity, failureClass: FailurePolicyError}
 }
 
-func (s *Service) dispatchCandidate(ctx context.Context, req *sharedv1.GatewayRequest, input string, plan routePlan, candidate *routingv1.RouteCandidate, role providers.ResolvedRole, temperature *float64, capacity CapacityEvaluation) candidateAttempt {
+func (s *Service) dispatchCandidate(ctx context.Context, req *sharedv1.GatewayRequest, input string, plan routePlan, candidate *routingv1.RouteCandidate, role providers.ResolvedRole, temperature *float64, capacity CapacityEvaluation, dispatchedAttempts int) candidateAttempt {
 	key := candidateKey(candidate.GetProvider(), candidate.GetRole())
 	rights := plan.rights[key]
 	adapter := s.adapters[candidate.GetProvider()]
@@ -212,10 +215,12 @@ func (s *Service) dispatchCandidate(ctx context.Context, req *sharedv1.GatewayRe
 		adapter.InvalidateFacts(providers.AnyFact)
 		logExecutionFailure(req, candidate, failure, err)
 		s.recordOutcome(ctx, candidate.GetProvider(), candidate.GetRole(), req.GetKind(), failure, false)
-		return candidateAttempt{capacity: capacity, capacitySeen: capacity.RequiredBytes > 0, failureReason: failureReasonExecute, failureClass: failure.Class, dispatched: true, providerExecutionDurationNS: providerDurationNS}
+		resourceAttempt := providers.ProtoResourceAttempt(int32(dispatchedAttempts+1), candidate.GetProvider(), role.Role, result.Timing.RequestTelemetry)
+		return candidateAttempt{capacity: capacity, capacitySeen: capacity.RequiredBytes > 0, failureReason: failureReasonExecute, failureClass: failure.Class, dispatched: true, providerExecutionDurationNS: providerDurationNS, providerTiming: result.Timing, resourceAttempt: resourceAttempt}
 	}
 	s.recordOutcome(ctx, candidate.GetProvider(), candidate.GetRole(), req.GetKind(), ProviderFailure{}, true)
-	return candidateAttempt{result: &result, role: role, temperature: temperature, capacity: capacity, capacitySeen: capacity.RequiredBytes > 0, dispatched: true, providerExecutionDurationNS: providerDurationNS, providerTiming: result.Timing}
+	resourceAttempt := providers.ProtoResourceAttempt(int32(dispatchedAttempts+1), candidate.GetProvider(), role.Role, result.Timing.RequestTelemetry)
+	return candidateAttempt{result: &result, role: role, temperature: temperature, capacity: capacity, capacitySeen: capacity.RequiredBytes > 0, dispatched: true, providerExecutionDurationNS: providerDurationNS, providerTiming: result.Timing, resourceAttempt: resourceAttempt}
 }
 
 func (s *Service) persistSuccessfulExecution(ctx context.Context, req *sharedv1.GatewayRequest, plan routePlan, candidate *routingv1.RouteCandidate, attempt candidateAttempt, state executionState, started time.Time, fallbackUsed bool) (*routingv1.ExecuteRouteResponse, error) {
@@ -288,12 +293,18 @@ func (s *executionState) absorb(attempt candidateAttempt) {
 	}
 	s.resolvedProfileRejection = s.resolvedProfileRejection || attempt.profileRejected
 	s.providerExecutionDispatched = s.providerExecutionDispatched || attempt.dispatched
+	if attempt.dispatched {
+		s.dispatchedAttempts++
+	}
 	s.roleResolutionDurationNS += attempt.roleResolutionDurationNS
 	s.eligibilityDurationNS += attempt.eligibilityDurationNS
 	s.capacityAdmissionDurationNS += attempt.capacityAdmissionDurationNS
 	s.providerExecutionDurationNS += attempt.providerExecutionDurationNS
 	s.providerTiming.AdmissionWaitNS += attempt.providerTiming.AdmissionWaitNS
 	s.providerTiming.RuntimeNS += attempt.providerTiming.RuntimeNS
+	if attempt.resourceAttempt != nil {
+		s.resourceAttempts = append(s.resourceAttempts, attempt.resourceAttempt)
+	}
 }
 
 func applyExecutionTimings(ev *routingv1.RouteEvidence, state executionState) {
@@ -305,6 +316,7 @@ func applyExecutionTimings(ev *routingv1.RouteEvidence, state executionState) {
 	ev.ProviderExecutionDurationNs = state.providerExecutionDurationNS
 	ev.ProviderRuntimeDurationNs = state.providerTiming.RuntimeNS
 	ev.ProviderAdmissionWaitNs = state.providerTiming.AdmissionWaitNS
+	ev.ResourceAttempts = state.resourceAttempts
 	ev.OverheadDurationNs = overheadDurationNS(ev.GetTotalDurationNs(), state)
 }
 

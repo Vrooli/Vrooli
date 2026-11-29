@@ -23,7 +23,7 @@ func Module(logger *log.Logger, repoRoot string, deps ...Deps) module.Module {
 	d = withRepositoryDefaults(d, repoRoot)
 	d = withDefaultModelEvalSource(d)
 	d, describer := withMaturityAssessment(d, logger, repoRoot)
-	return registerServices(NewConnectHandler(d), describer)
+	return registerServices(NewConnectHandler(d), describer, d.CandidateEvalForwarder)
 }
 
 func firstDeps(deps []Deps) Deps {
@@ -55,6 +55,9 @@ func withDefaultModelEvalSource(d Deps) Deps {
 	if d.ModelEvalExecutor == nil {
 		d.ModelEvalExecutor = &DiscoveredAgentManagerModelEvalExecutor{}
 	}
+	if d.CandidateEvalForwarder == nil {
+		d.CandidateEvalForwarder = &DiscoveredCandidateEvalForwarder{}
+	}
 	return d
 }
 
@@ -77,12 +80,13 @@ func withMaturityAssessment(d Deps, logger *log.Logger, repoRoot string) (Deps, 
 	return d, describer
 }
 
-func registerServices(handler *connectHandler, describer assessment.Describer) module.Module {
+func registerServices(handler *connectHandler, describer assessment.Describer, candidateEval CandidateEvalForwarder) module.Module {
 	connectPath, connectHandler := conformanceconnect.NewConformanceServiceHandler(handler)
 	sharedPath, sharedHandler := scenariovalidationconnect.NewScenarioValidationServiceHandler(assessment.Serve(handler, describer))
 	return module.Module{
 		Name: "conformance",
 		Mount: func(r *mux.Router) {
+			registerCandidateEvalRoute(r, candidateEval, handler.readModelEvalReadiness)
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: sharedPath, Handler: sharedHandler})
 		},

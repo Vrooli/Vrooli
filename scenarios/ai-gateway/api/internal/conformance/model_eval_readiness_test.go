@@ -2,7 +2,9 @@ package conformance
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -93,6 +95,9 @@ func TestModelEvalReadinessListsExactMissingDenominatorAndRoleFloor(t *testing.T
 	if got.FixedDenominatorSetSHA256 != "" {
 		t.Fatalf("incomplete denominator set received digest %q", got.FixedDenominatorSetSHA256)
 	}
+	if got.SchemaVersion != ModelEvalReadinessSchemaVersion {
+		t.Fatalf("readiness schema version = %q, want %q", got.SchemaVersion, ModelEvalReadinessSchemaVersion)
+	}
 	if len(got.RoleCoverage) != 2 || !got.RoleCoverage[0].Deficient || !got.RoleCoverage[1].Deficient {
 		t.Fatalf("role coverage did not block both policy roles: %+v", got.RoleCoverage)
 	}
@@ -101,6 +106,105 @@ func TestModelEvalReadinessListsExactMissingDenominatorAndRoleFloor(t *testing.T
 	}
 	if len(got.ConsumerCoverage) != 2 || !got.ConsumerCoverage[0].Deficient || !got.ConsumerCoverage[1].Deficient {
 		t.Fatalf("consumer coverage did not block both observed consumers: %+v", got.ConsumerCoverage)
+	}
+}
+
+func TestModelEvalCallerShapeIdentityIsStableAndQueryFree(t *testing.T) {
+	first := modelEvalCallerShapeID(" chat.default ", "extract.structured", "agent-manager")
+	second := modelEvalCallerShapeID("chat.default", "extract.structured", "agent-manager")
+	if first == "" || first != second || !strings.HasPrefix(first, "caller-shape-v1-") {
+		t.Fatalf("caller shape identity is not normalized/stable: %q vs %q", first, second)
+	}
+	if first == modelEvalCallerShapeID("chat.default", "extract.structured", "web-console") {
+		t.Fatal("different consumer shapes collided")
+	}
+	if modelEvalCallerShapeID("chat.default", "", "agent-manager") != "" {
+		t.Fatal("shape with a missing task-role identity was accepted")
+	}
+
+	work := newModelEvalReadinessWork(nil, ModelEvalRoleDenominators{
+		PolicyRoles: []string{"chat.default"}, TaskRoles: []string{"extract.structured"}, Consumers: []string{"agent-manager"},
+	})
+	work.collectCallerCases([]*evalv1.EvalCase{
+		callerShapeCase(t, "run-a", "event-a", "chat.default", "extract.structured", "agent-manager", "prompt A"),
+		callerShapeCase(t, "run-b", "event-b", "chat.default", "extract.structured", "agent-manager", "different prompt B"),
+	})
+	work.finish()
+	if len(work.readiness.CallerShapeCoverage) != 1 || work.readiness.CallerShapeCoverage[0].Cases != 2 {
+		t.Fatalf("caller shape aggregation lost or split real cases: %+v", work.readiness.CallerShapeCoverage)
+	}
+	if work.readiness.CallerShapeCoverage[0].ShapeID != first {
+		t.Fatalf("reported caller shape ID = %q, want %q", work.readiness.CallerShapeCoverage[0].ShapeID, first)
+	}
+	shape := work.readiness.CallerShapeCoverage[0]
+	if len(shape.CaseIDs) != 2 || !sort.StringsAreSorted(shape.CaseIDs) || shape.CaseSetSHA256 != searcheval.CaseIDsDigest(shape.CaseIDs) {
+		t.Fatalf("caller shape has no stable fixed case-set identity: %+v", shape)
+	}
+	if err := shape.Validate(); err != nil {
+		t.Fatalf("generated caller-shape contract did not validate: %v", err)
+	}
+	badShape := shape
+	badShape.CaseSetSHA256 = strings.Repeat("0", 64)
+	if err := badShape.Validate(); err == nil {
+		t.Fatal("caller-shape validation accepted a mismatched fixed-case digest")
+	}
+	badShape = shape
+	badShape.CaseIDs = append([]string(nil), shape.CaseIDs...)
+	badShape.CaseIDs[0], badShape.CaseIDs[1] = badShape.CaseIDs[1], badShape.CaseIDs[0]
+	if err := badShape.Validate(); err == nil {
+		t.Fatal("caller-shape validation accepted unsorted case identities")
+	}
+	badReadiness := work.readiness
+	badReadiness.CallerShapeCoverage = append(append([]ModelEvalCallerShape(nil), work.readiness.CallerShapeCoverage...), shape)
+	if err := badReadiness.ValidateCallerShapeCoverage(); err == nil {
+		t.Fatal("caller-shape report validation accepted duplicate shape IDs")
+	}
+	reversed := newModelEvalReadinessWork(nil, ModelEvalRoleDenominators{
+		PolicyRoles: []string{"chat.default"}, TaskRoles: []string{"extract.structured"}, Consumers: []string{"agent-manager"},
+	})
+	reversed.collectCallerCases([]*evalv1.EvalCase{
+		callerShapeCase(t, "run-b", "event-b", "chat.default", "extract.structured", "agent-manager", "different prompt B"),
+		callerShapeCase(t, "run-a", "event-a", "chat.default", "extract.structured", "agent-manager", "prompt A"),
+	})
+	reversed.finish()
+	if len(reversed.readiness.CallerShapeCoverage) != 1 || reversed.readiness.CallerShapeCoverage[0].CaseSetSHA256 != shape.CaseSetSHA256 || !equalStrings(reversed.readiness.CallerShapeCoverage[0].CaseIDs, shape.CaseIDs) {
+		t.Fatalf("caller shape fixed denominator changed with input order: first=%+v reversed=%+v", shape, reversed.readiness.CallerShapeCoverage)
+	}
+	encoded, err := json.Marshal(work.readiness)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(encoded), "prompt A") || strings.Contains(string(encoded), "different prompt B") {
+		t.Fatalf("readiness schema exposed caller prompt text: %s", encoded)
+	}
+}
+
+func TestModelEvalReadinessRequiresEveryCoverageInventory(t *testing.T) {
+	work := newModelEvalReadinessWork(nil, ModelEvalRoleDenominators{})
+	work.finish()
+	if work.readiness.Ready {
+		t.Fatal("empty role/task/consumer inventories were accepted as complete coverage")
+	}
+	want := []string{"consumers", "gateway_task_roles", "policy_roles"}
+	if !equalStrings(work.readiness.MissingCoverageInventories, want) {
+		t.Fatalf("missing coverage inventories = %v, want %v", work.readiness.MissingCoverageInventories, want)
+	}
+}
+
+func callerShapeCase(t *testing.T, runID, eventID, policyRole, taskRole, consumer, query string) *evalv1.EvalCase {
+	t.Helper()
+	requestID, err := searcheval.AgentManagerReplayRequestID(runID, eventID, 1, taskRole, consumer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	note := "source=agent-manager://runs/" + runID + "/events/" + eventID +
+		" seq=1 gateway_event=route-" + eventID + " gateway_request=" + requestID +
+		" selected_resource_role=" + policyRole + " role_evidence=gateway-ledger://events/route-" + eventID +
+		" model=local-model consumer=" + consumer + " capacity_estimate=capacity-footprint://ollama/dynamic" +
+		" task_role=" + taskRole + " label_review=audit://" + eventID + " reviewer=independent"
+	return &evalv1.EvalCase{
+		CaseId: evalCallerCaseID(note, policyRole), Query: query, Status: "reviewed", ExpectIds: []string{"src/file.go"}, Note: note,
+		Tags: []string{"caller-audit", "agent-manager", "independently-reviewed", "resource-role:" + policyRole, "consumer:" + consumer, "task-role:" + taskRole},
 	}
 }
 

@@ -20,6 +20,9 @@ import (
 )
 
 const missingRecoveryParser = "no transcript parser available; terminal outcome is unverified"
+const missingRecoveryTranscript = "runner is absent and no recovery transcript is available; terminal outcome is unverified"
+
+var errNoRecoveryTranscript = errors.New("no retained recovery transcript")
 
 type RecoverResult struct {
 	Run              *domain.Run
@@ -34,16 +37,6 @@ func (r *Reconciler) RecoverInFlightRuns(ctx context.Context) error {
 	runs, err := r.runs.List(ctx, repository.RunListFilter{Status: &running})
 	if err != nil {
 		return err
-	}
-	review := domain.RunStatusNeedsReview
-	interrupted, err := r.runs.List(ctx, repository.RunListFilter{Status: &review})
-	if err != nil {
-		return err
-	}
-	for _, run := range interrupted {
-		if run.ExecutionMode.Normalized() == domain.ExecutionModeAttached && run.ErrorMsg == missingRecoveryParser {
-			runs = append(runs, run)
-		}
 	}
 
 	recoveryLog := obs.Component("recovery")
@@ -87,7 +80,7 @@ func (r *Reconciler) RecoverInFlightRuns(ctx context.Context) error {
 			recoveryLog.Warn("pending run cannot be re-enqueued; recovery owner is not wired", obs.KeyRunID, run.ID.String())
 			continue
 		}
-		if _, err := r.pendingRunRecovery.ResumeRun(ctx, run.ID); err != nil {
+		if _, err := r.pendingRunRecovery.RecoverQueuedRun(ctx, run.ID); err != nil {
 			recoveryLog.Warn("pending run re-enqueue failed", obs.KeyRunID, run.ID.String(), obs.KeyError, err.Error())
 		}
 	}
@@ -164,6 +157,9 @@ func (r *Reconciler) recoverRun(ctx context.Context, run *domain.Run, allowTail 
 
 	parser, transcriptPath, state, err := r.recoveryParser(ctx, run)
 	if err != nil {
+		if errors.Is(err, errNoRecoveryTranscript) {
+			return r.recoverWithoutTranscript(ctx, run, err)
+		}
 		return nil, err
 	}
 	if parser == nil {
@@ -287,6 +283,14 @@ func (r *Reconciler) commitRecoveredTerminalResult(ctx context.Context, run *dom
 	})
 	r.markProjectionPending(ctx, current)
 	return &RecoverResult{Run: current, Recovered: true, Message: "recovered terminal result through normal run lifecycle"}, nil
+}
+
+func (r *Reconciler) recoverWithoutTranscript(ctx context.Context, run *domain.Run, transcriptErr error) (*RecoverResult, error) {
+	alive, err := r.probeRunProcess(ctx, run)
+	if alive || err != nil {
+		return nil, errors.Join(transcriptErr, err)
+	}
+	return r.recordRecoveredInterruption(ctx, run, missingRecoveryTranscript)
 }
 
 func (r *Reconciler) recordRecoveredInterruption(ctx context.Context, run *domain.Run, message string) (*RecoverResult, error) {
@@ -464,7 +468,7 @@ func (r *Reconciler) recoveryParser(ctx context.Context, run *domain.Run) (runne
 		}
 	}
 
-	return parser, "", state, fmt.Errorf("transcript missing for run %s", run.ID)
+	return parser, "", state, fmt.Errorf("run %s: %w", run.ID, errNoRecoveryTranscript)
 }
 
 // recoveryEventSink builds a reattached run's sink through the one
@@ -484,6 +488,10 @@ func (r *Reconciler) startTailer(ownerCtx context.Context, run *domain.Run, tran
 	}
 
 	r.recoveryMu.Lock()
+	if r.recoveryClosed {
+		r.recoveryMu.Unlock()
+		return domain.NewStateError("Reconciler", "stopped", "attach recovery", "recovery observers are closed")
+	}
 	previousCancel, previousOwner := r.tailers[run.ID], r.tailerOwners[run.ID]
 	ctx, cancel := context.WithCancel(context.WithoutCancel(ownerCtx))
 	r.tailers[run.ID] = cancel
@@ -527,9 +535,12 @@ func (r *Reconciler) startTailer(ownerCtx context.Context, run *domain.Run, tran
 	if run.LastHeartbeat == nil || run.LastHeartbeat.Before(attachedAt) {
 		run.LastHeartbeat = &attachedAt
 	}
+	r.recoveryWorkers.Add(1)
 	r.recoveryMu.Unlock()
 
 	go func() {
+		defer r.recoveryWorkers.Done()
+		defer cancel()
 		defer func() {
 			r.recoveryMu.Lock()
 			if r.tailerOwners[run.ID] == ctx {

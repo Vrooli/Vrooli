@@ -1,7 +1,10 @@
 package rolecatalog
 
 import (
+	"encoding/json"
+	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -20,6 +23,95 @@ func TestLoadCatalogRepositoryFixture(t *testing.T) {
 	if len(catalog.RoleNames()) == 0 {
 		t.Fatal("RoleNames() is empty")
 	}
+}
+
+// TestOllamaCandidatesReferenceResourcePolicyRoles keeps the gateway's local
+// routing contract aligned with role names owned by the Ollama resource. It
+// checks static declarations only; installed tags and live serving state are
+// separate evidence.
+func TestOllamaCandidatesReferenceResourcePolicyRoles(t *testing.T) {
+	path := filepath.Join("..", "..", "..", "..", "..", "resources", "ollama", "model-policy.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read Ollama model policy %s: %v", path, err)
+	}
+	var policy struct {
+		Roles map[string]json.RawMessage `json:"roles"`
+	}
+	if err := json.Unmarshal(data, &policy); err != nil {
+		t.Fatalf("decode Ollama model policy roles: %v", err)
+	}
+	if len(policy.Roles) == 0 {
+		t.Fatal("Ollama model policy has no roles")
+	}
+
+	var unknown []string
+	check := func(gatewayRole string, candidate Candidate) {
+		if candidate.Provider != "ollama" {
+			return
+		}
+		if _, ok := policy.Roles[candidate.ResourceRole]; !ok {
+			unknown = append(unknown, gatewayRole+" -> "+candidate.ResourceRole)
+		}
+	}
+	for gatewayRole, definition := range mustLoadRepositoryRoleCatalog(t) {
+		for _, candidate := range definition.Candidates {
+			check(gatewayRole, candidate)
+		}
+		for _, candidate := range definition.SemanticEscalationCandidates {
+			check(gatewayRole, candidate)
+		}
+		for _, candidate := range definition.QualificationCandidates {
+			check(gatewayRole, candidate.Candidate)
+		}
+	}
+	sort.Strings(unknown)
+	if len(unknown) > 0 {
+		t.Fatalf("Ollama candidates reference undeclared resource roles: %s", strings.Join(unknown, ", "))
+	}
+}
+
+func TestProviderRoleReferencesAreStableAndExcludeQualificationOnlyCandidates(t *testing.T) {
+	catalog := RoleCatalog{
+		Roles: map[string]InferenceRole{
+			"z.route": {
+				Candidates: []Candidate{
+					{Provider: "OLLAMA", ResourceRole: "chat.small"},
+					{Provider: "ollama", ResourceRole: "chat.small"},
+				},
+				SemanticEscalationCandidates: []Candidate{{Provider: "ollama", ResourceRole: "chat.default"}},
+				QualificationCandidates:      []QualificationCandidate{{Candidate: Candidate{Provider: "ollama", ResourceRole: "chat.quality"}, Status: QualificationPending}},
+			},
+			"a.route": {
+				Candidates: []Candidate{{Provider: "ollama", ResourceRole: "chat.small"}},
+			},
+		},
+	}
+
+	want := []ProviderRoleReference{
+		{GatewayRole: "z.route", Provider: "ollama", ResourceRole: "chat.default"},
+		{GatewayRole: "a.route", Provider: "ollama", ResourceRole: "chat.small"},
+		{GatewayRole: "z.route", Provider: "ollama", ResourceRole: "chat.small"},
+	}
+	got := catalog.ProviderRoleReferences()
+	if len(got) != len(want) {
+		t.Fatalf("ProviderRoleReferences() = %#v, want %#v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("ProviderRoleReferences()[%d] = %#v, want %#v", i, got[i], want[i])
+		}
+	}
+}
+
+func mustLoadRepositoryRoleCatalog(t *testing.T) map[string]InferenceRole {
+	t.Helper()
+	path := filepath.Join("..", "..", "..", "config", "inference-role-catalog.json")
+	catalog, err := LoadCatalog(path)
+	if err != nil {
+		t.Fatalf("LoadCatalog() error = %v", err)
+	}
+	return catalog.Roles
 }
 
 // TestValidateRejectsUnknownCodeRoleSchemaKeyword keeps the schema gate wired

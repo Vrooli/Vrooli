@@ -1,8 +1,18 @@
 package webconsole
 
 import (
+	"context"
+
+	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/cli-core/cliutil"
 )
+
+func webConsoleAPIBaseOptions() cliutil.APIBaseOptions {
+	return cliutil.APIBaseOptions{
+		EnvVars:     []string{"WEB_CONSOLE_URL", "WEB_CONSOLE_API_BASE"},
+		PortEnvVars: []string{"WEB_CONSOLE_API_PORT"},
+	}
+}
 
 // ResolveBaseURL resolves the web-console API base URL without hardcoding a
 // port. Resolution order (via cliutil.DetermineAPIBase):
@@ -14,11 +24,18 @@ import (
 // clear "web-console unavailable" error at session-create time rather than
 // dialing a wrong hardcoded port.
 func ResolveBaseURL() string {
-	return cliutil.DetermineAPIBase(cliutil.APIBaseOptions{
-		EnvVars:      []string{"WEB_CONSOLE_URL", "WEB_CONSOLE_API_BASE"},
-		PortEnvVars:  []string{"WEB_CONSOLE_API_PORT"},
-		PortDetector: cliutil.DetectPortFromVrooli("web-console", "API_PORT"),
-	})
+	opts := webConsoleAPIBaseOptions()
+	opts.PortDetector = cliutil.DetectPortFromVrooli("web-console", "API_PORT")
+	return cliutil.DetermineAPIBase(opts)
+}
+
+func resolveNativeInvocationBaseURL(ctx context.Context) (string, error) {
+	if base := cliutil.DetermineAPIBase(webConsoleAPIBaseOptions()); base != "" {
+		return base, nil
+	}
+	// Resolve the exact variant on every read so a replacement API port can
+	// recover without querying the live owner for an isolated session.
+	return discovery.ResolveScenarioURLDefault(ctx, cliutil.ResolveShadowTarget("web-console"))
 }
 
 // ResolveUIBaseOverride returns an operator-pinned web-console UI base URL from

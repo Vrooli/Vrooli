@@ -24,6 +24,29 @@ func (i fixedReadinessInspector) Inspect(context.Context, string) (destinationre
 	return i.inspection, nil
 }
 
+func TestBindRecoveryIdentityRelocatesOnlyWhenLocationIsSupplied(t *testing.T) {
+	service := &mocks.FakeService{BindRecoveryOut: destinations.Destination{ID: "dst-1"}}
+	handler := NewConnectHandler(Deps{Service: service})
+	request := &destinationsv1.BindDestinationRecoveryIdentityRequest{
+		Id:       "dst-1",
+		Identity: &destinationsv1.DestinationDeviceIdentity{Uuid: "copy-volume", Mountpoint: "/mnt/copy"},
+	}
+	if _, err := handler.BindDestinationRecoveryIdentity(context.Background(), connect.NewRequest(request)); err != nil {
+		t.Fatal(err)
+	}
+	if service.RelocationPath != "" {
+		t.Fatal("an identity-only binding requested relocation")
+	}
+	request.Location = "/mnt/copy/bundle"
+	res, err := handler.BindDestinationRecoveryIdentity(context.Background(), connect.NewRequest(request))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if service.RelocationPath != request.Location || service.BindRecoveryID != request.Id || service.BindIdentityInput.UUID != "copy-volume" || res.Msg.Destination.Id != request.Id {
+		t.Fatalf("relocation did not preserve the destination binding: %+v", res.Msg.Destination)
+	}
+}
+
 func TestAnalyzeDestinationUsesExactRegisteredMountEvidence(t *testing.T) {
 	ctx := context.Background()
 	identity := destinationreadiness.DeviceIdentity{DevicePath: "/dev/usb1", Mountpoint: "/media/Elements", Filesystem: "ntfs", UUID: "uuid-a", Serial: "serial-a"}

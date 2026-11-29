@@ -731,7 +731,7 @@
         },
         {
           "name": "evidence-profile",
-          "description": "Summarize metadata-only route latency by task/resource role, caller, model, provider, and outcome",
+          "description": "Summarize metadata-only route latency and provider-reported token counts by task/resource role, caller, model, provider, and outcome",
           "flags": [
             {
               "name": "scenario",

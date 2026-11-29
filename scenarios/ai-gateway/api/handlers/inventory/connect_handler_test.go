@@ -9,6 +9,7 @@ import (
 
 	"ai-gateway/internal/providers"
 	providermocks "ai-gateway/internal/providers/mocks"
+	"ai-gateway/internal/rolecatalog"
 )
 
 func TestListProviderRoles_ReturnsResourceInventory(t *testing.T) { // [REQ:AIGW-INVENTORY-ROLES]
@@ -41,6 +42,64 @@ func TestListProviderRoles_IncludesGatewayInferenceRoles(t *testing.T) {
 	}
 	if resp.Msg.GetRoles()[0].GetRole() != "classify.fast" || resp.Msg.GetRoles()[1].GetRole() != "extract.structured" || resp.Msg.GetRoles()[2].GetRole() != "judge.default" {
 		t.Fatalf("roles = %+v, want sorted inference roles", resp.Msg.GetRoles())
+	}
+}
+
+func TestListProviderRoles_ReportsMissingReferencedResourceRole(t *testing.T) {
+	runner := &providermocks.FakeRunner{Results: map[string]providers.Result{
+		"resource-ollama policy roles --json":     {Stdout: `{"roles":[{"schema_version":"v1","role":"chat.default","model":"qwen3.5:4b","runtime_identity":{"digest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},"required_capabilities":["chat"]}]}`},
+		"resource-ollama models inventory --json": {Stdout: `{"models":[{"name":"qwen3.5:4b","digest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"}]}`},
+	}}
+	handler := NewConnectHandler(Deps{
+		Runner:         runner,
+		InferenceRoles: []string{"extract.structured"},
+		ProviderRoleReferences: []rolecatalog.ProviderRoleReference{
+			{GatewayRole: "extract.structured", Provider: "ollama", ResourceRole: "chat.small"},
+		},
+	})
+
+	resp, err := handler.ListProviderRoles(context.Background(), connect.NewRequest(&inventoryv1.ListProviderRolesRequest{Provider: "ollama"}))
+	if err != nil {
+		t.Fatalf("ListProviderRoles() error = %v", err)
+	}
+	want := []string{`gateway role "extract.structured" references missing ollama role "chat.small"`}
+	if got := resp.Msg.GetWarnings(); len(got) != 1 || got[0] != want[0] {
+		t.Fatalf("warnings = %#v, want %#v", got, want)
+	}
+}
+
+func TestListProviderRoles_ReportsConfiguredModelMissingFromInstalledInventory(t *testing.T) {
+	runner := &providermocks.FakeRunner{Results: map[string]providers.Result{
+		"resource-ollama policy roles --json":     {Stdout: `{"roles":[{"schema_version":"v1","role":"chat.default","model":"qwen3.5:9b","required_capabilities":["chat"]}]}`},
+		"resource-ollama models inventory --json": {Stdout: `{"models":[{"name":"qwen3.5:4b","digest":"digest"}]}`},
+	}}
+	handler := NewConnectHandler(Deps{Runner: runner})
+
+	resp, err := handler.ListProviderRoles(context.Background(), connect.NewRequest(&inventoryv1.ListProviderRolesRequest{Provider: "ollama"}))
+	if err != nil {
+		t.Fatalf("ListProviderRoles() error = %v", err)
+	}
+	want := `ollama role "chat.default" selects model "qwen3.5:9b" that is absent from installed model inventory`
+	if got := resp.Msg.GetWarnings(); len(got) != 1 || got[0] != want {
+		t.Fatalf("warnings = %#v, want [%q]", got, want)
+	}
+}
+
+func TestListProviderRoles_ReportsCurrencyUnknownWithoutPinnedIdentity(t *testing.T) {
+	digest := "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+	runner := &providermocks.FakeRunner{Results: map[string]providers.Result{
+		"resource-ollama policy roles --json":     {Stdout: `{"roles":[{"schema_version":"v1","role":"chat.default","model":"qwen3.5:9b","required_capabilities":["chat"]}]}`},
+		"resource-ollama models inventory --json": {Stdout: `{"models":[{"name":"qwen3.5:9b","digest":"` + digest + `"}]}`},
+	}}
+	handler := NewConnectHandler(Deps{Runner: runner})
+
+	resp, err := handler.ListProviderRoles(context.Background(), connect.NewRequest(&inventoryv1.ListProviderRolesRequest{Provider: "ollama"}))
+	if err != nil {
+		t.Fatalf("ListProviderRoles() error = %v", err)
+	}
+	want := `ollama role "chat.default" model "qwen3.5:9b" has no configured runtime artifact identity; currency is unknown`
+	if got := resp.Msg.GetWarnings(); len(got) != 1 || got[0] != want {
+		t.Fatalf("warnings = %#v, want [%q]", got, want)
 	}
 }
 

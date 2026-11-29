@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"data-backup-manager/internal/sources"
+	"data-backup-manager/internal/workgate"
 )
 
 // ErrNoTargets is returned by BackupScenarioNow when the scenario has no
@@ -123,6 +124,7 @@ type ShadowSkip struct {
 
 // Deps are the seams the service composes, injected from main.go.
 type Deps struct {
+	Work         *workgate.Gate
 	Destinations Destinations
 	Targets      Targets
 	Plans        Plans
@@ -130,6 +132,10 @@ type Deps struct {
 	Restores     Restores
 	Inspector    ScenarioInspector
 	RuntimeRoot  RuntimeRootFunc
+	// DestinationLocation and ResolveExistingDestination enforce an optional
+	// host policy for new and already provisioned safety repositories.
+	DestinationLocation        func(context.Context) (string, error)
+	ResolveExistingDestination func(context.Context, string) (DestinationRef, error)
 }
 
 type service struct {
@@ -148,12 +154,16 @@ func (s *service) EnsureSafetyDestination(ctx context.Context, capBytes int64) (
 	}
 	for _, d := range existing {
 		if d.Name == SafetyDestinationName {
+			if s.deps.ResolveExistingDestination != nil {
+				current, err := s.deps.ResolveExistingDestination(ctx, d.ID)
+				return current, false, err
+			}
 			// Idempotent: the safety destination already exists; cap is applied
 			// only at creation time, so an existing destination is returned as-is.
 			return d, false, nil
 		}
 	}
-	location, err := s.safetyLocation()
+	location, err := s.safetyLocation(ctx)
 	if err != nil {
 		return DestinationRef{}, false, err
 	}
@@ -168,7 +178,10 @@ func (s *service) EnsureSafetyDestination(ctx context.Context, capBytes int64) (
 // the protected data dir under the Vrooli runtime root, so it satisfies the
 // destinations separate-root rule (a filesystem destination must not point
 // inside the storage root it protects).
-func (s *service) safetyLocation() (string, error) {
+func (s *service) safetyLocation(ctx context.Context) (string, error) {
+	if s.deps.DestinationLocation != nil {
+		return s.deps.DestinationLocation(ctx)
+	}
 	root := ""
 	if s.deps.RuntimeRoot != nil {
 		root = strings.TrimSpace(s.deps.RuntimeRoot())
@@ -239,6 +252,12 @@ func (s *service) RegisterScenarioTargets(ctx context.Context, scenario string) 
 }
 
 func (s *service) BackupScenarioNow(ctx context.Context, scenario string, keepLatest int32) (BackupResult, error) {
+	work, admitErr := s.deps.Work.Admit(ctx, "safety_backup")
+	if admitErr != nil {
+		return BackupResult{}, admitErr
+	}
+	defer work.Done()
+	ctx = work.Start(ctx)
 	scenario = strings.TrimSpace(scenario)
 	if scenario == "" {
 		return BackupResult{}, errors.New("scenario is required")
@@ -301,6 +320,12 @@ func (s *service) ensureEphemeralPlan(ctx context.Context, name string, targetID
 }
 
 func (s *service) PopulateShadow(ctx context.Context, scenario, runID string, mappings []ShadowMapping) (PopulateShadowResult, error) {
+	work, admitErr := s.deps.Work.Admit(ctx, "shadow_restore")
+	if admitErr != nil {
+		return PopulateShadowResult{}, admitErr
+	}
+	defer work.Done()
+	ctx = work.Start(ctx)
 	scenario = strings.TrimSpace(scenario)
 	runID = strings.TrimSpace(runID)
 	if scenario == "" {

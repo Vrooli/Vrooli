@@ -5,7 +5,7 @@ import {
 import { clearFrameCache, clearAllFrameCaches } from '../../../src/session/frame-cache';
 import { createMockHttpRequest as baseMockRequest, createMockHttpResponse, createMockPage, createTestConfig } from '../../helpers';
 import type { SessionManager } from '../../../src/session';
-import { RECORDING_FRAME_CACHE_TTL_MS } from '../../../src/constants';
+import { MANAGED_TARGET_FRAME_CACHE_TTL_MS, RECORDING_FRAME_CACHE_TTL_MS } from '../../../src/constants';
 import { DriverPageBindings } from '../../../src/session/page-bindings';
 
 describe('recording frame routes', () => {
@@ -24,7 +24,7 @@ describe('recording frame routes', () => {
   const config = createTestConfig();
   let mockPage: ReturnType<typeof createMockPage>;
   let pageBindings: DriverPageBindings;
-  let sessionManager: Pick<SessionManager, 'getSession' | 'getSessionForLease'>;
+  let sessionManager: Pick<SessionManager, 'getSession' | 'getSessionForLease' | 'updateActivity'>;
   let nowSpy: jest.SpyInstance<number, []>;
 
   beforeEach(() => {
@@ -39,6 +39,7 @@ describe('recording frame routes', () => {
         spec:{execution_id:'execution-a',workflow_id:'fixture',reuse_mode:'fresh',viewport:{width:1024,height:768}},
         pageBindings } as ReturnType<SessionManager['getSession']>;
     sessionManager = {
+      updateActivity: jest.fn(),
       getSession: () => session,
       getSessionForLease: (_id, executionId, leaseId) => {
         if (executionId !== 'execution-a' || leaseId !== 'lease-a') throw new Error('session not found');
@@ -304,6 +305,23 @@ describe('recording frame routes', () => {
 
     expect(mockPage.screenshot).toHaveBeenCalledTimes(1);
     expect(res2.getJSON().content_hash).toBe(res1.getJSON().content_hash);
+  });
+
+  it('coalesces duplicate managed reads while refreshing before their next active sample', async () => {
+    sessionManager.getSession('session-1')!.spec.labels = { purpose: 'managed-browser-target' };
+    const request = () => createMockHttpRequest({ method: 'GET', url: '/session/session-1/record/frame' });
+    const read = async () => {
+      const response = createMockHttpResponse();
+      await handleRecordFrame(request(), response, 'session-1', sessionManager as SessionManager, config);
+      expect(response.statusCode).toBe(200);
+    };
+    await read();
+    nowSpy.mockReturnValue(1000 + MANAGED_TARGET_FRAME_CACHE_TTL_MS - 1);
+    await read();
+    expect(mockPage.screenshot).toHaveBeenCalledTimes(1);
+    nowSpy.mockReturnValue(1100);
+    await read();
+    expect(mockPage.screenshot).toHaveBeenCalledTimes(2);
   });
 
   it('reuses cached data when content hash is unchanged after TTL', async () => {

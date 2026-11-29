@@ -4,6 +4,8 @@ import axios from 'axios';
 import './App.css';
 import { resolveApiBase, buildApiUrl as composeApiUrl } from '@vrooli/api-base';
 import { AppShell as LibraryAppShell } from '@vrooli/react-component-library/AppShell/2';
+import { BaseStyles } from '@vrooli/react-component-library/BaseStyles/1';
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 
 const DEFAULT_API_PORT = process.env.REACT_APP_API_PORT || '15100';
 
@@ -292,6 +294,8 @@ function App() {
   ];
 
   return (
+    <>
+      <BaseStyles />
     <LibraryAppShell
       brand="API Library"
       brandMark={<Database aria-hidden="true" />}
@@ -330,9 +334,9 @@ function App() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="search-input"
                 />
-                <button type="submit" className="search-button" disabled={loading}>
+                <Button type="submit" className="search-button" variant="primary" disabled={loading}>
                   {loading ? 'Searching...' : 'Search'}
-                </button>
+                </Button>
               </div>
             </form>
 
@@ -571,10 +575,10 @@ function App() {
                 className="research-input"
                 rows={4}
               />
-              <button type="submit" className="research-button" disabled={loading}>
+              <Button type="submit" className="research-button" variant="primary" disabled={loading}>
                 <Globe size={16} />
                 {loading ? 'Requesting...' : 'Request Research'}
-              </button>
+              </Button>
             </form>
           </div>
         )}
@@ -586,7 +590,7 @@ function App() {
             <div className="modal-header">
               <h2>{selectedAPI.api.name}</h2>
               {getStatusBadge(selectedAPI.api.status)}
-              <button className="close-button" onClick={() => setSelectedAPI(null)}>×</button>
+              <Button className="close-button" variant="ghost" size="icon" aria-label="Close API details" onClick={() => setSelectedAPI(null)}>×</Button>
             </div>
             
             <div className="modal-body">
@@ -650,12 +654,13 @@ function App() {
               <div className="notes-section">
                 <div className="notes-header">
                   <h3>Notes & Gotchas</h3>
-                  <button 
+                  <Button
                     className="add-note-button"
+                    variant="primary"
                     onClick={() => setShowAddNote(!showAddNote)}
                   >
                     <Plus size={16} /> Add Note
-                  </button>
+                  </Button>
                 </div>
                 
                 {showAddNote && (
@@ -680,8 +685,8 @@ function App() {
                       rows={3}
                     />
                     <div className="note-actions">
-                      <button onClick={handleAddNote} className="save-note-button">Save</button>
-                      <button onClick={() => setShowAddNote(false)} className="cancel-note-button">Cancel</button>
+                      <Button onClick={handleAddNote} className="save-note-button" variant="primary">Save</Button>
+                      <Button onClick={() => setShowAddNote(false)} className="cancel-note-button" variant="secondary">Cancel</Button>
                     </div>
                   </div>
                 )}
@@ -711,7 +716,8 @@ function App() {
         </div>
       )}
     </LibraryAppShell>
-  );
+  </>
+);
 }
 
 export default App;

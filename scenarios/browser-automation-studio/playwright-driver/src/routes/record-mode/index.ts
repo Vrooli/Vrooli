@@ -95,3 +95,4 @@ export {
   handleRecordActivePage,
   handleRecordClosePage,
 } from './recording-pages';
+export { handleManagedFrameStream } from './managed-frame-stream';

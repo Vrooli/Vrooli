@@ -6,6 +6,7 @@ import (
 	"log"
 
 	d "data-backup-manager/internal/drills"
+	"data-backup-manager/internal/workgate"
 
 	"connectrpc.com/connect"
 	drillsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/drills"
@@ -83,6 +84,9 @@ func (h *connectHandler) translate(op string, err error) error {
 		return connect.NewError(connect.CodeAlreadyExists, err)
 	}
 	h.deps.Logger.Printf("drills.%s: %v", op, err)
+	if errors.Is(err, workgate.ErrClosed) {
+		return connect.NewError(connect.CodeUnavailable, err)
+	}
 	return connect.NewError(connect.CodeInternal, err)
 }
 

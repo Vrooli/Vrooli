@@ -1317,3 +1317,48 @@ func TestAuthorizationRetryRaisesAPendingRequestsOldNoticeAgainAsItsDecision(t *
 		t.Fatalf("stored request was not moved to its decision, or its state changed: %+v err=%v", stored, err)
 	}
 }
+
+func TestPublishedConsentPresentationRefreshPreservesRequest(t *testing.T) {
+	ctx := context.Background()
+	t.Setenv("AGENT_MANAGER_AUTHORIZATION_URL", "https://new-origin.example.test")
+	db, cleanup := testutil.SetupTestDB(t)
+	t.Cleanup(cleanup)
+	repo := database.NewAuthorizationRepository(db)
+	grant := consentGrant("research-wind-down", "research-desk:commission/example-2026-11-28", "Finish the current unit", time.Hour)
+	binding, err := cliutil.ObserveProcessBinding(os.Getpid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant.Binding = binding
+	link := consentLink(grant)
+	event := operatordecision.BuildEventTyped(runApprovalSource, ConsentDecisionEventType, grant.CreatedAt, consentFacts(grant, link, ""))
+	event.Payload["explainer_html"] = "<p>Old consent layout</p>"
+	initialID := operatordecision.EventID(event)
+	grant.NotificationSnapshot = &domain.AuthorizationNotificationSnapshot{Source: event.Source, EventType: event.EventType, EventID: initialID, Occurred: event.Occurred, Payload: event.Payload}
+	published := grant.CreatedAt
+	grant.NotificationPublishedAt = &published
+	if err := repo.Create(ctx, grant); err != nil {
+		t.Fatal(err)
+	}
+
+	pub := &capturingAuthPublisher{}
+	o := &Orchestrator{authorizations: repo, approvalPublisher: pub}
+	for range 2 {
+		if _, err := o.retryPendingAuthorizationNotifications(ctx, "", 10, 10); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(pub.events) != 1 {
+		t.Fatalf("expected one refresh, got %d", len(pub.events))
+	}
+	refreshed := pub.events[0]
+	for _, field := range []string{"context_url", "deadline", "subject_key", "asserted_at", "recommended"} {
+		if refreshed.Payload[field] != event.Payload[field] {
+			t.Errorf("refresh changed %s", field)
+		}
+	}
+	page, _ := refreshed.Payload["explainer_html"].(string)
+	if !strings.Contains(page, "Exact target") || operatordecision.EventID(refreshed) == initialID {
+		t.Fatal("the revised explainer did not get a new event identity")
+	}
+}

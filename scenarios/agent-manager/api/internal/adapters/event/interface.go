@@ -60,22 +60,35 @@ type MetadataReader interface {
 	ListMetadata(context.Context, uuid.UUID, GetOptions) ([]Metadata, bool, error)
 }
 
+// CodeTaskSourceMetadataReader reads only the allowlisted scalar metadata for
+// one exact message and its deletion state. Implementations must not load the
+// message payload column into application memory.
+type CodeTaskSourceMetadataReader interface {
+	GetCodeTaskSourceMetadata(context.Context, uuid.UUID, uuid.UUID) (Metadata, bool, error)
+}
+
 // Metadata is the prompt-free identity and routing projection used for caller
 // corpus discovery. Empty routing fields mean the source event did not record
 // that fact; consumers must join authoritative route records by EventID.
 type Metadata struct {
-	EventID          uuid.UUID `json:"event_id"`
-	RunID            uuid.UUID `json:"run_id"`
-	Sequence         int64     `json:"sequence"`
-	EventType        string    `json:"event_type"`
-	Timestamp        time.Time `json:"timestamp"`
-	Role             string    `json:"role,omitempty"`
-	Source           string    `json:"source,omitempty"`
-	RequestID        string    `json:"request_id,omitempty"`
-	Consumer         string    `json:"consumer,omitempty"`
-	PolicyRole       string    `json:"policy_role,omitempty"`
-	Model            string    `json:"model,omitempty"`
-	CapacityEvidence string    `json:"capacity_evidence,omitempty"`
+	EventID                    uuid.UUID `json:"event_id"`
+	RunID                      uuid.UUID `json:"run_id"`
+	Sequence                   int64     `json:"sequence"`
+	EventType                  string    `json:"event_type"`
+	Timestamp                  time.Time `json:"timestamp"`
+	Role                       string    `json:"role,omitempty"`
+	Source                     string    `json:"source,omitempty"`
+	RequestID                  string    `json:"request_id,omitempty"`
+	Consumer                   string    `json:"consumer,omitempty"`
+	PolicyRole                 string    `json:"policy_role,omitempty"`
+	Model                      string    `json:"model,omitempty"`
+	CapacityEvidence           string    `json:"capacity_evidence,omitempty"`
+	ConversationID             string    `json:"-"`
+	Sender                     string    `json:"-"`
+	EvidenceOnly               bool      `json:"-"`
+	SenderSubjectSHA256        string    `json:"-"`
+	SenderSubjectDigestVersion string    `json:"-"`
+	MessageSHA256              string    `json:"-"`
 }
 
 // TranscriptFactsReader reads, for a bounded set of runs, the turn,

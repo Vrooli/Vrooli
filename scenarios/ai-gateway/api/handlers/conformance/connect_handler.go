@@ -161,7 +161,7 @@ func (h *connectHandler) validateModelEvalTarget(
 	collector := metrics.Start()
 	readiness, readinessErr := h.readModelEvalReadiness(ctx)
 	findings := modelEvalReadinessFindings(readiness, readinessErr)
-	execution := h.executeModelEval(ctx, req.Msg.GetIncludeExecution())
+	execution := h.executeModelEval(ctx, req.Msg.GetIncludeExecution(), readiness, readinessErr)
 	findings = append(findings, execution.findings...)
 	maturity, err := assessment.BuildProtoAssessment(assessment.BuildInput{
 		Scenario: target.GetId(), Spec: *spec, Findings: findings, Target: target,
@@ -199,7 +199,7 @@ func (h *connectHandler) readModelEvalReadiness(ctx context.Context) (internalco
 	taskRoles, taskRoleErr := internalconformance.LoadGatewayTaskRoles(h.deps.TaskRoleCatalogPath)
 	consumers, consumerErr := h.loadModelEvalConsumers(ctx)
 	runtimeModels, runtimeModelsErr := h.loadModelEvalRuntimeModels(ctx)
-	readiness := internalconformance.ModelEvalReadiness{}
+	readiness := internalconformance.ModelEvalReadiness{SchemaVersion: internalconformance.ModelEvalReadinessSchemaVersion}
 	readinessErr := firstReadinessError(roleErr, taskRoleErr, consumerErr, runtimeModelsErr)
 	if readinessErr == nil {
 		readiness, readinessErr = internalconformance.ReadModelEvalReadiness(ctx, h.deps.ModelEvalSource, internalconformance.ModelEvalRoleDenominators{PolicyRoles: roles, TaskRoles: taskRoles, Consumers: consumers})
@@ -246,7 +246,7 @@ func modelEvalValidationStatus(readiness internalconformance.ModelEvalReadiness,
 }
 
 func modelEvalReadinessFailed(readiness internalconformance.ModelEvalReadiness) bool {
-	return retrievalEvidenceFailed(readiness) || coverageFailed(readiness.RoleCoverage) ||
+	return len(readiness.MissingCoverageInventories) > 0 || retrievalEvidenceFailed(readiness) || coverageFailed(readiness.RoleCoverage) ||
 		coverageFailed(readiness.TaskRoleCoverage) || coverageFailed(readiness.ConsumerCoverage)
 }
 
@@ -325,6 +325,45 @@ func modelEvalNativeDetail(readiness internalconformance.ModelEvalReadiness, rea
 }
 
 func readinessJSONDetail(readiness internalconformance.ModelEvalReadiness) (map[string]any, error) {
+	if readiness.SchemaVersion == "" {
+		readiness.SchemaVersion = internalconformance.ModelEvalReadinessSchemaVersion
+	}
+	if readiness.MissingDenominatorIDs == nil {
+		readiness.MissingDenominatorIDs = []string{}
+	}
+	if readiness.InvalidDenominatorIDs == nil {
+		readiness.InvalidDenominatorIDs = []string{}
+	}
+	if readiness.MissingCorpusValidationIDs == nil {
+		readiness.MissingCorpusValidationIDs = []string{}
+	}
+	if readiness.InvalidCorpusValidationIDs == nil {
+		readiness.InvalidCorpusValidationIDs = []string{}
+	}
+	if readiness.MissingCoverageInventories == nil {
+		readiness.MissingCoverageInventories = []string{}
+	}
+	if readiness.CorpusValidation == nil {
+		readiness.CorpusValidation = []internalconformance.ModelEvalCorpusValidation{}
+	}
+	if readiness.RoleCoverage == nil {
+		readiness.RoleCoverage = []internalconformance.RoleCoverage{}
+	}
+	if readiness.TaskRoleCoverage == nil {
+		readiness.TaskRoleCoverage = []internalconformance.RoleCoverage{}
+	}
+	if readiness.ConsumerCoverage == nil {
+		readiness.ConsumerCoverage = []internalconformance.RoleCoverage{}
+	}
+	if readiness.CallerShapeCoverage == nil {
+		readiness.CallerShapeCoverage = []internalconformance.ModelEvalCallerShape{}
+	}
+	if readiness.ObservedRuntimeModels == nil {
+		readiness.ObservedRuntimeModels = []internalconformance.ModelEvalRuntimeModel{}
+	}
+	if err := readiness.ValidateCallerShapeCoverage(); err != nil {
+		return nil, fmt.Errorf("validate model-eval caller-shape readiness: %w", err)
+	}
 	data, err := json.Marshal(readiness)
 	if err != nil {
 		return nil, fmt.Errorf("encode model-eval readiness: %w", err)
@@ -348,7 +387,7 @@ func jsonObject(value any) (map[string]any, error) {
 	return result, nil
 }
 
-func (h *connectHandler) executeModelEval(ctx context.Context, requested bool) modelEvalExecution {
+func (h *connectHandler) executeModelEval(ctx context.Context, requested bool, readiness internalconformance.ModelEvalReadiness, readinessErr error) modelEvalExecution {
 	result := modelEvalExecution{state: "not_requested"}
 	if !requested {
 		result.findings = append(result.findings, assessment.Finding{
@@ -358,6 +397,11 @@ func (h *connectHandler) executeModelEval(ctx context.Context, requested bool) m
 			Location:    "LM2 inference admission",
 			Remediation: "Obtain the separate operator-routed LM2 inference admission before executing any candidate model.",
 		})
+		return result
+	}
+	if readinessErr != nil || !readiness.Ready || modelEvalReadinessFailed(readiness) {
+		result.state = "blocked_readiness_incomplete"
+		result.failed = true
 		return result
 	}
 	result.state = "blocked_owner_executor_unavailable"
@@ -424,6 +468,9 @@ func appendCoverageReadinessFindings(findings []assessment.Finding, readiness in
 
 func appendCoverageFinding(findings []assessment.Finding, coverage []internalconformance.RoleCoverage, code, title, prefix, location, remediation string) []assessment.Finding {
 	deficient := make([]string, 0)
+	if len(coverage) == 0 {
+		deficient = append(deficient, "<inventory>=0/1")
+	}
 	for _, item := range coverage {
 		if item.Deficient {
 			deficient = append(deficient, fmt.Sprintf("%s=%d/%d", item.Role, item.Cases, item.Required))

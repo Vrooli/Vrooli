@@ -3,6 +3,18 @@
   "version": "1.0.0",
   "storage": {
     "entries": {
+      "required-backup-volume": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "config",
+        "subpath": "required-volume-uuid",
+        "regenerable": false,
+        "budget": {
+          "max_bytes": "1KiB",
+          "rationale": "The optional host policy stores a single filesystem UUID and should survive retention."
+        },
+        "rationale": "The operator selects which mounted filesystem may receive repository writes on this host."
+      },
       "data": {
         "rung": "owned",
         "kind": "dir",

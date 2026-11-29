@@ -64,11 +64,12 @@ export async function detectHostAudioCapability(browser: Browser): Promise<HostA
   const startedAt = Date.now();
   let context: Awaited<ReturnType<Browser['newContext']>> | undefined;
   let page: Page | undefined;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
   try {
     context = await browser.newContext();
     page = await context.newPage();
     await page.goto('about:blank');
-    const probe = page.evaluate(async (waitMs) => {
+    const probe = page.evaluate(async ({ waitMs, minimumAdvance }) => {
       const Context =
         window.AudioContext ??
         (
@@ -79,17 +80,22 @@ export async function detectHostAudioCapability(browser: Browser): Promise<HostA
       if (!Context) return 0;
       const audioContext = new Context();
       const start = audioContext.currentTime;
-      await new Promise((resolve) => window.setTimeout(resolve, waitMs));
-      const delta = audioContext.currentTime - start;
-      await audioContext.close();
-      return delta;
-    }, detectionWindowMs);
+      const expires = performance.now() + waitMs;
+      try {
+        while (audioContext.currentTime - start < minimumAdvance && performance.now() < expires) {
+          await new Promise((resolve) => window.setTimeout(resolve, 50));
+        }
+        return audioContext.currentTime - start;
+      } finally {
+        void audioContext.close().catch(() => undefined);
+      }
+    }, { waitMs: detectionWindowMs, minimumAdvance: detectionClockAdvanceSeconds });
     const timedOut = Symbol('audio-probe-timeout');
     const currentTimeDelta = await Promise.race([
       probe,
-      new Promise<typeof timedOut>((resolve) =>
-        setTimeout(() => resolve(timedOut), detectionWindowMs)
-      ),
+      new Promise<typeof timedOut>((resolve) => {
+        deadline = setTimeout(() => resolve(timedOut), detectionWindowMs);
+      }),
     ]);
     const durationMs = Date.now() - startedAt;
     if (currentTimeDelta === timedOut) {
@@ -126,6 +132,7 @@ export async function detectHostAudioCapability(browser: Browser): Promise<HostA
       reason: `host-output probe failed: ${error instanceof Error ? error.message : String(error)}`,
     };
   } finally {
+    clearTimeout(deadline);
     // Closing a page with a blocked renderer can itself wait for the same
     // sound-server timeout. Request cleanup without extending detection.
     void page?.close().catch(() => undefined);

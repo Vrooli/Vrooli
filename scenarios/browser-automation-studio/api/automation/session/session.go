@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"sync"
 
@@ -324,6 +325,17 @@ func (s *Session) GetFrame(ctx context.Context, query string) (*driver.GetFrameR
 		return nil, err
 	}
 	return s.client.GetFrame(ctx, s.id, s.executionID, s.leaseID, query)
+}
+
+// OpenFrameStream observes the same owned browser as GetFrame.
+func (s *Session) OpenFrameStream(ctx context.Context) (io.ReadCloser, error) {
+	if s.isClosed() {
+		return nil, errors.New("session closed")
+	}
+	if err := s.AuthorizeAction(ctx, "view", "", ""); err != nil {
+		return nil, err
+	}
+	return s.client.OpenFrameStream(ctx, s.id, s.executionID, s.leaseID)
 }
 
 // UpdateStreamSettingsWithOptions preserves the driver's complete settings surface under this lease.

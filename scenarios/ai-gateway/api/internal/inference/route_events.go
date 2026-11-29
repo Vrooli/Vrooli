@@ -13,6 +13,7 @@ import (
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 
 	"ai-gateway/internal/caller"
+	"ai-gateway/internal/providers"
 )
 
 // RouteRecorder writes route events, the gateway's one record of every
@@ -117,6 +118,7 @@ func routeEvent(request routeRequest, outcome routeOutcome, trace routeTraceSnap
 		ProviderExecutionDurationNs: trace.executionNS,
 		ProviderRuntimeDurationNs:   trace.runtimeNS,
 		ProviderAdmissionWaitNs:     trace.admissionNS,
+		ResourceAttempts:            providers.ProtoResourceAttempts(trace.resourceTelemetry),
 		CreatedAt:                   started.UTC().Format(time.RFC3339Nano),
 	}
 	if code := outcome.err.GetCode(); outcome.err != nil {

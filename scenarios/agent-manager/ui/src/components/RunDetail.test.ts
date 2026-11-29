@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { createElement, type ReactNode } from "react";
+import { createElement, type ComponentProps, type ReactNode } from "react";
 import { test, vi } from "vitest";
 import { RunDetail } from "./RunDetail.js";
 import { renderWithProviders } from "../test-utils/index.js";
@@ -19,13 +19,20 @@ vi.mock("./runs/FallbackTimeline.js", () => ({
   FallbackTimeline: () => createElement("div", { "data-testid": "fallback-timeline" }, "fallback"),
 }));
 
-function renderRunDetail(initialTab: "timeline" | "report" = "timeline") {
-  return renderWithProviders(createElement(RunDetail, {
-    run: makeRun(), events: [], diff: null, eventsLoading: false, diffLoading: false, initialTab, task: null,
-    taskTitle: "Test task", profileName: "Test profile", onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined),
+type RunDetailProps = ComponentProps<typeof RunDetail>;
+
+function runDetailProps(overrides: Partial<RunDetailProps> = {}): RunDetailProps {
+  return {
+    run: makeRun(), events: [], diff: null, eventsLoading: false, diffLoading: false, task: null,
+    taskTitle: "Test task", profileName: "Test profile",
     onRetry: vi.fn(async (run) => run), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(),
     onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+    ...overrides,
+  };
+}
+
+function renderRunDetail(overrides: Partial<RunDetailProps> = {}) {
+  return renderWithProviders(createElement(RunDetail, runDetailProps(overrides)));
 }
 
 test("RunDetail gives the timeline tab a bounded flex layout for internal scrolling", () => {
@@ -46,7 +53,7 @@ test("RunDetail renders int64 ProtoJSON tokens and the shared report projection"
     project_owned_tool_calls: 1, external_tool_calls: 0, requested_model: "primary", actual_model: "fallback", fallback_count: 1, repeated_tool_calls: 1, files_read_more_than_once: 1, longest_event_gap_ms: "500",
     diff: { files: 1, bytes: 8, available: { state: "available" } }, events_availability: { state: "available" }, receipts_availability: { state: "unobserved" }, receipt_count: 0,
   }), { status: 200, headers: { "Content-Type": "application/json" } })));
-  renderRunDetail("report");
+  renderRunDetail({ initialTab: "report" });
   await waitFor(() => assert.ok(screen.getByTestId("run-report")));
   const report = screen.getByTestId("run-report");
   assert.match(report.textContent ?? "", /tool_result: 1/); assert.match(report.textContent ?? "", /3 calls, 2 returned, 1 failed, 1 outcome unknown, 1 unresolved/); assert.match(report.textContent ?? "", /model\.fallback\.attempted: 1/);
@@ -59,12 +66,8 @@ test("RunDetail dispatches its desktop lifecycle and investigation actions", asy
   const run = makeRun({ id: "action-run", actions: { canStop: true, canInvestigate: true, canApplyInvestigation: true, canRetry: true, canResumeFromFailure: true, canReview: true, canDelete: true } });
   const stop = vi.fn(async () => undefined); const investigate = vi.fn(); const apply = vi.fn();
   const retry = vi.fn(async (value) => value); const resume = vi.fn(); const remove = vi.fn();
-  renderWithProviders(createElement(RunDetail, {
-    run, events: [], diff: null, eventsLoading: false, diffLoading: false, task: null, taskTitle: "Action task", profileName: "Profile",
-    onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined), onRetry: retry, onResumeFromFailure: resume,
-    onInvestigate: investigate, onApplyInvestigation: apply, onStop: stop, onDelete: remove,
-    onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+  renderRunDetail({ run, taskTitle: "Action task", profileName: "Profile", onRetry: retry, onResumeFromFailure: resume,
+    onInvestigate: investigate, onApplyInvestigation: apply, onStop: stop, onDelete: remove });
   fireEvent.click(screen.getByTitle("Stop run"));
   fireEvent.click(screen.getByTitle("Investigate"));
   fireEvent.click(screen.getByTitle("Apply Fixes"));
@@ -81,11 +84,7 @@ test("RunDetail offers no inline full-run approve/reject and points approvals to
   // only in the Web Console approvals inbox. RunDetail shows a read-only review
   // with an inbox pointer; no Approve All / Reject / Confirm controls exist.
   const run = makeRun({ actions: { canApprove: true, canReject: true } });
-  renderWithProviders(createElement(RunDetail, {
-    run, events: [], diff: null, eventsLoading: false, diffLoading: false, initialTab: "diff" as never, task: null, taskTitle: "Review task", profileName: "Profile",
-    onRetry: vi.fn(async (value) => value), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(),
-    onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+  renderRunDetail({ run, initialTab: "diff", taskTitle: "Review task", profileName: "Profile" });
   assert.ok(screen.getByText(/Web Console approvals inbox/));
   assert.equal(screen.queryByRole("button", { name: "Approve All" }), null);
   assert.equal(screen.queryByRole("button", { name: "Reject" }), null);
@@ -99,11 +98,7 @@ test("RunDetail approves only explicitly selected diff files", async () => {
     { id: "file-a", path: "api/report.go", changeType: "modified", additions: 1, deletions: 0, patch: "@@ -1 +1 @@\n+report" },
     { id: "file-b", path: "ui/report.tsx", changeType: "modified", additions: 1, deletions: 0, patch: "@@ -1 +1 @@\n+report" },
   ] } as RunDiff;
-  renderWithProviders(createElement(RunDetail, {
-    run: makeRun({ actions: { ...makeRun().actions, canApprove: true } }), events: [], diff, eventsLoading: false, diffLoading: false, initialTab: "diff", task: null, taskTitle: "Review task", profileName: "Profile",
-    onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined), onPartialApprove: partialApprove,
-    onRetry: vi.fn(async (value) => value), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(), onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+  renderRunDetail({ run: makeRun({ actions: { ...makeRun().actions, canApprove: true } }), diff, initialTab: "diff", taskTitle: "Review task", profileName: "Profile", onPartialApprove: partialApprove });
   fireEvent.click(screen.getByRole("button", { name: "Partial Approve" }));
   const checkboxes = screen.getAllByRole("checkbox");
   fireEvent.click(checkboxes[0]!);
@@ -116,10 +111,7 @@ test("RunDetail explains absent task/diff/usage data and exposes its collapse an
   const clipboard = { writeText: vi.fn().mockResolvedValue(undefined) };
   Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
   const run = makeRun({ id: "no-data-run", taskId: "missing-task", sandboxId: "" });
-  renderWithProviders(createElement(RunDetail, {
-    run, events: [], diff: null, eventsLoading: false, diffLoading: false, initialTab: "task", task: null, taskTitle: "Missing", profileName: "Profile",
-    onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined), onRetry: vi.fn(async (value) => value), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(), onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+  renderRunDetail({ run, initialTab: "task", taskTitle: "Missing", profileName: "Profile" });
   assert.ok(screen.getByText("Task details unavailable for missing-task"));
   fireEvent.click(screen.getByRole("tab", { name: "Diff" }));
   assert.ok(screen.getByText("This run didn't use a sandbox, so no diff was collected."));
@@ -136,25 +128,18 @@ test("RunDetail explains absent task/diff/usage data and exposes its collapse an
 });
 
 test("RunDetail does not present a missing pending diff count as None", () => {
-  renderWithProviders(createElement(RunDetail, {
-    run: makeRun({ status: RunStatus.NEEDS_REVIEW, changedFiles: 0 }), events: [], diff: null, eventsLoading: false, diffLoading: false, initialTab: "task", task: null,
-    taskTitle: "Review task", profileName: "Test profile", onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined),
-    onRetry: vi.fn(async (run) => run), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(),
-    onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+  renderRunDetail({ run: makeRun({ status: RunStatus.NEEDS_REVIEW, changedFiles: 0 }), initialTab: "task", taskTitle: "Review task", profileName: "Test profile" });
   const changeLabel = screen.getByText("Changes", { selector: ".text-xs" });
   assert.equal(changeLabel.nextElementSibling?.textContent, "Unavailable");
 });
 
-test("RunDetail keeps an unverified empty diff unavailable", () => {
-  const run = makeRun({ status: RunStatus.NEEDS_REVIEW, changedFiles: 0 });
-  const diff = { runId: run.id, files: [], fileCountVerified: false } as RunDiff;
-  renderWithProviders(createElement(RunDetail, {
-    run, events: [], diff, eventsLoading: false, diffLoading: false, initialTab: "task", task: null,
-    taskTitle: "Review task", profileName: "Test profile", onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined),
-    onRetry: vi.fn(async (run) => run), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(),
-    onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+test.each([
+  { claim: "an unverified empty diff", diffRunId: "run-1", fileCountVerified: false },
+  { claim: "a verified diff for another run", diffRunId: "stale-run", fileCountVerified: true },
+])("RunDetail keeps $claim unavailable", ({ diffRunId, fileCountVerified }) => {
+  const run = makeRun({ id: "run-1", status: RunStatus.NEEDS_REVIEW, changedFiles: 0 });
+  const diff = { runId: diffRunId, files: [], fileCountVerified } as RunDiff;
+  renderRunDetail({ run, diff, initialTab: "task", taskTitle: "Review task", profileName: "Test profile" });
   const changeLabel = screen.getByText("Changes", { selector: ".text-xs" });
   assert.equal(changeLabel.nextElementSibling?.textContent, "Unavailable");
   fireEvent.click(screen.getByRole("tab", { name: "Diff" }));
@@ -165,12 +150,7 @@ test("RunDetail keeps an unverified empty diff unavailable", () => {
 test("RunDetail shows None only after a verified empty diff read", () => {
   const run = makeRun({ status: RunStatus.NEEDS_REVIEW, changedFiles: 0 });
   const diff = { runId: run.id, files: [], fileCountVerified: true } as RunDiff;
-  renderWithProviders(createElement(RunDetail, {
-    run, events: [], diff, eventsLoading: false, diffLoading: false, initialTab: "task", task: null,
-    taskTitle: "Review task", profileName: "Test profile", onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined),
-    onRetry: vi.fn(async (run) => run), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(),
-    onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+  renderRunDetail({ run, diff, initialTab: "task", taskTitle: "Review task", profileName: "Test profile" });
   const changeLabel = screen.getByText("Changes", { selector: ".text-xs" });
   assert.equal(changeLabel.nextElementSibling?.textContent, "None");
 });
@@ -184,11 +164,7 @@ test("RunDetail opens sandbox review from an available sandbox and routes deskto
     return new Response(JSON.stringify({}), { status: 404 });
   }));
   const run = makeRun({ id: "sandboxed-run", sandboxId: "sandbox-4", actions: { canReview: true, canApprove: true } });
-  renderWithProviders(createElement(RunDetail, {
-    run, events: [], diff: null, eventsLoading: false, diffLoading: false, initialTab: "diff", task: null, taskTitle: "Review task", profileName: "Profile",
-    onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined), onRetry: vi.fn(async (value) => value), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(),
-    onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+  renderRunDetail({ run, initialTab: "diff", taskTitle: "Review task", profileName: "Profile" });
   await waitFor(() => assert.ok(screen.getByRole("button", { name: "Open in Workspace Sandbox" })));
   fireEvent.click(screen.getByRole("button", { name: "Open in Workspace Sandbox" }));
   assert.deepEqual(open.mock.calls, [["http://sandbox.local/review?sandbox=sandbox-4&review=true", "_blank", "noopener,noreferrer"]]);
@@ -200,7 +176,7 @@ test("RunDetail opens sandbox review from an available sandbox and routes deskto
 
 test("RunDetail makes a failed report request actionable instead of leaving an empty panel", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("not available", { status: 503 })));
-  renderRunDetail("report");
+  renderRunDetail({ initialTab: "report" });
   await waitFor(() => assert.ok(screen.getByText(/Report unavailable:/)));
   vi.unstubAllGlobals();
 });
@@ -217,10 +193,7 @@ test("RunDetail lets desktop operators traverse every evidence tab and preserves
     }), { status: 200, headers: { "Content-Type": "application/json" } });
   }));
   const task = { id: "task-1", title: "Evidence task", description: "", scopePath: "/workspace", status: 0 } as never;
-  renderWithProviders(createElement(RunDetail, {
-    run: makeRun({ sandboxId: "sandbox-7" }), events: [], diff: null, eventsLoading: false, diffLoading: false, task, taskTitle: "Evidence", profileName: "Profile",
-    onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined), onRetry: vi.fn(async (value) => value), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(), onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+  renderRunDetail({ run: makeRun({ sandboxId: "sandbox-7" }), task, taskTitle: "Evidence", profileName: "Profile" });
   fireEvent.click(screen.getByRole("tab", { name: "Task" }));
   assert.ok(screen.getByText("Evidence task"));
   fireEvent.click(screen.getByRole("tab", { name: /Timeline/ }));
@@ -244,10 +217,7 @@ test("RunDetail permits cancelling a partial review before selected files are su
     { id: "one", path: "api/one.go", changeType: "modified", additions: 1, deletions: 0, patch: "" },
     { id: "two", path: "api/two.go", changeType: "modified", additions: 1, deletions: 0, patch: "" },
   ] } as RunDiff;
-  renderWithProviders(createElement(RunDetail, {
-    run: makeRun({ actions: { ...makeRun().actions, canApprove: true } }), events: [], diff, eventsLoading: false, diffLoading: false, initialTab: "diff", task: null, taskTitle: "Review", profileName: "Profile",
-    onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined), onPartialApprove: vi.fn(async () => undefined), onRetry: vi.fn(async (value) => value), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(), onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+  renderRunDetail({ run: makeRun({ actions: { ...makeRun().actions, canApprove: true } }), diff, initialTab: "diff", taskTitle: "Review", profileName: "Profile", onPartialApprove: vi.fn(async () => undefined) });
   fireEvent.click(screen.getByRole("button", { name: "Partial Approve" }));
   assert.ok(screen.getByText("Select files above, then approve the selected subset."));
   assert.equal((screen.getByRole("button", { name: /Approve Selected/ }) as HTMLButtonElement).disabled, true);
@@ -260,10 +230,7 @@ test("RunDetail keeps the partial approval selection accurate when an operator d
     { id: "one", path: "api/one.go", changeType: "modified", additions: 1, deletions: 0, patch: "" },
     { id: "two", path: "api/two.go", changeType: "modified", additions: 1, deletions: 0, patch: "" },
   ] } as RunDiff;
-  renderWithProviders(createElement(RunDetail, {
-    run: makeRun({ actions: { ...makeRun().actions, canApprove: true } }), events: [], diff, eventsLoading: false, diffLoading: false, initialTab: "diff", task: null, taskTitle: "Review", profileName: "Profile",
-    onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined), onPartialApprove: vi.fn(async () => undefined), onRetry: vi.fn(async (value) => value), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(), onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+  renderRunDetail({ run: makeRun({ actions: { ...makeRun().actions, canApprove: true } }), diff, initialTab: "diff", taskTitle: "Review", profileName: "Profile", onPartialApprove: vi.fn(async () => undefined) });
   fireEvent.click(screen.getByRole("button", { name: "Partial Approve" }));
   const firstFile = screen.getAllByRole("checkbox")[0]!;
   fireEvent.click(firstFile);
@@ -278,11 +245,7 @@ test("RunDetail submits only the selected files with the operator's partial-appr
     { id: "one", path: "api/one.go", changeType: "modified", additions: 1, deletions: 0, patch: "" },
     { id: "two", path: "api/two.go", changeType: "modified", additions: 1, deletions: 0, patch: "" },
   ] } as RunDiff;
-  renderWithProviders(createElement(RunDetail, {
-    run: makeRun({ actions: { ...makeRun().actions, canApprove: true } }), events: [], diff, eventsLoading: false, diffLoading: false, initialTab: "diff", task: null, taskTitle: "Review", profileName: "Profile",
-    onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined), onPartialApprove: partialApprove,
-    onRetry: vi.fn(async (value) => value), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(), onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  }));
+  renderRunDetail({ run: makeRun({ actions: { ...makeRun().actions, canApprove: true } }), diff, initialTab: "diff", taskTitle: "Review", profileName: "Profile", onPartialApprove: partialApprove });
 
   fireEvent.click(screen.getByRole("button", { name: "Partial Approve" }));
   fireEvent.click(screen.getAllByRole("checkbox")[1]!);
@@ -295,10 +258,7 @@ test("RunDetail submits only the selected files with the operator's partial-appr
 });
 
 test("RunDetail distinguishes loading diff and cost evidence from completed evidence", () => {
-  const props = {
-    run: makeRun(), events: [], diff: null, eventsLoading: false, diffLoading: true, initialTab: "diff" as const, task: null, taskTitle: "Evidence", profileName: "Profile",
-    onApprove: vi.fn(async () => undefined), onReject: vi.fn(async () => undefined), onRetry: vi.fn(async (value) => value), onResumeFromFailure: vi.fn(), onInvestigate: vi.fn(), onApplyInvestigation: vi.fn(), onStop: vi.fn(async () => undefined), onDelete: vi.fn(), onContinue: vi.fn(async () => undefined), onDeleteMessage: vi.fn(async () => undefined), deleteLoading: false,
-  };
+  const props = runDetailProps({ diffLoading: true, initialTab: "diff", taskTitle: "Evidence", profileName: "Profile" });
   const { rerender } = renderWithProviders(createElement(RunDetail, props));
   assert.ok(screen.getByText("Loading diff..."));
   rerender(createElement(RunDetail, { ...props, diffLoading: false, eventsLoading: true, initialTab: "usage" }));

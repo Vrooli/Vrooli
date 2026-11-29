@@ -100,6 +100,25 @@ describe('recording navigation ownership and browser history [REQ:BAS-RH-J17] [R
     return { promise, resolve };
   }
 
+  it('returns a managed target commit without capturing a recording thumbnail or waiting for DOM metadata', async () => {
+    const f = fixture();
+    Object.assign(f.session, { spec: { labels: { purpose: 'managed-browser-target' } } });
+    const response = createMockHttpResponse();
+    const request = createMockHttpRequest({ method: 'POST', body: {
+      execution_id: 'owner', lease_id: 'lease', expected_page_id: 'original-driver-page',
+      url: 'https://c.test', wait_until: 'commit',
+    } });
+    await handleRecordNavigate(request, response, f.id, f.manager, createTestConfig({
+      history: { callbackUrl: 'https://callback.test', thumbnailEnabled: true },
+    }));
+    expect(response.statusCode).toBe(200);
+    expect(response.getJSON()).toMatchObject({ url: 'https://c.test', can_go_back: true });
+    expect(f.cdp.send.mock.calls).toEqual([['Page.getNavigationHistory']]);
+    expect(f.page.title).not.toHaveBeenCalled();
+    expect(f.page.screenshot).not.toHaveBeenCalled();
+    expect(historyCallback).not.toHaveBeenCalled();
+  });
+
   describe.each(operations)('%s', operation => {
     it('carries the loaded document icon before recording callbacks exist', async () => {
       const f = fixture(operation);

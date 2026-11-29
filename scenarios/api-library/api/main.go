@@ -1639,12 +1639,18 @@ func performSearch(ctx context.Context, params SearchParams) ([]SearchResult, st
 }
 
 func initSemanticSearchClient() *SemanticSearchClient {
-	qdrantURL := strings.TrimSpace(os.Getenv("QDRANT_URL"))
+	return initSemanticSearchClientWithEnv(os.Getenv)
+}
+
+// initSemanticSearchClientWithEnv makes the deployment configuration contract
+// testable without mutating process-wide environment state.
+func initSemanticSearchClientWithEnv(getenv func(string) string) *SemanticSearchClient {
+	qdrantURL := strings.TrimSpace(getenv("QDRANT_URL"))
 	if qdrantURL == "" {
-		qdrantURL = strings.TrimSpace(os.Getenv("QDRANT_BASE_URL"))
+		qdrantURL = strings.TrimSpace(getenv("QDRANT_BASE_URL"))
 	}
 	if qdrantURL == "" {
-		if port := strings.TrimSpace(os.Getenv("RESOURCE_PORT_QDRANT")); port != "" {
+		if port := strings.TrimSpace(getenv("RESOURCE_PORT_QDRANT")); port != "" {
 			qdrantURL = fmt.Sprintf("http://localhost:%s", port)
 		}
 	}
@@ -1655,19 +1661,19 @@ func initSemanticSearchClient() *SemanticSearchClient {
 		return nil
 	}
 
-	collection := strings.TrimSpace(os.Getenv("QDRANT_COLLECTION"))
+	collection := strings.TrimSpace(getenv("QDRANT_COLLECTION"))
 	if collection == "" {
 		collection = "api_embeddings"
 	}
 
-	role := strings.TrimSpace(os.Getenv("OLLAMA_EMBED_ROLE"))
+	role := strings.TrimSpace(getenv("OLLAMA_EMBED_ROLE"))
 	if role == "" {
 		role = "embedding.default"
 	}
 
 	client := &SemanticSearchClient{
 		QdrantURL:        qdrantURL,
-		QdrantAPIKey:     strings.TrimSpace(os.Getenv("QDRANT_API_KEY")),
+		QdrantAPIKey:     strings.TrimSpace(getenv("QDRANT_API_KEY")),
 		QdrantCollection: collection,
 		OllamaRole:       role,
 		HTTPClient: &http.Client{

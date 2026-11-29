@@ -125,6 +125,15 @@ type Candidate struct {
 	Reason       string `json:"reason"`
 }
 
+// ProviderRoleReference links a gateway role to the provider role names it may
+// execute. The inventory API uses these references to detect declarations
+// that no longer exist at their provider owner.
+type ProviderRoleReference struct {
+	GatewayRole  string
+	Provider     string
+	ResourceRole string
+}
+
 // QualificationCandidate records a non-serving candidate and its evidence
 // state beside the executable role contract.
 type QualificationCandidate struct {
@@ -439,4 +448,38 @@ func (c RoleCatalog) RoleNames() []string {
 	}
 	sort.Strings(roles)
 	return roles
+}
+
+// ProviderRoleReferences returns distinct, stable references from serving
+// candidates. Qualification-only candidates are intentionally excluded: they
+// are not available to runtime selection until promoted into Candidates.
+func (c RoleCatalog) ProviderRoleReferences() []ProviderRoleReference {
+	seen := make(map[ProviderRoleReference]struct{})
+	for gatewayRole, definition := range c.Roles {
+		candidates := append([]Candidate(nil), definition.Candidates...)
+		candidates = append(candidates, definition.SemanticEscalationCandidates...)
+		for _, candidate := range candidates {
+			reference := ProviderRoleReference{
+				GatewayRole:  gatewayRole,
+				Provider:     strings.ToLower(strings.TrimSpace(candidate.Provider)),
+				ResourceRole: strings.TrimSpace(candidate.ResourceRole),
+			}
+			seen[reference] = struct{}{}
+		}
+	}
+
+	references := make([]ProviderRoleReference, 0, len(seen))
+	for reference := range seen {
+		references = append(references, reference)
+	}
+	sort.Slice(references, func(i, j int) bool {
+		if references[i].Provider != references[j].Provider {
+			return references[i].Provider < references[j].Provider
+		}
+		if references[i].ResourceRole != references[j].ResourceRole {
+			return references[i].ResourceRole < references[j].ResourceRole
+		}
+		return references[i].GatewayRole < references[j].GatewayRole
+	})
+	return references
 }

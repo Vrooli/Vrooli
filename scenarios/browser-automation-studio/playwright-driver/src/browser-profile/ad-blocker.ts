@@ -14,6 +14,7 @@ import { PlaywrightBlocker } from '@ghostery/adblocker-playwright';
 import type { BrowserContext, Page } from 'rebrowser-playwright';
 import type { AdBlockingMode } from '../types/browser-profile';
 import { logger } from '../utils';
+import { DEFAULT_ANTI_DETECTION } from './presets';
 
 type EnabledMode = Exclude<AdBlockingMode, 'none'>;
 const FILTER_LOAD_TIMEOUT_MS = 2_000;
@@ -71,6 +72,12 @@ function getBlocker(mode: EnabledMode): Promise<PlaywrightBlocker | undefined> {
   };
   blockerLoads.set(mode, attempt);
   return attempt.result;
+}
+
+/** Begin loading the ordinary browser's filters while Chromium starts. */
+export function warmDefaultAdBlocking(): void {
+  const mode = DEFAULT_ANTI_DETECTION.ad_blocking_mode;
+  if (isAdBlockingEnabled(mode)) void getBlocker(mode);
 }
 
 /**

@@ -4,12 +4,14 @@ import (
 	"context"
 
 	"data-backup-manager/internal/asyncpool"
+	"data-backup-manager/internal/workgate"
 )
 
 // RestoreJob is the unit of background restore/verify work. It carries the
 // stable destination ID so the worker can re-resolve a removable repository
 // immediately before use, even if the volume changed while queued.
 type RestoreJob struct {
+	work          *workgate.Ticket
 	Restore       Restore
 	Target        TargetForRestore
 	DestinationID string

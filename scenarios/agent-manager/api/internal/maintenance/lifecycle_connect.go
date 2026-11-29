@@ -2,9 +2,9 @@ package maintenance
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -13,19 +13,17 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// LifecycleService is the scenario-owned maintenance-fence implementation.
-// It reuses Agent Manager's admission gate and complete inventory observer;
-// the control plane does not inspect Agent Manager's private run model.
+const hostRebootAuthority = "host-reboot"
+
+// LifecycleService implements the scenario-owned admission fence and executor
+// inventory. The control plane reads this receipt without inspecting Run rows.
 type LifecycleService struct {
 	commonconnect.UnimplementedLifecycleMaintenanceServiceHandler
 	gate                         *Gate
 	observe                      func(context.Context) (Inventory, error)
 	provider, scenario, instance string
-	mu                           sync.Mutex
-	operation                    string
-	fenceToken                   string
-	revision                     int64
-	unverifiedRevision           int64
+	operations                   operationStore
+	authority                    string
 }
 
 func NewLifecycleService(gate *Gate, observe func(context.Context) (Inventory, error), provider, scenario, instance string) (*LifecycleService, error) {
@@ -35,76 +33,113 @@ func NewLifecycleService(gate *Gate, observe func(context.Context) (Inventory, e
 	if provider == "" || scenario == "" || instance == "" {
 		return nil, fmt.Errorf("lifecycle: provider, scenario, and instance identity are required")
 	}
-	return &LifecycleService{gate: gate, observe: observe, provider: provider, scenario: scenario, instance: instance}, nil
+	operations, ok := gate.store.(operationStore)
+	if !ok {
+		return nil, fmt.Errorf("lifecycle: durable operation store is required")
+	}
+	return &LifecycleService{authority: "control-plane", gate: gate, operations: operations, observe: observe, provider: provider, scenario: scenario, instance: instance}, nil
+}
+
+// NewHostLifecycleService is mounted exclusively on the control plane's
+// verified root-peer transport. It does not share operation authority with TCP.
+func NewHostLifecycleService(gate *Gate, observe func(context.Context) (Inventory, error), instance string) (*LifecycleService, error) {
+	service, err := NewLifecycleService(gate, observe, "agent-manager", "agent-manager", instance)
+	if err != nil {
+		return nil, err
+	}
+	service.authority = hostRebootAuthority
+	return service, nil
 }
 
 func (s *LifecycleService) Prepare(ctx context.Context, req *connect.Request[commonv1.LifecyclePrepareRequest]) (*connect.Response[commonv1.LifecyclePrepareResponse], error) {
-	if req.Msg.GetOperationId() == "" || req.Msg.GetReason() == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("operation_id and reason are required"))
+	id, reason := req.Msg.GetOperationId(), req.Msg.GetReason()
+	if strings.TrimSpace(id) == "" || len(id) > 256 || strings.TrimSpace(reason) == "" || len(reason) > 512 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("bounded operation_id and reason are required"))
 	}
-	if req.Msg.GetEmergencyOverride() && req.Msg.GetOverrideReason() == "" {
+	if req.Msg.GetEmergencyOverride() && s.authority == hostRebootAuthority {
+		return nil, connect.NewError(connect.CodePermissionDenied, fmt.Errorf("host checkpoint requires an exact ordinary drain"))
+	}
+	if req.Msg.GetEmergencyOverride() && strings.TrimSpace(req.Msg.GetOverrideReason()) == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("override_reason is required for emergency override"))
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.operation != "" && s.operation != req.Msg.GetOperationId() {
-		if !req.Msg.GetEmergencyOverride() {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("another lifecycle operation is fenced"))
-		}
-		// A prior lifecycle initiator may have disappeared after closing
-		// admission but before its provider fence was resumed. An explicitly
-		// audited emergency replacement may adopt that already-closed gate;
-		// it must not reopen admission or pretend the inventory is complete.
-		state, err := s.gate.Status(ctx)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-		}
-		if !state.Closed {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("stale lifecycle operation has no closed admission"))
-		}
-		standing, err := s.standingFrom(ctx, state, req.Msg.GetOperationId(), state.Revision)
-		if err != nil {
-			return nil, err
-		}
-		s.operation, s.fenceToken, s.revision = req.Msg.GetOperationId(), standing.GetFenceToken(), state.Revision
-		return connect.NewResponse(&commonv1.LifecyclePrepareResponse{Standing: standing}), nil
-	}
-	allowExistingClosed := req.Msg.GetEmergencyOverride() || s.operation == req.Msg.GetOperationId() || s.unverifiedRevision > 0
-	expectedRevision := s.unverifiedRevision
-	if s.operation == req.Msg.GetOperationId() {
-		expectedRevision = s.revision
-	}
-	if req.Msg.GetEmergencyOverride() {
-		expectedRevision = 0
-	}
-	state, err := s.gate.enterForLifecycle(ctx, "control-plane", req.Msg.GetReason(), allowExistingClosed, expectedRevision)
+	receipt, err := s.gate.prepareOperation(ctx, s.operations, id, reason, s.authority, req.Msg.GetEmergencyOverride())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	standing, err := s.standing(ctx, req.Msg.GetOperationId(), state.Revision)
+	standing, err := s.observeOperation(ctx, receipt)
 	if err != nil {
-		s.unverifiedRevision = state.Revision
+		// The exact operation already owns the durable fence. Status can
+		// recover its receipt even when inventory is unavailable.
 		return nil, err
 	}
-	s.unverifiedRevision = 0
-	s.operation, s.fenceToken, s.revision = req.Msg.GetOperationId(), standing.GetFenceToken(), state.Revision
+	if standing.GetDrained() {
+		if err := s.operations.checkpointOperation(ctx, receipt); err != nil {
+			return nil, connect.NewError(connect.CodeAborted, err)
+		}
+	}
 	return connect.NewResponse(&commonv1.LifecyclePrepareResponse{Standing: standing}), nil
 }
 
 func (s *LifecycleService) Status(ctx context.Context, req *connect.Request[commonv1.LifecycleStatusRequest]) (*connect.Response[commonv1.LifecycleStatusResponse], error) {
-	standing, err := s.standing(ctx, req.Msg.GetOperationId(), req.Msg.GetRevision())
+	v, receipt, err := s.gate.readOperation(ctx, s.operations, req.Msg.GetOperationId(), s.authority)
+	revision := req.Msg.GetRevision()
+	if revision != 0 {
+		matches := revision == v.Revision
+		if receipt.ID != "" {
+			matches = revision == receipt.Revision || revision == receipt.ReleasedRevision
+		}
+		if !matches {
+			return nil, connect.NewError(connect.CodeAborted, ErrConflict)
+		}
+	}
 	if err != nil {
-		return nil, err
+		code := connect.CodeAborted
+		if errors.Is(err, errOperationNotFound) {
+			code = connect.CodeNotFound
+		}
+		return nil, connect.NewError(code, err)
+	}
+	if receipt.ReleasedRevision != 0 {
+		return connect.NewResponse(&commonv1.LifecycleStatusResponse{Standing: s.releasedStanding(receipt)}), nil
+	}
+	standing, err := s.standingFrom(ctx, v, receipt.ID, v.Revision)
+	if err != nil {
+		if receipt.ID == "" || connect.CodeOf(err) == connect.CodeAborted {
+			return nil, err
+		}
+		// A partial prepare still has a real matching fence that the
+		// authorized control plane must be able to release.
+		after, current, verifyErr := s.gate.readOperation(ctx, s.operations, receipt.ID, s.authority)
+		if verifyErr != nil || !after.Closed || current.Revision != receipt.Revision || current.Token != receipt.Token || current.ReleasedRevision != 0 {
+			return nil, connect.NewError(connect.CodeAborted, ErrConflict)
+		}
+		standing = s.unknownStanding(receipt.ID, receipt.Token, receipt.Revision, true)
+		standing.Admitting = int32(after.Admitting)
+	}
+	if receipt.ID != "" {
+		standing.FenceToken = receipt.Token
+		standing.FencePersistence = commonv1.LifecycleFencePersistence_LIFECYCLE_FENCE_PERSISTENCE_OPERATION_DURABLE
+		// Status can confirm a checkpoint, but only Prepare or Drain can
+		// record one. A fresh inventory still has to agree.
+		if standing.GetDrained() && !receipt.Checkpointed {
+			standing.Drained = false
+			standing.Phase = commonv1.LifecycleMaintenancePhase_LIFECYCLE_MAINTENANCE_PHASE_CLOSING
+		}
 	}
 	return connect.NewResponse(&commonv1.LifecycleStatusResponse{Standing: standing}), nil
 }
 
 func (s *LifecycleService) Drain(ctx context.Context, req *connect.Request[commonv1.LifecycleDrainRequest]) (*connect.Response[commonv1.LifecycleDrainResponse], error) {
-	s.mu.Lock()
-	err := s.validateFenceLocked(ctx, req.Msg.GetOperationId(), req.Msg.GetFenceToken(), req.Msg.GetRevision())
-	s.mu.Unlock()
-	if err != nil {
+	if s.authority == hostRebootAuthority && (req.Msg.GetQuiesceComponents() || len(req.Msg.GetComponentExits()) != 0) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("host checkpoint uses owner-observed executor evidence"))
+	}
+	id, token, revision := req.Msg.GetOperationId(), req.Msg.GetFenceToken(), req.Msg.GetRevision()
+	if err := validateOperationTuple(id, token, revision); err != nil {
 		return nil, err
+	}
+	_, receipt, err := s.gate.readOperation(ctx, s.operations, id, s.authority)
+	if err != nil || receipt.Token != token || receipt.Revision != revision || receipt.ReleasedRevision != 0 {
+		return nil, connect.NewError(connect.CodeAborted, ErrConflict)
 	}
 	timeout := 120 * time.Second
 	if req.Msg.GetTimeout() != nil && req.Msg.GetTimeout().AsDuration() > 0 {
@@ -112,78 +147,76 @@ func (s *LifecycleService) Drain(ctx context.Context, req *connect.Request[commo
 	}
 	drainCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	standing, err := s.gate.Wait(drainCtx, func(ctx context.Context) (int, error) { return s.gateRemaining(ctx) }, time.Second)
+	standing, err := s.gate.Wait(drainCtx, s.gateRemaining, time.Second)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	converted, err := s.standingFrom(ctx, standing, req.Msg.GetOperationId(), req.Msg.GetRevision())
+	converted, err := s.standingFrom(drainCtx, standing, id, revision)
 	if err != nil {
 		return nil, err
+	}
+	converted.FenceToken = receipt.Token
+	converted.FencePersistence = commonv1.LifecycleFencePersistence_LIFECYCLE_FENCE_PERSISTENCE_OPERATION_DURABLE
+	if converted.GetDrained() {
+		if err := s.operations.checkpointOperation(drainCtx, receipt); err != nil {
+			return nil, connect.NewError(connect.CodeAborted, err)
+		}
 	}
 	return connect.NewResponse(&commonv1.LifecycleDrainResponse{Standing: converted}), nil
 }
 
 func (s *LifecycleService) Resume(ctx context.Context, req *connect.Request[commonv1.LifecycleResumeRequest]) (*connect.Response[commonv1.LifecycleResumeResponse], error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if err := s.validateFenceLocked(ctx, req.Msg.GetOperationId(), req.Msg.GetFenceToken(), req.Msg.GetRevision()); err != nil {
+	id, token, revision := req.Msg.GetOperationId(), req.Msg.GetFenceToken(), req.Msg.GetRevision()
+	if err := validateOperationTuple(id, token, revision); err != nil {
 		return nil, err
 	}
-	state, err := s.gate.Resume(ctx, "control-plane", req.Msg.GetRevision())
+	receipt, err := s.gate.releaseOperation(ctx, s.operations, id, token, s.authority, revision)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
-	s.operation, s.fenceToken, s.revision = "", "", 0
-	standing, err := s.standing(ctx, req.Msg.GetOperationId(), state.Revision)
-	if err != nil {
-		// Resume already reopened admission. Return an explicit open/unknown
-		// standing instead of reporting failure after the durable transition;
-		// otherwise callers can retry a successful resume and observe a stale
-		// fence while the provider is already open.
-		standing = &commonv1.LifecycleStanding{
-			Provider:           s.provider,
-			ProviderInstanceId: s.instance,
-			Scenario:           s.scenario,
-			InstanceId:         s.instance,
-			OperationId:        req.Msg.GetOperationId(),
-			FenceToken:         fmt.Sprintf("%d", state.Revision),
-			Revision:           state.Revision,
-			Phase:              commonv1.LifecycleMaintenancePhase_LIFECYCLE_MAINTENANCE_PHASE_OPEN,
-			AdmissionClosed:    false,
-			Admitting:          0,
-			Remaining:          -1,
-			InventoryComplete:  false,
-			Drained:            false,
-			ObservedAt:         timestamppb.Now(),
-			Interlock:          ScenarioLockV1,
-			Blockers: []*commonv1.LifecycleBlocker{{
-				Code:        "INVENTORY_INCOMPLETE",
-				Message:     "durable or physical executor inventory is incomplete: " + err.Error(),
-				Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_UNKNOWN,
-			}},
-		}
-	}
-	return connect.NewResponse(&commonv1.LifecycleResumeResponse{Standing: standing}), nil
+	return connect.NewResponse(&commonv1.LifecycleResumeResponse{Standing: s.releasedStanding(receipt)}), nil
 }
 
-// validateFenceLocked applies the caller identity required by the lifecycle
-// protocol. Callers hold s.mu so operation adoption and resume cannot race the
-// comparison; Drain releases it only after the current durable gate is checked.
-func (s *LifecycleService) validateFenceLocked(ctx context.Context, operation, token string, revision int64) error {
-	if strings.TrimSpace(operation) == "" || strings.TrimSpace(token) == "" || revision <= 0 {
+func validateOperationTuple(id, token string, revision int64) error {
+	if strings.TrimSpace(id) == "" || strings.TrimSpace(token) == "" || revision <= 0 {
 		return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("operation_id, fence_token and revision are required"))
 	}
-	if s.operation != operation || s.fenceToken == "" || s.fenceToken != token || s.revision != revision {
-		return connect.NewError(connect.CodeAborted, fmt.Errorf("lifecycle fence identity mismatch"))
-	}
-	state, err := s.gate.Status(ctx)
-	if err != nil {
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	if !state.Closed || state.Revision != revision {
-		return connect.NewError(connect.CodeAborted, fmt.Errorf("lifecycle fence identity mismatch"))
-	}
 	return nil
+}
+
+func (s *LifecycleService) observeOperation(ctx context.Context, receipt operationReceipt) (*commonv1.LifecycleStanding, error) {
+	v, err := s.gate.Status(ctx)
+	if err != nil {
+		return nil, err
+	}
+	standing, err := s.standingFrom(ctx, v, receipt.ID, receipt.Revision)
+	if err != nil {
+		return nil, err
+	}
+	standing.FenceToken = receipt.Token
+	standing.FencePersistence = commonv1.LifecycleFencePersistence_LIFECYCLE_FENCE_PERSISTENCE_OPERATION_DURABLE
+	return standing, nil
+}
+
+func (s *LifecycleService) releasedStanding(receipt operationReceipt) *commonv1.LifecycleStanding {
+	return s.unknownStanding(receipt.ID, receipt.Token, receipt.ReleasedRevision, false)
+}
+
+func (s *LifecycleService) unknownStanding(operation, token string, revision int64, closed bool) *commonv1.LifecycleStanding {
+	phase := commonv1.LifecycleMaintenancePhase_LIFECYCLE_MAINTENANCE_PHASE_OPEN
+	if closed {
+		phase = commonv1.LifecycleMaintenancePhase_LIFECYCLE_MAINTENANCE_PHASE_CLOSING
+	}
+	return &commonv1.LifecycleStanding{
+		Provider: s.provider, ProviderInstanceId: s.instance, Scenario: s.scenario, InstanceId: s.instance,
+		OperationId: operation, FenceToken: token, Revision: revision, Phase: phase, AdmissionClosed: closed,
+		Remaining: -1, ObservedAt: timestamppb.Now(), Interlock: ScenarioLockV1,
+		FencePersistence: commonv1.LifecycleFencePersistence_LIFECYCLE_FENCE_PERSISTENCE_OPERATION_DURABLE,
+		Blockers: []*commonv1.LifecycleBlocker{{
+			Code: "INVENTORY_INCOMPLETE", Message: "current executor inventory is unverified",
+			Disposition: commonv1.LifecycleBlockerDisposition_LIFECYCLE_BLOCKER_DISPOSITION_UNKNOWN,
+		}},
+	}
 }
 
 func (s *LifecycleService) gateRemaining(ctx context.Context) (int, error) {
@@ -195,19 +228,6 @@ func (s *LifecycleService) gateRemaining(ctx context.Context) (int, error) {
 		return -1, err
 	}
 	return *inv.Remaining, nil
-}
-
-func (s *LifecycleService) standing(ctx context.Context, operation string, revision int64) (*commonv1.LifecycleStanding, error) {
-	v, err := s.gate.Status(ctx)
-	if err != nil {
-		return nil, err
-	}
-	// A read-only status request may omit a revision to discover the current
-	// fence. Explicit revisions still must match the durable observation.
-	if revision == 0 {
-		revision = v.Revision
-	}
-	return s.standingFrom(ctx, v, operation, revision)
 }
 
 func (s *LifecycleService) standingFrom(ctx context.Context, v Standing, operation string, revision int64) (*commonv1.LifecycleStanding, error) {

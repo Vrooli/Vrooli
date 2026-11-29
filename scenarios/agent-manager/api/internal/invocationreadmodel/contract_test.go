@@ -98,6 +98,13 @@ func TestProjectUsesProjectionTimeForEmptyEventSet(t *testing.T) {
 	if watermark.LastEventID != "" || !watermark.LastEventAt.Equal(now) {
 		t.Fatalf("empty projection watermark=%+v", watermark)
 	}
+
+	call := domain.NewToolCallEvent(run.ID, "shell", "missing-time", map[string]any{"command": "agent-manager run list"})
+	call.Timestamp = time.Time{} // Imported and legacy source events may lack timestamps.
+	facts, _ := Project(run, []*domain.RunEvent{call}, now, nil)
+	if len(facts) != 1 || !facts[0].OccurredAt.Equal(now) || facts[0].TimeBasis != "projection_time" {
+		t.Fatalf("timestamp-less call=%+v, want projection time with explicit basis", facts)
+	}
 }
 
 func TestProjectDerivesDurableSelfReportSpansFromSameEvents(t *testing.T) {

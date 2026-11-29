@@ -32,6 +32,12 @@ var reconcilerProcessNames = []string{"claude", "codex", "opencode"}
 
 // isProcessAlive checks if the process for a run is still running.
 func (r *Reconciler) isProcessAlive(ctx context.Context, run *domain.Run) bool {
+	alive, _ := r.probeRunProcess(ctx, run)
+	return alive
+}
+
+// probeRunProcess distinguishes a failed discovery from an absent executor.
+func (r *Reconciler) probeRunProcess(ctx context.Context, run *domain.Run) (bool, error) {
 	tag := run.GetTag()
 	runnerType := "unknown"
 	if run.ResolvedConfig != nil {
@@ -54,20 +60,20 @@ func (r *Reconciler) isProcessAlive(ctx context.Context, run *domain.Run) bool {
 				// recorded process and its exact codec tag; PID liveness alone
 				// could mistake an unrelated reused PID for this run.
 				if r.processEffects.ProcessTag(run.RunnerPID) == legacy.ContinuationTag(runner.ContinueRequest{RunID: run.ID}) {
-					return true
+					return true, nil
 				}
 			}
 		}
 	}
 
 	// Method 2: Scan /proc for the process
-	alive := r.scanForProcess(tag)
+	alive, err := r.probeRunnerProcessesByTag(ctx, tag)
 	r.log().Debug("isProcessAlive result",
 		obs.KeyRunID, run.ID.String(),
 		"tag", tag,
 		"alive", alive,
 	)
-	return alive
+	return alive, err
 }
 
 // scanForProcess checks if the runner process for a run is still alive.
@@ -83,32 +89,33 @@ func (r *Reconciler) isProcessAlive(ctx context.Context, run *domain.Run) bool {
 //   - --tag <tag> in their command line arguments, OR
 //   - *_AGENT_TAG=<tag> in their /proc/<pid>/environ
 func (r *Reconciler) scanForProcess(tag string) bool {
-	found := r.scanRunnerProcessesByTag(tag)
-	if found {
-		r.log().Debug("runner process found", "tag", tag)
-	} else {
-		r.log().Debug("no runner process found", "tag", tag)
-	}
+	found, _ := r.probeRunnerProcessesByTag(context.Background(), tag)
 	return found
 }
 
-// scanRunnerProcessesByTag checks if any known runner process (claude, codex, opencode)
-// is alive with the given tag. It checks both command-line --tag arguments and
-// environment variables for precise matching.
-func (r *Reconciler) scanRunnerProcessesByTag(tag string) bool {
+func (r *Reconciler) probeRunnerProcessesByTag(ctx context.Context, tag string) (bool, error) {
+	var failures []error
 	for _, runnerName := range reconcilerProcessNames {
-		if r.scanRunnerProcessByTag(runnerName, tag) {
-			return true
+		found, err := r.probeRunnerProcessByTag(ctx, runnerName, tag)
+		if found {
+			return true, nil
+		}
+		if err != nil {
+			failures = append(failures, fmt.Errorf("discover %s executors: %w", runnerName, err))
 		}
 	}
-	return false
+	return false, errors.Join(failures...)
 }
 
-// scanRunnerProcessByTag checks if a specific runner type has a process with the given tag.
 func (r *Reconciler) scanRunnerProcessByTag(runnerName, tag string) bool {
-	processes, err := r.processEffects.DiscoverRunnerProcesses(context.Background(), runnerName)
+	found, _ := r.probeRunnerProcessByTag(context.Background(), runnerName, tag)
+	return found
+}
+
+func (r *Reconciler) probeRunnerProcessByTag(ctx context.Context, runnerName, tag string) (bool, error) {
+	processes, err := r.processEffects.DiscoverRunnerProcesses(ctx, runnerName)
 	if err != nil {
-		return false
+		return false, err
 	}
 	for _, process := range processes {
 		pid, command := process.PID, process.Command
@@ -122,17 +129,17 @@ func (r *Reconciler) scanRunnerProcessByTag(runnerName, tag string) bool {
 		// First check: does the command line have --tag with our specific tag?
 		if cmdTag := extractTagFromCommand(command); cmdTag == tag {
 			r.log().Debug("pid matched tag via --tag", "pid", pid, "tag", tag)
-			return true
+			return true, nil
 		}
 
 		// Second check: does the process environment have the tag?
 		if r.processEffects.ProcessTag(pid) == tag {
 			r.log().Debug("pid matched tag via env", "pid", pid, "tag", tag)
-			return true
+			return true, nil
 		}
 	}
 
-	return false
+	return false, nil
 }
 
 // OrphanProcess represents a process that's running but not tracked in the database.
@@ -473,10 +480,17 @@ func killHostProcess(pid int) error {
 
 type hostReconcilerProcessEffects struct{}
 
-func (hostReconcilerProcessEffects) DiscoverRunnerProcesses(_ context.Context, runnerName string) ([]discoveredRunnerProcess, error) {
-	cmd := exec.Command("pgrep", "-af", runnerName)
+func (hostReconcilerProcessEffects) DiscoverRunnerProcesses(ctx context.Context, runnerName string) ([]discoveredRunnerProcess, error) {
+	cmd := exec.CommandContext(ctx, "pgrep", "-af", runnerName)
 	output, err := cmd.Output()
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+			return nil, nil // pgrep found no matches.
+		}
 		return nil, err
 	}
 	var processes []discoveredRunnerProcess

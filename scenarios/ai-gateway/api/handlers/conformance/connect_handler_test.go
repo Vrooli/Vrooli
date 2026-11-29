@@ -15,6 +15,7 @@ import (
 	conformancev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/conformance"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	scenariovalidationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
+	"github.com/vrooli/vrooli/packages/proto/searcheval"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/structpb"
 
@@ -100,6 +101,7 @@ func TestModelEvalPhaseReportsMissingEvidenceAndNeverExecutesInference(t *testin
 	scenarioDir := aiGatewayScenarioRoot(t)
 	policyPath := filepath.Join(scenarioDir, "../../resources/ollama/model-policy.json")
 	taskRoleCatalogPath := filepath.Join(scenarioDir, "config/inference-role-catalog.json")
+	shapeIDs := []string{"case-a", "case-b"}
 	readiness := internalconformance.ModelEvalReadiness{
 		RegisteredSuites:        35,
 		RequiredRetrievalSuites: 35,
@@ -114,6 +116,10 @@ func TestModelEvalPhaseReportsMissingEvidenceAndNeverExecutesInference(t *testin
 		ConsumerCoverage: []internalconformance.RoleCoverage{
 			{Role: "vrooli-memory", Cases: 1, Required: 20, Deficient: true},
 		},
+		CallerShapeCoverage: []internalconformance.ModelEvalCallerShape{{
+			ShapeID: internalconformance.ModelEvalCallerShapeID("chat.default", "extract.structured", "agent-manager"), PolicyRole: "chat.default", TaskRole: "extract.structured", Consumer: "agent-manager",
+			Cases: len(shapeIDs), CaseIDs: shapeIDs, CaseSetSHA256: searcheval.CaseIDsDigest(shapeIDs),
+		}},
 	}
 	h := handler.NewConnectHandler(handler.Deps{
 		ScenarioDir: scenarioDir, ModelPolicyPath: policyPath, TaskRoleCatalogPath: taskRoleCatalogPath,
@@ -141,6 +147,13 @@ func TestModelEvalPhaseReportsMissingEvidenceAndNeverExecutesInference(t *testin
 	require.Equal(t, false, native.GetFields()["live_inference_executed"].GetBoolValue())
 	require.Equal(t, "blocked_accepted_suite_evidence_incomplete", native.GetFields()["execution_state"].GetStringValue())
 	readinessValue := native.GetFields()["readiness"].GetStructValue()
+	require.Equal(t, internalconformance.ModelEvalReadinessSchemaVersion, readinessValue.GetFields()["schema_version"].GetStringValue())
+	shapeRows := readinessValue.GetFields()["caller_shape_coverage"].GetListValue().GetValues()
+	require.Len(t, shapeRows, 1)
+	shape := shapeRows[0].GetStructValue().GetFields()
+	require.Equal(t, internalconformance.ModelEvalCallerShapeID("chat.default", "extract.structured", "agent-manager"), shape["shape_id"].GetStringValue())
+	require.Equal(t, searcheval.CaseIDsDigest(shapeIDs), shape["case_set_sha256"].GetStringValue())
+	require.Len(t, shape["case_ids"].GetListValue().GetValues(), 2)
 	require.Equal(t, "knowledge-observatory.docs.starter", readinessValue.GetFields()["missing_denominator_suite_ids"].GetListValue().GetValues()[0].GetStringValue())
 	runtimeModels := readinessValue.GetFields()["observed_runtime_models"].GetListValue().GetValues()
 	require.Len(t, runtimeModels, 1)
@@ -168,7 +181,12 @@ func TestModelEvalPhaseExecutesOnlyWhenTestGenieRequestsExecutionAndCarriesMetad
 		ModelEvalRuntimeModels: modelEvalRuntimeModels,
 		ModelEvalExecutor:      executor,
 		ModelEvalSource: modelEvalReadinessSourceFunc(func(_ context.Context, _ internalconformance.ModelEvalRoleDenominators) (internalconformance.ModelEvalReadiness, error) {
-			return internalconformance.ModelEvalReadiness{RegisteredSuites: 35, RequiredRetrievalSuites: 35, Ready: true}, nil
+			return internalconformance.ModelEvalReadiness{
+				RegisteredSuites: 35, RequiredRetrievalSuites: 35, Ready: true,
+				RoleCoverage:     []internalconformance.RoleCoverage{{Role: "chat.default", Cases: 20, Required: 20}},
+				TaskRoleCoverage: []internalconformance.RoleCoverage{{Role: "chat.default", Cases: 20, Required: 20}},
+				ConsumerCoverage: []internalconformance.RoleCoverage{{Role: "agent-manager", Cases: 20, Required: 20}},
+			}, nil
 		}),
 	})
 	target := &commonv1.ValidationTarget{Id: "ai-gateway", Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_SCENARIO}
@@ -193,9 +211,54 @@ func TestModelEvalPhaseExecutesOnlyWhenTestGenieRequestsExecutionAndCarriesMetad
 	require.Contains(t, string(encoded), strings.Repeat("a", 64))
 }
 
+func TestModelEvalPhaseExecutionFailsClosedWhenReadinessIsIncomplete(t *testing.T) {
+	scenarioDir := aiGatewayScenarioRoot(t)
+	executor := &modelEvalExecutorStub{receipt: handler.ModelEvalExecutionReceipt{Denominator: 1, Succeeded: 1}}
+	h := handler.NewConnectHandler(handler.Deps{
+		ScenarioDir:            scenarioDir,
+		ModelPolicyPath:        filepath.Join(scenarioDir, "../../resources/ollama/model-policy.json"),
+		TaskRoleCatalogPath:    filepath.Join(scenarioDir, "config/inference-role-catalog.json"),
+		ModelEvalConsumers:     modelEvalConsumersFunc(func(context.Context) ([]string, error) { return []string{"agent-manager"}, nil }),
+		ModelEvalRuntimeModels: modelEvalRuntimeModels,
+		ModelEvalExecutor:      executor,
+		ModelEvalSource: modelEvalReadinessSourceFunc(func(_ context.Context, _ internalconformance.ModelEvalRoleDenominators) (internalconformance.ModelEvalReadiness, error) {
+			return internalconformance.ModelEvalReadiness{
+				RegisteredSuites: 35, RequiredRetrievalSuites: 35,
+				MissingDenominatorIDs: []string{"suite-without-fixed-denominator"},
+				Ready:                 true, // Explicit missing evidence must override an optimistic flag.
+			}, nil
+		}),
+	})
+	resp, err := h.ValidateTarget(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateTargetRequest{
+		Phase: "model-eval", IncludeExecution: true,
+		Target: &commonv1.ValidationTarget{Id: "ai-gateway", Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_SCENARIO},
+	}))
+	require.NoError(t, err)
+	require.Equal(t, scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED, resp.Msg.GetStatus())
+	require.Zero(t, executor.calls, "inference executor must not run before denominators are ready")
+	var native structpb.Struct
+	require.NoError(t, resp.Msg.GetNativeDetail().UnmarshalTo(&native))
+	require.False(t, native.GetFields()["live_inference_executed"].GetBoolValue())
+	require.Equal(t, "blocked_readiness_incomplete", native.GetFields()["execution_state"].GetStringValue())
+}
+
 func TestModelEvalPhaseExecutionFailsClosedWithoutOwnerClient(t *testing.T) {
 	scenarioDir := aiGatewayScenarioRoot(t)
-	h := handler.NewConnectHandler(handler.Deps{ScenarioDir: scenarioDir})
+	h := handler.NewConnectHandler(handler.Deps{
+		ScenarioDir:            scenarioDir,
+		ModelPolicyPath:        filepath.Join(scenarioDir, "../../resources/ollama/model-policy.json"),
+		TaskRoleCatalogPath:    filepath.Join(scenarioDir, "config/inference-role-catalog.json"),
+		ModelEvalConsumers:     modelEvalConsumersFunc(func(context.Context) ([]string, error) { return []string{"agent-manager"}, nil }),
+		ModelEvalRuntimeModels: modelEvalRuntimeModels,
+		ModelEvalSource: modelEvalReadinessSourceFunc(func(_ context.Context, _ internalconformance.ModelEvalRoleDenominators) (internalconformance.ModelEvalReadiness, error) {
+			return internalconformance.ModelEvalReadiness{
+				RegisteredSuites: 35, RequiredRetrievalSuites: 35, Ready: true,
+				RoleCoverage:     []internalconformance.RoleCoverage{{Role: "chat.default", Cases: 20, Required: 20}},
+				TaskRoleCoverage: []internalconformance.RoleCoverage{{Role: "chat.default", Cases: 20, Required: 20}},
+				ConsumerCoverage: []internalconformance.RoleCoverage{{Role: "agent-manager", Cases: 20, Required: 20}},
+			}, nil
+		}),
+	})
 	resp, err := h.ValidateTarget(context.Background(), connect.NewRequest(&scenariovalidationv1.ValidateTargetRequest{
 		Phase: "model-eval", IncludeExecution: true,
 		Target: &commonv1.ValidationTarget{Id: "ai-gateway", Kind: commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_SCENARIO},

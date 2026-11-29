@@ -11,6 +11,7 @@ import (
 
 	"data-backup-manager/internal/destinationreadiness"
 	"data-backup-manager/internal/destinations"
+	"data-backup-manager/internal/workgate"
 
 	"connectrpc.com/connect"
 	destinationsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/data-backup-manager/v1/destinations"
@@ -25,6 +26,7 @@ var _ destinationsconnect.DestinationsServiceHandler = (*connectHandler)(nil)
 type Deps struct {
 	Service   destinations.Service
 	Readiness *destinationreadiness.Service
+	Work      *workgate.Gate
 	// RecoveryStore is durable journal storage. Production wiring uses DBM's
 	// resolved state directory; tests provide an in-memory fake.
 	RecoveryStore destinationreadiness.RecoveryStore
@@ -132,7 +134,20 @@ func (h *connectHandler) UpdateDestination(ctx context.Context, req *connect.Req
 }
 
 func (h *connectHandler) BindDestinationRecoveryIdentity(ctx context.Context, req *connect.Request[destinationsv1.BindDestinationRecoveryIdentityRequest]) (*connect.Response[destinationsv1.BindDestinationRecoveryIdentityResponse], error) {
-	d, err := h.deps.Service.BindRecoveryIdentity(ctx, req.Msg.Id, protoToDeviceIdentity(req.Msg.Identity))
+	identity := protoToDeviceIdentity(req.Msg.Identity)
+	var d destinations.Destination
+	var err error
+	if location := strings.TrimSpace(req.Msg.Location); location != "" {
+		ticket, admitErr := h.deps.Work.Admit(ctx, "repository_relocation")
+		if admitErr != nil {
+			return nil, connect.NewError(connect.CodeUnavailable, admitErr)
+		}
+		defer ticket.Done()
+		ticket.Queue(req.Msg.Id)
+		d, err = h.deps.Service.RelocateFilesystemDestination(ticket.Start(ctx), req.Msg.Id, location, identity)
+	} else {
+		d, err = h.deps.Service.BindRecoveryIdentity(ctx, req.Msg.Id, identity)
+	}
 	if err != nil {
 		return nil, h.translate("BindDestinationRecoveryIdentity", err)
 	}

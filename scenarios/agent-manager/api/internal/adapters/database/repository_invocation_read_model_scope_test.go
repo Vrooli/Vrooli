@@ -5,8 +5,11 @@ import (
 	"testing"
 	"time"
 
+	"agent-manager/internal/domain"
 	"agent-manager/internal/invocationreadmodel"
 	"agent-manager/internal/runsignal"
+
+	"github.com/google/uuid"
 )
 
 // TestInvocationReadModelReadersHonourRunScope seeds one Agent Manager run and
@@ -51,5 +54,45 @@ func TestInvocationReadModelReadersHonourRunScope(t *testing.T) {
 	cohort, err := repo.Cohort(ctx, scoped, 10)
 	if err != nil || len(cohort.RunIDs) != 1 || cohort.RunIDs[0] != "in-scope" {
 		t.Fatalf("scoped cohort=%+v err=%v", cohort, err)
+	}
+}
+
+func TestTimestampFallbackInvocationRemainsVisibleInItsTimeWindow(t *testing.T) {
+	db := setupTestDB(t)
+	repo := &invocationReadModelRepository{db: db}
+	ctx := context.Background()
+	projectedAt := time.Date(2026, 11, 27, 6, 0, 0, 0, time.UTC)
+	runID := uuid.New()
+	run := &domain.Run{ID: runID, Status: domain.RunStatusComplete}
+	call := domain.NewToolCallEvent(runID, "shell", "missing-time", map[string]any{"command": "agent-manager run list"})
+	call.Timestamp = time.Time{}
+	facts, watermark := invocationreadmodel.Project(run, []*domain.RunEvent{call}, projectedAt, nil)
+	if len(facts) != 1 || !facts[0].OccurredAt.Equal(projectedAt) || facts[0].TimeBasis != "projection_time" {
+		t.Fatalf("projected facts=%+v, want one explicit fallback-time fact", facts)
+	}
+	if !watermark.LastEventAt.IsZero() {
+		t.Fatalf("watermark changed source event time: %+v", watermark)
+	}
+	if err := repo.Replace(ctx, facts, watermark); err != nil {
+		t.Fatalf("persist projection: %v", err)
+	}
+	stored, err := repo.Watermark(ctx, runID.String())
+	if err != nil || stored == nil || stored.LastEventID != call.ID.String() || !stored.LastEventAt.IsZero() || !stored.ProjectedAt.Equal(projectedAt) {
+		t.Fatalf("stored watermark=%+v err=%v, want source identity/time and projection time preserved", stored, err)
+	}
+
+	query := func(from, to time.Time) int {
+		t.Helper()
+		cohort, err := repo.Cohort(ctx, invocationreadmodel.Filter{From: &from, To: &to}, 10)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cohort.MatchedRuns
+	}
+	if got := query(projectedAt, projectedAt.Add(time.Hour)); got != 1 {
+		t.Fatalf("fallback time window matched %d runs, want 1", got)
+	}
+	if got := query(projectedAt.Add(time.Hour), projectedAt.Add(2*time.Hour)); got != 0 {
+		t.Fatalf("unrelated time window matched %d runs, want 0", got)
 	}
 }

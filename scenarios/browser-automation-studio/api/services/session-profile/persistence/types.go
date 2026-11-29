@@ -22,6 +22,13 @@ type SessionProfile struct {
 	History         []HistoryEntry   `json:"history,omitempty"`          // Navigation history entries (newest first)
 	HistorySettings *HistorySettings `json:"history_settings,omitempty"` // History capture configuration
 	OpenTabs        []TabState       `json:"open_tabs,omitempty"`        // Tabs to restore on session resume
+	Source          *ProfileSource   `json:"source,omitempty"`           // Snapshot used to initialize this profile
+}
+
+// ProfileSource records the selected profile at the time it was copied.
+type ProfileSource struct {
+	ID   ProfileID `json:"id"`
+	Name string    `json:"name"`
 }
 
 // BrowserProfile contains optional browser identity and behavior settings.

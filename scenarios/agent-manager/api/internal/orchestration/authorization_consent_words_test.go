@@ -115,3 +115,29 @@ func TestConsentDecisionNamesTheSessionWithoutALabel(t *testing.T) {
 		t.Fatalf("the session is not identified: %s", f.BigPicture)
 	}
 }
+
+func TestConsentDecisionDistinguishesRevocationFromUndo(t *testing.T) {
+	g := consentGrant("research-wind-down", "research-desk:commission/example", "Finish the current unit", time.Hour)
+	g.HarnessKind = "opencode"
+	f := consentFacts(g, consentLink(g), "")
+	if !strings.HasPrefix(f.Question, "Allow an OpenCode agent") {
+		t.Errorf("question does not identify the requester clearly: %s", f.Question)
+	}
+	if !strings.Contains(f.Explainer, "Revoke the remaining permission") || strings.Contains(f.Explainer, "Can be undone") {
+		t.Error("explainer should describe revoking future access without promising undo")
+	}
+}
+
+func TestConsentDecisionShowsExactGrantTerms(t *testing.T) {
+	const target = "research-desk:commission/continuity-2026-11-28"
+	g := consentGrant("research-wind-down", target, "Finish the current unit", 90*time.Minute+15*time.Second)
+	f := consentFacts(g, consentLink(g), "")
+	for _, text := range []string{f.Question, f.Explainer, f.TechnicalDetails} {
+		if !strings.Contains(text, "1 hour 30 minutes 15 seconds") {
+			t.Errorf("grant duration was rounded or omitted: %s", text)
+		}
+	}
+	if !strings.Contains(f.Explainer, `data-label="Exact target">`+target+`</td>`) {
+		t.Error("exact target should appear alongside its readable name")
+	}
+}

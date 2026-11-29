@@ -67,17 +67,17 @@ test("useConfirmAction runs the action only on confirmation and keeps a failure 
   renderWithProviders(<ConfirmHarness request={{ title: "Delete thing?", description: "Gone for good.", confirmLabel: "Delete thing", subject: "The thing", action }} />);
 
   await user.click(screen.getByText("Delete thing", { selector: "button" }));
-  await answerConfirmDialog(user, "cancel");
+  await answerConfirmDialog(user, "Delete thing?", "Cancel");
   assert.equal(action.mock.calls.length, 0);
   await waitForConfirmDialogClosed();
 
   await user.click(screen.getByText("Delete thing", { selector: "button" }));
   assert.ok(screen.getByText("The thing"));
-  const dialog = await answerConfirmDialog(user, "confirm");
+  const dialog = await answerConfirmDialog(user, "Delete thing?", "Delete thing");
   await waitFor(() => assert.match(dialog.textContent ?? "", /API is not responding/));
   assert.ok(dialog.isConnected, "a failed action keeps the dialog open");
 
-  await answerConfirmDialog(user, "confirm");
+  await answerConfirmDialog(user, "Delete thing?", "Delete thing");
   await waitForConfirmDialogClosed();
   assert.equal(action.mock.calls.length, 2);
 });

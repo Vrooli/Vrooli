@@ -144,6 +144,63 @@ func TestRecoveryTailRetainsObservationAcrossTemporaryRunReadFailure(t *testing.
 	}
 }
 
+type shutdownTailRuns struct {
+	repository.RunRepository
+	entered, cancelled, release chan struct{}
+}
+
+func (*shutdownTailRuns) AttachRecovery(context.Context, uuid.UUID, int64, time.Time) (bool, error) {
+	return true, nil
+}
+
+func (r *shutdownTailRuns) Get(ctx context.Context, _ uuid.UUID) (*domain.Run, error) {
+	close(r.entered)
+	<-ctx.Done()
+	close(r.cancelled)
+	<-r.release
+	return nil, ctx.Err()
+}
+
+func TestStopJoinsRecoveryTailBeforeReconcilerLoopStarts(t *testing.T) {
+	rec, repos, _ := newRecoveryTestReconciler(t, domain.RunnerTypeCodex)
+	run := createRecoveryTestRun(t, repos, domain.RunnerTypeCodex)
+	runs := &shutdownTailRuns{
+		RunRepository: rec.runs,
+		entered:       make(chan struct{}), cancelled: make(chan struct{}), release: make(chan struct{}),
+	}
+	rec.runs = runs
+	defer close(runs.release)
+	wait := func(ch <-chan struct{}, label string) {
+		t.Helper()
+		select {
+		case <-ch:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("timed out waiting for %s", label)
+		}
+	}
+	if err := rec.startTailer(t.Context(), run, "retained-transcript", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	wait(runs.entered, "tailer read")
+	stopped := make(chan struct{})
+	go func() {
+		_ = rec.Stop()
+		close(stopped)
+	}()
+	wait(runs.cancelled, "tailer cancellation")
+	select {
+	case <-stopped:
+		t.Fatal("shutdown returned while a tailer callback remained active")
+	default:
+	}
+	if err := rec.startTailer(t.Context(), run, "retained-transcript", nil, nil); err == nil {
+		t.Fatal("shutdown admitted a new tailer")
+	}
+	// Release the callback without risking a double close on test failure.
+	runs.release <- struct{}{}
+	wait(stopped, "reconciler shutdown")
+}
+
 type pendingRunRecoveryStub struct{ ids []uuid.UUID }
 
 func TestReconcilerRecognizesRecordedLegacyContinuationProcess(t *testing.T) {
@@ -445,7 +502,7 @@ func TestContinuationTranscriptBoundarySurvivesOwnerRestart(t *testing.T) {
 	}
 }
 
-func (s *pendingRunRecoveryStub) ResumeRun(_ context.Context, id uuid.UUID) (*domain.Run, error) {
+func (s *pendingRunRecoveryStub) RecoverQueuedRun(_ context.Context, id uuid.UUID) (*domain.Run, error) {
 	s.ids = append(s.ids, id)
 	return &domain.Run{ID: id}, nil
 }
@@ -462,6 +519,60 @@ func TestRecoverInFlightRunsReenqueuesPendingRuns(t *testing.T) {
 	}
 	if len(stub.ids) != 1 || stub.ids[0] != run.ID {
 		t.Fatalf("re-enqueued run ids = %v, want [%s]", stub.ids, run.ID)
+	}
+}
+
+type failedRunnerDiscovery struct{ inertReconcilerProcessEffects }
+
+func (failedRunnerDiscovery) DiscoverRunnerProcesses(context.Context, string) ([]discoveredRunnerProcess, error) {
+	return nil, errors.New("process discovery unavailable")
+}
+
+func TestRestartRecoveryWithoutTranscriptPreservesInterruptionOrLiveOwner(t *testing.T) {
+	for _, tc := range []struct {
+		name                        string
+		bound, live, discoveryFails bool
+	}{
+		{name: "crash before transcript binding"},
+		{name: "retained path missing", bound: true},
+		{name: "live executor without transcript binding", live: true},
+		{name: "process discovery unavailable", discoveryFails: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec, repos, _ := newRecoveryTestReconciler(t, domain.RunnerTypeCodex)
+			run := createRecoveryTestRun(t, repos, domain.RunnerTypeCodex)
+			run.SessionID = "retained-session"
+			if tc.bound {
+				run.TranscriptPath = filepath.Join(rec.runStateRoot, "missing.ndjson")
+			}
+			if tc.live {
+				installTestProcess(rec, "codex", 123, run.GetTag(), "codex")
+			}
+			if tc.discoveryFails {
+				rec.processEffects = failedRunnerDiscovery{}
+			}
+			if err := repos.Runs.Update(t.Context(), run); err != nil {
+				t.Fatal(err)
+			}
+			if err := rec.RecoverInFlightRuns(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			got, err := repos.Runs.Get(t.Context(), run.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.bound || tc.live || tc.discoveryFails {
+				if got.Status != domain.RunStatusRunning || got.LifecycleVersion != run.LifecycleVersion {
+					t.Fatalf("recovery changed state without proof of absence: %+v", got)
+				}
+				return
+			}
+			if got.Status != domain.RunStatusNeedsReview || got.TerminalClass != domain.RunTerminalClassInterruption ||
+				got.StopReason != domain.RunStopReasonCrash || got.LastHandoff != missingRecoveryTranscript ||
+				got.SessionID != run.SessionID || got.TranscriptPath != run.TranscriptPath || got.Result != nil {
+				t.Fatalf("recovery did not preserve the interrupted run: %+v", got)
+			}
+		})
 	}
 }
 
@@ -784,6 +895,30 @@ func TestHandleStaleRun_DrainsTranscriptBeforeFailing(t *testing.T) {
 	}
 	if stats.RunsRecovered != 1 {
 		t.Fatalf("runs recovered = %d, want 1", stats.RunsRecovered)
+	}
+}
+
+type failedRecoveryHydration struct{ repository.RunRepository }
+
+func (failedRecoveryHydration) Get(context.Context, uuid.UUID) (*domain.Run, error) {
+	return nil, errors.New("could not hydrate recovery row")
+}
+
+func TestHandleStaleRunRequiresHydratedRunnerConfiguration(t *testing.T) {
+	rec, repos, _ := newRecoveryTestReconciler(t, domain.RunnerTypeCodex)
+	run := createRecoveryTestRun(t, repos, domain.RunnerTypeCodex)
+	run.ResolvedConfig = nil // Simulate the partial list projection.
+	rec.runs = failedRecoveryHydration{RunRepository: repos.Runs}
+
+	stats := &ReconcileStats{}
+	rec.handleStaleRun(t.Context(), run, stats)
+	got, err := repos.Runs.Get(t.Context(), run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != domain.RunStatusRunning || got.LifecycleVersion != run.LifecycleVersion ||
+		len(stats.Errors) != 1 || !strings.Contains(stats.Errors[0], "could not hydrate recovery row") {
+		t.Fatalf("failed hydration changed recovery outcome: status=%s version=%d errors=%v", got.Status, got.LifecycleVersion, stats.Errors)
 	}
 }
 
@@ -1336,6 +1471,12 @@ func TestAttachedRecoveryRepairsOnlyProvenLiveParserMisclassification(t *testing
 			if err := r.RecoverInFlightRuns(t.Context()); err != nil {
 				t.Fatal(err)
 			}
+			stillReview, err := repos.Runs.Get(t.Context(), run.ID)
+			if err != nil || stillReview.Status != domain.RunStatusNeedsReview {
+				t.Fatalf("startup changed resting review: %v %v", stillReview, err)
+			}
+			// Historical misclassification repair remains explicitly invoked.
+			_, _ = r.RecoverRun(t.Context(), run.ID)
 			after, err := repos.Runs.Get(t.Context(), run.ID)
 			if err != nil {
 				t.Fatal(err)

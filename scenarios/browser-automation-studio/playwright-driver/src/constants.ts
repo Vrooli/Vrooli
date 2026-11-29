@@ -121,6 +121,9 @@ export const LOOP_DETECTION_HISTORY_SIZE = 10;
  * Trade-off: Lower = fresher frames, higher = less CPU usage.
  */
 export const RECORDING_FRAME_CACHE_TTL_MS = 150;
+// Aquila starts an active read every 100 ms. Keep a small coalescing window
+// for duplicate viewers without reusing the image from the prior read.
+export const MANAGED_TARGET_FRAME_CACHE_TTL_MS = 60;
 
 /**
  * Timeout for page event handlers in recording lifecycle (ms).

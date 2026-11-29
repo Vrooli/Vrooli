@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -725,11 +727,60 @@ func (d *Database) ValidateAPIKey(apiKey string) (*Tenant, error) {
 		return &tenant, nil
 	}
 
-	// If not found in tenants table, we could check api_keys table with hashing
-	// For now, return nil if not found
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("invalid API key")
+		// New keys are stored as SHA-256 digests in api_keys. Keep the legacy
+		// tenant.api_key lookup above for existing installations while allowing
+		// managed keys to use the schema's hashed-key storage.
+		hash := hashAPIKey(apiKey)
+		query = `
+			SELECT t.id, t.name, t.slug, t.description, t.config, t.plan,
+			       t.max_chatbots, t.max_conversations_per_month, t.is_active,
+			       t.created_at, t.updated_at
+			FROM api_keys k
+			JOIN tenants t ON t.id = k.tenant_id
+			WHERE k.key_hash = $1 AND k.is_active = true
+			  AND (k.expires_at IS NULL OR k.expires_at > NOW())
+			  AND t.is_active = true
+			LIMIT 1
+		`
+		err = d.db.QueryRow(query, hash).Scan(
+			&tenant.ID,
+			&tenant.Name,
+			&tenant.Slug,
+			&descriptionNull,
+			&configJSON,
+			&tenant.Plan,
+			&tenant.MaxChatbots,
+			&tenant.MaxConversationsPerMonth,
+			&tenant.IsActive,
+			&tenant.CreatedAt,
+			&tenant.UpdatedAt,
+		)
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("invalid API key")
+		}
+		if err != nil {
+			return nil, err
+		}
+
+		if descriptionNull.Valid {
+			tenant.Description = descriptionNull.String
+		}
+		if configJSON.Valid && configJSON.String != "" {
+			if err := json.Unmarshal([]byte(configJSON.String), &tenant.Config); err != nil {
+				return nil, fmt.Errorf("decode tenant config: %w", err)
+			}
+		}
+		if _, err := d.db.Exec(`UPDATE api_keys SET last_used_at = NOW() WHERE key_hash = $1`, hash); err != nil {
+			return nil, fmt.Errorf("record API key use: %w", err)
+		}
+		return &tenant, nil
 	}
 
 	return nil, err
+}
+
+func hashAPIKey(apiKey string) string {
+	digest := sha256.Sum256([]byte(apiKey))
+	return hex.EncodeToString(digest[:])
 }

@@ -1,5 +1,6 @@
 import { detectHostAudioCapability, generateSilentSinkPatch, measureRealtimeAudio, selectAudioStrategy } from '../../../src/session/audio';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import path from 'node:path';
 import ts from 'typescript';
 
@@ -52,6 +53,34 @@ describe('measureRealtimeAudio', () => {
     await jest.advanceTimersByTimeAsync(1200);
     await expect(probe).resolves.toMatchObject({ outcome: 'no_device', durationMs: 1200 });
     jest.useRealTimers();
+  });
+
+  it('reports working host output as soon as the audio clock advances enough', async () => {
+    jest.useFakeTimers();
+    const started = Date.now();
+    const page = {
+      goto: jest.fn().mockResolvedValue(undefined),
+      close: jest.fn().mockResolvedValue(undefined),
+      evaluate: (probe: Function, options: object) => runInNewContext(`(${probe})(options)`, {
+        options,
+        performance: { now: () => Date.now() - started },
+        window: {
+          setTimeout,
+          AudioContext: class {
+            get currentTime() { return (Date.now() - started) / 1000; }
+            async close() {}
+          },
+        },
+      }),
+    };
+    const context = { newPage: jest.fn().mockResolvedValue(page), close: jest.fn().mockResolvedValue(undefined) };
+    try {
+      const probe = detectHostAudioCapability({ newContext: jest.fn().mockResolvedValue(context) } as never);
+      await jest.advanceTimersByTimeAsync(550);
+      await expect(probe).resolves.toMatchObject({ outcome: 'device_available', durationMs: 500 });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('does not encode host or platform assumptions in the audio decision path', () => {

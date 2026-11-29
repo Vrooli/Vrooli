@@ -11,6 +11,7 @@ import (
 	"time"
 
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
+	sharedtelemetry "github.com/vrooli/ai-provider-go/telemetry"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 )
@@ -172,6 +173,25 @@ type ExecutionResult struct {
 type ProviderTiming struct {
 	AdmissionWaitNS int64
 	RuntimeNS       int64
+	// RequestTelemetry is the full resource-owned observation for this provider
+	// attempt when the resource response carries the versioned telemetry object.
+	RequestTelemetry *ResourceRequestTelemetry
+}
+
+// ResourceRequestTelemetry is the shared versioned resource JSON envelope.
+type ResourceRequestTelemetry = sharedtelemetry.RequestTelemetry
+
+// ResourceHostPressureSample contains aggregate host context from the resource
+// boundary. Pointer metrics preserve missingness instead of inventing zero.
+type ResourceHostPressureSample = sharedtelemetry.HostPressureSample
+
+// ResourceTelemetryAttempt binds one resource observation to its actual route
+// attempt. This keeps fallback attempts distinct in durable route evidence.
+type ResourceTelemetryAttempt struct {
+	Attempt      int32
+	Provider     string
+	ResourceRole string
+	Telemetry    ResourceRequestTelemetry
 }
 
 type ResolvedRole struct {

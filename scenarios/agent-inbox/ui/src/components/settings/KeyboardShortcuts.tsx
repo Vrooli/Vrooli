@@ -1,5 +1,5 @@
 import { Command, Navigation, MessageSquare } from "lucide-react";
-import { Dialog, DialogHeader, DialogBody } from "../ui/dialog";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 
 interface ShortcutItem {
   keys: string[];
@@ -59,9 +59,17 @@ interface KeyboardShortcutsProps {
 
 export function KeyboardShortcuts({ open, onClose }: KeyboardShortcutsProps) {
   return (
-    <Dialog open={open} onClose={onClose} className="max-w-lg">
-      <DialogHeader onClose={onClose}>Keyboard Shortcuts</DialogHeader>
-      <DialogBody className="space-y-6 max-h-[60vh] overflow-y-auto">
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(next) => { if (!next) onClose(); }}
+      title="Keyboard Shortcuts"
+      closeLabel="Close"
+      dismissAffordance="close"
+      size="md"
+      testId="keyboard-shortcuts-dialog"
+      panelClassName="max-w-lg"
+      contentClassName="space-y-6 p-4 max-h-[60vh] overflow-y-auto"
+    >
         {shortcutCategories.map((category) => (
           <section key={category.title}>
             <h3 className="text-sm font-medium text-slate-300 mb-3 flex items-center gap-2">
@@ -93,7 +101,6 @@ export function KeyboardShortcuts({ open, onClose }: KeyboardShortcutsProps) {
         <p className="text-xs text-slate-600 text-center pt-2">
           Shortcuts are disabled when typing in input fields
         </p>
-      </DialogBody>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

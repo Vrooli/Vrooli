@@ -854,21 +854,19 @@ human-written messages only, with the proven line apart from the all-messages li
 `UsageFriction` (`agent-manager usage friction`) lists the tool findings of
 its window, each with its owner, a plain sentence, counts, cost, evidence runs
 and redacted example commands, and a durable status: `open`, `reported` (with
-the scenario-qa bug id) or `dismissed`, in `friction_problem_status`; then the
-operator interventions (below), whose section is always present.
-`usage friction-report <fingerprint>` files a tool finding through the report-bug
-writer path (`PublishScenarioQABug`, idempotency key
-`agent-manager-friction/<fingerprint>`, honesty flags `speculative-cause` and
-`repro-not-attempted`) and records the bug id. It files once per fingerprint:
-an already reported finding returns its bug, concurrent reports of one
-fingerprint are serialized, and the inbox returns the existing bug for the
-key, so a retry after the status write failed records the bug filed before.
+a report reference) or `dismissed`, in `friction_problem_status`; then the
+operator interventions, whose section is always present.
+`usage friction-report <fingerprint>` saves the finding to Vrooli Memory with
+its commands, evidence runs and caveats. The returned observation ID becomes
+the report reference. A reported finding returns its stored reference, concurrent
+calls for a fingerprint run in order, and Vrooli Memory deduplicates identical
+retries.
 `usage friction-dismiss <fingerprint>` sets it aside. The two actions are
 `FrictionService.ReportFriction` and `DismissFriction`; each request carries
 `since`, the start of the window the finding was listed in (the CLI's
 `--since`, the page's `window_start`; empty is the default week), and the
 fingerprint is looked up there in one read. Errors: an unknown fingerprint is
-`NotFound`, an unreachable bug inbox or status store `Unavailable`, a
+`NotFound`, an unreachable Vrooli Memory or status store `Unavailable`, a
 malformed `since` `InvalidArgument`, anything else `Internal`. Every tool window (`usage friction`, `usage opportunities`, the
 `ToolFriction` RPC and its measures) starts at most 90 days back
 (`MaxLookback`; an older `--since` or custom range is clamped), ends by now,

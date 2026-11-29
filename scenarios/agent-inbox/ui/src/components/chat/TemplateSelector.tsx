@@ -13,7 +13,7 @@ import {
   Construction,
   type LucideIcon,
 } from "lucide-react";
-import { Dialog, DialogHeader, DialogBody } from "@/components/ui/dialog";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import type { Template } from "@/lib/types/templates";
 
 // Map icon names to Lucide components
@@ -155,9 +155,18 @@ export function TemplateSelector({
   }, [focusedIndex, open]);
 
   return (
-    <Dialog open={open} onClose={handleClose} className="max-w-lg">
-      <DialogHeader onClose={handleClose}>Select Template</DialogHeader>
-      <DialogBody className="space-y-4" onKeyDown={handleKeyDown}>
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(next) => { if (!next) handleClose(); }}
+      title="Select Template"
+      closeLabel="Close"
+      dismissAffordance="close"
+      size="md"
+      testId="template-selector-dialog"
+      panelClassName="max-w-lg"
+      contentClassName="p-4"
+    >
+      <div className="space-y-4" onKeyDown={handleKeyDown}>
         {/* Search input */}
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -264,7 +273,7 @@ export function TemplateSelector({
             })
           )}
         </div>
-      </DialogBody>
-    </Dialog>
+      </div>
+    </ResponsiveDialog>
   );
 }

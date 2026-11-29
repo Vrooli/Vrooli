@@ -63,7 +63,7 @@ Apply `improvement-do-and-dont` D1 (weakened tests), D2 (deleted problem evidenc
 
 ### 7. Evidence
 
-Record a `vrooli-memory journal note --kind work-record` per cycle with trigger, approach, the same sensor before/after, and outcome. Include corpus results, program ids, any pending baseline, and the concrete prose/program simplification. File defects in other owners through `report-bug`. Three consecutive unavailable cycles warrant a dated entry in Command Center's existing problems document.
+Record a `vrooli-memory journal note --kind work-record` per cycle with trigger, approach, the same sensor before/after, and outcome. Include corpus results, program ids, any pending baseline, and the concrete prose/program simplification. File defects in other owners with `vrooli-memory remember`. Three consecutive unavailable cycles warrant a dated entry in Command Center's existing problems document.
 
 ### 8. Stop rules
 

@@ -10,7 +10,7 @@
  */
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { Search, Plus, ChevronLeft, RefreshCw } from "lucide-react";
-import { Dialog, DialogHeader, DialogBody, DialogFooter } from "@/components/ui/dialog";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
 import type { Skill } from "@/lib/types/templates";
 import { SkillEditorModal } from "@/components/settings/SkillEditorModal";
@@ -173,12 +173,16 @@ export function SkillSelector({
 
   return (
     <>
-      <Dialog open={open} onClose={handleClose} className="max-w-lg">
-        <DialogHeader onClose={handleClose}>
-          <div className="flex items-center gap-2">
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={(next) => { if (!next) handleClose(); }}
+        title={(
+          <span className="flex items-center gap-2">
             <span>Attach Skills</span>
             {selectedCount > 0 && <span className="text-sm font-normal text-amber-400">({selectedCount} selected)</span>}
-          </div>
+          </span>
+        )}
+        headerActions={(
           <div className="flex items-center gap-1">
             {onSyncSkills && (
               <button onClick={() => { void onSyncSkills(); }} disabled={isSyncing} className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors disabled:opacity-50" title="Sync skills from prompt-manager">
@@ -189,9 +193,17 @@ export function SkillSelector({
               <Plus className="h-4 w-4" />
             </button>
           </div>
-        </DialogHeader>
+        )}
+        closeLabel="Close"
+        dismissAffordance="close"
+        size="md"
+        testId="skill-selector-dialog"
+        panelClassName="max-w-lg"
+        contentClassName="p-4"
+        footer={<div ref={doneButtonRef}><OverlayActionBar actions={[{ id: "done", label: "Done", onSelect: handleClose, primary: true }]} /></div>}
+      >
 
-        <DialogBody className="space-y-4" onKeyDown={handleKeyDown}>
+        <div className="space-y-4" onKeyDown={handleKeyDown}>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input ref={searchInputRef} type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search skills..." className="w-full pl-10 pr-4 py-2 bg-slate-800 border border-white/10 rounded-lg text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500/50" data-testid="skill-search-input" autoFocus />
@@ -266,14 +278,8 @@ export function SkillSelector({
               ))
             )}
           </div>
-        </DialogBody>
-
-        <DialogFooter>
-          <div ref={doneButtonRef} className="w-full">
-            <OverlayActionBar actions={[{ id: "done", label: "Done", onSelect: handleClose, primary: true }]} />
-          </div>
-        </DialogFooter>
-      </Dialog>
+        </div>
+      </ResponsiveDialog>
 
       <SkillEditorModal
         open={!!previewSkill}

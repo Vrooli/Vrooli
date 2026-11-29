@@ -10,7 +10,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import type { SessionManager } from '../../session';
 import type { Config } from '../../config';
 import { parseJsonBody, sendJson } from '../../middleware';
-import { RECORDING_FRAME_CACHE_TTL_MS } from '../../constants';
+import { MANAGED_TARGET_FRAME_CACHE_TTL_MS, RECORDING_FRAME_CACHE_TTL_MS } from '../../constants';
 import { captureFrameSource, sameFrameSource } from '../../frame-streaming/frame';
 import type { ScreenshotRequest, ScreenshotResponse, FrameResponse } from './types';
 import { getFrameCacheSlot, ownsFrameCacheSlot } from '../../session/frame-cache';
@@ -192,11 +192,13 @@ export async function handleRecordFrame(
         && sameFrameSource(captureFrameSource(sessionManager.getSession(sessionId), page, 'recording'), source);
     };
     const key = JSON.stringify([source, quality, fullPage, scale, viewport, pageUrl]);
+    const managedTarget = session.spec.labels?.purpose === 'managed-browser-target';
+    const cacheTTL = managedTarget ? MANAGED_TARGET_FRAME_CACHE_TTL_MS : RECORDING_FRAME_CACHE_TTL_MS;
     const pageTitle = await page.title().catch(() => '');
     if (!owns()) { rejectChanged(); return; }
 
     let frame = slot.frame;
-    if (!frame || frame.key !== key || Date.now() - frame.capturedAt > RECORDING_FRAME_CACHE_TTL_MS) {
+    if (!frame || frame.key !== key || Date.now() - frame.capturedAt > cacheTTL) {
       let pending = slot.pending;
       if (!pending || pending.key !== key) {
         const options: Parameters<typeof page.screenshot>[0] = { type: 'jpeg', quality, scale };
@@ -223,7 +225,7 @@ export async function handleRecordFrame(
       frame = await pending.result ?? undefined;
     }
     if (!frame || !owns()) { rejectChanged(); return; }
-    if (session.spec.labels?.purpose === 'managed-browser-target') {
+    if (managedTarget) {
       sessionManager.updateActivity(sessionId);
     }
     const response: FrameResponse = {

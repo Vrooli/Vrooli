@@ -105,8 +105,10 @@ func (p *FilesystemArchitectureEvidence) Evidence(ctx context.Context, scenario 
 	}
 
 	return ArchitectureEvidence{
-		Primitives:   artifact.ObservedPrimitives(),
-		ArtifactPath: artifactPath,
+		Primitives:     artifact.ObservedPrimitives(),
+		Unavailable:    artifact.UnavailableCommands(),
+		OrphanBindings: artifact.OrphanBindings,
+		ArtifactPath:   artifactPath,
 	}, nil
 }
 

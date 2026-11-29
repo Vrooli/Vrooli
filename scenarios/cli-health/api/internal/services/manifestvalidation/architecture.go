@@ -51,6 +51,13 @@ type ArchitectureEvidence struct {
 	ArtifactPath string
 	// Detail carries the parse error text for a malformed artifact.
 	Detail string
+	// Unavailable maps normalized command path -> the binding key the manifest
+	// declares for a command that has no registered handler (it fails when
+	// used). Ignored when the artifact is not trusted.
+	Unavailable map[string]string
+	// OrphanBindings lists "group Binding" handlers registered with no manifest
+	// command. Ignored when the artifact is not trusted.
+	OrphanBindings []string
 }
 
 // trusted reports whether the observed Primitives may be used to verify declared
@@ -67,6 +74,16 @@ func (e ArchitectureEvidence) Primitive(path string) cliapp.PrimitiveClass {
 		return ""
 	}
 	return e.Primitives[normalizeCommandPath(path)]
+}
+
+// unavailableBinding returns the binding a manifest command is declared with but
+// has no handler for, or "" when the command can run (or the artifact is not
+// trusted).
+func (e ArchitectureEvidence) unavailableBinding(path string) string {
+	if !e.trusted() || e.Unavailable == nil {
+		return ""
+	}
+	return e.Unavailable[normalizeCommandPath(path)]
 }
 
 // commandArchObservation pairs what a manifest command DECLARES (forgeable text)
@@ -126,6 +143,19 @@ func architectureStaticFindings(m *cliapp.Manifest, evidence ArchitectureEvidenc
 				}
 				continue
 			}
+			// A declared verb with no handler fails when used; that is a broken
+			// command surface, not unverified maturity, so it is reported on its
+			// own and skips the primitive classification.
+			if binding := evidence.unavailableBinding(groupCmd(g.Name, c.Name)); binding != "" {
+				findings = append(findings, Finding{
+					Severity:   SeverityError,
+					Code:       CodeArchCommandUnavailable,
+					Location:   commandLocation(manifestPath, g.Name, c.Name),
+					Message:    fmt.Sprintf("command %q is declared in the manifest but the CLI registers no handler for %s, so it fails when used", groupCmd(g.Name, c.Name), binding),
+					Suggestion: "register the handler in the command group's bindings, or remove the manifest entry; land a manifest entry and its handler in the same edit",
+				})
+				continue
+			}
 			obs := commandArchObservation{
 				group:    g.Name,
 				command:  c.Name,
@@ -135,6 +165,18 @@ func architectureStaticFindings(m *cliapp.Manifest, evidence ArchitectureEvidenc
 			if f, ok := classifyCommandArchitecture(obs, manifestPath); ok {
 				findings = append(findings, f)
 			}
+		}
+	}
+
+	if evidence.trusted() {
+		for _, orphan := range evidence.OrphanBindings {
+			findings = append(findings, Finding{
+				Severity:   SeverityError,
+				Code:       CodeArchHandlerOrphaned,
+				Location:   manifestPath,
+				Message:    fmt.Sprintf("the CLI registers a handler (%s) that no manifest command binds, so it can never run", orphan),
+				Suggestion: "add the manifest command for the handler, or delete the handler registration",
+			})
 		}
 	}
 

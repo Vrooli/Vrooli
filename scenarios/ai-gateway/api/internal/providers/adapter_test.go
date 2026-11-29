@@ -102,6 +102,93 @@ func TestOllamaRoleInventoryBindsRuntimeIdentityToCurrentDigest(t *testing.T) {
 	if role.RuntimeIdentity == nil || role.ObservedRuntimeDigest != digest || role.RuntimeIdentity.Digest != digest {
 		t.Fatalf("runtime identity was not bound to observed inventory: %+v", role)
 	}
+	if len(inventory.Warnings) != 0 {
+		t.Fatalf("warnings = %v, want none for matching model and digest", inventory.Warnings)
+	}
+}
+
+func TestOllamaRoleInventoryWarnsWhenConfiguredModelIsNotProvenPresent(t *testing.T) {
+	policy := `{"roles":[{"schema_version":"1","role":"chat.default","model":"qwen3.5:9b","locality":"local","required_capabilities":["chat"]}]}`
+	cases := map[string]struct {
+		policyOutput    string
+		inventoryOutput string
+		inventoryErr    error
+		wantWarning     string
+	}{
+		"missing installed tag": {
+			inventoryOutput: `{"models":[{"name":"qwen3.5:4b","digest":"` + strings.Repeat("d", 64) + `"}]}`,
+			wantWarning:     `ollama role "chat.default" selects model "qwen3.5:9b" that is absent from installed model inventory`,
+		},
+		"digest missing": {
+			inventoryOutput: `{"models":[{"name":"qwen3.5:9b"}]}`,
+			wantWarning:     `ollama role "chat.default" model "qwen3.5:9b" has no observed installed digest`,
+		},
+		"owner read failed": {
+			inventoryErr: errors.New("owner unavailable"),
+			wantWarning:  "Ollama installed model inventory unavailable; model-tag, digest, and rights state remain unknown",
+		},
+		"models field malformed": {
+			inventoryOutput: `{}`,
+			wantWarning:     "Ollama installed model inventory unavailable; model-tag, digest, and rights state remain unknown",
+		},
+		"installed entry missing name": {
+			inventoryOutput: `{"models":[{}]}`,
+			wantWarning:     "Ollama installed model inventory unavailable; model-tag, digest, and rights state remain unknown",
+		},
+		"configured model missing": {
+			policyOutput:    `{"roles":[{"schema_version":"1","role":"chat.default","locality":"local","required_capabilities":["chat"]}]}`,
+			inventoryOutput: `{"models":[]}`,
+			wantWarning:     `ollama role "chat.default" has no configured model identity`,
+		},
+		"runtime identity missing": {
+			policyOutput:    `{"roles":[{"schema_version":"1","role":"chat.default","model":"qwen3.5:9b","locality":"local","required_capabilities":["chat"]}]}`,
+			inventoryOutput: `{"models":[{"name":"qwen3.5:9b","digest":"` + strings.Repeat("d", 64) + `"}]}`,
+			wantWarning:     `ollama role "chat.default" model "qwen3.5:9b" has no configured runtime artifact identity; currency is unknown`,
+		},
+		"runtime identity digest missing": {
+			policyOutput:    `{"roles":[{"schema_version":"1","role":"chat.default","model":"qwen3.5:9b","locality":"local","required_capabilities":["chat"],"runtime_identity":{"provider":"ollama","model":"qwen3.5:9b"}}]}`,
+			inventoryOutput: `{"models":[{"name":"qwen3.5:9b","digest":"` + strings.Repeat("d", 64) + `"}]}`,
+			wantWarning:     `ollama role "chat.default" model "qwen3.5:9b" runtime artifact identity has no configured digest; currency is unknown`,
+		},
+		"installed digest malformed": {
+			policyOutput:    `{"roles":[{"schema_version":"1","role":"chat.default","model":"qwen3.5:9b","locality":"local","required_capabilities":["chat"],"runtime_identity":{"provider":"ollama","model":"qwen3.5:9b","digest":"` + strings.Repeat("c", 64) + `"}}]}`,
+			inventoryOutput: `{"models":[{"name":"qwen3.5:9b","digest":"not-a-digest"}]}`,
+			wantWarning:     `ollama role "chat.default" model "qwen3.5:9b" has a malformed observed installed digest; currency is unknown`,
+		},
+		"configured identity digest malformed": {
+			policyOutput:    `{"roles":[{"schema_version":"1","role":"chat.default","model":"qwen3.5:9b","locality":"local","required_capabilities":["chat"],"runtime_identity":{"provider":"ollama","model":"qwen3.5:9b","digest":"not-a-digest"}}]}`,
+			inventoryOutput: `{"models":[{"name":"qwen3.5:9b","digest":"` + strings.Repeat("d", 64) + `"}]}`,
+			wantWarning:     `ollama role "chat.default" model "qwen3.5:9b" runtime artifact identity has a malformed digest; currency is unknown`,
+		},
+		"installed digest differs from configured identity": {
+			policyOutput:    `{"roles":[{"schema_version":"1","role":"chat.default","model":"qwen3.5:9b","locality":"local","required_capabilities":["chat"],"runtime_identity":{"provider":"ollama","model":"qwen3.5:9b","artifact_id":"artifact-1","artifact_revision":"rev-1","digest_kind":"ollama_model_contents","digest":"` + strings.Repeat("c", 64) + `","source":"ollama /api/tags","observed_at":"2026-11-11"}}]}`,
+			inventoryOutput: `{"models":[{"name":"qwen3.5:9b","digest":"` + strings.Repeat("d", 64) + `"}]}`,
+			wantWarning:     `ollama role "chat.default" model "qwen3.5:9b" has an installed digest different from its configured runtime identity`,
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			policyOutput := tc.policyOutput
+			if policyOutput == "" {
+				policyOutput = policy
+			}
+			runner := &fakeRunner{results: map[string]Result{
+				"resource-ollama policy roles --json": {Stdout: policyOutput},
+			}}
+			if tc.inventoryErr != nil {
+				runner.errors = map[string]error{"resource-ollama models inventory --json": tc.inventoryErr}
+			} else {
+				runner.results["resource-ollama models inventory --json"] = Result{Stdout: tc.inventoryOutput}
+			}
+			inventory, err := (Adapter{Provider: ProviderOllama, CommandName: "resource-ollama", Locality: "local", Runner: runner}).ListRoles(context.Background())
+			if err != nil {
+				t.Fatalf("ListRoles() error = %v", err)
+			}
+			if len(inventory.Warnings) != 1 || inventory.Warnings[0] != tc.wantWarning {
+				t.Fatalf("warnings = %v, want [%q]", inventory.Warnings, tc.wantWarning)
+			}
+		})
+	}
 }
 
 func TestAdapter_Smoke_MapsMissingBinary(t *testing.T) { // [REQ:AIGW-INVENTORY-SMOKE] [REQ:AIGW-PROVIDER-FAILURES]

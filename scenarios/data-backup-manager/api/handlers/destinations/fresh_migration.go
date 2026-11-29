@@ -572,10 +572,19 @@ func (f *BackupFailureFlow) resumeFreshMigrations(ctx context.Context) error {
 			f.migrationMu.Unlock()
 			continue
 		}
+		work, err := f.work.Admit(ctx, "repository_migration")
+		if err != nil {
+			f.migrationMu.Unlock()
+			return err
+		}
+		work.Queue(inc.FreshMigrationID)
 		f.migrationRunning[inc.FreshMigrationID] = true
 		f.migrationWG.Add(1)
 		f.migrationMu.Unlock()
-		go f.runFreshMigration(ctx, inc)
+		go func() {
+			defer work.Done()
+			f.runFreshMigration(work.Start(ctx), inc)
+		}()
 	}
 	return nil
 }

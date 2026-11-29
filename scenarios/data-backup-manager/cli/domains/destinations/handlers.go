@@ -19,8 +19,9 @@ import (
 )
 
 type handlers struct {
-	core   *cliapp.ScenarioApp
-	client destinationsconnect.DestinationsServiceClient
+	core             *cliapp.ScenarioApp
+	client           destinationsconnect.DestinationsServiceClient
+	relocationClient destinationsconnect.DestinationsServiceClient
 }
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
@@ -29,9 +30,13 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	// repository. Three minutes matches the run-trigger client and keeps the
 	// read path from surfacing a transport timeout as a repository failure.
 	httpClient, baseURL := cliapp.NewConnectHTTPClientWithTimeout(core, 3*time.Minute)
+	// Relocation enumerates a cold source and a cold copy before committing
+	// the binding. Leave room for the API's 15-minute work budget and reply.
+	relocationHTTPClient, _ := cliapp.NewConnectHTTPClientWithTimeout(core, 16*time.Minute)
 	return &handlers{
-		core:   core,
-		client: destinationsconnect.NewDestinationsServiceClient(httpClient, baseURL),
+		core:             core,
+		client:           destinationsconnect.NewDestinationsServiceClient(httpClient, baseURL),
+		relocationClient: destinationsconnect.NewDestinationsServiceClient(relocationHTTPClient, baseURL),
 	}
 }
 
@@ -230,8 +235,13 @@ func (h *handlers) bindRecoveryIdentity(ctx cliapp.RunContext) error {
 		Filesystem: strings.TrimSpace(ctx.Flag("device-filesystem")),
 		Mountpoint: strings.TrimSpace(ctx.Flag("mountpoint")),
 	}
-	resp, err := h.client.BindDestinationRecoveryIdentity(context.Background(), connect.NewRequest(&destinationsv1.BindDestinationRecoveryIdentityRequest{
-		Id: ctx.Flag("id"), Identity: identity,
+	location := strings.TrimSpace(ctx.Flag("location"))
+	client := h.client
+	if location != "" && h.relocationClient != nil {
+		client = h.relocationClient
+	}
+	resp, err := client.BindDestinationRecoveryIdentity(context.Background(), connect.NewRequest(&destinationsv1.BindDestinationRecoveryIdentityRequest{
+		Id: ctx.Flag("id"), Identity: identity, Location: location,
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("bind destination recovery identity", err, nil)

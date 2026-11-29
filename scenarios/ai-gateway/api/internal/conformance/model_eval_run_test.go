@@ -252,6 +252,9 @@ func TestModelEvalBatchRefusesUnsafePolicyPrivacyAndCaseIdentity(t *testing.T) {
 		{name: "remote route", mutate: func(r *ModelEvalBatchRunner, _ *modelEvalSourceFixture) {
 			r.Policy = modelEvalPolicyFixture{remote: true}
 		}},
+		{name: "rights owner unavailable", mutate: func(r *ModelEvalBatchRunner, _ *modelEvalSourceFixture) {
+			r.Policy = nil
+		}},
 		{name: "privacy unknown", mutate: func(r *ModelEvalBatchRunner, _ *modelEvalSourceFixture) {
 			r.Privacy = modelEvalPrivacyFixture{err: errors.New("non-persistence unknown")}
 		}},

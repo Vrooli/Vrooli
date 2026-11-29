@@ -355,3 +355,48 @@ func TestExceptionCommandPaths_SilencesUndeclared(t *testing.T) {
 		t.Fatalf("declared exception command must not be flagged undeclared, got %+v", got)
 	}
 }
+
+func TestArchitectureStatic_UnavailableCommandIsGatingAndNotAlsoUnverified(t *testing.T) {
+	m := manifestWith([]cliapp.ManifestCommand{cmd("list", "proto_list"), cmd("create", "proto_mutation")}, nil)
+	ev := ArchitectureEvidence{
+		Primitives:  map[string]cliapp.PrimitiveClass{"g1 list": cliapp.PrimitiveProtoList},
+		Unavailable: map[string]string{"g1 create": "Svc.create"},
+	}
+	got := architectureStaticFindings(m, ev, "cli/manifest.json", "")
+	f := findingByCode(got, CodeArchCommandUnavailable)
+	if f == nil || f.Severity != SeverityError {
+		t.Fatalf("a declared command with no handler is a gating finding, got %+v", got)
+	}
+	if findingByCode(got, CodeArchPrimitiveUnverif) != nil {
+		t.Fatalf("an unavailable command must not also read as unverified maturity: %+v", got)
+	}
+	if len(got) != 1 {
+		t.Fatalf("only the unavailable command is reported, got %+v", got)
+	}
+}
+
+func TestArchitectureStatic_OrphanHandlerIsGating(t *testing.T) {
+	m := manifestWith([]cliapp.ManifestCommand{cmd("list", "proto_list")}, nil)
+	ev := ArchitectureEvidence{
+		Primitives:     map[string]cliapp.PrimitiveClass{"g1 list": cliapp.PrimitiveProtoList},
+		OrphanBindings: []string{"g1 Svc.Phantom"},
+	}
+	got := architectureStaticFindings(m, ev, "cli/manifest.json", "")
+	f := findingByCode(got, CodeArchHandlerOrphaned)
+	if f == nil || f.Severity != SeverityError {
+		t.Fatalf("an orphan handler is a gating finding, got %+v", got)
+	}
+}
+
+func TestArchitectureStatic_UntrustedArtifactDoesNotReportUnavailable(t *testing.T) {
+	m := manifestWith([]cliapp.ManifestCommand{cmd("create", "proto_mutation")}, nil)
+	ev := ArchitectureEvidence{
+		Status:         EvidenceArtifactStale,
+		Unavailable:    map[string]string{"g1 create": "Svc.create"},
+		OrphanBindings: []string{"g1 Svc.Phantom"},
+	}
+	got := architectureStaticFindings(m, ev, "cli/manifest.json", "")
+	if findingByCode(got, CodeArchCommandUnavailable) != nil || findingByCode(got, CodeArchHandlerOrphaned) != nil {
+		t.Fatalf("a stale artifact describes an older tree and must not assert availability: %+v", got)
+	}
+}

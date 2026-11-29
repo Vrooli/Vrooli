@@ -6,6 +6,7 @@ import (
 	"log"
 
 	internalsafety "data-backup-manager/internal/safety"
+	"data-backup-manager/internal/workgate"
 
 	"connectrpc.com/connect"
 
@@ -133,6 +134,9 @@ func (h *connectHandler) translate(op string, err error) error {
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	default:
 		h.deps.Logger.Printf("safety.%s: %v", op, err)
+		if errors.Is(err, workgate.ErrClosed) {
+			return connect.NewError(connect.CodeUnavailable, err)
+		}
 		return connect.NewError(connect.CodeInternal, err)
 	}
 }

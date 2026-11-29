@@ -21,6 +21,7 @@ import (
 	"data-backup-manager/internal/sources"
 	"data-backup-manager/internal/targets"
 	"data-backup-manager/internal/walletrecovery"
+	"data-backup-manager/internal/workgate"
 )
 
 type walletRecoveryRunReader interface {
@@ -58,6 +59,7 @@ type walletRecoveryGenerationReader interface {
 // reads the evidence. It never reads bundle plaintext or any destination
 // credential.
 type dbmWalletRecoveryEvidenceReader struct {
+	Work         *workgate.Gate
 	Runs         walletRecoveryRunReader
 	Restores     walletRecoveryRestoreReader
 	Plans        walletRecoveryPlanReader
@@ -65,6 +67,7 @@ type dbmWalletRecoveryEvidenceReader struct {
 	Destinations walletRecoveryDestinationReader
 	Engine       walletRecoverySnapshotReader
 	Generation   walletRecoveryGenerationReader
+	OpenScratch  func(context.Context, string, bool) (string, func(), error)
 }
 
 // dbmWalletRecoverySnapshotCatalog implements the read-lease compare step.
@@ -131,6 +134,12 @@ func (r dbmWalletRecoverySnapshotCatalog) NewestRecoverySnapshot(ctx context.Con
 
 func (r dbmWalletRecoveryEvidenceReader) ReadWalletRecoveryEvidence(ctx context.Context, requestID, targetID, destinationID string) (walletrecovery.Evidence, error) {
 	var out walletrecovery.Evidence
+	work, admitErr := r.Work.Admit(ctx, "wallet_evidence_restore")
+	if admitErr != nil {
+		return out, admitErr
+	}
+	defer work.Done()
+	ctx = work.Start(ctx)
 	if r.Runs == nil || r.Restores == nil || r.Plans == nil || r.Targets == nil || r.Destinations == nil || r.Engine == nil || r.Generation == nil {
 		return out, errors.New("DBM wallet recovery evidence readers are incomplete")
 	}
@@ -222,7 +231,16 @@ func (r dbmWalletRecoveryEvidenceReader) ReadWalletRecoveryEvidence(ctx context.
 	if err := r.Engine.SnapshotVerify(ctx, destination.Name, snapshot.ID, 100); err != nil {
 		return out, fmt.Errorf("Kopia rejected the exact newest snapshot during independent verification: %w", err)
 	}
-	scratch, err := os.MkdirTemp("", "dbm-wallet-recovery-attest-")
+	scratchBase := ""
+	if r.OpenScratch != nil {
+		base, release, err := r.OpenScratch(ctx, "wallet", true)
+		if err != nil {
+			return out, fmt.Errorf("open wallet recovery evidence scratch: %w", err)
+		}
+		defer release()
+		scratchBase = base
+	}
+	scratch, err := os.MkdirTemp(scratchBase, "dbm-wallet-recovery-attest-")
 	if err != nil {
 		return out, fmt.Errorf("create private wallet recovery evidence directory: %w", err)
 	}

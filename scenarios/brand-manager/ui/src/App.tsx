@@ -3,7 +3,7 @@ import { Providers } from "./app/providers";
 import { AppRouter } from "./app/routes";
 
 const RuntimeContractProbe = lazy(() =>
-  import("./RuntimeContractProbe.test").then((module) => ({
+  import("../dev-probes/RuntimeContractProbe").then((module) => ({
     default: module.RuntimeContractProbe,
   })),
 );

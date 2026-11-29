@@ -205,6 +205,48 @@ func TestEnsureSafetyDestination_NoRuntimeRoot(t *testing.T) {
 	}
 }
 
+func TestEnsureSafetyDestinationUsesHostPlacement(t *testing.T) {
+	ctx := context.Background()
+	unavailable := errors.New("required volume is absent")
+	dests := &fakeDestinations{}
+	location := ""
+	svc := NewService(Deps{
+		Destinations: dests,
+		RuntimeRoot:  fixedRoot("/home/u/.vrooli"),
+		DestinationLocation: func(context.Context) (string, error) {
+			if location == "" {
+				return "", unavailable
+			}
+			return location, nil
+		},
+		ResolveExistingDestination: func(context.Context, string) (DestinationRef, error) {
+			if location == "" {
+				return DestinationRef{}, unavailable
+			}
+			current := dests.list[0]
+			current.Location = location
+			return current, nil
+		},
+	})
+	if _, created, err := svc.EnsureSafetyDestination(ctx, 0); !errors.Is(err, unavailable) || created || len(dests.created) != 0 {
+		t.Fatalf("missing volume fell back to host storage: created=%v requests=%+v err=%v", created, dests.created, err)
+	}
+	location = "/media/external/vrooli-baseline-safety"
+	first, created, err := svc.EnsureSafetyDestination(ctx, 0)
+	if err != nil || !created || first.Location != location {
+		t.Fatalf("create with host placement = %+v, %v, %v", first, created, err)
+	}
+	location = "/media/remounted/vrooli-baseline-safety"
+	current, created, err := svc.EnsureSafetyDestination(ctx, 0)
+	if err != nil || created || current.ID != first.ID || current.Location != location || len(dests.created) != 1 {
+		t.Fatalf("reuse after remount = %+v, %v, %v", current, created, err)
+	}
+	location = ""
+	if _, created, err := svc.EnsureSafetyDestination(ctx, 0); !errors.Is(err, unavailable) || created {
+		t.Fatalf("existing destination was reused without the required volume: created=%v err=%v", created, err)
+	}
+}
+
 // --- BackupScenarioNow -----------------------------------------------------
 
 func TestBackupScenarioNow_NoTargets(t *testing.T) {

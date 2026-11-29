@@ -20,6 +20,7 @@ type Deps struct {
 	}
 	ModelEvalRuntimeModels func(context.Context) ([]internalrouting.ModelEvalRouteModel, error)
 	ModelEvalExecutor      ModelEvalExecutor
+	CandidateEvalForwarder CandidateEvalForwarder
 }
 
 // ModelEvalExecutor is the phase-owned boundary to Agent Manager's

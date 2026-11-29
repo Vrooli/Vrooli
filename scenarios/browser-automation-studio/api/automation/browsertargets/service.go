@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
@@ -36,22 +35,24 @@ var (
 	ErrLease           = errors.New("browser target control lease is missing, expired or no longer current")
 	ErrViewportChanged = errors.New("browser target viewport changed before input could be applied")
 	ErrInvalid         = errors.New("invalid browser target request")
+	ErrCreateConflict  = errors.New("browser target request already used with a different session profile")
 	ErrUnavailable     = errors.New("browser target provider is unavailable")
 	targetWorkflow     = uuid.NewSHA1(uuid.NameSpaceURL, []byte("bas:browser-targets"))
 )
 
 type Target struct {
-	ID            uuid.UUID  `json:"id"`
-	Name          string     `json:"name"`
-	IsDefault     bool       `json:"is_default"`
-	Availability  string     `json:"availability"`
-	Driver        string     `json:"driver"`
-	ControlID     string     `json:"control_id,omitempty"`
-	AgentRunID    string     `json:"agent_run_id,omitempty"`
-	ReturnToRunID string     `json:"return_to_run_id,omitempty"`
-	LeaseID       string     `json:"lease_id,omitempty"`
-	LeaseExpires  *time.Time `json:"lease_expires_at,omitempty"`
-	URL           string     `json:"url,omitempty"`
+	ID                 uuid.UUID  `json:"id"`
+	Name               string     `json:"name"`
+	IsDefault          bool       `json:"is_default"`
+	Availability       string     `json:"availability"`
+	Driver             string     `json:"driver"`
+	ControlID          string     `json:"control_id,omitempty"`
+	AgentRunID         string     `json:"agent_run_id,omitempty"`
+	ReturnToRunID      string     `json:"return_to_run_id,omitempty"`
+	LeaseID            string     `json:"lease_id,omitempty"`
+	LeaseExpires       *time.Time `json:"lease_expires_at,omitempty"`
+	URL                string     `json:"url,omitempty"`
+	SessionProfileName string     `json:"session_profile_name,omitempty"`
 }
 
 type browser interface {
@@ -86,6 +87,7 @@ type runtimeTarget struct {
 	returnTo       *RunBinding
 	lastUse        time.Time
 	currentURL     string
+	urlObservedAt  time.Time
 	restoreURL     string
 	inputUnready   bool
 	agentTurn      *agentTurn
@@ -158,13 +160,21 @@ func (s *Service) lookup(owner string, id uuid.UUID) *runtimeTarget {
 
 func (s *Service) describe(profile *profiles.SessionProfile, owner string) Target {
 	id, _ := uuid.Parse(string(profile.ID))
-	view := Target{ID: id, Name: profile.Name, IsDefault: id == defaultID(owner), Availability: "offline", Driver: "idle"}
+	view := profileTarget(owner, id, profile)
 	if state := s.lookup(owner, id); state != nil {
 		state.mu.Lock()
 		defer state.mu.Unlock()
 		view = state.describe(view, s.now())
 	}
 	return view
+}
+
+func profileTarget(owner string, id uuid.UUID, profile *profiles.SessionProfile) Target {
+	target := Target{ID: id, Name: profile.Name, IsDefault: id == defaultID(owner), Availability: "offline", Driver: "idle"}
+	if profile.Source != nil {
+		target.SessionProfileName = profile.Source.Name
+	}
+	return target
 }
 
 func (t *runtimeTarget) describe(view Target, now time.Time) Target {
@@ -205,10 +215,16 @@ func (s *Service) List(owner string) ([]Target, error) {
 	return result, nil
 }
 
-func (s *Service) newProfile(repo profiles.Repository, id uuid.UUID, name string) (*profiles.SessionProfile, error) {
+func (s *Service) newProfile(repo profiles.Repository, id uuid.UUID, name string, source *profiles.SessionProfile) (*profiles.SessionProfile, error) {
 	now := s.now().UTC()
 	profile := &profiles.SessionProfile{
 		ID: profiles.ProfileID(id.String()), Name: name, CreatedAt: now, UpdatedAt: now, LastUsedAt: now,
+	}
+	if source != nil {
+		profile.Source = &profiles.ProfileSource{ID: source.ID, Name: source.Name}
+		profile.StorageState = source.StorageState
+		profile.BrowserProfile = source.BrowserProfile
+		profile.OpenTabs = source.OpenTabs
 	}
 	if err := repo.Create(profile); err != nil {
 		// The file repository serializes writers across instances. Only a
@@ -221,32 +237,6 @@ func (s *Service) newProfile(repo profiles.Repository, id uuid.UUID, name string
 	return profile, nil
 }
 
-func (s *Service) Create(ctx context.Context, owner, name, requestID string) (Target, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		name = "Browser"
-	}
-	if utf8.RuneCountInString(name) > 80 || len(requestID) > 128 {
-		return Target{}, ErrInvalid
-	}
-	id := uuid.New()
-	if requestID != "" {
-		id = uuid.NewSHA1(targetWorkflow, []byte("create:"+owner+":"+requestID))
-	}
-	profile, err := s.newProfile(s.repository(owner), id, name)
-	if err != nil {
-		return Target{}, fmt.Errorf("create browser target profile: %w", err)
-	}
-	target, err := s.open(ctx, owner, profile)
-	if err != nil {
-		// Creation has already committed. Returning the durable target lets the
-		// user retry Open on this identity even if browser admission failed.
-		s.log.WithField("target_id", id).Warn("New browser target is offline")
-		return s.describe(profile, owner), nil
-	}
-	return target, nil
-}
-
 func (s *Service) OpenDefault(ctx context.Context, owner string) (Target, error) {
 	id := defaultID(owner)
 	repo := s.repository(owner)
@@ -255,7 +245,7 @@ func (s *Service) OpenDefault(ctx context.Context, owner string) (Target, error)
 		return Target{}, err
 	}
 	if profile == nil {
-		profile, err = s.newProfile(repo, id, "Default browser")
+		profile, err = s.newProfile(repo, id, "Default browser", nil)
 		if err != nil {
 			return Target{}, err
 		}
@@ -285,7 +275,7 @@ func (s *Service) open(ctx context.Context, owner string, profile *profiles.Sess
 	if state.browser != nil && state.restoreURL == "" && !state.inputUnready {
 		if _, err := state.readNavigation(ctx); err == nil {
 			state.lastUse = s.now()
-			return state.describe(Target{ID: id, Name: profile.Name, IsDefault: id == defaultID(owner)}, s.now()), nil
+			return state.describe(profileTarget(owner, id, profile), s.now()), nil
 		} else if !errors.Is(err, ErrOffline) {
 			return Target{}, err
 		}
@@ -332,17 +322,15 @@ func (s *Service) open(ctx context.Context, owner string, profile *profiles.Sess
 		state.inputUnready = false
 	}
 	if state.restoreURL != "" {
-		result, err := state.browser.Navigate(ctx, state.restoreURL, session.WithWaitUntil("domcontentloaded"))
-		if err != nil {
-			return Target{}, state.providerError(ctx, err)
+		if err := state.navigate(ctx, state.restoreURL); err != nil {
+			return Target{}, err
 		}
-		state.currentURL = result.URL
 		state.restoreURL = ""
 	}
 	if _, err := state.readNavigation(ctx); err != nil {
 		return Target{}, err
 	}
-	return state.describe(Target{ID: id, Name: profile.Name, IsDefault: id == defaultID(owner)}, s.now()), nil
+	return state.describe(profileTarget(owner, id, profile), s.now()), nil
 }
 
 func (t *runtimeTarget) readNavigation(ctx context.Context) (*driver.NavigationStateResponse, error) {
@@ -350,7 +338,7 @@ func (t *runtimeTarget) readNavigation(ctx context.Context) (*driver.NavigationS
 	if err != nil {
 		return nil, t.providerError(ctx, err)
 	}
-	t.currentURL = result.URL
+	t.observeURL(result.URL, time.Now())
 	return result, nil
 }
 
@@ -377,6 +365,7 @@ func (t *runtimeTarget) clearBrowser() {
 	t.controlID = uuid.NewString()
 	t.returnTo = nil
 	t.currentURL = ""
+	t.urlObservedAt = time.Time{}
 	t.restoreURL = ""
 	t.inputUnready = false
 }
@@ -434,7 +423,17 @@ func (s *Service) Release(ctx context.Context, owner string, id uuid.UUID, token
 		if !state.claim.matches(token) {
 			return ErrLease
 		}
-		return state.release(ctx)
+		if err := state.release(ctx); err != nil {
+			return err
+		}
+		// A profile copied immediately after release should start from the
+		// last human turn. The periodic owner checkpoint retries failed saves.
+		saveCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+		defer cancel()
+		if err := s.checkpoint(saveCtx, state); err != nil {
+			s.log.WithField("target_id", id).Warn("Browser profile checkpoint on release failed")
+		}
+		return nil
 	})
 }
 
@@ -497,14 +496,30 @@ func (s *Service) Navigate(ctx context.Context, owner string, id uuid.UUID, toke
 	}
 	var current string
 	err := s.withControl(ctx, owner, id, token, func(state *runtimeTarget) error {
-		result, err := state.browser.Navigate(ctx, address, session.WithWaitUntil("domcontentloaded"))
-		if err != nil {
-			return state.providerError(ctx, err)
+		if err := state.navigate(ctx, address); err != nil {
+			return err
 		}
-		state.currentURL, current = result.URL, result.URL
+		current = state.currentURL
 		return nil
 	})
 	return current, err
+}
+
+func (t *runtimeTarget) navigate(ctx context.Context, address string, options ...session.NavigateOption) error {
+	page := t.browser.InitialDriverPageID()
+	if page == "" {
+		return ErrUnavailable
+	}
+	options = append(options, session.WithExpectedPage(page), session.WithWaitUntil("commit"))
+	result, err := t.browser.Navigate(ctx, address, options...)
+	if err != nil {
+		return t.providerError(ctx, err)
+	}
+	if result == nil || result.SessionID != t.browser.ID() || result.DriverPageID != page {
+		return ErrUnavailable
+	}
+	t.observeURL(result.URL, time.Now())
+	return nil
 }
 
 type viewportSize struct {
@@ -525,32 +540,34 @@ func (s *Service) updateViewport(ctx context.Context, owner string, id uuid.UUID
 	}
 	var actual viewportSize
 	err := s.withControl(ctx, owner, id, token, func(state *runtimeTarget) error {
-		// Managed targets have one bound page. The driver must confirm it is
-		// still selected when applying the resize on the existing lease.
-		pageID := state.browser.InitialDriverPageID()
-		if pageID == "" {
-			return ErrUnavailable
-		}
-		// Held buttons and pointer modifiers use the same driver queue as
-		// resizing. Drain that state before changing the coordinate space.
-		if err := state.browser.ReleaseInput(ctx); err != nil {
-			return state.providerError(ctx, err)
-		}
-		receipt, err := state.browser.UpdateViewport(ctx, requested.Width, requested.Height, pageID)
-		if err != nil {
-			return state.providerError(ctx, err)
-		}
-		if receipt == nil || receipt.SessionID != state.browser.ID() || receipt.DriverPageID != pageID {
-			return ErrUnavailable
-		}
-		applied := viewportSize{Width: receipt.Width, Height: receipt.Height}
-		if !applied.valid() {
-			return ErrUnavailable
-		}
-		actual = applied
-		return nil
+		var err error
+		actual, err = state.updateViewport(ctx, requested)
+		return err
 	})
 	return actual, err
+}
+
+func (t *runtimeTarget) updateViewport(ctx context.Context, requested viewportSize) (viewportSize, error) {
+	// Drain held input before changing coordinates on the bound page.
+	pageID := t.browser.InitialDriverPageID()
+	if pageID == "" {
+		return viewportSize{}, ErrUnavailable
+	}
+	if err := t.browser.ReleaseInput(ctx); err != nil {
+		return viewportSize{}, t.providerError(ctx, err)
+	}
+	receipt, err := t.browser.UpdateViewport(ctx, requested.Width, requested.Height, pageID)
+	if err != nil {
+		return viewportSize{}, t.providerError(ctx, err)
+	}
+	if receipt == nil || receipt.SessionID != t.browser.ID() || receipt.DriverPageID != pageID {
+		return viewportSize{}, ErrUnavailable
+	}
+	applied := viewportSize{Width: receipt.Width, Height: receipt.Height}
+	if !applied.valid() {
+		return viewportSize{}, ErrUnavailable
+	}
+	return applied, nil
 }
 
 func validWebURL(address string) bool {
@@ -559,24 +576,50 @@ func validWebURL(address string) bool {
 }
 
 func (s *Service) Frame(ctx context.Context, owner string, id uuid.UUID) (*driver.GetFrameResponse, error) {
-	var frame *driver.GetFrameResponse
+	var observed browser
+	var observedURL string
+	if err := s.withReady(ctx, owner, id, func(state *runtimeTarget) error {
+		observed = state.browser
+		observedURL = state.currentURL
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	// Screenshot capture can take several compositor ticks. Input and claim
+	// transitions should wait only for the provider's own command ordering.
+	result, captureErr := observed.GetFrame(ctx, "")
 	err := s.withReady(ctx, owner, id, func(state *runtimeTarget) error {
-		result, err := state.browser.GetFrame(ctx, "")
-		if err != nil {
-			return state.providerError(ctx, err)
+		if state.browser != observed {
+			return ErrOffline
 		}
-		execution, leaseID := state.browser.OwnerIdentity()
-		if result.Source == nil || result.Source.SessionID != state.browser.ID() ||
+		if captureErr != nil {
+			return state.providerError(ctx, captureErr)
+		}
+		execution, leaseID := observed.OwnerIdentity()
+		if result == nil || result.Source == nil || result.Source.SessionID != observed.ID() ||
 			result.Source.ExecutionID != execution || result.Source.LeaseID != leaseID ||
-			result.Source.PageID != state.browser.InitialDriverPageID() || result.Mime != "image/jpeg" {
+			result.Source.PageID != observed.InitialDriverPageID() || result.Mime != "image/jpeg" {
 			return fmt.Errorf("%w: frame source did not match the target", ErrUnavailable)
 		}
+		if state.currentURL != observedURL && state.currentURL != result.PageURL {
+			return ErrUnavailable
+		}
 		state.lastUse = s.now()
-		state.currentURL = result.PageURL
-		frame = result
+		state.observeURL(result.PageURL, time.Now())
 		return nil
 	})
-	return frame, err
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (t *runtimeTarget) observeURL(address string, observedAt time.Time) {
+	if observedAt.Before(t.urlObservedAt) {
+		return
+	}
+	t.currentURL = address
+	t.urlObservedAt = observedAt
 }
 
 func (s *Service) checkpoint(ctx context.Context, state *runtimeTarget) error {

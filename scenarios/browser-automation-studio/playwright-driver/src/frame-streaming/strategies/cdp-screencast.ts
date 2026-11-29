@@ -114,7 +114,10 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
     let lastCdpFrameTimestamp: number | undefined;
     let ackFailures = 0;
     let pendingFrame:
-      | { owner: Capture; data: string; source: FrameSource; capturedAt: number; viewport: FrameViewport | null }
+      | {
+          owner: Capture; data: string; source: FrameSource; capturedAt: number; viewport: FrameViewport | null;
+          document?: ReturnType<NonNullable<StreamingStrategyConfig['document']>>;
+        }
       | undefined;
     let transition: Promise<void> = Promise.resolve();
     let stopping: Promise<void> | undefined;
@@ -164,10 +167,11 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
     };
 
     const sendFrame = (pending: NonNullable<typeof pendingFrame>, buffered: boolean): boolean => {
-      const { owner, data, source, capturedAt, viewport } = pending;
+      const { owner, data, source, capturedAt, viewport, document } = pending;
       if (
         !owns(owner) ||
         pageProvider() !== owner.page ||
+        document?.revision !== config.document?.().revision ||
         !sameFrameViewport(owner.viewport, owner.page.viewportSize()) ||
         !sameFrameSource(config.sourceForPage(owner.page), source)
       )
@@ -205,6 +209,7 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
             }
           : undefined,
         frameViewport,
+        document?.url,
       );
       if (!sendQueuedFrame(ws, frame, () => statsReporter.onFrameSkipped('ws_backpressure'))) return false;
       const sentAt = performance.now();
@@ -294,7 +299,7 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
           && deviceWidth === owner.viewport.width && deviceHeight === owner.viewport.height
           && pageScaleFactor === 1 && offsetTop === 0
           ? owner.viewport : null;
-        pendingFrame = { owner, data: event.data, source, capturedAt: Date.now(), viewport };
+        pendingFrame = { owner, data: event.data, source, capturedAt: Date.now(), viewport, document: config.document?.() };
         if (!wsProvider.isReady()) statsReporter.onFrameSkipped('ws_not_ready');
         else flushPending(false);
       } catch (error) {
@@ -337,6 +342,7 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
                   threshold: cdpConfig.maxAckFailures,
                 }
               );
+              if (config.stopOnAckFailure) void stopStreaming();
             }
           }
         }
@@ -405,7 +411,9 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
       try {
         const page = pageProvider();
         const inputSource = config.sourceForPage(page)?.input_source;
-        if (!page.isClosed() && (page !== currentPage || (inputSource && currentInputSource !== inputSource))) {
+        const viewportChanged = config.followViewport && capture?.started && owns(capture) &&
+          !sameFrameViewport(capture.viewport, page.viewportSize());
+        if (!page.isClosed() && (page !== currentPage || (inputSource && currentInputSource !== inputSource) || viewportChanged)) {
           void changeCapture(page).catch((error: unknown) => {
             logger.warn(scopedLog(LogContext.RECORDING, 'screencast page change failed'), {
               sessionId,

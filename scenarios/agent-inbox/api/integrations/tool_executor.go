@@ -150,6 +150,9 @@ func (e *ToolExecutor) parseArguments(arguments string) (map[string]interface{},
 	if err := json.Unmarshal([]byte(arguments), &args); err != nil {
 		return nil, fmt.Errorf("invalid arguments: %w", err)
 	}
+	if args == nil {
+		return nil, fmt.Errorf("invalid arguments: expected a JSON object")
+	}
 	return args, nil
 }
 

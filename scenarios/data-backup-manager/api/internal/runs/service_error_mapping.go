@@ -3,6 +3,8 @@ package runs
 import (
 	"errors"
 
+	"data-backup-manager/internal/workgate"
+
 	"connectrpc.com/connect"
 )
 
@@ -26,6 +28,9 @@ func ToConnectError(err error) error {
 	var held ErrRetryBackoff
 	if errors.As(err, &held) {
 		return connect.NewError(connect.CodeFailedPrecondition, held)
+	}
+	if errors.Is(err, workgate.ErrClosed) {
+		return connect.NewError(connect.CodeUnavailable, err)
 	}
 	return connect.NewError(connect.CodeInternal, err)
 }

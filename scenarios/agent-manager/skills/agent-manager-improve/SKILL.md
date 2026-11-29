@@ -30,7 +30,7 @@ Required reading:
 
 ### 1. Focus and scope
 
-**In scope:** the setpoint rows below; reporting owner-level friction (`usage friction-report`); filing ladder rungs against Agent Manager; filing `report-bug` against the scenarios the tool findings name as owners.
+**In scope:** the setpoint rows below; reporting owner-level friction (`usage friction-report`); filing ladder rungs against Agent Manager; recording defects with `vrooli-memory remember` for the scenarios the tool findings name as owners.
 
 **Out of scope:** editing another scenario's manifest, skills, or programs (file instead); the meta-optimization inbox's own triage (that owner drains it); the usage skill's content; changing a detector threshold without a recorded derivation.
 
@@ -61,7 +61,7 @@ Fleet sensors every scenario has: `program-runtime bindings condition` for Agent
 
 The digest's `inferred_annotations` section lists labels with a rate only where a model's hold-out proved them (each names its gate and the model); unproven labels appear as ids with their gate state and never as a rate. An empty section is unknown, not zero friction.
 
-External sensors outrank self-reported ones: an owner's `report-bug` filing about a wrong attribution outranks `ownerConfidence`.
+External sensors outrank self-reported ones: an owner's remembered observation about a wrong attribution outranks `ownerConfidence`.
 
 Supervision rows route explicitly to `agent-manager.friction-digest`. Read its
 assessed/unassessed counts and capped-sample flag. Empty or capped samples cannot
@@ -102,8 +102,8 @@ Route one defect to one owner:
 | The caller chose the wrong surface, mode, filters, or interpreted copied text as unique | Patch and validate `agent-manager`; this is a usage-judgment defect. |
 | Agents repeatedly hand-run complementary queries, merge duplicates, and fetch context | Patch and validate `agent-manager.conversation-recall`; this is governed orchestration. |
 | Coverage, freshness, access, deletion, context, or direct retrieval is wrong | Run `scenario-work-ladder` against Agent Manager. |
-| Direct evidence passes but provider selection, mapping, ranking, or an eval verdict is wrong | File `report-bug` against Search Hub with the suite and run IDs. |
-| Search Hub evidence is correct but Answer cell 37 or its condition is wrong | File `report-bug` against Meta Optimization Manager with the provider status and eval run IDs. |
+| Direct evidence passes but provider selection, mapping, ranking, or an eval verdict is wrong | Use `vrooli-memory remember` to record a defect in Search Hub with the suite and run IDs. |
+| Search Hub evidence is correct but Answer cell 37 or its condition is wrong | Use `vrooli-memory remember` to record a defect in Meta Optimization Manager with the provider status and eval run IDs. |
 
 Remove an upper-layer workaround after the lower owner exposes the stable behavior. A direct-search fix removes compensating query advice from the usage skill. A repeated multi-step flow moves into the program and leaves one program-selection leaf in the skill. A Search Hub or projection fix removes parallel routing or condition logic from Agent Manager artifacts.
 
@@ -118,7 +118,7 @@ artifact immutability. These are correctness gates, not an operator-benefit floo
 
 One route per row per cycle. When two rows' predicates hold for the same reading, take the first matching row from the top; re-read next cycle before taking the next.
 
-`Actuator` rows are moves the agent running this skill performs in-cycle without a diff (an investigation request, `usage friction-report`). `Filing` rows hand off: a work-ladder rung against agent-manager, or `report-bug` against the scenario a tool finding names. `None` rows are honest readings with no move.
+`Actuator` rows are moves the agent running this skill performs in-cycle without a diff (an investigation request, `usage friction-report`). `Filing` rows hand off: a work-ladder rung against agent-manager, or a remembered observation about the scenario a tool finding names. `None` rows are honest readings with no move.
 
 | Kind | Row out of band | Route | Sensor that should move |
 |---|---|---|---|
@@ -155,7 +155,7 @@ One `vrooli-memory journal note --kind work-record` per cycle:
 --outcome  "<in band | filed <ref> | reported <n> friction problems | unavailable: <reason>>"
 ```
 
-A sensor unavailable for three cycles is a `docs/internal/PROBLEMS.md` entry with the three dated readings. Filings against other owners use `report-bug` with the fingerprint, `representativeRunIds`, and `ownerConfidence` as the observation.
+A sensor unavailable for three cycles is a `docs/internal/PROBLEMS.md` entry with the three dated readings. Filings against other owners use `vrooli-memory remember` with the fingerprint, `representativeRunIds`, and `ownerConfidence` as the observation.
 
 ### 8. Stop rules
 

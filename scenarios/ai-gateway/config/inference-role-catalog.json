@@ -132,6 +132,23 @@
         }
       ]
     },
+    "decide.memory-observation": {
+      "description": "Classifies durable journal observations using category definitions and evidence. Uses Winnow-E4B when admitted, with the enum-constrained classification route as the precision-preserving fallback.",
+      "kind": "decision",
+      "timeout_ms": 120000,
+      "candidates": [
+        {
+          "provider": "ollaya",
+          "resource_role": "decide.local.accurate",
+          "reason": "Local Winnow-E4B is the accuracy-first decision model for distinguishing narrow failures, missing capabilities, and later corrections."
+        },
+        {
+          "provider": "ai-gateway",
+          "resource_role": "classify.fast",
+          "reason": "The local-only enum walk follows the category definitions when the accurate decision model cannot serve."
+        }
+      ]
+    },
     "decide.short": {
       "description": "Decisions about short states (a message or a few lines, about 250 characters of evidence): the 512-token Coba models. Not for long digests: a state past the model's context returns context_overflow. Declared per label by callers that know their state is short, so the general tiers keep their order.",
       "kind": "decision",

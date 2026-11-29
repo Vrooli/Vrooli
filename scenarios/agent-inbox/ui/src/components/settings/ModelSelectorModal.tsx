@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { Search, Bot, Clock } from "lucide-react";
-import { Dialog, DialogHeader, DialogBody } from "../ui/dialog";
-import { Input } from "../ui/input";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { Input } from "@vrooli/react-component-library/Input/1.3.6";
 import type { Model } from "../../lib/api";
 import { ModelCard } from "./ModelCard";
 import { ModelFilterBar } from "./ModelFilterBar";
@@ -124,9 +124,17 @@ export function ModelSelectorModal({
   }, []);
 
   return (
-    <Dialog open={open} onClose={onClose} className="max-w-2xl">
-      <DialogHeader onClose={onClose}>Select Model</DialogHeader>
-      <DialogBody className="p-0">
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(next) => { if (!next) onClose(); }}
+      title="Select Model"
+      closeLabel="Close"
+      dismissAffordance="close"
+      size="lg"
+      testId="model-selector-dialog"
+      panelClassName="max-w-2xl"
+      contentClassName="p-0"
+    >
         <div className="p-4 border-b border-white/10">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
@@ -189,7 +197,6 @@ export function ModelSelectorModal({
         <div className="p-3 border-t border-white/10 text-center text-xs text-slate-500">
           {filteredModels.length === models.length ? `${models.length} models available` : `${filteredModels.length} of ${models.length} models`}
         </div>
-      </DialogBody>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

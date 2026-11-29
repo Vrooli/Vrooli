@@ -23,8 +23,7 @@ func TestGetChatMessagesOrdered(t *testing.T) {
 
 	// Get chat with messages
 	req := httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID, nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	var result struct {
 		Chat     domain.Chat      `json:"chat"`
@@ -58,8 +57,7 @@ func TestDeleteChat(t *testing.T) {
 
 	// Delete the chat
 	req := httptest.NewRequest("DELETE", "/api/v1/chats/"+chat.ID, nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNoContent {
 		t.Errorf("Expected status 204, got %d", w.Code)
@@ -67,8 +65,7 @@ func TestDeleteChat(t *testing.T) {
 
 	// Verify chat is deleted
 	req = httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID, nil)
-	w = httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w = dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("Expected status 404, got %d", w.Code)
@@ -86,8 +83,7 @@ func TestDeleteChatCascadesToMessages(t *testing.T) {
 
 	// Delete the chat
 	req := httptest.NewRequest("DELETE", "/api/v1/chats/"+chat.ID, nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNoContent {
 		t.Errorf("Expected status 204, got %d", w.Code)
@@ -110,8 +106,7 @@ func TestDeleteNonexistentChat(t *testing.T) {
 	defer ts.cleanup(t)
 
 	req := httptest.NewRequest("DELETE", "/api/v1/chats/00000000-0000-0000-0000-000000000000", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusNotFound {
 		t.Errorf("Expected status 404, got %d", w.Code)
@@ -124,8 +119,7 @@ func TestDeleteChatInvalidID(t *testing.T) {
 	defer ts.cleanup(t)
 
 	req := httptest.NewRequest("DELETE", "/api/v1/chats/invalid-id", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("Expected status 400, got %d", w.Code)
@@ -149,8 +143,7 @@ func TestChatPreviewUpdatedOnMessage(t *testing.T) {
 
 	// Get chat and verify preview updated
 	req := httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID, nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	var result struct {
 		Chat domain.Chat `json:"chat"`
@@ -177,8 +170,7 @@ func TestChatPreviewTruncated(t *testing.T) {
 
 	// Get chat and verify preview is truncated
 	req := httptest.NewRequest("GET", "/api/v1/chats/"+chat.ID, nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	var result struct {
 		Chat domain.Chat `json:"chat"`

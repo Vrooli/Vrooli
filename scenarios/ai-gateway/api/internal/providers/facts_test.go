@@ -311,6 +311,30 @@ func TestReportedProviderTimingReadsResourceMeasurements(t *testing.T) {
 	}
 }
 
+func TestReportedProviderTimingRetainsTypedResourceEnvelope(t *testing.T) {
+	output := `{"response":"ok","admission_wait_ns":1200,"provider_duration_ns":91000000,"request_telemetry":{"contract_version":"ollama.resource.gateway.v1","operation":"generate","role":"chat.small","model":"qwen3.5:4b","runtime_profile_version":1,"context_window_tokens":4096,"requested_max_tokens":128,"admission_wait_ns":1200,"provider_duration_ns":91000000,"load_duration_ns":9000000,"prompt_eval_count":17,"prompt_eval_duration_ns":12000000,"eval_count":31,"eval_duration_ns":47000000,"total_duration_ns":72000000,"ttft_available":false,"ttft_status":"unavailable_buffered","gateway_queue_status":"outside_resource_scope","route_total_status":"outside_resource_scope","vram_status":"not_collected_by_resource","host_pressure_before":{"observed_at":"2026-11-25T12:00:00Z","mem_total_bytes":64000000000,"mem_available_bytes":32000000000,"swap_total_bytes":8000000000,"swap_free_bytes":7000000000,"cpu_some_avg10":0.4,"memory_some_avg10":0.1,"io_some_avg10":0.2},"host_pressure_after":{"observed_at":"2026-11-25T12:00:01Z","mem_total_bytes":64000000000,"mem_available_bytes":31000000000,"swap_total_bytes":8000000000,"swap_free_bytes":7000000000,"cpu_some_avg10":0.5,"memory_some_avg10":0.1,"io_some_avg10":0.3}}}`
+	timing := reportedProviderTiming(ProviderOllama, output)
+	if timing.AdmissionWaitNS != 1200 || timing.RuntimeNS != 91_000_000 || timing.RequestTelemetry == nil {
+		t.Fatalf("timing = %+v; full versioned envelope should travel with the provider timing", timing)
+	}
+	got := timing.RequestTelemetry
+	if got.ContractVersion != "ollama.resource.gateway.v1" || got.Operation != "generate" || got.Role != "chat.small" || got.Model != "qwen3.5:4b" || got.RuntimeProfileVersion != 1 || got.ContextWindowTokens != 4096 || got.RequestedMaxTokens != 128 || got.LoadDurationNS != 9_000_000 || got.PromptEvalCount != 17 || got.PromptEvalDurationNS != 12_000_000 || got.EvalCount != 31 || got.EvalDurationNS != 47_000_000 || got.TotalDurationNS != 72_000_000 || got.TTFTAvailable || got.TTFTStatus != "unavailable_buffered" || got.GatewayQueueStatus != "outside_resource_scope" || got.RouteTotalStatus != "outside_resource_scope" || got.VRAMStatus != "not_collected_by_resource" {
+		t.Fatalf("typed resource timings/identity/missingness were lost: %+v", got)
+	}
+	if got.HostPressureBefore == nil || got.HostPressureAfter == nil || got.HostPressureBefore.MemAvailableBytes == nil || *got.HostPressureBefore.MemAvailableBytes != 32_000_000_000 || got.HostPressureAfter.CPUSomeAvg10 == nil || *got.HostPressureAfter.CPUSomeAvg10 != 0.5 || got.HostPressureBefore.SwapFreeBytes == nil || *got.HostPressureBefore.SwapFreeBytes != 7_000_000_000 {
+		t.Fatalf("host pressure was lost or defaulted: before=%+v after=%+v", got.HostPressureBefore, got.HostPressureAfter)
+	}
+	if parsed := reportedProviderTiming(ProviderOpenRouter, output); parsed.RequestTelemetry != nil {
+		t.Fatalf("non-Ollama provider inherited Ollama telemetry: %+v", parsed)
+	}
+	if parsed := reportedProviderTiming(ProviderOllama, `{"provider_duration_ns":42,"request_telemetry":{"contract_version":"future.version","provider_duration_ns":42}}`); parsed.RequestTelemetry != nil || parsed.RuntimeNS != 42 {
+		t.Fatalf("unknown nested contract should stay unparsed while flat timing remains available: %+v", parsed)
+	}
+	if parsed := reportedProviderTiming(ProviderOllama, `{"request_telemetry":{"contract_version":"ollama.resource.gateway.v1","ttft_available":true,"ttft_duration_ns":12345678}}`); parsed.RequestTelemetry == nil || !parsed.RequestTelemetry.TTFTAvailable || parsed.RequestTelemetry.TTFTDurationNS != 12_345_678 {
+		t.Fatalf("known versioned contract did not preserve observed TTFT: %+v", parsed)
+	}
+}
+
 // A fact a caller relied on recently is re-read before it expires, so the
 // caller returning after a quiet spell plans without waiting on resources.
 func TestKeepWarmRereadsRecentlyUsedFactsBeforeTheyExpire(t *testing.T) {

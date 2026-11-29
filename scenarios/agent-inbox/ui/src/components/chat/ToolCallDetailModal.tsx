@@ -7,10 +7,10 @@
 
 import { useState } from "react";
 import { Wrench, Zap, ExternalLink, Loader2 } from "lucide-react";
-import { Dialog, DialogHeader, DialogBody } from "../ui/dialog";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { CodeBlock } from "../markdown/components/CodeBlock";
 import { SkillEditorModal } from "../settings/SkillEditorModal";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import {
   parseToolInput,
   formatToolResult,
@@ -77,15 +77,25 @@ export function ToolCallDetailModal({
 
   return (
     <>
-      <Dialog open={open} onClose={onClose} className="max-w-2xl">
-        <DialogHeader onClose={onClose}>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={(next) => { if (!next) onClose(); }}
+        title={(
           <span className="flex items-center gap-2">
             <Wrench className="h-5 w-5 text-slate-400" />
             Tool Call Details
           </span>
-        </DialogHeader>
+        )}
+        ariaLabel="Tool Call Details"
+        closeLabel="Close"
+        dismissAffordance="close"
+        size="lg"
+        testId="tool-call-detail-dialog"
+        panelClassName="max-w-2xl"
+        contentClassName="space-y-4 p-4"
+      >
 
-        <DialogBody className="space-y-4">
+        <div className="space-y-4">
           {/* Tool name and status header */}
           <div className="flex items-center justify-between p-3 rounded-lg bg-slate-800/50 border border-slate-700/50">
             <div className="flex items-center gap-3">
@@ -192,8 +202,8 @@ export function ToolCallDetailModal({
               return <div className="text-sm text-slate-500 italic">{status === "running" || status === "pending" || status === "pending_approval" ? "Waiting for result..." : "No output"}</div>;
             })()}
           </div>
-        </DialogBody>
-      </Dialog>
+        </div>
+      </ResponsiveDialog>
 
       <SkillEditorModal
         open={!!previewSkill}
