@@ -10,7 +10,8 @@ import { Play, FileText } from 'lucide-react';
 import { InlineExecutionHeader } from './InlineExecutionHeader';
 import { ExecutionPreviewPanel } from '@/domains/recording/timeline/ExecutionPreviewPanel';
 import { ArtifactsTab } from '@/domains/recording/sidebar/ArtifactsTab';
-import type { ConsoleLogEntry, NetworkEventEntry, DomSnapshotEntry } from '@/domains/recording/sidebar/ArtifactsTab';
+import type { DomSnapshotEntry } from '@/domains/recording/sidebar/ArtifactsTab';
+import { extractConsoleLogs, extractNetworkEvents } from '@/domains/recording/utils/artifact-extraction';
 import type { ArtifactSubType } from '@/domains/recording/sidebar/types';
 import { useExecutionStore, type TimelineFrame, type Execution } from './store';
 import { useWorkflowStore } from '@stores/workflowStore';
@@ -54,68 +55,6 @@ const defaultExecution: Execution = {
 // ============================================================================
 // Data Extraction Helpers
 // ============================================================================
-
-function extractConsoleLogs(timeline: TimelineFrame[]): ConsoleLogEntry[] {
-  const consoleLogs: ConsoleLogEntry[] = [];
-  for (const frame of timeline) {
-    if (!frame.artifacts) continue;
-    for (const artifact of frame.artifacts) {
-      if (artifact.type === 'console_log' && artifact.payload) {
-        const payload = artifact.payload as {
-          level?: string;
-          text?: string;
-          timestamp?: string;
-          stack?: string;
-          location?: string;
-        };
-        consoleLogs.push({
-          id: artifact.id,
-          level: (payload.level as ConsoleLogEntry['level']) ?? 'log',
-          text: payload.text ?? '',
-          timestamp: payload.timestamp ? new Date(payload.timestamp) : new Date(),
-          stack: payload.stack,
-          location: payload.location,
-        });
-      }
-    }
-  }
-  return consoleLogs;
-}
-
-function extractNetworkEvents(timeline: TimelineFrame[]): NetworkEventEntry[] {
-  const networkEvents: NetworkEventEntry[] = [];
-  for (const frame of timeline) {
-    if (!frame.artifacts) continue;
-    for (const artifact of frame.artifacts) {
-      if (artifact.type === 'network_event' && artifact.payload) {
-        const payload = artifact.payload as {
-          type?: string;
-          url?: string;
-          method?: string;
-          resourceType?: string;
-          status?: number;
-          ok?: boolean;
-          failure?: string;
-          timestamp?: string;
-          durationMs?: number;
-        };
-        networkEvents.push({
-          id: artifact.id,
-          type: (payload.type as NetworkEventEntry['type']) ?? 'request',
-          url: payload.url ?? '',
-          method: payload.method,
-          resourceType: payload.resourceType,
-          status: payload.status,
-          ok: payload.ok,
-          failure: payload.failure,
-          timestamp: payload.timestamp ? new Date(payload.timestamp) : new Date(),
-          durationMs: payload.durationMs,
-        });
-      }
-    }
-  }
-  return networkEvents;
-}
 
 function extractDomSnapshots(timeline: TimelineFrame[]): DomSnapshotEntry[] {
   const snapshots: DomSnapshotEntry[] = [];

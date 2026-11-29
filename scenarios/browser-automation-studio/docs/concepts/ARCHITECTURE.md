@@ -87,26 +87,13 @@ resource, and evidence policies.
 | Workflow compiler/deriver | Transform selected observations or AI proposals into typed workflow candidates | Preserve source provenance, target identity, assertions and versions. One normalization policy serves API and UI. |
 | Evidence service | Capture policy, completeness, integrity, retention and authorized retrieval | Heavy artifact work cannot stall interactive input; required evidence failures affect the result. |
 
-Screenshot integrity decoding is owned by `api/automation/execution-writer`. It
-checks encoded dimensions before full PNG/JPEG validation, reserves a shared
-process-wide estimated raster budget across every `FileWriter`, then releases
-the reservation before storage I/O. The 192 MiB budget charges ten estimated
-bytes per pixel so it admits one measured 16.384 MP full-page raster at a time.
-The higher estimate accounts for Go heap pages retained after earlier decodes:
-ten concurrent writer calls peaked at649MiB PSS with admission effectively
-unlimited,271MiB with the original five-byte estimate, and146MiB with ten bytes
-per pixel. The managed16.384MP fixture remains accepted; larger estimates fail
-explicitly before raster allocation. The BAS API's `.vrooli/service.json` run
-environment also owns `GOMEMLIMIT=96MiB`. On Linux, ten managed concurrent
-full-page PNG writes peaked363,218KiB combined API+driver PSS and returned to
-206,058KiB at60seconds, below the300MiB idle target; the settled idle reading
-was106,257–106,559KiB. The maintained capture cohort remained within its2s p95
-band. GOMEMLIMIT is a soft Go heap target, not a hard cap: the measured active
-PSS exceeded300MiB. Valid large JPEG managed capture, Windows/macOS memory, CPU,
-storage backpressure and long-soak growth remain unqualified. The storage package
-uses one MIME-to-extension rule across FileStorage, MemoryStorage and MinIOClient:
-JPEG objects use `.jpg`, PNG objects retain `.png`, and GIF uses `.gif`; this keeps
-durable object identity consistent with validated bytes and response metadata.
+Screenshot dimension preflight and bounded decode admission belong to
+`api/automation/execution-writer`; see the [execution architecture](../architecture/execution.md)
+for the active contract and [DECISIONS](../internal/DECISIONS.md) for measured
+rationale. Remaining capture and platform qualification gaps are tracked in
+[PROBLEMS](../PROBLEMS.md). Storage uses one MIME-to-extension rule across
+FileStorage, MemoryStorage, and MinIOClient: JPEG `.jpg`, PNG `.png`, GIF `.gif`
+([owner](../../api/storage/image_helpers.go)); existing object keys are not rewritten.
 | Workspace UI | Browser chrome, viewer, timeline, workflow editing and agent control | Subscribe by responsibility; frame rendering does not drive whole-workspace React updates. |
 
 These are module boundaries within the current deployment. They do not prescribe

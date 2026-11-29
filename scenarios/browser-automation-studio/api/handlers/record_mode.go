@@ -273,6 +273,8 @@ func (h *Handler) CreateRecordingSession(w http.ResponseWriter, r *http.Request)
 		HttpOnly: true,
 		Secure:   r.TLS != nil || strings.HasPrefix(strings.ToLower(r.Header.Get("Origin")), "https://"),
 		SameSite: http.SameSiteStrictMode,
+		MaxAge:   300,
+		Expires:  time.Now().Add(5 * time.Minute),
 	})
 
 	if pb, err := protoconv.RecordingSessionToProto(response); err == nil && pb != nil {

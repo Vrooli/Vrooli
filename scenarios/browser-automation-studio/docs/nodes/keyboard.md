@@ -1,23 +1,23 @@
 # Keyboard Node
 
-`[REQ:BAS-NODE-KEYBOARD-DISPATCH]` emits low-level keydown/keypress/keyup events with fine-grained control over modifiers, making it ideal for form validation, key navigation, or custom event testing.
+`[REQ:BAS-NODE-KEYBOARD-DISPATCH]` sends key actions to the active page with modifiers for form input and keyboard navigation.
 
 ## Configuration
 
 | Field | Description | Required | Notes |
 | --- | --- | --- | --- |
-| **Key** | Key value (`Enter`, `a`, `ArrowDown`, etc.) | Yes | Matches Chrome DevTools event keys.
-| **Event type** | `keydown`, `keypress`, or `keyup` | Yes | Determines which event to dispatch.
-| **Modifiers** | Ctrl, Shift, Alt, Meta toggles | No | Multiple modifiers supported.
-| **Delay (ms)** | Optional delay before dispatch | No | Useful for chaining multiple keyboard nodes.
-| **Timeout (ms)** | Wait for focusable element when `focusSelector` provided | No |
-| **Focus selector** | Optional element to focus before dispatch | No | Allows sending keys to specific inputs.
+| **Keys** | `keys[]` values (`Enter`, `a`, `ArrowDown`, etc.) | Yes | Use plural `keys[]`; V1 rejects legacy singular `key`.
+| **Action** | `press`, `down`, or `up` | No | Defaults to `press`.
+| **Modifiers** | Ctrl, Shift, Alt, Meta toggles | No | Multiple modifiers are supported. |
+
+V1 validation accepts a nonblank `sequence`, but the workflow compiler does not map it into keyboard action parameters.
+Use `keys[]` for executable workflows; treat `sequence` as unsupported until its compiler contract is resolved.
 
 ## Runtime Behavior
 
-1. The automation compiler forwards key/event/modifier/focus/timeout params as-is; validation occurs in the workflow validator.
-2. The Playwright driver focuses the optional selector, then dispatches the requested key event through CDP’s `Input.dispatchKeyEvent` with the correct modifier state.
-3. Execution artifacts capture the key/event/modifiers for debugging.
+1. The validator checks keyboard inputs. The compiler maps `keys[]`, `action`, and modifiers into the typed action.
+2. The Playwright driver applies modifiers and performs the press, key-down, or key-up action.
+3. Execution artifacts capture keys, action, and modifiers for debugging.
 
 ## Example
 
@@ -25,19 +25,18 @@
 {
   "type": "keyboard",
   "data": {
-    "key": "Tab",
-    "keyEventType": "keydown",
-    "keyModifiers": ["shift"],
-    "focusSelector": "input[name=password]"
+    "keys": ["Tab"],
+    "action": "press",
+    "modifiers": ["shift"]
   }
 }
 ```
 
 ## Tips
 
-- Chain multiple keyboard nodes to simulate complex sequences (e.g., Shift+Tab, followed by Enter). For simpler combos, consider the Shortcut node.
+- Chain keyboard nodes for longer sequences. Use a Shortcut node for common combinations such as Shift+Tab.
 - When testing accessibility, use keyboard nodes to navigate between elements instead of clicks.
-- If no focus selector is provided, keys dispatch to whatever element currently has focus; use Focus nodes for determinism.
+- Keyboard nodes have no selector field; use a Focus node first when the target element must be explicit.
 
 ## Related Nodes
 

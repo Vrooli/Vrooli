@@ -17,6 +17,7 @@ import (
 	"github.com/vrooli/browser-automation-studio/constants"
 	"github.com/vrooli/browser-automation-studio/database"
 	"github.com/vrooli/browser-automation-studio/internal/projectid"
+	"github.com/vrooli/browser-automation-studio/internal/projectpath"
 	basapi "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api"
 	basprojects "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/projects"
 )
@@ -53,22 +54,6 @@ func validateLen(field, value string, max int) error {
 		return fmt.Errorf("%s exceeds maximum length of %d characters", field, max)
 	}
 	return nil
-}
-
-// normalizeProjectRelPath mirrors the legacy helper from handlers/project_files.go.
-func normalizeProjectRelPath(raw string) (string, bool) {
-	raw = strings.TrimSpace(raw)
-	raw = strings.ReplaceAll(raw, "\\", "/")
-	raw = strings.TrimPrefix(raw, "/")
-	raw = strings.TrimSuffix(raw, "/")
-	if raw == "" || raw == "." {
-		return "", false
-	}
-	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(raw)))
-	if clean == "." || strings.HasPrefix(clean, "..") || filepath.IsAbs(clean) {
-		return "", false
-	}
-	return clean, true
 }
 
 func (s *service) hydrateWithStats(ctx context.Context, project *database.ProjectIndex) (*basprojects.Project, *basprojects.ProjectStats, error) {
@@ -111,7 +96,7 @@ func (s *service) applyPreset(project *database.ProjectIndex, preset basprojects
 	}
 
 	for _, folder := range folders {
-		rel, ok := normalizeProjectRelPath(folder)
+		rel, ok := projectpath.Normalize(folder)
 		if !ok {
 			return fmt.Errorf("%w: %q", errInvalidPresetPath, folder)
 		}

@@ -15,6 +15,7 @@ import (
 	"github.com/vrooli/browser-automation-studio/constants"
 	"github.com/vrooli/browser-automation-studio/database"
 	"github.com/vrooli/browser-automation-studio/internal/projectid"
+	"github.com/vrooli/browser-automation-studio/internal/projectpath"
 	workflowservice "github.com/vrooli/browser-automation-studio/services/workflow"
 	basapi "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api"
 	project_filesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/project_files"
@@ -26,23 +27,8 @@ type service struct {
 }
 
 // ---------------------------------------------------------------------------
-// Path helpers (mirror the legacy package-level helpers; unit-tested below).
+// Project file path helpers.
 // ---------------------------------------------------------------------------
-
-func normalizeProjectRelPath(raw string) (string, bool) {
-	raw = strings.TrimSpace(raw)
-	raw = strings.ReplaceAll(raw, "\\", "/")
-	raw = strings.TrimPrefix(raw, "/")
-	raw = strings.TrimSuffix(raw, "/")
-	if raw == "" || raw == "." {
-		return "", false
-	}
-	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(raw)))
-	if clean == "." || strings.HasPrefix(clean, "..") || filepath.IsAbs(clean) {
-		return "", false
-	}
-	return clean, true
-}
 
 func safeJoinProjectPath(projectRoot, relPath string) (string, error) {
 	projectRoot = filepath.Clean(strings.TrimSpace(projectRoot))
@@ -220,7 +206,7 @@ func (s *service) ReadProjectFile(
 	if err != nil {
 		return nil, err
 	}
-	relPath, ok := normalizeProjectRelPath(req.Msg.GetPath())
+	relPath, ok := projectpath.Normalize(req.Msg.GetPath())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errInvalidPath)
 	}
@@ -253,7 +239,7 @@ func (s *service) MkdirProjectPath(
 	if err != nil {
 		return nil, err
 	}
-	relPath, ok := normalizeProjectRelPath(req.Msg.GetPath())
+	relPath, ok := projectpath.Normalize(req.Msg.GetPath())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errInvalidPath)
 	}
@@ -285,7 +271,7 @@ func (s *service) WriteProjectWorkflowFile(
 	if err != nil {
 		return nil, err
 	}
-	relPath, ok := normalizeProjectRelPath(req.Msg.GetPath())
+	relPath, ok := projectpath.Normalize(req.Msg.GetPath())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errInvalidPath)
 	}
@@ -373,11 +359,11 @@ func (s *service) MoveProjectFile(
 	if err != nil {
 		return nil, err
 	}
-	fromPath, ok := normalizeProjectRelPath(req.Msg.GetFromPath())
+	fromPath, ok := projectpath.Normalize(req.Msg.GetFromPath())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid from_path"))
 	}
-	toPath, ok := normalizeProjectRelPath(req.Msg.GetToPath())
+	toPath, ok := projectpath.Normalize(req.Msg.GetToPath())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid to_path"))
 	}
@@ -415,7 +401,7 @@ func (s *service) DeleteProjectFile(
 	if err != nil {
 		return nil, err
 	}
-	relPath, ok := normalizeProjectRelPath(req.Msg.GetPath())
+	relPath, ok := projectpath.Normalize(req.Msg.GetPath())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errInvalidPath)
 	}
@@ -474,7 +460,7 @@ func (s *service) RevealProjectPath(
 	if err != nil {
 		return nil, err
 	}
-	relPath, ok := normalizeProjectRelPath(req.Msg.GetPath())
+	relPath, ok := projectpath.Normalize(req.Msg.GetPath())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errInvalidPath)
 	}

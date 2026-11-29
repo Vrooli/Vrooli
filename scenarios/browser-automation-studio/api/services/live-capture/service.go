@@ -842,7 +842,7 @@ func (s *Service) RestoreTabs(ctx context.Context, sessionID string, tabs []sess
 }
 
 // AddTimelineAction adds a recorded action to the timeline via the unified recording service.
-// DOC: docs/architecture/recording.md#data-flow
+// DOC: docs/architecture/recording.md#runtime-ownership
 func (s *Service) AddTimelineAction(ctx context.Context, sessionID string, action *driver.RecordedAction, pageID uuid.UUID) error {
 	if s.unifiedRecordingSvc == nil {
 		return unifiedrecording.ErrRepositoryUnavailable

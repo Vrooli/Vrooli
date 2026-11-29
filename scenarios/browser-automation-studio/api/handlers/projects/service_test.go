@@ -290,24 +290,6 @@ func TestModuleRequiresExecutor(t *testing.T) {
 // Helpers
 // ---------------------------------------------------------------------------
 
-func TestNormalizeProjectRelPath(t *testing.T) {
-	cases := []struct {
-		in, want string
-		ok       bool
-	}{
-		{"", "", false},
-		{".", "", false},
-		{"workflows/a", "workflows/a", true},
-		{"/workflows/a", "workflows/a", true},
-		{"../escape", "", false},
-	}
-	for _, c := range cases {
-		got, ok := normalizeProjectRelPath(c.in)
-		require.Equalf(t, c.ok, ok, "case %q", c.in)
-		require.Equalf(t, c.want, got, "case %q", c.in)
-	}
-}
-
 // ---------------------------------------------------------------------------
 // CreateProject
 // ---------------------------------------------------------------------------

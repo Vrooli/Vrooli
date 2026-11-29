@@ -472,7 +472,7 @@ func (h *Hub) revokeSessionStreamCookie(sessionID string) error {
 		client.RecordingGrantExecutionID = ""
 		client.RecordingGrantRole = ""
 		client.recordingGrantHash = [sha256.Size]byte{}
-		client.trySendMessage(map[string]any{"type": "session_access_revoked"})
+		client.trySendMessage(map[string]any{"type": "session_access_revoked", "session_id": sessionID})
 		if client.Conn != nil {
 			_ = client.Conn.Close()
 		}
@@ -651,19 +651,32 @@ func (h *Hub) Run() {
 
 		case update := <-h.broadcast:
 			if closed, ok := update.(executionBroadcastClosed); ok {
+				var sessionIDs []string
 				h.mu.Lock()
 				for sessionID, owner := range h.sessionExecutionOwners {
 					if owner.executionID != closed.executionID {
 						continue
 					}
 					owner.executionFinished = true
-					if owner.sessionClosed {
-						delete(h.sessionExecutionOwners, sessionID)
-					} else {
-						h.sessionExecutionOwners[sessionID] = owner
+					h.sessionExecutionOwners[sessionID] = owner
+					if grant, exists := h.recordingGrants[sessionID]; exists {
+						// Fence frame delivery and input admission atomically with the
+						// terminal owner state, before potentially slow input release.
+						grant.revoking = true
+						h.recordingGrants[sessionID] = grant
 					}
+					sessionIDs = append(sessionIDs, sessionID)
 				}
 				h.mu.Unlock()
+				// A finished run cannot continue supplying a browser stream. Revoke
+				// each short-lived receipt through the normal path so control input
+				// is released before the grant is discarded. Marking the execution
+				// finished above also prevents receipt rotation while release runs.
+				for _, sessionID := range sessionIDs {
+					if err := h.RevokeSessionStreamCookieChecked(sessionID); err != nil {
+						h.log.WithError(err).WithFields(logrus.Fields{"session_id": sessionID, "execution_id": closed.executionID}).Error("Could not release held browser input after execution finished")
+					}
+				}
 				continue
 			}
 			h.mu.Lock()

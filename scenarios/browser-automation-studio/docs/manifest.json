@@ -56,7 +56,7 @@
         {
           "path": "architecture/recording.md",
           "title": "Recording Architecture",
-          "description": "Action vs history recording, timeline, action persistence, session management, and ActionRecorder observability",
+          "description": "Action and page-event timeline, durable ordering, session management, workflow generation, and delivery ownership",
           "docType": "doc-architecture-recording-md",
           "maturity": "active",
           "requiredBy": [

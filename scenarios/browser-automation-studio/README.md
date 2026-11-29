@@ -176,43 +176,7 @@ Notes:
 
 ## 🏗️ Architecture
 
-### Components
-
-1. **UI (React + Vite + TypeScript)**
-   - React Flow for visual workflow building
-   - WebSocket scaffolding for real-time updates (requires new executor events)
-   - Zustand for state management
-   - Tailwind CSS for styling
-
-2. **API (Go + Chi)**
-   - RESTful API for workflow management
-   - Gorilla WebSocket hub broadcasting automation `EventEnvelope` payloads (legacy wrapper opt-in via `WS_LEGACY_UPDATES=true`)
-   - PostgreSQL for persistence
-   - MinIO for screenshot storage
-
-3. **CLI (Bash)**
-   - Thin wrapper around API with WebSocket-enabled execution watching
-   - `execution export` command streams replay-export packages for downstream tooling
-   - `execution render` command downloads assets and produces a standalone HTML replay for marketing previews
-   - JSON and human-readable output
-
-### Workflow Node Types
-
-- **Navigate**: Executes via the Playwright driver for sequential flows; edges/branching are ignored and each step shares a single page context.
-- **Click**: Supported for visible selectors; emits bounding boxes and synthetic click coordinates and now honours node-level retry/backoff policies.
-- **Hover**: Smoothly moves the pointer to any selector (no clicks) with configurable glide duration so dropdowns, tooltips, and mega-menus stay open for follow-up steps.
-- **Scroll**: Supports page/element/position scrolls plus "scroll until visible" sweeps with retry limits for lazy-loaded content.
-- **Select**: Targets native single or multi-select dropdowns, choosing options by value/text/index while firing the correct input/change events.
-- **Type**: Supported with optional delay/clear/submit flags; richer form heuristics and masking are pending.
-- **Screenshot**: Captures full-page PNGs (MinIO/local fallback) with optional focus, highlight, mask, background, and zoom controls while preserving cursor trails for replay animation.
-- **Wait**: Time waits execute; element waits leverage configurable retry/backoff instrumentation, though richer loop constructs are still pending.
-- **Extract**: Supported for text/value/html/attribute payloads and persists results (no schema enforcement yet).
-- **Assert**: Evaluate selector existence, text, or attribute conditions directly via the Playwright driver, surfacing assertion artifacts, execution logs, and replay metadata; failures halt the run unless future branching allows continuations.
-- **Shortcut**: Emits high-level combinations such as `Ctrl+K` or `Cmd+Enter` using the Playwright driver—ideal for triggering global shortcuts or menu accelerators on the focused element.
-- **Keyboard**: Dispatches low-level `keydown`/`keyup`/`keypress` events with optional modifier toggles and hold delays, enabling granular navigation (e.g., arrow keys, Enter on dialogs) without recording a full shortcut sequence.
-- **Tab Switch**: Jumps between existing tabs, OAuth popups, or new windows by newest/oldest ordering, explicit index, title regex, or URL match while optionally waiting for a brand-new tab and closing the previous context after the switch.
-- **Script**: Runs custom JavaScript in the current page context with configurable timeouts, returning values for later nodes and paving the way for variable storage.
-- **Conditional**: Evaluates JavaScript expressions, selector existence, or workflow variables and routes dedicated IF TRUE / IF FALSE edges without mutating browser state, enabling guarded flows and feature-detection branches.
+The canonical boundary map, contracts, and focused architecture references are in [Architecture](docs/concepts/ARCHITECTURE.md). The current workflow palette and its node-specific references are listed in the [Node Index](docs/NODE_INDEX.md), generated from the UI registry.
 
 ### Variable System & Picker
 

@@ -98,7 +98,7 @@ func TestCreateRecordingSession_Success(t *testing.T) {
 			break
 		}
 	}
-	if streamCookie == nil || !streamCookie.HttpOnly || streamCookie.Path != wsHub.SessionStreamCookiePath(response.SessionID) || streamCookie.SameSite != http.SameSiteStrictMode {
+	if streamCookie == nil || !streamCookie.HttpOnly || streamCookie.Path != wsHub.SessionStreamCookiePath(response.SessionID) || streamCookie.SameSite != http.SameSiteStrictMode || streamCookie.MaxAge != 300 || !streamCookie.Expires.After(time.Now()) {
 		t.Fatalf("session response did not set a path-scoped HttpOnly stream cookie: %#v", streamCookie)
 	}
 }

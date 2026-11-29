@@ -65,6 +65,25 @@ func newRecordingGrantClient(t *testing.T, hub *Hub, sessionID string) *Client {
 	}
 }
 
+func TestSessionStreamCookieRetainsDigestOnly(t *testing.T) {
+	hub := newTestHub(t)
+	sessionID := uuid.NewString()
+	cookieName, cookieValue, err := hub.IssueSessionStreamCookie(sessionID, uuid.NewString(), uuid.NewString())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cookieName != SessionStreamCookieName(sessionID) || cookieValue == "" {
+		t.Fatalf("unexpected stream cookie name/value: %q %q", cookieName, cookieValue)
+	}
+	grant := testStreamGrant(hub, sessionID)
+	if grant.secretHash != sha256.Sum256([]byte(cookieValue)) {
+		t.Fatal("hub did not retain the digest of the issued stream cookie")
+	}
+	if strings.Contains(fmt.Sprintf("%+v", grant), cookieValue) {
+		t.Fatal("raw stream cookie was retained in hub grant state")
+	}
+}
+
 func waitForMessage(t *testing.T, ch <-chan any) any {
 	t.Helper()
 
@@ -1239,6 +1258,58 @@ func TestControlStreamCookieExpiryReleasesInputAndRevokesClients(t *testing.T) {
 	}
 	if hub.ValidateSessionStreamCookie(sessionID, value) {
 		t.Fatal("expired control cookie remained valid")
+	}
+}
+
+func TestExecutionFinishReleasesInputAndRevokesRecordingReconnect(t *testing.T) {
+	hub := newTestHub(t)
+	sessionID, executionID, leaseID := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	_, value, err := hub.IssueSessionStreamCookieRole(sessionID, executionID, leaseID, "control", time.Now().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant := testStreamGrant(hub, sessionID)
+	released := make(chan struct{}, 1)
+	hub.SetInputStateReleaser(func(gotSession, gotExecution, gotLease string) error {
+		if gotSession != sessionID || gotExecution != executionID || gotLease != leaseID {
+			t.Errorf("execution-finish release identity = %s %s %s", gotSession, gotExecution, gotLease)
+		}
+		if hub.ValidateSessionStreamCookie(sessionID, value) {
+			t.Error("control receipt remained valid during run-finish input release")
+		}
+		released <- struct{}{}
+		return nil
+	})
+	client := &Client{ID: uuid.New(), Send: make(chan any, 4), BinarySend: make(chan []byte, 1), Hub: hub,
+		RecordingGrantSessionID: sessionID, RecordingGrantExecutionID: executionID, RecordingGrantRole: "control", recordingGrantHash: grant.secretHash}
+	testAddHubClient(hub, client)
+	hub.CloseExecution(uuid.MustParse(executionID))
+	select {
+	case <-released:
+	case <-time.After(time.Second):
+		t.Fatal("run completion did not release held browser input")
+	}
+	deadline := time.Now().Add(time.Second)
+	for hub.ValidateSessionStreamCookie(sessionID, value) && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if hub.ValidateSessionStreamCookie(sessionID, value) {
+		t.Fatal("finished run's receipt remained valid for reconnect")
+	}
+	select {
+	case message := <-client.Send:
+		if got, ok := message.(map[string]any); !ok || got["type"] != "session_access_revoked" || got["session_id"] != sessionID {
+			t.Fatalf("first revocation message = %#v", message)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("active browser stream was not notified of run completion")
+	}
+	hub.mu.RLock()
+	_, retained := hub.recordingGrants[sessionID]
+	_, ownerRetained := hub.sessionExecutionOwners[sessionID]
+	hub.mu.RUnlock()
+	if retained || ownerRetained {
+		t.Fatalf("completed and closed stream retained state: grant=%v owner=%v", retained, ownerRetained)
 	}
 }
 

@@ -109,12 +109,12 @@ BAS has no `evals/*.json` corpus with a floor. Its closest fixed corpus is its o
 
 ### 5. Actuators and ladder routing
 
-`Actuator` rows are curation moves the agent running this skill performs in-cycle without a diff. `Filing` rows hand off: a work-ladder rung against BAS, a `measures-adoption` item, or `report-bug` against another owner.
+`Actuator` rows are curation moves the agent running this skill performs in-cycle without a diff. `Filing` rows hand off: a work-ladder rung against BAS, a `measures-adoption` item, or a remembered observation about another owner.
 
 | Kind | Row out of band | Route | Sensor that should move |
 |---|---|---|---|
 | Filing | Standing item, filed once and not per cycle: executions need a run-group/re-run key | ladder W3 against BAS: add a run-group key on executions (same workflow version and re-run lineage) | flake-rate |
-| Filing | pass-rate below band, most failures `selector_not_found` and all on one scenario's `bas/` assets | `report-bug` against that scenario with the execution ids; do not edit its selectors | pass-rate |
+| Filing | pass-rate below band, most failures `selector_not_found` and all on one scenario's `bas/` assets | `vrooli-memory remember` for that scenario with the execution ids; do not edit its selectors | pass-rate |
 | Filing | pass-rate below band, failures `timeout` across two or more scenarios | ladder W3 against BAS: default navigate wait and step timeout in the executor | pass-rate |
 | Filing | pass-rate below band, failures `selector_not_found` across two or more scenarios | ladder W3 against BAS: selector resolution and element-wait defaults in the executor; not the scenarios' selectors | pass-rate |
 | Filing | flake-rate pending | ladder W3 against BAS: a run-group key on executions (re-run of the same workflow version) | flake-rate |
@@ -148,7 +148,7 @@ One `vrooli-memory journal note --kind work-record` per cycle:
 --outcome  "<in band | filed <ref> | reverted | unavailable: <reason>>"
 ```
 
-A sensor unavailable for three cycles is a `docs/PROBLEMS.md` entry with the three dated readings. Filings against other owners use `report-bug` with the sensor row as the observation.
+A sensor unavailable for three cycles is a `docs/PROBLEMS.md` entry with the three dated readings. Filings against other owners use `vrooli-memory remember` with the sensor row as the observation.
 
 ### 8. Stop rules
 

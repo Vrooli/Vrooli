@@ -1,47 +1,47 @@
 # Vrooli Ascension Node Index
 
-> Source of truth for all drag-and-drop nodes exposed in the Vrooli Ascension palette. The list mirrors `WORKFLOW_NODE_DEFINITIONS` in `ui/src/constants/nodeCategories.ts` and the compiler's `supportedStepTypes`, making it easy to confirm parity between UI, runtime, and documentation.
+The palette is defined by `WORKFLOW_NODE_DEFINITIONS` and `NODE_CATEGORIES` in `ui/src/constants/nodeCategories.ts`. This table is generated from those UI registries; API/compiler support is enforced by its own scenario checks. Each detail link points to the node's maintained documentation.
 
+<!-- BEGIN GENERATED NODE INDEX source=ui/src/constants/nodeCategories.ts source_sha256=faf2e533284a8c10f515102903e92f51f2f1d823924ee11920e861fad7cc630b block_sha256=17aacce2dc3e4fba39a3d153ddcc79093e733b3a581c83b599957a0f6e694310 -->
 | Category | Node | Description | Reference |
 | --- | --- | --- | --- |
-| Navigation & Context | Navigate | Open a URL or jump to another scenario runbook | [docs/nodes/navigate.md](./nodes/navigate.md) |
-|  | Scroll | Scroll the viewport or a container until a target is visible | [docs/nodes/scroll.md](./nodes/scroll.md) |
-|  | Tab Switch | Activate an existing tab or wait for a popup target | [docs/nodes/tab-switch.md](./nodes/tab-switch.md) |
-|  | Frame Switch | Enter/exit iframes using selector, index, or URL heuristics | [docs/nodes/frame-switch.md](./nodes/frame-switch.md) |
-|  | Rotate | Swap viewport orientation/angle mid-run for mobile flows | [docs/nodes/rotate.md](./nodes/rotate.md) |
-|  | Gesture | Dispatch swipe, pinch, tap, and long-press gestures | [docs/nodes/gesture.md](./nodes/gesture.md) |
-| Pointer & Gestures | Click | Click DOM elements with timing + retry controls | [docs/nodes/click.md](./nodes/click.md) |
-|  | Hover | Move the cursor and hold to trigger hover-only UI | [docs/nodes/hover.md](./nodes/hover.md) |
-|  | Drag & Drop | Simulate HTML5 drag/drop or pointer drag sequences | [docs/nodes/drag-drop.md](./nodes/drag-drop.md) |
-|  | Focus | Focus an element before typing to trigger UI hooks | [docs/nodes/focus.md](./nodes/focus.md) |
-|  | Blur | Defocus to fire validation/onBlur handlers | [docs/nodes/blur.md](./nodes/blur.md) |
-| Forms & Input | Type | Type text with delay/randomization controls | [docs/nodes/type.md](./nodes/type.md) |
-|  | Select | Choose dropdown options by value/text/index (single or multi) | [docs/nodes/select.md](./nodes/select.md) |
-|  | Upload File | Attach local files to `<input type="file">` elements | [docs/nodes/upload-file.md](./nodes/upload-file.md) |
-|  | Shortcut | Dispatch keyboard shortcuts (Ctrl/Cmd + key combos) | [docs/nodes/shortcut.md](./nodes/shortcut.md) |
-|  | Keyboard | Low-level keydown/keyup/keypress simulation | [docs/nodes/keyboard.md](./nodes/keyboard.md) |
-| Data & Variables | Extract | Grab text/attributes/json and optionally store variables | [docs/nodes/extract.md](./nodes/extract.md) |
-|  | Set Variable | Create/update a workflow variable from static/extracted data | [docs/nodes/set-variable.md](./nodes/set-variable.md) |
-|  | Use Variable | Validate or transform variables for downstream nodes | [docs/nodes/use-variable.md](./nodes/use-variable.md) |
-|  | Script | Run arbitrary JavaScript within the current frame | [docs/nodes/script.md](./nodes/script.md) |
-| Assertions & Observability | Wait | Block until selectors, requests, or custom probes settle | [docs/nodes/wait.md](./nodes/wait.md) |
-|  | Assert | Validate expressions, selectors, or variable comparisons | [docs/nodes/assert.md](./nodes/assert.md) |
-|  | Screenshot | Capture viewport or element screenshots for artifacts | [docs/nodes/screenshot.md](./nodes/screenshot.md) |
-| Workflow Logic | Conditional | Branch workflows using expression/element/variable checks | [docs/nodes/conditional.md](./nodes/conditional.md) |
-|  | Loop | Execute a sub-graph repeatedly via for-each, repeat, or while logic | [docs/nodes/loop.md](./nodes/loop.md) |
-|  | Call Workflow | Run another saved workflow inline inside the same session | [docs/nodes/workflow-call.md](./nodes/workflow-call.md) |
-| Storage & Network | Set Cookie | Create/update cookies (name/value/domain/path/samesite) | [docs/nodes/cookie-storage.md](./nodes/cookie-storage.md) |
-|  | Get Cookie | Read cookies into variables for assertions or reuse | [docs/nodes/cookie-storage.md](./nodes/cookie-storage.md) |
-|  | Clear Cookie | Delete specific cookies or flush the jar | [docs/nodes/cookie-storage.md](./nodes/cookie-storage.md) |
-|  | Set Storage | Write to localStorage/sessionStorage with JSON validation | [docs/nodes/cookie-storage.md](./nodes/cookie-storage.md) |
-|  | Get Storage | Read storage values and store them as variables | [docs/nodes/cookie-storage.md](./nodes/cookie-storage.md) |
-|  | Clear Storage | Remove storage keys or wipe the namespace | [docs/nodes/cookie-storage.md](./nodes/cookie-storage.md) |
-|  | Network Mock | Stub, modify, or block HTTP traffic via Fetch interception | [docs/nodes/network-mock.md](./nodes/network-mock.md) |
+| Navigation & Context | Navigate | Navigate to URL or scenario | [Details](./nodes/navigate.md) |
+|  | Scroll | Scroll page, elements, or until visible | [Details](./nodes/scroll.md) |
+|  | Tab Switch | Switch between tabs or popups | [Details](./nodes/tab-switch.md) |
+|  | Frame Switch | Enter/exit iframe contexts | [Details](./nodes/frame-switch.md) |
+|  | Rotate | Flip viewport orientation mid-run | [Details](./nodes/rotate.md) |
+|  | Gesture | Swipe, pinch, tap, or long-press | [Details](./nodes/gesture.md) |
+| Pointer & Gestures | Click | Click an element | [Details](./nodes/click.md) |
+|  | Hover | Move cursor without clicking | [Details](./nodes/hover.md) |
+|  | Drag & Drop | Reorder cards or move files | [Details](./nodes/drag-drop.md) |
+|  | Focus | Focus fields before typing | [Details](./nodes/focus.md) |
+|  | Blur | Trigger blur/onChange handlers | [Details](./nodes/blur.md) |
+| Forms & Input | Type | Type text in input | [Details](./nodes/type.md) |
+|  | Select | Choose option(s) in dropdowns | [Details](./nodes/select.md) |
+|  | Upload File | Attach files to inputs | [Details](./nodes/upload-file.md) |
+|  | Shortcut | Trigger keyboard shortcut(s) | [Details](./nodes/shortcut.md) |
+|  | Keyboard | Dispatch keydown/keyup events | [Details](./nodes/keyboard.md) |
+| Data & Variables | Extract | Extract data | [Details](./nodes/extract.md) |
+|  | Set Variable | Store values for reuse | [Details](./nodes/set-variable.md) |
+|  | Use Variable | Transform or require variables | [Details](./nodes/use-variable.md) |
+|  | Script | Run custom JavaScript | [Details](./nodes/script.md) |
+| Assertions & Observability | Assert | Verify page conditions | [Details](./nodes/assert.md) |
+|  | Wait | Wait for condition | [Details](./nodes/wait.md) |
+|  | Screenshot | Capture screenshot | [Details](./nodes/screenshot.md) |
+| Workflow Logic | Conditional | Branch workflow on true/false | [Details](./nodes/conditional.md) |
+|  | Loop | Repeat a body with datasets or conditions | [Details](./nodes/loop.md) |
+|  | Subflow | Execute another workflow | [Details](./nodes/workflow-call.md) |
+| Storage & Network | Set Cookie | Create or update browser cookies | [Details](./nodes/cookie-storage.md) |
+|  | Get Cookie | Read cookies into variables | [Details](./nodes/cookie-storage.md) |
+|  | Clear Cookie | Delete individual cookies or flush all | [Details](./nodes/cookie-storage.md) |
+|  | Set Storage | Write to local/session storage | [Details](./nodes/cookie-storage.md) |
+|  | Get Storage | Read local/session storage values | [Details](./nodes/cookie-storage.md) |
+|  | Clear Storage | Remove keys or wipe storage | [Details](./nodes/cookie-storage.md) |
+|  | Network Mock | Intercept, stub, or delay HTTP calls | [Details](./nodes/network-mock.md) |
+<!-- END GENERATED NODE INDEX -->
 
 ## Using This Index
 
-- **Parity checks** - when a new node ships, update this table right after editing `WORKFLOW_NODE_DEFINITIONS` so docs stay in sync.
-- **Documentation** - the Reference column should always link to a README; treat any missing entry as a doc gap and add one immediately.
-- **QA sweeps** - testers can use the table as a checklist to ensure every node has coverage in unit, Vitest, and workflow-level suites.
-
-_Last updated: 2025-11-13 14:15:28 UTC_
+- **Regenerate** - after editing `WORKFLOW_NODE_DEFINITIONS` or `NODE_CATEGORIES`, run `node scripts/generate-node-index.mjs --write`; use `--check` to validate the committed table.
+- **Documentation** - every palette node must map to its maintained detail page. The generator fails when a node is uncategorized or its detail page is missing.
+- **QA sweeps** - use this index to navigate to node details; use the scenario test suite for implementation coverage.

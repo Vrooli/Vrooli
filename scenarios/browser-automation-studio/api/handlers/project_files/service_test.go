@@ -109,30 +109,6 @@ func makeProject(t *testing.T, repo *databasemocks.MockRepository) (uuid.UUID, s
 // helper-function tests
 // ---------------------------------------------------------------------------
 
-func TestNormalizeProjectRelPath(t *testing.T) {
-	cases := []struct {
-		in, want string
-		ok       bool
-	}{
-		{"", "", false},
-		{".", "", false},
-		{"workflows/a.json", "workflows/a.json", true},
-		{"/workflows/a.json", "workflows/a.json", true},
-		{"workflows\\a.json", "workflows/a.json", true},
-		{"../escape", "", false},
-		{"  workflows/a.json  ", "workflows/a.json", true},
-	}
-	for _, c := range cases {
-		got, ok := normalizeProjectRelPath(c.in)
-		if ok != c.ok {
-			t.Errorf("normalize(%q) ok=%v want %v", c.in, ok, c.ok)
-		}
-		if ok && got != c.want {
-			t.Errorf("normalize(%q) = %q want %q", c.in, got, c.want)
-		}
-	}
-}
-
 func TestSafeJoinProjectPath(t *testing.T) {
 	root := "/tmp/project"
 	if _, err := safeJoinProjectPath("", "x"); err == nil {

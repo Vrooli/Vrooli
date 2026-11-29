@@ -12,26 +12,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/vrooli/browser-automation-studio/constants"
 	"github.com/vrooli/browser-automation-studio/database"
+	"github.com/vrooli/browser-automation-studio/internal/projectpath"
 )
-
-// normalizeProjectRelPath cleans a project-root-relative path and rejects
-// anything that escapes the root. Kept in this package because peer
-// handlers (projects.go) still use it for legacy REST paths; the proto-first
-// project_files handler has its own copy.
-func normalizeProjectRelPath(raw string) (string, bool) {
-	raw = strings.TrimSpace(raw)
-	raw = strings.ReplaceAll(raw, "\\", "/")
-	raw = strings.TrimPrefix(raw, "/")
-	raw = strings.TrimSuffix(raw, "/")
-	if raw == "" || raw == "." {
-		return "", false
-	}
-	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(raw)))
-	if clean == "." || strings.HasPrefix(clean, "..") || filepath.IsAbs(clean) {
-		return "", false
-	}
-	return clean, true
-}
 
 func safeJoinProjectPath(projectRoot, relPath string) (string, error) {
 	projectRoot = filepath.Clean(strings.TrimSpace(projectRoot))
@@ -70,7 +52,7 @@ func (h *Handler) ServeProjectFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	filePath = strings.TrimPrefix(filePath, "/")
-	relPath, ok := normalizeProjectRelPath(filePath)
+	relPath, ok := projectpath.Normalize(filePath)
 	if !ok {
 		h.respondError(w, ErrInvalidRequest.WithDetails(map[string]string{"error": "invalid file path"}))
 		return

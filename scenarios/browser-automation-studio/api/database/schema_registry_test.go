@@ -1,6 +1,7 @@
 package database
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -55,5 +56,37 @@ func TestSchemaProvidersExposeCompleteEmbeddedSQL(t *testing.T) {
 		if !strings.Contains(schema, "CREATE TABLE") && !strings.Contains(schema, "CREATE TRIGGER") {
 			t.Fatalf("embedded %q provider contains no executable schema", SchemaRegistry[index].Domain)
 		}
+	}
+}
+
+func TestRecordingSchemaUsesUnifiedJournalAndPreservesLegacyTable(t *testing.T) {
+	db := setupTestDB(t)
+	ctx := context.Background()
+	for _, table := range []string{"recording_sessions", "timeline_entries"} {
+		exists, err := db.tableExists(ctx, table)
+		if err != nil {
+			t.Fatalf("check %s table: %v", table, err)
+		}
+		if !exists {
+			t.Fatalf("fresh schema is missing %s table", table)
+		}
+	}
+	if exists, err := db.tableExists(ctx, "recording_actions"); err != nil {
+		t.Fatalf("check retired recording_actions table: %v", err)
+	} else if exists {
+		t.Fatal("fresh schema must not create the retired recording_actions table")
+	}
+	if _, err := db.ExecContext(ctx, `CREATE TABLE recording_actions (id TEXT PRIMARY KEY, payload TEXT)`); err != nil {
+		t.Fatalf("create legacy fixture: %v", err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO recording_actions (id, payload) VALUES ('kept', 'history')`); err != nil {
+		t.Fatalf("insert legacy fixture: %v", err)
+	}
+	if err := db.EnsureSchemas(); err != nil {
+		t.Fatalf("reapply current schema: %v", err)
+	}
+	var payload string
+	if err := db.GetContext(ctx, &payload, `SELECT payload FROM recording_actions WHERE id = 'kept'`); err != nil || payload != "history" {
+		t.Fatalf("legacy table row after schema ensure = %q, err %v", payload, err)
 	}
 }

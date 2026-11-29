@@ -2,6 +2,42 @@
 
 Browser Automation Studio owns visual workflow authoring, recorded browser interaction, deterministic replay evidence, and automated end-to-end validation for Vrooli scenarios.
 
+## Set up browser capture locally
+
+Run `vrooli scenario status browser-automation-studio`. If the scenario is
+stopped, run `vrooli scenario start browser-automation-studio` and wait for a
+healthy result. The scenario manages its Playwright driver and browser.
+
+Capture a self-contained local page to verify that the browser can render and
+produce a PNG. The capture uses an isolated browser session with network access
+disabled for the local file.
+
+```bash
+capture_dir=$(mktemp -d)
+cat > "$capture_dir/capture-smoke.html" <<'HTML'
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>BAS capture smoke test</title>
+<h1>BAS capture smoke test</h1>
+</html>
+HTML
+git-control-tower ux-capture --file "$capture_dir/capture-smoke.html" \
+  --width 800 --height 600 --artifact-kind pixels \
+  --artifact-output "$capture_dir/screenshot.png"
+```
+
+Open `screenshot.png` in that directory and confirm that it shows the heading.
+The capture manifest also identifies the frozen HTML and structural outline.
+
+For a running scenario page, use `git-control-tower ux-capture --scenario
+<slug> --path /<route>`. Use `--wait-selector` when the target view needs time
+to load. For page-load video, console logs, or other execution artifacts, use
+`browser-automation-studio capture --help`. That workflow execution route
+requires a BAS account or an authorized capture service identity. For access to
+an existing browser tab, read `prompt-manager skill read browser-agent-access`
+and follow the consent and grant requirements there.
+
 ## Capture quality before delivery
 
 For screenshots taken during native video recording, read the

@@ -1,355 +1,65 @@
 # Driver Interface Architecture
 
-_Execution ownership reviewed: 2026-09-22_
+_Last reviewed: 2026-11-25_
 
-## Overview
+## Runtime ownership
 
-The browser-automation-studio implements a **pluggable driver architecture** that separates browser drivers (HTTP-based communication layer) from navigators (AI-powered vision navigation). The system uses a layered design with clear separation of concerns.
+BAS runs the Playwright driver as an HTTP service. The Go `driver.Client` owns
+its typed request contract and transport behavior; callers preserve session,
+execution, and lease identity. The driver owns browser operations. The current
+production navigator registry contains one Playwright navigator; the registry
+is retained for discovery and request validation, not as evidence of multiple
+live implementations. See the [BAS owner map](owner-map.md) for current caller
+and composition boundaries.
 
-Workflow execution is owned by `automation/session.GoSession`, which allocates
-lease operation identity and calls `driver.Client.RunInstruction` with one typed
-instruction. Recording and vision navigation use the maintained client interfaces
-below. The unused `automation/driver/playwright` adapter, `claudecode` driver
-stub, and parallel `driver.Driver`/`Session` types are retired; they were absent
-from application wiring and sent an obsolete untyped plural instruction payload.
-Production wiring registers one Playwright navigator; the registry retains discovery and request validation.
+| Work | API owner | Driver path |
+|---|---|---|
+| Workflow execution | `automation/session.GoSession` owns execution and lease identity; it sends one typed instruction through `driver.Client.RunInstruction`. | Executes the compiled instruction and returns its step outcome. |
+| Manual recording | Recording handlers and live-capture accept driver callbacks, resolve page identity, then commit timeline entries before broadcasting. | Emits action, lifecycle, and frame observations through their owned callback/stream paths. |
+| AI navigation | `VisionNavigationService` admits start/abort/resume; `PlaywrightVisionNavigator` routes each operation through BAS's session broker. | Runs the browser-specific observe/decide/act loop and posts progress to the API callback. |
 
-## Architecture Layers
+Recording and AI navigation have separate operation paths: recording events
+callback into the API, while AI navigation sends session-scoped operations to
+the driver. Both are documented at their focused owners:
+[recording](recording.md) and [AI navigation](ai-navigation.md).
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                           API Request Layer                                  │
-│                                                                             │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │              VisionNavigationHandler                                 │   │
-│  │  - Extracts X-Client-Source header (ui/cli/api)                     │   │
-│  │  - Checks shared signed-session feature lease                       │   │
-│  │  - AI Gateway owns privacy, source consent, and usage per inference │   │
-│  │  - Delegates to NavigatorRegistry                                   │   │
-│  └───────────────────────────────┬─────────────────────────────────────┘   │
-└──────────────────────────────────┼──────────────────────────────────────────┘
-                                   │
-                                   ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                         NavigatorRegistry                                    │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │  - Register(nav VisionNavigator)                                     │   │
-│  │  - SelectNavigator(ctx, source, preferredType) -> VisionNavigator   │   │
-│  │  - ListNavigators(ctx, source) -> []NavigatorInfo                   │   │
-│  └───────────────────────────────┬─────────────────────────────────────┘   │
-│                                  │                                          │
-│     Production Navigator: Playwright                │
-└──────────────────────────────────┼──────────────────────────────────────────┘
-                                   │
-              ┌────────────────────┴────────────────────┐
-              │                                         │
-              ▼                                         ▼
-┌─────────────────────────────────┐   ┌─────────────────────────────────┐
-│  PlaywrightVisionNavigator      │
-│  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  │
-│  Status: Available              │
-│                                 │
-│  CreditPolicy:                  │
-│  - Meter display only           │
-│  - No fixed local charge        │
-│                                 │
-│  ClientSourcePolicy:            │
-│  - All sources (ui/cli/api)     │
-│                                 │   │                                 │
-│  Transport: HTTP                │   │  Transport: CLI subprocess      │
-└────────────────┬────────────────┘   └─────────────────────────────────┘
-                 │
-                 ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                           Driver Layer                                       │
-│                                                                             │
-│  ┌─────────────────────────────────────────────────────────────────────┐   │
-│  │                    driver.Client (HTTP)                              │   │
-│  │                                                                      │   │
-│  │  Timeouts:                   Circuit Breaker:                       │   │
-│  │  - Recording: 30s            - Configurable thresholds              │   │
-│  │  - Execution: 5min           - Built-in resilience                  │   │
-│  │                                                                      │   │
-│  │  Interface Methods:                                                  │   │
-│  │  ┌──────────────────┬──────────────────┬──────────────────────┐    │   │
-│  │  │ Session          │ Navigation       │ Recording            │    │   │
-│  │  ├──────────────────┼──────────────────┼──────────────────────┤    │   │
-│  │  │ CreateSession    │ Navigate         │ StopRecording        │    │   │
-│  │  │ CloseSession     │ Reload           │ GetRecordingStatus   │    │   │
-│  │  │ ResetSession     │ GetNavState      │ GetRecordedActions   │    │   │
-│  │  └──────────────────┴──────────────────┴──────────────────────┘    │   │
-│  │  ┌──────────────────┬──────────────────┐                           │   │
-│  │  │ Execution        │ Visual           │                           │   │
-│  │  ├──────────────────┼──────────────────┤                           │   │
-│  │  │ RunInstruction   │ CaptureScreenshot│                           │   │
-│  │  │                  │ GetFrame         │                           │   │
-│  │  └──────────────────┴──────────────────┘                           │   │
-│  └───────────────────────────────┬─────────────────────────────────────┘   │
-└──────────────────────────────────┼──────────────────────────────────────────┘
-                                   │ HTTP
-                                   ▼
-                    ┌──────────────────────────────┐
-                    │    playwright-driver         │
-                    │    (external service)        │
-                    └──────────────────────────────┘
-```
+## Driver client contract
 
-## Interface Definitions
+[CODE: api/automation/driver/client.go] is the concrete HTTP client. Its
+`ClientInterface` is only the subset used by handlers for recording status and
+actions, navigation state/stack, viewport and stream settings, selector/replay,
+screenshots, and frames. It is not the complete driver API. Keep method
+signatures and the larger operation set in Go rather than copying them here.
 
-### Target-owned application attachment
+The default recording timeout is 30 seconds; execution uses five minutes and
+can be raised with `BAS_DRIVER_EXECUTION_TIMEOUT_MS`. The client owns the
+resilience breaker and its options. Exact defaults/options are maintained in
+[CODE: api/automation/driver/client.go].
+
+## Target-owned application attachment
 
 Cross-platform validation uses one `AppTarget` descriptor. Its `target_kind`
-selects an admitted-URL policy (`electron` or `android-webview`); BAS attaches
-to the target-owned renderer and never launches the application or opens a
+selects an admitted-URL policy (`electron` or `android-webview`); BAS attaches to
+the target-owned renderer and never launches the application or opens a
 debugging port. The executor calls the resolver seam for every scenario
 navigation, so adding a WebView kind does not create a parallel target field.
 The attach also requires the matching immutable `ValidationContext` and
-isolation lease.
+isolation lease. These contract types are owned in
+[CODE: api/automation/driver/types.go]; navigation admission is owned by
+[CODE: api/automation/executor/electron_navigation.go].
 
-### VisionNavigator Interface
+## Navigator selection
 
-Each navigator implements the `VisionNavigator` interface:
+`VisionNavigator` and `NavigatorRegistry` define discovery, availability,
+client-source checks, and preferred/automatic selection in
+[CODE: api/services/vision/]. Production composition registers the broker-backed
+Playwright implementation in [CODE: api/main.go]. The API's Connect contract,
+provider/consent boundary, status recovery, and event projection are described
+in [AI navigation](ai-navigation.md).
 
-```go
-type VisionNavigator interface {
-    // Core navigation
-    Navigate(ctx context.Context, req NavigationRequest) (NavigationHandle, error)
+## Further reading
 
-    // Policies (strategy pattern)
-    CreditPolicy() CreditPolicy
-    ClientSourcePolicy() ClientSourcePolicy
-
-    // Introspection
-    Type() NavigatorType
-    IsAvailable(ctx context.Context) bool
-    Description() string
-    UnavailableReason(ctx context.Context) string
-}
-```
-
-### NavigationHandle Interface
-
-```go
-type NavigationHandle interface {
-    ID() string
-    SessionID() string
-    Status() NavigationStatus
-    Wait(ctx context.Context) error
-    Abort(ctx context.Context) error
-    Resume(ctx context.Context) error
-}
-```
-
-### ClientInterface (Driver Client)
-
-```go
-type ClientInterface interface {
-    // Recording operations
-    StopRecording(ctx context.Context, sessionID string) (*StopRecordingResponse, error)
-    GetRecordingStatus(ctx context.Context, sessionID string) (*RecordingStatusResponse, error)
-    GetRecordedActions(ctx context.Context, sessionID string, clear bool) (*GetActionsResponse, error)
-
-    // Navigation operations
-    Navigate(ctx context.Context, sessionID string, req *NavigateRequest) (*NavigateResponse, error)
-    Reload(ctx context.Context, sessionID string, req *ReloadRequest) (*ReloadResponse, error)
-    GetNavigationState(ctx context.Context, sessionID string) (*NavigationStateResponse, error)
-
-    // Session operations
-    CreateSession(ctx context.Context, req *CreateSessionRequest) (*CreateSessionResponse, error)
-    CloseSession(ctx context.Context, sessionID string) (*CloseSessionResponse, error)
-    ResetSession(ctx context.Context, sessionID string) error
-
-    // Execution operations
-    RunInstruction(ctx context.Context, sessionID string, instruction contracts.CompiledInstruction) (contracts.StepOutcome, error)
-
-    // Visual operations
-    CaptureScreenshot(ctx context.Context, sessionID string, req *CaptureScreenshotRequest) (*CaptureScreenshotResponse, error)
-    GetFrame(ctx context.Context, sessionID, queryParams string) (*GetFrameResponse, error)
-}
-```
-
-## Policy Architecture
-
-### Credit Policy
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        CreditPolicy                              │
-├─────────────────────────────────────────────────────────────────┤
-│  RequiresCredits:  bool                                         │
-│  PerStepCharging:  bool                                         │
-│  CreditsPerStep:   int                                          │
-│  Gateway owns authorization, source policy, and usage accounting │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-### Client Source Policy
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    ClientSourcePolicy                            │
-├─────────────────────────────────────────────────────────────────┤
-│  AllowedSources: []ClientSource                                 │
-│                                                                  │
-│  ┌────────────┬────────────┬────────────┐                       │
-│  │     UI     │    CLI     │    API     │                       │
-│  │  (browser) │ (terminal) │  (http)    │                       │
-│  └────────────┴────────────┴────────────┘                       │
-│                                                                  │
-│  Predefined Policies:                                            │
-│  - AllSourcesPolicy()  -> ui, cli, api                          │
-│  - CLIOnlyPolicy()     -> cli only                              │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-## Two Pathways to Browser Automation
-
-The system provides two distinct approaches to browser automation that share the same underlying driver layer:
-
-```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                        TWO PATHWAYS TO AUTOMATION                          │
-├────────────────────────────────────────────────────────────────────────────┤
-│                                                                            │
-│  ┌──────────────────────────────┐    ┌──────────────────────────────┐    │
-│  │    MANUAL RECORDING          │    │      AI NAVIGATION           │    │
-│  │    (User-driven)             │    │    (Goal-driven)             │    │
-│  ├──────────────────────────────┤    ├──────────────────────────────┤    │
-│  │                              │    │                              │    │
-│  │  User -> Browser -> Playwright│   │  Goal -> VisionNavigator     │    │
-│  │        |                     │    │         |                    │    │
-│  │  Native event capture        │    │  Screenshot + AI analysis   │    │
-│  │        |                     │    │         |                    │    │
-│  │  Callback POST to API        │    │  Determine next action      │    │
-│  │        |                     │    │         |                    │    │
-│  │  Store in TimelineService    │    │  Execute via driver         │    │
-│  │        |                     │    │         |                    │    │
-│  │  Broadcast via WebSocket     │    │  Loop until goal reached    │    │
-│  │        |                     │    │                              │    │
-│  │  Generate workflow           │    │                              │    │
-│  │                              │    │                              │    │
-│  │  Entry point:                │    │  Entry point:                │    │
-│  │  POST /recordings/live/...   │    │  VisionNavigationHandler    │    │
-│  │                              │    │         |                    │    │
-│  │  Uses:                       │    │  NavigatorRegistry          │    │
-│  │  - Record Mode Handler       │    │         |                    │    │
-│  │  - Live Capture Service      │    │  PlaywrightVisionNavigator  │    │
-│  │  - WebSocket Hub             │    │  PlaywrightVisionNavigator  │    │
-│  │  - driver.Client             │    │         |                    │    │
-│  │                              │    │  driver.Client               │    │
-│  │                              │    │                              │    │
-│  └──────────────┬───────────────┘    └──────────────┬───────────────┘    │
-│                 │                                    │                    │
-│                 └────────────────┬───────────────────┘                    │
-│                                  │                                        │
-│                                  ▼                                        │
-│                    ┌─────────────────────────────┐                       │
-│                    │      SHARED LAYER           │                       │
-│                    │                             │                       │
-│                    │  - driver.Client (HTTP)     │                       │
-│                    │  - playwright-driver        │                       │
-│                    │  - Session management       │                       │
-│                    │  - Page tracking            │                       │
-│                    └─────────────────────────────┘                       │
-│                                                                           │
-└───────────────────────────────────────────────────────────────────────────┘
-```
-
-**Key Insight**: Manual recording uses **callbacks** where the playwright-driver POSTs events back to the API, while AI navigation uses **direct commands** where the API tells the driver what to do. Both share the same driver layer underneath.
-
-## Navigator Registry & Selection
-
-The NavigatorRegistry implements the registry pattern for navigator discovery and selection:
-
-```go
-type NavigatorRegistry struct {
-    mu         sync.RWMutex
-    navigators map[NavigatorType]VisionNavigator
-    order      []NavigatorType  // Selection priority
-}
-
-// Key Methods:
-Register(nav VisionNavigator)                           // Add navigator
-Get(navType NavigatorType) (VisionNavigator, error)    // Get by type
-SelectNavigator(ctx context.Context, source ClientSource,
-                preferredType NavigatorType) (VisionNavigator, error)
-ListNavigators(ctx context.Context, source ClientSource) []NavigatorInfo
-```
-
-### Selection Logic
-
-1. If preferred type specified: validate availability and source policy
-2. Otherwise: auto-select first available navigator that allows the client source
-3. Returns specific errors for not found, unavailable, or disallowed cases
-
-### Error Types
-
-| Error | Description |
-|-------|-------------|
-| `ErrNavigatorNotFound` | Navigator type not registered |
-| `ErrNavigatorNotAvailable` | Registered but not reachable |
-| `ErrNavigatorNotAllowed` | Source not allowed by policy |
-| `ErrNoNavigatorsAvailable` | No suitable options found |
-
-## Data Flow
-
-```
-API Request
-    |
-    v
-VisionNavigationHandler
-    |
-    v
-ClientSourcePolicy Check -> ClientSource extraction
-    |
-    v
-NavigatorRegistry.SelectNavigator()
-    |
-    v
-┌─────────────────────────────────┐
-│ Available Navigators            │
-├─────────────────────────────────┤
-│ PlaywrightVisionNavigator       │ (http -> playwright-driver)
-└─────────────────────────────────┘
-    |
-    v
-Shared feature gate; Gateway validates source/privacy and reserves usage
-    |
-    v
-Navigator.Navigate(request)
-    |
-    v
-Response -> SessionID, NavigationHandle
-```
-
-## Architectural Patterns
-
-| Pattern | Implementation | Purpose |
-|---------|----------------|---------|
-| **Strategy** | VisionNavigator interface | Pluggable navigation implementations |
-| **Registry** | NavigatorRegistry | Navigator management and selection |
-| **Policy** | CreditPolicy, ClientSourcePolicy | Encapsulate access rules |
-| **Dependency Injection** | Options pattern | Configurable components |
-| **Circuit Breaker** | driver.Client | Resilience for driver failures |
-| **Factory** | Engine factories | Create drivers per execution context |
-| **Adapter** | Session wrapper | Mode-aware behavior |
-
-## Key Files
-
-| Layer | File | Purpose |
-|-------|------|---------|
-| **Interface** | [CODE: api/services/vision/navigator.go] | VisionNavigator interface |
-| **Registry** | [CODE: api/services/vision/registry.go] | Navigator selection logic |
-| **Impl** | [CODE: api/services/vision/playwright_navigator.go] | Playwright implementation |
-| **Policy** | [CODE: api/services/vision/policy.go] | Credit & source policies |
-| **Driver** | [CODE: api/automation/driver/client.go] | HTTP client to playwright-driver |
-| **Handler** | [CODE: api/handlers/ai/vision_navigation.go] | HTTP handler integration |
-| **Session** | [CODE: api/automation/session/session.go] | Session wrapper around driver |
-
-## Related Documentation
-
-- [DOC: docs/architecture/recording.md] - Manual recording architecture
-- [DOC: docs/architecture/ai-navigation.md] - AI navigation architecture
-- [DOC: docs/architecture/execution.md] - Workflow execution architecture
-- [DOC: docs/concepts/ARCHITECTURE.md] - Authoritative architecture map
-- [DOC: docs/SYSTEM_ARCHITECTURE.md] - Architecture navigation index
+- [System architecture index](../SYSTEM_ARCHITECTURE.md) — component navigation.
+- [Execution architecture](execution.md) — workflow and instruction ownership.
+- [Recording architecture](recording.md) — callback, timeline, and frame contracts.
+- [AI navigation architecture](ai-navigation.md) — navigator session and recovery contract.

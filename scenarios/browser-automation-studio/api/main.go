@@ -430,7 +430,7 @@ func main() {
 	r.Use(aihandlers.PrivacyConsentContextMiddleware)
 
 	// Middleware
-	r.Use(chimiddleware.Logger)
+	r.Use(middleware.NewPrivacySafeRequestLogger(log))
 	r.Use(chimiddleware.Recoverer)
 	r.Use(chimiddleware.Timeout(globalRequestTimeout))
 	r.Use(middleware.SecurityHeaders)

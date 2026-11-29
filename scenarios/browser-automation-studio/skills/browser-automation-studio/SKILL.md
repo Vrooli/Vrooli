@@ -1,6 +1,6 @@
 ---
 name: "browser-automation-studio"
-description: "Author, find, execute, and improve typed BAS browser workflows, captures, and bounded intent navigation. For coding-agent access to a permissioned shared session, use the dedicated browser-agent-access skill."
+description: "Set up browser capture locally, take a real browser screenshot, and author, execute, or improve typed Browser Automation Studio workflows. For access to a permissioned shared session, use browser-agent-access."
 license: "CC-BY-4.0"
 metadata:
   kind: "skill"
@@ -9,12 +9,12 @@ metadata:
   tags: ["automation", "browser agent access", "browser session", "shared session", "workflow", "learning"]
   icon: "play"
   status: "active"
-  revision: 56
+  revision: 57
   createdAt: "2026-09-04T00:00:00Z"
-  updatedAt: "2026-10-20T00:00:00Z"
+  updatedAt: "2026-11-27T00:00:00Z"
   requires:
-    scenarios: ["browser-automation-studio", "program-runtime", "vrooli-memory"]
-    commands: ["browser-automation-studio", "program-runtime", "vrooli-memory"]
+    scenarios: ["browser-automation-studio", "git-control-tower", "program-runtime", "vrooli-memory"]
+    commands: ["browser-automation-studio", "git-control-tower ux-capture", "program-runtime", "vrooli-memory"]
   learning:
     scope: "bas-usage"
     capture: "every attempt"
@@ -39,7 +39,8 @@ Read rows in order; the first matching row is the next step.
 | Situation | One step |
 |---|---|
 | Operation or inputs are unknown | Read `browser-automation-studio <group> help`. **[S1]** |
-| Need one page without interaction | Run `browser-automation-studio capture` with the requested URL and capture kind. **[S1]** |
+| Setting up browser capture for the first time | Follow `path:scenarios/browser-automation-studio/docs/START-HERE.md` under “Set up browser capture locally” and inspect the smoke-test PNG. **[S0]** |
+| Need one page without interaction | Use `git-control-tower ux-capture` for a screenshot, frozen HTML, or page outline, or `browser-automation-studio capture` for page-load video and execution artifacts. **[S1]** |
 | Have the authorized workflow UUID and exact revision | Run `browser-automation-studio.do-task` with task, workflow_id, version and declared parameters. **[S3]** |
 | Need to find a reusable flow | Run `browser-automation-studio.find-flows` with task and scenario when applicable. **[S3]** |
 | Search returned a candidate | Read `browser-automation-studio workflows get <workflow-id>`; verify project, definition, revision, parameters, and authority before selecting it. Relevance alone does not authorize execution. **[S1]** |
