@@ -385,16 +385,14 @@ func (s *Supervisor) Start(ctx context.Context) error {
 	s.startedAt = s.clock.Now()
 	s.stateMu.Unlock()
 	if err := s.publishPeerRecord(); err != nil {
-		_ = ln.Close()
-		return err
+		return errors.Join(err, s.rollbackStartup(ln, nil))
 	}
 
 	runtimeCtx, cancel := context.WithCancel(ctx)
 	s.runtimeCtx = runtimeCtx
 	s.cancel = cancel
 	if err := s.startBundledResources(runtimeCtx); err != nil {
-		cancel()
-		return err
+		return errors.Join(err, s.rollbackStartup(ln, cancel))
 	}
 
 	s.triggerServicesOrWait()
@@ -412,6 +410,41 @@ func (s *Supervisor) Start(ctx context.Context) error {
 	}()
 
 	return nil
+}
+
+// rollbackStartup releases effects created before a late startup failure. A
+// failed Start is returned directly to callers, so those callers cannot be
+// expected to discover and clean up a half-published runtime themselves.
+func (s *Supervisor) rollbackStartup(listener net.Listener, cancel context.CancelFunc) error {
+	cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cleanupCancel()
+	var cleanupErr error
+	if s.resourceServer != nil {
+		cleanupErr = errors.Join(cleanupErr, s.resourceServer.Stop(cleanupCtx))
+	}
+	if cancel != nil {
+		cancel()
+	}
+	if listener != nil {
+		cleanupErr = errors.Join(cleanupErr, listener.Close())
+	}
+	if s.peerPublished {
+		cleanupErr = errors.Join(cleanupErr, peerrecord.Remove(s.peerHome, s.opts.Manifest.App.Scenario, os.Getpid()))
+		s.peerPublished = false
+	}
+	if err := s.fs.Remove(filepath.Join(s.appData, "runtime", "ipc_port")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		cleanupErr = errors.Join(cleanupErr, fmt.Errorf("remove IPC port after startup failure: %w", err))
+	}
+	if s.server != nil {
+		cleanupErr = errors.Join(cleanupErr, s.server.Close())
+		s.server = nil
+	}
+	s.stateMu.Lock()
+	s.started = false
+	s.runtimeCtx = nil
+	s.cancel = nil
+	s.stateMu.Unlock()
+	return cleanupErr
 }
 
 func (s *Supervisor) validateAuthenticationStartup() error {

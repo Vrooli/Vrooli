@@ -6,7 +6,7 @@ import { ControlBase } from "@vrooli/react-component-library/ControlBase/1";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog";
 import { statusBadge } from "../../components/machines/MachineList";
 import { useFleet } from "../../hooks/useFleet";
-import type { DeviceTarget, PhysicalDeviceDiscovery } from "./workspaceTargetAPI";
+import type { BrowserSessionProfile, DeviceTarget, PhysicalDeviceDiscovery } from "./workspaceTargetAPI";
 
 export interface WorkspaceTargetConversation {
   id: string;
@@ -20,6 +20,7 @@ export interface WorkspaceTargetSummary {
   availability: "ready" | "offline";
   driver: "human" | "agent" | "idle" | "releasing";
   attached_conversations?: WorkspaceTargetConversation[];
+  session_profile_name?: string;
   source?: "active-run";
 }
 
@@ -56,6 +57,14 @@ interface WorkspaceTargetPickerProps {
   onClose: () => void;
   onSelect: (target: WorkspaceTargetSummary) => void;
   onNewBrowser: () => void;
+  onBrowseBrowserProfiles?: () => void;
+  browserProfileSetup?: {
+    profiles?: BrowserSessionProfile[];
+    loading: boolean;
+    back: () => void;
+    reload: () => void;
+    start: (profile: BrowserSessionProfile) => void;
+  };
   onBrowseEmulators: () => void;
   onBrowsePhysical: () => void;
   onBrowseMachines?: () => void;
@@ -79,16 +88,17 @@ interface WorkspaceTargetPickerProps {
 
 export function WorkspaceTargetPicker({
   open, returnFocusRef, targets, selected, busy, loading, onRefresh, error, onClose, onSelect, onNewBrowser, onBrowseEmulators, onBrowsePhysical, emulatorSetup, physicalSetup,
-  onBrowseMachines, machineSetup,
+  onBrowseMachines, machineSetup, onBrowseBrowserProfiles, browserProfileSetup,
 }: WorkspaceTargetPickerProps) {
   const screen = useRef<HTMLDivElement>(null);
   const targetLabelId = useId();
   const [adding, setAdding] = useState(false);
-  const page = machineSetup ? "machines" : physicalSetup ? "physical" : emulatorSetup ? "emulator" : adding ? "add" : "targets";
+  const page = browserProfileSetup ? "browser-profile" : machineSetup ? "machines" : physicalSetup ? "physical" : emulatorSetup ? "emulator" : adding ? "add" : "targets";
   const pageTitle = {
     physical: "Connect a device",
     emulator: "Start an emulator",
     machines: "Connect to a machine",
+    "browser-profile": "Saved browser profiles",
     add: "Add or connect",
     targets: selected ? "Switch target" : "Browser & devices",
   }[page];
@@ -117,7 +127,24 @@ export function WorkspaceTargetPicker({
       panelClassName="[&>header]:!items-center [&>header]:!px-4 [&>header]:!pb-2 [&>header]:!pt-3 md:[&>header]:!pt-2 [&>footer]:!px-4 [&>footer]:!pt-3 [&>footer>div]:!flex"
       testId="workspace-target-picker">
       {error && <p role="alert" className={`text-sm text-wc-text-primary ${page === "targets" || page === "add" ? "px-4 py-3" : "mb-3"}`}>{error}</p>}
-      {machineSetup ? (
+      {browserProfileSetup ? (
+        <div ref={screen} tabIndex={-1} className="space-y-3">
+          <p className="text-sm text-wc-text-secondary">Start a separate browser with a copy of a profile saved by Browser Automation Studio for this workspace.</p>
+          {browserProfileSetup.loading && <p role="status" className="flex items-center gap-2 text-sm text-wc-text-secondary">
+            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Loading profiles…
+          </p>}
+          {browserProfileSetup.profiles?.length === 0 && <p className="text-sm text-wc-text-secondary">Open a browser first to create a profile.</p>}
+          <ul aria-label="Browser profiles" className="divide-y divide-wc-default overflow-hidden rounded-lg border-wc-default empty:hidden [&:not(:empty)]:border">
+            {browserProfileSetup.profiles?.map((profile) => <li key={profile.id}>
+              <AddOption kind="browser" name={profile.name} description="Open a copy of this profile" busy={busy} onClick={() => browserProfileSetup.start(profile)} />
+            </li>)}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <BackButton onClick={browserProfileSetup.back} disabled={busy}>Back</BackButton>
+            {error && !browserProfileSetup.profiles && <Button type="button" variant="secondary" size="md" disabled={busy || browserProfileSetup.loading} onClick={browserProfileSetup.reload}>Retry</Button>}
+          </div>
+        </div>
+      ) : machineSetup ? (
         <div ref={screen} tabIndex={-1} className="space-y-3">
           <MachineChoices busy={busy} connect={machineSetup.connect} />
           <BackButton onClick={machineSetup.back} disabled={busy}>Back</BackButton>
@@ -200,6 +227,7 @@ export function WorkspaceTargetPicker({
         <div ref={screen} tabIndex={-1}>
           <ul aria-label="Add a target" className="divide-y divide-wc-default">
             <li><AddOption kind="browser" name="New browser" description="Open a separate browser with a fresh profile." busy={busy} onClick={onNewBrowser} /></li>
+            {onBrowseBrowserProfiles && <li><AddOption kind="browser" name="Use a saved browser profile" description="Start with a profile from this workspace." busy={busy} onClick={onBrowseBrowserProfiles} /></li>}
             <li><AddOption kind="device" name="Connect a device" description="Find or reconnect a physical Android device." busy={busy} onClick={onBrowsePhysical} /></li>
             <li><AddOption kind="emulator" name="Start an emulator" description="Choose a configured virtual Android device." busy={busy} onClick={onBrowseEmulators} /></li>
             {onBrowseMachines && <li><AddOption kind="machine" name="Connect to a machine" description="Open the desktop of a paired computer." busy={busy} onClick={onBrowseMachines} /></li>}
@@ -232,7 +260,7 @@ export function WorkspaceTargetPicker({
                       <TargetGlyph kind={target.kind} />
                       <span className="min-w-0">
                         <span id={nameId} className="block font-semibold leading-5 text-wc-text-primary [overflow-wrap:anywhere]">{target.name}</span>
-                        <span id={kindId} className="block text-xs font-normal leading-4 text-wc-text-secondary">{label}</span>
+                        <span id={kindId} className="block text-xs font-normal leading-4 text-wc-text-secondary">{label}{target.session_profile_name && ` · ${target.session_profile_name}`}</span>
                         {attachments && <span id={attachmentId} className="mt-0.5 block text-xs font-normal leading-4 text-wc-text-secondary [overflow-wrap:anywhere]">
                           {target.source === "active-run" ? "Attached to " : "Shared with "}{attachments}
                         </span>}

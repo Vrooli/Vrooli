@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { TargetScreenshotHistory, type ScreenshotCheckpoint } from "./TargetScreenshotHistory";
 
@@ -19,9 +19,10 @@ it("loads authorized thumbnails in view, reuses the selected image, and scrubs t
     { ...checkpoint, id: "latest", action: "navigate" },
   ];
   let reportVisibility: (entries: Pick<IntersectionObserverEntry, "target" | "isIntersecting">[]) => void = () => undefined;
+  const observe = vi.fn();
   vi.stubGlobal("IntersectionObserver", class {
     constructor(callback: typeof reportVisibility) { reportVisibility = callback; }
-    observe() {}
+    observe(target: Element) { observe(target); }
     disconnect() {}
   });
   const create = vi.fn(() => "blob:protected");
@@ -49,6 +50,7 @@ it("loads authorized thumbnails in view, reuses the selected image, and scrubs t
   expect(scrubber).toHaveValue("3");
   expect(scrubber).toHaveAttribute("aria-valuetext", "Live");
 
+  await waitFor(() => expect(observe).toHaveBeenCalledWith(first));
   act(() => reportVisibility([
     { target: first, isIntersecting: true },
     { target: withheld, isIntersecting: true },
@@ -102,6 +104,59 @@ it("shows a verified actor and opens the source only when that conversation is a
   view.rerender(<TargetScreenshotHistory {...props} canOpenConversation={(id) => id === "source"} />);
   fireEvent.click(screen.getByRole("button", { name: "Open source conversation" }));
   expect(open).toHaveBeenCalledWith("source");
+});
+
+it("polls while closed and restores the browser toolbar focus when leaving review", async () => {
+  const checkpoint: ScreenshotCheckpoint = {
+    id: "checkpoint", agent_run_id: "run", action: "navigate",
+    captured_at: "2026-11-28T16:00:00Z", width: 800, height: 600, availability: "withheld",
+  };
+  const request = vi.fn(async (_target: string, _id: string | undefined) => Response.json({ checkpoints: [checkpoint] }));
+  const observe = vi.fn();
+  vi.stubGlobal("scrollTo", vi.fn());
+  vi.stubGlobal("IntersectionObserver", class {
+    observe(target: Element) { observe(target); }
+    disconnect() {}
+  });
+
+  function History() {
+    const [open, setOpen] = useState(false);
+    const [selected, onSelect] = useState<ScreenshotCheckpoint>();
+    const trigger = useRef<HTMLButtonElement>(null);
+    return <>
+      <button ref={trigger} type="button" onClick={() => setOpen(true)}>Agent activity</button>
+      <TargetScreenshotHistory targetId="browser" request={request} selected={selected} onSelect={onSelect}
+        overlay={{ open, onClose: () => setOpen(false), returnFocusRef: trigger }} />
+    </>;
+  }
+
+  const user = userEvent.setup();
+  render(<History />);
+  const trigger = screen.getByRole("button", { name: "Agent activity" });
+  expect(screen.queryByRole("region", { name: "Screenshot timeline" })).not.toBeInTheDocument();
+  await waitFor(() => expect(request.mock.calls.length).toBeGreaterThanOrEqual(2), { timeout: 3_000 });
+  expect(request.mock.calls.every(([, id]) => id === undefined)).toBe(true);
+  expect(observe).not.toHaveBeenCalled();
+
+  await user.click(trigger);
+  const dialog = within(await screen.findByRole("dialog", { name: "Agent activity" }));
+  const screenshot = dialog.getByRole("button", { name: /^Navigation/ });
+  await waitFor(() => expect(observe).toHaveBeenCalledWith(screenshot));
+  await user.click(screenshot);
+  expect(dialog.getByRole("figure", { name: "Screenshot review" })).toBeVisible();
+  const scrubber = dialog.getByRole("slider", { name: "Review agent activity" });
+  expect(scrubber).toHaveValue("0");
+  act(() => scrubber.focus());
+  await user.keyboard("{End}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(trigger).toHaveFocus();
+
+  await user.click(trigger);
+  expect(await screen.findByRole("dialog", { name: "Agent activity" })).toBeVisible();
+  expect(screen.queryByRole("figure")).not.toBeInTheDocument();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  expect(trigger).toHaveFocus();
 });
 
 it("jumps across a populated timeline and preserves review when a new capture arrives", async () => {

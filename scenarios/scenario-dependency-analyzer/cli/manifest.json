@@ -1089,6 +1089,41 @@
               "network:internal"
             ]
           }
+        },
+        {
+          "name": "inventory",
+          "description": "Search declared resource anatomy; health-only runtime status is explicit opt-in and capped at three ranked resources",
+          "positionals": [
+            {
+              "name": "query",
+              "description": "Natural-language query over declared resource anatomy",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "limit",
+              "description": "Maximum declared resources to return",
+              "default": "10"
+            },
+            {
+              "name": "runtime-status",
+              "description": "Opt in to health-only checks for at most 3 ranked resources",
+              "default": "false"
+            },
+            {
+              "name": "json",
+              "description": "Output raw JSON",
+              "default": "false",
+              "local_only": true
+            }
+          ],
+          "binding": {"kind": "local"},
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": ["network:internal"]
+          }
         }
       ]
     }

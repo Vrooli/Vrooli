@@ -1,22 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronDown, Ellipsis, Globe, Loader2, MessageSquareText, Monitor, Scan, Smartphone, TerminalSquare } from "lucide-react";
+import { Globe, Hand, History, Keyboard, Loader2, Share2, Undo2 } from "lucide-react";
+import { flushSync } from "react-dom";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { IconButton } from "@vrooli/react-component-library/IconButton";
 import type { BrowserHubPaneHandle } from "./BrowserHubPane";
-import { BrowserPane, type BrowserPaneSession } from "./BrowserPane";
+import { BrowserPane, type BrowserInputFrame, type BrowserPaneSession } from "./BrowserPane";
+import { ManagedBrowserNavigation, type BrowserHistoryOperation } from "./ManagedBrowserNavigation";
+import { WorkspaceTargetHeader, type WorkspaceTargetCommand } from "./WorkspaceTargetHeader";
 import { discoverRunBrowser, RunBrowserTarget } from "./RunBrowserTarget";
 import { LiveScreenInspection } from "./LiveScreenInspection";
 import { toBASHubRecordingInput } from "./browserHubInput";
-import type { SurfaceSize } from "./remoteSurface";
+import { startWorkspaceFrameSampler } from "./workspaceFrameSampler";
+import { startWorkspaceFrameStream } from "./workspaceFrameStream";
+import type { BrowserSurfaceInput, SurfaceSize } from "./remoteSurface";
 import { WorkspaceTargetPicker, type EmulatorProfile, type WorkspaceTargetSummary } from "./WorkspaceTargetPicker";
 import { NativeDeviceWorkspacePane, type DeviceInput } from "./NativeDeviceWorkspacePane";
-import { deviceScreenBlocked, fetchTarget, getConversationTarget, route, TargetRequestError, workspaceTargetRequest, type DeviceTarget, type PhysicalDeviceDiscovery, type TargetProvider, type WorkspaceTargetRef } from "./workspaceTargetAPI";
+import { deviceScreenBlocked, fetchTarget, getConversationTarget, listBrowserSessionProfiles, route, TargetRequestError, workspaceTargetRequest, type BrowserSessionProfile, type DeviceTarget, type PhysicalDeviceDiscovery, type TargetProvider, type WorkspaceTargetRef } from "./workspaceTargetAPI";
 import { TargetScreenshotHistory, type ScreenshotCheckpoint } from "./TargetScreenshotHistory";
 import type { PaneViewMode } from "../../stores/useMessagesViewStore";
 
 type BrowserTarget = WorkspaceTargetSummary & {
   kind: "browser";
   url?: string;
+  is_default?: boolean;
   control_id?: string;
   agent_run_id?: string;
   actor_label?: string;
@@ -30,6 +36,8 @@ const lastTargetKey = "web-console.browser-workspace.last-target";
 const emulatorBootKey = "web-console.browser-workspace.emulator-boot";
 const desktopViewport = { width: 1280, height: 720 };
 const emulatorBootWait = 180_000;
+const deviceSnapshotDelayMs = 250;
+const deviceSnapshotIntervals = { active: 180, idle: 700, recovery: 700 };
 
 type EmulatorBootReceipt =
   | { state: "starting" }
@@ -98,12 +106,13 @@ interface ManagedBrowserWorkspaceProps {
   conversation?: { id: string; name?: string };
   handoffConversation?: { id: string; name: string };
   conversationViews?: { terminal: boolean; messages: boolean };
+  sidebarToggle?: { open: boolean; onToggle: () => void };
   canOpenSourceConversation?: (sessionId: string) => boolean;
 }
 
 export function ManagedBrowserWorkspace({
   onClose, onOpenMachineDesktop, conversation, handoffConversation,
-  conversationViews, canOpenSourceConversation,
+  conversationViews, sidebarToggle, canOpenSourceConversation,
 }: ManagedBrowserWorkspaceProps) {
   const viewer = useRef<HTMLElement>(null);
   const [target, setTarget] = useState<ManagedTarget>();
@@ -120,6 +129,10 @@ export function ManagedBrowserWorkspace({
   const openingRequest = useRef<AbortController>();
   const [showPhysical, setShowPhysical] = useState(false);
   const [showMachines, setShowMachines] = useState(false);
+  const [showBrowserProfiles, setShowBrowserProfiles] = useState(false);
+  const [browserProfiles, setBrowserProfiles] = useState<BrowserSessionProfile[]>();
+  const [browserProfilesLoading, setBrowserProfilesLoading] = useState(false);
+  const browserProfileCatalog = useRef<AbortController>();
   const [physicalDiscovery, setPhysicalDiscovery] = useState<PhysicalDeviceDiscovery>();
   const [connectingDevice, setConnectingDevice] = useState<DeviceTarget>();
   const [emulatorProfiles, setEmulatorProfiles] = useState<EmulatorProfile[]>();
@@ -139,19 +152,30 @@ export function ManagedBrowserWorkspace({
   const [viewportDelayed, setViewportDelayed] = useState(false);
   const [lease, setLease] = useState("");
   const [navigation, setNavigation] = useState<string>();
+  const queuedAddress = useRef<string>();
+  const [navigationQueued, setNavigationQueued] = useState(false);
+  const [navigating, setNavigating] = useState(false);
+  const [waitingForBrowserPaint, setWaitingForBrowserPaint] = useState(false);
+  const browserPaintEpoch = useRef(0);
+  const [streamEpoch, setStreamEpoch] = useState(0);
+  const [returnedToBrowserStart, setReturnedToBrowserStart] = useState(false);
   const [copiedTargetID, setCopiedTargetID] = useState("");
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [checkpoint, setCheckpoint] = useState<ScreenshotCheckpoint>();
   const reviewing = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const refreshLiveFrame = useRef<() => void>();
   const [inspectionOpen, setInspectionOpen] = useState(false);
   const inspectionCanvas = useRef<HTMLCanvasElement | null>(null);
   const inspectTrigger = useRef<HTMLButtonElement>(null);
+  const activityReturnFocus = useRef<HTMLElement | null>(null);
+  const [activityOpen, setActivityOpen] = useState(false);
   const attachInspectionCanvas = useCallback((canvas: HTMLCanvasElement | null) => {
     inspectionCanvas.current = canvas;
     if (canvas && canvasRef.current) paintCanvas(canvas, canvasRef.current);
   }, []);
   const operationPending = useRef(false);
-  const pendingCreation = useRef("");
+  const pendingCreation = useRef<{ key: string; profileId?: string }>();
   const expiresAt = useRef(0);
   const leaseControlID = useRef<string>();
   const operationVersion = useRef(0);
@@ -195,6 +219,7 @@ export function ManagedBrowserWorkspace({
   useEffect(() => () => {
     emulatorStartup.current?.abort();
     emulatorCatalog.current?.abort();
+    browserProfileCatalog.current?.abort();
     inventoryRequest.current?.abort();
   }, []);
 
@@ -203,9 +228,12 @@ export function ManagedBrowserWorkspace({
     setCheckpoint(next);
   }, []);
 
-  const select = useCallback((next: ManagedTarget) => {
+  const select = useCallback((next: ManagedTarget, keepAddress = false) => {
+    setStreamEpoch(++browserPaintEpoch.current);
     selectCheckpoint(undefined);
     setInspectionOpen(false);
+    setActivityOpen(false);
+    setKeyboardOpen(false);
     setSize(undefined);
     setFrameViewport(undefined);
     setBrowserViewport(undefined);
@@ -213,7 +241,13 @@ export function ManagedBrowserWorkspace({
     setViewportDelayed(false);
     setFrameError(false);
     setTarget(next);
-    setNavigation(undefined);
+    if (!keepAddress) {
+      setNavigation(undefined);
+      queuedAddress.current = undefined;
+      setNavigationQueued(false);
+    }
+    setReturnedToBrowserStart(false);
+    setWaitingForBrowserPaint(false);
     localStorage.setItem(lastTargetKey, storedTarget(next));
   }, [selectCheckpoint]);
 
@@ -245,6 +279,8 @@ export function ManagedBrowserWorkspace({
   const stopOpening = () => {
     openingRequest.current?.abort();
     setOpening(false);
+    queuedAddress.current = undefined;
+    setNavigationQueued(false);
   };
 
   useEffect(() => {
@@ -293,7 +329,7 @@ export function ManagedBrowserWorkspace({
             : { provider: "browser", id: last };
           try {
             const opened = await requestOpenTarget(reference, signal);
-            if (!signal.aborted) select(opened);
+            if (!signal.aborted) select(opened, opened.kind === "browser");
             return;
           } catch (failure) {
             if (!(failure instanceof TargetRequestError) || failure.status !== 404) throw failure;
@@ -302,7 +338,7 @@ export function ManagedBrowserWorkspace({
         if (signal.aborted) return;
         const response = await browserRequest("/default/open", { method: "POST", signal });
         const opened = await readTarget(response, "browser");
-        if (!signal.aborted) select(opened);
+        if (!signal.aborted) select(opened, true);
       } catch (failure) {
         if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Browser unavailable.");
       } finally {
@@ -323,48 +359,97 @@ export function ManagedBrowserWorkspace({
   useEffect(() => {
     if (!targetId || target?.availability !== "ready" || picker || !canObserve) return;
     const controller = new AbortController();
-    let next: number;
-    const sample = async () => {
+    const { signal } = controller;
+    let snapshotTimer: number | undefined;
+    let snapshots: AbortController | undefined;
+    let frameTag: string | undefined;
+    let failures = 0;
+    let hasFrame = false;
+    const paint = (bitmap: ImageBitmap, viewport?: SurfaceSize) => {
+      const canvas = canvasRef.current;
+      if (signal.aborted || !canvas || streamEpoch !== browserPaintEpoch.current) return false;
+      const { width, height } = bitmap;
+      const confirmed = viewport && Number.isSafeInteger(viewport.width) && viewport.width > 0 &&
+        Number.isSafeInteger(viewport.height) && viewport.height > 0 &&
+        Math.abs(width * viewport.height - height * viewport.width) <=
+          (provider === "browser" ? viewport.height : Math.max(viewport.width, viewport.height));
+      if (provider === "device" && viewport && !confirmed) throw new Error("Invalid Android stream geometry.");
+      paintCanvas(canvas, bitmap);
+      if (inspectionCanvas.current) paintCanvas(inspectionCanvas.current, bitmap);
+      setSize((previous) => sameSize(previous, { width, height }) ? previous : { width, height });
+      if (provider === "browser") setWaitingForBrowserPaint(false);
+      setFrameViewport((previous) => confirmed ? (sameSize(previous, viewport) ? previous : viewport) : undefined);
+      failures = 0;
+      setFrameError(false);
+      return true;
+    };
+    const sample = async (sampleSignal: AbortSignal) => {
       try {
-        const response = await workspaceTargetRequest(provider, route(targetId, "frame"), { signal: controller.signal });
+        const response = await fetchTarget(provider, route(targetId, "frame"), { signal: sampleSignal, frameTag });
+        if (response.status === 304 && frameTag) {
+          failures = 0;
+          if (!sampleSignal.aborted && streamEpoch === browserPaintEpoch.current) {
+            setFrameError(false);
+            setWaitingForBrowserPaint(false);
+          }
+          return "unchanged" as const;
+        }
+        if (!response.ok) throw new TargetRequestError(response.status, provider);
         const bitmap = await createImageBitmap(await response.blob());
         try {
-          const canvas = canvasRef.current;
-          if (controller.signal.aborted || !canvas) return;
-          // The React state updater can run after bitmap.close() clears its
-          // dimensions. Retain the geometry while the decoded frame is live.
-          const { width, height } = bitmap;
-          paintCanvas(canvas, bitmap);
-          // Inspection mirrors the decoded frame from this same observation
-          // poll. The inspection canvas has no target input handlers.
-          if (inspectionCanvas.current) paintCanvas(inspectionCanvas.current, bitmap);
-          setSize((previous) => sameSize(previous, { width, height }) ? previous : { width, height });
-          if (provider === "browser") {
-            const viewport = {
-              width: Number(response.headers.get("X-Browser-Frame-Width")),
-              height: Number(response.headers.get("X-Browser-Frame-Height")),
-            };
-            const confirmed = Number.isSafeInteger(viewport.width) && viewport.width > 0 &&
-              Number.isSafeInteger(viewport.height) && viewport.height > 0 &&
-              Math.abs(width * viewport.height - height * viewport.width) <= viewport.height;
-            setFrameViewport((previous) => confirmed ? (sameSize(previous, viewport) ? previous : viewport) : undefined);
-          }
-          setFrameError(false);
+          const viewport = provider === "browser" ? {
+            width: Number(response.headers.get("X-Browser-Frame-Width")),
+            height: Number(response.headers.get("X-Browser-Frame-Height")),
+          } : undefined;
+          if (sampleSignal.aborted || !paint(bitmap, viewport)) return "unchanged" as const;
+          frameTag = response.headers.get("ETag") ?? undefined;
+          const changed = !hasFrame || Boolean(frameTag);
+          hasFrame = true;
+          return changed ? "changed" as const : "unchanged" as const;
         } finally {
           bitmap.close();
         }
-      } catch {
-        if (!controller.signal.aborted) setFrameError(true);
-      } finally {
-        if (!controller.signal.aborted) next = window.setTimeout(() => { void sample(); }, provider === "browser" ? 300 : 700);
+      } catch (error) {
+        if (!sampleSignal.aborted) {
+          failures += 1;
+          if (provider === "device" || failures >= 2 ||
+            (error instanceof TargetRequestError && [401, 403, 404].includes(error.status))) setFrameError(true);
+        }
+        return "failed" as const;
       }
     };
-    void sample();
+    const startSnapshots = () => {
+      if (signal.aborted || snapshots) return;
+      snapshots = new AbortController();
+      const sampleSignal = snapshots.signal;
+      // The stream may have painted a different screen since the last sample.
+      frameTag = undefined;
+      refreshLiveFrame.current = startWorkspaceFrameSampler(() => sample(sampleSignal), sampleSignal,
+        provider === "device" ? deviceSnapshotIntervals : undefined);
+    };
+    if (provider === "browser") startSnapshots();
+    else snapshotTimer = window.setTimeout(startSnapshots, deviceSnapshotDelayMs);
+    startWorkspaceFrameStream(provider, targetId, {
+      signal,
+      onFrame: paint,
+      onStreamingChange: (active) => {
+        if (!active) {
+          startSnapshots();
+          return;
+        }
+        window.clearTimeout(snapshotTimer);
+        snapshots?.abort();
+        snapshots = undefined;
+        refreshLiveFrame.current = undefined;
+      },
+    });
     return () => {
       controller.abort();
-      window.clearTimeout(next);
+      snapshots?.abort();
+      window.clearTimeout(snapshotTimer);
+      refreshLiveFrame.current = undefined;
     };
-  }, [targetId, target?.availability, provider, picker, canObserve]);
+  }, [targetId, target?.availability, provider, picker, canObserve, streamEpoch]);
 
   useEffect(() => {
     if (!targetId) return;
@@ -453,12 +538,15 @@ export function ManagedBrowserWorkspace({
     expiresAt.current = 0;
     leaseControlID.current = undefined;
     setLease("");
+    setKeyboardOpen(false);
   };
 
   const release = async () => {
     if (!target || !lease) return;
+    let released = false;
     try {
       await workspaceTargetRequest(provider, route(target.id, "release"), { method: "POST", lease });
+      released = true;
     } catch (failure) {
       if (!(failure instanceof TargetRequestError) || ![403, 404, 409].includes(failure.status)) {
         clearHumanLease();
@@ -474,8 +562,8 @@ export function ManagedBrowserWorkspace({
       } catch {
         // State polling will recover when the provider confirms release.
       }
-    } else if (!target.control_id) {
-      setTarget({ ...target, driver: "idle" });
+    } else if (released) {
+      setTarget({ ...target, driver: "idle", control_id: undefined, return_to_run_id: undefined });
     }
   };
 
@@ -546,6 +634,7 @@ export function ManagedBrowserWorkspace({
     setEmulatorProfiles(showEmulators ? [] : undefined);
     setShowPhysical(false);
     setShowMachines(false);
+    setShowBrowserProfiles(false);
     setPicker(true);
     const signal = refreshTargets();
     if (conversationId && !runBrowser && !showEmulators) {
@@ -555,6 +644,45 @@ export function ManagedBrowserWorkspace({
     }
     if (showEmulators) browseEmulators();
   };
+
+  const leaveBrowserProfiles = () => {
+    browserProfileCatalog.current?.abort();
+    setShowBrowserProfiles(false);
+    setError("");
+  };
+
+  const browseBrowserProfiles = () => {
+    setError("");
+    setShowBrowserProfiles(true);
+    setBrowserProfiles(undefined);
+    setBrowserProfilesLoading(true);
+    browserProfileCatalog.current?.abort();
+    const controller = new AbortController();
+    browserProfileCatalog.current = controller;
+    void listBrowserSessionProfiles(controller.signal).then((profiles) => {
+      if (!controller.signal.aborted) setBrowserProfiles(profiles);
+    }).catch(() => {
+      if (!controller.signal.aborted) setError("Could not load browser profiles. Try again.");
+    }).finally(() => {
+      if (!controller.signal.aborted) setBrowserProfilesLoading(false);
+    });
+  };
+
+  const createBrowser = (profile?: BrowserSessionProfile) => leaveRunBrowser(() => { void run(async () => {
+    await release();
+    if (!pendingCreation.current || pendingCreation.current.profileId !== profile?.id) {
+      pendingCreation.current = { key: crypto.randomUUID(), profileId: profile?.id };
+    }
+    const response = await browserRequest("", {
+      method: "POST",
+      data: profile ? { session_profile_id: profile.id } : { name: "New browser" },
+      idempotencyKey: pendingCreation.current.key,
+    });
+    select(await readTarget(response, "browser"));
+    pendingCreation.current = undefined;
+    leaveBrowserProfiles();
+    setPicker(false);
+  }); });
 
   const browseMachines = () => {
     setError("");
@@ -737,21 +865,28 @@ export function ManagedBrowserWorkspace({
     }
   };
 
-  const claim = () => run(async () => {
-    if (!target) return;
-    const takingFromAgent = target.driver === "agent" && Boolean(target.control_id);
-    const response = await workspaceTargetRequest(provider, route(target.id, takingFromAgent ? "take-control" : "claim"), {
-      method: "POST", data: takingFromAgent ? { control_id: target.control_id } : undefined,
-    });
-    const claimed = await readTarget(response, provider) as Claim;
+  const acceptControl = (next: ManagedTarget, claimed: Claim) => {
     const expiration = Date.parse(claimed.lease_expires_at);
-    if (claimed.id !== target.id || claimed.driver !== "human" || !claimed.lease_id || !(expiration > Date.now())) {
+    if (claimed.id !== next.id || claimed.kind !== next.kind || claimed.driver !== "human" || !claimed.lease_id || !(expiration > Date.now())) {
       throw new Error("The provider did not confirm control.");
     }
     leaseControlID.current = claimed.control_id;
     expiresAt.current = expiration;
     setLease(claimed.lease_id);
     setTarget(claimed);
+    return claimed;
+  };
+
+  const acquireControl = async (next: ManagedTarget, takeFromAgent: boolean) => {
+    const nextProvider = providerFor(next.kind);
+    const response = await workspaceTargetRequest(nextProvider, route(next.id, takeFromAgent ? "take-control" : "claim"), {
+      method: "POST", data: takeFromAgent ? { control_id: next.control_id } : undefined,
+    });
+    return acceptControl(next, await readTarget(response, nextProvider) as Claim);
+  };
+
+  const claim = () => run(async () => {
+    if (target) await acquireControl(target, target.driver === "agent" && Boolean(target.control_id));
   });
 
   const returnSessionId = target?.return_to_run_id ? target.return_actor_session_id ?? handoffConversation?.id : undefined;
@@ -788,21 +923,81 @@ export function ManagedBrowserWorkspace({
   });
 
   const browserDisconnected = Boolean(browser && (browser.availability === "offline" || frameError));
+  const browserStart = Boolean(browser && (browser.url === "about:blank" || (!browser.url && !size)));
+  const startingBrowser = !displayedTarget && !conversationId && opening && !picker &&
+    !localStorage.getItem(lastTargetKey)?.startsWith("native:");
+  const browserProfile = browser?.session_profile_name ? `From ${browser.session_profile_name}` : browser?.is_default ? "Default profile" : undefined;
+  const addressReadOnly = Boolean(waitingForViewport || (!lease && browser?.driver !== "idle" && !startingBrowser));
+  const phoneViewport = () => {
+    const width = Math.max(320, Math.min(480, Math.floor((viewer.current?.clientWidth || 390) - 16)));
+    return { width, height: Math.round(width * 1.48) };
+  };
+  const expectBrowserViewport = (applied: SurfaceSize) => {
+    setBrowserViewport(applied);
+    setViewportDelayed(false);
+    setWaitingForViewport(true);
+  };
+  const requestBrowserViewport = async (id: string, requested: SurfaceSize, receipt: string) => {
+    const response = await browserRequest(route(id, "viewport"), { method: "POST", data: requested, lease: receipt });
+    const applied = await response.json() as SurfaceSize;
+    if (!sameSize(applied, requested)) throw new Error("The browser did not confirm the requested view.");
+    expectBrowserViewport(applied);
+    setStreamEpoch(++browserPaintEpoch.current);
+  };
+  const navigateBrowser = (destination: { url: string } | { operation: BrowserHistoryOperation }) => run(async () => {
+    if (!browser || addressReadOnly || checkpoint) return;
+    setNavigating(true);
+    try {
+      const viewport = browserStart && !returnedToBrowserStart && !narrowBrowser && "url" in destination &&
+        window.matchMedia?.("(max-width: 639px) and (pointer: coarse)").matches ? phoneViewport() : undefined;
+      let result: { url?: string };
+      if ("url" in destination && browser.control_id && (!lease || viewport)) {
+        const response = await browserRequest(route(browser.id, "open-address"), {
+          method: "POST", lease, data: { url: destination.url, control_id: browser.control_id, viewport },
+        });
+        const opened = { ...await response.json(), kind: "browser" } as Claim & BrowserTarget & { viewport?: SurfaceSize };
+        acceptControl(browser, opened);
+        if (viewport && sameSize(opened.viewport, viewport)) expectBrowserViewport(viewport);
+        result = opened;
+      } else {
+        const receipt = lease || (await acquireControl(browser, false)).lease_id;
+        if (viewport) await requestBrowserViewport(browser.id, viewport, receipt).catch(() => undefined);
+        const response = await browserRequest(route(browser.id, "navigate"), { method: "POST", data: destination, lease: receipt });
+        result = await response.json() as { url?: string };
+      }
+      const url = result.url ?? ("url" in destination ? destination.url : browser.url);
+      setStreamEpoch(++browserPaintEpoch.current);
+      setWaitingForBrowserPaint(true);
+      setReturnedToBrowserStart(url === "about:blank" && "operation" in destination && destination.operation === "go-back");
+      setTarget((current) => current?.kind === "browser" && current.id === browser.id ? { ...current, url } : current);
+      setNavigation(undefined);
+    } finally {
+      setNavigating(false);
+    }
+  });
+  useEffect(() => {
+    const address = queuedAddress.current;
+    if (!address || !browser || busy || picker) return;
+    queuedAddress.current = undefined;
+    setNavigationQueued(false);
+    if (addressReadOnly || browserDisconnected) {
+      setNavigation(undefined);
+      setError("The browser could not open your address. Check its connection or take control and try again.");
+      return;
+    }
+    void navigateBrowser({ url: address });
+  }, [navigationQueued, browser, busy, picker, addressReadOnly, browserDisconnected, navigateBrowser]);
   const deviceUnavailable = Boolean(target && target.kind !== "browser" && frameError);
   const canChangeViewport = Boolean(browser && lease && target?.driver === "human" && !browserDisconnected && !checkpoint && size);
   const resizeBrowser = () => run(async () => {
     if (!browser || !canChangeViewport || expiresAt.current <= Date.now() || reviewing.current) return;
-    const width = Math.max(320, Math.min(480, Math.floor((viewer.current?.clientWidth || 390) - 16)));
     const requested = waitingForViewport && browserViewport
       ? browserViewport
-      : narrowBrowser ? desktopViewport : { width, height: Math.round(width * 1.48) };
-    const response = await browserRequest(route(browser.id, "viewport"), { method: "POST", data: requested, lease });
-    const applied = await response.json() as SurfaceSize;
-    if (applied.width !== requested.width || applied.height !== requested.height) throw new Error("The browser did not confirm the requested view.");
-    setBrowserViewport(applied);
-    setViewportDelayed(false);
-    setWaitingForViewport(true);
+      : narrowBrowser ? desktopViewport : phoneViewport();
+    await requestBrowserViewport(browser.id, requested, lease);
   });
+  const canNavigateHistory = Boolean(browser && !browserStart && !browserDisconnected && !checkpoint && !addressReadOnly);
+  const navigateHistory = (operation: BrowserHistoryOperation) => { void navigateBrowser({ operation }); };
   const controlLabel = browserDisconnected ? "Browser unavailable" : deviceUnavailable ? "Device unavailable" :
     target?.availability !== "ready" ? undefined : lease ? "You have control" :
     target.driver === "agent" ? target.actor_label ? `${target.actor_label} is driving` : "Agent has control" : target.driver === "human" ? "Another viewer has control" :
@@ -812,7 +1007,7 @@ export function ManagedBrowserWorkspace({
     sessionId: browser.id,
     mode: "managed",
     state: browserDisconnected ? "disconnected" : lease ? "controller" : size ? "viewer" : "connecting",
-    controller: Boolean(lease) && !checkpoint && !waitingForViewport,
+    controller: Boolean(lease) && !checkpoint && !waitingForViewport && !waitingForBrowserPaint && !navigating,
     controlReceipt: lease || undefined,
     sessionEpoch: lease ? 1n : undefined,
     association: { source: "workspace-target", verified: true },
@@ -820,95 +1015,156 @@ export function ManagedBrowserWorkspace({
     frameSize: size,
     viewport: displayedViewport,
   };
-  const canShare = target?.kind === "browser" ? !browserDisconnected : !deviceUnavailable && !deviceBlocked && target?.can_control !== false;
+  const inspectionFrame = target?.availability === "ready" && canObserve && !frameError ? size : undefined;
+  const inputReady = Boolean(inspectionFrame && !checkpoint && !waitingForViewport && !waitingForBrowserPaint &&
+    !browserDisconnected && !deviceUnavailable && target &&
+    (target.kind === "browser" ? !browserStart && displayedViewport : !deviceBlocked && target.can_control !== false));
+  const canActivate = Boolean(inputReady && target?.driver === "idle" && !lease && !busy && !picker);
+  const liveInputContext = useRef<{ targetId?: string; size?: SurfaceSize; viewport?: SurfaceSize; inputReady: boolean }>({ inputReady: false });
+  liveInputContext.current = { targetId, size, viewport: displayedViewport, inputReady };
+
+  const sendBrowserInput = async (id: string, input: BrowserSurfaceInput, receipt: string, viewport?: SurfaceSize) => {
+    const event = toBASHubRecordingInput(id, input);
+    if (!event) return;
+    if (viewport && (event.input.type === "pointer" || event.input.type === "wheel")) {
+      event.input.expected_viewport_width = viewport.width;
+      event.input.expected_viewport_height = viewport.height;
+    }
+    await browserRequest(route(id, "input"), { method: "POST", data: event.input, lease: receipt });
+    refreshLiveFrame.current?.();
+  };
+
+  const activateSurface = (point?: { x: number; y: number }, inputFrame?: BrowserInputFrame, deviceInput?: DeviceInput, deviceFrame?: SurfaceSize) => {
+    if (!target || !canActivate) return;
+    const viewedSize = size;
+    const viewedViewport = inputFrame?.viewport ?? deviceFrame;
+    const viewedEpoch = browserPaintEpoch.current;
+    void run(async () => {
+      const granted = await acquireControl(target, false);
+      const live = liveInputContext.current;
+      if (!viewedSize || !viewedViewport || !live.inputReady || live.targetId !== target.id ||
+          !sameSize(live.viewport, viewedViewport) || browserPaintEpoch.current !== viewedEpoch ||
+          Date.now() >= expiresAt.current) return;
+      if (target.kind === "browser" && point && sameSize(live.size, viewedSize) && sameSize(canvasRef.current ?? undefined, viewedSize)) {
+        await sendBrowserInput(target.id, { type: "pointer", phase: "click", button: "left", ...point }, granted.lease_id, viewedViewport);
+      } else if (target.kind !== "browser" && deviceInput) {
+        await workspaceTargetRequest("device", route(target.id, "input"), { method: "POST", data: deviceInput, lease: granted.lease_id });
+        refreshLiveFrame.current?.();
+      }
+    });
+  };
+
+  const canShare = target?.kind === "browser" ? !browserDisconnected && !browserStart : !deviceUnavailable && !deviceBlocked && target?.can_control !== false;
   const handoffLabel = target?.return_to_run_id
     ? returnSessionId && (target.return_actor_label ? `Return to ${target.return_actor_label}` : "Return to agent")
     : handoffConversation && `Share with ${handoffConversation.name}`;
-  const handoffAction = handoffLabel && target?.control_id && target.availability === "ready" &&
-    canShare && (lease || target.driver === "idle") ? (
-      <Button type="button" variant={lease ? "primary" : "secondary"} size="md" className="min-w-0 flex-1 sm:flex-none" disabled={busy} onClick={() => {
-        void transfer(target.return_to_run_id ? "return" : "share");
-      }}>
-        {handoffLabel}
-      </Button>
+  const canHandoff = Boolean(handoffLabel && target?.control_id && target.availability === "ready" &&
+    canShare && !checkpoint && (lease || target.driver === "idle"));
+  const handoff = () => { void transfer(target?.return_to_run_id ? "return" : "share"); };
+  const handoffAction = canHandoff ? (
+    <IconButton type="button" size="sm" surface="ghost" aria-label={handoffLabel!} title={handoffLabel} disabled={busy}
+      onClick={handoff}>
+      {target?.return_to_run_id ? <Undo2 aria-hidden="true" /> : <Share2 aria-hidden="true" />}
+      </IconButton>
     ) : undefined;
-  const canTakeDevice = target?.kind !== "browser" && target?.availability === "ready" && !deviceUnavailable && !deviceBlocked &&
-    target.can_control !== false && (target.driver === "idle" || (target.driver === "agent" && target.control_id && target.agent_run_id));
-  const canTakeBrowser = browser && session?.state === "viewer" &&
-    (browser.driver === "idle" || (browser.driver === "agent" && browser.control_id && browser.agent_run_id));
-  const controlAction = canTakeBrowser || canTakeDevice ? (
-    <Button type="button" variant="primary" size="md" className="min-w-0 flex-1 sm:flex-none" disabled={busy || !size} onClick={() => { void claim(); }}>
-      {browser || target?.driver === "agent" ? "Take control" : "Control device"}
-    </Button>
-  ) : undefined;
-  const inspectionFrame = target?.availability === "ready" && canObserve && !frameError ? size : undefined;
-  const inspectAction = target && !lease && canObserve && (
-    <Button ref={inspectTrigger} type="button" variant="secondary" size="md" aria-haspopup="dialog"
-      className="min-w-0 flex-1 sm:flex-none" disabled={!inspectionFrame || busy} onClick={() => setInspectionOpen(true)}>
-      <Scan className="mr-1.5 h-4 w-4 shrink-0" aria-hidden="true" />Inspect Live
-    </Button>
-  );
-  const viewerActions = checkpoint ? (
-    <Button type="button" variant="primary" size="md" className="w-full sm:w-auto" onClick={() => selectCheckpoint(undefined)}>Return to Live</Button>
-  ) : (inspectAction || handoffAction || controlAction) && <>{inspectAction}{handoffAction}{controlAction}</>;
+  const canTakeFromAgent = Boolean(inputReady && target?.driver === "agent" && target.control_id && target.agent_run_id);
+  const canUseKeyboard = Boolean(browser && inputReady && lease);
+  const keyboardLabel = keyboardOpen ? "Hide browser keyboard" : "Browser keyboard";
+  const toggleKeyboard = () => flushSync(() => setKeyboardOpen(!keyboardOpen));
+  const openActivity = (trigger: HTMLElement | null) => {
+    activityReturnFocus.current = trigger;
+    setActivityOpen(true);
+  };
+  const shortcuts = <>
+    {canTakeFromAgent && <IconButton type="button" size="sm" surface="ghost" aria-label="Take control" title="Take control"
+      disabled={busy} onClick={() => { void claim(); }}><Hand aria-hidden="true" /></IconButton>}
+    {handoffAction}
+  </>;
+
+  const showBrowserNavigation = Boolean(browser && !browserDisconnected && !browserStart && !startingBrowser);
+  const commands: WorkspaceTargetCommand[] = [];
+  if (canNavigateHistory) commands.push({ label: "Page back", invoke: () => navigateHistory("go-back"), disabled: busy });
+  if (canNavigateHistory && lease) commands.push({ label: "Forward", invoke: () => navigateHistory("go-forward"), disabled: busy });
+  if (canNavigateHistory) commands.push({ label: "Reload page", invoke: () => navigateHistory("reload"), disabled: busy });
+  if (showBrowserNavigation) {
+    if (canTakeFromAgent) commands.push({ label: "Take control", invoke: () => { void claim(); }, disabled: busy });
+    if (canUseKeyboard) commands.push({ label: "Agent activity", invoke: () => openActivity(inspectTrigger.current) });
+    if (canHandoff && handoffLabel) commands.push({ label: handoffLabel, invoke: handoff, disabled: busy });
+  }
+  if (canChangeViewport && !browserStart) commands.push({
+    label: viewportDelayed ? "Retry browser view" : narrowBrowser ? "Desktop view" : "Fit to phone",
+    invoke: () => { void resizeBrowser(); }, disabled: busy || (waitingForViewport && !viewportDelayed),
+  });
+  if (inspectionFrame && !checkpoint && !browserStart) commands.push({ label: "Inspect Live", invoke: () => setInspectionOpen(true), disabled: busy });
+  if (lease) commands.push({ label: "Release control", invoke: () => { void run(release); }, disabled: busy });
+  if (conversationViews?.messages) commands.push({ label: "Messages", invoke: () => close({ mode: "messages" }), disabled: busy || switchingFromRun });
+  if (conversationViews?.terminal) commands.push({ label: "Terminal", invoke: () => close({ mode: "terminal" }), disabled: busy || switchingFromRun });
+  for (const { id, label } of displayedTarget?.attached_conversations ?? []) {
+    const accessible = canOpenSourceConversation?.(id);
+    commands.push({ label: `${runBrowser ? "Attached to" : "Shared with"} ${label}`, invoke: () => close({ sessionId: id, mode: "messages" }), disabled: busy || !accessible });
+  }
+  if (target && navigator.clipboard) commands.push({
+    label: copiedTargetID === target.id ? "Copied target ID" : "Copy target ID",
+    invoke: () => { void navigator.clipboard.writeText(target.id).then(() => setCopiedTargetID(target.id))
+      .catch(() => setError("Could not copy the target ID.")); },
+  });
+
+  const browserNavigation = (startingBrowser || (browser && !browserDisconnected)) ? <ManagedBrowserNavigation
+          start={startingBrowser || browserStart}
+          starting={startingBrowser}
+          profileName={browserProfile}
+          value={navigation ?? (browserStart ? "" : browser?.url ?? "")}
+          busy={busy || navigationQueued}
+          opening={navigating || navigationQueued}
+          readOnly={addressReadOnly || Boolean(checkpoint)}
+          error={browserStart && !picker ? error : undefined}
+          onChange={(value) => { queuedAddress.current = undefined; setNavigationQueued(false); setNavigation(value); }}
+          onNavigate={(url) => {
+            if (startingBrowser) {
+              queuedAddress.current = url;
+              setNavigationQueued(true);
+              return;
+            }
+            void navigateBrowser({ url });
+          }}
+          edited={navigation !== undefined}
+          history={canNavigateHistory ? navigateHistory : undefined}
+          startActions={<>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => {
+              openPicker();
+              browseBrowserProfiles();
+            }}>Saved profiles</Button>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => openPicker()}>Browse targets</Button>
+          </>}
+          onForward={lease && !waitingForViewport ? () => { void navigateBrowser({ operation: "go-forward" }); } : undefined}
+          canGoForwardFromStart={returnedToBrowserStart}
+        /> : undefined;
 
   return (
     <>
       <section ref={viewer} tabIndex={-1} aria-label="Browser & devices" data-testid="managed-browser-workspace"
         className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-wc-surface-base outline-none"
         onKeyDown={(event) => {
-          if (event.key !== "Escape" || picker || event.defaultPrevented) return;
+          if (event.key !== "Escape" || picker || activityOpen || event.defaultPrevented) return;
           event.preventDefault();
           close();
         }}>
-        <div className="flex shrink-0 items-center gap-1 border-b border-wc-default bg-wc-surface-raised px-1.5 py-1.5 sm:gap-3 sm:px-4">
-          <IconButton size="xs" onClick={() => close()} disabled={busy || switchingFromRun} title="Back to workspace" aria-label="Back to workspace">
-            <ArrowLeft aria-hidden="true" />
-          </IconButton>
-          <Button type="button" variant="ghost" size="sm" className="min-w-0 !px-1 sm:!px-2" onClick={() => openPicker()} disabled={busy || switchingFromRun} aria-haspopup="dialog" title={displayedTarget?.name}>
-            <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-              <span className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-wc-accent/10 text-wc-accent min-[375px]:flex sm:h-8 sm:w-8">
-                {target?.kind && target.kind !== "browser"
-                  ? <Smartphone className="h-4 w-4" aria-hidden="true" />
-                  : <Globe className="h-4 w-4" aria-hidden="true" />}
-              </span>
-              <span className="line-clamp-2 min-w-0 whitespace-normal break-words text-start text-xs leading-tight sm:text-sm">{displayedTarget?.name ?? "Choose a target"}</span>
-              <ChevronDown className="h-3 w-3 shrink-0 text-wc-text-secondary" aria-hidden="true" />
-            </span>
-          </Button>
-          {controlLabel && <span role="status" title={controlLabel} className="ms-auto flex max-w-[38%] shrink-0 items-center gap-1.5 text-xs leading-tight text-wc-text-secondary sm:max-w-[45%] sm:text-sm">
-            <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${lease ? "bg-emerald-400" : target?.driver === "agent" ? "bg-sky-400" : "bg-current opacity-60"}`} />
-            <span className="line-clamp-2 min-w-0 break-words">{controlLabel}</span>
-          </span>}
-          {(busy || switchingFromRun) && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-label="Working" />}
-          {target && <details key={target.id} className="relative shrink-0 text-sm text-wc-text-secondary"
-            onKeyDown={(event) => {
-              if (event.key !== "Escape" || !event.currentTarget.open) return;
-              event.preventDefault();
-              event.currentTarget.open = false;
-              event.currentTarget.querySelector("summary")?.focus();
-            }}>
-            <summary className="grid h-9 w-8 cursor-pointer list-none place-items-center rounded hover:bg-wc-surface-input sm:w-9" aria-label="Target details">
-              <Ellipsis className="h-4 w-4" aria-hidden="true" />
-            </summary>
-            <div className="absolute end-0 top-full z-10 w-64 rounded-lg border border-wc-default bg-wc-surface-raised p-3 shadow-lg">
-              <p className="mb-1 font-semibold text-wc-text-primary">{browser ? "Browser" : "Device"} target ID</p>
-              <code className="select-all break-all">{target.id}</code>
-              {navigator.clipboard && <Button type="button" variant="ghost" size="sm" onClick={() => {
-                void navigator.clipboard.writeText(target.id).then(() => setCopiedTargetID(target.id))
-                  .catch(() => setError("Copy the target ID from the text above."));
-              }}>{copiedTargetID === target.id ? "Copied" : "Copy ID"}</Button>}
-            </div>
-          </details>}
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col px-2 py-2 sm:px-4 sm:py-3">
-        {Boolean(displayedTarget?.attached_conversations?.length) && <p className="mb-2 flex shrink-0 flex-wrap items-baseline gap-x-2 text-xs text-wc-text-secondary">
-          <span>{runBrowser ? "Attached to" : "Shared with"}</span>
-          {displayedTarget?.attached_conversations?.map(({ id, label }) => canOpenSourceConversation?.(id) ? (
-            <button key={id} type="button" disabled={busy || switchingFromRun} className="break-words text-start font-medium text-wc-text-primary underline decoration-wc-text-secondary underline-offset-2"
-              onClick={() => close({ sessionId: id, mode: "messages" })}>{label}</button>
-          ) : <span key={id} className="break-words font-medium text-wc-text-primary">{label}</span>)}
-        </p>}
+        <WorkspaceTargetHeader name={displayedTarget?.name} isDevice={Boolean(target && target.kind !== "browser")}
+          sidebarToggle={sidebarToggle}
+          status={canActivate ? "Tap to control" : controlLabel ?? (runBrowser ? "Agent has control" : undefined)}
+          driving={lease ? "human" : displayedTarget?.driver === "agent" ? "agent" : "idle"}
+          busy={busy || switchingFromRun} onClose={() => close()} onSwitch={() => openPicker()}
+          navigation={showBrowserNavigation ? browserNavigation : undefined}
+          keyboard={canUseKeyboard && <IconButton type="button" size="sm" surface="ghost" aria-label={keyboardLabel}
+            title={keyboardLabel} aria-expanded={keyboardOpen} disabled={busy}
+            onClick={toggleKeyboard}><Keyboard aria-hidden="true" /></IconButton>}
+          activity={browser && <IconButton type="button" size="sm" surface="ghost"
+            className={showBrowserNavigation && canUseKeyboard ? "wc-browser-toolbar-activity-in-menu" : undefined}
+            aria-label="Agent activity" title="Agent activity" aria-haspopup="dialog" aria-expanded={activityOpen}
+            onClick={(event) => openActivity(event.currentTarget)}><History aria-hidden="true" /></IconButton>}
+          shortcuts={shortcuts} commands={commands} menuTrigger={inspectTrigger}
+          detail={target ? { id: target.id, label: browser ? `Browser Automation Studio${browserProfile ? ` · ${browserProfile}` : ""}` : "Device Control" } : undefined} />
+        <div className={`flex min-h-0 flex-1 flex-col ${showBrowserNavigation ? "" : "px-2 pb-1 pt-2 sm:px-3"}`}>
         {runBrowser && conversationId && <div className="min-h-0 flex-1 overflow-auto">
           <RunBrowserTarget ref={runBrowserPane} conversationId={conversationId} initialSession={runBrowser}
             onUnavailable={runBrowserUnavailable} onClose={() => {
@@ -923,39 +1179,22 @@ export function ManagedBrowserWorkspace({
               setError("Browser control has not been returned to the run. Try again.");
             }} />
         </div>}
-        {browser && !browserDisconnected && !checkpoint && <form aria-label="Browser navigation" className="mb-2 flex shrink-0 items-center gap-1.5 rounded-lg border border-wc-default bg-wc-surface-raised p-1 sm:gap-2" onSubmit={(event) => {
-          event.preventDefault();
-          if (!lease || waitingForViewport || !navigation?.trim()) return;
-          void run(async () => {
-            const response = await browserRequest(route(browser.id, "navigate"), { method: "POST", data: { url: navigation.trim() }, lease });
-            const { url } = await response.json() as { url?: string };
-            setTarget({ ...browser, url: url ?? navigation.trim() });
-            setNavigation(undefined);
-          });
-        }}>
-          <Globe className="ms-1 h-4 w-4 shrink-0 text-wc-text-secondary" aria-hidden="true" />
-          <input type="url" required={Boolean(lease)} readOnly={!lease || waitingForViewport} value={(lease ? navigation : undefined) ?? browser.url ?? ""} onChange={(event) => setNavigation(event.currentTarget.value)} aria-label="Browser URL" placeholder={lease ? "Enter a website" : "Browser address"} className="h-9 min-w-0 flex-1 rounded bg-wc-surface-input px-2 text-sm text-wc-text-primary" />
-          {lease && <Button type="submit" variant="secondary" size="sm" disabled={busy || waitingForViewport || !navigation?.trim()}>Go</Button>}
-          {canChangeViewport && <Button type="button" variant="ghost" size="sm"
-            disabled={busy || (waitingForViewport && !viewportDelayed)}
-            aria-label={viewportDelayed ? "Retry browser view" : narrowBrowser ? "Desktop view" : "Fit to phone"}
-            title={viewportDelayed ? "Retry browser view" : narrowBrowser ? "Desktop view" : "Fit to phone"}
-            onClick={resizeBrowser}>
-            <span className="flex items-center gap-1.5 whitespace-nowrap">
-              {narrowBrowser ? <Monitor className="h-3.5 w-3.5" aria-hidden="true" /> : <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />}
-              {viewportDelayed ? "Retry" : narrowBrowser ? "Desktop" : "Phone fit"}
-            </span>
-          </Button>}
-        </form>}
+        {browserNavigation && !showBrowserNavigation && browserNavigation}
         {canChangeViewport && waitingForViewport && <p role="status" className="mb-2 text-xs text-wc-text-secondary">
           {viewportDelayed ? "The new view is taking longer to load. Retry the view or reconnect." : "Resizing browser…"}
         </p>}
         {session && browser && <>
-        <div hidden={Boolean(checkpoint)} className="min-h-0 flex-1 overflow-auto"><BrowserPane
+        <div hidden={Boolean(checkpoint)} className={browserStart && !browserDisconnected ? "shrink-0" : "min-h-0 flex-1"}><BrowserPane
+          key={browser.id}
           session={session}
-          frame={<canvas ref={canvasRef} aria-label="Live browser frame" style={browserDisconnected || !size ? { display: "none" } : undefined} />}
-          error={picker ? undefined : error || (browserDisconnected ? "Live frames are unavailable. Reconnect to the browser." : undefined)}
-          onHandBack={busy ? undefined : () => { void run(release); }}
+          surfaceHidden={browserStart && !browserDisconnected}
+          fillWorkspace
+          keyboardOpen={keyboardOpen}
+          onKeyboardOpenChange={setKeyboardOpen}
+          onActivateSurface={canActivate ? (point, frame) => activateSurface(point, frame) : undefined}
+          framePending={!browserDisconnected && (!size || waitingForBrowserPaint)}
+          frame={<canvas ref={canvasRef} aria-label="Live browser frame" style={browserDisconnected || !size || waitingForBrowserPaint ? { display: "none" } : undefined} />}
+          error={picker || (browserStart && !browserDisconnected) ? undefined : error || (browserDisconnected ? "Live frames are unavailable. Reconnect to the browser." : undefined)}
           onReconnect={busy || !browser ? undefined : () => { void run(async () => {
             await openTarget(browser);
           }); }}
@@ -966,23 +1205,17 @@ export function ManagedBrowserWorkspace({
               clearHumanLease();
               throw new Error("Browser control expired. Claim it again to continue.");
             }
-            const event = toBASHubRecordingInput(browser.id, input);
-            if (!event) return;
-            if (frameViewport && inputFrame?.viewport && !release && (event.input.type === "pointer" || event.input.type === "wheel")) {
-              event.input.expected_viewport_width = inputFrame.viewport.width;
-              event.input.expected_viewport_height = inputFrame.viewport.height;
-            }
-            await browserRequest(route(browser.id, "input"), { method: "POST", data: event.input, lease: currentLease.receipt });
+            await sendBrowserInput(browser.id, input, currentLease.receipt, frameViewport && !release ? inputFrame?.viewport : undefined);
           }}
           onClose={close}
           closeLabel="Back to workspace"
           embedded
         /></div>
         </>}
-        {target && target.kind !== "browser" && <div hidden={Boolean(checkpoint)} className="min-h-0 flex-1 overflow-auto"><NativeDeviceWorkspacePane
-          key={target.id} canvasRef={canvasRef} size={size} target={target} busy={busy}
+        {target && target.kind !== "browser" && <div hidden={Boolean(checkpoint)} className="min-h-0 flex-1"><NativeDeviceWorkspacePane
+          key={target.id} canvasRef={canvasRef} size={size} viewport={displayedViewport} target={target} busy={busy}
           controller={Boolean(lease) && !checkpoint && !deviceUnavailable} frameError={frameError} error={picker ? undefined : error}
-          onRelease={() => { void run(release); }}
+          onActivateSurface={canActivate ? (input, frame) => activateSurface(undefined, undefined, input, frame) : undefined}
           onPrepare={target.kind === "device" && target.can_prepare && target.driver === "idle" ? () => {
             void run(async () => {
               const response = await workspaceTargetRequest("device", route(target.id, "ready"), { method: "POST" });
@@ -1031,6 +1264,7 @@ export function ManagedBrowserWorkspace({
             }
             try {
               await workspaceTargetRequest("device", route(target.id, "input"), { method: "POST", data: input, lease });
+              refreshLiveFrame.current?.();
             } catch (failure) {
               if (failure instanceof TargetRequestError && [403, 404].includes(failure.status)) clearHumanLease();
               throw failure;
@@ -1041,13 +1275,15 @@ export function ManagedBrowserWorkspace({
           selected={checkpoint} onSelect={selectCheckpoint} request={provider === "browser" ? browserHistory : deviceHistory}
           activeRunId={target.driver === "agent" ? target.agent_run_id : undefined}
           canOpenConversation={canOpenSourceConversation}
+          compact
+          overlay={browser ? { open: activityOpen, onClose: () => setActivityOpen(false), returnFocusRef: activityReturnFocus } : undefined}
           onOpenConversation={(sessionId) => close({ mode: "messages", sessionId })}
           conversationNavigationDisabled={busy}
           liveStatus={target.availability === "offline" ? "offline" :
             target.kind !== "browser" && target.screen_state === "off" ? "screen off" :
             target.kind !== "browser" && target.lock_state === "locked" ? "locked" :
             !canObserve || frameError ? "unavailable" : undefined} />}
-        {!displayedTarget && !picker && <div className="grid min-h-0 flex-1 place-items-center overflow-auto px-2 py-6">
+        {!displayedTarget && !picker && !startingBrowser && <div className="grid min-h-0 flex-1 place-items-center overflow-auto px-2 py-6">
           <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-xl border border-wc-default bg-wc-surface-raised px-4 py-6 text-center">
             <span className="grid size-10 place-items-center rounded-lg bg-wc-accent/10 text-wc-accent">
               {opening ? <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Globe className="size-5" aria-hidden="true" />}
@@ -1065,17 +1301,6 @@ export function ManagedBrowserWorkspace({
             </div>
           </div>
         </div>}
-        {(viewerActions || conversationViews) && <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-wc-default py-2">
-          {conversationViews && <nav aria-label="Conversation views" className="flex items-center gap-1.5">
-            {conversationViews.messages && <IconButton size="xs" disabled={busy || switchingFromRun} title="Messages" aria-label="Messages" onClick={() => close({ mode: "messages" })}>
-              <MessageSquareText aria-hidden="true" />
-            </IconButton>}
-            {conversationViews.terminal && <IconButton size="xs" disabled={busy || switchingFromRun} title="Terminal" aria-label="Terminal" onClick={() => close({ mode: "terminal" })}>
-              <TerminalSquare aria-hidden="true" />
-            </IconButton>}
-          </nav>}
-          {viewerActions && <div className="ms-auto flex w-full flex-wrap justify-end gap-2 sm:w-auto">{viewerActions}</div>}
-        </div>}
         </div>
       </section>
       <LiveScreenInspection open={inspectionOpen} frame={inspectionFrame} driver={controlLabel}
@@ -1083,11 +1308,16 @@ export function ManagedBrowserWorkspace({
         onClose={() => setInspectionOpen(false)} />
       <WorkspaceTargetPicker
         open={picker} returnFocusRef={viewer} busy={busy || switchingFromRun}
-        error={error || (emulatorProfiles || showPhysical || showMachines ? "" : Object.values(inventoryErrors).join(" "))} selected={displayedTarget}
+        error={error || (emulatorProfiles || showPhysical || showMachines || showBrowserProfiles ? "" : Object.values(inventoryErrors).join(" "))} selected={displayedTarget}
         loading={inventoryLoading.length > 0}
         onRefresh={() => openPicker()}
         targets={runTarget ? [runTarget, ...targets] : targets}
-        onClose={() => { if (!busy && !switchingFromRun) { stopOpening(); leaveEmulatorSetup(); leavePhysicalSetup(); leaveMachineSetup(); setPicker(false); } }}
+        onClose={() => { if (!busy && !switchingFromRun) { stopOpening(); leaveEmulatorSetup(); leavePhysicalSetup(); leaveMachineSetup(); leaveBrowserProfiles(); setPicker(false); } }}
+        onBrowseBrowserProfiles={browseBrowserProfiles}
+        browserProfileSetup={showBrowserProfiles ? {
+          profiles: browserProfiles, loading: browserProfilesLoading, back: leaveBrowserProfiles,
+          reload: browseBrowserProfiles, start: createBrowser,
+        } : undefined}
         onSelect={choose}
         onBrowseEmulators={browseEmulators}
         onBrowsePhysical={browsePhysical}
@@ -1103,14 +1333,7 @@ export function ManagedBrowserWorkspace({
           start: (profile) => leaveRunBrowser(() => { void followEmulatorBoot(profile, true); }),
           reload: browseEmulators, back: leaveEmulatorSetup,
         }}
-        onNewBrowser={() => leaveRunBrowser(() => { void run(async () => {
-          await release();
-          pendingCreation.current ||= crypto.randomUUID();
-          const response = await browserRequest("", { method: "POST", data: { name: "New browser" }, idempotencyKey: pendingCreation.current });
-          select(await readTarget(response, "browser"));
-          pendingCreation.current = "";
-          setPicker(false);
-        }); })}
+        onNewBrowser={() => createBrowser()}
       />
     </>
   );

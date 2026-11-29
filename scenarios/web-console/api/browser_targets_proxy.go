@@ -44,11 +44,12 @@ func (s *Server) mountBrowserTargets(runAuthority *webConsoleBrowserPaneReceiptR
 
 func (p *browserTargetsProxy) mount(router *mux.Router) {
 	router.Handle(browserTargetsPath, p).Methods(http.MethodGet, http.MethodPost)
+	router.Handle(browserTargetsPath+"/profiles", p).Methods(http.MethodGet)
 	router.Handle(browserTargetsPath+"/default/open", p).Methods(http.MethodPost)
-	for _, action := range []string{"frame", "state", "history", "history/{checkpoint}"} {
+	for _, action := range []string{"frame", "frame-stream", "state", "history", "history/{checkpoint}"} {
 		router.Handle(browserTargetsPath+"/{target}/"+action, p).Methods(http.MethodGet)
 	}
-	for _, action := range []string{"open", "claim", "release", "navigate", "viewport", "input", "share", "take-control", "return"} {
+	for _, action := range []string{"open", "open-address", "claim", "release", "navigate", "viewport", "input", "share", "take-control", "return"} {
 		router.Handle(browserTargetsPath+"/{target}/"+action, p).Methods(http.MethodPost)
 	}
 }
@@ -157,6 +158,11 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	request.Header.Set("X-Browser-Target-Owner", ownerKey)
+	liveFrame := r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/frame")
+	frameTag := r.Header.Get("If-None-Match")
+	if liveFrame && validBrowserFrameTag(frameTag) {
+		request.Header.Set("If-None-Match", frameTag)
+	}
 	if len(body) != 0 {
 		request.Header.Set("Content-Type", "application/json")
 	}
@@ -166,12 +172,22 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	if r.Method == http.MethodPost && r.URL.Path == browserTargetsPath && idempotencyKey != "" {
 		request.Header.Set("Idempotency-Key", idempotencyKey)
 	}
+	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/frame-stream") {
+		serveWorkspaceFrameStream(w, request, p.client, principal.ExpiresAt)
+		return
+	}
 	response, err := p.client.Do(request)
 	if err != nil {
 		http.Error(w, "Browser provider unavailable", http.StatusBadGateway)
 		return
 	}
 	defer response.Body.Close()
+	responseTag := response.Header.Get("ETag")
+	if liveFrame && response.StatusCode == http.StatusNotModified && validBrowserFrameTag(responseTag) && responseTag == frameTag {
+		w.Header().Set("ETag", responseTag)
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
 	// Never forward redirects, credentials, cookies, or raw provider errors
 	// onto the Aquila origin.
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
@@ -184,7 +200,6 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	}
 	contentType := "application/json"
 	limit := int64(1 << 20)
-	liveFrame := strings.HasSuffix(r.URL.Path, "/frame")
 	if checkpoint != "" || liveFrame {
 		contentType = "image/jpeg"
 		limit = 8 << 20
@@ -202,13 +217,16 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == browserTargetsPath:
 		payload = p.actors.projectTargetInventory(r.Context(), actorTarget, principal.OwnerSubject(), payload)
-	case r.URL.Path == browserTargetsPath || strings.HasSuffix(r.URL.Path, "/open") ||
+	case r.URL.Path == browserTargetsPath || strings.HasSuffix(r.URL.Path, "/open") || strings.HasSuffix(r.URL.Path, "/open-address") ||
 		handoff || strings.HasSuffix(r.URL.Path, "/state") || strings.HasSuffix(r.URL.Path, "/take-control") || strings.HasSuffix(r.URL.Path, "/claim"):
 		payload = p.actors.projectTarget(r.Context(), actorTarget, principal.OwnerSubject(), payload, actorHandoff)
 	case strings.HasSuffix(r.URL.Path, "/history"):
 		payload = p.actors.projectHistory(r.Context(), actorTarget, principal.OwnerSubject(), payload)
 	}
 	if liveFrame {
+		if validBrowserFrameTag(responseTag) {
+			w.Header().Set("ETag", responseTag)
+		}
 		const widthHeader, heightHeader = "X-Browser-Frame-Width", "X-Browser-Frame-Height"
 		width, widthErr := strconv.Atoi(response.Header.Get(widthHeader))
 		height, heightErr := strconv.Atoi(response.Header.Get(heightHeader))
@@ -221,6 +239,14 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(response.StatusCode)
 	_, _ = w.Write(payload)
+}
+
+func validBrowserFrameTag(tag string) bool {
+	if len(tag) != 34 || tag[0] != '"' || tag[33] != '"' {
+		return false
+	}
+	_, err := hex.DecodeString(tag[1:33])
+	return err == nil
 }
 
 func (p *browserTargetsProxy) currentBrowserTargetOrigin(ctx context.Context, target uuid.UUID, owner string) (string, error) {

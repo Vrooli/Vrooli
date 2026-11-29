@@ -163,6 +163,20 @@ func TestPruneExpiredPackagesDeletesOnlyUnpublishedOwnedArtifacts(t *testing.T) 
 		if _, err := db.Exec(`INSERT INTO plugin_packages (id, scenario, source_revision, digest, artifact_root, state, created_at) VALUES (?, 'fixture', 'r1', 'sha256:test', ?, 'composed', ?)`, row.id, root, row.when); err != nil {
 			t.Fatal(err)
 		}
+		run, err := db.Exec(`INSERT INTO conformance_runs (package_id, artifact_digest, passed) VALUES (?, 'sha256:test', 1)`, row.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		runID, err := run.LastInsertId()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO manifest_pins (run_id, revision) VALUES (?, 'sha256:manifest')`, runID); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(`INSERT INTO findings (run_id, code, message, path) VALUES (?, 'PLG-CONF-EXAMPLE', 'example', 'skill.md')`, runID); err != nil {
+			t.Fatal(err)
+		}
 		if row.published {
 			if _, err := db.Exec(`INSERT INTO plugin_publications (package_id, channel, digest, coordinate) VALUES (?, 'stable', 'sha256:test', 'fixture')`, row.id); err != nil {
 				t.Fatal(err)
@@ -194,6 +208,19 @@ func TestPruneExpiredPackagesDeletesOnlyUnpublishedOwnedArtifacts(t *testing.T) 
 		}
 		if count != want {
 			t.Errorf("package row %s count=%d want %d", tc.id, count, want)
+		}
+		for _, table := range []string{"conformance_runs", "manifest_pins", "findings"} {
+			var retained int
+			query := `SELECT count(*) FROM ` + table + ` WHERE run_id IN (SELECT id FROM conformance_runs WHERE package_id = ?)`
+			if table == "conformance_runs" {
+				query = `SELECT count(*) FROM conformance_runs WHERE package_id = ?`
+			}
+			if err := db.QueryRow(query, tc.id).Scan(&retained); err != nil {
+				t.Fatal(err)
+			}
+			if retained != want {
+				t.Errorf("%s history for %s count=%d want %d", table, tc.id, retained, want)
+			}
 		}
 	}
 }

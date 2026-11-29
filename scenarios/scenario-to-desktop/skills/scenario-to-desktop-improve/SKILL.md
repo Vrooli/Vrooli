@@ -157,7 +157,7 @@ use the highest failed work-ladder gate. Take one attributable repair per cycle.
 | Comparable performance exceeds its approved budget | W3 in the owning desktop operation; preserve behavior and identity checks | same cohort and measurement method |
 | engineering-quality is pending | File/reuse the provider-aggregate obligation; retain direct provider evidence | engineering-quality |
 | Provider evidence reports architecture, maintainability, accessibility, or regression debt | Route through the first failed work-ladder gate and its owning skill | same provider assessment |
-| The cause belongs to another scenario or the shared delivery spine | File `report-bug` with run/commit references against its owner | owner repair plus affected desktop evidence |
+| The cause belongs to another scenario or the shared delivery spine | Use `vrooli-memory remember` with the owner and run/commit references | owner repair plus affected desktop evidence |
 
 This skill's cycle does not edit other scenarios or shared packages. Shared
 matrix policy stays in `delivery-ramp-go`; host remediation stays in `internal/`;
@@ -189,7 +189,7 @@ Write one `vrooli-memory journal note --kind work-record` in
 route and work reference, after reading on the same sensor, and owning layer.
 Record files or evidence IDs rather than log bodies. A filed item is not a
 completed capability. Missing sensors need `scenario-skill-setup`'s backlog filing
-recipe; another owner's defect needs `report-bug`.
+recipe; another owner's defect needs `vrooli-memory remember`.
 
 After three consecutive `scenario_unreachable` cycles, append the references to
 the existing `docs/internal/PROBLEMS.md` and route W3. Preserve earlier entries.

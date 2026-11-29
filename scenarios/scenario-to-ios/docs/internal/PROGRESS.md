@@ -47,3 +47,5 @@ Use this table shape when appending entries.
 - [`PROBLEMS.md`](PROBLEMS.md) — known issues, tech debt, and deferred work
 - [`DECISIONS.md`](DECISIONS.md) — durable decisions and tradeoffs
 - [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md) — system map
+
+| 2026-11-24 | PT2 owner readback | partial | The August lifecycle blocker said `resources/sherpa-onnx/resource.json` was missing. Current read-only evidence disproves that specific condition: the manifest exists and parses, and `vrooli scenario port scenario-to-ios api` resolves `16775`. No scenario restart or live API request was made, so the service's loaded binary and versioned route remain unverified; the PROBLEMS entry stays open for the lifecycle/resource owner. Evidence: `problem-triage-20261123/evidence/PT2-SCENARIO-TO-IOS-MANIFEST-READBACK.md`. |

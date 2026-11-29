@@ -12,16 +12,20 @@ Use this document to answer:
 - What is checked before a release, and in what order?
 - How is a bad release backed out?
 
-## Supported Tiers
+## Supported Deployment Targets
+
+These target names describe this publishing ramp's support choices. They do
+not use the project-wide deployment tier numbers; see the
+[Deployment Hub](../../../../docs/deployment/README.md#two-tier-vocabularies).
 
 | Tier | Supported | Reason |
 |---|---|---|
-| Tier 1 — local Vrooli control plane | **Yes.** The only supported tier today. | The ramp needs a local scenario tree to read declarations from, a local `cli-manifest` source, and a sandbox host. |
-| Tier 2 — generated desktop application | No. | An operator publishing signed artifacts to a public registry from a bundled desktop app would move signing credentials onto an end-user machine. |
-| Tier 3 — hosted | Deferred, and plausible. | CI is the natural long-run home for a publishing pipeline. Blocked on signing-identity delegation and on rehearsal isolation in a hosted sandbox. |
-| Tier 4 — appliance | No. | No audience. |
+| Local Vrooli control plane | **Yes.** The only supported target today. | The ramp needs a local scenario tree to read declarations from, a local `cli-manifest` source, and a sandbox host. |
+| Generated desktop application | No. | An operator publishing signed artifacts to a public registry from a bundled desktop app would move signing credentials onto an end-user machine. |
+| Hosted | Deferred, and plausible. | CI is the natural long-run home for a publishing pipeline. Blocked on signing-identity delegation and on rehearsal isolation in a hosted sandbox. |
+| Appliance | No. | No audience. |
 
-The Tier 3 deferral is worth revisiting once one package has shipped by
+The hosted-target deferral is worth revisiting once one package has shipped by
 hand: a publishing ramp that runs only on a developer workstation is a
 bus-factor problem, not a design intent.
 

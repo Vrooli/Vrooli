@@ -2,6 +2,7 @@ package channel
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -11,7 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
+	"github.com/vrooli/platform-go/desktopowner"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
+	desktopconnect "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop/desktopv1connect"
 	channelv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/channel"
 	interactivev1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/interactive"
 	"google.golang.org/protobuf/proto"
@@ -174,7 +179,10 @@ func TestValidInteractiveSignalFailsClosed(t *testing.T) {
 }
 
 func TestValidInteractiveRevokeFailsClosedForWrongNodeOrBinding(t *testing.T) {
-	base := &channelv1.InteractiveRevoke{ChannelId: "channel-1", NodeId: "node-1", SessionId: "session-1", LeaseId: "lease-1", LeaseEpoch: 4}
+	base := &channelv1.InteractiveRevoke{
+		ChannelId: "channel-1", NodeId: "node-1", SessionId: "session-1", LeaseId: "lease-1", LeaseEpoch: 4,
+		Surface: &commonv1.SurfaceRef{OwnerScenario: "device-control", SurfaceId: "desktop", Target: &commonv1.TargetRef{ResourceId: "desktop-1", HostNodeId: "node-1"}},
+	}
 	if !validInteractiveRevoke(base, "node-1") {
 		t.Fatal("expected valid revoke")
 	}
@@ -187,5 +195,65 @@ func TestValidInteractiveRevokeFailsClosedForWrongNodeOrBinding(t *testing.T) {
 	missingLease.LeaseId = ""
 	if validInteractiveRevoke(missingLease, "node-1") {
 		t.Fatal("unbound revoke was accepted")
+	}
+	wrongTarget := proto.CloneOf(base)
+	wrongTarget.Surface.Target.HostNodeId = "node-2"
+	if validInteractiveRevoke(wrongTarget, "node-1") {
+		t.Fatal("wrong-target revoke was accepted")
+	}
+	missingSurface := proto.CloneOf(base)
+	missingSurface.Surface = nil
+	if validInteractiveRevoke(missingSurface, "node-1") {
+		t.Fatal("older unbound revocation was accepted")
+	}
+}
+
+func TestInteractiveRevokeCarriesExactLeaseAndRetriesOwnerCleanup(t *testing.T) {
+	surface := &commonv1.SurfaceRef{OwnerScenario: "device-control", SurfaceId: "desktop", Target: &commonv1.TargetRef{ResourceId: "desktop-1", HostNodeId: "node-1"}}
+	for _, tc := range []struct {
+		name       string
+		firstError *connect.Error
+		calls      int
+		wantCode   connect.Code
+	}{
+		{"pending cleanup", connect.NewError(connect.CodeFailedPrecondition, errors.New(desktopowner.CleanupPendingMessage)), 2, 0},
+		{"already absent", connect.NewError(connect.CodeNotFound, errors.New(desktopowner.SessionAbsentMessage)), 1, 0},
+		{"stale lease", connect.NewError(connect.CodeFailedPrecondition, errors.New("stale desktop lease epoch")), 1, connect.CodeFailedPrecondition},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			requests := make(chan *desktopv1.RevokeSessionRequest, 2)
+			server := httptest.NewServer(connect.NewUnaryHandler(
+				desktopconnect.DesktopSessionServiceRevokeSessionProcedure,
+				func(_ context.Context, req *connect.Request[desktopv1.RevokeSessionRequest]) (*connect.Response[desktopv1.CloseSessionResponse], error) {
+					requests <- req.Msg
+					if len(requests) == 1 {
+						return nil, tc.firstError
+					}
+					return connect.NewResponse(&desktopv1.CloseSessionResponse{Closed: true}), nil
+				}))
+			defer server.Close()
+			port, err := strconv.Atoi(strings.TrimPrefix(server.URL, "http://127.0.0.1:"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			adapter := localDeviceControlInteractiveAdapter{httpClient: server.Client(), resolvePort: func(context.Context, string) (int, error) { return port, nil }}
+			err = adapter.HandleInteractiveRevoke(t.Context(), &channelv1.InteractiveRevoke{
+				ChannelId: "channel-1", NodeId: "node-1", Surface: surface, SessionId: "session-1",
+				LeaseId: "lease-1", LeaseEpoch: 4, Reason: "operator_revoke",
+			})
+			if (tc.wantCode == 0 && err != nil) || (tc.wantCode != 0 && connect.CodeOf(err) != tc.wantCode) {
+				t.Fatalf("revoke error = %v", err)
+			}
+			if len(requests) != tc.calls {
+				t.Fatalf("got %d owner requests, want %d", len(requests), tc.calls)
+			}
+			for range tc.calls {
+				request := <-requests
+				if !proto.Equal(request.GetSession().GetSurface(), surface) || request.GetSession().GetSessionId() != "session-1" ||
+					request.GetLeaseId() != "lease-1" || request.GetLeaseEpoch() != 4 || request.GetReason() != "operator_revoke" {
+					t.Fatalf("unexpected owner request: %v", request)
+				}
+			}
+		})
 	}
 }

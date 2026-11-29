@@ -73,7 +73,7 @@ Each domain's schema file lives beside the code that interprets it. The
 |---|---|---|---|
 | `declarations`, `readiness_evaluations` | declaration | `api/internal/declaration/schema.sql` | declaration repository/service/handlers |
 | `packages`, `package_components` | composition | `api/internal/composition/schema.sql` | composition repository/service/handlers |
-| `conformance_runs`, `findings`, `manifest_pins` | conformance | `api/internal/conformance/schema.sql` | conformance repository/service/handlers |
+| `conformance_runs`, `findings`, `manifest_pins` | conformance | `api/handlers/pipeline/schema.go` | pipeline `Check` persistence and package retention cleanup |
 | `attestations`, `scan_verdicts`, `artifact_digests` | attestation | `api/internal/attestation/schema.sql` | attestation repository/service/handlers |
 | `rehearsals`, `journeys`, `gate_results`, `evidence_refs` | rehearsal | `api/internal/rehearsal/schema.sql` | rehearsal repository/service/handlers |
 | `publications`, `channel_outcomes`, `revocations`, `install_attributions` | distribution | `api/internal/distribution/schema.sql` | distribution repository/service/handlers |

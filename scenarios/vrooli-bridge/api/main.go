@@ -1196,9 +1196,14 @@ func main() {
 	}
 }
 
-// bridgeManifestPath locates the manifest both from the lifecycle-built API
-// binary and when the API is run from its module directory in development.
+// Lifecycle keeps the owner manifest at the scenario source path, including
+// when the executable and working directory move to a retained runtime.
 func bridgeManifestPath() string {
+	for _, key := range []string{"VROOLI_SCENARIO_DIR", "SCENARIO_PATH"} {
+		if dir := strings.TrimSpace(os.Getenv(key)); dir != "" {
+			return filepath.Join(dir, ".vrooli", "service.json")
+		}
+	}
 	candidates := []string{
 		filepath.Join(filepath.Dir(os.Args[0]), "..", ".vrooli", "service.json"),
 		filepath.Join(".vrooli", "service.json"),

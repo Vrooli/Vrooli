@@ -26,66 +26,34 @@ REST-exception failure mode appears.
 
 ---
 
-## System
+## Current API surface
 
-### `GET /health`
+This route table is generated from [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json), which `make endpoints` builds from registered handler modules and validates against the CLI manifest. After changing route owners, run `make endpoint-docs`; `make endpoint-docs-check` verifies the committed table.
 
-Service health check. Returns API readiness plus dependency status.
-Also mounted at `/api/v1/health` for client callers.
-This is an operational REST exception by design: lifecycle systems,
-load balancers, and curl probes must be able to read it without a Connect
-client.
+<!-- BEGIN GENERATED ENDPOINT TABLE -->
+| Method | Path | Summary | Transport |
+|---|---|---|---|
+| `GET` | `/api/v1/capabilities/describe` | Describe declared scenario dependencies and their current recovery actions. | REST · ops_probe |
+| `GET` | `/api/v1/android/artifacts/apk` | Fetch verified APK bytes by immutable artifact ref | REST · ops_probe |
+| `GET` | `/api/v1/android/artifacts/metadata` | Resolve immutable Android artifact metadata | REST · ops_probe |
+| `GET` | `/api/v1/android/artifacts` | List recent path-free Android artifact candidates | REST · ops_probe |
+| `POST` | `/api/v1/android/build` | Build a debug APK and AAB from a scenario web bundle | REST · ops_probe |
+| `GET` | `/api/v1/android/conformance-plan` | Show the generated-app Android conformance contract | REST · ops_probe |
+| `GET` | `/api/v1/android/distribution` | Show independent Android distribution channels | REST · ops_probe |
+| `POST` | `/api/v1/android/generate` | Render a generated Android project without building artifacts | REST · ops_probe |
+| `POST` | `/api/v1/android/matrices` | Create an Android validation matrix from a producer-owned immutable artifact ref | REST · ops_probe |
+| `GET` | `/api/v1/android/readiness` | Show Google Android release readiness rungs | REST · ops_probe |
+| `POST` | `/api/v1/android/signing/provision` | Generate and store the Android upload key through secrets-manager | REST · ops_probe |
+| `GET` | `/api/v1/android/targets` | Probe local and device-control Android targets | REST · ops_probe |
+| `GET` | `/health` | Service health check | REST · ops_probe |
+<!-- END GENERATED ENDPOINT TABLE -->
 
-| | |
-|---|---|
-| **Auth** | None |
-| **Response** | `Response { status: string, readiness: bool, service: string, timestamp: string, version: string, uptime_seconds: int64, dependencies: map<string, DependencyStatus> }` |
-| **Errors** | None — always returns 200 and reports an unhealthy status if a dependency fails |
-| **CLI** | `scenario-to-android status` |
-
-```bash
-curl "http://localhost:${API_PORT}/health"
-```
-
-The proto type lives at `packages/proto/schemas/scenario-to-android/v1/shared/health.proto`
-and mirrors `api-core/health.Response` field-for-field.
-
----
-
-## Domain endpoints — `<domain>`
-
-Each product domain exposes its endpoints under
-`POST /vrooli.scenario_to_android.v1.<domain>.<Domain>Service/<Method>`
-for proto-typed Connect-RPC calls, with REST exceptions (such as
-multipart uploads) mounted at explicit REST paths. Document your
-domain's endpoints here as you build them — one section per RPC, with
-its auth, request/response proto shapes, error codes, and CLI mirror.
-
-The scaffold ships one fully worked CRUD vertical slice as a copyable
-reference (see the fenced example below); `template-manager detemplate
-<scenario>` removes it once your real domains are green.
-
-### Android ramp REST routes
-
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/api/v1/android/targets` | Probe local, emulator, physical, and bridge-served targets. |
-| `POST` | `/api/v1/android/build` | Generate and build a debug APK/AAB from a scenario web bundle. |
-| `GET` | `/api/v1/android/conformance-plan` | Return the registered twelve-chapter Android journey. |
-| `GET` | `/api/v1/android/readiness` | Return the six-rung Google readiness model. |
-| `GET` | `/api/v1/android/distribution` | Return independent Play, verified-sideload, and ADB channel states. |
-
-The build request is JSON with `source_ref` and optional `package_name`,
-`app_name`, `version_name`, `version_code`, and `target_sdk`. The response is
-the immutable artifact descriptor, including APK checksum and AAB metadata.
-The endpoint never accepts or creates release signing material.
-
----
+The health probe returns 200 with an unhealthy status when a dependency fails. The Android build operation accepts JSON with `source_ref` and optional `package_name`, `app_name`, `version_name`, `version_code`, and `target_sdk`; it returns an immutable artifact descriptor with APK checksum and AAB metadata. Build endpoints never accept or create release signing material.
 
 ## Adding a new endpoint
 
-For a new domain, copy the worked vertical slice in the fenced example
-above first, then replace it once your real domain is green.
+For a new domain, add its proto service and generated handler, then
+register the module's endpoint metadata and regenerate the route table.
 
 For an endpoint inside an existing domain:
 
@@ -100,7 +68,8 @@ For an endpoint inside an existing domain:
    the CLI surface.
 5. Run `make endpoints`; do not edit
    [`.vrooli/endpoints.json`](../../.vrooli/endpoints.json) by hand.
-6. Update this document and add tests for the touched layers.
+6. Regenerate this table with `make endpoint-docs`, verify it with
+   `make endpoint-docs-check`, and add tests for the touched layers.
 7. Add a row to [`internal/SEAMS.md`](../internal/SEAMS.md) if you
    introduced a new interface that production wires once and tests
    substitute.

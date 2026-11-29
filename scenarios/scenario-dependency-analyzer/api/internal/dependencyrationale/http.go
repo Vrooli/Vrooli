@@ -30,7 +30,7 @@ const (
 
 type SearchRequest struct {
 	Query    string `json:"query"`
-	Scenario string `json:"scenario,omitempty"`
+	Scenario string `json:"scenario,omitempty"` // exactly one consumer is required; empty scope never scans the fleet
 	Limit    int    `json:"limit,omitempty"`
 }
 
@@ -43,19 +43,22 @@ type SearchResponse struct {
 }
 
 type Result struct {
-	ID          string         `json:"id"`
-	Title       string         `json:"title"`
-	Score       float64        `json:"score"`
-	Snippet     string         `json:"snippet"`
-	Path        string         `json:"path"`
-	Consumer    string         `json:"consumer"`
-	Dependency  string         `json:"dependency"`
-	Type        string         `json:"type,omitempty"`
-	Required    bool           `json:"required"`
-	Enabled     bool           `json:"enabled"`
-	RuntimeOnly bool           `json:"runtimeOnly"`
-	Evidence    EvidenceFields `json:"evidence"`
-	Source      SourceEvidence `json:"source"`
+	ID              string          `json:"id"`
+	Title           string          `json:"title"`
+	Score           float64         `json:"score"`
+	Snippet         string          `json:"snippet"`
+	SnippetField    string          `json:"snippetField"`
+	SnippetMatched  bool            `json:"snippetMatched"`
+	MatchedEvidence []EvidenceMatch `json:"matchedEvidence"`
+	Path            string          `json:"path"`
+	Consumer        string          `json:"consumer"`
+	Dependency      string          `json:"dependency"`
+	Type            string          `json:"type,omitempty"`
+	Required        bool            `json:"required"`
+	Enabled         bool            `json:"enabled"`
+	RuntimeOnly     bool            `json:"runtimeOnly"`
+	Evidence        EvidenceFields  `json:"evidence"`
+	Source          SourceEvidence  `json:"source"`
 }
 
 type EvidenceFields struct {
@@ -63,6 +66,12 @@ type EvidenceFields struct {
 	Purpose              string `json:"purpose,omitempty"`
 	RuntimeOnlyRationale string `json:"runtimeOnlyRationale,omitempty"`
 	DegradedBehavior     string `json:"degradedBehavior,omitempty"`
+}
+
+type EvidenceMatch struct {
+	Field        string   `json:"field"`
+	Score        float64  `json:"score"`
+	MatchedTerms []string `json:"matchedTerms"`
 }
 
 type SourceEvidence struct {
@@ -131,6 +140,12 @@ func searchHandler(c *gin.Context, scenariosDir func() string) {
 	}
 	if req.Query == "" {
 		response.Degradations = append(response.Degradations, Degradation{Code: "query_required", Reason: "provide a query for declared dependency rationale"})
+		c.JSON(http.StatusOK, response)
+		return
+	}
+	if req.Scenario == "" {
+		response.Scan.Complete = false
+		response.Degradations = append(response.Degradations, Degradation{Code: "scenario_scope_required", Reason: "provide exactly one scenario scope; dependency rationale search does not scan the fleet"})
 		c.JSON(http.StatusOK, response)
 		return
 	}
@@ -208,21 +223,13 @@ func searchHandler(c *gin.Context, scenariosDir func() string) {
 			if score == 0 {
 				continue
 			}
-			reason := evidence.RuntimeOnlyRationale
-			if reason == "" {
-				reason = evidence.Purpose
-			}
-			if reason == "" {
-				reason = evidence.Description
-			}
-			if reason == "" {
-				reason = evidence.DegradedBehavior
-			}
+			matchedEvidence, snippetField, snippet := matchEvidenceFields(queryTerms, evidence)
+
 			response.Results = append(response.Results, Result{
-				ID:       "dependency-rationale:" + entry.Name() + ":" + dependencyName,
-				Title:    entry.Name() + " → " + dependencyName,
-				Score:    score,
-				Snippet:  strings.TrimSpace(reason),
+				ID:      "dependency-rationale:" + entry.Name() + ":" + dependencyName,
+				Title:   entry.Name() + " → " + dependencyName,
+				Score:   score,
+				Snippet: strings.TrimSpace(snippet), SnippetField: snippetField, SnippetMatched: len(matchedEvidence) > 0, MatchedEvidence: matchedEvidence,
 				Path:     filepath.ToSlash(relativePath),
 				Consumer: entry.Name(), Dependency: dependencyName,
 				Type: dependency.Type, Required: dependency.Required,
@@ -249,6 +256,56 @@ func searchHandler(c *gin.Context, scenariosDir func() string) {
 		response.Results = response.Results[:limit]
 	}
 	c.JSON(http.StatusOK, response)
+}
+
+func matchEvidenceFields(query map[string]struct{}, evidence EvidenceFields) ([]EvidenceMatch, string, string) {
+	fields := []struct{ name, value string }{
+		{"description", evidence.Description},
+		{"purpose", evidence.Purpose},
+		{"runtimeOnlyRationale", evidence.RuntimeOnlyRationale},
+		{"degradedBehavior", evidence.DegradedBehavior},
+	}
+	matches := make([]EvidenceMatch, 0, len(fields))
+	bestField, bestValue, bestScore := "", "", 0.0
+	for _, field := range fields {
+		value := strings.TrimSpace(field.value)
+		if value == "" {
+			continue
+		}
+		fieldTerms := terms(value)
+		matched := make([]string, 0, len(query))
+		for term := range query {
+			if _, ok := fieldTerms[term]; ok {
+				matched = append(matched, term)
+			}
+		}
+		sort.Strings(matched)
+		if len(matched) == 0 {
+			continue
+		}
+		fieldScore := float64(len(matched)) / float64(max(1, len(query)))
+		matches = append(matches, EvidenceMatch{Field: field.name, Score: fieldScore, MatchedTerms: matched})
+		if fieldScore > bestScore {
+			bestField, bestValue, bestScore = field.name, value, fieldScore
+		}
+	}
+	if bestField != "" {
+		return matches, bestField, bestValue
+	}
+	// Preserve name-only lookups, but label the fallback so the result does not
+	// imply that its reason text matched the submitted query.
+	fallback := []struct{ name, value string }{
+		{"runtimeOnlyRationale", evidence.RuntimeOnlyRationale},
+		{"purpose", evidence.Purpose},
+		{"description", evidence.Description},
+		{"degradedBehavior", evidence.DegradedBehavior},
+	}
+	for _, field := range fallback {
+		if value := strings.TrimSpace(field.value); value != "" {
+			return matches, field.name, value
+		}
+	}
+	return matches, "", ""
 }
 
 func appendScanFailure(response *SearchResponse, scenario string, err error) {

@@ -1,0 +1,34 @@
+.wc-browser-toolbar {
+  container-type: inline-size;
+}
+
+.wc-browser-toolbar-title,
+.wc-browser-toolbar-shortcuts,
+.wc-browser-toolbar-status > :nth-child(2) {
+  display: none;
+}
+
+@container (width < 30rem) {
+  .wc-browser-toolbar-page-action,
+  .wc-browser-toolbar-activity-in-menu {
+    display: none;
+  }
+}
+
+@container (min-width: 36rem) {
+  .wc-browser-toolbar-shortcuts {
+    display: flex;
+  }
+}
+
+@container (min-width: 42rem) {
+  .wc-browser-toolbar-title {
+    display: block;
+  }
+}
+
+@container (min-width: 52rem) {
+  .wc-browser-toolbar .wc-browser-toolbar-status > :nth-child(2) {
+    display: inline;
+  }
+}

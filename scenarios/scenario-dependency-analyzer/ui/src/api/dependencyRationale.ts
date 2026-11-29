@@ -15,11 +15,20 @@ export interface DependencyRationaleFields {
   degradedBehavior?: string;
 }
 
+export interface DependencyRationaleMatch {
+  field: string;
+  score: number;
+  matchedTerms: string[];
+}
+
 export interface DependencyRationaleResult {
   id: string;
   title: string;
   score: number;
   snippet: string;
+  snippetField?: string;
+  snippetMatched?: boolean;
+  matchedEvidence?: DependencyRationaleMatch[];
   path: string;
   consumer: string;
   dependency: string;

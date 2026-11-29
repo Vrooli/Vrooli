@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -68,10 +69,14 @@ func observeAVD(ctx context.Context, runner Runner, fields []string) (avdObserva
 // cannot inherit work selected for the previous connection.
 type avdRunner struct {
 	Runner
-	identity string
+	identity        string
+	pinnedTransport string
 }
 
 func (r avdRunner) transport(ctx context.Context) (string, error) {
+	if r.pinnedTransport != "" {
+		return r.pinnedTransport, nil
+	}
 	out, err := r.Runner.Run(ctx, "adb", "devices", "-l")
 	if err != nil {
 		return "", fmt.Errorf("list AVD transports: %w", err)
@@ -90,6 +95,18 @@ func (r avdRunner) transport(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("Android emulator identity is offline or unverified")
 	}
 	return matched, nil
+}
+
+func (r avdRunner) stream(ctx context.Context, name string, args ...string) (*exec.Cmd, error) {
+	selected, err := r.selectArgs(ctx, name, args)
+	if err != nil {
+		return nil, err
+	}
+	runner, ok := r.Runner.(streamingRunner)
+	if !ok {
+		return nil, ErrWorkspaceLiveCaptureUnavailable
+	}
+	return runner.stream(ctx, name, selected...)
 }
 
 func (r avdRunner) selectArgs(ctx context.Context, name string, args []string) ([]string, error) {

@@ -817,7 +817,7 @@
       "provider_group": "scenario-dependency-analyzer",
       "bucket": "BUCKET_REUSE",
       "type": "rationale",
-      "description": "Declaration-backed reasons for cross-scenario dependencies, including runtime-only reason and degraded behavior. Route to this leaf for why a scenario depends on another scenario or why an optional runtime edge is not an in-process package import. It reports only authored manifest fields and preserves missing rationale as missing; dependency graph edges alone are not treated as rationale. This is separate from approved third-party package rationale.",
+      "description": "Declaration-backed reasons for cross-scenario dependencies, including runtime-only reason and degraded behavior. Route to this leaf for why one explicitly selected scenario depends on another scenario or why an optional runtime edge is not an in-process package import. The selected scenario scope is required; this provider never scans the fleet. It reports only authored manifest fields and preserves missing rationale as missing; dependency graph edges alone are not treated as rationale. This is separate from approved third-party package rationale.",
       "routing_profile": {
         "answer_spaces": ["dependency_rationale", "scenario_dependency_reason"],
         "intents": ["explain", "inspect_dependency", "identify_runtime_boundary"],
@@ -832,7 +832,7 @@
           "whether a dependency is healthy or currently reachable"
         ]
       },
-      "scope": "SCOPE_PROJECT",
+      "scope": "SCOPE_SCENARIO",
       "class": "local_live",
       "endpoint": {
         "http_json": {
@@ -867,6 +867,10 @@
           "enabled": "enabled",
           "runtime_only": "runtimeOnly",
           "evidence": "evidence",
+          "snippet_field": "snippet",
+          "snippet_field_name": "snippetField",
+          "snippet_matched": "snippetMatched",
+          "matched_evidence": "matchedEvidence",
           "source": "source",
           "scan": "scan"
         },

@@ -415,7 +415,7 @@ func (s *Supervisor) resolveEmbeddedFeature(ctx context.Context, peers []manifes
 	var selected *manifest.Peer
 	for i := range peers {
 		peer := &peers[i]
-		provided, ok := peer.Features[feature]
+		_, ok := peer.Features[feature]
 		if peer.Scenario != owner || !ok || (peer.BundlePolicy != "embed" && peer.BundlePolicy != "either") {
 			continue
 		}

@@ -5,10 +5,10 @@ import (
 	"net/http"
 
 	"connectrpc.com/connect"
+	sharedcodefacts "github.com/vrooli/api-core/codefacts"
 	"github.com/vrooli/api-core/discovery"
 
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
-	factsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts/facts_v1connect"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/proto-health/v1/shared"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/proto-health/v1/validation"
 	validationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/proto-health/v1/validation/validation_v1connect"
@@ -16,7 +16,6 @@ import (
 
 const (
 	protoHealthScenario = "proto-health"
-	codeFactsScenario   = "code-facts"
 )
 
 type URLResolver interface {
@@ -61,32 +60,21 @@ type CodeFactsClient struct {
 }
 
 func NewCodeFactsClient(resolver URLResolver, httpClient connect.HTTPClient) *CodeFactsClient {
-	if resolver == nil {
-		resolver = discovery.NewResolver(discovery.ResolverConfig{})
-	}
-	if httpClient == nil {
-		httpClient = http.DefaultClient
-	}
 	return &CodeFactsClient{resolver: resolver, httpClient: httpClient}
 }
 
 func (c *CodeFactsClient) DescribeFleetImports(ctx context.Context, req ImportFactsRequest) (*ImportFactsResponse, error) {
-	baseURL, err := c.resolver.ResolveScenarioURLDefault(ctx, codeFactsScenario)
-	if err != nil {
-		return nil, err
-	}
-	client := factsconnect.NewCodeFactsServiceClient(c.httpClient, baseURL)
-	resp, err := client.DescribeFleetImports(ctx, connect.NewRequest(&factsv1.DescribeFleetImportsRequest{
+	response, err := (sharedcodefacts.Client{Resolver: c.resolver, HTTPClient: c.httpClient}).DescribeFleetImports(ctx, &factsv1.DescribeFleetImportsRequest{
 		Scenarios:      req.Scenarios,
 		Limit:          req.Limit,
 		UseCache:       req.UseCache,
 		RepoRoot:       req.RepoRoot,
 		LanguageFilter: req.LanguageFilter,
-	}))
+	})
 	if err != nil {
 		return nil, err
 	}
-	return importFactsResponseFromProto(resp.Msg), nil
+	return importFactsResponseFromProto(response), nil
 }
 
 func protoSurfaceResponseFromProto(resp *validationv1.DescribeScenariosProtosResponse) *ProtoSurfaceResponse {

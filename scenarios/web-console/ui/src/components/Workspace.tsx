@@ -461,6 +461,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const [machineDrawer, setMachineDrawer] = useState<{ desktopMachineId?: string }>();
   const machineDrawerReturnFocus = useRef<HTMLElement | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [browserSidebarCollapsed, setBrowserSidebarCollapsed] = useState(false);
   const [browserWorkspaceEntry, setBrowserWorkspaceEntry] = useState<{ sessionID?: string }>();
   const browserWorkspaceActive = Boolean(browserWorkspaceEntry);
   const browserUnderlayStyle = browserWorkspaceActive ? { visibility: "hidden" as const, opacity: 0 } : undefined;
@@ -1786,6 +1787,10 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         ? { id: browserReturnPane.sessionId, name: browserReturnPane.name }
         : undefined}
       conversationViews={browserReturnPane && { terminal: true, messages: Boolean(browserReturnPane.supportsMessagesView) }}
+      sidebarToggle={workspace.displayMode === "sidebar" && !isMobile ? {
+        open: !browserSidebarCollapsed,
+        onToggle: () => setBrowserSidebarCollapsed((collapsed) => !collapsed),
+      } : undefined}
       canOpenSourceConversation={(sessionId) => workspace.panes.some((pane) => pane.sessionId === sessionId && pane.supportsMessagesView)}
     />
   );
@@ -2515,6 +2520,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           className="flex flex-1 min-w-0 min-h-0 overflow-hidden"
         >
           {workspace.displayMode === "sidebar" && (
+            <div id="workspace-sessions-sidebar" className={browserWorkspaceActive && !isMobile && browserSidebarCollapsed ? "hidden" : "contents"}>
             <Profiler id="SessionSidebar" onRender={onProfilerRender}>
             <WorkspaceSessionSidebar
               navigation={{ panes: orderedPanes, groups: workspace.groups, roles: workspace.roles,
@@ -2544,6 +2550,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               }}
             />
             </Profiler>
+            </div>
           )}
           {/* Tab-like modes: stacked panes with hidden inactive panes */}
           <div ref={filePreviewAreaRef} className="relative flex min-w-0 flex-1 min-h-0 overflow-hidden">

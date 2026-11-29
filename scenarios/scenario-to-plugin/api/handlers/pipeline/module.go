@@ -34,6 +34,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/schedule"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	approvalsv1connect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/approvals/approvalsv1connect"
 	evidencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/evidence"
@@ -42,7 +43,6 @@ import (
 	attconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/attestation/attestation_v1connect"
 	comp "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/composition"
 	compconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/composition/composition_v1connect"
-	conf "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/conformance"
 	confconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/conformance/conformance_v1connect"
 	decl "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/declaration"
 	declconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/declaration/declaration_v1connect"
@@ -52,6 +52,7 @@ import (
 	rehconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/rehearsal/rehearsal_v1connect"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
+	conf "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/conformance"
 )
 
 type serviceManifest struct {
@@ -102,7 +103,23 @@ func NewWithDB(repoRoot string, db *sql.DB) module.Module {
 // NewWithArtifactRoot wires package bytes to the scenario-owned storage root.
 // The resolver is request-scoped so test-mode routing remains effective.
 func NewWithArtifactRoot(repoRoot string, db *sql.DB, artifactRoot func(context.Context) (string, error)) module.Module {
+	h := newHandler(repoRoot, db, artifactRoot)
+	return h.Module()
+}
+
+// NewWithMonthlyRechecker wires the pipeline module and its cancellable
+// monthly published-package worker around the same handler and database.
+func NewWithMonthlyRechecker(repoRoot string, db *sql.DB, artifactRoot func(context.Context) (string, error), clock schedule.Clock) (module.Module, *MonthlyRechecker) {
+	h := newHandler(repoRoot, db, artifactRoot)
+	return h.Module(), &MonthlyRechecker{handler: h, clock: clock}
+}
+
+func newHandler(repoRoot string, db *sql.DB, artifactRoot func(context.Context) (string, error)) *handler {
 	h := &handler{root: repoRoot, db: db, artifactRoot: artifactRoot, packages: map[string]packageRecord{}}
+	return h
+}
+
+func (h *handler) Module() module.Module {
 	return module.Module{Name: "pipeline", Mount: func(r *mux.Router) {
 		r.HandleFunc("/api/v1/readiness", func(w http.ResponseWriter, req *http.Request) {
 			items, _ := os.ReadDir(filepath.Join(h.root, "scenarios"))
@@ -475,8 +492,26 @@ func (h *handler) pruneExpiredPackages(ctx context.Context, now time.Time) error
 		if err := os.RemoveAll(cleanRoot); err != nil {
 			return fmt.Errorf("remove package %s artifacts: %w", item.id, err)
 		}
-		if _, err := h.db.ExecContext(ctx, `DELETE FROM plugin_packages WHERE id = ? AND NOT EXISTS (SELECT 1 FROM plugin_publications WHERE package_id = ?)`, item.id, item.id); err != nil {
-			return fmt.Errorf("remove expired package %s record: %w", item.id, err)
+		tx, err := h.db.BeginTx(ctx, nil)
+		if err != nil {
+			return fmt.Errorf("begin expired package %s cleanup: %w", item.id, err)
+		}
+		if _, err = tx.ExecContext(ctx, `DELETE FROM findings WHERE run_id IN (SELECT id FROM conformance_runs WHERE package_id = ?)`, item.id); err == nil {
+			_, err = tx.ExecContext(ctx, `DELETE FROM manifest_pins WHERE run_id IN (SELECT id FROM conformance_runs WHERE package_id = ?)`, item.id)
+		}
+		if err == nil {
+			_, err = tx.ExecContext(ctx, `DELETE FROM conformance_runs WHERE package_id = ?`, item.id)
+		}
+		if err == nil {
+			_, err = tx.ExecContext(ctx, `DELETE FROM plugin_packages WHERE id = ? AND NOT EXISTS (SELECT 1 FROM plugin_publications WHERE package_id = ?)`, item.id, item.id)
+		}
+		if err == nil {
+			err = tx.Commit()
+		} else {
+			_ = tx.Rollback()
+		}
+		if err != nil {
+			return fmt.Errorf("remove expired package %s record and conformance history: %w", item.id, err)
 		}
 		h.mu.Lock()
 		delete(h.packages, item.id)
@@ -547,32 +582,47 @@ func packageArchive(root string) ([]byte, string, error) {
 	return out.Bytes(), "sha256:" + hex.EncodeToString(digest[:]), nil
 }
 
-func (h *handler) GetPackage(_ context.Context, req *connect.Request[comp.GetPackageRequest]) (*connect.Response[comp.GetPackageResponse], error) {
+func (h *handler) loadPackageRecord(ctx context.Context, id string) (packageRecord, error) {
 	h.mu.RLock()
-	p, ok := h.packages[req.Msg.PackageId]
+	p, ok := h.packages[id]
 	h.mu.RUnlock()
-	if !ok {
-		if h.db != nil {
-			var p comp.Package
-			if err := h.db.QueryRow(`SELECT id, scenario, source_revision, digest, artifact_root, state, mcp_authentication FROM plugin_packages WHERE id = ?`, req.Msg.PackageId).Scan(&p.Id, &p.Scenario, &p.SourceRevision, &p.Digest, &p.ArtifactRoot, &p.State, &p.McpAuthentication); err == nil {
-				root := p.ArtifactRoot
-				h.mu.Lock()
-				h.packages[p.Id] = packageRecord{Package: &p, Root: root, ScenarioRoot: h.scenarioRoot(p.Scenario)}
-				h.mu.Unlock()
-				return connect.NewResponse(&comp.GetPackageResponse{Package: &p}), nil
-			}
-		}
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("package not found"))
+	if ok {
+		return p, nil
+	}
+	if h.db == nil {
+		return packageRecord{}, connect.NewError(connect.CodeNotFound, errors.New("package not found"))
+	}
+	var persisted comp.Package
+	err := h.db.QueryRowContext(ctx, `SELECT id, scenario, source_revision, digest, artifact_root, state, mcp_authentication FROM plugin_packages WHERE id = ?`, id).Scan(&persisted.Id, &persisted.Scenario, &persisted.SourceRevision, &persisted.Digest, &persisted.ArtifactRoot, &persisted.State, &persisted.McpAuthentication)
+	if errors.Is(err, sql.ErrNoRows) {
+		return packageRecord{}, connect.NewError(connect.CodeNotFound, errors.New("package not found"))
+	}
+	if err != nil {
+		return packageRecord{}, connect.NewError(connect.CodeInternal, fmt.Errorf("load package record: %w", err))
+	}
+	record := packageRecord{Package: &persisted, Root: persisted.ArtifactRoot, ScenarioRoot: h.scenarioRoot(persisted.Scenario)}
+	h.mu.Lock()
+	if cached, exists := h.packages[id]; exists {
+		record = cached
+	} else {
+		h.packages[id] = record
+	}
+	h.mu.Unlock()
+	return record, nil
+}
+
+func (h *handler) GetPackage(ctx context.Context, req *connect.Request[comp.GetPackageRequest]) (*connect.Response[comp.GetPackageResponse], error) {
+	p, err := h.loadPackageRecord(ctx, req.Msg.PackageId)
+	if err != nil {
+		return nil, err
 	}
 	return connect.NewResponse(&comp.GetPackageResponse{Package: p.Package}), nil
 }
 
-func (h *handler) Check(_ context.Context, req *connect.Request[conf.CheckRequest]) (*connect.Response[conf.CheckResponse], error) {
-	h.mu.RLock()
-	p, ok := h.packages[req.Msg.PackageId]
-	h.mu.RUnlock()
-	if !ok {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("package not found"))
+func (h *handler) Check(ctx context.Context, req *connect.Request[conf.CheckRequest]) (*connect.Response[conf.CheckResponse], error) {
+	p, err := h.loadPackageRecord(ctx, req.Msg.PackageId)
+	if err != nil {
+		return nil, err
 	}
 	out := &conf.CheckResponse{Passed: true, ManifestRevision: cliManifestRevision(filepath.Join(p.ScenarioRoot, "cli", "manifest.json"))}
 	b, _ := os.ReadFile(filepath.Join(p.Root, "plugin.json"))
@@ -584,17 +634,64 @@ func (h *handler) Check(_ context.Context, req *connect.Request[conf.CheckReques
 	if len(out.Findings) > 0 {
 		out.Passed = false
 	}
+	if err := h.persistConformanceRun(ctx, p, out); err != nil {
+		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("persist conformance result: %w", err))
+	}
 	return connect.NewResponse(out), nil
 }
 
-func (h *handler) Attest(_ context.Context, req *connect.Request[att.AttestRequest]) (*connect.Response[att.AttestResponse], error) {
-	h.mu.RLock()
-	p, ok := h.packages[req.Msg.PackageId]
-	h.mu.RUnlock()
-	if !ok {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("package not found"))
+func (h *handler) persistConformanceRun(ctx context.Context, p packageRecord, result *conf.CheckResponse) error {
+	if h.db == nil {
+		return nil
 	}
-	check, err := h.Check(context.Background(), connect.NewRequest(&conf.CheckRequest{PackageId: req.Msg.PackageId}))
+	tx, err := h.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	passed := 0
+	if result.Passed {
+		passed = 1
+	}
+	availability, unavailableReason := "complete", ""
+	if isUnavailableManifestResult(result) {
+		availability, unavailableReason = "unavailable", "cli_manifest_unavailable"
+	}
+	var storedPassed any = passed
+	if availability == "unavailable" {
+		storedPassed = nil
+	}
+	inserted, err := tx.ExecContext(ctx, `INSERT INTO conformance_runs (package_id, artifact_digest, passed, availability, unavailable_reason) VALUES (?, ?, ?, ?, ?)`, p.Package.Id, p.Package.Digest, storedPassed, availability, unavailableReason)
+	if err != nil {
+		return err
+	}
+	runID, err := inserted.LastInsertId()
+	if err != nil {
+		return err
+	}
+	if availability == "unavailable" {
+		return tx.Commit()
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO manifest_pins (run_id, revision) VALUES (?, ?)`, runID, result.ManifestRevision); err != nil {
+		return err
+	}
+	for _, finding := range result.Findings {
+		if finding == nil {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO findings (run_id, code, message, path) VALUES (?, ?, ?, ?)`, runID, finding.Code, finding.Message, finding.Path); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (h *handler) Attest(ctx context.Context, req *connect.Request[att.AttestRequest]) (*connect.Response[att.AttestResponse], error) {
+	p, err := h.loadPackageRecord(ctx, req.Msg.PackageId)
+	if err != nil {
+		return nil, err
+	}
+	check, err := h.Check(ctx, connect.NewRequest(&conf.CheckRequest{PackageId: req.Msg.PackageId}))
 	if err != nil {
 		return nil, err
 	}
@@ -744,12 +841,10 @@ func validateManagedEvidence(name string, body []byte, artifactDigest string) er
 	return nil
 }
 
-func (h *handler) Run(_ context.Context, req *connect.Request[reh.RunRequest]) (*connect.Response[reh.RunResponse], error) {
-	h.mu.RLock()
-	p, ok := h.packages[req.Msg.PackageId]
-	h.mu.RUnlock()
-	if !ok {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("package not found"))
+func (h *handler) Run(ctx context.Context, req *connect.Request[reh.RunRequest]) (*connect.Response[reh.RunResponse], error) {
+	p, err := h.loadPackageRecord(ctx, req.Msg.PackageId)
+	if err != nil {
+		return nil, err
 	}
 	if req.Msg.Sandbox != "" && req.Msg.Sandbox != "workspace-sandbox" {
 		return connect.NewResponse(&reh.RunResponse{Passed: false, Findings: []*reh.Finding{{Code: "PLG-REHEARSE-ISOLATE", Message: "rehearsal requires workspace-sandbox isolation"}}}), nil
@@ -958,11 +1053,9 @@ func redact(value string) string {
 func (h *handler) Publish(ctx context.Context, req *connect.Request[dist.PublishRequest]) (*connect.Response[dist.PublishResponse], error) {
 	h.retentionMu.Lock()
 	defer h.retentionMu.Unlock()
-	h.mu.RLock()
-	p, ok := h.packages[req.Msg.PackageId]
-	h.mu.RUnlock()
-	if !ok {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("package not found"))
+	p, err := h.loadPackageRecord(ctx, req.Msg.PackageId)
+	if err != nil {
+		return nil, err
 	}
 	if req.Msg.SourceRevision != "" && req.Msg.SourceRevision != p.Package.SourceRevision {
 		return connect.NewResponse(&dist.PublishResponse{Refusal: "PLG-DIST-GATE: request source revision does not match the composed package"}), nil
@@ -1035,12 +1128,9 @@ func (h *handler) deploymentManagerGate(ctx context.Context, sourceRevision stri
 	return ready != nil && ready.GetBoolValue(), nil
 }
 
-func (h *handler) Revoke(_ context.Context, req *connect.Request[dist.RevokeRequest]) (*connect.Response[dist.RevokeResponse], error) {
-	h.mu.RLock()
-	_, ok := h.packages[req.Msg.PackageId]
-	h.mu.RUnlock()
-	if !ok {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("package not found"))
+func (h *handler) Revoke(ctx context.Context, req *connect.Request[dist.RevokeRequest]) (*connect.Response[dist.RevokeResponse], error) {
+	if _, err := h.loadPackageRecord(ctx, req.Msg.PackageId); err != nil {
+		return nil, err
 	}
 	out := &dist.RevokeResponse{Complete: true}
 	if h.db != nil {

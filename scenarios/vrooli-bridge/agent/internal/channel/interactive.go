@@ -140,7 +140,7 @@ func (a localDeviceControlInteractiveAdapter) HandleInteractiveSignal(ctx contex
 }
 
 func (a localDeviceControlInteractiveAdapter) HandleInteractiveRevoke(ctx context.Context, revoke *channelv1.InteractiveRevoke) error {
-	if revoke == nil || strings.TrimSpace(revoke.GetSessionId()) == "" || strings.TrimSpace(revoke.GetLeaseId()) == "" || revoke.GetLeaseEpoch() == 0 {
+	if !validInteractiveRevoke(revoke, revoke.GetNodeId()) {
 		return errors.New("interactive revoke is missing the Device Control session binding")
 	}
 	base, transport, err := a.endpoint(ctx)
@@ -148,8 +148,36 @@ func (a localDeviceControlInteractiveAdapter) HandleInteractiveRevoke(ctx contex
 		return err
 	}
 	client := desktopconnect.NewDesktopSessionServiceClient(transport, base)
-	_, err = client.CloseSession(ctx, connect.NewRequest(&desktopv1.CloseSessionRequest{Session: &commonv1.SessionRef{SessionId: revoke.GetSessionId()}, Reason: revoke.GetReason()}))
-	return err
+	request := &desktopv1.RevokeSessionRequest{
+		Session: &commonv1.SessionRef{SessionId: revoke.GetSessionId(), Surface: revoke.GetSurface()},
+		LeaseId: revoke.GetLeaseId(), LeaseEpoch: revoke.GetLeaseEpoch(), Reason: revoke.GetReason(),
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	for {
+		response, err := client.RevokeSession(ctx, connect.NewRequest(request))
+		if err == nil {
+			if response.Msg.GetClosed() {
+				return nil
+			}
+			return errors.New("Device Control did not confirm desktop revocation")
+		}
+		var ownerError *connect.Error
+		if !errors.As(err, &ownerError) {
+			return err
+		}
+		if ownerError.Code() == connect.CodeNotFound && ownerError.Message() == desktopowner.SessionAbsentMessage {
+			return nil
+		}
+		if ownerError.Code() != connect.CodeFailedPrecondition || ownerError.Message() != desktopowner.CleanupPendingMessage {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 func iceServers(routes []*interactivev1.RouteCandidate) []*desktopv1.IceServer {
@@ -223,5 +251,10 @@ func validInteractiveSignal(signal *channelv1.InteractiveSignal, nodeID string) 
 }
 
 func validInteractiveRevoke(revoke *channelv1.InteractiveRevoke, nodeID string) bool {
-	return revoke != nil && strings.TrimSpace(revoke.GetChannelId()) != "" && strings.TrimSpace(revoke.GetNodeId()) == nodeID && strings.TrimSpace(revoke.GetSessionId()) != "" && strings.TrimSpace(revoke.GetLeaseId()) != "" && revoke.GetLeaseEpoch() > 0
+	surface := revoke.GetSurface()
+	return strings.TrimSpace(nodeID) != "" && strings.TrimSpace(revoke.GetNodeId()) == nodeID &&
+		strings.TrimSpace(revoke.GetChannelId()) != "" && strings.TrimSpace(revoke.GetSessionId()) != "" &&
+		strings.TrimSpace(revoke.GetLeaseId()) != "" && revoke.GetLeaseEpoch() > 0 &&
+		surface.GetOwnerScenario() == desktopowner.Scenario && surface.GetSurfaceId() != "" &&
+		surface.GetTarget().GetHostNodeId() == nodeID && surface.GetTarget().GetResourceId() != ""
 }

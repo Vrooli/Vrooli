@@ -30,6 +30,14 @@ func (a *Adapter) ReadDisplayRotation(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	display, err := defaultWindowDisplay(output)
+	if err != nil {
+		return "", err
+	}
+	return windowDisplayRotation(display)
+}
+
+func defaultWindowDisplay(output string) (string, error) {
 	headers := unlockDisplayHeader.FindAllStringSubmatchIndex(output, -1)
 	var display string
 	for i, header := range headers {
@@ -45,6 +53,13 @@ func (a *Adapter) ReadDisplayRotation(ctx context.Context) (string, error) {
 		}
 		display = output[header[1]:end]
 	}
+	if display == "" {
+		return "", fmt.Errorf("default Android display is unavailable")
+	}
+	return display, nil
+}
+
+func windowDisplayRotation(display string) (string, error) {
 	readings := map[string][]string{}
 	for _, match := range displayRotationLine.FindAllStringSubmatch(display, -1) {
 		readings[match[1]] = append(readings[match[1]], match[2])

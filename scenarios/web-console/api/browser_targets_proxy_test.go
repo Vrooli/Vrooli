@@ -87,6 +87,82 @@ func TestBrowserTargetProxyDelegatesOnlyVerifiedOwner(t *testing.T) {
 	}
 }
 
+func TestBrowserSessionProfileProxyUsesVerifiedWorkspaceOwner(t *testing.T) {
+	profileID := uuid.NewString()
+	var forwarded atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		forwarded.Add(1)
+		if r.Header.Get("X-Browser-Target-Owner") != fmt.Sprintf("%x", sha256.Sum256([]byte("profile-owner"))) ||
+			r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
+			t.Error("profile request did not carry exactly the verified owner scope")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method + " " + r.URL.Path {
+		case "GET " + browserTargetsPath + "/profiles":
+			_, _ = fmt.Fprintf(w, `{"profiles":[{"id":%q,"name":"Research"}]}`, profileID)
+		case "POST " + browserTargetsPath:
+			var body struct {
+				SourceID string `json:"session_profile_id"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.SourceID != profileID ||
+				r.Header.Get("Idempotency-Key") != "saved-browser-request" {
+				t.Error("profile selection or idempotency receipt was lost")
+			}
+			w.WriteHeader(http.StatusCreated)
+			_, _ = fmt.Fprint(w, `{"session_profile_name":"Research"}`)
+		default:
+			t.Errorf("unexpected provider route %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer upstream.Close()
+	proxy := &browserTargetsProxy{
+		resolve: func(context.Context) (string, error) { return upstream.URL, nil },
+		client:  upstream.Client(),
+	}
+	router := mux.NewRouter()
+	proxy.mount(router)
+	call := func(method, path, fetchSite, scope, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, "http://local.test"+path, strings.NewReader(body))
+		req.Header.Set("X-Browser-Target-Owner", "spoofed-owner")
+		req.Header.Set("Cookie", "caller=test")
+		req.Header.Set("Authorization", "Bearer browser-token")
+		req.Header.Set("Origin", "http://local.test")
+		req.Header.Set("Sec-Fetch-Site", fetchSite)
+		req.Header.Set("Idempotency-Key", "saved-browser-request")
+		if scope != "" {
+			req = req.WithContext(identity.WithPrincipal(req.Context(), identity.Principal{
+				Kind: identity.ActorHuman, Subject: "profile-owner", Source: identity.SourcePersonalLocal,
+				Verified: true, Scopes: []string{scope},
+			}))
+		}
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, req)
+		return res
+	}
+	index := browserTargetsPath + "/profiles"
+	body := fmt.Sprintf(`{"session_profile_id":%q}`, profileID)
+	if res := call(http.MethodGet, index, "same-origin", "", ""); res.Code != http.StatusForbidden {
+		t.Fatalf("anonymous profile read returned %d", res.Code)
+	}
+	if res := call(http.MethodGet, index, "cross-site", "web-console:read", ""); res.Code != http.StatusForbidden {
+		t.Fatalf("cross-site profile read returned %d", res.Code)
+	}
+	if res := call(http.MethodPost, browserTargetsPath, "same-origin", "web-console:read", body); res.Code != http.StatusForbidden {
+		t.Fatalf("profile creation with read access returned %d", res.Code)
+	}
+	if forwarded.Load() != 0 {
+		t.Fatal("a denied profile request reached BAS")
+	}
+	if res := call(http.MethodGet, index, "same-origin", "web-console:read", ""); res.Code != http.StatusOK ||
+		res.Header().Get("Cache-Control") != "no-store" || !strings.Contains(res.Body.String(), profileID) {
+		t.Fatalf("profile index returned %d: %s", res.Code, res.Body)
+	}
+	if res := call(http.MethodPost, browserTargetsPath, "same-origin", "web-console:write", body); res.Code != http.StatusCreated ||
+		!strings.Contains(res.Body.String(), `"session_profile_name":"Research"`) {
+		t.Fatalf("profile creation returned %d: %s", res.Code, res.Body)
+	}
+}
+
 func TestBrowserTargetProxyComposesPrivateHandoffDecision(t *testing.T) {
 	target, runID := uuid.New(), uuid.New()
 	var calls int
@@ -226,6 +302,20 @@ func TestBrowserTargetProxyRoutesViewportAndLiveFrameGeometry(t *testing.T) {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = fmt.Fprintf(w, `{"id":%q}`, target)
+		case "POST " + browserTargetsPath + "/" + target + "/open-address":
+			var body struct {
+				URL       string
+				ControlID string `json:"control_id"`
+				Viewport  struct{ Width, Height int }
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil ||
+				body.URL != "https://fixture.test/" || body.ControlID != "current-control" ||
+				body.Viewport.Width != 390 || body.Viewport.Height != 844 ||
+				r.Header.Get(browserTargetLeaseHeader) != "active-lease" {
+				t.Errorf("open address request lost its target scope or operation: %+v", body)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"id":%q,"driver":"human","lease_id":"active-lease","viewport":{"width":390,"height":844}}`, target)
 		case "GET " + browserTargetsPath + "/" + target + "/frame":
 			w.Header().Set("Content-Type", "image/jpeg")
 			w.Header().Set("X-Browser-Frame-Width", "390")
@@ -258,6 +348,10 @@ func TestBrowserTargetProxyRoutesViewportAndLiveFrameGeometry(t *testing.T) {
 	}
 	if resp := request(http.MethodPost, "viewport", `{"width":390,"height":844}`); resp.Code != http.StatusOK {
 		t.Fatalf("viewport returned %d: %s", resp.Code, resp.Body)
+	}
+	if resp := request(http.MethodPost, "open-address", `{"url":"https://fixture.test/","control_id":"current-control","viewport":{"width":390,"height":844}}`); resp.Code != http.StatusOK || !strings.Contains(resp.Body.String(), `"lease_id":"active-lease"`) ||
+		!strings.Contains(resp.Body.String(), `"viewport":{"width":390,"height":844}`) {
+		t.Fatalf("open address returned %d: %s", resp.Code, resp.Body)
 	}
 	resp := request(http.MethodGet, "frame", "")
 	if resp.Code != http.StatusOK || resp.Header().Get("X-Browser-Frame-Width") != "390" ||

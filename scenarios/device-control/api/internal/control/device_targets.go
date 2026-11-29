@@ -14,6 +14,7 @@ import (
 
 	devicedomain "device-control/internal/devices"
 	"device-control/strategy"
+	"device-control/strategy/androidadb"
 
 	"github.com/google/uuid"
 )
@@ -234,6 +235,15 @@ func deviceTargetScreenReady(state strategy.DeviceState) bool {
 }
 
 func requireDeviceTargetScreen(ctx context.Context, adapter strategy.Strategy) error {
+	if native, ok := adapter.(*androidadb.Adapter); ok {
+		_, err := native.ReadWorkspaceDisplay(ctx)
+		if err == nil {
+			return nil
+		}
+		if errors.Is(err, androidadb.ErrWorkspaceDisplayUnready) {
+			return ErrDeviceTargetUnavailable
+		}
+	}
 	state, err := readDeviceTargetScreen(ctx, adapter)
 	if err != nil || !deviceTargetScreenReady(state) {
 		return ErrDeviceTargetUnavailable
@@ -285,6 +295,13 @@ func (s *Service) deviceTargetAdapter(record devicedomain.Record, touch bool) (s
 }
 
 func readTargetPNG(ctx context.Context, adapter strategy.Strategy) (strategy.Frame, error) {
+	if native, ok := adapter.(*androidadb.Adapter); ok {
+		scoped, err := native.ForWorkspaceOperation(ctx)
+		if err != nil {
+			return strategy.Frame{}, ErrDeviceTargetUnavailable
+		}
+		adapter = scoped
+	}
 	observer, ok := adapter.(strategy.Observer)
 	if !ok {
 		return strategy.Frame{}, ErrDeviceTargetUnavailable
@@ -471,8 +488,7 @@ func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action
 		return err
 	}
 	adapter, route := s.deviceTargetAdapter(record, true)
-	input, ok := adapter.(strategy.InputActuator)
-	if !ok {
+	if adapter == nil {
 		return ErrDeviceTargetUnavailable
 	}
 	opCtx, finish, err := s.registerSessionOperation(ctx, session, id, deviceTargetIOTimeout)
@@ -481,6 +497,20 @@ func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action
 	}
 	defer finish()
 
+	if native, ok := adapter.(*androidadb.Adapter); ok {
+		scoped, err := native.ForWorkspaceOperation(opCtx)
+		if err != nil {
+			if opCtx.Err() != nil {
+				return ErrDeviceTargetLease
+			}
+			return ErrDeviceTargetUnavailable
+		}
+		adapter = scoped
+	}
+	input, ok := adapter.(strategy.InputActuator)
+	if !ok {
+		return ErrDeviceTargetUnavailable
+	}
 	if err := action.checkScreen(opCtx, adapter); err != nil {
 		if opCtx.Err() != nil {
 			return ErrDeviceTargetLease

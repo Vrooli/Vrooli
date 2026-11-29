@@ -190,7 +190,7 @@ export function WorkspacePaneToolbar({ label, state, children, nowrap = false }:
 }
 
 /** Shared RCL header, state announcement and bounded workspace layout for remote owners. */
-export function WorkspaceSurfacePane({ label, title, state, summary, stats, statsLabel, owner, canControl = false, onFocusChange, children, compact = false, showHeader = true }: {
+export function WorkspaceSurfacePane({ label, title, state, summary, stats, statsLabel, owner, canControl = false, onFocusChange, children, compact = false, showHeader = true, className }: {
   label: string;
   title: string;
   state: WorkspacePaneState;
@@ -203,9 +203,10 @@ export function WorkspaceSurfacePane({ label, title, state, summary, stats, stat
   canControl?: boolean;
   onFocusChange?: (focused: boolean) => void;
   children: ReactNode;
+  className?: string;
 }) {
   const contractAttributes = workspaceSurfacePresentationAttributes(owner, state, false, canControl);
-  return <section {...contractAttributes} aria-label={label} data-testid="workspace-surface-pane" data-state={state} data-surface-focused={state === "failed" || state === "revoked" || state === "closed" ? "false" : undefined} tabIndex={-1} onFocusCapture={(event) => { event.currentTarget.dataset.surfaceFocused = "true"; onFocusChange?.(true); }} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { event.currentTarget.dataset.surfaceFocused = "false"; onFocusChange?.(false); } }} className={compact ? "flex w-full min-w-0 flex-col gap-2" : "flex min-h-64 min-w-0 w-full flex-col gap-3 rounded-lg border border-app-border bg-app-surface p-3"}>
+  return <section {...contractAttributes} aria-label={label} data-testid="workspace-surface-pane" data-state={state} data-surface-focused={state === "failed" || state === "revoked" || state === "closed" ? "false" : undefined} tabIndex={-1} onFocusCapture={(event) => { event.currentTarget.dataset.surfaceFocused = "true"; onFocusChange?.(true); }} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { event.currentTarget.dataset.surfaceFocused = "false"; onFocusChange?.(false); } }} className={[compact ? "flex w-full min-w-0 flex-col gap-2" : "flex min-h-64 min-w-0 w-full flex-col gap-3 rounded-lg border border-app-border bg-app-surface p-3", className].filter(Boolean).join(" ")}>
     {showHeader && (compact ? <div className="flex min-w-0 items-center justify-between gap-2 px-1"><h2 className="text-sm font-semibold">{title}</h2><span className="flex items-center gap-1 text-xs text-app-muted"><WorkspacePaneStateStatus state={state} label={title} />{workspacePaneStateLabel(state)}</span></div> : <WorkspaceHeader as="div" title={title} primaryAction={<WorkspacePaneStateStatus state={state} label={title} />} />)}
     {summary && <p className="min-w-0 break-words text-sm leading-relaxed text-app-muted">{summary}</p>}
     {!compact && stats && <p aria-label={statsLabel ?? `${title} transport statistics`} data-testid="workspace-pane-telemetry" className="min-w-0 break-words border-y border-app-border py-1 text-xs text-app-muted">{stats}</p>}

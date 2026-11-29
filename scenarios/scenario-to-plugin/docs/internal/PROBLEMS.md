@@ -54,19 +54,58 @@ Use this shape so entries are scannable. Append newest at the bottom.
 the wrapped scenario later renames or removes one of those commands, the
 published package silently becomes wrong. Users discover it; we do not.
 
-**Root cause:** The drift gate (`PLG-CONF-DRIFT`) runs at composition time
-only. Nothing re-runs it against already-published versions when the wrapped
-CLI moves.
+**Root cause (at report time):** The drift gate (`PLG-CONF-DRIFT`) ran at
+composition time only. The previous API handlers also could not reload
+published packages after process restart, and no recurring worker or result
+history existed.
+
+**Partial owner repair (2026-11-24):** Package-scoped API operations now
+rehydrate package records from `plugin_packages` when the process-local cache
+is empty after restart. Previously `GetPackage` could load a persisted row, but
+`Check`, `Attest`, `Run`, `Publish`, and `Revoke` all required the package to
+already be in memory. A regression test composes and records a published
+package, clears the cache, changes the current CLI manifest, then proves that
+`Check` re-evaluates the published artifact and reports `PLG-CONF-DRIFT`; dry-run
+attestation refuses it with `PLG-ATTEST-ORDER`. This makes owner re-check and
+attestation possible after API restart. Durable result history, the scheduled
+worker, and its bounded Connect read path are documented below. Evidence:
+`problem-triage-20261123/evidence/PT2-SCENARIO-TO-PLUGIN-PERSISTED-REVERIFICATION.md`.
 
 **Workaround:** None. Drift in a published version is currently discovered by
 report. Revoke, fix the skill, republish.
 
-**Real fix:** A scheduled job that re-resolves each published version's
-documented commands against the current `cli-manifest`, using the recorded
-`manifest_pins` revision as the baseline for the comparison. This is the
-reason `PLG-CONF-DRIFT-PIN` records the revision — the data will be there.
+**Real fix:** A lifecycle-owned monthly job that re-resolves each published
+version's documented commands against the current `cli-manifest`, persists
+the complete/drifted/unavailable result and the revision checked, and exposes
+that history through a supported operator diagnostic read path.
 
-**Owner:** unassigned.
+**Still open / next proof:** Existing owner docs already set the cadence to
+monthly (`docs/operations/RUNBOOK.md`) and the result lifecycle: conformance
+runs and their findings are retained with the package, and the manifest pin
+is retained with the run (`docs/concepts/DATA.md`). `PLG-CONF-DRIFT-PIN`
+requires a revision for each check. `Check` now persists a run tied to package
+and artifact digest, its pass/fail result, the exact manifest revision, and
+findings in one transaction; restart and retention tests cover these rows.
+`MonthlyRechecker` now waits on the injected `api-core/schedule` clock for a
+30-day monthly interval, enumerates persisted publication/package rows, and
+invokes `Check`. API shutdown cancels the worker and waits for it before the
+database closes. Fake-clock owner tests verify a passing result, a drifted
+result, a missing-manifest `unavailable` result distinct from failure, durable
+readback, restart access, and clean cancellation. This is local scheduled-path
+evidence only: the real 30-day wait has not elapsed. `ConformanceService.GetHistory`
+now provides a read-only, package-scoped, 50-record Connect projection with
+digest, manifest revision, availability, pass/fail and redacted findings;
+unavailable records retain a NULL pass bit. Focused owner tests cover
+pass/drift/unavailable, redaction, unknown-package scoping and unchanged history
+row count. `GetHistory` requires a verified human principal, and API main now
+passes the standard `authn.FromEnvironment` configuration to the shared server
+when providers are configured; a route test verifies missing-identity denial
+and authenticated read. Runtime provider bindings and a real monthly cycle
+remain unverified. Keep the finding open until deployment access is confirmed
+and a scheduled complete/drift result is read back in operation. Do not claim
+operational automatic monitoring from fake-clock tests alone.
+
+**Owner:** scenario-to-plugin maintainers.
 
 **Refs:** `docs/internal/SECURITY.md` (Security Gaps), `OT-P0-002`,
 `PLG-CONF-DRIFT-PIN`, `docs/operations/OBSERVABILITY.md` (Telemetry Gaps).
@@ -91,9 +130,13 @@ attributions.
 **Remaining fix:** Add an owned scheduled lifecycle for all DATA.md classes,
 with `publications`, `revocations`, and their referenced attestations
 explicitly excluded — losing publication history loses the revocation fan-out.
+The 90-day package cleanup now removes its conformance runs, findings, and
+manifest pins in the same transaction as the expired package row; published
+package history remains retained. Readiness history, rehearsal logs,
+declaration snapshots, and install attributions still need their own lifecycle.
 Until then, do not perform manual capture-store cleanup of referenced data.
 
-**Owner:** unassigned.
+**Owner:** scenario-to-plugin maintainers.
 
 **Refs:** `docs/concepts/DATA.md` (Retention And Deletion).
 

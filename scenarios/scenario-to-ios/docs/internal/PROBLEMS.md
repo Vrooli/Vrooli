@@ -71,6 +71,8 @@ binary directly.
 make the control plane tolerate its intentional removal, then restart
 `scenario-to-ios` and rerun the public iOS CLI probes.
 
+**Current readback (2026-11-24):** The referenced `resources/sherpa-onnx/resource.json` now exists in the clean current tree, `jq empty` accepts it, and `vrooli scenario port scenario-to-ios api` resolves port `16775`. The missing-file premise in this historical report does not match the current checkout, but these reads do not prove that the lifecycle allocator or running API has recovered. The shared `resources/sherpa-onnx` tree has concurrent edits in other files. No restart or live API request was made. Keep the runtime portion open until the lifecycle/resource owner verifies replacement and a read-only route probe; do not present the August missing-manifest condition as re-reproduced. See PT2 evidence `problem-triage-20261123/evidence/PT2-SCENARIO-TO-IOS-MANIFEST-READBACK.md`.
+
 **Owner:** Control-plane/resource-migration workstream.
 
 **Refs:** `resources/sherpa-onnx/resource.json`,

@@ -9,6 +9,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "composition_get", Path: "/vrooli.scenario_to_plugin.v1.composition.CompositionService/GetPackage", Method: "POST", Summary: "Read a package record."},
 	{ID: "distribution_report", Path: "/api/v1/distributability", Method: "POST", Summary: "Report skills distributable to a target CLI surface."},
 	{ID: "conformance_check", Path: "/vrooli.scenario_to_plugin.v1.conformance.ConformanceService/Check", Method: "POST", Summary: "Run fail-closed conformance."},
+	{ID: "conformance_history", Path: "/vrooli.scenario_to_plugin.v1.conformance.ConformanceService/GetHistory", Method: "POST", Summary: "Read bounded package conformance history."},
 	{ID: "attestation_attest", Path: "/vrooli.scenario_to_plugin.v1.attestation.AttestationService/Attest", Method: "POST", Summary: "Create digest-bound attestations."},
 	{ID: "rehearsal_run", Path: "/vrooli.scenario_to_plugin.v1.rehearsal.RehearsalService/Run", Method: "POST", Summary: "Rehearse installation in a clean room."},
 	{ID: "distribution_publish", Path: "/vrooli.scenario_to_plugin.v1.distribution.DistributionService/Publish", Method: "POST", Summary: "Publish after governance approval."},

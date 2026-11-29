@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -174,6 +175,92 @@ func TestDeviceTargetsProxyAuthorizesAndBoundsOwnerRequests(t *testing.T) {
 				t.Fatalf("expected provider call %s", test.path)
 			}
 		}
+	}
+}
+
+func TestDeviceFrameStreamBindsReadAuthorityUntilItExpires(t *testing.T) {
+	const path = deviceTargetsPath + "/android-a01b02c03d04e05f/frame-stream"
+	var calls atomic.Int32
+	upstreamDone := make(chan struct{})
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		owner := fmt.Sprintf("%x", sha256.Sum256([]byte("verified-owner")))
+		if r.Method != http.MethodGet || r.URL.Path != path || r.URL.RawQuery != "" ||
+			r.Header.Get(deviceTargetOwnerHeader) != owner || r.Header.Get(deviceTargetLeaseHeader) != "" ||
+			r.Header.Get(deviceTargetPrepareHeader) != "" || r.Header.Get("Cookie") != "" ||
+			r.Header.Get("Authorization") != "" {
+			t.Error("frame stream did not keep caller credentials apart from provider authority")
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Set-Cookie", "provider=private")
+		_, _ = w.Write(make([]byte, 12))
+		w.(http.Flusher).Flush()
+		<-r.Context().Done()
+		close(upstreamDone)
+	}))
+	defer provider.Close()
+	proxy := &deviceTargetsProxy{
+		resolve: func(context.Context) (string, error) { return provider.URL, nil },
+		client:  provider.Client(),
+	}
+	router := mux.NewRouter()
+	proxy.mount(router)
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") == "fixture" {
+			r = r.WithContext(identity.WithPrincipal(r.Context(), identity.Principal{
+				Kind: identity.ActorHuman, Subject: "verified-owner", Source: identity.SourcePersonalLocal,
+				Verified: true, Scopes: []string{"web-console:read"}, ExpiresAt: time.Now().Add(500 * time.Millisecond),
+			}))
+		}
+		router.ServeHTTP(w, r)
+	}))
+	defer gateway.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	for _, check := range []struct {
+		authorization, fetchSite string
+		status                   int
+	}{
+		{"", "same-origin", http.StatusForbidden},
+		{"fixture", "cross-site", http.StatusForbidden},
+		{"fixture", "same-origin", http.StatusOK},
+	} {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, gateway.URL+path+"?ignored=1", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", check.authorization)
+		req.Header.Set("Sec-Fetch-Site", check.fetchSite)
+		req.Header.Set("Cookie", "browser=private")
+		req.Header.Set(deviceTargetOwnerHeader, "caller-forged")
+		req.Header.Set(deviceTargetLeaseHeader, uuid.NewString())
+		req.Header.Set(deviceTargetPrepareHeader, "1")
+		res, err := gateway.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if res.StatusCode != check.status || res.Header.Get("Set-Cookie") != "" {
+			t.Fatalf("unexpected stream response: status %d, headers %v", res.StatusCode, res.Header)
+		}
+		if check.status != http.StatusOK {
+			if calls.Load() != 0 {
+				t.Fatal("unverified viewer reached provider")
+			}
+			continue
+		}
+		if res.Header.Get("Content-Type") != "application/octet-stream" || res.Header.Get("X-Accel-Buffering") != "no" {
+			t.Fatalf("unexpected relay headers: %v", res.Header)
+		}
+		var heartbeat [12]byte
+		if _, err := io.ReadFull(res.Body, heartbeat[:]); err != nil || heartbeat != [12]byte{} {
+			t.Fatalf("stream did not flush a complete heartbeat: %v", err)
+		}
+	}
+	select {
+	case <-upstreamDone:
+	case <-ctx.Done():
+		t.Fatal("provider stream stayed open past the viewer's verified expiry")
 	}
 }
 

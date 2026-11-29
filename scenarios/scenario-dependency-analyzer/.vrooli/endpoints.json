@@ -200,13 +200,14 @@
       {
         "path": "/api/v1/resources/inventory/search",
         "method": "POST",
-        "description": "Search declared resource catalog and manifest anatomy without runtime probes; preserves manifest scan failures and reports current runtime state as unknown.",
+        "description": "Search declaration-backed resource anatomy. Runtime checks run only when includeRuntimeStatus is true, use health-only status calls for at most three ranked resources, and preserve unavailable status as UNKNOWN.",
         "request_schema": {
           "type": "object",
           "required": ["query"],
           "properties": {
             "query": { "type": "string" },
-            "limit": { "type": "integer", "minimum": 1, "maximum": 25 }
+            "limit": { "type": "integer", "minimum": 1, "maximum": 25 },
+            "includeRuntimeStatus": { "type": "boolean", "default": false }
           }
         },
         "response_schema": {
@@ -222,7 +223,7 @@
       {
         "path": "/api/v1/dependencies/rationale/search",
         "method": "POST",
-        "description": "Search declaration-backed reasons for cross-scenario dependency edges; preserves source fields and reports manifest scan failures.",
+        "description": "Search declaration-backed reasons for cross-scenario dependency edges. The snippet identifies the best-matching authored field; matched evidence fields and terms remain separate, and manifest scan failures are explicit.",
         "request_schema": {
           "type": "object",
           "required": ["query"],

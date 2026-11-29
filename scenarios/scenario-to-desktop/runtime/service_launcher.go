@@ -782,10 +782,12 @@ func (s *Supervisor) startBundledResources(ctx context.Context) error {
 		return nil
 	}
 	supervisor := resourceplan.NewServiceSupervisor(s.opts.BundlePath, s.appData, s.opts.SharedResourceResolver)
+	// Retain ownership before Start: a later plan item may fail after an earlier
+	// private service has already been launched.
+	s.resourceServer = supervisor
 	if err := supervisor.Start(ctx, s.resourcePlan); err != nil {
 		return fmt.Errorf("start bundled managed resources: %w", err)
 	}
-	s.resourceServer = supervisor
 	for resource, status := range supervisor.Statuses() {
 		_ = s.recordTelemetry("managed_resource_start", map[string]interface{}{
 			"resource": resource,

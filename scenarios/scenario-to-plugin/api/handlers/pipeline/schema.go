@@ -24,5 +24,25 @@ CREATE TABLE IF NOT EXISTS plugin_publications (
   withdrawn INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE(package_id, channel)
+);
+CREATE TABLE IF NOT EXISTS conformance_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  package_id TEXT NOT NULL,
+  artifact_digest TEXT NOT NULL,
+  passed INTEGER,
+  availability TEXT NOT NULL DEFAULT 'complete' CHECK (availability IN ('complete', 'unavailable')),
+  unavailable_reason TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS findings (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  run_id INTEGER NOT NULL,
+  code TEXT NOT NULL,
+  message TEXT NOT NULL,
+  path TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS manifest_pins (
+  run_id INTEGER PRIMARY KEY,
+  revision TEXT NOT NULL
 );`
 }

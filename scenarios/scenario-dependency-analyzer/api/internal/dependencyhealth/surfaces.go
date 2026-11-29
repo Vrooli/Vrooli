@@ -3,17 +3,14 @@ package dependencyhealth
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	"connectrpc.com/connect"
-	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/codefacts"
 
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
-	factsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts/facts_v1connect"
 	healthv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-dependency-analyzer/v1/dependency_health"
 )
 
@@ -25,26 +22,16 @@ type surfaceInventory struct {
 type codeFactsSurfaceDiscoverer struct{}
 
 func (codeFactsSurfaceDiscoverer) Discover(ctx context.Context, scenario, scenarioDir, repoRoot string, useCache bool) (surfaceInventory, error) {
-	resolver := discovery.NewResolver(discovery.ResolverConfig{})
-	baseURL, err := resolver.ResolveScenarioURLDefault(ctx, codeFactsScenarioID)
+	report, err := (codefacts.Client{}).Describe(ctx, codefacts.SurfaceInventoryRequest(&factsv1.CodeTarget{
+		Kind:     factsv1.TargetKind_TARGET_KIND_SCENARIO,
+		Scenario: scenario,
+		Path:     scenarioDir,
+		RepoRoot: repoRoot,
+	}, useCache))
 	if err != nil {
 		return fallbackSurfaceInventory(scenarioDir, fmt.Sprintf("Code Facts unavailable: %v", err)), nil
 	}
-	client := factsconnect.NewCodeFactsServiceClient(http.DefaultClient, baseURL)
-	resp, err := client.DescribeCodeFacts(ctx, connect.NewRequest(&factsv1.DescribeCodeFactsRequest{
-		Target: &factsv1.CodeTarget{
-			Kind:     factsv1.TargetKind_TARGET_KIND_SCENARIO,
-			Scenario: scenario,
-			Path:     scenarioDir,
-			RepoRoot: repoRoot,
-		},
-		Include:  []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_SURFACES, factsv1.FactFamily_FACT_FAMILY_PARSE_UNITS},
-		UseCache: useCache,
-	}))
-	if err != nil {
-		return fallbackSurfaceInventory(scenarioDir, fmt.Sprintf("Code Facts unavailable: %v", err)), nil
-	}
-	return surfacesFromCodeFacts(resp.Msg, scenarioDir), nil
+	return surfacesFromCodeFacts(report, scenarioDir), nil
 }
 
 func surfacesFromCodeFacts(report *factsv1.CodeFactsReport, scenarioDir string) surfaceInventory {

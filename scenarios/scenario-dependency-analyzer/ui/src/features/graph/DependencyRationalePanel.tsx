@@ -47,6 +47,8 @@ export function DependencyRationalePanel({ scenario }: DependencyRationalePanelP
           {search.data.results.map((result) => <article key={result.id} className="space-y-2 rounded-md border border-border/50 bg-background/40 p-3">
             <h3 className="font-medium text-foreground">{result.consumer} → {result.dependency}</h3>
             <p className="text-[11px] text-muted-foreground">Manifest declaration · {result.required ? "required" : "optional"} · {result.enabled ? "enabled" : "disabled"} · {result.runtimeOnly ? "runtime-only" : "not marked runtime-only"}</p>
+            {result.snippetField && <p className="rounded-md border border-border/30 bg-background/30 p-2 text-xs"><span className="font-semibold">{result.snippetMatched ? "Best matching authored field" : "Authored field preview (identity-only match)"} · {fields.find(([_, key]) => key === result.snippetField)?.[0] ?? result.snippetField}:</span> <span className="text-muted-foreground">{result.snippet}</span></p>}
+            {result.matchedEvidence && result.matchedEvidence.length > 0 && <p className="text-[11px] text-muted-foreground">Query matched fields: {result.matchedEvidence.map((match) => `${fields.find(([_, key]) => key === match.field)?.[0] ?? match.field} (${match.matchedTerms.join(", ")})`).join("; ")}</p>}
             <dl className="space-y-2 text-xs">
               {fields.map(([label, key]) => {
                 const value = result.evidence[key];

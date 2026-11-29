@@ -2,9 +2,11 @@ package control
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"device-control/strategy"
+	"device-control/strategy/androidadb"
 )
 
 const maxDeviceTargetSwipeMS = 1000
@@ -44,6 +46,20 @@ func (action DeviceTargetInput) contains(x, y *int) bool {
 }
 
 func (action DeviceTargetInput) checkScreen(ctx context.Context, adapter strategy.Strategy) error {
+	if native, ok := adapter.(*androidadb.Adapter); ok {
+		display, err := native.ReadWorkspaceDisplay(ctx)
+		if err == nil {
+			if action.Kind != "back" && action.Kind != "home" && (display.Width != action.Width || display.Height != action.Height) {
+				return ErrDeviceTargetFrame
+			}
+			return nil
+		}
+		if errors.Is(err, androidadb.ErrWorkspaceDisplayUnready) {
+			return ErrDeviceTargetUnavailable
+		}
+		// Older vendor dumps can omit the focused display fields. Retain the
+		// full screen and rotation validation for that compatibility path.
+	}
 	if action.Kind == "back" || action.Kind == "home" {
 		return requireDeviceTargetScreen(ctx, adapter)
 	}

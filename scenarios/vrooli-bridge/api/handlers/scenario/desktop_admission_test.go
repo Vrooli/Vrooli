@@ -17,6 +17,10 @@ func TestDesktopAdmissionUsesExactAuthenticatedOwnerRoute(t *testing.T) {
 	if err := admit(scopecatalog.Catalog{}, nil, request, node); err != nil {
 		t.Fatalf("owner frame route: %v", err)
 	}
+	request.Method, request.HTTPPath = "SetPreviewPrivacy", desktopowner.Service+"/SetPreviewPrivacy"
+	if err := admit(scopecatalog.Catalog{}, nil, request, node); err != nil {
+		t.Fatalf("owner privacy route: %v", err)
+	}
 	mutations := map[string]func(*internal.Request, *internal.TargetNode){
 		"agent actor":  func(r *internal.Request, _ *internal.TargetNode) { r.Actor = "agent" },
 		"revoked node": func(_ *internal.Request, n *internal.TargetNode) { n.Revoked = true },

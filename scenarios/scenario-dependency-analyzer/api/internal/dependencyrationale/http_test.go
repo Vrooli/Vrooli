@@ -44,8 +44,37 @@ func TestSearchReturnsOwnerDeclarationRationaleAndDistinctEvidenceFields(t *test
 	if !strings.Contains(result.Snippet, "Connect") || result.Source.Owner != "consumer" || result.Source.Basis != "service_manifest.dependency_declaration" || !strings.HasPrefix(result.Source.Fingerprint, "sha256:") {
 		t.Fatalf("snippet or provenance missing: %+v", result)
 	}
+	if result.SnippetField != "runtimeOnlyRationale" || len(result.MatchedEvidence) == 0 {
+		t.Fatalf("matched rationale field was not identified: %+v", result)
+	}
 	if result.Source.Path != "consumer/.vrooli/service.json" {
 		t.Fatalf("source path = %q", result.Source.Path)
+	}
+}
+
+func TestSearchUsesBestMatchingAuthoredFieldForSnippet(t *testing.T) {
+	root := t.TempDir()
+	writeServiceManifest(t, root, "consumer", `{"dependencies":{"scenarios":{"provider":{"type":"scenario","enabled":true,"description":"Generated Connect service boundary","purpose":"Fetches current workflow evidence","runtime_only_rationale":"Optional owner reached over Connect with no in-process import.","degraded_behavior":"Return partial evidence when the owner is unavailable."}}}}`)
+	response := searchRequest(t, root, `{"query":"fetches current workflow","scenario":"consumer"}`)
+	if len(response.Results) != 1 {
+		t.Fatalf("results=%+v", response.Results)
+	}
+	result := response.Results[0]
+	if result.SnippetField != "purpose" || result.Snippet != "Fetches current workflow evidence" || len(result.MatchedEvidence) != 1 || result.MatchedEvidence[0].Field != "purpose" {
+		t.Fatalf("snippet did not follow best matching declaration field: %+v", result)
+	}
+}
+
+func TestNameOnlyMatchLabelsFallbackSnippetAsUnmatched(t *testing.T) {
+	root := t.TempDir()
+	writeServiceManifest(t, root, "consumer", `{"dependencies":{"scenarios":{"provider":{"type":"scenario","enabled":true,"purpose":"Fetches current workflow evidence"}}}}`)
+	response := searchRequest(t, root, `{"query":"consumer","scenario":"consumer"}`)
+	if len(response.Results) != 1 {
+		t.Fatalf("results=%+v", response.Results)
+	}
+	result := response.Results[0]
+	if result.Snippet != "Fetches current workflow evidence" || result.SnippetField != "purpose" || result.SnippetMatched || len(result.MatchedEvidence) != 0 {
+		t.Fatalf("identity-only match overstated rationale evidence: %+v", result)
 	}
 }
 
@@ -53,12 +82,27 @@ func TestSearchDoesNotInventRationaleAndKeepsManifestFailuresVisible(t *testing.
 	root := t.TempDir()
 	writeServiceManifest(t, root, "no-rationale", `{"dependencies":{"scenarios":{"provider":{"type":"scenario","enabled":true}}}}`)
 	writeServiceManifest(t, root, "broken", `{ "dependencies": {`)
-	response := searchRequest(t, root, `{"query":"why provider"}`)
+	response := searchRequest(t, root, `{"query":"why provider","scenario":"no-rationale"}`)
+	if len(response.Results) != 0 || response.Scan.ScenariosScanned != 1 {
+		t.Fatalf("a dependency edge without rationale became an answer: %+v", response)
+	}
+	response = searchRequest(t, root, `{"query":"why provider","scenario":"broken"}`)
 	if response.Scan.Complete || response.Scan.ScenariosFailed != 1 || len(response.Degradations) != 1 || response.Degradations[0].Scenario != "broken" {
 		t.Fatalf("partial source coverage was hidden: %+v", response)
 	}
 	if len(response.Results) != 0 {
 		t.Fatalf("a graph/dependency edge was promoted to rationale: %+v", response.Results)
+	}
+}
+
+func TestSearchRequiresOneScenarioAndNeverScansFleetWithoutScope(t *testing.T) {
+	root := t.TempDir()
+	for _, name := range []string{"one", "two"} {
+		writeServiceManifest(t, root, name, `{"dependencies":{"scenarios":{"provider":{"type":"scenario","enabled":true,"purpose":"Uses a declared runtime API boundary."}}}}`)
+	}
+	response := searchRequest(t, root, `{"query":"runtime API boundary"}`)
+	if response.Scan.Complete || response.Scan.ScenariosScanned != 0 || len(response.Results) != 0 || len(response.Degradations) != 1 || response.Degradations[0].Code != "scenario_scope_required" {
+		t.Fatalf("missing scope must fail closed without scanning: %+v", response)
 	}
 }
 
@@ -72,7 +116,7 @@ func TestSearchLimitsScopeAndRejectsMalformedRequests(t *testing.T) {
 		t.Fatalf("scenario filter not honored: %+v", response)
 	}
 
-	for _, body := range []string{`{`, `{"query":"x","unknown":true}`, `{"query":"x"} {"query":"y"}`, `{"query":"x","limit":-1}`} {
+	for _, body := range []string{`{`, `{"query":"x","unknown":true}`, `{"query":"x"} {"query":"y"}`, `{"query":"x","scenario":"one","limit":-1}`} {
 		recorder := httptest.NewRecorder()
 		request := httptest.NewRequest(http.MethodPost, "/api/v1/dependencies/rationale/search", strings.NewReader(body))
 		testRouter(root).ServeHTTP(recorder, request)

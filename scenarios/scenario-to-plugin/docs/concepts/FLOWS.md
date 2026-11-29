@@ -312,7 +312,7 @@ To add or rename a state/event:
 |---|---|---|
 | Curated registry submission and review tracking | Low. External review is human-paced and currently manual; modeling it before running it once would encode a guessed process. | Model after one package is accepted by hand (`OT-P2-001`). |
 | Composite package build across several scenarios | Medium. Multiplies both the drift surface and the revocation fan-out. | Model only after a single-scenario package has been published and measured (`OT-P2-002`). |
-| Automated re-verification of published versions on CLI change | Medium. A published skill can drift after publication when the wrapped CLI moves; nothing currently re-checks it. | Depends on `manifest_pins` being populated in production. Record as a real gap in `PROBLEMS.md` rather than an assumed feature. |
+| Automated re-verification of published versions on CLI change | Medium. The cancellable 30-day API worker now checks persisted publication history and stores complete/drifted/unavailable outcomes; operators cannot yet read them through a supported route. | Add a diagnostic history read route and prove scheduled result readback; retain the gap in `PROBLEMS.md` until then. |
 | Scheduled artifact and rehearsal-log pruning | Low. Retention rules are documented in `DATA.md` but not enforced by a job. | Implement with the first production deployment. |
 
 ## Cross-References

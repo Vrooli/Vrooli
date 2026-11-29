@@ -71,6 +71,14 @@ type boundedRunner interface {
 	RunBounded(context.Context, string, int, ...string) ([]byte, error)
 }
 
+type streamingRunner interface {
+	stream(context.Context, string, ...string) (*exec.Cmd, error)
+}
+
+func (commandRunner) stream(ctx context.Context, name string, args ...string) (*exec.Cmd, error) {
+	return exec.CommandContext(ctx, name, args...), nil
+}
+
 const wirelessADBPort = "5555"
 
 func (commandRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {

@@ -111,7 +111,7 @@ Known and unprotected today. None of these should be described as covered.
 
 | Gap | Risk | Status |
 |---|---|---|
-| Published versions are not re-verified after the wrapped CLI changes | A published skill can drift post-publication; users discover it, we do not | Open. `manifest_pins` makes it possible; the job is unscheduled. Tracked in `PROBLEMS.md`. |
+| Published-version re-verification is not operationally observable | A published skill can drift post-publication without an operator-facing result readback | Partial. A cancellable 30-day API worker persists rechecks to SQLite, but no result read route or live monthly readback has been proven. Tracked in `PROBLEMS.md`. |
 | No implemented code exists yet | Every control above is designed, not proven | Expected — this scenario is pre-implementation. The release checklist requires a gate self-test against deliberately broken fixtures before any real publication. |
 | Scanner coverage depends on third-party tools | A scanner blind spot becomes our blind spot | Accepted. Mitigated by the drift gate, which no external scanner performs. |
 | Retention is documented but not enforced | Artifacts and rehearsal logs accumulate | Open. Tracked in `PROBLEMS.md`. |

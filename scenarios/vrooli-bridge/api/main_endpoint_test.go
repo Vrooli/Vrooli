@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"net"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -20,6 +21,20 @@ func TestBootstrapScriptCandidatesPreferDeclaredRoots(t *testing.T) {
 	}
 	if got[0] == "/tmp/api/bootstrap/bootstrap.sh" {
 		t.Fatal("working-directory candidate must not precede declared roots")
+	}
+}
+
+func TestBridgeManifestPathUsesLifecycleSource(t *testing.T) {
+	source := t.TempDir()
+	legacy := t.TempDir()
+	t.Setenv("VROOLI_SCENARIO_DIR", source)
+	t.Setenv("SCENARIO_PATH", legacy)
+	if got, want := bridgeManifestPath(), filepath.Join(source, ".vrooli", "service.json"); got != want {
+		t.Fatalf("manifest path = %q, want %q", got, want)
+	}
+	t.Setenv("VROOLI_SCENARIO_DIR", "")
+	if got, want := bridgeManifestPath(), filepath.Join(legacy, ".vrooli", "service.json"); got != want {
+		t.Fatalf("manifest path = %q, want %q", got, want)
 	}
 }
 

@@ -13,6 +13,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/platform-go/desktopowner"
 )
 
 func TestClassifyScenarioProxyFailureDistinguishesMissingRoute(t *testing.T) {
@@ -122,6 +123,68 @@ func TestDesktopScenarioProxyPreservesConnectJSONForBrowser(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
 	require.JSONEq(t, `{"state":6}`, rec.Body.String())
+}
+
+type desktopFailureService struct{ response internal.Response }
+
+func (s desktopFailureService) Call(context.Context, internal.Request) (internal.Response, error) {
+	return s.response, errors.New("target scenario: " + s.response.Error)
+}
+
+func TestDesktopScenarioProxyPreservesOnlyKnownOwnerOutcomes(t *testing.T) {
+	const absent = `{"code":"not_found","message":"desktop session is not open"}`
+	const pending = `{"code":"failed_precondition","message":"desktop input cleanup is pending"}`
+	const protectedFocus = `{"code":"failed_precondition","message":"desktop preview is hidden while a protected field has focus"}`
+	const unknownFocus = `{"code":"failed_precondition","message":"desktop preview is waiting for reliable focus evidence"}`
+	const paused = `{"code":"failed_precondition","message":"desktop preview is paused by the controller"}`
+	const revoked = `{"code":"failed_precondition","message":"desktop session is revoked"}`
+	const stale = `{"code":"failed_precondition","message":"desktop lease epoch is stale"}`
+	const viewerOnly = `{"code":"permission_denied","message":"desktop session is viewer-only"}`
+	const unavailable = `{"code":"failed_precondition","message":"desktop is not ready"}`
+	for _, tc := range []struct {
+		name, method, body, upstreamError, wantBody string
+		truncated                                   bool
+		wantStatus                                  int
+	}{
+		{"reaped session", "CloseSession", absent, "scenario API returned HTTP 404", absent, false, http.StatusNotFound},
+		{"draining capture", "CloseSession", pending, "scenario API returned HTTP 400", pending, false, http.StatusBadRequest},
+		{"protected focus", "ReadFrame", protectedFocus, "scenario API returned HTTP 400", protectedFocus, false, http.StatusBadRequest},
+		{"unknown focus", "ReadFrame", unknownFocus, "scenario API returned HTTP 400", unknownFocus, false, http.StatusBadRequest},
+		{"manual privacy", "ReadFrame", paused, "scenario API returned HTTP 400", paused, false, http.StatusBadRequest},
+		{"revoked input", "Input", revoked, "scenario API returned HTTP 400", revoked, false, http.StatusBadRequest},
+		{"stale privacy change", "SetPreviewPrivacy", stale, "scenario API returned HTTP 400", stale, false, http.StatusBadRequest},
+		{"viewer privacy denied", "SetPreviewPrivacy", viewerOnly, "scenario API returned HTTP 403", viewerOnly, false, http.StatusForbidden},
+		{"privacy unavailable", "SetPreviewPrivacy", unavailable, "scenario API returned HTTP 400", unavailable, false, http.StatusBadRequest},
+		{"revocation leaked via other method", "GetReadiness", revoked, "scenario API returned HTTP 400", "", false, http.StatusBadRequest},
+		{"privacy leaked via other method", "CloseSession", protectedFocus, "scenario API returned HTTP 400", "", false, http.StatusBadRequest},
+		{"missing procedure", "CloseSession", "404 page not found", "scenario API returned HTTP 404", "", false, http.StatusBadRequest},
+		{"other method", "AttachViewer", absent, "scenario API returned HTTP 404", "", false, http.StatusBadRequest},
+		{"mismatched status", "CloseSession", absent, "scenario API returned HTTP 400", "", false, http.StatusBadRequest},
+		{"truncated body", "CloseSession", absent, "scenario API returned HTTP 404", "", true, http.StatusBadRequest},
+		{"unrecognized owner error", "CloseSession", `{"code":"failed_precondition","message":"owner internals"}`, "scenario API returned HTTP 400", "", false, http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			procedure := desktopowner.Service + "/" + tc.method
+			h := NewHandler(Deps{Service: desktopFailureService{response: internal.Response{Body: []byte(tc.body), Error: tc.upstreamError, Truncated: tc.truncated}}})
+			req := httptest.NewRequest(http.MethodPost, "/api/v1/targets/node-1/scenarios/device-control/"+procedure, nil)
+			req = req.WithContext(auth.WithIdentity(req.Context(), auth.Identity{OwnerID: "owner-1"}))
+			req = mux.SetURLVars(req, map[string]string{"node": "node-1", "scenario": desktopowner.Scenario, "procedure": procedure})
+			rec := httptest.NewRecorder()
+
+			h.Call(rec, req)
+
+			require.Equal(t, tc.wantStatus, rec.Code)
+			if tc.wantBody != "" {
+				require.Equal(t, "application/json", rec.Header().Get("Content-Type"))
+				require.JSONEq(t, tc.wantBody, rec.Body.String())
+			} else {
+				require.NotContains(t, rec.Body.String(), desktopowner.SessionAbsentMessage)
+				require.NotContains(t, rec.Body.String(), desktopowner.PreviewProtectedMessage)
+				require.NotContains(t, rec.Body.String(), desktopowner.SessionRevokedMessage)
+				require.NotContains(t, rec.Body.String(), "owner internals")
+			}
+		})
+	}
 }
 
 func TestScenarioProxyRequiresOwnerBeforeAdmission(t *testing.T) {

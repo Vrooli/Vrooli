@@ -287,6 +287,9 @@ on the internal cancellation context: service/resource cleanup may still be
 running. Shutdown requests native service stops before cancelling their process
 contexts, allowing application cleanup hooks to complete. Deadline escalation
 and harness containment remain distinct from a successful native shutdown.
+If `Start` returns an error after publishing the control endpoint, it releases
+the listener, IPC port, peer record and any bundled resources already started.
+Callers can report the error directly; calling `Shutdown` afterward is safe.
 
 ### Command-Line Tools
 

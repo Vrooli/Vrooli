@@ -2,6 +2,7 @@ package scenario
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -162,6 +163,55 @@ func writeScenarioProxyFailure(w http.ResponseWriter, r *http.Request, failure s
 	}
 }
 
+// The node agent reports both the upstream status and the bounded body over
+// the correlated scenario channel. Only documented lease and privacy outcomes
+// cross this error boundary. Generic owner and proxy errors use diagnostics.
+func writeDesktopOwnerOutcome(w http.ResponseWriter, request internal.Request, response internal.Response) bool {
+	if !desktopowner.AllowsRPC(request.Scenario, request.Service, request.Method, request.HTTPPath, request.HTTPMethod) ||
+		response.Truncated || response.TimedOut || len(response.Body) > 1024 {
+		return false
+	}
+	var leaseBound bool
+	switch request.Method {
+	case "Input", "Clipboard", "ReadFrame", "SetPreviewPrivacy":
+		leaseBound = true
+	case "CloseSession":
+	default:
+		return false
+	}
+	var outcome struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(response.Body, &outcome); err != nil {
+		return false
+	}
+	var status int
+	switch {
+	case request.Method == "CloseSession" && outcome.Code == "not_found" && outcome.Message == desktopowner.SessionAbsentMessage:
+		status = http.StatusNotFound
+	case request.Method == "CloseSession" && outcome.Code == "failed_precondition" && outcome.Message == desktopowner.CleanupPendingMessage:
+		status = http.StatusBadRequest
+	case request.Method == "ReadFrame" && outcome.Code == "failed_precondition" && (outcome.Message == desktopowner.PreviewProtectedMessage || outcome.Message == desktopowner.PreviewFocusUnknownMessage || outcome.Message == desktopowner.PreviewPausedMessage):
+		status = http.StatusBadRequest
+	case leaseBound && outcome.Code == "failed_precondition" && (outcome.Message == desktopowner.SessionRevokedMessage || outcome.Message == desktopowner.StaleLeaseMessage):
+		status = http.StatusBadRequest
+	case leaseBound && outcome.Code == "permission_denied" && outcome.Message == desktopowner.ViewerOnlyMessage:
+		status = http.StatusForbidden
+	case request.Method == "SetPreviewPrivacy" && outcome.Code == "failed_precondition" && outcome.Message == desktopowner.NotReadyMessage:
+		status = http.StatusBadRequest
+	default:
+		return false
+	}
+	if response.Error != fmt.Sprintf("scenario API returned HTTP %d", status) {
+		return false
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(outcome)
+	return true
+}
+
 // Call is the raw-protobuf HTTP edge used by typed Connect clients after
 // discovery resolves a registered target. The request path contributes only
 // the governed scenario/service/method identity; payload bytes remain opaque.
@@ -191,13 +241,17 @@ func (h *handler) Call(w http.ResponseWriter, r *http.Request) {
 		writeProxyError(w, http.StatusRequestEntityTooLarge, errors.New("scenario request exceeds byte limit"))
 		return
 	}
-	response, err := h.deps.Service.Call(r.Context(), internal.Request{
+	request := internal.Request{
 		Actor: "owner", NodeID: nodeID, Scenario: scenarioName, Service: serviceName, Method: methodName,
 		HTTPPath:   strings.Trim(vars["procedure"], "/"),
 		HTTPMethod: r.Header.Get("X-Vrooli-HTTP-Method"),
 		Body:       body, TimeoutSeconds: 30, MaxResponseBytes: internal.MaxResponseBytes,
-	})
+	}
+	response, err := h.deps.Service.Call(r.Context(), request)
 	if err != nil {
+		if writeDesktopOwnerOutcome(w, request, response) {
+			return
+		}
 		failure := classifyScenarioProxyFailure(err, scenarioName, "/"+strings.Trim(vars["procedure"], "/"))
 		if h.deps.Facts != nil && (failure.classification == "target_incompatible" || failure.classification == "contract_mismatch") {
 			failure = failure.withVersionFacts(h.deps.Facts.VersionFacts(r.Context(), nodeID, scenarioName))

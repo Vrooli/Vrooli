@@ -153,10 +153,15 @@ type interactiveRevokePusher struct {
 }
 
 func (p interactiveRevokePusher) PushInteractiveRevoke(ctx context.Context, grant *interactivev1.ChannelGrant, reason string) error {
-	if grant == nil || grant.GetChannelId() == "" || grant.GetNodeId() == "" {
+	if grant == nil || grant.GetChannelId() == "" || grant.GetNodeId() == "" || grant.GetSurface().GetTarget() == nil {
 		return fmt.Errorf("invalid interactive revoke grant")
 	}
-	frame := &channelv1.ServerFrame{FrameId: uuid.NewString(), Payload: &channelv1.ServerFrame_InteractiveRevoke{InteractiveRevoke: &channelv1.InteractiveRevoke{ChannelId: grant.GetChannelId(), NodeId: grant.GetNodeId(), SessionId: grant.GetSessionId(), LeaseId: grant.GetLeaseId(), LeaseEpoch: grant.GetLeaseEpoch(), Reason: reason}}}
+	revocation := &channelv1.InteractiveRevoke{
+		ChannelId: grant.GetChannelId(), NodeId: grant.GetNodeId(), Surface: grant.GetSurface(),
+		SessionId: grant.GetSessionId(), LeaseId: grant.GetLeaseId(), LeaseEpoch: grant.GetLeaseEpoch(),
+		Reason: reason,
+	}
+	frame := &channelv1.ServerFrame{FrameId: uuid.NewString(), Payload: &channelv1.ServerFrame_InteractiveRevoke{InteractiveRevoke: revocation}}
 	payload, err := channelsign.Marshal(p.signer, frame)
 	if err != nil {
 		return err

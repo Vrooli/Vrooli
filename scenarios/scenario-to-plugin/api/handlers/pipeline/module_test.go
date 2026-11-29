@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -109,6 +110,92 @@ func TestComposeCopiesOwnedSkillAndRecordsDigest(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(h.packages[resp.Msg.Package.Id].Root, "plugin.json")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCheckReloadsPublishedPackageAfterRestartAndFindsCurrentCLIDrift(t *testing.T) {
+	root := fixtureRoot(t, true)
+	scenarioRoot := filepath.Join(root, "scenarios", "fixture")
+	if err := os.WriteFile(filepath.Join(scenarioRoot, "skills", "hello", "SKILL.md"), []byte("---\nname: hello\ndescription: Fixture skill.\n---\n\nRun the greeting.\n```bash\nfixture hello greet\n```\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	manifestPath := filepath.Join(scenarioRoot, "cli", "manifest.json")
+	if err := os.WriteFile(manifestPath, []byte(`{"groups":[{"name":"hello","commands":[{"name":"greet"}]}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+
+	h := &handler{
+		root:     root,
+		db:       db,
+		packages: map[string]packageRecord{},
+		artifactRoot: func(context.Context) (string, error) {
+			return t.TempDir(), nil
+		},
+	}
+	composed, err := h.Compose(context.Background(), connect.NewRequest(&comp.ComposeRequest{Scenario: "fixture", SourceRevision: "published-revision"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO plugin_publications (package_id, channel, digest, coordinate, withdrawn) VALUES (?, ?, ?, ?, 0)`, composed.Msg.Package.Id, "fixture-channel", composed.Msg.Package.Digest, "fixture://package"); err != nil {
+		t.Fatal(err)
+	}
+
+	// A new handler's in-memory package cache is empty after an API restart.
+	h.packages = map[string]packageRecord{}
+	if err := os.WriteFile(manifestPath, []byte(`{"groups":[{"name":"hello","commands":[]}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	checked, err := h.Check(context.Background(), connect.NewRequest(&conf.CheckRequest{PackageId: composed.Msg.Package.Id}))
+	if err != nil {
+		t.Fatalf("Check after restart should load the persisted published package: %v", err)
+	}
+	if checked.Msg.Passed || !hasFinding(checked.Msg.Findings, "PLG-CONF-DRIFT") {
+		manifest, _ := os.ReadFile(manifestPath)
+		record := h.packages[composed.Msg.Package.Id]
+		t.Fatalf("current CLI drift not detected for published package: %+v; record=%+v; manifest=%s", checked.Msg, record, manifest)
+	}
+	if checked.Msg.ManifestRevision == "" || checked.Msg.ManifestRevision == "missing" {
+		t.Fatalf("current manifest revision missing from check: %+v", checked.Msg)
+	}
+	var runCount, passed int
+	var artifactDigest string
+	if err := db.QueryRow(`SELECT COUNT(*), MAX(passed), MAX(artifact_digest) FROM conformance_runs WHERE package_id = ?`, composed.Msg.Package.Id).Scan(&runCount, &passed, &artifactDigest); err != nil {
+		t.Fatal(err)
+	}
+	if runCount != 1 || passed != 0 || artifactDigest != composed.Msg.Package.Digest {
+		t.Fatalf("conformance result not durably tied to package: runs=%d passed=%d digest=%q", runCount, passed, artifactDigest)
+	}
+	var pinnedRevision string
+	if err := db.QueryRow(`SELECT revision FROM manifest_pins WHERE run_id = (SELECT id FROM conformance_runs WHERE package_id = ? ORDER BY id DESC LIMIT 1)`, composed.Msg.Package.Id).Scan(&pinnedRevision); err != nil {
+		t.Fatal(err)
+	}
+	if pinnedRevision != checked.Msg.ManifestRevision {
+		t.Fatalf("durable manifest pin = %q, response revision = %q", pinnedRevision, checked.Msg.ManifestRevision)
+	}
+	var findingCount int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM findings WHERE run_id = (SELECT id FROM conformance_runs WHERE package_id = ? ORDER BY id DESC LIMIT 1) AND code = 'PLG-CONF-DRIFT'`, composed.Msg.Package.Id).Scan(&findingCount); err != nil {
+		t.Fatal(err)
+	}
+	if findingCount == 0 {
+		t.Fatal("drift finding was not retained with the conformance run")
+	}
+
+	attested, err := h.Attest(context.Background(), connect.NewRequest(&att.AttestRequest{PackageId: composed.Msg.Package.Id, DryRun: true}))
+	if err != nil {
+		t.Fatalf("Attest after restart should reuse the persisted package record: %v", err)
+	}
+	if attested.Msg.Passed || len(attested.Msg.Findings) != 1 || attested.Msg.Findings[0].Code != "PLG-ATTEST-ORDER" {
+		t.Fatalf("drifted published package should be refused at attestation after restart: %+v", attested.Msg)
 	}
 }
 

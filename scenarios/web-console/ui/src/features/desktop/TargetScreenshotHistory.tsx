@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Clock3, ImageOff } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Clock3, ImageOff, Images } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { Pressable } from "@vrooli/react-component-library/Pressable";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog";
 import { Slider } from "@vrooli/react-component-library/Slider";
 
 export interface ScreenshotCheckpoint {
@@ -27,6 +28,12 @@ interface TargetScreenshotHistoryProps {
   canOpenConversation?: (sessionId: string) => boolean;
   onOpenConversation?: (sessionId: string) => void;
   conversationNavigationDisabled?: boolean;
+  compact?: boolean;
+  overlay?: {
+    open: boolean;
+    onClose: () => void;
+    returnFocusRef: RefObject<HTMLElement>;
+  };
 }
 
 const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
@@ -159,20 +166,23 @@ function useCheckpointImages(targetId: string, request: TargetScreenshotHistoryP
 
 export function TargetScreenshotHistory({
   targetId, selected, onSelect, request, liveStatus, activeRunId,
-  canOpenConversation, onOpenConversation, conversationNavigationDisabled,
+  canOpenConversation, onOpenConversation, conversationNavigationDisabled, compact = false, overlay,
 }: TargetScreenshotHistoryProps) {
   const [checkpoints, setCheckpoints] = useState<ScreenshotCheckpoint[]>();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [expandedCheckpoint, setExpandedCheckpoint] = useState<string>();
   const [indexError, setIndexError] = useState(false);
   const [denied, setDenied] = useState(false);
   const [visibleIds, setVisibleIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [strip, setStrip] = useState<HTMLDivElement | null>(null);
   const live = useRef<HTMLButtonElement>(null);
   const timeline = useRef<HTMLElement>(null);
   const turnPicker = useRef<HTMLDivElement>(null);
-  const strip = useRef<HTMLDivElement>(null);
   const review = useRef<HTMLElement>(null);
   const selectedTile = useRef<HTMLButtonElement>(null);
   const selectedId = selected?.id;
+  const collapsed = !overlay && compact && !historyOpen && !selectedId;
+  const timelineVisible = overlay ? overlay.open : !collapsed;
   const retained = checkpoints?.find((entry) => entry.id === selectedId);
   const reviewed = retained ?? selected;
   const sourceConversation = retained?.actor_session_id;
@@ -190,28 +200,26 @@ export function TargetScreenshotHistory({
   const liveLabel = liveStatus ? `Live · ${liveStatus}` : "Live";
   const wanted = useMemo(() => {
     const ids = new Set<string>();
-    if (denied) return ids;
+    if (denied || !timelineVisible) return ids;
     for (const entry of checkpoints ?? []) {
       if (entry.availability === "available" && visibleIds.has(entry.id)) ids.add(entry.id);
     }
     if (reviewed?.availability === "available" && !expired) ids.add(reviewed.id);
     return ids;
-  }, [checkpoints, denied, expired, reviewed, visibleIds]);
+  }, [checkpoints, denied, expired, reviewed, timelineVisible, visibleIds]);
   const { images, handleImageError } = useCheckpointImages(targetId, request, wanted);
   const currentPreview = selectedId && wanted.has(selectedId) ? images.get(selectedId) : undefined;
 
   useEffect(() => {
-    const track = strip.current;
-    if (!selectedId && track) track.scrollLeft = track.scrollWidth;
-  }, [latestId, selectedId]);
+    if (timelineVisible && !selectedId && strip) strip.scrollLeft = strip.scrollWidth;
+  }, [latestId, selectedId, strip, timelineVisible]);
 
   useEffect(() => {
-    revealCheckpoint(strip.current, selectedTile.current);
-  }, [selectedId, showTurns]);
+    if (timelineVisible) revealCheckpoint(strip, selectedTile.current);
+  }, [selectedId, showTurns, strip, timelineVisible]);
 
   useEffect(() => {
-    if (!checkpoints?.length || !strip.current || typeof IntersectionObserver === "undefined") return;
-    const track = strip.current;
+    if (!timelineVisible || !checkpoints?.length || !strip || typeof IntersectionObserver === "undefined") return;
     const observer = new IntersectionObserver((entries) => {
       setVisibleIds((previous) => {
         const next = new Set(previous);
@@ -223,10 +231,10 @@ export function TargetScreenshotHistory({
         }
         return next;
       });
-    }, { root: track });
-    for (const tile of track.querySelectorAll("[data-checkpoint-id]")) observer.observe(tile);
+    }, { root: strip });
+    for (const tile of strip.querySelectorAll("[data-checkpoint-id]")) observer.observe(tile);
     return () => observer.disconnect();
-  }, [checkpoints]);
+  }, [checkpoints, strip, timelineVisible]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -234,7 +242,7 @@ export function TargetScreenshotHistory({
     let previousIndex: string | undefined;
     const restoreFocus = (entries: ScreenshotCheckpoint[], accessDenied = false) => {
       const focused = document.activeElement;
-      const focusedId = strip.current?.contains(focused) ? focused?.getAttribute("data-checkpoint-id") : undefined;
+      const focusedId = timeline.current?.contains(focused) ? focused?.getAttribute("data-checkpoint-id") : undefined;
       if ((focusedId && !entries.some((entry) => entry.id === focusedId)) ||
           (!entries.length && timeline.current?.contains(focused) && focused?.matches("input[type=range]")) ||
           (turnPicker.current?.contains(focused) && groupCheckpoints(entries).length < 2) ||
@@ -280,20 +288,52 @@ export function TargetScreenshotHistory({
 
   const selectedIndex = checkpoints?.findIndex((entry) => entry.id === selectedId) ?? -1;
   const historySize = checkpoints?.length ?? 0;
+  const emptyMessage = denied || indexError ? "Screenshot history is unavailable." : checkpoints ?
+    "Screenshots appear here when an agent works on this target." : "Loading screenshots…";
   const latestCapture = activeRunId && !liveStatus && !denied ? checkpoints?.filter(
     (entry) => entry.agent_run_id === activeRunId && entry.availability === "available",
   ).at(-1) : undefined;
+  const lastCapture = latestCapture && <span className="text-xs font-normal text-wc-text-secondary">
+    Last capture <time dateTime={latestCapture.captured_at}>{activityTime(latestCapture.captured_at)}</time>
+  </span>;
 
-  return (
+  function returnToLive() {
+    onSelect(undefined);
+    if (overlay) {
+      setVisibleIds(new Set());
+      setExpandedCheckpoint(undefined);
+      overlay.onClose();
+    }
+  }
+
+  const liveButton = !collapsed && (
+    <Button ref={live} type="button" variant="secondary" size={overlay ? "sm" : "md"} shape="square" aria-pressed={!selected} aria-label={liveLabel}
+      aria-keyshortcuts="End" title={`${liveLabel} (End)`}
+      icon={<span className="h-2 w-2 shrink-0 rounded-full bg-current" />}
+      className={`self-center !border-wc-default !px-2.5 !py-1.5 text-xs aria-pressed:!border-wc-accent aria-pressed:!bg-wc-accent-active aria-pressed:!text-wc-accent ${overlay ? "" : "!min-h-12 sm:min-w-[4.25rem]"}`}
+      onClick={returnToLive} onKeyDown={overlay ? (event) => {
+        if (event.key !== "End") return;
+        event.preventDefault();
+        returnToLive();
+      } : undefined}>
+      <span className="flex flex-col items-start gap-0.5 leading-none">
+        Live
+        {liveStatus && <span className="text-[10px] font-normal capitalize">{liveStatus}</span>}
+      </span>
+    </Button>
+  );
+  const savedActivity = (
     <>
       {reviewed && <figure ref={review} aria-label="Screenshot review"
-        className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden bg-wc-surface-input sm:mx-4 sm:my-2 sm:rounded-lg sm:border sm:border-wc-default">
-        <figcaption className="shrink-0 border-b border-wc-default bg-wc-surface-raised px-2.5 py-2 sm:px-3">
+        className={`m-0 flex flex-1 flex-col overflow-hidden bg-wc-surface-input ${overlay ?
+          "min-h-24" : "min-h-0 sm:mx-4 sm:my-2 sm:rounded-lg sm:border sm:border-wc-default"}`}>
+        <figcaption className={`shrink-0 border-b border-wc-default bg-wc-surface-raised px-2.5 py-2 sm:px-3 ${overlay ?
+          "[@media(max-height:32rem)]:flex [@media(max-height:32rem)]:flex-row-reverse [@media(max-height:32rem)]:items-center [@media(max-height:32rem)]:gap-3 [@media(max-height:32rem)]:py-0.5" : ""}`}>
           <div className="flex items-baseline justify-between gap-2">
-            <p className="text-sm font-semibold text-wc-text-primary">Reviewing screenshot</p>
+            <p className={`text-sm font-semibold text-wc-text-primary ${overlay ? "[@media(max-height:32rem)]:sr-only" : ""}`}>Reviewing screenshot</p>
             <span className="shrink-0 rounded-full border border-wc-default px-2 py-0.5 text-[11px] text-wc-text-secondary">Read-only</span>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
             {!denied && <div className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-2 text-xs text-wc-text-secondary">
               <p>{actionLabel(reviewed.action)} · <time dateTime={reviewed.captured_at} title={activityTime(reviewed.captured_at, dateTime)}>{activityTime(reviewed.captured_at)}</time></p>
               {reviewed.actor_label ? <p className="min-w-0 break-words">{reviewed.actor_label}</p> :
@@ -333,23 +373,39 @@ export function TargetScreenshotHistory({
           </p>
         )}
       </figure>}
-      <section ref={timeline} aria-label="Screenshot timeline" className="min-w-0 shrink-0 border-t border-wc-default bg-wc-surface-base px-2 pb-2 pt-1.5 sm:px-4 sm:pb-2.5"
+      {overlay && !reviewed && <div className="grid min-h-24 flex-1 place-items-center bg-wc-surface-input p-4 text-center text-wc-text-secondary">
+        <div className="grid justify-items-center gap-2">
+          <Images size={24} aria-hidden="true" />
+          <p className="text-sm">{historySize > 0 ? "Choose a screenshot to review." : emptyMessage}</p>
+        </div>
+      </div>}
+      {(!overlay || historySize > 0) && <section ref={timeline} aria-label="Screenshot timeline" className={`min-w-0 shrink-0 border-t border-wc-default bg-wc-surface-base px-2 sm:px-4 ${collapsed ? "" : "pb-2 pt-1.5 sm:pb-2.5"}`}
         onKeyDown={(event) => {
           if (event.key !== "End" || !(event.target instanceof Element) ||
               (event.target !== live.current && !event.target.matches("input[type=range], [data-checkpoint-id]"))) return;
           event.preventDefault();
-          onSelect(undefined);
-          live.current?.focus();
+          returnToLive();
+          if (!overlay) live.current?.focus();
         }}>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-wc-text-primary">
+        {!overlay && <div className={`flex flex-wrap justify-between gap-x-3 ${compact ? "items-center" : "items-baseline"}`}>
+          {compact ? <Button type="button" variant="ghost" size="sm" aria-expanded={!collapsed}
+            icon={<Clock3 size={15} aria-hidden="true" />}
+            onClick={() => {
+              if (!collapsed && selected) onSelect(undefined);
+              setHistoryOpen(collapsed);
+            }}>
+            Agent activity{historySize > 0 && <span className="ms-1.5 tabular-nums text-wc-text-secondary">{historySize}</span>}
+          </Button> : <h2 className="flex items-center gap-2 text-sm font-semibold text-wc-text-primary">
             <Clock3 size={15} className="text-wc-text-secondary" aria-hidden="true" />
             Agent activity
-          </h2>
-          {latestCapture && <span className="text-xs text-wc-text-secondary">
-            Last capture <time dateTime={latestCapture.captured_at}>{activityTime(latestCapture.captured_at)}</time>
-          </span>}
-        </div>
+          </h2>}
+          {collapsed ? <Button ref={live} type="button" variant="ghost" size="sm" aria-pressed aria-label={liveLabel}
+            aria-keyshortcuts="End" title={liveLabel}
+            icon={<span className="size-1.5 shrink-0 rounded-full bg-current" />}
+            className="text-wc-accent" onClick={() => onSelect(undefined)}>{liveLabel}</Button> :
+            lastCapture}
+        </div>}
+        <div hidden={collapsed}>
         {historySize > 0 && (
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {showTurns && <div ref={turnPicker} className="w-36 shrink-0">
@@ -357,7 +413,7 @@ export function TargetScreenshotHistory({
                 className="min-h-11 w-full rounded-md border border-wc-default bg-wc-surface-raised px-2 text-sm text-wc-text-secondary focus-visible:outline focus-visible:outline-wc-accent [@media(pointer:coarse)]:text-base"
                 onChange={(event) => {
                   const id = event.currentTarget.value;
-                  if (id === selectedId) revealCheckpoint(strip.current, selectedTile.current);
+                  if (id === selectedId) revealCheckpoint(strip, selectedTile.current);
                   const first = turns.find(([entry]) => entry.id === id)?.[0];
                   if (first) onSelect(first);
                 }}>
@@ -373,13 +429,18 @@ export function TargetScreenshotHistory({
                   const entry = checkpoints?.[index];
                   return entry ? describeCheckpoint(entry, availabilityLabel(entry)) : liveLabel;
                 }}
-                onChange={(index: number) => { if (index >= 0) onSelect(checkpoints?.[index]); }}
+                onChange={(index: number) => {
+                  if (index < 0) return;
+                  const entry = checkpoints?.[index];
+                  if (entry) onSelect(entry);
+                  else returnToLive();
+                }}
               />
             </div>
           </div>
         )}
-        <div className={`grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-1.5 sm:gap-2${historySize ? "" : " mt-1"}`}>
-          <div ref={strip} aria-label="Saved screenshots, oldest to newest" role="region"
+        <div className={`grid min-w-0 gap-1.5 sm:gap-2 ${overlay ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_auto]"}${historySize ? "" : " mt-1"}`}>
+          <div ref={setStrip} aria-label="Saved screenshots, oldest to newest" role="region"
             className="relative flex min-w-0 items-stretch gap-2 overflow-x-auto [overflow-anchor:none] [scrollbar-width:thin] sm:gap-3">
             {turns.map((turn) => {
               const first = turn[0];
@@ -427,23 +488,26 @@ export function TargetScreenshotHistory({
               );
             })}
             {!historySize && <p className="self-center py-1 text-xs text-wc-text-secondary">
-              {denied || indexError ? "Screenshot history is unavailable." : checkpoints ?
-                "Screenshots appear here when an agent works on this target." : "Loading screenshots…"}
+              {emptyMessage}
             </p>}
           </div>
-          <Button ref={live} type="button" variant="secondary" size="md" shape="square" aria-pressed={!selected} aria-label={liveLabel}
-            aria-keyshortcuts="End" title={`${liveLabel} (End)`}
-            icon={<span className="h-2 w-2 shrink-0 rounded-full bg-current" />}
-            className="!min-h-12 self-center !border-wc-default !px-2.5 !py-1.5 text-xs aria-pressed:!border-wc-accent aria-pressed:!bg-wc-accent-active aria-pressed:!text-wc-accent sm:min-w-[4.25rem]"
-            onClick={() => onSelect(undefined)}>
-            <span className="flex flex-col items-start gap-0.5 leading-none">
-              Live
-              {liveStatus && <span className="text-[10px] font-normal capitalize">{liveStatus}</span>}
-            </span>
-          </Button>
+          {!overlay && liveButton}
         </div>
         {indexError && historySize > 0 && <p role="status" className="mt-1 text-xs text-wc-text-secondary">Activity updates are temporarily unavailable.</p>}
-      </section>
+        </div>
+      </section>}
     </>
+  );
+
+  if (!overlay) return savedActivity;
+  return (
+    <ResponsiveDialog open={overlay.open} onClose={returnToLive} returnFocusRef={overlay.returnFocusRef}
+      title={<span className="grid gap-0.5"><span>Agent activity</span>{lastCapture}</span>}
+      ariaLabel="Agent activity" closeLabel="Close agent activity" dismissAffordance="close" size="lg" avoidKeyboard
+      testId="target-screenshot-history" headerActions={liveButton}
+      panelClassName="h-[92dvh] md:h-[min(92dvh,52rem)] [@media(max-height:32rem)]:!max-h-[calc(100dvh-1.5rem)] [&>header]:!items-center [&>header]:!px-3 [&>header]:!py-1.5"
+      contentClassName="flex flex-col bg-wc-surface-base">
+      {savedActivity}
+    </ResponsiveDialog>
   );
 }

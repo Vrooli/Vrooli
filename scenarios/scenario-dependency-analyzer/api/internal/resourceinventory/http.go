@@ -1,8 +1,9 @@
 // Package resourceinventory exposes declaration-backed resource anatomy from
-// the canonical Vrooli resource catalog. It never probes runtime health.
+// the canonical Vrooli resource catalog. Runtime health probes are opt-in and bounded.
 package resourceinventory
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,21 +11,27 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/gin-gonic/gin"
+	"github.com/vrooli/vrooli-cli-go"
 	"github.com/vrooli/vrooli/internal/resources/catalog"
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 const (
-	defaultLimit = 10
-	maximumLimit = 25
-	maximumBody  = 32 << 10
+	defaultLimit         = 10
+	maximumLimit         = 25
+	maximumBody          = 32 << 10
+	maximumRuntimeChecks = 3
 )
 
 type SearchRequest struct {
-	Query string `json:"query"`
-	Limit int    `json:"limit,omitempty"`
+	Query                string `json:"query"`
+	Limit                int    `json:"limit,omitempty"`
+	IncludeRuntimeStatus bool   `json:"includeRuntimeStatus,omitempty"`
 }
 
 type SearchResponse struct {
@@ -43,6 +50,34 @@ type Result struct {
 	Resource           catalog.ManifestAnatomy `json:"resource"`
 	EvidenceBasis      string                  `json:"evidenceBasis"`
 	RuntimeStatusKnown bool                    `json:"runtimeStatusKnown"`
+	RuntimeStatus      *RuntimeObservation     `json:"runtimeStatus,omitempty"`
+}
+
+type RuntimeObservation struct {
+	State         string `json:"state"`
+	Installed     bool   `json:"installed"`
+	Running       bool   `json:"running"`
+	HealthKnown   bool   `json:"healthKnown"`
+	Healthy       *bool  `json:"healthy,omitempty"`
+	EvidenceBasis string `json:"evidenceBasis"`
+	CheckedAt     string `json:"checkedAt"`
+}
+
+type runtimeStatusFetcher interface {
+	ResourceHealthStatus(context.Context, string) (*cliv1.ResourceStatusResponse, error)
+}
+
+func RegisterHTTPRoutes(api gin.IRoutes, repoRoot func() string, statusFetchers ...runtimeStatusFetcher) {
+	var statusFetcher runtimeStatusFetcher
+	if len(statusFetchers) > 0 {
+		statusFetcher = statusFetchers[0]
+	}
+	if statusFetcher == nil {
+		statusFetcher = vroolicli.New()
+	}
+	api.POST("/resources/inventory/search", func(c *gin.Context) {
+		searchHandler(c, repoRoot, statusFetcher)
+	})
 }
 
 type ScanEvidence struct {
@@ -59,13 +94,7 @@ type Degradation struct {
 	Reason   string `json:"reason"`
 }
 
-func RegisterHTTPRoutes(api gin.IRoutes, repoRoot func() string) {
-	api.POST("/resources/inventory/search", func(c *gin.Context) {
-		searchHandler(c, repoRoot)
-	})
-}
-
-func searchHandler(c *gin.Context, repoRoot func() string) {
+func searchHandler(c *gin.Context, repoRoot func() string, statusFetcher runtimeStatusFetcher) {
 	decoder := json.NewDecoder(io.LimitReader(c.Request.Body, maximumBody+1))
 	decoder.DisallowUnknownFields()
 	var req SearchRequest
@@ -150,7 +179,78 @@ func searchHandler(c *gin.Context, repoRoot func() string) {
 	if len(response.Results) > limit {
 		response.Results = response.Results[:limit]
 	}
+	if req.IncludeRuntimeStatus {
+		limitRuntimeStatusResults(&response)
+		observeSelectedResources(c, &response, statusFetcher)
+	}
 	c.JSON(http.StatusOK, response)
+}
+
+func limitRuntimeStatusResults(response *SearchResponse) {
+	if response == nil || len(response.Results) <= maximumRuntimeChecks {
+		return
+	}
+	response.Results = response.Results[:maximumRuntimeChecks]
+	response.Degradations = append(response.Degradations, Degradation{Code: "runtime_status_result_limit", Reason: fmt.Sprintf("runtime probes are capped at %d ranked resources per request", maximumRuntimeChecks)})
+}
+
+func observeSelectedResources(c *gin.Context, response *SearchResponse, fetcher runtimeStatusFetcher) {
+	if response == nil || fetcher == nil {
+		return
+	}
+	response.Scan.Basis += "+selected_resource_health_checks"
+	ctx, cancel := context.WithTimeout(c.Request.Context(), 20*time.Second)
+	defer cancel()
+	allKnown := len(response.Results) > 0
+	for i := range response.Results {
+		result := &response.Results[i]
+		checkedAt := time.Now().UTC().Format(time.RFC3339Nano)
+		observation := &RuntimeObservation{State: "UNKNOWN", EvidenceBasis: "vrooli resource status <resource> --health-only", CheckedAt: checkedAt}
+		status, err := fetcher.ResourceHealthStatus(ctx, result.Resource.ResourceID)
+		if err != nil || status == nil || !status.GetSuccess() || observedResourceName(status) != result.Resource.ResourceID {
+			allKnown = false
+			response.Degradations = append(response.Degradations, Degradation{Resource: result.Resource.ResourceID, Code: "runtime_status_unavailable", Reason: "selected resource health-only status could not be confirmed"})
+			result.RuntimeStatus = observation
+			continue
+		}
+		observation.Installed = status.GetInstalled()
+		observation.Running = status.GetRunning()
+		if health := status.GetHealthy(); health != nil {
+			if value, ok := health.GetKind().(*structpb.Value_BoolValue); ok && value != nil {
+				healthy := value.BoolValue
+				observation.Healthy = &healthy
+				observation.HealthKnown = true
+			}
+		}
+		switch {
+		case !observation.Installed:
+			observation.State = "NOT_INSTALLED"
+		case !observation.Running:
+			observation.State = "STOPPED"
+		case !observation.HealthKnown:
+			observation.State = "RUNNING_HEALTH_UNKNOWN"
+		case !*observation.Healthy:
+			observation.State = "UNHEALTHY"
+		default:
+			observation.State = "RUNNING_HEALTHY"
+		}
+		result.RuntimeStatus = observation
+		result.RuntimeStatusKnown = true
+	}
+	response.Scan.RuntimeStatusKnown = allKnown
+}
+
+func observedResourceName(status *cliv1.ResourceStatusResponse) string {
+	if status == nil {
+		return ""
+	}
+	if name := strings.TrimSpace(status.GetName()); name != "" {
+		return name
+	}
+	if resource := status.GetResource(); resource != nil && resource.GetResource() != nil {
+		return strings.TrimSpace(resource.GetResource().GetName())
+	}
+	return ""
 }
 
 func resourceSearchText(resource catalog.ManifestAnatomy) string {

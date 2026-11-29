@@ -1,6 +1,7 @@
 import type { ScenarioSummary, ScenarioDetailResponse } from "../../types";
 import { ScenarioCatalogPanel } from "./ScenarioCatalogPanel";
 import { ScenarioDetailPanel } from "./ScenarioDetailPanel";
+import { ResourceInventoryPanel } from "./ResourceInventoryPanel";
 
 interface CatalogPageProps {
   scenarios: ScenarioSummary[];
@@ -30,22 +31,25 @@ export function CatalogPage({
   onOptimize,
 }: CatalogPageProps) {
   return (
-    <section className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-      <ScenarioCatalogPanel
-        scenarios={scenarios}
-        selected={selectedScenario}
-        loading={loadingSummaries}
-        onSelect={onSelectScenario}
-        onRefresh={onRefresh}
-      />
-      <ScenarioDetailPanel
-        detail={detail}
-        loading={detailLoading}
-        scanning={scanLoading}
-        optimizing={optimizeLoading}
-        onScan={onScan}
-        onOptimize={onOptimize}
-      />
-    </section>
+    <div className="space-y-6">
+      <section className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <ScenarioCatalogPanel
+          scenarios={scenarios}
+          selected={selectedScenario}
+          loading={loadingSummaries}
+          onSelect={onSelectScenario}
+          onRefresh={onRefresh}
+        />
+        <ScenarioDetailPanel
+          detail={detail}
+          loading={detailLoading}
+          scanning={scanLoading}
+          optimizing={optimizeLoading}
+          onScan={onScan}
+          onOptimize={onOptimize}
+        />
+      </section>
+      <ResourceInventoryPanel />
+    </div>
   );
 }

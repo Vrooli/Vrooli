@@ -300,54 +300,10 @@ const WINDOW_WIDTH = 1200;
 
 ## Deployment Modes
 
-### Mode 1: Bundled private runtime
-
-```
-┌───────────────────────────────────────────┐
-│              Desktop App                  │
-│  ┌─────────────────────────────────────┐ │
-│  │  UI  │  API Binary  │  Runtime      │ │
-│  └─────────────────────────────────────┘ │
-│         Everything runs locally           │
-└───────────────────────────────────────────┘
-```
-
-**How It Works:**
-1. The target plan selects the UI, API, runtime supervisor, and eligible resource artifacts.
-2. The desktop supervisor starts only verified private services.
-3. Services run locally when every required capability has a local route.
-4. Health, readiness, migrations, ports, secrets, logs, and shutdown are runtime-owned.
-
-**Use When:**
-- The dependency plan is eligible for the target OS and architecture.
-- Users need offline operation and all required capabilities are local.
-- The application must own its private runtime rather than use a shared server.
-
-**Status:** Implemented for eligible plans. Offline and promotion claims require
-target-specific dependency and native journey evidence.
-
-### Mode 2: Thin Client (Alternative)
-
-```
-┌─────────────────┐         ┌────────────────────────────┐
-│  Desktop App    │ ──HTTP──▶  Remote Vrooli Server      │
-│  (UI only)      │         │  (API + Database + etc)    │
-└─────────────────┘         └────────────────────────────┘
-```
-
-**How It Works:**
-1. Desktop app connects to a running Vrooli scenario (LAN or Cloudflare tunnel)
-2. UI files copied from scenario's `ui/dist/`
-3. All API calls proxy to remote server
-4. Zero offline capability
-
-**Use When:**
-- Multiple users need to connect to the same backend
-- Real-time data sharing between users
-- You already have server infrastructure
-
-**Status:** Supported deployment mode for shared-server scenarios. The server
-route and real scenario interaction must be validated for each release.
+Choose `bundled`, `external-server`, or reserved modes and review their
+support and evidence requirements in the canonical
+[`deployment-modes.md`](deployment-modes.md) reference. This architecture map
+does not duplicate deployment policy or readiness claims.
 
 ---
 
@@ -610,6 +566,6 @@ than CSS structure or a machine-specific endpoint.
 - [DOC: templates/vanilla/README.md] - Complete module documentation
 - [DOC: docs/QUICKSTART.md] - Getting started with thin client generation
 - [DOC: deployment-modes.md] - Choosing deployment_mode and server_type
-- [DOC: ../guides/desktop-integration.md] - Feature cookbook (file system, menus, tray)
+- [DOC: docs/guides/desktop-integration.md] - Feature cookbook (file system, menus, tray)
 - [DOC: docs/internal/SEAMS.md] - Integration boundaries and testability
 - [DOC: docs/concepts/GLOSSARY.md] - Term definitions

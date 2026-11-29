@@ -101,6 +101,7 @@ scenario and are load-bearing:
 | `GetRun` | One conformance run with its findings. | |
 | `ListFindings` | Findings filtered by rule, severity, or file. | Each finding carries file, offset, and rule id — never skill body content. |
 | `GetDriftDetail` | Drift outcome plus the pinned `cli-manifest` revision. | The revision is what distinguishes a skill regression from a CLI change. |
+| `GetHistory` | Recent persisted checks for one package (bounded to the newest 50). | Read-only; returns package/digest, checked manifest revision, complete vs unavailable, pass/fail, and redacted findings. Unavailable has no pass bit and is not a drift failure. |
 
 ### `attestation` — `AttestationService`
 

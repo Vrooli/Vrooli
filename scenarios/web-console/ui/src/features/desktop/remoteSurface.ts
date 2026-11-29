@@ -52,7 +52,7 @@ export interface SurfaceFrameEnvelope {
 }
 
 export type BrowserSurfaceInput =
-  | { type: "pointer"; phase: "move" | "down" | "up"; button: "left" | "middle" | "right"; x: number; y: number; modifiers?: string[] }
+  | { type: "pointer"; phase: "move" | "down" | "up" | "click"; button: "left" | "middle" | "right"; x: number; y: number; modifiers?: string[] }
   | { type: "wheel"; x: number; y: number; deltaX: number; deltaY: number }
   | { type: "key"; phase: "down" | "up"; key: string; modifiers: string[] }
   | { type: "text"; text: string };

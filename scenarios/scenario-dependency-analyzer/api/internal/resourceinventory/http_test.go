@@ -1,7 +1,10 @@
 package resourceinventory
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +15,8 @@ import (
 	"github.com/gin-gonic/gin"
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/vrooli/internal/resources/catalog"
+	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	"google.golang.org/protobuf/types/known/structpb"
 )
 
 func TestSearchRejectsInvalidRequestsAndUsesSafeEmptyResponse(t *testing.T) {
@@ -169,9 +174,90 @@ func TestProviderDirectExamplesAgainstCanonicalResourceCatalog(t *testing.T) {
 	}
 }
 
-func testRouter(root string) *gin.Engine {
+func TestSearchRuntimeStatusIsOptInAndScopedToSelectedResults(t *testing.T) {
+	repoRoot, err := repocontract.ResolveRepoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
+	fake := &fakeRuntimeStatusFetcher{response: func(name string) (*cliv1.ResourceStatusResponse, error) {
+		return &cliv1.ResourceStatusResponse{Success: true, Name: name, Installed: true, Running: true, Healthy: structpb.NewBoolValue(true), Status: "healthy"}, nil
+	}}
+	body := `{"query":"qdrant","limit":10}`
+	recorder := httptest.NewRecorder()
+	testRouter(repoRoot, fake).ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/v1/resources/inventory/search", strings.NewReader(body)))
+	if recorder.Code != http.StatusOK || len(fake.calls) != 0 {
+		t.Fatalf("default inventory unexpectedly probed runtime: status=%d calls=%v", recorder.Code, fake.calls)
+	}
+	var baseline SearchResponse
+	if err := json.Unmarshal(recorder.Body.Bytes(), &baseline); err != nil {
+		t.Fatal(err)
+	}
+	if len(baseline.Results) == 0 || baseline.Scan.RuntimeStatusKnown {
+		t.Fatalf("declaration-only response=%+v", baseline)
+	}
+
+	fake.calls = nil
+	recorder = httptest.NewRecorder()
+	testRouter(repoRoot, fake).ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/v1/resources/inventory/search", strings.NewReader(`{"query":"qdrant","limit":10,"includeRuntimeStatus":true}`)))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("opt-in status=%d: %s", recorder.Code, recorder.Body.String())
+	}
+	var observed SearchResponse
+	if err := json.Unmarshal(recorder.Body.Bytes(), &observed); err != nil {
+		t.Fatal(err)
+	}
+	if len(observed.Results) != 1 || !observed.Scan.RuntimeStatusKnown || len(fake.calls) != 1 || fake.calls[0] != observed.Results[0].Resource.ResourceID {
+		t.Fatalf("runtime join scope not exact: calls=%v response=%+v", fake.calls, observed)
+	}
+	status := observed.Results[0].RuntimeStatus
+	if !observed.Results[0].RuntimeStatusKnown || status == nil || status.State != "RUNNING_HEALTHY" || !status.HealthKnown || status.Healthy == nil || !*status.Healthy || !strings.Contains(status.EvidenceBasis, "--health-only") {
+		t.Fatalf("runtime observation=%+v", observed.Results[0])
+	}
+}
+
+func TestRuntimeStatusProbeCountIsCapped(t *testing.T) {
+	response := SearchResponse{Results: make([]Result, maximumRuntimeChecks+2)}
+	for i := range response.Results {
+		response.Results[i].Resource.ResourceID = fmt.Sprintf("resource-%d", i)
+	}
+	limitRuntimeStatusResults(&response)
+	if len(response.Results) != maximumRuntimeChecks || len(response.Degradations) != 1 || response.Degradations[0].Code != "runtime_status_result_limit" {
+		t.Fatalf("runtime probe bound = results %d, degradations %+v", len(response.Results), response.Degradations)
+	}
+}
+
+func TestSearchRuntimeStatusFailureStaysUnknown(t *testing.T) {
+	repoRoot, err := repocontract.ResolveRepoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VROOLI_STORAGE_ROOT", t.TempDir())
+	fake := &fakeRuntimeStatusFetcher{response: func(string) (*cliv1.ResourceStatusResponse, error) { return nil, errors.New("private command detail") }}
+	recorder := httptest.NewRecorder()
+	testRouter(repoRoot, fake).ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, "/api/v1/resources/inventory/search", strings.NewReader(`{"query":"qdrant","includeRuntimeStatus":true}`)))
+	var response SearchResponse
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if recorder.Code != http.StatusOK || response.Scan.RuntimeStatusKnown || len(response.Results) != 1 || response.Results[0].RuntimeStatusKnown || response.Results[0].RuntimeStatus == nil || response.Results[0].RuntimeStatus.State != "UNKNOWN" || len(response.Degradations) != 1 || response.Degradations[0].Code != "runtime_status_unavailable" || strings.Contains(response.Degradations[0].Reason, "private command detail") {
+		t.Fatalf("runtime failure did not remain bounded UNKNOWN: %+v", response)
+	}
+}
+
+type fakeRuntimeStatusFetcher struct {
+	calls    []string
+	response func(string) (*cliv1.ResourceStatusResponse, error)
+}
+
+func (f *fakeRuntimeStatusFetcher) ResourceHealthStatus(_ context.Context, name string) (*cliv1.ResourceStatusResponse, error) {
+	f.calls = append(f.calls, name)
+	return f.response(name)
+}
+
+func testRouter(root string, statusFetchers ...runtimeStatusFetcher) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	RegisterHTTPRoutes(router.Group("/api/v1"), func() string { return root })
+	RegisterHTTPRoutes(router.Group("/api/v1"), func() string { return root }, statusFetchers...)
 	return router
 }

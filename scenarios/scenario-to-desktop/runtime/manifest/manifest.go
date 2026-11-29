@@ -15,10 +15,14 @@ import (
 	component "github.com/vrooli/vrooli/packages/desktop-component"
 )
 
+// ComponentsSource is the signed release catalog a bundle trusts. It aliases the
+// shared contract so bundle producers can name the field without duplicating it.
+type ComponentsSource = component.Source
+
 // Manifest represents bundle.json (desktop v0.1).
 type Manifest struct {
 	Features            map[string]FeatureExport `json:"features,omitempty"`
-	Components          *component.Source        `json:"components,omitempty"`
+	Components          *ComponentsSource        `json:"components,omitempty"`
 	SchemaVersion       string                   `json:"schema_version"`
 	Target              string                   `json:"target"`
 	App                 App                      `json:"app"`
@@ -449,6 +453,11 @@ func LoadManifest(path string) (*Manifest, error) {
 func (m *Manifest) Validate(targetOS, targetArch string) error {
 	if err := m.validateHeader(); err != nil {
 		return err
+	}
+	if m.Components != nil {
+		if err := m.Components.Validate(); err != nil {
+			return fmt.Errorf("components: %w", err)
+		}
 	}
 	if len(m.Services) == 0 {
 		return errors.New("services must not be empty")

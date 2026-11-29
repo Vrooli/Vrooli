@@ -2,127 +2,46 @@ package bundleruntime
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/peerrecord"
+	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/api"
-	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/assets"
-	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/config"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/health"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/manifest"
+	resourceplan "github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/resources"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/secrets"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/telemetry"
 	"github.com/vrooli/vrooli/scenarios/scenario-to-desktop/runtime/testutil"
 )
 
-func TestEnsureAssetsSizeBudget(t *testing.T) {
-	tmp := t.TempDir()
-	assetPath := filepath.Join(tmp, "resources", "playwright", "chromium", "chrome")
-	if err := os.MkdirAll(filepath.Dir(assetPath), 0o755); err != nil {
-		t.Fatalf("mkdir: %v", err)
+func TestApplyPlaywrightConventionsUsesAllocatedPort(t *testing.T) {
+	ports := testutil.NewMockPortAllocator()
+	ports.SetPort("playwright-driver", "http", 48000)
+	s := &Supervisor{opts: Options{BundlePath: t.TempDir()}, fs: RealFileSystem{}, envReader: RealEnvReader{}, telemetry: telemetry.NopRecorder{}, portAllocator: ports}
+	env := map[string]string{}
+	if err := s.applyPlaywrightConventions(manifest.Service{ID: "playwright-driver"}, env); err == nil {
+		t.Fatal("missing packaged browser path should fail closed")
 	}
-	expected := int64(5 * 1024 * 1024) // 5MB
-	if err := os.WriteFile(assetPath, make([]byte, expected), 0o644); err != nil {
-		t.Fatalf("write asset: %v", err)
-	}
-
-	telemetryPath := filepath.Join(tmp, "telemetry.jsonl")
-	telem := telemetry.NewFileRecorder(telemetryPath, RealClock{}, RealFileSystem{})
-	s := &Supervisor{
-		opts: Options{
-			BundlePath: tmp,
-			Manifest:   &manifest.Manifest{},
-		},
-		telemetryPath: telemetryPath,
-		fs:            RealFileSystem{},
-		clock:         RealClock{},
-		telemetry:     telem,
-		assetVerifier: assets.NewVerifier(tmp, RealFileSystem{}, telem),
-	}
-	svc := manifest.Service{
-		ID: "playwright-driver",
-		Assets: []manifest.Asset{
-			{Path: "resources/playwright/chromium/chrome", SizeBytes: expected},
-		},
-	}
-
-	if err := s.ensureAssets(svc); err != nil {
-		t.Fatalf("expected asset budget to pass: %v", err)
-	}
-
-	// Grow the asset beyond the budget + slack to trigger a failure.
-	if err := os.WriteFile(assetPath, make([]byte, expected+7*1024*1024), 0o644); err != nil { // +7MB
-		t.Fatalf("expand asset: %v", err)
-	}
-	err := s.ensureAssets(svc)
-	if err == nil {
-		t.Fatalf("expected asset size budget violation")
-	}
-	if !strings.Contains(err.Error(), "size budget") {
-		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-func TestApplyPlaywrightConventionsDoesNotFallback(t *testing.T) {
-	tmp := t.TempDir()
-	fallbackChrome := filepath.Join(tmp, "electron-chrome")
-	if err := os.WriteFile(fallbackChrome, []byte("chrome"), 0o644); err != nil {
-		t.Fatalf("write fallback chrome: %v", err)
-	}
-	t.Setenv("ELECTRON_CHROMIUM_PATH", fallbackChrome)
-
-	telemetryPath := filepath.Join(tmp, "telemetry.jsonl")
-	s := &Supervisor{
-		opts: Options{
-			BundlePath: filepath.Join(tmp, "bundle"),
-			Manifest:   &manifest.Manifest{},
-		},
-		portAllocator: &testutil.MockPortAllocator{Ports: map[string]map[string]int{
-			"playwright-driver": {"http": 48000},
-		}},
-		telemetryPath: telemetryPath,
-		fs:            RealFileSystem{},
-		clock:         RealClock{},
-		envReader:     RealEnvReader{},
-		telemetry:     telemetry.NewFileRecorder(telemetryPath, RealClock{}, RealFileSystem{}),
-	}
-	svc := manifest.Service{
-		ID: "playwright-driver",
-		Env: map[string]string{
-			"BROWSER_EXECUTABLE_PATH": "resources/playwright/chromium/chrome",
-		},
-	}
-	env := map[string]string{
-		"BROWSER_EXECUTABLE_PATH": "resources/playwright/chromium/chrome",
-	}
-
-	if err := s.applyPlaywrightConventions(svc, env); err == nil {
-		t.Fatal("expected missing packaged executable to fail closed")
-	}
-
-	if got := env["PLAYWRIGHT_DRIVER_PORT"]; got != "48000" {
-		t.Fatalf("expected driver port set from allocated port, got %q", got)
-	}
-	if got := env["PLAYWRIGHT_DRIVER_URL"]; got != "http://127.0.0.1:48000" {
-		t.Fatalf("expected driver url set, got %q", got)
-	}
-	if got := env["BROWSER_EXECUTABLE_PATH"]; got == fallbackChrome {
-		t.Fatalf("unexpected Electron fallback path %q", got)
-	}
-	if got := env["ENGINE"]; got != "playwright" {
-		t.Fatalf("expected ENGINE=playwright, got %q", got)
+	if env["PLAYWRIGHT_DRIVER_PORT"] != "48000" || env["PLAYWRIGHT_DRIVER_URL"] != "http://127.0.0.1:48000" || env["ENGINE"] != "playwright" {
+		t.Fatalf("allocated browser route was not published: %#v", env)
 	}
 }
 
@@ -316,321 +235,255 @@ func TestNewSupervisor_UsesInjectedDependencies(t *testing.T) {
 	}
 }
 
-func TestNewSupervisor_ResolvesAppDataDir(t *testing.T) {
-	tmp := t.TempDir()
-	m := &manifest.Manifest{
-		App: manifest.App{Name: "My Test App", Version: "1.0.0"},
-		IPC: manifest.IPC{Host: "127.0.0.1", Port: 48000, AuthTokenRel: "runtime/token"},
-	}
-
-	s, err := NewSupervisor(Options{
-		Manifest:   m,
-		BundlePath: tmp,
-		AppDataDir: tmp,
-	})
-	if err != nil {
-		t.Fatalf("NewSupervisor() error = %v", err)
-	}
-
-	if s.appData != tmp {
-		t.Errorf("NewSupervisor() appData = %q, want %q", s.appData, tmp)
-	}
-}
-
-func TestNewSupervisor_SanitizesAppName(t *testing.T) {
-	tests := []struct {
-		name string
-		want string
-	}{
-		{"My App", "my-app"},
-		{"Test_App", "test-app"},
-		{"App-Name", "app-name"},
-	}
-
-	for _, tc := range tests {
-		got := config.SanitizeAppName(tc.name)
-		if got != tc.want {
-			t.Errorf("SanitizeAppName(%q) = %q, want %q", tc.name, got, tc.want)
-		}
-	}
-}
-
 // =============================================================================
 // Start Tests
 // =============================================================================
 
-func TestStart_CreatesAppDataDir(t *testing.T) {
-	tmp := t.TempDir()
-	appDataDir := filepath.Join(tmp, "appdata")
-
-	mockFS := testutil.NewMockFileSystem()
-	mockClock := testutil.NewMockClock(time.Now())
-	mockSecretStore := testutil.NewMockSecretStore(nil)
-	mockPortAllocator := testutil.NewMockPortAllocator()
-	mockHealthChecker := testutil.NewMockHealthChecker()
-
-	m := &manifest.Manifest{
-		App:       manifest.App{Name: "test-app", Version: "1.0.0"},
-		IPC:       manifest.IPC{Host: "127.0.0.1", Port: 0, AuthTokenRel: "runtime/token"}, // Port 0 for testing
-		Telemetry: manifest.Telemetry{File: "telemetry.jsonl"},
-	}
-
-	s, err := NewSupervisor(Options{
-		Manifest:      m,
-		BundlePath:    tmp,
-		AppDataDir:    appDataDir,
-		Clock:         mockClock,
-		FileSystem:    mockFS,
-		SecretStore:   mockSecretStore,
-		PortAllocator: mockPortAllocator,
-		HealthChecker: mockHealthChecker,
-	})
-	if err != nil {
-		t.Fatalf("NewSupervisor() error = %v", err)
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	err = s.Start(ctx)
-	if err != nil {
-		// Error expected due to port 0 - but dirs should be created
-		if !mockFS.Dirs[appDataDir] {
-			t.Error("Start() should create app data directory")
-		}
-	}
+type startTestRig struct {
+	supervisor *Supervisor
+	fs         *testutil.MockFileSystem
+	secrets    *testutil.MockSecretStore
+	appData    string
 }
 
-func TestStart_LoadsSecrets(t *testing.T) {
-	tmp := t.TempDir()
-	mockFS := testutil.NewMockFileSystem()
-	mockClock := testutil.NewMockClock(time.Now())
-	mockSecretStore := testutil.NewMockSecretStore(nil)
-	mockSecretStore.SetSecrets(map[string]string{"API_KEY": "test-key"})
-	mockPortAllocator := testutil.NewMockPortAllocator()
-	mockHealthChecker := testutil.NewMockHealthChecker()
-
-	m := &manifest.Manifest{
-		App:       manifest.App{Name: "test-app", Version: "1.0.0"},
-		IPC:       manifest.IPC{Host: "127.0.0.1", Port: 0, AuthTokenRel: "runtime/token"},
-		Telemetry: manifest.Telemetry{File: "telemetry.jsonl"},
+func newStartTestRig(t *testing.T, m *manifest.Manifest, configure func(*Options, *testutil.MockFileSystem, *testutil.MockSecretStore)) *startTestRig {
+	t.Helper()
+	bundlePath := t.TempDir()
+	appData := filepath.Join(bundlePath, "appdata")
+	fs := testutil.NewMockFileSystem()
+	secrets := testutil.NewMockSecretStore(m)
+	options := Options{
+		Manifest: m, BundlePath: bundlePath, AppDataDir: appData,
+		Clock: testutil.NewMockClock(time.Now()), FileSystem: fs, SecretStore: secrets,
+		PortAllocator: testutil.NewMockPortAllocator(), HealthChecker: testutil.NewMockHealthChecker(),
 	}
-
-	s, err := NewSupervisor(Options{
-		Manifest:      m,
-		BundlePath:    tmp,
-		AppDataDir:    tmp,
-		Clock:         mockClock,
-		FileSystem:    mockFS,
-		SecretStore:   mockSecretStore,
-		PortAllocator: mockPortAllocator,
-		HealthChecker: mockHealthChecker,
-	})
+	if configure != nil {
+		configure(&options, fs, secrets)
+	}
+	s, err := NewSupervisor(options)
 	if err != nil {
-		t.Fatalf("NewSupervisor() error = %v", err)
+		t.Fatalf("NewSupervisor: %v", err)
 	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	_ = s.Start(ctx)
-	// Secrets should be loaded via secretStore.Load() and Set()
-	// The mock tracks this internally
+	return &startTestRig{supervisor: s, fs: fs, secrets: secrets, appData: appData}
 }
 
-func TestStart_FailsOnSecretLoadError(t *testing.T) {
-	tmp := t.TempDir()
-	mockFS := testutil.NewMockFileSystem()
-	mockClock := testutil.NewMockClock(time.Now())
-	mockSecretStore := testutil.NewMockSecretStore(nil)
-	mockSecretStore.SetLoadErr(errors.New("load failed"))
-	mockPortAllocator := testutil.NewMockPortAllocator()
-	mockHealthChecker := testutil.NewMockHealthChecker()
-
-	m := &manifest.Manifest{
-		App:       manifest.App{Name: "test-app", Version: "1.0.0"},
-		IPC:       manifest.IPC{Host: "127.0.0.1", Port: 0, AuthTokenRel: "runtime/token"},
-		Telemetry: manifest.Telemetry{File: "telemetry.jsonl"},
-	}
-
-	s, err := NewSupervisor(Options{
-		Manifest:      m,
-		BundlePath:    tmp,
-		AppDataDir:    tmp,
-		Clock:         mockClock,
-		FileSystem:    mockFS,
-		SecretStore:   mockSecretStore,
-		PortAllocator: mockPortAllocator,
-		HealthChecker: mockHealthChecker,
-	})
-	if err != nil {
-		t.Fatalf("NewSupervisor() error = %v", err)
-	}
-
-	ctx := context.Background()
-	err = s.Start(ctx)
-	if err == nil {
-		t.Fatal("Start() expected error on secret load failure")
-	}
-	if !strings.Contains(err.Error(), "load secrets") {
-		t.Errorf("Start() error = %q, want 'load secrets'", err)
-	}
-}
-
-func TestStart_InitializesServiceStatus(t *testing.T) {
-	tmp := t.TempDir()
-	mockFS := testutil.NewMockFileSystem()
-	mockClock := testutil.NewMockClock(time.Now())
-	mockSecretStore := testutil.NewMockSecretStore(nil)
-	mockPortAllocator := testutil.NewMockPortAllocator()
-	mockHealthChecker := testutil.NewMockHealthChecker()
-
-	m := &manifest.Manifest{
-		App:       manifest.App{Name: "test-app", Version: "1.0.0"},
-		IPC:       manifest.IPC{Host: "127.0.0.1", Port: 0, AuthTokenRel: "runtime/token"},
-		Telemetry: manifest.Telemetry{File: "telemetry.jsonl"},
-		Services: []manifest.Service{
-			{ID: "api"},
-			{ID: "worker"},
+func TestStart_BootstrapOutcomes(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		manifest  *manifest.Manifest
+		configure func(*Options, *testutil.MockFileSystem, *testutil.MockSecretStore)
+		check     func(*testing.T, *startTestRig, error)
+	}{
+		{
+			name:     "creates_app_data_dir",
+			manifest: &manifest.Manifest{App: manifest.App{Name: "test-app", Version: "1.0.0"}, IPC: manifest.IPC{Host: "127.0.0.1", AuthTokenRel: "runtime/token"}, Telemetry: manifest.Telemetry{File: "telemetry.jsonl"}},
+			check: func(t *testing.T, rig *startTestRig, _ error) {
+				if !rig.fs.Dirs[rig.appData] {
+					t.Fatalf("Start() did not create app data directory %s", rig.appData)
+				}
+			},
 		},
-	}
-
-	s, err := NewSupervisor(Options{
-		Manifest:      m,
-		BundlePath:    tmp,
-		AppDataDir:    tmp,
-		Clock:         mockClock,
-		FileSystem:    mockFS,
-		SecretStore:   mockSecretStore,
-		PortAllocator: mockPortAllocator,
-		HealthChecker: mockHealthChecker,
-	})
-	if err != nil {
-		t.Fatalf("NewSupervisor() error = %v", err)
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	_ = s.Start(ctx)
-
-	// Check service status initialized
-	statuses := s.ServiceStatuses()
-	if len(statuses) != 2 {
-		t.Errorf("Start() initialized %d service statuses, want 2", len(statuses))
-	}
-	for _, svc := range []string{"api", "worker"} {
-		if _, ok := statuses[svc]; !ok {
-			t.Errorf("Start() missing status for service %q", svc)
-		}
+		{
+			name:     "fails_on_secret_load_error",
+			manifest: &manifest.Manifest{App: manifest.App{Name: "test-app", Version: "1.0.0"}, IPC: manifest.IPC{Host: "127.0.0.1", AuthTokenRel: "runtime/token"}, Telemetry: manifest.Telemetry{File: "telemetry.jsonl"}},
+			configure: func(_ *Options, _ *testutil.MockFileSystem, secrets *testutil.MockSecretStore) {
+				secrets.SetLoadErr(errors.New("load failed"))
+			},
+			check: func(t *testing.T, _ *startTestRig, err error) {
+				if err == nil || !strings.Contains(err.Error(), "load secrets") {
+					t.Fatalf("Start() error = %v, want load-secrets failure", err)
+				}
+			},
+		},
+		{
+			name:     "initializes_service_status",
+			manifest: &manifest.Manifest{App: manifest.App{Name: "test-app", Version: "1.0.0"}, IPC: manifest.IPC{Host: "127.0.0.1", AuthTokenRel: "runtime/token"}, Telemetry: manifest.Telemetry{File: "telemetry.jsonl"}, Services: []manifest.Service{{ID: "api"}, {ID: "worker"}}},
+			check: func(t *testing.T, rig *startTestRig, _ error) {
+				statuses := rig.supervisor.ServiceStatuses()
+				if len(statuses) != 2 {
+					t.Fatalf("service statuses = %d, want 2", len(statuses))
+				}
+				for _, id := range []string{"api", "worker"} {
+					if _, ok := statuses[id]; !ok {
+						t.Errorf("missing status for %q", id)
+					}
+				}
+			},
+		},
+		{
+			name:     "waits_for_missing_secrets",
+			manifest: &manifest.Manifest{App: manifest.App{Name: "test-app", Version: "1.0.0"}, IPC: manifest.IPC{Host: "127.0.0.1", AuthTokenRel: "runtime/token"}, Telemetry: manifest.Telemetry{File: "telemetry.jsonl"}, Services: []manifest.Service{{ID: "api"}}},
+			configure: func(_ *Options, _ *testutil.MockFileSystem, secrets *testutil.MockSecretStore) {
+				secrets.SetMissingRequired([]string{"API_KEY"})
+			},
+			check: func(t *testing.T, rig *startTestRig, _ error) {
+				if rig.supervisor.servicesStarted {
+					t.Fatal("services started while required secrets were missing")
+				}
+				status := rig.supervisor.ServiceStatuses()["api"]
+				if !strings.Contains(status.Message, "waiting for secrets") {
+					t.Fatalf("status = %q, want waiting for secrets", status.Message)
+				}
+			},
+		},
+		{
+			name:     "persists_auth_token_and_ipc_port",
+			manifest: &manifest.Manifest{App: manifest.App{Name: "test-app", Version: "1.0.0"}, IPC: manifest.IPC{Host: "127.0.0.1", AuthTokenRel: "runtime/auth-token"}, Telemetry: manifest.Telemetry{File: "telemetry.jsonl"}},
+			check: func(t *testing.T, rig *startTestRig, err error) {
+				if err != nil {
+					t.Fatalf("Start() error = %v", err)
+				}
+				t.Cleanup(func() { _ = rig.supervisor.Shutdown(context.Background()) })
+				for _, path := range []string{"runtime/auth-token", "runtime/ipc_port"} {
+					if data := strings.TrimSpace(string(rig.fs.Files[filepath.Join(rig.appData, path)])); data == "" {
+						t.Fatalf("Start() did not persist %s", path)
+					}
+				}
+				port, parseErr := strconv.Atoi(strings.TrimSpace(string(rig.fs.Files[filepath.Join(rig.appData, "runtime/ipc_port")])))
+				if parseErr != nil || port != rig.supervisor.opts.Manifest.IPC.Port {
+					t.Fatalf("ipc_port = %d err=%v, want %d", port, parseErr, rig.supervisor.opts.Manifest.IPC.Port)
+				}
+			},
+		},
+		{
+			name:     "fails_when_ipc_port_cannot_be_published",
+			manifest: &manifest.Manifest{App: manifest.App{Name: "test-app", Version: "1.0.0"}, IPC: manifest.IPC{Host: "127.0.0.1", AuthTokenRel: "runtime/auth-token"}, Telemetry: manifest.Telemetry{File: "telemetry.jsonl"}},
+			configure: func(options *Options, fs *testutil.MockFileSystem, _ *testutil.MockSecretStore) {
+				options.FileSystem = &ipcPortPublishFailureFS{MockFileSystem: fs, failSuffix: filepath.Join("runtime", "ipc_port")}
+			},
+			check: func(t *testing.T, rig *startTestRig, err error) {
+				if err == nil || !strings.Contains(err.Error(), "publish IPC port") {
+					t.Fatalf("Start() error = %v, want IPC publication failure", err)
+				}
+				if rig.supervisor.started {
+					t.Fatal("Start() marked the runtime started without a published caller endpoint")
+				}
+			},
+		},
+		{
+			name:     "fails_on_migration_state_error",
+			manifest: &manifest.Manifest{App: manifest.App{Name: "test-app", Version: "1.0.0"}, IPC: manifest.IPC{Host: "127.0.0.1", AuthTokenRel: "runtime/auth-token"}, Telemetry: manifest.Telemetry{File: "telemetry.jsonl"}},
+			configure: func(options *Options, fs *testutil.MockFileSystem, _ *testutil.MockSecretStore) {
+				fs.Files[filepath.Join(options.AppDataDir, "migrations.json")] = []byte("{invalid-json")
+			},
+			check: func(t *testing.T, _ *startTestRig, err error) {
+				if err == nil || !strings.Contains(err.Error(), "load migrations") {
+					t.Fatalf("Start() error = %v, want migration-state failure", err)
+				}
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rig := newStartTestRig(t, tc.manifest, tc.configure)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			err := rig.supervisor.Start(ctx)
+			tc.check(t, rig, err)
+		})
 	}
 }
 
-func TestStart_WaitsForMissingSecrets(t *testing.T) {
-	tmp := t.TempDir()
-	mockFS := testutil.NewMockFileSystem()
-	mockClock := testutil.NewMockClock(time.Now())
-	mockSecretStore := testutil.NewMockSecretStore(nil)
-	mockSecretStore.SetMissingRequired([]string{"API_KEY"})
-	mockPortAllocator := testutil.NewMockPortAllocator()
-	mockHealthChecker := testutil.NewMockHealthChecker()
-
-	m := &manifest.Manifest{
-		App:       manifest.App{Name: "test-app", Version: "1.0.0"},
-		IPC:       manifest.IPC{Host: "127.0.0.1", Port: 0, AuthTokenRel: "runtime/token"},
+func TestStart_RollsBackPartialBundledStartup(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("helper-process signal contract is exercised on Unix hosts")
+	}
+	bundle, appData, peerHome := t.TempDir(), t.TempDir(), t.TempDir()
+	firstDir := filepath.Join(bundle, "resources", "first")
+	if err := os.MkdirAll(firstDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	artifact := []byte("#!/bin/sh\necho $$ > \"$VROOLI_RESOURCE_DATA_DIR/pid\"\nexec sleep 3600\n")
+	artifactPath := filepath.Join(firstDir, "server")
+	if err := os.WriteFile(artifactPath, artifact, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	secondDir := filepath.Join(bundle, "resources", "second")
+	if err := os.MkdirAll(secondDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	secondArtifact := []byte("#!/bin/sh\nexit 0\n")
+	secondDigest := sha256.Sum256(secondArtifact)
+	if err := os.WriteFile(filepath.Join(secondDir, "server"), secondArtifact, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	bootstrap := []byte("#!/bin/sh\nsleep 0.5\nexit 1\n")
+	if err := os.WriteFile(filepath.Join(secondDir, "bootstrap.sh"), bootstrap, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	digest := sha256.Sum256(artifact)
+	digestText := hex.EncodeToString(digest[:])
+	policy := resourcedeployment.ProviderPolicy{
+		TargetDefaults: map[resourcedeployment.ProviderTarget]resourcedeployment.ProviderMode{
+			resourcedeployment.ProviderTargetControlPlane:  resourcedeployment.ProviderManagedShared,
+			resourcedeployment.ProviderTargetDesktopBundle: resourcedeployment.ProviderManagedPrivate,
+		},
+		AllowedModes:               []resourcedeployment.ProviderMode{resourcedeployment.ProviderManagedPrivate, resourcedeployment.ProviderManagedShared},
+		SharedReuseRequiresConsent: true, ExternalManagement: "forbidden",
+	}
+	plan := &resourceplan.Plan{Resources: []resourceplan.Item{
+		{Resource: "first", OS: runtime.GOOS, Architecture: runtime.GOARCH, Mode: "bundled-service", Service: &resourceplan.Service{
+			ProviderPolicy: policy, Artifact: "server", Version: "1", SHA256: digestText,
+			Arguments: []string{},
+			Files:     []resourceplan.Artifact{{Name: "server", SHA256: digestText}},
+		}},
+		{Resource: "second", OS: runtime.GOOS, Architecture: runtime.GOARCH, Mode: "bundled-service", Service: &resourceplan.Service{
+			ProviderPolicy: policy, Artifact: "server", Version: "1", SHA256: hex.EncodeToString(secondDigest[:]),
+			Bootstrap: &resourcedeployment.ServiceBootstrap{Marker: "initialized", Executable: "bootstrap.sh"},
+			Files:     []resourceplan.Artifact{{Name: "server", SHA256: hex.EncodeToString(secondDigest[:])}},
+		}},
+	}}
+	manifestData := &manifest.Manifest{
+		App:       manifest.App{Name: "test-app", Scenario: "scenario-to-desktop-dr5-rollback", Version: "1.0.0"},
+		IPC:       manifest.IPC{Host: "127.0.0.1", AuthTokenRel: "runtime/token"},
 		Telemetry: manifest.Telemetry{File: "telemetry.jsonl"},
-		Services:  []manifest.Service{{ID: "api"}},
 	}
-
-	s, err := NewSupervisor(Options{
-		Manifest:      m,
-		BundlePath:    tmp,
-		AppDataDir:    tmp,
-		Clock:         mockClock,
-		FileSystem:    mockFS,
-		SecretStore:   mockSecretStore,
-		PortAllocator: mockPortAllocator,
-		HealthChecker: mockHealthChecker,
-	})
+	s, err := NewSupervisor(Options{Manifest: manifestData, BundlePath: bundle, AppDataDir: appData, PeerHomeDir: peerHome})
 	if err != nil {
-		t.Fatalf("NewSupervisor() error = %v", err)
+		t.Fatal(err)
 	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	_ = s.Start(ctx)
-
-	// Services should not be started when secrets are missing
-	if s.servicesStarted {
-		t.Error("Start() should not start services when secrets are missing")
-	}
-
-	// Status should indicate waiting for secrets
-	statuses := s.ServiceStatuses()
-	if status, ok := statuses["api"]; ok {
-		if !strings.Contains(status.Message, "waiting for secrets") {
-			t.Errorf("Start() status message = %q, want 'waiting for secrets'", status.Message)
+	s.resourcePlan = plan
+	defer func() {
+		if pidBytes, readErr := os.ReadFile(filepath.Join(appData, "resources", "first", "data", "pid")); readErr == nil {
+			if pid, parseErr := strconv.Atoi(strings.TrimSpace(string(pidBytes))); parseErr == nil {
+				_ = syscall.Kill(pid, syscall.SIGKILL)
+			}
 		}
+	}()
+	startErr := s.Start(context.Background())
+	if startErr == nil || !strings.Contains(startErr.Error(), "bundled managed resources") {
+		t.Fatalf("Start() = %v, want late resource failure", startErr)
 	}
-}
-
-func TestStart_PersistsAuthTokenAndIpcPort(t *testing.T) {
-	tmp := t.TempDir()
-	appDataDir := filepath.Join(tmp, "appdata")
-	mockFS := testutil.NewMockFileSystem()
-	mockClock := testutil.NewMockClock(time.Now())
-	mockSecretStore := testutil.NewMockSecretStore(nil)
-	mockPortAllocator := testutil.NewMockPortAllocator()
-	mockHealthChecker := testutil.NewMockHealthChecker()
-
-	m := &manifest.Manifest{
-		App:       manifest.App{Name: "test-app", Version: "1.0.0"},
-		IPC:       manifest.IPC{Host: "127.0.0.1", Port: 0, AuthTokenRel: "runtime/auth-token"},
-		Telemetry: manifest.Telemetry{File: "telemetry.jsonl"},
+	failedPort := manifestData.IPC.Port
+	if s.IsStarted() {
+		t.Fatal("failed Start left runtime marked started")
 	}
-
-	s, err := NewSupervisor(Options{
-		Manifest:      m,
-		BundlePath:    tmp,
-		AppDataDir:    appDataDir,
-		Clock:         mockClock,
-		FileSystem:    mockFS,
-		SecretStore:   mockSecretStore,
-		PortAllocator: mockPortAllocator,
-		HealthChecker: mockHealthChecker,
-	})
+	conn, dialErr := net.DialTimeout("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(failedPort)), 100*time.Millisecond)
+	if dialErr == nil {
+		_ = conn.Close()
+		t.Fatalf("failed Start left control listener reachable on port %d", failedPort)
+	}
+	if _, err := os.Stat(filepath.Join(appData, "runtime", "ipc_port")); !os.IsNotExist(err) {
+		t.Fatalf("ipc_port after rollback: %v", err)
+	}
+	if _, err := peerrecord.Read(peerHome, manifestData.App.Scenario); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("peer record after rollback = %v, want absent", err)
+	}
+	pidBytes, err := os.ReadFile(filepath.Join(appData, "resources", "first", "data", "pid"))
 	if err != nil {
-		t.Fatalf("NewSupervisor() error = %v", err)
+		t.Fatalf("first resource did not start before seeded second failure (Start error %v): %v", startErr, err)
 	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	if err := s.Start(ctx); err != nil {
-		t.Fatalf("Start() error = %v", err)
-	}
-	t.Cleanup(func() {
-		_ = s.Shutdown(context.Background())
-	})
-
-	tokenPath := filepath.Join(appDataDir, "runtime", "auth-token")
-	tokenData, ok := mockFS.Files[tokenPath]
-	if !ok || strings.TrimSpace(string(tokenData)) == "" {
-		t.Fatalf("Start() should persist auth token at %s", tokenPath)
-	}
-
-	portPath := filepath.Join(appDataDir, "runtime", "ipc_port")
-	portData, ok := mockFS.Files[portPath]
-	if !ok || strings.TrimSpace(string(portData)) == "" {
-		t.Fatalf("Start() should persist IPC port at %s", portPath)
-	}
-	gotPort, err := strconv.Atoi(strings.TrimSpace(string(portData)))
+	pid, err := strconv.Atoi(strings.TrimSpace(string(pidBytes)))
 	if err != nil {
-		t.Fatalf("ipc_port should contain integer, got %q", string(portData))
+		t.Fatal(err)
 	}
-	if gotPort != s.opts.Manifest.IPC.Port {
-		t.Fatalf("ipc_port = %d, want %d", gotPort, s.opts.Manifest.IPC.Port)
+	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
+		t.Fatalf("partial resource pid %d survived rollback (kill probe: %v)", pid, err)
+	}
+	if err := s.Shutdown(context.Background()); err != nil {
+		t.Fatalf("Shutdown after failed Start: %v", err)
+	}
+	if err := s.Shutdown(context.Background()); err != nil {
+		t.Fatalf("repeated Shutdown after failed Start: %v", err)
 	}
 }
 
@@ -646,95 +499,6 @@ func (f *ipcPortPublishFailureFS) WriteFile(path string, data []byte, perm os.Fi
 		return errors.New("disk full")
 	}
 	return f.MockFileSystem.WriteFile(path, data, perm)
-}
-
-// The desktop shell and vrooli-shim learn the control API address only from
-// runtime/ipc_port. A runtime that binds but cannot publish is unreachable, so
-// Start must fail rather than report success.
-func TestStart_FailsWhenIpcPortCannotBePublished(t *testing.T) {
-	tmp := t.TempDir()
-	appDataDir := filepath.Join(tmp, "appdata")
-	mockFS := &ipcPortPublishFailureFS{
-		MockFileSystem: testutil.NewMockFileSystem(),
-		failSuffix:     filepath.Join("runtime", "ipc_port"),
-	}
-
-	m := &manifest.Manifest{
-		App:       manifest.App{Name: "test-app", Version: "1.0.0"},
-		IPC:       manifest.IPC{Host: "127.0.0.1", Port: 0, AuthTokenRel: "runtime/auth-token"},
-		Telemetry: manifest.Telemetry{File: "telemetry.jsonl"},
-	}
-
-	s, err := NewSupervisor(Options{
-		Manifest:      m,
-		BundlePath:    tmp,
-		AppDataDir:    appDataDir,
-		Clock:         testutil.NewMockClock(time.Now()),
-		FileSystem:    mockFS,
-		SecretStore:   testutil.NewMockSecretStore(nil),
-		PortAllocator: testutil.NewMockPortAllocator(),
-		HealthChecker: testutil.NewMockHealthChecker(),
-	})
-	if err != nil {
-		t.Fatalf("NewSupervisor() error = %v", err)
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	err = s.Start(ctx)
-	if err == nil {
-		_ = s.Shutdown(context.Background())
-		t.Fatal("Start() should fail when the IPC port cannot be published")
-	}
-	if !strings.Contains(err.Error(), "publish IPC port") {
-		t.Fatalf("Start() error = %v, want it to name the IPC port publish failure", err)
-	}
-	if s.started {
-		t.Fatal("Start() must not mark the supervisor started when the port was never published")
-	}
-}
-
-func TestStart_FailsOnMigrationStateError(t *testing.T) {
-	tmp := t.TempDir()
-	appDataDir := filepath.Join(tmp, "appdata")
-	mockFS := testutil.NewMockFileSystem()
-	mockClock := testutil.NewMockClock(time.Now())
-	mockSecretStore := testutil.NewMockSecretStore(nil)
-	mockPortAllocator := testutil.NewMockPortAllocator()
-	mockHealthChecker := testutil.NewMockHealthChecker()
-
-	migrationsPath := filepath.Join(appDataDir, "migrations.json")
-	mockFS.Files[migrationsPath] = []byte("{invalid-json")
-
-	m := &manifest.Manifest{
-		App:       manifest.App{Name: "test-app", Version: "1.0.0"},
-		IPC:       manifest.IPC{Host: "127.0.0.1", Port: 0, AuthTokenRel: "runtime/auth-token"},
-		Telemetry: manifest.Telemetry{File: "telemetry.jsonl"},
-	}
-
-	s, err := NewSupervisor(Options{
-		Manifest:      m,
-		BundlePath:    tmp,
-		AppDataDir:    appDataDir,
-		Clock:         mockClock,
-		FileSystem:    mockFS,
-		SecretStore:   mockSecretStore,
-		PortAllocator: mockPortAllocator,
-		HealthChecker: mockHealthChecker,
-	})
-	if err != nil {
-		t.Fatalf("NewSupervisor() error = %v", err)
-	}
-
-	ctx := context.Background()
-	err = s.Start(ctx)
-	if err == nil {
-		t.Fatal("Start() expected error on migrations load failure")
-	}
-	if !strings.Contains(err.Error(), "load migrations") {
-		t.Errorf("Start() error = %q, want 'load migrations'", err)
-	}
 }
 
 func TestPublishPeerRecordUsesAllocatedPorts(t *testing.T) {

@@ -96,7 +96,7 @@ described as working.
 |---|---|---|
 | Per-plugin install attribution | The `skill-registries` channel cannot be activated from evidence. This is the channel's own stated prerequisite. | `OT-P1-003` / `PLG-DIST-ATTRIBUTION`. |
 | Install → subscription correlation | The commercial hypothesis is unfalsifiable without it. | Requires attribution plus an Offer Desk join; owned jointly. |
-| Re-verification of published versions | Drift in an already-published package is discovered by users, not by us. | Not yet scheduled. Recorded in `PROBLEMS.md`. |
+| Re-verification of published versions | The API's cancellable 30-day worker stores check results, but operators cannot read the history through a supported route. | Add and exercise a diagnostic history read route; retain the gap in `PROBLEMS.md` until scheduled readback is proven. |
 | Retention enforcement | Retention rules are documented but no prune job runs. | Recorded in `PROBLEMS.md`. |
 | Time-to-deprecation per published version | The channel doctrine names this as a process-health signal; nothing emits it. | Depends on publication history plus re-verification. |
 

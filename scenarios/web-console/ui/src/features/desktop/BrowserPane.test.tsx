@@ -99,6 +99,63 @@ describe("BrowserPane", () => {
     expect(screen.getByLabelText("Live browser surface")).toHaveStyle({ aspectRatio: "200 / 100", maxHeight: "70vh" });
   });
 
+  it("fits the managed frame in the workspace and opens the shared keyboard from header state", async () => {
+    const onInput = vi.fn(async (_input: BrowserSurfaceInput) => undefined);
+    const onKeyboardOpenChange = vi.fn();
+    const controlled = { ...session, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n };
+    const props = { frame: <canvas />, embedded: true, fillWorkspace: true, onInput, onKeyboardOpenChange };
+    const { rerender } = render(<BrowserPane {...props} session={controlled} keyboardOpen={false} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    expect(surface).toHaveClass("flex-1", "min-h-0");
+    expect(surface.style.aspectRatio).toBe("");
+    expect(screen.getByTestId("workspace-surface-pane")).toHaveClass("h-full", "min-h-0");
+    expect(screen.queryByRole("button", { name: "Type text" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Release control" })).not.toBeInTheDocument();
+
+    rerender(<BrowserPane {...props} session={controlled} keyboardOpen />);
+    expect(screen.getByRole("textbox", { name: "Text to enter in browser" })).toHaveFocus();
+    const toolbar = screen.getByRole("group", { name: "Browser keyboard controls" });
+    expect(surface.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ctrl" }));
+    fireEvent.click(screen.getByRole("button", { name: "Arrow left" }));
+    await waitFor(() => expect(onInput).toHaveBeenCalledTimes(2));
+    expect(onInput.mock.calls.map(([input]) => input)).toEqual([
+      { type: "key", phase: "down", key: "ArrowLeft", modifiers: ["Control"] },
+      { type: "key", phase: "up", key: "ArrowLeft", modifiers: ["Control"] },
+    ]);
+
+    rerender(<BrowserPane {...props} session={session} keyboardOpen />);
+    expect(screen.queryByRole("textbox", { name: "Text to enter in browser" })).not.toBeInTheDocument();
+    expect(onKeyboardOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("activates an eligible observed browser on a mapped tap or Enter and leaves swipes alone", () => {
+    const onActivateSurface = vi.fn();
+    const frame = <canvas />;
+    const { rerender } = render(<BrowserPane session={session} frame={frame} embedded onActivateSurface={onActivateSurface} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    vi.spyOn(surface, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100, x: 0, y: 0, toJSON: () => ({}) });
+    const tap = { pointerId: 4, pointerType: "touch", isPrimary: true, button: 0, clientX: 50, clientY: 30 };
+    fireEvent.pointerDown(surface, tap);
+    fireEvent.pointerMove(surface, { ...tap, clientY: 50 });
+    fireEvent.pointerUp(surface, { ...tap, clientY: 50 });
+    fireEvent.pointerDown(surface, { ...tap, clientY: 10 });
+    fireEvent.pointerUp(surface, { ...tap, clientY: 10 });
+    fireEvent.pointerDown(surface, tap);
+    expect(onActivateSurface).not.toHaveBeenCalled();
+    fireEvent.pointerUp(surface, tap);
+    expect(onActivateSurface).toHaveBeenCalledOnce();
+    expect(onActivateSurface).toHaveBeenCalledWith({ x: 50, y: 5 }, { viewport: session.viewport });
+    expect(surface).toHaveFocus();
+    fireEvent.keyDown(surface, { key: "Enter" });
+    expect(onActivateSurface).toHaveBeenLastCalledWith();
+
+    rerender(<BrowserPane session={session} frame={frame} framePending embedded onActivateSurface={onActivateSurface} />);
+    fireEvent.pointerDown(surface, tap);
+    fireEvent.pointerUp(surface, tap);
+    expect(onActivateSurface).toHaveBeenCalledTimes(2);
+  });
+
   it("lets keyboard users tab out of the remote input surface to its controls", async () => {
     const user = userEvent.setup();
     render(<BrowserPane session={session} frame={<canvas />} onTakeControl={() => undefined} />);
@@ -174,6 +231,7 @@ describe("BrowserPane", () => {
     const surface = screen.getByLabelText("Live browser surface");
     vi.spyOn(surface, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100, x: 0, y: 0, toJSON: () => ({}) });
     fireEvent.pointerDown(surface, { pointerId: 4, clientX: 50, clientY: 30, button: 0 });
+    expect(surface).toHaveFocus();
     await waitFor(() => expect(onInput).toHaveBeenCalledOnce());
     expect(onInput).toHaveBeenCalledWith({ type: "pointer", phase: "down", button: "left", x: 50, y: 5, modifiers: [] }, 1, { receipt: "opaque", epoch: 3n }, expect.objectContaining({ viewport: { width: 100, height: 50 } }));
   });
@@ -194,6 +252,32 @@ describe("BrowserPane", () => {
       { type: "key", phase: "up", key: "Shift", modifiers: [] },
       { type: "pointer", phase: "up", button: "left", x: 50, y: 5 },
     ]);
+  });
+
+  it("merges queued wheel events without delaying the following pointer press", async () => {
+    let finishFirst!: () => void;
+    const onInput = vi.fn<(input: BrowserSurfaceInput) => Promise<void>>()
+      .mockImplementationOnce(() => new Promise<void>((resolve) => { finishFirst = resolve; }))
+      .mockResolvedValue(undefined);
+    const controlled = { ...session, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n };
+    render(<BrowserPane session={controlled} frame={<canvas aria-label="Browser frame" />} onInput={onInput} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    vi.spyOn(surface, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100, x: 0, y: 0, toJSON: () => ({}) });
+    const wheel = { clientX: 50, clientY: 30, deltaY: 8 };
+    fireEvent.wheel(surface, wheel);
+    await waitFor(() => expect(onInput).toHaveBeenCalledTimes(1));
+    for (let index = 0; index < 80; index += 1) fireEvent.wheel(surface, wheel);
+    fireEvent.pointerDown(surface, { pointerId: 4, clientX: 50, clientY: 30, button: 0 });
+    fireEvent.wheel(surface, { ...wheel, deltaY: -8 });
+    finishFirst();
+    await waitFor(() => expect(onInput).toHaveBeenCalledTimes(4));
+    expect(onInput.mock.calls.map(([input]) => input)).toMatchObject([
+      { type: "wheel", deltaY: 8 },
+      { type: "wheel", deltaY: 640 },
+      { type: "pointer", phase: "down" },
+      { type: "wheel", deltaY: -8 },
+    ]);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("returns a held attachment pointer to its original source across a same-size tab switch", async () => {

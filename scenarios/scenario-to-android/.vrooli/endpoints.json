@@ -129,6 +129,18 @@
       }
     },
     {
+      "id": "android_artifacts",
+      "path": "/api/v1/android/artifacts",
+      "method": "GET",
+      "summary": "List recent path-free Android artifact candidates",
+      "description": "",
+      "category": "ramp",
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "The producer returns immutable refs and package/version/signing metadata; matrix creation verifies selected bytes before use."
+      }
+    },
+    {
       "id": "android_artifact_metadata",
       "path": "/api/v1/android/artifacts/metadata",
       "method": "GET",
@@ -150,6 +162,18 @@
       "rest_exception": {
         "reason": "ops_probe",
         "note": "The artifact producer integrity-checks the retained APK/AAB pair and streams only the APK selected by exact immutable_ref."
+      }
+    },
+    {
+      "id": "android_matrix_create",
+      "path": "/api/v1/android/matrices",
+      "method": "POST",
+      "summary": "Create an Android validation matrix from a producer-owned immutable artifact ref",
+      "description": "",
+      "category": "ramp",
+      "rest_exception": {
+        "reason": "ops_probe",
+        "note": "Android delivery-ramp operator surface is exposed as a plain JSON control endpoint."
       }
     },
     {

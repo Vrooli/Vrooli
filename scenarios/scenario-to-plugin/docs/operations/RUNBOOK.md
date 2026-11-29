@@ -85,7 +85,7 @@ publication table will silently under-report a revocation fan-out.
 | Task | Cadence | Notes |
 |---|---|---|
 | Prune unreferenced packages, artifacts, and rehearsal logs | Monthly | Retention rules are in `../concepts/DATA.md`. The job is not yet implemented; see `PROBLEMS.md`. |
-| Re-verify published versions against current CLI manifests | Monthly | Not yet implemented. Until it is, drift in a published version is discovered by users rather than by us. |
+| Re-verify published versions against current CLI manifests | Every 30 days while the API is running | The cancellable API worker checks all package rows with publication history and stores each result, manifest pin, and finding in SQLite. There is no operator-facing history read route yet; see `PROBLEMS.md` before treating this as operational monitoring. |
 | Review scanner versions | On scanner release | A scanner version change alters what a passing verdict means; record it with the attestation. |
 | Review the Agent Plugins and Agent Skills specifications | Quarterly | Both are young. A specification revision changes what conformance means. |
 | Rotate registry credential references | Per credential policy | Owned by `secrets-manager`; this scenario needs no change. |

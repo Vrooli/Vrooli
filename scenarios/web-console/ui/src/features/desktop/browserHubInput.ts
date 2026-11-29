@@ -5,7 +5,7 @@ import type { BrowserInputFrame } from "./BrowserPane";
 export type BASHubInput =
   | { type: "keyboard"; text: string }
   | { type: "keyboard"; key: string; modifiers?: string[] }
-  | { type: "pointer"; action: "move" | "down" | "up"; button: "left" | "middle" | "right"; x: number; y: number; modifiers?: string[] }
+  | { type: "pointer"; action: "move" | "down" | "up" | "click"; button: "left" | "middle" | "right"; x: number; y: number; modifiers?: string[] }
   | { type: "wheel"; x: number; y: number; delta_x: number; delta_y: number };
 
 export type BASHubInputWithID = BASHubInput & { input_id?: string; expected_viewport_width?: number; expected_viewport_height?: number; expected_input_source?: string };

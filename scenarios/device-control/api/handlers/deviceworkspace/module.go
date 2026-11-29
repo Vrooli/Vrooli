@@ -56,6 +56,10 @@ var Endpoints = []module.EndpointDescriptor{
 		Reason: module.RESTReasonBrowserSurface,
 		Note:   "An ephemeral PNG body is decoded directly by the browser image surface.",
 	}},
+	{ID: "device_target_frame_stream", Path: Path + "/{id}/frame-stream", Method: "GET", Summary: "Stream a native Android display without taking control", Category: "devices", RESTException: &module.RESTException{
+		Reason: module.RESTReasonBrowserSurface,
+		Note:   "An ephemeral binary feed carries bounded JPEG frames and logical Android input dimensions.",
+	}},
 	{ID: "device_target_claim", Path: Path + "/{id}/claim", Method: "POST", Summary: "Claim or renew exclusive native Android input", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "device_target_share", Path: Path + "/{id}/share", Method: "POST", Summary: "Share exclusive native Android input with a verified run", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "device_target_take_control", Path: Path + "/{id}/take-control", Method: "POST", Summary: "Take back exclusive native Android input from a run", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
@@ -81,6 +85,10 @@ func ModuleWithRunStatus(service *control.Service, verifier authn.TokenVerifier,
 
 func moduleWithEmulators(service *control.Service, verifier authn.TokenVerifier, emulators emulatorLifecycle, status RunStatusChecker) module.Module {
 	frames := make(chan struct{}, 4)
+	frameHub := workspaceFrameHub{streams: make(map[string]*workspaceFrameCapture)}
+	if service != nil {
+		frameHub.produce = service.WatchDeviceTargetFrames
+	}
 	return module.Module{Name: "device-workspace", Endpoints: Endpoints, Mount: func(router *mux.Router) {
 		mountHandoff(router, service, verifier)
 		mountHistory(router, service, func(next gatewayHandler) http.Handler {
@@ -148,7 +156,7 @@ func moduleWithEmulators(service *control.Service, verifier authn.TokenVerifier,
 			writeJSON(w, http.StatusOK, receipt)
 		})).Methods(http.MethodGet)
 		router.Handle(Path+"/emulators/{id}/start", requireGateway(service, verifier, func(w http.ResponseWriter, r *http.Request, owner, id, _ string) {
-		ctx, cancel := context.WithTimeout(r.Context(), 140*time.Second)
+			ctx, cancel := context.WithTimeout(r.Context(), 140*time.Second)
 			defer cancel()
 			target, err := service.StartAndroidEmulator(ctx, owner, id, emulators.Start)
 			if err != nil {
@@ -186,6 +194,7 @@ func moduleWithEmulators(service *control.Service, verifier authn.TokenVerifier,
 			w.Header().Set("Content-Type", "image/png")
 			_, _ = w.Write(frame.Bytes)
 		})).Methods(http.MethodGet)
+		router.Handle(Path+"/{id}/frame-stream", requireGateway(service, verifier, frameHub.serve)).Methods(http.MethodGet)
 		router.Handle(Path+"/{id}/claim", requireGateway(service, verifier, func(w http.ResponseWriter, r *http.Request, owner, id, token string) {
 			target, err := service.ClaimDeviceTarget(r.Context(), id, owner, token)
 			if err != nil {

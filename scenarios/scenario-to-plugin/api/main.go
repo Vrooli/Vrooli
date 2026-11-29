@@ -12,6 +12,7 @@ import (
 	"scenario-to-plugin/internal/modules"
 	"scenario-to-plugin/internal/server"
 
+	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/vrooli/api-core/apihttp"
@@ -87,13 +88,22 @@ func main() {
 		repoRoot, _ = filepath.Abs(filepath.Join("..", "..", ".."))
 	}
 
+	clock := schedule.System()
+	pipelineModule, rechecker := pipelineH.NewWithMonthlyRechecker(repoRoot, db.Primary(), func(ctx context.Context) (string, error) {
+		return fileRootPath(ctx, fileRoots, storage.ClassData, "plugin-artifacts")
+	}, clock)
+	workerCtx, cancelWorker := context.WithCancel(context.Background())
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		rechecker.Run(workerCtx)
+	}()
+
 	srv := server.New(
-		server.Deps{Clock: schedule.System(), Logger: log.Default()},
+		server.Deps{Clock: clock, Logger: log.Default()},
 		healthH.Module(db, "scenario-to-plugin-api", "1.0.0"),
 		capsH.Module(capabilities.NewRegistry()),
-		pipelineH.NewWithArtifactRoot(repoRoot, db.Primary(), func(ctx context.Context) (string, error) {
-			return fileRootPath(ctx, fileRoots, storage.ClassData, "plugin-artifacts")
-		}),
+		pipelineModule,
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development
@@ -108,10 +118,27 @@ func main() {
 	// request context so *database.RoutedDB routes the call to the
 	// installed test pool. Self-disables in production mode.
 	handler := apihttp.TestModeMiddleware(rootMux)
+	authConfig, err := authn.FromEnvironment(os.Getenv)
+	if err != nil {
+		log.Fatalf("authentication configuration failed: %v", err)
+	}
+	var sharedAuth *authn.Config
+	if authConfig.Enabled() {
+		sharedAuth = &authConfig
+	}
 
 	if err := apiserver.Run(apiserver.Config{
-		Handler: handler,
-		Cleanup: func(ctx context.Context) error { return db.Close() },
+		Handler:        handler,
+		Authentication: sharedAuth,
+		Cleanup: func(ctx context.Context) error {
+			cancelWorker()
+			select {
+			case <-workerDone:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+			return db.Close()
+		},
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}

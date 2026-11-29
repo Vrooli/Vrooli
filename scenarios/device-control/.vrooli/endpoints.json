@@ -1773,6 +1773,18 @@
       }
     },
     {
+      "id": "device_target_frame_stream",
+      "path": "/api/v1/device/targets/{id}/frame-stream",
+      "method": "GET",
+      "summary": "Stream a native Android display without taking control",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "An ephemeral binary feed carries bounded JPEG frames and logical Android input dimensions."
+      }
+    },
+    {
       "id": "device_target_claim",
       "path": "/api/v1/device/targets/{id}/claim",
       "method": "POST",

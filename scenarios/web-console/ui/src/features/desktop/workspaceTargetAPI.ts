@@ -2,9 +2,10 @@ import { API_BASE_WITH_SUFFIX } from "../../api/client";
 import { getAccessToken } from "../../lib/auth";
 import type { WorkspaceTargetSummary } from "./WorkspaceTargetPicker";
 
-type TargetRequestOptions = { method?: "POST"; data?: unknown; lease?: string; idempotencyKey?: string; signal?: AbortSignal };
+type TargetRequestOptions = { method?: "POST"; data?: unknown; lease?: string; idempotencyKey?: string; signal?: AbortSignal; frameTag?: string };
 export type TargetProvider = "browser" | "device";
 export type WorkspaceTargetRef = { provider: TargetProvider; id: string };
+export type BrowserSessionProfile = { id: string; name: string };
 export type DeviceTarget = WorkspaceTargetSummary & {
   kind: "device" | "emulator";
   control_id?: string;
@@ -65,6 +66,7 @@ export async function getConversationTarget(sessionId: string, signal: AbortSign
 export async function fetchTarget(provider: TargetProvider, endpoint: string, options: TargetRequestOptions = {}) {
   const headers = await workspaceTargetHeaders();
   if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
+  if (options.frameTag) headers.set("If-None-Match", options.frameTag);
   if (options.lease) headers.set(provider === "browser" ? "X-Browser-Target-Lease" : "X-Device-Target-Lease", options.lease);
   if (options.data !== undefined) headers.set("Content-Type", "application/json");
   return fetch(`${API_BASE_WITH_SUFFIX}/${provider}/targets${endpoint}`, {
@@ -77,4 +79,10 @@ export async function workspaceTargetRequest(provider: TargetProvider, endpoint:
   const response = await fetchTarget(provider, endpoint, options);
   if (!response.ok) throw new TargetRequestError(response.status, provider);
   return response;
+}
+
+export async function listBrowserSessionProfiles(signal?: AbortSignal): Promise<BrowserSessionProfile[]> {
+  const response = await workspaceTargetRequest("browser", "/profiles", { signal });
+  const { profiles } = await response.json() as { profiles: BrowserSessionProfile[] };
+  return profiles;
 }
