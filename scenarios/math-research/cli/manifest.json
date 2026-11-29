@@ -1,0 +1,129 @@
+{
+  "$schema": "../../../.vrooli/schemas/cli-manifest.schema.json",
+  "name": "math-research",
+  "description": "Register formal targets, check Lean proof terms, and resume research attempts.",
+  "groups": [
+    {
+      "name": "problem",
+      "description": "Immutable sources and formal targets.",
+      "commands": [
+        {
+          "name": "register",
+          "description": "Register a published statement and its exact Lean formalization.",
+          "positionals": [{"name": "id", "required": true}],
+          "flags": [
+            {"name": "source-url", "required": true, "description": "URL of the published statement"},
+            {"name": "statement", "required": true, "description": "File containing the exact published statement"},
+            {"name": "target", "required": true, "description": "Lean file containing the formal proposition"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "RegisterProblem"},
+          "governance": {"effect": "write", "run_eligible": false},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "get",
+          "description": "Read a registered problem with its exact inputs.",
+          "positionals": [{"name": "id", "required": true}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "GetProblem"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        }
+      ]
+    },
+    {
+      "name": "proof",
+      "description": "Lean proof checking and receipt replay.",
+      "commands": [
+        {
+          "name": "check",
+          "description": "Check a Lean proof term against the registered proposition and record the verdict.",
+          "positionals": [{"name": "problem-id", "required": true}],
+          "flags": [{"name": "proof", "required": true, "description": "File containing the Lean proof term"}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "CheckProof"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "replay",
+          "description": "Repeat a recorded check against the same target and compare the evidence.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "receipt-id", "required": true}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "ReplayProof"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "export",
+          "description": "Write a portable ZIP from a verified receipt and recorded statement review.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "receipt-id", "required": true}],
+          "flags": [
+            {"name": "output", "required": true, "description": "New ZIP file to write"},
+            {"name": "review-note", "description": "Optional context to include in the ZIP manifest"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "ExportProof"},
+          "governance": {"effect": "write", "run_eligible": false},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "replay-export",
+          "description": "Recheck a portable proof ZIP against its receipt and checker pins.",
+          "flags": [
+            {"name": "bundle", "required": true, "description": "Portable proof ZIP to replay"},
+            {"name": "sha256", "description": "Expected SHA-256 of the complete ZIP"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "ReplayExport"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "record-provenance",
+          "description": "Record evidence of a submission or upstream acceptance for a verified proof.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "receipt-id", "required": true}],
+          "flags": [
+            {"name": "destination", "required": true, "description": "Name or URL of the external destination"},
+            {"name": "state", "required": true, "description": "submitted or upstream-accepted"},
+            {"name": "evidence", "required": true, "description": "ID or URL of evidence for the external action"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "RecordProofProvenance"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        }
+      ]
+    },
+    {
+      "name": "attempt",
+      "description": "Durable execution context and checkpoints.",
+      "commands": [
+        {
+          "name": "prepare",
+          "description": "Prepare an attempt with a pinned problem and optional finished checkpoint.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "attempt-id", "required": true}],
+          "flags": [{"name": "resume-from", "description": "Finished attempt ID whose checkpoint to load"}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "PrepareAttempt"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "get",
+          "description": "Read a pending attempt or its immutable result.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "attempt-id", "required": true}],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "GetAttempt"},
+          "governance": {"effect": "read", "run_eligible": true},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "finish",
+          "description": "Record a checkpoint and verify any submitted proof term.",
+          "positionals": [{"name": "problem-id", "required": true}, {"name": "attempt-id", "required": true}],
+          "flags": [
+            {"name": "execution-id", "required": true, "description": "Execution ID that produced the checkpoint"},
+            {"name": "checkpoint", "required": true, "description": "File containing the checkpoint"},
+            {"name": "proof", "description": "File containing the submitted Lean proof term"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "MathResearchService", "method": "FinishAttempt"},
+          "governance": {"effect": "write", "run_eligible": true},
+          "architecture": {"primitive": "proto_mutation"}
+        }
+      ]
+    }
+  ]
+}

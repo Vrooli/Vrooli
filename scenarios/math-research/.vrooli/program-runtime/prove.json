@@ -1,0 +1,56 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "math-research.prove",
+  "version": "1",
+  "purpose": "Develop and independently check one candidate for a registered Lean problem, or save a checkpoint to resume in another attempt.",
+  "helpers": {"program": "1"},
+  "inputs": {
+    "problem_id": {"type": "string", "required": true, "description": "Registered math-research problem ID."},
+    "attempt_id": {"type": "string", "required": true, "description": "Stable ID for this attempt and its recorded outcome."},
+    "resume_from": {"type": "string", "default": "", "description": "Finished checkpoint attempt for the same problem. Use a new attempt_id to continue that checkpoint."},
+    "wait_seconds": {"type": "integer", "default": 270, "description": "One bounded Agent Manager collect wait, between 1 and 270 seconds."}
+  },
+  "assumptions": [
+    "The registered problem identifies the published source and immutable Lean target.",
+    "The scenario owns attempt custody and independent checking; Agent Manager owns the bounded prover workflow."
+  ],
+  "invariants": [
+    "A finished attempt returns its recorded status without launching a prover.",
+    "A pending attempt uses one stable Agent Manager idempotency key and performs at most one collect wait per program invocation.",
+    "A new attempt can resume only the checkpoint selected by the scenario, and never replaces the previous record.",
+    "A terminal workflow with no usable result records an infrastructure checkpoint and preserves the terminal failure in the program report.",
+    "Only the scenario's proof receipt can establish a verified verdict."
+  ],
+  "bindings": [
+    {"id": "math-research/attempt/prepare", "effect": "write", "note": "Pins the problem and optional predecessor before launch, or returns an existing attempt."},
+    {"id": "math-research/attempt/finish", "effect": "write", "note": "Records one checkpoint and independently checks the supplied Lean term when present."}
+  ],
+  "verbs": ["agent.start", "agent.collect"],
+  "outputs": {
+    "status": {"enum": ["ok", "partial", "unavailable", "refused", "failed"], "note": "ok requires an independent verified receipt; partial means a pending execution or a durable checkpoint."},
+    "phase": {"enum": ["validate", "collect", "delegate", "act", "report"]},
+    "signals": {
+      "attempt_status": "Pending or finished state from math-research.",
+      "execution_id": "Agent Manager execution ID, if known.",
+      "execution_status": "Observed Agent Manager execution status, when work was collected.",
+      "proof_receipt_id": "Independent Lean receipt ID, if a proof was checked.",
+      "verdict": "Independent result: verified, rejected, or unsubmitted."
+    },
+    "errors": {"classes": ["invalid_input", "invalid_response", "workflow_failed", "scenario_unreachable", "no_grant", "not_run_eligible", "inference_spend_exceeded", "delegated_run_spend_exceeded", "ambiguous_response", "deadline_exceeded", "binding_error", "kernel_runtime", "remote_error", "no_governed_binding"]},
+    "evidence": "Stable attempt, execution, and independent proof receipt identities."
+  },
+  "budget": {
+    "wall_ms": 420000,
+    "inference_calls": 0,
+    "delegated_runs": 1,
+    "materialize_limit": 1,
+    "async": true,
+    "async_reason": "The prover and independent Lean verification can exceed a synchronous submission."
+  },
+  "fixtures": [
+    {"id": "missing-attempt", "inputs": {"problem_id": "fixture"}, "expect": {"admission_error": "invalid_argument"}},
+    {"id": "self-resume", "inputs": {"problem_id": "fixture", "attempt_id": "one", "resume_from": "one"}, "expect": {"status": ["failed"], "signals": {"attempt_status": ""}}}
+  ],
+  "rung": "S3",
+  "owner_skill": "math-research-proof-research"
+}
