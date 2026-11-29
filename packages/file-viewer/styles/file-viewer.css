@@ -52,6 +52,8 @@
 /* The component library's controls read its semantic --color-* contract; this
  * adapts it to the viewer's tokens inside the surfaces that host them. */
 [data-testid="audio-preview-player"],
+[data-fv-viewer],
+.fv-viewer,
 .fv-artifact-preview {
   --color-background: rgb(var(--fv-surface-base));
   --color-foreground: rgb(var(--fv-text-secondary));
@@ -61,15 +63,53 @@
   --color-surface: rgb(var(--fv-surface-input));
   --color-surface-raised: rgb(var(--fv-surface-raised));
   --color-surface-muted: rgb(var(--fv-surface-base));
+  --color-surface-sunken: rgb(var(--fv-surface-base));
   --color-border: rgb(var(--fv-border-default));
   --color-border-strong: rgb(var(--fv-border-hover));
+  --color-border-subtle: rgb(var(--fv-border-default));
   --color-muted-foreground: rgb(var(--fv-text-muted));
   --color-accent: rgb(var(--fv-accent));
+  --color-accent-subtle: rgb(var(--fv-accent) / 0.12);
   --color-focus: rgb(var(--fv-accent));
   --color-danger: rgb(var(--fv-error-detail));
+  --color-danger-foreground: rgb(var(--fv-error-text));
   --color-info: rgb(var(--fv-accent));
-  --color-success: rgb(var(--fv-accent));
+  --color-success: rgb(var(--fv-success));
   --color-on-primary: rgb(var(--fv-accent-fg));
+}
+
+/* The drawer's own header is part of the viewer chrome, not the host's. Keep
+ * its height on the same 56px rhythm as the dock and let the viewer's title
+ * typography win over the library's page-heading default. */
+/* A popover's own wrapper is a plain block. Inside the one row header it has
+ * to participate in the flex line so the trigger can truncate. */
+.fv-popover-host { display: flex; flex: 1 1 auto; min-inline-size: 0; }
+.fv-popover-host > [data-rcl-popover] { display: flex; flex: 1 1 auto; min-inline-size: 0; }
+
+.fv-drawer-panel.rcl-full-page-drawer__panel > header {
+  align-items: center;
+  min-block-size: 3.5rem;
+  background: rgb(var(--fv-surface-raised));
+  padding-block: 0.375rem;
+  padding-inline: 0.5rem;
+}
+.fv-drawer-panel.rcl-full-page-drawer__panel > header > .rcl-full-page-drawer__heading {
+  flex: 1 1 auto;
+}
+.fv-drawer-panel.rcl-full-page-drawer__panel > header h2 {
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  letter-spacing: -0.01em;
+}
+@media (min-width: 48rem) {
+  /* A popover's own wrapper is a plain block. Inside the one row header it has
+ * to participate in the flex line so the trigger can truncate. */
+.fv-popover-host { display: flex; flex: 1 1 auto; min-inline-size: 0; }
+.fv-popover-host > [data-rcl-popover] { display: flex; flex: 1 1 auto; min-inline-size: 0; }
+
+.fv-drawer-panel.rcl-full-page-drawer__panel > header { padding-inline: 0.75rem; }
 }
 
 /* ── File-preview markdown: skip off-screen blocks ──
@@ -122,6 +162,21 @@
 @media (pointer: fine) {
   .fv-source-line-number, .fv-source-line-text { min-height: 1.5rem; padding-block: .125rem; }
 }
+
+/* A tool-row select owns its form appearance. Left native, iOS Safari draws a
+ * separate capsule with its own chevron beside the label, so the field stops
+ * matching the icon buttons and text fields next to it. The padding that keeps
+ * the mark clear of the label stays a utility on the element (`pe-7`/`pe-6`),
+ * because the app's utilities cascade after this stylesheet. */
+.fv-select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23899bb2' stroke-width='1.7'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right .5rem center;
+  text-overflow: ellipsis;
+}
+[dir="rtl"] .fv-select { background-position: left .5rem center; }
 
 /* Inspection controls own their form appearance and keep mobile focus at 16px. */
 .fv-inspection-choices { display: flex; min-inline-size: 0; gap: .25rem; padding: .25rem; border: 1px solid rgb(var(--fv-border-default)); border-radius: .875rem; background: rgb(var(--fv-surface-base)); }

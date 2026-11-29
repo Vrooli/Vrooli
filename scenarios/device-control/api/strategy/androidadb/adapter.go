@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"device-control/internal/androidartifact"
+	"device-control/internal/identity"
 	"device-control/strategy"
 )
 
@@ -46,7 +47,16 @@ func NewWithRunner(r Runner, serial string) *Adapter {
 
 func (a *Adapter) ForDevice(serial string) strategy.Strategy {
 	serial = strings.TrimSpace(serial)
-	return &Adapter{runner: a.runner, serial: serial, identitySerial: serial, transport: transportForSerial(serial), recordings: map[string]activeRecording{}, rendererID: a.rendererID, rendererTarget: a.rendererTarget, signingInspector: a.signingInspector, probes: a.probes}
+	runner := a.runner
+	if scoped, ok := runner.(avdRunner); ok {
+		runner = scoped.Runner
+	}
+	transport := transportForSerial(serial)
+	if identity.IsAndroidAVD(serial) {
+		runner = avdRunner{Runner: runner, identity: serial}
+		transport = "emulator"
+	}
+	return &Adapter{runner: runner, serial: serial, identitySerial: serial, transport: transport, recordings: map[string]activeRecording{}, rendererID: a.rendererID, rendererTarget: a.rendererTarget, signingInspector: a.signingInspector, probes: a.probes}
 }
 
 // NewNetworkTransport returns a fresh, unbound adapter that shares this
@@ -91,6 +101,13 @@ func shellQuote(value string) string {
 }
 
 func (a *Adapter) connected(ctx context.Context) (bool, string) {
+	if scoped, ok := a.runner.(avdRunner); ok {
+		_, err := scoped.transport(ctx)
+		if err != nil {
+			return false, "Start the matching Android emulator and wait for Device Control to verify its identity."
+		}
+		return true, ""
+	}
 	if a.endpoint != "" || a.serial != "" {
 		out, err := a.runner.Run(ctx, "adb", "devices", "-l")
 		if err == nil {

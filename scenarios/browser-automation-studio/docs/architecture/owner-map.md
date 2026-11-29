@@ -10,6 +10,7 @@ distinct browser contracts behind a generic task API.
 |---|---|---|
 | API dependency composition | `api/handlers.InitDefaultDepsWithOptions` called by `api/main.go` | This is the production composition path. The unreferenced `api/internal/wire.BuildDependencies` graph was removed; generated build metadata still lists the source pending governed refresh. The legacy `NewHandler`→`InitDefaultDeps`→`InitDefaultDepsWithUXMetrics` wrapper chain has no caller; deletion is deferred because `handler.go` overlaps external AI Gateway edits with unknown owner. |
 | Browser session lifecycle | `api/automation/session.Manager` and `api/services/live-capture.Service` | One manager owns session admission, page identity, driver operations and close. `live-capture.NewServiceWithManager` is the supported composition seam. |
+| Aquila managed browser targets | `api/automation/browsertargets.Service` → `api/automation/session.Manager` | The target ID identifies an owned browser profile across reconnects. One control ID fences each turn. Web Console projects owner state and Agent Manager validates the active run grant. BAS issues a fresh agent tool handle for the assigned turn. |
 | Sensitive driver session routes | `api/automation/session.Session` → `automation/driver.Client` → driver `routes/session-lease.ts` → `SessionManager.getSessionForLease` | Storage-state export, service-worker inspection/removal, and AI navigation/debug proxy routes carry the wrapper's exact execution ID and lease ID. The driver denies missing, stale or foreign identity as 404 before reading authentication storage or changing service-worker state. |
 | Recording stream and input authority | `record-mode.CreateRecordingSession` → broker `Session.OwnerIdentity` → WebSocket Hub recording grant → `GET /ws/sessions/{sessionID}` | Successful creation issues a random HttpOnly SameSite=Strict cookie scoped only to that session's websocket route and stores its exact execution/lease identity server-side. The UI routes recording subscriptions and input over that socket; legacy `/ws` cannot subscribe to or forward input for a recording session. Closing revokes the grant and active socket. Generic workflow execution subscriptions remain a separate authorization gap. |
 | Recording frame first-frame fan-out | `handlers.Handler.HandleDriverFrameStream` → `Hub.BroadcastBinaryFrame` → `Client.enqueueBinaryFrame` → `Client.writePump` | The ingress validates current session/page provenance, then the Hub retains one latest source-bearing frame per stream. Each viewer has one replaceable pending frame plus at most one in-flight write, under a byte cap; a slow socket drops stale queued frames so a newly selected page's frame is not queued behind old page frames. Non-frame messages remain on the ordered JSON channel. Replacements are counted in frame-drop telemetry. |
@@ -185,3 +186,16 @@ GCT capture CLI/API, web-search browser escalation, and scenario-to-cloud
 certification. App Monitor's generated command keeps its BAS proxy route and
 scenario-scoped output. These consumer tests do not replace a live BAS UI,
 restart, cancellation, concurrency or responsiveness run.
+
+
+## Attach a shared Aquila browser
+
+After a person shares a managed browser with a run, use the target ID shown in
+Aquila with `browser-automation-studio browser attach --session <target-id>`.
+Agent Manager supplies the run identity and browser grant. BAS resolves the
+approved permission profile from that grant.
+
+Use the returned `session_id` for supported browser operations. A human takeover,
+return, release, or provider reset changes the control turn. Attach again after
+control returns to the run. Closing the agent handle ends that turn and leaves
+the target available in Aquila.

@@ -4,12 +4,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"browser-automation-studio/cli/internal/appctx"
 	"browser-automation-studio/cli/internal/testutil"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 func TestDo_SetsClientSourceHeader(t *testing.T) {
@@ -53,6 +55,43 @@ func TestDo_SetsClientSourceHeader(t *testing.T) {
 	clientSource := receivedHeaders.Get("X-Client-Source")
 	if clientSource != "cli" {
 		t.Errorf("X-Client-Source header = %q, want %q", clientSource, "cli")
+	}
+}
+
+func TestDoConfinesNativeCredentialToSelectedLocalTargetRoute(t *testing.T) {
+	const token = "aquila-native-target:v1:synthetic"
+	const path = "/browser/workspace-targets/f01edd85-3699-4f54-aa17-f927cbc3a8f6/attach"
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.URL.Path != "/api/v1"+path || r.Header.Get(cliutil.HeaderWorkspaceTargetCredential) != token {
+			t.Errorf("unexpected native browser request %s", r.URL.Path)
+		}
+		if r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" || r.Header.Get("X-Agent-Identity-Token") != "" {
+			t.Error("unrelated caller credentials were sent with the native credential")
+		}
+		http.Redirect(w, r, "/api/v1/private", http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(server.Close)
+	core, err := cliapp.NewScenarioApp(cliapp.ScenarioOptions{
+		Name: "bas-browser-native-request-test", DefaultAPIBase: server.URL, APIPrefix: "/api/v1", AllowAnonymous: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := &appctx.Context{Core: core}
+	headers := map[string]string{cliutil.HeaderWorkspaceTargetCredential: token,
+		"Authorization": "Bearer unrelated", "Cookie": "unused=1", "X-Agent-Identity-Token": "unrelated"}
+	status, _, err := Do(ctx, http.MethodPost, path, nil, []byte(`{}`), headers)
+	if err != nil || status != http.StatusTemporaryRedirect || requests.Load() != 1 {
+		t.Fatalf("native redirect escaped the provider route: HTTP %d, requests %d, error %v", status, requests.Load(), err)
+	}
+	if _, _, err := Do(ctx, http.MethodPost, "/browser/sessions", nil, []byte(`{}`), headers); err == nil || requests.Load() != 1 {
+		t.Fatal("ordinary session route accepted a native credential")
+	}
+	core.APIOverride = "https://browser-provider.invalid"
+	if _, _, err := Do(ctx, http.MethodPost, path, nil, []byte(`{}`), headers); err == nil || requests.Load() != 1 {
+		t.Fatal("nonlocal provider URL accepted a native credential")
 	}
 }
 

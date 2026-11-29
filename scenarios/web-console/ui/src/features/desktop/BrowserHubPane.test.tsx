@@ -1,7 +1,8 @@
+import { createRef } from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BrowserHubPane, decodeBrowserHubBinaryFrame, decodeBrowserHubSessionFrame, MAX_BROWSER_FRAME_PIXELS, validateDecodedBrowserFrame, type HubMessage } from "./BrowserHubPane";
+import { BrowserHubPane, decodeBrowserHubBinaryFrame, decodeBrowserHubSessionFrame, MAX_BROWSER_FRAME_PIXELS, validateDecodedBrowserFrame, type BrowserHubPaneHandle, type HubMessage } from "./BrowserHubPane";
 
 class FakeWebSocket extends EventTarget {
   static CONNECTING = 0;
@@ -20,8 +21,8 @@ class FakeWebSocket extends EventTarget {
   binaryMessage(data: ArrayBuffer) { const event = new Event("message"); Object.defineProperty(event, "data", { value: data }); this.dispatchEvent(event); }
 }
 
-function frameFor(sessionID: string): ArrayBuffer {
-  const header = new TextEncoder().encode(JSON.stringify({ version: 1, session_id: sessionID }));
+function frameFor(sessionID: string, fields: Record<string, unknown> = {}): ArrayBuffer {
+  const header = new TextEncoder().encode(JSON.stringify({ version: 1, session_id: sessionID, ...fields }));
   const frame = new Uint8Array(4 + header.length + 2);
   new DataView(frame.buffer).setUint32(0, header.length, false);
   frame.set(header, 4);
@@ -65,6 +66,10 @@ describe("BrowserHubPane", () => {
     unsafe.set(withPrivateURL, 4);
     unsafe.set([0xff, 0xd8], 4 + withPrivateURL.length);
     expect(decodeBrowserHubBinaryFrame(unsafe.buffer, "bas-session-17")).toBeUndefined();
+    expect(decodeBrowserHubBinaryFrame(frameFor("bas-session-17", { viewport_width: 1280, viewport_height: 720 }), "bas-session-17")?.viewport).toEqual({ width: 1280, height: 720 });
+    for (const invalid of [{ viewport_width: 1280 }, { viewport_width: 0, viewport_height: 720 }, { viewport_width: 16_385, viewport_height: 720 }, { viewport_width: 1280, viewport_height: 720.5 }]) {
+      expect(decodeBrowserHubBinaryFrame(frameFor("bas-session-17", invalid), "bas-session-17")).toBeUndefined();
+    }
   });
 
   it("preserves identical JPEG fixture bytes across binary and session-frame encodings", () => {
@@ -154,7 +159,7 @@ describe("BrowserHubPane", () => {
 
   it("takes control through a fresh owner receipt and releases it by rotating to observe", async () => {
     vi.stubGlobal("WebSocket", FakeWebSocket);
-    vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 2, height: 2, close() {} })));
+    vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 100, height: 100, close() {} })));
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as unknown as CanvasRenderingContext2D);
     const returnRun = vi.fn(async () => {});
     const session = {
@@ -166,8 +171,6 @@ describe("BrowserHubPane", () => {
       sessionEpoch: 2n,
       association: { source: "agent-run" as const, runId: "run-31", threadId: "thread-9", verified: true },
       capabilities: { observe: true, control: true, frames: true },
-      viewport: { width: 100, height: 50 },
-      frameSize: { width: 200, height: 100 },
     };
     render(<BrowserHubPane session={{ ...session, state: "viewer", controller: false, controlReceipt: undefined, sessionEpoch: undefined }} onControlReturned={returnRun} />);
     await waitFor(() => expect(FakeWebSocket.created).toHaveLength(1));
@@ -191,14 +194,30 @@ describe("BrowserHubPane", () => {
     expect(socket.sent.join("\n")).not.toContain("opaque-controller-receipt");
     act(() => socket.binaryMessage(frameFor("bas-session-17")));
     await screen.findByRole("button", { name: "Type text" });
-    fireEvent.keyDown(screen.getByLabelText("Live browser surface"), { key: "a" });
+    const surface = screen.getByLabelText("Live browser surface");
+    expect(surface).toHaveAttribute("aria-disabled", "true");
+    const source = "a".repeat(32);
+    act(() => socket.binaryMessage(frameFor("bas-session-17", { viewport_width: 100, viewport_height: 50, input_source: source })));
+    await waitFor(() => expect(screen.getByLabelText("Browser viewer telemetry")).toHaveTextContent(/Frames 2/));
+    expect(surface).toHaveAttribute("aria-disabled", "true");
+    act(() => socket.binaryMessage(frameFor("bas-session-17", { viewport_width: 100, viewport_height: 100 })));
+    await waitFor(() => expect(screen.getByLabelText("Browser viewer telemetry")).toHaveTextContent(/Frames 3/));
+    expect(surface).toHaveAttribute("aria-disabled", "true");
+    act(() => socket.binaryMessage(frameFor("bas-session-17", { viewport_width: 100, viewport_height: 100, input_source: source })));
+    await waitFor(() => expect(surface).toHaveAttribute("aria-disabled", "false"));
+    fireEvent.keyDown(surface, { key: "a" });
+    fireEvent.keyUp(surface, { key: "a" });
     await waitFor(() => expect(socket.sent).toHaveLength(3));
     const sentInput = JSON.parse(socket.sent[2]!) as { input: { input_id?: string } };
-    expect(JSON.parse(socket.sent[2]!)).toMatchObject({ type: "recording_input", session_id: "bas-session-17", input: { type: "keyboard", key: "a", modifiers: [] } });
+    expect(JSON.parse(socket.sent[2]!)).toMatchObject({ type: "recording_input", session_id: "bas-session-17", input: { type: "keyboard", key: "a", modifiers: [], expected_input_source: source } });
     expect(sentInput.input.input_id).toMatch(/^wc-input-\d+$/);
     act(() => socket.message(JSON.stringify({ type: "recording_input_applied", session_id: "bas-session-17", input_id: sentInput.input.input_id })));
     act(() => socket.binaryMessage(frameFor("bas-session-17")));
     await waitFor(() => expect(screen.getByLabelText("Browser viewer telemetry")).toHaveTextContent(/input to next painted frame .* \(1 samples\)/));
+    expect(screen.queryByText(/stream is not ready for input/)).toBeNull();
+    expect(surface).toHaveAttribute("aria-disabled", "true");
+    act(() => socket.message(JSON.stringify({ type: "recording_input_rejected", session_id: "bas-session-17", code: "INPUT_SOURCE_CHANGED" })));
+    await screen.findByText(/active browser tab changed/);
     act(()=>{socket.close();});
     await waitFor(() => expect(FakeWebSocket.created).toHaveLength(3));
     const recoveryObserver = FakeWebSocket.created[2]!;
@@ -293,14 +312,18 @@ describe("BrowserHubPane", () => {
     expect(screen.queryByRole("button", { name: "Reconnect" })).not.toBeInTheDocument();
   });
 
-  it("waits for observer confirmation before closing a controller pane", async () => {
+  it.each([false, true])("waits for confirmed run handback before closing a controller pane (retry: %s)", async (retry) => {
     vi.stubGlobal("WebSocket", FakeWebSocket);
     vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 2, height: 2, close() {} })));
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage() {} } as unknown as CanvasRenderingContext2D);
     const onClose = vi.fn();
+    const onCloseFailed = vi.fn();
+    const hub = createRef<BrowserHubPaneHandle>();
     const onControlReturned = vi.fn(async () => {});
-    render(<BrowserHubPane session={{ sessionId: "opaque-pane-handle-7", mode: "managed", state: "viewer", controller: false,
-      association: { source: "agent-run", verified: true }, capabilities: { observe: true, control: true, frames: true } }} onClose={onClose} onControlReturned={onControlReturned} />);
+    if (retry) onControlReturned.mockRejectedValueOnce(new Error("Return not confirmed"));
+    render(<BrowserHubPane ref={hub} session={{ sessionId: "opaque-pane-handle-7", mode: "managed", state: "viewer", controller: false,
+      association: { source: "agent-run", verified: true }, capabilities: { observe: true, control: true, frames: true } }}
+      onClose={onClose} onCloseFailed={onCloseFailed} onControlReturned={onControlReturned} />);
     await waitFor(() => expect(FakeWebSocket.created).toHaveLength(1));
     act(() => FakeWebSocket.created[0]!.open());
     fireEvent.click(screen.getByRole("button", { name: "Take control" }));
@@ -308,6 +331,8 @@ describe("BrowserHubPane", () => {
     act(() => FakeWebSocket.created[1]!.open());
     fireEvent.click(screen.getByRole("button", { name: "Close session" }));
     await waitFor(() => expect(FakeWebSocket.created).toHaveLength(3));
+    act(() => hub.current?.requestClose());
+    expect(onClose).not.toHaveBeenCalled();
     const observer = FakeWebSocket.created[2]!;
     act(() => observer.open());
     expect(onClose).not.toHaveBeenCalled();
@@ -318,6 +343,14 @@ describe("BrowserHubPane", () => {
     frame.set([0xff, 0xd8], 4 + header.length);
     act(() => observer.binaryMessage(frame.buffer));
     await waitFor(() => expect(onControlReturned).toHaveBeenCalledTimes(1));
+    if (retry) {
+      await waitFor(() => expect(onCloseFailed).toHaveBeenCalledOnce());
+      expect(onClose).not.toHaveBeenCalled();
+      act(() => hub.current?.requestClose());
+      expect(onClose).not.toHaveBeenCalled();
+      act(() => observer.binaryMessage(frame.buffer));
+      await waitFor(() => expect(onControlReturned).toHaveBeenCalledTimes(2));
+    }
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { basename, isWindowsPath, joinPath, pathCrumbs, separatorFor } from "./paths.js";
+import { basename, isWindowsPath, joinPath, pathCrumbs, pathTrail, separatorFor } from "./paths.js";
 
 // These paths arrive from the API in the *server's* native form, so the UI has
 // to handle both flavours regardless of what the browser is running on.
@@ -88,5 +88,30 @@ describe("pathCrumbs", () => {
 
   it("returns nothing for an empty path", () => {
     expect(pathCrumbs("")).toEqual([]);
+  });
+});
+
+describe("pathTrail", () => {
+  it("keeps the file name and drops distant ancestors", () => {
+    expect(pathTrail("/home/me/projects/vrooli/src/App.tsx")).toEqual({
+      prefix: "/…/", parent: "vrooli/src", name: "App.tsx",
+    });
+    expect(pathTrail("/home/me/projects/vrooli/src/App.tsx", 3)).toEqual({
+      prefix: "/…/", parent: "projects/vrooli/src", name: "App.tsx",
+    });
+  });
+
+  it("shows a short path whole", () => {
+    expect(pathTrail("/src/App.tsx")).toEqual({ prefix: "/", parent: "src", name: "App.tsx" });
+    expect(pathTrail("App.tsx")).toEqual({ prefix: "", parent: "", name: "App.tsx" });
+  });
+
+  it("honours Windows and UNC roots", () => {
+    expect(pathTrail("C:\\Users\\me\\proj\\a\\b\\App.tsx")).toEqual({
+      prefix: "C:\\…\\", parent: "a\\b", name: "App.tsx",
+    });
+    expect(pathTrail("\\\\server\\share\\team\\src\\App.tsx")).toEqual({
+      prefix: "\\\\server\\share\\", parent: "team\\src", name: "App.tsx",
+    });
   });
 });

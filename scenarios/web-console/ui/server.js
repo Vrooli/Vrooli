@@ -1,4 +1,4 @@
-import { startScenarioServer } from '@vrooli/api-base/server'
+import { proxyToApi, startScenarioServer } from '@vrooli/api-base/server'
 
 // Both ports come from the scenario lifecycle. createScenarioServer already
 // rejects either one when it is missing or unparseable, so these guards change
@@ -24,6 +24,12 @@ startScenarioServer({
   apiPort,
   distDir: './dist',
   serviceName: 'web-console',
+  setupBeforeProxy(app) {
+    app.post(/^\/api\/v1\/device\/targets\/emulators\/[^/]+\/start$/, (req, res, next) => {
+      // Keep the UI hop open for the API's 145-second cold-boot budget.
+      proxyToApi(req, res, req.originalUrl, { apiPort, timeout: 150_000 }).catch(next)
+    })
+  },
   // Session file previews render in opaque-origin sandbox frames. Their
   // module scripts, styles and media are capability URLs (the preview id is
   // the authorization), so any origin may read them without credentials.

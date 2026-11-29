@@ -3,6 +3,7 @@
 package agentaccess
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,7 +14,9 @@ import (
 
 	"browser-automation-studio/cli/internal/api"
 	"browser-automation-studio/cli/internal/appctx"
+	"github.com/google/uuid"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 const (
@@ -55,7 +58,7 @@ type openInput struct {
 	ViewportHeight int    `json:"viewport_height,omitempty"`
 }
 type attachInput struct {
-	PermissionRef string `json:"permission_ref"`
+	PermissionRef string `json:"permission_ref,omitempty"`
 	TabID         string `json:"tab_id,omitempty"`
 }
 type observeInput struct {
@@ -105,7 +108,7 @@ func Commands(ctx *appctx.Context) cliapp.CommandGroup {
 		Args: cliapp.ArgSchema{
 			Positionals: []cliapp.Positional{{Name: "operation", Required: true, Description: "open, observe, act, task, attach, close, trace, draft-trace, promote-trace, replay-flow, harnesses, or qualify"}},
 			Flags: []cliapp.Flag{
-				{Name: "session", Description: "Existing BAS browser session ID (required for every operation except open and harnesses)"},
+				{Name: "session", Description: "BAS session ID. For attach, an Aquila browser target ID is also accepted."},
 				{Name: "adapter", Description: "Harness adapter ID (required for qualify)"},
 				{Name: "request-file", Description: "JSON request file for open, attach, observe, act, task, draft-trace, or promote-trace (maximum 1 MiB)"},
 				{Name: "json", Bool: true, Description: "Emit JSON (the default)"},
@@ -176,14 +179,13 @@ func attach(ctx *appctx.Context, sessionID, requestFile string, out io.Writer) e
 		return errors.New("browser attach requires a safe existing --session ID")
 	}
 	var input attachInput
-	if err := readStrictRequest(requestFile, &input); err != nil {
-		return err
-	}
-	if strings.TrimSpace(input.PermissionRef) == "" {
-		return errors.New("browser attach request requires permission_ref")
+	if requestFile != "" {
+		if err := readStrictRequest(requestFile, &input); err != nil {
+			return err
+		}
 	}
 	wire := attachWire{attachInput: input, ConsentReceipt: strings.TrimSpace(os.Getenv(consentReceiptEnv)), ApprovalReceipt: strings.TrimSpace(os.Getenv(approvalReceiptEnv))}
-	return doJSON(ctx, "POST", sessionPath(sessionID, "attach"), wire, out)
+	return doTargetJSON(ctx, sessionID, "attach", input, wire, out)
 }
 
 func observe(ctx *appctx.Context, sessionID, requestFile string, out io.Writer) error {
@@ -196,7 +198,7 @@ func observe(ctx *appctx.Context, sessionID, requestFile string, out io.Writer) 
 			return err
 		}
 	}
-	return doJSON(ctx, "POST", sessionPath(sessionID, "observe"), input, out)
+	return doTargetJSON(ctx, sessionID, "observe", input, input, out)
 }
 
 func act(ctx *appctx.Context, sessionID, requestFile string, out io.Writer) error {
@@ -211,7 +213,7 @@ func act(ctx *appctx.Context, sessionID, requestFile string, out io.Writer) erro
 		return errors.New("browser act request requires typed instruction")
 	}
 	wire := actWire{actInput: input, ApprovalReceipt: strings.TrimSpace(os.Getenv(approvalReceiptEnv))}
-	return doJSON(ctx, "POST", sessionPath(sessionID, "act"), wire, out)
+	return doTargetJSON(ctx, sessionID, "act", input, wire, out)
 }
 
 func trace(ctx *appctx.Context, sessionID string, out io.Writer) error {
@@ -271,17 +273,53 @@ func closeSession(ctx *appctx.Context, sessionID string) error {
 	if !safePathSegment(sessionID) {
 		return errors.New("browser close requires a safe existing --session ID")
 	}
-	status, body, err := request(ctx, "POST", sessionPath(sessionID, "close"), nil)
-	if err != nil {
-		return err
-	}
-	if status < 200 || status >= 300 {
-		return responseError(status, body)
-	}
-	return nil
+	return doTargetJSON(ctx, sessionID, "close", nil, nil, nil)
 }
 
 func doJSON(ctx *appctx.Context, method, path string, payload any, out io.Writer) error {
+	return sendJSON(payload, out, func(body []byte) (int, []byte, error) {
+		return request(ctx, method, path, body)
+	})
+}
+
+func doTargetJSON(ctx *appctx.Context, sessionID, operation string, native, ordinary any, out io.Writer) error {
+	if targetID := workspaceTargetID(sessionID, operation); targetID != "" {
+		credential, err := cliutil.ResolveWorkspaceTargetCredential(context.Background(), "browser", targetID)
+		if err == nil {
+			return sendJSON(native, out, func(body []byte) (int, []byte, error) {
+				return api.Do(ctx, "POST", "/browser/workspace-targets/"+sessionID+"/"+operation, nil, body, map[string]string{
+					cliutil.HeaderWorkspaceTargetCredential: credential.Token,
+					"X-Vrooli-Browser-Grant-Receipt":        credential.GrantReceipt,
+				})
+			})
+		}
+		if !errors.Is(err, cliutil.ErrWorkspaceTargetCredentialMissing) {
+			return err
+		}
+	}
+	return doJSON(ctx, "POST", sessionPath(sessionID, operation), ordinary, out)
+}
+
+func workspaceTargetID(sessionID, operation string) string {
+	if operation == "attach" {
+		if canonicalUUID(sessionID) {
+			return sessionID
+		}
+		return ""
+	}
+	parts := strings.Split(sessionID, ".")
+	if len(parts) != 3 || parts[0] != "workspace" || !canonicalUUID(parts[1]) || !canonicalUUID(parts[2]) {
+		return ""
+	}
+	return parts[1]
+}
+
+func canonicalUUID(value string) bool {
+	id, err := uuid.Parse(value)
+	return err == nil && id != uuid.Nil && id.String() == value
+}
+
+func sendJSON(payload any, out io.Writer, send func([]byte) (int, []byte, error)) error {
 	var body []byte
 	var err error
 	if payload != nil {
@@ -293,14 +331,14 @@ func doJSON(ctx *appctx.Context, method, path string, payload any, out io.Writer
 	if len(body) > maxRequestBytes {
 		return errors.New("browser request exceeds 1 MiB limit")
 	}
-	status, response, err := request(ctx, method, path, body)
+	status, response, err := send(body)
 	if err != nil {
 		return err
 	}
 	if status < 200 || status >= 300 {
 		return responseError(status, response)
 	}
-	if len(response) == 0 {
+	if len(response) == 0 || out == nil {
 		return nil
 	}
 	var value any
@@ -410,6 +448,9 @@ func request(ctx *appctx.Context, method, path string, body []byte) (int, []byte
 	grantReceipt := strings.TrimSpace(os.Getenv(grantReceiptEnv))
 	if identityToken == "" || grantReceipt == "" {
 		return 0, nil, fmt.Errorf("Agent Manager browser context is unavailable; require %s and %s", identityTokenEnv, grantReceiptEnv)
+	}
+	if cliutil.IsWorkspaceTargetCredential(identityToken) {
+		return 0, nil, errors.New("ordinary Agent Manager browser identity is required")
 	}
 	return api.Do(ctx, method, path, nil, body, map[string]string{
 		"X-Agent-Identity-Token":         identityToken,

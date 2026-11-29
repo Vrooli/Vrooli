@@ -74,7 +74,7 @@ export type DesktopSourceState = "offline" | "blocked" | "ready" | "connecting" 
 const OFFLINE = 1 as ReadinessState;
 const READY = 6 as ReadinessState;
 type ReadinessLike = Pick<DesktopReadiness, "state"> & Partial<Pick<DesktopReadiness, "reasonCode" | "recovery">>;
-type SessionLike = Pick<DesktopSession, "connectionState" | "controller" | "leaseId" | "leaseEpoch"> & Partial<Pick<DesktopSession, "selectedDisplayId" | "codec">>;
+type SessionLike = Pick<DesktopSession, "connectionState" | "controller" | "leaseId" | "leaseEpoch"> & Partial<Pick<DesktopSession, "selectedDisplayId" | "codec" | "expiresAt">>;
 
 export function desktopOwnerState(readiness?: ReadinessLike, session?: SessionLike): DesktopSourceState {
   if (session?.connectionState === "revoked") return "revoked";
@@ -105,6 +105,17 @@ export function desktopPaneState(readiness?: ReadinessLike, session?: SessionLik
 
 export function canControlDesktop(readiness?: ReadinessLike, session?: SessionLike): boolean {
   return desktopPaneState(readiness, session) === "controlling" && Boolean(session?.leaseId) && (session?.leaseEpoch ?? 0n) > 0n;
+}
+
+export function desktopLeaseExpiresAt(session?: Pick<DesktopSession, "expiresAt">): number | undefined {
+  if (!session?.expiresAt) return undefined;
+  const { seconds, nanos } = session.expiresAt;
+  const millis = Number(seconds) * 1000 + nanos / 1_000_000;
+  return Number.isFinite(millis) && millis > 0 ? millis : undefined;
+}
+
+export function canSendDesktopInput(readiness?: ReadinessLike, session?: SessionLike): boolean {
+  return canControlDesktop(readiness, session) && (desktopLeaseExpiresAt(session) ?? 0) > Date.now();
 }
 
 export function isWorkspaceNavigationKey(event: Pick<KeyboardEvent, "key">): boolean {
@@ -179,7 +190,7 @@ export function WorkspacePaneToolbar({ label, state, children, nowrap = false }:
 }
 
 /** Shared RCL header, state announcement and bounded workspace layout for remote owners. */
-export function WorkspaceSurfacePane({ label, title, state, summary, stats, statsLabel, owner, canControl = false, onFocusChange, children, compact = false }: {
+export function WorkspaceSurfacePane({ label, title, state, summary, stats, statsLabel, owner, canControl = false, onFocusChange, children, compact = false, showHeader = true }: {
   label: string;
   title: string;
   state: WorkspacePaneState;
@@ -187,6 +198,7 @@ export function WorkspaceSurfacePane({ label, title, state, summary, stats, stat
   stats?: string;
   statsLabel?: string;
   compact?: boolean;
+  showHeader?: boolean;
   owner: Exclude<WorkspaceSurfaceOwner, "file-preview">;
   canControl?: boolean;
   onFocusChange?: (focused: boolean) => void;
@@ -194,7 +206,7 @@ export function WorkspaceSurfacePane({ label, title, state, summary, stats, stat
 }) {
   const contractAttributes = workspaceSurfacePresentationAttributes(owner, state, false, canControl);
   return <section {...contractAttributes} aria-label={label} data-testid="workspace-surface-pane" data-state={state} data-surface-focused={state === "failed" || state === "revoked" || state === "closed" ? "false" : undefined} tabIndex={-1} onFocusCapture={(event) => { event.currentTarget.dataset.surfaceFocused = "true"; onFocusChange?.(true); }} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { event.currentTarget.dataset.surfaceFocused = "false"; onFocusChange?.(false); } }} className={compact ? "flex w-full min-w-0 flex-col gap-2" : "flex min-h-64 min-w-0 w-full flex-col gap-3 rounded-lg border border-app-border bg-app-surface p-3"}>
-    {compact ? <div className="flex min-w-0 items-center justify-between gap-2 px-1"><h2 className="text-sm font-semibold">{title}</h2><span className="flex items-center gap-1 text-xs text-app-muted"><WorkspacePaneStateStatus state={state} label={title} />{workspacePaneStateLabel(state)}</span></div> : <WorkspaceHeader as="div" title={title} primaryAction={<WorkspacePaneStateStatus state={state} label={title} />} />}
+    {showHeader && (compact ? <div className="flex min-w-0 items-center justify-between gap-2 px-1"><h2 className="text-sm font-semibold">{title}</h2><span className="flex items-center gap-1 text-xs text-app-muted"><WorkspacePaneStateStatus state={state} label={title} />{workspacePaneStateLabel(state)}</span></div> : <WorkspaceHeader as="div" title={title} primaryAction={<WorkspacePaneStateStatus state={state} label={title} />} />)}
     {summary && <p className="min-w-0 break-words text-sm leading-relaxed text-app-muted">{summary}</p>}
     {!compact && stats && <p aria-label={statsLabel ?? `${title} transport statistics`} data-testid="workspace-pane-telemetry" className="min-w-0 break-words border-y border-app-border py-1 text-xs text-app-muted">{stats}</p>}
     {children}

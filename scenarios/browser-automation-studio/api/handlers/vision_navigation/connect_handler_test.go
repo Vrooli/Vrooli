@@ -529,7 +529,8 @@ func TestGetNavigationStatus_NonTerminalWithoutWaitReturnsImmediately(t *testing
 }
 
 func TestGetNavigationStatus_WaitReturnsEarlyOnTerminalTransition(t *testing.T) {
-	tracker := &lockedTracker{session: newNavigatingSession(), getObserved: make(chan struct{})}
+	observed := make(chan struct{})
+	tracker := &lockedTracker{session: newNavigatingSession(), getObserved: observed}
 	client := newTestClient(t, Deps{Registry: newTestRegistry(t), Tracker: tracker})
 
 	type outcome struct {
@@ -541,7 +542,7 @@ func TestGetNavigationStatus_WaitReturnsEarlyOnTerminalTransition(t *testing.T) 
 		resp, err := client.GetNavigationStatus(context.Background(), connect.NewRequest(&aiv1.GetNavigationStatusRequest{NavigationId: "nav-w", WaitMillis: 10_000}))
 		result <- outcome{resp, err}
 	}()
-	<-tracker.getObserved
+	<-observed
 	tracker.transition(vision.StatusCompleted)
 	var got outcome
 	select {
@@ -556,7 +557,8 @@ func TestGetNavigationStatus_WaitReturnsEarlyOnTerminalTransition(t *testing.T) 
 }
 
 func TestGetNavigationStatus_WaitWakesOnAwaitingHuman(t *testing.T) {
-	tracker := &lockedTracker{session: newNavigatingSession(), getObserved: make(chan struct{})}
+	observed := make(chan struct{})
+	tracker := &lockedTracker{session: newNavigatingSession(), getObserved: observed}
 	client := newTestClient(t, Deps{Registry: newTestRegistry(t), Tracker: tracker})
 
 	type outcome struct {
@@ -568,7 +570,7 @@ func TestGetNavigationStatus_WaitWakesOnAwaitingHuman(t *testing.T) {
 		resp, err := client.GetNavigationStatus(context.Background(), connect.NewRequest(&aiv1.GetNavigationStatusRequest{NavigationId: "nav-w", WaitMillis: 10_000}))
 		result <- outcome{resp, err}
 	}()
-	<-tracker.getObserved
+	<-observed
 	tracker.transition(vision.StatusAwaitingHuman)
 	var got outcome
 	select {

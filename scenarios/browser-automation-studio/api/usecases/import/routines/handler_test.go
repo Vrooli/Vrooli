@@ -48,22 +48,6 @@ func TestInspectRoutine_InvalidProjectID(t *testing.T) {
 	}
 }
 
-func TestImportRoutine_InvalidProjectID(t *testing.T) {
-	handler, _, _, _ := setupTestHandler(t)
-
-	r := chi.NewRouter()
-	handler.RegisterRoutes(r)
-
-	req := httptest.NewRequest(http.MethodPost, "/projects/invalid-uuid/routines/import", bytes.NewBufferString(`{"file_path":"/test.workflow.json"}`))
-	req.Header.Set("Content-Type", "application/json")
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
-
-	if w.Code != http.StatusBadRequest {
-		t.Errorf("expected status %d, got %d", http.StatusBadRequest, w.Code)
-	}
-}
-
 func TestRoutineRoutesRejectWhitespaceAroundProjectID(t *testing.T) {
 	handler, _, _, _ := setupTestHandler(t)
 	r := chi.NewRouter()

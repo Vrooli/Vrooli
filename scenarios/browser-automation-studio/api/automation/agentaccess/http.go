@@ -1,6 +1,7 @@
 package agentaccess
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,8 +11,10 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/browser-automation-studio/automation/contracts"
 	"github.com/vrooli/browser-automation-studio/automation/harness"
 	"github.com/vrooli/browser-automation-studio/automation/session"
 	"github.com/vrooli/browser-automation-studio/internal/sessionpermission"
@@ -42,6 +45,12 @@ func (h *HTTPHandler) RegisterRoutes(r chi.Router) {
 	r.Post("/browser/bridge/pair", h.pairSelectedTab)
 	r.Options("/browser/bridge/pair", h.pairSelectedTab)
 	r.Post("/browser/sessions/{sessionID}/stream-cookie", h.streamCookie)
+	r.Route("/browser/workspace-targets/{sessionID}", func(target chi.Router) {
+		target.With(nativeWorkspaceContext(true)).Post("/attach", h.attach)
+		target.With(nativeWorkspaceContext(false)).Post("/observe", h.observe)
+		target.With(nativeWorkspaceContext(false)).Post("/act", h.act)
+		target.With(nativeWorkspaceContext(false)).Post("/close", h.close)
+	})
 	r.Route("/browser", func(browser chi.Router) {
 		browser.Use(h.agentContext)
 		browser.Post("/sessions", h.open)
@@ -185,14 +194,42 @@ func (h *HTTPHandler) selectedTabSocket(w http.ResponseWriter, r *http.Request) 
 
 func (h *HTTPHandler) agentContext(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		tokens, grants := r.Header.Values("X-Agent-Identity-Token"), r.Header.Values("X-Vrooli-Browser-Grant-Receipt")
-		if len(tokens) != 1 || strings.TrimSpace(tokens[0]) == "" || len(grants) != 1 || strings.TrimSpace(grants[0]) == "" {
+		tokens, grants := r.Header.Values("X-Agent-Identity-Token"), r.Header.Values(browserGrantHeader)
+		if len(tokens) != 1 || strings.TrimSpace(tokens[0]) == "" || len(grants) != 1 || strings.TrimSpace(grants[0]) == "" ||
+			len(r.Header.Values(workspaceTargetCredentialHeader)) != 0 {
 			writeErrorStatus(w, http.StatusUnauthorized, errors.New("one Agent Manager identity token and browser grant receipt are required"))
 			return
 		}
 		ctx := WithBrowserAgentCredentials(r.Context(), strings.TrimSpace(tokens[0]), strings.TrimSpace(grants[0]))
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+func nativeWorkspaceContext(attach bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			tokens, grants := r.Header.Values(workspaceTargetCredentialHeader), r.Header.Values(browserGrantHeader)
+			if len(tokens) != 1 || strings.TrimSpace(tokens[0]) == "" || len(grants) != 1 || strings.TrimSpace(grants[0]) == "" ||
+				len(r.Header.Values("X-Agent-Identity-Token")) != 0 {
+				writeErrorStatus(w, http.StatusUnauthorized, errors.New("one workspace target credential and browser grant receipt are required"))
+				return
+			}
+			handle := chi.URLParam(r, "sessionID")
+			if attach {
+				id, err := uuid.Parse(handle)
+				if err != nil || id == uuid.Nil || id.String() != handle {
+					writeError(w, ErrSessionNotOwned)
+					return
+				}
+			} else if _, _, err := parseWorkspaceHandle(handle); err != nil {
+				writeError(w, err)
+				return
+			}
+			credentials := workspaceTargetCredentials{token: strings.TrimSpace(tokens[0]), grantReceipt: strings.TrimSpace(grants[0])}
+			ctx := context.WithValue(r.Context(), workspaceTargetCredentialsKey{}, credentials)
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
 }
 
 func writeErrorStatus(w http.ResponseWriter, status int, err error) {
@@ -356,11 +393,27 @@ func (h *HTTPHandler) observe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *HTTPHandler) act(w http.ResponseWriter, r *http.Request) {
-	var request ActRequest
+	var request struct {
+		Instruction struct {
+			contracts.CompiledInstruction
+			Action json.RawMessage `json:"action"`
+		} `json:"instruction"`
+		TargetURL       string `json:"target_url,omitempty"`
+		ApprovalReceipt string `json:"approval_receipt,omitempty"`
+	}
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	response, err := h.Broker.Act(r.Context(), chi.URLParam(r, "sessionID"), request)
+	var action actionsv1.ActionDefinition
+	if err := protojson.Unmarshal(request.Instruction.Action, &action); err != nil {
+		writeError(w, fmt.Errorf("decode typed browser action: %w", err))
+		return
+	}
+	instruction := request.Instruction.CompiledInstruction
+	instruction.Action = &action
+	response, err := h.Broker.Act(r.Context(), chi.URLParam(r, "sessionID"), ActRequest{
+		Instruction: instruction, TargetURL: request.TargetURL, ApprovalReceipt: request.ApprovalReceipt,
+	})
 	writeResponse(w, response, err)
 }
 

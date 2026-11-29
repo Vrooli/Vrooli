@@ -1,5 +1,5 @@
 import { renderWithProviders as render } from "../../../test-utils";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "../../../i18n";
 import type { JoinRequest, Machine } from "../../../api/machines";
@@ -18,6 +18,9 @@ vi.mock("../../../hooks/useFleet", () => ({
 vi.mock("../../../hooks/useDevices", () => ({
   useDevices: () => ({ data: [], isLoading: false }),
   useDeviceMutations: () => ({ disconnect: { mutate: vi.fn() }, giveControl: { mutate: vi.fn() }, rename: { mutate: vi.fn() } }),
+}));
+vi.mock("../../../features/desktop/DesktopMachineTab", () => ({
+  DesktopMachineTab: ({ nodeId }: { nodeId?: string }) => <div data-testid="desktop-owner" data-node={nodeId} />,
 }));
 
 import FleetDrawer from "../FleetDrawer";
@@ -72,5 +75,26 @@ describe("FleetDrawer", () => {
 
     expect(onStartSession).toHaveBeenCalledWith(machine);
     fleetMock.data = { ...fleetMock.data, machines: [] };
+  });
+
+  it("lands on Desktop for the requested machine and uses the usual Devices back action", () => {
+    const existing = fleetMock.data;
+    fleetMock.data = { ...existing, machines: [{
+      target: { id: "bridge-node:studio", node_id: "studio", kind: "bridge-node", label: "Studio PC", available: true },
+      grant: { summary: "Read terminal", effects: ["read"], appCount: 1, coversAllApps: false, scopes: [], preset: "read" },
+      heartbeatAgeSeconds: 2,
+      manageable: true,
+    }] };
+    try {
+      render(<FleetDrawer open onClose={vi.fn()} initialDesktopMachineId="bridge-node:studio" />);
+      const detail = screen.getByRole("region", { name: "Studio PC" });
+      expect(within(detail).getByRole("tab", { name: "Desktop" })).toHaveAttribute("aria-selected", "true");
+      expect(within(detail).getByTestId("desktop-owner")).toHaveAttribute("data-node", "studio");
+      fireEvent.click(within(detail).getByTestId("machine-detail-back"));
+      expect(screen.getByTestId("fleet-rail-machines")).toBeInTheDocument();
+      expect(detail).not.toBeInTheDocument();
+    } finally {
+      fleetMock.data = existing;
+    }
   });
 });

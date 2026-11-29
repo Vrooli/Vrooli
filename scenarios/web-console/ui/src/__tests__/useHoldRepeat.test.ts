@@ -13,6 +13,7 @@ describe("useHoldRepeat", () => {
 
   const makePointerEvent = (overrides?: Partial<React.PointerEvent>) => ({
     pointerType: "touch",
+    pointerId: 1,
     button: 0,
     preventDefault: vi.fn(),
     ...overrides,
@@ -45,7 +46,7 @@ describe("useHoldRepeat", () => {
     act(() => {
       vi.advanceTimersByTime(200);
     });
-    act(() => result.current.onPointerUp());
+    act(() => result.current.onPointerUp(makePointerEvent()));
     act(() => {
       vi.advanceTimersByTime(2000);
     });
@@ -94,7 +95,7 @@ describe("useHoldRepeat", () => {
     });
     const countAtRelease = onFire.mock.calls.length;
 
-    act(() => result.current.onPointerUp());
+    act(() => result.current.onPointerUp(makePointerEvent()));
     act(() => {
       vi.advanceTimersByTime(1000);
     });

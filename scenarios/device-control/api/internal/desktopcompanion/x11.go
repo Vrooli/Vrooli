@@ -2,11 +2,13 @@ package desktopcompanion
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"device-control/internal/desktophelper"
@@ -15,6 +17,7 @@ import (
 	"device-control/internal/native/x11"
 	"device-control/internal/sessions"
 
+	"github.com/vrooli/platform-go/desktopowner"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -23,24 +26,29 @@ import (
 // X11Config identifies an exact operator login. Its values come from trusted
 // local provisioning, never from a remote session open or input request.
 type X11Config struct {
-	Display       uint16
-	AuthorityFile string
-	SessionID     string
+	Display          uint16
+	AuthorityFile    string
+	SessionID        string
+	SessionBusSocket string
 }
 
 type X11Provider struct {
-	mu      sync.Mutex
-	backend *x11.Backend
-	config  X11Config
-	version string
-	closed  bool
+	mu            sync.Mutex
+	backend       *x11.Backend
+	config        X11Config
+	version       string
+	closed        bool
+	focus         *focusPrivacy
+	inputMu       sync.Mutex
+	inputRevision atomic.Uint64
+	privacyFrame  []byte
 }
 
 func NewX11(config X11Config, version string) (*X11Provider, error) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		return nil, desktopvideo.ErrEncode
 	}
-	return &X11Provider{config: config, version: version}, nil
+	return &X11Provider{config: config, version: version, focus: newFocusPrivacy(config.SessionBusSocket)}, nil
 }
 
 func (p *X11Provider) native(ctx context.Context) (*x11.Backend, error) {
@@ -80,13 +88,12 @@ func (p *X11Provider) Readiness(ctx context.Context, displayID string) (*desktop
 	if err != nil {
 		return r, nil
 	}
-	view, err := backend.Observe(ctx)
+	observedDisplay, revision, width, height, err := backend.DisplayGeometry(ctx)
 	if err != nil {
 		return r, nil
 	}
-	width, height := view.Image.Bounds().Dx(), view.Image.Bounds().Dy()
-	r.Displays = []*desktopv1.Display{{Id: view.DisplayID, Name: "X11 desktop", Width: uint32(width), Height: uint32(height), Scale: 1}}
-	if displayID != "" && displayID != view.DisplayID {
+	r.Displays = []*desktopv1.Display{{Id: observedDisplay, Name: "X11 desktop", Width: uint32(width), Height: uint32(height), Scale: 1}}
+	if displayID != "" && displayID != observedDisplay {
 		r.State = desktopv1.ReadinessState_READINESS_STATE_NO_DISPLAY
 		r.ReasonCode, r.Recovery = "display_not_selected", "select_one_available_display"
 		return r, nil
@@ -94,31 +101,31 @@ func (p *X11Provider) Readiness(ctx context.Context, displayID string) (*desktop
 	r.Displays[0].Selected = true
 	r.State = desktopv1.ReadinessState_READINESS_STATE_READY
 	r.ReasonCode, r.Recovery = "ready", ""
-	r.SelectedDisplayId, r.GeometryRevision = view.DisplayID, view.GeometryRevision
+	if _, _, bound := p.focus.binding(ctx, backend); !bound {
+		r.ReasonCode = desktopowner.ManualPreviewPrivacyReason
+	}
+	r.SelectedDisplayId, r.GeometryRevision = observedDisplay, revision
 	r.CaptureAllowed, r.InputAllowed, r.HttpsFramesAllowed = true, true, true
+	r.ClipboardAllowed = true
 	return r, nil
 }
 
 func (p *X11Provider) CaptureVP8(ctx context.Context, displayID string) ([]byte, time.Duration, error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 4*time.Second)
-	defer cancel()
-	backend, err := p.native(ctx)
-	if err != nil {
-		return nil, 0, err
+	frame, err := p.capture(ctx, displayID, func(ctx context.Context, view x11.Snapshot) ([]byte, error) {
+		return desktopvideo.EncodeRGBA(ctx, view.Image.Bounds().Dx(), view.Image.Bounds().Dy(), view.Image.Pix)
+	})
+	if errors.Is(err, desktopwebrtc.ErrPreviewProtected) || errors.Is(err, desktopwebrtc.ErrPreviewFocusUnknown) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.privacyFrame == nil {
+			const size = 64
+			p.privacyFrame, err = desktopvideo.EncodeRGBA(ctx, size, size, make([]byte, size*size*4))
+		} else {
+			err = nil
+		}
+		frame = p.privacyFrame
 	}
-	view, err := backend.Observe(ctx)
-	if err != nil || view.DisplayID != displayID {
-		return nil, 0, x11.ErrUnavailable
-	}
-	width, height := view.Image.Bounds().Dx(), view.Image.Bounds().Dy()
-	frame, err := desktopvideo.EncodeRGBA(ctx, width, height, view.Image.Pix)
-	if err != nil {
-		return nil, 0, err
-	}
-	if err := backend.CheckSession(ctx); err != nil {
-		return nil, 0, err
-	}
-	return frame, 33 * time.Millisecond, nil
+	return frame, 33 * time.Millisecond, err
 }
 
 func (p *X11Provider) ApplyInput(ctx context.Context, request *desktopv1.InputRequest) error {
@@ -138,17 +145,31 @@ func (p *X11Provider) ApplyInput(ctx context.Context, request *desktopv1.InputRe
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	if pointer := request.GetAction().GetPointer(); request.GetAction().GetKey() != nil || pointer != nil && pointer.GetKind() != desktopv1.PointerAction_KIND_MOVE {
+		p.inputMu.Lock()
+		defer p.inputMu.Unlock()
+		p.inputRevision.Add(1)
+		defer p.inputRevision.Add(1)
+	}
 	return backend.Apply(bounded, sessions.DesktopCommand{
 		ID: request.GetCommandId(), GeometryRevision: request.GetGeometryRevision(), Payload: payload,
 	})
 }
 
-func (*X11Provider) ReadClipboard(context.Context) (string, error) {
-	return "", desktopwebrtc.ErrClipboard
+func (p *X11Provider) ReadClipboard(ctx context.Context) (string, error) {
+	backend, err := p.native(ctx)
+	if err != nil {
+		return "", err
+	}
+	return backend.ReadClipboard(ctx)
 }
 
-func (*X11Provider) WriteClipboard(context.Context, string) error {
-	return desktopwebrtc.ErrClipboard
+func (p *X11Provider) WriteClipboard(ctx context.Context, text string) error {
+	backend, err := p.native(ctx)
+	if err != nil {
+		return err
+	}
+	return backend.WriteClipboard(ctx, text)
 }
 
 func (p *X11Provider) ReleaseHeld(ctx context.Context) error {
@@ -162,6 +183,7 @@ func (p *X11Provider) ReleaseHeld(ctx context.Context) error {
 }
 
 func (p *X11Provider) Shutdown() error {
+	p.focus.cancel()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.closed = true
@@ -175,22 +197,43 @@ var _ desktopwebrtc.Provider = (*X11Provider)(nil)
 var _ desktopwebrtc.VP8Source = (*X11Provider)(nil)
 
 func (p *X11Provider) CaptureJPEG(ctx context.Context, displayID string) ([]byte, error) {
+	return p.capture(ctx, displayID, func(_ context.Context, view x11.Snapshot) ([]byte, error) {
+		return desktopvideo.EncodeJPEG(view.Image, desktopwebrtc.MaxJPEGBytes)
+	})
+}
+
+func (p *X11Provider) capture(ctx context.Context, displayID string, encode func(context.Context, x11.Snapshot) ([]byte, error)) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 4*time.Second)
 	defer cancel()
 	backend, err := p.native(ctx)
 	if err != nil {
 		return nil, err
 	}
+	inputRevision := p.inputRevision.Load()
+	before, err := p.focus.witness(ctx, backend)
+	if err != nil {
+		if sessionErr := backend.CheckSession(ctx); sessionErr != nil {
+			return nil, sessionErr
+		}
+		return nil, err
+	}
 	view, err := backend.Observe(ctx)
 	if err != nil || view.DisplayID != displayID {
 		return nil, x11.ErrUnavailable
 	}
-	frame, err := desktopvideo.EncodeJPEG(view.Image, desktopwebrtc.MaxJPEGBytes)
+	frame, err := encode(ctx, view)
 	if err != nil {
 		return nil, err
 	}
 	if err := backend.CheckSession(ctx); err != nil {
 		return nil, err
+	}
+	after, err := p.focus.witness(ctx, backend)
+	if err != nil {
+		return nil, err
+	}
+	if before != after || before.window != 0 && (inputRevision%2 != 0 || inputRevision != p.inputRevision.Load()) {
+		return nil, desktopwebrtc.ErrPreviewFocusUnknown
 	}
 	return frame, nil
 }

@@ -70,25 +70,35 @@ func (s *Server) handleManagedCodexWS(w http.ResponseWriter, r *http.Request, se
 				}
 			}
 		case wireproto.MsgTypeStdin:
-			pending.WriteString(message.Data)
-			if !strings.Contains(pending.String(), "\n") {
+			if !submitsManagedCodexInput(message) {
+				pending.WriteString(message.Data)
 				acceptedThrough = message.Offset + int64(len(message.Data))
 				_ = write(TerminalMessage{Type: wireproto.MsgTypeStdinAck, Ok: true, AcceptedThrough: acceptedThrough})
 				continue
 			}
-			text := strings.TrimSpace(pending.String())
+			if text := strings.TrimSpace(pending.String() + message.Data); text != "" {
+				if _, err := owner.StartTurn(r.Context(), text); err != nil {
+					log.Printf("managed Codex turn[%s]: %v", sessionID, err)
+					_ = write(TerminalMessage{Type: wireproto.MsgTypeStdinAck, Reason: err.Error(), AcceptedThrough: acceptedThrough})
+					continue
+				}
+			}
 			pending.Reset()
-			if text == "" {
-				_ = write(TerminalMessage{Type: wireproto.MsgTypeStdinAck, Ok: true, AcceptedThrough: message.Offset + int64(len(message.Data))})
-				continue
-			}
-			if _, err := owner.StartTurn(r.Context(), text); err != nil {
-				log.Printf("managed Codex turn[%s]: %v", sessionID, err)
-				_ = write(TerminalMessage{Type: wireproto.MsgTypeStdinAck, Reason: err.Error(), AcceptedThrough: acceptedThrough})
-				continue
-			}
 			acceptedThrough = message.Offset + int64(len(message.Data))
 			_ = write(TerminalMessage{Type: wireproto.MsgTypeStdinAck, Ok: true, AcceptedThrough: acceptedThrough})
 		}
+	}
+}
+
+func submitsManagedCodexInput(message TerminalMessage) bool {
+	// The Messages composer stages bulk text verbatim, then sends Enter on
+	// the typing lane. Terminal Enter is CR. Older untagged clients use LF.
+	switch message.Intent {
+	case wireproto.StdinIntentBulkText:
+		return false
+	case "":
+		return strings.Contains(message.Data, "\n") || strings.HasSuffix(message.Data, "\r")
+	default:
+		return strings.HasSuffix(message.Data, "\r") || strings.HasSuffix(message.Data, "\n")
 	}
 }

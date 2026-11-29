@@ -142,6 +142,28 @@ func (h *handler) CloseSession(ctx context.Context, req *connect.Request[desktop
 	return connect.NewResponse(closed), nil
 }
 
+func (h *handler) RevokeSession(ctx context.Context, req *connect.Request[desktopv1.RevokeSessionRequest]) (*connect.Response[desktopv1.CloseSessionResponse], error) {
+	if req == nil {
+		return nil, mapError(desktopwebrtc.ErrInvalidCall)
+	}
+	closed, err := h.manager.RevokeLease(ctx, req.Msg)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(closed), nil
+}
+
+func (h *handler) SetPreviewPrivacy(_ context.Context, req *connect.Request[desktopv1.SetPreviewPrivacyRequest]) (*connect.Response[desktopv1.SetPreviewPrivacyResponse], error) {
+	if req == nil {
+		return nil, mapError(desktopwebrtc.ErrInvalidCall)
+	}
+	privacy, err := h.manager.SetPreviewPrivacy(req.Msg)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	return connect.NewResponse(privacy), nil
+}
+
 func mapError(err error) error {
 	code := connect.CodeFailedPrecondition
 	switch {

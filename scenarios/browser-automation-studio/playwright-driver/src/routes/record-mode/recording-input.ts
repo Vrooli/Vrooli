@@ -25,6 +25,8 @@ import {
   synchronizePointerModifiers,
 } from '../../session/live-input';
 import { updateFrameStreamViewport } from '../../frame-streaming';
+import { isFrameViewport, sameFrameViewport } from '../../frame-streaming/frame';
+import { activePageInputSource } from '../../session/active-page';
 import type { InputRequest, PointerAction, ViewportRequest, ViewportResponse } from './types';
 import { recordingOwner, recordingPermissionDenied, sendRecordingError } from './recording-ownership';
 
@@ -34,6 +36,8 @@ import { recordingOwner, recordingPermissionDenied, sendRecordingError } from '.
 
 type PointerModifier = 'Alt' | 'Control' | 'Meta' | 'Shift';
 const pointerModifiers = new Set<PointerModifier>(['Alt', 'Control', 'Meta', 'Shift']);
+class InputViewportChangedError extends Error {}
+class InputSourceChangedError extends Error {}
 
 /**
  * Forward live input events to the active Playwright page.
@@ -98,10 +102,32 @@ export async function handleRecordInput(
       sendJson(res, 400, { error: 'INVALID_INPUT_ID', message: 'input_id must be a non-empty string of at most 128 characters' });
       return;
     }
+    const expectedViewport = request.expected_viewport_width !== undefined || request.expected_viewport_height !== undefined
+      ? { width: request.expected_viewport_width ?? 0, height: request.expected_viewport_height ?? 0 }
+      : null;
+    if (expectedViewport && (!isFrameViewport(expectedViewport) || request.type === 'keyboard' || cleanupRelease)) {
+      sendJson(res, 400, { error: 'INVALID_VIEWPORT', message: 'Positional input requires a complete valid viewport pair when provided' });
+      return;
+    }
+    const expectedSource = request.expected_input_source;
+    if (expectedSource !== undefined && (typeof expectedSource !== 'string' || !/^[0-9a-f]{32}$/.test(expectedSource))) {
+      sendJson(res, 400, { error: 'INVALID_INPUT_SOURCE', message: 'expected_input_source must be a 32-character lowercase hexadecimal value' });
+      return;
+    }
+    const assertInputSource = (owner: typeof session): void => {
+      if (expectedSource !== undefined && (owner.page !== page || page.isClosed() || expectedSource !== activePageInputSource(owner))) {
+        throw new InputSourceChangedError();
+      }
+    };
+    assertInputSource(session);
 
     const action = request.action || 'move';
     const coalesceKey = request.type === 'pointer' && action === 'move'
-      ? JSON.stringify((request.modifiers ?? []).filter((modifier) => pointerModifiers.has(modifier as PointerModifier)).sort())
+      ? JSON.stringify([
+        expectedViewport,
+        expectedSource,
+        (request.modifiers ?? []).filter((modifier) => pointerModifiers.has(modifier as PointerModifier)).sort(),
+      ])
       : undefined;
     const inputPayload = Object.fromEntries(Object.entries(request).filter(
       ([key]) => key !== 'execution_id' && key !== 'lease_id' && key !== 'input_id',
@@ -110,6 +136,14 @@ export async function handleRecordInput(
       const current = ownedSession();
       const denied = cleanupRelease ? undefined : recordingPermissionDenied(current, 'input');
       if (denied) throw new Error(`BROWSER_PERMISSION_DENIED: ${denied}`);
+      const assertInputOwner = () => {
+        const owner = ownedSession();
+        assertInputSource(owner);
+        if (expectedViewport && (owner.page !== page || !sameFrameViewport(expectedViewport, page.viewportSize()))) {
+          throw new InputViewportChangedError();
+        }
+      };
+      assertInputSource(current);
       switch (request.type) {
         case 'pointer': {
           const x = request.x ?? 0;
@@ -122,31 +156,35 @@ export async function handleRecordInput(
           ));
           let downAttempted = false;
           let downCompleted = false;
+          const releaseButton = async (): Promise<void> => {
+            if (!isPointerButtonDown(page, button)) return;
+            await page.mouse.up({ button });
+            setPointerButtonDown(page, button, false);
+          };
 
           try {
             if (pointerAction !== 'release') {
-              await synchronizePointerModifiers(page, requested, held, ownedSession);
+              assertInputOwner();
+              await synchronizePointerModifiers(page, requested, held, assertInputOwner);
+              assertInputOwner();
             }
             if (pointerAction === 'move') {
               await page.mouse.move(x, y);
             } else if (pointerAction === 'down') {
               await page.mouse.move(x, y);
-              ownedSession();
+              assertInputOwner();
               setPointerButtonDown(page, button, true);
               downAttempted = true;
               await page.mouse.down({ button });
               downCompleted = true;
             } else if (pointerAction === 'up') {
               await page.mouse.move(x, y);
-              ownedSession();
+              assertInputOwner();
               await page.mouse.up({ button });
               setPointerButtonDown(page, button, false);
             } else if (pointerAction === 'release') {
-              ownedSession();
-              if (isPointerButtonDown(page, button)) {
-                await page.mouse.up({ button });
-                setPointerButtonDown(page, button, false);
-              }
+              assertInputOwner();
+              await releaseButton();
             } else {
               await page.mouse.click(x, y, { button });
             }
@@ -156,6 +194,7 @@ export async function handleRecordInput(
               setPointerButtonDown(page, button, false);
             }
             if (pointerAction === 'up') {
+              if (error instanceof InputViewportChangedError || error instanceof InputSourceChangedError) await releaseButton().catch(() => undefined);
               // The browser may have applied the release before reporting a
               // transport error. Do not retain logical button ownership and
               // thereby suppress modifier recovery or leak it to the next
@@ -171,9 +210,11 @@ export async function handleRecordInput(
           break;
         }
         case 'wheel':
+          assertInputOwner();
           await page.mouse.wheel(request.delta_x ?? 0, request.delta_y ?? 0);
           break;
         case 'keyboard':
+          assertInputOwner();
           if (request.text) await page.keyboard.type(request.text);
           else {
             const key = request.key;
@@ -187,6 +228,14 @@ export async function handleRecordInput(
     }, coalesceKey);
     sendJson(res, 200, receipt);
   } catch (error) {
+    if (error instanceof InputSourceChangedError) {
+      sendJson(res, 409, { error: 'INPUT_SOURCE_CHANGED', message: 'The displayed browser tab changed before input could be applied' });
+      return;
+    }
+    if (error instanceof InputViewportChangedError) {
+      sendJson(res, 409, { error: 'VIEWPORT_CHANGED', message: 'The displayed viewport changed before input could be applied' });
+      return;
+    }
     if (error instanceof InputIDConflictError) {
       sendJson(res, 409, { error: 'INPUT_ID_CONFLICT', message: error.message });
       return;

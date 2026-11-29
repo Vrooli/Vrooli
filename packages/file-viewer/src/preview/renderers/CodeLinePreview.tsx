@@ -5,9 +5,12 @@ import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
 import { getLanguageFromPath, highlightCode, type HighlightedLine, type HighlightToken } from "../../lib/codeHighlighter.js";
 import { cn } from "../../lib/classnames.js";
+import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import { isLogPath, searchSource, selectedSource, sourceLines, SOURCE_PAGE_SIZE, type LogLevel, type SourceMatch } from "../sourceData.js";
 import { usePreviewClipboard } from "../usePreviewClipboard.js";
+import { useViewPreference } from "../useViewPreference.js";
 import { InspectionHeader, InspectionOptions, InspectionSetting, InspectionJump, PreviewButton, previewSelectClass } from "./ArtifactChrome.js";
+import { viewerSearchFieldClass } from "./ViewerControls.js";
 import { PreviewNotice } from "./shared.js";
 
 // Every source embedding shares the same bounded reader. It never mutates the
@@ -17,7 +20,9 @@ export function CodeLinePreview({ content, path, highlightLine, truncated = fals
   const all = useMemo(() => sourceLines(content), [content]), log = isLogPath(path), language = plainText ? null : getLanguageFromPath(path);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState(""), deferred = useDeferredValue(query), [level, setLevel] = useState<LogLevel | "all">("all");
-  const [wrap, setWrap] = useState(plainText), [fontSize, setFontSize] = useState(plainText ? 14 : 13), [page, setPage] = useState(0);
+  const [wrap, setWrap] = useViewPreference(VIEW_PREFERENCE_KEYS.codeWrap, plainText, (value): value is boolean => typeof value === "boolean");
+  const [fontSize, setFontSize] = useViewPreference(VIEW_PREFERENCE_KEYS.codeFontSize, plainText ? 14 : 13, (value): value is number => typeof value === "number" && [11, 12, 13, 14, 15, 16, 18].includes(value));
+  const [page, setPage] = useState(0);
   const [matchIndex, setMatchIndex] = useState(0), [lineInput, setLineInput] = useState(""), [invalid, setInvalid] = useState(false);
   const [selection, setSelection] = useState<{ anchor: number; end: number } | null>(highlightLine ? { anchor: highlightLine, end: highlightLine } : null);
   const [highlighted, setHighlighted] = useState<HighlightedLine[] | null>(null), [target, setTarget] = useState<number | null>(highlightLine);
@@ -78,7 +83,10 @@ export function CodeLinePreview({ content, path, highlightLine, truncated = fals
     if (firstMatch) { const index = filtered.findIndex((line) => line.number === firstMatch.line); setPage(Math.floor(index / SOURCE_PAGE_SIZE)); setTarget(firstMatch.line); }
   }, [search, filtered]);
   const fontSizes = [11, 12, 13, 14, 15, 16, 18];
-  const adjustFont = (step: number) => { setFontSize((current) => fontSizes[Math.max(0, Math.min(fontSizes.length - 1, fontSizes.indexOf(current) + step))] ?? current); };
+  const adjustFont = (step: number) => {
+    const index = fontSizes.indexOf(fontSize);
+    setFontSize(fontSizes[Math.max(0, Math.min(fontSizes.length - 1, index + step))] ?? fontSize);
+  };
   const copyStatus = clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : "";
   return <div ref={frame} className="fv-artifact-preview flex h-full min-h-0 min-w-0 flex-col bg-fv-surface-base" data-testid="file-preview-code">
     <InspectionHeader icon={<FileCode2 />} title={t(strings.readerPreview.source)} description={`${log ? "LOG" : language ?? t(strings.viewer.plaintext)} · ${t(strings.viewer.linesSuffix, { count: filtered.length })}`}>
@@ -102,11 +110,12 @@ export function CodeLinePreview({ content, path, highlightLine, truncated = fals
         </div>
       </>}</InspectionOptions>
     </InspectionHeader>
-    {(searchOpen || query) && <div className="shrink-0 border-b border-fv-default px-3 py-2">      <div className="flex min-w-0 items-center gap-1">
-        <label className="relative min-w-0 flex-1"><Search aria-hidden="true" className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-fv-text-muted" />
+    <div className="relative flex min-h-0 flex-1 flex-col">
+    {(searchOpen || query) && <div role="search" aria-label={t(c.search)} className="absolute inset-x-2 top-2 z-20 rounded-lg border border-fv-default bg-fv-surface-raised px-2 py-1.5 shadow-lg">      <div className="flex min-w-0 items-center gap-1">
+        <label className="relative min-w-0 flex-1"><Search aria-hidden="true" className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-fv-text-muted" />
           <input data-testid={selectors.inspectionPreview.sourceSearch} type="search" aria-label={t(c.search)} placeholder={t(c.search)} value={query} onChange={(event) => { setQuery(event.target.value); setMatchIndex(0); }}
             onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); navigateMatch(event.shiftKey ? -1 : 1); } if (event.key === "Escape") { event.stopPropagation(); setQuery(""); setSearchOpen(false); frame.current?.querySelector<HTMLButtonElement>(`[data-testid="${selectors.inspectionPreview.sourceSearchToggle}"]`)?.focus(); } }}
-            className="h-11 w-full min-w-0 rounded-lg border border-fv-default bg-fv-surface-input/40 pe-2 ps-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fv-accent" />
+            className={`${viewerSearchFieldClass} w-full bg-fv-surface-input/40`} />
         </label>
         <PreviewButton label={t(c.previousMatch)} disabled={!search.matches.length} onClick={() => { navigateMatch(-1); }}><ChevronLeft /></PreviewButton>
         <PreviewButton label={t(c.nextMatch)} disabled={!search.matches.length} onClick={() => { navigateMatch(1); }}><ChevronRight /></PreviewButton>
@@ -129,6 +138,7 @@ export function CodeLinePreview({ content, path, highlightLine, truncated = fals
       {selection && <PreviewButton label={t(c.copySelection)} onClick={() => { void clipboard.copy(selectedSource(content, selection.anchor, selection.end)); }}><Copy /></PreviewButton>}
       {pages > 1 && <div className="flex items-center"><PreviewButton label={t(strings.artifactPreview.previousPage)} disabled={!currentPage} onClick={() => { setPage(currentPage - 1); }}><ChevronLeft /></PreviewButton><span>{currentPage + 1}/{pages}</span><PreviewButton label={t(strings.artifactPreview.nextPage)} disabled={currentPage >= pages - 1} onClick={() => { setPage(currentPage + 1); }}><ChevronRight /></PreviewButton></div>}
     </div>}
+    </div>
   </div>;
 }
 function renderTokens(tokens: HighlightToken[], matches: SourceMatch[], active?: SourceMatch): ReactNode[] {

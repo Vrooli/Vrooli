@@ -39,18 +39,21 @@ type View =
   | { kind: "add" }
   | { kind: "review"; request: JoinRequest }
   | { kind: "grant-new"; request: JoinRequest }
-  | { kind: "machine"; machine: Machine; tab: MachineTab };
+  | { kind: "machine"; machineId: string; tab: MachineTab };
 
 interface FleetPanelProps {
   /** True while the surface is on screen; gates the fleet/device queries. */
   open: boolean;
+  initialDesktopMachineId?: string;
   onStartSession?: (machine: Machine) => void;
   onInstallCapability?: (capabilityID: string, target: Machine["target"]) => Promise<InstallOutcome>;
 }
 
-export default function FleetPanel({ open, onStartSession, onInstallCapability }: FleetPanelProps) {
+export default function FleetPanel({ open, initialDesktopMachineId, onStartSession, onInstallCapability }: FleetPanelProps) {
   const { t } = useTranslation();
-  const [view, setView] = useState<View>({ kind: "list" });
+  const [view, setView] = useState<View>(() => initialDesktopMachineId
+    ? { kind: "machine", machineId: initialDesktopMachineId, tab: "desktop" }
+    : { kind: "list" });
   const [code, setCode] = useState<IssuedCode | null>(null);
   const [failure, setFailure] = useState("");
 
@@ -59,6 +62,7 @@ export default function FleetPanel({ open, onStartSession, onInstallCapability }
   const { disconnect, giveControl, rename } = useDeviceMutations();
   const { issueCode, decide, setGrant } = useFleetMutations();
   const fleet = fleetQuery.data;
+  const detailMachine = view.kind === "machine" ? fleet?.machines.find(({ target }) => target.id === view.machineId) : undefined;
 
   // Reopening should start at the list. A surface that resumes mid-approval
   // would ask the operator to confirm words they are no longer looking at.
@@ -76,7 +80,7 @@ export default function FleetPanel({ open, onStartSession, onInstallCapability }
     const refreshed = await fleetQuery.refetch();
     const machine = refreshed.data?.machines.find((item) => item.target.node_id === nodeID || item.target.id === nodeID);
     if (machine) {
-      setView({ kind: "machine", machine, tab: "configuration" });
+      setView({ kind: "machine", machineId: machine.target.id, tab: "configuration" });
       return;
     }
     setFailure("Onboarding finished, but the paired machine is not yet visible. Refresh the machines list to continue configuration.");
@@ -171,7 +175,7 @@ export default function FleetPanel({ open, onStartSession, onInstallCapability }
                     key={machine.target.id}
                     machine={machine}
                     onStartSession={onStartSession}
-                    onOpen={(item, tab) => { setView({ kind: "machine", machine: item, tab: tab ?? "overview" }); }}
+                    onOpen={(item, tab) => { setView({ kind: "machine", machineId: item.target.id, tab: tab ?? "overview" }); }}
                   />
                 ))}
                 {remoteMachines.length === 0 && (
@@ -245,9 +249,10 @@ export default function FleetPanel({ open, onStartSession, onInstallCapability }
         </div>
       )}
 
-      {view.kind === "machine" && (
+      {view.kind === "machine" && (detailMachine ? (
         <MachineDetail
-          machine={view.machine}
+          key={detailMachine.target.id}
+          machine={detailMachine}
           presets={presets}
           initialTab={view.tab}
           savingGrant={setGrant.isPending}
@@ -255,7 +260,14 @@ export default function FleetPanel({ open, onStartSession, onInstallCapability }
           onBack={goList}
           onInstallCapability={onInstallCapability}
         />
-      )}
+      ) : (
+        <div className="space-y-3 p-5">
+          {fleetQuery.isFetching ? <p role="status">{t(strings.machines.loading)}</p> : <>
+            <p role="alert">This machine is unavailable in Devices.</p>
+            <Button variant="outline" onClick={goList}>{t(strings.machines.back)}</Button>
+          </>}
+        </div>
+      ))}
 
       {failure && (
         <div

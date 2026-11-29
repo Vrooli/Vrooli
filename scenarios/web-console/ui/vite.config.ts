@@ -48,35 +48,25 @@ export default defineConfig(({ mode }): UserConfig => {
     // The viewer locates its workers and wasm relative to its own files, which
     // dependency pre-bundling would move.
     optimizeDeps: { exclude: ["@vrooli/file-viewer"] },
-    resolve: isProfile
-      ? {
-          alias: {
-            "react-dom/client": "react-dom/profiling",
-            // Internal references inside react-dom/client.js do
-            // `require('react-dom')`, which would resolve back to the
-            // stripped-prod bundle. Force those through the profiling entry too.
-            "react-dom$": "react-dom/profiling",
-          },
-        }
-      : mode === "test"
-        ? {
-            // Workspace file dependencies are snapshotted under pnpm's virtual
-            // store. Resolve the shared audio and generated proto packages to
-            // owner sources so tests use the current contracts, and dedupe the
-            // protobuf runtime from this UI's installed dependency.
-            alias: {
-              "@vrooli/audio-capture-browser": path.resolve(
-                path.dirname(fileURLToPath(import.meta.url)),
-                "../../../packages/audio-capture-browser/src/index.ts",
-              ),
-              "@vrooli/proto-types": path.resolve(
-                path.dirname(fileURLToPath(import.meta.url)),
-                "../../../packages/proto/gen/typescript",
-              ),
-            },
-            dedupe: ["@bufbuild/protobuf"],
-          }
-      : undefined,
+    resolve: {
+      alias: {
+        // Setup verifies the generated owner. A pnpm file dependency may
+        // still contain a snapshot from before generation.
+        "@vrooli/proto-types": fileURLToPath(new URL("../../../packages/proto/gen/typescript", import.meta.url)),
+        ...(mode === "test" && {
+          "@vrooli/audio-capture-browser": path.resolve(
+            path.dirname(fileURLToPath(import.meta.url)),
+            "../../../packages/audio-capture-browser/src/index.ts",
+          ),
+        }),
+        ...(isProfile && {
+          "react-dom/client": "react-dom/profiling",
+          // Internal references inside react-dom/client.js must also use the profiling entry.
+          "react-dom$": "react-dom/profiling",
+        }),
+      },
+      dedupe: ["@bufbuild/protobuf"],
+    },
     esbuild: isProfile ? { keepNames: true } : undefined,
     test: {
       globals: true,

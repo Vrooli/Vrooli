@@ -664,6 +664,10 @@ export interface ConfigTierCheckResult {
   };
 }
 
+function observableConfigValue(envVar: string, value: string): string {
+  return envVar === 'PLAYWRIGHT_DRIVER_ADMIN_SECRET' && value !== '' ? '[REDACTED]' : value;
+}
+
 /**
  * Check which configuration options have been modified from their defaults.
  * Returns detailed information about modified options organized by tier.
@@ -712,7 +716,7 @@ export function checkModifiedConfig(): ConfigTierCheckResult {
         tier: meta.tier,
         tierName,
         description: meta.description,
-        currentValue: currentStr,
+        currentValue: observableConfigValue(envVar, currentStr),
         defaultValue: meta.defaultValue,
       });
 
@@ -871,14 +875,11 @@ export function getObservabilityConfigSummary(): {
       currentStr = String(meta.defaultValue);
     }
 
-    const observableValue = envVar === 'PLAYWRIGHT_DRIVER_ADMIN_SECRET' && currentStr !== ''
-      ? '[REDACTED]'
-      : currentStr;
     const option: ObservabilityConfigOption = {
       env_var: envVar,
       tier: tierName,
       description: meta.description,
-      current_value: observableValue,
+      current_value: observableConfigValue(envVar, currentStr),
       default_value: meta.defaultValue === undefined ? '' : String(meta.defaultValue),
       is_modified: modifiedSet.has(envVar),
       data_type: meta.dataType,
@@ -902,9 +903,7 @@ export function getObservabilityConfigSummary(): {
         env_var: opt.envVar,
         tier: opt.tierName as 'essential' | 'advanced' | 'internal',
         description: opt.description,
-        current_value: opt.envVar === 'PLAYWRIGHT_DRIVER_ADMIN_SECRET' && String(opt.currentValue) !== ''
-          ? '[REDACTED]'
-          : String(opt.currentValue),
+        current_value: String(opt.currentValue),
         default_value: String(opt.defaultValue),
       }))
     : undefined;

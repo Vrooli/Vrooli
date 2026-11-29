@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"image/jpeg"
+	"regexp"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,9 +15,29 @@ import (
 	"github.com/vrooli/browser-automation-studio/performance"
 )
 
-const maxFrameHeaderBytes = 16 * 1024
+var frameInputSource = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
+const (
+	maxFrameHeaderBytes = 16 * 1024
+	maxViewportSide     = 16_384
+)
+
+// frameViewport describes CSS input coordinates. JPEG dimensions can differ.
+type frameViewport struct {
+	ViewportWidth  *int `json:"viewport_width,omitempty"`
+	ViewportHeight *int `json:"viewport_height,omitempty"`
+}
+
+func (v frameViewport) valid() bool {
+	if v.ViewportWidth == nil || v.ViewportHeight == nil {
+		return v.ViewportWidth == nil && v.ViewportHeight == nil
+	}
+	return *v.ViewportWidth > 0 && *v.ViewportWidth <= maxViewportSide &&
+		*v.ViewportHeight > 0 && *v.ViewportHeight <= maxViewportSide
+}
 
 type driverFrameHeader struct {
+	frameViewport
 	Version    int                      `json:"version"`
 	Source     *driver.FrameSource      `json:"source"`
 	CapturedAt time.Time                `json:"captured_at"`
@@ -38,8 +59,9 @@ func decodeDriverFrame(data []byte) ([]byte, *driverFrameHeader, error) {
 		return nil, nil, err
 	}
 	payload := data[4+length:]
-	if header.Version != 1 || header.Source == nil ||
+	if header.Version != 1 || header.Source == nil || !header.frameViewport.valid() ||
 		(header.Source.StreamKind != "recording" && header.Source.StreamKind != "execution") ||
+		(header.Source.InputSource != "" && !frameInputSource.MatchString(header.Source.InputSource)) ||
 		header.CapturedAt.IsZero() || payload[0] != 0xff || payload[1] != 0xd8 {
 		return nil, nil, invalid
 	}
@@ -68,15 +90,26 @@ func (h *Handler) framePageMetadata(sessionID string, source *driver.FrameSource
 	return pageID, page.Title, page.URL, true
 }
 
-func viewerFrame(sessionID string, pageID uuid.UUID, title, pageURL string, capturedAt time.Time, jpeg []byte) []byte {
+func viewerFrame(sessionID string, pageID uuid.UUID, title, pageURL string, source *driverFrameHeader, jpeg []byte) []byte {
 	header, _ := json.Marshal(struct {
-		Version    int       `json:"version"`
-		SessionID  string    `json:"session_id"`
-		PageID     uuid.UUID `json:"page_id"`
-		PageTitle  string    `json:"page_title"`
-		PageURL    string    `json:"page_url"`
-		CapturedAt time.Time `json:"captured_at"`
-	}{1, sessionID, pageID, title, pageURL, capturedAt})
+		frameViewport
+		Version     int       `json:"version"`
+		SessionID   string    `json:"session_id"`
+		PageID      uuid.UUID `json:"page_id"`
+		PageTitle   string    `json:"page_title"`
+		PageURL     string    `json:"page_url"`
+		InputSource string    `json:"input_source,omitempty"`
+		CapturedAt  time.Time `json:"captured_at"`
+	}{
+		frameViewport: source.frameViewport,
+		Version:       1,
+		SessionID:     sessionID,
+		PageID:        pageID,
+		PageTitle:     title,
+		PageURL:       pageURL,
+		InputSource:   source.Source.InputSource,
+		CapturedAt:    source.CapturedAt,
+	})
 	packet := make([]byte, 4+len(header)+len(jpeg))
 	binary.BigEndian.PutUint32(packet, uint32(len(header)))
 	copy(packet[4:], header)

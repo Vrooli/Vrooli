@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useFileViewerHost } from "../i18n/context.js";
 import { useFileViewerText } from "../i18n/context.js";
 import { strings } from "../i18n/strings.js";
 import { splitHtmlFileReference } from "../lib/fileReferences.js";
+import { readViewPreference, VIEW_PREFERENCE_KEYS } from "../lib/viewPreferences.js";
 import { archiveStatusKey } from "../preview/archiveData.js";
 import { DEFAULT_ARCHIVE_VIEW, type ArchiveView } from "../preview/types.js";
 import {
@@ -21,6 +23,16 @@ import { IDLE_PREVIEW_STATE, type PreviewFrame, type PreviewSearch, type Preview
 const MAX_STACK_DEPTH = 32;
 
 const DEFAULT_SORT: DirectorySort = "dirs_first_name";
+
+function isDirectorySort(value: unknown): value is DirectorySort {
+  return value === "dirs_first_name" || value === "name" || value === "size_desc" || value === "mtime_desc";
+}
+
+function persistedDirectoryView(preferences: Parameters<typeof readViewPreference>[0]): { sort: DirectorySort; showHidden: boolean } {
+  const sort = readViewPreference(preferences, VIEW_PREFERENCE_KEYS.directorySort, DEFAULT_SORT, isDirectorySort);
+  const showHidden = readViewPreference(preferences, VIEW_PREFERENCE_KEYS.directoryShowHidden, false, (value): value is boolean => typeof value === "boolean");
+  return { sort, showHidden };
+}
 
 // useFilePreviewController owns the file-preview viewer's state machine over a
 // PreviewSource. It is the single seam a host calls to open a path; the viewer
@@ -41,6 +53,9 @@ export interface OpenPreviewOptions {
 
 export function useFilePreviewController(source: PreviewSource) {
   const { t } = useFileViewerText();
+  const { viewPreferences } = useFileViewerHost();
+  const viewPreferencesRef = useRef(viewPreferences);
+  viewPreferencesRef.current = viewPreferences;
   // Callbacks read the latest source through a ref so a host may build a new
   // source object per render; only a different scope resets the viewer.
   const sourceRef = useRef(source);
@@ -118,15 +133,30 @@ export function useFilePreviewController(source: PreviewSource) {
       const request = new AbortController();
       requestAbortRef.current = request;
       const reqId = ++reqIdRef.current;
+      // Keep the previous preview on screen while the next one resolves.
+      // Dropping it here unmounts the renderer and collapses the whole pane to
+      // a spinner, which is what made walking a folder tree jitter: toolbar,
+      // column header, scroll position and measured width all disappeared and
+      // came back a frame later. The shell shows a quiet progress bar instead
+      // and swaps content atomically when the new listing/text is ready.
+      const previous = stateRef.current;
+      const keepPrevious = previous.open && previous.model !== null;
       apply({
         ...IDLE_PREVIEW_STATE,
         status: "resolving",
         open: true,
         requestedPath: path,
         stack, archiveSource, archiveView, anchor,
+        ...(keepPrevious ? {
+          model: previous.model,
+          text: previous.text,
+          listing: previous.listing,
+          archive: previous.archive,
+        } : {}),
       });
 
       const src = sourceRef.current;
+      let resolvedModel: PreviewModel | null = null;
       try {
         let model: PreviewModel;
         if (archiveSource) {
@@ -157,14 +187,37 @@ export function useFilePreviewController(source: PreviewSource) {
             return;
           }
           if (outcome.outcome === "ambiguous") {
-            // A relative path that matched more than one location: let the
-            // user choose rather than silently picking the first.
-            apply((s) => ({ ...s, status: "choosing", candidates: outcome.candidates, search: null }));
+            // Several bases can name the same folder (a terminal at the repo
+            // root matches both cwd and project root). Sources are expected to
+            // dedupe, but a host may not: collapse identical targets before
+            // asking the person to choose between what is really one file.
+            const ambiguous = outcome;
+            const unique = ambiguous.candidates.filter((candidate, index) =>
+              ambiguous.candidates.findIndex((other) => other.resolvedPath === candidate.resolvedPath) === index);
+            if (unique.length === 1 && unique[0]) {
+              outcome = await src.resolve(unique[0].resolvedPath, { context, signal: request.signal });
+              if (reqId !== reqIdRef.current) return;
+              if (outcome.outcome === "ambiguous") {
+                // A source that always reports several bases; keep the picker
+                // rather than looping through resolve forever.
+                apply((s) => ({ ...s, status: "choosing", candidates: unique, search: null }));
+                return;
+              }
+            } else {
+              // A relative path that matched more than one location: let the
+              // user choose rather than silently picking the first.
+              apply((s) => ({ ...s, status: "choosing", candidates: unique, search: null }));
+              return;
+            }
+          }
+          if (outcome.outcome !== "resolved") {
+            apply((s) => ({ ...s, status: "error", error: t(strings.viewer.openFailed) }));
             return;
           }
           model = outcome.model;
         }
         if (reqId !== reqIdRef.current) return;
+        resolvedModel = model;
 
         if (model.kind === "archive") {
           // A source that cannot open archives leaves them download-only.
@@ -172,16 +225,19 @@ export function useFilePreviewController(source: PreviewSource) {
             apply((s) => ({ ...s, status: "unsupported", model: { ...model, kind: "unsupported" } }));
             return;
           }
-          apply(s => ({ ...s, status: "loadingListing", model }));
+          apply(s => ({ ...s, status: "loadingListing" }));
           const archive = await src.listArchive(model, request.signal);
           if (reqId !== reqIdRef.current) return;
-          apply(s => ({ ...s, status: "ready", model, archive, archiveView: archiveView ?? { ...DEFAULT_ARCHIVE_VIEW } }));
+          const sort = archiveView?.sort ?? readViewPreference(viewPreferencesRef.current, VIEW_PREFERENCE_KEYS.archiveSort, DEFAULT_ARCHIVE_VIEW.sort, (value): value is ArchiveView["sort"] => value === "name" || value === "size");
+          const showHidden = archiveView?.showHidden ?? readViewPreference(viewPreferencesRef.current, VIEW_PREFERENCE_KEYS.archiveShowHidden, DEFAULT_ARCHIVE_VIEW.showHidden, (value): value is boolean => typeof value === "boolean");
+          apply(s => ({ ...s, status: "ready", model, archive, archiveView: archiveView ? { ...archiveView, sort, showHidden } : { ...DEFAULT_ARCHIVE_VIEW, sort, showHidden } }));
           return;
         }
         if (model.listingAvailable) {
-          apply((s) => ({ ...s, status: "loadingListing", model }));
-          const sort = listOptions?.sort ?? DEFAULT_SORT;
-          const showHidden = listOptions?.showHidden ?? false;
+          apply((s) => ({ ...s, status: "loadingListing" }));
+          const remembered = persistedDirectoryView(viewPreferencesRef.current);
+          const sort = listOptions?.sort ?? remembered.sort;
+          const showHidden = listOptions?.showHidden ?? remembered.showHidden;
           const listing = await src.listDirectory(model, { sort, showHidden, signal: request.signal });
           if (reqId !== reqIdRef.current) return;
           let search: PreviewSearch | null = null;
@@ -201,7 +257,7 @@ export function useFilePreviewController(source: PreviewSource) {
         }
 
         if (model.textContentAvailable) {
-          apply((s) => ({ ...s, status: "loadingText", model }));
+          apply((s) => ({ ...s, status: "loadingText" }));
           const text = await src.readText(model, request.signal);
           if (reqId !== reqIdRef.current) return;
           apply((s) => ({ ...s, status: "ready", model, text }));
@@ -218,7 +274,9 @@ export function useFilePreviewController(source: PreviewSource) {
         }));
       } catch (err) {
         if (reqId !== reqIdRef.current) return;
-        apply((s) => ({ ...s, status: "error", error: messageFromError(err) }));
+        // Keep the target that did resolve so the error card can still offer
+        // the original download when only the listing/text fetch failed.
+        apply((s) => ({ ...s, status: "error", error: messageFromError(err), model: resolvedModel }));
       }
     },
     [apply, messageFromError, probeMatch, t],

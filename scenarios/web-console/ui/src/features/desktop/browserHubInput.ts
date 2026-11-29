@@ -1,4 +1,5 @@
 import { boundedRemoteTextInput, type BrowserSurfaceInput } from "./remoteSurface";
+import type { BrowserInputFrame } from "./BrowserPane";
 
 /** Typed payload accepted inside BAS Hub's `recording_input` envelope. */
 export type BASHubInput =
@@ -7,7 +8,7 @@ export type BASHubInput =
   | { type: "pointer"; action: "move" | "down" | "up"; button: "left" | "middle" | "right"; x: number; y: number; modifiers?: string[] }
   | { type: "wheel"; x: number; y: number; delta_x: number; delta_y: number };
 
-export type BASHubInputWithID = BASHubInput & { input_id?: string };
+export type BASHubInputWithID = BASHubInput & { input_id?: string; expected_viewport_width?: number; expected_viewport_height?: number; expected_input_source?: string };
 
 export interface BASHubRecordingInput {
   type: "recording_input";
@@ -74,11 +75,17 @@ export function sendBASHubInput(socket: BASHubInputSocket, sessionId: string, su
   return true;
 }
 
-/** Encode one bounded input, adding only an in-memory correlation ID when supplied. */
-export function encodeBASHubInput(sessionId: string, surfaceInput: BrowserSurfaceInput, inputID?: string): string | undefined {
+/** Encode one bounded input with the source of the frame used to compose it. */
+export function encodeBASHubInput(sessionId: string, surfaceInput: BrowserSurfaceInput, inputID?: string, frame?: BrowserInputFrame): string | undefined {
   const message = toBASHubRecordingInput(sessionId, surfaceInput);
   if (!message) return undefined;
   if (inputID) message.input.input_id = inputID;
+  if (frame?.inputSource) message.input.expected_input_source = frame.inputSource;
+  const viewport = frame?.viewport;
+  if (viewport && (message.input.type === "pointer" || message.input.type === "wheel")) {
+    message.input.expected_viewport_width = viewport.width;
+    message.input.expected_viewport_height = viewport.height;
+  }
   return JSON.stringify(message);
 }
 

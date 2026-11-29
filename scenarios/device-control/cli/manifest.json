@@ -1679,8 +1679,126 @@
     },
     {
       "name": "agent",
-      "description": "Run deterministic skill-gated device agents",
+      "description": "Operate a shared Android target or run deterministic skill-gated device agents",
       "commands": [
+        {
+          "name": "attach",
+          "description": "Attach this run to an Android target shared in Aquila",
+          "positionals": [
+            {
+              "name": "target",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "frame",
+          "description": "Save the current Android frame during this agent turn",
+          "positionals": [
+            {
+              "name": "target",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "control",
+              "required": true
+            },
+            {
+              "name": "out",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "tap",
+          "description": "Tap a point in the current Android frame during this agent turn",
+          "positionals": [
+            {
+              "name": "target",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "control",
+              "required": true
+            },
+            {
+              "name": "x",
+              "required": true
+            },
+            {
+              "name": "y",
+              "required": true
+            },
+            {
+              "name": "width",
+              "required": true
+            },
+            {
+              "name": "height",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
+        {
+          "name": "release",
+          "description": "End this agent turn and leave the Android target running",
+          "positionals": [
+            {
+              "name": "target",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "control",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          }
+        },
         {
           "name": "start",
           "description": "Start a bounded agent run",

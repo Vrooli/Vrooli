@@ -269,6 +269,32 @@ func resolveDriverURL(allowDefault bool) string {
 
 // Health checks if the driver is reachable.
 func (c *Client) Health(ctx context.Context) error {
+	return c.checkHealth(ctx, nil)
+}
+
+// HealthForRelease also requires the supervised driver to report browser
+// readiness and the identity of this retained start operation.
+func (c *Client) HealthForRelease(ctx context.Context, releaseID, startOperationID string) error {
+	return c.checkHealth(ctx, func(body io.Reader) error {
+		var status struct {
+			Ready            bool   `json:"ready"`
+			ReleaseID        string `json:"runtime_release_id"`
+			StartOperationID string `json:"start_operation_id"`
+		}
+		if err := json.NewDecoder(io.LimitReader(body, 64<<10)).Decode(&status); err != nil {
+			return fmt.Errorf("decode Playwright driver readiness: %w", err)
+		}
+		if status.ReleaseID != releaseID || status.StartOperationID != startOperationID {
+			return fmt.Errorf("Playwright driver health does not match this retained start")
+		}
+		if !status.Ready {
+			return fmt.Errorf("retained Playwright driver is not ready")
+		}
+		return nil
+	})
+}
+
+func (c *Client) checkHealth(ctx context.Context, validate func(io.Reader) error) error {
 	if c == nil || c.httpClient == nil {
 		return &Error{
 			Op:      "health",
@@ -307,6 +333,11 @@ func (c *Client) Health(ctx context.Context) error {
 			Status:  resp.StatusCode,
 			Message: fmt.Sprintf("unhealthy status: %s", strings.TrimSpace(string(body))),
 			Hint:    "check playwright-driver logs for errors",
+		}
+	}
+	if validate != nil {
+		if err := validate(resp.Body); err != nil {
+			return err
 		}
 	}
 	if c.breaker != nil && c.breaker.IsOpen() {
@@ -994,6 +1025,7 @@ func (c *Client) RunInstruction(ctx context.Context, sessionID, executionID, lea
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
 	httpReq.Header.Set("X-Idempotency-Key", fmt.Sprintf("%s:%d", leaseID, operationSequence))
+	setWorkspaceControl(httpReq)
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
@@ -1003,7 +1035,9 @@ func (c *Client) RunInstruction(ctx context.Context, sessionID, executionID, lea
 
 	if resp.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
-		return uncertainInstructionOutcome(instruction, fmt.Errorf("run instruction failed (%d): %s", resp.StatusCode, strings.TrimSpace(string(body))))
+		return uncertainInstructionOutcome(instruction, &Error{
+			Op: "run instruction", Status: resp.StatusCode, Message: strings.TrimSpace(string(body)),
+		})
 	}
 
 	outcome, err := decodeStepOutcome(resp.Body)
@@ -1244,6 +1278,7 @@ func (c *Client) getWithSessionOwner(ctx context.Context, path, executionID, lea
 		return fmt.Errorf("create request: %w", err)
 	}
 	setSessionOwnerHeaders(req.Header, executionID, leaseID)
+	setWorkspaceControl(req)
 	return c.doRequest(req, response, "GET "+path)
 }
 
@@ -1283,6 +1318,7 @@ func (c *Client) postWithHeaders(ctx context.Context, path string, body interfac
 			req.Header.Add(key, value)
 		}
 	}
+	setWorkspaceControl(req)
 	return c.doRequest(req, response, "POST "+path)
 }
 

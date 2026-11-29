@@ -198,7 +198,8 @@ function AttachmentViewer({ source, path, onClose }: { source: PreviewSource; pa
 | `presentation` | `"drawer"` (full-page drawer, default) or `"dock"` (a side panel; add `focusMode`, `onFocus`, `onRestore`, `onResizeStart`) |
 | `renderHeaderActions` | `(context) => ReactNode`: extra buttons beside the title (Web Console's Hand off and Run live here). Context carries the model, loaded text and path. |
 | `renderFooter` | `(context) => ReactNode`: a host band under the preview (an attachment strip, a "Comment here" bar). Same context as `renderHeaderActions`, so it can pin notes to the open file. In the drawer it sits above the bottom safe-area inset; it does not scroll. Return `null` for none. |
-| `showPath` | `false` hides the resolved path line under the title (default `true`) |
+| `showPath` | `false` hides the location row and shows only the file name (default `true`). Files render a compact path whose name never truncates; folders render breadcrumbs. |
+| `recentFiles` | Files the host remembers opening. The path menu (click the path) offers them beside **Copy path**. Each entry takes `{ id, path, name, meta?, active?, onSelect }`; a host that has no history simply omits it. |
 | `onClose` | Close handler for the drawer or dock |
 
 The drawer presentation is the component library's `FullPageDrawer`, rendered in a portal at
@@ -247,6 +248,7 @@ import { FileViewerProvider } from "@vrooli/file-viewer";
   rewriteHref={(href) => null}                         // optional: rewrite link targets (Web Console tunnels localhost)
   loaders={{ spreadsheet, diagram }}                   // optional: engines for workbooks and Mermaid (see below)
   fileInfo="host"                                      // optional: "bar" (default) or "host"; see below
+  viewPreferences={preferences}                        // optional: persist folder/HTML/PDF/... view options
 >
   ...
 </FileViewerProvider>
@@ -267,6 +269,32 @@ so its "Open in new tab" and "Copy source" actions are not offered either. The d
 
 The reader's text size is internal state (default 16px, range 12 to 32) unless the
 host supplies `readerFontSize`.
+
+### Persisting view options
+
+A person's view choices — folder sort and hidden files, archive order, HTML
+viewport/zoom, PDF zoom, code wrap and size, spreadsheet header mode, and the
+other inspector options — should survive the next open. The viewer does not
+assume a storage engine; the host supplies a tiny adapter:
+
+```ts
+import type { FileViewerViewPreferences } from "@vrooli/file-viewer";
+
+const preferences: FileViewerViewPreferences = {
+  read: (key) => localStorage.getItem(`my-app.file-viewer.${key}`),
+  write: (key, value) => { localStorage.setItem(`my-app.file-viewer.${key}`, value); },
+};
+```
+
+Values are strings (the viewer writes JSON). A missing adapter uses a per-provider
+in-memory store, so options work for the page but reset on reload. A read or write
+that throws is ignored; the choice still applies for the session. Hosts control the
+lifetime and scope by choosing the key namespace (Web Console namespaces by app and
+schema version). The viewer validates every value it reads back, so a stale or
+hand-edited entry falls back to the default instead of breaking a renderer.
+
+The open preview itself (which file, dock width) is host state, not a viewer
+preference: Web Console persists its `<FileViewer>` request separately.
 
 ## Optional engines: spreadsheets and diagrams
 

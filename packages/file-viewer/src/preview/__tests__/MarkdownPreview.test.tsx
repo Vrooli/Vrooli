@@ -66,8 +66,10 @@ describe("Markdown document reader", () => {
   it("opens sibling file references relative to the document and keeps source and text controls available", () => {
     const navigate = vi.fn(); render(<MarkdownPreview {...props()} onNavigate={navigate} />);
     fireEvent.click(screen.getByRole("link", { name: "Config" })); expect(navigate).toHaveBeenCalledWith("/project/docs/./config.yaml");
+    fireEvent.click(screen.getByRole("button", { name: c.readingOptions }));
     fireEvent.change(screen.getByLabelText(c.textSize), { target: { value: "20" } });
     expect(document.querySelector(".fv-markdown-reader")).toHaveStyle({ fontSize: "20px" });
+    fireEvent.click(screen.getByTestId("inspection-options.close"));
     fireEvent.click(screen.getByRole("button", { name: c.showSource }));
     expect(screen.getByTestId("file-preview-code")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: c.showRead }));

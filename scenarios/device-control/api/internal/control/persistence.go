@@ -40,7 +40,8 @@ func (s *Service) loadTransportStates() error {
 		state.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
 		s.transportProfiles[transportProfileKey(state)] = state
 		if state.DeviceID != "" {
-			s.devices.UpsertIdentity(devicedomain.Record{ID: state.DeviceID, IdentityKey: persistedIdentityKey(state), IdentityKind: persistedIdentityKind(state), Kind: "physical", Serial: state.Serial, StrategyID: state.StrategyID, Transport: state.Transport, Endpoint: state.Endpoint, Transports: []strategy.DeviceTransport{restoredTransportProfile(state)}, Status: strategy.HealthUnreachable, Health: strategy.HealthUnreachable, HealthReason: "restored transport has not been probed yet"})
+			kind := deviceKind(strategy.Device{StrategyID: state.StrategyID, Serial: state.Serial})
+			s.devices.UpsertIdentity(devicedomain.Record{ID: state.DeviceID, IdentityKey: persistedIdentityKey(state), IdentityKind: persistedIdentityKind(state), Kind: kind, Serial: state.Serial, StrategyID: state.StrategyID, Transport: state.Transport, Endpoint: state.Endpoint, Transports: []strategy.DeviceTransport{restoredTransportProfile(state)}, Status: strategy.HealthUnreachable, Health: strategy.HealthUnreachable, HealthReason: "restored transport has not been probed yet"})
 		}
 	}
 	profileErr := profileRows.Err()
@@ -79,6 +80,9 @@ func persistedIdentityKey(state transportState) string {
 func persistedIdentityKind(state transportState) string {
 	switch state.StrategyID {
 	case "android-adb":
+		if identitydomain.IsAndroidAVD(state.Serial) {
+			return string(identitydomain.AndroidAVD)
+		}
 		return string(identitydomain.ADBSerial)
 	case "android-tv-remote":
 		return string(identitydomain.BluetoothMAC)
@@ -133,6 +137,12 @@ func (s *Service) loadIdentityClaims() error {
 		record, ok := s.devices.Get(deviceID)
 		if !ok {
 			record = devicedomain.Record{ID: deviceID, Kind: "physical", Status: strategy.HealthUnreachable, Health: strategy.HealthUnreachable, HealthReason: "identity claims restored before transport probe"}
+			for _, claim := range claims {
+				if claim.Kind == identitydomain.AndroidAVD {
+					record.Kind, record.Serial, record.StrategyID = "emulator", claim.Value, claim.StrategyID
+					break
+				}
+			}
 		}
 		record.Claims = claims
 		if record.IdentityKey == "" {

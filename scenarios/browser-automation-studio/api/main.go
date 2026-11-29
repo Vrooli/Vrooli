@@ -27,7 +27,9 @@ import (
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
+	"github.com/vrooli/api-core/workspaceipc"
 	"github.com/vrooli/browser-automation-studio/automation/agentaccess"
+	"github.com/vrooli/browser-automation-studio/automation/browsertargets"
 	"github.com/vrooli/browser-automation-studio/automation/driver"
 	"github.com/vrooli/browser-automation-studio/automation/harness"
 	"github.com/vrooli/browser-automation-studio/config"
@@ -135,6 +137,10 @@ func main() {
 	// Initialize logger
 	log := logrus.New()
 	log.SetFormatter(&logrus.JSONFormatter{})
+	retainedDriver, err := sidecar.LoadRetainedDriver()
+	if err != nil {
+		log.WithError(err).Fatal("Retained Playwright driver launch is unavailable")
+	}
 	credentialAuthority, credentialAuthorityErr := credentialauthority.Default()
 	if credentialAuthorityErr != nil {
 		log.WithError(credentialAuthorityErr).Warn("credential authority unavailable; credential provisioning disabled")
@@ -345,7 +351,17 @@ func main() {
 	deps.PlaywrightNavigator = playwrightNav
 	log.WithField("navigator_count", navigatorRegistry.Count()).Info("✅ Vision navigator registry initialized")
 	handler := handlers.NewHandlerWithDeps(repo, hub, log, corsCfg.AllowedOrigins, deps)
+	var managedTargets *browsertargets.Service
+	var managedTargetsDone chan struct{}
 	checkpointCtx, cancelCheckpoints := context.WithCancel(context.Background())
+	if deps.SessionBroker != nil {
+		managedTargets = browsertargets.New(paths.ResolveSessionProfilesRoot(log), deps.SessionBroker, log)
+		managedTargetsDone = make(chan struct{})
+		go func() {
+			defer close(managedTargetsDone)
+			managedTargets.Run(checkpointCtx)
+		}()
+	}
 	checkpointsDone := make(chan struct{})
 	go func() {
 		defer close(checkpointsDone)
@@ -382,10 +398,16 @@ func main() {
 	}
 	driverClient, err := driver.NewClient(driver.WithLogger(log))
 	if err != nil {
+		if retainedDriver != nil {
+			log.WithError(err).Fatal("Retained Playwright driver endpoint is invalid")
+		}
 		log.WithError(err).Warn("⚠️  Failed to create driver client - sidecar management disabled")
 	} else {
-		sidecarDeps, err = sidecar.BuildDependencies(db.DB, driverClient, deps.SessionBroker, hub, log, gatewayURL)
+		sidecarDeps, err = sidecar.BuildDependencies(db.DB, driverClient, deps.SessionBroker, hub, log, gatewayURL, retainedDriver)
 		if err != nil {
+			if retainedDriver != nil {
+				log.WithError(err).Fatal("Retained Playwright driver supervision is unavailable")
+			}
 			log.WithError(err).Warn("⚠️  Failed to initialize sidecar management")
 		} else if sidecarDeps.IsEnabled() {
 			if deps.SessionBroker != nil {
@@ -393,12 +415,16 @@ func main() {
 			}
 			// Start sidecar services (spawns playwright-driver)
 			startCtx, startCancel := context.WithTimeout(context.Background(), 30*time.Second)
-			if err := sidecarDeps.Start(startCtx); err != nil {
+			err := sidecarDeps.Start(startCtx)
+			startCancel()
+			if err != nil {
+				if retainedDriver != nil {
+					log.WithError(err).Fatal("Retained Playwright driver failed to start")
+				}
 				log.WithError(err).Warn("⚠️  Sidecar failed to start - playwright-driver may not be available")
 			} else {
 				log.Info("✅ Playwright-driver sidecar started")
 			}
-			startCancel()
 		}
 	}
 
@@ -513,6 +539,7 @@ func main() {
 			paneStreamReceipts = agentaccess.NewPaneStreamReceiptAuthority(accessBroker)
 			accessBroker.SetStreamAuthority(paneStreamReceipts, hub)
 			accessBroker.SetTrustedOpenContextResolver(runContext)
+			accessBroker.SetManagedTargets(managedTargets, runContext)
 			accessBroker.SetEvidenceRecorder(&agentaccess.AgentManagerEvidenceRecorder{RunContext: runContext, ServiceTokens: browserEvidenceTokens})
 			accessBroker.SetAudioFixtureResolver(agentaccess.NewVrooliAudioFixtureResolver(os.Getenv("VROOLI_ROOT")))
 			if extensionArtifactURL != "" {
@@ -667,6 +694,12 @@ func main() {
 		log.WithError(err).Fatal("Invalid Playwright driver endpoint")
 	}
 
+	playwrightCheck := health.HTTP("playwright_driver", playwrightURL+"/health")
+	playwrightCriticality := health.Optional
+	if retainedDriver != nil {
+		playwrightCheck = health.Func("playwright_driver", sidecarDeps.CheckRetainedDriver)
+		playwrightCriticality = health.Critical
+	}
 	healthHandler := health.New().
 		Version("1.0.0").
 		Check(health.DB(db.RawDB()), health.Critical).
@@ -732,7 +765,7 @@ func main() {
 				Connected: true,
 			}
 		}), health.Optional).
-		Check(health.HTTP("playwright_driver", playwrightURL+"/health"), health.Optional).
+		Check(playwrightCheck, playwrightCriticality).
 		Check(health.Func("profile_checkpoints", func(context.Context) error {
 			return deps.SessionProfileService.CheckpointHealth()
 		}), health.Optional).
@@ -748,6 +781,10 @@ func main() {
 	r.Get("/ws/frames", handler.HandleDriverFrameStream)                // Shared recording and execution driver-frame ingress.
 
 	r.Route("/api/v1", func(r chi.Router) {
+		// RESTException: Managed browser target lifecycle and leased input share
+		// the driver-bound browser live transport with binary JPEG frames.
+		// RESTReason: third_party_shape (Playwright input and frame protocol).
+		browsertargets.Register(r, managedTargets, browsertargets.GatewayRole.NewVerifier())
 		// Agent CLI/MCP and program clients share the established BAS session
 		// manager. Optional authority wiring is resolved from Agent Manager;
 		// every browser mode remains unqualified until an owner supplies live
@@ -1158,11 +1195,11 @@ func main() {
 		//
 		// RESTException: third_party_shape — binary media serve, not RPC.
 		// Tracked in docs/internal/REST_EXCEPTIONS.md.
-		r.Get("/screenshots/*", captureServiceAdmission.RejectServiceToken(http.HandlerFunc(handler.ServeScreenshot)))
+		r.With(captureServiceAdmission.RejectServiceToken).Get("/screenshots/*", handler.ServeScreenshot)
 		// RESTException: third_party_shape — binary media serve, not RPC.
-		r.Get("/screenshots/thumbnail/*", captureServiceAdmission.RejectServiceToken(http.HandlerFunc(handler.ServeThumbnail)))
+		r.With(captureServiceAdmission.RejectServiceToken).Get("/screenshots/thumbnail/*", handler.ServeThumbnail)
 		// RESTException: third_party_shape — binary media serve, not RPC.
-		r.Get("/artifacts/*", captureServiceAdmission.RejectServiceToken(http.HandlerFunc(handler.ServeArtifact)))
+		r.With(captureServiceAdmission.RejectServiceToken).Get("/artifacts/*", handler.ServeArtifact)
 
 		// AI helper routes (preview-screenshot, link-preview, analyze-elements,
 		// element-at-coordinate, ai-analyze-elements, dom-tree) are served via
@@ -1274,6 +1311,15 @@ func main() {
 		"cors_policy": strings.Join(corsCfg.AllowedOrigins, ","),
 	}).Info("🚀 Vrooli Ascension API starting")
 
+	var stopBrowserWorkspace func()
+	if managedTargets != nil {
+		var err error
+		stopBrowserWorkspace, err = workspaceipc.Serve(checkpointCtx, "browser-automation-studio", "web-console", browsertargets.PrivateHandler(managedTargets))
+		if err != nil {
+			log.WithError(err).Warn("Browser workspace local transport unavailable")
+		}
+	}
+
 	// Start server with graceful shutdown
 	// WriteTimeout is extended to allow long-running automation requests
 	if err := server.Run(server.Config{
@@ -1285,6 +1331,17 @@ func main() {
 		ShutdownTimeout: managedShutdownTimeout,
 		CleanupTimeout:  managedCleanupTimeout,
 		Cleanup: func(ctx context.Context) error {
+			if stopBrowserWorkspace != nil {
+				stopBrowserWorkspace()
+			}
+			if managedTargets != nil {
+				cancelCheckpoints()
+				select {
+				case <-managedTargetsDone:
+					managedTargets.Flush(ctx)
+				case <-ctx.Done():
+				}
+			}
 			plan := apiCleanupPlan{
 				drainExports:      handler.DrainExports,
 				cancelCheckpoints: cancelCheckpoints,

@@ -1,7 +1,7 @@
 import { renderWithProviders as render } from "../../test-utils";
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { forwardRef } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../stores/useConversationStore", () => ({
   useConversationStore: (selector: (state: unknown) => unknown) => selector({
@@ -26,14 +26,17 @@ vi.mock("../TerminalPane", () => ({
     ),
   ),
 }));
-vi.mock("../TerminalHeader", () => ({ default: () => <div data-testid="mock-header" /> }));
+vi.mock("../TerminalHeader", () => ({
+  default: ({ onOpenBrowserWorkspace }: { onOpenBrowserWorkspace?: () => void }) =>
+    onOpenBrowserWorkspace && <button onClick={onOpenBrowserWorkspace}>Browser &amp; devices</button>,
+}));
 vi.mock("../MessagesPane", () => ({ default: () => <div data-testid="mock-messages" /> }));
 vi.mock("../ErrorBoundary", () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 
 import WorkspacePaneShell from "../WorkspacePaneShell";
 import { useMessagesViewStore } from "../../stores/useMessagesViewStore";
 
-function setMode(mode: "terminal" | "messages" | "browser") {
+function setMode(mode: "terminal" | "messages") {
   useMessagesViewStore.setState({ viewModes: { s1: mode }, positions: {} });
 }
 
@@ -42,9 +45,9 @@ const paneMeta = {
   groupId: null, supportsMessagesView: true, manuallyUnread: false,
 };
 
-function shell(layoutMode: "grid" | "tabs" = "grid") {
+function shell(onOpenBrowserWorkspace?: (id: string) => void) {
   return <WorkspacePaneShell
-    paneMeta={paneMeta} layoutMode={layoutMode} isActive isVisible
+    paneMeta={paneMeta} layoutMode="grid" onOpenBrowserWorkspace={onOpenBrowserWorkspace} isActive isVisible
     isTtsSpeaking={false} activeSpeakingEventId={null} loadingEventId={null}
     summarizeLevel="moderate" summarizingEventId={null} getSummarizeError={() => null}
     onClearSummarizeError={vi.fn()} onToggleSummarized={vi.fn()} onChangeLevel={vi.fn()}
@@ -58,7 +61,6 @@ function shell(layoutMode: "grid" | "tabs" = "grid") {
 }
 
 describe("WorkspacePaneShell stacking and view gates", () => {
-  afterEach(()=>vi.unstubAllGlobals());
   beforeEach(() => { setMode("terminal"); });
 
   it("does not paint terminal chrome over the messages view", () => {
@@ -93,11 +95,13 @@ describe("WorkspacePaneShell stacking and view gates", () => {
     expect(pane).toContainElement(screen.getByTestId("pane-status-toast"));
   });
 
-  it("renders the browser view when the pane's view mode is browser", async()=>{
-    setMode("browser");
-    vi.stubGlobal("fetch",vi.fn(async()=>new Response("refused",{status:403})));
-    render(shell("tabs"));
-    expect(await screen.findByTestId("browser-workspace-pane")).toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(/could not verify/i);
+  it("opens the shared browser workspace from this pane and keeps Messages mounted", () => {
+    setMode("messages");
+    const open = vi.fn();
+    render(shell(open));
+    fireEvent.click(screen.getByRole("button", { name: "Browser & devices" }));
+    expect(open).toHaveBeenCalledWith("s1");
+    expect(screen.getByTestId("mock-messages")).toBeInTheDocument();
+    expect(useMessagesViewStore.getState().viewModes.s1).toBe("messages");
   });
 });

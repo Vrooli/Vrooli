@@ -5,10 +5,12 @@ import { useFileViewerText } from "../../i18n/context.js";
 import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
 import { cn } from "../../lib/classnames.js";
+import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import { formatBytes } from "../format.js";
 import { cellCoordinates, columnName, workbookHeader, workbookRows, WORKBOOK_PAGE_SIZE, type HeaderMode, type WorkbookCell, type WorkbookData } from "../workbookData.js";
 import { useWorkbook } from "../useWorkbook.js";
 import { usePreviewClipboard } from "../usePreviewClipboard.js";
+import { useViewPreference } from "../useViewPreference.js";
 import type { PreviewRendererProps } from "../types.js";
 import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewLoading, InspectionHeader, InspectionOptions, InspectionSetting, InspectionChoices, InspectionJump, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
 
@@ -32,8 +34,8 @@ function WorkbookInspector({ data, name }: { data: WorkbookData; name: string })
   const sheet = data.sheets[sheetIndex] ?? data.sheets[0];
   if (!sheet) throw new Error("Workbook has no sheets");
   const [query, setQuery] = useState(""), [searchOpen, setSearchOpen] = useState(false), [address, setAddress] = useState(""), [invalid, setInvalid] = useState(false);
-  const [page, setPage] = useState(0), [view, setView] = useState("auto"), [selected, setSelected] = useState<WorkbookCell | null>(() => sheet.cells[0] ?? null), [selectedRow, setSelectedRow] = useState<number | null>(null), [mobileCell, setMobileCell] = useState(false);
-  const [active, setActive] = useState({ row: 0, column: 0 }), [headerMode, setHeaderMode] = useState<HeaderMode>("auto");
+  const [page, setPage] = useState(0), [view, setView] = useViewPreference(VIEW_PREFERENCE_KEYS.spreadsheetView, "auto", (value): value is string => value === "auto" || value === "grid" || value === "records"), [selected, setSelected] = useState<WorkbookCell | null>(() => sheet.cells[0] ?? null), [selectedRow, setSelectedRow] = useState<number | null>(null), [mobileCell, setMobileCell] = useState(false);
+  const [active, setActive] = useState({ row: 0, column: 0 }), [headerMode, setHeaderMode] = useViewPreference<HeaderMode>(VIEW_PREFERENCE_KEYS.spreadsheetHeader, "auto", (value): value is HeaderMode => value === "auto" || value === "header" || value === "data");
   const { ref, rect } = useResizeObserver<HTMLDivElement>(), frame = useRef<HTMLDivElement>(null), focusFrame = useRef(0);
   const width = rect?.width ?? 0, records = view === "records" || view === "auto" && width < 560, wide = width >= 900;
   const deferredQuery = useDeferredValue(query), header = useMemo(() => workbookHeader(sheet, headerMode), [sheet, headerMode]), skipRow = header ? sheet.startRow : undefined;
@@ -82,6 +84,9 @@ function WorkbookInspector({ data, name }: { data: WorkbookData; name: string })
     <span role="status" className="sr-only">{clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : ""}</span>
     <div ref={ref} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <InspectionHeader icon={<Sheet />} title={t(c.workbook)} description={data.totalSheets > 1 ? `${t(c.sheetCount, { loaded: data.sheets.length, total: data.totalSheets })} · ${t(c.readOnly)}` : t(c.readOnly)}>
+        {width < 560 && data.sheets.length > 1 && <select aria-label={t(c.sheet)} value={sheetIndex} className={`${previewSelectClass} fv-inspection-picker max-w-32 !text-xs`} onChange={(event) => { resetSheet(Number(event.target.value)); }}>
+          {data.sheets.map((entry, index) => <option key={index} value={index}>{entry.name}{entry.visibility ? ` · ${t(entry.visibility === 2 ? c.veryHiddenSheet : c.hiddenSheet)}` : ""}</option>)}
+        </select>}
         <PreviewButton label={t(c.findCells)} pressed={searchOpen} onClick={() => { setSearchOpen(!searchOpen); setSelectedRow(null); setMobileCell(false); if (searchOpen) setQuery(""); else restore("[data-workbook-search]"); }}><Search /></PreviewButton>
         <InspectionOptions label={t(c.workbookOptions)}>{(close) => <>
           <p className="pb-4 text-xs leading-relaxed text-fv-text-muted">{t(c.formulaNotice)}</p>
@@ -92,9 +97,6 @@ function WorkbookInspector({ data, name }: { data: WorkbookData; name: string })
           </div>
         </>}</InspectionOptions>
       </InspectionHeader>
-      {width < 560 && data.sheets.length > 1 && <div className="shrink-0 border-b border-fv-default px-3 py-1.5"><select aria-label={t(c.sheet)} value={sheetIndex} className={`${previewSelectClass} fv-inspection-picker w-full font-medium`} onChange={(event) => { resetSheet(Number(event.target.value)); }}>
-        {data.sheets.map((entry, index) => <option key={index} value={index}>{entry.name}{entry.visibility ? ` · ${t(entry.visibility === 2 ? c.veryHiddenSheet : c.hiddenSheet)}` : ""}</option>)}
-      </select></div>}
       {searchOpen && <div className="shrink-0 border-b border-fv-default px-3 py-1"><input data-workbook-search type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); setSelectedRow(null); setMobileCell(false); }} aria-label={t(c.findCells)} placeholder={t(c.findCells)}
         onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setQuery(""); setSearchOpen(false); frame.current?.querySelector<HTMLButtonElement>(`button[aria-label="${CSS.escape(t(c.findCells))}"]`)?.focus(); } }}
         className="h-11 w-full rounded-lg bg-fv-surface-input px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fv-accent" /></div>}

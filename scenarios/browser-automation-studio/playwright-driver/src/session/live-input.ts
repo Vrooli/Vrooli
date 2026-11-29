@@ -30,6 +30,7 @@ const inputQueues = new WeakMap<Page, PageInputQueue>();
 const inputReceipts = new WeakMap<Page, Map<string, CachedInputReceipt>>();
 const heldPointerModifiers = new WeakMap<Page, Set<PointerModifier>>();
 const heldPointerButtons = new WeakMap<Page, Set<'left' | 'right' | 'middle' | 'back' | 'forward'>>();
+const retiringPointerInput = new WeakSet<Page>();
 
 export class InputIDConflictError extends Error {
   constructor() {
@@ -84,14 +85,15 @@ export function enqueuePageMutation(page: Page, apply: () => Promise<void>): Pro
 function enqueueInput(
   page: Page,
   apply: () => Promise<void>,
-  coalesceKey?: string
+  coalesceKey?: string,
+  retiring = false
 ): Promise<InputReceipt> {
   const queue = inputQueues.get(page) ?? { nextSequence: 0, running: false, pending: [] };
   inputQueues.set(page, queue);
   const tail = queue.pending[queue.pending.length - 1];
   const coalesceTarget =
     coalesceKey !== undefined && tail?.coalesceKey === coalesceKey ? tail : undefined;
-  if (!coalesceTarget && queue.pending.length >= MAX_PENDING_INPUTS) {
+  if (!retiring && !coalesceTarget && queue.pending.length >= MAX_PENDING_INPUTS) {
     return Promise.reject(
       new ResourceLimitError('Live input queue is full', { maxPending: MAX_PENDING_INPUTS })
     );
@@ -189,6 +191,35 @@ export function isPointerButtonDown(page: Page, button: 'left' | 'right' | 'midd
 
 export function isPointerDown(page: Page): boolean {
   return (heldPointerButtons.get(page)?.size ?? 0) > 0;
+}
+
+/** Queue one release barrier even when viewer input filled the page queue. */
+export async function retirePagePointerInput(page: Page): Promise<void> {
+  if (retiringPointerInput.has(page)) return;
+  retiringPointerInput.add(page);
+  try {
+    await enqueueInput(page, async () => {
+      if (page.isClosed()) return;
+      let releaseError: unknown;
+      try {
+        for (const button of heldPointerButtons.get(page) ?? []) {
+          try {
+            if (button !== 'back' && button !== 'forward') await page.mouse.up({ button });
+          } catch (error) {
+            releaseError ??= error;
+          } finally {
+            setPointerButtonDown(page, button, false);
+          }
+        }
+      } finally {
+        const held = heldPointerModifiers.get(page);
+        if (held) await releasePointerModifiers(page, held);
+      }
+      if (releaseError) throw releaseError;
+    }, undefined, true);
+  } finally {
+    retiringPointerInput.delete(page);
+  }
 }
 
 export async function resetPageInputState(page: Page): Promise<void> {

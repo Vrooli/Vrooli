@@ -5,6 +5,7 @@ import { strings } from "../../i18n/strings.js";
 import { createManifestPreviewSource, type ManifestFile } from "../../source/manifestSource.js";
 import { NO_CAPABILITIES, type PreviewSource } from "../../source/types.js";
 import { renderWithProviders as render } from "../../test-utils/index.js";
+import { previewModel } from "../../test-utils/previewFixtures.js";
 import { FileViewer, type FileViewerProps } from "../FileViewer.js";
 import { useFilePreviewController } from "../useFilePreviewController.js";
 
@@ -129,12 +130,65 @@ describe("source capabilities", () => {
 });
 
 describe("FileViewer chrome", () => {
+  it("keeps the heading to one row and lets the renderer own the only tool row", async () => {
+    await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("x") }), "shots");
+    const header = await screen.findByTestId("file-preview-header");
+    expect(header).toContainElement(screen.getByTestId("file-preview-navigation"));
+    expect(header).not.toContainElement(screen.getByTestId("directory-toolbar"));
+    expect(document.querySelectorAll('[data-fv-chrome-row="header"], [data-fv-chrome-row="tool"]')).toHaveLength(2);
+    // The regression guard: WorkspaceHeader imposed an h1 row plus a bordered
+    // children row, which is what produced three stacked header bands.
+    expect(document.querySelector("[data-rcl-workspace-header]")).toBeNull();
+  });
+
+  it("names the drawer for screen readers and keeps controls out of its heading", async () => {
+    await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("body") }), "notes.ts", { presentation: "drawer", onClose: vi.fn() });
+    const dialog = await screen.findByRole("dialog", { name: "notes.ts" });
+    const heading = await screen.findByRole("heading", { level: 2 });
+    expect(dialog).toContainElement(heading);
+    expect(heading).not.toContainElement(screen.getByTestId("file-preview-path"));
+    expect(screen.getByTestId("file-preview-path")).toBeInTheDocument();
+  });
+
   it("renders the host's header actions with the open target, and hides the path on request", async () => {
     const actions = vi.fn().mockReturnValue(<button>Hand off</button>);
     await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("const a = 1;") }), "notes.ts", { renderHeaderActions: actions, showPath: false });
     expect(await screen.findByRole("button", { name: "Hand off" })).toBeInTheDocument();
     await waitFor(() => { expect(actions).toHaveBeenCalledWith(expect.objectContaining({ path: "/notes.ts", model: expect.objectContaining({ kind: "code" }), text: expect.objectContaining({ content: "const a = 1;" }) })); });
     expect(screen.queryByTestId("file-preview-path")).not.toBeInTheDocument();
+    expect(document.querySelectorAll('[data-fv-chrome-row="header"], [data-fv-chrome-row="tool"]')).toHaveLength(2);
+  });
+
+  it("offers copy and recent files from the path trigger", async () => {
+    const onSelect = vi.fn();
+    await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("const a = 1;") }), "notes.ts", {
+      recentFiles: [{ id: "recent-1", path: "/workspace/plan.md", name: "plan.md", meta: "/workspace", onSelect }],
+    });
+    fireEvent.click(await screen.findByTestId("file-preview-path"));
+    const menu = await screen.findByTestId("file-preview-path-menu");
+    expect(menu).toHaveTextContent("/notes.ts");
+    expect(menu).toHaveTextContent(strings.viewer.recentFiles);
+    fireEvent.click(screen.getByTestId("file-preview-recent"));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a path whose only match was reported twice under one base", async () => {
+    const candidate = { resolvedPath: "/only/app.ts", resolutionBasis: "session_cwd", kind: "code" as const, canPreview: true, basename: "app.ts" };
+    let calls = 0;
+    const source: PreviewSource = {
+      scope: "ask:duplicate",
+      capabilities: NO_CAPABILITIES,
+      async resolve() {
+        calls += 1;
+        if (calls === 1) return { outcome: "ambiguous" as const, inputPath: "app.ts", candidates: [candidate, { ...candidate, resolutionBasis: "project_root" }] };
+        return { outcome: "resolved" as const, model: previewModel({ previewId: "only", resolvedPath: "/only/app.ts", basename: "app.ts", kind: "code", textContentAvailable: true }) };
+      },
+      async readText() { return { resolvedPath: "/only/app.ts", kind: "code" as const, mimeType: "text/plain", content: "const a = 1;", truncated: false }; },
+      async listDirectory() { throw new Error("not a directory"); },
+    };
+    await openFile(source, "app.ts");
+    expect(await screen.findByTestId("file-preview-code")).toHaveTextContent("const a = 1;");
+    expect(screen.queryByTestId("file-preview-candidate")).not.toBeInTheDocument();
   });
 
   it("exposes a keyboard-operable dock separator with its current width", async () => {

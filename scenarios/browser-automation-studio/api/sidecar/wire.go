@@ -51,6 +51,8 @@ type Dependencies struct {
 	// Store is the checkpoint persistence layer.
 	// Nil when supervisor is disabled.
 	Store recovery.Store
+
+	retainedDriverHealth supervisor.HealthChecker
 }
 
 func recoveryActionsFromTimelineEntries(entries []*bastimeline.TimelineEntry) ([]recovery.RecordedAction, string) {
@@ -88,9 +90,8 @@ func recoveryActionsFromTimelineEntries(entries []*bastimeline.TimelineEntry) ([
 
 // BuildDependencies wires up all sidecar-related dependencies.
 //
-// If PLAYWRIGHT_DRIVER_URL is set, sidecar management is disabled and all
-// fields in Dependencies will be nil. This allows the API to work with
-// an externally-managed playwright-driver instance.
+// Source and desktop configurations may disable supervision to use an
+// externally managed driver. Retained launches require API supervision.
 //
 // Parameters:
 //   - db: database connection for checkpoint storage
@@ -104,6 +105,7 @@ func BuildDependencies(
 	hub *websocket.Hub,
 	log *logrus.Logger,
 	gatewayURL string,
+	retained *RetainedDriver,
 ) (*Dependencies, error) {
 	settings, err := loadScenarioSettings()
 	if err != nil {
@@ -113,7 +115,11 @@ func BuildDependencies(
 	healthCfg := health.LoadConfig(settings)
 	recoveryCfg := recovery.LoadConfig(settings)
 
-	// Check if supervision is disabled (either explicitly or due to external driver)
+	if retained != nil {
+		if err := retained.validateConfig(supervisorCfg, driverClient.GetDriverURL()); err != nil {
+			return nil, err
+		}
+	}
 	if !supervisorCfg.Enabled {
 		if externalURL := strings.TrimSpace(os.Getenv(driver.PlaywrightDriverEnv)); externalURL != "" {
 			log.WithField("url", externalURL).Info("Sidecar supervision disabled (external driver or explicit disable)")
@@ -140,37 +146,34 @@ func BuildDependencies(
 		log.WithError(err).Warn("Failed to migrate checkpoint table, recovery may not work")
 	}
 
-	// 2. Build health checker (wraps driver client)
-	healthChecker := &driverHealthChecker{
-		client: driverClient,
-		log:    log,
-	}
-
-	// 3. Build process (mirrors service.json: cd playwright-driver && node dist/<variant>/server.js)
-	process := supervisor.NewNodeProcess(
-		supervisorCfg.NodePath,
-		supervisorCfg.DriverDir,
-		supervisorCfg.DriverScript,
-		supervisorCfg.DriverPort,
-		log,
+	childEnv := []string{
 		fmt.Sprintf("%s=%s", driver.PlaywrightDriverAdminSecretEnv, adminSecret),
 		gatewayEnvironment(gatewayURL),
-	)
+	}
+	var process *supervisor.NodeProcess
+	healthCheck := driverClient.Health
+	var retainedDriverHealth supervisor.HealthChecker
+	driverDir := supervisorCfg.DriverDir
+	if retained != nil {
+		driverDir = retained.launch.CWD
+		process = supervisor.NewRetainedNodeProcess(retained.launch.Argv, driverDir, supervisorCfg.DriverPort, log, childEnv...)
+		retainedDriverHealth = func(ctx context.Context) error {
+			return retained.checkHealth(ctx, process, driverClient)
+		}
+		healthCheck = retainedDriverHealth
+	} else {
+		process = supervisor.NewNodeProcess(
+			supervisorCfg.NodePath, driverDir, supervisorCfg.DriverScript, supervisorCfg.DriverPort, log, childEnv...,
+		)
+	}
 
 	// 4. Build supervisor
-	sup := supervisor.NewProcessSupervisor(
-		supervisorCfg,
-		process,
-		func(ctx context.Context) error {
-			return driverClient.Health(ctx)
-		},
-		log,
-	)
+	sup := supervisor.NewProcessSupervisor(supervisorCfg, process, healthCheck, log)
 
 	// 5. Build health monitor
 	monitor := health.NewHealthMonitor(
 		healthCfg,
-		healthChecker,
+		&driverHealthChecker{check: healthCheck},
 		sup,
 		driverClient.CircuitBreakerState,
 		log,
@@ -250,7 +253,7 @@ func BuildDependencies(
 	}()
 
 	log.WithFields(logrus.Fields{
-		"driver_dir":          supervisorCfg.DriverDir,
+		"driver_dir":          driverDir,
 		"driver_port":         supervisorCfg.DriverPort,
 		"max_restarts":        supervisorCfg.MaxRestarts,
 		"checkpoint_enabled":  recoveryCfg.Enabled,
@@ -258,11 +261,12 @@ func BuildDependencies(
 	}).Info("Sidecar dependencies initialized")
 
 	return &Dependencies{
-		AdminSecret:       adminSecret,
-		Supervisor:        sup,
-		HealthMonitor:     monitor,
-		CheckpointManager: checkpointMgr,
-		Store:             checkpointStore,
+		AdminSecret:          adminSecret,
+		Supervisor:           sup,
+		HealthMonitor:        monitor,
+		CheckpointManager:    checkpointMgr,
+		Store:                checkpointStore,
+		retainedDriverHealth: retainedDriverHealth,
 	}, nil
 }
 
@@ -372,10 +376,17 @@ func (d *Dependencies) IsEnabled() bool {
 	return d.Supervisor != nil
 }
 
-// driverHealthChecker implements health.Checker by wrapping the driver client.
+// CheckRetainedDriver reports readiness of the current supervised generation.
+func (d *Dependencies) CheckRetainedDriver(ctx context.Context) error {
+	if !d.Supervisor.State().IsHealthy() {
+		return fmt.Errorf("retained Playwright driver supervisor is %s", d.Supervisor.State())
+	}
+	return d.retainedDriverHealth(ctx)
+}
+
+// driverHealthChecker implements health.Checker by wrapping the driver probe.
 type driverHealthChecker struct {
-	client *driver.Client
-	log    *logrus.Logger
+	check supervisor.HealthChecker
 }
 
 // driverHealthEndpointResponse represents the response from playwright-driver's /health endpoint.
@@ -434,7 +445,7 @@ func (c *driverHealthChecker) Check(ctx context.Context) (*health.DriverHealthRe
 // fetchDriverHealth makes a request to the driver's /health endpoint.
 func (c *driverHealthChecker) fetchDriverHealth(ctx context.Context) (*driverHealthEndpointResponse, error) {
 	// First use the simple health check to verify connectivity
-	if err := c.client.Health(ctx); err != nil {
+	if err := c.check(ctx); err != nil {
 		return nil, err
 	}
 

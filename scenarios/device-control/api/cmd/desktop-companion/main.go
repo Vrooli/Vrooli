@@ -70,6 +70,7 @@ func main() {
 		defer listener.Close()
 		linux, err := desktopcompanion.NewX11(desktopcompanion.X11Config{
 			Display: uint16(*display), AuthorityFile: *authority, SessionID: *sessionID,
+			SessionBusSocket: filepath.Join("/run/user", strconv.Itoa(os.Getuid()), "bus"),
 		}, companionVersion)
 		if err != nil {
 			log.Fatalf("desktop X11 binding failed: %v", err)

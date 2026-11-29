@@ -226,7 +226,6 @@ describe("DirectoryPreview", () => {
       listing: listing({ totalEntries: 1, entries: [entry({ name: "a" })] }),
     });
 
-    await userEvent.click(screen.getByRole("button", { name: strings.documentPreview.folderOptions }));
     await userEvent.selectOptions(screen.getByTestId("directory-sort"), "name");
     expect(onListOptionsChange).toHaveBeenCalledWith({ sort: "name" });
 

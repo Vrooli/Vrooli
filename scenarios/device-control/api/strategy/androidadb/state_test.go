@@ -41,6 +41,56 @@ func TestAndroidStateObservationHonorsDeadline(t *testing.T) {
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }
 
+func TestUnlockDisplayReadyUsesDefaultDisplayPolicyWithModernPowerDump(t *testing.T) {
+	const modernPower = " mWakefulness=Awake\n mWakefulnessChanging=false\n mHalInteractiveModeEnabled=true\nDisplay Power: callbacks"
+	const policyAwake = "      DisplayPolicy\n       mAwake=true mScreenOnEarly=true mScreenOnFully=true\n"
+	const policyTurningOn = "      DisplayPolicy\n       mAwake=true mScreenOnEarly=true mScreenOnFully=false\n"
+	for _, tc := range []struct {
+		name, power, displays string
+		want                  bool
+	}{
+		{"default display fully awake", modernPower, "  Display: mDisplayId=0 (organized)\n" + policyAwake + "  Display: mDisplayId=2\n" + policyTurningOn, true},
+		{"only secondary display fully awake", modernPower, "  Display: mDisplayId=0\n" + policyTurningOn + "  Display: mDisplayId=2\n" + policyAwake, false},
+		{"explicit power contradicts draw state", modernPower + "\nDisplay Power: state=OFF", "  Display: mDisplayId=0\n" + policyAwake, false},
+		{"contradictory power readings", readyUnlockPower + "\nmWakefulness=Dozing", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runner := &scriptedRunner{responses: map[string][]byte{
+				"adb -s serial-1 shell dumpsys power":           []byte(tc.power),
+				"adb -s serial-1 shell dumpsys window displays": []byte(tc.displays),
+			}}
+			require.Equal(t, tc.want, NewWithRunner(runner, "serial-1").unlockDisplayReady(context.Background()))
+		})
+	}
+}
+
+func TestAndroidDisplayRotationUsesActualDefaultDisplay(t *testing.T) {
+	for _, tc := range []struct{ name, displays, want string }{
+		{"modern", "  Display: mDisplayId=0 (organized)\n  DisplayRotation\n    mRotation=ROTATION_270 mDeferredRotationPauseCount=0\n", "3"},
+		{"numeric rotation", "  Display: mDisplayId=8\n    mRotation=0\n  Display: mDisplayId=0\n    mRotation=2\n    mCurrentRotation=ROTATION_0\n", "2"},
+		{"Moto G7 Android 10", "  Display: mDisplayId=0\n    mCurrentRotation=ROTATION_0\n", "0"},
+		{"secondary only", "  Display: mDisplayId=0\n  Display: mDisplayId=8\n    mRotation=0\n", ""},
+		{"conflicting entries", "  Display: mDisplayId=0\n    mRotation=1\n    mRotation=2\n", ""},
+		{"conflicting legacy entries", "  Display: mDisplayId=0\n    mCurrentRotation=ROTATION_0\n    mCurrentRotation=ROTATION_180\n", ""},
+		{"unrecognized modern entry", "  Display: mDisplayId=0\n    mRotation=4\n    mCurrentRotation=ROTATION_0\n", ""},
+		{"ambiguous default displays", "  Display: mDisplayId=0\n    mRotation=0\n  Display: mDisplayId=0\n    mRotation=2\n", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runner := &scriptedRunner{responses: map[string][]byte{
+				"adb -s serial-1 shell dumpsys window displays": []byte(tc.displays),
+			}}
+			rotation, err := NewWithRunner(runner, "serial-1").ReadDisplayRotation(t.Context())
+			require.Equal(t, tc.want, rotation)
+			if tc.want == "" {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			require.Equal(t, []string{"adb -s serial-1 shell dumpsys window displays"}, runner.calls)
+		})
+	}
+}
+
 func TestReadStateParsesRecordedAndroidProbes(t *testing.T) {
 	runner := &scriptedRunner{responses: map[string][]byte{
 		"adb -s serial-1 shell getprop ro.build.version.sdk":               []byte("29"),

@@ -1,6 +1,6 @@
 // DOC: docs/reference/configuration.md#mobile-toolbar-keys
 // DOC: docs/internal/SEAMS.md#axis-2-toolbar-keys-key-combos-p0-007
-import { useCallback, useDeferredValue, useMemo, useRef, useState, useEffect, forwardRef, useImperativeHandle, type CSSProperties } from "react";
+import { useCallback, useDeferredValue, useMemo, useRef, useState, useEffect, forwardRef, useImperativeHandle } from "react";
 import { CornerDownLeft, Loader2, Maximize2, SendHorizontal, Square } from "lucide-react";
 import { IconButton } from "@vrooli/react-component-library/IconButton";
 import { ContextMenu } from "@vrooli/react-component-library/ContextMenu/1";
@@ -37,6 +37,7 @@ import {
 } from "../lib/toolbarLayout";
 import { useElementWidth } from "../hooks/useElementWidth";
 import ToolbarSurface from "./toolbar/ToolbarSurface";
+import { ToolbarComposerGroup } from "./toolbar/ToolbarComposerGroup";
 import { renderToolbarControl, type ToolbarControlContext } from "./toolbar/toolbarControls";
 import { SnippetPicker } from "./snippets/SnippetPicker";
 
@@ -598,7 +599,7 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
 
   const layout = useMemo(
     () => layoutToolbar(toolbarPrefs, measuredWidth ?? INITIAL_TOOLBAR_WIDTH_PX, {
-      view: viewMode === "browser" ? "terminal" : viewMode,
+      view: viewMode,
       compactSpacing: keyboardOpen,
       unavailable,
     }),
@@ -817,28 +818,7 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
               `--rcl-group-pad` is the group's own seam for its inline gutter,
               so the mirror below and the textarea it draws for read their
               padding from one value instead of two hand-matched ones. */}
-          <InputGroup
-            ref={composerGroupRef}
-            testId="mobile-command-group"
-            size="lg"
-            // Pill here means "as round as one row allows": clamped to a true
-            // capsule at rest, hugging the circular send button, and a
-            // well-rounded rectangle once the field grows.
-            shape="pill"
-            style={{
-              // Aligns the text with the optical left edge of the action
-              // glyphs, which sit at 18px: 4px of action inset plus half the
-              // difference between the 44px button and its 16px icon. 16px is
-              // the nearest token, and 2px under is imperceptible.
-              //
-              // The old value here was 8px, carried over from the `px-2` the
-              // hand-rolled composer used. That read fine against a square
-              // border and cramped against a pill: a 27px radius puts the
-              // border at x≈7px nine pixels down, so the first line had about
-              // 2px of clearance at the corner.
-              "--rcl-group-pad": "var(--space-sm)",
-            } as CSSProperties}
-          >
+          <ToolbarComposerGroup ref={composerGroupRef} testId="mobile-command-group">
             <InputGroup.Field>
               {/* The mirror sits behind the textarea, so the textarea stays
                   transparent — an opaque one would paint over the very text
@@ -959,7 +939,7 @@ export default forwardRef<MobileToolbarHandle, MobileToolbarProps>(function Mobi
                       : <CornerDownLeft data-testid="send-mode-enter" aria-hidden className="h-4 w-4" />}
               </IconButton>
             </InputGroup.Action>
-          </InputGroup>
+          </ToolbarComposerGroup>
           <ContextMenu
             open={sendMenuOpen}
             onOpenChange={setSendMenuOpen}

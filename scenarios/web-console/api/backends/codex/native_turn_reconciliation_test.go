@@ -2,9 +2,50 @@ package codex
 
 import (
 	"errors"
+	"os"
+	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/vrooli/cli-core/cliutil"
 )
+
+func TestWorkspaceInvocationRequiresExactProcessAndProviderTurn(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("kernel process binding is available on Linux")
+	}
+	owner, wire := scriptedGoalOwner(t,
+		`{"thread":{"id":"thread-1","status":{"type":"active"}}}`,
+		`{"data":[{"id":"fresh-turn","status":"inProgress"}]}`,
+		`{"thread":{"id":"thread-1","status":{"type":"idle"}}}`,
+	)
+	process, err := cliutil.ObserveProcessBinding(os.Getpid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner.client.processBinding = process
+	owner.MarkTurnStarted("thread-1", "stale-notification")
+	if _, err := owner.ReadWorkspaceInvocation(t.Context(), "foreign-thread"); !errors.Is(err, ErrGenerationChanged) {
+		t.Fatalf("foreign thread: %v", err)
+	}
+	found, err := owner.ReadWorkspaceInvocation(t.Context(), "thread-1")
+	if err != nil || found.TurnID != "fresh-turn" || found.Process != process {
+		t.Fatalf("active proof = %+v, %v", found, err)
+	}
+	idle, err := owner.ReadWorkspaceInvocation(t.Context(), "thread-1")
+	if err != nil || idle != (WorkspaceInvocation{}) {
+		t.Fatalf("observed idle retained a stale turn: %+v, %v", idle, err)
+	}
+	owner.client.processBinding.Start += "-replacement"
+	if _, err := owner.ReadWorkspaceInvocation(t.Context(), "thread-1"); !errors.Is(err, ErrClosed) {
+		t.Fatalf("replacement process accepted: %v", err)
+	}
+	if strings.Count(wire.String(), `"method":"thread/read"`) != 2 ||
+		strings.Count(wire.String(), `"method":"thread/turns/list"`) != 1 ||
+		strings.Contains(wire.String(), "foreign-thread") {
+		t.Fatalf("unexpected provider queries: %s", wire.String())
+	}
+}
 
 func TestManagedOwnerReconcilesGoalStartedTurnBeforeInitialTask(t *testing.T) {
 	owner, wire := scriptedGoalOwner(t,

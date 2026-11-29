@@ -17,7 +17,7 @@ var (
 // persistCaptureBundle is the single handler owner for validating the private
 // destination and writing a decoded driver bundle. Route-specific source
 // checks remain with each caller before this function is reached.
-func persistCaptureBundle(capturesRoot string, manifest bundle.Bundle, payloads []bundle.Payload) error {
+func persistCaptureBundle(capturesRoot string, manifest bundle.Bundle, payloads []bundle.ArtifactPayload) error {
 	if strings.TrimSpace(capturesRoot) == "" {
 		return errCaptureStorageUnavailable
 	}

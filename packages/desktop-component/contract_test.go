@@ -179,3 +179,38 @@ func TestReleaseSignatureSurvivesCatalogJSONNormalization(t *testing.T) {
 		}
 	})
 }
+
+func TestSourceValidate(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publicPEM := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
+
+	cases := []struct {
+		name    string
+		source  Source
+		wantErr bool
+	}{
+		{name: "https catalog", source: Source{CatalogURL: "https://vrooli.com/api/v1/components", PublicKeyPEM: publicPEM}},
+		{name: "loopback fixture catalog", source: Source{CatalogURL: "http://127.0.0.1:8080/api/v1/components", PublicKeyPEM: publicPEM}},
+		{name: "missing catalog", source: Source{PublicKeyPEM: publicPEM}, wantErr: true},
+		{name: "missing key", source: Source{CatalogURL: "https://vrooli.com/api/v1/components"}, wantErr: true},
+		{name: "plaintext remote catalog", source: Source{CatalogURL: "http://vrooli.com/api/v1/components", PublicKeyPEM: publicPEM}, wantErr: true},
+		{name: "catalog with credentials", source: Source{CatalogURL: "https://user:secret@vrooli.com/api/v1/components", PublicKeyPEM: publicPEM}, wantErr: true},
+		{name: "unparsable catalog", source: Source{CatalogURL: "://nope", PublicKeyPEM: publicPEM}, wantErr: true},
+		{name: "not pem", source: Source{CatalogURL: "https://vrooli.com/api/v1/components", PublicKeyPEM: "not a pem key"}, wantErr: true},
+		{name: "wrong pem type", source: Source{CatalogURL: "https://vrooli.com/api/v1/components", PublicKeyPEM: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))}, wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := tc.source.Validate(); (err != nil) != tc.wantErr {
+				t.Fatalf("Validate() error = %v, wantErr %v", err, tc.wantErr)
+			}
+		})
+	}
+}

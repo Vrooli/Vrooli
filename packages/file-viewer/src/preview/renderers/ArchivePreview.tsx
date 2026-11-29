@@ -1,18 +1,19 @@
 import { useMemo } from "react";
-import { Archive, ArrowUp, ChevronRight, Eye, File, Folder, Search, ShieldAlert } from "lucide-react";
-import { useFileViewerText } from "../../i18n/context.js";
+import { Archive, ChevronRight, Eye, File, Folder, Search, ShieldAlert, X } from "lucide-react";
+import { useFileViewerHost, useFileViewerText } from "../../i18n/context.js";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
 
 import { strings } from "../../i18n/strings.js";
+import { writeViewPreference, VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import { DEFAULT_ARCHIVE_VIEW, type ArchiveView } from "../types.js";
 import { archiveDisplayName, archiveRows, archiveStatusKey, type ArchiveRow } from "../archiveData.js";
 import { formatBytes } from "../format.js";
 import type { PreviewRendererProps } from "../types.js";
 import { cn } from "../../lib/classnames.js";
 import {
-  ArtifactFrame, ArtifactFooter, InspectionHeader, InspectionOptions,
-  InspectionSetting, PreviewButton, PreviewLoading, previewSelectClass, previewTextButtonClass,
+  ArtifactFrame, ArtifactFooter, InspectionOptions, InspectionSetting, PreviewLoading, previewSelectClass, previewTextButtonClass,
 } from "./ArtifactChrome.js";
+import { ViewerIconButton, viewerFieldClass, viewerSelectClass } from "./ViewerControls.js";
 
 const columnClass = "grid grid-cols-[minmax(0,1fr)_5rem_9rem_1rem] items-center";
 
@@ -21,48 +22,76 @@ export function ArchivePreview({
   onArchiveFolder, onArchiveEntry, onArchiveViewChange, onReopen,
 }: PreviewRendererProps) {
   const { t } = useFileViewerText(), c = strings.archivePreview, d = strings.documentPreview;
+  const { viewPreferences } = useFileViewerHost();
   const { ref, rect } = useResizeObserver<HTMLDivElement>();
   const wide = (rect?.width ?? 0) >= 640;
   const rows = useMemo(() => archive ? archiveRows(archive, archiveView) : [], [archive, archiveView]);
   if (!archive) return <PreviewLoading label={t(strings.viewer.loadingPreview)} />;
 
   const ready = archive.status === "ready";
-  const parent = archiveView.folder.split("/").slice(0, -1).join("/");
   const description = ready
     ? t(c.summary, { count: archive.entries.length, size: formatBytes(model.sizeBytes) })
     : formatBytes(model.sizeBytes);
+  // Archive ordering and the hidden filter belong to the person, not to one
+  // archive, so they are written through exactly like a folder's.
+  const changeView = (value: Partial<ArchiveView>) => {
+    if (value.sort) writeViewPreference(viewPreferences, VIEW_PREFERENCE_KEYS.archiveSort, value.sort);
+    if (value.showHidden !== undefined) writeViewPreference(viewPreferences, VIEW_PREFERENCE_KEYS.archiveShowHidden, value.showHidden);
+    onArchiveViewChange?.(value);
+  };
 
   return (
     <ArtifactFrame testId="file-preview-archive" frameRef={ref}>
-      <InspectionHeader icon={<Archive />} title={archive.format ? t(c.title, { format: archive.format }) : t(c.archive)} description={description}>
-        <PreviewButton label={t(d.up)} disabled={!ready || !archiveView.folder} onClick={() => { onArchiveFolder?.(parent); }}>
-          <ArrowUp className="h-4 w-4" />
-        </PreviewButton>
-        <ArchiveOptions view={archiveView} onChange={onArchiveViewChange} />
-      </InspectionHeader>
+      <div role="group" aria-label={t(c.options)} data-testid="archive-toolbar" data-fv-chrome-row="tool" className="flex min-h-11 shrink-0 items-center gap-1.5 border-b border-fv-default bg-fv-surface-raised px-2 py-1 sm:px-3">
+        <span className="hidden shrink-0 text-[11px] font-medium text-fv-text-muted lg:inline" title={description}>{description}</span>
+        <label className="relative flex min-w-0 flex-1 items-center">
+          <Search aria-hidden="true" className="pointer-events-none absolute start-2.5 h-3.5 w-3.5 text-fv-text-muted" />
+          <input type="search" value={archiveView.query} onChange={event => { changeView({ query: event.target.value, page: 1 }); }}
+            onKeyDown={event => { if (event.key === "Escape" && archiveView.query) { event.stopPropagation(); changeView({ query: "", page: 1 }); } }}
+            aria-label={t(c.filter)} placeholder={t(c.filter)} data-testid="archive-filter" disabled={!ready}
+            className={`${viewerFieldClass} w-full pe-10 ps-8 text-fv-text-primary placeholder:text-fv-text-faint`} />
+          {archiveView.query && <ViewerIconButton type="button" aria-label={t(strings.viewer.directoryFilterClear)} title={t(strings.viewer.directoryFilterClear)} onClick={() => { changeView({ query: "", page: 1 }); }} data-testid="archive-filter-clear" className="absolute end-0 top-0"><X /></ViewerIconButton>}
+        </label>
+        <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
+          <select value={archiveView.sort} aria-label={t(strings.viewer.directorySortLabel)} disabled={!ready}
+            onChange={event => { changeView({ sort: event.target.value as ArchiveView["sort"], page: 1 }); }}
+            className={`${viewerSelectClass} w-32 sm:w-40`}>
+            <option value="name">{t(d.name)}</option><option value="size">{t(strings.viewer.directorySortSize)}</option>
+          </select>
+          <ViewerIconButton type="button" aria-pressed={archiveView.showHidden} aria-disabled={!ready} aria-label={t(d.showHidden)} title={t(d.showHidden)} disabled={!ready}
+            onClick={() => { changeView({ showHidden: !archiveView.showHidden, page: 1 }); }} data-testid="archive-toggle-hidden"><Eye /></ViewerIconButton>
+        </div>
+        <div className="shrink-0 sm:hidden">
+          <InspectionOptions label={t(c.options)}>{() => <>
+            <InspectionSetting label={t(strings.viewer.directorySortLabel)}>
+              <select aria-label={t(strings.viewer.directorySortLabel)} value={archiveView.sort} disabled={!ready}
+                onChange={event => { changeView({ sort: event.target.value as ArchiveView["sort"], page: 1 }); }}
+                className={`${previewSelectClass} w-full text-base`}>
+                <option value="name">{t(d.name)}</option><option value="size">{t(strings.viewer.directorySortSize)}</option>
+              </select>
+            </InspectionSetting>
+            <button type="button" aria-pressed={archiveView.showHidden} disabled={!ready} onClick={() => { changeView({ showHidden: !archiveView.showHidden, page: 1 }); }}
+              className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-fv-default px-3 py-2 text-sm text-fv-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-fv-accent disabled:opacity-40">
+              <Eye aria-hidden="true" className="h-4 w-4 text-fv-text-muted" /><span className="flex-1 text-start">{t(d.showHidden)}</span>
+              <span aria-hidden="true" className={cn("fv-inspection-toggle", archiveView.showHidden && "fv-inspection-toggle-on")} />
+            </button>
+          </>}</InspectionOptions>
+        </div>
+      </div>
       {ready ? (
         <>
-          <div className="shrink-0 border-b border-fv-default px-3 py-2 sm:px-4">
-            <label className="relative flex min-w-0 items-center">
-              <Search aria-hidden="true" className="pointer-events-none absolute start-3 h-4 w-4 text-fv-text-muted" />
-              <input type="search" value={archiveView.query} onChange={event => { onArchiveViewChange?.({ query: event.target.value, page: 1 }); }}
-                aria-label={t(c.filter)} placeholder={t(c.filter)} data-testid="archive-filter"
-                className="h-11 w-full min-w-0 rounded-lg border border-fv-default bg-fv-surface-input pe-3 ps-10 text-base text-fv-text-primary placeholder:text-fv-text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fv-accent" />
-            </label>
-            {archiveView.query.trim() && <p role="status" className="mt-2 text-xs text-fv-text-muted">{t(d.results, { count: rows.length })}</p>}
-          </div>
-          {wide && rows.length > 0 && (
-            <div aria-hidden="true" className={`${columnClass} shrink-0 gap-3 border-b border-fv-default bg-fv-surface-raised px-5 py-2 text-[11px] font-medium text-fv-text-muted`}>
-              <span>{t(d.name)}</span><span className="text-end">{t(d.size)}</span><span className="text-end">{t(c.status)}</span><span />
-            </div>
-          )}
           <div className="min-h-0 flex-1 overflow-auto overscroll-contain">
+            {wide && rows.length > 0 && (
+              <div aria-hidden="true" className={`${columnClass} sticky top-0 z-10 gap-3 border-b border-fv-default bg-fv-surface-base px-5 py-1.5 text-[11px] font-medium text-fv-text-muted`}>
+                <span>{t(d.name)}</span><span className="text-end">{t(d.size)}</span><span className="text-end">{t(c.status)}</span><span />
+              </div>
+            )}
             {rows.length === 0 ? (
               <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
                 <Search aria-hidden="true" className="h-7 w-7 text-fv-text-faint" />
                 <p className="text-sm text-fv-text-muted">{t(archiveView.query.trim() ? c.noResults : c.empty)}</p>
                 {!archiveView.showHidden && !archiveView.query.trim() && (
-                  <button type="button" className={previewTextButtonClass} onClick={() => { onArchiveViewChange?.({ showHidden: true, page: 1 }); }}>{t(d.showHidden)}</button>
+                  <button type="button" className={previewTextButtonClass} onClick={() => { changeView({ showHidden: true, page: 1 }); }}>{t(d.showHidden)}</button>
                 )}
               </div>
             ) : (
@@ -90,26 +119,6 @@ export function ArchivePreview({
       )}
       <ArtifactFooter model={model} metadata={t(c.readOnly)} />
     </ArtifactFrame>
-  );
-}
-
-function ArchiveOptions({ view, onChange }: { view: ArchiveView; onChange?: (value: Partial<ArchiveView>) => void }) {
-  const { t } = useFileViewerText(), c = strings.archivePreview, d = strings.documentPreview;
-  return (
-    <InspectionOptions label={t(c.options)}>{() => <>
-      <InspectionSetting label={t(strings.viewer.directorySortLabel)}>
-        <select value={view.sort} aria-label={t(strings.viewer.directorySortLabel)}
-          onChange={event => { onChange?.({ sort: event.target.value as ArchiveView["sort"], page: 1 }); }} className={`${previewSelectClass} w-full text-base`}>
-          <option value="name">{t(d.name)}</option><option value="size">{t(strings.viewer.directorySortSize)}</option>
-        </select>
-      </InspectionSetting>
-      <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-fv-default px-3 py-2 text-sm">
-        <Eye aria-hidden="true" className="h-4 w-4 text-fv-text-muted" /><span className="flex-1">{t(d.showHidden)}</span>
-        <input type="checkbox" checked={view.showHidden} onChange={() => { onChange?.({ showHidden: !view.showHidden, page: 1 }); }} className="peer sr-only" />
-        <span aria-hidden="true" className={cn("fv-inspection-toggle peer-focus-visible:ring-2 peer-focus-visible:ring-fv-accent", view.showHidden && "fv-inspection-toggle-on")} />
-      </label>
-      <p className="text-xs leading-relaxed text-fv-text-muted">{t(c.limits)}</p>
-    </>}</InspectionOptions>
   );
 }
 

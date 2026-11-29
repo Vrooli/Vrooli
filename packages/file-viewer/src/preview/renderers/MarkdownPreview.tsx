@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
-import { BookOpen, ChevronLeft, ChevronRight, Code2, Copy, List, Search, Settings2, X } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Code2, Copy, List, Search, X } from "lucide-react";
 import { useFileViewerText } from "../../i18n/context.js";
 import { MarkdownRenderer } from "../../markdown/index.js";
 import { strings } from "../../i18n/strings.js";
@@ -12,7 +12,8 @@ import { usePreviewClipboard } from "../usePreviewClipboard.js";
 import { useReaderFontSize } from "../useReaderFontSize.js";
 import { useTypographyPinch } from "../../lib/typography.js";
 import type { PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewToolbar, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
+import { ArtifactFooter, ArtifactFrame, InspectionOptions, InspectionSetting, PreviewButton, PreviewToolbar, previewTextButtonClass } from "./ArtifactChrome.js";
+import { viewerFieldClass, viewerSelectClass } from "./ViewerControls.js";
 import { CodeLinePreview } from "./CodeLinePreview.js";
 import { PreviewNotice } from "./shared.js";
 
@@ -73,15 +74,19 @@ function MarkdownReader({ model, text, onNavigate, source: imageSource, anchor }
         <span className="min-w-0 flex-1 truncate px-2 text-xs text-fv-text-secondary">{t(source ? c.source : c.read)}</span>
         <PreviewButton label={t(c.contents)} pressed={outline} disabled={source} onClick={() => { setOutline(!outline); if (!wide) { setSearch(false); setQuery(""); } }}><List /></PreviewButton>
         <PreviewButton label={t(c.findDocument)} pressed={search} disabled={source} testId={selectors.readerPreview.searchToggle} onClick={() => { if (search) closeSearch(); else { setSearch(true); setOutline(false); } }}><Search /></PreviewButton>
-        <details className="relative" onKeyDown={(event) => { if (event.key === "Escape" && event.currentTarget.open) { event.preventDefault(); event.stopPropagation(); event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
-          <summary aria-label={t(c.readingOptions)} title={t(c.readingOptions)} className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg text-fv-text-muted outline-none focus-visible:ring-2 focus-visible:ring-fv-accent [&::-webkit-details-marker]:hidden"><Settings2 className="h-4 w-4" /></summary>
-          <label className="absolute end-0 top-full z-fv-chrome flex w-52 items-center justify-between gap-2 rounded-lg border border-fv-default bg-fv-surface-raised p-3 text-xs shadow-lg">{t(c.textSize)}<select aria-label={t(c.textSize)} className={previewSelectClass} value={font} onChange={(event) => { setFont(Number(event.target.value)); }}>{[14, 16, 18, 20].map((size) => <option key={size} value={size}>{size}px</option>)}</select></label>
-        </details>
+        <InspectionOptions label={t(c.readingOptions)}>{() => (
+          <InspectionSetting label={t(c.textSize)}>
+            <select aria-label={t(c.textSize)} className={`${viewerSelectClass} w-full`} value={font} onChange={(event) => { setFont(Number(event.target.value)); }}>
+              {[14, 16, 18, 20].map((size) => <option key={size} value={size}>{size}px</option>)}
+            </select>
+          </InspectionSetting>
+        )}</InspectionOptions>
       </PreviewToolbar>
-      {search && !source && <div className="shrink-0 border-b border-fv-default px-3 py-1">
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      {search && !source && <div role="search" aria-label={t(c.findDocument)} className="absolute inset-x-2 top-2 z-20 rounded-lg border border-fv-default bg-fv-surface-raised px-2 py-1.5 shadow-lg">
         <div className="flex items-center gap-1"><input ref={input} type="search" aria-label={t(c.findDocument)} placeholder={t(c.findDocument)} value={query} onChange={(event) => { setQuery(event.target.value); }}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); reader.next(event.shiftKey ? -1 : 1); } else if (event.key === "Escape") { event.stopPropagation(); closeSearch(); } }}
-          className="h-11 min-w-0 flex-1 rounded-lg bg-fv-surface-input px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fv-accent" />
+          className={`${viewerFieldClass} w-full`} />
           <PreviewButton label={t(strings.artifactPreview.previousMatch)} disabled={!reader.matches} onClick={() => { reader.next(-1); }}><ChevronLeft /></PreviewButton>
           <PreviewButton label={t(strings.artifactPreview.nextMatch)} disabled={!reader.matches} onClick={() => { reader.next(1); }}><ChevronRight /></PreviewButton>
           <PreviewButton label={t(strings.artifactPreview.closeSearch)} onClick={closeSearch}><X /></PreviewButton></div>
@@ -96,6 +101,7 @@ function MarkdownReader({ model, text, onNavigate, source: imageSource, anchor }
           </div>
         </div>
       </div>}
+      </div>
     </div>
     <ArtifactFooter model={model} metadata={copyStatus || `Markdown · ${formatBytes(model.sizeBytes)}`}>
       <button type="button" className={previewTextButtonClass} onClick={() => { void clipboard.copy(content); }}><Copy className="h-4 w-4" />{t(c.copySource)}</button>

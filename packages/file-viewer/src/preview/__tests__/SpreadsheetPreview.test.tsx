@@ -4,6 +4,7 @@ import { renderWithProviders as render } from '../../test-utils/index.js';
 import { previewModel, previewProps } from '../../test-utils/previewFixtures.js';
 import { strings } from '../../i18n/strings.js';
 import { copyText } from '../../lib/clipboard.js';
+import { createMemoryViewPreferences } from '../../lib/viewPreferences.js';
 import type { WorkbookResult } from '../workbookData.js';
 import { SpreadsheetPreview } from '../renderers/SpreadsheetPreview.js';
 vi.mock('@vrooli/react-component-library/useResizeObserver', () => ({ useResizeObserver: () => ({ ref: () => {}, rect: { width: state.width } }) }));
@@ -41,7 +42,7 @@ describe('workbook preview', () => {
     fireEvent.change(screen.getByRole('combobox', { name: c.sheet }), { target: { value: '1' } }); expect(screen.getByText(c.emptySheet)).toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox', { name: c.sheet }), { target: { value: '0' } }); fireEvent.click(screen.getByRole('button', { name: c.workbookOptions }));
     const address = screen.getByRole('textbox', { name: c.goCell }); fireEvent.change(address, { target: { value: 'XFD999' } }); fireEvent.click(screen.getByRole('button', { name: c.go })); expect(screen.getByRole('alert')).toHaveTextContent(c.cellInvalid);
-    fireEvent.change(address, { target: { value: 'B2' } }); fireEvent.click(screen.getByRole('button', { name: c.go })); await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); }); expect(screen.getByTestId('inspection-workbook-detail')).toHaveTextContent('$1,234.50'); expect(screen.getByTestId('file-preview-download')).toHaveAttribute('href', '/preview/blob');
+    fireEvent.change(address, { target: { value: 'B2' } }); fireEvent.click(screen.getByRole('button', { name: c.go })); await waitFor(() => { expect(screen.queryByTestId('inspection-options')).not.toBeInTheDocument(); }); expect(screen.getByTestId('inspection-workbook-detail')).toHaveTextContent('$1,234.50'); expect(screen.getByTestId('file-preview-download')).toHaveAttribute('href', '/preview/blob');
   });
   it('shows distinct loading, damaged, encrypted and bounded error recovery with retry', () => {
     state.result = null; const { rerender } = render(<SpreadsheetPreview {...props} />); expect(screen.getByRole('status')).toHaveTextContent(c.loadingWorkbook);
@@ -65,10 +66,21 @@ describe('workbook preview', () => {
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: c.copyValue })); await Promise.resolve(); }); expect(copyText).toHaveBeenLastCalledWith('1234.5');
     fireEvent.click(screen.getByRole('button', { name: c.workbookOptions })); fireEvent.click(screen.getByRole('radio', { name: strings.artifactPreview.recordsView })); expect(screen.getByTestId('inspection-workbook-rows')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: strings.artifactPreview.tableViewLabel }));
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' }); await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); });
+    fireEvent.keyDown(screen.getByTestId('inspection-options'), { key: 'Escape' }); await waitFor(() => { expect(screen.queryByTestId('inspection-options')).not.toBeInTheDocument(); });
     fireEvent.click(screen.getByRole('button', { name: c.findCells })); fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'missing' } }); expect(screen.getByText(strings.artifactPreview.noMatchingRows)).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' }); expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: c.findCells })); fireEvent.click(screen.getByRole('button', { name: c.findCells })); expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+
+  it('remembers the chosen workbook view across a remount', async () => {
+    const preferences = createMemoryViewPreferences();
+    const first = render(<SpreadsheetPreview {...props} />, { host: { viewPreferences: preferences } });
+    fireEvent.click(screen.getByRole('button', { name: c.workbookOptions }));
+    fireEvent.click(screen.getByRole('radio', { name: strings.artifactPreview.recordsView }));
+    fireEvent.click(screen.getByTestId('inspection-options.close'));
+    first.unmount();
+    render(<SpreadsheetPreview {...props} />, { host: { viewPreferences: preferences } });
+    expect(screen.getByTestId('inspection-workbook-rows')).toBeInTheDocument();
   });
 
   it('keeps the phone table unobstructed until a cell is opened and returns focus when details close', async () => {
@@ -76,7 +88,7 @@ describe('workbook preview', () => {
     fireEvent.click(screen.getByRole('button', { name: c.workbookOptions }));
     fireEvent.click(screen.getByRole('radio', { name: strings.artifactPreview.tableViewLabel }));
     fireEvent.click(screen.getByTestId('inspection-options.close'));
-    await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); });
+    await waitFor(() => { expect(screen.queryByTestId('inspection-options')).not.toBeInTheDocument(); });
     expect(screen.getByTestId('inspection-workbook-grid')).toBeInTheDocument();
     expect(screen.queryByRole('complementary', { name: c.cellDetails })).not.toBeInTheDocument();
     const cell = document.querySelector<HTMLButtonElement>('[data-workbook-cell="A1"]'); if (!cell) throw Error('Missing A1');

@@ -233,8 +233,8 @@ The resource includes MCP configuration templates:
 # Monitor memory usage
 top -p $(pgrep -f claude)
 
-# Clear session history periodically
-claude doctor  # Includes cache cleanup
+# Check installation health
+claude doctor
 ```
 
 ### Network Optimization

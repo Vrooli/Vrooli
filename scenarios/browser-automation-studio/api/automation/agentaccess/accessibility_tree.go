@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/vrooli/browser-automation-studio/automation/driver"
@@ -14,6 +15,9 @@ import (
 // existing owned session. User-attached sessions remain unavailable unless a
 // separate bridge implementation is later explicitly qualified.
 func (b *Broker) AccessibilityTree(ctx context.Context, sessionID string) (*driver.AccessibilityTreeResponse, error) {
+	if strings.HasPrefix(sessionID, workspaceHandlePrefix) {
+		return b.workspaceAccessibilityTree(ctx, sessionID)
+	}
 	e, err := b.get(sessionID)
 	if err != nil {
 		return nil, err

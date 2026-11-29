@@ -6,7 +6,7 @@ doc generators, Postman collection builders, and SDK stubs read it
 directly. The CI gate fails if the JSON drifts from the registered
 handlers or from the CLI commands it claims to mirror.
 
-Wire shapes for every endpoint live in
+Connect-RPC wire shapes live in
 `packages/proto/schemas/device-control/v1/<domain>/<file>.proto`.
 Proto-typed calls use generated Connect-RPC handlers and clients.
 Tests, handlers, UI clients, and CLI handlers all consume generated
@@ -51,6 +51,55 @@ The proto type lives at `packages/proto/schemas/device-control/v1/shared/health.
 and mirrors `api-core/health.Response` field-for-field.
 
 ---
+
+## Android workspace preparation, input and history
+
+`GET /api/v1/device/targets/{id}/state` includes `can_prepare: true` when
+the requesting human owner has an exact Device Control binding for an idle
+physical Android handset with a known sleeping or locked screen and an eligible
+saved numeric profile.
+
+`POST /api/v1/device/targets/{id}/ready` accepts an empty request from the
+verified Web Console gateway and prepares that exact handset under a temporary
+exclusive lease. On success it returns the refreshed target directly. Busy
+targets return 409, unauthorized owner bindings return 403, and unavailable or
+unverified preparation returns 503. The Device Control provider keeps
+credential selection and fulfillment local. The workspace offers Prepare
+explicitly and leaves discovery, observation, and reconnect as separate actions.
+
+`POST /api/v1/device/targets/{id}/input` accepts the following bodies from the
+verified Web Console gateway when the requesting human holds the current
+exclusive input lease for the target.
+
+| Kind | JSON body |
+| --- | --- |
+| Tap | `{"kind":"tap","x":100,"y":200,"width":320,"height":640}` |
+| Swipe | `{"kind":"swipe","x":100,"y":420,"end_x":100,"end_y":120,"width":320,"height":640,"duration_ms":250}` |
+| Device Back | `{"kind":"back"}` |
+| Device Home | `{"kind":"home"}` |
+
+Tap and swipe use native frame pixels. A swipe must move between distinct
+in-bounds points with an integer duration from 1 to 1000 milliseconds. Device
+Control checks dimensions against a fresh frame and checks for a rotation
+during swipe verification. A rotation completed before verification that
+preserves both dimensions is indistinguishable from unchanged geometry on
+this request shape. All actions require an awake, unlocked display. Successful
+dispatch returns 204. Invalid fields or values return 400, a lease or geometry
+conflict returns 409, and unavailable screen or input returns 503.
+
+The verified Web Console gateway reads private Android checkpoints at
+`GET /api/v1/device/targets/{id}/history`. The canonical target stays readable
+while offline. The response contains an oldest-first `checkpoints` array with
+`id`, `agent_run_id`, `action` (`attach` or `tap`), `captured_at`, `width`,
+`height`, and `availability` (`available`, `unavailable`, or `withheld`).
+
+`GET /api/v1/device/targets/{id}/history/{checkpoint}` returns the retained
+`image/png` for the same owner and target. An unavailable, withheld, expired,
+or out-of-scope image returns 404. The gateway binds both routes to the
+authenticated workspace owner and disables caching.
+
+See the [capture policy](../concepts/redaction-policy.md#android-workspace-history)
+for eligibility and retention.
 
 ## LAN device operations
 

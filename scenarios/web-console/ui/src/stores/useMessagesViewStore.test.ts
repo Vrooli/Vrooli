@@ -18,8 +18,22 @@ describe("useMessagesViewStore", () => {
   it("[REQ:P0-017b] persists the per-session view mode under wc-messages-view", () => {
     useMessagesViewStore.getState().setViewMode("s1", "messages");
 
-    expect(persisted().version).toBe(2);
+    expect(persisted().version).toBe(3);
     expect(persisted().state.viewModes).toEqual({ s1: "messages" });
+  });
+
+  it("migrates the retired browser view while preserving other conversation state", async () => {
+    const positions = { conversation: { ...place, savedAt: Date.now() } };
+    localStorage.setItem(KEY, JSON.stringify({
+      version: 2,
+      state: { viewModes: { attachment: "browser", conversation: "messages", shell: "terminal" }, positions },
+    }));
+
+    await useMessagesViewStore.persist.rehydrate();
+
+    expect(useMessagesViewStore.getState().viewModes).toEqual({ attachment: "terminal", conversation: "messages", shell: "terminal" });
+    expect(useMessagesViewStore.getState().positions).toEqual(positions);
+    expect(persisted().version).toBe(3);
   });
 
   it("[REQ:P0-017b] stores the top message, its offset, follow, and the save time", () => {
@@ -70,6 +84,6 @@ describe("useMessagesViewStore", () => {
 
     expect(useMessagesViewStore.getState().viewModes).toEqual({ s1: "messages" });
     expect(useMessagesViewStore.getState().positions).toEqual({});
-    expect(persisted().version).toBe(2);
+    expect(persisted().version).toBe(3);
   });
 });

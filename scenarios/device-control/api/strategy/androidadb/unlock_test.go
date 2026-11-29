@@ -15,9 +15,17 @@ import (
 
 type unlockRunner struct {
 	lockedAfterAttempt bool
+	unlockedAfterWake  bool
 	lockProbes         int
+	power              []string
+	powerReads         int
+	submitted          bool
+	digitErr           error
 	calls              []string
 }
+
+const readyUnlockPower = "mWakefulness=Awake\nmWakefulnessChanging=false\nDisplay Power: state=ON\nmDisplayReady=true\nmHalInteractiveModeEnabled=true"
+const dozingWithDisplayOn = "mWakefulness=Dozing\nmWakefulnessChanging=false\nDisplay Power: state=ON\nmDisplayReady=true\nmHalInteractiveModeEnabled=false"
 
 type restorationRunner struct {
 	locked          bool
@@ -102,12 +110,21 @@ func (r *restorationRunner) Run(_ context.Context, name string, args ...string) 
 func (r *unlockRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {
 	call := strings.Join(append([]string{name}, args...), " ")
 	r.calls = append(r.calls, call)
-	if strings.HasSuffix(call, "shell dumpsys window") {
+	switch {
+	case strings.HasSuffix(call, "shell dumpsys window"):
 		r.lockProbes++
-		if r.lockProbes == 1 || r.lockedAfterAttempt {
-			return []byte("mShowingLockscreen=true"), nil
+		locked := r.lockProbes == 1 || !r.unlockedAfterWake && (!r.submitted || r.lockedAfterAttempt)
+		return []byte("mShowingLockscreen=" + strconv.FormatBool(locked)), nil
+	case strings.HasSuffix(call, "shell dumpsys power"):
+		r.powerReads++
+		if len(r.power) > 0 {
+			return []byte(r.power[min(r.powerReads-1, len(r.power)-1)]), nil
 		}
-		return []byte("mShowingLockscreen=false"), nil
+		return []byte(readyUnlockPower), nil
+	case strings.HasSuffix(call, "KEYCODE_ENTER"):
+		r.submitted = true
+	case strings.HasSuffix(call, "KEYCODE_1"):
+		return nil, r.digitErr
 	}
 	return nil, nil
 }
@@ -136,6 +153,80 @@ func TestUnlockStopsAfterOneWrongCredentialAttempt(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "wrong_credential", result.Outcome)
 	require.Equal(t, 1, result.Attempts)
+	require.Equal(t, 1, strings.Count(strings.Join(runner.calls, "\n"), "KEYCODE_ENTER"))
+}
+
+func TestUnlockWaitsForStableWakeDespiteDozeReportingDisplayOn(t *testing.T) {
+	runner := &unlockRunner{power: []string{dozingWithDisplayOn, readyUnlockPower, dozingWithDisplayOn, readyUnlockPower, readyUnlockPower}}
+	result, err := NewWithRunner(runner, "serial-1").Unlock(context.Background(), strategy.UnlockRequest{
+		Method: "pin", Secret: []byte("12"), AttemptLimit: 3 * time.Second, Settle: time.Millisecond,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "unlocked", result.Outcome)
+	require.Equal(t, 1, result.Attempts)
+	require.Equal(t, 5, runner.powerReads)
+	wake := "adb -s serial-1 shell input keyevent KEYCODE_WAKEUP"
+	power := "adb -s serial-1 shell dumpsys power"
+	window := "adb -s serial-1 shell dumpsys window"
+	require.Equal(t, []string{window, wake, power, power, power, power, power, window}, runner.calls[:8])
+	require.Equal(t, "adb -s serial-1 shell input keyevent KEYCODE_1", runner.calls[8])
+}
+
+func TestUnlockFailsClosedWhenWakeCannotBeVerified(t *testing.T) {
+	for name, power := range map[string]string{
+		"display on during Doze":           dozingWithDisplayOn,
+		"screen state unavailable":         "",
+		"wake still changing":              strings.Replace(readyUnlockPower, "Changing=false", "Changing=true", 1),
+		"new wakefulness with display off": strings.Replace(readyUnlockPower, "state=ON", "state=OFF", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			runner := &unlockRunner{power: []string{power}}
+			secret := []byte("12")
+			result, err := NewWithRunner(runner, "serial-1").Unlock(context.Background(), strategy.UnlockRequest{
+				Method: "pin", Secret: secret, MaxAttempts: 3, AttemptLimit: 2 * unlockWakePollInterval,
+			})
+			require.NoError(t, err)
+			require.Equal(t, strategy.UnlockWakeUnverified, result.Outcome)
+			require.Zero(t, result.Attempts)
+			calls := strings.Join(runner.calls, "\n")
+			require.Equal(t, 1, strings.Count(calls, "keyevent"))
+			require.Contains(t, calls, "KEYCODE_WAKEUP")
+			require.Equal(t, []byte{0, 0}, secret)
+		})
+	}
+}
+
+func TestUnlockAvoidsPINEntryAfterKeyguardDisappearsDuringWake(t *testing.T) {
+	runner := &unlockRunner{unlockedAfterWake: true}
+	result, err := NewWithRunner(runner, "serial-1").Unlock(context.Background(), strategy.UnlockRequest{
+		Method: "pin", Secret: []byte("12"), AttemptLimit: time.Second,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "already_unlocked", result.Outcome)
+	require.Zero(t, result.Attempts)
+	require.Equal(t, 1, strings.Count(strings.Join(runner.calls, "\n"), "keyevent"))
+}
+
+func TestUnlockDoesNotClassifyLostDisplayReadinessAsRejection(t *testing.T) {
+	runner := &unlockRunner{lockedAfterAttempt: true, power: []string{readyUnlockPower, readyUnlockPower, dozingWithDisplayOn}}
+	result, err := NewWithRunner(runner, "serial-1").Unlock(context.Background(), strategy.UnlockRequest{
+		Method: "pin", Secret: []byte("12"), AttemptLimit: time.Second, Settle: time.Millisecond,
+	})
+	require.NoError(t, err)
+	require.Equal(t, "verification_failed", result.Outcome)
+	require.Equal(t, 1, result.Attempts)
+	require.Equal(t, 1, strings.Count(strings.Join(runner.calls, "\n"), "KEYCODE_ENTER"))
+}
+
+func TestUnlockRedactsCredentialDerivedArgumentsFromTransportErrors(t *testing.T) {
+	runner := &unlockRunner{digitErr: errors.New("input keyevent KEYCODE_1 failed")}
+	result, err := NewWithRunner(runner, "serial-1").Unlock(context.Background(), strategy.UnlockRequest{
+		Method: "pin", Secret: []byte("12"), AttemptLimit: time.Second,
+	})
+	require.Error(t, err)
+	require.Equal(t, "transport_error", result.Outcome)
+	require.NotContains(t, err.Error(), "KEYCODE_1")
+	require.False(t, runner.submitted)
 }
 
 func TestUnlockBoundsSettleTimeoutWithoutRetry(t *testing.T) {
@@ -143,7 +234,7 @@ func TestUnlockBoundsSettleTimeoutWithoutRetry(t *testing.T) {
 	adapter := NewWithRunner(runner, "serial-1")
 	result, err := adapter.Unlock(context.Background(), strategy.UnlockRequest{
 		Method: "pin", Secret: []byte{'1', '2'}, MaxAttempts: 3,
-		AttemptLimit: time.Millisecond, Settle: 50 * time.Millisecond,
+		AttemptLimit: time.Second, Settle: 2 * time.Second,
 	})
 	require.NoError(t, err)
 	require.Equal(t, "timeout", result.Outcome)

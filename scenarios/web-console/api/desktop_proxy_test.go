@@ -10,6 +10,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/nodereach"
+	"github.com/vrooli/platform-go/desktopowner"
 )
 
 func TestDesktopProxyForwardsTypedConnectRequestThroughResolvedScenario(t *testing.T) {
@@ -37,26 +38,43 @@ func TestDesktopProxyForwardsTypedConnectRequestThroughResolvedScenario(t *testi
 }
 
 func TestDesktopTargetProxyUsesBridgeTargetRouteAndServerSideAuth(t *testing.T) {
-	bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/api/v1/targets/node-1/scenarios/device-control/vrooli.device_control.v1.desktop.DesktopSessionService/GetReadiness" {
-			t.Fatalf("path=%q", r.URL.Path)
-		}
-		if r.Header.Get("Authorization") != "Bearer owner-token" {
-			t.Fatalf("authorization=%q", r.Header.Get("Authorization"))
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"state":6}`)
-	}))
-	defer bridge.Close()
-	client := nodereach.New(nodereach.Config{BridgeURL: bridge.URL, Token: "owner-token"})
-	proxy := newDesktopTargetProxy(func(context.Context) (*nodereach.Client, error) { return client, nil })
-	record := httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, "/api/v1/desktop/node-1/vrooli.device_control.v1.desktop.DesktopSessionService/GetReadiness", strings.NewReader(`{"surface":{}}`))
-	request.Header.Set("Content-Type", "application/json")
-	request = mux.SetURLVars(request, map[string]string{"nodeID": "node-1"})
-	proxy.ServeHTTP(record, request)
-	if record.Code != http.StatusOK || !strings.Contains(record.Body.String(), `"state":6`) {
-		t.Fatalf("status=%d body=%q", record.Code, record.Body.String())
+	for _, tc := range []struct {
+		method, request, response string
+	}{
+		{"GetReadiness", `{"surface":{}}`, `{"state":6}`},
+		{"SetPreviewPrivacy", `{"paused":false,"leaseEpoch":"2"}`, `{"paused":false}`},
+	} {
+		t.Run(tc.method, func(t *testing.T) {
+			procedure := desktopowner.Service + "/" + tc.method
+			bridge := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/api/v1/targets/node-1/scenarios/device-control/"+procedure {
+					t.Errorf("path=%q", r.URL.Path)
+				}
+				if r.Header.Get("Authorization") != "Bearer owner-token" {
+					t.Error("missing Bridge owner authorization")
+				}
+				body, err := io.ReadAll(r.Body)
+				if err != nil || string(body) != tc.request {
+					t.Errorf("request body=%q, error=%v", body, err)
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, tc.response)
+			}))
+			defer bridge.Close()
+			client := nodereach.New(nodereach.Config{BridgeURL: bridge.URL, Token: "owner-token"})
+			proxy := newDesktopTargetProxy(func(context.Context) (*nodereach.Client, error) { return client, nil })
+			record := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/desktop/node-1/"+procedure, strings.NewReader(tc.request))
+			request.Header.Set("Content-Type", "application/json")
+			request = mux.SetURLVars(request, map[string]string{"nodeID": "node-1"})
+			proxy.ServeHTTP(record, request)
+			if record.Code != http.StatusOK || record.Body.String() != tc.response {
+				t.Fatalf("status=%d body=%q", record.Code, record.Body.String())
+			}
+			if record.Header().Get("Cache-Control") != "no-store" {
+				t.Fatal("desktop response must not be cached")
+			}
+		})
 	}
 }
 

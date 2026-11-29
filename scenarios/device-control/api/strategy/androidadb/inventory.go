@@ -8,16 +8,23 @@ import (
 	"strings"
 	"time"
 
+	"device-control/internal/identity"
 	"device-control/strategy"
 )
 
 func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
-	out, err := a.runner.Run(ctx, "adb", "devices", "-l")
+	runner := a.runner
+	selected, scoped := runner.(avdRunner)
+	if scoped {
+		runner = selected.Runner
+	}
+	out, err := runner.Run(ctx, "adb", "devices", "-l")
 	if err != nil {
 		return nil, fmt.Errorf("adb device enumeration: %w", err)
 	}
 	now := time.Now().UTC()
 	devices := make([]strategy.Device, 0)
+	avdCounts := make(map[string]int)
 	for _, line := range strings.Split(string(out), "\n") {
 		fields := strings.Fields(strings.TrimSpace(line))
 		if len(fields) < 2 || fields[0] == "List" {
@@ -25,6 +32,21 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 		}
 		serial, state := fields[0], fields[1]
 		if a.endpoint != "" && serial != a.endpoint {
+			continue
+		}
+		if strings.HasPrefix(serial, "emulator-") {
+			avd, _, ok := observeAVD(ctx, runner, fields)
+			if ok && (!scoped || avd.identity == selected.identity) {
+				avdCounts[avd.identity]++
+				devices = append(devices, strategy.Device{
+					ID: avd.identity, Serial: avd.identity, IdentityKey: avd.identity, IdentityKind: string(identity.AndroidAVD),
+					Endpoint: serial, Model: avd.name, OSVersion: avd.version, StrategyID: a.ID(), Transport: "usb",
+					Health: strategy.StatusAvailable, ObservedAt: now,
+				})
+			}
+			continue
+		}
+		if scoped {
 			continue
 		}
 		identitySerial := serial
@@ -56,24 +78,21 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 			health, reason = strategy.HealthUnreachable, "device state is "+state
 		}
 		endpoint := serial
-		if state == "device" && strings.Contains(serial, ":") && !strings.HasPrefix(strings.ToLower(serial), "emulator-") {
+		if state == "device" && strings.Contains(serial, ":") {
 			selector := serial
 			if a.endpoint != "" && serial == a.endpoint {
 				selector = a.endpoint
 			}
 			resolved, resolveErr := a.runner.Run(ctx, "adb", "-s", selector, "shell", "getprop", "ro.serialno")
-			if resolveErr != nil || strings.TrimSpace(string(resolved)) == "" {
-				if a.identitySerial == "" || selector != a.endpoint {
-					// Do not mint a durable identity from a transport endpoint.
-					continue
-				}
-				identitySerial = a.identitySerial
-			} else {
-				identitySerial = strings.TrimSpace(string(resolved))
+			identitySerial = strings.TrimSpace(string(resolved))
+			if resolveErr != nil || identitySerial == "" {
+				// Do not infer durable hardware identity from a connected endpoint.
+				continue
 			}
-		}
-		if a.endpoint != "" && serial == a.endpoint && a.identitySerial != "" {
-			identitySerial = a.identitySerial
+			if a.endpoint == selector && a.identitySerial != "" && identitySerial != a.identitySerial {
+				// Reused addresses can point to another device after a reconnect.
+				continue
+			}
 		}
 		digest := sha256.Sum256([]byte(identitySerial))
 		osVersion := ""
@@ -88,7 +107,15 @@ func (a *Adapter) Enumerate(ctx context.Context) ([]strategy.Device, error) {
 		}
 		devices = append(devices, strategy.Device{ID: "android-" + hex.EncodeToString(digest[:8]), Serial: identitySerial, IdentityKey: identitySerial, IdentityKind: "adb-serial", Endpoint: endpoint, Model: model, OSVersion: osVersion, StrategyID: a.ID(), Transport: transportForSerial(serial), Health: health, HealthReason: reason, ObservedAt: now})
 	}
-	return devices, nil
+	// Read-only copies of the same AVD can share an installation ID. Expose
+	// the target only when exactly one observed transport owns the identity.
+	unambiguous := devices[:0]
+	for _, device := range devices {
+		if avdCounts[device.ID] <= 1 {
+			unambiguous = append(unambiguous, device)
+		}
+	}
+	return unambiguous, nil
 }
 
 func (a *Adapter) DescribePerformance(ctx context.Context) (strategy.Declaration, error) {

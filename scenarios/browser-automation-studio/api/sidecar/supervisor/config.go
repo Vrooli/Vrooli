@@ -15,7 +15,6 @@ import (
 // Config holds configuration for the process supervisor.
 type Config struct {
 	// Enabled determines whether sidecar management is active.
-	// Automatically disabled if PLAYWRIGHT_DRIVER_URL is set (external driver).
 	Enabled bool
 
 	// DriverDir is the directory containing the playwright-driver.

@@ -1,4 +1,4 @@
-import { getObservabilityConfigSummary, loadConfig } from '../../../src/config';
+import { checkModifiedConfig, getObservabilityConfigSummary, loadConfig, logConfigTierWarnings } from '../../../src/config';
 import { ObservabilityCache } from '../../../src/observability/cache';
 
 describe('Config', () => {
@@ -45,6 +45,14 @@ describe('Config', () => {
       if (modified) {
         expect(summary.modified_options?.find(option => option.env_var === 'PLAYWRIGHT_DRIVER_ADMIN_SECRET'))
           .toMatchObject({ current_value: '[REDACTED]', default_value: '' });
+        expect(checkModifiedConfig().modified).toContainEqual(
+          expect.objectContaining({ envVar: 'PLAYWRIGHT_DRIVER_ADMIN_SECRET', currentValue: '[REDACTED]' })
+        );
+        const startupLog = jest.fn();
+        logConfigTierWarnings(startupLog);
+        const startupOutput = JSON.stringify(startupLog.mock.calls);
+        expect(startupOutput).toContain('PLAYWRIGHT_DRIVER_ADMIN_SECRET=[REDACTED]');
+        expect(startupOutput).not.toContain('synthetic-recovery-credential');
       }
 
       for (const depth of ['standard', 'deep']) {

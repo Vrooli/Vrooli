@@ -7,6 +7,7 @@ import { cn } from "../../lib/classnames.js";
 import { writeText } from "../../lib/clipboard.js";
 import { formatBytes } from "../format.js";
 import type { PreviewModel } from "../types.js";
+import { previewTextButtonClass } from "./ArtifactChrome.js";
 
 // PreviewActions renders the shared toolbar affordances (download, open in new
 // tab, copy path) every renderer can offer. Download/open only show when the
@@ -29,7 +30,7 @@ export function PreviewActions({ model, className }: { model: PreviewModel; clas
           href={model.blobHref}
           download={model.basename}
           data-testid="file-preview-download"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-fv-default bg-fv-surface-input px-2.5 py-1.5 text-xs font-medium text-fv-text-secondary transition hover:bg-fv-surface-raised hover:text-fv-text-primary"
+          className={previewTextButtonClass}
         >
           <Download className="h-3.5 w-3.5" />
           {t(strings.viewer.download)}
@@ -41,7 +42,7 @@ export function PreviewActions({ model, className }: { model: PreviewModel; clas
           target="_blank"
           rel="noreferrer"
           data-testid="file-preview-open-new-tab"
-          className="inline-flex items-center gap-1.5 rounded-lg border border-fv-default bg-fv-surface-input px-2.5 py-1.5 text-xs font-medium text-fv-text-secondary transition hover:bg-fv-surface-raised hover:text-fv-text-primary"
+          className={previewTextButtonClass}
         >
           <ExternalLink className="h-3.5 w-3.5" />
           {t(strings.viewer.openInNewTab)}
@@ -51,7 +52,7 @@ export function PreviewActions({ model, className }: { model: PreviewModel; clas
         type="button"
         onClick={copyPath}
         data-testid="file-preview-copy-path"
-        className="inline-flex items-center gap-1.5 rounded-lg border border-fv-default bg-fv-surface-input px-2.5 py-1.5 text-xs font-medium text-fv-text-secondary transition hover:bg-fv-surface-raised hover:text-fv-text-primary"
+        className={previewTextButtonClass}
       >
         {copied ? <Check className="h-3.5 w-3.5 text-green-400" /> : <Copy className="h-3.5 w-3.5" />}
         {copied ? t(strings.viewer.copied) : t(strings.viewer.copyPath)}

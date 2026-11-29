@@ -109,42 +109,73 @@ func (b *Backend) VerifyWindowProcess(ctx context.Context, window uint64, expect
 		return ErrUnavailable
 	}
 	return b.operation(ctx, true, func() error {
-		geometry, err := xproto.GetGeometry(b.conn, xproto.Drawable(window)).Reply()
-		if err != nil || geometry == nil || geometry.Root != b.root {
-			return ErrUnavailable
-		}
-		if res.Init(b.conn) != nil {
-			return ErrUnavailable
-		}
-		version, err := res.QueryVersion(b.conn, 1, 2).Reply()
-		if err != nil || version == nil || version.ServerMajor < 1 || (version.ServerMajor == 1 && version.ServerMinor < 2) {
-			return ErrUnavailable
-		}
-		clients, err := res.QueryClients(b.conn).Reply()
-		if err != nil || clients == nil || clients.NumClients > 4096 || len(clients.Clients) != int(clients.NumClients) {
-			return ErrUnavailable
-		}
-		var base uint32
-		matches := 0
-		for _, client := range clients.Clients {
-			if uint32(window) & ^client.ResourceMask == client.ResourceBase {
-				base = client.ResourceBase
-				matches++
-			}
-		}
-		if matches != 1 || base == 0 {
-			return ErrUnavailable
-		}
-		ids, err := res.QueryClientIds(b.conn, 1, []res.ClientIdSpec{{Client: base, Mask: res.ClientIdMaskLocalClientPID}}).Reply()
-		if err != nil || ids == nil || ids.NumIds != 1 || len(ids.Ids) != 1 {
-			return ErrUnavailable
-		}
-		id := ids.Ids[0]
-		if id.Spec.Client != base || id.Spec.Mask != res.ClientIdMaskLocalClientPID || id.Length != 4 || len(id.Value) != 1 || id.Value[0] != expectedPID {
+		pid, err := b.windowProcess(xproto.Window(window))
+		if err != nil || pid != expectedPID {
 			return ErrUnavailable
 		}
 		return b.check(ctx, b.peer)
 	})
+}
+
+// FocusedProcess binds X input focus to the X server's kernel-backed client PID.
+func (b *Backend) FocusedProcess(ctx context.Context) (uint64, uint32, error) {
+	var window xproto.Window
+	var pid uint32
+	err := b.operation(ctx, false, func() error {
+		focus, err := xproto.GetInputFocus(b.conn).Reply()
+		if err != nil || focus == nil || focus.Focus <= 1 || focus.Focus == b.root {
+			return ErrUnavailable
+		}
+		window = focus.Focus
+		pid, err = b.windowProcess(window)
+		if err != nil {
+			return err
+		}
+		current, err := xproto.GetInputFocus(b.conn).Reply()
+		if err != nil || current == nil || current.Focus != window {
+			return ErrUnavailable
+		}
+		return nil
+	})
+	return uint64(window), pid, err
+}
+
+func (b *Backend) windowProcess(window xproto.Window) (uint32, error) {
+	geometry, err := xproto.GetGeometry(b.conn, xproto.Drawable(window)).Reply()
+	if err != nil || geometry == nil || geometry.Root != b.root {
+		return 0, ErrUnavailable
+	}
+	if res.Init(b.conn) != nil {
+		return 0, ErrUnavailable
+	}
+	version, err := res.QueryVersion(b.conn, 1, 2).Reply()
+	if err != nil || version == nil || version.ServerMajor < 1 || (version.ServerMajor == 1 && version.ServerMinor < 2) {
+		return 0, ErrUnavailable
+	}
+	clients, err := res.QueryClients(b.conn).Reply()
+	if err != nil || clients == nil || clients.NumClients > 4096 || len(clients.Clients) != int(clients.NumClients) {
+		return 0, ErrUnavailable
+	}
+	var base uint32
+	matches := 0
+	for _, client := range clients.Clients {
+		if uint32(window) & ^client.ResourceMask == client.ResourceBase {
+			base = client.ResourceBase
+			matches++
+		}
+	}
+	if matches != 1 || base == 0 {
+		return 0, ErrUnavailable
+	}
+	ids, err := res.QueryClientIds(b.conn, 1, []res.ClientIdSpec{{Client: base, Mask: res.ClientIdMaskLocalClientPID}}).Reply()
+	if err != nil || ids == nil || ids.NumIds != 1 || len(ids.Ids) != 1 {
+		return 0, ErrUnavailable
+	}
+	id := ids.Ids[0]
+	if id.Spec.Client != base || id.Spec.Mask != res.ClientIdMaskLocalClientPID || id.Length != 4 || len(id.Value) != 1 || id.Value[0] == 0 {
+		return 0, ErrUnavailable
+	}
+	return id.Value[0], nil
 }
 
 func (b *Backend) activationBounds(window xproto.Window) (sessions.DesktopBounds, error) {

@@ -17,6 +17,7 @@ import { ConditionOutcomeSchema, type ConditionOutcome } from '@vrooli/proto-typ
 
 import { create, toJson } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
+import { JsonListSchema, JsonObjectSchema, JsonValueSchema, type JsonValue } from '@vrooli/proto-types/common/v1/types_pb';
 import {
   StepOutcomeSchema,
   DriverScreenshotSchema,
@@ -455,54 +456,47 @@ function base64ToUint8Array(base64: string): Uint8Array {
 /**
  * Convert a plain object to a map of proto JsonValue messages.
  */
-function objectToJsonValueMap(obj: Record<string, unknown>): Record<string, import('@vrooli/proto-types/common/v1/types_pb').JsonValue> {
-  // Dynamic require to avoid circular dependency issues
-  // eslint-disable-next-line @typescript-eslint/no-var-requires -- avoid circular dependency issues
-  const { create: createProto } = require('@bufbuild/protobuf') as typeof import('@bufbuild/protobuf');
-  // eslint-disable-next-line @typescript-eslint/no-var-requires -- avoid circular dependency issues
-  const protoSchemas = require('@vrooli/proto-types/common/v1/types_pb') as typeof import('@vrooli/proto-types/common/v1/types_pb');
-  const { JsonValueSchema: JVS, JsonObjectSchema: JOS, JsonListSchema: JLS } = protoSchemas;
-
-  function toJsonValue(value: unknown): import('@vrooli/proto-types/common/v1/types_pb').JsonValue {
+function objectToJsonValueMap(obj: Record<string, unknown>): Record<string, JsonValue> {
+  function toJsonValue(value: unknown): JsonValue {
     if (value === null || value === undefined) {
-      return createProto(JVS, { kind: { case: 'nullValue', value: 0 } });
+      return create(JsonValueSchema, { kind: { case: 'nullValue', value: 0 } });
     }
     if (typeof value === 'boolean') {
-      return createProto(JVS, { kind: { case: 'boolValue', value } });
+      return create(JsonValueSchema, { kind: { case: 'boolValue', value } });
     }
     if (typeof value === 'number') {
       if (Number.isInteger(value)) {
-        return createProto(JVS, { kind: { case: 'intValue', value: BigInt(value) } });
+        return create(JsonValueSchema, { kind: { case: 'intValue', value: BigInt(value) } });
       }
-      return createProto(JVS, { kind: { case: 'doubleValue', value } });
+      return create(JsonValueSchema, { kind: { case: 'doubleValue', value } });
     }
     if (typeof value === 'string') {
-      return createProto(JVS, { kind: { case: 'stringValue', value } });
+      return create(JsonValueSchema, { kind: { case: 'stringValue', value } });
     }
     if (Array.isArray(value)) {
-      return createProto(JVS, {
+      return create(JsonValueSchema, {
         kind: {
           case: 'listValue',
-          value: createProto(JLS, { values: value.map(toJsonValue) }),
+          value: create(JsonListSchema, { values: value.map(toJsonValue) }),
         },
       });
     }
     if (typeof value === 'object') {
-      const fields: Record<string, import('@vrooli/proto-types/common/v1/types_pb').JsonValue> = {};
+      const fields: Record<string, JsonValue> = {};
       for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
         fields[k] = toJsonValue(v);
       }
-      return createProto(JVS, {
+      return create(JsonValueSchema, {
         kind: {
           case: 'objectValue',
-          value: createProto(JOS, { fields }),
+          value: create(JsonObjectSchema, { fields }),
         },
       });
     }
-    return createProto(JVS, { kind: { case: 'stringValue', value: String(value) } });
+    return create(JsonValueSchema, { kind: { case: 'stringValue', value: String(value) } });
   }
 
-  const result: Record<string, import('@vrooli/proto-types/common/v1/types_pb').JsonValue> = {};
+  const result: Record<string, JsonValue> = {};
   for (const [key, value] of Object.entries(obj)) {
     result[key] = toJsonValue(value);
   }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"device-control/internal/modules"
 	"device-control/internal/server"
 
+	"github.com/gorilla/handlers"
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
@@ -28,18 +30,21 @@ import (
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
+	"github.com/vrooli/api-core/workspaceipc"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	_ "modernc.org/sqlite"
 
 	capsH "device-control/handlers/capabilities"
 	controlH "device-control/handlers/control"
 	desktopH "device-control/handlers/desktop"
+	deviceworkspaceH "device-control/handlers/deviceworkspace"
 	flowsH "device-control/handlers/flows"
 	healthH "device-control/handlers/health"
 	lifecycleH "device-control/handlers/lifecycle"
 	"device-control/internal/control"
 	"device-control/internal/desktophelper"
 	"device-control/internal/desktopwebrtc"
+	"device-control/internal/devicehistory"
 	nativemacos "device-control/internal/native/macos"
 	strategyregistry "device-control/strategy/registry"
 )
@@ -90,6 +95,9 @@ func main() {
 	if err := database.EnsureSchemas(context.Background(), db.Primary(), modules.AllSchemas()...); err != nil {
 		log.Fatalf("schema initialization failed: %v", err)
 	}
+	db.SetTestPoolInitializer(func(ctx context.Context, pool *sql.DB) error {
+		return database.EnsureSchemas(ctx, pool, database.SchemaProviderFunc(devicehistory.Schema))
+	})
 	primaryFileRoots, err := scenarioStorageRoots()
 	if err != nil {
 		log.Fatalf("file storage configuration failed: %v", err)
@@ -110,6 +118,9 @@ func main() {
 		log.Fatalf("device-control state initialization failed: %v", err)
 	}
 	controlService.SetHostNodeID(hostNodeID)
+	if err := controlService.ConfigureWorkspacePrepareOwners(environment.Value(processEnv, "DEVICE_CONTROL_WORKSPACE_PREPARE_OWNERS")); err != nil {
+		log.Printf("Android workspace Prepare is disabled: %v", err)
+	}
 	lifecycleProvider, err := lifecycleH.New(context.Background(), db.Primary())
 	if err != nil {
 		log.Fatalf("lifecycle provider initialization failed: %v", err)
@@ -182,12 +193,46 @@ func main() {
 		}
 	})
 
+	historyCtx, stopHistory := context.WithCancel(context.Background())
+	defer stopHistory()
+	historyDone := make(chan struct{})
+	go func() {
+		defer close(historyDone)
+		store := devicehistory.New(db)
+		ticker := time.NewTicker(time.Hour)
+		defer ticker.Stop()
+		for {
+			pruneCtx, cancel := context.WithTimeout(historyCtx, 10*time.Second)
+			if err := store.Prune(pruneCtx, time.Now()); err != nil && historyCtx.Err() == nil {
+				log.Print("device control could not expire Android workspace checkpoints")
+			}
+			cancel()
+			select {
+			case <-historyCtx.Done():
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+
+	resolveAgentManager := func(ctx context.Context) (string, error) {
+		return discovery.ResolveScenarioURLDefault(ctx, "agent-manager")
+	}
+	agentStatus := deviceworkspaceH.AgentManagerStatusAuthority()
+	workspace := deviceworkspaceH.ModuleWithRunStatus(controlService, deviceworkspaceH.GatewayRole.NewVerifier(), agentStatus.DeviceTargetGrantActive)
+	localWorkspace := handlers.RecoveryHandler()(lifecycleProvider.Middleware(deviceworkspaceH.LocalGatewayHandler(workspace)))
+	stopWorkspace, err := workspaceipc.Serve(context.Background(), "device-control", "web-console", localWorkspace)
+	if err != nil {
+		log.Printf("Local Android workspace transport unavailable: %v", err)
+	}
 	srv := server.New(
 		server.Deps{Clock: internalclock.System(), Logger: log.Default(), Admission: lifecycleProvider},
 		healthH.Module(db, "device-control-api", "1.0.0"),
 		lifecycleH.Module(lifecycleProvider),
 		capsH.Module(capabilities.NewRegistry()),
 		controlH.Module(controlService),
+		workspace,
+		deviceworkspaceH.AgentModule(controlService, deviceworkspaceH.AgentManagerAuthority(resolveAgentManager)),
 		desktopH.Module(desktopManager),
 		flowsH.Module(internalflows.NewResolverWithAnchors(gateway, controlService.Anchors())),
 	)
@@ -216,13 +261,22 @@ func main() {
 		// contract so bounded Android operations return their actual outcome.
 		WriteTimeout: control.FlowHTTPWriteTimeout(),
 		Cleanup: func(ctx context.Context) error {
-			stopDesktop()
-			select {
-			case <-desktopDone:
-				return db.Close()
-			case <-ctx.Done():
-				return ctx.Err()
+			if stopWorkspace != nil {
+				stopWorkspace()
 			}
+			stopDesktop()
+			stopHistory()
+			if err := controlService.QuiesceDeviceTargetHistory(ctx); err != nil {
+				return err
+			}
+			for _, done := range []chan struct{}{desktopDone, historyDone} {
+				select {
+				case <-done:
+				case <-ctx.Done():
+					return ctx.Err()
+				}
+			}
+			return db.Close()
 		},
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)

@@ -105,6 +105,13 @@ func (q *BoundedQueue[T]) Close() {
 		}
 	}
 }
+
+func (q *BoundedQueue[T]) Clear() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.items = nil
+}
+
 func (q *BoundedQueue[T]) Len() int {
 	if q == nil {
 		return 0

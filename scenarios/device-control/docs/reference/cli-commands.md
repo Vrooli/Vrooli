@@ -186,6 +186,25 @@ Transport candidates are exposed at `GET /api/v1/devices/relations` and retained
 stale records at `GET /api/v1/devices/diagnostics`; stale records are excluded
 from normal actionable selection.
 
+### Android targets shared from Aquila
+
+After the operator shares the target with your conversation, use the exact
+**Device target ID** shown in Browser & devices. Attach from that conversation's
+agent process. The CLI uses its current Agent Manager identity.
+
+```bash
+device-control agent attach "$target" --json
+device-control agent frame "$target" --control "$control_id" --out frame.png --json
+device-control agent tap "$target" --control "$control_id" --x 40 --y 80 --width "$width" --height "$height" --json
+device-control agent release "$target" --control "$control_id" --json
+```
+
+Use the `control_id` returned by attach and the PNG dimensions returned by
+`frame`. Pick coordinates within that frame. If the display size changes,
+capture a new frame. If the operator takes control, wait for them to return
+the device and attach again for its new control ID. Releasing control leaves
+the Android target and its current screen available.
+
 The scaffold ships one fully worked CRUD command group as a copyable
 reference (see the fenced example below); `template-manager detemplate
 <scenario>` removes it once your real domains are green.

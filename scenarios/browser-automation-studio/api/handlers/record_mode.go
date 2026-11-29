@@ -652,7 +652,7 @@ func (h *Handler) HandleDriverFrameStream(w http.ResponseWriter, r *http.Request
 			if !accepted {
 				continue
 			}
-			h.wsHub.BroadcastBinaryFrame(sessionID, viewerFrame(sessionID, pageID, title, pageURL, driverHeader.CapturedAt, frameData))
+			h.wsHub.BroadcastBinaryFrame(sessionID, viewerFrame(sessionID, pageID, title, pageURL, driverHeader, frameData))
 		} else if source.StreamKind == "execution" {
 			executionID, parseErr := uuid.Parse(source.ExecutionID)
 			if parseErr != nil || source.SessionID == "" || source.LeaseID == "" || source.PageID == "" {
@@ -1010,6 +1010,10 @@ func (h *Handler) ForwardRecordingInput(w http.ResponseWriter, r *http.Request) 
 	// The service carries the immutable session lease for this mutation.
 	receipt, err := h.recordModeService.ForwardInput(ctx, sessionID, bodyBytes)
 	if err != nil {
+		if driver.IsInputSourceChanged(err) {
+			h.respondError(w, ErrConflict.WithMessage("The displayed browser tab changed before input could be applied"))
+			return
+		}
 		h.log.WithError(err).Error("Failed to forward recording input")
 		h.respondError(w, ErrServiceUnavailable.WithDetails(map[string]string{
 			"error": err.Error(),

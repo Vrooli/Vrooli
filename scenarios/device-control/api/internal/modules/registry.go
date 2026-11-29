@@ -21,6 +21,7 @@ import (
 
 	capsH "device-control/handlers/capabilities"
 	controlH "device-control/handlers/control"
+	deviceworkspaceH "device-control/handlers/deviceworkspace"
 
 	apidb "github.com/vrooli/api-core/database"
 	authv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/auth"
@@ -51,6 +52,9 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, healthH.Endpoints...)
 	out = append(out, capsH.Endpoints...)
 	out = append(out, controlH.Endpoints...)
+	out = append(out, deviceworkspaceH.Endpoints...)
+	out = append(out, deviceworkspaceH.HistoryEndpoints...)
+	out = append(out, deviceworkspaceH.AgentEndpoints...)
 	out = append(out,
 		module.EndpointDescriptor{ID: "auth_rpc_list", Path: authconnect.AuthenticationServiceListProfilesProcedure, Method: "POST", Summary: "List authentication profiles", Category: "auth"},
 		module.EndpointDescriptor{ID: "auth_rpc_get", Path: authconnect.AuthenticationServiceGetProfileProcedure, Method: "POST", Summary: "Get authentication profile", Category: "auth"},

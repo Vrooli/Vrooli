@@ -11,7 +11,6 @@
  * [REQ:P0-007b] Terminal Key/Chord Mapping
  */
 import type { CSSProperties, ReactNode } from "react";
-import { useCallback } from "react";
 import {
   ArrowDown as ArrowDownIcon,
   ArrowLeft as ArrowLeftIcon,
@@ -39,8 +38,8 @@ import type { ModifierState } from "../../consts/toolbar-keys";
 import { capWidth, type ToolbarMetrics, type ToolbarSlot } from "../../lib/toolbarLayout";
 import { cn } from "../../lib/classnames";
 import { slugify } from "../../lib/slugify";
-import { useHoldRepeat } from "../../hooks/useHoldRepeat";
 import VoiceMicButton, { type VoiceMicButtonProps } from "../VoiceMicButton";
+import { ToolbarKeyCap, activeToolbarControlStyle } from "./ToolbarKeyCap";
 
 /** Modifier ids, in the order they appear on the toolbar. */
 export const MODIFIER_KEYS = ["ctrl", "alt", "shift"] as const;
@@ -61,6 +60,11 @@ export interface ToolbarControlContext {
   onKey: (key: ToolbarKey) => void;
   modifiers: ModifierState;
   toggleModifier: (modifier: (typeof MODIFIER_KEYS)[number]) => void;
+  metaModifier?: { active: boolean; toggle: () => void };
+  navigationKeys?: readonly ToolbarKey[];
+  actions?: Record<string, ToolbarAction>;
+  /** Desktop controls participate in the browser's keyboard focus order. */
+  focusable?: boolean;
   onOpenAi?: () => void;
   aiSuggestActive?: boolean;
   onUploadImage?: (position: { x: number; y: number }) => void;
@@ -86,14 +90,14 @@ export interface ToolbarControlContext {
   inert?: boolean;
 }
 
-/* RCL owns the actual control painting. Active state is expressed by
- * overriding the RCL semantic tokens, rather than by setting background,
- * border, and color directly and bypassing the library's variants. */
-export const activeToolbarControlStyle: CSSProperties = {
-  "--color-surface": "rgb(var(--wc-accent) / 0.2)",
-  "--color-border": "rgb(var(--wc-accent))",
-  "--color-foreground": "rgb(var(--wc-text-primary))",
-} as CSSProperties;
+interface ToolbarAction {
+  icon: LucideIcon;
+  onClick: () => void;
+  active?: boolean;
+  expanded?: boolean;
+  controls?: string;
+  disabled?: boolean;
+}
 
 const CONTROL_BASE = "flex items-center justify-center p-0 touch-manipulation shrink-0";
 
@@ -107,7 +111,7 @@ function voiceControlSize(m: ToolbarMetrics): VoiceMicButtonProps["size"] {
   return "lg";
 }
 
-function arrowLabel(key: ToolbarKey): string {
+export function arrowLabel(key: ToolbarKey): string {
   switch (key.input) {
     case ARROW_UP.input:
       return "Arrow up";
@@ -122,7 +126,7 @@ function arrowLabel(key: ToolbarKey): string {
   }
 }
 
-function arrowIcon(key: ToolbarKey): LucideIcon {
+export function arrowIcon(key: ToolbarKey): LucideIcon {
   switch (key.input) {
     case ARROW_DOWN.input:
       return ArrowDownIcon;
@@ -142,42 +146,40 @@ function arrowIcon(key: ToolbarKey): LucideIcon {
  * views. Other toolbar buttons are one-shot actions where repeat would only
  * cause accidental misfires.
  *
- * Fires on pointerdown and intentionally does NOT bind onClick — pointerdown
- * already dispatches, and a parallel click handler would double-fire on tap.
  */
 function ArrowButton({
   keyDef,
   onFire,
   m,
   inert,
+  focusable,
+  swipeable,
   testIdPrefix = "",
 }: {
   keyDef: ToolbarKey;
   onFire: (key: ToolbarKey) => void;
   m: ToolbarMetrics;
   inert?: boolean;
+  focusable?: boolean;
+  swipeable?: boolean;
   testIdPrefix?: string;
 }) {
-  const handlers = useHoldRepeat({ onFire: useCallback(() => { onFire(keyDef); }, [onFire, keyDef]) });
   const Icon = arrowIcon(keyDef);
   const label = arrowLabel(keyDef);
   return (
-    <Button
-      data-testid={`${testIdPrefix}toolbar-key-${slugify(label)}`}
-      tabIndex={-1}
-      type="button"
-      aria-label={label}
-      title={label}
-      variant="secondary"
-      size="sm"
-      density="compact"
-      {...(inert ? {} : handlers)}
-      shape="square"
+    <ToolbarKeyCap
+      testId={`${testIdPrefix}toolbar-key-${slugify(label)}`}
+      tabIndex={focusable ? undefined : -1}
+      label={label}
+      repeat
+      swipeable={swipeable}
+      inert={inert}
+      onPress={() => onFire(keyDef)}
       className={cn(CONTROL_BASE, "border font-medium transition")}
       style={{ ...boxStyle(m.unit, m), paddingInline: 0 }}
     >
       <Icon aria-hidden className="h-4 w-4" />
-    </Button>
+    </ToolbarKeyCap>
   );
 }
 
@@ -190,6 +192,10 @@ function IconControl({
   width,
   m,
   inert,
+  focusable,
+  expanded,
+  controls,
+  disabled,
 }: {
   testId: string;
   label: string;
@@ -199,14 +205,21 @@ function IconControl({
   width: number;
   m: ToolbarMetrics;
   inert?: boolean;
+  focusable?: boolean;
+  expanded?: boolean;
+  controls?: string;
+  disabled?: boolean;
 }) {
   return (
     <Button
       data-testid={testId}
       data-active={active ? "true" : undefined}
       aria-pressed={active}
-      tabIndex={-1}
+      aria-expanded={expanded}
+      aria-controls={controls}
+      tabIndex={focusable ? undefined : -1}
       type="button"
+      disabled={disabled}
       aria-label={label}
       title={label}
       variant="secondary"
@@ -231,6 +244,7 @@ function KeyCap({
   width,
   m,
   inert,
+  focusable,
 }: {
   testId: string;
   label: string;
@@ -239,29 +253,23 @@ function KeyCap({
   width: number;
   m: ToolbarMetrics;
   inert?: boolean;
+  focusable?: boolean;
 }) {
   return (
-    <Button
-      data-testid={testId}
-      data-active={active ? "true" : undefined}
-      tabIndex={-1}
-      type="button"
-      variant="secondary"
-      size="sm"
-      density="compact"
-      onPointerDown={inert ? undefined : (e) => { e.preventDefault(); }}
-      onClick={inert ? undefined : onClick}
-      shape="square"
+    <ToolbarKeyCap
+      testId={testId}
+      tabIndex={focusable ? undefined : -1}
+      active={active}
+      inert={inert}
+      label={label}
+      onPress={onClick}
       className={cn(CONTROL_BASE, "border font-medium transition")}
       style={{
         ...boxStyle(width, m),
         fontSize: `${String(m.fontPx)}px`,
-        paddingInline: `${String(m.capPaddingX)}px`,
-        ...(active ? activeToolbarControlStyle : undefined),
+        paddingInline: m.capPaddingX - 1,
       }}
-    >
-      {label}
-    </Button>
+    />
   );
 }
 
@@ -282,10 +290,15 @@ export function renderToolbarControl(
   slot: ToolbarSlot,
   ctx: ToolbarControlContext,
   m: ToolbarMetrics,
+  swipeable = false,
 ): ReactNode {
-  const { inert } = ctx;
+  const { inert, focusable } = ctx;
   const label = ctx.labels[slot.id] ?? slot.id;
   const tid = (name: string) => `${ctx.testIdPrefix ?? ""}${name}`;
+  const action = ctx.actions?.[slot.id];
+  if (action) {
+    return <IconControl {...action} label={label} testId={tid(`toolbar-${slot.id}`)} width={slot.width} m={m} inert={inert} focusable={focusable} />;
+  }
 
   switch (slot.id) {
     case "more":
@@ -317,15 +330,19 @@ export function renderToolbarControl(
               width={capWidth(modifierLabel(mod), m)}
               m={m}
               inert={inert}
+              focusable={focusable}
             />
           ))}
+          {ctx.metaModifier && <KeyCap testId={tid("toolbar-mod-meta")} label="Win" active={ctx.metaModifier.active}
+            onClick={ctx.metaModifier.toggle} width={capWidth("Win", m)} m={m} inert={inert} focusable={focusable} />}
         </Group>
       );
 
     case "special":
+    case "navigation":
       return (
         <Group gap={m.gap}>
-          {SPECIAL_KEYS.map((key) => (
+          {(slot.id === "special" ? SPECIAL_KEYS : ctx.navigationKeys ?? []).map((key) => (
             <KeyCap
               key={key.label}
               testId={tid(`toolbar-key-${slugify(key.label)}`)}
@@ -334,6 +351,7 @@ export function renderToolbarControl(
               width={capWidth(key.label, m)}
               m={m}
               inert={inert}
+              focusable={focusable}
             />
           ))}
         </Group>
@@ -343,7 +361,7 @@ export function renderToolbarControl(
       return (
         <Group gap={m.gap}>
           {[ARROW_LEFT, ARROW_DOWN, ARROW_UP, ARROW_RIGHT].map((key) => (
-            <ArrowButton key={key.label} keyDef={key} onFire={ctx.onKey} m={m} inert={inert} testIdPrefix={ctx.testIdPrefix} />
+            <ArrowButton key={key.label} keyDef={key} onFire={ctx.onKey} m={m} inert={inert} focusable={focusable} swipeable={swipeable} testIdPrefix={ctx.testIdPrefix} />
           ))}
         </Group>
       );

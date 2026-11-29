@@ -20,7 +20,10 @@ type PionPeer struct {
 	video        *webrtc.TrackLocalStaticSample
 	control      *webrtc.DataChannel
 	data         *webrtc.DataChannel
-	videoQueue   *BoundedQueue[media.Sample]
+	videoQueue   *BoundedQueue[queuedVideo]
+	videoMu      sync.Mutex
+	videoPaused  bool
+	videoEpoch   uint64
 	controlQueue *BoundedQueue[[]byte]
 	dataQueue    *BoundedQueue[[]byte]
 	cancel       context.CancelFunc
@@ -33,6 +36,11 @@ type PionPeer struct {
 	failureOnce  sync.Once
 	statsMu      sync.Mutex
 	stats        transportCounters
+}
+
+type queuedVideo struct {
+	sample media.Sample
+	epoch  uint64
 }
 
 type transportCounters struct {
@@ -95,7 +103,7 @@ func NewPionPeerWithDataHandler(ctx context.Context, configuration webrtc.Config
 		video:        track,
 		control:      control,
 		data:         data,
-		videoQueue:   NewBoundedQueue[media.Sample](3),
+		videoQueue:   NewBoundedQueue[queuedVideo](3),
 		controlQueue: NewBoundedQueue[[]byte](32),
 		dataQueue:    NewBoundedQueue[[]byte](64),
 		cancel:       cancel,
@@ -218,13 +226,33 @@ func (p *PionPeer) AddVP8Sample(ctx context.Context, payload []byte, duration ti
 		return ctx.Err()
 	default:
 	}
-	dropped, err := p.videoQueue.Push(media.Sample{Data: append([]byte(nil), payload...), Duration: duration}, true)
+	p.videoMu.Lock()
+	defer p.videoMu.Unlock()
+	if p.videoPaused {
+		return nil
+	}
+	dropped, err := p.videoQueue.Push(queuedVideo{
+		sample: media.Sample{Data: append([]byte(nil), payload...), Duration: duration},
+		epoch:  p.videoEpoch,
+	}, true)
 	if dropped {
 		p.statsMu.Lock()
 		p.stats.framesDropped++
 		p.statsMu.Unlock()
 	}
 	return err
+}
+
+// Serialize the pause receipt with the last RTP write. A dequeued sample is
+// fenced by the epoch even when the owner resumes before its worker wakes.
+func (p *PionPeer) setVideoPaused(paused bool) {
+	p.videoMu.Lock()
+	defer p.videoMu.Unlock()
+	if p.videoPaused != paused {
+		p.videoPaused = paused
+		p.videoEpoch++
+		p.videoQueue.Clear()
+	}
 }
 
 func (p *PionPeer) WriteControl(payload []byte) error {
@@ -254,18 +282,26 @@ func (p *PionPeer) enqueueData(queue *BoundedQueue[[]byte], payload []byte, cont
 
 func (p *PionPeer) drainVideo(ctx context.Context) {
 	for {
-		sample, ok := p.videoQueue.PopWait(ctx)
+		frame, ok := p.videoQueue.PopWait(ctx)
 		if !ok {
 			return
 		}
-		if err := p.video.WriteSample(sample); err != nil {
+		p.videoMu.Lock()
+		if p.videoPaused || frame.epoch != p.videoEpoch {
+			p.videoMu.Unlock()
+			continue
+		}
+		err := p.video.WriteSample(frame.sample)
+		if err != nil {
+			p.videoMu.Unlock()
 			p.notifyFailure()
 			return
 		}
 		p.statsMu.Lock()
 		p.stats.framesSent++
-		p.stats.bytesSent += uint64(len(sample.Data))
+		p.stats.bytesSent += uint64(len(frame.sample.Data))
 		p.statsMu.Unlock()
+		p.videoMu.Unlock()
 	}
 }
 

@@ -158,7 +158,7 @@ export function MachineDetail({
 
           {tab === "activity" && <MachineActivityTab machine={machine} />}
 
-          {tab === "desktop" && <DesktopMachineTab nodeId={machine.target.node_id} />}
+          {tab === "desktop" && <DesktopMachineTab key={machine.target.id} nodeId={machine.target.node_id} targetName={title} />}
         </div>
       </div>
     </section>

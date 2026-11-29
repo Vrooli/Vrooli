@@ -15,12 +15,8 @@ import (
 // not use `input text`: every digit is translated to a non-secret Android key
 // code before it reaches adb. The only success proof is a fresh keyguard probe
 // after submission.
-func (a *Adapter) Unlock(ctx context.Context, request strategy.UnlockRequest) (result strategy.UnlockResult, err error) {
-	defer func() {
-		for i := range request.Secret {
-			request.Secret[i] = 0
-		}
-	}()
+func (a *Adapter) Unlock(ctx context.Context, request strategy.UnlockRequest) (strategy.UnlockResult, error) {
+	defer clear(request.Secret)
 
 	if request.Method != "pin" && request.Method != "numeric_passcode" {
 		if request.Method == "biometric" || request.Method == "human_gated" {
@@ -31,14 +27,10 @@ func (a *Adapter) Unlock(ctx context.Context, request strategy.UnlockRequest) (r
 	if len(request.Secret) == 0 {
 		return strategy.UnlockResult{Outcome: "credential_unconfigured", Detail: "the resolved credential was empty"}, nil
 	}
-	maxAttempts := request.MaxAttempts
-	if maxAttempts < 1 {
-		maxAttempts = 1
-	}
-	if maxAttempts > 1 {
-		// The service may permit an explicit policy, but an adapter never loops
-		// without a fresh live state check between attempts.
-		maxAttempts = 1
+	for _, digit := range request.Secret {
+		if digit < '0' || digit > '9' {
+			return strategy.UnlockResult{Outcome: "invalid_credential", Detail: "numeric PIN contains a non-digit"}, nil
+		}
 	}
 	if request.AttemptLimit <= 0 {
 		request.AttemptLimit = 15 * time.Second
@@ -46,10 +38,12 @@ func (a *Adapter) Unlock(ctx context.Context, request strategy.UnlockRequest) (r
 	if request.Settle <= 0 {
 		request.Settle = 750 * time.Millisecond
 	}
+	attemptCtx, cancel := context.WithTimeout(ctx, request.AttemptLimit)
+	defer cancel()
 
-	state, probeErr := a.lockState(ctx)
-	if probeErr != nil {
-		return strategy.UnlockResult{Outcome: unlockErrorOutcome(probeErr, "transport_error"), Detail: "unable to read Android keyguard state"}, probeErr
+	state, err := a.lockState(attemptCtx)
+	if err != nil {
+		return strategy.UnlockResult{Outcome: unlockErrorOutcome(err, "transport_error"), Detail: "unable to read Android keyguard state"}, err
 	}
 	if state == "unlocked" {
 		return strategy.UnlockResult{Outcome: "already_unlocked"}, nil
@@ -57,45 +51,91 @@ func (a *Adapter) Unlock(ctx context.Context, request strategy.UnlockRequest) (r
 	if state != "locked" {
 		return strategy.UnlockResult{Outcome: "unknown_device_state", Detail: "Android keyguard state was not classifiable"}, nil
 	}
+	if err := a.SetScreenState(attemptCtx, "on"); err != nil {
+		return strategy.UnlockResult{Outcome: unlockErrorOutcome(err, "transport_error"), Detail: "unable to wake the Android display"}, err
+	}
+	if err := a.waitForUnlockWake(attemptCtx); err != nil {
+		return strategy.UnlockResult{Outcome: unlockErrorOutcome(err, strategy.UnlockWakeUnverified), Detail: "Android did not prove the display was ready for PIN entry"}, nil
+	}
+	// An operator or Android trust agent can dismiss keyguard while the display
+	// wakes. Check again so credential digits cannot reach the foreground app.
+	state, err = a.lockState(attemptCtx)
+	if err != nil {
+		return strategy.UnlockResult{Outcome: unlockErrorOutcome(err, "transport_error"), Detail: "unable to recheck Android keyguard before PIN entry"}, err
+	}
+	if state == "unlocked" {
+		return strategy.UnlockResult{Outcome: "already_unlocked"}, nil
+	}
+	if state != "locked" {
+		return strategy.UnlockResult{Outcome: "unknown_device_state", Detail: "Android keyguard became unclassifiable before PIN entry"}, nil
+	}
+	if err := attemptCtx.Err(); err != nil {
+		return strategy.UnlockResult{Outcome: unlockErrorOutcome(err, "timeout"), Detail: "PIN entry window expired"}, nil
+	}
 
-	for attempt := 1; attempt <= maxAttempts; attempt++ {
-		attemptCtx, cancel := context.WithTimeout(ctx, request.AttemptLimit)
-		if _, runErr := a.runner.Run(attemptCtx, "adb", a.args("shell", "input", "keyevent", "KEYCODE_WAKEUP")...); runErr != nil {
-			cancel()
-			return strategy.UnlockResult{Outcome: unlockErrorOutcome(runErr, "transport_error"), Attempts: attempt, Detail: "unable to wake the Android display"}, runErr
-		}
-		for _, digit := range request.Secret {
-			keyCode, ok := digitKeyCode(digit)
-			if !ok {
-				cancel()
-				return strategy.UnlockResult{Outcome: "invalid_credential", Attempts: attempt, Detail: "numeric PIN contains a non-digit"}, nil
-			}
-			if _, runErr := a.runner.Run(attemptCtx, "adb", a.args("shell", "input", "keyevent", keyCode)...); runErr != nil {
-				cancel()
-				return strategy.UnlockResult{Outcome: unlockErrorOutcome(runErr, "transport_error"), Attempts: attempt, Detail: "Android rejected a key event"}, runErr
-			}
-		}
-		if _, runErr := a.runner.Run(attemptCtx, "adb", a.args("shell", "input", "keyevent", "KEYCODE_ENTER")...); runErr != nil {
-			cancel()
-			return strategy.UnlockResult{Outcome: unlockErrorOutcome(runErr, "transport_error"), Attempts: attempt, Detail: "Android rejected PIN submission"}, runErr
-		}
-		if settleErr := waitForUnlockSettle(attemptCtx, request.Settle); settleErr != nil {
-			cancel()
-			return strategy.UnlockResult{Outcome: unlockErrorOutcome(settleErr, "timeout"), Attempts: attempt, Detail: "unlock settle window expired"}, nil
-		}
-		state, probeErr = a.lockState(attemptCtx)
-		cancel()
-		if probeErr != nil {
-			return strategy.UnlockResult{Outcome: unlockErrorOutcome(probeErr, "transport_error"), Attempts: attempt, Detail: "unable to verify Android keyguard state"}, probeErr
-		}
-		if state == "unlocked" {
-			return strategy.UnlockResult{Outcome: "unlocked", Attempts: attempt}, nil
-		}
-		if state != "locked" {
-			return strategy.UnlockResult{Outcome: "unknown_device_state", Attempts: attempt, Detail: "Android keyguard state became unclassifiable"}, nil
+	// A request can submit the PIN only once. In particular, a lost or
+	// ambiguous postcondition must not trigger a second submission.
+	for _, digit := range request.Secret {
+		if outcome, err := a.sendUnlockKey(attemptCtx, "KEYCODE_"+string(digit)); err != nil {
+			return strategy.UnlockResult{Outcome: outcome, Attempts: 1, Detail: "Android PIN key delivery failed"}, err
 		}
 	}
-	return strategy.UnlockResult{Outcome: "wrong_credential", Attempts: maxAttempts, Detail: "the postcondition remained locked; no automatic retry was attempted"}, nil
+	if outcome, err := a.sendUnlockKey(attemptCtx, "KEYCODE_ENTER"); err != nil {
+		return strategy.UnlockResult{Outcome: outcome, Attempts: 1, Detail: "Android PIN submission failed"}, err
+	}
+	if err := waitForUnlockSettle(attemptCtx, request.Settle); err != nil {
+		return strategy.UnlockResult{Outcome: unlockErrorOutcome(err, "timeout"), Attempts: 1, Detail: "unlock settle window expired"}, nil
+	}
+	state, err = a.lockState(attemptCtx)
+	if err != nil {
+		return strategy.UnlockResult{Outcome: unlockErrorOutcome(err, "transport_error"), Attempts: 1, Detail: "unable to verify Android keyguard state"}, err
+	}
+	if state == "unlocked" {
+		return strategy.UnlockResult{Outcome: "unlocked", Attempts: 1}, nil
+	}
+	if state != "locked" {
+		return strategy.UnlockResult{Outcome: "unknown_device_state", Attempts: 1, Detail: "Android keyguard state became unclassifiable"}, nil
+	}
+	if !a.unlockDisplayReady(attemptCtx) {
+		return strategy.UnlockResult{Outcome: "verification_failed", Attempts: 1, Detail: "Android display readiness was lost before the PIN result could be verified"}, nil
+	}
+	return strategy.UnlockResult{Outcome: "wrong_credential", Attempts: 1, Detail: "keyguard remained locked on a verified awake display after PIN submission"}, nil
+}
+
+func (a *Adapter) sendUnlockKey(ctx context.Context, key string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return unlockErrorOutcome(err, "timeout"), err
+	}
+	if _, err := a.runner.Run(ctx, "adb", a.args("shell", "input", "keyevent", key)...); err != nil {
+		if ctx.Err() != nil {
+			return unlockErrorOutcome(ctx.Err(), "timeout"), ctx.Err()
+		}
+		// The runner error may include the command and its PIN-derived key.
+		return "transport_error", errors.New("Android could not deliver a PIN key event")
+	}
+	return "", nil
+}
+
+const unlockWakePollInterval = 200 * time.Millisecond
+
+var errUnlockWakeUnverified = errors.New("Android wake was not verified")
+
+func (a *Adapter) waitForUnlockWake(ctx context.Context) error {
+	previousReady := false
+	for ctx.Err() == nil {
+		ready := a.unlockDisplayReady(ctx)
+		if ready && previousReady && ctx.Err() == nil {
+			return nil
+		}
+		previousReady = ready
+		if err := waitForUnlockSettle(ctx, unlockWakePollInterval); err != nil {
+			break
+		}
+	}
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return ctx.Err()
+	}
+	return errUnlockWakeUnverified
 }
 
 func (a *Adapter) lockState(ctx context.Context) (string, error) {
@@ -154,13 +194,6 @@ func (a *Adapter) readLockState(ctx context.Context, state *strategy.DeviceState
 		state.Unavailable["lock_state"] = "Android keyguard probe failed"
 	}
 	return ""
-}
-
-func digitKeyCode(digit byte) (string, bool) {
-	if digit < '0' || digit > '9' {
-		return "", false
-	}
-	return "KEYCODE_" + string(digit), true
 }
 
 func waitForUnlockSettle(ctx context.Context, duration time.Duration) error {

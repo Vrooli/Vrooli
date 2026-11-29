@@ -677,7 +677,7 @@ func (b *Backend) applyKey(ctx context.Context, key *desktopv1.KeyAction) error 
 	}
 	heldID := heldKeyID(key.Key)
 	if key.Kind == desktopv1.KeyAction_KIND_DOWN {
-		if b.heldKeys[heldID] != 0 {
+		if _, held := b.heldKeys[heldID]; held {
 			return nil
 		}
 		// Record before sending; a transport failure may follow the key-down.
@@ -685,7 +685,7 @@ func (b *Backend) applyKey(ctx context.Context, key *desktopv1.KeyAction) error 
 		return b.applyKeyCode(ctx, code, true)
 	}
 	if key.Kind == desktopv1.KeyAction_KIND_UP {
-		if b.heldKeys[heldID] == 0 {
+		if held, ok := b.heldKeys[heldID]; !ok || held != code {
 			return ErrUnavailable
 		}
 		if err := b.applyKeyCode(ctx, code, false); err != nil {
@@ -699,6 +699,14 @@ func (b *Backend) applyKey(ctx context.Context, key *desktopv1.KeyAction) error 
 
 func (b *Backend) applyKeyPress(ctx context.Context, key string) error {
 	if b.platform == "darwin" {
+		// Use virtual keys for named controls and shortcuts with held modifiers.
+		// Unmodified printable text continues through native text entry.
+		if _, ok := keyCode(b.platform, key); ok && (len(key) > 1 || b.macOSHeldFlags(0, false) != 0) {
+			if err := b.applyKey(ctx, &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_DOWN, Key: key}); err != nil {
+				return err
+			}
+			return b.applyKey(ctx, &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_UP, Key: key})
+		}
 		return b.runWithTimeout(ctx, []string{"osascript", "-e", fmt.Sprintf("tell application \"System Events\" to keystroke %s", appleScriptString(key))})
 	}
 	script := "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait(" + powershellString(key) + ")"
@@ -707,7 +715,12 @@ func (b *Backend) applyKeyPress(ctx context.Context, key string) error {
 
 func (b *Backend) applyKeyCode(ctx context.Context, code uint16, down bool) error {
 	if b.platform == "darwin" {
-		return b.runWithTimeout(ctx, macOSKeyCodeCommand(code, down))
+		released := uint32(0)
+		if !down {
+			released = macOSModifierFlag(code)
+		}
+		flags := b.macOSHeldFlags(code, !down)
+		return b.runWithTimeout(ctx, macOSKeyCodeCommand(code, down, flags, released))
 	}
 	script := "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class VrooliKey { [DllImport(\"user32.dll\")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra); }'; " + windowsKeyCodeExpression(code, down)
 	return b.runWithTimeout(ctx, []string{"powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script})
@@ -1123,14 +1136,11 @@ func (b *Backend) applyWindows(ctx context.Context, action *desktopv1.Action) er
 
 func keyCode(platform, key string) (uint16, bool) {
 	name := strings.ToUpper(strings.TrimSpace(key))
-	if len([]rune(name)) == 1 {
-		r := []rune(name)[0]
-		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
-			return uint16(r), true
-		}
-	}
 	if platform == "darwin" {
 		codes := map[string]uint16{
+			"A": 0, "B": 11, "C": 8, "D": 2, "E": 14, "F": 3, "G": 5, "H": 4, "I": 34, "J": 38, "K": 40, "L": 37, "M": 46,
+			"N": 45, "O": 31, "P": 35, "Q": 12, "R": 15, "S": 1, "T": 17, "U": 32, "V": 9, "W": 13, "X": 7, "Y": 16, "Z": 6,
+			"0": 29, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25,
 			"RETURN": 36, "ENTER": 36, "TAB": 48, "SPACE": 49, "BACKSPACE": 51, "DELETE": 117, "ESC": 53, "ESCAPE": 53,
 			"SHIFT": 56, "SHIFTLEFT": 56, "SHIFTRIGHT": 60, "CTRL": 59, "CONTROL": 59, "CTRLLEFT": 59, "CONTROLLEFT": 59, "CTRLRIGHT": 62, "CONTROLRIGHT": 62,
 			"ALT": 58, "ALTLEFT": 58, "ALTRIGHT": 61, "META": 55, "METALEFT": 55, "METARIGHT": 54, "COMMAND": 55, "SUPER": 55,
@@ -1139,6 +1149,9 @@ func keyCode(platform, key string) (uint16, bool) {
 		}
 		code, ok := codes[name]
 		return code, ok
+	}
+	if len(name) == 1 && ((name[0] >= 'A' && name[0] <= 'Z') || (name[0] >= '0' && name[0] <= '9')) {
+		return uint16(name[0]), true
 	}
 	codes := map[string]uint16{
 		"RETURN": 0x0d, "ENTER": 0x0d, "TAB": 0x09, "SPACE": 0x20, "BACKSPACE": 0x08, "DELETE": 0x2e, "ESC": 0x1b, "ESCAPE": 0x1b,
@@ -1161,8 +1174,34 @@ func windowsKeyCodeExpression(code uint16, down bool) string {
 	return fmt.Sprintf("[VrooliKey]::keybd_event([byte]0x%02x, 0, [uint32]0x%04x, [UIntPtr]::Zero)", code, flags)
 }
 
-func macOSKeyCodeCommand(code uint16, down bool) []string {
-	return []string{"osascript", "-l", "JavaScript", "-e", fmt.Sprintf("ObjC.import('CoreGraphics'); const event=$.CGEventCreateKeyboardEvent(null,%d,%t); if(event===null) throw new Error('keyboard event unavailable'); $.CGEventPost($.kCGHIDEventTap,event);", code, down)}
+func (b *Backend) macOSHeldFlags(releasingCode uint16, releasing bool) uint32 {
+	var flags uint32
+	for _, code := range b.heldKeys {
+		if !releasing || code != releasingCode {
+			flags |= macOSModifierFlag(code)
+		}
+	}
+	return flags
+}
+
+func macOSModifierFlag(code uint16) uint32 {
+	switch code {
+	case 56, 60:
+		return 1 << 17 // kCGEventFlagMaskShift
+	case 59, 62:
+		return 1 << 18 // kCGEventFlagMaskControl
+	case 58, 61:
+		return 1 << 19 // kCGEventFlagMaskAlternate
+	case 55, 54:
+		return 1 << 20 // kCGEventFlagMaskCommand
+	default:
+		return 0
+	}
+}
+
+func macOSKeyCodeCommand(code uint16, down bool, flags, released uint32) []string {
+	script := fmt.Sprintf("ObjC.import('CoreGraphics'); const event=$.CGEventCreateKeyboardEvent(null,%d,%t); if(event===null) throw new Error('keyboard event unavailable'); const flags=($.CGEventSourceFlagsState($.kCGEventSourceStateHIDSystemState)&~%d)|%d; $.CGEventSetFlags(event,flags); $.CGEventPost($.kCGHIDEventTap,event);", code, down, released, flags)
+	return []string{"osascript", "-l", "JavaScript", "-e", script}
 }
 
 func macOSPointerCommand(pointer *desktopv1.PointerAction) []string {

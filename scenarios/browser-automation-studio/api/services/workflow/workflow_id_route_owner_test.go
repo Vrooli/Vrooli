@@ -12,7 +12,7 @@ func TestWorkflowIDRoutesShareInvalidIDContract(t *testing.T) {
 	ctx := context.Background()
 	badID := "  malformed-id  "
 	_, getErr := svc.GetWorkflowAPI(ctx, &basapi.GetWorkflowRequest{WorkflowId: badID})
-	_, updateErr := svc.UpdateWorkflow(ctx, &basapi.UpdateWorkflowRequest{WorkflowId: badID})
+	_, updateErr := svc.UpdateWorkflow(ctx, &basapi.UpdateWorkflowRequest{WorkflowId: &badID})
 	_, deleteErr := svc.DeleteWorkflow(ctx, &basapi.DeleteWorkflowRequest{WorkflowId: badID})
 	errs := []error{getErr, updateErr, deleteErr}
 	for _, err := range errs {

@@ -175,7 +175,7 @@ describe("BrowserPane", () => {
     vi.spyOn(surface, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100, x: 0, y: 0, toJSON: () => ({}) });
     fireEvent.pointerDown(surface, { pointerId: 4, clientX: 50, clientY: 30, button: 0 });
     await waitFor(() => expect(onInput).toHaveBeenCalledOnce());
-    expect(onInput).toHaveBeenCalledWith({ type: "pointer", phase: "down", button: "left", x: 50, y: 5, modifiers: [] }, 1, { receipt: "opaque", epoch: 3n });
+    expect(onInput).toHaveBeenCalledWith({ type: "pointer", phase: "down", button: "left", x: 50, y: 5, modifiers: [] }, 1, { receipt: "opaque", epoch: 3n }, expect.objectContaining({ viewport: { width: 100, height: 50 } }));
   });
 
   it("releases held keys and pointer buttons when the live surface loses focus", async () => {
@@ -194,6 +194,40 @@ describe("BrowserPane", () => {
       { type: "key", phase: "up", key: "Shift", modifiers: [] },
       { type: "pointer", phase: "up", button: "left", x: 50, y: 5 },
     ]);
+  });
+
+  it("returns a held attachment pointer to its original source across a same-size tab switch", async () => {
+    const onInput = vi.fn(async (_input: BrowserSurfaceInput) => undefined);
+    const controlled = { ...session, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n, inputSource: "a".repeat(32) };
+    const frame = <canvas />;
+    const { rerender } = render(<BrowserPane session={controlled} frame={frame} onInput={onInput} />);
+    const surface = screen.getByLabelText("Live browser surface");
+    vi.spyOn(surface, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100, x: 0, y: 0, toJSON: () => ({}) });
+    fireEvent.pointerDown(surface, { pointerId: 4, clientX: 50, clientY: 30, button: 0 });
+    await waitFor(() => expect(onInput).toHaveBeenCalledOnce());
+    rerender(<BrowserPane session={{ ...controlled, inputSource: "b".repeat(32) }} frame={frame} onInput={onInput} />);
+    expect(surface).toHaveAttribute("aria-disabled", "false");
+    fireEvent.pointerUp(surface, { pointerId: 4, clientX: 80, clientY: 90, button: 0 });
+    await waitFor(() => expect(onInput).toHaveBeenCalledTimes(2));
+    expect(onInput).toHaveBeenLastCalledWith({ type: "pointer", phase: "up", button: "left", x: 50, y: 5, modifiers: [] }, 2, { receipt: "opaque", epoch: 3n }, { viewport: { width: 100, height: 50 }, inputSource: "a".repeat(32) });
+  });
+
+  it("keeps composed text when the viewed tab changes before submission", async () => {
+    const onInput = vi.fn(async (_input: BrowserSurfaceInput) => undefined);
+    const controlled = { ...session, state: "controller" as const, controller: true, controlReceipt: "opaque", sessionEpoch: 3n, inputSource: "a".repeat(32) };
+    const { rerender } = render(<BrowserPane session={controlled} onInput={onInput} />);
+    fireEvent.click(screen.getByRole("button", { name: "Type text" }));
+    const text = screen.getByRole("textbox", { name: "Text to enter in browser" });
+    fireEvent.change(text, { target: { value: "keep this draft" } });
+    const newSource = "b".repeat(32);
+    rerender(<BrowserPane session={{ ...controlled, inputSource: newSource }} onInput={onInput} />);
+    const send = screen.getByRole("button", { name: "Send to browser" });
+    fireEvent.click(send);
+    expect(screen.getByRole("alert")).toHaveTextContent(/active browser tab changed/);
+    expect(text).toHaveValue("keep this draft");
+    expect(onInput).not.toHaveBeenCalled();
+    fireEvent.click(send);
+    await waitFor(() => expect(onInput).toHaveBeenCalledWith({ type: "text", text: "keep this draft" }, 1, { receipt: "opaque", epoch: 3n }, { inputSource: newSource, viewport: undefined }));
   });
 
   it("sends pointer-up at the clipped content edge when capture cancels outside the frame", async () => {

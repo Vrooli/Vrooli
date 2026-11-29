@@ -18,6 +18,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/vrooli/cli-core/cliutil"
 	"github.com/vrooli/envkit-go"
 )
 
@@ -42,6 +43,7 @@ type Client struct {
 	stdin               io.WriteCloser
 	stdout              io.Reader
 	cmd                 *exec.Cmd
+	processBinding      cliutil.ProcessBinding
 	writeMu             sync.Mutex
 	pendingMu           sync.Mutex
 	pending             map[string]chan rpcResponse
@@ -96,6 +98,9 @@ func StartInDirWithEnv(ctx context.Context, executable, dir string, env []string
 	}
 	c := NewClient(stdin, stdout)
 	c.cmd = cmd
+	// Preserve the process incarnation before any thread RPC. A process ID
+	// looked up for the first time later can already refer to a replacement.
+	c.processBinding, _ = cliutil.ObserveProcessBinding(cmd.Process.Pid)
 	return c, nil
 }
 

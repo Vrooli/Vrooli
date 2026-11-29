@@ -106,6 +106,44 @@ const createViewportFixture = (
 };
 
 describe('CdpScreencastStrategy', () => {
+  it.each([
+    { bitmapWidth: 800, pageScaleFactor: 1, qualifies: true },
+    { bitmapWidth: 615, pageScaleFactor: 1, qualifies: false },
+    { bitmapWidth: 800, pageScaleFactor: 0.8, qualifies: false },
+  ])('qualifies only expected native bitmap geometry ($bitmapWidth pixels, scale $pageScaleFactor)', async ({ bitmapWidth, pageScaleFactor, qualifies }) => {
+    const cdp = createCdpSession();
+    const page = createCdpPage(cdp.session, { viewport: { width: 800, height: 500 } });
+    const socket = { readyState: 1, send: jest.fn<void, [Buffer]>() };
+    const handle = await new CdpScreencastStrategy().start(
+      () => page,
+      {
+        sessionId: 'viewport-qualification',
+        sourceForPage: () => ({ ...sourceForSession('viewport-qualification')(page), stream_kind: 'recording' }),
+        quality: 65, targetFps: 30, scale: 'css', includePerfHeaders: false,
+      },
+      { isReady: () => true, getWebSocket: () => socket },
+      { onFrameSent: jest.fn(), onFrameSkipped: jest.fn() },
+    );
+    try {
+      const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0, 7, 8, 0, 0, 0, 0]);
+      jpeg.writeUInt16BE(500, 7);
+      jpeg.writeUInt16BE(bitmapWidth, 9);
+      cdp.session.emit('Page.screencastFrame', {
+        sessionId: 1,
+        metadata: { deviceWidth: 800, deviceHeight: 500, pageScaleFactor, offsetTop: 0 },
+        data: jpeg.toString('base64'),
+      });
+      const packet = required(socket.send.mock.calls[0]?.[0], 'viewport qualification frame');
+      const end = 4 + packet.readUInt32BE(0);
+      const header = JSON.parse(packet.subarray(4, end).toString()) as { viewport_width?: number; viewport_height?: number };
+      expect(header.viewport_width).toBe(qualifies ? 800 : undefined);
+      expect(header.viewport_height).toBe(qualifies ? 500 : undefined);
+      expect(imageBytes(packet)).toEqual(jpeg);
+    } finally {
+      await handle.stop();
+    }
+  });
+
   it('keeps target cadence when timer delivery is repeatedly rounded up', async () => {
     jest.useFakeTimers();
     const cdp = createCdpSession();
@@ -698,6 +736,45 @@ describe('CdpScreencastStrategy', () => {
     };
     const pageFor = (acquire: () => Promise<CDPSession>, resize = jest.fn()): Page =>
       createCdpPage(acquire, { setViewportSize: resize });
+
+    it('restarts the compositor when a round trip reselects the same page', async () => {
+      jest.useFakeTimers();
+      const first = createCdpSession();
+      const returned = createCdpSession();
+      const acquire = jest.fn().mockResolvedValueOnce(first.session).mockResolvedValueOnce(returned.session);
+      const page = pageFor(acquire);
+      const source = { ...options.sourceForPage(page), stream_kind: 'recording' as const };
+      let inputSource = 'a'.repeat(32);
+      const socket = { readyState: 1, send: jest.fn<void, [Buffer]>() };
+      const capture = await new CdpScreencastStrategy().start(
+        () => page,
+        { ...options, sourceForPage: () => ({ ...source, input_source: inputSource }) },
+        { isReady: () => true, getWebSocket: () => socket },
+        reporter()
+      );
+      try {
+        emit(first, 1, 'original capture');
+        await jest.advanceTimersByTimeAsync(0);
+        inputSource = 'b'.repeat(32);
+        emit(first, 2, 'retired capture');
+        await jest.advanceTimersByTimeAsync(50);
+        expect(first.send).toHaveBeenCalledWith('Page.screencastFrameAck', { sessionId: 2 });
+        expect(first.detach).toHaveBeenCalledTimes(1);
+        expect(acquire).toHaveBeenCalledTimes(2);
+        emit(returned, 3, 'fresh capture');
+        await jest.advanceTimersByTimeAsync(50);
+        expect(socket.send.mock.calls.map(([packet]) => imageBytes(packet).toString())).toEqual([
+          'original capture', 'fresh capture',
+        ]);
+        const [, [packet]] = socket.send.mock.calls;
+        expect(JSON.parse(packet.subarray(4, 4 + packet.readUInt32BE(0)).toString())).toMatchObject({
+          source: { input_source: inputSource },
+        });
+      } finally {
+        await capture.stop();
+        jest.useRealTimers();
+      }
+    });
 
     it.each(['queued', 'protocol'] as const)(
       'cannot restart after stop during %s acquisition',

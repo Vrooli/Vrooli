@@ -4,12 +4,24 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "device-control",
   "generator": "v1.0.0",
-  "manifest_hash": "39717cc03e057c20c6be4266562742f9ab84b82f52fe15951a688e697bbea981",
+  "manifest_hash": "38fb61f7c09134880e4959ba0c7398f7b1c63c490d56106939e65c10df3e8e4c",
   "commands": [
     {
       "path": "agent abort",
       "group": "agent",
       "command": "abort",
+      "binding": "."
+    },
+    {
+      "path": "agent attach",
+      "group": "agent",
+      "command": "attach",
+      "binding": "."
+    },
+    {
+      "path": "agent frame",
+      "group": "agent",
+      "command": "frame",
       "binding": "."
     },
     {
@@ -19,9 +31,21 @@
       "binding": "."
     },
     {
+      "path": "agent release",
+      "group": "agent",
+      "command": "release",
+      "binding": "."
+    },
+    {
       "path": "agent start",
       "group": "agent",
       "command": "start",
+      "binding": "."
+    },
+    {
+      "path": "agent tap",
+      "group": "agent",
+      "command": "tap",
       "binding": "."
     },
     {

@@ -122,13 +122,9 @@ describe("archive inspection", () => {
     expect(screen.getAllByTestId("archive-entry").map(e => e.textContent)).toEqual([
       expect.stringContaining("a.txt"), expect.stringContaining("b.txt"),
     ]);
-    fireEvent.click(screen.getByRole("button", { name: strings.archivePreview.options }));
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "size" } });
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.keyDown(screen.getByTestId("inspection-options"), { key: "Escape" });
-    await waitFor(() => {
-      expect(screen.queryByTestId("inspection-options")).not.toBeInTheDocument();
-    });
+    fireEvent.click(screen.getByTestId("archive-toggle-hidden"));
+    expect(screen.getByTestId("archive-toggle-hidden")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getAllByTestId("archive-entry").map(e => e.textContent)).toEqual([
       expect.stringContaining("a.txt"), expect.stringContaining(".hidden"), expect.stringContaining("b.txt"),
     ]);

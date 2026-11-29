@@ -5,17 +5,21 @@ import { useFileViewerText } from "../../i18n/context.js";
 import { selectors } from "../../selectors.js";
 import { strings } from "../../i18n/strings.js";
 import { DEFAULT_MODEL_OPTIONS, modelFormat, type ModelOptions, type ModelView } from "../modelData.js";
+import { useViewPreference } from "../useViewPreference.js";
+import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import { useModelPreview } from "../useModelPreview.js";
 import { formatBytes } from "../format.js";
 import type { PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, InspectionChoices, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
+import { ArtifactFooter, ArtifactFrame, InspectionChoices, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewTextButtonClass } from "./ArtifactChrome.js";
+import { viewerSelectClass } from "./ViewerControls.js";
 import { PreviewNotice } from "./shared.js";
 
 export function ModelPreview(props: PreviewRendererProps) { return <ModelReader key={props.model.previewId} {...props} />; }
 function ModelReader({ model, onReopen }: PreviewRendererProps) {
   const { t, locale } = useFileViewerText(), c = strings.modelPreview;
   const container = useRef<HTMLDivElement>(null), { ref, rect } = useResizeObserver<HTMLDivElement>(), wide = (rect?.width ?? 0) >= 640;
-  const [attempt, setAttempt] = useState(0), [options, setOptions] = useState<ModelOptions>(DEFAULT_MODEL_OPTIONS), [view, setView] = useState<ModelView>("perspective");
+  const [attempt, setAttempt] = useState(0), [options, setOptions] = useState<ModelOptions>(DEFAULT_MODEL_OPTIONS);
+  const [view, setView] = useViewPreference<ModelView>(VIEW_PREFERENCE_KEYS.modelView, "perspective", (value): value is ModelView => value === "perspective" || value === "front" || value === "right" || value === "top");
   const format = modelFormat(model.basename), reader = useModelPreview(container, model.blobHref, format, model.sizeBytes, attempt), ready = !!reader.stats && !reader.error;
   const dimension = new Intl.NumberFormat(locale, { maximumSignificantDigits: 4 });
   const count = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
@@ -57,7 +61,7 @@ function ModelReader({ model, onReopen }: PreviewRendererProps) {
         {ready && <p id="model-preview-instructions" className="pointer-events-none absolute inset-x-4 bottom-3 text-center text-[11px]" style={{ color: options.background === "light" ? "#506273" : "#a2b2c3" }}>{t(wide ? c.pointerHint : c.touchHint)}</p>}
       </div>
       {ready && <div className="flex shrink-0 items-center justify-between gap-1 border-t border-fv-default bg-fv-surface-raised px-2 py-1" data-testid={selectors.modelPreview.navigation}>
-        {wide ? <div className="flex min-w-0 items-center">{views.map(item => <button key={item.value} type="button" aria-pressed={view === item.value} onClick={() => { chooseView(item.value); }} className={`${previewTextButtonClass} border-transparent px-2 aria-pressed:bg-fv-surface-input aria-pressed:text-fv-text-primary`}>{item.label}</button>)}</div> : <label className="min-w-0"><span className="sr-only">{t(c.view)}</span><select aria-label={t(c.view)} value={view} onChange={event => { chooseView(event.target.value as ModelView); }} className={`${previewSelectClass} max-w-36 border-transparent bg-transparent`}>{views.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>}
+        {wide ? <div className="flex min-w-0 items-center">{views.map(item => <button key={item.value} type="button" aria-pressed={view === item.value} onClick={() => { chooseView(item.value); }} className={`${previewTextButtonClass} border-transparent px-2 aria-pressed:bg-fv-surface-input aria-pressed:text-fv-text-primary`}>{item.label}</button>)}</div> : <label className="min-w-0"><span className="sr-only">{t(c.view)}</span><select aria-label={t(c.view)} value={view} onChange={event => { chooseView(event.target.value as ModelView); }} className={`${viewerSelectClass} max-w-36 border-transparent bg-transparent ps-0`}>{views.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>}
         <div className="flex shrink-0 items-center"><PreviewButton label={t(c.zoomOut)} onClick={() => reader.stage.current?.zoom(1.25)}><Minus /></PreviewButton><PreviewButton label={t(c.fit)} onClick={() => { chooseView(view); }}><Maximize /></PreviewButton><PreviewButton label={t(c.zoomIn)} onClick={() => reader.stage.current?.zoom(0.8)}><Plus /></PreviewButton>{wide && <PreviewButton label={t(c.reset)} onClick={reset}><RotateCcw /></PreviewButton>}<PreviewButton label={t(c.rotate)} pressed={options.rotate} onClick={() => { update("rotate", !options.rotate); }}><Rotate3D /></PreviewButton></div>
       </div>}
       <ArtifactFooter model={model} metadata={`${format?.toUpperCase() || "3D"} · ${formatBytes(model.sizeBytes)}`} />

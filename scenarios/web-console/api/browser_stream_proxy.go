@@ -377,6 +377,16 @@ func allowedBrowserHubOutput(messageType int, payload []byte, sessionID string) 
 	switch message.Type {
 	case "recording_subscribed", "recording_input_applied":
 		return true
+	case "recording_input_rejected":
+		var fields map[string]json.RawMessage
+		var code, inputID string
+		if json.Unmarshal(payload, &fields) != nil || json.Unmarshal(fields["code"], &code) != nil || code != "INPUT_SOURCE_CHANGED" {
+			return false
+		}
+		if rawID, ok := fields["input_id"]; ok {
+			return len(fields) == 4 && json.Unmarshal(rawID, &inputID) == nil && len(inputID) > 0 && len(inputID) <= 128
+		}
+		return len(fields) == 3
 	case "session_access_revoked":
 		var fields map[string]json.RawMessage
 		return json.Unmarshal(payload, &fields) == nil && len(fields) == 2 && fields["type"] != nil && fields["session_id"] != nil && message.SessionID == sessionID
@@ -398,22 +408,29 @@ func sanitizeBrowserBinaryFrame(payload []byte, sessionID string) ([]byte, error
 		return nil, errors.New("binary frame header is invalid")
 	}
 	var header struct {
-		Version    int    `json:"version"`
-		SessionID  string `json:"session_id"`
-		CapturedAt string `json:"captured_at"`
+		Version        int     `json:"version"`
+		SessionID      string  `json:"session_id"`
+		CapturedAt     string  `json:"captured_at"`
+		ViewportWidth  *int    `json:"viewport_width,omitempty"`
+		ViewportHeight *int    `json:"viewport_height,omitempty"`
+		InputSource    *string `json:"input_source,omitempty"`
 	}
 	if err := json.Unmarshal(payload[4:4+headerLength], &header); err != nil || header.Version != 1 || header.SessionID != sessionID {
 		return nil, errors.New("binary frame does not belong to the selected session")
+	}
+	if header.InputSource != nil && (len(*header.InputSource) != 32 || strings.Trim(*header.InputSource, "0123456789abcdef") != "") {
+		return nil, errors.New("binary frame input source is invalid")
+	}
+	const maxViewportSide = 16_384
+	if (header.ViewportWidth == nil) != (header.ViewportHeight == nil) ||
+		(header.ViewportWidth != nil && (*header.ViewportWidth <= 0 || *header.ViewportWidth > maxViewportSide || *header.ViewportHeight <= 0 || *header.ViewportHeight > maxViewportSide)) {
+		return nil, errors.New("binary frame viewport is invalid")
 	}
 	jpeg := payload[4+headerLength:]
 	if jpeg[0] != 0xff || jpeg[1] != 0xd8 {
 		return nil, errors.New("binary frame is not a JPEG image")
 	}
-	safeHeader, err := json.Marshal(struct {
-		Version    int    `json:"version"`
-		SessionID  string `json:"session_id"`
-		CapturedAt string `json:"captured_at"`
-	}{header.Version, header.SessionID, header.CapturedAt})
+	safeHeader, err := json.Marshal(header)
 	if err != nil || len(safeHeader) > 16<<10 {
 		return nil, errors.New("binary frame safe header could not be encoded")
 	}

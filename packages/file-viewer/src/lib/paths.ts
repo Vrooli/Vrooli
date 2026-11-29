@@ -56,6 +56,42 @@ export interface PathCrumb {
 }
 
 /**
+ * A path split for a one-line display that keeps the file name visible.
+ *
+ * A long absolute path cannot be shown whole in a dock header. Truncating its
+ * tail hides the file name (the part a person is actually looking for), and a
+ * browser ellipsis in the middle is unavailable without measurement. This
+ * returns the root, the last `depth` parent segments, and the name, so the
+ * caller can render `prefix + parent + name` with only the parent allowed to
+ * truncate. Anything above `depth` becomes a leading ellipsis.
+ */
+export interface PathTrail {
+  /** Root plus an ellipsis when ancestors were dropped ("/…", "C:\\…"). */
+  prefix: string;
+  /** The retained parent segments, already joined with the path's separator. */
+  parent: string;
+  /** The final segment (file or folder name). */
+  name: string;
+}
+
+export function pathTrail(path: string, depth = 2): PathTrail {
+  const crumbs = pathCrumbs(path);
+  if (crumbs.length === 0) return { prefix: "", parent: "", name: "" };
+  const sep = separatorFor(path);
+  const root = crumbs[0]?.label ?? "";
+  // A relative path has one crumb whose label is the path itself.
+  if (crumbs.length === 1) return { prefix: "", parent: "", name: crumbs[0]?.label ?? path };
+  const segments = crumbs.slice(1).map((crumb) => crumb.label);
+  const name = segments.at(-1) ?? path;
+  const parents = segments.slice(0, -1);
+  const rootPrefix = root.endsWith(sep) ? root : `${root}${sep}`;
+  if (parents.length === 0) return { prefix: rootPrefix, parent: "", name };
+  const kept = parents.slice(-Math.max(1, depth));
+  const prefix = parents.length > kept.length ? `${rootPrefix}…${sep}` : rootPrefix;
+  return { prefix, parent: kept.join(sep), name };
+}
+
+/**
  * Splits an absolute path into breadcrumb segments, each carrying the absolute
  * path it navigates to. The first crumb is the root ("/", "C:\", or the UNC
  * share); the last is the path itself.

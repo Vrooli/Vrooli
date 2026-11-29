@@ -30,12 +30,12 @@ const CompactContext = "Context was just compacted. If you are working under a g
 	"the operator's stance (quoted verbatim there) and its stop and closure rules. Then continue at the size it names; " +
 	"do not narrow the work because the summary is shorter."
 
-// DiscoveryContext prompts a fresh Claude session to find a task-specific owner skill
-// and governed program before repeating a multi-step CLI workflow.
-const DiscoveryContext = "For a recurring or multi-step scenario/CLI task, discover the owner skill and matching " +
-	"governed program at task time: run `search-hub query \"<task>\"`, read the matching skill, and check `program-runtime " +
-	"library search \"<task>\"`. Call a contract only when its declared inputs and effects cover the task; do not count a " +
-	"partial match as full coverage."
+// DiscoveryContext points fresh Claude sessions to the same projected task-time
+// discovery skill Codex receives from Prompt Manager's native skill pack.
+const DiscoveryContext = "For a recurring or multi-step task, use the projected `program-discovery` skill to find " +
+	"the owner skill and exact Program Runtime coverage from the task in neutral words. Search the task with " +
+	"`search-hub query \"<task>\"` and `program-runtime library search \"<task>\"`; inspect a candidate's inputs and effects " +
+	"before using it. Do not dump the catalog or treat partial coverage as exact. Leave caller and provenance unset."
 
 // Commands is the `effort` group; `compact-context` is the hook command.
 func Commands(stdout io.Writer) cliapp.SubcommandGroup {

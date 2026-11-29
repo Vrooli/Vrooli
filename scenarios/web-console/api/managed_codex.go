@@ -434,11 +434,39 @@ func (r *managedCodexRegistry) ReadThreadStates(ctx context.Context, meta sessio
 	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+	owner, err := r.currentNativeOwnerLocked(meta)
+	if err != nil {
+		return nil, err
+	}
+	return owner.ReadNativeThreadStates(ctx, ids)
+}
+
+func (r *managedCodexRegistry) currentNativeOwnerLocked(meta sessionstore.Metadata) (*codex.ManagedOwner, error) {
 	entry, ok := r.entries[meta.ID]
 	if !ok || entry.owner == nil || entry.retiring || meta.ControlMode != sessionstore.ControlModeNativeCapable || meta.NativeOwner == "" || meta.NativeOwner != entry.session.NativeOwner || meta.NativeThreadID == "" || meta.NativeThreadID != entry.session.NativeThreadID || entry.session.ID != meta.ID || entry.session.LaunchMode != string(sessionstore.LaunchModeCodexAppServer) || entry.session.ControlMode != string(sessionstore.ControlModeNativeCapable) {
 		return nil, codex.ErrGenerationChanged
 	}
-	return entry.owner.ReadNativeThreadStates(ctx, ids)
+	return entry.owner, nil
+}
+
+func (r *managedCodexRegistry) readWorkspaceInvocation(ctx context.Context, meta sessionstore.Metadata) (codex.WorkspaceInvocation, error) {
+	if r == nil {
+		return codex.WorkspaceInvocation{}, codex.ErrClosed
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	// The persisted live session can outlast an unavailable in-memory
+	// registry entry during recovery. A missing or retiring owner supplies no
+	// proof yet. A different generation in the registry confirms replacement.
+	entry, ok := r.entries[meta.ID]
+	if !ok || entry.owner == nil || entry.retiring {
+		return codex.WorkspaceInvocation{}, codex.ErrClosed
+	}
+	owner, err := r.currentNativeOwnerLocked(meta)
+	if err != nil {
+		return codex.WorkspaceInvocation{}, err
+	}
+	return owner.ReadWorkspaceInvocation(ctx, meta.NativeThreadID)
 }
 
 // DeliverPrompt pins the current session registry generation while dispatching

@@ -34,6 +34,22 @@ func TestActuateTapTextAndLifecycleUseADBVerbs(t *testing.T) { // [REQ:DVC-P0-01
 	require.Contains(t, runner.calls[2], "shell am force-stop com.example.app")
 }
 
+func TestADBActuatesNativePixelSwipeAndAndroidNavigationKeys(t *testing.T) {
+	runner := &scriptedRunner{}
+	adapter := NewWithRunner(runner, "serial")
+	require.NoError(t, adapter.Actuate(t.Context(), strategy.Actuation{
+		Pointer: &strategy.PointerEvent{Kind: "swipe", X: 16, Y: 45, Button: "16,10", DurationMS: 180},
+	}))
+	for _, key := range []string{"KEYCODE_BACK", "KEYCODE_HOME"} {
+		require.NoError(t, adapter.Actuate(t.Context(), strategy.Actuation{Key: &strategy.KeyEvent{Kind: "press", Key: key}}))
+	}
+	require.Equal(t, []string{
+		"adb -s serial shell input swipe 16 45 16 10 180",
+		"adb -s serial shell input keyevent KEYCODE_BACK",
+		"adb -s serial shell input keyevent KEYCODE_HOME",
+	}, runner.calls)
+}
+
 func TestActuateScreenrecordRequiresAndFillsOutputSink(t *testing.T) {
 	runner := &processRunner{scriptedRunner: &scriptedRunner{responses: map[string][]byte{
 		"adb -s serial-1 shell settings get global stay_on_while_plugged_in": []byte("2\n"),

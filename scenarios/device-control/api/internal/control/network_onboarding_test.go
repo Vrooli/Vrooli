@@ -9,8 +9,11 @@ import (
 	"testing"
 	"time"
 
+	devicedomain "device-control/internal/devices"
+	"device-control/internal/identity"
 	"device-control/strategy"
 	"device-control/strategy/androidadb"
+	"device-control/strategy/fakes"
 	strategyregistry "device-control/strategy/registry"
 
 	"github.com/stretchr/testify/require"
@@ -22,6 +25,73 @@ import (
 // without failing the onboarding path.
 type scriptedADBRunner struct {
 	responses map[string][]byte
+}
+
+type networkTVCastFixture struct{ *fakes.Strategy }
+
+func (f networkTVCastFixture) Enumerate(context.Context) ([]strategy.Device, error) {
+	return []strategy.Device{{
+		ID: "cast-tv", IdentityKey: "fixture-cast", IdentityKind: string(identity.CastID),
+		Model: "SmartTV 4K", StrategyID: f.ID(), Transport: "cast", Health: strategy.StatusAvailable,
+		ObservedAt: time.Now().UTC(),
+	}}, nil
+}
+
+func TestWorkspaceObservesComposedNetworkTVAfterInventoryRefresh(t *testing.T) {
+	const endpoint = "192.0.2.12:5555"
+	const serial = "fixture-tv-serial"
+	const adbDevice = "adb -s " + endpoint
+	var frame bytes.Buffer
+	require.NoError(t, png.Encode(&frame, image.NewRGBA(image.Rect(0, 0, 8, 8))))
+	runner := &scriptedADBRunner{responses: map[string][]byte{
+		"adb connect " + endpoint:                []byte("connected to " + endpoint),
+		"adb devices -l":                         []byte("List of devices attached\n" + endpoint + "\tdevice model:SmartTV_4K\n"),
+		adbDevice + " shell getprop ro.serialno": []byte(serial + "\n"),
+		adbDevice + " exec-out screencap -p":     append([]byte("Vendor frame preamble\n"), frame.Bytes()...),
+		adbDevice + " shell dumpsys power":       []byte("Display Power: state=ON"),
+		adbDevice + " shell dumpsys window":      []byte("KeyguardServiceDelegate\n  showing=false"),
+		adbDevice + " shell input --help":        []byte("Usage: input"),
+	}}
+	for _, promoted := range []bool{false, true} {
+		name := "discovered endpoint"
+		if promoted {
+			name = "saved endpoint"
+		}
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+			cast := networkTVCastFixture{fakes.New("google-cast", strategy.StatusAvailable)}
+			svc := New(strategyregistry.New(androidadb.NewWithRunner(runner, ""), cast))
+			t.Cleanup(func() { _ = svc.QuiesceObservers(context.Background()) })
+			claim, err := identity.NewClaim(string(identity.ADBSerial), serial, "android-adb", "owner-asserted")
+			require.NoError(t, err)
+			castClaim, err := identity.NewClaim(string(identity.CastID), "fixture-cast", cast.ID(), "observed")
+			require.NoError(t, err)
+			now := time.Now().UTC()
+			svc.devices.UpsertIdentity(devicedomain.Record{
+				ID: "cast-tv", Claims: []identity.IdentityClaim{claim, castClaim}, Kind: "physical", Serial: "cast-serial",
+				StrategyID: cast.ID(), Transport: "cast", Model: "SmartTV 4K",
+				Health: strategy.StatusAvailable, Status: strategy.StatusAvailable, ObservedAt: now,
+			})
+			if promoted {
+				svc.transportStates["cast-tv"] = transportState{
+					DeviceID: "cast-tv", Serial: serial, StrategyID: "android-adb",
+					Transport: "wireless", Endpoint: endpoint, UpdatedAt: now,
+				}
+			}
+			targets := svc.ListDeviceTargets(ctx, "owner")
+			require.Len(t, targets, 1)
+			require.Equal(t, "cast-tv", targets[0].ID)
+			target, err := svc.GetDeviceTarget(ctx, "cast-tv", "owner")
+			require.NoError(t, err)
+			require.Equal(t, "ready", target.Availability)
+			require.True(t, target.CanObserve)
+			require.True(t, target.CanControl)
+			capture, err := svc.ObserveDeviceTarget(ctx, "cast-tv")
+			require.NoError(t, err)
+			require.Equal(t, 8, capture.Width)
+			require.Equal(t, 8, capture.Height)
+		})
+	}
 }
 
 func (r *scriptedADBRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {

@@ -18,7 +18,7 @@ import (
 
 type fixedBrowserPaneReceiptResolver struct {
 	receipt string
-	list     paneSessionListResponse
+	list    paneSessionListResponse
 	called  atomic.Int32
 }
 
@@ -176,7 +176,8 @@ func TestBrowserHubProxyMessageAllowlistIsSessionBound(t *testing.T) {
 	if allowedBrowserHubOutput(websocket.TextMessage, []byte(`{"type":"session_frame","session_id":"s-2","data":"abc","media_type":"image/png","width":1,"height":1}`), "s-1") {
 		t.Fatal("cross-session frame was allowed")
 	}
-	packet := browserFramePacket(t, `{"version":1,"session_id":"s-1","page_id":"private-page","page_title":"Private title","page_url":"https://example.test/private?token=secret","captured_at":"2026-11-19T00:00:00Z"}`, []byte{0xff, 0xd8, 0xff, 0xd9})
+	const source = "abcdef1234567890abcdef1234567890"
+	packet := browserFramePacket(t, `{"version":1,"session_id":"s-1","page_id":"private-page","page_title":"Private title","page_url":"https://example.test/private?token=secret","captured_at":"2026-11-19T00:00:00Z","viewport_width":1280,"viewport_height":720,"input_source":"`+source+`"}`, []byte{0xff, 0xd8, 0xff, 0xd9})
 	sanitized, err := sanitizeBrowserBinaryFrame(packet, "s-1")
 	if err != nil {
 		t.Fatal(err)
@@ -191,6 +192,41 @@ func TestBrowserHubProxyMessageAllowlistIsSessionBound(t *testing.T) {
 	}
 	if _, exists := safeHeader["page_title"]; exists {
 		t.Fatal("page title reached the browser frame envelope")
+	}
+	if safeHeader["viewport_width"] != float64(1280) || safeHeader["viewport_height"] != float64(720) {
+		t.Fatalf("BAS CSS viewport was not preserved: %#v", safeHeader)
+	}
+	if safeHeader["input_source"] != source || safeHeader["page_id"] != nil {
+		t.Fatalf("BAS input source and private page identity were not projected correctly: %#v", safeHeader)
+	}
+	for _, raw := range []string{`""`, `"ABCDEF1234567890abcdef1234567890"`, `"a-page-id"`, `42`} {
+		packet := browserFramePacket(t, `{"version":1,"session_id":"s-1","input_source":`+raw+`}`, []byte{0xff, 0xd8})
+		if _, err := sanitizeBrowserBinaryFrame(packet, "s-1"); err == nil {
+			t.Fatalf("invalid input source allowed: %s", raw)
+		}
+	}
+	for _, event := range []struct {
+		payload string
+		allow   bool
+	}{
+		{`{"type":"recording_input_rejected","session_id":"s-1","code":"INPUT_SOURCE_CHANGED","input_id":"wc-input-3"}`, true},
+		{`{"type":"recording_input_rejected","session_id":"s-2","code":"INPUT_SOURCE_CHANGED"}`, false},
+		{`{"type":"recording_input_rejected","session_id":"s-1","code":"INPUT_SOURCE_CHANGED","detail":"private"}`, false},
+		{`{"type":"recording_input_rejected","session_id":"s-1","code":"PRIVATE_PROVIDER_ERROR"}`, false},
+	} {
+		if got := allowedBrowserHubOutput(websocket.TextMessage, []byte(event.payload), "s-1"); got != event.allow {
+			t.Fatalf("unexpected rejection receipt admission: %v for %s", got, event.payload)
+		}
+	}
+	for _, header := range []string{
+		`{"version":1,"session_id":"s-1","viewport_width":1280}`,
+		`{"version":1,"session_id":"s-1","viewport_width":0,"viewport_height":720}`,
+		`{"version":1,"session_id":"s-1","viewport_width":16385,"viewport_height":720}`,
+		`{"version":1,"session_id":"s-1","viewport_width":1280,"viewport_height":720.5}`,
+	} {
+		if _, err := sanitizeBrowserBinaryFrame(browserFramePacket(t, header, []byte{0xff, 0xd8}), "s-1"); err == nil {
+			t.Fatalf("invalid viewport allowed: %s", header)
+		}
 	}
 	if allowedBrowserHubOutput(websocket.BinaryMessage, packet, "s-2") {
 		t.Fatal("cross-session binary frame was allowed")

@@ -713,11 +713,6 @@
         "PLAYWRIGHT_DRIVER_SCRIPT": "dist/${VROOLI_VARIANT}/server.js"
       },
         "port": "api",
-        "data_dirs": [
-          "data/executions",
-          "data/screenshots",
-          "data/workflows"
-        ],
         "cwd": "api"
       }
     },

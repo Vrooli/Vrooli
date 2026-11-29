@@ -28,6 +28,7 @@ import { configureInteractionState } from './interaction-state';
 import { configureRoutedWebSockets } from './routed-websocket';
 import type { IdentityContextConfiguration } from './identity-evidence';
 import { installNavigationScopeGuard } from './navigation-scope';
+import { installWorkspaceScope, isWorkspaceTarget } from './workspace-scope';
 
 // Re-export for backward compatibility (canonical location is browser-profile)
 export { BEHAVIOR_SETTINGS_KEY } from '../browser-profile';
@@ -365,10 +366,13 @@ export async function buildContext(
   }
 
   // Create context
+  const workspaceTarget = isWorkspaceTarget({ spec });
+  if (workspaceTarget) contextOptions.serviceWorkers = 'block';
   const context = await browser.newContext(contextOptions);
   // Bind the document navigation boundary to the admitted session profile at
   // context creation. This also covers popups and iframe document requests.
-  await installNavigationScopeGuard(context, spec.permission_profile);
+  if (workspaceTarget) await installWorkspaceScope(context);
+  else await installNavigationScopeGuard(context, spec.permission_profile);
   await configureRoutedWebSockets(context, spec.browser_profile?.extra_headers);
   const storageOrigins = new Set(spec.storage_state?.origins.map(({ origin }) => origin));
   const rememberOrigin = (frame: Frame): void => {
@@ -454,25 +458,14 @@ export async function buildContext(
     logAntiDetectionApplied(spec.execution_id, enabledPatches);
   }
 
-  // Apply ad blocking if configured (uses script injection, not route interception)
-  if (isAdBlockingEnabled(antiDetection.ad_blocking_mode)) {
+  const adBlockingMode = antiDetection.ad_blocking_mode;
+  let adBlockingAvailable = false;
+  if (isAdBlockingEnabled(adBlockingMode)) {
     const adBlockWhitelist = antiDetection.ad_blocking_whitelist ?? [];
-    await applyAdBlocking(
-      context,
-      antiDetection.ad_blocking_mode as 'ads_only' | 'ads_and_tracking',
-      adBlockWhitelist
-    );
-    logger.debug('Ad blocking enabled', {
-      executionId: spec.execution_id,
-      mode: antiDetection.ad_blocking_mode,
-      whitelistDomains: adBlockWhitelist.length,
-    });
-    // Log for diagnostic debugging
-    logAdBlockerConfig(
-      spec.execution_id,
-      antiDetection.ad_blocking_mode as string,
-      adBlockWhitelist
-    );
+    adBlockingAvailable = await applyAdBlocking(context, adBlockingMode, adBlockWhitelist);
+    if (adBlockingAvailable) {
+      logAdBlockerConfig(spec.execution_id, adBlockingMode, adBlockWhitelist);
+    }
   }
 
   // Initialize service worker controller
@@ -551,7 +544,7 @@ export async function buildContext(
     tracing: !!tracePath,
     browserProfile: spec.browser_profile?.preset || 'none',
     hasAntiDetection,
-    adBlocking: antiDetection.ad_blocking_mode || 'none',
+    adBlocking: adBlockingAvailable ? adBlockingMode : 'none',
     proxy: proxy.enabled ? 'enabled' : 'disabled',
     clientHints: clientHints ? 'enabled' : 'none',
     extraHeaders: Object.keys(finalHeaders).length,

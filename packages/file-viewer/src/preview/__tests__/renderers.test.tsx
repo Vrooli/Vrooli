@@ -277,7 +277,7 @@ describe("HTML text preview", () => {
     expect(frame).toHaveStyle({ transform: "scale(0.46875)" });
   });
 
-  it("preserves zoom and viewport across source switches and resets them for another file", () => {
+  it("preserves zoom and viewport across source switches and keeps them for another file", () => {
     const Renderer = CodePreview;
     const props = { model: model({ kind: "code", resolvedPath: "/tmp/a.html" }), text: text("<h1>Hello</h1>", "code"), onError: () => {}, ...navProps };
     const { rerender } = render(<Renderer {...props} />);
@@ -291,8 +291,10 @@ describe("HTML text preview", () => {
     expect(screen.getByRole("combobox", { name: strings.viewer.htmlViewport })).toHaveValue("desktop");
     expect(screen.getByTitle(strings.viewer.htmlPreview)).toHaveStyle({ width: "1440px", transform: "scale(0.5)" });
     rerender(<Renderer {...props} model={{ ...props.model, previewId: "pv-2", resolvedPath: "/tmp/b.html" }} />);
-    expect(screen.getByRole("combobox", { name: strings.viewer.htmlViewport })).toHaveValue("responsive");
-    expect(screen.getByRole("combobox", { name: strings.viewer.htmlZoom })).toHaveValue("fit");
+    // View options belong to the person, not to one file: a second HTML file
+    // opens in the viewport and zoom they chose.
+    expect(screen.getByRole("combobox", { name: strings.viewer.htmlViewport })).toHaveValue("desktop");
+    expect(screen.getByRole("combobox", { name: strings.viewer.htmlZoom })).toHaveValue("0.5");
   });
 
   it.each(["report.html", "REPORT.HTM"])("renders %s in an isolated frame and lets users inspect source", (basename) => {

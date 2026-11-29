@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 // NativeThreadState is observed provider state, independent of launch intent.
@@ -30,6 +32,68 @@ type NativeGoalState struct {
 
 type NativeStateCaller interface {
 	Call(context.Context, string, any, any) error
+}
+
+// WorkspaceInvocation identifies the live provider turn and the kernel
+// process that owns its transport. The caller must establish session ownership.
+type WorkspaceInvocation struct {
+	TurnID  string
+	Process cliutil.ProcessBinding
+}
+
+func (o *ManagedOwner) ReadWorkspaceInvocation(ctx context.Context, thread string) (WorkspaceInvocation, error) {
+	if o == nil || o.client == nil || o.closing.Load() {
+		return WorkspaceInvocation{}, ErrClosed
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.closing.Load() || thread == "" || thread != o.threadID {
+		return WorkspaceInvocation{}, ErrGenerationChanged
+	}
+	root := o.client.processBinding
+	if !currentWorkspaceProcess(root) {
+		return WorkspaceInvocation{}, ErrClosed
+	}
+	state := readNativeThreadStatus(ctx, o.client, thread)
+	if o.closing.Load() {
+		return WorkspaceInvocation{}, ErrClosed
+	}
+	if state.Status == "idle" {
+		return WorkspaceInvocation{}, nil
+	}
+	if state.Status != "active" {
+		return WorkspaceInvocation{}, errors.New("Codex invocation state unavailable")
+	}
+	turn, err := latestNativeTurn(ctx, o.client, thread)
+	if err != nil || turn.Status != "inProgress" || strings.TrimSpace(turn.ID) == "" {
+		return WorkspaceInvocation{}, errors.New("Codex active turn unavailable")
+	}
+	if o.closing.Load() || !currentWorkspaceProcess(root) {
+		return WorkspaceInvocation{}, ErrClosed
+	}
+	return WorkspaceInvocation{TurnID: turn.ID, Process: root}, nil
+}
+
+func currentWorkspaceProcess(root cliutil.ProcessBinding) bool {
+	if root.PID <= 1 {
+		return false
+	}
+	current, err := cliutil.ObserveProcessBinding(root.PID)
+	return err == nil && current == root
+}
+
+func latestNativeTurn(ctx context.Context, client NativeStateCaller, thread string) (TurnRef, error) {
+	var turns struct {
+		Data []TurnRef `json:"data"`
+	}
+	err := client.Call(ctx, "thread/turns/list", map[string]any{"threadId": thread, "limit": 1, "sortDirection": "desc", "itemsView": "summary"}, &turns)
+	if err != nil {
+		return TurnRef{}, err
+	}
+	if len(turns.Data) != 1 {
+		return TurnRef{}, nil
+	}
+	return turns.Data[0], nil
 }
 
 // readNativeThreadStatus reads only bounded status from the selected transport.
@@ -123,12 +187,9 @@ func (o *ManagedOwner) ReadNativeThreadStates(ctx context.Context, ids []string)
 			// submission cache or a hydrated conversation/transcript.
 			switch state.Status {
 			case "active":
-				var turns struct {
-					Data []TurnRef `json:"data"`
-				}
-				err := o.client.Call(ctx, "thread/turns/list", map[string]any{"threadId": id, "limit": 1, "sortDirection": "desc", "itemsView": "summary"}, &turns)
-				if err == nil && len(turns.Data) == 1 && turns.Data[0].Status == "inProgress" && strings.TrimSpace(turns.Data[0].ID) != "" {
-					state.ActiveTurnID = turns.Data[0].ID
+				turn, err := latestNativeTurn(ctx, o.client, id)
+				if err == nil && turn.Status == "inProgress" && strings.TrimSpace(turn.ID) != "" {
+					state.ActiveTurnID = turn.ID
 					o.activeTurnID = state.ActiveTurnID
 				}
 				state.ConsoleTurn = o.consoleTurnUnknown ||

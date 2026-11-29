@@ -198,8 +198,8 @@ func (s *service) Observe(ctx context.Context, req *connect.Request[agentaccessv
 }
 
 func (s *service) AttachSession(ctx context.Context, req *connect.Request[agentaccessv1.AttachSessionRequest]) (*connect.Response[agentaccessv1.AttachSessionResponse], error) {
-	if req == nil || req.Msg == nil || strings.TrimSpace(req.Msg.GetSessionId()) == "" || strings.TrimSpace(req.Msg.GetPermissionRef()) == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id and permission_ref are required"))
+	if req == nil || req.Msg == nil || strings.TrimSpace(req.Msg.GetSessionId()) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id is required"))
 	}
 	attached, err := s.broker.Attach(ctx, access.AttachRequest{
 		SessionID: req.Msg.GetSessionId(), PermissionRef: req.Msg.GetPermissionRef(), TabID: req.Msg.GetTabId(),

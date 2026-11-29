@@ -384,6 +384,19 @@ for a promoted phone or network-onboarded TV; the ambient ADB server is never
 used for a device that has a registered governed transport. Select `--transport`
 explicitly to override.
 
+Local Android Virtual Devices use an identity derived from the emulator's AVD
+profile path and Android installation ID. Device Control resolves that identity
+to the current ADB transport before native operations. An ordinary stop and
+start can change the console port while retaining the same target, lease and
+evidence history. Copies at different profile paths and installations with a
+different Android installation ID get distinct targets. An emulator that has
+yet to provide identity evidence or is present on multiple indistinguishable
+transports stays unavailable for control.
+
+Existing emulator targets identified only by a console port remain readable as
+historical records. Their leases cannot drive a current emulator. The recorded
+port alone cannot establish which AVD should own the older evidence.
+
 ## Step kinds and what they require
 
 The mandatory floor is identity plus declaration. Every device step below is

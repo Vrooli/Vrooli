@@ -249,6 +249,7 @@ func CreateSessionRequestFromUUID(executionID, workflowID uuid.UUID) *CreateSess
 // CreateSessionResponse is the response from creating a session.
 type CreateSessionResponse struct {
 	ActivePageID            string               `json:"active_page_id"`
+	Reused                  bool                 `json:"reused,omitempty"`
 	LastInstructionSequence uint64               `json:"last_instruction_sequence"`
 	SessionID               string               `json:"session_id"`
 	LeaseID                 string               `json:"lease_id"`
@@ -517,22 +518,24 @@ type UpdateStreamSettingsResponse struct {
 
 // CaptureScreenshotRequest is the request to capture a screenshot.
 type CaptureScreenshotRequest struct {
-	ExecutionID string `json:"execution_id,omitempty"`
-	LeaseID     string `json:"lease_id,omitempty"`
-	Format      string `json:"format,omitempty"`
-	Quality     int    `json:"quality,omitempty"`
-	TestID      string `json:"test_id,omitempty"`
-	WaitUntil   string `json:"wait_until,omitempty"`
-	SettleMs    int    `json:"settle_ms,omitempty"`
+	ExecutionID      string `json:"execution_id,omitempty"`
+	LeaseID          string `json:"lease_id,omitempty"`
+	Format           string `json:"format,omitempty"`
+	Quality          int    `json:"quality,omitempty"`
+	TestID           string `json:"test_id,omitempty"`
+	WaitUntil        string `json:"wait_until,omitempty"`
+	SettleMs         int    `json:"settle_ms,omitempty"`
+	HistoryRedaction bool   `json:"history_redaction,omitempty"`
 }
 
 // CaptureScreenshotResponse is the response from capturing a screenshot.
 type CaptureScreenshotResponse struct {
-	Data       string `json:"data"`
-	MediaType  string `json:"media_type"`
-	Width      int    `json:"width"`
-	Height     int    `json:"height"`
-	CapturedAt string `json:"captured_at"`
+	Data            string `json:"data"`
+	MediaType       string `json:"media_type"`
+	Width           int    `json:"width"`
+	Height          int    `json:"height"`
+	CapturedAt      string `json:"captured_at"`
+	HistoryRedacted bool   `json:"history_redacted,omitempty"`
 }
 
 // UnmarshalJSON normalizes the Playwright driver's historical data-URI
@@ -593,6 +596,7 @@ type FrameSource struct {
 	ExecutionID string `json:"execution_id"`
 	LeaseID     string `json:"lease_id"`
 	PageID      string `json:"page_id"`
+	InputSource string `json:"input_source,omitempty"`
 }
 
 // GetFrameResponse is the response from getting a frame.

@@ -1,16 +1,19 @@
 import { useDeferredValue, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
 import { CopyIconButton } from "@vrooli/react-component-library/CopyIconButton";
-import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Code2, Search } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Code2, Search } from "lucide-react";
 import { useFileViewerText } from "../../i18n/context.js";
 import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
 import { copyText } from "../../lib/clipboard.js";
+import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import { formatBytes, parseDelimitedDetailed } from "../format.js";
 import { columnWidth, filterAndSortRows, MAX_TABLE_COLUMNS, nextTableSort, prepareTable, TABLE_PAGE_SIZE, type TableRow, type TableSort } from "../tableData.js";
 import { usePreviewClipboard } from "../usePreviewClipboard.js";
+import { useViewPreference } from "../useViewPreference.js";
 import type { PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, PreviewButton, previewSelectClass } from "./ArtifactChrome.js";
+import { ArtifactFooter, ArtifactFrame, InspectionOptions, InspectionSetting, PreviewButton, previewSelectClass } from "./ArtifactChrome.js";
+import { viewerFieldClass, viewerSelectClass } from "./ViewerControls.js";
 import { CodeLinePreview } from "./CodeLinePreview.js";
 import { PreviewNotice } from "./shared.js";
 
@@ -27,7 +30,7 @@ function TableInspector({ model, text }: PreviewRendererProps) {
   const deferredQuery = useDeferredValue(query);
   const [sort, setSort] = useState<TableSort | null>(null);
   const [page, setPage] = useState(0);
-  const [view, setView] = useState("auto");
+  const [view, setView] = useViewPreference(VIEW_PREFERENCE_KEYS.csvView, "auto", (value): value is string => value === "auto" || value === "table" || value === "records");
   const [header, setHeader] = useState(true);
   const [source, setSource] = useState(false);
   const [selected, setSelected] = useState<TableRow | null>(null);
@@ -66,35 +69,30 @@ function TableInspector({ model, text }: PreviewRendererProps) {
 
   return <ArtifactFrame testId="file-preview-csv">
     <div ref={ref} className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 space-y-2 border-b border-fv-default bg-fv-surface-raised px-3 py-2">
-        <div className="flex items-center gap-2">
-          <label className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-fv-text-muted" />
-            <input type="search" aria-label={t(c.filterRows)} placeholder={t(c.filterRows)} value={query} disabled={showSource} onChange={(event) => { setQuery(event.target.value); setPage(0); setSelected(null); }}
-              onKeyDown={(event) => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }}
-              className="h-11 w-full rounded-lg border border-fv-default bg-fv-surface-input pl-9 pr-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fv-accent disabled:opacity-40" />
-          </label>
-          <select aria-label={t(c.tableView)} value={view} disabled={showSource} onChange={(event) => { setView(event.target.value); setSelected(null); }} className={`${previewSelectClass} w-24`}>
-            <option value="auto">{t(c.autoView)}</option><option value="table">{t(c.tableViewLabel)}</option><option value="records">{t(c.recordsView)}</option>
-          </select>
-          <PreviewButton label={t(source ? c.viewTable : c.viewSource)} pressed={source} onClick={() => { setSource(!source); setSelected(null); }}><Code2 /></PreviewButton>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-fv-text-muted">
-          <span>{count}</span>
-          <details className="group">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-fv-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-fv-accent [&::-webkit-details-marker]:hidden">{t(c.tableOptions)}<ChevronDown className="h-3.5 w-3.5 transition group-open:rotate-180" /></summary>
-            <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={header} onChange={(event) => { setHeader(event.target.checked); setSort(null); setPage(0); setSelected(null); }} />{t(c.firstRowHeader)}</label>
-          </details>
-        </div>
-        {(data.truncated || text?.truncated) && <PreviewNotice message={t(c.loadedRowsOnly)} tone="info" />}
-        {parsed.malformed && <PreviewNotice message={t(c.malformedCsv)} />}
-        {tooWide && <PreviewNotice message={t(c.tooManyColumns, { count: MAX_TABLE_COLUMNS })} tone="info" />}
-        {records && !showSource && !selected && <div className="flex items-center gap-1">
-          <select aria-label={t(c.sortRows)} value={sort?.column ?? "none"} onChange={(event) => { setSort(event.target.value === "none" ? null : { column: Number(event.target.value), direction: "asc" }); setPage(0); }} className={`${previewSelectClass} flex-1`}>
-            <option value="none">{t(c.originalOrder)}</option>{columns.map((column) => <option key={column.index} value={column.index}>{column.label}</option>)}
-          </select>
-          <PreviewButton label={t(sort?.direction === "desc" ? c.sortAscending : c.sortDescending)} disabled={!sort} onClick={() => { if (sort) setSort({ ...sort, direction: sort.direction === "asc" ? "desc" : "asc" }); }}>{sort?.direction === "desc" ? <ArrowDown /> : <ArrowUp />}</PreviewButton>
-        </div>}
+      <div role="group" aria-label={t(c.tableOptions)} data-testid="csv-toolbar" data-fv-chrome-row="tool" className="flex min-h-11 shrink-0 items-center gap-2 border-b border-fv-default bg-fv-surface-raised px-2 py-1 sm:px-3">
+        <label className="relative min-w-0 flex-1"><Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-fv-text-muted" />
+          <input type="search" aria-label={t(c.filterRows)} placeholder={t(c.filterRows)} value={query} disabled={showSource} onChange={(event) => { setQuery(event.target.value); setPage(0); setSelected(null); }}
+            onKeyDown={(event) => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }}
+            className={`${viewerFieldClass} w-full ps-9`} />
+        </label>
+        <span className="hidden shrink-0 text-[11px] text-fv-text-muted lg:inline">{count}</span>
+        <select aria-label={t(c.tableView)} value={view} disabled={showSource} onChange={(event) => { setView(event.target.value); setSelected(null); }} className={`${viewerSelectClass} w-24 shrink-0`}>
+          <option value="auto">{t(c.autoView)}</option><option value="table">{t(c.tableViewLabel)}</option><option value="records">{t(c.recordsView)}</option>
+        </select>
+        <PreviewButton label={t(source ? c.viewTable : c.viewSource)} pressed={source} onClick={() => { setSource(!source); setSelected(null); }}><Code2 /></PreviewButton>
+        <InspectionOptions label={t(c.tableOptions)}>{() => <>
+          <InspectionSetting label={t(c.tableOptions)}><label className="flex min-h-12 items-center gap-3 rounded-xl border border-fv-default px-3 py-2 text-sm"><input type="checkbox" checked={header} onChange={(event) => { setHeader(event.target.checked); setSort(null); setPage(0); setSelected(null); }} />{t(c.firstRowHeader)}</label></InspectionSetting>
+          {records && !showSource && <InspectionSetting label={t(c.sortRows)}>
+            <select aria-label={t(c.sortRows)} value={sort?.column ?? "none"} onChange={(event) => { setSort(event.target.value === "none" ? null : { column: Number(event.target.value), direction: "asc" }); setPage(0); }} className={`${previewSelectClass} w-full`}>
+              <option value="none">{t(c.originalOrder)}</option>{columns.map((column) => <option key={column.index} value={column.index}>{column.label}</option>)}
+            </select>
+            <PreviewButton label={t(sort?.direction === "desc" ? c.sortAscending : c.sortDescending)} disabled={!sort} onClick={() => { if (sort) setSort({ ...sort, direction: sort.direction === "asc" ? "desc" : "asc" }); }}>{sort?.direction === "desc" ? <ArrowDown /> : <ArrowUp />}</PreviewButton>
+          </InspectionSetting>}
+        </>}</InspectionOptions>
       </div>
+      {(data.truncated || text?.truncated) && <PreviewNotice message={t(c.loadedRowsOnly)} tone="info" />}
+      {parsed.malformed && <PreviewNotice message={t(c.malformedCsv)} />}
+      {tooWide && <PreviewNotice message={t(c.tooManyColumns, { count: MAX_TABLE_COLUMNS })} tone="info" />}
       {showSource ? <div className="min-h-0 flex-1"><CodeLinePreview content={content} path={model.resolvedPath} highlightLine={null} truncated={text?.truncated} /></div>
         : records ? selected ? <div className="min-h-0 flex-1 overflow-auto p-3" data-testid={selectors.artifactPreview.tableRecord}>
           <button type="button" onClick={() => { setSelected(null); }} className="mb-3 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm text-fv-text-secondary outline-none hover:bg-fv-surface-input focus-visible:ring-2 focus-visible:ring-fv-accent"><ArrowLeft className="h-4 w-4" />{t(c.backToRows)}</button>

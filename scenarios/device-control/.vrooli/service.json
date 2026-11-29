@@ -69,9 +69,9 @@
         "startup_policy": "try_start"
       },
       "agent-manager": {
-        "purpose": "Runtime for goal-directed device runs spawned by agent mode.",
+        "purpose": "Runtime for goal-directed runs and exact run authority for Android targets shared from Aquila.",
         "required": false,
-        "degraded_behavior": "Agent mode reports unavailable. Flow authoring and execution are unaffected.",
+        "degraded_behavior": "Agent mode and agent turns report unavailable. Human control and flow authoring and execution remain available.",
         "startup_policy": "try_start"
       },
       "prompt-manager": {
@@ -115,6 +115,41 @@
   },
   "storage": {
     "entries": {
+      "database": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "device-control.db",
+        "format": "sqlite",
+        "regenerable": false,
+        "rationale": "Durable inventory, leases, flows, audit data and private Android checkpoints.",
+        "budget": {
+          "max_bytes": "1GiB",
+          "rationale": "Detect unexpected growth without reclaiming durable provider data."
+        },
+        "sqlite_maintenance": {
+          "mode": "reuse",
+          "rationale": "Checkpoint count and age limits bound the working set. SQLite reuses pages released by the history retention loop."
+        }
+      },
+      "database_wal": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "device-control.db-wal",
+        "format": "sqlite",
+        "regenerable": false,
+        "rationale": "SQLite owns writes and checkpointing for its write-ahead log."
+      },
+      "database_shm": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "device-control.db-shm",
+        "format": "sqlite",
+        "regenerable": false,
+        "rationale": "SQLite owns the live shared-memory coordination file."
+      },
       "evidence": {
         "rung": "owned",
         "kind": "dir",
@@ -139,7 +174,7 @@
         }
       }
     },
-    "rationale": "Device-control owns retained evidence bytes and the SQLite audit metadata; consumers receive references only."
+    "rationale": "Device Control owns retained flow evidence and the SQLite provider state, including the private Android timeline."
   },
   "generation": {
     "template": {

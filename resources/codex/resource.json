@@ -93,7 +93,7 @@
         "key": "model_auto_compact_token_limit",
         "minimum": 0
       },
-      "context_window_source": "codex-models-cache",
+      "context_window_source": "codex-models-cache/v1",
       "usage_mode": {
         "provider": "openai"
       },
@@ -108,7 +108,8 @@
       "goal_mode": true,
       "mcp": true,
       "hooks": true
-    }
+    },
+    "model_source_protocol": "openai-responses"
   },
   "agent_hooks": {
     "document_scopes": ["user", "project"],

@@ -12,7 +12,7 @@ export {
 
 // The viewer: controller (state machine) and shell.
 export { useFilePreviewController, type FilePreviewController, type OpenPreviewOptions } from "./viewer/useFilePreviewController.js";
-export { FileViewer, PreviewBreadcrumbs, type FileViewerProps, type ViewerActionContext } from "./viewer/FileViewer.js";
+export { FileViewer, PreviewBreadcrumbs, type FileViewerProps, type RecentViewerFile, type ViewerActionContext } from "./viewer/FileViewer.js";
 export {
   IDLE_PREVIEW_STATE,
   type PreviewFrame,
@@ -26,9 +26,19 @@ export { ARTIFACT_VIEWER_MIN_WIDTH, ARTIFACT_WORKSPACE_MIN_WIDTH, shouldFocusArt
 
 // Renderers, for hosts that compose their own chrome (e.g. a file picker).
 export { DirectoryPreview, renderers, rendererForKind } from "./preview/renderers/index.js";
+export { ViewerButton, ViewerIconButton, viewerBreadcrumbClass, viewerFieldClass, viewerSelectClass, viewerSearchFieldClass, type ViewerButtonVariant } from "./preview/renderers/ViewerControls.js";
 export type { ArchiveView, DirectorySelection, PreviewRenderer, PreviewRendererProps } from "./preview/types.js";
 export { DEFAULT_ARCHIVE_VIEW } from "./preview/types.js";
-export { formatBytes } from "./preview/format.js";
+export { formatBytes, formatFileTimestamp, type FormattedFileTimestamp } from "./preview/format.js";
+export {
+  createMemoryViewPreferences,
+  memoryViewPreferences,
+  readViewPreference,
+  writeViewPreference,
+  VIEW_PREFERENCE_KEYS,
+  type FileViewerViewPreferences,
+} from "./lib/viewPreferences.js";
+export { useViewPreference } from "./preview/useViewPreference.js";
 
 // Markdown, the same renderer the viewer uses, for chat bodies and approvals.
 export { MarkdownRenderer, CodeBlock, InlineCode, MermaidDiagram } from "./markdown/index.js";

@@ -1,3 +1,4 @@
+import { handleWorkspaceScope } from './routes/workspace-scope';
 import { createServer, type IncomingMessage, type ServerResponse } from 'http';
 import { loadConfig, logConfigTierWarnings, getConfigSummary, type Config } from './config';
 import { SessionManager, SessionCleanup } from './session';
@@ -372,6 +373,10 @@ function setupRoutes(
   // Session lifecycle
   router.post('/session/start', async (req, res) => {
     await routes.handleSessionStart(req, res, sessionManager, config, faultController);
+  });
+  router.post('/session/:id/workspace-scope', async (req, res, params) => {
+    const sessionId = requireRouteParam(res, params, 'id');
+    if (sessionId) await handleWorkspaceScope(req, res, sessionId, sessionManager, config);
   });
   router.post('/session/:id/run', async (req, res, params) => {
     const sessionId = requireRouteParam(res, params, 'id');

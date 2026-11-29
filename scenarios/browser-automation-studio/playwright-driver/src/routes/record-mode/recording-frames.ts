@@ -16,6 +16,13 @@ import type { ScreenshotRequest, ScreenshotResponse, FrameResponse } from './typ
 import { getFrameCacheSlot, ownsFrameCacheSlot } from '../../session/frame-cache';
 import type { CapturedFrame, FrameCacheSlot } from '../../session/frame-cache';
 import { recordingOwner, recordingPermissionDenied, sendRecordingError } from './recording-ownership';
+import { workspaceControl, workspaceOperationAllowed } from '../../session/workspace-scope';
+
+const historyMaskSelector = [
+  'input', 'textarea', 'select', '[contenteditable]', '[role="textbox"]', '[role="spinbutton"]',
+  '[data-sensitive]', '[data-private]', '[data-redact="true"]', '[data-capture="redact"]',
+  'iframe', 'frame', 'canvas', 'video', 'object', 'embed',
+].join(', ');
 
 // =============================================================================
 // Frame Cache Infrastructure
@@ -50,14 +57,27 @@ export async function handleRecordScreenshot(
     const ownedSession = recordingOwner(body, sessionId, sessionManager);
     const session = ownedSession();
     const page = session.page;
-    const denied = recordingPermissionDenied(session, 'screenshot');
+    const control = workspaceControl(req);
+    const startURL = page.url();
+    const screenshotDenied = (): string | undefined => {
+      const current = ownedSession();
+      if (control && (current.page !== page || page.url() !== startURL ||
+          !workspaceOperationAllowed(current, control, page, 'observe'))) return 'workspace screenshot is outside the active turn or document scope';
+      return recordingPermissionDenied(current, 'screenshot');
+    };
+    const denied = screenshotDenied();
     if (denied) {
       sendJson(res, 403, { error: { code: 'BROWSER_PERMISSION_DENIED', message: denied, kind: 'auth', retryable: false } });
       return;
     }
     const request = body as unknown as ScreenshotRequest;
 
-    const fullPage = request.full_page !== false;
+    const historyRedaction = request.history_redaction === true;
+    if (historyRedaction && (!control || request.test_id !== undefined)) {
+      sendJson(res, 403, { error: { code: 'BROWSER_PERMISSION_DENIED', message: 'history capture requires an active browser target turn', kind: 'auth', retryable: false } });
+      return;
+    }
+    const fullPage = !control && request.full_page !== false;
     const format = request.format ?? 'jpeg';
     if (format !== 'png' && format !== 'jpeg') {
       sendJson(res, 400, { error: { code: 'INVALID_SCREENSHOT_FORMAT', message: 'screenshot format must be png or jpeg' } });
@@ -82,25 +102,48 @@ export async function handleRecordScreenshot(
       const target = page.getByTestId(request.test_id);
       await target.waitFor({ state: 'visible' });
       if ((request.settle_ms ?? 0) > 0) { ownedSession(); await page.waitForTimeout(request.settle_ms!); ownedSession(); }
-      const recheck = recordingPermissionDenied(ownedSession(), 'screenshot');
+      const recheck = screenshotDenied();
       if (recheck) { sendJson(res, 403, { error: { code: 'BROWSER_PERMISSION_DENIED', message: recheck, kind: 'auth', retryable: false } }); return; }
       buffer = await target.screenshot({
         type: format,
         ...(format === 'jpeg' ? { quality } : {}),
       });
     } else {
-      const recheck = recordingPermissionDenied(ownedSession(), 'screenshot');
+      const recheck = screenshotDenied();
       if (recheck) { sendJson(res, 403, { error: { code: 'BROWSER_PERMISSION_DENIED', message: recheck, kind: 'auth', retryable: false } }); return; }
-      buffer = await page.screenshot({
+      const candidate = await page.screenshot({
         fullPage,
         type: format,
         ...(format === 'jpeg' ? { quality } : {}),
+        ...(historyRedaction ? {
+          // Retained pixels exclude form values, marked regions, and opaque
+          // surfaces whose contents cannot be checked by the page owner.
+          mask: [page.locator(historyMaskSelector)],
+          maskColor: '#242424',
+          timeout: 750,
+        } : {}),
+      }).catch((error: unknown) => {
+        if (!historyRedaction) throw error;
+        // Driver errors may contain the current address or page text.
+        return undefined;
       });
+      if (!candidate) {
+        sendJson(res, 503, { error: { code: 'HISTORY_SCREENSHOT_UNAVAILABLE', message: 'Browser history screenshot is unavailable' } });
+        return;
+      }
+      buffer = candidate;
+    }
+
+    const resultDenied = screenshotDenied();
+    if (resultDenied) {
+      sendJson(res, 403, { error: { code: 'BROWSER_PERMISSION_DENIED', message: resultDenied, kind: 'auth', retryable: false } });
+      return;
     }
 
     const response: ScreenshotResponse = {
       session_id: sessionId,
       screenshot: `data:image/${format === 'jpeg' ? 'jpeg' : 'png'};base64,${buffer.toString('base64')}`,
+      ...(historyRedaction ? { history_redacted: true } : {}),
     };
 
     sendJson(res, 200, response);
@@ -180,6 +223,9 @@ export async function handleRecordFrame(
       frame = await pending.result ?? undefined;
     }
     if (!frame || !owns()) { rejectChanged(); return; }
+    if (session.spec.labels?.purpose === 'managed-browser-target') {
+      sessionManager.updateActivity(sessionId);
+    }
     const response: FrameResponse = {
       session_id: sessionId,
       source,

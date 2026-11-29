@@ -35,6 +35,16 @@ type Manager struct {
 	executionArtifactsRoot string
 }
 
+// PrivateIndex uses the same driver transport and admission rules while keeping
+// delegate-owned sessions out of the legacy recording and raw-route lookup.
+func (m *Manager) PrivateIndex() *Manager {
+	return &Manager{
+		client: m.client, sessions: make(map[string]*Session), log: m.log,
+		defaultViewport: m.defaultViewport, apiHost: m.apiHost, apiPort: m.apiPort,
+		executionArtifactsRoot: m.executionArtifactsRoot,
+	}
+}
+
 // Option configures a Manager.
 type Option func(*Manager)
 
@@ -292,6 +302,7 @@ func (m *Manager) adopt(resp *driver.CreateSessionResponse, executionID string, 
 
 	session := &Session{
 		id:                      resp.SessionID,
+		reusedOnAdmission:       resp.Reused,
 		initialDriverPageID:     resp.ActivePageID,
 		activeDriverPageID:      resp.ActivePageID,
 		lastInstructionSequence: resp.LastInstructionSequence,

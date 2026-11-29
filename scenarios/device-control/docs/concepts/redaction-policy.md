@@ -32,3 +32,25 @@ unredacted capture is the normal default.
 Local evidence access does not authorize external sharing or publication. Those
 operations remain governed by their own approval, classification, and retention
 rules. This policy does not change evidence storage or retention boundaries.
+
+
+## Android workspace history
+
+An authorized agent attach or successful tap can produce a private checkpoint.
+Capture runs independently of the input lease slot and publishes only while the
+exact grant and turn remain active. Playback uses the workspace owner's identity
+and the stable target ID. It can continue after release, provider restart, or
+device disconnect.
+
+Automatic retention supports selected Android Settings surfaces. Device Control
+uses the native secure screenshot path, checks the foreground app and window on
+both sides of capture, and masks verified status and navigation regions. It
+withholds the image when Android cannot establish those bounds or reports an
+unsupported, locked, protected, or obscured screen. The policy uses platform
+visibility signals and explicit masking regions. Live display access has its
+own authorization path.
+
+Checkpoints, including their images, expire after seven days. Device Control
+keeps at most 40 checkpoints per owner and target, 120 across the provider, and
+2 MiB per PNG. It stores each image with its metadata in the routed provider
+database.

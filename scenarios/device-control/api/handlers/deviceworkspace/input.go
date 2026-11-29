@@ -1,0 +1,58 @@
+package deviceworkspace
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+
+	"device-control/internal/control"
+)
+
+func deviceTargetInput(service *control.Service) gatewayHandler {
+	return func(w http.ResponseWriter, r *http.Request, owner, id, token string) {
+		action, err := decodeDeviceTargetInput(http.MaxBytesReader(w, r.Body, 1024))
+		if err != nil || r.URL.RawQuery != "" {
+			writeError(w, control.ErrDeviceTargetInput)
+			return
+		}
+		if err := service.InputDeviceTarget(r.Context(), id, owner, token, action); err != nil {
+			writeError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func decodeDeviceTargetInput(body io.Reader) (control.DeviceTargetInput, error) {
+	var action control.DeviceTargetInput
+	decoder := json.NewDecoder(body)
+	open, err := decoder.Token()
+	if err != nil || open != json.Delim('{') {
+		return action, control.ErrDeviceTargetInput
+	}
+	fields := map[string]any{
+		"kind": &action.Kind, "x": &action.X, "y": &action.Y,
+		"width": &action.Width, "height": &action.Height,
+		"end_x": &action.EndX, "end_y": &action.EndY, "duration_ms": &action.DurationMS,
+	}
+	seen := make(map[string]bool, len(fields))
+	for decoder.More() {
+		token, err := decoder.Token()
+		name, _ := token.(string)
+		destination, known := fields[name]
+		if err != nil || !known || seen[name] || decoder.Decode(destination) != nil {
+			return action, control.ErrDeviceTargetInput
+		}
+		seen[name] = true
+	}
+	if end, err := decoder.Token(); err != nil || end != json.Delim('}') || decoder.Decode(new(any)) != io.EOF {
+		return action, control.ErrDeviceTargetInput
+	}
+	// Reject extraneous fields even when a null or zero decoded to the same
+	// value as an omitted field. Value and bounds checks live with the owner.
+	required := map[string]int{"back": 1, "home": 1, "tap": 5, "swipe": 8}
+	if len(seen) == 0 || len(seen) != required[action.Kind] {
+		return action, control.ErrDeviceTargetInput
+	}
+	return action, nil
+}

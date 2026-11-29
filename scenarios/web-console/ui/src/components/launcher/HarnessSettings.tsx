@@ -12,6 +12,7 @@ import { Switch } from "@vrooli/react-component-library/Switch";
 import { Select } from "@vrooli/react-component-library/Select";
 import { LimitKind, RouteKind, type RoleModelChoice } from "@vrooli/proto-types/web-console/v1/modelselection/model_selection_pb";
 import { TriangleAlert } from "lucide-react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { contextLimitRecord, type UsageModeAgent, type UsageModeView } from "../../api/usageMode";
@@ -31,7 +32,7 @@ const LOWERED_VALUE = "__launcher_lowered__";
 const HINT = "text-xs leading-[18px] text-wc-text-muted";
 const FIELD_GRID = "grid grid-cols-[4.75rem_minmax(0,1fr)] items-center gap-x-2";
 
-function routeKindLabel(kind: RouteKind, t: (key: string) => string): string {
+function routeKindLabel(kind: RouteKind, t: TFunction): string {
   switch (kind) {
     case RouteKind.LOCAL: return t(strings.terminalLauncher.routeKindLocal);
     case RouteKind.OWN_KEY: return t(strings.terminalLauncher.routeKindOwnKey);
@@ -41,7 +42,7 @@ function routeKindLabel(kind: RouteKind, t: (key: string) => string): string {
   }
 }
 
-function routeLimitDisclosure(choice: RoleModelChoice, t: (key: string, options?: Record<string, unknown>) => string, locale?: string): string {
+function routeLimitDisclosure(choice: RoleModelChoice, t: TFunction, locale?: string): string {
   const limit = choice.applicableLimit;
   if (limit?.kind === LimitKind.NO_MONETARY_SPEND) return t(strings.terminalLauncher.routeLimitNoSpend);
   if (limit?.kind === LimitKind.SELECTABLE_CREDITS_CAP) {

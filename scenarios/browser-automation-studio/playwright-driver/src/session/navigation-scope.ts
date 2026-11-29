@@ -16,10 +16,16 @@ export async function installNavigationScopeGuard(
   profile: BrowserPermissionProfile | undefined
 ): Promise<void> {
   if (!profile) return;
+  await installDocumentNavigationGuard(context, target => authorizeNavigationTarget(profile, target));
+}
+
+export async function installDocumentNavigationGuard(
+  context: BrowserContext, allows: (target: string) => boolean, active = () => true,
+): Promise<void> {
   const attach = (page: Page): Promise<void> => {
     const current = redirectGuards.get(page);
     if (current) return current;
-    const pending = attachRedirectGuard(context, page, profile);
+    const pending = attachRedirectGuard(context, page, allows);
     redirectGuards.set(page, pending);
     return pending;
   };
@@ -28,7 +34,7 @@ export async function installNavigationScopeGuard(
   });
   for (const page of context.pages()) await attach(page);
   await context.route('**/*', async (route: Route, request: Request) => {
-    if (!request.isNavigationRequest() || request.resourceType() !== 'document') {
+    if (!active() || !request.isNavigationRequest() || request.resourceType() !== 'document') {
       await route.continue();
       return;
     }
@@ -37,7 +43,7 @@ export async function installNavigationScopeGuard(
     // The policy's navigate check selects the target URL and also applies the
     // admitted effect/control and deny-by-default URL rules. Use target as the
     // current URL because popup initial requests may not have an attached frame.
-    const decision = authorizeNavigationTarget(profile, target);
+    const decision = allows(target);
     if (!decision) {
       await route.abort('blockedbyclient');
       return;
@@ -77,7 +83,7 @@ export async function ensureNavigationScopeForPage(page: Page): Promise<void> {
 async function attachRedirectGuard(
   context: BrowserContext,
   page: Page,
-  profile: BrowserPermissionProfile
+  allows: (target: string) => boolean
 ): Promise<void> {
   const cdp = await context.newCDPSession(page);
   const protocol = cdp as unknown as {
@@ -90,12 +96,18 @@ async function attachRedirectGuard(
   protocol.on('Fetch.requestPaused', (event) => {
     void (async () => {
       try {
+        // The workspace turn can begin after the prior driver's request was
+        // sent. Recheck its response origin before allowing a document commit.
+        if (!allows(event.request.url)) {
+          await protocol.send('Fetch.failRequest', { requestId: event.requestId, errorReason: 'BlockedByClient' });
+          return;
+        }
         const location = (event.responseHeaders ?? []).find(
           (header: { name: string; value: string }) => header.name.toLowerCase() === 'location'
         )?.value;
         if (event.responseStatusCode >= 300 && event.responseStatusCode < 400 && location) {
           const redirected = new URL(location, event.request.url).toString();
-          if (!authorizeNavigationTarget(profile, redirected)) {
+          if (!allows(redirected)) {
             await protocol.send('Fetch.failRequest', {
               requestId: event.requestId,
               errorReason: 'BlockedByClient',

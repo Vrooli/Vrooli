@@ -39,7 +39,7 @@ describe('change reader', () => {
     render(<DiffPreview {...props()} />); expect(screen.getAllByText(c.oldVersion)[0]).toBeInTheDocument(); expect(screen.getAllByText(c.newVersion)[0]).toBeInTheDocument(); expect(screen.getByText('-old')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: c.nextChange })); expect(screen.getByText('+after')).toBeInTheDocument(); fireEvent.click(screen.getByRole('button', { name: c.nextChange })); expect(screen.getByText('+created')).toBeInTheDocument(); expect(screen.getByRole('button', { name: c.nextChange })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: c.previousChange })); expect(screen.getByText('+after')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: c.options })); fireEvent.click(screen.getByRole('radio', { name: c.unified })); fireEvent.click(screen.getByTestId('inspection-options.close')); await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); }); expect(screen.queryByText(c.oldVersion, { selector: "p" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: c.options })); fireEvent.click(screen.getByRole('radio', { name: c.unified })); fireEvent.click(screen.getByTestId('inspection-options.close')); await waitFor(() => { expect(screen.queryByTestId('inspection-options')).not.toBeInTheDocument(); }); expect(screen.queryByText(c.oldVersion, { selector: "p" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: strings.readerPreview.showSource })); expect(screen.getByTestId('file-preview-code')).toBeInTheDocument();
   });
   it('retains exact patch copy and a reliable source fallback for malformed input', async () => {
@@ -50,7 +50,7 @@ describe('change reader', () => {
     render(<DiffPreview {...props()} />);
     fireEvent.change(screen.getByRole('combobox', { name: c.changedFile }), { target: { value: '1' } }); expect(screen.getByText('+created')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: c.options })); fireEvent.click(screen.getByRole('checkbox', { name: strings.viewer.wrap })); expect(screen.getByRole('checkbox')).not.toBeChecked();
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' }); await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); });
+    fireEvent.keyDown(screen.getByTestId('inspection-options'), { key: 'Escape' }); await waitFor(() => { expect(screen.queryByTestId('inspection-options')).not.toBeInTheDocument(); });
     fireEvent.click(screen.getByRole('button', { name: strings.readerPreview.showSource }));
     fireEvent.click(screen.getByRole('button', { name: c.showChanges })); expect(screen.getByText('+created')).toBeInTheDocument();
   });

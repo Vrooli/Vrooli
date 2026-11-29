@@ -98,6 +98,7 @@ import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import WorkspacePaneShell from "./WorkspacePaneShell";
 import TabBar from "./TabBar";
 import { WorkspaceSessionSidebar, WorkspaceUnreadBadge } from "./SessionSidebar";
+import { ManagedBrowserWorkspace, type BrowserWorkspaceDestination } from "../features/desktop/ManagedBrowserWorkspace";
 import { PlaybackPill, type PillState } from "./tts/PlaybackPill";
 import type { SummarizeErrorState } from "../types/summarize";
 import TopSafeArea from "./TopSafeArea";
@@ -457,8 +458,51 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
   const [launcherOpen, setLauncherOpen] = useState(false);
   const [launcherInitialTarget, setLauncherInitialTarget] = useState<TerminalTarget>();
-  const [machinesOpen, setMachinesOpen] = useState(false);
+  const [machineDrawer, setMachineDrawer] = useState<{ desktopMachineId?: string }>();
+  const machineDrawerReturnFocus = useRef<HTMLElement | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [browserWorkspaceEntry, setBrowserWorkspaceEntry] = useState<{ sessionID?: string }>();
+  const browserWorkspaceActive = Boolean(browserWorkspaceEntry);
+  const browserUnderlayStyle = browserWorkspaceActive ? { visibility: "hidden" as const, opacity: 0 } : undefined;
+  const maskBrowserUnderlay = useCallback((node: HTMLDivElement | null) => {
+    if (node) node.inert = browserWorkspaceActive;
+  }, [browserWorkspaceActive]);
+  const mobileSidebarToggle = useRef<HTMLButtonElement>(null);
+  const browserWorkspaceOpener = useRef<HTMLElement | null>(null);
+  const openConversationBrowser = useCallback((sessionID?: string, opener?: HTMLElement) => {
+    const active = document.activeElement;
+    browserWorkspaceOpener.current = mobileSidebarOpen
+      ? mobileSidebarToggle.current
+      : opener ?? (active instanceof HTMLElement ? active : null);
+    setMobileSidebarOpen(false);
+    setBrowserWorkspaceEntry({ sessionID });
+  }, [mobileSidebarOpen]);
+  const openBrowserWorkspace = useCallback(() => openConversationBrowser(), [openConversationBrowser]);
+  const closeBrowserWorkspace = useCallback(() => { setBrowserWorkspaceEntry(undefined); }, []);
+  useEffect(() => {
+    if (browserWorkspaceActive) return;
+    const opener = browserWorkspaceOpener.current;
+    if (!opener) return;
+    // Restoring focus while the workspace is still hidden leaves it on BODY.
+    const deadline = performance.now() + 1_000;
+    let frame: number;
+    const restore = () => {
+      if (opener.isConnected && document.activeElement === document.body) {
+        const visible = opener.checkVisibility?.({ checkVisibilityCSS: true }) ??
+          window.getComputedStyle(opener).visibility !== "hidden";
+        if (visible) {
+          opener.focus({ preventScroll: true });
+        }
+        if (document.activeElement === document.body && performance.now() < deadline) {
+          frame = requestAnimationFrame(restore);
+          return;
+        }
+      }
+      browserWorkspaceOpener.current = null;
+    };
+    frame = requestAnimationFrame(restore);
+    return () => cancelAnimationFrame(frame);
+  }, [browserWorkspaceActive]);
   const [lastVisitedBySession, setLastVisitedBySession] = useState<Record<string, string>>({});
 
   // Fetch session defaults on mount AND each time the launcher opens so
@@ -1066,7 +1110,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
   const openLauncher = useCallback(() => { setLauncherInitialTarget(undefined); setLauncherOpen(true); }, []);
   const openLauncherForMachine = useCallback((machine: { target: TerminalTarget }) => {
-    setMachinesOpen(false);
+    setMachineDrawer(undefined);
     setLauncherInitialTarget(machine.target);
     setLauncherOpen(true);
   }, []);
@@ -1074,7 +1118,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   // overlays: one surface on screen at a time.
   const openMachines = useCallback(() => {
     setLauncherOpen(false);
-    setMachinesOpen(true);
+    machineDrawerReturnFocus.current = null;
+    setMachineDrawer({});
   }, []);
   /**
    * Hand the launcher off to the settings surface that OWNS the list it is
@@ -1654,9 +1699,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   const handlePaneToggleView = useCallback((sessionId: string, viewMode: PaneViewMode) => {
     setConversationViewMode(sessionId, viewMode === "terminal" ? "messages" : "terminal");
   }, [setConversationViewMode]);
-  const handlePaneSetView = useCallback((sessionId: string, viewMode: PaneViewMode) => {
-    setConversationViewMode(sessionId, viewMode);
-  }, [setConversationViewMode]);
 
   // Tracks which pane (if any) is mid view-switch so the tabs-mode floating
   // toggle button can show a loading spinner. Each pane shell reports its own
@@ -1697,26 +1739,63 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
     <IconButton
       data-testid="workspace-browser-view"
       data-view-mode="browser"
-      aria-label={activeViewMode === "browser" ? "Back to messages view" : "Open browser view"}
-      title={activeViewMode === "browser" ? "Back to messages" : "Browser view"}
+      aria-label="Open browser and devices"
+      title="Browser & devices"
       surface="soft"
       size="xs"
       shape="circle"
-      selected={activeViewMode === "browser"}
       disabled={viewSwitchPendingPane === workspace.activePane}
-      onClick={() => {
+      onClick={(event) => {
         if (!workspace.activePane) return;
-        if (activeViewMode === "browser") {
-          const supportsMessages = workspace.panes.find((pane) => pane.sessionId === workspace.activePane)?.supportsMessagesView;
-          handlePaneSetView(workspace.activePane, supportsMessages ? "messages" : "terminal");
-          return;
-        }
-        handlePaneSetView(workspace.activePane, "browser");
+        openConversationBrowser(workspace.activePane, event.currentTarget);
       }}
     >
       <Globe />
     </IconButton>
-  ), [activeViewMode, handlePaneSetView, viewSwitchPendingPane, workspace.activePane, workspace.panes]);
+  ), [openConversationBrowser, viewSwitchPendingPane, workspace.activePane]);
+  const browserConversationId = browserWorkspaceEntry?.sessionID;
+  const browserConversation = workspace.panes.find((pane) => pane.sessionId === browserConversationId);
+  const browserReturnPane = browserConversationId
+    ? browserConversation
+    : workspace.panes.find((pane) => pane.sessionId === workspace.activePane);
+  const closeBrowserToDestination = (destination?: BrowserWorkspaceDestination) => {
+    if (destination) {
+      const pane = destination.sessionId
+        ? workspace.panes.find((candidate) => candidate.sessionId === destination.sessionId)
+        : browserReturnPane;
+      if (pane && (destination.mode === "terminal" || pane.supportsMessagesView)) {
+        if (pane.sessionId !== workspace.activePane || destination.mode !== activeViewMode) {
+          browserWorkspaceOpener.current = isMobile ? mobileSidebarToggle.current : null;
+          if (pane.sessionId !== workspace.activePane) activatePane(pane.sessionId);
+          setConversationViewMode(pane.sessionId, destination.mode);
+        }
+      }
+    }
+    closeBrowserWorkspace();
+  };
+  const browserWorkspace = browserWorkspaceEntry && (
+    <ManagedBrowserWorkspace
+      key={browserConversationId ? `conversation:${browserConversationId}` : "workspace"}
+      onClose={closeBrowserToDestination}
+      onOpenMachineDesktop={(desktopMachineId, returnFocus) => {
+        machineDrawerReturnFocus.current = returnFocus;
+        setMachineDrawer({ desktopMachineId });
+      }}
+      conversation={browserConversationId ? { id: browserConversationId, name: browserConversation?.name } : undefined}
+      handoffConversation={browserReturnPane?.supportsMessagesView
+        ? { id: browserReturnPane.sessionId, name: browserReturnPane.name }
+        : undefined}
+      conversationViews={browserReturnPane && { terminal: true, messages: Boolean(browserReturnPane.supportsMessagesView) }}
+      canOpenSourceConversation={(sessionId) => workspace.panes.some((pane) => pane.sessionId === sessionId && pane.supportsMessagesView)}
+    />
+  );
+  const machineDrawerSurface = (
+    <DeferredSurface active={Boolean(machineDrawer)}>
+      <FleetDrawer open={Boolean(machineDrawer)} onClose={() => setMachineDrawer(undefined)}
+        initialDesktopMachineId={machineDrawer?.desktopMachineId} returnFocusRef={machineDrawerReturnFocus}
+        onStartSession={openLauncherForMachine} onInstallCapability={installCapability} />
+    </DeferredSurface>
+  );
 
   const handlePaneTransportSpeakingEvent = useCallback((sessionId: string, eventId: string | null) => {
     if (sessionId === workspace.activePane) {
@@ -2044,7 +2123,9 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         <TopSafeArea testId="workspace-top-edge" containerRef={measureTopChrome}>
           <BannerRegion banners={banners} />
         </TopSafeArea>
-        <div className="flex flex-1 items-center justify-center">
+        <div className="relative min-h-0 flex-1">
+        <div ref={maskBrowserUnderlay} aria-hidden={browserWorkspaceActive || undefined} style={browserUnderlayStyle}
+          className="flex h-full items-center justify-center">
           <div className="text-center">
             <h1 className="text-2xl font-semibold mb-4">{t(strings.app.title)}</h1>
             <p className="text-wc-text-muted mb-6">
@@ -2076,7 +2157,11 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               <Plus className="me-2 h-5 w-5" />
               {isCreating ? t(strings.workspace.creating) : t(strings.workspace.newTerminalButton)}
             </Button>
-            <div className="mt-4">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <Button data-testid="empty-workspace-browser-targets" variant="ghost"
+                onClick={(event) => openConversationBrowser(undefined, event.currentTarget)}>
+                <Globe className="h-4 w-4" aria-hidden="true" /> Browser &amp; devices
+              </Button>
               <Button data-testid="empty-workspace-settings" variant="ghost"
                 onClick={() => { workspace.setSettingsModalOpen(true); }}>
                 <Settings className="me-2 h-4 w-4" />
@@ -2085,6 +2170,9 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
             </div>
           </div>
         </div>
+        {browserWorkspace && <div className="absolute inset-0">{browserWorkspace}</div>}
+        </div>
+        {machineDrawerSurface}
         <DeferredSurface active={workspace.settingsModalOpen}><SettingsModal
           sessions={sessionPanes}
           onDeleteSession={requestClosePane}
@@ -2210,6 +2298,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         selectedVersionForEvent={getSelectedPlaybackVersion}
         playbackFocusRequest={workspace.activePane === paneMeta.sessionId ? playbackFocusRequest : null}
         onActivate={activatePane}
+        onOpenBrowserWorkspace={openConversationBrowser}
         onRequestClose={requestClosePane}
         onHandoff={openHandoff}
         onPromoteScratchRun={promoteScratchRun}
@@ -2257,7 +2346,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         // held lives in the sidebar header (new / machines / profile) or the
         // bar itself (AI / expand / voice) — leaving nothing unique to show.
         hidden={
-          (isMobile && isTabLikeMode)
+          Boolean(browserWorkspace) || (isMobile && isTabLikeMode)
           || (workspace.displayMode === "sidebar" && composerBarVisible)
         }
         // Tab-like layouts carry their own new-session control (tab strip,
@@ -2296,6 +2385,14 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
 
       <TopSafeArea testId="workspace-top-edge" containerRef={measureTopChrome}>
         <BannerRegion banners={banners} />
+        {workspace.displayMode !== "sidebar" && (
+          <div className="wc-chrome-surface wc-chrome-fg flex justify-end border-b border-wc-default px-2">
+            <Button data-testid="workspace-browser-targets" variant="ghost" size="sm"
+              onClick={(event) => openConversationBrowser(undefined, event.currentTarget)}>
+              <Globe className="h-4 w-4" aria-hidden="true" /> Browser &amp; devices
+            </Button>
+          </div>
+        )}
 
         {/* Tab bar (only in tabs mode) */}
         {workspace.displayMode === "tabs" && (
@@ -2333,6 +2430,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
             className="wc-chrome-surface wc-chrome-fg flex h-10 shrink-0 items-center gap-2 border-b border-wc-default ps-[max(0.5rem,var(--wc-safe-left,0px))] pe-[max(0.5rem,var(--wc-safe-right,0px))] md:hidden"
           >
             <Button
+              ref={mobileSidebarToggle}
               data-testid="workspace-sidebar-toggle"
               variant="ghost"
               size="icon"
@@ -2346,15 +2444,16 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
             </Button>
             <div
               data-testid="workspace-sidebar-active-title"
-              className="min-w-0 flex-1 select-none truncate text-sm font-medium touch-manipulation"
-              title={activeSidebarPane?.name ?? t(strings.sessionSidebar.title)}
-              {...(activeSidebarPane
+              className={cn("min-w-0 flex-1 select-none font-medium touch-manipulation",
+                browserWorkspace ? "text-xs leading-tight min-[375px]:text-sm" : "truncate text-sm")}
+              title={browserWorkspace ? "Browser & devices" : activeSidebarPane?.name ?? t(strings.sessionSidebar.title)}
+              {...(!browserWorkspace && activeSidebarPane
                 ? sidebarHeaderPressGesture.getGestureHandlers(activeSidebarPane.sessionId)
                 : {})}
             >
-              {activeSidebarPane?.name ?? t(strings.sessionSidebar.title)}
+              {browserWorkspace ? "Browser & devices" : activeSidebarPane?.name ?? t(strings.sessionSidebar.title)}
             </div>
-            {activeSidebarPane && <WorkspaceUnreadBadge panes={[activeSidebarPane]} activeSessionId={activeSidebarPane.sessionId} />}
+            {!browserWorkspace && activeSidebarPane && <WorkspaceUnreadBadge panes={[activeSidebarPane]} activeSessionId={activeSidebarPane.sessionId} />}
             <Button
               variant="ghost"
               size="icon"
@@ -2419,13 +2518,15 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
             <Profiler id="SessionSidebar" onRender={onProfilerRender}>
             <WorkspaceSessionSidebar
               navigation={{ panes: orderedPanes, groups: workspace.groups, roles: workspace.roles,
-                activePane: workspace.activePane, viewModes: conversationViewModes, lastVisitedBySession,
+                activePane: browserWorkspace ? null : workspace.activePane, viewModes: conversationViewModes, lastVisitedBySession,
                 sortMode: workspace.sidebarSortMode, originBySession }}
               containerRef={sidebarLayoutRef}
               isMobile={isMobile}
               mobileOpen={mobileSidebarOpen}
               isCreating={isCreating}
               onCloseMobile={() => { setMobileSidebarOpen(false); }}
+              onOpenBrowserWorkspace={openBrowserWorkspace}
+              browserWorkspaceActive={Boolean(browserWorkspace)}
               onOpenMobile={() => { setMobileSidebarOpen(true); }}
               onActivatePane={activatePane}
               onClosePane={requestClosePane}
@@ -2446,7 +2547,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           )}
           {/* Tab-like modes: stacked panes with hidden inactive panes */}
           <div ref={filePreviewAreaRef} className="relative flex min-w-0 flex-1 min-h-0 overflow-hidden">
-          <div className={cn("relative min-w-0 min-h-0 flex-1 overflow-hidden", filePreviewFocus && "invisible")}>
+          <div ref={maskBrowserUnderlay} aria-hidden={browserWorkspaceActive || undefined} style={browserUnderlayStyle}
+            className={cn("relative min-w-0 min-h-0 flex-1 overflow-hidden", filePreviewFocus && "invisible")}>
           {/* Toggle between terminal and messages view.
            * Shows the icon for the view you'll switch TO (not the current view):
            *   • In terminal mode → show chat icon (click to switch to messages)
@@ -2490,7 +2592,6 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
                   onToggleView={handlePaneToggleView}
                   onViewSwitchPendingChange={handleViewSwitchPendingChange}
                   messagesToolbarTrailingAction={activeViewMode === "messages" && paneMeta.sessionId === workspace.activePane ? <>{browserViewButton}{viewToggleButton}</> : undefined}
-                  browserHeaderActions={activeViewMode === "browser" && paneMeta.sessionId === workspace.activePane ? <>{browserViewButton}{viewToggleButton}</> : undefined}
                   onTerminalExit={handleExit}
                   onTerminalRef={registerTerminalRef}
                   onVoiceStart={startVoiceOnPane}
@@ -2508,6 +2609,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               );
             })}
           </div>
+          {browserWorkspace && <div className="absolute inset-0">{browserWorkspace}</div>}
           {filePreviewRequest && isHydrated && !isMobile && (
             <WorkspaceFilePreview
               request={filePreviewRequest}
@@ -2530,7 +2632,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       ) : (
         /* Grid mode: original grid layout with minimap */
         <div ref={filePreviewAreaRef} className="relative flex flex-1 min-w-0 min-h-0 overflow-hidden">
-          <div className={cn("relative min-w-0 min-h-0 flex-1 overflow-hidden", filePreviewFocus && "invisible") }>
+          <div ref={maskBrowserUnderlay} aria-hidden={browserWorkspaceActive || undefined} style={browserUnderlayStyle}
+            className={cn("relative min-w-0 min-h-0 flex-1 overflow-hidden", filePreviewFocus && "invisible")}>
           <div
             ref={scrollContainerRef}
             className={cn("absolute inset-0 overflow-auto wc-hide-scrollbar", workspace.isMinimapVisible && "right-[34px]")}
@@ -2558,6 +2661,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
           {/* Minimap (only in grid mode) */}
           <WorkspaceMinimap scrollRef={scrollContainerRef} rowCount={layout.rows} />
           </div>
+          {browserWorkspace && <div className="absolute inset-0">{browserWorkspace}</div>}
           {filePreviewRequest && isHydrated && !isMobile && (
             <WorkspaceFilePreview
               request={filePreviewRequest}
@@ -2599,7 +2703,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
       {runCommandRequest && <RunCommandDialog command={runCommandRequest.command} workingDir={runCommandRequest.workingDir} onClose={() => { setRunCommandRequest(null); }} onRun={runCommand} />}
 
       {/* Bottom bar */}
-      <div className="relative z-wc-chrome shrink-0">
+      <div className={cn("relative z-wc-chrome shrink-0", browserWorkspace && "hidden")}>
         {/* Playback pill: floats over the pane above the toolbar and takes no
          * layout height. Workspace passes who is speaking; the pill reads the
          * position from the pane's transport itself. */}
@@ -2826,7 +2930,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         onEditTemplates={openTemplateSettings}
       />
 
-      <DeferredSurface active={machinesOpen}><FleetDrawer open={machinesOpen} onClose={() => { setMachinesOpen(false); }} onStartSession={openLauncherForMachine} onInstallCapability={installCapability} /></DeferredSurface>
+      {machineDrawerSurface}
 
       {/* Settings Modal */}
       <DeferredSurface active={workspace.settingsModalOpen}><SettingsModal

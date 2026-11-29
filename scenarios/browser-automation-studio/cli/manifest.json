@@ -2983,7 +2983,7 @@
         },
         {
           "name": "attach",
-          "description": "Attach to a session already owned by this BAS broker; this operation never starts a browser.",
+          "description": "Attach to an assigned workspace browser target or an existing BAS session. Provide its ID and use the returned session handle.",
           "flags": [
             {
               "name": "session-id",
@@ -2994,7 +2994,7 @@
             },
             {
               "name": "permission-ref",
-              "required": true,
+              "description": "Permission profile for an existing run-scoped session. Workspace targets use the verified run grant.",
               "bind": {
                 "field": "permission_ref"
               }

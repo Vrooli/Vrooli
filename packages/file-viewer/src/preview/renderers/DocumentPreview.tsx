@@ -13,6 +13,7 @@ import type { DocumentData } from "../documentData.js";
 import type { PreviewModel, PreviewRendererProps } from "../types.js";
 import { ArtifactFooter, ArtifactFrame, InspectionChoices, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewTextButtonClass } from "./ArtifactChrome.js";
 import { PreviewNotice } from "./shared.js";
+import { viewerFieldClass } from "./ViewerControls.js";
 
 export function DocumentPreview(props: PreviewRendererProps) { return <DocumentReader key={props.model.previewId} {...props} />; }
 function DocumentReader({ model, onReopen, anchor }: PreviewRendererProps) {
@@ -65,10 +66,11 @@ function DocumentContent({ data, model, anchor }: { data: DocumentData; model: P
         <p className="text-xs leading-relaxed text-fv-text-muted">{t(c.layoutNote)}</p>
       </>}</InspectionOptions>
     </InspectionHeader>
-    {search && <div className="shrink-0 border-b border-fv-default px-3 py-1">
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+    {search && <div role="search" aria-label={t(reading.findDocument)} className="absolute inset-x-2 top-2 z-20 rounded-lg border border-fv-default bg-fv-surface-raised px-2 py-1.5 shadow-lg">
       <div className="flex items-center gap-1"><input ref={input} data-testid={selectors.documentPreview.search} type="search" aria-label={t(reading.findDocument)} placeholder={t(reading.findDocument)} value={query} onChange={event => { setQuery(event.target.value); }}
         onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeSearch(); } else if (event.key === "Enter") { event.preventDefault(); reader.next(event.shiftKey ? -1 : 1); } }}
-        className="h-11 min-w-0 flex-1 rounded-lg bg-fv-surface-input px-3 text-base text-fv-text-primary outline-none focus-visible:ring-2 focus-visible:ring-fv-accent" />
+        className={`${viewerFieldClass} w-full`} />
         <PreviewButton label={t(strings.artifactPreview.previousMatch)} disabled={!reader.matches} onClick={() => { reader.next(-1); }}><ChevronLeft /></PreviewButton>
         <PreviewButton label={t(strings.artifactPreview.nextMatch)} disabled={!reader.matches} onClick={() => { reader.next(1); }}><ChevronRight /></PreviewButton>
         <PreviewButton label={t(strings.artifactPreview.closeSearch)} onClick={closeSearch}><X /></PreviewButton></div>
@@ -87,6 +89,7 @@ function DocumentContent({ data, model, anchor }: { data: DocumentData; model: P
           {!html.trim() && <p className="text-sm text-fv-text-muted">{t(strings.viewer.emptyFile)}</p>}
         </div>
       </div>
+    </div>
     </div>
     <span role="status" className="sr-only">{clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : ""}</span>
     <ArtifactFooter model={model} metadata={clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : `DOCX · ${formatBytes(model.sizeBytes)}`}>

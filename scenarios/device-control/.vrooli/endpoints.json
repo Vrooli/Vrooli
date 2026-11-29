@@ -1527,6 +1527,536 @@
       }
     },
     {
+      "id": "device_targets_list",
+      "path": "/api/v1/device/targets",
+      "method": "GET",
+      "summary": "List local Android workspace targets",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_emulators_list",
+      "path": "/api/v1/device/targets/emulators",
+      "method": "GET",
+      "summary": "List configured Android virtual devices",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_emulator_boot_begin",
+      "path": "/api/v1/device/targets/emulators/{id}/boot",
+      "method": "POST",
+      "summary": "Start or join an Android emulator boot operation",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_emulator_boot_status",
+      "path": "/api/v1/device/targets/emulators/{id}/boot",
+      "method": "GET",
+      "summary": "Read an Android emulator boot operation",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_physical_discover",
+      "path": "/api/v1/device/targets/physical",
+      "method": "GET",
+      "summary": "Discover local physical Android devices",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_physical_reconnect",
+      "path": "/api/v1/device/targets/{id}/reconnect",
+      "method": "POST",
+      "summary": "Recover a known local Android device or emulator",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The workspace gateway uses an empty POST to recover the selected owner-managed transport.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_emulator_start",
+      "path": "/api/v1/device/targets/emulators/{id}/start",
+      "method": "POST",
+      "summary": "Start a configured Android virtual device",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Resource-backed JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_state",
+      "path": "/api/v1/device/targets/{id}/state",
+      "method": "GET",
+      "summary": "Read a native Android target and current controller",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_ready",
+      "path": "/api/v1/device/targets/{id}/ready",
+      "method": "POST",
+      "summary": "Prepare the owner's physical Android target",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The verified workspace gateway uses an empty POST to prepare one exact owner-bound physical Android target.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_frame",
+      "path": "/api/v1/device/targets/{id}/frame",
+      "method": "GET",
+      "summary": "Observe a native Android frame without taking control",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "An ephemeral PNG body is decoded directly by the browser image surface."
+      }
+    },
+    {
+      "id": "device_target_claim",
+      "path": "/api/v1/device/targets/{id}/claim",
+      "method": "POST",
+      "summary": "Claim or renew exclusive native Android input",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_share",
+      "path": "/api/v1/device/targets/{id}/share",
+      "method": "POST",
+      "summary": "Share exclusive native Android input with a verified run",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_take_control",
+      "path": "/api/v1/device/targets/{id}/take-control",
+      "method": "POST",
+      "summary": "Take back exclusive native Android input from a run",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_return",
+      "path": "/api/v1/device/targets/{id}/return",
+      "method": "POST",
+      "summary": "Return native Android input to the interrupted run",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_release",
+      "path": "/api/v1/device/targets/{id}/release",
+      "method": "POST",
+      "summary": "Release the current native Android input lease",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_input",
+      "path": "/api/v1/device/targets/{id}/input",
+      "method": "POST",
+      "summary": "Send an Android tap, swipe, Back or Home under the current human lease",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_history",
+      "path": "/api/v1/device/targets/{id}/history",
+      "method": "GET",
+      "summary": "List private Android agent checkpoints for a workspace owner",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_history_image",
+      "path": "/api/v1/device/targets/{id}/history/{checkpoint}",
+      "method": "GET",
+      "summary": "Read the retained PNG for a private Android checkpoint",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The browser displays the private retained PNG directly."
+      }
+    },
+    {
+      "id": "device_target_agent_attach",
+      "path": "/api/v1/device/targets/{id}/agent/attach",
+      "method": "POST",
+      "summary": "Attach the current run to its assigned Android target turn",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_agent_frame",
+      "path": "/api/v1/device/targets/{id}/agent/frame",
+      "method": "GET",
+      "summary": "Observe the Android frame during the current agent turn",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The native PNG is returned without a JSON encoding round trip."
+      }
+    },
+    {
+      "id": "device_target_agent_tap",
+      "path": "/api/v1/device/targets/{id}/agent/tap",
+      "method": "POST",
+      "summary": "Tap one bounded point during the current agent turn",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_target_agent_release",
+      "path": "/api/v1/device/targets/{id}/agent/release",
+      "method": "POST",
+      "summary": "End the current agent turn without closing the device",
+      "description": "",
+      "category": "devices",
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "Scenario-owned JSON projection remains REST until its proto envelope is published.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
       "id": "auth_rpc_list",
       "path": "/vrooli.device_control.v1.auth.AuthenticationService/ListProfiles",
       "method": "POST",
@@ -1644,6 +2174,14 @@
       "method": "POST",
       "summary": "Inspect device hardware and runtime",
       "description": "Read bounded hardware, storage, active WebView, and default Home facts without device writes.",
+      "category": "devices"
+    },
+    {
+      "id": "device_rpc_system_inventory",
+      "path": "/vrooli.device_control.v1.devices.DeviceService/InspectSystemInventory",
+      "method": "POST",
+      "summary": "Read device system inventory",
+      "description": "With a device lease, return bounded CPU, memory, storage, and installed package facts plus an audit receipt.",
       "category": "devices"
     },
     {

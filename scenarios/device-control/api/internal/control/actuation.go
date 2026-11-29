@@ -119,9 +119,11 @@ func (s *Service) Screen(ctx context.Context, req ScreenRequest) (result ScreenR
 			}
 		}
 	}()
-	var controller strategy.ScreenController
-	var reader strategy.StateReader
-	var selected strategy.Strategy
+	opCtx, finish, err := s.registerSessionOperation(ctx, lease, device.ID, time.Until(lease.ExpiresAt))
+	if err != nil {
+		return result, err
+	}
+	defer finish()
 	profiles := device.Transports
 	if len(profiles) == 0 {
 		profiles = []strategy.DeviceTransport{{Name: device.Transport}}
@@ -135,35 +137,49 @@ func (s *Service) Screen(ctx context.Context, req ScreenRequest) (result ScreenR
 		if !ok {
 			continue
 		}
-		c, canControl := candidate.(strategy.ScreenController)
-		r, canRead := candidate.(strategy.StateReader)
+		_, canControl := candidate.(strategy.ScreenController)
+		_, canRead := candidate.(strategy.StateReader)
 		if !canControl || !canRead {
 			continue
 		}
-		decl, probeErr := candidate.Describe(ctx)
+		decl, probeErr := candidate.Describe(opCtx)
 		if probeErr != nil || decl.Capabilities[strategy.CapScreenControl].Status != strategy.StatusAvailable {
 			continue
 		}
-		controller, reader, selected, result.Transport = c, r, candidate, profile.Name
-		break
+		result.Transport = profile.Name
+		return s.applyScreenOperation(opCtx, req, result, lease, candidate, false)
 	}
-	if controller == nil {
-		return result, fmt.Errorf("device has no available, state-readable screen-control transport")
+	return result, fmt.Errorf("device has no available, state-readable screen-control transport")
+}
+
+// applyScreenOperation implements the same verified screen transition for
+// local Screen callers and the workspace's exact, leased Android route.
+func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, result ScreenResult, lease Session, selected strategy.Strategy, workspacePrepare bool) (_ ScreenResult, err error) {
+	deviceID, op, actor := lease.DeviceID, result.Operation, lease.Actor
+	controller := selected.(strategy.ScreenController)
+	read := selected.(strategy.StateReader).ReadState
+	validate := func() error { return s.ValidateLease(ctx, deviceID, lease.LeaseToken) }
+	if workspacePrepare {
+		read = func(ctx context.Context) (strategy.DeviceState, error) { return readDeviceTargetScreen(ctx, selected) }
+		validate = func() error { return ctx.Err() } // The registered operation holds the exclusive device fence.
 	}
-	result.Before, err = reader.ReadState(ctx)
+	result.Before, err = read(ctx)
 	if err != nil {
 		return result, fmt.Errorf("read screen state before operation: %w", err)
+	}
+	if workspacePrepare && !knownDeviceTargetScreen(result.Before) {
+		return result, ErrDeviceTargetUnavailable
 	}
 	want := "on"
 	if op == "sleep" {
 		want = "off"
 	}
 	if result.Before.ScreenState != want {
-		if err = s.ValidateLease(ctx, device.ID, lease.LeaseToken); err != nil {
+		if err = validate(); err != nil {
 			return result, err
 		}
 		err = controller.SetScreenState(ctx, want)
-		audit := Audit{ID: uuid.NewString(), Actor: actor, DeviceID: device.ID, Transport: result.Transport, LeaseID: lease.ID, Verb: "screen-" + op, Outcome: "success", CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true}
+		audit := Audit{ID: uuid.NewString(), Actor: actor, DeviceID: deviceID, Transport: result.Transport, LeaseID: lease.ID, Verb: "screen-" + op, Outcome: "success", CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true}
 		if err != nil {
 			audit.Outcome = "failed"
 		}
@@ -179,7 +195,7 @@ func (s *Service) Screen(ctx context.Context, req ScreenRequest) (result ScreenR
 		settleAttempts = screenSleepSettlePollAttempts
 	}
 	for attempt := 0; attempt < settleAttempts; attempt++ {
-		result.After, err = reader.ReadState(ctx)
+		result.After, err = read(ctx)
 		if err == nil && result.After.ScreenState == want {
 			break
 		}
@@ -196,11 +212,11 @@ func (s *Service) Screen(ctx context.Context, req ScreenRequest) (result ScreenR
 		if result.After.LockState == "locked" && req.AuthProfileID == "" {
 			dismisser, supported := selected.(strategy.KeyguardDismisser)
 			if supported {
-				if err = s.ValidateLease(ctx, device.ID, lease.LeaseToken); err != nil {
+				if err = validate(); err != nil {
 					return result, err
 				}
 				err = dismisser.DismissKeyguard(ctx)
-				audit := Audit{ID: uuid.NewString(), Actor: actor, DeviceID: device.ID, Transport: result.Transport, LeaseID: lease.ID, Verb: "dismiss-keyguard", Outcome: "success", CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true}
+				audit := Audit{ID: uuid.NewString(), Actor: actor, DeviceID: deviceID, Transport: result.Transport, LeaseID: lease.ID, Verb: "dismiss-keyguard", Outcome: "success", CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true}
 				if err != nil {
 					audit.Outcome = "failed"
 				}
@@ -209,7 +225,7 @@ func (s *Service) Screen(ctx context.Context, req ScreenRequest) (result ScreenR
 					return result, fmt.Errorf("keyguard dismissal failed: %w", err)
 				}
 				for attempt := 0; attempt < 5; attempt++ {
-					result.After, err = reader.ReadState(ctx)
+					result.After, err = read(ctx)
 					if err != nil {
 						return result, err
 					}
@@ -228,23 +244,35 @@ func (s *Service) Screen(ctx context.Context, req ScreenRequest) (result ScreenR
 			}
 		}
 		profileID := req.AuthProfileID
-		if result.After.LockState == "locked" && profileID == "" && s.auth != nil {
+		if result.After.LockState == "locked" && profileID == "" && !workspacePrepare && s.auth != nil {
 			// A swipe did not unlock it: use the device's own active profile so
 			// every one-call verb unlocks transparently. A profile whose last
 			// attempt was wrong is never retried automatically.
-			if candidate, reason := authdomain.UnlockCandidate(s.auth.List(ctx), device.ID); reason == "" {
+			if candidate, reason := authdomain.UnlockCandidate(s.auth.List(ctx), deviceID); reason == "" {
 				profileID = candidate.ID
 			}
 		}
 		if result.After.LockState == "locked" && profileID != "" {
-			unlock, unlockErr := s.UnlockDevice(ctx, profileID, device.ID, actor, lease.LeaseToken)
+			var unlock authdomain.UnlockResponse
+			var unlockErr error
+			if workspacePrepare {
+				if err := validate(); err != nil {
+					return result, err
+				}
+				if s.deviceTargetPrepareProfile(ctx, deviceID) != profileID {
+					return result, ErrDeviceTargetUnavailable
+				}
+				unlock, unlockErr = s.unlockDeviceOnAdapter(ctx, profileID, deviceID, actor, lease, result.After, selected, read)
+			} else {
+				unlock, unlockErr = s.UnlockDevice(ctx, profileID, deviceID, actor, lease.LeaseToken)
+			}
 			if unlockErr != nil {
 				return result, unlockErr
 			}
 			if unlock.Outcome != authdomain.OutcomeUnlocked && unlock.Outcome != authdomain.OutcomeAlreadyUnlocked {
 				return result, fmt.Errorf("unlock was not verified: %s", unlock.Outcome)
 			}
-			result.After, err = reader.ReadState(ctx)
+			result.After, err = read(ctx)
 			if err != nil {
 				return result, err
 			}
@@ -263,11 +291,11 @@ func (s *Service) Screen(ctx context.Context, req ScreenRequest) (result ScreenR
 					expected, _, _ = strings.Cut(info.HomeComponent, "/")
 				}
 			}
-			if err = s.ValidateLease(ctx, device.ID, lease.LeaseToken); err != nil {
+			if err = validate(); err != nil {
 				return result, err
 			}
 			err = navigator.GoHome(ctx)
-			audit := Audit{ID: uuid.NewString(), Actor: actor, DeviceID: device.ID, Transport: result.Transport, LeaseID: lease.ID, Verb: "navigate-home", Outcome: "success", CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true}
+			audit := Audit{ID: uuid.NewString(), Actor: actor, DeviceID: deviceID, Transport: result.Transport, LeaseID: lease.ID, Verb: "navigate-home", Outcome: "success", CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true}
 			if err != nil {
 				audit.Outcome = "failed"
 			}
@@ -276,7 +304,7 @@ func (s *Service) Screen(ctx context.Context, req ScreenRequest) (result ScreenR
 				return result, fmt.Errorf("home action failed: %w", err)
 			}
 			for attempt := 0; attempt < 5; attempt++ {
-				result.After, err = reader.ReadState(ctx)
+				result.After, err = read(ctx)
 				if err != nil {
 					return result, err
 				}
@@ -381,6 +409,11 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 	if request.Key == "" && repeat != 1 {
 		return Audit{}, fmt.Errorf("repeat is supported only for key actuation")
 	}
+	operationCtx, finish, err := s.registerSessionOperation(ctx, session, deviceID, 30*time.Second)
+	if err != nil {
+		return Audit{}, err
+	}
+	defer finish()
 	causationID := uuid.NewString()
 	s.mu.Lock()
 	s.actuationCauses[deviceID] = actuationCause{id: causationID, createdAt: time.Now()}
@@ -391,20 +424,22 @@ func (s *Service) ActuateDevice(ctx context.Context, deviceID, actor, leaseToken
 			return Audit{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapInput, Operation: "direct actuation"}
 		}
 		for i := 0; i < repeat && err == nil; i++ {
-			err = input.Actuate(ctx, strategy.Actuation{Key: keyEvent(request.Key), Text: request.Text, CausationID: causationID})
+			if err = operationCtx.Err(); err == nil {
+				err = input.Actuate(operationCtx, strategy.Actuation{Key: keyEvent(request.Key), Text: request.Text, CausationID: causationID})
+			}
 		}
 	} else if request.Property != "" {
 		property, ok := adapter.(strategy.PropertyActuator)
 		if !ok {
 			return Audit{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapProperty, Operation: "direct property actuation"}
 		}
-		err = property.SetProperty(ctx, strategy.PropertySet{Name: request.Property, Value: request.Value, CausationID: causationID})
+		err = property.SetProperty(operationCtx, strategy.PropertySet{Name: request.Property, Value: request.Value, CausationID: causationID})
 	} else if mediaAction != "" {
 		media, ok := adapter.(strategy.MediaController)
 		if !ok {
 			return Audit{}, &strategy.UnsupportedCapabilityError{Capability: strategy.CapMedia, Operation: "direct media actuation"}
 		}
-		err = media.ControlMedia(ctx, strategy.MediaCommand{Action: mediaAction, Value: request.Value, CausationID: causationID})
+		err = media.ControlMedia(operationCtx, strategy.MediaCommand{Action: mediaAction, Value: request.Value, CausationID: causationID})
 	} else {
 		return Audit{}, fmt.Errorf("direct actuation requires key, text, property, or action")
 	}

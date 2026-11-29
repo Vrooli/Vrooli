@@ -25,7 +25,7 @@ describe('SQLite drawer experience',()=>{
   fireEvent.click(screen.getByRole('button',{name:strings.databasePreview.schema}));expect(screen.getByTestId('database-schema')).toHaveTextContent('INTEGER');expect(screen.getByText(strings.databasePreview.indexes)).toBeInTheDocument();
  });
  it('targets filters to a column and resets pagination when filtering',()=>{
-  render(<DatabasePreview {...props()}/>);fireEvent.change(screen.getByRole('combobox',{name:strings.databasePreview.filterColumn}),{target:{value:'title'}});fireEvent.change(screen.getByRole('searchbox',{name:strings.databasePreview.filter}),{target:{value:'preview'}});act(()=>{vi.advanceTimersByTime(200);});expect(browse).toHaveBeenLastCalledWith({...query,filterColumn:'title',filter:'preview'});
+  render(<DatabasePreview {...props()}/>);fireEvent.click(screen.getByRole('button',{name:strings.databasePreview.filter}));fireEvent.change(screen.getByRole('combobox',{name:strings.databasePreview.filterColumn}),{target:{value:'title'}});fireEvent.change(screen.getByRole('searchbox',{name:strings.databasePreview.filter}),{target:{value:'preview'}});act(()=>{vi.advanceTimersByTime(200);});expect(browse).toHaveBeenLastCalledWith({...query,filterColumn:'title',filter:'preview'});
  });
  it('resets table-specific state when selecting another table',()=>{
   render(<DatabasePreview {...props()}/>);fireEvent.click(screen.getByText('Professional preview'));fireEvent.change(screen.getByRole('combobox',{name:strings.databasePreview.tables}),{target:{value:'projects'}});act(()=>{vi.advanceTimersByTime(200);});expect(browse).toHaveBeenLastCalledWith({...query,table:'projects'});expect(screen.queryByRole('button',{name:strings.databasePreview.back})).not.toBeInTheDocument();

@@ -5,11 +5,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/sirupsen/logrus"
+	"github.com/vrooli/api-core/lifecycle"
 	"github.com/vrooli/envkit-go"
 )
 
@@ -42,9 +45,9 @@ type Process interface {
 // NodeProcess is a Process implementation that runs a Node.js script.
 // It mirrors the service.json pattern: "cd playwright-driver && node dist/server.js"
 type NodeProcess struct {
-	nodePath  string
+	argv      []string
 	driverDir string
-	script    string
+	retained  bool
 	port      int
 	log       *logrus.Logger
 	env       []string
@@ -66,9 +69,21 @@ type NodeProcess struct {
 //   - log: logger for process events
 func NewNodeProcess(nodePath, driverDir, script string, port int, log *logrus.Logger, env ...string) *NodeProcess {
 	return &NodeProcess{
-		nodePath:  nodePath,
+		argv:      []string{nodePath, script},
 		driverDir: driverDir,
-		script:    script,
+		port:      port,
+		log:       log,
+		env:       append([]string(nil), env...),
+	}
+}
+
+// NewRetainedNodeProcess uses a verified argv and working directory from the
+// lifecycle owner for the lifetime of this process supervisor.
+func NewRetainedNodeProcess(argv []string, cwd string, port int, log *logrus.Logger, env ...string) *NodeProcess {
+	return &NodeProcess{
+		argv:      append([]string(nil), argv...),
+		driverDir: cwd,
+		retained:  true,
 		port:      port,
 		log:       log,
 		env:       append([]string(nil), env...),
@@ -84,22 +99,22 @@ func (p *NodeProcess) Start() error {
 		return fmt.Errorf("process already running")
 	}
 
-	// Resolve the working directory relative to the API binary location
-	// The API binary is at: <scenario>/api/browser-automation-studio-api
-	// playwright-driver is at: <scenario>/playwright-driver
-	workDir, err := p.resolveDriverDir()
-	if err != nil {
-		return fmt.Errorf("failed to resolve driver directory: %w", err)
+	workDir := p.driverDir
+	scriptPath := p.argv[len(p.argv)-1]
+	if !p.retained {
+		var err error
+		workDir, err = p.resolveDriverDir()
+		if err != nil {
+			return fmt.Errorf("failed to resolve driver directory: %w", err)
+		}
+		scriptPath = filepath.Join(workDir, scriptPath)
 	}
 
-	// Verify the script exists
-	scriptPath := filepath.Join(workDir, p.script)
 	if _, err := os.Stat(scriptPath); os.IsNotExist(err) {
 		return fmt.Errorf("driver script not found: %s", scriptPath)
 	}
 
-	// Create the command
-	p.cmd = exec.Command(p.nodePath, p.script)
+	p.cmd = exec.Command(p.argv[0], p.argv[1:]...)
 	p.cmd.Dir = workDir
 
 	// Set environment variables
@@ -120,6 +135,12 @@ func (p *NodeProcess) Start() error {
 	}
 	p.cmd.Env = envkit.WithOverlay(envkit.Env(os.Environ()), envkit.SameScenario, childEnv)
 	p.cmd.Env = append(p.cmd.Env, p.env...)
+	if p.retained {
+		p.cmd.Env = slices.DeleteFunc(p.cmd.Env, func(entry string) bool {
+			name, _, _ := strings.Cut(entry, "=")
+			return strings.EqualFold(name, lifecycle.RetainedSidecarsEnv)
+		})
+	}
 
 	// Capture stdout/stderr for logging
 	p.cmd.Stdout = &logWriter{log: p.log, level: logrus.InfoLevel, prefix: "[playwright-driver]"}

@@ -21,6 +21,7 @@ import (
 	"github.com/vrooli/api-core/database"
 
 	"web-console/internal/module"
+	"web-console/internal/workspaceactor"
 
 	aiH "web-console/handlers/ai"
 	audioAdminH "web-console/handlers/audio_admin"
@@ -79,5 +80,8 @@ func AllEndpoints() []module.EndpointDescriptor {
 
 // AllSchemas returns domain-owned schema providers in stable order.
 func AllSchemas() []database.SchemaProvider {
-	return []database.SchemaProvider{database.SchemaProviderFunc(snippetsH.Schema)}
+	return []database.SchemaProvider{
+		database.SchemaProviderFunc(snippetsH.Schema),
+		database.SchemaProviderFunc(workspaceactor.Schema),
+	}
 }

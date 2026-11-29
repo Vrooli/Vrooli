@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createBridgeInteractiveTransport, createDesktopPeer, createDesktopSessionTransport, projectDesktopPeerState } from "./desktopTransport";
+import { createBridgeInteractiveTransport, createDesktopPeer, createDesktopSessionTransport, DesktopPreviewPrivacyError, projectDesktopPeerState } from "./desktopTransport";
 import { cleanupDesktopOpenFailure } from "./DesktopMachineTab";
 
 describe("desktop transport", () => {
@@ -39,7 +39,7 @@ describe("desktop transport", () => {
 
   it("cleans up a session and Bridge grant when peer setup fails", async () => {
     const bridgeClose = vi.fn().mockResolvedValue(undefined);
-    const sessionClose = vi.fn().mockResolvedValue(undefined);
+    const sessionClose = vi.fn().mockResolvedValue({ closed: true });
     const session = { ref: { sessionId: "session-1" } } as never;
     await cleanupDesktopOpenFailure({ close: bridgeClose }, { close: sessionClose }, { channelId: "channel-1" }, session);
     expect(bridgeClose).toHaveBeenCalledWith({ grant: { channelId: "channel-1" }, reason: "web_console_open_failed" });
@@ -47,7 +47,7 @@ describe("desktop transport", () => {
   });
 
   it("maps every DesktopSessionService method to its typed path", async () => {
-    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 })));
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({ closed: true }), { status: 200 })));
     vi.stubGlobal("fetch", fetchMock);
     const t = createDesktopSessionTransport();
     await t.open({});
@@ -93,6 +93,76 @@ describe("desktop transport", () => {
     await expect(createBridgeInteractiveTransport().open({})).rejects.toThrow("desktop channel OpenChannel failed (503)");
     vi.unstubAllGlobals();
   });
+
+  it("distinguishes a reaped desktop session from a proxy error or unconfirmed cleanup", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "not_found", message: "desktop session is not open" }), { status: 404 }))
+      .mockResolvedValueOnce(new Response("not found", { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "failed_precondition", message: "target contract is incompatible" }), { status: 400 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const transport = createDesktopSessionTransport();
+    const request = { session: { sessionId: "expired" } };
+    await expect(transport.close(request)).resolves.toEqual({ closed: false, alreadyAbsent: true });
+    await expect(transport.close(request)).rejects.toThrow("CloseSession failed (404)");
+    await expect(transport.close(request)).rejects.toThrow("CloseSession failed (400)");
+    await expect(transport.close(request)).rejects.toThrow("did not confirm desktop session closure");
+    vi.unstubAllGlobals();
+  });
+
+  it("retries the same close after the owner reports in-flight cleanup", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "failed_precondition", message: "desktop input cleanup is pending" }), { status: 400 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ closed: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const request = { session: { sessionId: "closing" }, reason: "user_revoked" };
+    await expect(createDesktopSessionTransport().close(request)).resolves.toEqual({ closed: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]).toEqual(fetchMock.mock.calls[1]);
+    vi.unstubAllGlobals();
+  });
+
+  it("surfaces only typed owner privacy responses as recoverable preview pauses", async () => {
+    const refusal = (message: string) => new Response(JSON.stringify({ code: "failed_precondition", message }), { status: 400 });
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(refusal("desktop preview is hidden while a protected field has focus"))
+      .mockResolvedValueOnce(refusal("desktop preview is waiting for reliable focus evidence"))
+      .mockResolvedValueOnce(refusal("target contract is incompatible")));
+    const transport = createDesktopSessionTransport();
+    await expect(transport.readFrame?.({})).rejects.toEqual(new DesktopPreviewPrivacyError("protected"));
+    await expect(transport.readFrame?.({})).rejects.toMatchObject({ reason: "unknown" });
+    await expect(transport.readFrame?.({})).rejects.toThrow("ReadFrame failed (400)");
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("controller preview privacy", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("requires a matching pause or resume receipt with explicit presence", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ paused: true }))
+      .mockResolvedValueOnce(Response.json({ paused: false }))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(Response.json({ paused: true }));
+    vi.stubGlobal("fetch", fetch);
+    const transport = createDesktopSessionTransport();
+    const binding = { session: undefined, leaseId: "lease-1", leaseEpoch: 3n };
+    await expect(transport.setPreviewPrivacy({ ...binding, paused: true })).resolves.toEqual({ paused: true });
+    await expect(transport.setPreviewPrivacy({ ...binding, paused: false })).resolves.toEqual({ paused: false });
+    await expect(transport.setPreviewPrivacy({ ...binding, paused: false })).rejects.toThrow("did not confirm");
+    await expect(transport.setPreviewPrivacy({ ...binding, paused: false })).rejects.toThrow("did not confirm");
+    expect(fetch.mock.calls[1]?.[0]).toMatch(/\/SetPreviewPrivacy$/);
+    expect(JSON.parse(fetch.mock.calls[1]?.[1].body)).toEqual({ leaseId: "lease-1", leaseEpoch: "3", paused: false });
+  });
+
+  it("recognizes the exact owner pause when reading a frame", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(
+      { code: "failed_precondition", message: "desktop preview is paused by the controller" },
+      { status: 400 },
+    )));
+    await expect(createDesktopSessionTransport().readFrame?.({})).rejects.toMatchObject({ reason: "paused" });
+  });
 });
 
 describe("createDesktopPeer", () => {
@@ -118,6 +188,8 @@ describe("createDesktopPeer", () => {
         instances.push(this);
       }
       createOffer = vi.fn().mockResolvedValue({ type: "offer", sdp: "x" });
+      negotiationChannel = { close: vi.fn() };
+      createDataChannel = vi.fn(() => this.negotiationChannel);
       setLocalDescription = vi.fn(async (d: unknown) => { this.localDescription = d; });
       setRemoteDescription = vi.fn(async (d: unknown) => { this.remoteDescription = d; });
       close = vi.fn(() => { this.closed = true; });
@@ -164,7 +236,7 @@ describe("createDesktopPeer", () => {
     expect(instances[0]!.config).toBeUndefined();
   });
 
-  it("delivers string data-channel messages and ignores non-data channels", () => {
+  it("delivers text and binary UTF-8 data-channel messages and ignores non-data channels", () => {
     const { instances } = installMockPeerConnection();
     const onData = vi.fn();
     createDesktopPeer(vi.fn(), undefined, [], undefined, onData);
@@ -174,9 +246,12 @@ describe("createDesktopPeer", () => {
     const dataChannel: { label: string; onmessage?: (m: unknown) => void } = { label: "data" };
     pc.ondatachannel?.({ channel: dataChannel });
     dataChannel.onmessage?.({ data: "hello" });
-    dataChannel.onmessage?.({ data: new ArrayBuffer(2) });
+    const bytes = new TextEncoder().encode("réponse");
+    const binaryMessage = new Uint8Array(bytes.length);
+    binaryMessage.set(bytes);
+    dataChannel.onmessage?.({ data: binaryMessage.buffer });
     expect(onData).toHaveBeenNthCalledWith(1, "hello");
-    expect(onData).toHaveBeenNthCalledWith(2, "");
+    expect(onData).toHaveBeenNthCalledWith(2, "réponse");
   });
 
   it("negotiates an offer/answer and relays ICE candidates through the signal", async () => {
@@ -188,9 +263,13 @@ describe("createDesktopPeer", () => {
     const sendIce = vi.fn().mockResolvedValue(undefined);
     const sendOffer = vi.fn().mockResolvedValue({ type: "answer", sdp: "y" });
     await peer.connect({ sendOffer, sendIce });
+    expect(pc.createDataChannel).toHaveBeenCalledWith("desktop-negotiation");
+    expect(pc.createDataChannel.mock.invocationCallOrder[0]).toBeLessThan(pc.createOffer.mock.invocationCallOrder[0]!);
     expect(pc.createOffer).toHaveBeenCalledWith({ offerToReceiveVideo: true, offerToReceiveAudio: false });
     expect(pc.localDescription).toEqual({ type: "offer", sdp: "x" });
     expect(pc.remoteDescription).toEqual({ type: "answer", sdp: "y" });
+    pc.ondatachannel?.({ channel: { label: "data" } });
+    expect(pc.negotiationChannel.close).toHaveBeenCalledOnce();
 
     pc.onicecandidate?.({ candidate: { toJSON: () => ({ candidate: "c" }) } });
     expect(onIce).toHaveBeenCalled();

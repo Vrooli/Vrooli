@@ -178,6 +178,34 @@ func TestUnlockShortCircuitsAlreadyUnlockedWithoutResolving(t *testing.T) {
 	require.Nil(t, unlocker.request.Secret)
 }
 
+func TestUnverifiedWakeLeavesAutomaticProfileEligibilityUnchanged(t *testing.T) {
+	ctx := context.Background()
+	store, err := NewStore(nil, &fakeResolver{value: "1234"})
+	require.NoError(t, err)
+	profile, err := store.Create(ctx, testProfile())
+	require.NoError(t, err)
+	unlocker := &fakeUnlocker{result: strategy.UnlockResult{Outcome: strategy.UnlockWakeUnverified}}
+	result, err := store.Unlock(ctx, profile.ID, profile.DeviceID, strategy.DeviceState{LockState: "locked"}, unlocker, func(context.Context) (strategy.DeviceState, error) {
+		t.Fatal("unlock verification must not run after an unverified wake")
+		return strategy.DeviceState{}, nil
+	})
+	require.NoError(t, err)
+	require.Equal(t, OutcomeWakeUnverified, result.Outcome)
+	require.Zero(t, result.Attempts)
+	require.Contains(t, result.NextAction, "device display is awake")
+
+	store.RecordOutcome(ctx, profile.ID, result.Outcome)
+	candidate, reason := UnlockCandidate(store.List(ctx), profile.DeviceID)
+	require.Empty(t, reason)
+	require.Equal(t, result.Outcome, candidate.LastOutcome)
+
+	store.RecordOutcome(ctx, profile.ID, OutcomeWrongCredential)
+	store.RecordOutcome(ctx, profile.ID, result.Outcome)
+	candidate, reason = UnlockCandidate(store.List(ctx), profile.DeviceID)
+	require.Equal(t, NeedsReprovide, reason)
+	require.Equal(t, OutcomeWrongCredential, candidate.LastOutcome)
+}
+
 func TestUnlockMapsProviderStatesWithoutExposingValue(t *testing.T) {
 	for _, tc := range []struct {
 		name string

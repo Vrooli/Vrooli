@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/pion/webrtc/v4"
+	"github.com/vrooli/platform-go/desktopowner"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -24,15 +25,17 @@ const MaxClipboardBytes = 64 * 1024
 const MaxDataMessageBytes = 128 * 1024
 
 var (
-	ErrNotReady       = errors.New("desktop is not ready")
-	ErrNoSession      = errors.New("desktop session is not open")
-	ErrNotControl     = errors.New("desktop session is viewer-only")
-	ErrStaleEpoch     = errors.New("desktop lease epoch is stale")
-	ErrRevoked        = errors.New("desktop session is revoked")
-	ErrClipboard      = errors.New("clipboard capability is not granted")
-	ErrInvalidCall    = errors.New("invalid desktop session request")
-	ErrFrameBusy      = errors.New("desktop frame transport is busy")
-	ErrCleanupPending = errors.New("desktop input cleanup is pending")
+	ErrNotReady            = errors.New(desktopowner.NotReadyMessage)
+	ErrNoSession           = errors.New(desktopowner.SessionAbsentMessage)
+	ErrNotControl          = errors.New(desktopowner.ViewerOnlyMessage)
+	ErrStaleEpoch          = errors.New(desktopowner.StaleLeaseMessage)
+	ErrRevoked             = errors.New(desktopowner.SessionRevokedMessage)
+	ErrClipboard           = errors.New("clipboard capability is not granted")
+	ErrInvalidCall         = errors.New("invalid desktop session request")
+	ErrFrameBusy           = errors.New("desktop frame transport is busy")
+	ErrCleanupPending      = errors.New(desktopowner.CleanupPendingMessage)
+	ErrPreviewProtected    = errors.New(desktopowner.PreviewProtectedMessage)
+	ErrPreviewFocusUnknown = errors.New(desktopowner.PreviewFocusUnknownMessage)
 )
 
 // Provider is implemented by the native companion or a deterministic test
@@ -79,6 +82,7 @@ type Manager struct {
 	provider  Provider
 	now       func() time.Time
 	sessions  map[string]*state
+	previews  map[string]*displayPreview
 	frameBusy bool
 }
 
@@ -137,6 +141,7 @@ func (m *Manager) Signal(ctx context.Context, req *desktopv1.DesktopSignalReques
 			m.handleDataMessage(req.GetSession().GetSessionId(), peer, label, payload)
 		})
 		if err == nil {
+			peer.setVideoPaused(s.session.GetPreviewPaused())
 			// A transport worker can report its own send failure. Revoke must run
 			// after that callback returns so peer.Close can join the reporting worker.
 			peer.SetFailureHandler(func() { go m.Revoke(req.GetSession().GetSessionId()) })
@@ -261,14 +266,24 @@ func (m *Manager) handleDataMessage(sessionID string, peer *PionPeer, label stri
 }
 
 func NewManager(provider Provider) *Manager {
-	return &Manager{provider: provider, now: func() time.Time { return time.Now().UTC() }, sessions: make(map[string]*state)}
+	return &Manager{provider: provider, now: func() time.Time { return time.Now().UTC() },
+		sessions: make(map[string]*state), previews: make(map[string]*displayPreview)}
 }
 
 func (m *Manager) Readiness(ctx context.Context, surface *commonv1.SurfaceRef, displayID string) (*desktopv1.DesktopReadiness, error) {
 	if m == nil || m.provider == nil || surface == nil {
 		return nil, ErrNotReady
 	}
-	return m.provider.Readiness(ctx, displayID)
+	ready, err := m.provider.Readiness(ctx, displayID)
+	if err != nil || ready.GetState() != desktopv1.ReadinessState_READINESS_STATE_READY || !m.supportsPreviewPrivacy() {
+		return ready, err
+	}
+	ready = proto.CloneOf(ready)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ready.PreviewPrivacyAllowed = true
+	ready.PreviewPaused = m.displayPreviewLocked(ready.GetSelectedDisplayId()).paused
+	return ready, nil
 }
 
 func (m *Manager) Open(ctx context.Context, req *desktopv1.OpenSessionRequest) (*desktopv1.DesktopSession, error) {
@@ -298,6 +313,7 @@ func (m *Manager) Open(ctx context.Context, req *desktopv1.OpenSessionRequest) (
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.reapExpiredLocked("")
+	s.PreviewPaused = m.displayPreviewLocked(req.GetDisplayId()).paused
 	if m.hasPendingCleanupLocked() {
 		return nil, ErrCleanupPending
 	}
@@ -345,11 +361,34 @@ func (m *Manager) startCapture(sessionID, displayID string) {
 				m.mu.Unlock()
 				return
 			}
+			preview := m.displayPreviewLocked(displayID)
+			if preview.paused {
+				m.mu.Unlock()
+				select {
+				case <-ctx.Done():
+					return
+				case <-preview.changed.Done():
+					continue
+				}
+			}
+			capture, finish := preview.captureContext(ctx)
 			s.inFlight++
 			m.mu.Unlock()
-			payload, duration, err := source.CaptureVP8(ctx, displayID)
+			payload, duration, err := source.CaptureVP8(capture, displayID)
+			finish()
 			m.mu.Lock()
 			s.inFlight--
+			if m.sessions[sessionID] != s || s.revoked {
+				m.mu.Unlock()
+				return
+			}
+			if m.previews[displayID] != preview {
+				m.mu.Unlock()
+				continue
+			}
+			if err == nil && len(payload) > 0 {
+				err = s.peer.AddVP8Sample(ctx, payload, duration)
+			}
 			m.mu.Unlock()
 			if err != nil {
 				// A native capture failure means the session's media authority is
@@ -357,21 +396,6 @@ func (m *Manager) startCapture(sessionID, displayID string) {
 				// appearing healthy while the browser waits forever for frames.
 				m.Revoke(sessionID)
 				return
-			}
-			if len(payload) > 0 {
-				m.mu.Lock()
-				current := m.sessions[sessionID]
-				peer := (*PionPeer)(nil)
-				if current != nil && !current.revoked {
-					peer = current.peer
-				}
-				m.mu.Unlock()
-				if peer != nil {
-					if err := peer.AddVP8Sample(ctx, payload, duration); err != nil {
-						m.Revoke(sessionID)
-						return
-					}
-				}
 			}
 			select {
 			case <-ctx.Done():
@@ -647,12 +671,19 @@ func (m *Manager) Clipboard(ctx context.Context, req *desktopv1.ClipboardRequest
 }
 
 func (m *Manager) Close(ctx context.Context, req *desktopv1.CloseSessionRequest) (*desktopv1.CloseSessionResponse, error) {
-	if req == nil {
+	return m.closeSession(ctx, req.GetSession(), "", 0)
+}
+
+func (m *Manager) RevokeLease(ctx context.Context, req *desktopv1.RevokeSessionRequest) (*desktopv1.CloseSessionResponse, error) {
+	if strings.TrimSpace(req.GetLeaseId()) == "" || req.GetLeaseEpoch() == 0 {
 		return nil, ErrInvalidCall
 	}
+	return m.closeSession(ctx, req.GetSession(), req.GetLeaseId(), req.GetLeaseEpoch())
+}
+
+func (m *Manager) closeSession(ctx context.Context, ref *commonv1.SessionRef, leaseID string, epoch uint64) (*desktopv1.CloseSessionResponse, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	ref := req.GetSession()
 	if ref == nil || ref.GetSessionId() == "" {
 		return nil, ErrInvalidCall
 	}
@@ -662,6 +693,14 @@ func (m *Manager) Close(ctx context.Context, req *desktopv1.CloseSessionRequest)
 	}
 	if !proto.Equal(ref, s.session.GetRef()) {
 		return nil, ErrInvalidCall
+	}
+	if leaseID != "" {
+		if leaseID != s.session.GetLeaseId() {
+			return nil, ErrNotControl
+		}
+		if epoch != s.session.GetLeaseEpoch() {
+			return nil, ErrStaleEpoch
+		}
 	}
 	if s.releasing {
 		return nil, ErrCleanupPending

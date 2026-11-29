@@ -123,6 +123,9 @@ func (s *Service) LifecycleInventory(ctx context.Context) ([]*commonv1.Lifecycle
 	if observers == 0 {
 		add("observers", "owner/observers", "idle", "")
 	}
+	if active := s.androidEmulatorBoots.active(); active > 0 {
+		add("android-emulator-boot", "", "active", fmt.Sprintf("%d Android emulator boot operation(s) still own startup or cleanup", active))
+	}
 	// Agent planning and execution are synchronous under the admitted request;
 	// the process-wide admission counter remains held until the handler returns.
 	add("agents", "owner/agents", "idle", "")

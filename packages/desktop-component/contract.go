@@ -4,8 +4,12 @@ package desktopcomponent
 
 import (
 	"bytes"
+	"crypto/rsa"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
+	"net"
 	"net/url"
 	"path/filepath"
 	"regexp"
@@ -15,9 +19,48 @@ import (
 	resourcedeployment "github.com/vrooli/vrooli/packages/resource-deployment"
 )
 
+// Source is the release catalog a bundle trusts. The key is the public half of
+// the release authority that signs component entries; a publisher such as LPBS
+// only stores and serves signed entries and never holds signing material.
 type Source struct {
 	CatalogURL   string `json:"catalog_url"`
 	PublicKeyPEM string `json:"public_key_pem"`
+}
+
+// Validate is the single producer/consumer check for a bundle's catalog source.
+// Production catalogs must be HTTPS. Loopback HTTP is accepted so a staged
+// catalog or signed fixture can be exercised without weakening the trust root.
+func (s Source) Validate() error {
+	if strings.TrimSpace(s.CatalogURL) == "" || strings.TrimSpace(s.PublicKeyPEM) == "" {
+		return fmt.Errorf("component source requires catalog_url and public_key_pem")
+	}
+	u, err := url.Parse(s.CatalogURL)
+	if err != nil || u.Host == "" || u.User != nil || u.Fragment != "" {
+		return fmt.Errorf("invalid component catalog URL")
+	}
+	if u.Scheme != "https" && !(u.Scheme == "http" && loopbackHostname(u.Hostname())) {
+		return fmt.Errorf("component catalog URL must use https")
+	}
+	block, _ := pem.Decode([]byte(s.PublicKeyPEM))
+	if block == nil || block.Type != "PUBLIC KEY" {
+		return fmt.Errorf("component catalog public key must be a PEM PUBLIC KEY")
+	}
+	parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return fmt.Errorf("parse component catalog public key: %w", err)
+	}
+	if _, ok := parsed.(*rsa.PublicKey); !ok {
+		return fmt.Errorf("component catalog public key must be RSA")
+	}
+	return nil
+}
+
+func loopbackHostname(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 type Entry struct {

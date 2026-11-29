@@ -15,8 +15,9 @@
  */
 
 import type { Page } from 'rebrowser-playwright';
-import { encodeFrame, sameFrameSource, sendQueuedFrame, type FrameSource } from '../frame';
+import { encodeFrame, isFrameViewport, sameFrameSource, sameFrameViewport, sendQueuedFrame, type FrameSource, type FrameViewport } from '../frame';
 import { logger, scopedLog, LogContext, metrics } from '../../utils';
+import { imageDimensions } from '../../utils/image-dimensions';
 import {
   createFpsController,
   processFrame as processFpsFrame,
@@ -80,6 +81,7 @@ export class PollingStrategy implements FrameStreamingStrategy {
       source: FrameSource;
       socket: ReturnType<WebSocketProvider['getWebSocket']>;
       buffer: Buffer;
+      viewport: FrameViewport | null;
     } | undefined;
     let currentQuality = quality;
     let captureRevision = 0;
@@ -119,11 +121,19 @@ export class PollingStrategy implements FrameStreamingStrategy {
           const capturedAt = Date.now();
           const revision = captureRevision;
           const captureStart = performance.now();
+          const appliedViewport = source.stream_kind === 'recording' ? page.viewportSize() : null;
+          const viewport = appliedViewport && { ...appliedViewport };
+          const unscaled = isFrameViewport(viewport) && await hasUnscaledVisualViewport(page, viewport);
           const buffer = await captureFrameBuffer(page, currentQuality, scale);
+          const bitmap = buffer && unscaled ? imageDimensions(buffer) : undefined;
+          const frameViewport = viewport && bitmap && matchesViewportBitmap(bitmap, viewport, scale)
+            && await hasUnscaledVisualViewport(page, viewport) ? viewport : null;
           const captureTime = performance.now() - captureStart;
 
           if (!isActive) return;
-          if (revision !== captureRevision || pageProvider() !== page || !sameFrameSource(config.sourceForPage(page),source) || wsProvider.getWebSocket() !== ws || !wsProvider.isReady()) {
+          if (revision !== captureRevision || pageProvider() !== page
+            || (source.stream_kind === 'recording' && !sameFrameViewport(viewport, page.viewportSize()))
+            || !sameFrameSource(config.sourceForPage(page),source) || wsProvider.getWebSocket() !== ws || !wsProvider.isReady()) {
             await sleepUntilNextFrame(loopStart, currentIntervalMs, abortController.signal);
             continue;
           }
@@ -169,6 +179,7 @@ export class PollingStrategy implements FrameStreamingStrategy {
           const compareStart = performance.now();
           const isUnchanged = lastDelivered?.page === page && lastDelivered.socket === ws
             && sameFrameSource(lastDelivered.source,source)
+            && sameFrameViewport(lastDelivered.viewport, frameViewport)
             && buffer.equals(lastDelivered.buffer);
           const compareTime = performance.now() - compareStart;
 
@@ -189,13 +200,13 @@ export class PollingStrategy implements FrameStreamingStrategy {
                 compare_ms: compareTime,
                 ws_send_ms: 0, // Will be updated by API
                 frame_bytes: buffer.length,
-            } : undefined);
+            } : undefined, frameViewport);
 
             if (!sendQueuedFrame(ws, frameToSend, () => statsReporter.onFrameSkipped('ws_backpressure'))) {
               await sleepUntilNextFrame(loopStart, getIntervalMs(fpsState), abortController.signal);
               continue;
             }
-            lastDelivered = { page, source, socket: ws, buffer };
+            lastDelivered = { page, source, socket: ws, buffer, viewport: frameViewport };
 
             const wsSendTime = performance.now() - wsSendStart;
 
@@ -264,6 +275,10 @@ export class PollingStrategy implements FrameStreamingStrategy {
         lastDelivered = undefined;
       },
 
+      updateViewport: async (page) => {
+        if (pageProvider() === page) captureRevision++;
+      },
+
       updateTargetFps: (fps: number) => {
         const newFps = Math.min(Math.max(fps, 1), 60);
         if (newFps !== currentFpsConfig.maxFps) {
@@ -292,6 +307,28 @@ export class PollingStrategy implements FrameStreamingStrategy {
     };
     return Promise.resolve(handle);
   }
+}
+
+/** Polling has no compositor metadata. Check that its viewport screenshot can be
+ * mapped from the visual origin onto Playwright's CSS input coordinates. */
+async function hasUnscaledVisualViewport(page: Page, expected: FrameViewport): Promise<boolean> {
+  try {
+    return await page.locator(':root').evaluate((_, expected) => {
+      const viewport = window.visualViewport;
+      return window.innerWidth === expected.width && window.innerHeight === expected.height
+        && viewport?.scale === 1 && viewport.offsetLeft === 0 && viewport.offsetTop === 0;
+    }, expected, { timeout: SCREENSHOT_TIMEOUT_MS });
+  } catch {
+    return false;
+  }
+}
+
+function matchesViewportBitmap(bitmap: FrameViewport, viewport: FrameViewport, scale: 'css' | 'device'): boolean {
+  if (scale === 'css') return sameFrameViewport(bitmap, viewport);
+  if (bitmap.width < 1 || bitmap.height < 1) return false;
+  // At fractional device pixel ratios, each raster dimension can be rounded.
+  const delta = Math.abs(bitmap.width * viewport.height - bitmap.height * viewport.width);
+  return delta <= Math.max(viewport.width, viewport.height);
 }
 
 /** Capture through the SDK owner, which bounds and disposes screenshot work. */

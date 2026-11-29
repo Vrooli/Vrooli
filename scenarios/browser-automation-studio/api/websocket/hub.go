@@ -1142,7 +1142,15 @@ func (c *Client) readPump() {
 				// Await forwarding so button/key transitions retain received order.
 				// The read loop provides backpressure without a per-event goroutine.
 				receipt, err := c.Hub.inputForwarder(sessionID, input)
-				if err != nil {
+				if driver.IsInputSourceChanged(err) {
+					rejected := map[string]any{
+						"type": "recording_input_rejected", "session_id": sessionID, "code": driver.InputSourceChanged,
+					}
+					if inputID, ok := input["input_id"].(string); ok && len(inputID) <= 128 {
+						rejected["input_id"] = inputID
+					}
+					c.trySendMessage(rejected)
+				} else if err != nil {
 					c.Hub.log.WithError(err).WithField("session_id", sessionID).Warn("Failed to forward input")
 				} else if receipt != nil {
 					ack := map[string]any{

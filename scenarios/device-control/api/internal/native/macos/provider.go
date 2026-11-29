@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"device-control/internal/desktopwebrtc"
+	"github.com/vrooli/platform-go/desktopowner"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -61,6 +62,9 @@ func (p Provider) Readiness(ctx context.Context, displayID string) (*desktopv1.D
 		return nil, err
 	}
 	state, reason, recovery := classify(probe)
+	if state == desktopv1.ReadinessState_READINESS_STATE_READY {
+		reason = desktopowner.ManualPreviewPrivacyReason
+	}
 	now := time.Now().UTC()
 	if p.Now != nil {
 		now = p.Now()

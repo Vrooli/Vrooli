@@ -105,12 +105,12 @@ func startDeviceDescriptions(ctx context.Context, scoped strategy.DeviceScoped, 
 		if strings.TrimSpace(device.Serial) == "" {
 			continue
 		}
-		if _, duplicate := promotedEndpoints[strings.TrimSpace(device.Serial)]; duplicate {
+		if _, duplicate := promotedEndpoints[strings.TrimSpace(firstNonEmpty(device.Endpoint, device.Serial))]; duplicate {
 			continue
 		}
 		result := &deviceDescription{done: make(chan struct{})}
 		results[index] = result
-		go func(result *deviceDescription, serial string) {
+		go func(result *deviceDescription, device strategy.Device) {
 			defer close(result.done)
 			defer func() {
 				if recover() != nil {
@@ -130,8 +130,15 @@ func startDeviceDescriptions(ctx context.Context, scoped strategy.DeviceScoped, 
 			}
 			probeCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 			defer cancel()
-			result.declaration, result.err = scoped.ForDevice(serial).Describe(probeCtx)
-		}(result, device.Serial)
+			adapter := scoped.ForDevice(device.Serial)
+			if restorer, ok := adapter.(interface {
+				RestoreWireless(string) strategy.Strategy
+			}); ok &&
+				device.Transport == "wireless" && device.Endpoint != "" {
+				adapter = restorer.RestoreWireless(device.Endpoint)
+			}
+			result.declaration, result.err = adapter.Describe(probeCtx)
+		}(result, device)
 	}
 	return results
 }
@@ -237,6 +244,11 @@ func startPromotedDiscoveries(ctx context.Context, adapters map[string]strategy.
 }
 
 func (s *Service) Devices(ctx context.Context) []Device {
+	devices, _ := s.refreshDevices(ctx)
+	return devices
+}
+
+func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -249,7 +261,7 @@ func (s *Service) Devices(ctx context.Context) []Device {
 
 	unlockInventory, err := s.lockInventory(inventoryCtx)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	defer unlockInventory()
 	s.mu.Lock()
@@ -277,8 +289,8 @@ func (s *Service) Devices(ctx context.Context) []Device {
 	hostNodeID := s.hostNodeID
 	seen := map[string]bool{}
 	promotedEndpoints := make(map[string]string, len(s.transportStates))
-	for id, state := range s.transportStates {
-		if endpoint := strings.TrimSpace(state.Endpoint); endpoint != "" {
+	for id := range adapters {
+		if endpoint := strings.TrimSpace(s.transportStates[id].Endpoint); endpoint != "" {
 			promotedEndpoints[endpoint] = id
 		}
 	}
@@ -295,8 +307,10 @@ func (s *Service) Devices(ctx context.Context) []Device {
 				deviceID string
 			}
 			items := []inventoryStrategy{{strategy: base}}
-			for deviceID, promoted := range s.transportStrategies {
-				if device, exists := s.devices.Get(deviceID); exists && device.StrategyID == d.StrategyID && promoted != nil {
+			for deviceID, promoted := range adapters {
+				// A composed device may have Cast or another strategy as its
+				// current record. Probe the endpoint under its own adapter.
+				if promoted.ID() == d.StrategyID {
 					items = append(items, inventoryStrategy{strategy: promoted, promoted: true, deviceID: deviceID})
 				}
 			}
@@ -338,8 +352,7 @@ func (s *Service) Devices(ctx context.Context) []Device {
 						}
 						for deviceIndex, discoveredDevice := range discovered {
 							if !candidate.promoted {
-								if promotedID, duplicate := promotedEndpoints[strings.TrimSpace(discoveredDevice.Serial)]; duplicate {
-									seen[promotedID] = true
+								if _, duplicate := promotedEndpoints[strings.TrimSpace(firstNonEmpty(discoveredDevice.Endpoint, discoveredDevice.Serial))]; duplicate {
 									continue
 								}
 							}
@@ -532,7 +545,7 @@ func (s *Service) Devices(ctx context.Context) []Device {
 		}
 		s.devices.UpsertIdentity(recordFromDevice(out[i]))
 	}
-	return out
+	return out, inventoryCtx.Err()
 }
 
 func claimsForDevice(device strategy.Device) []identity.IdentityClaim {

@@ -282,6 +282,25 @@
  * Keeping this mapping in the consumer-owned token file means composition
  * tests exercise web-console's real cascade instead of a catalog-side copy. */
 :root[data-resolved-theme="light"] {
+  --wc-surface-base: 248 250 252;
+  --wc-surface-raised: 255 255 255;
+  --wc-surface-input: 226 232 240;
+  --wc-text-primary: 15 23 42;
+  --wc-text-secondary: 51 65 85;
+  --wc-text-muted: 71 85 105;
+  --wc-text-faint: 71 85 105;
+  --wc-border-default: 203 213 225;
+  --wc-border-hover: 148 163 184;
+  --wc-accent: 14 116 144;
+  --wc-accent-fg: 255 255 255;
+  --wc-accent-border: 14 116 144 / 0.45;
+  --wc-accent-active: 207 250 254;
+  --wc-error-text: 153 27 27;
+  --wc-error-detail: 185 28 28;
+  --wc-error-border: 185 28 28 / 0.35;
+  --wc-error-surface: 254 226 226;
+  --wc-success: 21 128 61;
+  --wc-warning: 161 98 7;
   --color-background: #f8fafc;
   --color-foreground: #0f172a;
   --color-surface: #ffffff;

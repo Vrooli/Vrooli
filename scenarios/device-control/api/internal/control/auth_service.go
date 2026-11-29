@@ -115,17 +115,23 @@ func (s *Service) UnlockDevice(ctx context.Context, profileID, deviceID, actor, 
 	if err != nil {
 		return authdomain.UnlockResponse{ProfileID: profileID, DeviceID: deviceID, Outcome: authdomain.OutcomeUnknownState, NextAction: "re-probe the device state"}, err
 	}
+	return s.unlockDeviceOnAdapter(ctx, profileID, deviceID, actor, sess, state, adapter, reader.ReadState)
+}
+
+func (s *Service) unlockDeviceOnAdapter(ctx context.Context, profileID, deviceID, actor string, sess Session, state strategy.DeviceState, adapter strategy.Strategy, verify func(context.Context) (strategy.DeviceState, error)) (authdomain.UnlockResponse, error) {
 	unlocker, ok := adapter.(strategy.Unlocker)
 	if !ok {
 		return authdomain.UnlockResponse{ProfileID: profileID, DeviceID: deviceID, Outcome: authdomain.OutcomeUnsupported, NextAction: "use a strategy with an unlock adapter"}, nil
 	}
-	response, unlockErr := s.auth.Unlock(ctx, profileID, deviceID, state, unlocker, reader.ReadState)
+	response, unlockErr := s.auth.Unlock(ctx, profileID, deviceID, state, unlocker, verify)
 	outcome := response.Outcome
-	if unlockErr != nil {
+	if unlockErr != nil && outcome == "" {
 		outcome = authdomain.OutcomeTransport
 	}
-	s.auth.RecordOutcome(ctx, profileID, outcome)
-	s.recordAuthAudit(ctx, actor, deviceID, "device_unlock", outcome, sess.ID, &response)
+	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+	defer cancel()
+	s.auth.RecordOutcome(auditCtx, profileID, outcome)
+	s.recordAuthAudit(auditCtx, actor, deviceID, "device_unlock", outcome, sess.ID, &response)
 	return response, unlockErr
 }
 

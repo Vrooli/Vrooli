@@ -1,12 +1,12 @@
 import type { TranslateParams } from "../../i18n/translate.js";
-import { useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
-import { ArtifactFrame, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
+import { EmptyState as RclEmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import {
   AlertTriangle,
+  ArrowUp,
   Boxes,
   Check,
-  ArrowUp,
   BookOpen,
   ChevronRight,
   Eye,
@@ -26,13 +26,17 @@ import {
   Table,
   Type,
   Database,
+  X,
 } from "lucide-react";
-import { useFileViewerText } from "../../i18n/context.js";
+import { ArtifactFrame, InspectionOptions, InspectionSetting, PreviewLoading, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
+import { ViewerIconButton, viewerSelectClass, viewerSearchFieldClass } from "./ViewerControls.js";
+import { useFileViewerHost, useFileViewerText } from "../../i18n/context.js";
 
 import { strings } from "../../i18n/strings.js";
 import { cn } from "../../lib/classnames.js";
 import { joinPath } from "../../lib/paths.js";
-import { formatBytes } from "../format.js";
+import { writeViewPreference, VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
+import { formatBytes, formatFileTimestamp, type FormattedFileTimestamp } from "../format.js";
 import { PreviewNotice } from "./shared.js";
 import { supportsThumbnails, type DirectoryEntry, type DirectorySort, type PreviewKind } from "../../source/types.js";
 import type { DirectorySelection, PreviewRendererProps } from "../types.js";
@@ -53,50 +57,115 @@ const SORT_OPTIONS = [
 // row calls the same onNavigate — files and directories alike — so the row has
 // no branch: the controller resolves the path and the resulting kind decides
 // which renderer appears next.
-export function DirectoryPreview(props: PreviewRendererProps) { return <FolderBrowser key={props.model.previewId} {...props} />; }
+export function DirectoryPreview(props: PreviewRendererProps) { return <FolderBrowser {...props} />; }
 function FolderBrowser({ model, listing, onNavigate, onLoadMore, onListOptionsChange, loadingMore, listingRefreshing = false, selection, source }: PreviewRendererProps) {
   const { t, locale } = useFileViewerText(), c = strings.documentPreview;
+  const { viewPreferences } = useFileViewerHost();
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
+  const filtering = query !== deferredQuery;
+  // Relative labels stay honest while a folder sits open; one minute is the
+  // smallest unit the labels print.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const timer = window.setInterval(() => { setNow(Date.now()); }, 60_000); return () => { window.clearInterval(timer); }; }, []);
+  const listRef = useRef<HTMLUListElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const { ref, rect } = useResizeObserver<HTMLDivElement>(), wide = (rect?.width ?? 0) >= 640;
   const entries = useMemo(() => listing?.entries ?? [], [listing?.entries]);
   const filtered = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    return needle ? entries.filter(entry => entry.name.toLocaleLowerCase().includes(needle)) : entries;
-  }, [entries, query]);
+    const needle = deferredQuery.trim().toLowerCase();
+    return needle ? entries.filter(entry => entry.name.toLowerCase().includes(needle)) : entries;
+  }, [entries, deferredQuery]);
+  // A folder change is a new place: clear the local filter and start at the
+  // top. The component itself stays mounted (no preview-id key) so the layout
+  // and measured width survive navigation instead of flashing a spinner.
+  const resolvedPath = listing?.resolvedPath ?? model.resolvedPath;
+  useEffect(() => {
+    setQuery("");
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [resolvedPath]);
+  // One formatted timestamp per entry per minute, not per render.
+  const modifiedTimes = useMemo(
+    () => new Map(entries.map((entry) => [entry.name, formatFileTimestamp(entry.mtimeMs, locale, now)])),
+    [entries, locale, now],
+  );
+  // One change path for every ordering/filter control, so the option a person
+  // picked is written through even when the request later fails.
+  const changeOptions = useCallback((options: { sort?: DirectorySort; showHidden?: boolean }) => {
+    if (options.sort) writeViewPreference(viewPreferences, VIEW_PREFERENCE_KEYS.directorySort, options.sort);
+    if (options.showHidden !== undefined) writeViewPreference(viewPreferences, VIEW_PREFERENCE_KEYS.directoryShowHidden, options.showHidden);
+    onListOptionsChange(options);
+  }, [onListOptionsChange, viewPreferences]);
+  // Rows are one roving group. Arrow keys move between them, Home/End jump to
+  // the ends, and Enter opens. Pick mode adds its checkbox to the same group,
+  // so an arrow key pressed on a checkbox moves to a neighbour instead of
+  // jumping back to the first row.
+  const moveRowFocus = useCallback((event: ReactKeyboardEvent<HTMLUListElement>) => {
+    const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>("[data-directory-row]:not(:disabled)") ?? []);
+    if (rows.length === 0) return;
+    const index = rows.indexOf(document.activeElement as HTMLElement);
+    let next = index;
+    if (event.key === "ArrowDown") next = index < 0 ? 0 : Math.min(rows.length - 1, index + 1);
+    else if (event.key === "ArrowUp") next = index < 0 ? rows.length - 1 : Math.max(0, index - 1);
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = rows.length - 1;
+    else if (event.key === "Enter" && index < 0) next = 0;
+    else if (event.key === "Escape" && query) { setQuery(""); return; }
+    else return;
+    event.preventDefault();
+    rows[next]?.focus();
+  }, [query]);
   if (!listing) return <PreviewLoading label={t(strings.viewer.loadingPreview)} />;
   const thumbnails = supportsThumbnails(source);
   const sortDowngraded = listing.effectiveSort !== listing.sort;
-  const modified = (value: number) => value > 0 && Number.isFinite(new Date(value).getTime()) ? new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(value) : "—";
   return <ArtifactFrame testId="file-preview-directory" frameRef={ref}>
-    <InspectionHeader icon={<Folder />} title={t(c.folderTitle)} description={<span data-testid="directory-count">{t(strings.viewer.directoryEntryCount, { loaded: entries.length, total: listing.totalEntries })}</span>}>
-      <PreviewButton label={t(c.up)} disabled={!listing.parentPath || listing.parentPath === listing.resolvedPath} onClick={() => { if (listing.parentPath) onNavigate(listing.parentPath); }}><ArrowUp className="h-4 w-4" /></PreviewButton>
-      <InspectionOptions label={t(c.folderOptions)}>{() => <>
-        <InspectionSetting label={t(strings.viewer.directorySortLabel)}><select aria-disabled={listingRefreshing} value={listing.sort} onChange={event => { if (!listingRefreshing) onListOptionsChange({ sort: event.target.value as DirectorySort }); }} aria-label={t(strings.viewer.directorySortLabel)} data-testid="directory-sort" className={`${previewSelectClass} w-full text-base`}>
-          {SORT_OPTIONS.map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
-        </select></InspectionSetting>
-        <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-fv-default px-3 py-2 text-sm"><Eye aria-hidden="true" className="h-4 w-4 text-fv-text-muted" /><span className="flex-1">{t(c.showHidden)}</span><input type="checkbox" aria-disabled={listingRefreshing} checked={listing.showHidden} onChange={() => { if (!listingRefreshing) onListOptionsChange({ showHidden: !listing.showHidden }); }} data-testid="directory-toggle-hidden" className="peer sr-only" /><span aria-hidden="true" className={cn("fv-inspection-toggle peer-focus-visible:ring-2 peer-focus-visible:ring-fv-accent", listing.showHidden && "fv-inspection-toggle-on")} /></label>
-      </>}</InspectionOptions>
-    </InspectionHeader>
-    <div className="shrink-0 border-b border-fv-default px-3 py-2 sm:px-4">
-      <label className="relative flex min-w-0 items-center"><Search aria-hidden="true" className="pointer-events-none absolute start-3 h-4 w-4 text-fv-text-muted" />
-        <input type="search" value={query} onChange={event => { setQuery(event.target.value); }} aria-label={t(strings.viewer.directoryFilter)} placeholder={t(strings.viewer.directoryFilter)} data-testid="directory-filter"
-          className="h-11 w-full min-w-0 rounded-lg border border-fv-default bg-fv-surface-input pe-3 ps-10 text-base text-fv-text-primary placeholder:text-fv-text-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fv-accent" />
+    <div role="group" aria-label={t(c.folderOptions)} data-testid="directory-toolbar" data-fv-chrome-row="tool" className="flex min-h-11 shrink-0 items-center gap-1.5 border-b border-fv-default bg-fv-surface-raised px-2 py-1 sm:px-3">
+      <span data-testid="directory-count" title={listing.nextPageToken ? t(c.loadedOnly, { count: entries.length }) : undefined} className="hidden shrink-0 text-[11px] font-medium text-fv-text-muted sm:inline">{query.trim() ? t(c.results, { count: filtered.length }) : t(strings.viewer.directoryEntryCount, { loaded: entries.length, total: listing.totalEntries })}</span>
+      <span role="status" className="sr-only">{query.trim() ? t(c.results, { count: filtered.length }) : `${t(strings.viewer.directoryEntryCount, { loaded: entries.length, total: listing.totalEntries })}${listing.nextPageToken ? ` · ${t(c.loadedOnly, { count: entries.length })}` : ""}`}</span>
+      <ViewerIconButton type="button" disabled={!listing.parentPath || listing.parentPath === listing.resolvedPath} aria-label={t(c.up)} title={t(c.up)} data-testid="directory-up" onClick={() => { if (listing.parentPath) onNavigate(listing.parentPath); }}><ArrowUp /></ViewerIconButton>
+      <label className="relative flex min-w-0 flex-1 items-center">
+        <Search aria-hidden="true" className="pointer-events-none absolute start-2.5 h-3.5 w-3.5 text-fv-text-muted" />
+        <input type="search" value={query} onChange={event => { setQuery(event.target.value); }} onKeyDown={event => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }} aria-label={t(strings.viewer.directoryFilter)} placeholder={t(strings.viewer.directoryFilter)} data-testid="directory-filter"
+          className={`${cn(viewerSearchFieldClass, "w-full pe-10")} text-fv-text-primary placeholder:text-fv-text-faint`} />
+        {filtering && <Loader2 aria-hidden="true" className="pointer-events-none absolute end-9 top-2.5 h-3.5 w-3.5 animate-spin text-fv-text-muted" />}
+        {query && <ViewerIconButton type="button" onClick={() => { setQuery(""); }} aria-label={t(strings.viewer.directoryFilterClear)} title={t(strings.viewer.directoryFilterClear)} data-testid="directory-filter-clear" className="absolute end-0 top-0"><X /></ViewerIconButton>}
       </label>
-      {query.trim() && <p role="status" className="mt-2 text-xs text-fv-text-muted">{t(c.results, { count: filtered.length })}</p>}
-      {listing.nextPageToken && <p className="mt-2 text-xs leading-relaxed text-fv-text-muted">{t(c.loadedOnly, { count: entries.length })}</p>}
+      <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
+        <select aria-disabled={listingRefreshing} value={listing.sort} onChange={event => { if (!listingRefreshing) changeOptions({ sort: event.target.value as DirectorySort }); }} aria-label={t(strings.viewer.directorySortLabel)} data-testid="directory-sort"
+          className={`${viewerSelectClass} w-32 sm:w-40`}>
+          {SORT_OPTIONS.map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
+        </select>
+        <ViewerIconButton type="button" aria-pressed={listing.showHidden} aria-disabled={listingRefreshing} aria-label={t(c.showHidden)} title={t(c.showHidden)} disabled={listingRefreshing} onClick={() => { changeOptions({ showHidden: !listing.showHidden }); }} data-testid="directory-toggle-hidden"><Eye /></ViewerIconButton>
+      </div>
+      <div className="shrink-0 sm:hidden">
+        <InspectionOptions label={t(c.folderOptions)}>{() => <>
+          <InspectionSetting label={t(strings.viewer.directorySortLabel)}>
+            <select aria-label={t(strings.viewer.directorySortLabel)} data-testid="directory-sort-options" value={listing.sort} disabled={listingRefreshing}
+              onChange={event => { if (!listingRefreshing) changeOptions({ sort: event.target.value as DirectorySort }); }}
+              className={`${previewSelectClass} w-full text-base`}>
+              {SORT_OPTIONS.map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
+            </select>
+          </InspectionSetting>
+          <button type="button" aria-pressed={listing.showHidden} disabled={listingRefreshing} onClick={() => { changeOptions({ showHidden: !listing.showHidden }); }} data-testid="directory-toggle-hidden-options"
+            className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-fv-default px-3 py-2 text-sm text-fv-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-fv-accent disabled:opacity-40">
+            <Eye aria-hidden="true" className="h-4 w-4 text-fv-text-muted" /><span className="flex-1 text-start">{t(c.showHidden)}</span>
+            <span aria-hidden="true" className={cn("fv-inspection-toggle", listing.showHidden && "fv-inspection-toggle-on")} />
+          </button>
+        </>}</InspectionOptions>
+      </div>
     </div>
-    {sortDowngraded && <PreviewNotice message={t(strings.viewer.directorySortDowngraded)} tone="info" />}
-    {listing.truncated && <PreviewNotice message={t(strings.viewer.directoryTruncated)} tone="info" />}
-    {wide && entries.length > 0 && <div aria-hidden="true" className={cn("fv-folder-columns shrink-0 border-b border-fv-default bg-fv-surface-raised px-5 py-2 text-[11px] font-medium text-fv-text-muted", selection?.onPreview && "pe-[4.25rem]")}><span>{t(c.name)}</span><span className="text-end">{t(c.size)}</span><span className="text-end">{t(c.modified)}</span><span /></div>}
-    <div className="min-h-0 flex-1 overflow-auto overscroll-contain" aria-busy={listingRefreshing}>
-      {entries.length === 0 ? <EmptyState showHidden={listing.showHidden} onShowHidden={() => { onListOptionsChange({ showHidden: true }); }} /> : filtered.length === 0 ?
+    <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto overscroll-contain" aria-busy={listingRefreshing || filtering}>
+      {sortDowngraded && <PreviewNotice message={t(strings.viewer.directorySortDowngraded)} tone="info" />}
+      {listing.truncated && <PreviewNotice message={t(strings.viewer.directoryTruncated)} tone="info" />}
+      {wide && entries.length > 0 && <div aria-hidden="true" className={cn("fv-folder-columns sticky top-0 z-10 border-b border-fv-default bg-fv-surface-base px-5 py-1.5 text-[11px] font-medium text-fv-text-muted", selection?.onPreview && "pe-[4.25rem]")}><span>{t(c.name)}</span><span className="text-end">{t(c.size)}</span><span className="text-end">{t(c.modified)}</span><span /></div>}
+      {entries.length === 0 ? <EmptyState showHidden={listing.showHidden} onShowHidden={() => { changeOptions({ showHidden: true }); }} /> : filtered.length === 0 ?
         <div className="flex flex-col items-center gap-3 px-5 py-12 text-center"><Search aria-hidden="true" className="h-7 w-7 text-fv-text-faint" /><p className="max-w-sm break-all text-sm text-fv-text-muted" data-testid="directory-filter-empty">{t(strings.viewer.directoryFilterEmpty, { query: query.trim() })}</p></div> :
-        <ul>{filtered.map(entry => { const path = joinPath(listing.resolvedPath || model.resolvedPath, entry.name);
+        <ul ref={listRef} tabIndex={0} aria-label={t(c.folderTitle)} onKeyDown={moveRowFocus} className="outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-fv-accent">{filtered.map(entry => { const path = joinPath(listing.resolvedPath || model.resolvedPath, entry.name);
           // The directory's own preview id is the capability for its children's
           // thumbnails, so a row costs one small image request and no resolve.
           const thumbnail = thumbnails && entry.canPreview && !entry.symlinkBroken && entry.entryType !== "directory"
             ? source?.thumbnailHref?.(model, { entry: entry.name, size: THUMBNAIL_PX }) : undefined;
-          return <EntryRow key={entry.name} entry={entry} disabled={listingRefreshing} wide={wide} modified={modified(entry.mtimeMs)} onOpen={() => { onNavigate(path); }} selection={selection} path={path} thumbnailHref={thumbnail} />; })}</ul>}
+          return <EntryRow key={entry.name} entry={entry} disabled={listingRefreshing} wide={wide} modified={modifiedTimes.get(entry.name) ?? { label: "—", title: "", dateTime: "" }} onOpen={() => { onNavigate(path); }} selection={selection} path={path} thumbnailHref={thumbnail} />; })}</ul>}
       {listing.nextPageToken && <div className="px-4 py-4"><button type="button" onClick={onLoadMore} disabled={loadingMore || listingRefreshing} data-testid="directory-load-more" className={`${previewTextButtonClass} w-full`}>
         {loadingMore && <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />}{t(loadingMore ? strings.viewer.directoryLoadingMore : strings.viewer.directoryLoadMore)}
       </button></div>}
@@ -110,26 +179,23 @@ function FolderBrowser({ model, listing, onNavigate, onLoadMore, onListOptionsCh
 function EmptyState({ showHidden, onShowHidden }: { showHidden: boolean; onShowHidden: () => void }) {
   const { t } = useFileViewerText();
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 px-4 py-10 text-center">
-      <p className="text-sm text-fv-text-muted" data-testid="directory-empty">
-        {t(strings.viewer.directoryEmpty)}
-      </p>
-      {!showHidden && (
-        <button
-          type="button"
-          onClick={onShowHidden}
-          data-testid="directory-empty-show-hidden"
-          className={previewTextButtonClass}
-        >
-          <Eye className="h-3.5 w-3.5" />
-          {t(strings.viewer.directoryShowHidden)}
-        </button>
-      )}
+    <div data-testid="directory-empty" className="flex h-full items-center justify-center">
+      <RclEmptyState
+        density="compact"
+        icon={<Eye aria-hidden="true" className="h-5 w-5" />}
+        title={t(strings.viewer.directoryEmpty)}
+        action={!showHidden ? (
+          <button type="button" onClick={onShowHidden} data-testid="directory-empty-show-hidden" className={previewTextButtonClass}>
+            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            {t(strings.viewer.directoryShowHidden)}
+          </button>
+        ) : undefined}
+      />
     </div>
   );
 }
 
-function EntryRow({ entry, onOpen, wide, modified, disabled, selection, path, thumbnailHref }: { entry: DirectoryEntry; onOpen: () => void; wide: boolean; modified: string; disabled: boolean; selection?: DirectorySelection; path: string; thumbnailHref?: string }) {
+function EntryRow({ entry, onOpen, wide, modified, disabled, selection, path, thumbnailHref }: { entry: DirectoryEntry; onOpen: () => void; wide: boolean; modified: FormattedFileTimestamp; disabled: boolean; selection?: DirectorySelection; path: string; thumbnailHref?: string }) {
   const { t } = useFileViewerText();
   const isDir = entry.entryType === "directory" || entry.kind === "directory";
   const described = entryDetail(entry), detail = "literal" in described ? described.literal : t(described.key, described.params);
@@ -137,19 +203,19 @@ function EntryRow({ entry, onOpen, wide, modified, disabled, selection, path, th
   const identity = <><EntryTile entry={entry} isDir={isDir} thumbnailHref={thumbnailHref} />
     <span className="min-w-0 flex-1"><span className={cn("block truncate text-sm font-medium text-fv-text-primary", entry.symlinkBroken && "text-fv-error-text line-through")} dir="auto" title={entry.name}>{entry.name}</span>
       {entry.entryType === "symlink" && entry.symlinkTarget ? <span className="block truncate text-xs text-fv-text-muted" dir="auto">→ {entry.symlinkTarget}</span> :
-        !wide && <span className="mt-0.5 block truncate text-xs text-fv-text-muted">{[type, detail, modified !== "—" ? modified : ""].filter(Boolean).map((value, index) => <span key={index}>{index > 0 && <span aria-hidden="true"> · </span>}<bdi>{value}</bdi></span>)}</span>}
+        !wide && <span className="mt-0.5 block truncate text-xs text-fv-text-muted">{[type, detail].filter(Boolean).map((value, index) => <span key={index}>{index > 0 && <span aria-hidden="true"> · </span>}<bdi>{value}</bdi></span>)}{modified.label !== "—" && <><span aria-hidden="true"> · </span><time dateTime={modified.dateTime || undefined} title={modified.title || undefined}><bdi>{modified.label}</bdi></time></>}</span>}
       {!wide && entry.entryType === "symlink" && <span className="block truncate text-xs text-fv-text-muted"><bdi>{detail}</bdi></span>}
     </span></>;
   // lead puts a pick-mode checkbox inside the name column, so a row keeps the
   // folder-columns grid shape the header is laid out against.
-  const contentWith = (lead?: React.ReactNode) => wide ? <><span className="flex min-w-0 items-center gap-3">{lead}{identity}</span><span className="text-end text-xs tabular-nums text-fv-text-muted"><bdi>{detail}</bdi></span><span className="text-end text-xs tabular-nums text-fv-text-muted"><bdi>{modified}</bdi></span></> : <>{lead}{identity}</>;
+  const contentWith = (lead?: React.ReactNode) => wide ? <><span className="flex min-w-0 items-center gap-3">{lead}{identity}</span><span className="text-end text-xs tabular-nums text-fv-text-muted"><bdi>{detail}</bdi></span><time dateTime={modified.dateTime || undefined} title={modified.title} className="text-end text-xs tabular-nums text-fv-text-muted"><bdi>{modified.label}</bdi></time></> : <>{lead}{identity}</>;
   const body = <>
     {contentWith()}
     <ChevronRight aria-hidden="true" className={cn("h-4 w-4 shrink-0 text-fv-text-faint rtl:rotate-180", !entry.canPreview && "invisible")} />
   </>;
-  const rowClass = cn("min-h-16 w-full gap-3 border-b border-fv-default px-4 py-3 text-start sm:px-5", wide ? "fv-folder-columns" : "flex items-center");
+  const rowClass = cn("min-h-14 w-full gap-3 border-b border-fv-default px-4 py-2.5 text-start [contain-intrinsic-size:auto_3.5rem] [content-visibility:auto] sm:px-5", wide ? "fv-folder-columns" : "flex items-center");
   if (selection) return <SelectableEntryRow entry={entry} isDir={isDir} body={body} contentWith={contentWith} wide={wide} rowClass={rowClass} onOpen={onOpen} disabled={disabled} selection={selection} path={path} />;
-  return <li>{entry.canPreview ? <button type="button" disabled={disabled} onClick={onOpen} data-testid="directory-entry" className={cn(rowClass, "outline-none transition hover:bg-fv-surface-raised focus-visible:bg-fv-surface-input focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-fv-accent")}>{body}</button> :
+  return <li>{entry.canPreview ? <button type="button" data-directory-row tabIndex={-1} aria-disabled={disabled || undefined} onClick={() => { if (!disabled) onOpen(); }} title={modified.title || detail} data-testid="directory-entry" className={cn(rowClass, "outline-none transition hover:bg-fv-surface-raised focus-visible:bg-fv-surface-input focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-fv-accent aria-disabled:opacity-60")}>{body}</button> :
     <div data-testid="directory-entry" title={detail} className={cn(rowClass, "opacity-70")}>{body}</div>}</li>;
 }
 
@@ -167,14 +233,14 @@ function SelectableEntryRow({ entry, isDir, body, contentWith, wide, rowClass, o
   const selectedTone = checked && "bg-fv-accent/10";
   const { onPreview, previewLabel } = selection;
   if (!isDir) return <li className={cn("flex items-stretch border-b border-fv-default", selectedTone)}>
-    <button type="button" role="checkbox" aria-checked={checked} aria-label={selection.toggleLabel(entry.name)} disabled={disabled || !selectable} onClick={toggle} data-testid="directory-entry" data-selected={checked ? "true" : "false"}
-      className={cn(rowClass, "min-w-0 flex-1 border-b-0 ps-3 sm:ps-3 hover:bg-fv-surface-raised disabled:cursor-default", focusRing)}>{contentWith(box)}{wide && <span />}</button>
-    {onPreview && (selectable ? <button type="button" disabled={disabled} onClick={() => { onPreview(path); }} aria-label={previewLabel?.(entry.name) ?? entry.name} title={previewLabel?.(entry.name)} data-testid="directory-entry-preview"
+    <button type="button" role="checkbox" aria-checked={checked} aria-label={selection.toggleLabel(entry.name)} aria-disabled={disabled || !selectable || undefined} onClick={() => { if (!disabled && selectable) toggle(); }} data-testid="directory-entry" data-selected={checked ? "true" : "false"} data-directory-row tabIndex={-1}
+      className={cn(rowClass, "min-w-0 flex-1 border-b-0 ps-3 sm:ps-3 hover:bg-fv-surface-raised aria-disabled:cursor-default", focusRing)}>{contentWith(box)}{wide && <span />}</button>
+    {onPreview && (selectable ? <button type="button" aria-disabled={disabled || undefined} onClick={() => { if (!disabled) onPreview(path); }} aria-label={previewLabel?.(entry.name) ?? entry.name} title={previewLabel?.(entry.name)} data-testid="directory-entry-preview"
       className={cn("flex w-12 shrink-0 items-center justify-center text-fv-text-muted hover:bg-fv-surface-raised hover:text-fv-text-primary", focusRing)}><ScanEye aria-hidden="true" className="h-5 w-5" /></button> : <span aria-hidden="true" className="w-12 shrink-0" />)}
   </li>;
   return <li className={cn("flex items-stretch border-b border-fv-default", selectedTone)}>
-    <button type="button" role="checkbox" aria-checked={checked} aria-label={selection.toggleLabel(entry.name)} disabled={disabled || !selectable} onClick={toggle} data-testid="directory-entry-select" className={cn("flex min-h-16 w-12 shrink-0 items-center justify-center hover:bg-fv-surface-raised", focusRing)}>{box}</button>
-    <button type="button" disabled={disabled || !entry.canPreview} onClick={onOpen} data-testid="directory-entry" className={cn(rowClass, "min-w-0 flex-1 border-b-0 ps-1 sm:ps-1 hover:bg-fv-surface-raised", focusRing)}>{body}</button>
+    <button type="button" role="checkbox" aria-checked={checked} aria-label={selection.toggleLabel(entry.name)} aria-disabled={disabled || !selectable || undefined} onClick={() => { if (!disabled && selectable) toggle(); }} data-testid="directory-entry-select" data-directory-row tabIndex={-1} className={cn("flex min-h-16 w-12 shrink-0 items-center justify-center hover:bg-fv-surface-raised aria-disabled:cursor-default", focusRing)}>{box}</button>
+    <button type="button" aria-disabled={disabled || !entry.canPreview || undefined} onClick={() => { if (!disabled && entry.canPreview) onOpen(); }} data-testid="directory-entry" data-directory-row tabIndex={-1} className={cn(rowClass, "min-w-0 flex-1 border-b-0 ps-1 sm:ps-1 hover:bg-fv-surface-raised aria-disabled:opacity-60", focusRing)}>{body}</button>
     {onPreview && <span aria-hidden="true" className="w-12 shrink-0" />}
   </li>;
 }

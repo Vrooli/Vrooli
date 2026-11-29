@@ -19,6 +19,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+	"github.com/vrooli/browser-automation-studio/automation/browsertargets"
 	"github.com/vrooli/browser-automation-studio/automation/contracts"
 	"github.com/vrooli/browser-automation-studio/automation/driver"
 	"github.com/vrooli/browser-automation-studio/automation/harness"
@@ -275,6 +276,8 @@ type ExtensionValidation struct {
 
 type Broker struct {
 	manager              *session.Manager
+	workspace            *browsertargets.Service
+	workspaceAuthority   *AgentManagerRunContext
 	profiles             ProfileResolver
 	openAuthorizer       sessionpermission.OpenAuthorizer
 	caller               CallerResolver
@@ -1144,6 +1147,16 @@ func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error)
 		// never send the managed BrowserProfile patch contract to this backend.
 		browserProfile = nil
 	}
+	openAuthorizer := b.openAuthorizer
+	if b.workspace != nil && backend == string(sessionpermission.BackendManaged) {
+		runID, err := uuid.Parse(trusted.RunID)
+		if err != nil {
+			return SessionInfo{}, sessionpermission.ErrDenied
+		}
+		openAuthorizer = workspaceAwareOpenAuthorizer{owner: b.openAuthorizer, reserve: func(ctx context.Context) error {
+			return workspaceOperationError(b.workspace.ReserveLegacyGrant(ctx, runID, trusted.GrantReceipt, profile.MaxDuration))
+		}}
+	}
 	s, err := b.manager.Create(ctx, session.Spec{
 		ExecutionID: execID, WorkflowID: workflowID, Mode: sessionMode,
 		BaseURL: req.StartURL, ReuseMode: reuseMode, BrowserBackend: backend,
@@ -1156,7 +1169,7 @@ func (b *Broker) Open(ctx context.Context, req OpenRequest) (SessionInfo, error)
 		FakeMicrophoneWav:       audioFixturePath,
 		Labels:                  map[string]string{"source": "agentaccess", "permission_ref": req.PermissionRef, "browser_backend": backend},
 		Authorizer:              &sessionAuthorizer{resolver: b.profiles, caller: b.caller, permissionRef: req.PermissionRef, profile: profile, policy: policy, expectedCallerID: trusted.CallerID},
-		OpenAuthorizer:          b.openAuthorizer, OpenRequest: open, CallerResolver: b.caller, PermissionProfile: &profile,
+		OpenAuthorizer:          openAuthorizer, OpenRequest: open, CallerResolver: b.caller, PermissionProfile: &profile,
 	})
 	if err != nil {
 		return SessionInfo{}, fmt.Errorf("open BAS-managed browser session: %w", err)
@@ -1269,20 +1282,30 @@ func requiredCapabilities(profile sessionpermission.Profile, backend string) []s
 // Attach borrows only a session already admitted by this process's canonical
 // BAS manager. It never starts a second browser lifecycle.
 func (b *Broker) Attach(ctx context.Context, req AttachRequest) (SessionInfo, error) {
-	if req.SessionID == "" || req.PermissionRef == "" {
-		return SessionInfo{}, errors.New("session_id and permission_ref are required")
+	if req.SessionID == "" {
+		return SessionInfo{}, errors.New("session_id is required")
+	}
+	if _, native := nativeWorkspaceCredentials(ctx); native {
+		targetID, err := uuid.Parse(req.SessionID)
+		if err != nil || targetID == uuid.Nil || targetID.String() != req.SessionID {
+			return SessionInfo{}, ErrSessionNotOwned
+		}
+		return b.attachWorkspace(ctx, req, targetID)
 	}
 	b.mu.RLock()
 	e := b.entries[req.SessionID]
 	b.mu.RUnlock()
 	if e == nil {
+		if targetID, err := uuid.Parse(req.SessionID); err == nil && targetID.String() == req.SessionID && b.workspace != nil {
+			return b.attachWorkspace(ctx, req, targetID)
+		}
 		return SessionInfo{}, ErrSessionNotOwned
 	}
 	if err := b.lockEntry(e); err != nil {
 		return SessionInfo{}, err
 	}
 	defer e.opMu.Unlock()
-	if e.permissionRef != req.PermissionRef {
+	if req.PermissionRef == "" || e.permissionRef != req.PermissionRef {
 		return SessionInfo{}, errors.New("permission profile does not match the admitted session")
 	}
 	if e.session == nil {
@@ -1305,6 +1328,9 @@ func (b *Broker) Attach(ctx context.Context, req AttachRequest) (SessionInfo, er
 }
 
 func (b *Broker) Observe(ctx context.Context, sessionID string, req ObserveRequest) (Observation, error) {
+	if strings.HasPrefix(sessionID, workspaceHandlePrefix) {
+		return b.observeWorkspace(ctx, sessionID, req)
+	}
 	if req.TestID != "" && !validScreenshotTestID(req.TestID) {
 		return Observation{}, errors.New("screenshot test_id must be a bounded stable identifier")
 	}
@@ -1760,6 +1786,9 @@ func (b *Broker) AudioDiagnostics(ctx context.Context, sessionID, surface string
 }
 
 func (b *Broker) Act(ctx context.Context, sessionID string, req ActRequest) (ActionResult, error) {
+	if strings.HasPrefix(sessionID, workspaceHandlePrefix) {
+		return b.actWorkspace(ctx, sessionID, req)
+	}
 	e, err := b.get(sessionID)
 	if err != nil {
 		return ActionResult{}, err
@@ -1884,6 +1913,11 @@ func instructionUsesEphemeralAccessibilityRef(instruction contracts.CompiledInst
 }
 
 func (b *Broker) Close(ctx context.Context, sessionID string) error {
+	if strings.HasPrefix(sessionID, workspaceHandlePrefix) {
+		return b.workspaceOperation(ctx, sessionID, func(policy browsertargets.AgentPolicy, controlID string) error {
+			return b.workspace.CloseAgent(ctx, policy, controlID)
+		})
+	}
 	b.mu.RLock()
 	e := b.entries[sessionID]
 	b.mu.RUnlock()

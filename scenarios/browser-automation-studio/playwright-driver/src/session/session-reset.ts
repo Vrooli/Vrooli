@@ -6,6 +6,7 @@ import { stopFrameStreaming } from '../frame-streaming';
 import { resetPageInputState, settlePageInput } from './live-input';
 import { clearFrameCache } from './frame-cache';
 import { resetKeyboardState } from '../handlers/keyboard';
+import { invalidateActivePageInputSource, selectActivePage } from './active-page';
 
 /** Clear managed context state; SessionManager owns admission and phase changes. */
 export async function resetSessionState(session: SessionState): Promise<void> {
@@ -72,7 +73,8 @@ export async function resetSessionState(session: SessionState): Promise<void> {
   session.storageOrigins.clear();
   session.activeMocks.clear();
   session.frameStack = [];
-  session.page = page;
+  selectActivePage(session, page);
+  invalidateActivePageInputSource(session);
   session.pageBindings.retain(page);
   // A reset must not authorize repeating an old instruction.
   session.instructionReceipts?.clear();

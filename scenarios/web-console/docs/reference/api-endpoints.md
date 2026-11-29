@@ -177,6 +177,14 @@ The HTML runtime uses the same streaming/range transport for allowed audio and v
 | POST | `/api/v1/workspace/groups` | `handleCreateGroup` |
 | PUT | `/api/v1/workspace/groups/{id}` | `handleUpdateGroup` |
 | DELETE | `/api/v1/workspace/groups/{id}` | `handleDeleteGroup` |
+| GET | `/api/v1/workspace/sessions/{id}/target` | Read the last confirmed Browser & devices share for the conversation |
+
+The target lookup requires a verified human with read access to an owned live
+conversation. It returns `{"target":{"provider":"browser","id":"…"}}` or
+`{"target":null}` when the conversation has no confirmed share. A native
+Android target uses `provider: "device"`. The provider authorizes every use
+of the returned selector. Each conversation has its own selection. Existing
+run-scoped attachments use their own authorization and lookup.
 
 Roles are named positions inside a group, served by the same `WorkspaceService`
 so `GetLayout` stays the single call that returns the whole workspace. A role

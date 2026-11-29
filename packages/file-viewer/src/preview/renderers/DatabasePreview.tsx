@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, ChevronRight, Database, Download, KeyRound, RefreshCw, Search } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, ChevronRight, Database, Download, KeyRound, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import { useFileViewerText } from "../../i18n/context.js";
 import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
@@ -11,6 +11,7 @@ import { usePreviewClipboard } from "../usePreviewClipboard.js";
 import { formatBytes } from "../format.js";
 import type { PreviewRendererProps } from "../types.js";
 import { ArtifactFooter, ArtifactFrame, InspectionChoices, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
+import { viewerSelectClass } from "./ViewerControls.js";
 const initialQuery: DatabaseQuery = { table: "", page: 0, filterColumn: "", filter: "", sortColumn: "", descending: false };
 const inputClass = "h-11 min-w-0 flex-1 rounded-lg border border-fv-default bg-fv-surface-input px-3 text-base text-fv-text-primary outline-none placeholder:text-fv-text-muted focus-visible:ring-2 focus-visible:ring-fv-accent";
 export function DatabasePreview(props: PreviewRendererProps) {
@@ -19,7 +20,7 @@ export function DatabasePreview(props: PreviewRendererProps) {
 function DatabaseBrowser({ model, onReopen }: PreviewRendererProps) {
   const { t, locale } = useFileViewerText(), c = strings.databasePreview;
   const { ref, rect } = useResizeObserver<HTMLDivElement>(), wide = (rect?.width ?? 0) >= 640;
-  const [attempt, setAttempt] = useState(0), [mode, setMode] = useState("data"), [tableSearch, setTableSearch] = useState("");
+  const [attempt, setAttempt] = useState(0), [mode, setMode] = useState("data"), [tableSearch, setTableSearch] = useState(""), [filterOpen, setFilterOpen] = useState(false);
   const [query, setQuery] = useState<DatabaseQuery>(initialQuery), [record, setRecord] = useState<number | null>(null);
   const [selected, setSelected] = useState<{
     cell: DatabaseCell;
@@ -112,7 +113,17 @@ function DatabaseBrowser({ model, onReopen }: PreviewRendererProps) {
   const cellLabel = (cell: DatabaseCell) => cell.type === "null" ? t(c.nullValue) : cell.type === "blob" ? t(c.binary, { size: formatBytes(cell.bytes) }) : cell.value === "" ? t(c.emptyValue) : databaseCellText(cell);
   const pending = Boolean(info?.tables.length && !page && !reader.queryError);
   return <ArtifactFrame testId={selectors.databasePreview.root} frameRef={ref}>
-    <InspectionHeader icon={<Database />} title={t(c.title)} description={info ? t(c.snapshot, { time: snapshotLabel }) : t(c.description)}>
+    <InspectionHeader icon={<Database />} title={info?.tables.length ? (
+      <select ref={tableSelect} data-testid={selectors.databasePreview.tables} className="fv-inspection-picker h-7 min-w-0 max-w-full border-0 bg-transparent px-1 font-semibold !text-xs" value={query.table} aria-label={t(c.tables)} onChange={e => {
+        setQuery({ ...initialQuery, table: e.target.value });
+      }}>
+        {info.tables.map(name => <option key={name} value={name}>{name}</option>)}
+      </select>
+    ) : t(c.title)} description={info ? t(c.snapshot, { time: snapshotLabel }) : t(c.description)} titleClassName="-mx-1 px-1">
+      {info?.tables.length ? <div className="flex shrink-0 gap-1" role="group" aria-label={t(c.mode)}>{["data", "schema"].map(value => <button key={value} className={`${previewTextButtonClass} border-transparent px-2 aria-pressed:bg-fv-surface-input aria-pressed:text-fv-text-primary`} aria-pressed={mode === value} onClick={() => {
+        setMode(value);
+      }}>{t(value === "data" ? c.data : c.schema)}</button>)}</div> : null}
+      {info?.tables.length ? <PreviewButton label={t(c.filter)} pressed={filterOpen} onClick={() => { setFilterOpen(value => !value); }}><SlidersHorizontal /></PreviewButton> : null}
       <PreviewButton label={t(c.refresh)} onClick={refresh}>
         <RefreshCw />
       </PreviewButton>
@@ -150,19 +161,8 @@ function DatabaseBrowser({ model, onReopen }: PreviewRendererProps) {
       </div>
         : !info.tables.length ? <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-6 text-center text-sm leading-relaxed text-fv-text-muted">{t(c.noTables)}</div>
           : <>
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-fv-default px-3 py-2">
-              <select ref={tableSelect} data-testid={selectors.databasePreview.tables} className={`${previewSelectClass} max-w-[55%] flex-1 font-medium`} value={query.table} aria-label={t(c.tables)} onChange={e => {
-                setQuery({ ...initialQuery, table: e.target.value });
-              }}>
-                {info.tables.map(name => <option key={name} value={name}>{name}</option>)}
-              </select>
-              <div className="flex shrink-0 gap-1" role="group" aria-label={t(c.mode)}>{["data", "schema"].map(value => <button key={value} className={`${previewTextButtonClass} border-transparent px-3 aria-pressed:bg-fv-surface-input aria-pressed:text-fv-text-primary`} aria-pressed={mode === value} onClick={() => {
-                setMode(value);
-              }}>{t(value === "data" ? c.data : c.schema)}</button>)}</div>
-            </div>
-            
-            {mode === "data" && record === null && <div className="flex shrink-0 gap-2 border-b border-fv-default px-3 py-2">
-              <select aria-label={t(c.filterColumn)} className={`${previewSelectClass} w-28 shrink-0 sm:w-36`} value={query.filterColumn} onChange={e => {
+            {mode === "data" && record === null && filterOpen && <div className="flex shrink-0 gap-2 border-b border-fv-default px-3 py-2">
+              <select aria-label={t(c.filterColumn)} className={`${viewerSelectClass} w-32 shrink-0 sm:w-36`} value={query.filterColumn} onChange={e => {
                 update({ filterColumn: e.target.value });
               }} disabled={!schema && !query.filterColumn}>
                 <option value="">{t(c.column)}</option>{schema?.columns.map(col => <option key={col.name} value={col.name}>{col.name}</option>)}{!schema && query.filterColumn && <option value={query.filterColumn}>{query.filterColumn}</option>}

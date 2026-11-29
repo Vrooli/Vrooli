@@ -6,9 +6,12 @@ import { selectors } from "../../selectors.js";
 import { strings } from "../../i18n/strings.js";
 import { FONT_PAGE_SIZE, filterFontCharacters, fontFormat, fontHero, fontSample, unicodeLabel, visibleFontCharacter } from "../fontData.js";
 import { useFontPreview } from "../useFontPreview.js";
+import { useViewPreference } from "../useViewPreference.js";
+import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import { formatBytes } from "../format.js";
 import type { PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, InspectionChoices, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
+import { ArtifactFooter, ArtifactFrame, InspectionChoices, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewTextButtonClass } from "./ArtifactChrome.js";
+import { viewerSelectClass } from "./ViewerControls.js";
 
 type FontMode = "specimen" | "characters";
 type Appearance = "automatic" | "light" | "dark";
@@ -19,9 +22,11 @@ function FontSpecimen({ model, onReopen }: PreviewRendererProps) {
   const { t, locale } = useFileViewerText(), c = strings.fontPreview;
   const sampleId = useId(), searchId = useId();
   const { ref, rect } = useResizeObserver<HTMLDivElement>(), wide = (rect?.width ?? 0) >= 640;
-  const [attempt, setAttempt] = useState(0), [mode, setMode] = useState<FontMode>("specimen");
-  const [sample, setSample] = useState<string | null>(null), [size, setSize] = useState(48);
-  const [spacing, setSpacing] = useState(0), [lineHeight, setLineHeight] = useState(1.4);
+  const [attempt, setAttempt] = useState(0), [mode, setMode] = useViewPreference<FontMode>(VIEW_PREFERENCE_KEYS.fontMode, "specimen", (value): value is FontMode => value === "specimen" || value === "characters");
+  const [sample, setSample] = useState<string | null>(null);
+  const [size, setSize] = useViewPreference(VIEW_PREFERENCE_KEYS.fontSampleSize, 48, (value): value is number => typeof value === "number" && value >= 8 && value <= 200);
+  const [spacing, setSpacing] = useViewPreference(VIEW_PREFERENCE_KEYS.fontSpacing, 0, (value): value is number => typeof value === "number" && value >= -5 && value <= 20);
+  const [lineHeight, setLineHeight] = useViewPreference(VIEW_PREFERENCE_KEYS.fontLineHeight, 1.4, (value): value is number => typeof value === "number" && value >= 0.8 && value <= 3);
   const [appearance, setAppearance] = useState<Appearance>("automatic"), [align, setAlign] = useState<"start" | "center">("start");
   const [kerning, setKerning] = useState(true), [ligatures, setLigatures] = useState(true), [axisValues, setAxisValues] = useState<Record<string, number>>({});
   const [query, setQuery] = useState(""), [page, setPage] = useState(0), [selected, setSelected] = useState<number | null>(null);
@@ -82,7 +87,7 @@ function FontSpecimen({ model, onReopen }: PreviewRendererProps) {
         <div className="flex min-h-16 shrink-0 items-center gap-3 border-t border-fv-default px-4 py-2">{selected === null ? <p className="text-xs text-fv-text-muted">{t(c.selectionHint)}</p> : <><span className="w-12 shrink-0 overflow-hidden text-center text-4xl" style={fontStyle}>{String.fromCodePoint(selected)}</span><p className="min-w-0 flex-1 text-xs text-fv-text-muted" role="status">{t(c.selected, { code: unicodeLabel(selected) })}</p><button type="button" disabled={sampleText.length + String.fromCodePoint(selected).length > 1000} className={previewTextButtonClass} onClick={() => { setSample(current => (current ?? defaultSample) + String.fromCodePoint(selected)); setMode("specimen"); }}>{t(c.useCharacter)}</button></>}</div>
       </div>}
       <div className="flex shrink-0 items-center justify-between gap-2 border-t border-fv-default bg-fv-surface-raised px-2 py-1" data-testid={selectors.fontPreview.navigation}>
-        {wide ? <div className="flex shrink-0 items-center" role="group" aria-label={t(c.mode)}>{(["specimen", "characters"] as const).map(value => <button key={value} type="button" aria-pressed={mode === value} onClick={() => { setMode(value); }} className={`${previewTextButtonClass} border-transparent px-3 aria-pressed:bg-fv-surface-input aria-pressed:text-fv-text-primary`}>{t(c[value])}</button>)}</div> : <select aria-label={t(c.mode)} value={mode} onChange={event => { setMode(event.target.value as FontMode); }} className={`${previewSelectClass} max-w-36 border-transparent bg-transparent`}><option value="specimen">{t(c.specimen)}</option><option value="characters">{t(c.characters)}</option></select>}
+        {wide ? <div className="flex shrink-0 items-center" role="group" aria-label={t(c.mode)}>{(["specimen", "characters"] as const).map(value => <button key={value} type="button" aria-pressed={mode === value} onClick={() => { setMode(value); }} className={`${previewTextButtonClass} border-transparent px-3 aria-pressed:bg-fv-surface-input aria-pressed:text-fv-text-primary`}>{t(c[value])}</button>)}</div> : <select aria-label={t(c.mode)} value={mode} onChange={event => { setMode(event.target.value as FontMode); }} className={`${viewerSelectClass} max-w-36 border-transparent bg-transparent ps-0`}><option value="specimen">{t(c.specimen)}</option><option value="characters">{t(c.characters)}</option></select>}
         {mode === "specimen" ? <div className="flex min-w-0 items-center gap-1"><PreviewButton label={t(c.smaller)} disabled={size <= 16} onClick={() => { changeSize(size - 4); }}><Minus /></PreviewButton>{wide && <div className="flex w-28">{sizeRange}</div>}<span className="w-12 text-center text-xs tabular-nums text-fv-text-secondary" aria-label={`${t(c.size)}: ${String(size)} px`}>{size} px</span><PreviewButton label={t(c.larger)} disabled={size >= 144} onClick={() => { changeSize(size + 4); }}><Plus /></PreviewButton></div> : <span className="px-2 text-xs tabular-nums text-fv-text-muted">{t(c.characterCount, { total: number.format(filtered.length) })}</span>}
       </div>
     </>}

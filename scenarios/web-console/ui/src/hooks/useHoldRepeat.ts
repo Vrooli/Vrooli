@@ -7,6 +7,8 @@ interface UseHoldRepeatOptions {
   initialDelayMs?: number;
   /** ms between repeats once repeating. */
   repeatIntervalMs?: number;
+  /** Inside a swipe strip, wait for touch release or hold before firing. */
+  deferTouch?: boolean;
 }
 
 /**
@@ -23,9 +25,11 @@ export function useHoldRepeat({
   onFire,
   initialDelayMs = 400,
   repeatIntervalMs = 40,
+  deferTouch = false,
 }: UseHoldRepeatOptions) {
   const delayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const repeatTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const pendingTouch = useRef<number | null>(null);
 
   // Keep the latest onFire in a ref so the pointer handlers stay stable
   // across re-renders without re-subscribing timers.
@@ -35,6 +39,7 @@ export function useHoldRepeat({
   }, [onFire]);
 
   const stop = useCallback(() => {
+    pendingTouch.current = null;
     if (delayTimerRef.current !== null) {
       clearTimeout(delayTimerRef.current);
       delayTimerRef.current = null;
@@ -59,19 +64,27 @@ export function useHoldRepeat({
 
       stop();
 
-      onFireRef.current();
+      if (deferTouch && e.pointerType === "touch") pendingTouch.current = e.pointerId;
+      else onFireRef.current();
 
       delayTimerRef.current = setTimeout(() => {
         delayTimerRef.current = null;
+        const firstTouchPress = pendingTouch.current !== null;
+        pendingTouch.current = null;
         repeatTimerRef.current = setInterval(() => {
           onFireRef.current();
         }, repeatIntervalMs);
+        if (firstTouchPress) onFireRef.current();
       }, initialDelayMs);
     },
-    [initialDelayMs, repeatIntervalMs, stop],
+    [deferTouch, initialDelayMs, repeatIntervalMs, stop],
   );
 
-  const onPointerUp = useCallback(() => stop(), [stop]);
+  const onPointerUp = useCallback((event: ReactPointerEvent) => {
+    const tap = pendingTouch.current !== null && pendingTouch.current === event.pointerId;
+    stop();
+    if (tap) onFireRef.current();
+  }, [stop]);
   const onPointerCancel = useCallback(() => stop(), [stop]);
   const onPointerLeave = useCallback(() => stop(), [stop]);
 

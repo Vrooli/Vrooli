@@ -5,7 +5,6 @@ import { renderWithProviders as render } from '../../test-utils/index.js';
 import { previewModel } from '../../test-utils/previewFixtures.js';
 import { NO_CAPABILITIES, type PreviewListing, type PreviewSource } from '../../source/types.js';
 import { useFilePreviewController } from '../../viewer/useFilePreviewController.js';
-import { strings } from '../../i18n/strings.js';
 import { FileViewer } from '../../viewer/FileViewer.js';
 
 // A source with folders and host parent folders, whose operations are spies so
@@ -49,6 +48,36 @@ describe('folder navigation within the drawer', () => {
     fireEvent.click(back); expect(close).not.toHaveBeenCalled();
     expect(screen.getByTestId('messages-file-viewer-panel')).toHaveAttribute('data-state', 'open');
   });
+  it('keeps the current folder mounted while the next folder loads', async () => {
+    const close = setup();
+    const child = { name: 'child.txt', kind: 'text', entryType: 'file', canPreview: true, sizeBytes: 10, mtimeMs: 0, symlinkTarget: '', symlinkBroken: false, mode: '', childCount: null };
+    const sub = { name: 'sub', kind: 'directory', entryType: 'directory', canPreview: true, sizeBytes: 0, mtimeMs: 0, symlinkTarget: '', symlinkBroken: false, mode: '', childCount: 0 };
+    listDirectory.mockImplementationOnce(() => Promise.resolve({
+      resolvedPath: '/root', parentPath: '/', entries: [child, sub], totalEntries: 2, truncated: false,
+      nextPageToken: '', effectiveSort: 'dirs_first_name', sort: 'dirs_first_name', showHidden: false, warnings: [],
+    }));
+    fireEvent.click(screen.getByText('Open folder'));
+    await screen.findByTestId('file-preview-directory');
+    const stable = screen.getByTestId('file-preview-directory');
+
+    let finish: ((value: PreviewListing) => void) | undefined;
+    listDirectory.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    fireEvent.click(screen.getAllByTestId('directory-entry')[1]!);
+
+    // The old folder and its measured layout stay on screen while the new one
+    // resolves, so the pane never collapses to a spinner.
+    await waitFor(() => { expect(screen.getByTestId('file-preview-progress')).toBeInTheDocument(); });
+    expect(screen.getByTestId('file-preview-directory')).toBe(stable);
+    await waitFor(() => { expect(finish).toBeDefined(); });
+    await act(async () => {
+      finish?.({ resolvedPath: '/root/sub', parentPath: '/root', entries: [], totalEntries: 0, truncated: false, nextPageToken: '', effectiveSort: 'dirs_first_name', sort: 'dirs_first_name', showHidden: false, warnings: [] });
+      await Promise.resolve();
+    });
+    await waitFor(() => { expect(screen.queryByTestId('file-preview-progress')).not.toBeInTheDocument(); });
+    expect(screen.getByTestId('file-preview-directory')).toBe(stable);
+    expect(close).not.toHaveBeenCalled();
+  });
+
   it('opens the containing folder from a file opened directly, and Back returns to the file', async () => {
     const close = setup(); fireEvent.click(screen.getByText('Open file'));
     await screen.findByTestId('file-preview-code');
@@ -73,20 +102,19 @@ describe('folder navigation within the drawer', () => {
     fireEvent.click(screen.getByTestId('directory-entry')); await screen.findByText('Missing file');
     fireEvent.click(screen.getByTestId('file-preview-back')); await screen.findByTestId('file-preview-directory'); expect(close).not.toHaveBeenCalled();
   });
-  it('keeps folder options mounted during sort refresh and preserves the drawer on Escape', async () => {
+  it('keeps the folder toolbar mounted and preserves focus during a sort refresh', async () => {
     const close = setup(); fireEvent.click(screen.getByText('Open folder')); await screen.findByTestId('file-preview-directory');
-    fireEvent.click(screen.getByRole('button', { name: strings.documentPreview.folderOptions }));
-    const dialog = screen.getByTestId('inspection-options');
     const original = await listDirectory('session', '/root', { sort: 'dirs_first_name', showHidden: false });
     let finish: ((value: typeof original) => void) | undefined;
     listDirectory.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const sort = screen.getByTestId('directory-sort'); sort.focus();
     fireEvent.change(sort, { target: { value: 'name' } });
     expect(sort).toHaveFocus();
-    expect(dialog).toBeInTheDocument(); expect(screen.getByTestId('directory-toggle-hidden')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('directory-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('directory-toggle-hidden')).toHaveAttribute('aria-disabled', 'true');
     await act(async () => { finish?.({ ...original, sort: 'name', effectiveSort: 'name' }); await Promise.resolve(); });
-    expect(screen.getByTestId('inspection-options')).toBe(dialog); expect(screen.getByTestId('directory-sort')).toHaveValue('name');
-    fireEvent.keyDown(dialog, { key: 'Escape' }); await waitFor(() => { expect(dialog).not.toBeInTheDocument(); });
-    expect(close).not.toHaveBeenCalled(); expect(screen.getByTestId('file-preview-directory')).toBeInTheDocument();
+    expect(screen.getByTestId('directory-toolbar')).toBeInTheDocument();
+    expect(screen.getByTestId('directory-sort')).toHaveValue('name');
+    expect(close).not.toHaveBeenCalled();
   });
 });

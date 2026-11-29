@@ -1,6 +1,6 @@
 import { renderWithProviders as render } from "../test-utils";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { forwardRef, useImperativeHandle } from "react";
 import Workspace from "../components/Workspace";
 import { strings } from "../consts/strings";
@@ -747,7 +747,21 @@ describe("Workspace", () => {
     expect(useMessagesViewStore.getState().viewModes[mockSession.id]).toBe("messages");
   });
 
-  it("makes the browser a real view from the same pane action row", () => {
+  it("returns focus to the empty workspace button after Browser & devices closes", async () => {
+    render(<Workspace />);
+    const entry = screen.getByTestId("empty-workspace-browser-targets");
+    expect(entry).not.toHaveFocus();
+    fireEvent.click(entry);
+
+    const viewer = await screen.findByTestId("managed-browser-workspace");
+    await waitFor(() => expect(viewer).toContainElement(document.activeElement as HTMLElement));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Back to workspace" })).toBeEnabled());
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+
+    await waitFor(() => expect(entry).toHaveFocus());
+  });
+
+  it("returns focus to the terminal globe when Browser & devices closes", async () => {
     hookState.panes = [{ session: mockSession }];
     mockStoreState.activePane = mockSession.id;
     mockStoreState.displayMode = "tabs";
@@ -758,15 +772,34 @@ describe("Workspace", () => {
       supportsMessagesView: true,
     }];
 
+    useMessagesViewStore.setState({ viewModes: { [mockSession.id]: "terminal" } });
     render(<Workspace />);
 
     const actions = screen.getByTestId("workspace-pane-actions");
-    expect(actions).toContainElement(screen.getByTestId("workspace-browser-view"));
+    const globe = screen.getByTestId("workspace-browser-view");
+    expect(actions).toContainElement(globe);
     expect(actions).toContainElement(screen.getByTestId("workspace-toggle-view"));
-    expect(screen.getByTestId("workspace-browser-view")).toHaveAttribute("data-rcl-tap-target", "comfortable");
+    expect(globe).toHaveAttribute("data-rcl-tap-target", "comfortable");
 
-    fireEvent.click(screen.getByTestId("workspace-browser-view"));
-    expect(useMessagesViewStore.getState().viewModes[mockSession.id]).toBe("browser");
+    globe.focus();
+    fireEvent.click(globe);
+    expect(screen.getByTestId("managed-browser-workspace")).toBeInTheDocument();
+    expect(actions).not.toBeVisible();
+    expect(actions.closest("[aria-hidden='true']")).not.toBeNull();
+    await waitFor(() => expect(screen.getByTestId("managed-browser-workspace")).toContainElement(document.activeElement as HTMLElement));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Back to workspace" })).toBeEnabled());
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("managed-browser-workspace")).not.toBeInTheDocument());
+    await waitFor(() => expect(globe).toHaveFocus());
+    expect(useMessagesViewStore.getState().viewModes[mockSession.id]).toBe("terminal");
+
+    fireEvent.click(globe);
+    const conversationViews = await screen.findByRole("navigation", { name: "Conversation views" });
+    const messages = within(conversationViews).getByRole("button", { name: "Messages" });
+    await waitFor(() => expect(messages).toBeEnabled());
+    fireEvent.click(messages);
+    expect(useMessagesViewStore.getState().viewModes[mockSession.id]).toBe("messages");
+    expect(screen.queryByTestId("managed-browser-workspace")).not.toBeInTheDocument();
   });
 
   it("responds to a viewport resize while panes are mounted", () => {

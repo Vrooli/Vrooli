@@ -18,6 +18,7 @@ import { logger, SessionNotFoundError } from '../../utils';
 import { recordingOwner } from './recording-ownership';
 import type { ActivePageRequest, ActivePageResponse, HistoryEntryCallback } from './types';
 import { clearFrameCache } from '../../session/frame-cache';
+import { selectActivePage } from '../../session/active-page';
 
 /** Read the existing document; tab chrome must never refetch its HTML. */
 export async function readFaviconUrl(page: Page): Promise<string> {
@@ -137,14 +138,14 @@ export function unregisterRecordingPage(session: ReturnType<SessionManager['getS
   if (session.page === page) {
     session.frameStack.length = 0;
     const next = session.context.pages().find(candidate => !candidate.isClosed());
-    if (next) session.page = next;
+    if (next) selectActivePage(session, next);
     clearFrameCache(session.id);
   }
 }
 
 function selectRecordingPage(session: ReturnType<SessionManager['getSession']>, page: Page): void {
   if (session.page !== page) session.frameStack.length = 0;
-  session.page = page;
+  selectActivePage(session, page);
   clearFrameCache(session.id);
 }
 

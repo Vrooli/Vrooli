@@ -17,6 +17,10 @@ type reverseTCPCreator interface {
 }
 
 func (runner commandRunner) createReverseTCP(ctx context.Context, selector string, devicePort, hostPort int) error {
+	return runner.createReverseTCPOnTransport(ctx, "host:transport:"+selector, devicePort, hostPort)
+}
+
+func (runner commandRunner) createReverseTCPOnTransport(ctx context.Context, request string, devicePort, hostPort int) error {
 	// Do not silently select a different daemon from the CLI operations used for
 	// inspection and removal. Nondefault daemon configurations need qualification.
 	if runner.requireDefaultADBServer {
@@ -27,11 +31,17 @@ func (runner commandRunner) createReverseTCP(ctx context.Context, selector strin
 		return fmt.Errorf("connect to local ADB server: %w", err)
 	}
 	defer c.Close()
-	return createReverseTCPProtocol(ctx, c, selector, devicePort, hostPort)
+	return runReverseTCPProtocol(ctx, c, request, devicePort, hostPort)
 }
 
 func createReverseTCPProtocol(ctx context.Context, c net.Conn, selector string, devicePort, hostPort int) error {
-	if selector == "" || len(selector) > 512 || strings.ContainsAny(selector, ";\r\n\x00") {
+	return runReverseTCPProtocol(ctx, c, "host:transport:"+selector, devicePort, hostPort)
+}
+
+func runReverseTCPProtocol(ctx context.Context, c net.Conn, request string, devicePort, hostPort int) error {
+	_, selector, ok := strings.Cut(request, ":")
+	_, selector, valid := strings.Cut(selector, ":")
+	if !ok || !valid || selector == "" || len(selector) > 512 || strings.ContainsAny(selector, ";\r\n\x00") {
 		return fmt.Errorf("reverse TCP requires an exact bounded device selector")
 	}
 	if devicePort < 1024 || devicePort > 65535 || hostPort < 1024 || hostPort > 65535 {
@@ -63,14 +73,13 @@ func createReverseTCPProtocol(ctx context.Context, c net.Conn, selector string, 
 		}
 		return nil
 	}
-	if err := send("host:transport:" + selector); err != nil {
+	if err := send(request); err != nil {
 		return err
 	}
 	if err := status(); err != nil {
 		return err
 	}
-	request := fmt.Sprintf("reverse:forward:norebind:tcp:localhost:%d;tcp:localhost:%d", devicePort, hostPort)
-	if err := send(request); err != nil {
+	if err := send(fmt.Sprintf("reverse:forward:norebind:tcp:localhost:%d;tcp:localhost:%d", devicePort, hostPort)); err != nil {
 		return err
 	}
 	// Acknowledge service connection, then the device's install result.

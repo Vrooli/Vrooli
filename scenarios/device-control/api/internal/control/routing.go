@@ -13,7 +13,7 @@ func (s *Service) strategyForDevice(deviceID string) (strategy.Strategy, bool) {
 		return strat, true
 	}
 	record, ok := s.devices.Get(deviceID)
-	if !ok {
+	if !ok || legacyEmulatorRecord(record) {
 		return nil, false
 	}
 	strat, ok := s.registry.Get(record.StrategyID)
@@ -43,6 +43,9 @@ func (s *Service) hasTransportStrategy(deviceID string) bool {
 func (s *Service) strategyForFlow(deviceID, requestedTransport string) (strategy.Strategy, bool) {
 	requestedTransport = strings.ToLower(strings.TrimSpace(requestedTransport))
 	record, ok := s.devices.Get(deviceID)
+	if ok && legacyEmulatorRecord(record) {
+		return nil, false
+	}
 	if !ok {
 		if requestedTransport == "" || requestedTransport == "usb" {
 			return s.strategyForDevice(deviceID)
@@ -78,35 +81,7 @@ func (s *Service) strategyForFlow(deviceID, requestedTransport string) (strategy
 		if requestedTransport != name && requestedTransport != strategyID {
 			continue
 		}
-		base, found := s.registry.Get(profile.StrategyID)
-		if !found {
-			return nil, false
-		}
-		// Preserve both pieces of routing context.  A composed identity may
-		// have a stale mDNS endpoint after restart, while the serial remains
-		// the durable certificate lookup key.  DeviceScoped must be applied
-		// before endpoint scoping so ForEndpoint does not erase that serial.
-		serial := record.Serial
-		if strings.EqualFold(profile.StrategyID, "android-adb") {
-			// A composed identity (for example a Cast TV that also exposes ADB over
-			// the network) keeps its own serial; the ADB profile is addressed by the
-			// hardware serial it was confirmed under and its network endpoint.
-			serial = firstNonEmpty(adbSerialClaim(record), record.Serial)
-		}
-		if scoped, scopedOK := base.(strategy.DeviceScoped); scopedOK && serial != "" {
-			base = scoped.ForDevice(serial)
-		}
-		if restorer, restorable := base.(interface {
-			RestoreWireless(string) strategy.Strategy
-		}); restorable && profile.Endpoint != "" && strings.EqualFold(profile.Name, "wireless") {
-			return restorer.RestoreWireless(profile.Endpoint), true
-		}
-		if endpointScoped, endpointOK := base.(interface {
-			ForEndpoint(string) strategy.Strategy
-		}); endpointOK && profile.Endpoint != "" {
-			base = endpointScoped.ForEndpoint(profile.Endpoint)
-		}
-		return base, true
+		return s.strategyForTransportProfile(record, profile)
 	}
 	if requestedTransport != "usb" && requestedTransport != strings.ToLower(strings.TrimSpace(record.Transport)) && requestedTransport != strings.ToLower(strings.TrimSpace(record.StrategyID)) {
 		return nil, false
@@ -119,6 +94,40 @@ func (s *Service) strategyForFlow(deviceID, requestedTransport string) (strategy
 		return scoped.ForDevice(record.Serial), true
 	}
 	return base, true
+}
+
+func (s *Service) strategyForTransportProfile(record devicedomain.Record, profile strategy.DeviceTransport) (strategy.Strategy, bool) {
+	base, found := s.registry.Get(profile.StrategyID)
+	if !found {
+		return nil, false
+	}
+	// Apply the durable hardware identity before endpoint scoping. A composed
+	// identity can have a different primary serial and several live endpoints.
+	serial := record.Serial
+	if strings.EqualFold(profile.StrategyID, "android-adb") {
+		serial = firstNonEmpty(adbSerialClaim(record), record.Serial)
+	}
+	if scoped, ok := base.(strategy.DeviceScoped); ok && serial != "" {
+		base = scoped.ForDevice(serial)
+	}
+	if restorer, ok := base.(interface {
+		RestoreWireless(string) strategy.Strategy
+	}); ok &&
+		profile.Endpoint != "" && strings.EqualFold(profile.Name, "wireless") {
+		return restorer.RestoreWireless(profile.Endpoint), true
+	}
+	if endpointScoped, ok := base.(interface {
+		ForEndpoint(string) strategy.Strategy
+	}); ok && profile.Endpoint != "" {
+		base = endpointScoped.ForEndpoint(profile.Endpoint)
+	}
+	return base, true
+}
+
+// A legacy emulator record only proved ownership of an ADB port. Keep its
+// audit and evidence addressable, but never route a lease through that port.
+func legacyEmulatorRecord(record devicedomain.Record) bool {
+	return record.StrategyID == "android-adb" && adbDeviceKind(record.Serial) == "emulator" && !identitydomain.IsAndroidAVD(record.Serial)
 }
 
 // adbSerialClaim returns the hardware serial an identity carries as an

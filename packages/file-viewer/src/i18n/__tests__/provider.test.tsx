@@ -42,11 +42,11 @@ describe("FileViewerProvider", () => {
   });
 
   it("exposes host preferences and hooks, and nothing by default", () => {
-    expect(renderHook(() => useFileViewerHost()).result.current).toEqual({ readerFontSize: undefined, rewriteHref: undefined, loaders: {}, fileInfo: "bar" });
+    expect(renderHook(() => useFileViewerHost()).result.current).toEqual({ readerFontSize: undefined, rewriteHref: undefined, loaders: {}, fileInfo: "bar", viewPreferences: expect.anything() });
     const readerFontSize = { value: 20, onChange: () => {} };
     const rewriteHref = () => "x";
     const { result } = renderHook(() => useFileViewerHost(), { wrapper: ({ children }) => <FileViewerProvider readerFontSize={readerFontSize} rewriteHref={rewriteHref}>{children}</FileViewerProvider> });
-    expect(result.current).toEqual({ readerFontSize, rewriteHref, loaders: {}, fileInfo: "bar" });
+    expect(result.current).toEqual({ readerFontSize, rewriteHref, loaders: {}, fileInfo: "bar", viewPreferences: expect.anything() });
     const host = renderHook(() => useFileViewerHost(), { wrapper: ({ children }) => <FileViewerProvider fileInfo="host">{children}</FileViewerProvider> });
     expect(host.result.current.fileInfo).toBe("host");
   });

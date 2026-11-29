@@ -27,6 +27,8 @@ import (
 	terminalH "web-console/handlers/terminal"
 	workspaceH "web-console/handlers/workspace"
 	internalContinuity "web-console/internal/continuity"
+	"web-console/internal/dbx"
+	"web-console/internal/workspaceactor"
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/discovery"
@@ -187,6 +189,18 @@ func (s *Server) setupRoutes() {
 	// path-scoped Hub cookie only after validating the opaque role receipt; this
 	// proxy keeps that cookie and the discovered BAS origin on the server.
 	paneResolver := newWebConsoleBrowserPaneReceiptResolver(s.sessionStore)
+	var targetActors *workspaceTargetActors
+	if s.db != nil {
+		targetActors = &workspaceTargetActors{
+			bindings: workspaceactor.New(dbx.ReadWrite{Writes: s.db, Reads: s.db.Reader()}),
+			sessions: s.sessionStore,
+		}
+	}
+	s.mountBrowserTargets(paneResolver, targetActors)
+	s.mountDeviceTargets(paneResolver, targetActors)
+	s.router.HandleFunc(workspaceConversationTargetPath, targetActors.conversationTarget).Methods(http.MethodGet)
+	s.router.HandleFunc("/api/v1/internal/workspace/sessions/{id}/invocation",
+		workspaceNativeInvocationHandler(s.sessionStore, s.managedCodex.readWorkspaceInvocation)).Methods(http.MethodGet)
 	s.router.Handle("/api/v1/browser/stream", newBrowserStreamProxy(func(ctx context.Context) (string, error) {
 		return discovery.ResolveScenarioURLDefault(ctx, "browser-automation-studio")
 	}, paneResolver)).Methods(http.MethodGet)

@@ -26,10 +26,33 @@ scenario starts a separate listener process.
 | _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario's own identity by `api-core/storage`, so no inherited variable can point one scenario at another's database. To relocate storage for a test run, set `VROOLI_STORAGE_ROOT`, which redirects the whole class tree and stays scenario-agnostic. |
 | `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
+| `DEVICE_CONTROL_WORKSPACE_PREPARE_OWNERS` | unset | Optional JSON restriction mapping exact physical Android target IDs to the lowercase SHA-256 hex of a verified Web Console writer's canonical subject. An unset policy uses the existing same-host Web Console human write permission. A malformed policy denies all workspace Prepare requests. |
 
 The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect
 RPC namespace to the API process using the lifecycle-provided `API_PORT`.
+
+### Android workspace transport
+
+On the same Linux host, Web Console calls the Android workspace through a
+private Unix socket. Device Control uses the same transport to check a handed-off
+turn with Agent Manager. The lifecycle pairs processes in the same scenario
+variant, and these calls require no service credential enrollment. Android
+control still uses the workspace owner's exclusive device lease.
+
+### Android workspace Prepare
+
+The local Web Console gateway uses the current verified human session's write
+permission. Device Control selects the active numeric profile already bound to
+the exact handset and verifies the resulting screen and keyguard state under
+an exclusive lease. The browser sends the target ID and receives the resulting
+state.
+
+For an installation that needs a narrower operator policy, configure an exact
+target-to-owner map in Device Control. Use the durable ID from Android workspace
+discovery and hash the Web Console identity principal's canonical
+`OwnerSubject()` as UTF-8. The map contains target IDs and owner hashes.
+Manage credentials through the Device Control authentication profile operations.
 
 ### Scenario-prefixed CLI variables
 

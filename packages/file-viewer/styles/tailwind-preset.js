@@ -24,6 +24,7 @@ export default {
           accent: channel("accent"),
           "accent-fg": channel("accent-fg"),
           "error-text": channel("error-text"),
+          "error-detail": channel("error-detail"),
           success: channel("success"),
         },
       },

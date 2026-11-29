@@ -29,7 +29,7 @@ func TestDiscoveryContextUsesTaskTimeSearchAndProgramLookup(t *testing.T) {
 	if err := group.Subcommands[1].Run(nil); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"search-hub query", "program-runtime library search", "declared inputs and effects", "partial match"} {
+	for _, want := range []string{"projected `program-discovery` skill", "neutral words", "search-hub query", "program-runtime library search", "inputs and effects", "partial coverage", "caller and provenance unset"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("discovery context lacks %q: %s", want, out)
 		}

@@ -31,7 +31,7 @@ describe('source reader', () => {
     render(<CodeLinePreview content={'[INFO] ready\n[ERROR] failed\n[WARN] check'} path='/server.log' highlightLine={null} />);
     fireEvent.click(screen.getByRole('button', { name: c.options })); fireEvent.change(screen.getByRole('combobox', { name: c.severity }), { target: { value: 'error' } });
     expect(screen.queryByText('[INFO] ready')).not.toBeInTheDocument(); expect(screen.getByText('[ERROR] failed')).toBeInTheDocument(); expect(document.querySelector('[data-source-line="2"]')).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('textbox', { name: c.goLine }), { target: { value: '1' } }); fireEvent.click(screen.getByRole('button', { name: c.go })); await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); }); expect(screen.getByText('[INFO] ready')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: c.goLine }), { target: { value: '1' } }); fireEvent.click(screen.getByRole('button', { name: c.go })); await waitFor(() => { expect(screen.queryByTestId('inspection-options')).not.toBeInTheDocument(); }); expect(screen.getByText('[INFO] ready')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: c.options })); fireEvent.change(screen.getByRole('textbox', { name: c.goLine }), { target: { value: '999' } }); fireEvent.click(screen.getByRole('button', { name: c.go })); expect(screen.getByRole('alert')).toHaveTextContent(c.lineInvalid);
   });
   it('bounds large source rendering/highlighting and opens linked lines beyond the first page', () => {
@@ -51,7 +51,7 @@ describe('source reader', () => {
     expect(decrease).toBeDisabled(); expect(screen.getByText('11px')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: copy.viewer.enableWordWrap }));
     expect(screen.getByRole('button', { name: copy.viewer.disableWordWrap })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' }); await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); }); expect(screen.getByRole('button', { name: c.options })).toHaveFocus();
+    fireEvent.keyDown(screen.getByTestId('inspection-options'), { key: 'Escape' }); await waitFor(() => { expect(screen.queryByTestId('inspection-options')).not.toBeInTheDocument(); }); expect(screen.getByRole('button', { name: c.options })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: c.search })); fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'sum' } }); fireEvent.click(screen.getByRole('button', { name: c.previousMatch })); expect(screen.getAllByRole('status')[0]).toHaveTextContent('2 of 2 matches');
   });
 
@@ -73,8 +73,8 @@ describe('source reader', () => {
     fireEvent.click(screen.getByRole('button', { name: c.options }));
     expect(screen.getByRole('button', { name: copy.viewer.disableWordWrap })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('14px')).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    await waitFor(() => { expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); });
+    fireEvent.keyDown(screen.getByTestId('inspection-options'), { key: 'Escape' });
+    await waitFor(() => { expect(screen.queryByTestId('inspection-options')).not.toBeInTheDocument(); });
     fireEvent.click(screen.getByRole('button', { name: /Select line 1;/ }));
     fireEvent.click(screen.getByRole('button', { name: /Select line 3;/ }), { shiftKey: true });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: c.copySelection })); await Promise.resolve(); });

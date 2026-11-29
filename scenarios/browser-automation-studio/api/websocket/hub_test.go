@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
 	"github.com/sirupsen/logrus"
+	"github.com/stretchr/testify/require"
 	"github.com/vrooli/browser-automation-studio/automation/contracts"
 	"github.com/vrooli/browser-automation-studio/automation/driver"
 	basactions "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
@@ -1803,6 +1804,36 @@ func TestRecordingActionStreamingSequence(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestRecordingInputRejectsStaleSourceWithReceipt(t *testing.T) {
+	hub := newTestHubBase(t)
+	sessionID := uuid.NewString()
+	const source = "e4277e56ed6bb92f8a5fa0445f1d3fd9"
+	cookieName, cookieValue, err := hub.IssueSessionStreamCookie(sessionID, uuid.NewString(), uuid.NewString())
+	require.NoError(t, err)
+	forwarded := make(chan any, 1)
+	hub.SetInputForwarder(func(_ string, input map[string]any) (*driver.ForwardInputResponse, error) {
+		forwarded <- input["expected_input_source"]
+		return nil, &driver.Error{Status: http.StatusConflict, Message: `{"error":"INPUT_SOURCE_CHANGED"}`}
+	})
+	server := startRecordingWebSocketServer(t, hub, sessionID)
+	conn := dialTestWebSocketWithCookie(t, server, cookieName, cookieValue)
+	defer conn.Close()
+	require.NoError(t, conn.SetReadDeadline(time.Now().Add(time.Second)))
+	var connected map[string]any
+	require.NoError(t, conn.ReadJSON(&connected))
+	require.Equal(t, "connected", connected["type"])
+	require.NoError(t, conn.WriteJSON(map[string]any{
+		"type": "recording_input", "session_id": sessionID,
+		"input": map[string]any{"type": "keyboard", "text": "stale", "input_id": "stale-1", "expected_input_source": source},
+	}))
+	var receipt map[string]any
+	require.NoError(t, conn.ReadJSON(&receipt))
+	require.Equal(t, source, <-forwarded)
+	require.Equal(t, map[string]any{
+		"type": "recording_input_rejected", "session_id": sessionID, "code": driver.InputSourceChanged, "input_id": "stale-1",
+	}, receipt)
 }
 
 // [REQ:BAS-RH-J13] Received button/key transitions must not overtake an admitted input.

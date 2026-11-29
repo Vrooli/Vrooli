@@ -51,12 +51,16 @@ func sanitizeCapturedImage(raw []byte) []byte {
 // Bound decoded size before allocation so a malformed device response cannot
 // exhaust the service while advertising a plausible image header.
 func validateCapturedImage(raw []byte) ([]byte, image.Rectangle, string, error) {
+	return validateBoundedCapturedImage(raw, 64*1024*1024)
+}
+
+func validateBoundedCapturedImage(raw []byte, pixelLimit int) ([]byte, image.Rectangle, string, error) {
 	data := sanitizeCapturedImage(raw)
 	config, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, image.Rectangle{}, "", err
 	}
-	if config.Width <= 0 || config.Height <= 0 || int64(config.Width) > (64*1024*1024)/int64(config.Height) {
+	if config.Width <= 0 || config.Height <= 0 || config.Width > pixelLimit/config.Height {
 		return nil, image.Rectangle{}, "", fmt.Errorf("screenshot dimensions exceed supported limit")
 	}
 	decoded, format, err := image.Decode(bytes.NewReader(data))
@@ -219,11 +223,31 @@ func (a *Adapter) probeScreenshot(ctx context.Context) (bool, string) {
 }
 
 func (a *Adapter) Observe(ctx context.Context) (strategy.Frame, error) {
-	data, err := a.runner.Run(ctx, "adb", a.args("exec-out", "screencap", "-p")...)
+	return a.observe(ctx, 0, 64*1024*1024)
+}
+
+// ObserveBounded prevents an unexpectedly large ADB response from consuming
+// workspace request memory before the frame is decoded.
+func (a *Adapter) ObserveBounded(ctx context.Context, byteLimit, pixelLimit int) (strategy.Frame, error) {
+	return a.observe(ctx, byteLimit, pixelLimit)
+}
+
+func (a *Adapter) observe(ctx context.Context, byteLimit, pixelLimit int) (strategy.Frame, error) {
+	args := a.args("exec-out", "screencap", "-p")
+	var data []byte
+	var err error
+	if runner, bounded := a.runner.(boundedRunner); bounded && byteLimit > 0 {
+		data, err = runner.RunBounded(ctx, "adb", byteLimit, args...)
+	} else {
+		data, err = a.runner.Run(ctx, "adb", args...)
+	}
 	if err != nil {
 		return strategy.Frame{}, fmt.Errorf("adb screencap: %w", err)
 	}
-	data, bounds, format, err := validateCapturedImage(data)
+	if byteLimit > 0 && len(data) > byteLimit {
+		return strategy.Frame{}, errors.New("adb screenshot exceeds the capture limit")
+	}
+	data, bounds, format, err := validateBoundedCapturedImage(data, pixelLimit)
 	if err != nil {
 		return strategy.Frame{}, fmt.Errorf("decode adb screenshot: %w", err)
 	}

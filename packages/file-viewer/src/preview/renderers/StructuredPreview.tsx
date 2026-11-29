@@ -5,11 +5,14 @@ import { useFileViewerText } from "../../i18n/context.js";
 import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
 import { formatBytes } from "../format.js";
+import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import { formatJsonSource, MAX_STRUCTURE_CHARACTERS, visibleStructure, type StructureNode } from "../structuredData.js";
 import { useStructuredData } from "../useStructuredData.js";
 import { usePreviewClipboard } from "../usePreviewClipboard.js";
+import { useViewPreference } from "../useViewPreference.js";
 import type { PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewLoading, PreviewToolbar, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
+import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewLoading, PreviewToolbar, previewTextButtonClass } from "./ArtifactChrome.js";
+import { viewerFieldClass, viewerSelectClass } from "./ViewerControls.js";
 import { CodeLinePreview } from "./CodeLinePreview.js";
 import { PreviewNotice } from "./shared.js";
 
@@ -18,7 +21,8 @@ function StructureInspector({ model, text }: PreviewRendererProps) {
   const { t } = useFileViewerText(), c = strings.readerPreview;
   const content = text?.content ?? "", json = /\.json$/i.test(model.resolvedPath);
   const result = useStructuredData(content, json, !!text?.truncated);
-  const [source, setSource] = useState(!!model.line), [documentIndex, setDocumentIndex] = useState(0);
+  const [source, setSource] = useViewPreference(VIEW_PREFERENCE_KEYS.structuredSource, !!model.line, (value): value is boolean => typeof value === "boolean");
+  const [documentIndex, setDocumentIndex] = useState(0);
   const [query, setQuery] = useState(""), [selectedId, setSelectedId] = useState(0), [details, setDetails] = useState(false);
   const [expanded, setExpanded] = useState(new Set([0]));
   const frame = useRef<HTMLDivElement>(null), focusFrame = useRef(0);
@@ -62,17 +66,17 @@ function StructureInspector({ model, text }: PreviewRendererProps) {
     <div ref={ref} className="flex min-h-0 flex-1 flex-col">
       <PreviewToolbar label={t(c.structureControls)}>
         <PreviewButton label={t(showSource ? c.showStructure : c.showSource)} pressed={showSource} disabled={!!result?.error} onClick={() => { setSource(!source); }}>{showSource ? <Braces /> : <Code2 />}</PreviewButton>
-        <span className="min-w-0 flex-1 truncate px-2 text-xs text-fv-text-secondary">{t(showSource ? c.source : c.structure)}</span>
-        {(result?.documents?.length ?? 0) > 1 && <select aria-label={t(c.yamlDocument)} value={documentIndex} className={`${previewSelectClass} max-w-36`} onChange={(event) => { setDocumentIndex(Number(event.target.value)); setSelectedId(0); setExpanded(new Set([0])); setDetails(false); }}>
+        {showSource ? <span className="min-w-0 flex-1 truncate px-2 text-xs text-fv-text-secondary">{t(c.source)}</span> :
+          <label className="relative min-w-0 flex-1"><span className="sr-only">{t(c.filterStructure)}</span><Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-fv-text-muted" />
+            <input type="search" value={query} aria-label={t(c.filterStructure)} placeholder={t(c.filterStructure)} onChange={(event) => { setQuery(event.target.value); setDetails(false); }}
+              onKeyDown={(event) => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }}
+              className={`${viewerFieldClass} w-full ps-8`} /></label>}
+        {(result?.documents?.length ?? 0) > 1 && <select aria-label={t(c.yamlDocument)} value={documentIndex} className={`${viewerSelectClass} max-w-36`} onChange={(event) => { setDocumentIndex(Number(event.target.value)); setSelectedId(0); setExpanded(new Set([0])); setDetails(false); }}>
           {result?.documents?.map((_, index) => <option key={index} value={index}>{t(c.documentNumber, { number: index + 1 })}</option>)}
         </select>}
         <PreviewButton label={t(c.expandAll)} disabled={showSource || !document || !!query} onClick={() => { setExpanded(new Set(document?.nodes.filter((node) => node.children.length).map((node) => node.id))); }}><ChevronsUpDown /></PreviewButton>
         <PreviewButton label={t(c.collapseAll)} disabled={showSource || !document || !!query} onClick={() => { setExpanded(new Set()); }}><ChevronsDownUp /></PreviewButton>
       </PreviewToolbar>
-      {!showSource && <label className="relative block shrink-0 border-b border-fv-default px-3 py-1"><Search className="pointer-events-none absolute start-6 top-[18px] h-4 w-4 text-fv-text-muted" />
-        <input type="search" value={query} aria-label={t(c.filterStructure)} placeholder={t(c.filterStructure)} onChange={(event) => { setQuery(event.target.value); setDetails(false); }}
-          onKeyDown={(event) => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }}
-          className="h-11 w-full min-w-0 rounded-lg bg-fv-surface-input pe-3 ps-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fv-accent" /></label>}
       {result?.error && <PreviewNotice message={t(result.error === "invalid" ? c.invalidStructure : result.error === "limit" ? c.structureLimit : c.unsupportedStructure)} tone="info" />}
       {formatted && showSource && <p className="px-3 py-2 text-xs text-fv-text-muted">{t(c.formattedView)}</p>}
       {showSource ? <div className="min-h-0 flex-1">{result?.error === "limit" || content.length > MAX_STRUCTURE_CHARACTERS || text?.truncated

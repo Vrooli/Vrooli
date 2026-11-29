@@ -1,4 +1,4 @@
-import { encodeFrame, sameFrameSource, sendQueuedFrame, type FrameSource } from '../frame';
+import { encodeFrame, isFrameViewport, sameFrameSource, sameFrameViewport, sendQueuedFrame, type FrameSource, type FrameViewport } from '../frame';
 /**
  * CDP Screencast Strategy
  *
@@ -17,6 +17,7 @@ import { encodeFrame, sameFrameSource, sendQueuedFrame, type FrameSource } from 
 
 import type { CDPSession, Page } from 'rebrowser-playwright';
 import { logger, scopedLog, LogContext, metrics } from '../../utils';
+import { imageDimensions } from '../../utils/image-dimensions';
 import type {
   FrameStreamingStrategy,
   StreamingStrategyConfig,
@@ -94,13 +95,15 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
       page: Page;
       cdp: CDPSession;
       generation: number;
+      inputSource?: string;
+      viewport: FrameViewport | null;
       listener: (event: ScreencastFrameEvent) => void;
     };
     let capture: Capture | undefined;
     let generation = 0;
     let active = true;
     let currentPage = pageProvider();
-    let currentViewport = currentPage.viewportSize() ?? { width: 1280, height: 720 };
+    let currentInputSource: string | undefined;
     let currentQuality = config.quality;
     let targetFps = config.targetFps;
     let lastSentAt = -Infinity;
@@ -111,7 +114,7 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
     let lastCdpFrameTimestamp: number | undefined;
     let ackFailures = 0;
     let pendingFrame:
-      | { owner: Capture; data: string; source: FrameSource; capturedAt: number }
+      | { owner: Capture; data: string; source: FrameSource; capturedAt: number; viewport: FrameViewport | null }
       | undefined;
     let transition: Promise<void> = Promise.resolve();
     let stopping: Promise<void> | undefined;
@@ -161,10 +164,11 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
     };
 
     const sendFrame = (pending: NonNullable<typeof pendingFrame>, buffered: boolean): boolean => {
-      const { owner, data, source, capturedAt } = pending;
+      const { owner, data, source, capturedAt, viewport } = pending;
       if (
         !owns(owner) ||
         pageProvider() !== owner.page ||
+        !sameFrameViewport(owner.viewport, owner.page.viewportSize()) ||
         !sameFrameSource(config.sourceForPage(owner.page), source)
       )
         return false;
@@ -179,6 +183,10 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
       }
       const decodeStart = performance.now();
       const buffer = Buffer.from(data, 'base64');
+      // Compositor viewport metadata can advance ahead of the actual raster
+      // during a resize. Only a full-size native CSS capture proves geometry.
+      const frameViewport = viewport && sameFrameViewport(viewport, imageDimensions(buffer) ?? null)
+        ? viewport : null;
       const decodeMs = performance.now() - decodeStart;
       const sendStart = performance.now();
       const frame = encodeFrame(
@@ -195,7 +203,8 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
               sent_at: Date.now(),
               buffered,
             }
-          : undefined
+          : undefined,
+        frameViewport,
       );
       if (!sendQueuedFrame(ws, frame, () => statsReporter.onFrameSkipped('ws_backpressure'))) return false;
       const sentAt = performance.now();
@@ -275,10 +284,17 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
           : undefined;
       if (cdpTimestamp !== undefined) lastCdpFrameTimestamp = cdpTimestamp;
       try {
-        if (pageProvider() !== owner.page) return;
+        if (pageProvider() !== owner.page || !sameFrameViewport(owner.viewport, owner.page.viewportSize())) return;
         const source = config.sourceForPage(owner.page);
-        if (!source) return;
-        pendingFrame = { owner, data: event.data, source, capturedAt: Date.now() };
+        if (!source || source.input_source !== owner.inputSource) return;
+        const { deviceWidth, deviceHeight, pageScaleFactor, offsetTop } = event.metadata;
+        // Chrome reports compositor geometry on the frame itself. A scaled or
+        // offset visual viewport needs a transform beyond the width/height pair.
+        const viewport = source.stream_kind === 'recording' && isFrameViewport(owner.viewport)
+          && deviceWidth === owner.viewport.width && deviceHeight === owner.viewport.height
+          && pageScaleFactor === 1 && offsetTop === 0
+          ? owner.viewport : null;
+        pendingFrame = { owner, data: event.data, source, capturedAt: Date.now(), viewport };
         if (!wsProvider.isReady()) statsReporter.onFrameSkipped('ws_not_ready');
         else flushPending(false);
       } catch (error) {
@@ -329,11 +345,13 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
 
     const changeCapture = (
       page: Page,
-      viewport?: { width: number; height: number },
+      viewport?: FrameViewport,
       quality = currentQuality
     ): Promise<boolean> => {
       const revision = ++generation;
+      const inputSource = config.sourceForPage(page)?.input_source;
       currentPage = page;
+      currentInputSource = inputSource;
       lastCdpFrameTimestamp = undefined;
       clearPending();
       lastSentAt = -Infinity;
@@ -342,11 +360,14 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
         await disposeCapture();
         if (!active || generation !== revision) return false;
         const cdp = await page.context().newCDPSession(page);
+        const appliedViewport = viewport ?? page.viewportSize();
         const owner: Capture = {
           started: false,
           page,
           cdp,
           generation: revision,
+          inputSource,
+          viewport: appliedViewport && { ...appliedViewport },
           listener: (event) => {
             void handleFrame(owner, event);
           },
@@ -355,7 +376,7 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
         try {
           if (!owns(owner) || pageProvider() !== page) return false;
           cdp.on('Page.screencastFrame', owner.listener);
-          const dimensions = viewport ?? page.viewportSize() ?? { width: 1280, height: 720 };
+          const dimensions = owner.viewport ?? { width: 1280, height: 720 };
           await cdp.send('Page.startScreencast', {
             format: 'jpeg',
             quality,
@@ -364,7 +385,6 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
             everyNthFrame: 1,
           });
           if (!owns(owner) || pageProvider() !== page) return false;
-          currentViewport = dimensions;
           owner.started = true;
           return true;
         } finally {
@@ -384,7 +404,8 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
       if (!active) return;
       try {
         const page = pageProvider();
-        if (page !== currentPage && !page.isClosed()) {
+        const inputSource = config.sourceForPage(page)?.input_source;
+        if (!page.isClosed() && (page !== currentPage || (inputSource && currentInputSource !== inputSource))) {
           void changeCapture(page).catch((error: unknown) => {
             logger.warn(scopedLog(LogContext.RECORDING, 'screencast page change failed'), {
               sessionId,
@@ -436,8 +457,7 @@ export class CdpScreencastStrategy implements FrameStreamingStrategy {
           capture?.started &&
           owns(capture) &&
           page === currentPage &&
-          viewport.width === currentViewport.width &&
-          viewport.height === currentViewport.height
+          sameFrameViewport(viewport, capture.viewport)
         )
           return;
         if (!(await changeCapture(page, viewport)))

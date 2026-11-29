@@ -133,7 +133,7 @@ func (s *Service) OnboardNetworkADB(ctx context.Context, endpoint string) (Devic
 		record.Name = record.Serial
 	}
 	merged := s.devices.UpsertIdentity(record)
-	state := transportState{DeviceID: merged.ID, Serial: merged.Serial, StrategyID: merged.StrategyID, Transport: discovered.Transport, Endpoint: discovered.Endpoint, UpdatedAt: time.Now().UTC()}
+	state := transportState{DeviceID: merged.ID, Serial: discovered.Serial, StrategyID: adapter.ID(), Transport: discovered.Transport, Endpoint: discovered.Endpoint, UpdatedAt: time.Now().UTC()}
 	if err := s.persistTransportState(ctx, state); err != nil {
 		return Device{}, err
 	}
@@ -197,7 +197,7 @@ func (s *Service) ReconnectWireless(ctx context.Context, id string) (Device, err
 	if declaration.Status != strategy.StatusAvailable {
 		return Device{}, fmt.Errorf("reconnected endpoint is not available: %s", declaration.Status)
 	}
-	state := transportState{DeviceID: id, Serial: record.Serial, StrategyID: record.StrategyID, Transport: "wireless", Endpoint: strings.TrimSpace(endpointProvider.WirelessEndpoint()), UpdatedAt: time.Now().UTC()}
+	state := transportState{DeviceID: id, Serial: firstNonEmpty(adbSerialClaim(record), record.Serial), StrategyID: adapter.ID(), Transport: "wireless", Endpoint: strings.TrimSpace(endpointProvider.WirelessEndpoint()), UpdatedAt: time.Now().UTC()}
 	if err := s.persistTransportState(ctx, state); err != nil {
 		return Device{}, err
 	}
@@ -210,6 +210,11 @@ func (s *Service) ReconnectWireless(ctx context.Context, id string) (Device, err
 	if repromoted {
 		record.HealthReason = "legacy wireless ADB re-enabled over the known USB transport and identity verified"
 	}
+	// Attribute the new observation to the recovered adapter even when Cast
+	// currently supplies the composed device's summary fields.
+	record.StrategyID = state.StrategyID
+	record.Transport = state.Transport
+	record.Serial = state.Serial
 	record.Endpoint = state.Endpoint
 	record.ObservedAt = state.UpdatedAt
 	record.Capabilities = mapCaps(declaration)

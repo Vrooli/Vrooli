@@ -15,11 +15,38 @@ export interface DesktopSessionTransport {
   attachViewer(request: unknown): Promise<DesktopSession>;
   takeControl(request: unknown): Promise<DesktopSession>;
   releaseControl(request: unknown): Promise<DesktopSession>;
+  setPreviewPrivacy(request: { session: DesktopSession["ref"]; leaseId: string; leaseEpoch: bigint; paused: boolean }): Promise<{ paused: boolean }>;
   signal(request: unknown): Promise<unknown>;
   input(request: unknown): Promise<unknown>;
   clipboard(request: unknown): Promise<unknown>;
-  close(request: unknown): Promise<unknown>;
+  close(request: unknown): Promise<DesktopCloseOutcome>;
 }
+
+export type DesktopCloseOutcome = { closed: true } | { closed: false; alreadyAbsent: true };
+
+class DesktopCloseError extends Error {
+  constructor(readonly reason: "absent" | "cleanup-pending") { super(reason); }
+}
+
+export class DesktopPreviewPrivacyError extends Error {
+  constructor(readonly reason: "protected" | "unknown" | "paused") {
+    const messages = {
+      protected: "Desktop preview hidden while a protected field has focus.",
+      unknown: "Waiting for reliable desktop focus evidence.",
+      paused: "The controller has paused the desktop preview.",
+    };
+    super(messages[reason]);
+  }
+}
+
+export class DesktopLeaseRejectedError extends Error {
+  constructor(readonly reason: "revoked" | "stale") {
+    super(reason === "revoked" ? "Desktop control was revoked." : "Desktop control changed. Reopen the session to use the current lease.");
+  }
+}
+
+const leaseBoundMethods = new Set(["ReadFrame", "Input", "Clipboard", "SetPreviewPrivacy", "ReleaseControl"]);
+const closeAttemptDelays = [0, 100, 200, 400, 800, 1000, 1000, 1000, 1000];
 
 export interface BridgeInteractiveTransport {
   open(request: unknown): Promise<unknown>;
@@ -43,6 +70,27 @@ export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTrans
       if (method === "GetReadiness" && response.status === 503) {
         throw new Error("Web Console could not reach this machine’s desktop service through Bridge.");
       }
+      if (method === "CloseSession" && (response.status === 404 || response.status === 400)) {
+        const error = await response.json().catch(() => undefined);
+        if (response.status === 404 && error?.code === "not_found" && error.message === "desktop session is not open") {
+          throw new DesktopCloseError("absent");
+        }
+        if (response.status === 400 && error?.code === "failed_precondition" && error.message === "desktop input cleanup is pending") {
+          throw new DesktopCloseError("cleanup-pending");
+        }
+      }
+      if (response.status === 400 && leaseBoundMethods.has(method)) {
+        const error = await response.json().catch(() => undefined);
+        if (error?.code === "failed_precondition") {
+          if (error.message === "desktop session is revoked") throw new DesktopLeaseRejectedError("revoked");
+          if (error.message === "desktop lease epoch is stale") throw new DesktopLeaseRejectedError("stale");
+          if (method === "ReadFrame") {
+            if (error.message === "desktop preview is hidden while a protected field has focus") throw new DesktopPreviewPrivacyError("protected");
+            if (error.message === "desktop preview is waiting for reliable focus evidence") throw new DesktopPreviewPrivacyError("unknown");
+            if (error.message === "desktop preview is paused by the controller") throw new DesktopPreviewPrivacyError("paused");
+          }
+        }
+      }
       throw new Error(`Desktop ${method} failed (${String(response.status)}).`);
     }
     return (await response.json()) as T;
@@ -55,10 +103,35 @@ export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTrans
     attachViewer: (request) => session("AttachViewer", request),
     takeControl: (request) => session("TakeControl", request),
     releaseControl: (request) => session("ReleaseControl", request),
+    setPreviewPrivacy: async (request) => {
+      const receipt = await call<{ paused?: unknown }>("SetPreviewPrivacy", request);
+      if (typeof receipt?.paused !== "boolean" || receipt.paused !== request.paused) {
+        throw new Error("Device Control did not confirm the requested preview state.");
+      }
+      return { paused: receipt.paused };
+    },
     signal: (request) => call("Signal", request),
     input: (request) => call("Input", request),
     clipboard: (request) => call("Clipboard", request),
-    close: (request) => call("CloseSession", request),
+    close: async (request) => {
+      // Close fences input before an in-flight capture can finish. Retry only
+      // the exact owner's pending receipt, using the same session reference.
+      for (const delay of closeAttemptDelays) {
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+        try {
+          const receipt = await call<{ closed?: boolean }>("CloseSession", request);
+          if (receipt?.closed !== true) throw new Error("Device Control did not confirm desktop session closure.");
+          return { closed: true };
+        } catch (error) {
+          if (!(error instanceof DesktopCloseError)) throw error;
+          if (error.reason === "absent") {
+            // A fresh OpenSession still passes the owner's cleanup and controller gates.
+            return { closed: false, alreadyAbsent: true };
+          }
+        }
+      }
+      throw new Error("Device Control is still releasing desktop input. Try closing the session again.");
+    },
   };
 }
 
@@ -116,6 +189,7 @@ export function createDesktopPeer(onStream: (stream: MediaStream) => void, onIce
     .map((route) => ({ urls: route.url as string, username: route.username, credential: route.credential }));
   const connection = new RTCPeerConnection(iceServers.length > 0 ? { iceServers } : undefined);
   let dataChannel: RTCDataChannel | undefined;
+  let negotiationChannel: RTCDataChannel | undefined;
   connection.ontrack = (event) => {
     const [stream] = event.streams;
     if (stream) onStream(stream);
@@ -124,7 +198,13 @@ export function createDesktopPeer(onStream: (stream: MediaStream) => void, onIce
   connection.ondatachannel = (event) => {
     if (event.channel.label !== "data") return;
     dataChannel = event.channel;
-    event.channel.onmessage = (message) => onData?.(typeof message.data === "string" ? message.data : "");
+    negotiationChannel?.close();
+    negotiationChannel = undefined;
+    event.channel.binaryType = "arraybuffer";
+    event.channel.onmessage = (message) => {
+      if (typeof message.data === "string") onData?.(message.data);
+      else if (message.data instanceof ArrayBuffer) onData?.(new TextDecoder().decode(message.data));
+    };
   };
     connection.onicecandidate = (event) => {
       if (event.candidate) onIce?.(event.candidate);
@@ -137,6 +217,8 @@ export function createDesktopPeer(onStream: (stream: MediaStream) => void, onIce
         previousIceHandler?.call(connection, event);
         if (event.candidate) void signal.sendIce(event.candidate.toJSON());
       };
+      // The offer needs an application media section for the companion's input channel.
+      negotiationChannel = connection.createDataChannel("desktop-negotiation");
       const offer = await connection.createOffer({ offerToReceiveVideo: true, offerToReceiveAudio: false });
       await connection.setLocalDescription(offer);
       const answer = await signal.sendOffer(offer);
@@ -157,6 +239,7 @@ export function createDesktopPeer(onStream: (stream: MediaStream) => void, onIce
       connection.onconnectionstatechange = null;
       connection.ondatachannel = null;
       dataChannel = undefined;
+      negotiationChannel = undefined;
       connection.close();
     },
   };

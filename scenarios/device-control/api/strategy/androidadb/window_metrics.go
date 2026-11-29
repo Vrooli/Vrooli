@@ -151,7 +151,11 @@ func parseWindowInt(raw string) (int, bool) {
 }
 
 func (a *Adapter) readWindowMetrics(ctx context.Context) (string, error) {
-	args := a.args("shell", "dumpsys", "window")
+	return a.readWindowDump(ctx)
+}
+
+func (a *Adapter) readWindowDump(ctx context.Context, flags ...string) (string, error) {
+	args := a.args(append([]string{"shell", "dumpsys", "window"}, flags...)...)
 	var output []byte
 	var err error
 	if bounded, ok := a.runner.(boundedRunner); ok {

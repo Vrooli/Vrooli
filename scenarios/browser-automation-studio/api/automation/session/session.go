@@ -35,6 +35,8 @@ type Session struct {
 	// back through Manager.Close.
 	onTerminal func()
 
+	reusedOnAdmission bool
+
 	// Multi-page tracking for recording sessions
 	pages               *PageTracker
 	initialDriverPageID string
@@ -567,7 +569,7 @@ func (s *Session) UpdateViewport(ctx context.Context, width, height int, expecte
 	if s.isClosed() {
 		return nil, errors.New("session closed")
 	}
-	if err := s.AuthorizeAction(ctx, "viewport_update", "", ""); err != nil {
+	if err := s.authorizeActionRequestForPage(ctx, sessionpermission.ActionRequest{Kind: "viewport_update"}, expectedPageID); err != nil {
 		return nil, err
 	}
 	return s.client.UpdateViewport(ctx, s.id, s.executionID, s.leaseID, &driver.UpdateViewportRequest{Width: width, Height: height, ExpectedPageID: expectedPageID})
@@ -884,6 +886,9 @@ func isAbsentSessionError(err error) bool {
 
 // ID returns the session ID.
 func (s *Session) ID() string { return s.id }
+
+// ReusedOnAdmission reports whether the driver returned an existing context.
+func (s *Session) ReusedOnAdmission() bool { return s.reusedOnAdmission }
 
 // OwnerIdentity returns the immutable broker identity admitted for this
 // session. Callers use it to bind delegated read/control capabilities to this

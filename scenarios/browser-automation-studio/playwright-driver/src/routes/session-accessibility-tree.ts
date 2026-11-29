@@ -8,6 +8,7 @@ import {
   type AccessibilityTreeObservation,
 } from '../tracing/accessibility-observation';
 import { requireSessionLease } from './session-lease';
+import { isWorkspaceTarget, workspaceControl, workspaceOperationAllowed } from '../session/workspace-scope';
 
 export type AccessibilityTreeObserver = (
   page: SessionState['page']
@@ -26,7 +27,8 @@ export async function handleSessionAccessibilityTree(
   if (!owner) return;
   const { session } = owner;
   const profile = session.spec?.permission_profile;
-  if (!profile?.view) {
+  const workspaceAllowed = (): boolean => workspaceOperationAllowed(session, workspaceControl(req), session.page, 'observe');
+  if (!(isWorkspaceTarget(session) ? workspaceAllowed() : profile?.view)) {
     sendJson(res, 403, {
       error: {
         code: 'BROWSER_PERMISSION_DENIED',
@@ -112,7 +114,8 @@ export async function handleSessionAccessibilityTree(
     if (
       session.pageBindings.getId(session.page) !== pageID ||
       session.page.url() !== currentURL ||
-      session.instructionInFlight
+      session.instructionInFlight ||
+      !workspaceAllowed()
     ) {
       sendJson(res, 409, {
         error: {

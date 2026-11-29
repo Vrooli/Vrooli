@@ -58,7 +58,11 @@ func TestBrowserPaneCandidateToSameOriginFrameUsesOneOwnerSession(t *testing.T) 
 			if err != nil {
 				return
 			}
-			header, _ := json.Marshal(map[string]any{"version": 1, "session_id": basSession, "captured_at": "2026-11-19T22:00:00Z", "page_url": "https://private.example/?token=secret"})
+			header, _ := json.Marshal(map[string]any{
+				"version": 1, "session_id": basSession, "captured_at": "2026-11-19T22:00:00Z",
+				"page_url": "https://private.example/?token=secret", "viewport_width": 1280, "viewport_height": 720,
+				"input_source": "0123456789abcdef0123456789abcdef", "page_id": "private-page-id",
+			})
 			packet := make([]byte, 4+len(header)+4)
 			binary.BigEndian.PutUint32(packet[:4], uint32(len(header)))
 			copy(packet[4:], header)
@@ -167,6 +171,12 @@ func TestBrowserPaneCandidateToSameOriginFrameUsesOneOwnerSession(t *testing.T) 
 	}
 	if safe["session_id"] != handle || safe["captured_at"] != "2026-11-19T22:00:00Z" {
 		t.Fatalf("frame lost pane/session provenance: %v", safe)
+	}
+	if safe["viewport_width"] != float64(1280) || safe["viewport_height"] != float64(720) {
+		t.Fatalf("frame lost the paired BAS CSS viewport: %v", safe)
+	}
+	if safe["input_source"] != "0123456789abcdef0123456789abcdef" || safe["page_id"] != nil {
+		t.Fatalf("frame lost its opaque source or exposed its page identity: %v", safe)
 	}
 	if _, leaksURL := safe["page_url"]; leaksURL || strings.Contains(string(frame), "token=secret") || strings.Contains(string(frame), "owner-cookie-secret") {
 		t.Fatalf("frame leaked private owner metadata: %v", safe)

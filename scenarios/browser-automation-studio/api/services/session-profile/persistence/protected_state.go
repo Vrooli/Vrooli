@@ -18,6 +18,35 @@ type profileDocument struct {
 	Sealed     []byte `json:"sealed"`
 }
 
+// ProtectCompanion seals separate data owned by a profile namespace. The
+// caller uses a purpose-specific binding including the complete logical address.
+func (r *FileRepository) ProtectCompanion(binding string, payload []byte) ([]byte, error) {
+	ring, err := r.encryptionKeys()
+	if err != nil {
+		return nil, err
+	}
+	sealed, err := sealBound(ring.Keys[ring.Active], payload, []byte(binding))
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(profileDocument{Version: 1, KeyVersion: ring.Active, Sealed: sealed})
+}
+
+func (r *FileRepository) OpenCompanion(binding string, payload []byte) ([]byte, error) {
+	var document profileDocument
+	if err := json.Unmarshal(payload, &document); err != nil {
+		return nil, err
+	}
+	if document.Version != 1 || document.KeyVersion < 1 {
+		return nil, errors.New("unsupported protected companion document")
+	}
+	ring, err := r.encryptionKeys()
+	if err != nil {
+		return nil, err
+	}
+	return openBound(ring.Keys[document.KeyVersion], document.Sealed, []byte(binding))
+}
+
 func (r *FileRepository) encodeProfile(profile *SessionProfile) ([]byte, error) {
 	ring, err := r.encryptionKeys()
 	if err != nil {
@@ -65,6 +94,10 @@ func (r *FileRepository) decodeProfile(id ProfileID, data []byte) (*SessionProfi
 }
 
 func sealProtected(key, plaintext []byte) ([]byte, error) {
+	return sealBound(key, plaintext, nil)
+}
+
+func sealBound(key, plaintext, binding []byte) ([]byte, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, err
@@ -77,10 +110,14 @@ func sealProtected(key, plaintext []byte) ([]byte, error) {
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
 		return nil, err
 	}
-	return append(nonce, gcm.Seal(nil, nonce, plaintext, nil)...), nil
+	return append(nonce, gcm.Seal(nil, nonce, plaintext, binding)...), nil
 }
 
 func openProtected(key, ciphertext []byte) ([]byte, error) {
+	return openBound(key, ciphertext, nil)
+}
+
+func openBound(key, ciphertext, binding []byte) ([]byte, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, err
@@ -92,5 +129,5 @@ func openProtected(key, ciphertext []byte) ([]byte, error) {
 	if len(ciphertext) < gcm.NonceSize() {
 		return nil, errors.New("protected session payload is truncated")
 	}
-	return gcm.Open(nil, ciphertext[:gcm.NonceSize()], ciphertext[gcm.NonceSize():], nil)
+	return gcm.Open(nil, ciphertext[:gcm.NonceSize()], ciphertext[gcm.NonceSize():], binding)
 }

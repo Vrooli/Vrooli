@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Code2, Eye, Minus, Plus } from "lucide-react";
 import { useFileViewerText } from "../../i18n/context.js";
-import { IconButton } from "@vrooli/react-component-library/IconButton";
 
 import { StructuredPreview } from "./StructuredPreview.js";
 import { isStructuredPath } from "../structuredData.js";
 import { strings } from "../../i18n/strings.js";
 import { cn } from "../../lib/classnames.js";
+import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
+import { useViewPreference } from "../useViewPreference.js";
 
 import { PreviewActions, PreviewMetaLine, PreviewNotice } from "./shared.js";
 import { useHtmlPreview } from "../useHtmlPreview.js";
@@ -14,6 +15,7 @@ import { attachHtmlPreviewInspection, htmlPreviewPinchScript } from "../htmlPrev
 import { attachHtmlPreviewLinks, htmlPreviewLinksScript } from "../htmlPreviewLinks.js";
 import { CodeLinePreview } from "./CodeLinePreview.js";
 import { ArtifactFrame, ArtifactFooter } from "./ArtifactChrome.js";
+import { ViewerIconButton } from "./ViewerControls.js";
 import { formatBytes } from "../format.js";
 import type { PreviewRendererProps } from "../types.js";
 
@@ -80,13 +82,23 @@ const HTML_VIEWPORTS = [
 ] as const;
 const HTML_ZOOM_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 2];
 
+type HtmlViewport = typeof HTML_VIEWPORTS[number]["value"];
+
+function isHtmlViewport(value: unknown): value is HtmlViewport {
+  return HTML_VIEWPORTS.some((preset) => preset.value === value);
+}
+
+function isHtmlZoom(value: unknown): value is number | "fit" {
+  return value === "fit" || (typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 4);
+}
+
 function HtmlPreview(props: PreviewRendererProps) {
   const { model, text, onNavigate, source: previewSource } = props;
   const { t } = useFileViewerText();
   const { content, error } = useHtmlPreview(model, text);
   const [source, setSource] = useState(!!model.line || !!text?.truncated);
-  const [viewport, setViewport] = useState("responsive");
-  const [zoom, setZoom] = useState<number | "fit">("fit");
+  const [viewport, setViewport] = useViewPreference<HtmlViewport>(VIEW_PREFERENCE_KEYS.htmlViewport, "responsive", isHtmlViewport);
+  const [zoom, setZoom] = useViewPreference<number | "fit">(VIEW_PREFERENCE_KEYS.htmlZoom, "fit", isHtmlZoom);
   const stageRef = useRef<HTMLDivElement>(null);
   const inspectionRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -124,7 +136,7 @@ function HtmlPreview(props: PreviewRendererProps) {
   const smallerZoom = [...HTML_ZOOM_STEPS].reverse().find((step) => step < scale - 0.001);
   const largerZoom = HTML_ZOOM_STEPS.find((step) => step > scale + 0.001);
   const toggleLabel = t(source ? strings.viewer.htmlRendered : strings.viewer.htmlSource);
-  const selectClass = "h-11 min-w-0 rounded-lg border-0 bg-transparent px-1 text-xs text-fv-text-secondary outline-none hover:bg-fv-surface-input focus-visible:ring-2 focus-visible:ring-fv-accent disabled:opacity-40";
+  const selectClass = "fv-select h-11 min-w-0 rounded-lg border-0 bg-transparent px-1 pe-6 text-xs text-fv-text-secondary outline-none hover:bg-fv-surface-input focus-visible:ring-2 focus-visible:ring-fv-accent disabled:opacity-40";
 
   if (error) return <UnavailableText model={model} failed={error === "fetch"} />;
   if (content === null) return <div role="status" className="p-6 text-sm text-fv-text-muted">{t(strings.viewer.loadingPreview)}</div>;
@@ -132,25 +144,22 @@ function HtmlPreview(props: PreviewRendererProps) {
   const sourceProps = { ...props, text: text ?? { resolvedPath: model.resolvedPath, kind: model.kind, mimeType: model.mimeType, content, truncated: false } };
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col" data-testid="file-preview-html">
-      <div role="toolbar" aria-label={t(strings.viewer.htmlControls)} className="flex shrink-0 items-center gap-1 border-b border-fv-default px-2 py-1 sm:px-3">
-        <IconButton
+      <div role="toolbar" aria-label={t(strings.viewer.htmlControls)} className="flex shrink-0 items-center gap-1 border-b border-fv-default bg-fv-surface-raised px-2 py-1 sm:px-3">
+        <ViewerIconButton
           type="button"
           swapIdentity={`html-view-toggle-${model.previewId}`}
-          surface="ghost"
-          shape="rounded"
-          className="h-11 w-11 shrink-0"
           aria-label={toggleLabel}
           title={toggleLabel}
           onClick={() => { setSource((previous) => !previous); }}
         >
           {source ? <Eye /> : <Code2 />}
-        </IconButton>
+        </ViewerIconButton>
         <select
           aria-label={t(strings.viewer.htmlViewport)}
           title={t(strings.viewer.htmlViewport)}
           value={viewport}
           disabled={source}
-          onChange={(event) => { setViewport(event.target.value); setZoom("fit"); }}
+          onChange={(event) => { setViewport(event.target.value as HtmlViewport); setZoom("fit"); }}
           className={cn(selectClass, "flex-1")}
         >
           {HTML_VIEWPORTS.map((preset) => (
@@ -160,12 +169,12 @@ function HtmlPreview(props: PreviewRendererProps) {
           ))}
         </select>
         <div className="flex shrink-0 items-center">
-          <IconButton
-            type="button" surface="ghost" shape="rounded" className="h-11 w-11"
+          <ViewerIconButton
+            type="button"
             aria-label={t(strings.viewer.htmlZoomOut)} title={t(strings.viewer.htmlZoomOut)}
             disabled={source || smallerZoom === undefined}
             onClick={() => { if (smallerZoom !== undefined) setZoom(smallerZoom); }}
-          ><Minus /></IconButton>
+          ><Minus /></ViewerIconButton>
           <select
             aria-label={t(strings.viewer.htmlZoom)}
             title={zoom === "fit" ? `${t(strings.viewer.htmlZoomFit)} · ${String(Math.round(scale * 100))}%` : t(strings.viewer.htmlZoom)}
@@ -177,12 +186,12 @@ function HtmlPreview(props: PreviewRendererProps) {
             <option value="fit" className="bg-fv-surface-raised">{t(strings.viewer.htmlZoomFit)}</option>
             {HTML_ZOOM_STEPS.map((step) => <option key={step} value={step} className="bg-fv-surface-raised">{Math.round(step * 100)}%</option>)}
           </select>
-          <IconButton
-            type="button" surface="ghost" shape="rounded" className="h-11 w-11"
+          <ViewerIconButton
+            type="button"
             aria-label={t(strings.viewer.htmlZoomIn)} title={t(strings.viewer.htmlZoomIn)}
             disabled={source || largerZoom === undefined}
             onClick={() => { if (largerZoom !== undefined) setZoom(largerZoom); }}
-          ><Plus /></IconButton>
+          ><Plus /></ViewerIconButton>
         </div>
       </div>
       {source ? <div className="min-h-0 flex-1"><SourcePreview {...sourceProps} /></div> : <>

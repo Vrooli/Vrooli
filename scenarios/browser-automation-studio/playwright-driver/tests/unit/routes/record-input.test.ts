@@ -1,10 +1,11 @@
 import { handleRecordInput, handleRecordViewport } from '../../../src/routes/record-mode/recording-input';
-import { resetPageInputState, setPointerButtonDown, settlePageInput } from '../../../src/session/live-input';
-import { createMockHttpRequest, createMockHttpResponse, createMockPage, createTestConfig } from '../../helpers';
+import { enqueuePageMutation, isPointerButtonDown, resetPageInputState, setPointerButtonDown, settlePageInput } from '../../../src/session/live-input';
+import { createDeferred, createMockHttpRequest, createMockHttpResponse, createMockPage, createTestConfig } from '../../helpers';
 import type { SessionManager } from '../../../src/session';
 import { updateFrameStreamViewport } from '../../../src/frame-streaming';
 import { SessionNotFoundError } from '../../../src/utils';
 import { DriverPageBindings } from '../../../src/session/page-bindings';
+import { activePageInputSource, selectActivePage } from '../../../src/session/active-page';
 
 jest.mock('../../../src/frame-streaming', () => ({
   updateFrameStreamViewport: jest.fn().mockResolvedValue({ success: true }),
@@ -165,6 +166,74 @@ describe('recording input routes', () => {
 
     expect(mockPage.mouse.move).toHaveBeenCalledWith(10, 20);
     expect(res.statusCode).toBe(200);
+  });
+
+  it('refuses stale positional input after a queued resize and clears a held button without moving', async () => {
+    const resize = createDeferred<void>();
+    const inFlightResize = enqueuePageMutation(mockPage, async () => {
+      await resize.promise;
+      jest.mocked(mockPage.viewportSize).mockReturnValue({ width: 640, height: 480 });
+    });
+    setPointerButtonDown(mockPage, 'left', true);
+    const receipt = createMockHttpResponse();
+    const input = handleRecordInput(createMockHttpRequest({ method: 'POST', body: {
+      execution_id: 'owner', lease_id: 'lease', type: 'pointer', action: 'up',
+      x: 200, y: 200, expected_viewport_width: 800, expected_viewport_height: 600,
+    } }), receipt, 'test', sessionManager as SessionManager, config);
+    resize.resolve();
+    await Promise.all([inFlightResize, input]);
+    expect(receipt.statusCode).toBe(409);
+    expect(JSON.parse(receipt.getBody())).toMatchObject({ error: 'VIEWPORT_CHANGED' });
+    expect(mockPage.mouse.move).not.toHaveBeenCalled();
+    expect(mockPage.mouse.up).toHaveBeenCalledWith({ button: 'left' });
+    expect(isPointerButtonDown(mockPage, 'left')).toBe(false);
+  });
+
+  it('does not apply a wheel event with half a viewport pair', async () => {
+    const receipt = createMockHttpResponse();
+    await handleRecordInput(createMockHttpRequest({ method: 'POST', body: {
+      execution_id: 'owner', lease_id: 'lease', type: 'wheel',
+      delta_y: 40, expected_viewport_width: 800,
+    } }), receipt, 'test', sessionManager as SessionManager, config);
+    expect(receipt.statusCode).toBe(400);
+    expect(mockPage.mouse.wheel).not.toHaveBeenCalled();
+  });
+
+  it('rejects queued text after a same-size active tab round trip before its browser effect', async () => {
+    const session = sessionManager.getSession('test');
+    const source = activePageInputSource(session);
+    const unblock = createDeferred<void>();
+    const admitted = createDeferred<void>();
+    const blocked = enqueuePageMutation(mockPage, () => unblock.promise);
+    jest.mocked(sessionManager.updateActivity).mockImplementation(() => admitted.resolve());
+    const receipt = createMockHttpResponse();
+    const input = handleRecordInput(createMockHttpRequest({ method: 'POST', body: {
+      execution_id: 'owner', lease_id: 'lease', type: 'keyboard', text: 'retired',
+      expected_input_source: source,
+    } }), receipt, 'test', sessionManager as SessionManager, config);
+    try {
+      await admitted.promise;
+      selectActivePage(session, createMockPage());
+      selectActivePage(session, mockPage);
+      expect(activePageInputSource(session)).not.toBe(source);
+    } finally {
+      unblock.resolve();
+      await Promise.all([blocked, input, settlePageInput(mockPage)]);
+    }
+    expect(receipt.statusCode).toBe(409);
+    expect(receipt.getJSON()).toMatchObject({ error: 'INPUT_SOURCE_CHANGED' });
+    expect(mockPage.keyboard.type).not.toHaveBeenCalled();
+  });
+
+  it('rejects a malformed expected input source before native input', async () => {
+    const receipt = createMockHttpResponse();
+    await handleRecordInput(createMockHttpRequest({ method: 'POST', body: {
+      execution_id: 'owner', lease_id: 'lease', type: 'keyboard', key: 'Enter',
+      expected_input_source: 'not-a-source',
+    } }), receipt, 'test', sessionManager as SessionManager, config);
+    expect(receipt.statusCode).toBe(400);
+    expect(receipt.getJSON()).toMatchObject({ error: 'INVALID_INPUT_SOURCE' });
+    expect(mockPage.keyboard.press).not.toHaveBeenCalled();
   });
 
   it('returns the original receipt for a retried input ID without applying the click twice', async () => {

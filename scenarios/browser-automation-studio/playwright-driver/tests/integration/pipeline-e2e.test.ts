@@ -18,7 +18,8 @@ import { dirname, join } from 'node:path';
  */
 
 import { setupPageLifecycleListeners } from '../../src/routes/record-mode/page-events';
-import { handleRecordNewPage } from '../../src/routes/record-mode/recording-pages';
+import { handleRecordActivePage, handleRecordNewPage } from '../../src/routes/record-mode/recording-pages';
+import { handleRecordInput, handleRecordViewport } from '../../src/routes/record-mode/recording-input';
 import { createDeferred, createMockHttpRequest, createMockHttpResponse } from '../helpers';
 import { BrowserContext, Page } from 'rebrowser-playwright';
 import { itWithBrowser, ownBrowser, withBrowser } from './support/browser-fixture';
@@ -45,6 +46,7 @@ type NativeWsSocket = {
   once(event: 'message', listener: (data: Buffer) => void): NativeWsSocket;
   once(event: 'close', listener: () => void): NativeWsSocket;
   on(event: 'message', listener: (data: Buffer) => void): NativeWsSocket;
+  off(event: 'message', listener: (data: Buffer) => void): NativeWsSocket;
   terminate(): void;
 };
 
@@ -1041,6 +1043,227 @@ describe('session-owned frame transport', () => {
   let configuration: jest.SpiedFunction<typeof driverConfig.loadConfig>;
   beforeEach(() => { configuration = jest.spyOn(driverConfig, 'loadConfig').mockReturnValue(createTestConfig()); });
   afterEach(() => { configuration.mockRestore(); });
+  it.each(['css', 'device'] as const)('fences native input to the displayed same-size Chromium tab (%s)', async (scale) => {
+    const sockets = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    await waitForServerListening(sockets);
+    const address = sockets.address();
+    if (!address || typeof address === 'string') throw new Error('Expected local socket port');
+    const config = createTestConfig();
+    config.frameStreaming.fallbackToPolling = false;
+    configuration.mockReturnValue(config);
+    const manager = new SessionManager(config);
+    const fixture = new PipelineTestServer();
+    const port = await fixture.start();
+    let sessionId: string | undefined;
+    try {
+      const executionId = 'active-page-frame-owner';
+      const viewport = { width: 640, height: 520 };
+      const session = await manager.startSession({
+        execution_id: executionId, workflow_id: executionId, base_url: `http://127.0.0.1:${port}/`,
+        viewport, frame_scale: scale, reuse_mode: 'fresh', required_capabilities: {},
+      });
+      sessionId = session.sessionId;
+      const state = manager.peekSession(sessionId);
+      const a = state.page;
+      const b = await state.context.newPage();
+      const pageA = state.pageBindings.getId(a);
+      const pageB = state.pageBindings.register(b, 'second-page');
+      const authority = { execution_id: executionId, lease_id: state.leaseId };
+      for (const page of [a, b]) {
+        expect(page.viewportSize()).toEqual(viewport);
+        await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded', timeout: 5000 });
+        await page.evaluate(() => {
+          document.title = 'untouched';
+          const editor = document.createElement('input');
+          document.body.replaceChildren(editor);
+          editor.focus();
+          for (const type of ['mousedown', 'mouseup', 'click', 'wheel']) {
+            window.addEventListener(type, (event) => {
+              document.title += `|${type}:${(event as MouseEvent).clientX},${(event as MouseEvent).clientY}`;
+            });
+          }
+          let frame = 0;
+          const paint = (): void => {
+            document.body.style.background = `rgb(${frame++ % 256}, 20, 50)`;
+            requestAnimationFrame(paint);
+          };
+          requestAnimationFrame(paint);
+        });
+      }
+      const connected = waitForServerConnection(sockets);
+      startFrameStreaming(sessionId, manager, { streamUrl: `ws://127.0.0.1:${address.port}/frames`, streamKind: 'recording', scale });
+      const socket = await connected;
+      const observeSource = (pageId: string | undefined, previous?: string): Promise<string> => new Promise((resolve, reject) => {
+        const admit = (bytes: Buffer): void => {
+          const end = 4 + bytes.readUInt32BE(0);
+          const header = JSON.parse(bytes.subarray(4, end).toString()) as {
+            source: { page_id: string; input_source?: string };
+            viewport_width?: number;
+            viewport_height?: number;
+          };
+          const { page_id: id, input_source: source } = header.source;
+          if (id !== pageId || source === previous || !source || !/^[0-9a-f]{32}$/.test(source)
+            || header.viewport_width !== viewport.width || header.viewport_height !== viewport.height) return;
+          clearTimeout(deadline);
+          socket.off('message', admit);
+          resolve(source);
+        };
+        const deadline = setTimeout(() => {
+          socket.off('message', admit);
+          reject(new Error(`No qualified frame for ${pageId}`));
+        }, 5000);
+        socket.on('message', admit);
+      });
+      const select = async (pageId: string | undefined): Promise<void> => {
+        const response = createMockHttpResponse();
+        await handleRecordActivePage(createMockHttpRequest({ method: 'POST', body: {
+          ...authority, page_id: pageId,
+        } }), response, session.sessionId, manager, config);
+        expect(response.statusCode).toBe(200);
+      };
+      const input = async (source: string, payload: Record<string, unknown>, rejected = false): Promise<void> => {
+        const response = createMockHttpResponse();
+        await handleRecordInput(createMockHttpRequest({ method: 'POST', body: {
+          ...authority, expected_input_source: source, ...payload,
+        } }), response, session.sessionId, manager, config);
+        expect(response.statusCode).toBe(rejected ? 409 : 200);
+        if (rejected) expect(response.getJSON()).toMatchObject({ error: 'INPUT_SOURCE_CHANGED' });
+      };
+      const positional = { expected_viewport_width: viewport.width, expected_viewport_height: viewport.height };
+      const pointer = { type: 'pointer', ...positional, x: 311, y: 223 };
+      const click = { ...pointer, action: 'click' };
+      const oldA = await observeSource(pageA);
+      await input(oldA, { ...pointer, action: 'down', modifiers: ['Shift'] });
+      await select(pageB);
+      const onB = await observeSource(pageB);
+      expect(onB).not.toBe(oldA);
+      for (const payload of [{ ...pointer, action: 'up' }, click,
+        { type: 'wheel', delta_y: 50, ...positional }, { type: 'keyboard', text: 'wrong-tab' }]) {
+        await input(oldA, payload, true);
+      }
+      expect(await b.title()).toBe('untouched');
+      expect(await b.evaluate(() => document.querySelector('input')?.value)).toBe('');
+      expect(await a.title()).toContain('|mouseup:311,223');
+      await input(onB, { type: 'keyboard', text: 'tab B' });
+      expect(await b.evaluate(() => document.querySelector('input')?.value)).toBe('tab B');
+      await input(onB, click);
+      expect(await b.title()).toContain('|click:311,223');
+
+      await select(pageA);
+      const newA = await observeSource(pageA, oldA);
+      expect(newA).not.toBe(onB);
+      const before = await a.title();
+      await input(oldA, click, true);
+      expect(await a.title()).toBe(before);
+      await input(newA, { ...click, x: 305 });
+      expect(await a.title()).toContain('|click:305,223');
+
+      await select(pageB);
+      const afterClose = observeSource(pageA, newA);
+      await b.close();
+      await input(await afterClose, { ...click, x: 309 });
+      expect(await a.title()).toContain('|click:309,223');
+    } finally {
+      if (sessionId) await stopFrameStreaming(sessionId);
+      await manager.shutdown();
+      await fixture.stop();
+      for (const socket of sockets.clients) socket.terminate();
+      await new Promise<void>((resolve) => sockets.close(() => resolve()));
+    }
+  });
+  it.each(['css', 'device'] as const)('ties recording frame CSS geometry to real Chromium capture and resize (%s)', async (scale) => {
+    const sockets = new WebSocketServer({ host: '127.0.0.1', port: 0 });
+    await waitForServerListening(sockets);
+    const address = sockets.address();
+    if (!address || typeof address === 'string') throw new Error('Expected local socket port');
+    const config = createTestConfig();
+    const manager = new SessionManager(config);
+    const fixture = new PipelineTestServer();
+    const port = await fixture.start();
+    let sessionId: string | undefined;
+    try {
+      const executionId = 'viewport-frame-owner';
+      const initial = { width: 640, height: 520 };
+      const resized = { width: 800, height: 500 };
+      const session = await manager.startSession({
+        execution_id: executionId, workflow_id: 'viewport-frame-owner', base_url: `http://127.0.0.1:${port}/`,
+        viewport: initial, frame_scale: scale, reuse_mode: 'fresh', required_capabilities: {},
+      });
+      sessionId = session.sessionId;
+      const { page, pageBindings, leaseId } = manager.peekSession(sessionId);
+      const driverPageId = pageBindings.getId(page);
+      const authority = { execution_id: executionId, lease_id: leaseId };
+      await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'domcontentloaded', timeout: 5000 });
+      await page.evaluate(() => {
+        document.title = 'no-input';
+        window.addEventListener('click', (event) => { document.title = `${event.clientX},${event.clientY}`; });
+        let frame = 0;
+        const paint = (): void => {
+          document.body.style.background = `rgb(${frame++ % 256}, 20, 50)`;
+          requestAnimationFrame(paint);
+        };
+        requestAnimationFrame(paint);
+      });
+      const dpr = await page.evaluate(() => window.devicePixelRatio);
+      expect(dpr).toBeGreaterThan(1);
+      const connected = waitForServerConnection(sockets);
+      startFrameStreaming(sessionId, manager, { streamUrl: `ws://127.0.0.1:${address.port}/frames`, streamKind: 'recording', scale });
+      const socket = await connected;
+      const observe = async (expected: typeof initial): Promise<void> => {
+        const packet = await new Promise<Buffer>((resolve, reject) => {
+          const accept = (bytes: Buffer): void => {
+            const end = 4 + bytes.readUInt32BE(0);
+            const header = JSON.parse(bytes.subarray(4, end).toString()) as {
+              viewport_width?: number;
+              viewport_height?: number;
+            };
+            if (header.viewport_width !== expected.width || header.viewport_height !== expected.height) return;
+            clearTimeout(deadline);
+            socket.off('message', accept);
+            resolve(bytes);
+          };
+          const deadline = setTimeout(() => {
+            socket.off('message', accept);
+            reject(new Error(`No recording frame reported CSS viewport ${expected.width}x${expected.height}`));
+          }, 5000);
+          socket.on('message', accept);
+        });
+        const end = 4 + packet.readUInt32BE(0);
+        expect(JSON.parse(packet.subarray(4, end).toString())).toMatchObject({
+          viewport_width: expected.width,
+          viewport_height: expected.height,
+          source: { session_id: session.sessionId, page_id: driverPageId, stream_kind: 'recording' },
+        });
+        const image = await decodeJpegPixel(page, packet.subarray(end).toString('base64'));
+        expect([image.width, image.height]).toEqual(scale === 'css'
+          ? [expected.width, expected.height]
+          : [expected.width * dpr, expected.height * dpr]);
+      };
+      await observe(initial);
+      const nextFrame = observe(resized);
+      const resizeReceipt = createMockHttpResponse();
+      await handleRecordViewport(createMockHttpRequest({ method: 'POST', body: {
+        ...authority, expected_page_id: driverPageId, ...resized,
+      } }), resizeReceipt, sessionId, manager, config);
+      await nextFrame;
+      expect(resizeReceipt.statusCode).toBe(200);
+      for (const [dimensions, status] of [[initial, 409], [resized, 200]] as const) {
+        const receipt = createMockHttpResponse();
+        await handleRecordInput(createMockHttpRequest({ method: 'POST', body: {
+          ...authority, type: 'pointer', action: 'click', x: 311, y: 223,
+          expected_viewport_width: dimensions.width, expected_viewport_height: dimensions.height,
+        } }), receipt, sessionId, manager, config);
+        expect(receipt.statusCode).toBe(status);
+        expect(await page.title()).toBe(status === 409 ? 'no-input' : '311,223');
+      }
+    } finally {
+      if (sessionId) await stopFrameStreaming(sessionId);
+      await manager.shutdown();
+      await fixture.stop();
+      for (const socket of sockets.clients) socket.terminate();
+      await new Promise<void>((resolve) => sockets.close(() => resolve()));
+    }
+  });
   it.each(['close', 'reset'] as const)('disposes its preview on session %s', async (operation) => {
     const sockets = new WebSocketServer({ host: '127.0.0.1', port: 0 });
     await waitForServerListening(sockets);

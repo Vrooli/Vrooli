@@ -21,6 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/consumeridentity"
+	"github.com/vrooli/api-core/lpbsidentity"
 	"github.com/vrooli/browser-automation-studio/config"
 	aihandlers "github.com/vrooli/browser-automation-studio/handlers/ai"
 	"github.com/vrooli/browser-automation-studio/internal/testutil"
@@ -47,6 +48,7 @@ func TestBASExecutableLeaseAttackJourney(t *testing.T) {
 	t.Setenv("APP_DATA_DIR", t.TempDir())
 	const identity = "alice@example.test"
 	const sessionToken = "fixture-consumer-access-token"
+	const callerToken = "fixture-bas-service-token"
 	const keyID = "sp1-journal-key"
 	now := time.Now().UTC()
 
@@ -111,7 +113,9 @@ func TestBASExecutableLeaseAttackJourney(t *testing.T) {
 
 	var fakeDispatches atomic.Int64
 	gateway := &inferenceWireFixture{run: func(_ context.Context, req *connect.Request[inferencev1.RunRequest]) (*connect.Response[inferencev1.RunResponse], error) {
-		if req.Header().Get("Authorization") != "Bearer "+sessionToken || req.Header().Get("X-Vrooli-AI-Source") != "vrooli-credits" {
+		if req.Header().Get("Authorization") != "Bearer "+sessionToken ||
+			req.Header().Get(lpbsidentity.CreditCallerAuthorizationHeader) != "Bearer "+callerToken ||
+			req.Header().Get("X-Vrooli-AI-Source") != "vrooli-credits" {
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("fixture Gateway rejected caller identity or source"))
 		}
 		fakeDispatches.Add(1)
@@ -132,6 +136,10 @@ func TestBASExecutableLeaseAttackJourney(t *testing.T) {
 
 	log := logrus.New()
 	log.SetOutput(io.Discard)
+	aihandlers.SetDefaultGatewayCreditCallerAuthorization(func(context.Context) (string, error) {
+		return callerToken, nil
+	})
+	t.Cleanup(func() { aihandlers.SetDefaultGatewayCreditCallerAuthorization(nil) })
 	modelClient := aihandlers.NewGatewayRolePromptClientWithResolver(
 		func(context.Context) (string, error) { return gatewayServer.URL, nil }, gatewayServer.Client(),
 	)

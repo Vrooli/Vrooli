@@ -157,6 +157,7 @@
     "supports_logs": true
   },
   "lifecycle": {
+    "avd_list": "resource-android-sdk avd-list",
     "avd_create": "resource-android-sdk avd-create",
     "avd_start": "resource-android-sdk avd-start",
     "avd_stop": "resource-android-sdk avd-stop",

@@ -109,7 +109,9 @@ function enableGzipStatic(app, distDir) {
 
 export function startServer() {
   const distDir = resolveUIDistDir(process.env.BAS_UI_DIST_DIR, __dirname)
-  ensureGzipAssetsSync(distDir)
+  if (!process.env.VROOLI_RUNTIME_RELEASE_ID) {
+    ensureGzipAssetsSync(distDir)
+  }
 
   return startScenarioServer({
     uiPort: UI_PORT,

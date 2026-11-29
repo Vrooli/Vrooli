@@ -11,6 +11,7 @@ import { strings } from "../../i18n/strings.js";
 import type { PreviewModel, PreviewRendererProps } from "../types.js";
 import { ArtifactFooter, ArtifactFrame, InspectionChoices, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewTextButtonClass } from "./ArtifactChrome.js";
 import { PreviewNotice } from "./shared.js";
+import { viewerFieldClass } from "./ViewerControls.js";
 
 export function EbookPreview(props: PreviewRendererProps) { return <EbookReader key={props.model.previewId} {...props} />; }
 function EbookReader({ model, onReopen }: PreviewRendererProps) {
@@ -84,9 +85,10 @@ function EbookContent({ book, model }: { book: EbookData; model: PreviewModel })
         <p role="status" className="text-xs text-fv-text-muted">{clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : ""}</p>
       </>}</InspectionOptions>
     </InspectionHeader>
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
     {book.fixed && <PreviewNotice message={t(c.fixed)} tone="info" />}
     {rendered.omitted && <PreviewNotice message={t(c.omittedImages)} tone="info" />}
-    {search && <div className="shrink-0 border-b border-fv-default px-3 py-1"><div className="flex items-center gap-1"><input ref={input} type="search" aria-label={t(c.find)} placeholder={t(c.find)} value={query} onChange={event => { setQuery(event.target.value); }} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeSearch(); } else if (event.key === "Enter") { event.preventDefault(); reader.next(event.shiftKey ? -1 : 1); } }} className="h-11 min-w-0 flex-1 rounded-lg bg-fv-surface-input px-3 text-base text-fv-text-primary outline-none focus-visible:ring-2 focus-visible:ring-fv-accent" />
+    {search && <div role="search" aria-label={t(c.find)} className="absolute inset-x-2 top-2 z-20 rounded-lg border border-fv-default bg-fv-surface-raised px-2 py-1.5 shadow-lg"><div className="flex items-center gap-1"><input ref={input} type="search" aria-label={t(c.find)} placeholder={t(c.find)} value={query} onChange={event => { setQuery(event.target.value); }} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeSearch(); } else if (event.key === "Enter") { event.preventDefault(); reader.next(event.shiftKey ? -1 : 1); } }} className={`${viewerFieldClass} w-full`} />
       <PreviewButton label={t(strings.artifactPreview.previousMatch)} disabled={!reader.matches} onClick={() => { reader.next(-1); }}><ChevronLeft /></PreviewButton><PreviewButton label={t(strings.artifactPreview.nextMatch)} disabled={!reader.matches} onClick={() => { reader.next(1); }}><ChevronRight /></PreviewButton><PreviewButton label={t(strings.artifactPreview.closeSearch)} onClick={closeSearch}><X /></PreviewButton></div><p role="status" className="pb-1 text-xs text-fv-text-muted">{query ? t(strings.readerPreview.searchCount, { current: reader.matches ? reader.selected + 1 : 0, total: reader.matches, cap: reader.matches === 500 ? "+" : "" }) : t(strings.artifactPreview.searchHint)}</p></div>}
     <div className="flex min-h-0 min-w-0 flex-1">
       {contents && <aside data-testid={selectors.ebookPreview.contents} className={wide ? "flex w-60 shrink-0 flex-col border-e border-fv-default" : "flex min-w-0 flex-1 flex-col"}><div className="flex items-center justify-between px-4 py-1"><p className="text-xs font-semibold text-fv-text-muted">{t(c.contents)}</p><PreviewButton label={t(strings.inspectionPreview.closeOptions)} onClick={closeContents}><X /></PreviewButton></div>
@@ -97,6 +99,7 @@ function EbookContent({ book, model }: { book: EbookData; model: PreviewModel })
           {rendered.error ? <p role="status" className="text-sm text-fv-text-muted">{t(c[rendered.error])}</p> : <div ref={reader.articleRef} data-testid={selectors.ebookPreview.article} onClick={link} className="fv-document-reader" dir="auto" dangerouslySetInnerHTML={{ __html: rendered.html }} />}
         </div>
       </div>
+    </div>
     </div>
     <div className="h-0.5 shrink-0 bg-fv-surface-input" aria-hidden="true"><div className="h-full bg-fv-accent/60" style={{ width: `${String(progress)}%` }} /></div>
     <div role="group" aria-label={t(c.navigation)} className="flex shrink-0 items-center justify-between gap-1 border-t border-fv-default px-3 py-1"><p className="min-w-0 truncate text-xs text-fv-text-muted" title={t(c.counter, { current: chapter + 1, total: book.chapters.length })}>{chapter + 1} / {book.chapters.length}</p><div className="flex items-center gap-1"><PreviewButton label={t(c.previous)} disabled={!chapter} onClick={() => { navigate(chapter - 1); }}><ChevronLeft className="rtl:rotate-180" /></PreviewButton><PreviewButton label={t(c.next)} disabled={chapter >= book.chapters.length - 1} onClick={() => { navigate(chapter + 1); }}><ChevronRight className="rtl:rotate-180" /></PreviewButton></div><p role="status" aria-label={t(c.progress, { percent: progress })} className="text-xs tabular-nums text-fv-text-muted">{progress}%</p></div>

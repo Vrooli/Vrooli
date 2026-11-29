@@ -642,6 +642,10 @@ type UnlockResult struct {
 	Detail   string `json:"detail,omitempty"`
 }
 
+// UnlockWakeUnverified means the display could not be proven ready and no
+// credential input was attempted.
+const UnlockWakeUnverified = "wake_unverified"
+
 // Unlocker is the strategy boundary for device authentication. A strategy
 // reports transport and postcondition facts; the control service owns profile
 // policy, credential resolution, leases, and audit metadata.

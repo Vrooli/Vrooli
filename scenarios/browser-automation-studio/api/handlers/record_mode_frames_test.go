@@ -120,7 +120,8 @@ func TestUnifiedDriverFrameIngressAdmitsOwnedExecutionFrame(t *testing.T) {
 
 // [REQ:BAS-RH-J05] [REQ:BAS-RH-J22] Source identity survives the API boundary.
 func TestDriverFrameSourceAdmission(t *testing.T) {
-	for _, change := range []string{"current", "session", "execution", "lease", "page", "stream kind", "anonymous", "version", "retired session"} {
+	const inputSource = "e4277e56ed6bb92f8a5fa0445f1d3fd9"
+	for _, change := range []string{"current", "no geometry", "legacy driver", "malformed input source", "partial viewport", "fractional viewport", "oversized viewport", "session", "execution", "lease", "page", "stream kind", "anonymous", "version", "retired session"} {
 		t.Run(change, func(t *testing.T) {
 			h, service, sess, source, hub := ownedFrameFixture(t)
 			canonical := sess.Pages().GetActivePageID().String()
@@ -133,6 +134,10 @@ func TestDriverFrameSourceAdmission(t *testing.T) {
 			defer conn.Close()
 			version := 1
 			switch change {
+			case "current", "no geometry":
+				source["input_source"] = inputSource
+			case "malformed input source":
+				source["input_source"] = "unrecognized"
 			case "session", "execution", "lease", "page":
 				source[change+"_id"] = "foreign"
 			case "version":
@@ -145,7 +150,18 @@ func TestDriverFrameSourceAdmission(t *testing.T) {
 				service.mu.Unlock()
 			}
 			jpeg := []byte{0xff, 0xd8, 0xff, 0xd9}
-			header, err := json.Marshal(map[string]any{"version": version, "source": source, "captured_at": "2026-09-23T00:00:00Z"})
+			fields := map[string]any{"version": version, "source": source, "captured_at": "2026-09-23T00:00:00Z"}
+			switch change {
+			case "current":
+				fields["viewport_width"], fields["viewport_height"] = 390, 844
+			case "partial viewport":
+				fields["viewport_height"] = 844
+			case "fractional viewport":
+				fields["viewport_width"], fields["viewport_height"] = 390.5, 844
+			case "oversized viewport":
+				fields["viewport_width"], fields["viewport_height"] = 390, 16_385
+			}
+			header, err := json.Marshal(fields)
 			require.NoError(t, err)
 			packet := make([]byte, 4+len(header)+len(jpeg))
 			binary.BigEndian.PutUint32(packet, uint32(len(header)))
@@ -161,7 +177,7 @@ func TestDriverFrameSourceAdmission(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Fatal("frame stream did not finish")
 			}
-			if change != "current" {
+			if change != "current" && change != "no geometry" && change != "legacy driver" {
 				require.Empty(t, hub.frames)
 				return
 			}
@@ -174,6 +190,18 @@ func TestDriverFrameSourceAdmission(t *testing.T) {
 			require.NoError(t, json.Unmarshal(published[4:4+length], &envelope))
 			require.Equal(t, "frame-session", envelope["session_id"])
 			require.Equal(t, canonical, envelope["page_id"])
+			if change == "legacy driver" {
+				require.NotContains(t, envelope, "input_source")
+			} else {
+				require.Equal(t, inputSource, envelope["input_source"])
+			}
+			if change == "current" {
+				require.Equal(t, float64(390), envelope["viewport_width"])
+				require.Equal(t, float64(844), envelope["viewport_height"])
+			} else {
+				require.NotContains(t, envelope, "viewport_width")
+				require.NotContains(t, envelope, "viewport_height")
+			}
 			require.NotContains(t, string(published), source["lease_id"], "browser must not receive driver lease credential")
 			require.Equal(t, jpeg, published[4+length:])
 		})

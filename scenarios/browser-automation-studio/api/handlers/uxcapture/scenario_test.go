@@ -64,7 +64,17 @@ func TestScenarioCaptureResolvesRunningAppRootWithoutRoute(t *testing.T) {
 
 func TestCaptureEntrypointsSharePrivateBundlePersistenceOwner(t *testing.T) {
 	const id = "11111111-1111-4111-8111-111111111111"
-	publicRaw := json.RawMessage(`{"schema_version":"ux-capture.v1","id":"` + id + `","captured_at":"2026-11-14T05:00:00Z","source":{"kind":"url","url":"https://example.org/"},"session":{"id":"session-public","browser":"chromium"},"viewport":{"width":1280,"height":720},"lenses":{"L0":{"status":"absent"},"L1":{"status":"absent"},"L2":{"status":"absent"},"L3":{"status":"absent"},"L4":{"status":"absent"},"L5":{"status":"absent"},"L6":{"status":"absent"}},"privacy":{"redaction_status":"complete"},"artifacts":{}}`)
+	publicRaw := json.RawMessage(`{
+		"schema_version":"ux-capture.v1","id":"` + id + `","captured_at":"2026-11-14T05:00:00Z",
+		"source":{"kind":"url","url":"https://example.org/"},
+		"session":{"id":"session-public","browser":"chromium"},"viewport":{"width":1280,"height":720},
+		"lenses":{
+			"L0":{"status":"absent","reason":"fixture"},"L1":{"status":"absent","reason":"fixture"},
+			"L2":{"status":"absent","reason":"fixture"},"L3":{"status":"absent","reason":"fixture"},
+			"L4":{"status":"absent","reason":"fixture"},"L5":{"status":"absent","reason":"fixture"},
+			"L6":{"status":"absent","reason":"fixture"}
+		},"privacy":{"redaction_status":"complete"},"artifacts":{}
+	}`)
 	fileRaw := json.RawMessage(strings.Replace(string(publicRaw), `"kind":"url","url":"https://example.org/"`, `"kind":"file","filename":"mockup.html"`, 1))
 
 	tests := []struct {

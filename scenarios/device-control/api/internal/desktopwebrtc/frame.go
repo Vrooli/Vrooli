@@ -2,6 +2,7 @@ package desktopwebrtc
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
@@ -38,6 +39,12 @@ func (m *Manager) ReadFrame(ctx context.Context, req *desktopv1.ReadFrameRequest
 		m.mu.Unlock()
 		return nil, err
 	}
+	display := s.session.GetSelectedDisplayId()
+	preview := m.displayPreviewLocked(display)
+	if preview.paused {
+		m.mu.Unlock()
+		return nil, ErrPreviewPaused
+	}
 	now := m.now()
 	if s.peer != nil || m.frameBusy || now.Before(s.nextFrame) {
 		m.mu.Unlock()
@@ -46,10 +53,11 @@ func (m *Manager) ReadFrame(ctx context.Context, req *desktopv1.ReadFrameRequest
 	s.nextFrame = now.Add(minFrameInterval)
 	m.frameBusy = true
 	s.inFlight++
-	display := s.session.GetSelectedDisplayId()
+	capture, finish := preview.captureContext(ctx)
 	m.mu.Unlock()
 
-	jpeg, captureErr := source.CaptureJPEG(ctx, display)
+	jpeg, captureErr := source.CaptureJPEG(capture, display)
+	finish()
 
 	m.mu.Lock()
 	defer func() {
@@ -68,6 +76,12 @@ func (m *Manager) ReadFrame(ctx context.Context, req *desktopv1.ReadFrameRequest
 	if err := frameLease(s, req); err != nil {
 		return nil, err
 	}
+	if m.previews[display] != preview {
+		return nil, ErrPreviewPaused
+	}
+	if errors.Is(captureErr, ErrPreviewProtected) || errors.Is(captureErr, ErrPreviewFocusUnknown) {
+		return nil, captureErr
+	}
 	if captureErr != nil || len(jpeg) == 0 || len(jpeg) > MaxJPEGBytes {
 		return nil, ErrNotReady
 	}
@@ -75,10 +89,17 @@ func (m *Manager) ReadFrame(ctx context.Context, req *desktopv1.ReadFrameRequest
 }
 
 func frameLease(s *state, req *desktopv1.ReadFrameRequest) error {
-	if !proto.Equal(req.GetSession(), s.session.GetRef()) || s.releasing || req.GetLeaseId() == "" || req.GetLeaseId() != s.session.GetLeaseId() {
+	if !proto.Equal(req.GetSession(), s.session.GetRef()) {
 		return ErrNotControl
 	}
-	if req.GetLeaseEpoch() != s.session.GetLeaseEpoch() {
+	return checkFrameLease(s, req.GetLeaseId(), req.GetLeaseEpoch())
+}
+
+func checkFrameLease(s *state, leaseID string, epoch uint64) error {
+	if s.releasing || leaseID == "" || leaseID != s.session.GetLeaseId() {
+		return ErrNotControl
+	}
+	if epoch != s.session.GetLeaseEpoch() {
 		return ErrStaleEpoch
 	}
 	return nil

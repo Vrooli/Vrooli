@@ -73,6 +73,18 @@ func TestEnumerateKeysWirelessPhysicalDeviceByHardwareSerial(t *testing.T) {
 	require.Equal(t, "android-024665203bca17fa", devices[0].ID)
 }
 
+func TestEnumerateDoesNotReuseSavedWirelessIdentityForAnotherDevice(t *testing.T) {
+	const endpoint = "192.0.2.30:5555"
+	runner := &scriptedRunner{responses: map[string][]byte{
+		"adb devices -l": []byte("List of devices attached\n" + endpoint + "\tdevice model:Android\n"),
+		"adb -s " + endpoint + " shell getprop ro.serialno": []byte("another-device"),
+	}}
+	bound := NewWithRunner(runner, "enrolled-device").RestoreWireless(endpoint)
+	devices, err := bound.(strategy.Enumerator).Enumerate(t.Context())
+	require.NoError(t, err)
+	require.Empty(t, devices)
+}
+
 func TestDescribeUsesConnectivityFallbackForNetworkControl(t *testing.T) {
 	runner := &scriptedRunner{
 		responses: map[string][]byte{

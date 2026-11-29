@@ -265,7 +265,7 @@ func TestWorkflowPathContainmentSharedAcrossResolverCallers(t *testing.T) {
 		{
 			name: "filesystem root",
 			call: func(rel, requested string) (string, error) {
-				got, err := svc.resolveFromFilesystemRoot(ctx, root, rel, requested)
+				got, err := svc.resolveFromFilesystemRoot(ctx, filepath.Join(root, "actions"), rel, requested)
 				if err != nil {
 					return "", err
 				}

@@ -19,9 +19,6 @@ import (
 	"strings"
 
 	"github.com/vrooli/envkit-go"
-	"time"
-
-	"github.com/vrooli/vrooli/internal/tuning"
 )
 
 const (
@@ -62,9 +59,9 @@ type sdkLayout struct {
 	GradleRoot    string
 }
 
-func Run(args []string) error {
+func Run(ctx context.Context, args []string) error {
 	if len(args) > 0 && (args[0] == "--help" || args[0] == "-h") {
-		fmt.Println("resource-android-sdk: install, status, kvm-check, avd-create, avd-start, avd-stop, avd-delete, toolchain-install, version")
+		fmt.Println("resource-android-sdk: install, status, kvm-check, avd-list, avd-create, avd-start, avd-stop, avd-delete, toolchain-install, version")
 		return nil
 	}
 	command := "status"
@@ -83,16 +80,14 @@ func Run(args []string) error {
 		return reportKVM()
 	case "avd-create":
 		return avdCreate(os.Getenv("AVD_NAME"), os.Getenv("SYSTEM_IMAGE"))
-	case "avd-start":
-		return avdStart(os.Getenv("AVD_NAME"))
-	case "avd-stop":
-		return avdStop()
+	case "avd-list", "avd-start", "avd-stop":
+		return runAVD(ctx, command, args[1:])
 	case "avd-delete":
 		return avdDelete(os.Getenv("AVD_NAME"))
 	case "toolchain-install":
 		return installHostToolchain()
 	default:
-		return fmt.Errorf("unknown command %q (want install, status, kvm-check, avd-create, avd-start, avd-stop, toolchain-install, or version)", command)
+		return fmt.Errorf("unknown command %q (want install, status, kvm-check, avd-list, avd-create, avd-start, avd-stop, toolchain-install, or version)", command)
 	}
 }
 
@@ -620,50 +615,6 @@ func avdCreate(name, image string) error {
 	return runSDKToolInput(context.Background(), layout, "no\n", filepath.Join(layout.CmdlineTools, "bin", executable("avdmanager")), "create", "avd", "--name", name, "--package", image, "--force")
 }
 
-func avdStart(name string) error {
-	if strings.TrimSpace(name) == "" {
-		return errors.New("AVD_NAME is required")
-	}
-	if err := reportKVM(); err != nil {
-		return err
-	}
-	layout, err := currentLayout()
-	if err != nil {
-		return err
-	}
-	emulator := filepath.Join(layout.SDKRoot, "emulator", executable("emulator"))
-	cmd := exec.Command(emulator, "-avd", name, "-no-snapshot", "-no-audio", "-no-boot-anim", "-no-window")
-	cmd.Env = sdkEnvironment(layout)
-	cmd.SysProcAttr = androidSDKDetachedProcessAttrs()
-	logPath := filepath.Join(layout.Root, "avd", name+".log")
-	if err := os.MkdirAll(filepath.Dir(logPath), 0o700); err != nil {
-		return fmt.Errorf("prepare emulator log directory: %w", err)
-	}
-	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		return fmt.Errorf("open emulator log: %w", err)
-	}
-	defer logFile.Close()
-	cmd.Stdout, cmd.Stderr = logFile, logFile
-	cmd.Stdin = nil
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("start emulator: %w", err)
-	}
-	if err := waitForBoot(context.Background(), "emulator-5554", 180*time.Second); err != nil {
-		return err
-	}
-	fmt.Println("avd ready:", name)
-	return nil
-}
-
-func avdStop() error {
-	layout, err := currentLayout()
-	if err != nil {
-		return err
-	}
-	return runSDKTool(context.Background(), layout, filepath.Join(layout.PlatformTools, executable("adb")), "emu", "kill")
-}
-
 func avdDelete(name string) error {
 	if strings.TrimSpace(name) == "" {
 		return errors.New("AVD_NAME is required")
@@ -673,36 +624,6 @@ func avdDelete(name string) error {
 		return err
 	}
 	return runSDKTool(context.Background(), layout, filepath.Join(layout.CmdlineTools, "bin", executable("avdmanager")), "delete", "avd", "--name", name)
-}
-
-func waitForBoot(ctx context.Context, serial string, timeout time.Duration) error {
-	layout, err := currentLayout()
-	if err != nil {
-		return err
-	}
-	adb := filepath.Join(layout.PlatformTools, executable("adb"))
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		probeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		waitErr := runSDKTool(probeCtx, layout, adb, "-s", serial, "wait-for-device")
-		cancel()
-		if waitErr == nil {
-			propertyCtx, propertyCancel := context.WithTimeout(ctx, 5*time.Second)
-			cmd := exec.CommandContext(propertyCtx, adb, "-s", serial, "shell", "getprop", "sys.boot_completed")
-			cmd.Env = sdkEnvironment(layout)
-			output, propertyErr := cmd.CombinedOutput()
-			propertyCancel()
-			if propertyErr == nil && strings.TrimSpace(string(output)) == "1" {
-				return nil
-			}
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(tuning.LifecycleTransitionTimeout()):
-		}
-	}
-	return fmt.Errorf("emulator %s did not report sys.boot_completed=1 within %s", serial, timeout)
 }
 
 func runSDKTool(ctx context.Context, layout sdkLayout, path string, args ...string) error {

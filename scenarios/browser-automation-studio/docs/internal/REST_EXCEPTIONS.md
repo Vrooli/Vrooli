@@ -54,6 +54,7 @@ reason `/internal/history-callback` and `/internal/ai-navigate/callback` do.
 | POST | `/api/v1/recordings/live/{sessionId}/action` | `webhook_receiver` | playwright-driver action callback during recording. | recordings |
 | POST | `/api/v1/recordings/live/{sessionId}/page-event` | `webhook_receiver` | playwright-driver page-event callback. | recordings |
 | ANY  | `/api/v1/recordings/live/...` (other) | `third_party_shape` | Live recording session lifecycle bound to driver IPC + binary frame stream; shape fixed by driver protocol, not RPC. | recordings |
+| GET, POST | `/api/v1/browser/targets...` | `third_party_shape` | Managed browser lifecycle, exclusive input and binary JPEG frames travel together. Web Console uses the private native workspace listener. The signed TCP contract supports rollback to previous Web Console builds. | browser targets |
 
 ## Phase 10 deferrals (non-blocking, tracked as future work)
 

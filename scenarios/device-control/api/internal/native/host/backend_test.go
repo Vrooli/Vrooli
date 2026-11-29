@@ -172,6 +172,39 @@ func TestMacOSHeldKeyUsesQuartzRelease(t *testing.T) {
 	require.Contains(t, calls[1][len(calls[1])-1], ",false)")
 }
 
+func TestMacOSVirtualKeysPreserveHeldCommandAndSendNamedControls(t *testing.T) {
+	var scripts []string
+	b := newBackendForPlatform("darwin", func(context.Context, string, ...string) ([]byte, error) { return framePNG(t), nil }, func(_ context.Context, _ string, args ...string) error {
+		scripts = append(scripts, args[len(args)-1])
+		return nil
+	})
+	ctx := context.Background()
+	snapshot, err := b.Observe(ctx)
+	require.NoError(t, err)
+	send := func(kind desktopv1.KeyAction_Kind, key string) {
+		action := &desktopv1.Action{Action: &desktopv1.Action_Key{Key: &desktopv1.KeyAction{Kind: kind, Key: key}}}
+		require.NoError(t, b.Apply(ctx, sessions.DesktopCommand{GeometryRevision: snapshot.GeometryRevision, Payload: actionPayload(t, action)}))
+	}
+	send(desktopv1.KeyAction_KIND_DOWN, "MetaLeft")
+	send(desktopv1.KeyAction_KIND_PRESS, "v")
+	send(desktopv1.KeyAction_KIND_UP, "MetaLeft")
+	send(desktopv1.KeyAction_KIND_PRESS, "Tab")
+	send(desktopv1.KeyAction_KIND_DOWN, "a")
+	send(desktopv1.KeyAction_KIND_DOWN, "a") // native keycode zero remains held
+	send(desktopv1.KeyAction_KIND_UP, "a")
+	require.Len(t, scripts, 8)
+	require.Contains(t, scripts[1], "CGEventCreateKeyboardEvent(null,9,true)")
+	require.Contains(t, scripts[1], "&~0)|1048576")
+	require.Contains(t, scripts[2], "CGEventCreateKeyboardEvent(null,9,false)")
+	require.Contains(t, scripts[2], "&~0)|1048576")
+	require.Contains(t, scripts[3], "&~1048576)|0")
+	require.Contains(t, scripts[4], "CGEventCreateKeyboardEvent(null,48,true)")
+	require.Contains(t, scripts[5], "CGEventCreateKeyboardEvent(null,48,false)")
+	require.Contains(t, scripts[6], "CGEventCreateKeyboardEvent(null,0,true)")
+	require.Contains(t, scripts[7], "CGEventCreateKeyboardEvent(null,0,false)")
+	require.Empty(t, b.heldKeys)
+}
+
 func TestWindowsHeldPointerIsReleasedWithoutMovingCursor(t *testing.T) {
 	pngData := base64.StdEncoding.EncodeToString(framePNG(t))
 	var calls [][]string

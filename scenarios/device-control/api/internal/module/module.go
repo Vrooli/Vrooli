@@ -48,6 +48,7 @@ const (
 	RESTReasonWebhookReceiver = endpoints.RESTReasonWebhookReceiver
 	RESTReasonThirdPartyShape = endpoints.RESTReasonThirdPartyShape
 	RESTReasonOpsProbe        = endpoints.RESTReasonOpsProbe
+	RESTReasonBrowserSurface  = endpoints.RESTReasonBrowserSurface
 )
 
 // ThirdPartyJSONREST describes the JSON envelope used by device-control's

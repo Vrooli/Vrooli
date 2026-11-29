@@ -13,11 +13,15 @@ type ClaimKind string
 
 const (
 	ADBSerial    ClaimKind = "adb-serial"
+	AndroidAVD   ClaimKind = "android-avd"
 	BluetoothMAC ClaimKind = "bluetooth-mac"
 	CastID       ClaimKind = "cast-id"
 )
 
 var bluetoothMAC = regexp.MustCompile(`(?i)^[0-9a-f]{2}([:-][0-9a-f]{2}){5}$`)
+var androidAVD = regexp.MustCompile(`^emulator-avd-[0-9a-f]{32}$`)
+
+func IsAndroidAVD(value string) bool { return androidAVD.MatchString(value) }
 
 // IdentityClaim is the smallest durable explanation for why two transport
 // observations may refer to one physical device. Evidence is intentionally
@@ -48,6 +52,10 @@ func ValidateClaim(claim IdentityClaim) error {
 	case BluetoothMAC:
 		if !bluetoothMAC.MatchString(claim.Value) {
 			return fmt.Errorf("bluetooth-mac claim must be a MAC address")
+		}
+	case AndroidAVD:
+		if !IsAndroidAVD(claim.Value) {
+			return fmt.Errorf("android-avd claim must be a verified AVD identity")
 		}
 	default:
 		return fmt.Errorf("identity claim kind %q is not accepted", claim.Kind)

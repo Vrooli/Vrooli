@@ -76,6 +76,8 @@ export interface ToolbarControlSpec {
   overflowHost?: boolean;
   /** Dropped in the messages view, where escape sequences mean nothing. */
   terminalOnly?: boolean;
+  /** Keep this control in the swipe strip, in registry order. */
+  inStrip?: boolean;
 }
 
 /**
@@ -199,6 +201,8 @@ export interface ToolbarLayout {
 
 export interface LayoutToolbarOptions {
   view?: ToolbarView;
+  /** The controls provided by this toolbar's input surface. */
+  controls?: readonly ToolbarControlSpec[];
   /** Tighten outer gutters while retaining the configured key sizes. */
   compactSpacing?: boolean;
   /** Controls whose feature is unavailable this render (no mic permission,
@@ -232,7 +236,7 @@ export function layoutToolbar(
   // run rather than quietly spending a row the user did not authorise.
   const arrows: ToolbarArrowStyle = prefs.arrows === "dpad" && maxRows >= 2 ? "dpad" : "inline";
 
-  const candidates = TOOLBAR_CONTROLS.filter((spec) => {
+  const candidates = (options.controls ?? TOOLBAR_CONTROLS).filter((spec) => {
     if (unavailable.has(spec.id)) return false;
     if (view === "messages" && spec.terminalOnly) return false;
     return true;
@@ -295,6 +299,11 @@ export function layoutToolbar(
 
       const fill = kindOf(spec) === "fill";
       const width = fill ? m.unit : controlWidth(spec, m, arrows);
+
+      if (spec.inStrip) {
+        overflow.push({ id: spec.id, spec, width, fill: false });
+        continue;
+      }
 
       if (fill) {
         let best: { row: ToolbarRow; index: number } | null = null;

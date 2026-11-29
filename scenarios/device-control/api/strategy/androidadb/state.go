@@ -11,6 +11,63 @@ import (
 	"device-control/strategy"
 )
 
+// ReadScreenState reads the power and keyguard state without querying unrelated
+// device, application, or network diagnostics.
+func (a *Adapter) ReadScreenState(ctx context.Context) (strategy.DeviceState, error) {
+	power, err := a.runner.Run(ctx, "adb", a.args("shell", "dumpsys", "power")...)
+	if err != nil {
+		return strategy.DeviceState{}, err
+	}
+	return strategy.DeviceState{ScreenState: screenState(string(power)), LockState: a.readLockState(ctx, nil)}, nil
+}
+
+var displayRotationLine = regexp.MustCompile(`(?m)^[\t ]*(mRotation|mCurrentRotation)=([^\s]+)`)
+
+// ReadDisplayRotation reads default-display rotation from Window Manager.
+// Older Android versions only report mCurrentRotation in the display section.
+func (a *Adapter) ReadDisplayRotation(ctx context.Context) (string, error) {
+	output, err := a.readWindowDump(ctx, "displays")
+	if err != nil {
+		return "", err
+	}
+	headers := unlockDisplayHeader.FindAllStringSubmatchIndex(output, -1)
+	var display string
+	for i, header := range headers {
+		if output[header[2]:header[3]] != "0" {
+			continue
+		}
+		end := len(output)
+		if i+1 < len(headers) {
+			end = headers[i+1][0]
+		}
+		if display != "" {
+			return "", fmt.Errorf("default Android display rotation is ambiguous")
+		}
+		display = output[header[1]:end]
+	}
+	readings := map[string][]string{}
+	for _, match := range displayRotationLine.FindAllStringSubmatch(display, -1) {
+		readings[match[1]] = append(readings[match[1]], match[2])
+	}
+	rotation := readings["mRotation"]
+	if len(rotation) == 0 {
+		rotation = readings["mCurrentRotation"]
+	}
+	if len(rotation) == 1 {
+		switch rotation[0] {
+		case "0", "ROTATION_0":
+			return "0", nil
+		case "1", "ROTATION_90":
+			return "1", nil
+		case "2", "ROTATION_180":
+			return "2", nil
+		case "3", "ROTATION_270":
+			return "3", nil
+		}
+	}
+	return "", fmt.Errorf("default Android display rotation is unavailable")
+}
+
 func (a *Adapter) ReadState(ctx context.Context) (strategy.DeviceState, error) {
 	// A stale ADB transport can remain listed as connected while a shell
 	// command blocks indefinitely. Bound the whole observation so another
@@ -141,6 +198,57 @@ func screenState(output string) string {
 		return "off"
 	}
 	return ""
+}
+
+var (
+	unlockPowerField    = regexp.MustCompile(`(?m)^[\t ]*(mWakefulness|mWakefulnessChanging|mDisplayReady|mHalInteractiveModeEnabled|Display Power: state)=([^\s]+)[\t \r]*$`)
+	unlockDisplayHeader = regexp.MustCompile(`(?m)^[\t ]*Display: mDisplayId=([0-9]+)\b`)
+	unlockDisplayPolicy = regexp.MustCompile(`(?m)^[\t ]*mAwake=true mScreenOnEarly=true mScreenOnFully=true[\t \r]*$`)
+)
+
+// unlockDisplayReady requires positive power evidence. A display can report
+// ON during Doze, and wakefulness can switch to Awake before input is ready.
+func (a *Adapter) unlockDisplayReady(ctx context.Context) bool {
+	output, err := a.runner.Run(ctx, "adb", a.args("shell", "dumpsys", "power")...)
+	if err != nil {
+		return false
+	}
+	fields := make(map[string]string)
+	for _, match := range unlockPowerField.FindAllStringSubmatch(string(output), -1) {
+		if value, ok := fields[match[1]]; ok && value != match[2] {
+			return false
+		}
+		fields[match[1]] = match[2]
+	}
+	if fields["mWakefulness"] != "Awake" || fields["mWakefulnessChanging"] != "false" ||
+		fields["mHalInteractiveModeEnabled"] != "true" {
+		return false
+	}
+	display, ready := fields["Display Power: state"], fields["mDisplayReady"]
+	if display != "" && display != "ON" || ready != "" && ready != "true" {
+		return false
+	}
+	if display == "ON" && ready == "true" {
+		return true
+	}
+
+	// Android versions with per-display power groups can omit the legacy
+	// display fields. Check the default display's independent draw state.
+	output, err = a.runner.Run(ctx, "adb", a.args("shell", "dumpsys", "window", "displays")...)
+	if err != nil {
+		return false
+	}
+	headers := unlockDisplayHeader.FindAllSubmatchIndex(output, -1)
+	for i, header := range headers {
+		if string(output[header[2]:header[3]]) == "0" {
+			end := len(output)
+			if i+1 < len(headers) {
+				end = headers[i+1][0]
+			}
+			return unlockDisplayPolicy.Match(output[header[1]:end])
+		}
+	}
+	return false
 }
 
 func orientation(output string) string {

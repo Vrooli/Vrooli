@@ -16,6 +16,8 @@ import { authorizeInstruction } from '../session/permission-policy';
 import { getInputParams } from '../proto';
 import { getFrameSwitchParams } from '../proto';
 import { getDocument } from '../handlers/base';
+import { isWorkspaceTarget, workspaceControl, workspaceOperationAllowed } from '../session/workspace-scope';
+import { selectActivePage } from '../session/active-page';
 
 const BAS_REFERENCE_SELECTOR = /^@bas-ref:(e[0-9]{1,90})$/;
 
@@ -77,6 +79,14 @@ export async function handleSessionRun(
       return;
     }
     const session = sessionManager.getSessionForLease(sessionId, executionId, leaseId);
+    const workspaceDestination = getNavigateTarget(validation.instruction);
+    const workspaceAllowed = (): boolean =>
+      workspaceOperationAllowed(session, workspaceControl(req), session.page, 'act', workspaceDestination || undefined);
+    const rejectWorkspaceScope = (): void => sendJson(res, 403, { error: {
+      code: 'BROWSER_PERMISSION_DENIED', message: 'workspace action is outside the active turn or document scope',
+      kind: 'auth', retryable: false,
+    } });
+    if (!workspaceAllowed()) { rejectWorkspaceScope(); return; }
     if (session.extensionOperationInFlight) {
       sendJson(res, 409, { error: { code: 'SESSION_BUSY', message: 'Session cannot execute an instruction while an extension operation is in flight', kind: 'orchestration', retryable: false } });
       return;
@@ -97,7 +107,7 @@ export async function handleSessionRun(
       action.params!.value!.selector = target.selector;
     }
     const typedInput = validation.instruction.action ? getInputParams(validation.instruction.action) : undefined;
-    if (session.spec?.permission_profile && typedInput) {
+    if ((session.spec?.permission_profile || isWorkspaceTarget(session)) && typedInput) {
       if (typedInput.isSensitive || await isSensitiveInputTarget(session.page, typedInput.selector)) {
         sendJson(res, 403, { error: { code: 'BROWSER_PERMISSION_DENIED', message: 'raw sensitive input is unsupported; use the credential authority reference flow', kind: 'auth', retryable: false } });
         return;
@@ -146,6 +156,7 @@ export async function handleSessionRun(
     if (header !== undefined && header !== `${leaseId}:${sequence}`) {
       throw new InvalidInstructionError('X-Idempotency-Key must match lease_id:operation_sequence');
     }
+    if (!workspaceAllowed()) { rejectWorkspaceScope(); return; }
     if (session.extensionOperationInFlight || !sessionManager.canAcceptInstructions(sessionId) || !sessionManager.setSessionPhase(sessionId, 'executing')) {
       sendJson(res, 409, { error: { code: 'SESSION_BUSY', message: `Session cannot execute an instruction while ${session.phase}`, kind: 'orchestration', retryable: false } });
       return;
@@ -173,7 +184,7 @@ export async function handleSessionRun(
       get page() { return session.page; },
       set page(page) {
         if (page !== session.page) session.frameStack.length = 0;
-        session.page = page;
+        selectActivePage(session, page);
       },
       frameStack: session.frameStack ?? [],
       permissionProfile: session.spec?.permission_profile,

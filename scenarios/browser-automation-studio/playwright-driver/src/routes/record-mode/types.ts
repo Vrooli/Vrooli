@@ -183,11 +183,13 @@ export interface ScreenshotRequest {
   test_id?: string;
   wait_until?: 'networkidle';
   settle_ms?: number;
+  history_redaction?: boolean;
 }
 
 export interface ScreenshotResponse {
   session_id: string;
   screenshot: string;
+  history_redacted?: boolean;
 }
 
 /**
@@ -203,6 +205,11 @@ export interface InputRequest {
   input_id?: string;
   type: InputType;
   session_id?: string;
+  /** Optional active-page selection from a rendered recording frame. */
+  expected_input_source?: string;
+  /** Optional CSS viewport for frame-derived positional input. */
+  expected_viewport_width?: number;
+  expected_viewport_height?: number;
   // Pointer
   action?: PointerAction;
   x?: number;

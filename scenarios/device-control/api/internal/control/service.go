@@ -12,6 +12,7 @@ import (
 
 	"device-control/internal/androidartifact"
 	authdomain "device-control/internal/auth"
+	"device-control/internal/devicehistory"
 	devicedomain "device-control/internal/devices"
 	internalflows "device-control/internal/flows"
 	"device-control/strategy"
@@ -47,6 +48,11 @@ type Service struct {
 	artifactKinds           map[string]string
 	evidenceDir             string
 	activeCancels           map[string]context.CancelFunc
+	sessionDrains           map[string]chan struct{}
+	deviceTargetTurns       map[string]*deviceTargetTurn
+	androidEmulatorBoots    androidEmulatorBootOperations
+	workspacePrepareOwners  map[string]string
+	deviceHistoryJobs       deviceHistoryJobs
 	transportStrategies     map[string]strategy.Strategy
 	transportStates         map[string]transportState
 	transportProfiles       map[string]transportState
@@ -189,6 +195,9 @@ func NewWithDB(registry *strategyregistry.Registry, db routedDB, roots ...*filer
 	if db == nil {
 		s.anchors = internalflows.NewAnchorStore()
 		return s, nil
+	}
+	if err := database.EnsureSchemas(context.Background(), db, database.SchemaProviderFunc(devicehistory.Schema)); err != nil {
+		return nil, err
 	}
 	anchors, err := internalflows.NewAnchorStoreWithDB(db)
 	if err != nil {

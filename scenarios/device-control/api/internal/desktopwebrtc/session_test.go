@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/pion/webrtc/v4"
-	"github.com/pion/webrtc/v4/pkg/media"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -503,7 +502,7 @@ func TestManagerCloseRetainsPendingWhileCaptureIgnoresCancellation(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	peer := &PionPeer{videoQueue: NewBoundedQueue[media.Sample](1), controlQueue: NewBoundedQueue[[]byte](1), dataQueue: NewBoundedQueue[[]byte](1)}
+	peer := &PionPeer{videoQueue: NewBoundedQueue[queuedVideo](1), controlQueue: NewBoundedQueue[[]byte](1), dataQueue: NewBoundedQueue[[]byte](1)}
 	m.mu.Lock()
 	m.sessions[s.Ref.SessionId].peer = peer
 	m.mu.Unlock()
@@ -643,7 +642,7 @@ func TestManagerRevokesSessionWhenNativeCaptureFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	peer := &PionPeer{videoQueue: NewBoundedQueue[media.Sample](1), controlQueue: NewBoundedQueue[[]byte](1), dataQueue: NewBoundedQueue[[]byte](1)}
+	peer := &PionPeer{videoQueue: NewBoundedQueue[queuedVideo](1), controlQueue: NewBoundedQueue[[]byte](1), dataQueue: NewBoundedQueue[[]byte](1)}
 	m.mu.Lock()
 	m.sessions[s.GetRef().GetSessionId()].peer = peer
 	m.mu.Unlock()
@@ -788,7 +787,8 @@ func TestManagerHandlesBrowserDataInputWithReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// This test runs a real ICE and SCTP handshake before it can send input.
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	browser, err := webrtc.NewAPI().NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
@@ -961,5 +961,54 @@ func TestRevokeAfterCloseDoesNotRepeatTerminalCleanup(t *testing.T) {
 	}
 	if provider.releases != 1 || provider.closes != 1 {
 		t.Fatalf("terminal cleanup repeated: releases=%d closes=%d", provider.releases, provider.closes)
+	}
+}
+
+func TestSignedChannelRevokesOnlyExactCurrentLease(t *testing.T) {
+	ctx := context.Background()
+	provider := &fakeProvider{ready: desktopv1.ReadinessState_READINESS_STATE_READY}
+	manager := NewManager(provider)
+	opened, err := manager.Open(ctx, &desktopv1.OpenSessionRequest{Surface: surface(), DisplayId: "main", Control: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	current, err := manager.TakeControl(ctx, &desktopv1.TakeControlRequest{Session: opened.GetRef(), Takeover: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrongRef := proto.CloneOf(current.GetRef())
+	wrongRef.Surface.SurfaceId = "other"
+	for _, test := range []struct {
+		name  string
+		ref   *commonv1.SessionRef
+		lease string
+		epoch uint64
+		want  error
+	}{
+		{"missing binding", current.GetRef(), "", 0, ErrInvalidCall},
+		{"wrong surface", wrongRef, current.GetLeaseId(), current.GetLeaseEpoch(), ErrInvalidCall},
+		{"wrong lease", current.GetRef(), "another-lease", current.GetLeaseEpoch(), ErrNotControl},
+		{"previous epoch", current.GetRef(), current.GetLeaseId(), opened.GetLeaseEpoch(), ErrStaleEpoch},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := manager.RevokeLease(ctx, &desktopv1.RevokeSessionRequest{Session: test.ref, LeaseId: test.lease, LeaseEpoch: test.epoch})
+			if !errors.Is(err, test.want) {
+				t.Fatalf("revoke returned %v, want %v", err, test.want)
+			}
+		})
+	}
+	if provider.releases != 0 || provider.closes != 0 {
+		t.Fatal("rejected revocation changed native owner state")
+	}
+	for range 2 {
+		response, err := manager.RevokeLease(ctx, &desktopv1.RevokeSessionRequest{
+			Session: current.GetRef(), LeaseId: current.GetLeaseId(), LeaseEpoch: current.GetLeaseEpoch(),
+		})
+		if err != nil || !response.GetClosed() {
+			t.Fatalf("revoke receipt = %v, %v", response, err)
+		}
+	}
+	if provider.releases != 1 || provider.closes != 1 {
+		t.Fatalf("terminal cleanup counts: releases=%d closes=%d", provider.releases, provider.closes)
 	}
 }

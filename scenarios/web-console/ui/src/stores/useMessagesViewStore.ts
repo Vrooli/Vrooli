@@ -2,9 +2,8 @@ import { create } from "zustand";
 import { READER_FONT_DEFAULT } from "@vrooli/file-viewer";
 import { persist } from "zustand/middleware";
 
-/** Which view a pane shows for its session. Browser is a real view, not an
- *  overlay, so it can own its empty state and CTA without covering the pane. */
-export type PaneViewMode = "terminal" | "messages" | "browser";
+/** The conversation view beneath any workspace tool. */
+export type PaneViewMode = "terminal" | "messages";
 
 /**
  * Where the reader left a session's Messages list: the top visible message,
@@ -95,7 +94,7 @@ export const useMessagesViewStore = create<MessagesViewState & MessagesViewActio
     }),
     {
       name: "wc-messages-view",
-      version: 2,
+      version: 3,
       migrate: (persisted, version) => {
         const state = (persisted ?? {}) as Record<string, unknown>;
         if (version < 1) {
@@ -107,6 +106,11 @@ export const useMessagesViewStore = create<MessagesViewState & MessagesViewActio
           const legacy = state.readerFontSize;
           state.messagesFontSize = typeof legacy === "number" ? legacy : READER_FONT_DEFAULT;
           delete state.readerFontSize;
+        }
+        if (version < 3 && state.viewModes && typeof state.viewModes === "object") {
+          state.viewModes = Object.fromEntries(Object.entries(state.viewModes).map(([sessionId, mode]) => [
+            sessionId, mode === "messages" ? "messages" : "terminal",
+          ]));
         }
         return state as unknown as MessagesViewState & MessagesViewActions;
       },

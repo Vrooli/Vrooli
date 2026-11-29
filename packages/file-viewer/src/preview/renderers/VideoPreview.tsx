@@ -7,7 +7,8 @@ import { formatAudioTime } from "../audioAnalysis.js";
 import { formatBytes } from "../format.js";
 import { useMediaPlayer } from "../useMediaPlayer.js";
 import type { PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewToolbar, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
+import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewToolbar, previewTextButtonClass } from "./ArtifactChrome.js";
+import { viewerSelectClass } from "./ViewerControls.js";
 import { PreviewNotice } from "./shared.js";
 
 export function VideoPreview(props: PreviewRendererProps) {
@@ -75,7 +76,7 @@ function VideoPlayer({ model }: PreviewRendererProps) {
           <PreviewButton label={playLabel} disabled={disabled} primary onClick={() => { void player.togglePlay(); }} testId={selectors.artifactPreview.videoPlay}>{player.playing || player.pendingPlay ? <Pause fill="currentColor" /> : <Play fill="currentColor" />}</PreviewButton>
           <PreviewButton label={t(a.forward)} disabled={seekDisabled} onClick={() => { player.seek((player.mediaRef.current?.currentTime ?? player.time) + 10); }}><RotateCw /></PreviewButton>
         </div>
-        <select aria-label={t(a.speed)} value={player.rate} disabled={disabled} className={`${previewSelectClass} w-14 border-transparent bg-transparent px-0`} onChange={(event) => { player.changeRate(Number(event.target.value)); }}>
+        <select aria-label={t(a.speed)} value={player.rate} disabled={disabled} className={`${viewerSelectClass} w-20 border-transparent bg-transparent ps-0`} onChange={(event) => { player.changeRate(Number(event.target.value)); }}>
           {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
         </select>
       </div>

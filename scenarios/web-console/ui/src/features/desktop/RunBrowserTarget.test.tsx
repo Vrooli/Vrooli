@@ -1,7 +1,9 @@
+import { useEffect, useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
-import { BrowserWorkspacePane, projectBrowserDiscoveryState } from "./BrowserWorkspacePane";
+import { discoverRunBrowser, RunBrowserTarget } from "./RunBrowserTarget";
+import type { BrowserPaneSession } from "./BrowserPane";
 
 const auth = vi.hoisted(() => ({ getAccessToken: vi.fn().mockResolvedValue(null) }));
 vi.mock("../../lib/auth", () => ({ getAccessToken: auth.getAccessToken }));
@@ -9,34 +11,38 @@ vi.mock("../../lib/auth", () => ({ getAccessToken: auth.getAccessToken }));
 class PaneSocket extends EventTarget { static CONNECTING=0; static OPEN=1; static urls:string[]=[]; static sent:string[]=[]; static instances:PaneSocket[]=[]; readyState=0; binaryType=""; constructor(url:string){super();PaneSocket.urls.push(url);PaneSocket.instances.push(this);queueMicrotask(()=>{this.readyState=1;this.dispatchEvent(new Event("open"))})} close(){this.readyState=3;this.dispatchEvent(new Event("close"))} send(data:string){PaneSocket.sent.push(data)} message(data:string){const event=new Event("message");Object.defineProperty(event,"data",{value:data});this.dispatchEvent(event)} }
 afterEach(()=>{vi.unstubAllGlobals();PaneSocket.instances=[];PaneSocket.urls=[];PaneSocket.sent=[];});
 
-describe("BrowserWorkspacePane",()=>{
-  it("uses the shared discovery states at desktop and phone widths", async()=>{
-    expect(projectBrowserDiscoveryState({kind:"checking"})).toBe("loading");
-    expect(projectBrowserDiscoveryState({kind:"no-session"})).toBe("closed");
-    expect(projectBrowserDiscoveryState({kind:"multiple",count:2})).toBe("permission-blocked");
-    expect(projectBrowserDiscoveryState({kind:"unauthorized"})).toBe("permission-blocked");
-    expect(projectBrowserDiscoveryState({kind:"owner-offline"})).toBe("offline");
-    for(const width of [375,1280]) {
-      vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({sessions:[]}),{status:200,headers:{"Content-Type":"application/json"}})));
-      const {unmount}=render(<div style={{width}}><BrowserWorkspacePane webConsoleSessionID="wc-session" onClose={()=>undefined}/></div>);
-      await waitFor(()=>expect(screen.getByTestId("workspace-surface-pane")).toHaveAttribute("data-state","closed"));
-      expect(screen.getByRole("status")).toHaveTextContent(/Surface is closed/i);
-      expect(screen.getByRole("toolbar",{name:"Browser pane controls"})).toHaveAttribute("aria-orientation","horizontal");
-      unmount();
-    }
+function ActiveRunBrowser({ onUnavailable = () => undefined }: { onUnavailable?: () => void }) {
+  const [session, setSession] = useState<BrowserPaneSession>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void discoverRunBrowser("wc-session", controller.signal).then((next) => {
+      if (!controller.signal.aborted) setSession(next);
+    });
+    return () => controller.abort();
+  }, []);
+  if (!session) return null;
+  return <RunBrowserTarget conversationId="wc-session" initialSession={session}
+    onClose={() => undefined} onCloseFailed={() => undefined}
+    onUnavailable={() => { setSession(undefined); onUnavailable(); }} />;
+}
+
+describe("RunBrowserTarget", () => {
+  it.each([
+    [403, { sessions: [] }],
+    [200, { sessions: [] }],
+    [200, { sessions: [], run_finished: true }],
+    [200, { sessions: [{ pane_handle: "invalid", mode: "managed" }] }],
+    [200, { sessions: [{ pane_handle: "a".repeat(48), mode: "managed" }, { pane_handle: "b".repeat(48), mode: "managed" }] }],
+  ])("offers no browser without one live, authorized owner selector (%i, %j)", async (status, body) => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(body, { status })));
+    expect(await discoverRunBrowser("wc-session")).toBeUndefined();
   });
-  it("keeps the live pane closed when server-side association is refused",async()=>{
-    vi.stubGlobal("fetch",vi.fn(async()=>new Response("refused",{status:403})));
-    render(<BrowserWorkspacePane webConsoleSessionID="wc-session" onClose={()=>undefined}/>);
-    await waitFor(()=>expect(screen.getByTestId("browser-pane-empty")).toHaveTextContent(/could not verify/i));
-    expect(screen.queryByLabelText("Live browser surface")).not.toBeInTheDocument();
-  });
+
   it("mounts the observer only for one owner-attested active session",async()=>{
     vi.stubGlobal("WebSocket",PaneSocket);
     vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({sessions:[{pane_handle:"a".repeat(48),mode:"managed",can_control:true}]}),{status:200,headers:{"Content-Type":"application/json"}})));
-    render(<BrowserWorkspacePane webConsoleSessionID="wc-session" onClose={()=>undefined}/>);
+    render(<ActiveRunBrowser />);
     await waitFor(()=>expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument());
-    expect(screen.getByText(/Observer/)).toBeInTheDocument();
     expect(screen.queryByText(/run-123|thread-456/)).not.toBeInTheDocument();
   });
   it("keeps browser selectors and secret payloads out of URLs, history, storage and logs",async()=>{
@@ -48,7 +54,7 @@ describe("BrowserWorkspacePane",()=>{
     vi.stubGlobal("WebSocket",PaneSocket);
     vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({sessions:[{pane_handle:handle,mode:"managed",can_control:true,node_url:secrets[0],grant:secrets[1],sdp:secrets[2],clipboard:secrets[3],input:secrets[4]}]}),{status:200,headers:{"Content-Type":"application/json"}})));
     const initialURL=window.location.href;
-    render(<BrowserWorkspacePane webConsoleSessionID="wc-session" onClose={()=>undefined}/>);
+    render(<ActiveRunBrowser />);
     await waitFor(()=>expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument());
     await waitFor(()=>expect(PaneSocket.sent.some((data)=>data.includes('"type":"attach"'))).toBe(true));
     expect(PaneSocket.urls).toEqual([expect.stringMatching(/\/api\/v1\/browser\/stream$/)]);
@@ -85,8 +91,8 @@ describe("BrowserWorkspacePane",()=>{
     vi.stubGlobal("navigator",fakeNavigator);
     const consoleSinks=[vi.spyOn(console,"log"),vi.spyOn(console,"warn"),vi.spyOn(console,"error")];
     const initialURL=window.location.href;
-    const onClose=vi.fn();
-    const {unmount}=render(<BrowserWorkspacePane webConsoleSessionID="wc-session" onClose={onClose}/>);
+    const onUnavailable=vi.fn();
+    const {unmount}=render(<ActiveRunBrowser onUnavailable={onUnavailable} />);
     await waitFor(()=>expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument());
     const telemetryAtAttach=screen.getByLabelText("Browser viewer telemetry").textContent ?? "";
     await waitFor(()=>expect(PaneSocket.instances).toHaveLength(1));
@@ -94,10 +100,9 @@ describe("BrowserWorkspacePane",()=>{
     await waitFor(()=>expect(PaneSocket.instances).toHaveLength(2));
     await waitFor(()=>expect(PaneSocket.sent.filter((data)=>data.includes(refreshed))).toHaveLength(2));
     act(()=>PaneSocket.instances[1]!.message(JSON.stringify({type:"browser_stream_error"})));
-    await waitFor(()=>expect(screen.getByTestId("browser-pane-empty")).toHaveTextContent(/agent run has finished/i));
+    await waitFor(()=>expect(screen.queryByLabelText("Live browser surface")).not.toBeInTheDocument());
     expect(screen.queryByRole("button",{name:"Reconnect"})).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button",{name:"Close"}));
-    expect(onClose).toHaveBeenCalledOnce();
+    expect(onUnavailable).toHaveBeenCalledOnce();
     unmount();
 
     const stored=[...storageWrites.mock.calls.flatMap((call)=>call.map(String))];
@@ -116,47 +121,17 @@ describe("BrowserWorkspacePane",()=>{
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls.map(([url])=>String(url)).every((url)=>url.includes("/browser/pane/sessions"))).toBe(true);
   });
-  it("does not choose between ambiguous active sessions",async()=>{
-    vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({sessions:[{pane_handle:"a".repeat(48),mode:"managed"},{pane_handle:"b".repeat(48),mode:"managed"}]}),{status:200,headers:{"Content-Type":"application/json"}})));
-    render(<BrowserWorkspacePane webConsoleSessionID="wc-session" onClose={()=>undefined}/>);
-    await waitFor(()=>expect(screen.getByTestId("browser-pane-empty")).toHaveTextContent(/more than one/i));
-    expect(screen.queryByLabelText("Live browser surface")).not.toBeInTheDocument();
-  });
-
-  it("explains an empty browser and offers retry plus the enable checklist",async()=>{
-    vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({sessions:[]}),{status:200,headers:{"Content-Type":"application/json"}})));
-    render(<BrowserWorkspacePane webConsoleSessionID="wc-session" onClose={()=>undefined}/>);
-    await waitFor(()=>expect(screen.getByTestId("browser-pane-empty")).toHaveTextContent(/no browser is attached/i));
-    expect(screen.getByTestId("browser-pane-retry")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("browser-pane-help"));
-    expect(await screen.findByTestId("browser-help-dialog")).toBeInTheDocument();
-    expect(screen.getByText(/agent run that owns a browser/i)).toBeInTheDocument();
-  });
-
-  it("retries the owner attestation from the empty state",async()=>{
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[]}),{status:200,headers:{"Content-Type":"application/json"}}))
-      .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[{pane_handle:"a".repeat(48),mode:"managed",can_control:true}]}),{status:200,headers:{"Content-Type":"application/json"}}));
-    vi.stubGlobal("fetch",fetchMock);
-    vi.stubGlobal("WebSocket",PaneSocket);
-    render(<BrowserWorkspacePane webConsoleSessionID="wc-session" onClose={()=>undefined}/>);
-    await waitFor(()=>expect(screen.getByTestId("browser-pane-retry")).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId("browser-pane-retry"));
-    await waitFor(()=>expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument());
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
   it("replaces cached reconnect with a terminal run state after owner confirmation",async()=>{
     vi.stubGlobal("WebSocket",PaneSocket);
     const fetchMock=vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[{pane_handle:"a".repeat(48),mode:"managed",can_control:true}]}),{status:200,headers:{"Content-Type":"application/json"}}))
       .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[],run_finished:true}),{status:200,headers:{"Content-Type":"application/json"}}));
     vi.stubGlobal("fetch",fetchMock);
-    render(<BrowserWorkspacePane webConsoleSessionID="wc-session" onClose={()=>undefined}/>);
+    render(<ActiveRunBrowser />);
     await waitFor(()=>expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument());
     await waitFor(()=>expect(PaneSocket.instances).toHaveLength(1));
     act(()=>PaneSocket.instances[0]!.close());
-    await waitFor(()=>expect(screen.getByTestId("browser-pane-empty")).toHaveTextContent(/agent run has finished/i));
+    await waitFor(()=>expect(screen.queryByLabelText("Live browser surface")).not.toBeInTheDocument());
     expect(screen.queryByRole("button",{name:"Reconnect"})).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -168,7 +143,7 @@ describe("BrowserWorkspacePane",()=>{
       .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[{pane_handle:first,mode:"managed",can_control:true}]}),{status:200,headers:{"Content-Type":"application/json"}}))
       .mockResolvedValueOnce(new Response(JSON.stringify({sessions:[{pane_handle:refreshed,mode:"managed",can_control:true}]}),{status:200,headers:{"Content-Type":"application/json"}}));
     vi.stubGlobal("fetch",fetchMock);
-    render(<BrowserWorkspacePane webConsoleSessionID="wc-session" onClose={()=>undefined}/>);
+    render(<ActiveRunBrowser />);
     await waitFor(()=>expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument());
     await waitFor(()=>expect(PaneSocket.instances).toHaveLength(1));
     act(()=>PaneSocket.instances[0]!.close());
@@ -176,6 +151,6 @@ describe("BrowserWorkspacePane",()=>{
     await waitFor(()=>expect(PaneSocket.sent.some((data)=>data.includes(refreshed))).toBe(true));
     expect(PaneSocket.sent.some((data)=>data.includes(first))).toBe(true);
     expect(PaneSocket.sent.filter((data)=>data.includes(refreshed))).toHaveLength(2);
-    expect(screen.queryByTestId("browser-pane-empty")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument();
   });
 });

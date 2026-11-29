@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent, MouseEvent, PointerEvent, WheelEvent } from "react";
 import type { DesktopReadiness, DesktopSession } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
-import { DesktopPane } from "./DesktopPane";
-import { canControlDesktop } from "./WorkspaceSurface";
-import { createBridgeInteractiveTransport, createDesktopPeer, desktopJSON, createDesktopSessionTransport, type DesktopPeer } from "./desktopTransport";
-import { boundedClipboardText, mapSurfacePoint, OrderedLeaseInput, SingleFlightSurfaceOperation } from "./remoteSurface";
+import { DesktopPane, type DesktopPreviewChange } from "./DesktopPane";
+import { canSendDesktopInput, desktopLeaseExpiresAt } from "./WorkspaceSurface";
+import type { DesktopKeyKind, DesktopModifier } from "./DesktopControlDeck";
+import type { DesktopViewportInput } from "./RemoteSurfaceViewport";
+import { createBridgeInteractiveTransport, createDesktopPeer, desktopJSON, createDesktopSessionTransport, DesktopLeaseRejectedError, DesktopPreviewPrivacyError, type DesktopPeer } from "./desktopTransport";
+import { boundedClipboardText, OrderedLeaseInput, SingleFlightSurfaceOperation } from "./remoteSurface";
 import { WorkspaceSurfaceHandoff } from "./workspaceSurfaceContract";
 
 type JsonRecord = Record<string, unknown>;
@@ -19,8 +20,21 @@ const SURFACE = (nodeId: string) => ({
   surfaceId: "desktop",
 });
 
-type DesktopInputTarget = HTMLVideoElement | HTMLImageElement;
-type DesktopInputEvent = MouseEvent<DesktopInputTarget> | PointerEvent<DesktopInputTarget> | KeyboardEvent<DesktopInputTarget> | WheelEvent<DesktopInputTarget>;
+const sessionTtlSeconds = 900;
+const wheelPixelsPerTick = 45;
+const pointerButtons = { left: 1, right: 2, middle: 3 } as const;
+const keyKinds = { down: 1, up: 2, press: 3 } as const;
+type DesktopInputAction = {
+  key?: { key: string; kind: number };
+  pointer?: { x: number; y: number; kind: number; button: number; displayId: string };
+  wheel?: { x: number; y: number; horizontalTicks: number; verticalTicks: number; displayId: string };
+};
+type DesktopLease = { id: string; epoch: bigint; controller: boolean };
+
+function acceptedReceipt(value: unknown): boolean {
+  const receipt = value as { outcome?: unknown } | undefined;
+  return receipt?.outcome === 1 || receipt?.outcome === "INPUT_OUTCOME_ACCEPTED";
+}
 
 export async function cleanupDesktopOpenFailure(
   bridge: Pick<ReturnType<typeof createBridgeInteractiveTransport>, "close">,
@@ -54,17 +68,31 @@ function requestId(): string {
   return globalThis.crypto.randomUUID();
 }
 
-export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
+export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; targetName?: string }) {
   const [readiness, setReadiness] = useState<DesktopReadiness>();
   const [session, setSession] = useState<DesktopSession>();
   const [mediaStream, setMediaStream] = useState<MediaStream>();
   const [frame, setFrame] = useState<string>();
+  const [ownerPreviewPrivacy, setOwnerPreviewPrivacy] = useState<"protected" | "unknown" | "paused">();
+  const [previewChange, setPreviewChange] = useState<DesktopPreviewChange>();
+  const previewChangeRef = useRef<DesktopPreviewChange>();
+  const previewIntentRef = useRef(false);
+  const previewGenerationRef = useRef(0);
   const frameControllerRef = useRef<AbortController>();
+  const privatePreviewRef = useRef(false);
   const [error, setError] = useState("");
+  const [operation, setOperation] = useState("");
+  const [latency, setLatency] = useState<number>();
+  const [lastAction, setLastAction] = useState<string>();
+  const [clipboardGranted, setClipboardGranted] = useState(false);
   const peerRef = useRef<DesktopPeer>();
   const channelGrantRef = useRef<JsonRecord>();
   const sessionRef = useRef<DesktopSession>();
-  const heldPointerRef = useRef<{ id: number; button: number; point: { x: number; y: number } }>();
+  const heldPointerRef = useRef<{ button: number; x: number; y: number }>();
+  const wheelRef = useRef({ x: 0, y: 0 });
+  const pointerMotionRef = useRef<{ pointer: NonNullable<DesktopInputAction["pointer"]> }>();
+  const ownerHeldKeysRef = useRef(new Set<string>());
+  const sessionOperationRef = useRef(false);
   const heldKeysRef = useRef(new Set<string>());
   const dataWaitersRef = useRef(new Map<string, (response: JsonRecord) => void>());
   const inputQueueRef = useRef(new OrderedLeaseInput());
@@ -74,13 +102,82 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
   const bridgeTransport = useMemo(() => nodeId ? createBridgeInteractiveTransport("/api/v1/desktop-bridge") : null, [nodeId]);
   const setSessionState = (next: DesktopSession | undefined) => {
     const previous = sessionRef.current;
+    if (next?.ref?.sessionId !== previous?.ref?.sessionId) setLastAction(undefined);
     if (!next || !previous || next.leaseId !== previous.leaseId || next.leaseEpoch !== previous.leaseEpoch || !next.controller) {
       heldKeysRef.current.clear();
+      ownerHeldKeysRef.current.clear();
+      pointerMotionRef.current = undefined;
       heldPointerRef.current = undefined;
+      wheelRef.current = { x: 0, y: 0 };
     }
     sessionRef.current = next;
     setSession(next);
     inputQueueRef.current.updateLease(next ? { id: next.leaseId, epoch: next.leaseEpoch, controller: next.controller } : undefined);
+  };
+
+  const applyLeaseReceipt = (receipt: DesktopSession) => {
+    const current = sessionRef.current;
+    if (!current?.ref?.sessionId || current.ref.sessionId !== receipt.ref?.sessionId) throw new Error("Desktop session changed before the lease receipt arrived.");
+    // Device Control owns the lease. Its receipt retains the initial
+    // connection hint while the browser owns the measured transport state.
+    if (current.leaseId !== receipt.leaseId || current.leaseEpoch !== receipt.leaseEpoch) updatePreviewChange(undefined);
+    setSessionState({ ...receipt, connectionState: current.connectionState, codec: current.codec });
+  };
+
+  const updatePreviewChange = (change: DesktopPreviewChange | undefined) => {
+    previewChangeRef.current = change;
+    setPreviewChange(change);
+  };
+
+  const rejectCurrentLease = (lease: Pick<DesktopLease, "id" | "epoch">, error: DesktopLeaseRejectedError) => {
+    const current = sessionRef.current;
+    if (!current || current.leaseId !== lease.id || current.leaseEpoch !== lease.epoch) return;
+    setFrame(undefined);
+    updatePreviewChange(undefined);
+    setSessionState({ ...current, connectionState: "revoked", controller: false, leaseId: "", leaseEpoch: 0n });
+    handoffRef.dispatch({ type: "owner-revoked", owner: "device-control" });
+    setError(error.message);
+  };
+
+  const changeOwnerPreview = async (active: DesktopSession, paused: boolean, inInputOrder = true) => {
+    if (!transport || !active.controller || !active.ref || !active.leaseId || active.leaseEpoch <= 0n ||
+        previewChangeRef.current?.pending) return;
+
+    const change = { paused, pending: true };
+    const currentLease = () => {
+      const current = sessionRef.current;
+      return current?.ref?.sessionId === active.ref?.sessionId && current?.leaseId === active.leaseId &&
+        current?.leaseEpoch === active.leaseEpoch && current.controller ? current : undefined;
+    };
+    // Hide old media before the owner call and fence any frame already in flight.
+    previewIntentRef.current = true;
+    previewGenerationRef.current++;
+    updatePreviewChange(change);
+    setFrame(undefined);
+    setError("");
+    const send = async () => {
+      if (!currentLease()) throw new Error("Desktop control changed before privacy could be confirmed.");
+      const receipt = await transport.setPreviewPrivacy({ session: active.ref, leaseId: active.leaseId, leaseEpoch: active.leaseEpoch, paused });
+      const current = currentLease();
+      if (!current || previewChangeRef.current !== change) return;
+      previewIntentRef.current = receipt.paused;
+      setSessionState({ ...current, previewPaused: receipt.paused });
+      setOwnerPreviewPrivacy(receipt.paused ? "paused" : undefined);
+      setReadiness((current) => current ? { ...current, previewPaused: receipt.paused } : current);
+      updatePreviewChange(undefined);
+    };
+    try {
+      if (inInputOrder) {
+        const accepted = await inputQueueRef.current.enqueue({ id: active.leaseId, epoch: active.leaseEpoch, controller: true }, send);
+        if (!accepted) throw new Error("Desktop privacy request was refused.");
+      } else {
+        await send();
+      }
+    } catch (cause) {
+      if (previewChangeRef.current !== change) return;
+      if (cause instanceof DesktopLeaseRejectedError) rejectCurrentLease({ id: active.leaseId, epoch: active.leaseEpoch }, cause);
+      else updatePreviewChange({ paused, pending: false });
+    }
   };
 
   const denyLocalLeaseInput = () => {
@@ -88,11 +185,11 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
     if (active) setSessionState({ ...active, connectionState: "failed", controller: false, leaseId: "", leaseEpoch: 0n });
   };
 
-  const refreshReadiness = useCallback(async () => {
+  const refreshReadiness = useCallback(async (displayId?: string) => {
     if (!transport || !bridgeTransport || !nodeId) return;
     try {
       setError("");
-      setReadiness(await transport.readiness({ surface: SURFACE(nodeId) }));
+      setReadiness(await transport.readiness({ surface: SURFACE(nodeId), displayId }));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Desktop readiness is unavailable.");
     }
@@ -102,6 +199,11 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
     frameControllerRef.current?.abort();
     frameControllerRef.current = undefined;
     setFrame(undefined);
+    previewGenerationRef.current++;
+    updatePreviewChange(undefined);
+    setOwnerPreviewPrivacy(undefined);
+    setMediaStream(undefined);
+    setLatency(undefined);
     const peer = peerRef.current;
     peerRef.current = undefined;
     peer?.close();
@@ -116,15 +218,18 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
       try { await transport.close({ session: activeSession.ref, reason }); } catch (cause) { cleanupErrors.push(cause instanceof Error ? cause.message : "Device Control close failed."); }
     }
     if (cleanupErrors.length) throw new Error(cleanupErrors.join("; "));
-    setMediaStream(undefined);
     dataWaitersRef.current.clear();
     setSessionState(undefined);
+    setClipboardGranted(false);
   }, [bridgeTransport, transport]);
 
   const close = useCallback(async (reason = "user_closed") => {
     const pending = handoffRef.dispatch({ type: "request", operation: "close" });
     if (pending.pending !== "close") return;
     await lifecycleRef.current.run("close", async () => {
+      sessionOperationRef.current = true;
+      setOperation(reason === "user_revoked" ? "Revoking session…" : "Closing session…");
+      setError("");
       try {
         await closeOwner(reason);
         handoffRef.dispatch({ type: "owner-closed", owner: "device-control" });
@@ -132,6 +237,9 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
         denyLocalLeaseInput();
         handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: cause instanceof Error ? cause.message : "Device Control close failed." });
         setError(cause instanceof Error ? cause.message : "Device Control close failed.");
+      } finally {
+        sessionOperationRef.current = false;
+        setOperation("");
       }
     });
   }, [closeOwner, handoffRef]);
@@ -143,8 +251,8 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
       const commandId = typeof receipt?.commandId === "string" ? receipt.commandId : "";
       if (commandId) dataWaitersRef.current.get(commandId)?.(response);
       if (typeof response.error === "string" && response.error.length > 0) {
-        setError(`Desktop data request was rejected: ${response.error}`);
-        if (/lease|revok|controller/i.test(response.error)) {
+        setError("The desktop rejected a control request.");
+        if (/lease|revok|controller|stale_epoch/i.test(response.error)) {
           const current = sessionRef.current;
           if (current) setSessionState({ ...current, connectionState: "revoked", controller: false, leaseId: "", leaseEpoch: 0n });
           handoffRef.dispatch({ type: "owner-revoked", owner: "device-control" });
@@ -203,33 +311,62 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
     const bridge = bridgeTransport;
     try {
       setError("");
-      const opened = await transport.open({ surface: SURFACE(nodeId), displayId: ready?.selectedDisplayId ?? "", ttlSeconds: 300, control, clipboard: control && Boolean(ready?.clipboardAllowed), requestId: requestId() });
+      const clipboard = Boolean(ready?.clipboardAllowed);
+      const opened = await transport.open({ surface: SURFACE(nodeId), displayId: ready?.selectedDisplayId ?? "", ttlSeconds: sessionTtlSeconds, control, clipboard, requestId: requestId() });
+      setClipboardGranted(clipboard);
       openedSession = opened;
       setSessionState(opened);
+      if (previewIntentRef.current && ready?.previewPrivacyAllowed && opened.controller && !opened.previewPaused) {
+        await changeOwnerPreview(opened, true, false);
+      }
       if (!preferWebRTC && ready?.httpsFramesAllowed && transport.readFrame) {
         const capture = new AbortController();
         frameControllerRef.current = capture;
-        const read = async () => {
-          const current = sessionRef.current;
-          if (!current || current.ref?.sessionId !== opened.ref?.sessionId) throw new Error("Desktop session closed.");
-          const result = await transport.readFrame?.({ session: current.ref, leaseId: current.leaseId, leaseEpoch: current.leaseEpoch }, capture.signal);
-          if (!result?.jpeg || result.jpeg.length > 122880) throw new Error("Desktop frame was invalid.");
-          if (!capture.signal.aborted) setFrame(`data:image/jpeg;base64,${result.jpeg}`);
+        const read = async (current: DesktopSession) => {
+          const generation = previewGenerationRef.current;
+          const isCurrent = () => !capture.signal.aborted && !privatePreviewRef.current && !previewChangeRef.current &&
+            generation === previewGenerationRef.current && current.leaseEpoch === sessionRef.current?.leaseEpoch;
+          const started = performance.now();
+          try {
+            const result = await transport.readFrame?.({ session: current.ref, leaseId: current.leaseId, leaseEpoch: current.leaseEpoch }, capture.signal);
+            if (!result?.jpeg || result.jpeg.length > 122880) throw new Error("Desktop frame was invalid.");
+            if (!isCurrent()) return;
+            const latest = sessionRef.current;
+            if (latest?.previewPaused && latest.controller) return;
+            if (latest?.previewPaused) setSessionState({ ...latest, previewPaused: false });
+            setOwnerPreviewPrivacy(undefined);
+            setFrame(`data:image/jpeg;base64,${result.jpeg}`);
+            setLatency(Math.round(performance.now() - started));
+          } catch (cause) {
+            if (!(cause instanceof DesktopPreviewPrivacyError)) throw cause;
+            if (!isCurrent()) return;
+            setFrame(undefined);
+            setLatency(undefined);
+            setOwnerPreviewPrivacy(cause.reason);
+          }
         };
-        await read();
-        setSessionState({ ...opened, codec: "JPEG over HTTPS", connectionState: "connected" });
+        if (!privatePreviewRef.current && !previewChangeRef.current) await read(sessionRef.current ?? opened);
+        setSessionState({ ...(sessionRef.current ?? opened), codec: "JPEG over HTTPS", connectionState: "connected" });
         void (async () => {
           while (!capture.signal.aborted) {
             await new Promise<void>((resolve) => setTimeout(resolve, 220));
             if (capture.signal.aborted) return;
+            const current = sessionRef.current;
+            if (!current || current.ref?.sessionId !== opened.ref?.sessionId) return;
+            const expiresAt = desktopLeaseExpiresAt(current);
+            if (expiresAt !== undefined && expiresAt <= Date.now()) return;
+            if (privatePreviewRef.current || previewChangeRef.current || sessionOperationRef.current) continue;
             try {
-              await read();
+              await read(current);
             } catch (cause) {
-              if (capture.signal.aborted) return;
-              const current = sessionRef.current;
-              if (current?.ref?.sessionId !== opened.ref?.sessionId) return;
+              if (capture.signal.aborted || sessionRef.current?.ref?.sessionId !== current.ref?.sessionId) return;
+              if (sessionOperationRef.current || sessionRef.current?.leaseEpoch !== current.leaseEpoch) continue;
+              if (cause instanceof DesktopLeaseRejectedError) {
+                rejectCurrentLease({ id: current.leaseId, epoch: current.leaseEpoch }, cause);
+                return;
+              }
               setError(cause instanceof Error ? cause.message : "Desktop frame stream disconnected.");
-              if (current) setSessionState({ ...current, connectionState: "disconnected" });
+              setSessionState({ ...current, connectionState: "disconnected" });
               setFrame(undefined);
               return;
             }
@@ -238,7 +375,7 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
         return;
       }
       const sessionId = opened.ref?.sessionId ?? "";
-      const channel = await bridge.open({ nodeId, surface: SURFACE(nodeId), sessionId, leaseId: opened.leaseId, leaseEpoch: opened.leaseEpoch, protocol: 1, role: control ? 1 : 2, takeover: false, ttlSeconds: 300, requestId: requestId() }) as JsonRecord;
+      const channel = await bridge.open({ nodeId, surface: SURFACE(nodeId), sessionId, leaseId: opened.leaseId, leaseEpoch: opened.leaseEpoch, protocol: 1, role: control ? 1 : 2, takeover: false, ttlSeconds: sessionTtlSeconds, requestId: requestId() }) as JsonRecord;
       const grant = channel.grant;
       openedGrant = grant as JsonRecord | undefined;
       channelGrantRef.current = grant as JsonRecord;
@@ -271,7 +408,7 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
           await bridge.signal({ grant, kind: ICE, generation, payload: bytesToBase64(JSON.stringify(candidate)), requestId: requestId() });
         },
       });
-      setSessionState({ ...opened, connectionState: "connected" });
+      setSessionState({ ...(sessionRef.current ?? opened), connectionState: "connected" });
     } catch (cause) {
       frameControllerRef.current?.abort();
       frameControllerRef.current = undefined;
@@ -283,6 +420,7 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
       channelGrantRef.current = undefined;
       setMediaStream(undefined);
       setSessionState(undefined);
+      setClipboardGranted(false);
       setError(cause instanceof Error ? cause.message : "Desktop connection failed.");
     }
   };
@@ -291,141 +429,266 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
     const pending = handoffRef.dispatch({ type: "request", operation: "open" });
     if (pending.pending !== "open") return;
     await lifecycleRef.current.run("open", async () => {
-      await openOwner(control, ready, preferWebRTC);
-      const active = sessionRef.current;
-      if (active) handoffRef.dispatch({ type: "owner-opened", owner: "device-control", canControl: true, leaseHeld: active.controller });
-      else handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: "Device owner failed to open a session." });
+      sessionOperationRef.current = true;
+      setOperation("Opening desktop…");
+      try {
+        await openOwner(control, ready, preferWebRTC);
+        const active = sessionRef.current;
+        if (active) handoffRef.dispatch({ type: "owner-opened", owner: "device-control", canControl: true, leaseHeld: active.controller });
+        else handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: "Device owner failed to open a session." });
+      } finally {
+        sessionOperationRef.current = false;
+        setOperation("");
+      }
     });
   };
 
-  const sendDesktopInput = async (event: DesktopInputEvent) => {
-    const activeSession = sessionRef.current;
-    if (!transport || !activeSession || !canControlDesktop(readiness, activeSession)) return;
-    const video = event.currentTarget;
-    const rect = video.getBoundingClientRect();
-    const action = "key" in event
-      ? (() => {
-        if (event.type === "keydown") heldKeysRef.current.add(event.key);
-        if (event.type === "keyup") heldKeysRef.current.delete(event.key);
-        return { key: { kind: event.type === "keyup" ? 2 : 1, key: event.key } };
-      })()
-      : (() => {
-        const display = readiness?.displays.find((candidate) => candidate.id === activeSession.selectedDisplayId);
-        const media = video instanceof HTMLVideoElement
-          ? { width: video.videoWidth, height: video.videoHeight }
-          : { width: video.naturalWidth, height: video.naturalHeight };
-        const viewport = { width: display?.width ?? media.width, height: display?.height ?? media.height };
-        const pointerRelease = event.type === "pointerup" || event.type === "pointercancel";
-        const pointerEvent = "pointerId" in event ? event as PointerEvent<DesktopInputTarget> : undefined;
-        const heldPointer = heldPointerRef.current;
-        if (pointerRelease && pointerEvent && heldPointer && pointerEvent.pointerId !== heldPointer.id) return undefined;
-        const point = mapSurfacePoint(event.clientX, event.clientY, rect, { width: media.width || viewport.width, height: media.height || viewport.height }, viewport, pointerRelease);
-        if (!point) return undefined;
-        const button = pointerRelease ? heldPointer?.button ?? event.button : event.button;
-        if (event.type === "pointerdown" && pointerEvent) heldPointerRef.current = { id: pointerEvent.pointerId, button, point };
-        else if (event.type === "pointermove" && pointerEvent && heldPointer?.id === pointerEvent.pointerId) heldPointerRef.current = { ...heldPointer, point };
-        if (event.type === "pointerup" || event.type === "pointercancel") heldPointerRef.current = undefined;
-        return "deltaY" in event
-          ? { wheel: { displayId: activeSession.selectedDisplayId, ...point, horizontalTicks: Math.sign(event.deltaX) * Math.min(20, Math.max(1, Math.round(Math.abs(event.deltaX) / 100))), verticalTicks: Math.sign(event.deltaY) * Math.min(20, Math.max(1, Math.round(Math.abs(event.deltaY) / 100))) } }
-          : { pointer: { kind: event.type === "pointerdown" ? 2 : pointerRelease ? 3 : event.type === "click" ? 4 : 1, displayId: activeSession.selectedDisplayId, ...point, button: event.type === "pointermove" ? 0 : button === 2 ? 2 : button === 1 ? 3 : 1 } };
-      })();
-    if (!action) return;
-    const lease = { id: activeSession.leaseId, epoch: activeSession.leaseEpoch, controller: activeSession.controller };
-    await dispatchInput(activeSession, lease, action);
-  };
-
-  const dispatchInput = async (activeSession: DesktopSession, lease: { id: string; epoch: bigint; controller: boolean }, action: unknown) => {
-    if (!transport) return;
-    const request = { session: activeSession.ref, leaseId: activeSession.leaseId, leaseEpoch: activeSession.leaseEpoch, commandId: requestId(), displayId: activeSession.selectedDisplayId, geometryRevision: (activeSession as DesktopSession & { geometryRevision?: string }).geometryRevision ?? "", action };
-    try {
-      const typedAction = action as { key?: { kind?: number }; pointer?: { kind?: number } };
-      const release = typedAction.key?.kind === 2 || typedAction.pointer?.kind === 3;
-      const accepted = await inputQueueRef.current.enqueue(lease, async () => {
-        const latest = sessionRef.current;
-        if (!latest || latest.leaseId !== lease.id || latest.leaseEpoch !== lease.epoch || !canControlDesktop(readiness, latest)) return;
-        const dataResult = await sendDataRequest("input", request as JsonRecord);
-        if (dataResult.sent) {
-          if (!dataResult.response) setError("Desktop input outcome is unknown; do not retry automatically.");
-          return;
-        }
-        await transport.input(request);
-      }, release);
-      if (!accepted) setError(release
-        ? "Input release could not be queued; close or reconnect the remote session to clear held input."
-        : "Desktop input was discarded because its bounded queue is full or the controller lease changed.");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Desktop input was rejected."); }
-  };
-
-  const typeDesktopText = async (text: string): Promise<boolean> => {
+  const activeInputSession = () => {
     const active = sessionRef.current;
-    if (!transport || !active || !canControlDesktop(readiness, active)) return false;
-    if (!/^[ -~]{1,128}$/.test(text)) {
-      setError("Desktop typing supports printable ASCII characters.");
-      return false;
-    }
-    const lease = { id: active.leaseId, epoch: active.leaseEpoch, controller: active.controller };
+    return !sessionOperationRef.current && active && canSendDesktopInput(readiness, active) ? active : undefined;
+  };
+
+  const leaseOf = (active: DesktopSession): DesktopLease => ({ id: active.leaseId, epoch: active.leaseEpoch, controller: active.controller });
+
+  const currentInputSession = (lease: DesktopLease) => {
+    const current = activeInputSession();
+    if (!current || current.leaseId !== lease.id || current.leaseEpoch !== lease.epoch) throw new Error("Desktop control changed before the request could complete.");
+    return current;
+  };
+
+  const sendRequest = async (kind: "clipboard" | "input", request: JsonRecord) => {
+    if (!transport) throw new Error("Desktop transport is unavailable.");
+    const data = await sendDataRequest(kind, request);
+    if (data.sent && !data.response) throw new Error("Desktop input outcome is unknown. Check the desktop before retrying.");
+    const receipt = data.sent ? data.response?.receipt : await transport[kind](request);
+    if (!acceptedReceipt(receipt)) throw new Error("The desktop rejected the request.");
+    return receipt as JsonRecord;
+  };
+
+  const sendAction = async (lease: DesktopLease, action: DesktopInputAction) => {
+    const active = currentInputSession(lease);
+    await sendRequest("input", {
+      session: active.ref, leaseId: lease.id, leaseEpoch: lease.epoch, commandId: requestId(),
+      displayId: active.selectedDisplayId, geometryRevision: active.geometryRevision, action,
+    });
+  };
+
+  const queueInput = async (lease: DesktopLease, send: () => Promise<void>, release = false): Promise<boolean> => {
     try {
-      const queued = await inputQueueRef.current.enqueue(lease, async () => {
-        for (const key of text) {
-          const current = sessionRef.current;
-          if (!current || current.leaseId !== lease.id || current.leaseEpoch !== lease.epoch || !canControlDesktop(readiness, current)) {
-            throw new Error("Desktop control changed while typing.");
-          }
-          const receipt = await transport.input({
-            session: current.ref, leaseId: lease.id, leaseEpoch: lease.epoch, commandId: requestId(),
-            displayId: current.selectedDisplayId, geometryRevision: current.geometryRevision,
-            action: { key: { kind: 3, key } },
-          }) as { outcome?: unknown };
-          if (receipt.outcome !== "INPUT_OUTCOME_ACCEPTED" && receipt.outcome !== 1) throw new Error("A key was refused by the desktop.");
-        }
-      });
-      if (!queued) throw new Error("Desktop input is busy.");
-      return true;
-    } catch {
-      setError("Desktop typing stopped. Check the focused field before retrying.");
+      const accepted = await inputQueueRef.current.enqueue(lease, send, release);
+      if (!accepted) setError(release ? "A held input could not be released. Release control or close the session." : "Desktop input is busy or the controller lease changed.");
+      return accepted;
+    } catch (cause) {
+      if (cause instanceof DesktopLeaseRejectedError) rejectCurrentLease(lease, cause);
+      else setError(cause instanceof Error ? cause.message : "The desktop rejected the request.");
       return false;
     }
   };
 
-  const releaseHeldInput = async () => {
-    const activeSession = sessionRef.current;
-    if (!activeSession || !canControlDesktop(readiness, activeSession)) return;
-    const lease = { id: activeSession.leaseId, epoch: activeSession.leaseEpoch, controller: activeSession.controller };
-    const releases: Promise<void>[] = [];
-    for (const key of heldKeysRef.current) releases.push(dispatchInput(activeSession, lease, { key: { kind: 2, key } }));
+  const noteAction = (lease: DesktopLease, label: string) => {
+    const active = activeInputSession();
+    if (active?.leaseId === lease.id && active.leaseEpoch === lease.epoch) setLastAction(label);
+  };
+
+  const sendDesktopInput = (input: DesktopViewportInput) => {
+    const active = activeInputSession();
+    if (!active) return;
+    const lease = leaseOf(active);
+    const target = { displayId: active.selectedDisplayId, x: input.x, y: input.y };
+    if (input.type === "wheel") {
+      pointerMotionRef.current = undefined;
+      const accumulated = wheelRef.current;
+      accumulated.x += input.deltaX;
+      accumulated.y += input.deltaY;
+      const horizontalTicks = Math.max(-20, Math.min(20, Math.trunc(accumulated.x / wheelPixelsPerTick)));
+      const yCap = 20 - Math.abs(horizontalTicks);
+      const verticalTicks = Math.max(-yCap, Math.min(yCap, Math.trunc(accumulated.y / wheelPixelsPerTick)));
+      if (!horizontalTicks && !verticalTicks) return;
+      accumulated.x -= horizontalTicks * wheelPixelsPerTick;
+      accumulated.y -= verticalTicks * wheelPixelsPerTick;
+      accumulated.x = Math.max(-900, Math.min(900, accumulated.x));
+      accumulated.y = Math.max(-900, Math.min(900, accumulated.y));
+      void queueInput(lease, async () => {
+        await sendAction(lease, { wheel: { ...target, horizontalTicks, verticalTicks } });
+        noteAction(lease, "Scroll sent");
+      });
+      return;
+    }
+    const button = pointerButtons[input.button];
+    if (input.phase === "down") heldPointerRef.current = { button, x: input.x, y: input.y };
+    const held = heldPointerRef.current;
+    if (input.phase === "move" && held) heldPointerRef.current = { ...held, x: input.x, y: input.y };
+    if (input.phase === "up") heldPointerRef.current = undefined;
+    const kind = input.phase === "down" ? 2 : input.phase === "up" ? 3 : 1;
+    const pointer = { ...target, kind, button: kind === 1 ? 0 : button };
+    if (kind !== 1) {
+      pointerMotionRef.current = undefined;
+      void queueInput(lease, async () => {
+        await sendAction(lease, { pointer });
+        if (kind === 3) noteAction(lease, "Pointer action sent");
+      }, kind === 3);
+    } else if (pointerMotionRef.current) {
+      pointerMotionRef.current.pointer = pointer;
+    } else {
+      const motion = { pointer };
+      pointerMotionRef.current = motion;
+      const clearMotion = () => { if (pointerMotionRef.current === motion) pointerMotionRef.current = undefined; };
+      void queueInput(lease, async () => {
+        clearMotion();
+        await sendAction(lease, { pointer: motion.pointer });
+      }).finally(clearMotion);
+    }
+  };
+
+  const sendChord = async (lease: DesktopLease, key: string, kind: Exclude<DesktopKeyKind, "character">, modifiers: string[]) => {
+    const pressed: string[] = [];
+    try {
+      for (const modifier of modifiers) {
+        if (ownerHeldKeysRef.current.has(modifier)) continue;
+        pressed.push(modifier);
+        await sendAction(lease, { key: { kind: keyKinds.down, key: modifier } });
+      }
+      await sendAction(lease, { key: { kind: keyKinds[kind], key } });
+    } finally {
+      let releaseFailure: unknown;
+      for (const modifier of pressed.reverse()) {
+        try { await sendAction(lease, { key: { kind: keyKinds.up, key: modifier } }); }
+        catch (cause) { releaseFailure = cause; }
+      }
+      if (releaseFailure) throw releaseFailure;
+    }
+  };
+
+  const sendCharacter = async (lease: DesktopLease, key: string) => {
+    // The native key contract accepts printable presses. A held Shift can
+    // remap the requested symbol or cause the owner's text path to refuse it.
+    // Suspend only the Shift keys this lease holds, then restore them in order.
+    const suspended: string[] = [];
+    try {
+      for (const shift of ["ShiftLeft", "ShiftRight"]) {
+        if (!ownerHeldKeysRef.current.has(shift)) continue;
+        await sendAction(lease, { key: { kind: keyKinds.up, key: shift } });
+        suspended.push(shift);
+      }
+      await sendAction(lease, { key: { kind: keyKinds.press, key } });
+    } finally {
+      let restoreFailure: unknown;
+      for (const shift of suspended) {
+        try { await sendAction(lease, { key: { kind: keyKinds.down, key: shift } }); }
+        catch (cause) { restoreFailure = cause; }
+      }
+      if (restoreFailure) throw restoreFailure;
+    }
+  };
+
+  const sendKeyboardInput = (key: string, kind: DesktopKeyKind, modifiers: DesktopModifier[] = []) => {
+    const active = activeInputSession();
+    if (!active) return;
+    if (kind === "down") {
+      if (heldKeysRef.current.has(key)) return;
+      heldKeysRef.current.add(key);
+    }
+    if (kind === "up" && !heldKeysRef.current.delete(key)) return;
+    const lease = leaseOf(active);
+    const latch = modifiers.map((modifier) => `${modifier}Left`);
+    void queueInput(lease, async () => {
+      if (kind === "down") ownerHeldKeysRef.current.add(key);
+      if (kind === "up") ownerHeldKeysRef.current.delete(key);
+      if (kind === "character") await sendCharacter(lease, key);
+      else await sendChord(lease, key, kind, latch);
+      if (kind !== "up") noteAction(lease, "Keyboard input sent");
+    }, kind === "up");
+  };
+
+  const pasteModifier = readiness?.sessionType?.toLowerCase() === "x11" ? "ControlLeft"
+    : readiness?.sessionType?.toLowerCase() === "aqua" ? "MetaLeft" : undefined;
+  const unicodeText = Boolean(clipboardGranted && readiness?.clipboardAllowed && pasteModifier);
+
+  const clipboardRequest = async (lease: DesktopLease, direction: number, text?: string) => {
+    const active = currentInputSession(lease);
+    if (!clipboardGranted || !readiness?.clipboardAllowed) throw new Error("The desktop clipboard is unavailable for this session.");
+    return sendRequest("clipboard", { session: active.ref, leaseId: lease.id, leaseEpoch: lease.epoch, direction, text, commandId: requestId() });
+  };
+
+  const typeDesktopText = async (text: string, useClipboard: boolean, privateEntry: boolean): Promise<boolean> => {
+    const active = activeInputSession();
+    if (!active || !text) return false;
+    const lease = leaseOf(active);
+    const verifyPreview = () => {
+      if (privateEntry && (!currentInputSession(lease).previewPaused || previewChangeRef.current)) {
+        throw new Error("Pause the desktop preview before sending private text.");
+      }
+    };
+    if (useClipboard && unicodeText && pasteModifier) {
+      return queueInput(lease, async () => {
+        verifyPreview();
+        await clipboardRequest(lease, TO_DESKTOP, boundedClipboardText(text));
+        await sendChord(lease, "v", "press", [pasteModifier]);
+        noteAction(lease, "Text sent");
+      });
+    }
+    if (!/^[ -~]{1,128}$/.test(text)) {
+      setError("This desktop accepts up to 128 printable ASCII characters through direct text entry.");
+      return false;
+    }
+    return queueInput(lease, async () => {
+      verifyPreview();
+      for (const key of text) await sendAction(lease, { key: { kind: keyKinds.press, key } });
+      noteAction(lease, "Text sent");
+    });
+  };
+
+  const releaseHeldInput = () => {
+    const active = activeInputSession();
+    if (!active) return;
+    const lease = leaseOf(active);
+    for (const key of heldKeysRef.current) {
+      void queueInput(lease, async () => {
+        ownerHeldKeysRef.current.delete(key);
+        await sendAction(lease, { key: { kind: keyKinds.up, key } });
+      }, true);
+    }
     heldKeysRef.current.clear();
     const held = heldPointerRef.current;
-    if (held) {
-      heldPointerRef.current = undefined;
-      releases.push(dispatchInput(activeSession, lease, {
-        pointer: { kind: 3, displayId: activeSession.selectedDisplayId, ...held.point, button: held.button === 2 ? 2 : held.button === 1 ? 3 : 1 },
-      }));
-    }
-    await Promise.all(releases);
+    heldPointerRef.current = undefined;
+    if (held) void queueInput(lease, () => sendAction(lease, { pointer: { ...held, displayId: active.selectedDisplayId, kind: 3 } }), true);
   };
 
   const takeControl = async () => {
-    if (!transport || !session) return;
+    const active = sessionRef.current;
+    if (!transport || !active || sessionOperationRef.current) return;
     const pending = handoffRef.dispatch({ type: "request", operation: "takeover" });
     if (pending.pending !== "takeover") return;
     await lifecycleRef.current.run("takeover", async () => {
+      sessionOperationRef.current = true;
+      setOperation("Requesting control…");
+      setError("");
       try {
-        const granted = await transport.takeControl({ session: session.ref, takeover: true });
-        setSessionState(granted);
+        const granted = await transport.takeControl({ session: active.ref, takeover: true });
+        applyLeaseReceipt(granted);
+        if (granted.controller && previewIntentRef.current && readiness?.previewPrivacyAllowed && !granted.previewPaused) {
+          await changeOwnerPreview(granted, true, false);
+        }
         handoffRef.dispatch({ type: "owner-control-granted", owner: "device-control", leaseHeld: granted.controller });
       } catch (cause) {
         handoffRef.dispatch({ type: "owner-operation-failed", owner: "device-control", operation: "takeover", message: cause instanceof Error ? cause.message : "Control lease was not granted." });
         setError(cause instanceof Error ? cause.message : "Control lease was not granted.");
+      } finally {
+        sessionOperationRef.current = false;
+        setOperation("");
       }
     });
   };
 
   const releaseControl = async () => {
     const activeSession = sessionRef.current;
-    if (!transport || !activeSession || !canControlDesktop(readiness, activeSession)) return;
+    if (!transport || !activeSession || sessionOperationRef.current || !canSendDesktopInput(readiness, activeSession)) return;
     const pending = handoffRef.dispatch({ type: "request", operation: "handback" });
     if (pending.pending !== "handback") return;
     await lifecycleRef.current.run("handback", async () => {
+      sessionOperationRef.current = true;
+      setOperation("Releasing control…");
+      setError("");
       try {
         // Device Control drains accepted actions, releases native held input,
         // then advances the lease and returns this session to observer mode.
@@ -434,61 +697,67 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
           leaseId: activeSession.leaseId,
           leaseEpoch: activeSession.leaseEpoch,
         });
-        setSessionState(released);
+        applyLeaseReceipt(released);
         handoffRef.dispatch({ type: "owner-handback-complete", owner: "device-control", leaseHeld: released.controller });
       } catch (cause) {
         handoffRef.dispatch({ type: "owner-operation-failed", owner: "device-control", operation: "handback", message: cause instanceof Error ? cause.message : "Control could not be released safely." });
+        denyLocalLeaseInput();
         setError(cause instanceof Error ? cause.message : "Control could not be released safely.");
+      } finally {
+        sessionOperationRef.current = false;
+        setOperation("");
       }
     });
   };
 
   const sendClipboard = async () => {
-    if (!transport || !session || !("clipboard" in navigator) || typeof navigator.clipboard.readText !== "function") return;
+    const active = activeInputSession();
+    if (!active || !clipboardGranted || !navigator.clipboard?.readText) return;
+    const lease = leaseOf(active);
     try {
-      const text = await navigator.clipboard.readText();
-      boundedClipboardText(text);
-      const request = { session: session.ref, leaseId: session.leaseId, leaseEpoch: session.leaseEpoch, direction: TO_DESKTOP, text, commandId: requestId() };
-      const dataResult = await sendDataRequest("clipboard", request as JsonRecord);
-      if (dataResult.sent) {
-        if (!dataResult.response) setError("Clipboard outcome is unknown; do not retry automatically.");
-        return;
-      }
-      await transport.clipboard(request);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Clipboard write was rejected."); }
+      const text = boundedClipboardText(await navigator.clipboard.readText());
+      await queueInput(lease, async () => {
+        await clipboardRequest(lease, TO_DESKTOP, text);
+        noteAction(lease, "Sent to desktop clipboard");
+      });
+    } catch {
+      setError("The clipboard could not be read. Paste into the desktop text field instead.");
+    }
   };
 
   const readClipboard = async () => {
-    if (!transport || !session || !("clipboard" in navigator) || typeof navigator.clipboard.writeText !== "function") return;
-    try {
-      const request = { session: session.ref, leaseId: session.leaseId, leaseEpoch: session.leaseEpoch, direction: FROM_DESKTOP, commandId: requestId() };
-      const dataResult = await sendDataRequest("clipboard", request as JsonRecord);
-      const receipt = dataResult.sent
-        ? (dataResult.response?.receipt as JsonRecord | undefined)
-        : await transport.clipboard(request) as JsonRecord;
-      if (dataResult.sent && !dataResult.response) {
-        setError("Clipboard outcome is unknown; do not retry automatically.");
-        return;
-      }
-      if (typeof receipt?.text === "string") await navigator.clipboard.writeText(boundedClipboardText(receipt.text));
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "Clipboard read was rejected."); }
+    const active = activeInputSession();
+    if (!active || !clipboardGranted || !navigator.clipboard?.writeText) return;
+    const lease = leaseOf(active);
+    await queueInput(lease, async () => {
+      const receipt = await clipboardRequest(lease, FROM_DESKTOP);
+      if (typeof receipt.text !== "string") throw new Error("The desktop did not return clipboard text.");
+      await navigator.clipboard.writeText(boundedClipboardText(receipt.text));
+      noteAction(lease, "Copied from desktop clipboard");
+    });
   };
 
-  const reconnect = async () => {
-    if (!transport || !bridgeTransport || !nodeId) return;
+  const reconnect = async (control?: boolean, displayId = sessionRef.current?.selectedDisplayId) => {
+    if (!transport || !bridgeTransport || !nodeId || sessionOperationRef.current) return;
     const pending = handoffRef.dispatch({ type: "request", operation: "reconnect" });
     if (pending.pending !== "reconnect") return;
     await lifecycleRef.current.run("reconnect", async () => {
-      const restoreController = sessionRef.current?.controller ?? false;
+      sessionOperationRef.current = true;
+      setOperation(control ? "Extending desktop session…" : displayId && displayId !== sessionRef.current?.selectedDisplayId ? "Switching display…" : "Reconnecting…");
+      setError("");
+      const restoreController = control ?? sessionRef.current?.controller ?? false;
+      const restoreWebRTC = Boolean(peerRef.current);
       try {
         await closeOwner("reconnect");
-        const nextReadiness = await transport.readiness({ surface: SURFACE(nodeId) });
+        const nextReadiness = await transport.readiness({ surface: SURFACE(nodeId), displayId });
         setReadiness(nextReadiness);
-        if (nextReadiness.state !== 6) {
-          setError(nextReadiness.recovery || "Desktop is not ready to reconnect.");
+        if (nextReadiness.state !== 6 || (displayId && nextReadiness.selectedDisplayId !== displayId)) {
+          const message = nextReadiness.recovery || "The requested display is unavailable.";
+          handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message });
+          setError(message);
           return;
         }
-        await openOwner(restoreController, nextReadiness);
+        await openOwner(restoreController, nextReadiness, restoreWebRTC);
         const active = sessionRef.current;
         if (active) handoffRef.dispatch({ type: "owner-reconnected", owner: "device-control", access: active.controller ? "control" : "observe", leaseHeld: active.controller });
         else handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: "Desktop reconnect did not establish a session." });
@@ -496,13 +765,65 @@ export function DesktopMachineTab({ nodeId }: { nodeId?: string }) {
         denyLocalLeaseInput();
         handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: cause instanceof Error ? cause.message : "Desktop reconnect failed." });
         setError(cause instanceof Error ? cause.message : "Desktop reconnect failed.");
+      } finally {
+        sessionOperationRef.current = false;
+        setOperation("");
       }
     });
   };
 
-  if (!nodeId) return <DesktopPane readiness={{ state: 1, reasonCode: "This entry has no linked desktop", recovery: "Go back to Devices and open Desktop on the linked machine." } as DesktopReadiness} />;
-  return <div className="flex flex-col gap-2">
-    {error && <p role="alert" className="rounded border border-rose-400/30 bg-rose-400/10 p-2 text-xs text-rose-100">{error}</p>}
-    <DesktopPane readiness={readiness} session={session} mediaStream={mediaStream} frame={frame} onTypeText={readiness?.httpsFramesAllowed ? typeDesktopText : undefined} onOpenWebRTC={readiness?.httpsFramesAllowed ? () => { void open(true, readiness, true); } : undefined} onOpen={() => { void open(true); }} onOpenViewer={() => { void open(false); }} onRefresh={() => { void refreshReadiness(); }} onReconnect={() => { void reconnect(); }} onClose={() => { void close("user_closed"); }} onTakeControl={() => { void takeControl(); }} onReleaseControl={() => { void releaseControl(); }} onRevoke={() => { void close("user_revoked"); }} onReleaseInput={() => { void releaseHeldInput(); }} onInput={(event) => { void sendDesktopInput(event); }} onClipboardToDesktop={() => { void sendClipboard(); }} onClipboardFromDesktop={() => { void readClipboard(); }} onSurfaceFocusChange={(focused) => { handoffRef.dispatch({ type: "focus", focused }); }} />
-  </div>;
+  useEffect(() => {
+    const peer = peerRef.current;
+    if (!mediaStream || !peer || typeof peer.connection.getStats !== "function") return;
+    const sample = async () => {
+      try {
+        const stats = await peer.connection.getStats();
+        if (peerRef.current !== peer) return;
+        let selected: number | undefined;
+        for (const row of stats.values()) {
+          if (row.type !== "transport" || typeof row.selectedCandidatePairId !== "string") continue;
+          const pair = stats.get(row.selectedCandidatePairId);
+          if (typeof pair?.currentRoundTripTime === "number") selected = Math.round(pair.currentRoundTripTime * 1000);
+        }
+        setLatency(selected);
+      } catch { /* Browser statistics are optional. */ }
+    };
+    void sample();
+    const timer = window.setInterval(() => { void sample(); }, 4000);
+    return () => window.clearInterval(timer);
+  }, [mediaStream]);
+
+  const setPrivatePreview = useCallback((hidden: boolean) => {
+    privatePreviewRef.current = hidden;
+    if (hidden) setFrame(undefined);
+  }, []);
+
+  if (!nodeId) return <DesktopPane targetName={targetName} readiness={{ state: 1, reasonCode: "This entry has no linked desktop", recovery: "Go back to Devices and open Desktop on the linked machine." } as DesktopReadiness} />;
+  return <DesktopPane targetName={targetName} readiness={readiness} session={session} mediaStream={mediaStream} frame={frame}
+    error={error} operation={operation} latency={latency} ownerPreviewPrivacy={ownerPreviewPrivacy}
+    previewChange={previewChange} retainPreviewPrivacy={previewIntentRef.current}
+    onSetPreviewPrivacy={readiness?.previewPrivacyAllowed ? (paused) => {
+      const active = activeInputSession();
+      if (active) void changeOwnerPreview(active, paused);
+    } : undefined}
+    lastAction={lastAction} unicodeText={unicodeText} onTypeText={typeDesktopText}
+    onOpenWebRTC={readiness?.httpsFramesAllowed ? () => { void open(true, readiness, true); } : undefined}
+    onOpen={() => { void open(true); }}
+    onOpenViewer={() => { void open(false); }}
+    onRefresh={() => { void refreshReadiness(); }}
+    onReconnect={() => { void reconnect(); }}
+    onRenew={() => { void reconnect(true); }}
+    onSelectDisplay={(display) => { if (session) void reconnect(undefined, display); else void refreshReadiness(display); }}
+    onClose={() => { void close("user_closed"); }}
+    onTakeControl={() => { void takeControl(); }}
+    onReleaseControl={() => { void releaseControl(); }}
+    onRevoke={() => { void close("user_revoked"); }}
+    onPrivatePreview={setPrivatePreview}
+    onReleaseInput={releaseHeldInput}
+    onInput={sendDesktopInput}
+    onKeyInput={sendKeyboardInput}
+    onClipboardToDesktop={clipboardGranted && typeof navigator.clipboard?.readText === "function" ? () => { void sendClipboard(); } : undefined}
+    onClipboardFromDesktop={clipboardGranted && typeof navigator.clipboard?.writeText === "function" ? () => { void readClipboard(); } : undefined}
+    onSurfaceFocusChange={(focused) => { handoffRef.dispatch({ type: "focus", focused }); }}
+  />;
 }

@@ -6,8 +6,11 @@ import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
 import { formatBytes } from "../format.js";
 import { useImageInspection } from "../useImageInspection.js";
+import { useViewPreference } from "../useViewPreference.js";
+import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import type { PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewLoading, PreviewToolbar, previewSelectClass } from "./ArtifactChrome.js";
+import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewLoading, PreviewToolbar } from "./ArtifactChrome.js";
+import { viewerSelectClass } from "./ViewerControls.js";
 import { PreviewNotice } from "./shared.js";
 
 export function ImagePreview(props: PreviewRendererProps) {
@@ -20,7 +23,7 @@ function ImageInspector({ model }: PreviewRendererProps) {
   const [image, setImage] = useState({ width: 0, height: 0 });
   const [failed, setFailed] = useState(false);
   const [rotation, setRotation] = useState(0);
-  const [background, setBackground] = useState(0);
+  const [background, setBackground] = useViewPreference(VIEW_PREFERENCE_KEYS.imageBackground, 0, (value): value is number => value === 0 || value === 1 || value === 2);
   const { ref, rect } = useResizeObserver<HTMLDivElement>();
   const width = rect?.width ?? 0, height = rect?.height ?? 0;
   const stage = useMemo(() => ({ width, height }), [width, height]);
@@ -36,7 +39,7 @@ function ImageInspector({ model }: PreviewRendererProps) {
     <PreviewToolbar label={t(c.imageControls)}>
       <div className="flex min-w-0 items-center gap-1">
         <PreviewButton label={t(c.zoomOut)} disabled={!ready || inspect.view.scale <= 0.01} onClick={() => { inspect.zoom(inspect.view.scale / 1.5); }}><Minus /></PreviewButton>
-        <select aria-label={t(c.imageZoom)} value={zoom} disabled={!ready} className={`${previewSelectClass} w-20`} onChange={(event) => { if (event.target.value === "fit") inspect.reset(); else inspect.zoom(Number(event.target.value)); }}>
+        <select aria-label={t(c.imageZoom)} value={zoom} disabled={!ready} className={`${viewerSelectClass} w-20`} onChange={(event) => { if (event.target.value === "fit") inspect.reset(); else inspect.zoom(Number(event.target.value)); }}>
           <option value="fit">{t(c.fit)}</option>
           {!inspect.fitMode && !scales.includes(inspect.view.scale) && <option value={String(inspect.view.scale)}>{Math.round(inspect.view.scale * 100)}%</option>}
           {scales.map((scale) => <option key={scale} value={String(scale)}>{scale * 100}%</option>)}
@@ -45,7 +48,7 @@ function ImageInspector({ model }: PreviewRendererProps) {
       </div>
       <div className="flex items-center">
         <PreviewButton label={t(c.rotate)} disabled={!ready} onClick={() => { setRotation((value) => (value + 90) % 360); inspect.reset(); }}><RotateCw /></PreviewButton>
-        <PreviewButton label={t(c.background, { name: backgroundLabels[background] })} onClick={() => { setBackground((value) => (value + 1) % 3); }}><Grid2X2 /></PreviewButton>
+        <PreviewButton label={t(c.background, { name: backgroundLabels[background] })} onClick={() => { setBackground((background + 1) % 3); }}><Grid2X2 /></PreviewButton>
       </div>
     </PreviewToolbar>
     <div ref={attachStage}

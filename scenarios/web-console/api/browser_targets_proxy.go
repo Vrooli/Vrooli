@@ -1,0 +1,262 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/authn"
+	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/workspaceipc"
+	"web-console/internal/workspaceactor"
+)
+
+const browserTargetsPath = "/api/v1/browser/targets"
+const browserTargetLeaseHeader = "X-Browser-Target-Lease"
+
+type browserTargetsProxy struct {
+	authorizeHandoff func(context.Context, uuid.UUID, browserTargetHandoffSelection) (browserTargetDecision, error)
+	actors           *workspaceTargetActors
+	resolve          func(context.Context) (string, error)
+	client           *http.Client
+}
+
+func (s *Server) mountBrowserTargets(runAuthority *webConsoleBrowserPaneReceiptResolver, actors *workspaceTargetActors) {
+	proxy := &browserTargetsProxy{
+		authorizeHandoff: runAuthority.authorizeTargetHandoff,
+		actors:           actors,
+		resolve:          func(context.Context) (string, error) { return workspaceipc.BaseURL, nil },
+		client:           workspaceipc.NewClient("browser-automation-studio", 25*time.Second),
+	}
+	proxy.mount(s.router)
+}
+
+func (p *browserTargetsProxy) mount(router *mux.Router) {
+	router.Handle(browserTargetsPath, p).Methods(http.MethodGet, http.MethodPost)
+	router.Handle(browserTargetsPath+"/default/open", p).Methods(http.MethodPost)
+	for _, action := range []string{"frame", "state", "history", "history/{checkpoint}"} {
+		router.Handle(browserTargetsPath+"/{target}/"+action, p).Methods(http.MethodGet)
+	}
+	for _, action := range []string{"open", "claim", "release", "navigate", "viewport", "input", "share", "take-control", "return"} {
+		router.Handle(browserTargetsPath+"/{target}/"+action, p).Methods(http.MethodPost)
+	}
+}
+
+func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	principal, err := authn.RequireIndependentHuman(r.Context())
+	if err != nil || principal.Source == identity.SourceUIFailOpen || principal.OwnerSubject() == "" ||
+		(!principal.ExpiresAt.IsZero() && !time.Now().Before(principal.ExpiresAt)) {
+		http.Error(w, "Verified human browser access is required", http.StatusForbidden)
+		return
+	}
+	capability := "web-console:read"
+	if r.Method == http.MethodPost {
+		capability = "web-console:write"
+	}
+	if _, err := authn.RequireCapability(r.Context(), capability); err != nil {
+		http.Error(w, "Browser workspace access is not granted", http.StatusForbidden)
+		return
+	}
+	if r.Header.Get("Sec-Fetch-Site") == "cross-site" ||
+		(r.Header.Get("Origin") != "" && !webSocketSameOrigin(r)) ||
+		(r.Method == http.MethodPost && r.Header.Get("Origin") == "") {
+		http.Error(w, "Browser target requests must come from this workspace", http.StatusForbidden)
+		return
+	}
+	var targetID uuid.UUID
+	if target := mux.Vars(r)["target"]; target != "" {
+		targetID, err = uuid.Parse(target)
+		if err != nil || targetID == uuid.Nil || targetID.String() != target {
+			http.Error(w, "Invalid browser target", http.StatusBadRequest)
+			return
+		}
+	}
+	checkpoint := mux.Vars(r)["checkpoint"]
+	if checkpoint != "" {
+		id, err := uuid.Parse(checkpoint)
+		if err != nil || id == uuid.Nil || id.String() != checkpoint {
+			http.Error(w, "Invalid browser checkpoint", http.StatusBadRequest)
+			return
+		}
+	}
+	lease := r.Header.Get(browserTargetLeaseHeader)
+	idempotencyKey := r.Header.Get("Idempotency-Key")
+	if len(lease) > 256 || len(idempotencyKey) > 128 {
+		http.Error(w, "Invalid browser target lease", http.StatusBadRequest)
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+	if err != nil {
+		http.Error(w, "Invalid browser target request", http.StatusBadRequest)
+		return
+	}
+	owner := sha256.Sum256([]byte(principal.OwnerSubject()))
+	ownerKey := hex.EncodeToString(owner[:])
+	returning := strings.HasSuffix(r.URL.Path, "/return")
+	handoff := strings.HasSuffix(r.URL.Path, "/share") || returning
+	var actorHandoff workspaceActorHandoff
+	if handoff {
+		var selection browserTargetHandoffSelection
+		dec := json.NewDecoder(bytes.NewReader(body))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&selection) != nil || dec.Decode(new(any)) != io.EOF || selection.SessionID == "" ||
+			len(selection.ControlID) > 128 || (returning && selection.RunID == uuid.Nil) {
+			http.Error(w, "Invalid browser handoff request", http.StatusBadRequest)
+			return
+		}
+		if p.authorizeHandoff == nil {
+			http.Error(w, "Browser handoff authority unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		selection.providerOrigin = func(ctx context.Context) (string, error) {
+			return p.currentBrowserTargetOrigin(ctx, targetID, ownerKey)
+		}
+		decision, err := p.authorizeHandoff(r.Context(), targetID, selection)
+		if err != nil {
+			if errors.Is(err, errNativeBrowserNeedsOrigin) {
+				http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+				return
+			}
+			http.Error(w, "This conversation has no authorized browser driver", http.StatusForbidden)
+			return
+		}
+		actorHandoff = workspaceActorHandoff{run: decision.RunID, sessionID: selection.SessionID, shared: !returning}
+		body, err = json.Marshal(browserTargetOwnerHandoff{ControlID: selection.ControlID, Decision: &decision})
+		if err != nil {
+			http.Error(w, "Browser handoff decision unavailable", http.StatusBadGateway)
+			return
+		}
+	}
+	base, err := p.resolve(r.Context())
+	if err != nil {
+		http.Error(w, "Browser provider unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	baseURL, err := url.Parse(base)
+	if err != nil || (baseURL.Scheme != "http" && baseURL.Scheme != "https") || baseURL.Host == "" ||
+		baseURL.User != nil || baseURL.RawQuery != "" || baseURL.Fragment != "" {
+		http.Error(w, "Browser provider unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	baseURL = baseURL.JoinPath(r.URL.Path)
+	request, err := http.NewRequestWithContext(r.Context(), r.Method, baseURL.String(), bytes.NewReader(body))
+	if err != nil {
+		http.Error(w, "Invalid browser target request", http.StatusBadRequest)
+		return
+	}
+	request.Header.Set("X-Browser-Target-Owner", ownerKey)
+	if len(body) != 0 {
+		request.Header.Set("Content-Type", "application/json")
+	}
+	if lease != "" {
+		request.Header.Set(browserTargetLeaseHeader, lease)
+	}
+	if r.Method == http.MethodPost && r.URL.Path == browserTargetsPath && idempotencyKey != "" {
+		request.Header.Set("Idempotency-Key", idempotencyKey)
+	}
+	response, err := p.client.Do(request)
+	if err != nil {
+		http.Error(w, "Browser provider unavailable", http.StatusBadGateway)
+		return
+	}
+	defer response.Body.Close()
+	// Never forward redirects, credentials, cookies, or raw provider errors
+	// onto the Aquila origin.
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		status := response.StatusCode
+		if status != http.StatusBadRequest && status != http.StatusNotFound && status != http.StatusConflict && status != http.StatusForbidden && status != http.StatusServiceUnavailable {
+			status = http.StatusBadGateway
+		}
+		http.Error(w, "Browser provider refused the request", status)
+		return
+	}
+	contentType := "application/json"
+	limit := int64(1 << 20)
+	liveFrame := strings.HasSuffix(r.URL.Path, "/frame")
+	if checkpoint != "" || liveFrame {
+		contentType = "image/jpeg"
+		limit = 8 << 20
+	}
+	payload, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	if err != nil || int64(len(payload)) > limit ||
+		(len(payload) != 0 && strings.TrimSpace(strings.SplitN(response.Header.Get("Content-Type"), ";", 2)[0]) != contentType) {
+		http.Error(w, "Invalid response from browser provider", http.StatusBadGateway)
+		return
+	}
+	actorTarget := workspaceactor.Target{OwnerKey: ownerKey, Provider: "browser", ID: targetID.String()}
+	if targetID == uuid.Nil {
+		actorTarget.ID = ""
+	}
+	switch {
+	case r.Method == http.MethodGet && r.URL.Path == browserTargetsPath:
+		payload = p.actors.projectTargetInventory(r.Context(), actorTarget, principal.OwnerSubject(), payload)
+	case r.URL.Path == browserTargetsPath || strings.HasSuffix(r.URL.Path, "/open") ||
+		handoff || strings.HasSuffix(r.URL.Path, "/state") || strings.HasSuffix(r.URL.Path, "/take-control") || strings.HasSuffix(r.URL.Path, "/claim"):
+		payload = p.actors.projectTarget(r.Context(), actorTarget, principal.OwnerSubject(), payload, actorHandoff)
+	case strings.HasSuffix(r.URL.Path, "/history"):
+		payload = p.actors.projectHistory(r.Context(), actorTarget, principal.OwnerSubject(), payload)
+	}
+	if liveFrame {
+		const widthHeader, heightHeader = "X-Browser-Frame-Width", "X-Browser-Frame-Height"
+		width, widthErr := strconv.Atoi(response.Header.Get(widthHeader))
+		height, heightErr := strconv.Atoi(response.Header.Get(heightHeader))
+		if widthErr == nil && heightErr == nil && width > 0 && height > 0 {
+			w.Header().Set(widthHeader, strconv.Itoa(width))
+			w.Header().Set(heightHeader, strconv.Itoa(height))
+		}
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(response.StatusCode)
+	_, _ = w.Write(payload)
+}
+
+func (p *browserTargetsProxy) currentBrowserTargetOrigin(ctx context.Context, target uuid.UUID, owner string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	base, err := p.resolve(ctx)
+	if err != nil {
+		return "", err
+	}
+	endpoint, err := url.Parse(base)
+	if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Host == "" ||
+		endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
+		return "", errors.New("Browser provider unavailable")
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet,
+		endpoint.JoinPath(browserTargetsPath, target.String(), "state").String(), nil)
+	if err != nil {
+		return "", err
+	}
+	request.Header.Set("X-Browser-Target-Owner", owner)
+	response, err := p.client.Do(request)
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+	var state struct {
+		ID  uuid.UUID `json:"id"`
+		URL string    `json:"url"`
+	}
+	if response.StatusCode != http.StatusOK || json.NewDecoder(io.LimitReader(response.Body, 64<<10)).Decode(&state) != nil || state.ID != target {
+		return "", errors.New("Browser target state unavailable")
+	}
+	location, err := url.Parse(state.URL)
+	if err != nil || (location.Scheme != "https" && location.Scheme != "http") || location.Hostname() == "" ||
+		location.User != nil || strings.Contains(location.Host, "*") {
+		return "", errNativeBrowserNeedsOrigin
+	}
+	return location.Scheme + "://" + strings.ToLower(location.Host), nil
+}

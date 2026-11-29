@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 import type { FileViewerLoaders } from "../loaders.js";
+import { type FileViewerViewPreferences, createMemoryViewPreferences } from "../lib/viewPreferences.js";
 import type { MessageOverrides } from "./catalog.js";
 import { createTranslator, directionOf, formatLocaleOf, type Translate, type TranslateAdapter } from "./translate.js";
 
@@ -39,6 +40,11 @@ export interface FileViewerHost {
    * download, and no "Open in new tab" or "Copy source" menu either.
    */
   fileInfo?: "bar" | "host";
+  /**
+   * Persist view options (folder ordering, hidden files, HTML viewport, …).
+   * Without one the options still work but reset on the next page load.
+   */
+  viewPreferences?: FileViewerViewPreferences;
 }
 
 export interface FileViewerContextValue {
@@ -50,9 +56,11 @@ export interface FileViewerContextValue {
   rewriteHref: ((href: string) => string | null | undefined) | undefined;
   loaders: FileViewerLoaders;
   fileInfo: "bar" | "host";
+  viewPreferences: FileViewerViewPreferences;
 }
 
 const NO_LOADERS: FileViewerLoaders = {};
+const NO_PREFERENCES = createMemoryViewPreferences();
 
 const DEFAULT_VALUE: FileViewerContextValue = {
   t: createTranslator("en"),
@@ -62,6 +70,7 @@ const DEFAULT_VALUE: FileViewerContextValue = {
   rewriteHref: undefined,
   loaders: NO_LOADERS,
   fileInfo: "bar",
+  viewPreferences: NO_PREFERENCES,
 };
 
 const FileViewerContext = createContext<FileViewerContextValue>(DEFAULT_VALUE);
@@ -71,7 +80,8 @@ const FileViewerContext = createContext<FileViewerContextValue>(DEFAULT_VALUE);
  * Optional: without a provider the viewer renders English with internal state.
  */
 export function FileViewerProvider({ children, ...host }: FileViewerHost & { children: ReactNode }) {
-  const { locale = "en", dir, overrides, translate, readerFontSize, rewriteHref, loaders, fileInfo = "bar" } = host;
+  const { locale = "en", dir, overrides, translate, readerFontSize, rewriteHref, loaders, fileInfo = "bar", viewPreferences } = host;
+  const fallbackPreferences = useMemo(createMemoryViewPreferences, []);
   // Keyed by the loader functions, not the object, so an inline `loaders={{ ... }}` does not rebuild the context.
   const spreadsheet = loaders?.spreadsheet, diagram = loaders?.diagram;
   const value = useMemo<FileViewerContextValue>(() => ({
@@ -82,7 +92,8 @@ export function FileViewerProvider({ children, ...host }: FileViewerHost & { chi
     rewriteHref,
     loaders: spreadsheet || diagram ? { spreadsheet, diagram } : NO_LOADERS,
     fileInfo,
-  }), [locale, dir, overrides, translate, readerFontSize, rewriteHref, spreadsheet, diagram, fileInfo]);
+    viewPreferences: viewPreferences ?? fallbackPreferences,
+  }), [locale, dir, overrides, translate, readerFontSize, rewriteHref, spreadsheet, diagram, fileInfo, viewPreferences, fallbackPreferences]);
   return <FileViewerContext.Provider value={value}>{children}</FileViewerContext.Provider>;
 }
 
@@ -93,7 +104,7 @@ export function useFileViewerText(): Pick<FileViewerContextValue, "t" | "locale"
 }
 
 /** Host preferences and hooks (reader font size, link rewriting, engine loaders, who shows file info). */
-export function useFileViewerHost(): Pick<FileViewerContextValue, "readerFontSize" | "rewriteHref" | "loaders" | "fileInfo"> {
-  const { readerFontSize, rewriteHref, loaders, fileInfo } = useContext(FileViewerContext);
-  return { readerFontSize, rewriteHref, loaders, fileInfo };
+export function useFileViewerHost(): Pick<FileViewerContextValue, "readerFontSize" | "rewriteHref" | "loaders" | "fileInfo" | "viewPreferences"> {
+  const { readerFontSize, rewriteHref, loaders, fileInfo, viewPreferences } = useContext(FileViewerContext);
+  return { readerFontSize, rewriteHref, loaders, fileInfo, viewPreferences };
 }

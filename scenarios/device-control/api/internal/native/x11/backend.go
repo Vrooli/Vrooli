@@ -41,9 +41,25 @@ type Backend struct {
 	revision  string
 	held      map[byte]bool
 	heldKeys  map[string]byte
+	clipboard *clipboardSelection
 }
 
 type Snapshot = sessions.DesktopObservation
+
+// DisplayGeometry records the selected display revision without reading pixels.
+func (b *Backend) DisplayGeometry(ctx context.Context) (string, string, uint16, uint16, error) {
+	var width, height uint16
+	var revision string
+	err := b.operation(ctx, true, func() error {
+		var err error
+		width, height, revision, err = b.geometry()
+		if err == nil {
+			b.revision = revision
+		}
+		return err
+	})
+	return b.displayID, revision, width, height, err
+}
 
 // newBackend accepts a resolved display number and cookie from trusted session
 // bootstrap. It never reads DISPLAY/XAUTHORITY or chooses a remote X server.
@@ -292,6 +308,9 @@ func (b *Backend) Apply(ctx context.Context, command sessions.DesktopCommand) er
 func (b *Backend) ReleaseHeld(ctx context.Context) error {
 	return b.operation(ctx, false, func() error {
 		var result error
+		if b.clipboard != nil {
+			result = b.clipboard.clear()
+		}
 		for name, code := range b.heldKeys {
 			if err := b.event(xproto.KeyRelease, code, 0, 0); err != nil {
 				result = errors.Join(result, err)
@@ -319,6 +338,10 @@ func (b *Backend) Close() error {
 		b.conn.Close()
 		b.wire.Close()
 		b.conn = nil
+		if b.clipboard != nil {
+			<-b.clipboard.done
+			b.clipboard = nil
+		}
 	}
 	return err
 }

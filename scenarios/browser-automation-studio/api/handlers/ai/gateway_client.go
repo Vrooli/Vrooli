@@ -215,7 +215,11 @@ func NewGatewayRolePromptClientWithResolver(resolveURL func(context.Context) (st
 	if client == nil {
 		client = &http.Client{Timeout: 90 * time.Second}
 	}
-	return &gatewayRolePromptClient{resolveURL: resolveURL, httpClient: client}
+	return &gatewayRolePromptClient{
+		resolveURL:                       resolveURL,
+		httpClient:                       client,
+		resolveCreditCallerAuthorization: processCreditCallerAuthorization,
+	}
 }
 
 // ExecutePrompt implements the workflow AIClient contract with the standard

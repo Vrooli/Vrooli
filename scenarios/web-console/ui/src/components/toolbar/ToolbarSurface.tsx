@@ -66,12 +66,12 @@ export default function ToolbarSurface({
                 data-testid="toolbar-overflow-strip"
                 // Overflowed controls stay one swipe away. The strip shares the
                 // row it sits on, so it costs width and never height.
-                className="flex min-w-0 flex-1 items-stretch overflow-x-auto"
+                className="toolbar-overflow-strip flex min-w-0 flex-1 items-stretch overflow-x-auto"
                 style={{ gap: m.gap }}
               >
                 {layout.overflow.map((slot) => (
                   <div key={slot.id} className="flex shrink-0">
-                    {renderToolbarControl({ ...slot, fill: false, width: m.unit }, ctx, m)}
+                    {renderToolbarControl({ ...slot, fill: false, width: slot.fill ? m.unit : slot.width }, ctx, m, true)}
                   </div>
                 ))}
               </div>

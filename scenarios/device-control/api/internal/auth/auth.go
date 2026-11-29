@@ -42,6 +42,7 @@ const (
 	OutcomeProviderDown    = "credential_provider_unavailable"
 	OutcomeUnconfigured    = "credential_unconfigured"
 	OutcomeUnknownState    = "unknown_device_state"
+	OutcomeWakeUnverified  = strategy.UnlockWakeUnverified
 	OutcomeUnsupported     = "unsupported_method"
 	OutcomeHumanRequired   = "human_required"
 	OutcomeWrongCredential = "wrong_credential" // #nosec G101 -- public failure code, never credential material
@@ -366,6 +367,11 @@ func (s *Store) RecordOutcome(ctx context.Context, id, outcome string) {
 	if !ok {
 		return
 	}
+	// A failed wake never sends a credential and cannot clear an earlier
+	// authentication outcome that already disabled automatic use.
+	if outcome == OutcomeWakeUnverified && unsafeToRetry[p.LastOutcome] {
+		return
+	}
 	p.LastOutcome, p.UpdatedAt = outcome, time.Now().UTC()
 	if s.db != nil {
 		_, _ = s.db.ExecContext(ctx, `UPDATE device_control_auth_profiles SET last_outcome = ?, updated_at = ? WHERE id = ?`, p.LastOutcome, p.UpdatedAt.Format(time.RFC3339Nano), id)
@@ -577,6 +583,8 @@ func nextForOutcome(outcome string) string {
 		return "verify the credential; automatic retries are disabled"
 	case OutcomeUnknownState:
 		return "re-probe device state; do not actuate while unknown"
+	case OutcomeWakeUnverified:
+		return "check that the device display is awake before requesting PIN entry again"
 	default:
 		return "keep the flow stopped and inspect the typed outcome"
 	}

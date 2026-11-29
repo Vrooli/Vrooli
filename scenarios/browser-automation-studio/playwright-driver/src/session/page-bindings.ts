@@ -1,5 +1,6 @@
 import type { Page } from 'rebrowser-playwright';
 import type { SessionState } from '../types';
+import { selectActivePage } from './active-page';
 
 /** Maps driver page identities to Playwright handles without owning tab order. */
 export class DriverPageBindings {
@@ -20,7 +21,7 @@ export class DriverPageBindings {
       if (session.page === page) {
         session.frameStack.length = 0;
         const next = session.context.pages().find((candidate) => !candidate.isClosed());
-        if (next) session.page = next;
+        if (next) selectActivePage(session, next);
       }
     });
   }

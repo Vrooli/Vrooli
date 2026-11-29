@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Archive, ArrowDownUp, ArrowLeft, ChevronRight, Circle, GripVertical, MessageSquareText, Pencil, Plus, Settings, TerminalSquare, X } from "lucide-react";
+import { Archive, ArrowDownUp, ArrowLeft, ChevronRight, Circle, Globe, GripVertical, MessageSquareText, Pencil, Plus, Settings, TerminalSquare, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
 import { cn } from "../lib/classnames";
@@ -31,6 +31,8 @@ import { formatRelativeTime } from "./MessageJumpList.helpers";
 
 const SIDEBAR_LONG_PRESS_MS = 500;
 const SIDEBAR_PRESS_MOVE_THRESHOLD = 8;
+const SIDEBAR_FOOTER_ROW_CLASS =
+  "flex min-h-11 w-full shrink-0 items-center gap-2 border-t border-wc-default px-3 py-2 text-start text-sm text-wc-text-secondary hover:bg-wc-surface-raised hover:text-wc-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-wc-accent/60";
 
 interface SessionSidebarProps {
   /** Session navigation partitioned into origin buckets (UI-owned / Programmatic
@@ -58,6 +60,8 @@ interface SessionSidebarProps {
   /** Open a waiting role's overflow menu. */
   onOpenRoleMenu: (role: RoleMeta, position: { x: number; y: number }) => void;
   onOpenArchiveDrawer?: (sessionId?: string) => void;
+  onOpenBrowserWorkspace?: () => void;
+  browserWorkspaceActive?: boolean;
 }
 
 function modeLabel(viewMode: string): string {
@@ -94,6 +98,8 @@ export default function SessionSidebar({
   onHandoffToRole,
   onOpenRoleMenu,
   onOpenArchiveDrawer,
+  onOpenBrowserWorkspace,
+  browserWorkspaceActive,
 }: SessionSidebarProps) {
   const { t } = useTranslation();
   const sidebarRef = useRef<HTMLDivElement>(null);
@@ -767,14 +773,26 @@ export default function SessionSidebar({
     </div>
       )}
 
+      {onOpenBrowserWorkspace && (
+        <button
+          type="button"
+          className={cn(SIDEBAR_FOOTER_ROW_CLASS, browserWorkspaceActive && "bg-wc-surface-raised")}
+          data-testid="sidebar-browser-targets"
+          aria-current={browserWorkspaceActive ? "page" : undefined}
+          onClick={onOpenBrowserWorkspace}
+        >
+          <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="flex-1">Browser &amp; devices</span>
+        </button>
+      )}
       <button
         type="button"
         data-testid="sidebar-archive-footer"
-        className="flex shrink-0 items-center gap-2 border-t border-wc-default px-3 py-2 text-sm text-wc-text-secondary hover:bg-wc-surface-raised hover:text-wc-text-primary"
+        className={SIDEBAR_FOOTER_ROW_CLASS}
         onClick={() => { setSidebarView("archive"); }}
       >
-        <Archive className="h-4 w-4" />
-        <span className="flex-1 text-start">{t(strings.sessionSidebar.archive)}</span>
+        <Archive className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="flex-1">{t(strings.sessionSidebar.archive)}</span>
         <span className="rounded bg-wc-surface-input px-1.5 text-xs">{archivedTotal}</span>
       </button>
     </>

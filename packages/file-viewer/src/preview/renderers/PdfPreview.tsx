@@ -3,10 +3,13 @@ import { ChevronLeft, ChevronRight, Minus, Plus, Search, X } from "lucide-react"
 import { useFileViewerText } from "../../i18n/context.js";
 import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
+import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import { formatBytes } from "../format.js";
 import { usePdfReader } from "../usePdfReader.js";
+import { useViewPreference } from "../useViewPreference.js";
 import type { PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewLoading, PreviewToolbar, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
+import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewLoading, PreviewToolbar, previewTextButtonClass } from "./ArtifactChrome.js";
+import { viewerFieldClass, viewerSelectClass } from "./ViewerControls.js";
 import { PreviewNotice } from "./shared.js";
 
 export function PdfPreview(props: PreviewRendererProps) {
@@ -18,7 +21,7 @@ function PdfReader({ model }: PreviewRendererProps) {
   const c = strings.artifactPreview;
   const reader = usePdfReader(model.blobHref);
   const [pageInput, setPageInput] = useState("1");
-  const [zoom, setZoom] = useState("page-width");
+  const [zoom, setZoom] = useViewPreference(VIEW_PREFERENCE_KEYS.pdfZoom, "page-width", (value): value is string => typeof value === "string" && (value === "page-width" || value === "page-fit" || (Number(value) >= 0.1 && Number(value) <= 4)));
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [password, setPassword] = useState("");
@@ -32,6 +35,14 @@ function PdfReader({ model }: PreviewRendererProps) {
   }, [query, reader.pages]);
   useEffect(() => { if (searchOpen) inputRef.current?.focus(); }, [searchOpen]);
   const ready = reader.pages > 0 && !reader.failed;
+  // Apply the remembered zoom once per document, after PDF.js knows its page
+  // count. Later zoom choices are applied immediately by changeZoom.
+  const appliedZoom = useRef(false);
+  useEffect(() => {
+    if (appliedZoom.current || !ready) return;
+    appliedZoom.current = true;
+    reader.zoom(zoom);
+  }, [ready, reader, zoom]);
   const closeSearch = () => { setSearchOpen(false); setQuery(""); reader.find(""); };
   const changeZoom = (value: string) => { setZoom(value); reader.zoom(value); };
   const manualZoom = (factor: number) => { changeZoom(String(Math.max(0.1, Math.min(4, reader.scale * factor)))); };
@@ -49,25 +60,25 @@ function PdfReader({ model }: PreviewRendererProps) {
         </form>
         <PreviewButton label={t(c.nextPage)} disabled={!ready || reader.page >= reader.pages} onClick={() => { reader.goTo(reader.page + 1); }}><ChevronRight /></PreviewButton>
       </div>
-      <select aria-label={t(c.pdfZoom)} className={`${previewSelectClass} w-24`} value={zoom} disabled={!ready} onChange={(event) => { changeZoom(event.target.value); }}>
+      <select aria-label={t(c.pdfZoom)} className={`${viewerSelectClass} w-24`} value={zoom} disabled={!ready} onChange={(event) => { changeZoom(event.target.value); }}>
         <option value="page-width">{t(c.fitWidth)}</option><option value="page-fit">{t(c.fitPage)}</option>
         {!zoomOptions.includes(zoom) && !zoom.startsWith("page-") && <option value={zoom}>{Math.round(Number(zoom) * 100)}%</option>}
         {zoomOptions.map((value) => <option key={value} value={value}>{Number(value) * 100}%</option>)}
       </select>
       <PreviewButton label={t(c.searchDocument)} disabled={!ready} pressed={searchOpen} onClick={() => { if (searchOpen) closeSearch(); else setSearchOpen(true); }}><Search /></PreviewButton>
     </PreviewToolbar>
-    {searchOpen && <div className="shrink-0 border-b border-fv-default bg-fv-surface-raised px-3 py-1">
-      <div className="flex items-center gap-1">
-        <input ref={inputRef} type="search" value={query} aria-label={t(c.searchDocument)} placeholder={t(c.searchDocument)} onChange={(event) => { setQuery(event.target.value); }}
-          onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); reader.find(query, event.shiftKey, true); } else if (event.key === "Escape") { event.stopPropagation(); closeSearch(); } }}
-          className="h-11 min-w-0 flex-1 rounded-lg bg-fv-surface-input px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-fv-accent" />
-        <PreviewButton label={t(c.previousMatch)} disabled={!query || reader.matches.total === 0} onClick={() => { reader.find(query, true, true); }}><ChevronLeft /></PreviewButton>
-        <PreviewButton label={t(c.nextMatch)} disabled={!query || reader.matches.total === 0} onClick={() => { reader.find(query, false, true); }}><ChevronRight /></PreviewButton>
-        <PreviewButton label={t(c.closeSearch)} onClick={closeSearch}><X /></PreviewButton>
-      </div>
-      <p role="status" className="pb-1 text-xs text-fv-text-muted">{query ? reader.matches.pending ? t(c.searching) : t(c.searchMatches, { current: reader.matches.current, total: reader.matches.total }) : t(c.searchHint)}</p>
-    </div>}
     <div className="relative min-h-0 flex-1">
+      {searchOpen && <div role="search" aria-label={t(c.searchDocument)} className="absolute inset-x-2 top-2 z-20 rounded-lg border border-fv-default bg-fv-surface-raised px-2 py-1.5 shadow-lg">
+        <div className="flex items-center gap-1">
+          <input ref={inputRef} type="search" value={query} aria-label={t(c.searchDocument)} placeholder={t(c.searchDocument)} onChange={(event) => { setQuery(event.target.value); }}
+            onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); reader.find(query, event.shiftKey, true); } else if (event.key === "Escape") { event.stopPropagation(); closeSearch(); } }}
+            className={`${viewerFieldClass} w-full`} />
+          <PreviewButton label={t(c.previousMatch)} disabled={!query || reader.matches.total === 0} onClick={() => { reader.find(query, true, true); }}><ChevronLeft /></PreviewButton>
+          <PreviewButton label={t(c.nextMatch)} disabled={!query || reader.matches.total === 0} onClick={() => { reader.find(query, false, true); }}><ChevronRight /></PreviewButton>
+          <PreviewButton label={t(c.closeSearch)} onClick={closeSearch}><X /></PreviewButton>
+        </div>
+        <p role="status" className="px-1 pb-0.5 pt-1 text-[11px] text-fv-text-muted">{query ? reader.matches.pending ? t(c.searching) : t(c.searchMatches, { current: reader.matches.current, total: reader.matches.total }) : t(c.searchHint)}</p>
+      </div>}
       <div ref={reader.containerRef} role="region" className="fv-pdf-scroll absolute inset-0 overflow-auto" data-testid={selectors.artifactPreview.pdfPages} tabIndex={0} aria-label={t(strings.viewer.pdfPreview)}>
         <div ref={reader.pagesRef} className="pdfViewer" />
       </div>

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vrooli/browser-automation-studio/internal/testutil"
 	"io"
 	"net/http"
 	"strings"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/browser-automation-studio/internal/resilience"
+	"github.com/vrooli/browser-automation-studio/internal/testutil"
 )
 
 type healthDoer struct{}
@@ -110,6 +110,37 @@ func TestHealthResetsOpenBreakerAfterVerifiedProbe(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, client.Health(context.Background()))
 	require.False(t, breaker.IsOpen())
+}
+
+func TestHealthForReleaseRequiresReadyMatchingStart(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+		pass bool
+	}{
+		{"ready", `{"ready":true,"runtime_release_id":"release","start_operation_id":"start"}`, true},
+		{"starting", `{"ready":false,"runtime_release_id":"release","start_operation_id":"start"}`, false},
+		{"another release", `{"ready":true,"runtime_release_id":"stale","start_operation_id":"start"}`, false},
+		{"another start of the same release", `{"ready":true,"runtime_release_id":"release","start_operation_id":"stale"}`, false},
+		{"legacy", `{"status":"ok"}`, false},
+		{"malformed", `{"ready":`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := testutil.StartHTTPServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			client, err := NewClientWithURL(server.URL)
+			require.NoError(t, err)
+			// Source and desktop keep the existing HTTP-status health contract.
+			require.NoError(t, client.Health(context.Background()))
+			err = client.HealthForRelease(context.Background(), "release", "start")
+			if tc.pass {
+				require.NoError(t, err)
+			} else {
+				require.Error(t, err)
+			}
+		})
+	}
 }
 
 // [REQ:BAS-RH-J07] Rejected navigation must not block healthy profile storage.
