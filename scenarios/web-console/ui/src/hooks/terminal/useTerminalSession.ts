@@ -216,6 +216,8 @@ export function useTerminalSession({
 	// small frames in one bounded write.
 	const outputQueueHeadRef = useRef(0);
 	const outputFlushRafRef = useRef<number | null>(null);
+	const outputWriteInFlightRef = useRef(false);
+	const outputEpochRef = useRef(0);
 	const resyncRequestedRef = useRef(false);
 	const historyReadyRef = useRef(false);
 	// This is deliberately separate from serverSizeRef. A follower renders the
@@ -249,6 +251,8 @@ export function useTerminalSession({
 	  outputQueueRef.current = [];
 	  outputQueueHeadRef.current = 0;
 	  outputQueueCharsRef.current = 0;
+	  outputWriteInFlightRef.current = false;
+	  outputEpochRef.current += 1;
 	  if (outputFlushRafRef.current !== null) {
 		if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(outputFlushRafRef.current);
 		else clearTimeout(outputFlushRafRef.current);
@@ -360,18 +364,29 @@ export function useTerminalSession({
 	    else outputQueueRef.current[head] = first.slice(take);
 	  }
 	  const output = batch.join("");
-	  outputQueueCharsRef.current -= output.length;
-	  t.write(output);
+	  // xterm parses asynchronously; count its in-flight batch against the
+	  // backlog limit and wait for it before submitting another batch.
+	  outputWriteInFlightRef.current = true;
+	  const epoch = outputEpochRef.current;
 	  if (outputQueueHeadRef.current === outputQueueRef.current.length) {
 	    outputQueueRef.current = [];
 	    outputQueueHeadRef.current = 0;
-	  } else {
+	  } else if (outputQueueHeadRef.current > 1024 && outputQueueHeadRef.current * 2 >= outputQueueRef.current.length) {
+	    outputQueueRef.current = outputQueueRef.current.slice(outputQueueHeadRef.current);
+	    outputQueueHeadRef.current = 0;
+	  }
+	  t.write(output, () => {
+	    // A reset, reconnect, or unmount invalidates old stream callbacks.
+	    if (epoch !== outputEpochRef.current) return;
+	    outputQueueCharsRef.current -= output.length;
+	    outputWriteInFlightRef.current = false;
+	    if (outputQueueHeadRef.current === outputQueueRef.current.length) return;
 	    if (typeof requestAnimationFrame === "function") {
 	      outputFlushRafRef.current = requestAnimationFrame(flushOutputQueue);
 	    } else {
 	      outputFlushRafRef.current = Number(setTimeout(flushOutputQueue, 0));
 	    }
-	  }
+	  });
 	}, []);
 
 	const enqueueOutput = useCallback((data: string) => {
@@ -389,7 +404,7 @@ export function useTerminalSession({
 	  }
 	  outputQueueRef.current.push(data);
 	  outputQueueCharsRef.current += data.length;
-	  if (outputFlushRafRef.current !== null) return;
+	  if (outputFlushRafRef.current !== null || outputWriteInFlightRef.current) return;
 	  if (typeof requestAnimationFrame === "function") {
 		outputFlushRafRef.current = requestAnimationFrame(flushOutputQueue);
 	  } else {

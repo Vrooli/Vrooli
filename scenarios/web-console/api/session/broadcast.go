@@ -136,8 +136,11 @@ func (s *Session) broadcast(data []byte) {
 	cp := make([]byte, len(data))
 	copy(cp, data)
 	for ch, info := range s.clients {
-		s.deliver(ch, info, cp)
-		s.deliverFrame(info, frame)
+		if info.FrameCh != nil {
+			s.deliverFrame(info, frame)
+		} else {
+			s.deliver(ch, info, cp)
+		}
 	}
 }
 

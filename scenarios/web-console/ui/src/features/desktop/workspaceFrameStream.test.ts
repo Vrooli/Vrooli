@@ -121,6 +121,15 @@ describe("workspace frame stream", () => {
     expect(onStreamingChange.mock.calls).toEqual([[true], [false], [true]]);
   });
 
+  it("notifies the fallback when the first connection is refused", async () => {
+    fetch.mockResolvedValue(new Response(null, { status: 503 }));
+    const onInitialFailure = vi.fn();
+    startWorkspaceFrameStream("device", "owned target", { signal: owner.signal, onFrame, onStreamingChange, onInitialFailure });
+    await flush();
+    expect(onInitialFailure).toHaveBeenCalledOnce();
+    expect(onStreamingChange).not.toHaveBeenCalled();
+  });
+
   it("keeps logical Android input dimensions separate from the decoded frame", async () => {
     const feed = streamResponse();
     const image = { ...bitmap(), width: 360, height: 760 };

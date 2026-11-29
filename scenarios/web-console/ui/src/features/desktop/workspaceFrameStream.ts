@@ -16,6 +16,7 @@ interface WorkspaceFrameStreamOptions {
   signal: AbortSignal;
   onFrame: (bitmap: ImageBitmap, viewport: SurfaceSize) => boolean;
   onStreamingChange: (active: boolean) => void;
+  onInitialFailure?: () => void;
 }
 
 async function readFrames(
@@ -69,7 +70,7 @@ async function readFrames(
 /** Start an authorized workspace frame feed. The caller keeps its snapshot fallback
  * running until the first stream frame successfully paints. */
 export function startWorkspaceFrameStream(provider: TargetProvider, targetId: string, options: WorkspaceFrameStreamOptions) {
-  const { signal, onFrame, onStreamingChange } = options;
+  const { signal, onFrame, onStreamingChange, onInitialFailure } = options;
   if (signal.aborted) return;
   let attempt: AbortController | undefined;
   let pending: { frame: EncodedFrame; attempt: AbortController } | undefined;
@@ -88,6 +89,8 @@ export function startWorkspaceFrameStream(provider: TargetProvider, targetId: st
     if (streaming) {
       streaming = false;
       if (!signal.aborted) onStreamingChange(false);
+    } else if (reconnect && !signal.aborted && !document.hidden) {
+      onInitialFailure?.();
     }
     if (reconnect && !signal.aborted && !document.hidden) {
       retryTimer = window.setTimeout(connect, retryDelay);

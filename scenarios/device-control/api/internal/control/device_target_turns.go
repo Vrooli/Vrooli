@@ -64,10 +64,10 @@ func (s *Service) readyTargetForHandoff(ctx context.Context, id string) (deviced
 	if err != nil {
 		return record, err
 	}
-	adapter, _ := s.deviceTargetAdapter(record, true)
+	adapter, route := s.deviceTargetAdapter(record, true)
 	probeCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
 	defer cancel()
-	if err := requireDeviceTargetScreen(probeCtx, adapter); err != nil {
+	if err := requireDeviceTargetScreen(probeCtx, adapter, wirelessTVTarget(record, route)); err != nil {
 		return record, err
 	}
 	return record, s.ensureSessionTable(ctx)

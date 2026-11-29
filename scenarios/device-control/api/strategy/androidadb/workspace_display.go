@@ -5,7 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"strconv"
-	"strings"
+	"sync"
 )
 
 var ErrWorkspaceDisplayUnavailable = errors.New("Android workspace display is unavailable")
@@ -16,20 +16,53 @@ type WorkspaceDisplay struct {
 	Rotation      string
 }
 
-const workspaceDisplaySeparator = "VROOLI_WORKSPACE_DISPLAY"
-
-// Every field comes from the local default display and Android's keyguard
-// policy. Filtering on-device avoids sending unrelated system diagnostics,
-// especially over wireless ADB.
-const workspaceDisplayProbe = `dumpsys power | grep -E 'Display Power|mWakefulness|mHalInteractiveModeEnabled|mDisplayReady'; printf '%s\n' VROOLI_WORKSPACE_DISPLAY
-dumpsys window policy | grep -iE 'keyguard|showing'; printf '%s\n' VROOLI_WORKSPACE_DISPLAY
-dumpsys window displays | grep -E 'Display: mDisplayId=| cur=|^[[:blank:]]*(mRotation|mCurrentRotation)='`
+const (
+	workspacePowerProbe  = "dumpsys power | grep -E 'Display Power|mWakefulness|mHalInteractiveModeEnabled|mDisplayReady'"
+	workspacePolicyProbe = "dumpsys window policy | grep -iE 'keyguard|showing'"
+	workspaceWindowProbe = "dumpsys window displays | grep -E 'Display: mDisplayId=| cur=|^[[:blank:]]*(mRotation|mCurrentRotation)='"
+)
 
 var workspaceDisplaySize = regexp.MustCompile(`\bcur=([0-9]+)x([0-9]+)\b`)
 
 func (a *Adapter) ReadWorkspaceDisplay(ctx context.Context) (WorkspaceDisplay, error) {
+	return a.readWorkspaceDisplay(ctx, false)
+}
+
+// ReadWorkspaceTVDisplay uses the Android TV fast power probes and retains
+// the complete text guard as a fallback on firmware with different dumps.
+func (a *Adapter) ReadWorkspaceTVDisplay(ctx context.Context) (WorkspaceDisplay, error) {
+	return a.readWorkspaceDisplay(ctx, true)
+}
+
+func (a *Adapter) readWorkspaceDisplay(ctx context.Context, tv bool) (WorkspaceDisplay, error) {
+	scoped, err := a.ForWorkspaceOperation(ctx)
+	if err != nil {
+		return WorkspaceDisplay{}, ErrWorkspaceDisplayUnavailable
+	}
+
+	// Read fresh evidence for each operation. Run the independent filtered
+	// probes together so neither input nor capture pays three serial dumps.
+	probes := [...]string{workspacePolicyProbe, workspaceWindowProbe}
+	var results [len(probes)]string
+	var pending sync.WaitGroup
+	for i, probe := range probes {
+		pending.Go(func() {
+			results[i] = string(scoped.readWorkspaceDisplayProbe(ctx, "shell", probe))
+		})
+	}
+	powerErr := scoped.readWorkspacePower(ctx, tv)
+	pending.Wait()
+	// Classify positive evidence of a locked or sleeping display even if
+	// the vendor's display dump is incomplete.
+	if err := workspaceScreenReady(powerErr, results[0]); err != nil {
+		return WorkspaceDisplay{}, err
+	}
+	return parseWorkspaceDisplayGeometry(results[1])
+}
+
+func (a *Adapter) readWorkspaceDisplayProbe(ctx context.Context, args ...string) []byte {
 	const probeLimit = 32 << 10
-	args := a.args("shell", workspaceDisplayProbe)
+	args = a.args(args...)
 	var output []byte
 	var err error
 	if bounded, ok := a.runner.(boundedRunner); ok {
@@ -38,48 +71,73 @@ func (a *Adapter) ReadWorkspaceDisplay(ctx context.Context) (WorkspaceDisplay, e
 		output, err = a.runner.Run(ctx, "adb", args...)
 	}
 	if err != nil || len(output) > probeLimit {
-		return WorkspaceDisplay{}, ErrWorkspaceDisplayUnavailable
+		return nil
 	}
-	return parseWorkspaceDisplay(string(output))
+	return output
 }
 
-func parseWorkspaceDisplay(output string) (WorkspaceDisplay, error) {
-	sections := strings.Split(output, workspaceDisplaySeparator)
-	if len(sections) != 3 {
-		return WorkspaceDisplay{}, ErrWorkspaceDisplayUnavailable
+func workspaceScreenReady(powerErr error, policyDump string) error {
+	lock := lockState(policyDump)
+	if powerErr == ErrWorkspaceDisplayUnready || lock == "locked" {
+		return ErrWorkspaceDisplayUnready
 	}
-	power := screenState(sections[0])
-	lock := lockState(sections[1])
+	if powerErr != nil || lock != "unlocked" {
+		return ErrWorkspaceDisplayUnavailable
+	}
+	return nil
+}
+
+func workspacePowerReady(powerDump string) error {
+	power := screenState(powerDump)
+	var dreaming, displayOn, interactive, displayReady, settled bool
 	// Doze can keep Display Power ON while Android already reports a
 	// non-interactive display. Treat contradictory power evidence as unready.
-	for _, setting := range unlockPowerField.FindAllStringSubmatch(sections[0], -1) {
+	for _, setting := range unlockPowerField.FindAllStringSubmatch(powerDump, -1) {
 		switch setting[1] {
 		case "mWakefulness":
-			if setting[2] != "Awake" {
-				return WorkspaceDisplay{}, ErrWorkspaceDisplayUnready
+			if setting[2] == "Dreaming" {
+				dreaming = true
+			} else if setting[2] != "Awake" {
+				return ErrWorkspaceDisplayUnready
 			}
 		case "mWakefulnessChanging":
 			if setting[2] == "true" {
-				return WorkspaceDisplay{}, ErrWorkspaceDisplayUnready
+				return ErrWorkspaceDisplayUnready
 			}
-		case "mHalInteractiveModeEnabled", "mDisplayReady":
+			settled = setting[2] == "false"
+		case "mHalInteractiveModeEnabled":
 			if setting[2] == "false" {
-				return WorkspaceDisplay{}, ErrWorkspaceDisplayUnready
+				return ErrWorkspaceDisplayUnready
 			}
+			interactive = setting[2] == "true"
+		case "mDisplayReady":
+			if setting[2] == "false" {
+				return ErrWorkspaceDisplayUnready
+			}
+			displayReady = setting[2] == "true"
 		case "Display Power: state":
 			if setting[2] != "ON" {
-				return WorkspaceDisplay{}, ErrWorkspaceDisplayUnready
+				return ErrWorkspaceDisplayUnready
 			}
+			displayOn = true
 		}
 	}
-	if power == "off" || lock == "locked" {
-		return WorkspaceDisplay{}, ErrWorkspaceDisplayUnready
+	// Android TV ambient mode can use the awake, interactive display while
+	// power reports Dreaming. Require positive evidence for that transition.
+	if dreaming && !(displayOn && interactive && displayReady && settled) {
+		return ErrWorkspaceDisplayUnready
 	}
-	if power != "on" || lock != "unlocked" {
-		return WorkspaceDisplay{}, ErrWorkspaceDisplayUnavailable
+	if power == "off" {
+		return ErrWorkspaceDisplayUnready
 	}
+	if power != "on" {
+		return ErrWorkspaceDisplayUnavailable
+	}
+	return nil
+}
 
-	display, err := defaultWindowDisplay(sections[2])
+func parseWorkspaceDisplayGeometry(output string) (WorkspaceDisplay, error) {
+	display, err := defaultWindowDisplay(output)
 	if err != nil {
 		return WorkspaceDisplay{}, ErrWorkspaceDisplayUnavailable
 	}
@@ -100,7 +158,7 @@ func parseWorkspaceDisplay(output string) (WorkspaceDisplay, error) {
 // every probe and command in this operation to that ADB connection.
 func (a *Adapter) ForWorkspaceOperation(ctx context.Context) (*Adapter, error) {
 	runner, ok := a.runner.(avdRunner)
-	if !ok {
+	if !ok || runner.pinnedTransport != "" {
 		return a, nil
 	}
 	transport, err := runner.transport(ctx)

@@ -167,7 +167,7 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 	if err != nil {
 		return result, fmt.Errorf("read screen state before operation: %w", err)
 	}
-	if workspacePrepare && !knownDeviceTargetScreen(result.Before) {
+	if workspacePrepare && (!knownDeviceTargetScreen(result.Before) || (result.Before.LockState == "locked" && req.AuthProfileID == "")) {
 		return result, ErrDeviceTargetUnavailable
 	}
 	want := "on"
@@ -209,7 +209,7 @@ func (s *Service) applyScreenOperation(ctx context.Context, req ScreenRequest, r
 		}
 	}
 	if op == "ready" {
-		if result.After.LockState == "locked" && req.AuthProfileID == "" {
+		if result.After.LockState == "locked" && req.AuthProfileID == "" && !workspacePrepare {
 			dismisser, supported := selected.(strategy.KeyguardDismisser)
 			if supported {
 				if err = validate(); err != nil {

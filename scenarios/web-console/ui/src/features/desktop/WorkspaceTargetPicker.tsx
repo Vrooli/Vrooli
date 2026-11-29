@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
-import { ArrowLeft, Check, ChevronRight, Globe, Loader2, Monitor, Plus, Smartphone, TabletSmartphone } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Globe, Loader2, Monitor, Plus, Smartphone, TabletSmartphone, Tv } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { ControlBase } from "@vrooli/react-component-library/ControlBase/1";
@@ -19,6 +19,8 @@ export interface WorkspaceTargetSummary {
   kind: "browser" | "device" | "emulator";
   availability: "ready" | "offline";
   driver: "human" | "agent" | "idle" | "releasing";
+  screen_state?: "on" | "off";
+  device_class?: "tv";
   attached_conversations?: WorkspaceTargetConversation[];
   session_profile_name?: string;
   source?: "active-run";
@@ -29,6 +31,7 @@ export interface EmulatorProfile { id: string; name: string }
 const appearance = {
   browser: { Icon: Globe, label: "Browser" },
   device: { Icon: Smartphone, label: "Physical device" },
+  tv: { Icon: Tv, label: "TV" },
   emulator: { Icon: TabletSmartphone, label: "Emulator" },
   machine: { Icon: Monitor, label: "Machine" },
 };
@@ -42,6 +45,7 @@ function targetStatus(target: WorkspaceTargetSummary) {
   if (target.driver === "releasing") return { label: "Releasing control", color: "--wc-warning" };
   if (target.driver === "agent") return { label: "Agent driving", color: "--wc-accent" };
   if (target.driver === "human") return { label: "In use", color: "--wc-success" };
+  if (target.screen_state === "off") return { label: target.device_class === "tv" ? "Standby" : "Screen off", color: "--wc-text-secondary" };
   return { label: target.kind === "browser" ? "Ready" : "Connected", color: "--wc-success" };
 }
 
@@ -167,13 +171,14 @@ export function WorkspaceTargetPicker({
             {physicalSetup.discovery?.targets.map((device) => {
               const ready = device.availability === "ready";
               const authorize = device.connection_issue === "authorization_required";
+              const state = physicalSetup.discovery?.discovery_available ? targetStatus(device).label : "Check connection";
+              const Icon = device.device_class === "tv" ? Tv : Smartphone;
               return (
                 <li key={device.id} className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border border-wc-default px-3 py-2">
-                  <Smartphone className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-sm font-medium">{device.name}</p>
-                    <p className="text-xs text-wc-text-secondary">{authorize ? "Debugging approval needed" : !ready ? "Offline" :
-                      physicalSetup.discovery?.discovery_available ? "Connected" : "Check connection"}</p>
+                    <p className="text-xs text-wc-text-secondary">{authorize ? "Debugging approval needed" : !ready ? "Offline" : state}</p>
                   </div>
                   <Button type="button" variant="secondary" size="md" disabled={busy}
                     aria-label={`${ready ? "Open" : authorize ? "Check" : "Reconnect"} ${device.name}`}
@@ -246,7 +251,8 @@ export function WorkspaceTargetPicker({
               const kindId = `${targetLabelId}-kind-${index}`;
               const statusId = `${targetLabelId}-status-${index}`;
               const attachmentId = `${targetLabelId}-attachment-${index}`;
-              const { label } = appearance[target.kind];
+              const kind = target.device_class === "tv" ? "tv" : target.kind;
+              const { label } = appearance[kind];
               const current = target.id === selected?.id && target.kind === selected.kind && target.source === selected.source;
               const attachments = target.attached_conversations?.map(({ label }) => label).join(", ");
               const status = targetStatus(target);
@@ -257,7 +263,7 @@ export function WorkspaceTargetPicker({
                     aria-labelledby={nameId} aria-describedby={[kindId, statusId, attachments && attachmentId].filter(Boolean).join(" ")}
                     className={`${pickerRow} hover:!bg-wc-accent/5 ${current ? "!bg-wc-surface-input" : ""}`} onClick={() => onSelect(target)}>
                     <span className={pickerRowLayout}>
-                      <TargetGlyph kind={target.kind} />
+                      <TargetGlyph kind={kind} />
                       <span className="min-w-0">
                         <span id={nameId} className="block font-semibold leading-5 text-wc-text-primary [overflow-wrap:anywhere]">{target.name}</span>
                         <span id={kindId} className="block text-xs font-normal leading-4 text-wc-text-secondary">{label}{target.session_profile_name && ` · ${target.session_profile_name}`}</span>

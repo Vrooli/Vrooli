@@ -187,7 +187,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	deviceID := r.URL.Query().Get("deviceId")
 	deviceLabel := r.URL.Query().Get("deviceLabel")
 	deviceClass := r.URL.Query().Get("deviceClass")
-	sub := sess.Subscribe(deviceID, deviceLabel, deviceClass)
+	sub := sess.SubscribeFrames(deviceID, deviceLabel, deviceClass)
 	defer sess.Unsubscribe(sub.OutputCh)
 	deviceDetails := map[string]string{
 		"deviceId": deviceID, "deviceLabel": deviceLabel, "deviceClass": deviceClass, "connId": sub.ConnID,

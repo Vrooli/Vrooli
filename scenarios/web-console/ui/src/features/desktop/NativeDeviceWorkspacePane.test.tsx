@@ -1,5 +1,5 @@
 import { createRef, type ComponentProps } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { NativeDeviceWorkspacePane } from "./NativeDeviceWorkspacePane";
 
@@ -74,6 +74,35 @@ describe("NativeDeviceWorkspacePane", () => {
     expect(props.onActivateSurface).not.toHaveBeenCalled();
   });
 
+  it("sends the first swipe when taking control", () => {
+    const { pointer, props } = setup();
+    pointer("pointerdown", 50, 220);
+    pointer("pointerup", 50, 120);
+    expect(props.onActivateSurface).toHaveBeenCalledOnce();
+    expect(props.onActivateSurface).toHaveBeenCalledWith(
+      { kind: "swipe", x: 80, y: 400, end_x: 80, end_y: 200, width: 320, height: 640, duration_ms: expect.any(Number) },
+      { width: 320, height: 640 },
+    );
+  });
+
+  it.each([false, true])("preserves a quick follow-up tap only while control is current (change %s)", async (changeLease) => {
+    let finish!: () => void;
+    const onInput = vi.fn(async () => {});
+    onInput.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const { pointer, props, update } = setup({ controller: true, onInput });
+    pointer("pointerdown");
+    pointer("pointerup");
+    pointer("pointerdown", 60, 120);
+    pointer("pointerup", 60, 120);
+    pointer("pointerdown", 80, 120);
+    pointer("pointerup", 80, 120);
+    expect(onInput).toHaveBeenCalledOnce();
+    if (changeLease) update({ target: { ...props.target, control_id: "new-lease" } });
+    await act(async () => { finish(); });
+    expect(onInput).toHaveBeenCalledTimes(changeLease ? 1 : 2);
+    if (!changeLease) expect(onInput).toHaveBeenLastCalledWith({ kind: "tap", x: 100, y: 200, width: 320, height: 640 });
+  });
+
   it("ignores the tap if the frame moves or repaints at a new size before release", () => {
     const { bounds, canvas, pointer, props } = setup();
     pointer("pointerdown");
@@ -107,5 +136,39 @@ describe("NativeDeviceWorkspacePane", () => {
     fireEvent.click(screen.getByRole("button", { name: "Wake device" }));
     expect(onPrepare).toHaveBeenCalledTimes(1);
     expect(props.onActivateSurface).not.toHaveBeenCalled();
+  });
+
+  it("keeps the TV remote available during a preview outage", () => {
+    const onActivateTVKey = vi.fn();
+    const setupTV = setup({
+      target: { id: "tv", name: "TV", kind: "device", device_class: "tv",
+        availability: "ready", driver: "idle", screen_state: "on", lock_state: "unlocked", can_control: true,
+        controller: { id: "tv-remote", name: "Android TV remote", kind: "virtual", layout: "tv-remote", actions: [
+          { id: "left", label: "Left" }, { id: "right", label: "Right" }, { id: "volume-down", label: "Volume down" },
+        ] },
+      },
+      frameError: true,
+      onActivateTVKey,
+    });
+    expect(screen.queryByRole("button", { name: "Volume up" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Volume down" }));
+    expect(onActivateTVKey).toHaveBeenCalledOnce();
+    expect(onActivateTVKey).toHaveBeenCalledWith({ kind: "volume-down" });
+    fireEvent.click(screen.getByRole("button", { name: "Retry live view" }));
+    expect(setupTV.props.onRetry).toHaveBeenCalledOnce();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Right" }), { key: "Escape" });
+    expect(screen.queryByRole("navigation", { name: "TV remote" })).not.toBeInTheDocument();
+    const launcher = screen.getByRole("button", { name: "TV remote" });
+    expect(launcher).toHaveFocus();
+    fireEvent.click(launcher);
+    expect(screen.getByRole("button", { name: "Hide TV remote" })).toHaveFocus();
+    setupTV.update({ target: { ...setupTV.props.target, driver: "agent" } });
+    expect(screen.getByRole("button", { name: "Volume down" })).toBeDisabled();
+    setupTV.update({ controller: true, target: { ...setupTV.props.target, driver: "human" } });
+    fireEvent.click(screen.getByRole("button", { name: "Left" }));
+    expect(setupTV.props.onInput).toHaveBeenCalledOnce();
+    expect(setupTV.props.onInput).toHaveBeenCalledWith({ kind: "left" });
+    setupTV.update({ target: { ...setupTV.props.target, screen_state: "off" } });
+    expect(screen.queryByRole("navigation", { name: "TV remote" })).not.toBeInTheDocument();
   });
 });

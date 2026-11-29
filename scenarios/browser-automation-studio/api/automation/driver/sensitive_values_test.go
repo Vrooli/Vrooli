@@ -46,11 +46,31 @@ func TestRedactSensitiveValues(t *testing.T) {
 
 	ordinary := &RecordedAction{
 		ActionType:  "type",
-		ElementMeta: &ElementMeta{TagName: "input", InnerText: "ordinary value", Attributes: map[string]string{"type": "text"}},
-		Payload:     map[string]interface{}{"text": "ordinary value"},
+		ElementMeta: &ElementMeta{TagName: "input", InnerText: "BAS_SYNTHETIC_ORDINARY_FIELD_SECRET_98a1", Attributes: map[string]string{"type": "text", "value": "BAS_SYNTHETIC_ORDINARY_FIELD_SECRET_98a1"}},
+		Payload:     map[string]interface{}{"text": "BAS_SYNTHETIC_ORDINARY_FIELD_SECRET_98a1"},
 	}
-	require.False(t, RedactSensitiveValues(ordinary))
-	require.Equal(t, "ordinary value", ordinary.Payload["text"])
+	require.True(t, RedactSensitiveValues(ordinary))
+	require.Empty(t, ordinary.ElementMeta.InnerText)
+	require.NotContains(t, ordinary.ElementMeta.Attributes, "value")
+	require.Empty(t, ordinary.Payload["text"])
+	encoded, err := json.Marshal(ordinary)
+	require.NoError(t, err)
+	require.NotContains(t, string(encoded), "BAS_SYNTHETIC_ORDINARY_FIELD_SECRET_98a1")
+}
+
+func TestRedactSensitiveTimelineEntryClearsOrdinaryInputValue(t *testing.T) {
+	const sentinel = "BAS_SYNTHETIC_TIMELINE_TEXT_SECRET_ee3c"
+	entry := &bastimeline.TimelineEntry{Action: &basactions.ActionDefinition{
+		Type:   basactions.ActionType_ACTION_TYPE_INPUT,
+		Params: &basactions.ActionDefinition_Input{Input: &basactions.InputParams{Selector: "#email", Value: sentinel}},
+		Metadata: &basactions.ActionMetadata{ElementSnapshot: &basdomain.ElementMeta{
+			TagName: "input", InnerText: sentinel, Attributes: map[string]string{"type": "text", "value": sentinel},
+		}},
+	}}
+	require.True(t, RedactSensitiveTimelineEntry(entry))
+	encoded, err := protojson.Marshal(entry)
+	require.NoError(t, err)
+	require.NotContains(t, string(encoded), sentinel)
 }
 
 func TestGetRecordedActionsRedactsBufferedTimelineWithoutRebuildingLegacyActions(t *testing.T) {

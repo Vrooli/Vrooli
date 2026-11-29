@@ -223,7 +223,7 @@ func startPromotedDiscoveries(ctx context.Context, adapters map[string]strategy.
 			}
 			if enumerator, ok := adapter.(strategy.Enumerator); ok {
 				result.devices, result.enumerateErr = enumerator.Enumerate(ctx)
-				if result.enumerateErr == nil && len(result.devices) == 0 {
+				if result.enumerateErr == nil && (len(result.devices) == 0 || (len(result.devices) == 1 && result.devices[0].Health == strategy.HealthUnreachable)) {
 					if reconnector, ok := adapter.(strategy.WirelessReconnector); ok && gate.allow(id, time.Now()) {
 						reconnectCtx, cancelReconnect := context.WithTimeout(ctx, 15*time.Second)
 						reconnectErr := reconnector.ReconnectWireless(reconnectCtx)
@@ -527,23 +527,41 @@ func (s *Service) refreshDevices(ctx context.Context) ([]Device, error) {
 			}
 		}
 	}
-	// ADB and the bridge can both report the USB endpoint during the handoff.
-	// Promotion owns the identity transition, so restore its selected
-	// transport after all merges rather than allowing a USB observation to
-	// overwrite the stable record on the next refresh.
+	// Keep the promoted route selected when this refresh verified it. Copy the
+	// whole observation so a Cast or USB summary cannot be relabeled wireless.
 	for i := range out {
-		if _, promoted := s.transportStrategies[out[i].ID]; !promoted {
+		id := out[i].ID
+		result := promotedResults[id]
+		if result == nil || result.enumerateErr != nil {
 			continue
 		}
-		out[i].Transport = "wireless"
-		// Do not turn a retained, unreachable identity into a healthy
-		// device merely because its wireless adapter was restored. The
-		// enumerator owns the fresh reachability result; this pass only
-		// preserves the selected transport across USB/bridge merges.
-		if out[i].Health == strategy.StatusAvailable {
-			out[i].HealthReason = "wireless ADB endpoint reachable and identity verified"
+		for _, device := range result.devices {
+			if device.Health != strategy.StatusAvailable || device.Transport != "wireless" {
+				continue
+			}
+			record, found := s.devices.Get(id)
+			if !found {
+				continue
+			}
+			for _, profile := range record.Transports {
+				if profile.StrategyID != device.StrategyID || profile.Name != device.Transport || profile.Endpoint != device.Endpoint {
+					continue
+				}
+				record.StrategyID, record.Transport, record.Endpoint, record.Serial = device.StrategyID, device.Transport, device.Endpoint, device.Serial
+				record.Status, record.Health, record.HealthReason = device.Health, device.Health, device.HealthReason
+				record.Capabilities = mapCaps(strategy.Declaration{Capabilities: profile.Capabilities})
+				record.Operations, record.Properties = profile.Operations, profile.Properties
+				record.OSVersion = firstNonEmpty(device.OSVersion, record.OSVersion)
+				if enrolled, ok := s.transportStates[id]; ok && enrolled.Endpoint != device.Endpoint {
+					enrolled.Endpoint, enrolled.Serial, enrolled.UpdatedAt = device.Endpoint, device.Serial, device.ObservedAt
+					if err := s.persistTransportState(inventoryCtx, enrolled); err == nil {
+						s.transportStates[id] = enrolled
+					}
+				}
+				out[i] = deviceFromRecord(s.devices.Upsert(record))
+				break
+			}
 		}
-		s.devices.UpsertIdentity(recordFromDevice(out[i]))
 	}
 	return out, inventoryCtx.Err()
 }

@@ -8,15 +8,13 @@ import (
 )
 
 func TestWorkspaceDisplayUsesDefaultWindowAndRefusesUnreadyScreens(t *testing.T) {
-	const ready = `mWakefulness=Awake
+	const power = `mWakefulness=Awake
 mWakefulnessChanging=false
 mHalInteractiveModeEnabled=true
 mDisplayReady=true
-Display Power: state=ON
-VROOLI_WORKSPACE_DISPLAY
-KeyguardServiceDelegate
-  showing=false
-VROOLI_WORKSPACE_DISPLAY
+Display Power: state=ON`
+	const policy = "KeyguardServiceDelegate\n  showing=false\n"
+	const windows = `
   Display: mDisplayId=1
     init=200x300 cur=200x300 app=200x300
     mRotation=0
@@ -25,7 +23,13 @@ VROOLI_WORKSPACE_DISPLAY
     mRotation=1
     mCurrentRotation=ROTATION_90
 `
-	display, err := parseWorkspaceDisplay(ready)
+	runner := &scriptedRunner{responses: map[string][]byte{
+		"adb -s serial shell " + workspacePowerProbe:  []byte(power),
+		"adb -s serial shell " + workspacePolicyProbe: []byte(policy),
+		"adb -s serial shell " + workspaceWindowProbe: []byte(windows),
+	}}
+	adapter := NewWithRunner(runner, "serial")
+	display, err := adapter.ReadWorkspaceDisplay(t.Context())
 	require.NoError(t, err)
 	require.Equal(t, WorkspaceDisplay{Width: 2270, Height: 1080, Rotation: "1"}, display)
 
@@ -35,15 +39,37 @@ VROOLI_WORKSPACE_DISPLAY
 		"noninteractive":           {"mHalInteractiveModeEnabled=true", "mHalInteractiveModeEnabled=false"},
 		"display not ready":        {"mDisplayReady=true", "mDisplayReady=false"},
 		"screen off":               {"Display Power: state=ON", "Display Power: state=OFF"},
-		"keyguard showing":         {"showing=false", "showing=true"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := parseWorkspaceDisplay(strings.Replace(ready, change[0], change[1], 1))
+			err := workspaceScreenReady(workspacePowerReady(strings.Replace(power, change[0], change[1], 1)), policy)
 			require.ErrorIs(t, err, ErrWorkspaceDisplayUnready)
 		})
 	}
-	_, err = parseWorkspaceDisplay(strings.Replace(ready, "Display: mDisplayId=0", "Display: mDisplayId=2", 1))
+	_, err = parseWorkspaceDisplayGeometry(strings.Replace(windows, "Display: mDisplayId=0", "Display: mDisplayId=2", 1))
 	require.ErrorIs(t, err, ErrWorkspaceDisplayUnavailable)
+
+	// Even if the display geometry is missing, explicit keyguard evidence
+	// must keep the compatibility path from approaching a locked screen.
+	runner.responses["adb -s serial shell "+workspacePolicyProbe] = []byte(strings.Replace(policy, "showing=false", "showing=true", 1))
+	runner.responses["adb -s serial shell "+workspaceWindowProbe] = nil
+	_, err = adapter.ReadWorkspaceDisplay(t.Context())
+	require.ErrorIs(t, err, ErrWorkspaceDisplayUnready)
+}
+
+func TestWorkspaceDisplayAllowsInteractiveAndroidTVAmbientMode(t *testing.T) {
+	const power = `mWakefulness=Dreaming
+mWakefulnessChanging=false
+mHalInteractiveModeEnabled=true
+mDisplayReady=true
+Display Power: state=ON`
+	const unlocked = "KeyguardServiceDelegate\n  showing=false\n"
+	require.NoError(t, workspaceScreenReady(workspacePowerReady(power), unlocked))
+	for _, field := range strings.Split(power, "\n")[1:] {
+		t.Run(field, func(t *testing.T) {
+			require.ErrorIs(t, workspaceScreenReady(workspacePowerReady(strings.Replace(power, field, "", 1)), unlocked), ErrWorkspaceDisplayUnready)
+		})
+	}
+	require.ErrorIs(t, workspaceScreenReady(workspacePowerReady(power), "KeyguardServiceDelegate\n  showing=true\n"), ErrWorkspaceDisplayUnready)
 }
 
 func TestWorkspaceLiveProjectionCropsPaddingAndKeepsLogicalScreen(t *testing.T) {

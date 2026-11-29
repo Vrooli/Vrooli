@@ -6,8 +6,23 @@ type TargetRequestOptions = { method?: "POST"; data?: unknown; lease?: string; i
 export type TargetProvider = "browser" | "device";
 export type WorkspaceTargetRef = { provider: TargetProvider; id: string };
 export type BrowserSessionProfile = { id: string; name: string };
+export type DeviceControllerAction = "back" | "home" | "up" | "down" | "left" | "right" | "select" | "volume-down" | "volume-up" | "mute";
+interface DeviceControllerIdentity {
+  id: string;
+  name: string;
+  kind: "virtual";
+}
+export type TVRemoteProfile = DeviceControllerIdentity & {
+  layout: "tv-remote";
+  actions: { id: DeviceControllerAction; label: string }[];
+};
+type DeviceControllerProfile = TVRemoteProfile | (DeviceControllerIdentity & {
+  layout: "touch";
+  actions: { id: "tap" | "swipe" | "back" | "home"; label: string }[];
+});
 export type DeviceTarget = WorkspaceTargetSummary & {
   kind: "device" | "emulator";
+  controller?: DeviceControllerProfile;
   control_id?: string;
   agent_run_id?: string;
   actor_label?: string;
@@ -18,7 +33,6 @@ export type DeviceTarget = WorkspaceTargetSummary & {
   can_control?: boolean;
   can_prepare?: boolean;
   connection_issue?: "authorization_required";
-  screen_state?: "on" | "off";
   lock_state?: "locked" | "unlocked";
 };
 

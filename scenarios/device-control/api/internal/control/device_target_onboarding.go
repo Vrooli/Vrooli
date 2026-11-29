@@ -68,7 +68,7 @@ func (s *Service) ReconnectPhysicalDeviceTarget(ctx context.Context, id, owner s
 	if err != nil || target.Availability == "ready" {
 		return target, err
 	}
-	if record.Transport == "wireless" {
+	if s.hasTransportStrategy(id) {
 		if _, err := s.ReconnectWireless(ctx, id); err != nil {
 			return DeviceTarget{}, ErrDeviceTargetUnavailable
 		}

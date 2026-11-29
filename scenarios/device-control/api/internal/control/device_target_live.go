@@ -28,7 +28,8 @@ func (s *Service) WatchDeviceTargetFrames(ctx context.Context, id string, publis
 		cancelStart()
 		return ErrDeviceTargetUnavailable
 	}
-	display, err := adapter.ReadWorkspaceDisplay(startCtx)
+	tv := wirelessTVTarget(record, route)
+	display, err := readNativeDeviceTargetDisplay(startCtx, adapter, tv)
 	cancelStart()
 	if err != nil || display.Width > deviceTargetPixelLimit/display.Height {
 		return ErrDeviceTargetUnavailable
@@ -39,7 +40,7 @@ func (s *Service) WatchDeviceTargetFrames(ctx context.Context, id string, publis
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
-		_ = adapter.CaptureWorkspaceLive(streamCtx, display, func(frame strategy.Frame) {
+		_ = adapter.CaptureWorkspaceLive(streamCtx, display, tv, func(frame strategy.Frame) {
 			select {
 			case <-samples:
 			default:
@@ -64,7 +65,7 @@ func (s *Service) WatchDeviceTargetFrames(ctx context.Context, id string, publis
 		}
 		checkCtx, cancelCheck := context.WithTimeout(ctx, deviceTargetIOTimeout)
 		defer cancelCheck()
-		now, err := adapter.ReadWorkspaceDisplay(checkCtx)
+		now, err := readNativeDeviceTargetDisplay(checkCtx, adapter, tv)
 		return err == nil && now == display
 	}
 	idle := time.NewTimer(idleProbeInterval)

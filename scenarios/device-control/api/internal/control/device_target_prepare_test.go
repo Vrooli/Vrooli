@@ -184,6 +184,23 @@ func TestDeviceTargetPrepareUsesExistingVerifiedWorkspaceWriterAndSavedProfile(t
 	require.Empty(t, svc.ListLiveSessions())
 }
 
+func TestDeviceTargetPrepareWakesUnlockedStandbyWithoutCredential(t *testing.T) {
+	svc, _, device, owner := newDeviceTargetPrepareFixture(t)
+	device.state.LockState = "unlocked"
+	ctx := WithWorkspacePrepareOwner(t.Context(), owner)
+	before, err := svc.GetDeviceTarget(ctx, otherPreparePhoneID, owner)
+	require.NoError(t, err)
+	require.Equal(t, "off", before.ScreenState)
+	require.True(t, before.CanPrepare)
+	after, err := svc.PrepareDeviceTarget(ctx, otherPreparePhoneID, owner)
+	require.NoError(t, err)
+	require.Equal(t, "on", after.ScreenState)
+	require.True(t, after.CanControl)
+	require.Equal(t, []string{"on"}, device.calls)
+	require.Zero(t, device.unlockAttempts)
+	require.Empty(t, svc.ListLiveSessions())
+}
+
 func TestDeviceTargetPrepareRefusesUnknownScreenAndDoesNotRetryWrongCredential(t *testing.T) {
 	svc, phone, _, owner := newDeviceTargetPrepareFixture(t)
 	require.NoError(t, svc.ConfigureWorkspacePrepareOwners(fmt.Sprintf(`{"%s":"%s"}`, preparePhoneID, owner)))

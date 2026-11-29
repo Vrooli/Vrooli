@@ -50,8 +50,12 @@ func decodeDeviceTargetInput(body io.Reader) (control.DeviceTargetInput, error) 
 	}
 	// Reject extraneous fields even when a null or zero decoded to the same
 	// value as an omitted field. Value and bounds checks live with the owner.
-	required := map[string]int{"back": 1, "home": 1, "tap": 5, "swipe": 8}
-	if len(seen) == 0 || len(seen) != required[action.Kind] {
+	required := map[string]int{
+		"back": 1, "home": 1, "up": 1, "down": 1, "left": 1, "right": 1, "select": 1,
+		"volume-down": 1, "volume-up": 1, "mute": 1, "tap": 5, "swipe": 8,
+	}
+	fieldsRequired := required[action.Kind]
+	if !seen["kind"] || len(seen) != fieldsRequired {
 		return action, control.ErrDeviceTargetInput
 	}
 	return action, nil

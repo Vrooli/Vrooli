@@ -179,3 +179,24 @@ func TestSubscribe_RepeatedSubscribeReusesCache(t *testing.T) {
 		t.Fatal("repeated subscribe regenerated instead of reusing the cached snapshot")
 	}
 }
+
+func TestFrameSubscriberContinuesAfterMegabyteOfOutput(t *testing.T) {
+	s := newBroadcastSession(1)
+	sub := s.SubscribeFrames()
+	defer s.Unsubscribe(sub.OutputCh)
+	chunk := bytes.Repeat([]byte("x"), 8192)
+	for i := 0; i < 140; i++ {
+		s.broadcast(chunk)
+		select {
+		case frame := <-sub.FrameCh:
+			if !bytes.Equal(frame.Data, chunk) {
+				t.Fatalf("frame %d had unexpected data", i)
+			}
+		default:
+			t.Fatalf("frame %d missing despite an actively draining subscriber", i)
+		}
+		if s.FlushPendingFrame(sub.FrameCh) {
+			t.Fatalf("frame %d requested resync despite an actively draining subscriber", i)
+		}
+	}
+}

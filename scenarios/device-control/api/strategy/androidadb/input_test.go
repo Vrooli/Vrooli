@@ -50,6 +50,31 @@ func TestADBActuatesNativePixelSwipeAndAndroidNavigationKeys(t *testing.T) {
 	}, runner.calls)
 }
 
+func TestADBNormalizedSwipeUsesOneEffectiveDisplaySize(t *testing.T) {
+	const sizeCommand = "adb -s serial shell wm size"
+	runner := &scriptedRunner{responses: map[string][]byte{
+		sizeCommand: []byte("Physical size: 1080x2270\nOverride size: 720x1513\n"),
+	}}
+	adapter := NewWithRunner(runner, "serial")
+	require.NoError(t, adapter.Actuate(t.Context(), strategy.Actuation{
+		Pointer: &strategy.PointerEvent{Kind: "swipe", X: .5, Y: .25, Button: "1,1", Normalized: true},
+	}))
+	require.NoError(t, adapter.Actuate(t.Context(), strategy.Actuation{Action: "scroll-to"}))
+	require.Equal(t, []string{
+		sizeCommand,
+		"adb -s serial shell input swipe 360 378 719 1512 300",
+		sizeCommand,
+		"adb -s serial shell input swipe 360 1210 360 302 400",
+	}, runner.calls)
+
+	runner.calls = nil
+	err := adapter.Actuate(t.Context(), strategy.Actuation{
+		Pointer: &strategy.PointerEvent{Kind: "swipe", X: .5, Y: .25, Button: "NaN,1", Normalized: true},
+	})
+	require.ErrorContains(t, err, "normalized pointer coordinates")
+	require.Equal(t, []string{sizeCommand}, runner.calls)
+}
+
 func TestActuateScreenrecordRequiresAndFillsOutputSink(t *testing.T) {
 	runner := &processRunner{scriptedRunner: &scriptedRunner{responses: map[string][]byte{
 		"adb -s serial-1 shell settings get global stay_on_while_plugged_in": []byte("2\n"),

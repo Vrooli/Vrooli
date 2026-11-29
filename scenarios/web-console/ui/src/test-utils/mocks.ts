@@ -169,7 +169,7 @@ export function createMockTerminal(): MockTerminal {
   return {
     cols: 80,
     rows: 24,
-    write: vi.fn((data: string) => written.push(data)),
+    write: vi.fn((data: string, callback?: () => void) => { written.push(data); callback?.(); }),
     onWriteParsed: vi.fn(() => ({ dispose: vi.fn() })),
     onData: vi.fn((cb: (data: string) => void) => {
       dataCallbacks.push(cb);
@@ -350,7 +350,7 @@ export function createTerminalStub(options: {
     buffer: { active: options.onAltBuffer ? alternate : normal, normal, alternate, cursorX: 4, cursorY: 5 },
     reset: vi.fn(),
     clear: vi.fn(),
-    write: vi.fn(),
+    write: vi.fn((_data: string, callback?: () => void) => callback?.()),
     resize: vi.fn(),
     onData,
     scrollLines: vi.fn(),

@@ -108,6 +108,9 @@ func TestDeviceWorkspaceRejectsOutOfContractInput(t *testing.T) {
 		`{"kind":"swipe","x":1,"y":1,"end_x":2,"end_y":3,"width":20,"height":20,"duration_ms":0}`,
 		`{"kind":"back","x":null}`,
 		`{"kind":"home","width":0}`,
+		`{"kind":"volume-down","width":0}`,
+		`{"kind":"volume-up","x":null}`,
+		`{"kind":"mute","duration_ms":0}`,
 		`{"kind":"home","kind":"back"}`,
 		`{"kind":"home","Kind":"back"}`,
 		`{"kind":"launch"}`,
@@ -120,6 +123,14 @@ func TestDeviceWorkspaceRejectsOutOfContractInput(t *testing.T) {
 		router.ServeHTTP(reply, req)
 		require.Equal(t, http.StatusBadRequest, reply.Code, body)
 		require.Contains(t, reply.Body.String(), "invalid_input")
+	}
+}
+
+func TestDeviceWorkspaceDecodesVolumeKeys(t *testing.T) {
+	for _, kind := range []string{"volume-down", "volume-up", "mute"} {
+		action, err := decodeDeviceTargetInput(strings.NewReader(`{"kind":"` + kind + `"}`))
+		require.NoError(t, err)
+		require.Equal(t, control.DeviceTargetInput{Kind: kind}, action)
 	}
 }
 

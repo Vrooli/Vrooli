@@ -165,7 +165,7 @@ func (s *Service) ReconnectWireless(ctx context.Context, id string) (Device, err
 	if !ok {
 		return Device{}, fmt.Errorf("unknown device %q", id)
 	}
-	if record.Transport != "wireless" || !hasAdapter {
+	if !hasAdapter {
 		return Device{}, fmt.Errorf("device %q has no promoted wireless transport", id)
 	}
 	reconnector, ok := adapter.(strategy.WirelessReconnector)
@@ -174,7 +174,7 @@ func (s *Service) ReconnectWireless(ctx context.Context, id string) (Device, err
 	}
 	repromoted := false
 	if err := reconnector.ReconnectWireless(ctx); err != nil {
-		usbAdapter, attempted, promoteErr := s.repromoteWirelessFromKnownUSB(ctx, record)
+		usbAdapter, attempted, promoteErr := s.repromoteWirelessFromKnownUSB(ctx, record, adapter.ID())
 		if !attempted {
 			return Device{}, err
 		}
@@ -229,10 +229,11 @@ func (s *Service) ReconnectWireless(ctx context.Context, id string) (Device, err
 // phone reboot. The operation is permitted only for the same serial-bound USB
 // profile that established the durable identity; the strategy verifies that
 // serial again before the endpoint can be persisted.
-func (s *Service) repromoteWirelessFromKnownUSB(ctx context.Context, record devicedomain.Record) (strategy.Strategy, bool, error) {
+func (s *Service) repromoteWirelessFromKnownUSB(ctx context.Context, record devicedomain.Record, strategyID string) (strategy.Strategy, bool, error) {
+	serial := firstNonEmpty(adbSerialClaim(record), record.Serial)
 	knownUSB := false
 	for _, profile := range record.Transports {
-		if profile.Name == "usb" && profile.StrategyID == record.StrategyID && record.Serial != "" {
+		if profile.Name == "usb" && profile.StrategyID == strategyID && serial != "" {
 			knownUSB = true
 			break
 		}
@@ -240,18 +241,18 @@ func (s *Service) repromoteWirelessFromKnownUSB(ctx context.Context, record devi
 	if !knownUSB {
 		return nil, false, nil
 	}
-	base, ok := s.registry.Get(record.StrategyID)
+	base, ok := s.registry.Get(strategyID)
 	if !ok {
-		return nil, true, fmt.Errorf("strategy %q is unavailable", record.StrategyID)
+		return nil, true, fmt.Errorf("strategy %q is unavailable", strategyID)
 	}
 	scoped, ok := base.(strategy.DeviceScoped)
 	if !ok {
-		return nil, true, fmt.Errorf("strategy %q cannot bind USB recovery to the enrolled serial", record.StrategyID)
+		return nil, true, fmt.Errorf("strategy %q cannot bind USB recovery to the enrolled serial", strategyID)
 	}
-	usbAdapter := scoped.ForDevice(record.Serial)
+	usbAdapter := scoped.ForDevice(serial)
 	promoter, ok := usbAdapter.(interface{ PromoteWireless(context.Context) error })
 	if !ok {
-		return nil, true, fmt.Errorf("strategy %q does not support USB wireless promotion", record.StrategyID)
+		return nil, true, fmt.Errorf("strategy %q does not support USB wireless promotion", strategyID)
 	}
 	if err := promoter.PromoteWireless(ctx); err != nil {
 		return nil, true, err

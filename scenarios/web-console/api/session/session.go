@@ -809,6 +809,16 @@ func (s *Session) CurrentDir(ctx context.Context) (string, error) {
 // variadic form keeps package-local callers source-compatible while transport
 // callers can make identity available before lease reconciliation.
 func (s *Session) Subscribe(identity ...string) SubscribeResult {
+	return s.subscribe(false, identity...)
+}
+
+// SubscribeFrames selects cursor-bearing output for protocol transports. The
+// OutputCh remains the subscription identity but is not fed output bytes.
+func (s *Session) SubscribeFrames(identity ...string) SubscribeResult {
+	return s.subscribe(true, identity...)
+}
+
+func (s *Session) subscribe(frames bool, identity ...string) SubscribeResult {
 	notifyCh := make(chan int, 1)
 	sizeCh := make(chan [2]uint16, 1)
 	presenceCh := make(chan PresenceState, 1)
@@ -823,7 +833,10 @@ func (s *Session) Subscribe(identity ...string) SubscribeResult {
 	snap := s.snapshotCache
 	outputCursor := s.outputCursor
 	ch := make(chan []byte, s.clientChannelBuffer)
-	frameCh := make(chan OutputFrame, s.clientChannelBuffer)
+	var frameCh chan OutputFrame
+	if frames {
+		frameCh = make(chan OutputFrame, s.clientChannelBuffer)
+	}
 	s.nextClientOrder++
 	s.nextConnID++
 	now := time.Now()

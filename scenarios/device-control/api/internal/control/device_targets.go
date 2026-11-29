@@ -41,21 +41,23 @@ var (
 // DeviceTarget is the workspace projection of a Device Control inventory row.
 // Routing details, identity claims and transport diagnostics stay with the owner.
 type DeviceTarget struct {
-	ID              string     `json:"id"`
-	Name            string     `json:"name"`
-	Kind            string     `json:"kind"`
-	Availability    string     `json:"availability"`
-	Driver          string     `json:"driver"`
-	ControlID       string     `json:"control_id,omitempty"`
-	AgentRunID      string     `json:"agent_run_id,omitempty"`
-	ReturnToRunID   string     `json:"return_to_run_id,omitempty"`
-	LeaseExpires    *time.Time `json:"lease_expires_at,omitempty"`
-	CanObserve      bool       `json:"can_observe"`
-	CanControl      bool       `json:"can_control"`
-	CanPrepare      bool       `json:"can_prepare,omitempty"`
-	ScreenState     string     `json:"screen_state,omitempty"`
-	LockState       string     `json:"lock_state,omitempty"`
-	ConnectionIssue string     `json:"connection_issue,omitempty"`
+	ID              string                  `json:"id"`
+	Name            string                  `json:"name"`
+	Kind            string                  `json:"kind"`
+	DeviceClass     string                  `json:"device_class,omitempty"`
+	Controller      *DeviceTargetController `json:"controller,omitempty"`
+	Availability    string                  `json:"availability"`
+	Driver          string                  `json:"driver"`
+	ControlID       string                  `json:"control_id,omitempty"`
+	AgentRunID      string                  `json:"agent_run_id,omitempty"`
+	ReturnToRunID   string                  `json:"return_to_run_id,omitempty"`
+	LeaseExpires    *time.Time              `json:"lease_expires_at,omitempty"`
+	CanObserve      bool                    `json:"can_observe"`
+	CanControl      bool                    `json:"can_control"`
+	CanPrepare      bool                    `json:"can_prepare,omitempty"`
+	ScreenState     string                  `json:"screen_state,omitempty"`
+	LockState       string                  `json:"lock_state,omitempty"`
+	ConnectionIssue string                  `json:"connection_issue,omitempty"`
 }
 
 type DeviceTargetClaim struct {
@@ -141,12 +143,21 @@ func (s *Service) deviceTargetView(record devicedomain.Record, owner string) Dev
 	} else if record.Status == "unauthorized" {
 		target.ConnectionIssue = "authorization_required"
 	}
-	target.Name = targetName(record, fallback)
-	if adapter, _ := s.deviceTargetAdapter(record, false); adapter != nil && target.ConnectionIssue == "" {
-		target.CanObserve, target.Availability = true, "ready"
-		controlAdapter, _ := s.deviceTargetAdapter(record, true)
-		target.CanControl = controlAdapter != nil
+	if deviceTargetIsTelevision(record) {
+		target.DeviceClass, fallback = "tv", "Android TV"
 	}
+	target.Name = targetName(record, fallback)
+	if target.ConnectionIssue == "" {
+		captureAdapter, _ := s.deviceTargetAdapter(record, false)
+		if captureAdapter != nil {
+			target.CanObserve, target.Availability = true, "ready"
+			controlAdapter, _ := s.deviceTargetAdapter(record, true)
+			target.CanControl = controlAdapter != nil
+		} else if screenAdapter, _ := s.deviceTargetRoute(record, false, false); screenAdapter != nil {
+			target.Availability = "ready"
+		}
+	}
+	target.Controller = s.defaultDeviceTargetController(record, target)
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
 	now := time.Now()
@@ -188,6 +199,9 @@ func (s *Service) GetDeviceTarget(ctx context.Context, id, owner string) (Device
 	}
 	target := s.deviceTargetView(record, owner)
 	adapter, route := s.deviceTargetAdapter(record, false)
+	if adapter == nil {
+		adapter, route = s.deviceTargetRoute(record, false, false)
+	}
 	if adapter == nil || target.ConnectionIssue != "" {
 		return target, nil
 	}
@@ -212,7 +226,7 @@ func (s *Service) GetDeviceTarget(ctx context.Context, id, owner string) (Device
 		if target.Driver == "idle" {
 			target.ControlID = ""
 			target.CanPrepare = knownDeviceTargetScreen(state) && s.canPrepareDeviceTarget(probeCtx, record, owner) &&
-				deviceTargetPrepareRoute(record, route, adapter) && s.deviceTargetPrepareProfile(probeCtx, id) != ""
+				deviceTargetPrepareRoute(record, route, adapter) && (state.LockState == "unlocked" || s.deviceTargetPrepareProfile(probeCtx, id) != "")
 		}
 	}
 	return target, nil
@@ -234,9 +248,16 @@ func deviceTargetScreenReady(state strategy.DeviceState) bool {
 	return state.ScreenState == "on" && state.LockState == "unlocked"
 }
 
-func requireDeviceTargetScreen(ctx context.Context, adapter strategy.Strategy) error {
+func readNativeDeviceTargetDisplay(ctx context.Context, adapter *androidadb.Adapter, tv bool) (androidadb.WorkspaceDisplay, error) {
+	if tv {
+		return adapter.ReadWorkspaceTVDisplay(ctx)
+	}
+	return adapter.ReadWorkspaceDisplay(ctx)
+}
+
+func requireDeviceTargetScreen(ctx context.Context, adapter strategy.Strategy, tv bool) error {
 	if native, ok := adapter.(*androidadb.Adapter); ok {
-		_, err := native.ReadWorkspaceDisplay(ctx)
+		_, err := readNativeDeviceTargetDisplay(ctx, native, tv)
 		if err == nil {
 			return nil
 		}
@@ -254,6 +275,12 @@ func requireDeviceTargetScreen(ctx context.Context, adapter strategy.Strategy) e
 // deviceTargetAdapter selects one current, scoped Android route. Both screen
 // and input come from that route when an action needs a fresh geometry check.
 func (s *Service) deviceTargetAdapter(record devicedomain.Record, touch bool) (strategy.Strategy, string) {
+	return s.deviceTargetRoute(record, true, touch)
+}
+
+// A sleeping display may have no screenshot while its Android route still
+// reports screen and keyguard state and accepts a separate wake operation.
+func (s *Service) deviceTargetRoute(record devicedomain.Record, capture, touch bool) (strategy.Strategy, string) {
 	current, found, err := s.requireCurrentDeviceObservation(record.ID)
 	if err != nil || !found {
 		return nil, ""
@@ -268,11 +295,12 @@ func (s *Service) deviceTargetAdapter(record devicedomain.Record, touch bool) (s
 		profiles = []strategy.DeviceTransport{{Name: record.Transport, StrategyID: record.StrategyID, Capabilities: capabilities}}
 	}
 	selected := firstNonEmpty(record.Transport, record.StrategyID)
+	var captureFallback strategy.Strategy
+	var fallbackTransport string
 	for _, preferred := range []bool{true, false} {
 		for _, profile := range profiles {
 			transport := firstNonEmpty(profile.Name, profile.StrategyID)
 			if preferred != (transport == selected) || profile.StrategyID != "android-adb" ||
-				profile.Capabilities[strategy.CapScreenshot].Status != strategy.StatusAvailable ||
 				(touch && profile.Capabilities[strategy.CapInput].Status != strategy.StatusAvailable) {
 				continue
 			}
@@ -284,17 +312,35 @@ func (s *Service) deviceTargetAdapter(record devicedomain.Record, touch bool) (s
 				continue
 			}
 			adapter, found := s.strategyForTransportProfile(record, profile)
+			if !found || adapter.ID() != "android-adb" {
+				continue
+			}
+			if !capture {
+				if _, readsState := adapter.(strategy.StateReader); readsState {
+					return adapter, transport
+				}
+				continue
+			}
 			_, observes := adapter.(strategy.Observer)
 			_, acceptsInput := adapter.(strategy.InputActuator)
-			if found && adapter.ID() == "android-adb" && observes && (!touch || acceptsInput) {
-				return adapter, transport
+			if observes && (!touch || acceptsInput) {
+				if profile.Capabilities[strategy.CapScreenshot].Status == strategy.StatusAvailable {
+					return adapter, transport
+				}
+				// An inventory screenshot can fail in standby even while the
+				// Android screen recorder and its exact route remain available.
+				// Capture still requires fresh screen readiness before publishing.
+				if _, native := adapter.(*androidadb.Adapter); native && captureFallback == nil &&
+					profile.Capabilities[strategy.CapNativeRecording].Status == strategy.StatusAvailable {
+					captureFallback, fallbackTransport = adapter, transport
+				}
 			}
 		}
 	}
-	return nil, ""
+	return captureFallback, fallbackTransport
 }
 
-func readTargetPNG(ctx context.Context, adapter strategy.Strategy) (strategy.Frame, error) {
+func readTargetPNG(ctx context.Context, adapter strategy.Strategy, tv bool) (strategy.Frame, error) {
 	if native, ok := adapter.(*androidadb.Adapter); ok {
 		scoped, err := native.ForWorkspaceOperation(ctx)
 		if err != nil {
@@ -306,7 +352,7 @@ func readTargetPNG(ctx context.Context, adapter strategy.Strategy) (strategy.Fra
 	if !ok {
 		return strategy.Frame{}, ErrDeviceTargetUnavailable
 	}
-	if err := requireDeviceTargetScreen(ctx, adapter); err != nil {
+	if err := requireDeviceTargetScreen(ctx, adapter, tv); err != nil {
 		return strategy.Frame{}, err
 	}
 	observe := observer.Observe
@@ -321,7 +367,7 @@ func readTargetPNG(ctx context.Context, adapter strategy.Strategy) (strategy.Fra
 	if err != nil || len(frame.Bytes) > deviceTargetFrameLimit {
 		return strategy.Frame{}, ErrDeviceTargetUnavailable
 	}
-	if err := requireDeviceTargetScreen(ctx, adapter); err != nil {
+	if err := requireDeviceTargetScreen(ctx, adapter, tv); err != nil {
 		return strategy.Frame{}, err
 	}
 	dimensions, format, err := image.DecodeConfig(bytes.NewReader(frame.Bytes))
@@ -355,10 +401,10 @@ func (s *Service) ObserveDeviceTarget(ctx context.Context, id string) (strategy.
 	if err != nil {
 		return strategy.Frame{}, err
 	}
-	adapter, _ := s.deviceTargetAdapter(record, false)
+	adapter, route := s.deviceTargetAdapter(record, false)
 	probeCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
 	defer cancel()
-	return readTargetPNG(probeCtx, adapter)
+	return readTargetPNG(probeCtx, adapter, wirelessTVTarget(record, route))
 }
 
 func (s *Service) ClaimDeviceTarget(ctx context.Context, id, owner, token string) (DeviceTargetClaim, error) {
@@ -366,7 +412,7 @@ func (s *Service) ClaimDeviceTarget(ctx context.Context, id, owner, token string
 	if err != nil {
 		return DeviceTargetClaim{}, err
 	}
-	adapter, _ := s.deviceTargetAdapter(record, true)
+	adapter, route := s.deviceTargetAdapter(record, true)
 	if adapter == nil {
 		return DeviceTargetClaim{}, ErrDeviceTargetUnavailable
 	}
@@ -374,7 +420,7 @@ func (s *Service) ClaimDeviceTarget(ctx context.Context, id, owner, token string
 	var session Session
 	if token == "" {
 		probeCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
-		_, err = readTargetPNG(probeCtx, adapter)
+		err = requireDeviceTargetScreen(probeCtx, adapter, wirelessTVTarget(record, route))
 		cancel()
 		if err != nil {
 			return DeviceTargetClaim{}, err
@@ -487,35 +533,28 @@ func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action
 	if err != nil {
 		return err
 	}
-	adapter, route := s.deviceTargetAdapter(record, true)
-	if adapter == nil {
-		return ErrDeviceTargetUnavailable
-	}
 	opCtx, finish, err := s.registerSessionOperation(ctx, session, id, deviceTargetIOTimeout)
 	if err != nil {
 		return ErrDeviceTargetLease
 	}
 	defer finish()
 
-	if native, ok := adapter.(*androidadb.Adapter); ok {
-		scoped, err := native.ForWorkspaceOperation(opCtx)
-		if err != nil {
-			if opCtx.Err() != nil {
-				return ErrDeviceTargetLease
-			}
+	var route string
+	var actuate func(string) error
+	if action.isVolume() {
+		send, transport := s.deviceTargetVolumeRoute(record, action.Kind)
+		if send == nil {
 			return ErrDeviceTargetUnavailable
 		}
-		adapter = scoped
-	}
-	input, ok := adapter.(strategy.InputActuator)
-	if !ok {
-		return ErrDeviceTargetUnavailable
-	}
-	if err := action.checkScreen(opCtx, adapter); err != nil {
-		if opCtx.Err() != nil {
-			return ErrDeviceTargetLease
+		route = transport
+		actuate = func(causationID string) error {
+			return send(opCtx, causationID)
 		}
-		return err
+	} else {
+		actuate, route, err = s.deviceTargetScreenAction(opCtx, record, action)
+		if err != nil {
+			return err
+		}
 	}
 	if err := opCtx.Err(); err != nil {
 		return ErrDeviceTargetLease
@@ -524,7 +563,7 @@ func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action
 	s.mu.Lock()
 	s.actuationCauses[id] = actuationCause{id: causationID, createdAt: time.Now()}
 	s.mu.Unlock()
-	err = input.Actuate(opCtx, action.actuation(causationID))
+	err = actuate(causationID)
 	outcome := "success"
 	if err != nil {
 		outcome = "failed"
@@ -539,4 +578,34 @@ func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action
 		return ErrDeviceTargetUnavailable
 	}
 	return nil
+}
+
+func (s *Service) deviceTargetScreenAction(opCtx context.Context, record devicedomain.Record, action DeviceTargetInput) (func(string) error, string, error) {
+	adapter, route := s.deviceTargetAdapter(record, true)
+	if adapter == nil {
+		return nil, "", ErrDeviceTargetUnavailable
+	}
+	if native, ok := adapter.(*androidadb.Adapter); ok {
+		scoped, err := native.ForWorkspaceOperation(opCtx)
+		if err != nil {
+			if opCtx.Err() != nil {
+				return nil, "", ErrDeviceTargetLease
+			}
+			return nil, "", ErrDeviceTargetUnavailable
+		}
+		adapter = scoped
+	}
+	input, ok := adapter.(strategy.InputActuator)
+	if !ok {
+		return nil, "", ErrDeviceTargetUnavailable
+	}
+	if err := action.checkScreen(opCtx, adapter, wirelessTVTarget(record, route)); err != nil {
+		if opCtx.Err() != nil {
+			return nil, "", ErrDeviceTargetLease
+		}
+		return nil, "", err
+	}
+	return func(causationID string) error {
+		return input.Actuate(opCtx, action.actuation(causationID))
+	}, route, nil
 }

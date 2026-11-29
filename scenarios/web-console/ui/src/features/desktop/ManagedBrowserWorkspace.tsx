@@ -14,7 +14,7 @@ import { startWorkspaceFrameSampler } from "./workspaceFrameSampler";
 import { startWorkspaceFrameStream } from "./workspaceFrameStream";
 import type { BrowserSurfaceInput, SurfaceSize } from "./remoteSurface";
 import { WorkspaceTargetPicker, type EmulatorProfile, type WorkspaceTargetSummary } from "./WorkspaceTargetPicker";
-import { NativeDeviceWorkspacePane, type DeviceInput } from "./NativeDeviceWorkspacePane";
+import { NativeDeviceWorkspacePane, type DeviceInput, type DeviceKeyInput } from "./NativeDeviceWorkspacePane";
 import { deviceScreenBlocked, fetchTarget, getConversationTarget, listBrowserSessionProfiles, route, TargetRequestError, workspaceTargetRequest, type BrowserSessionProfile, type DeviceTarget, type PhysicalDeviceDiscovery, type TargetProvider, type WorkspaceTargetRef } from "./workspaceTargetAPI";
 import { TargetScreenshotHistory, type ScreenshotCheckpoint } from "./TargetScreenshotHistory";
 import type { PaneViewMode } from "../../stores/useMessagesViewStore";
@@ -37,6 +37,7 @@ const emulatorBootKey = "web-console.browser-workspace.emulator-boot";
 const desktopViewport = { width: 1280, height: 720 };
 const emulatorBootWait = 180_000;
 const deviceSnapshotDelayMs = 250;
+const tvSnapshotDelayMs = 1_250;
 const deviceSnapshotIntervals = { active: 180, idle: 700, recovery: 700 };
 
 type EmulatorBootReceipt =
@@ -185,6 +186,7 @@ export function ManagedBrowserWorkspace({
   const displayedViewport = frameViewport ?? size;
   const narrowBrowser = (displayedViewport?.width ?? 0) < (displayedViewport?.height ?? 0);
   const deviceBlocked = target && target.kind !== "browser" && deviceScreenBlocked(target);
+  const tvPreview = target?.kind === "device" && target.device_class === "tv";
   const canObserve = target?.kind === "browser" || (!deviceBlocked && target?.can_observe !== false);
   const conversationId = conversation?.id;
   const runTarget: WorkspaceTargetSummary | undefined = conversation && (runBrowser || runBrowserAvailable) ? {
@@ -428,10 +430,11 @@ export function ManagedBrowserWorkspace({
         provider === "device" ? deviceSnapshotIntervals : undefined);
     };
     if (provider === "browser") startSnapshots();
-    else snapshotTimer = window.setTimeout(startSnapshots, deviceSnapshotDelayMs);
+    else snapshotTimer = window.setTimeout(startSnapshots, tvPreview ? tvSnapshotDelayMs : deviceSnapshotDelayMs);
     startWorkspaceFrameStream(provider, targetId, {
       signal,
       onFrame: paint,
+      onInitialFailure: tvPreview ? startSnapshots : undefined,
       onStreamingChange: (active) => {
         if (!active) {
           startSnapshots();
@@ -449,7 +452,7 @@ export function ManagedBrowserWorkspace({
       window.clearTimeout(snapshotTimer);
       refreshLiveFrame.current = undefined;
     };
-  }, [targetId, target?.availability, provider, picker, canObserve, streamEpoch]);
+  }, [targetId, target?.availability, provider, picker, canObserve, streamEpoch, tvPreview]);
 
   useEffect(() => {
     if (!targetId) return;
@@ -1001,7 +1004,8 @@ export function ManagedBrowserWorkspace({
   const controlLabel = browserDisconnected ? "Browser unavailable" : deviceUnavailable ? "Device unavailable" :
     target?.availability !== "ready" ? undefined : lease ? "You have control" :
     target.driver === "agent" ? target.actor_label ? `${target.actor_label} is driving` : "Agent has control" : target.driver === "human" ? "Another viewer has control" :
-    target.driver === "releasing" ? "Releasing control" : target.kind !== "browser" && target.screen_state === "off" ? "Screen off" :
+    target.driver === "releasing" ? "Releasing control" : target.kind !== "browser" && target.screen_state === "off" ?
+    target.device_class === "tv" ? "Standby" : "Screen off" :
     target.kind !== "browser" && target.lock_state === "locked" ? "Locked" : "Ready";
   const session: BrowserPaneSession | undefined = browser && {
     sessionId: browser.id,
@@ -1052,6 +1056,21 @@ export function ManagedBrowserWorkspace({
         refreshLiveFrame.current?.();
       }
     });
+  };
+  const activateTVKey = (input: DeviceKeyInput) => {
+    if (!target || target.kind !== "device" || target.device_class !== "tv" || target.availability !== "ready" ||
+        target.can_control !== true || target.driver !== "idle" || deviceBlocked || picker || checkpoint) return;
+    void run(async () => {
+      const granted = await acquireControl(target, false);
+      await workspaceTargetRequest("device", route(target.id, "input"), { method: "POST", data: input, lease: granted.lease_id });
+      refreshLiveFrame.current?.();
+    });
+  };
+  const restartDevicePreview = () => {
+    setSize(undefined);
+    setFrameViewport(undefined);
+    setFrameError(false);
+    setStreamEpoch(++browserPaintEpoch.current);
   };
 
   const canShare = target?.kind === "browser" ? !browserDisconnected && !browserStart : !deviceUnavailable && !deviceBlocked && target?.can_control !== false;
@@ -1149,7 +1168,7 @@ export function ManagedBrowserWorkspace({
           event.preventDefault();
           close();
         }}>
-        <WorkspaceTargetHeader name={displayedTarget?.name} isDevice={Boolean(target && target.kind !== "browser")}
+        <WorkspaceTargetHeader name={displayedTarget?.name} isDevice={Boolean(target && target.kind !== "browser")} isTV={displayedTarget?.device_class === "tv"}
           sidebarToggle={sidebarToggle}
           status={canActivate ? "Tap to control" : controlLabel ?? (runBrowser ? "Agent has control" : undefined)}
           driving={lease ? "human" : displayedTarget?.driver === "agent" ? "agent" : "idle"}
@@ -1214,8 +1233,9 @@ export function ManagedBrowserWorkspace({
         </>}
         {target && target.kind !== "browser" && <div hidden={Boolean(checkpoint)} className="min-h-0 flex-1"><NativeDeviceWorkspacePane
           key={target.id} canvasRef={canvasRef} size={size} viewport={displayedViewport} target={target} busy={busy}
-          controller={Boolean(lease) && !checkpoint && !deviceUnavailable} frameError={frameError} error={picker ? undefined : error}
+          controller={Boolean(lease) && !picker && !checkpoint} frameError={frameError} error={picker ? undefined : error}
           onActivateSurface={canActivate ? (input, frame) => activateSurface(undefined, undefined, input, frame) : undefined}
+          onActivateTVKey={!picker && !checkpoint ? activateTVKey : undefined}
           onPrepare={target.kind === "device" && target.can_prepare && target.driver === "idle" ? () => {
             void run(async () => {
               const response = await workspaceTargetRequest("device", route(target.id, "ready"), { method: "POST" });
@@ -1227,7 +1247,7 @@ export function ManagedBrowserWorkspace({
               if (prepared.availability !== "ready" || prepared.screen_state !== "on" || prepared.lock_state !== "unlocked") {
                 throw new Error("Device Control could not verify an awake, unlocked screen. Check the device and try again.");
               }
-              setFrameError(false);
+              restartDevicePreview();
             });
           } : undefined}
           onRetry={() => {
@@ -1244,7 +1264,7 @@ export function ManagedBrowserWorkspace({
                     ? "Approve the debugging prompt on Android, then try again."
                     : "The device is still offline. Check its USB or wireless connection and try again.");
                 }
-                setFrameError(false);
+                restartDevicePreview();
               } else {
                 const response = await workspaceTargetRequest("device", route(target.id, "reconnect"), { method: "POST", lease });
                 const recovered = await readTarget(response, "device");
@@ -1252,7 +1272,7 @@ export function ManagedBrowserWorkspace({
                   throw new Error("Device Control returned a different emulator.");
                 }
                 setTarget(recovered);
-                setFrameError(false);
+                restartDevicePreview();
               }
             });
           }}

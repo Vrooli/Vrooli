@@ -219,6 +219,14 @@ func (s *Strategy) ControlMedia(ctx context.Context, command strategy.MediaComma
 	return client.Media(ctx, command)
 }
 
+// Close releases the connection created by this scoped wire transport.
+func (s *Strategy) Close() error {
+	if client, ok := s.client.(*wireClient); ok {
+		return client.close()
+	}
+	return nil
+}
+
 func (s *Strategy) ensureClient(ctx context.Context) (Client, error) {
 	if s.client != nil {
 		return s.client, nil

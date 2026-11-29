@@ -58,8 +58,9 @@ function makeFakeTerminal(): FakeTerminal {
     term.resetCalls += 1;
   });
   (term as unknown as { clear: () => void }).clear = vi.fn();
-  (term as unknown as { write: (s: string) => void }).write = vi.fn((s: string) => {
+  (term as unknown as { write: (s: string) => void }).write = vi.fn((s: string, callback?: () => void) => {
     written.push(s);
+    callback?.();
   });
   return term as unknown as FakeTerminal;
 }

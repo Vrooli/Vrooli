@@ -12,6 +12,7 @@ import (
 	authdomain "device-control/internal/auth"
 	devicedomain "device-control/internal/devices"
 	"device-control/strategy"
+	"device-control/strategy/androidadb"
 )
 
 const deviceTargetPrepareActorPrefix = "web-console:device-target-prepare:"
@@ -177,13 +178,16 @@ func (s *Service) prepareDeviceTargetScreen(ctx context.Context, id, owner strin
 		return ErrDeviceTargetPrepareForbidden
 	}
 	adapter, route := s.deviceTargetAdapter(record, false)
+	if adapter == nil {
+		adapter, route = s.deviceTargetRoute(record, false, false)
+	}
 	if !deviceTargetPrepareRoute(record, route, adapter) {
 		return ErrDeviceTargetUnavailable
 	}
-	profileID := s.deviceTargetPrepareProfile(opCtx, id)
-	if profileID == "" {
+	if native, ok := adapter.(*androidadb.Adapter); ok && native.VerifyWorkspaceWirelessIdentity(opCtx) != nil {
 		return ErrDeviceTargetUnavailable
 	}
+	profileID := s.deviceTargetPrepareProfile(opCtx, id)
 	request := ScreenRequest{AuthProfileID: profileID}
 	result := ScreenResult{DeviceID: id, Operation: "ready", Status: "unavailable", Transport: route}
 	if result, err := s.applyScreenOperation(opCtx, request, result, lease, adapter, true); err != nil || result.Status != "verified" || opCtx.Err() != nil {

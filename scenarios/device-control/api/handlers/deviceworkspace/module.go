@@ -65,7 +65,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "device_target_take_control", Path: Path + "/{id}/take-control", Method: "POST", Summary: "Take back exclusive native Android input from a run", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "device_target_return", Path: Path + "/{id}/return", Method: "POST", Summary: "Return native Android input to the interrupted run", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "device_target_release", Path: Path + "/{id}/release", Method: "POST", Summary: "Release the current native Android input lease", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
-	{ID: "device_target_input", Path: Path + "/{id}/input", Method: "POST", Summary: "Send an Android tap, swipe, Back or Home under the current human lease", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
+	{ID: "device_target_input", Path: Path + "/{id}/input", Method: "POST", Summary: "Send a screen gesture or controller action under the current human lease", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 }
 
 type emulatorLifecycle interface {

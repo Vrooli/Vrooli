@@ -3,9 +3,11 @@ package control
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"image/png"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -32,7 +34,7 @@ type networkTVCastFixture struct{ *fakes.Strategy }
 func (f networkTVCastFixture) Enumerate(context.Context) ([]strategy.Device, error) {
 	return []strategy.Device{{
 		ID: "cast-tv", IdentityKey: "fixture-cast", IdentityKind: string(identity.CastID),
-		Model: "SmartTV 4K", StrategyID: f.ID(), Transport: "cast", Health: strategy.StatusAvailable,
+		Endpoint: "192.0.2.12:8009", Model: "SmartTV 4K", StrategyID: f.ID(), Transport: "cast", Health: strategy.StatusAvailable,
 		ObservedAt: time.Now().UTC(),
 	}}, nil
 }
@@ -79,6 +81,15 @@ func TestWorkspaceObservesComposedNetworkTVAfterInventoryRefresh(t *testing.T) {
 				}
 			}
 			targets := svc.ListDeviceTargets(ctx, "owner")
+			device, err := svc.DescribeDevice(ctx, "cast-tv")
+			require.NoError(t, err)
+			require.Equal(t, strategy.StatusAvailable, device.Health)
+			require.Len(t, device.Transports, 2)
+			if promoted {
+				require.Equal(t, "android-adb", device.StrategyID)
+				require.Equal(t, "wireless", device.Transport)
+				require.Equal(t, endpoint, device.Endpoint)
+			}
 			require.Len(t, targets, 1)
 			require.Equal(t, "cast-tv", targets[0].ID)
 			target, err := svc.GetDeviceTarget(ctx, "cast-tv", "owner")
@@ -92,6 +103,115 @@ func TestWorkspaceObservesComposedNetworkTVAfterInventoryRefresh(t *testing.T) {
 			require.Equal(t, 8, capture.Height)
 		})
 	}
+}
+
+func TestWorkspaceReadsStandbyWithoutScreenshotAndReconnectsOfflineADB(t *testing.T) {
+	const endpoint = "192.0.2.12:5555"
+	const serial = "fixture-tv-serial"
+	var connected atomic.Bool
+	var awake atomic.Bool
+	var acceptReconnect atomic.Bool
+	var frame bytes.Buffer
+	require.NoError(t, png.Encode(&frame, image.NewRGBA(image.Rect(0, 0, 8, 8))))
+	acceptReconnect.Store(true)
+	runner := androidADBRunnerFunc(func(_ context.Context, name string, args ...string) ([]byte, error) {
+		switch strings.Join(append([]string{name}, args...), " ") {
+		case "adb devices -l":
+			deviceStatus := "offline"
+			if connected.Load() {
+				deviceStatus = "device"
+			}
+			return []byte("List of devices attached\n" + endpoint + "\t" + deviceStatus + " model:SmartTV_4K\n"), nil
+		case "adb connect " + endpoint:
+			if !acceptReconnect.Load() {
+				return nil, errors.New("test endpoint unreachable")
+			}
+			connected.Store(true)
+			return []byte("connected to " + endpoint), nil
+		case "adb -s " + endpoint + " shell getprop ro.serialno":
+			return []byte(serial), nil
+		case "adb -s " + endpoint + " shell dumpsys power":
+			if awake.Load() {
+				return []byte("mWakefulness=Awake\nDisplay Power: state=ON"), nil
+			}
+			return []byte("mWakefulness=Asleep\nDisplay Power: state=OFF"), nil
+		case "adb -s " + endpoint + " shell dumpsys window":
+			return []byte("KeyguardServiceDelegate\n  showing=false"), nil
+		case "adb -s " + endpoint + " exec-out screencap -p":
+			if awake.Load() {
+				return frame.Bytes(), nil
+			}
+			return nil, errors.New("screen is in standby")
+		}
+		return nil, nil
+	})
+	ctx := t.Context()
+	svc := New(strategyregistry.New(androidadb.NewWithRunner(runner, "")))
+	t.Cleanup(func() { _ = svc.QuiesceObservers(context.Background()) })
+	id := "cast-tv"
+	now := time.Now().UTC()
+	svc.devices.UpsertIdentity(devicedomain.Record{ID: id, Serial: serial, StrategyID: "android-adb", Transport: "wireless", Kind: "physical", ObservedAt: now})
+	svc.transportStates[id] = transportState{DeviceID: id, Serial: serial, StrategyID: "android-adb", Transport: "wireless", Endpoint: endpoint, UpdatedAt: now}
+	targets := svc.ListDeviceTargets(ctx, "owner")
+	require.Len(t, targets, 1)
+	require.Equal(t, "ready", targets[0].Availability)
+	record, found := svc.devices.Get(id)
+	require.True(t, found)
+	require.Len(t, record.Transports, 1)
+	require.Equal(t, strategy.StatusUnavailable, record.Transports[0].Capabilities[strategy.CapScreenshot].Status)
+	require.Equal(t, strategy.StatusAvailable, record.Transports[0].Capabilities[strategy.CapNativeRecording].Status)
+	target, err := svc.GetDeviceTarget(ctx, id, "owner")
+	require.NoError(t, err)
+	require.Equal(t, "ready", target.Availability)
+	require.Equal(t, "off", target.ScreenState)
+	require.Equal(t, "unlocked", target.LockState)
+	require.False(t, target.CanObserve)
+	require.False(t, target.CanControl)
+
+	awake.Store(true)
+	target, err = svc.GetDeviceTarget(ctx, id, "owner")
+	require.NoError(t, err)
+	require.Equal(t, "on", target.ScreenState)
+	require.True(t, target.CanObserve, "wake must recover preview without waiting for inventory")
+	capture, err := svc.ObserveDeviceTarget(ctx, id)
+	require.NoError(t, err)
+	require.Equal(t, 8, capture.Width)
+	require.Equal(t, 8, capture.Height)
+
+	acceptReconnect.Store(false)
+	connected.Store(false)
+	targets = svc.ListDeviceTargets(ctx, "owner")
+	require.Len(t, targets, 1)
+	require.Equal(t, "offline", targets[0].Availability)
+	target, err = svc.GetDeviceTarget(ctx, id, "owner")
+	require.NoError(t, err)
+	require.Equal(t, "offline", target.Availability)
+	require.Empty(t, target.ScreenState)
+	require.False(t, target.CanObserve)
+	_, err = svc.ObserveDeviceTarget(ctx, id)
+	require.ErrorIs(t, err, ErrDeviceTargetUnavailable)
+}
+
+type androidADBRunnerFunc func(context.Context, string, ...string) ([]byte, error)
+
+func (f androidADBRunnerFunc) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return f(ctx, name, args...)
+}
+
+func TestTVRestoreIgnoresLegacyCastWirelessProfile(t *testing.T) {
+	_, db := testService(t)
+	for _, profile := range []struct{ name, endpoint string }{{"cast", "192.0.2.12:8009"}, {"wireless", "192.0.2.12:8009"}} {
+		_, err := db.ExecContext(t.Context(), `INSERT INTO device_control_transport_profiles
+			(device_id, serial, strategy_id, transport, endpoint, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+			"cast-tv", "fixture-cast", "google-cast", profile.name, profile.endpoint, time.Now().Format(time.RFC3339Nano))
+		require.NoError(t, err)
+	}
+	restored, err := NewWithDB(strategyregistry.New(), db)
+	require.NoError(t, err)
+	device, err := restored.DescribeDevice(t.Context(), "cast-tv")
+	require.NoError(t, err)
+	require.Len(t, device.Transports, 1)
+	require.Equal(t, "cast", device.Transports[0].Name)
 }
 
 func (r *scriptedADBRunner) Run(_ context.Context, name string, args ...string) ([]byte, error) {

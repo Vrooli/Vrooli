@@ -62,7 +62,7 @@ describe("stripTerminalResponses", () => {
     message({ type: "size_info", cols: 100, rows: 30, holdsLease: false, leaderDevice: "tablet", viewerCount: 2 });
     message({ type: "size_info", cols: 0, rows: 0 });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
-    expect(terminal.write).toHaveBeenCalledWith("snapshotlive");
+    expect(terminal.write).toHaveBeenCalledWith("snapshotlive", expect.any(Function));
     expect(terminal.resize).toHaveBeenCalledWith(100, 30);
     expect(result.current.serverSize).toEqual({ cols: 100, rows: 30 });
     expect(result.current.isFollower).toBe(true);
@@ -150,7 +150,7 @@ describe("reconnect presentation", () => {
 
     expect(statuses).toContainEqual({ kind: "disconnected" });
     expect(statuses).toContainEqual({ kind: "reconnected" });
-    expect(terminal.write).toHaveBeenCalledWith("server-screen");
+    expect(terminal.write).toHaveBeenCalledWith("server-screen", expect.any(Function));
     expect(terminal.write).not.toHaveBeenCalledWith(expect.stringContaining("Disconnected"));
     expect(terminal.write).not.toHaveBeenCalledWith(expect.stringContaining("Reconnected"));
     unmount();
@@ -203,6 +203,33 @@ describe("stdout rendering", () => {
     }
 
     expect(drained).toBe(burst);
+    unmount();
+  });
+
+  it("waits for xterm parsing before submitting another batch", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => { frames.push(callback); return frames.length; });
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    const socket = new SessionSocket();
+    const terminal = createTerminalStub();
+    const callbacks: Array<() => void> = [];
+    terminal.write.mockImplementation((_data: string, callback?: () => void) => { if (callback) callbacks.push(callback); });
+    const { unmount } = renderHook(() => useTerminalSession({ sessionId: "slow-renderer", terminal: terminal as never, createSocket: () => socket as unknown as WebSocket }));
+    act(() => { socket.readyState = SessionSocket.OPEN; socket.onopen?.(); });
+    const message = (data: string) => act(() => socket.onmessage?.({ data: JSON.stringify({ type: "stdout", data }) } as MessageEvent<string>));
+    message("a".repeat(100_000));
+    act(() => frames.shift()?.(0));
+    expect(terminal.write).toHaveBeenCalledTimes(1);
+    message("b".repeat(100_000));
+    expect(frames).toHaveLength(0);
+    act(() => callbacks.shift()?.());
+    expect(frames).toHaveLength(1);
+    act(() => frames.shift()?.(0));
+    expect(terminal.write).toHaveBeenCalledTimes(2);
+    message("c".repeat(1_000_000));
+    expect(socket.closeCode).toBe(4000);
+    act(() => callbacks.shift()?.());
+    expect(frames).toHaveLength(0);
     unmount();
   });
 

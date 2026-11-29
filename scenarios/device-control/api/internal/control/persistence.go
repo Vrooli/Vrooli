@@ -37,6 +37,11 @@ func (s *Service) loadTransportStates() error {
 			profileRows.Close()
 			return fmt.Errorf("read device transport profile: %w", err)
 		}
+		// Older inventory relabeled the composed TV's Cast/Remote summary as
+		// wireless when an ADB promotion was selected. Only ADB owns that route.
+		if state.Transport == "wireless" && (state.StrategyID == "google-cast" || state.StrategyID == "android-tv-remote") {
+			continue
+		}
 		state.UpdatedAt, _ = time.Parse(time.RFC3339Nano, updated)
 		s.transportProfiles[transportProfileKey(state)] = state
 		if state.DeviceID != "" {
@@ -320,9 +325,13 @@ func (s *Service) persistObservedTransportProfiles(ctx context.Context, record d
 		if err != nil {
 			return fmt.Errorf("encode observed device transport: %w", err)
 		}
+		serial := record.Serial
+		if strategyID == "android-adb" {
+			serial = firstNonEmpty(adbSerialClaim(record), serial)
+		}
 		state := transportState{
 			DeviceID:    record.ID,
-			Serial:      record.Serial,
+			Serial:      serial,
 			StrategyID:  strategyID,
 			Transport:   name,
 			Endpoint:    profile.Endpoint,

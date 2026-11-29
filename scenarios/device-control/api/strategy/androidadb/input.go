@@ -3,6 +3,7 @@ package androidadb
 import (
 	"context"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -13,9 +14,18 @@ import (
 
 func (a *Adapter) Actuate(ctx context.Context, event strategy.Actuation) error {
 	if event.Pointer != nil {
-		x, y, err := a.pointerPixels(ctx, event.Pointer)
-		if err != nil {
-			return err
+		x, y := int(event.Pointer.X), int(event.Pointer.Y)
+		var display inputDisplay
+		if event.Pointer.Normalized {
+			var err error
+			display, err = a.readInputDisplay(ctx)
+			if err != nil {
+				return err
+			}
+			x, y, err = display.normalizedPixels(event.Pointer.X, event.Pointer.Y)
+			if err != nil {
+				return err
+			}
 		}
 		verb := "tap"
 		args := []string{"shell", "input", verb, strconv.Itoa(x), strconv.Itoa(y)}
@@ -29,13 +39,14 @@ func (a *Adapter) Actuate(ctx context.Context, event strategy.Actuation) error {
 			}
 			finalEndX, finalEndY := int(endX), int(endY)
 			if event.Pointer.Normalized {
-				finalEndX, finalEndY, parseErr = a.normalizedPixels(ctx, endX, endY)
+				finalEndX, finalEndY, parseErr = display.normalizedPixels(endX, endY)
 				if parseErr != nil {
 					return parseErr
 				}
 			}
 			args = []string{"shell", "input", "swipe", strconv.Itoa(x), strconv.Itoa(y), strconv.Itoa(finalEndX), strconv.Itoa(finalEndY), strconv.Itoa(maxInt(event.Pointer.DurationMS, 300))}
 		}
+		var err error
 		if event.Pointer.Kind == "double-tap" {
 			if _, err = a.runner.Run(ctx, "adb", a.args(args...)...); err != nil {
 				return err
@@ -69,14 +80,12 @@ func (a *Adapter) Actuate(ctx context.Context, event strategy.Actuation) error {
 			}
 			args = append(args, parts...)
 		case "scroll-to":
-			startX, startY, err := a.normalizedPixels(ctx, .5, .8)
+			display, err := a.readInputDisplay(ctx)
 			if err != nil {
 				return err
 			}
-			endX, endY, err := a.normalizedPixels(ctx, .5, .2)
-			if err != nil {
-				return err
-			}
+			startX, startY, _ := display.normalizedPixels(.5, .8)
+			endX, endY, _ := display.normalizedPixels(.5, .2)
 			args = append(args, "shell", "input", "swipe", strconv.Itoa(startX), strconv.Itoa(startY), strconv.Itoa(endX), strconv.Itoa(endY), "400")
 		case "pinch":
 			return &strategy.AvailabilityError{Reason: "multi-touch is unavailable on this ADB adapter", NextAction: "Use a strategy that declares multi-touch."}
@@ -390,26 +399,38 @@ func parsePointerEnd(value string) (float64, float64, error) {
 	return x, y, nil
 }
 
-func (a *Adapter) pointerPixels(ctx context.Context, event *strategy.PointerEvent) (int, int, error) {
-	if !event.Normalized {
-		return int(event.X), int(event.Y), nil
-	}
-	return a.normalizedPixels(ctx, event.X, event.Y)
+type inputDisplay struct {
+	width, height int
 }
 
-func (a *Adapter) normalizedPixels(ctx context.Context, x, y float64) (int, int, error) {
-	if x < 0 || x > 1 || y < 0 || y > 1 {
-		return 0, 0, fmt.Errorf("normalized pointer coordinates must be between 0 and 1")
-	}
+var inputDisplaySize = regexp.MustCompile(`(?m)^[[:blank:]]*(Physical|Override) size: (\d+)x(\d+)`)
+
+func (a *Adapter) readInputDisplay(ctx context.Context) (inputDisplay, error) {
 	out, err := a.runner.Run(ctx, "adb", a.args("shell", "wm", "size")...)
 	if err != nil {
-		return 0, 0, fmt.Errorf("read display metrics: %w", err)
+		return inputDisplay{}, fmt.Errorf("read display metrics: %w", err)
 	}
-	match := regexp.MustCompile(`(\d+)x(\d+)`).FindStringSubmatch(string(out))
-	if len(match) != 3 {
-		return 0, 0, fmt.Errorf("display metrics did not contain a size")
+	var physical inputDisplay
+	for _, match := range inputDisplaySize.FindAllStringSubmatch(string(out), -1) {
+		width, widthErr := strconv.Atoi(match[2])
+		height, heightErr := strconv.Atoi(match[3])
+		if widthErr != nil || heightErr != nil || width <= 0 || height <= 0 {
+			return inputDisplay{}, fmt.Errorf("display metrics contained an invalid size")
+		}
+		if match[1] == "Override" {
+			return inputDisplay{width, height}, nil
+		}
+		physical = inputDisplay{width, height}
 	}
-	width, _ := strconv.Atoi(match[1])
-	height, _ := strconv.Atoi(match[2])
-	return int(x * float64(width)), int(y * float64(height)), nil
+	if physical.width == 0 {
+		return inputDisplay{}, fmt.Errorf("display metrics did not contain a size")
+	}
+	return physical, nil
+}
+
+func (d inputDisplay) normalizedPixels(x, y float64) (int, int, error) {
+	if math.IsNaN(x) || math.IsNaN(y) || x < 0 || x > 1 || y < 0 || y > 1 {
+		return 0, 0, fmt.Errorf("normalized pointer coordinates must be between 0 and 1")
+	}
+	return min(int(x*float64(d.width)), d.width-1), min(int(y*float64(d.height)), d.height-1), nil
 }

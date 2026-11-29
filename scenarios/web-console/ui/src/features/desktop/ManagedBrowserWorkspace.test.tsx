@@ -618,7 +618,7 @@ it("guides physical Android discovery and preserves the target while the operato
     expect(await screen.findByText("Unlock Android and approve the debugging prompt, then check again.")).toBeVisible();
     expect(localStorage.getItem("web-console.browser-workspace.last-target")).toBe(defaultBrowser.id);
     fireEvent.click(screen.getByRole("button", { name: "Check Desk phone" }));
-    expect(await screen.findByText("Android screen is off. Wake the device and unlock it if prompted.")).toBeVisible();
+    expect(await screen.findByText("Device connected. Wake its screen to continue.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Wake and unlock" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Live · screen off" })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Control device" })).not.toBeInTheDocument();
@@ -635,31 +635,35 @@ it("guides physical Android discovery and preserves the target while the operato
   }
 });
 
-it("prepares only the selected authorized sleeping handset and waits for a verified frame before offering control", async () => {
-  const phone = { id: "android-prepare-test", name: "Desk phone", kind: "device", driver: "idle", availability: "ready" };
-  const asleep = { ...phone, screen_state: "off", lock_state: "locked", can_prepare: true, can_observe: false, can_control: false };
-  const awake = { ...phone, screen_state: "on", lock_state: "unlocked", can_observe: true, can_control: true };
+it.each([
+  { name: "Desk phone", lockState: "locked", wakeLabel: "Wake and unlock", deviceClass: undefined },
+  { name: "Living room TV", lockState: "unlocked", wakeLabel: "Wake TV", deviceClass: "tv" },
+])("prepares the selected $name and waits for a verified frame before offering control", async ({ name, lockState, wakeLabel, deviceClass }) => {
+  const device = { id: "android-prepare-test", name, kind: "device", driver: "idle", availability: "ready", device_class: deviceClass };
+  const asleep = { ...device, screen_state: "off", lock_state: lockState, can_prepare: true, can_observe: false, can_control: false };
+  const awake = { ...device, screen_state: "on", lock_state: "unlocked", can_observe: true, can_control: true };
   let current = asleep;
   let complete: (response: Response) => void = () => undefined;
-  localStorage.setItem("web-console.browser-workspace.last-target", `native:${phone.id}`);
+  localStorage.setItem("web-console.browser-workspace.last-target", `native:${device.id}`);
   const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
   vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 320, height: 640, close() {} })));
   const fetch = vi.fn(async (url: string, request: RequestInit) => {
-    if (url.endsWith(`/${phone.id}/state`)) return Response.json(current);
-    if (url.endsWith(`/${phone.id}/history`)) return Response.json({ checkpoints: [] });
-    if (url.endsWith(`/${phone.id}/ready`)) {
+    if (url.endsWith(`/${device.id}/state`)) return Response.json(current);
+    if (url.endsWith(`/${device.id}/history`)) return Response.json({ checkpoints: [] });
+    if (url.endsWith(`/${device.id}/ready`)) {
       expect(request.method).toBe("POST");
       expect(request.body).toBeUndefined();
       expect(new Headers(request.headers).has("X-Device-Target-Lease")).toBe(false);
       return new Promise<Response>((resolve) => { complete = resolve; });
     }
-    if (url.endsWith(`/${phone.id}/frame`)) return new Response(new Uint8Array([1]));
+    if (url.endsWith(`/${device.id}/frame`)) return new Response(new Uint8Array([1]));
     throw new Error(`Unexpected request ${url}`);
   });
   vi.stubGlobal("fetch", fetch);
   const result = render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   try {
-    const wake = await screen.findByRole("button", { name: "Wake and unlock" });
+    const wake = await screen.findByRole("button", { name: wakeLabel });
+    if (deviceClass === "tv") expect(screen.getByText("TV connected. In standby.")).toBeVisible();
     expect(fetch.mock.calls.every(([url]) => !/\/(ready|frame|claim)$/.test(url))).toBe(true);
     fireEvent.click(wake);
     expect(screen.getByRole("button", { name: "Preparing device…" })).toBeDisabled();
@@ -668,7 +672,7 @@ it("prepares only the selected authorized sleeping handset and waits for a verif
     await act(async () => { complete(new Response(null, { status: 409 })); });
     expect(await screen.findByText("Another session is using this device.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Live · screen off" })).toBeVisible();
-    fireEvent.click(await screen.findByRole("button", { name: "Wake and unlock" }));
+    fireEvent.click(await screen.findByRole("button", { name: wakeLabel }));
     await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/ready"))).toHaveLength(2));
     current = { ...awake, can_prepare: false };
     await act(async () => { complete(Response.json(current)); });
@@ -779,6 +783,42 @@ it("shows an unavailable device while its provider cannot confirm live frames", 
     expect(screen.queryByText("You have control")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Live device frame")).not.toBeVisible();
     expect(screen.getByRole("button", { name: "Live · unavailable" })).toBeVisible();
+  } finally {
+    result.unmount();
+    canvas.mockRestore();
+  }
+});
+
+it("reopens a stalled TV preview with a fresh stream on retry", async () => {
+  const target = { id: "android-tv-recovery", name: "TV", kind: "device", device_class: "tv", availability: "ready",
+    driver: "idle", screen_state: "on", lock_state: "unlocked", can_observe: true, can_control: true };
+  localStorage.setItem("web-console.browser-workspace.last-target", `native:${target.id}`);
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 640, height: 360, close() {} })));
+  let streamAttempts = 0;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.endsWith("/state")) return Response.json(target);
+    if (url.endsWith("/history")) return Response.json({ checkpoints: [] });
+    if (url.endsWith("/frame")) return new Response(null, { status: 503 });
+    if (url.endsWith("/frame-stream")) {
+      streamAttempts++;
+      const record = new Uint8Array(13);
+      const header = new DataView(record.buffer);
+      header.setUint32(0, 1);
+      header.setUint32(4, 1920);
+      header.setUint32(8, 1080);
+      return new Response(new ReadableStream({
+        start: (stream) => { if (streamAttempts > 1) stream.enqueue(record); },
+      }), { headers: { "Content-Type": "application/octet-stream" } });
+    }
+    throw new Error(`Unexpected request ${url}`);
+  }));
+  const result = render(<ManagedBrowserWorkspace onClose={() => undefined} />);
+  try {
+    expect(streamAttempts).toBe(0);
+    fireEvent.click(await screen.findByRole("button", { name: "Retry live view" }, { timeout: 2_500 }));
+    await idleSurface(true);
+    expect(streamAttempts).toBe(2);
   } finally {
     result.unmount();
     canvas.mockRestore();

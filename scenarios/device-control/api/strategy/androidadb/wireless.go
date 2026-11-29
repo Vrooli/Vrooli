@@ -14,6 +14,15 @@ import (
 
 func (a *Adapter) WirelessEndpoint() string { return a.endpoint }
 
+// VerifyWorkspaceWirelessIdentity rechecks a restored endpoint before waking
+// a device. Network addresses can be reassigned between inventory refreshes.
+func (a *Adapter) VerifyWorkspaceWirelessIdentity(ctx context.Context) error {
+	if a.endpoint == "" {
+		return nil
+	}
+	return a.verifyWirelessEndpoint(ctx, a.endpoint)
+}
+
 // ReconnectWireless re-establishes the persisted wireless endpoint and, when
 // Android wireless debugging has rotated its TLS port, discovers a current
 // endpoint through adb's mDNS browser. Every candidate is verified against the

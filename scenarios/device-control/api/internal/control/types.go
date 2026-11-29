@@ -60,6 +60,12 @@ func deviceFromRecord(record devicedomain.Record) Device {
 	} else if record.StrategyID == "android-tv-remote" || record.StrategyID == "google-cast" {
 		onboardingKind = "google-tv"
 	}
+	for _, profile := range record.Transports {
+		if profile.StrategyID == "android-tv-remote" {
+			onboardingKind = "google-tv"
+			break
+		}
+	}
 	health, healthReason := devicedomain.AggregateHealth(record, time.Now().UTC(), 15*time.Minute)
 	status := record.Status
 	if status == "" || status == "available" {

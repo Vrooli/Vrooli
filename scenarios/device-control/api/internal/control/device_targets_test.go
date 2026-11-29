@@ -75,6 +75,10 @@ func TestDeviceTargetFollowsInventoryAndObservesWithoutClaim(t *testing.T) {
 	targets := svc.ListDeviceTargets(ctx, "owner-a")
 	require.Len(t, targets, 1)
 	require.NotEmpty(t, targets[0].ControlID)
+	require.Equal(t, &DeviceTargetController{
+		ID: "android-touch", Name: "Touch controls", Kind: "virtual", Layout: "touch", Actions: touchControllerActions,
+	}, targets[0].Controller)
+	targets[0].Controller = nil
 	targets[0].ControlID = ""
 	require.Equal(t, DeviceTarget{ID: deviceTargetTestID, Name: "Fixture phone", Kind: "emulator", Availability: "ready", Driver: "idle", CanObserve: true, CanControl: true}, targets[0])
 
@@ -171,13 +175,112 @@ func TestDeviceTargetWithholdsFramesAndInputWhenScreenLocks(t *testing.T) {
 	require.ErrorIs(t, err, ErrDeviceTargetUnavailable)
 	require.Empty(t, frame.Bytes)
 	require.ErrorIs(t, svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(1, 1, 2, 2)), ErrDeviceTargetUnavailable)
-	for _, kind := range []string{"back", "home"} {
+	for _, kind := range []string{"back", "home", "up", "down", "left", "right", "select"} {
 		require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, DeviceTargetInput{Kind: kind}), ErrDeviceTargetUnavailable)
 	}
 	require.Empty(t, fake.Calls())
 	require.NoError(t, svc.ReleaseDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken))
 	_, err = svc.ClaimDeviceTarget(ctx, deviceTargetTestID, "owner-a", "")
 	require.ErrorIs(t, err, ErrDeviceTargetUnavailable)
+}
+
+func TestDeviceTargetSendsDirectionalRemoteKeysThroughCurrentLease(t *testing.T) {
+	ctx := t.Context()
+	svc, fake := newNativeWorkspaceFixture(t)
+	svc.ListDeviceTargets(ctx, "owner-a")
+	claim, err := svc.ClaimDeviceTarget(ctx, deviceTargetTestID, "owner-a", "")
+	require.NoError(t, err)
+	require.ErrorIs(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-b", claim.LeaseToken, DeviceTargetInput{Kind: "select"}), ErrDeviceTargetLease)
+	for _, kind := range []string{"up", "down", "left", "right", "select"} {
+		require.NoError(t, svc.InputDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, DeviceTargetInput{Kind: kind}))
+	}
+	calls := fake.Calls()
+	require.Len(t, calls, 5)
+	for index, code := range []string{"KEYCODE_DPAD_UP", "KEYCODE_DPAD_DOWN", "KEYCODE_DPAD_LEFT", "KEYCODE_DPAD_RIGHT", "KEYCODE_DPAD_CENTER"} {
+		require.NotNil(t, calls[index].Key)
+		require.Equal(t, code, calls[index].Key.Key)
+	}
+}
+
+func TestDeviceTargetSendsVolumeThroughCurrentRemoteRoute(t *testing.T) {
+	ctx := t.Context()
+	screen := &nativeWorkspaceFixture{Strategy: fakes.New("android-adb", strategy.StatusAvailable, strategy.CapInput, strategy.CapScreenshot)}
+	remote := &volumeRemoteFixture{}
+	svc := New(strategyregistry.New(screen, remote))
+	t.Cleanup(func() { _ = svc.QuiesceObservers(context.Background()) })
+	svc.ListDeviceTargets(ctx, "owner-a")
+	claim, err := svc.ClaimDeviceTarget(ctx, deviceTargetTestID, "owner-a", "")
+	require.NoError(t, err)
+
+	record, found := svc.devices.Get(deviceTargetTestID)
+	require.True(t, found)
+	profile := strategy.DeviceTransport{
+		StrategyID: remote.ID(), Name: "remote", Health: strategy.StatusAvailable, Role: "relative-key-actuation",
+		Operations: []string{"volume-down", "volume-up", "mute"}, ObservedAt: time.Now().UTC(),
+		Capabilities: map[string]strategy.Capability{strategy.CapMedia: {Status: strategy.StatusAvailable}},
+	}
+	record.Transports = append(record.Transports, profile)
+	svc.devices.Upsert(record)
+	controller := svc.deviceTargetView(record, "owner-a").Controller
+	require.NotNil(t, controller)
+	require.Equal(t, "tv-remote", controller.Layout)
+	require.Contains(t, controller.Actions, DeviceTargetControllerAction{ID: "volume-down", Label: "Volume down"})
+	screen.readScreen = func() strategy.DeviceState {
+		return strategy.DeviceState{ScreenState: "off", LockState: "locked"}
+	}
+	input := func(owner, token, kind string) error {
+		return svc.InputDeviceTarget(ctx, record.ID, owner, token, DeviceTargetInput{Kind: kind})
+	}
+	require.ErrorIs(t, input("owner-b", claim.LeaseToken, "volume-down"), ErrDeviceTargetLease)
+	require.ErrorIs(t, input("owner-a", "", "mute"), ErrDeviceTargetLease)
+
+	for _, action := range profile.Operations {
+		require.NoError(t, input("owner-a", claim.LeaseToken, action))
+	}
+	require.Empty(t, remote.calls)
+	calls := screen.Calls()
+	require.Len(t, calls, len(profile.Operations))
+	for i, key := range []string{"KEYCODE_VOLUME_DOWN", "KEYCODE_VOLUME_UP", "KEYCODE_VOLUME_MUTE"} {
+		require.Equal(t, &strategy.KeyEvent{Kind: "press", Key: key}, calls[i].Key)
+	}
+
+	for _, transport := range record.Transports {
+		if transport.StrategyID == "android-adb" {
+			transport.Capabilities[strategy.CapInput] = strategy.Capability{Status: strategy.StatusUnavailable}
+		}
+	}
+	svc.devices.Upsert(record)
+	for _, action := range profile.Operations {
+		require.NoError(t, input("owner-a", claim.LeaseToken, action))
+	}
+	require.Len(t, screen.Calls(), len(profile.Operations))
+	require.Len(t, remote.calls, len(profile.Operations))
+	audits := svc.Audit()
+	require.Len(t, audits, 2*len(profile.Operations))
+	for i, action := range profile.Operations {
+		audit := audits[i+len(profile.Operations)]
+		require.Equal(t, action, remote.calls[i].Action)
+		require.NotEmpty(t, remote.calls[i].CausationID)
+		require.Equal(t, remote.calls[i].CausationID, audit.CausationID)
+		require.Equal(t, "device-target-"+action, audit.Verb)
+		require.Equal(t, "remote", audit.Transport)
+		require.Equal(t, claim.ControlID, audit.LeaseID)
+	}
+
+	index := len(record.Transports) - 1
+	record.Transports[index].Operations = []string{"volume-down"}
+	svc.devices.Upsert(record)
+	controller = svc.deviceTargetView(record, "owner-a").Controller
+	require.Contains(t, controller.Actions, DeviceTargetControllerAction{ID: "volume-down", Label: "Volume down"})
+	require.NotContains(t, controller.Actions, DeviceTargetControllerAction{ID: "mute", Label: "Mute"})
+	require.ErrorIs(t, input("owner-a", claim.LeaseToken, "mute"), ErrDeviceTargetUnavailable)
+	record.Transports[index].ObservedAt = time.Now().Add(-time.Hour)
+	svc.devices.Upsert(record)
+	require.ErrorIs(t, input("owner-a", claim.LeaseToken, "volume-down"), ErrDeviceTargetUnavailable)
+	require.Len(t, remote.calls, len(profile.Operations))
+
+	require.NoError(t, svc.ReleaseDeviceTarget(ctx, record.ID, "owner-a", claim.LeaseToken))
+	require.ErrorIs(t, input("owner-a", claim.LeaseToken, "volume-down"), ErrDeviceTargetLease)
 }
 
 func TestDeviceTargetSwipeRequiresStableFreshGeometry(t *testing.T) {

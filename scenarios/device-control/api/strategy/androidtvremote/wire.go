@@ -225,6 +225,17 @@ func (c *wireClient) markVolumeStateStale() {
 	c.volumeStale = true
 }
 
+func (c *wireClient) close() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	conn := c.conn
+	c.conn, c.volume = nil, nil
+	if conn == nil {
+		return nil
+	}
+	return conn.Close()
+}
+
 func (c *wireClient) ensureConnected(ctx context.Context) error {
 	if c.conn != nil {
 		return nil
