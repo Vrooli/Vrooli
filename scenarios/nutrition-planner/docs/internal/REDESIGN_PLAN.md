@@ -189,14 +189,14 @@ to the ledger with its evidence.
 | ID | Defect | Where | Fix direction |
 | --- | --- | --- | --- |
 | B1 | No principal in the local runtime → every RPC 401 | `api/main.go:121-128`, `.vrooli/service.json` | Declare the platform authentication profile with `personal_local` as the default mode per repository `docs/concepts/IDENTITY-AND-AUTHENTICATION.md`, using `scenarios/git-control-tower/.vrooli/service.json` as the worked example. Include only what `personal_local` needs; remote modes (Cloudflare Access, tunnels, `remote_vrooli`) are out of scope unless separately authorized (R01.3). Prove it with a real UI request and a real CLI command in the transcript. Never bypass auth in handlers. Decision D-032. |
-| B2 | `profile.Get` returns raw `sql.ErrNoRows`; `ErrNotFound` is never constructed → GetProfile, GeneratePlan, PreviewSwap, ApplyPlan return Internal on a fresh workspace | `api/internal/profile/sqlite.go:29-32` | Map no-rows to the domain not-found error; fresh workspaces get an explicit unconfigured state (R16, R26 "New account"). |
+| B2 | **Fixed 2026-11-24:** `profile.Get` maps `sql.ErrNoRows` to the domain `ErrNotFound`; `TestGetMissingProfileReturnsDomainErrorAndApplyCreatesFirstProfile` covers the empty-workspace path. | `api/internal/profile/sqlite.go`, `api/internal/profile/profile_test.go` | Fresh workspaces now get an explicit unconfigured state (R16, R26 "New account"). |
 | B3 | `PreviewSwap`/`RecordFeedback` unmarshal an empty `plan_json` before any plan is saved | `api/handlers/planning/connect_handler.go` | Falls away with B5's persisted occurrence model; until then return a typed empty-plan state. |
 | B4 | Plans are one JSON row per workspace; Today (1 day) and Week (7 dinners) overwrite each other | `api/internal/planning/sqlite.go`, `schema.sql` | Re-model plans as dated occurrences with stable identities and revisions (D-033); ApplyPlan validates occurrences server-side instead of storing client JSON. |
 | B5 | No read RPC for the saved plan; Today and Week regenerate a draft on every mount | proto `planning`, `ui/src/features/today`, `week` | Add a plan/occurrence read model; generation only on Plan my week, Swap, or explicit replan. |
-| B6 | Settings data-health fetches `/diagnostics` (the SPA) instead of `/api/v1/diagnostics` | `ui/src/api/diagnostics.ts` | Use the REST base; test against the real route. |
+| B6 | **Fixed 2026-11-24:** Settings data-health uses the REST API base and reaches `/api/v1/diagnostics`; `diagnostics.test.ts` covers the route. | `ui/src/api/diagnostics.ts`, `ui/src/api/diagnostics.test.ts` | Keep the REST route regression. |
 | B7 | Planning ignores `profile.ExcludedGroups` (passes only `ActiveRules`) | `api/handlers/planning/connect_handler.go:68,219` | One eligibility input builder shared by planning, Explore, and swap (R11.2 "no separate recommendation path"). |
 | B8 | UI-created recipes carry no allergen evidence or diet groups → all needs-information under any allergy, and "Steak" is eligible for a vegan | recipe editor absent | Build the editor (D2) and keep missing evidence as needs-information; never treat empty tags as evidence (ACT-004). |
-| B9 | Profile `scan()` keys a map by raw JSON strings; identical lists collapse and one decodes nil | `api/internal/profile/sqlite.go:90` | Scan columns into distinct variables. |
+| B9 | **Fixed 2026-11-24:** profile scan decodes every list column independently; identical JSON values no longer overwrite a map key. `TestSQLiteRepositoryGetPreservesIdenticalJSONLists` covers it. | `api/internal/profile/sqlite.go`, `api/internal/profile/profile_test.go` | Keep the identical-column regression. |
 | B10 | Dates computed with `toISOString().slice(0,10)` → UTC day shifts | 8 sites in `ui/src` | One local-date helper with the workspace IANA timezone (AT-012). |
 | B11 | `ensureWorkspace()` mints a random idempotency key per call → duplicate workspaces under concurrent loads | `ui/src/api/workspace.ts` | Resolve the workspace once per session through a query cache with a stable key. |
 | B12 | Recipe create/update is multi-statement without a transaction; the UPDATE ignores `RowsAffected` | `api/internal/recipe/sqlite.go:59-75,141-147` | Transactions for every multi-statement write the specification names (R22, SYS-02). |
@@ -886,7 +886,7 @@ This is the loop the goal runs. It follows `harness-goal-authoring` §6.
   spend beyond the artwork authorization in D-029 and its US$15 cap (D-043, R01.3).
 - Defects in other scenarios (image-tools, ai-gateway, personal-planner, the
   component library): repair at the owner when the fix is understood and blocks
-  this work; otherwise file with the `report-bug` skill and continue.
+  this work; otherwise save the observation with `vrooli-memory remember` and continue.
 - P1 scope at done is stated in section 1 (D-041).
 - Non-goals for this effort: user scene studio, retailer or receipt integrations,
   learned adherence, community publishing, household optimization, autonomous

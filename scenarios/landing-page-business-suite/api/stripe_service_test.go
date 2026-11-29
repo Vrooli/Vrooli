@@ -288,9 +288,6 @@ func TestHandleWebhook_CheckoutCompleted(t *testing.T) {
 		t.Fatalf("Failed to insert checkout session: %v", err)
 	}
 
-	cfg := DefaultStripeTestConfig().WithKeys("pk_test_valid", "sk_test_valid", "whsec_test_secret")
-	service := ConfigureStripeService(t, db, cfg, nil)
-
 	event := map[string]interface{}{
 		"id":       "evt_checkout_123",
 		"type":     "checkout.session.completed",
@@ -312,13 +309,7 @@ func TestHandleWebhook_CheckoutCompleted(t *testing.T) {
 		},
 	}
 
-	payload, _ := json.Marshal(event)
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	signedPayload := timestamp + "." + string(payload)
-	mac := hmac.New(sha256.New, []byte("whsec_test_secret"))
-	mac.Write([]byte(signedPayload))
-	signature := hex.EncodeToString(mac.Sum(nil))
-	signatureHeader := "t=" + timestamp + ",v1=" + signature
+	service, payload, signatureHeader := newSignedStripeWebhook(t, db, event, "pk_test_valid", "sk_test_valid", "whsec_test_secret")
 
 	err = service.HandleWebhook(payload, signatureHeader)
 	if err != nil {
@@ -917,340 +908,108 @@ func TestVerifyStripePriceTyped_Success(t *testing.T) {
 // Webhook Handler Tests
 // ============================================================================
 
-func TestHandleWebhook_SubscriptionCreated_NewSubscription(t *testing.T) {
-	db := setupTestDB(t)
-	resetStripeTestData(t, db)
-
-	cfg := DefaultStripeTestConfig().WithKeys("pk_test_default", "sk_test_default", "whsec_test")
-	service := ConfigureStripeService(t, db, cfg, nil)
-
-	event := map[string]interface{}{
-		"id":   "evt_sub_created_123",
-		"type": "customer.subscription.created",
-		"data": map[string]interface{}{
-			"object": map[string]interface{}{
-				"id":       "sub_new_123",
-				"status":   "active",
-				"customer": "cus_456",
-			},
-		},
-	}
-
-	payload, _ := json.Marshal(event)
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	signedPayload := timestamp + "." + string(payload)
-	mac := hmac.New(sha256.New, []byte("whsec_test"))
-	mac.Write([]byte(signedPayload))
-	signature := hex.EncodeToString(mac.Sum(nil))
-	signatureHeader := "t=" + timestamp + ",v1=" + signature
-
-	err := service.HandleWebhook(payload, signatureHeader)
-	if err != nil {
-		t.Fatalf("HandleWebhook failed: %v", err)
-	}
-
-	// Verify subscription was created
-	var status string
-	err = db.QueryRow("SELECT status FROM subscriptions WHERE subscription_id = $1", "sub_new_123").Scan(&status)
-	if err != nil {
-		t.Fatalf("subscription not created: %v", err)
-	}
-	if status != "active" {
-		t.Errorf("expected status 'active', got %s", status)
-	}
-}
-
-func TestHandleWebhook_SubscriptionCreated_MissingID(t *testing.T) {
-	db := setupTestDB(t)
-
-	cfg := DefaultStripeTestConfig().WithKeys("pk_test_default", "sk_test_default", "whsec_test")
-	service := ConfigureStripeService(t, db, cfg, nil)
-
-	event := map[string]interface{}{
-		"id":   "evt_sub_missing_id",
-		"type": "customer.subscription.created",
-		"data": map[string]interface{}{
-			"object": map[string]interface{}{
-				"status": "active",
-				// Missing "id"
-			},
-		},
-	}
-
-	payload, _ := json.Marshal(event)
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	signedPayload := timestamp + "." + string(payload)
-	mac := hmac.New(sha256.New, []byte("whsec_test"))
-	mac.Write([]byte(signedPayload))
-	signature := hex.EncodeToString(mac.Sum(nil))
-	signatureHeader := "t=" + timestamp + ",v1=" + signature
-
-	err := service.HandleWebhook(payload, signatureHeader)
-	if err == nil {
-		t.Error("expected error for missing subscription ID")
-	}
-}
-
-func TestHandleWebhook_InvoicePaid_RefreshesSubscription(t *testing.T) {
-	db := setupTestDB(t)
-	resetStripeTestData(t, db)
-
-	// Pre-create a subscription
-	_, err := db.Exec(`
-		INSERT INTO subscriptions (subscription_id, customer_id, status, created_at, updated_at)
-		VALUES ('sub_invoice', 'cus_invoice', 'active', NOW(), NOW())
-	`)
-	if err != nil {
-		t.Fatalf("failed to insert subscription: %v", err)
-	}
-
-	cfg := DefaultStripeTestConfig().WithKeys("pk_test_default", "sk_test_default", "whsec_test")
-	service := ConfigureStripeService(t, db, cfg, nil)
-
-	event := map[string]interface{}{
-		"id":   "evt_invoice_paid_123",
-		"type": "invoice.paid",
-		"data": map[string]interface{}{
-			"object": map[string]interface{}{
-				"subscription":   "sub_invoice",
-				"customer":       "cus_invoice",
-				"customer_email": "invoice@example.com",
-			},
-		},
-	}
-
-	payload, _ := json.Marshal(event)
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	signedPayload := timestamp + "." + string(payload)
-	mac := hmac.New(sha256.New, []byte("whsec_test"))
-	mac.Write([]byte(signedPayload))
-	signature := hex.EncodeToString(mac.Sum(nil))
-	signatureHeader := "t=" + timestamp + ",v1=" + signature
-
-	err = service.HandleWebhook(payload, signatureHeader)
-	if err != nil {
-		t.Fatalf("HandleWebhook failed: %v", err)
-	}
-
-	// Verify subscription status is still active
-	var status string
-	err = db.QueryRow("SELECT status FROM subscriptions WHERE subscription_id = $1", "sub_invoice").Scan(&status)
-	if err != nil {
-		t.Fatalf("failed to query subscription: %v", err)
-	}
-	if status != "active" {
-		t.Errorf("expected status 'active', got %s", status)
-	}
-}
-
-func TestHandleWebhook_SubscriptionUpdated_UpdatesStatus(t *testing.T) {
-	db := setupTestDB(t)
-	resetStripeTestData(t, db)
-
-	// Pre-create a subscription
-	_, err := db.Exec(`
-		INSERT INTO subscriptions (subscription_id, customer_id, status, created_at, updated_at)
-		VALUES ('sub_update', 'cus_update', 'active', NOW(), NOW())
-	`)
-	if err != nil {
-		t.Fatalf("failed to insert subscription: %v", err)
-	}
-
-	cfg := DefaultStripeTestConfig().WithKeys("pk_test_default", "sk_test_default", "whsec_test")
-	service := ConfigureStripeService(t, db, cfg, nil)
-
-	event := map[string]interface{}{
-		"id":   "evt_sub_updated_123",
-		"type": "customer.subscription.updated",
-		"data": map[string]interface{}{
-			"object": map[string]interface{}{
-				"id":       "sub_update",
-				"status":   "past_due",
-				"customer": "cus_update",
-			},
-		},
-	}
-
-	payload, _ := json.Marshal(event)
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	signedPayload := timestamp + "." + string(payload)
-	mac := hmac.New(sha256.New, []byte("whsec_test"))
-	mac.Write([]byte(signedPayload))
-	signature := hex.EncodeToString(mac.Sum(nil))
-	signatureHeader := "t=" + timestamp + ",v1=" + signature
-
-	err = service.HandleWebhook(payload, signatureHeader)
-	if err != nil {
-		t.Fatalf("HandleWebhook failed: %v", err)
-	}
-
-	var status string
-	err = db.QueryRow("SELECT status FROM subscriptions WHERE subscription_id = $1", "sub_update").Scan(&status)
-	if err != nil {
-		t.Fatalf("failed to query subscription: %v", err)
-	}
-	if status != "past_due" {
-		t.Errorf("expected status 'past_due', got %s", status)
-	}
-}
-
-func TestHandleWebhook_SubscriptionDeleted_CancelsSubscription(t *testing.T) {
-	db := setupTestDB(t)
-	resetStripeTestData(t, db)
-
-	// Pre-create a subscription
-	_, err := db.Exec(`
-		INSERT INTO subscriptions (subscription_id, customer_id, status, created_at, updated_at)
-		VALUES ('sub_delete', 'cus_delete', 'active', NOW(), NOW())
-	`)
-	if err != nil {
-		t.Fatalf("failed to insert subscription: %v", err)
-	}
-
-	cfg := DefaultStripeTestConfig().WithKeys("pk_test_default", "sk_test_default", "whsec_test")
-	service := ConfigureStripeService(t, db, cfg, nil)
-
-	event := map[string]interface{}{
-		"id":   "evt_sub_deleted_123",
-		"type": "customer.subscription.deleted",
-		"data": map[string]interface{}{
-			"object": map[string]interface{}{
-				"id":       "sub_delete",
-				"status":   "canceled",
-				"customer": "cus_delete",
-			},
-		},
-	}
-
-	payload, _ := json.Marshal(event)
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	signedPayload := timestamp + "." + string(payload)
-	mac := hmac.New(sha256.New, []byte("whsec_test"))
-	mac.Write([]byte(signedPayload))
-	signature := hex.EncodeToString(mac.Sum(nil))
-	signatureHeader := "t=" + timestamp + ",v1=" + signature
-
-	err = service.HandleWebhook(payload, signatureHeader)
-	if err != nil {
-		t.Fatalf("HandleWebhook failed: %v", err)
-	}
-
-	var status string
-	var canceledAt *time.Time
-	err = db.QueryRow("SELECT status, canceled_at FROM subscriptions WHERE subscription_id = $1", "sub_delete").Scan(&status, &canceledAt)
-	if err != nil {
-		t.Fatalf("failed to query subscription: %v", err)
-	}
-	if status != "canceled" {
-		t.Errorf("expected status 'canceled', got %s", status)
-	}
-	if canceledAt == nil {
-		t.Error("expected canceled_at to be set")
-	}
-}
-
-func TestHandleWebhook_InvoicePaymentFailed_UpdatesStatus(t *testing.T) {
-	db := setupTestDB(t)
-	resetStripeTestData(t, db)
-
-	// Pre-create a subscription
-	_, err := db.Exec(`
-		INSERT INTO subscriptions (subscription_id, customer_id, status, created_at, updated_at)
-		VALUES ('sub_failed', 'cus_failed', 'active', NOW(), NOW())
-	`)
-	if err != nil {
-		t.Fatalf("failed to insert subscription: %v", err)
-	}
-
-	cfg := DefaultStripeTestConfig().WithKeys("pk_test_default", "sk_test_default", "whsec_test")
-	service := ConfigureStripeService(t, db, cfg, nil)
-
-	event := map[string]interface{}{
-		"id":   "evt_invoice_failed_123",
-		"type": "invoice.payment_failed",
-		"data": map[string]interface{}{
-			"object": map[string]interface{}{
-				"subscription":   "sub_failed",
-				"customer":       "cus_failed",
-				"customer_email": "failed@example.com",
-			},
-		},
-	}
-
-	payload, _ := json.Marshal(event)
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	signedPayload := timestamp + "." + string(payload)
-	mac := hmac.New(sha256.New, []byte("whsec_test"))
-	mac.Write([]byte(signedPayload))
-	signature := hex.EncodeToString(mac.Sum(nil))
-	signatureHeader := "t=" + timestamp + ",v1=" + signature
-
-	err = service.HandleWebhook(payload, signatureHeader)
-	if err != nil {
-		t.Fatalf("HandleWebhook failed: %v", err)
-	}
-
-	var status string
-	err = db.QueryRow("SELECT status FROM subscriptions WHERE subscription_id = $1", "sub_failed").Scan(&status)
-	if err != nil {
-		t.Fatalf("failed to query subscription: %v", err)
-	}
-	if status != "past_due" {
-		t.Errorf("expected status 'past_due', got %s", status)
-	}
-}
-
-func TestHandleWebhook_UnknownEventType_Succeeds(t *testing.T) {
-	db := setupTestDB(t)
-
-	cfg := DefaultStripeTestConfig().WithKeys("pk_test_default", "sk_test_default", "whsec_test")
-	service := ConfigureStripeService(t, db, cfg, nil)
-
-	event := map[string]interface{}{
-		"id":   "evt_unknown_123",
-		"type": "unknown.event.type",
-		"data": map[string]interface{}{
-			"object": map[string]interface{}{
-				"id": "unknown_123",
-			},
-		},
-	}
-
-	payload, _ := json.Marshal(event)
-	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	signedPayload := timestamp + "." + string(payload)
-	mac := hmac.New(sha256.New, []byte("whsec_test"))
-	mac.Write([]byte(signedPayload))
-	signature := hex.EncodeToString(mac.Sum(nil))
-	signatureHeader := "t=" + timestamp + ",v1=" + signature
-
-	err := service.HandleWebhook(payload, signatureHeader)
-	if err != nil {
-		t.Errorf("expected unknown event to succeed, got error: %v", err)
-	}
-}
-
-func TestHandleWebhook_UnknownRefundRequiresRetry(t *testing.T) {
-	db := setupTestDB(t)
-	cfg := DefaultStripeTestConfig().WithKeys("pk_test_default", "sk_test_default", "whsec_test")
-	service := ConfigureStripeService(t, db, cfg, nil)
-
-	event := map[string]interface{}{
-		"id":   "evt_refund_unknown",
-		"type": "charge.refunded",
-		"data": map[string]interface{}{"object": map[string]interface{}{"id": "ch_refunded", "payment_intent": "pi_unknown", "amount_refunded": 1000}},
-	}
+func newSignedStripeWebhook(t *testing.T, db StripeTestStore, event map[string]interface{}, publishableKey, secretKey, webhookSecret string) (*StripeService, []byte, string) {
+	t.Helper()
+	service := ConfigureStripeService(t, db, DefaultStripeTestConfig().WithKeys(publishableKey, secretKey, webhookSecret), nil)
 	payload, err := json.Marshal(event)
-	if err != nil {
-		t.Fatalf("marshal refund event: %v", err)
-	}
+	require.NoError(t, err)
 	timestamp := fmt.Sprintf("%d", time.Now().Unix())
-	mac := hmac.New(sha256.New, []byte("whsec_test"))
-	_, _ = mac.Write([]byte(timestamp + "." + string(payload)))
-	signatureHeader := "t=" + timestamp + ",v1=" + hex.EncodeToString(mac.Sum(nil))
+	mac := hmac.New(sha256.New, []byte(webhookSecret))
+	_, err = mac.Write([]byte(timestamp + "." + string(payload)))
+	require.NoError(t, err)
+	return service, payload, "t=" + timestamp + ",v1=" + hex.EncodeToString(mac.Sum(nil))
+}
 
-	if err := service.HandleWebhook(payload, signatureHeader); err == nil {
-		t.Fatal("unknown refund must request retry instead of acknowledging a lost funding reversal")
+func TestHandleWebhook_LifecycleEvents(t *testing.T) {
+	tests := []struct {
+		name               string
+		eventID            string
+		eventType          string
+		object             map[string]interface{}
+		seedSubscriptionID string
+		seedCustomerID     string
+		wantSubscriptionID string
+		wantStatus         string
+		wantCanceledAt     bool
+		wantNoOpReplay     bool
+		wantError          bool
+	}{
+		{name: "SubscriptionCreated_NewSubscription", eventID: "evt_sub_created_123", eventType: "customer.subscription.created", object: map[string]interface{}{"id": "sub_new_123", "status": "active", "customer": "cus_456"}, wantSubscriptionID: "sub_new_123", wantStatus: "active"},
+		{name: "SubscriptionCreated_MissingID", eventID: "evt_sub_missing_id", eventType: "customer.subscription.created", object: map[string]interface{}{"status": "active"}, wantError: true},
+		{name: "InvoicePaid_RefreshesSubscription", eventID: "evt_invoice_paid_123", eventType: "invoice.paid", object: map[string]interface{}{"subscription": "sub_invoice", "customer": "cus_invoice", "customer_email": "invoice@example.com"}, seedSubscriptionID: "sub_invoice", seedCustomerID: "cus_invoice", wantSubscriptionID: "sub_invoice", wantStatus: "active"},
+		{name: "SubscriptionUpdated_UpdatesStatus", eventID: "evt_sub_updated_123", eventType: "customer.subscription.updated", object: map[string]interface{}{"id": "sub_update", "status": "past_due", "customer": "cus_update"}, seedSubscriptionID: "sub_update", seedCustomerID: "cus_update", wantSubscriptionID: "sub_update", wantStatus: "past_due"},
+		{name: "SubscriptionDeleted_CancelsSubscription", eventID: "evt_sub_deleted_123", eventType: "customer.subscription.deleted", object: map[string]interface{}{"id": "sub_delete", "status": "canceled", "customer": "cus_delete"}, seedSubscriptionID: "sub_delete", seedCustomerID: "cus_delete", wantSubscriptionID: "sub_delete", wantStatus: "canceled", wantCanceledAt: true},
+		{name: "InvoicePaymentFailed_UpdatesStatus", eventID: "evt_invoice_failed_123", eventType: "invoice.payment_failed", object: map[string]interface{}{"subscription": "sub_failed", "customer": "cus_failed", "customer_email": "failed@example.com"}, seedSubscriptionID: "sub_failed", seedCustomerID: "cus_failed", wantSubscriptionID: "sub_failed", wantStatus: "past_due"},
+		{name: "UnknownEventType_Succeeds", eventID: "evt_unknown_123", eventType: "product.updated", object: map[string]interface{}{"id": "prod_unsupported_123", "object": "product", "active": true, "name": "Unsupported product", "metadata": map[string]interface{}{}}, wantNoOpReplay: true},
+		{name: "UnknownRefundRequiresRetry", eventID: "evt_refund_unknown", eventType: "charge.refunded", object: map[string]interface{}{"id": "ch_refunded", "payment_intent": "pi_unknown", "amount_refunded": 1000}, wantError: true},
+	}
+	// One isolated Postgres is reused; each row resets domain tables, and unique
+	// event IDs keep the durable receipt assertions independent.
+	db := setupTestDB(t)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resetStripeTestData(t, db)
+			if tt.seedSubscriptionID != "" {
+				_, err := db.Exec(`INSERT INTO subscriptions (subscription_id, customer_id, status, created_at, updated_at) VALUES ($1, $2, 'active', NOW(), NOW())`, tt.seedSubscriptionID, tt.seedCustomerID)
+				require.NoError(t, err)
+			}
+			event := map[string]interface{}{"id": tt.eventID, "type": tt.eventType, "data": map[string]interface{}{"object": tt.object}}
+			service, payload, signature := newSignedStripeWebhook(t, db, event, "pk_test_default", "sk_test_default", "whsec_test")
+			err := service.HandleWebhook(payload, signature)
+			if tt.wantError {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			if tt.wantNoOpReplay {
+				var status string
+				var attempts int
+				require.NoError(t, db.QueryRow(`SELECT status, attempts FROM stripe_webhook_events WHERE stripe_event_id = $1`, tt.eventID).Scan(&status, &attempts))
+				assert.Equal(t, "processed", status)
+				assert.Equal(t, 1, attempts)
+				require.NoError(t, service.HandleWebhook(payload, signature))
+				require.NoError(t, db.QueryRow(`SELECT status, attempts FROM stripe_webhook_events WHERE stripe_event_id = $1`, tt.eventID).Scan(&status, &attempts))
+				assert.Equal(t, "processed", status)
+				assert.Equal(t, 1, attempts, "duplicate unsupported events are acknowledged without reprocessing")
+				objectID, ok := tt.object["id"].(string)
+				require.True(t, ok, "unsupported event fixture needs an object ID")
+				artifactQueries := []struct {
+					table string
+					query string
+					id    string
+				}{
+					{table: "subscriptions", query: `SELECT COUNT(*) FROM subscriptions WHERE subscription_id = $1`, id: objectID},
+					{table: "subscription_schedules", query: `SELECT COUNT(*) FROM subscription_schedules WHERE subscription_id = $1`, id: objectID},
+					{table: "bundle_products", query: `SELECT COUNT(*) FROM bundle_products WHERE stripe_product_id = $1`, id: objectID},
+					{table: "checkout_sessions", query: `SELECT COUNT(*) FROM checkout_sessions`}, // resetStripeTestData clears this table before each matrix row.
+					{table: "credit_transactions", query: `SELECT COUNT(*) FROM credit_transactions WHERE stripe_event_id = $1`, id: tt.eventID},
+					{table: "py1_test_economic_receipts", query: `SELECT COUNT(*) FROM py1_test_economic_receipts WHERE stripe_event_id = $1`, id: tt.eventID},
+					{table: "py1_test_lifecycle_receipts", query: `SELECT COUNT(*) FROM py1_test_lifecycle_receipts WHERE stripe_event_id = $1`, id: tt.eventID},
+				}
+				for _, artifact := range artifactQueries {
+					var count int
+					var err error
+					if artifact.id == "" {
+						err = db.QueryRow(artifact.query).Scan(&count)
+					} else {
+						err = db.QueryRow(artifact.query, artifact.id).Scan(&count)
+					}
+					require.NoError(t, err, "count %s", artifact.table)
+					assert.Zero(t, count, "unsupported event must not create %s artifacts", artifact.table)
+				}
+			}
+			if tt.wantSubscriptionID == "" {
+				return
+			}
+			var status string
+			var canceledAt *time.Time
+			query := `SELECT status, canceled_at FROM subscriptions WHERE subscription_id = $1`
+			require.NoError(t, db.QueryRow(query, tt.wantSubscriptionID).Scan(&status, &canceledAt))
+			assert.Equal(t, tt.wantStatus, status)
+			if tt.wantCanceledAt {
+				assert.NotNil(t, canceledAt)
+			}
+		})
 	}
 }
 

@@ -1,6 +1,10 @@
 package planlog
 
-import "context"
+import (
+	"context"
+
+	"github.com/vrooli/api-core/memoryclient"
+)
 
 // PhaseRef is the small phase view the log domain needs for phase flag
 // normalization without importing the plans domain.
@@ -30,10 +34,8 @@ type Resolver interface {
 	Resolve(ctx context.Context, planOrExecution string) (Scope, bool, error)
 }
 
-// BugReporter forwards a bug_report entry to the downstream issue tracker
-// (scenario-qa). Production wraps the approved bug-filing mechanism; tests inject
-// a fake. A failed forward is NEVER fatal — the service keeps the local entry and
-// marks it sync_failed/pending for retry via SyncEntry.
+// BugReporter forwards a defect observation to Vrooli Memory. A failed forward
+// leaves the local plan entry available for retry via SyncEntry.
 type BugReporter interface {
 	FileBug(ctx context.Context, entry Entry) (DownstreamRef, error)
 }
@@ -46,7 +48,7 @@ type RecordWriter interface {
 
 // --- explicit degraded downstream sinks --------------------------------------
 //
-// Production module wiring installs live scenario-qa and swarm-manager adapters.
+// Production module wiring installs Vrooli Memory and Swarm Manager adapters.
 // These explicit pending sinks remain the degraded/test fallback: the local
 // entry is durable and the agent retries with `plan-manager log sync` once the
 // downstream is reachable.
@@ -59,8 +61,8 @@ type pendingBugReporter struct{}
 func DefaultBugReporter() BugReporter { return pendingBugReporter{} }
 
 func (pendingBugReporter) FileBug(context.Context, Entry) (DownstreamRef, error) {
-	return DownstreamRef{System: "scenario-qa", Kind: "bug_report"}, ErrDownstreamUnavailable{
-		System: "scenario-qa",
+	return DownstreamRef{System: memoryclient.Scenario, Kind: "observation"}, ErrDownstreamUnavailable{
+		System: memoryclient.Scenario,
 		Reason: "downstream bug forwarding is not wired; retry with `plan-manager log sync` once configured",
 	}
 }

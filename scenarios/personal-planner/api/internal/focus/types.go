@@ -29,13 +29,18 @@ type Session struct {
 }
 
 type SessionNote struct {
-	SessionID, LocalDate, Note string
-	UpdatedAt                  time.Time
+	SessionID string    `json:"session_id"`
+	LocalDate string    `json:"local_date"`
+	Note      string    `json:"note"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type PauseEvent struct {
-	ID, SessionID, LocalDate, Reason string
-	RecordedAt                       time.Time
+	ID         string    `json:"id"`
+	SessionID  string    `json:"session_id"`
+	LocalDate  string    `json:"local_date"`
+	Reason     string    `json:"reason"`
+	RecordedAt time.Time `json:"recorded_at"`
 }
 
 type Actual struct {

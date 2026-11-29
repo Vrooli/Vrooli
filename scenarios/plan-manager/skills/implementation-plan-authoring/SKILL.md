@@ -55,7 +55,7 @@ over a scenario whose route is not yet clear.
 
 ### 0.0 Read prior-plan status correctly
 
-Plan status is computed from phase state, not intent. For bounded inventory, run `program-runtime library run plan-manager.plan-inventory`; use `program-runtime library run plan-manager.plan-read --input id=<id-or-slug>` for its bounded status/phase summary; use owner `plans get` only when authored prose is needed. A stale plan is input to supersede, extend or reuse, not a reason not to author.
+Plan status is computed from phase state, not intent. Use the Plan Manager skill's bounded inventory/status routes; a stale plan is input to supersede, extend or reuse, not a reason not to author. Use owner `plans get` only when authored prose or validation bodies omitted by the projection are required.
 
 ---
 
@@ -106,7 +106,7 @@ Write procedural content (steps, validation, acceptance, boundaries, Definition 
 - `validation` is the method of checking and `acceptance` the outcome gate; they must not be identical. **Phase validation scope is proportionate by default**: a phase derives a narrow scope from its affected areas and code references; use `validation_scope: narrow:` for an explicit boundary or `validation_scope: full_plan: <rationale>` only for a stated need. The final Definition of Done is selector-free and validates the whole collection.
 - Every fact lives in one section: Purpose is an abstract (no restating Problem or Outcome) and the Definition of Done carries plan-level gates only, never restated phase acceptances.
 - Run `author skill-pack` early and remove a discovered skill only when clearly irrelevant or harmful. Scope a skill to a phase only when a reader of the global pack would still work that phase wrongly (a governed surface with its own maturity ladder, a different working method, an artifact with its own authoring standard); a skill list every phase carries and none reads is attention debt.
-- Use explicit fallback markers only when honest: `NO_CODE_REFS`, `NO_SKILL_CONTEXT`, `NO_CONTEXT` with a reason. Plan Manager derives greenfield or brownfield posture, so do not hand-author contradictory compatibility language, and do not fabricate baseline success (authoring records regression-anchor intent; execution captures the fresh baseline). Never hand-edit rendered markdown mirrors; re-render with `plan-manager plans render` or `plans reconcile`. File out-of-scope defects as Plan Manager log entries during execution, or `prompt-manager skill read report-bug` if needed before.
+- Use explicit fallback markers only when honest: `NO_CODE_REFS`, `NO_SKILL_CONTEXT`, `NO_CONTEXT` with a reason. Plan Manager derives greenfield or brownfield posture, so do not hand-author contradictory compatibility language, and do not fabricate baseline success (authoring records regression-anchor intent; execution captures the fresh baseline). Never hand-edit rendered markdown mirrors; re-render with `plan-manager plans render` or `plans reconcile`. File out-of-scope defects as Plan Manager log entries during execution, or `vrooli-memory remember` if needed before.
 
 #### 4.1 Anti-patterns: the lossy plan
 

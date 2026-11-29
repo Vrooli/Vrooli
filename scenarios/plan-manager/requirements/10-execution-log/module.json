@@ -43,7 +43,7 @@
       "status": "in_progress",
       "prd_ref": "OT-P1-001",
       "category": "log",
-      "description": "Plan Manager forwards bug reports (scenario-qa) and records (swarm-manager) through internal seams/adapters. Agents are never instructed to run external scenario CLIs from the plan workflow.",
+      "description": "Plan Manager forwards defect observations (Vrooli Memory) and records (Swarm Manager) through internal seams/adapters. Agents are never instructed to run external scenario CLIs from the plan workflow.",
       "tags": [
         "log",
         "downstream",
@@ -59,10 +59,10 @@
         },
         {
           "type": "test",
-          "ref": "api/internal/planlog/downstream_test.go::TestScenarioQABugReporterCreatesKnowledgeEntry",
+          "ref": "api/internal/planlog/downstream_test.go::TestMemoryBugReporterPreservesPlanEvidenceAndReceipt",
           "phase": "unit",
-          "status": "failing",
-          "notes": "The live scenario-qa adapter writes the report-bug knowledge payload and stores the returned knw id."
+          "status": "passing",
+          "notes": "The Vrooli Memory adapter preserves defect evidence and stores the observation receipt."
         },
         {
           "type": "test",
@@ -145,10 +145,10 @@
         },
         {
           "type": "test",
-          "ref": "api/internal/planlog/downstream_test.go::TestScenarioQABugReporterReturnsExistingKnowledgeEntry",
+          "ref": "api/internal/planlog/downstream_test.go::TestMemoryBugReporterPreservesPlanEvidenceAndReceipt",
           "phase": "unit",
-          "status": "failing",
-          "notes": "Bug adapter lookup returns an existing knowledge id instead of creating a duplicate."
+          "status": "passing",
+          "notes": "The Vrooli Memory adapter sends a stable request identity for the same plan log entry."
         },
         {
           "type": "test",

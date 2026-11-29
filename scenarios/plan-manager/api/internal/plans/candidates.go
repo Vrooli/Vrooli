@@ -85,16 +85,16 @@ func (s *service) ApplyCandidate(ctx context.Context, id, expectedBaseHash strin
 	if err != nil {
 		return CandidateRevision{}, Plan{}, CandidateRevisionPreview{}, err
 	}
-	if candidate.State != CandidateRevisionPending {
-		if candidate.State == CandidateRevisionApplied {
-			base, getErr := s.Get(ctx, candidate.PlanID, candidate.Workspace)
-			if getErr != nil {
-				return CandidateRevision{}, Plan{}, CandidateRevisionPreview{}, getErr
-			}
-			preview, previewErr := s.previewCandidate(ctx, candidate)
-			return candidate, base, preview, previewErr
+	if candidate.State == CandidateRevisionApplied {
+		base, getErr := s.Get(ctx, candidate.PlanID, candidate.Workspace)
+		if getErr != nil {
+			return CandidateRevision{}, Plan{}, CandidateRevisionPreview{}, getErr
 		}
-		return CandidateRevision{}, Plan{}, CandidateRevisionPreview{}, ErrCandidateState{ID: candidate.ID, State: candidate.State}
+		preview, previewErr := s.previewCandidate(ctx, candidate)
+		return candidate, base, preview, previewErr
+	}
+	if err := candidate.TransitionTo(CandidateRevisionApplied); err != nil {
+		return CandidateRevision{}, Plan{}, CandidateRevisionPreview{}, err
 	}
 	if !acknowledgeQualityImpact {
 		return CandidateRevision{}, Plan{}, CandidateRevisionPreview{}, ErrInvalidPlan{Reason: "candidate apply requires acknowledge_quality_impact"}
@@ -124,9 +124,6 @@ func (s *service) ApplyCandidate(ctx context.Context, id, expectedBaseHash strin
 		return CandidateRevision{}, Plan{}, preview, ErrCandidateExecutionActive{PlanID: candidate.PlanID, ExecutionIDs: active}
 	}
 	next := candidateAuthoredPlan(base, candidate.CandidatePlan)
-	if err := candidate.TransitionTo(CandidateRevisionApplied); err != nil {
-		return CandidateRevision{}, Plan{}, preview, err
-	}
 	candidate.AppliedAt = s.now()
 	candidate.UpdatedAt = candidate.AppliedAt
 	updated, err := s.saveRecomputedWith(ctx, next, func(repo Repository, updated Plan) error {
@@ -145,9 +142,6 @@ func (s *service) DiscardCandidate(ctx context.Context, id, reason string) (Cand
 	candidate, err := s.GetCandidate(ctx, id)
 	if err != nil {
 		return CandidateRevision{}, err
-	}
-	if candidate.State != CandidateRevisionPending {
-		return CandidateRevision{}, ErrCandidateState{ID: candidate.ID, State: candidate.State}
 	}
 	if err := candidate.TransitionTo(CandidateRevisionDiscarded); err != nil {
 		return CandidateRevision{}, err

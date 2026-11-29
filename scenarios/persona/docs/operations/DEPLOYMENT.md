@@ -11,16 +11,19 @@ Use this document to answer:
 - How is it packaged and released?
 - How is a bad release reversed?
 
-## Supported Tiers
+## Supported Deployment Targets
+
+These are Persona-specific support choices, not the project-wide deployment
+tier numbers. See the [Deployment Hub](../../../../docs/deployment/README.md#two-tier-vocabularies).
 
 | Tier | Supported? | Notes |
 |---|---|---|
-| Tier 1 — local development | **Yes** | The primary and reference target. `make start` through the Vrooli lifecycle. |
-| Tier 2 — self-hosted single operator | **Yes — the intended production shape** | The custody argument only holds when the operator owns the host. This is the tier the scenario is designed for. |
-| Tier 3 — packaged desktop | Possible, deferred | Nothing structural blocks it; the handoff queue would benefit from native notification. Revisit after P1. |
-| Tier 4 — multi-tenant hosted | **No, and deliberately not** | Hosting other people's persona state contradicts the scenario's entire positioning. A hosted deployment would need a different threat model and should be treated as a different product. |
+| Local development | **Yes** | The primary and reference target. `make start` through the Vrooli lifecycle. |
+| Self-hosted single operator | **Yes — the intended production shape** | The custody argument only holds when the operator owns the host. This is the scenario's intended production target. |
+| Packaged desktop | Possible, deferred | Nothing structural blocks it; the handoff queue would benefit from native notification. Revisit after P1. |
+| Multi-tenant hosted | **No, and deliberately not** | Hosting other people's persona state contradicts the scenario's entire positioning. A hosted deployment would need a different threat model and should be treated as a different product. |
 
-**The Tier 4 exclusion is a product decision, not a technical gap.**
+**The hosted exclusion is a product decision, not a technical gap.**
 Record any reversal in [`../internal/DECISIONS.md`](../internal/DECISIONS.md)
 with its security rationale before implementing it.
 

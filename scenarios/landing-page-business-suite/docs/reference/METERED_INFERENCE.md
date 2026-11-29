@@ -34,6 +34,45 @@ metering owner.
 
 ## API Endpoints
 
+### POST /api/v1/ai/inference
+
+Owner-scoped non-streaming inference for a scenario caller. Requests require
+the signed-in user's `Authorization` token and a separate verified scenario
+principal in `X-Vrooli-Credit-Caller-Authorization`. LPBS checks account
+membership and the generated role-owner registry before it reserves credits or
+contacts the provider. `author.generator` is owned by `web-console`; the
+server supplies its app and feature scope from that registry. Caller-provided
+`app_bundle_key` and `operation` metadata do not grant that scope.
+
+```http
+POST /api/v1/ai/inference
+Authorization: Bearer <user-session>
+X-Vrooli-Credit-Caller-Authorization: Bearer <signed-scenario-principal>
+Content-Type: application/json
+```
+
+```json
+{
+  "role": "author.generator",
+  "business_account_id": "acct-selected-by-user",
+  "messages": [{"role": "user", "content": "Summarize this change."}],
+  "metadata": {"gateway_root_operation_id": "7deea55f-4a8d-42a5-9711-827acf3fac77"}
+}
+```
+
+The account field may be omitted when LPBS can resolve the signed-in user's
+default account. The server validates membership either way. Do not send a
+`model`; the role selects the server-owned model and pricing policy. Generate a
+bounded root operation ID for each logical operation and keep it with the
+caller result. LPBS binds the account reservation to this key and refuses a
+replay before provider dispatch. If the provider outcome is uncertain, LPBS
+tries to retain the reservation and returns the original root ID in
+`X-Vrooli-Root-Operation-ID`; a retention failure is also an explicit error.
+The account usage summary reports aggregate reserved credits, not root-specific
+recovery state. Preserve the root ID and reconcile with the reservation owner
+before starting a new operation. A new ID is a new billable attempt, not a
+retry of the uncertain one.
+
 ### POST /api/v1/ai/chat
 
 Non-streaming chat completion.

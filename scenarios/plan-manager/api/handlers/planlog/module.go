@@ -30,7 +30,7 @@ func Module(db *database.RoutedDB, clk schedule.Clock, logger *log.Logger, resol
 	svc := internalplanlog.NewService(internalplanlog.Deps{
 		Repo:     internalplanlog.NewSQLiteRepository(db, clk),
 		Resolver: resolver,
-		Bugs:     internalplanlog.NewScenarioQABugReporter(downstreamHTTP, nil),
+		Bugs:     internalplanlog.NewMemoryBugReporter(downstreamHTTP, nil),
 		Records:  internalplanlog.NewSwarmRecordWriter(downstreamHTTP, nil),
 		Clock:    clk,
 	})

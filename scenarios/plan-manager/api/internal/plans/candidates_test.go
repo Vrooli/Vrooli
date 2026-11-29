@@ -81,7 +81,7 @@ func TestCandidateRevisionStateGraph(t *testing.T) {
 	}
 	states := []plans.CandidateRevisionState{
 		plans.CandidateRevisionPending, plans.CandidateRevisionApplied,
-		plans.CandidateRevisionDiscarded, plans.CandidateRevisionExpired,
+		plans.CandidateRevisionDiscarded, plans.CandidateRevisionExpired, "unknown",
 	}
 	for _, from := range states {
 		for _, to := range states {
@@ -91,6 +91,26 @@ func TestCandidateRevisionStateGraph(t *testing.T) {
 			}
 			require.Equal(t, want, from.CanTransitionTo(to), "%s -> %s", from, to)
 		}
+	}
+	require.False(t, plans.CandidateRevisionPending.CanTransitionTo("unknown"))
+	require.False(t, plans.CandidateRevisionDiscarded.CanTransitionTo(plans.CandidateRevisionApplied))
+}
+
+func TestCandidateRevisionTransitionRejectsInvalidEdgesWithoutMutation(t *testing.T) {
+	for _, tc := range []struct {
+		from plans.CandidateRevisionState
+		to   plans.CandidateRevisionState
+	}{
+		{plans.CandidateRevisionDiscarded, plans.CandidateRevisionApplied},
+		{plans.CandidateRevisionPending, "unknown"},
+	} {
+		candidate := plans.CandidateRevision{ID: "invalid-edge", State: tc.from}
+		err := candidate.TransitionTo(tc.to)
+		var stateErr plans.ErrCandidateState
+		require.ErrorAs(t, err, &stateErr)
+		require.Equal(t, tc.from, stateErr.State)
+		require.Equal(t, tc.to, stateErr.Next)
+		require.Equal(t, tc.from, candidate.State, "rejected transition must not mutate the candidate")
 	}
 }
 
@@ -131,6 +151,49 @@ func TestCandidateRevisionStoreRejectsTerminalRewrite(t *testing.T) {
 	require.True(t, found)
 	require.Equal(t, plans.CandidateRevisionDiscarded, stored.State)
 	require.Equal(t, "operator declined candidate", stored.DiscardReason)
+}
+
+func TestCandidateApplyRejectsTerminalStateThroughTransitionOwner(t *testing.T) {
+	svc, db := newCandidateService(t)
+	ctx := context.Background()
+	base, err := svc.Create(ctx, candidateReadyPlan())
+	require.NoError(t, err)
+	candidate, err := svc.CreateCandidate(ctx, plans.CandidateRevision{
+		PlanID: base.ID, ExpectedBaseContentHash: base.ContentHash,
+		ProposalProvenance: "workshop:terminal-apply", CandidatePlan: base,
+	})
+	require.NoError(t, err)
+	repo := plans.NewSQLiteRepository(db, nil)
+	candidate.State = plans.CandidateRevisionDiscarded
+	require.NoError(t, repo.SaveCandidate(ctx, candidate))
+
+	_, _, _, err = svc.ApplyCandidate(ctx, candidate.ID, base.ContentHash, true)
+	var stateErr plans.ErrCandidateState
+	require.ErrorAs(t, err, &stateErr)
+	require.Equal(t, plans.CandidateRevisionDiscarded, stateErr.State)
+	require.Equal(t, plans.CandidateRevisionApplied, stateErr.Next)
+
+	_, err = svc.DiscardCandidate(ctx, candidate.ID, "repeat discard")
+	require.ErrorAs(t, err, &stateErr)
+	require.Equal(t, plans.CandidateRevisionDiscarded, stateErr.State)
+	require.Equal(t, plans.CandidateRevisionDiscarded, stateErr.Next)
+}
+
+func TestCandidateDiscardTransitionsPendingRevision(t *testing.T) {
+	svc, _ := newCandidateService(t)
+	ctx := context.Background()
+	base, err := svc.Create(ctx, candidateReadyPlan())
+	require.NoError(t, err)
+	candidate, err := svc.CreateCandidate(ctx, plans.CandidateRevision{
+		PlanID: base.ID, ExpectedBaseContentHash: base.ContentHash,
+		ProposalProvenance: "workshop:discard", CandidatePlan: base,
+	})
+	require.NoError(t, err)
+
+	discarded, err := svc.DiscardCandidate(ctx, candidate.ID, "operator declined")
+	require.NoError(t, err)
+	require.Equal(t, plans.CandidateRevisionDiscarded, discarded.State)
+	require.Equal(t, "operator declined", discarded.DiscardReason)
 }
 
 func TestCandidateApplyCommitsPlanAndLifecycleTogether(t *testing.T) {

@@ -85,6 +85,7 @@
     "errors": {
       "classes": [
         "invalid_input",
+        "unresolved_name",
         "scenario_unreachable",
         "invalid_response",
         "no_output",

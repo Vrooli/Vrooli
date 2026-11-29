@@ -1058,7 +1058,7 @@ export function ExecutionRunner() {
             <Textarea value={bugRepro} onChange={(e) => setBugRepro(e.target.value)} rows={2} placeholder="Reproduction steps (comma-separated)" aria-label="Bug reproduction steps" />
             <Textarea value={bugExpected} onChange={(e) => setBugExpected(e.target.value)} rows={2} placeholder="Expected behavior" aria-label="Bug expected behavior" />
             <Textarea value={bugActual} onChange={(e) => setBugActual(e.target.value)} rows={2} placeholder="Actual behavior" aria-label="Bug actual behavior" />
-            <Textarea value={bugDescription} onChange={(e) => setBugDescription(e.target.value)} rows={3} placeholder="Taxonomy description" aria-label="Bug taxonomy description" />
+            <Textarea value={bugDescription} onChange={(e) => setBugDescription(e.target.value)} rows={3} placeholder="Additional details" aria-label="Bug details" />
             <Button
               type="button"
               size="sm"

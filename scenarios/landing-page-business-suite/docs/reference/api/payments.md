@@ -81,7 +81,9 @@ stripe trigger checkout.session.completed
 `VerifySubscription` accepts `user_identity` (a normalized email or Stripe
 customer ID) and returns the cached subscription state. Webhook updates refresh
 the cache; a stale cache may trigger a provider refresh within the documented
-cache policy.
+cache policy. When Stripe reports a customer email change, subscriptions linked
+to that Stripe customer ID are migrated even if their cached email is older than
+the prior email, so lookup by the new normalized email remains available.
 
 **Status Values:**
 

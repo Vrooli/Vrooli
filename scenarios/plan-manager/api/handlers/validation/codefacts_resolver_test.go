@@ -31,6 +31,7 @@ func (r staticResolver) ResolveScenarioURLDefault(context.Context, string) (stri
 }
 
 type fakeCodeFactsService struct {
+	factsconnect.UnimplementedCodeFactsServiceHandler
 	report *factsv1.CodeFactsReport
 	err    error
 }

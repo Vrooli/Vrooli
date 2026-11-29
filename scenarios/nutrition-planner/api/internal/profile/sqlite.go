@@ -146,8 +146,18 @@ func scan(s interface{ Scan(...any) error }) (Profile, error) {
 	if err = json.Unmarshal([]byte(devices), &p.KitchenDevices); err != nil {
 		return Profile{}, fmt.Errorf("decode profile kitchen devices: %w", err)
 	}
-	for raw, out := range map[string]*[]string{a: &p.ActiveRules, b: &p.ExcludedGroups, c: &p.Allergies, d: &p.Appliances, cookware: &p.Cookware, tools: &p.Tools} {
-		if err = json.Unmarshal([]byte(raw), out); err != nil {
+	for _, item := range []struct {
+		raw string
+		out *[]string
+	}{
+		{a, &p.ActiveRules},
+		{b, &p.ExcludedGroups},
+		{c, &p.Allergies},
+		{d, &p.Appliances},
+		{cookware, &p.Cookware},
+		{tools, &p.Tools},
+	} {
+		if err = json.Unmarshal([]byte(item.raw), item.out); err != nil {
 			return Profile{}, fmt.Errorf("decode profile list: %w", err)
 		}
 	}

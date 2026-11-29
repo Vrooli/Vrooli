@@ -83,9 +83,8 @@ intent:
 | `active` | At least one phase left `todo` | That anyone is working on it now. A run abandoned mid-phase reports `active` indefinitely. |
 | `complete` | Every phase is `done` | — |
 
-Neither `draft` nor `active` proves ownership or recency; inspect the selected plan with `program-runtime library run plan-manager.plan-read --input id=<id-or-slug>`. Use owner `plans get` only for authored prose.
 
-**Do not report an existing plan as a reason to stop.** A stale `draft` or
+**Do not report an existing plan as a reason to stop.** Use the Plan Manager skill's bounded status/phase route; reserve owner `plans get` for authored prose omitted from that projection. A stale `draft` or
 `active` plan covering your subject is evidence to read, not a conflict to
 escalate. Read it, reuse what is accurate, and say plainly in your report which
 parts you took and which were stale.

@@ -64,3 +64,26 @@ func TestWebhookPassesRequestContextToProcessor(t *testing.T) {
 		t.Fatalf("processor context value = %v, want %q", got, want)
 	}
 }
+
+func TestWebhookPassesRawSignedPayloadUnchangedToProcessor(t *testing.T) {
+	wantBody := []byte("{ \"id\" : \"evt_product_updated\", \"type\" : \"product.updated\" }\n")
+	wantSignature := "t=1700000000,v1=exact-provider-signature"
+	var gotBody []byte
+	gotSignature := ""
+	deps := WebhookDependencies{
+		Handle: func(_ context.Context, body []byte, signature string) error {
+			gotBody = append([]byte(nil), body...)
+			gotSignature = signature
+			return nil
+		},
+		WriteError: func(http.ResponseWriter, int, string, string) { t.Fatal("unexpected webhook error") },
+		WriteJSON:  func(http.ResponseWriter, any) {},
+		Log:        func(string, map[string]any) {},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/webhook", bytes.NewReader(wantBody))
+	req.Header.Set("Stripe-Signature", wantSignature)
+	Webhook(deps).ServeHTTP(httptest.NewRecorder(), req)
+	if !bytes.Equal(gotBody, wantBody) || gotSignature != wantSignature {
+		t.Fatalf("processor got body %q and signature %q; want exact body %q and signature %q", gotBody, gotSignature, wantBody, wantSignature)
+	}
+}

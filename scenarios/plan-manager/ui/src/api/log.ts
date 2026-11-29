@@ -36,7 +36,7 @@ export interface AddSeverityOptions extends AddEntryOptions {
   severity?: LogSeverity;
 }
 
-/** Full Scenario QA taxonomy supplied by the execution runner. */
+/** Optional defect context supplied by the execution runner. */
 export interface AddBugOptions extends AddSeverityOptions {
   signalType?: string;
   reportSeverity?: string;

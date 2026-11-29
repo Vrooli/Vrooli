@@ -134,6 +134,30 @@ func TestSQLiteRepositoryAddsEquipmentColumnsToExistingProfiles(t *testing.T) {
 	}
 }
 
+func TestSQLiteRepositoryGetPreservesIdenticalJSONLists(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(`INSERT INTO profiles(workspace_id,revision,preset,preset_version,active_rules_json,excluded_groups_json,allergies_json,appliances_json,cookware_json,tools_json,kitchen_devices_json,cost_weight,effort_weight,variety_weight,draft_json,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		"w1", 1, "everything", 1, `["shared"]`, `["shared"]`, `["peanut"]`, `["stove"]`, `["pan"]`, `["knife"]`, `[]`, "0.34", "0.33", "0.33", "", "2026-11-24T00:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+
+	repo := NewSQLiteRepository(db, schedule.System())
+	loaded, err := repo.Get(context.Background(), "w1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(loaded.ActiveRules) != 1 || loaded.ActiveRules[0] != "shared" || len(loaded.ExcludedGroups) != 1 || loaded.ExcludedGroups[0] != "shared" {
+		t.Fatalf("identical JSON list columns must decode independently: active=%#v excluded=%#v", loaded.ActiveRules, loaded.ExcludedGroups)
+	}
+}
+
 func TestKitchenDevicesRoundTripSeparatelyFromEquipmentSelections(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

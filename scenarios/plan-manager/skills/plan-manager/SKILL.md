@@ -42,7 +42,7 @@ Read the rows in order; take the first applicable next step.
 
 | Situation | Next step |
 |---|---|
-| Need plan inventory or command flags are unknown | Run `program-runtime library run plan-manager.plan-inventory --input limit=40 --input offset=0` and derive continuation from `total`, `offset` and `count`; run `program-runtime library run plan-manager.plan-read --input id=<id-or-slug>` for one plan summary. Otherwise read `plan-manager <group> help`. **[S1]** |
+| Need plan inventory or one plan's status/phase headings | To locate the owner instructions and list current plans, run `program-runtime library run program-runtime.prepare-operation --input name=plan-manager.plan-inventory`, then `program-runtime library run plan-manager.plan-inventory --input limit=40 --input offset=0`; continue with `offset + count` until the page is empty or reaches `total`. For one plan, run `program-runtime library run plan-manager.plan-read --input id=<id-or-slug>`. Inventory omits titles/content; plan-read returns title, status, update time and up to 20 phase headings but no authored prose/validation body. Use `plan-manager plans get <id-or-slug>` for those bodies and state the gap. Leave caller/provenance unset; the verified harness supplies identity. For other operations, read `plan-manager <group> help`. **[S1]** |
 | Need a new plan or a material plan revision | Read `implementation-plan-authoring`; preserve its authoring judgment and use the owner wizard. **[S0]** |
 | Need to resume an existing plan/execution | Run `plan-manager exec continue <plan-or-execution>`. Read its current action before issuing another operation. **[S1]** |
 | Need to inspect current execution without advancing | Run `plan-manager exec context <execution>`. **[S1]** |

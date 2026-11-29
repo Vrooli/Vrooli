@@ -3,6 +3,35 @@
   "version": "1.0.0",
   "storage": {
     "entries": {
+      "database": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "plan-manager.db",
+        "format": "sqlite",
+        "regenerable": false,
+        "sqlite_maintenance": {
+          "mode": "incremental",
+          "owner": "scenarios/plan-manager/api/main.go",
+          "rationale": "Operational retention expires old validation, state history, and log rows."
+        }
+      },
+      "database_wal": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "plan-manager.db-wal",
+        "regenerable": false,
+        "agent_removal": "deny"
+      },
+      "database_shm": {
+        "rung": "owned",
+        "kind": "file",
+        "class": "data",
+        "subpath": "plan-manager.db-shm",
+        "regenerable": false,
+        "agent_removal": "deny"
+      },
       "data": {
         "rung": "owned",
         "kind": "dir",
@@ -210,6 +239,16 @@
         "startup_policy": "try_start",
         "description": "Executes the recall probe behind authoring's server-side context discovery (`search-hub query --json`) and reference suggestion.",
         "degraded_behavior": "The recall probe returns a typed degraded candidate (per-probe timeout bounds slow queries); the wizard continues without recall results."
+      },
+      "vrooli-memory": {
+        "degraded_behavior": "Plan log entries retain their evidence and pending sync status until Vrooli Memory recovers.",
+        "description": "Records plan-log defect observations in Vrooli Memory.",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "Uses the shared API Core journal client over Connect without importing the Vrooli Memory scenario.",
+        "startup_policy": "ignore",
+        "type": "scenario"
       }
     }
   },

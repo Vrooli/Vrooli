@@ -73,10 +73,10 @@ const (
 )
 
 // DownstreamRef records the result of forwarding a log entry to a downstream
-// system (the scenario-qa bug inbox, swarm-manager records).
+// system. Existing entries may retain legacy Scenario QA references.
 type DownstreamRef struct {
-	System    string // "scenario-qa" | "swarm-manager"
-	Kind      string // "bug_report" | "record"
+	System    string // e.g. "vrooli-memory" or "swarm-manager"
+	Kind      string // e.g. "observation" or "record"
 	Reference string // downstream id/url once synced
 	Detail    string // last sync detail or error
 	SyncedAt  string // RFC3339; empty until first successful sync
@@ -102,9 +102,7 @@ type CaptureDiagnostic struct {
 	Message string
 }
 
-// BugReportPayload is the complete Scenario QA reporter taxonomy carried by a
-// Plan Manager log entry. Plan Manager transports it losslessly; it does not
-// select signal types or invent expected/repro/actual facts.
+// BugReportPayload carries optional defect context supplied with a log entry.
 type BugReportPayload struct {
 	SignalType   string
 	Severity     string

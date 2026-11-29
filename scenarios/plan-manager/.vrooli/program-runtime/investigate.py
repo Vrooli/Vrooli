@@ -63,13 +63,4 @@ def step_report():
 
 
 states = {"validate": step_validate, "delegate": step_delegate, "report": step_report}
-state = "validate"
-while state:
-    try:
-        envelope["phase"] = state
-        state = states[state]()
-    except Exception as exc:
-        if envelope.get("phase") == "report":
-            raise
-        status, klass = program.classify(exc)
-        state = program.fail(status, klass, klass, envelope.get("phase") or state, detail_limit=200)
+program.run(states, "validate", detail_limit=200)

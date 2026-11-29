@@ -3,6 +3,7 @@ import { cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { fetchDailyReview, fetchReflection, fetchWeeklyReview, fetchWin, saveReflection, saveWin } from "../api/review";
+import { fetchPauseReasons, fetchSessionNotes } from "../api/focus";
 import { carryForwardAllocation, fetchAllocations, fetchTodayAllocations } from "../api/calendar";
 import { renderWithProviders } from "../test-utils";
 import { ReviewPage } from "./ReviewPage";
@@ -27,6 +28,15 @@ describe("ReviewPage", () => {
     expect(screen.getByText(/Unrecorded: unknown/)).toBeInTheDocument();
     expect(screen.queryByText("Optional")).not.toBeInTheDocument();
     expect(fetchDailyReview).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+  });
+
+  it("renders persisted focus notes and pause reasons in the daily review", async () => {
+    vi.mocked(fetchDailyReview).mockResolvedValue({ localDate: "2026-09-19", plannedMinutes: 0n, recordedActiveMinutes: 25n, focusSessionCount: 1n, activeGoalCount: 2n, unrecordedMinutes: 0n, coverageNote: "Recorded focus is measured." } as never);
+    vi.mocked(fetchSessionNotes).mockResolvedValue([{ sessionId: "session-1", localDate: "2026-09-19", note: "Finished the outline.", updatedAt: "2026-09-19T10:00:00Z" }]);
+    vi.mocked(fetchPauseReasons).mockResolvedValue([{ id: "pause-1", sessionId: "session-1", localDate: "2026-09-19", reason: "interrupted", recordedAt: "2026-09-19T10:00:00Z" }]);
+    renderWithProviders(<ReviewPage />);
+    expect(await screen.findByText("Finished the outline.")).toBeInTheDocument();
+    expect(screen.getByText("interrupted")).toBeInTheDocument();
   });
 
   it("lets the user review an adjacent local day", async () => {

@@ -8,6 +8,12 @@ import (
 
 // LogEntryToProto converts a planmodel.LogEntry into its shared proto message.
 func LogEntryToProto(e planmodel.LogEntry) *sharedv1.LogEntry {
+	// Only the record writer offers a downstream draft repair operation.
+	// Log sync forwards defect observations from the durable plan entry.
+	if e.Type == planmodel.LogEntryBugReport {
+		e.Capture.NextAction = nil
+		e.Downstream.Capture.NextAction = nil
+	}
 	return &sharedv1.LogEntry{
 		Id:               e.ID,
 		Type:             LogEntryTypeToProto(e.Type),

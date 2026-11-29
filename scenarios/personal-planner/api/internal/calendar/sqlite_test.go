@@ -200,6 +200,51 @@ func TestSQLiteApplyProposalIsRevisionCheckedAndIdempotent(t *testing.T) {
 	}
 }
 
+func TestSQLiteApplyProposalRechecksRoutinesWithSingleConnection(t *testing.T) {
+	db, err := sql.Open("sqlite", "file:calendar-apply-proposal-routine-test?mode=memory&cache=shared")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	for _, statement := range []string{
+		`CREATE TABLE planning_profiles (id TEXT PRIMARY KEY, daily_capacity_minutes INTEGER, reserve_minutes INTEGER, timezone TEXT)`,
+		`CREATE TABLE availability_rules (id TEXT PRIMARY KEY, weekday INTEGER, start_minute INTEGER, end_minute INTEGER, timezone TEXT, effective_start_date TEXT, effective_end_date TEXT, priority INTEGER, revision INTEGER)`,
+		`CREATE TABLE availability_exceptions (id TEXT PRIMARY KEY, date TEXT, start_minute INTEGER, end_minute INTEGER, kind TEXT, reason TEXT, revision INTEGER)`,
+		`CREATE TABLE work_items (id TEXT PRIMARY KEY, title TEXT, source_label TEXT)`,
+		`INSERT INTO planning_profiles VALUES ('default',480,60,'UTC')`,
+		`INSERT INTO work_items VALUES ('work-1','Draft','manual')`,
+	} {
+		if _, err := db.Exec(statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	repo := NewSQLiteRepository(db, schedule.System())
+	proposal, err := repo.Preview(context.Background(), PreviewInput{WorkItemID: "work-1", LocalDate: "2026-09-19", StartMinutes: 540, DurationMinutes: 45})
+	if err != nil || proposal.State != "feasible" {
+		t.Fatalf("preview=%#v err=%v", proposal, err)
+	}
+	routine, err := repo.CreateRoutine(context.Background(), CreateRoutineInput{Title: "Morning review", Kind: "fixed", Timezone: "UTC", StartDate: "2026-09-19", EndDate: "2026-09-19", Weekdays: []int{6}, StartMinute: 540, DurationMinutes: 45, FrequencyPerWeek: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_, err = repo.ApplyProposal(ctx, ApplyProposalInput{ProposalID: proposal.ID, ExpectedRevision: proposal.BaseRevision, IdempotencyKey: "routine-apply-1"})
+	if _, ok := err.(ErrAllocationConflict); !ok {
+		t.Fatalf("expected prompt routine conflict from the transaction, got %T %v", err, err)
+	}
+	if _, err := db.Exec(`UPDATE routines SET active=0 WHERE id=?`, routine.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.ApplyProposal(context.Background(), ApplyProposalInput{ProposalID: proposal.ID, ExpectedRevision: proposal.BaseRevision, IdempotencyKey: "routine-apply-1"}); err != nil {
+		t.Fatalf("retry after removing the conflicting routine: %v", err)
+	}
+}
+
 func TestSQLiteScheduleProposalPlacesSelectedWorkInStableOrder(t *testing.T) {
 	db, err := sql.Open("sqlite", "file:calendar-schedule-proposal-test?mode=memory&cache=shared")
 	if err != nil {

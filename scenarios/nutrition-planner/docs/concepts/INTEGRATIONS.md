@@ -13,10 +13,11 @@ Use this document to answer:
 - Where is the dependency declared or configured?
 
 The core loop — setup, capture, eligibility, planning, groceries, inventory, cooking, intake,
-portability — runs on local data with bundled curated artwork. Every external integration is
-optional at runtime, sits behind an adapter, and degrades to a working fallback. **Today no
-adapter below is wired into a production path** (2026-09-22 audit); the USDA and URL-fetch
-providers exist only as test-reached libraries.
+portability — runs on local data with bundled curated artwork. `.vrooli/service.json` currently
+declares no scenario or resource dependencies. The diagnostics endpoint makes a bounded,
+read-only Image Tools request to inspect text-to-image model readiness; it never selects a
+model or submits work. Image Tools being absent leaves that diagnostic unknown and does not
+block the core loop. The USDA and URL-fetch providers remain test-reached libraries.
 
 **Capability-state rule (R21.3).** The API reports what each adapter can actually do right
 now — configured, unconfigured, unavailable, or access revoked — through its capability and
@@ -30,9 +31,9 @@ hardcoded provider response presented as real.
 |---|---|---|---|---|---|
 | SQLite | embedded storage | yes | every persistence-backed domain | `api-core/database`, per-domain schemas and migrations | API reports unhealthy; UI shows a load error, never a fake empty workspace. |
 | Vrooli lifecycle | local platform | yes | API, UI, CLI | `.vrooli/service.json`, Makefile, `vrooli scenario start` | Direct binary starts bypass ports and health checks; unsupported. |
-| Platform authentication profile | platform | yes | application-services, workspace | `authentication` block in `.vrooli/service.json` (hybrid, `personal_local` default) — D-032 | Every workspace RPC returns 401 — the state today (B1). |
-| `image-tools` | scenario | development: yes (curated artwork); runtime: no (P1) | media-and-scenes, generation | CLI and Connect services (`ai`, `ops`, `jobs`) | Bundled approved assets, editorial photos, and the minimal treatment keep every surface usable; generation shows a disabled capability state. |
-| `ai-gateway` | scenario (behind image-tools; direct for assisted import) | no (P1) | generation (via image-tools), provider-and-job-adapters | Policy roles routed to `resource-openrouter` / `resource-ollama` | Generation and extraction unavailable, not failed; manual paths continue. |
+| Local workspace owner identity | local implementation | yes | workspace RPCs | Handlers use `internal.LocalOwnerSubject`; no authentication block is declared in `.vrooli/service.json`. | Workspace RPCs currently accept requests without an authenticated principal; this does not establish cross-user isolation. |
+| `image-tools` | scenario | not declared; read-only diagnostics use | diagnostics only | Connect `ListOperationModels` readiness query; no generation dispatch | If absent, Image Tools readiness is unknown; bundled assets and the local core loop remain available. |
+| `ai-gateway` | scenario | proposed (P1); no current dependency declaration or API client | planned assisted import only | Policy roles are a design contract, not current runtime wiring | No effect on current local import paths; model-assisted import is not implemented. |
 | `personal-planner` | scenario | no (P1) | calendar-link | Verified adapter over its Connect API | Prep and cooking tasks stay untimed inside nutrition-planner. |
 | `notification-hub` | scenario | no (P1) | provider-and-job-adapters, cooking-sessions | Opt-in delivery | In-app badge and in-app timer alerts only. |
 | `document-manager` | scenario | no (P1) | transfer-and-documents | Optional attachment custody | Local blob storage. |
@@ -40,6 +41,9 @@ hardcoded provider response presented as real.
 | USDA FoodData Central | third-party API | no (P1/R2) | food-and-product-catalog | Search/detail adapter | Manual nutrient entry; unknown stays unknown. |
 
 ## Vrooli Resources
+
+The service manifest declares no resource dependencies. SQLite is embedded storage;
+`resource-openrouter` and `resource-ollama` are not Nutrition Planner dependencies.
 
 | Resource | Status | Reason | Revisit Trigger |
 |---|---|---|---|
@@ -50,7 +54,10 @@ Provider credentials live in the platform secret store and are resolved by the o
 they never appear in nutrition-planner config, its database, exports, logs, or client bundles
 (R25.3).
 
-## Scenario Dependencies
+## Scenario Integration Targets
+
+The rows below are proposed or optional integration contracts, not current service-manifest
+dependencies. The manifest currently declares no scenario dependencies.
 
 ### image-tools (with ai-gateway behind it)
 
@@ -79,12 +86,14 @@ they never appear in nutrition-planner config, its database, exports, logs, or c
 - **Absent or unconfigured.** Curated bundled assets and the editorial/minimal treatments cover
   every surface; Settings › Generation & usage shows the capability as unavailable; AT-043.
 
-### ai-gateway (direct)
+### ai-gateway (proposed; not currently wired)
 
-Optional model routing for the assisted-import pipeline (capture → extract → validate →
-compare → review → apply, AI-02) and explanations. Proposals are data, never domain writes;
-model output never authorizes a rule, price, target, stock change, or recipe edit (D-004).
-Absent: paste-text and structured-file imports still work without a model (R10.3).
+The assisted-import pipeline and explanations are design targets (AI-02). Current source only
+reports whether `AI_GATEWAY_URL` is configured; no API client call is wired, and
+`.vrooli/service.json` declares no scenario dependency. Treat model assistance as unavailable;
+paste-text and structured-file imports remain available without a model (R10.3). Proposals are
+data, never domain writes; model output must not authorize a rule, price, target, stock change,
+or recipe edit (D-004).
 
 ### personal-planner
 
@@ -151,7 +160,7 @@ and nothing in an imported page becomes a domain action.
 | Dependency | Failure Signal | Expected Behavior | Tests |
 |---|---|---|---|
 | SQLite | unreachable or ping error | `/health` unhealthy; UI load error, never a fake empty account. | health handler tests; boot E2E |
-| Authentication profile | missing principal | Today: every RPC 401 (B1). Intended: `personal_local` resolves the local principal; foreign-workspace access stays denied (AT-044). | handler auth tests; cross-workspace tests |
+| Workspace owner identity | unauthenticated request | Current handlers use `LocalOwnerSubject`; requests can succeed without an authenticated principal. Cross-user isolation is not established by this local identity mapping. | workspace handler tests |
 | image-tools / ai-gateway | unavailable, over budget, malformed or incompatible output, canceled after dispatch | No activation; reservation settled or held pending honestly; ordinary photo and minimal treatment remain; capability state shown. | adapter tests with recorded responses labelled simulated; AT-040–AT-043 with real configuration when available |
 | personal-planner | timeout after remote commit, cross-date move, deletion, revoked access | Reconcile by stable key; review implications; unschedule only; reconnect state; untimed tasks keep working. | adapter tests; AT-045–AT-046 against a configured instance or a recorded blocked state |
 | notification-hub | unavailable or rejected | Draft or timer state still persists; no duplicate reminders; in-app alert remains. | faked notification seam |

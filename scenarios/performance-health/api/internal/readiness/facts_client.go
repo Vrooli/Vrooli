@@ -3,20 +3,16 @@ package readiness
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"connectrpc.com/connect"
-	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/codefacts"
 	repocontract "github.com/vrooli/repo-contract-go"
 
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
-	factsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts/facts_v1connect"
 )
-
-const codeFactsScenarioID = "code-facts"
 
 // CodeFactsClient is the production FactsClient: it resolves the target root,
 // asks Code Facts for the scenario's surfaces, and derives the UI framework from
@@ -102,32 +98,16 @@ func (c *CodeFactsClient) locate(scenario, path string) (string, string, error) 
 // failure it returns nil surfaces and a degraded reason so the caller can fall
 // back to a filesystem scan.
 func (c *CodeFactsClient) surfacesFromCodeFacts(ctx context.Context, scenario, root string) ([]string, string) {
-	resolver := c.Resolver
-	if resolver == nil {
-		resolver = discovery.NewResolver(discovery.ResolverConfig{})
-	}
-	httpClient := c.HTTPClient
-	if httpClient == nil {
-		httpClient = http.DefaultClient
-	}
-	baseURL, err := resolver.ResolveScenarioURLDefault(ctx, codeFactsScenarioID)
-	if err != nil {
-		return nil, fmt.Sprintf("Code Facts unavailable: %v", err)
-	}
-	client := factsconnect.NewCodeFactsServiceClient(httpClient, baseURL)
-	resp, err := client.DescribeCodeFacts(ctx, connect.NewRequest(&factsv1.DescribeCodeFactsRequest{
-		Target: &factsv1.CodeTarget{
-			Kind:     factsv1.TargetKind_TARGET_KIND_SCENARIO,
-			Scenario: scenario,
-			Path:     root,
-		},
-		Include: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_SURFACES},
-	}))
+	report, err := (codefacts.Client{Resolver: c.Resolver, HTTPClient: c.HTTPClient}).Describe(ctx, codefacts.SurfaceRequest(&factsv1.CodeTarget{
+		Kind:     factsv1.TargetKind_TARGET_KIND_SCENARIO,
+		Scenario: scenario,
+		Path:     root,
+	}, false))
 	if err != nil {
 		return nil, fmt.Sprintf("Code Facts unavailable: %v", err)
 	}
 	var surfaces []string
-	for _, s := range resp.Msg.GetSurfaces() {
+	for _, s := range report.GetSurfaces() {
 		kind := strings.TrimPrefix(strings.ToLower(s.GetKind().String()), "surface_kind_")
 		if kind != "" && kind != "unspecified" {
 			surfaces = append(surfaces, kind)

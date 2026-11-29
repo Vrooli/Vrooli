@@ -49,13 +49,13 @@ func stepForEntry(e Entry) GuidedStep {
 		if e.SyncStatus == planmodel.LogSyncPending || e.SyncStatus == planmodel.LogSyncFailed {
 			if ref := explicitScenarioQABugReference(e); ref != "" {
 				step.Instructions = append(step.Instructions, fmt.Sprintf(
-					"This entry names existing Scenario QA bug %s. Do not retry forwarding; reconcile the local entry against that published reference first.", ref))
+					"This entry references legacy Scenario QA report %s. Reconcile it with the imported observation in Vrooli Memory before retrying.", ref))
 			} else {
 				step.NextActions = append([]NextAction{{
 					ID:     "log-sync",
 					Kind:   NextActionRecommended,
 					Label:  "Retry downstream sync",
-					Reason: fmt.Sprintf("Downstream forwarding is %s; the source entry has no explicit Scenario QA reference, and retries retain the same idempotency key.", syncStatusLabel(e.SyncStatus)),
+					Reason: fmt.Sprintf("Downstream forwarding is %s. Retrying the same entry is safe.", syncStatusLabel(e.SyncStatus)),
 					Argv:   []string{"log", "sync", e.ID},
 				}}, step.NextActions...)
 			}
@@ -88,7 +88,7 @@ func stepForList(summary Summary) GuidedStep {
 			ID:     "log-get",
 			Kind:   NextActionRecommended,
 			Label:  "Review degraded downstream entries",
-			Reason: fmt.Sprintf("%d bug/record entries are pending or failed; inspect each exact entry for a published Scenario QA reference before syncing. Explicit references are blocked from automatic retry.", summary.PendingSync+summary.FailedSync),
+			Reason: fmt.Sprintf("%d bug or record entries need review before retrying sync.", summary.PendingSync+summary.FailedSync),
 			Argv:   []string{"log", "get", "<entry id>"},
 		}
 	}

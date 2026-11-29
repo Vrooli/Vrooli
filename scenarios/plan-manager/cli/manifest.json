@@ -3253,7 +3253,7 @@
         },
         {
           "name": "bug-add",
-          "description": "Capture a taxonomy-complete bug report (published or saved as a private draft)",
+          "description": "Record a defect observation in the plan log and Vrooli Memory",
           "positionals": [
             {
               "name": "plan-or-execution",
@@ -3308,7 +3308,7 @@
             },
             {
               "name": "signal-type",
-              "description": "Scenario QA signal type: code-defect|regression|prompt-confusion|data-shape-mismatch|unexpected-error|unknown",
+              "description": "Optional reported signal type: code-defect|regression|prompt-confusion|data-shape-mismatch|unexpected-error|unknown",
               "values": [
                 "code-defect",
                 "regression",
@@ -3320,7 +3320,7 @@
             },
             {
               "name": "report-severity",
-              "description": "Scenario QA severity: blocker|major|minor",
+              "description": "Optional reported severity: blocker|major|minor",
               "values": [
                 "blocker",
                 "major",
@@ -3346,7 +3346,7 @@
             },
             {
               "name": "honesty-flags",
-              "description": "Comma-separated Scenario QA honesty flags"
+              "description": "Comma-separated caveats about the observation"
             }
           ],
           "binding": {

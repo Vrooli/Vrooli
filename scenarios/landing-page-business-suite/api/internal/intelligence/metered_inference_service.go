@@ -801,40 +801,6 @@ func parseNonnegativeInt(value string) int {
 	return parsed
 }
 
-// getUserTier retrieves the user's subscription tier.
-// Returns "free" if the tier cannot be determined.
-// Logs security events when defaulting to free tier unexpectedly.
-func (s *MeteredInferenceService) getUserTier(ctx context.Context, userIdentity string) (string, error) {
-	if s.accountService == nil {
-		// Log this as it might indicate misconfiguration
-		s.log("tier_lookup_no_account_service", map[string]interface{}{
-			"level":         "warn",
-			"user_identity": userIdentity,
-			"default_tier":  "free",
-			"security":      true,
-		})
-		return "free", nil
-	}
-
-	sub, err := s.accountService.GetSubscriptionContext(ctx, userIdentity)
-	if err != nil {
-		// Log with security tag - this could indicate tier bypass attempt or service issue
-		s.log("tier_lookup_failed_defaulting_to_free", map[string]interface{}{
-			"level":         "warn",
-			"user_identity": userIdentity,
-			"error":         err.Error(),
-			"security":      true,
-		})
-		return "free", nil
-	}
-
-	if sub == nil || sub.PlanTier == nil || *sub.PlanTier == "" {
-		return "free", nil
-	}
-
-	return *sub.PlanTier, nil
-}
-
 // tokenEstimate holds prompt and completion token estimates.
 type tokenEstimate struct {
 	prompt     int

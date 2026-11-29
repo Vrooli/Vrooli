@@ -63,22 +63,6 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 **Refs:** `PRD.md`, `requirements/index.json`, `requirements/README.md`, `docs/START-HERE.md` Gates 1–2.
 
-### 2026-09-18 — UI, API, and CLI implementation has not started
-
-> **Status 2026-09-22: superseded.** Code was written after this entry but has never worked end to end; see the 2026-09-22 entry below.
-
-**Symptom:** The scenario idles at the scaffold state. Only the `health` domain and the fenced `notes` example domain exist; none of the product domains (profile/rules, food catalog, recipes, nutrition, planning, inventory/costs, intake/feedback, transfer, provider jobs) are implemented. `make orient` reports the first-real-vertical-slice and design-language gates open.
-
-**Root cause:** This milestone is documentation/planning only. The canonical specification is now written into `PRD.md`, `requirements/`, `docs/concepts/`, the business/operations/internal docs, and the experience contract; no product code was in scope.
-
-**Workaround:** None required. Do not represent any product capability as working. The reference specification, not this repository, is the current statement of intended behavior.
-
-**Real fix:** Deliver R0 as staged milestones (spec §22.2), starting with the durable minimal-meal vertical slice: authenticated workspace → name-only meal draft → durable save → collection display → reopen/edit → native export (`BUILD-01`).
-
-**Owner:** unassigned (next implementation agent).
-
-**Refs:** `docs/reference/product-specification.md` §22, `.vrooli/orientation.json`, `docs/START-HERE.md` Gate 6.
-
 ### 2026-09-18 — Orientation gates: scaffold-health passed; several gates remain open
 
 > **Status 2026-09-22:** the gates are still open in substance; see the status note at the top of [`../START-HERE.md`](../START-HERE.md).
@@ -145,9 +129,9 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 ### 2026-09-22 — The app has never worked end to end; the redesign contract replaces the old one
 
-**Symptom:** In the running scenario every workspace-scoped RPC returns `401 unauthenticated` (UI, UI proxy, and CLI), so every page renders its error state; the live database has 29 tables and zero rows. Beyond that, a fresh workspace hits Internal errors on profile, plan, and swap; Today and Week regenerate and overwrite each other's plan; ~1.1k lines of domain logic are reachable only from tests; the UI is a minified-style prototype with raw palette classes and no redesign surface. No requirement references a real test and none of the 143 experience-contract test ids exists in the UI.
+**Symptom (historical audit, 2026-09-22):** Every workspace RPC returned `401 unauthenticated`, the live database had 29 tables and zero rows, a fresh workspace hit profile/plan/swap Internal errors, Today and Week overwrote each other's plan, ~1.1k lines of domain logic were reachable only from tests, and the UI lacked redesign surfaces. This is historical evidence, not a current runtime measurement; the redesign remains incomplete.
 
-**Root cause:** The scenario declares no authentication profile, so no principal reaches the handlers (B1); the remaining causes are listed as B2–B14 in [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3.2. Earlier progress entries recorded code that compiled and unit-tested, not behaviour that ran.
+**Root cause:** The scenario declares no authentication profile, so no principal reaches the handlers (B1); remaining defects and their statuses are listed in [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3.2. Earlier progress entries recorded code that compiled and unit-tested, not behaviour that ran.
 
 **Workaround:** None for users. Do not treat the 2026-09-18 "implemented" entries in [`PROGRESS.md`](PROGRESS.md) or the archived plan's "done" phases as evidence (D-035).
 
@@ -163,7 +147,7 @@ Use this shape so entries are scannable. Append newest at the bottom.
 
 **Refs:** [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3; audit of 2026-09-22 summarized there; `api/main.go`, `.vrooli/service.json`, `api/internal/profile/sqlite.go`, `api/internal/planning/`, `ui/src/features/`.
 
-**Owner update 2026-11-24 (B6 only):** Settings data health now builds its request from the REST API base, so it reaches `/api/v1/diagnostics` instead of the UI's `/diagnostics` path. The regression first failed with `http://localhost:3000/diagnostics?workspace_id=workspace%2F1`, then passed after the route fix (`pnpm exec vitest run src/api/diagnostics.test.ts`, 2 tests). This closes only the B6 route defect; the broader redesign inventory has not been re-audited and this entry remains open.
+**Owner updates 2026-11-24:** B2 maps missing profiles to `ErrNotFound`; B6 uses the REST diagnostics route; B9 decodes identical JSON list columns independently. The new B9 regression failed before the fix (`active=[]`, `excluded=["shared"]`) and now passes. Focused profile and profile-handler Go suites pass. These close only B2, B6, and B9; the broader redesign remains open and has not been re-audited. See [`REDESIGN_PLAN.md`](REDESIGN_PLAN.md) §3.2 and [`PROGRESS.md`](PROGRESS.md).
 
 ### 2026-09-22 — Requirements sync promotes ref-less validations from a phase-level pass
 
@@ -198,6 +182,8 @@ a migration handoff with a planned retirement path back into
 | Experience contract vs. UI | `experience/` describes the redesigned pages with aspirational claims; none of its bound test ids exist in `ui/src`. | The experience phase cannot prove anything yet. | Render bound test ids as surfaces land and promote claims to machine tier (D-035). |
 
 ## Current-state clarification
+
+The superseded 2026-09-18 scaffold implementation entry was retired on 2026-11-24 because its status already pointed to the fuller 2026-09-22 audit above. Its historical state remains in `PROGRESS.md` and `REDESIGN_PLAN.md` §3; this does not close the redesign entry.
 
 ### 2026-09-18 — Historical scaffold entries require supersession context
 

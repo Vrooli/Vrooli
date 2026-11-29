@@ -1040,417 +1040,260 @@ func TestFinalizeReservationWithBrowserUsageUsesAccountReceiptAdapter(t *testing
 	}
 }
 
-func TestExecuteChat_Success(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockAccount := &MockAccountService{}
-	mockOpenRouter := &MockOpenRouterClient{
-		ChatFn: func(ctx context.Context, req OpenRouterChatRequest) (*OpenRouterChatResponse, error) {
-			return &OpenRouterChatResponse{
-				ID:      "test-id",
-				Model:   req.Model,
-				Content: "Test response",
-				Usage: OpenRouterUsage{
-					PromptTokens:     10,
-					CompletionTokens: 20,
-					TotalTokens:      30,
-				},
-			}, nil
-		},
-	}
+type ownedInferenceFixture struct {
+	service          *MeteredInferenceService
+	request          InferenceRequest
+	usage            *MockUsageService
+	accountCalls     int
+	providerCalls    int
+	providerResponse OpenRouterChatResponse
+	providerError    error
+	streamUsage      *OpenRouterUsage
+	streamError      error
+	streamChunk      string
+}
 
-	svc := &MeteredInferenceService{
-		usageService:     mockUsage,
-		accountService:   mockAccount,
-		openRouterClient: mockOpenRouter,
-		modelPricing:     defaultModelPricing(),
-		log:              func(event string, fields map[string]interface{}) {},
-	}
-
-	resp, err := svc.ExecuteChat(context.Background(), "user@test.com", AIRequest{
-		Model:    "openai/gpt-4o-mini",
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-	})
+func newOwnedInferenceFixture(t *testing.T) *ownedInferenceFixture {
+	t.Helper()
+	owners, err := monetization.EmbeddedCreditFeatureRegistry()
 	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+		t.Fatalf("EmbeddedCreditFeatureRegistry: %v", err)
 	}
-	if resp.Content != "Test response" {
-		t.Errorf("unexpected content: %s", resp.Content)
-	}
-	if len(mockUsage.Calls["ReserveCredits"]) == 0 {
-		t.Error("expected ReserveCredits to be called")
-	}
-}
-
-// TestExecuteChat_InsufficientCredits tests credit check failure.
-func TestExecuteChat_InsufficientCredits(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockUsage.ReserveAndChargeFn = func(ctx context.Context, userIdentity, tier, limitKey string, amount int64, metadata UsageReport) error {
-		return ErrInsufficientCredits
-	}
-
-	svc := &MeteredInferenceService{
-		usageService:   mockUsage,
-		accountService: &MockAccountService{},
-		modelPricing:   defaultModelPricing(),
-		log:            func(event string, fields map[string]interface{}) {},
-	}
-
-	_, err := svc.ExecuteChat(context.Background(), "user@test.com", AIRequest{
-		Model:    "openai/gpt-4o-mini",
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-	})
-
-	if !errors.Is(err, ErrInsufficientCredits) {
-		t.Errorf("expected ErrInsufficientCredits, got: %v", err)
-	}
-}
-
-// TestExecuteChat_ModelNotAllowed tests rejection of invalid models.
-func TestExecuteChat_ModelNotAllowed(t *testing.T) {
-	svc := &MeteredInferenceService{
-		log: func(event string, fields map[string]interface{}) {},
-	}
-
-	_, err := svc.ExecuteChat(context.Background(), "user@test.com", AIRequest{
-		Model:    "unknown/invalid-model",
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-	})
-
-	if !errors.Is(err, ErrModelNotAllowed) {
-		t.Errorf("expected ErrModelNotAllowed, got: %v", err)
-	}
-}
-
-// TestExecuteChat_CostUnderEstimate_Refunds tests that a refund is issued when actual cost is less than estimate.
-func TestExecuteChat_CostUnderEstimate_Refunds(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockOpenRouter := &MockOpenRouterClient{
-		ChatFn: func(ctx context.Context, req OpenRouterChatRequest) (*OpenRouterChatResponse, error) {
-			// Return very small usage to trigger refund
-			return &OpenRouterChatResponse{
-				ID:      "test-id",
-				Model:   req.Model,
-				Content: "Short",
-				Usage: OpenRouterUsage{
-					PromptTokens:     5,
-					CompletionTokens: 2,
-					TotalTokens:      7,
-				},
-			}, nil
+	fixture := &ownedInferenceFixture{
+		usage: NewMockUsageService(),
+		providerResponse: OpenRouterChatResponse{
+			ID: "inference-fixture", Content: "measured response",
+			Usage: OpenRouterUsage{PromptTokens: 10, CompletionTokens: 20, TotalTokens: 30, CostMicros: 1234},
+		},
+		streamUsage: &OpenRouterUsage{PromptTokens: 10, CompletionTokens: 3, TotalTokens: 13},
+		request: InferenceRequest{
+			Role: "author.generator", BusinessAccountID: "acct-test",
+			Messages: []AIMessage{{Role: "user", Content: "Hello"}},
+			Metadata: AIMetadata{GatewayRootOperationID: strings.Repeat("a", 32)},
 		},
 	}
-
-	svc := &MeteredInferenceService{
-		usageService:     mockUsage,
-		accountService:   &MockAccountService{},
-		openRouterClient: mockOpenRouter,
-		modelPricing:     defaultModelPricing(),
-		log:              func(event string, fields map[string]interface{}) {},
-	}
-
-	_, err := svc.ExecuteChat(context.Background(), "user@test.com", AIRequest{
-		Model:    "openai/gpt-4o-mini",
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if len(mockUsage.Calls["FinalizeReservation"]) == 0 {
-		t.Error("expected FinalizeReservation to be called for settlement")
-	}
-}
-
-// TestExecuteChat_CostOverEstimate_Charges tests that additional charge is made when actual cost exceeds estimate.
-func TestExecuteChat_CostOverEstimate_Charges(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockOpenRouter := &MockOpenRouterClient{
-		ChatFn: func(ctx context.Context, req OpenRouterChatRequest) (*OpenRouterChatResponse, error) {
-			// Return very large usage to trigger additional charge
-			return &OpenRouterChatResponse{
-				ID:      "test-id",
-				Model:   req.Model,
-				Content: "Very long response",
-				Usage: OpenRouterUsage{
-					PromptTokens:     500,
-					CompletionTokens: 5000, // Much more than estimated
-					TotalTokens:      5500,
-				},
-			}, nil
-		},
-	}
-
-	svc := &MeteredInferenceService{
-		usageService:     mockUsage,
-		accountService:   &MockAccountService{},
-		openRouterClient: mockOpenRouter,
-		modelPricing:     defaultModelPricing(),
-		log:              func(event string, fields map[string]interface{}) {},
-	}
-
-	_, err := svc.ExecuteChat(context.Background(), "user@test.com", AIRequest{
-		Model:    "openai/gpt-4o-mini",
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	// Settlement records the measured overage against the held reservation.
-	if len(mockUsage.Calls["FinalizeReservation"]) == 0 {
-		t.Error("expected FinalizeReservation to be called for settlement")
-	}
-}
-
-// TestExecuteChat_TierLookupFails_DefaultsFree tests fallback to free tier.
-func TestExecuteChat_TierLookupFails_DefaultsFree(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockAccount := &MockAccountService{
-		GetSubscriptionFn: func(userIdentity string) (*landing_page_business_suite_v1.SubscriptionStatus, error) {
-			return nil, errors.New("subscription service unavailable")
-		},
-	}
-	mockOpenRouter := &MockOpenRouterClient{}
-
-	svc := &MeteredInferenceService{
-		usageService:     mockUsage,
-		accountService:   mockAccount,
-		openRouterClient: mockOpenRouter,
-		modelPricing:     defaultModelPricing(),
-		log:              func(event string, fields map[string]interface{}) {},
-	}
-
-	_, err := svc.ExecuteChat(context.Background(), "user@test.com", AIRequest{
-		Model:    "openai/gpt-4o-mini",
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-	})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	// Verify "free" tier was used in the reservation request.
-	if len(mockUsage.Calls["ReserveCredits"]) == 0 {
-		t.Fatal("expected ReserveCredits to be called")
-	}
-	args := mockUsage.Calls["ReserveCredits"][0].([]interface{})
-	tier := args[1].(string)
-	if tier != "free" {
-		t.Errorf("expected tier 'free', got: %s", tier)
-	}
-}
-
-// TestExecuteChat_OpenRouterFails tests error propagation from OpenRouter.
-func TestExecuteChat_OpenRouterFails(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockOpenRouter := &MockOpenRouterClient{
-		ChatFn: func(ctx context.Context, req OpenRouterChatRequest) (*OpenRouterChatResponse, error) {
-			return nil, errors.New("OpenRouter API error")
-		},
-	}
-
-	svc := &MeteredInferenceService{
-		usageService:     mockUsage,
-		accountService:   &MockAccountService{},
-		openRouterClient: mockOpenRouter,
-		modelPricing:     defaultModelPricing(),
-		log:              func(event string, fields map[string]interface{}) {},
-	}
-
-	_, err := svc.ExecuteChat(context.Background(), "user@test.com", AIRequest{
-		Model:    "openai/gpt-4o-mini",
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-	})
-
-	if err == nil {
-		t.Fatal("expected error")
-	}
-	if !containsStr(err.Error(), "openrouter") {
-		t.Errorf("expected OpenRouter error, got: %v", err)
-	}
-}
-
-// TestExecuteChatStream_Success tests successful streaming request.
-func TestExecuteChatStream_Success(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockOpenRouter := &MockOpenRouterClient{}
-	accountService := &MockAccountService{GetBusinessSubscriptionFn: func(_ string, accountID string) (*landing_page_business_suite_v1.SubscriptionStatus, error) {
-		if accountID != "acct-123" {
-			t.Fatalf("subscription lookup account=%q, want acct-123", accountID)
+	accounts := &MockAccountService{GetBusinessSubscriptionFn: func(_ string, accountID string) (*landing_page_business_suite_v1.SubscriptionStatus, error) {
+		fixture.accountCalls++
+		if accountID != "acct-test" {
+			t.Fatalf("subscription account = %q, want acct-test", accountID)
 		}
 		tier := "business-pro"
 		return &landing_page_business_suite_v1.SubscriptionStatus{PlanTier: &tier}, nil
 	}}
-
-	svc := &MeteredInferenceService{
-		usageService:     mockUsage,
-		accountService:   accountService,
-		openRouterClient: mockOpenRouter,
-		modelPricing:     defaultModelPricing(),
-		log:              func(event string, fields map[string]interface{}) {},
-	}
-
-	w := NewMockFlusherResponseWriter()
-
-	err := svc.ExecuteChatStream(context.Background(), "user@test.com", AIRequest{
-		Model:               "openai/gpt-4o-mini",
-		BusinessAccountID:   "acct-123",
-		Messages:            []AIMessage{{Role: "user", Content: "Hello"}},
-		creditOwnerVerified: true,
-		Metadata:            AIMetadata{AppBundleKey: "web-console"},
-	}, w)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if w.Header().Get("Content-Type") != "text/event-stream" {
-		t.Error("expected text/event-stream content type")
-	}
-
-	if len(mockUsage.Calls["ReserveBusinessAccountCredits"]) == 0 {
-		t.Error("expected account-scoped ReserveBusinessAccountCredits to be called")
-	} else {
-		reservation := mockUsage.Calls["ReserveBusinessAccountCredits"][0].([]interface{})
-		if reservation[0] != "acct-123" || reservation[1] != "user@test.com" || reservation[2] != "business-pro" {
-			t.Fatalf("reservation did not preserve account, actor, and tier: %+v", reservation)
-		}
-	}
-
-	if len(mockUsage.Calls["FinalizeBusinessAccountReservationWithCost"]) == 0 {
-		t.Error("expected account-scoped measured settlement")
-	}
-}
-
-// TestExecuteChatStream_InsufficientCredits tests reservation failure.
-func TestExecuteChatStream_InsufficientCredits(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockUsage.ReserveCreditsFn = func(ctx context.Context, userIdentity, tier, limitKey string, amount int64) (string, error) {
-		return "", ErrInsufficientCredits
-	}
-
-	svc := &MeteredInferenceService{
-		usageService:   mockUsage,
-		accountService: &MockAccountService{},
-		modelPricing:   defaultModelPricing(),
-		log:            func(event string, fields map[string]interface{}) {},
-	}
-
-	w := NewMockFlusherResponseWriter()
-
-	err := svc.ExecuteChatStream(context.Background(), "user@test.com", AIRequest{
-		Model:    "openai/gpt-4o-mini",
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-	}, w)
-
-	if !errors.Is(err, ErrInsufficientCredits) {
-		t.Errorf("expected ErrInsufficientCredits, got: %v", err)
-	}
-}
-
-// TestExecuteChatStream_StreamFails_ReleasesReservation tests cleanup on stream failure.
-func TestExecuteChatStream_StreamFails_ReleasesReservation(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockOpenRouter := &MockOpenRouterClient{
-		ChatStreamFn: func(ctx context.Context, req OpenRouterChatRequest, onChunk func(string)) (*OpenRouterUsage, error) {
-			return &OpenRouterUsage{CompletionTokens: 3, TotalTokens: 3}, errors.New("stream failed")
+	provider := &MockOpenRouterClient{
+		ChatFn: func(_ context.Context, request OpenRouterChatRequest) (*OpenRouterChatResponse, error) {
+			fixture.providerCalls++
+			if fixture.providerError != nil {
+				return nil, fixture.providerError
+			}
+			response := fixture.providerResponse
+			response.Model = request.Model
+			return &response, nil
 		},
-	}
-
-	svc := &MeteredInferenceService{
-		usageService:     mockUsage,
-		accountService:   &MockAccountService{},
-		openRouterClient: mockOpenRouter,
-		modelPricing:     defaultModelPricing(),
-		log:              func(event string, fields map[string]interface{}) {},
-	}
-
-	w := NewMockFlusherResponseWriter()
-
-	err := svc.ExecuteChatStream(context.Background(), "user@test.com", AIRequest{
-		Model:    "openai/gpt-4o-mini",
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-	}, w)
-
-	if err == nil {
-		t.Fatal("expected error")
-	}
-
-	// Should have released the reservation
-	if len(mockUsage.Calls["ReleaseReservation"]) == 0 {
-		t.Error("expected ReleaseReservation to be called on failure")
-	}
-	if len(mockUsage.Calls["FinalizeReservation"]) != 0 {
-		t.Error("must not charge when provider reports no measured usage")
-	}
-}
-
-func TestExecuteChatStream_StreamFailsWithReportedUsage_SettlesPartialUsage(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockOpenRouter := &MockOpenRouterClient{
-		ChatStreamFn: func(ctx context.Context, req OpenRouterChatRequest, onChunk func(string)) (*OpenRouterUsage, error) {
-			onChunk("partial")
-			return &OpenRouterUsage{PromptTokens: 100, CompletionTokens: 20, TotalTokens: 120, UsageReported: true}, errors.New("stream interrupted")
-		},
-	}
-	svc := &MeteredInferenceService{
-		usageService: mockUsage, accountService: &MockAccountService{}, openRouterClient: mockOpenRouter,
-		modelPricing: defaultModelPricing(), log: func(string, map[string]interface{}) {},
-	}
-
-	err := svc.ExecuteChatStream(context.Background(), "user@test.com", AIRequest{
-		Model: "openai/gpt-4o-mini", Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-	}, NewMockFlusherResponseWriter())
-	if err == nil {
-		t.Fatal("expected the interrupted stream error")
-	}
-	if got := len(mockUsage.Calls["FinalizeReservation"]); got != 1 {
-		t.Fatalf("FinalizeReservation calls = %d, want 1", got)
-	}
-	wantCost := CalculateCost(defaultModelPricing(), "openai/gpt-4o-mini", 100, 20)
-	finalizeCall := mockUsage.Calls["FinalizeReservation"][0].([]interface{})
-	if got := finalizeCall[1].(int64); got != wantCost {
-		t.Fatalf("settled credits = %d, want measured token charge %d", got, wantCost)
-	}
-	if got := len(mockUsage.Calls["ReleaseReservation"]); got != 0 {
-		t.Fatalf("ReleaseReservation calls = %d, want 0 after measured usage settlement", got)
-	}
-}
-
-func TestExecuteChatStream_BusinessAccountChargesMeasuredPartialUsage(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockOpenRouter := &MockOpenRouterClient{
 		ChatStreamFn: func(_ context.Context, _ OpenRouterChatRequest, onChunk func(string)) (*OpenRouterUsage, error) {
-			onChunk("partial")
-			return &OpenRouterUsage{PromptTokens: 100, CompletionTokens: 20, TotalTokens: 120, CostMicros: 1234, UsageReported: true}, errors.New("stream interrupted")
+			fixture.providerCalls++
+			if fixture.streamChunk != "" && onChunk != nil {
+				onChunk(fixture.streamChunk)
+			}
+			return fixture.streamUsage, fixture.streamError
 		},
 	}
-	svc := &MeteredInferenceService{
-		usageService: mockUsage, accountService: &MockAccountService{}, openRouterClient: mockOpenRouter,
-		modelPricing: defaultModelPricing(), log: func(string, map[string]interface{}) {},
+	fixture.service = &MeteredInferenceService{
+		usageService: fixture.usage, accountService: accounts, openRouterClient: provider,
+		modelPricing: defaultModelPricing(), rolePolicies: DefaultRolePolicies(), creditFeatureOwners: owners,
+		log: func(string, map[string]interface{}) {},
 	}
+	return fixture
+}
 
-	err := svc.ExecuteChatStream(context.Background(), "buyer@example.com", AIRequest{
-		Model: "openai/gpt-4o-mini", BusinessAccountID: "acct-fixture", creditOwnerVerified: true,
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-		Metadata: AIMetadata{AppBundleKey: "web-console", GatewayRootOperationID: strings.Repeat("c", 32)},
-	}, NewMockFlusherResponseWriter())
-	if err == nil {
-		t.Fatal("expected the interrupted stream error")
+func TestExecuteChatRequiresVerifiedAccountScope(t *testing.T) {
+	for _, tc := range []struct {
+		name, accountID string
+		wantErr         error
+	}{
+		{name: "missing account", wantErr: ErrBillingAccountRequired},
+		{name: "caller supplied account without verified owner", accountID: "acct-test", wantErr: ErrBillingScopeUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newOwnedInferenceFixture(t)
+			_, err := fixture.service.ExecuteChat(context.Background(), "actor@example.com", AIRequest{
+				Model: "openai/gpt-4o-mini", BusinessAccountID: tc.accountID,
+				Messages: []AIMessage{{Role: "user", Content: "Hello"}},
+			})
+			if !errors.Is(err, tc.wantErr) {
+				t.Fatalf("legacy ExecuteChat error = %v, want %v", err, tc.wantErr)
+			}
+			if fixture.accountCalls != 0 || fixture.providerCalls != 0 || len(fixture.usage.Calls["ReserveBusinessAccountInferenceCreditsWithID"]) != 0 {
+				t.Fatalf("refused scope crossed a side-effect boundary: account=%d provider=%d reserve=%#v", fixture.accountCalls, fixture.providerCalls, fixture.usage.Calls)
+			}
+		})
 	}
-	reserve := mockUsage.Calls["ReserveBusinessAccountInferenceCreditsWithID"]
-	if len(reserve) != 1 || reserve[0].([]interface{})[0] != "acct-fixture" || reserve[0].([]interface{})[1] != "buyer@example.com" || reserve[0].([]interface{})[3] != "web-console" {
-		t.Fatalf("business-account reservation attribution = %#v", reserve)
+}
+
+func TestExecuteInferenceForCallerBillingLifecycle(t *testing.T) {
+	cases := []struct {
+		name                           string
+		promptTokens, completionTokens int
+		reservationErr, providerErr    error
+		accountErr                     error
+		retainErr, releaseErr          error
+		wantErr                        error
+		wantErrText                    string
+		wantReserve, wantSettle        int
+		wantProvider                   int
+		wantRelease, wantRetain        int
+		wantRetentionFailure           bool
+		wantCleanupFailure             bool
+		wantCost                       int64
+	}{
+		{name: "settles default measured usage", promptTokens: 10, completionTokens: 20, wantReserve: 1, wantProvider: 1, wantSettle: 1, wantCost: 13_500},
+		{name: "insufficient credits stop before provider", reservationErr: ErrInsufficientCredits, wantErr: ErrInsufficientCredits, wantReserve: 1},
+		{name: "under estimate settles lower measured charge", promptTokens: 5, completionTokens: 2, wantReserve: 1, wantProvider: 1, wantSettle: 1, wantCost: 1_950},
+		{name: "over estimate settles measured charge", promptTokens: 500, completionTokens: 5000, wantReserve: 1, wantProvider: 1, wantSettle: 1, wantCost: 3_075_000},
+		{name: "account tier failure fails closed", accountErr: errors.New("subscription authority unavailable"), wantErrText: "failed to get user tier"},
+		{name: "provider ambiguity retains reservation", providerErr: context.DeadlineExceeded, wantErr: ErrInferenceOutcomeUncertain, wantErrText: "openrouter", wantReserve: 1, wantProvider: 1, wantRetain: 1},
+		{name: "retention failure remains explicit", providerErr: context.DeadlineExceeded, retainErr: errors.New("retention unavailable"), wantErr: ErrInferenceOutcomeUncertain, wantErrText: "could not be retained", wantReserve: 1, wantProvider: 1, wantRetain: 1, wantRetentionFailure: true},
+		{name: "definitive rejection releases unused hold", providerErr: errors.Join(ErrProvider, ErrProviderRequestRejected), wantErr: ErrProviderRequestRejected, wantReserve: 1, wantProvider: 1, wantRelease: 1},
+		{name: "release failure remains explicit", providerErr: errors.Join(ErrProvider, ErrProviderRequestRejected), releaseErr: errors.New("release unavailable"), wantErr: ErrProviderRequestRejected, wantReserve: 1, wantProvider: 1, wantRelease: 1, wantCleanupFailure: true},
 	}
-	settlements := mockUsage.Calls["FinalizeBusinessAccountReservationWithCost"]
-	if len(settlements) != 1 {
-		t.Fatalf("account measured settlements = %d, want 1", len(settlements))
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newOwnedInferenceFixture(t)
+			fixture.providerResponse.Usage.PromptTokens = tc.promptTokens
+			fixture.providerResponse.Usage.CompletionTokens = tc.completionTokens
+			fixture.providerResponse.Usage.TotalTokens = tc.promptTokens + tc.completionTokens
+			fixture.providerError = tc.providerErr
+			if tc.accountErr != nil {
+				fixture.service.accountService = &MockAccountService{GetBusinessSubscriptionFn: func(string, string) (*landing_page_business_suite_v1.SubscriptionStatus, error) {
+					fixture.accountCalls++
+					return nil, tc.accountErr
+				}}
+			}
+			fixture.usage.ReserveBusinessAccountWithIDFn = func(_ context.Context, _, _, _, _ string, _ int64, _ string) (string, bool, error) {
+				if tc.reservationErr != nil {
+					return "", false, tc.reservationErr
+				}
+				return "account-test-reservation-id", true, nil
+			}
+			fixture.usage.RetainBusinessAccountFn = func(context.Context, string, string, string) error { return tc.retainErr }
+			fixture.usage.ReleaseBusinessAccountFn = func(context.Context, string, string, string) error { return tc.releaseErr }
+
+			response, err := fixture.service.ExecuteInferenceForCaller(context.Background(), "actor@example.com", "web-console", fixture.request)
+			if tc.wantErr != nil && !errors.Is(err, tc.wantErr) {
+				t.Fatalf("ExecuteInferenceForCaller error = %v, want %v", err, tc.wantErr)
+			}
+			if tc.wantErr == nil && tc.wantErrText == "" && err != nil {
+				t.Fatalf("ExecuteInferenceForCaller: %v", err)
+			}
+			if tc.wantErrText != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErrText)) {
+				t.Fatalf("ExecuteInferenceForCaller error = %v, want text %q", err, tc.wantErrText)
+			}
+			if errors.Is(err, ErrInferenceReservationRetentionFailed) != tc.wantRetentionFailure || errors.Is(err, ErrInferenceReservationCleanupFailed) != tc.wantCleanupFailure {
+				t.Fatalf("cleanup classification retention=%t release=%t, want %t/%t: %v", errors.Is(err, ErrInferenceReservationRetentionFailed), errors.Is(err, ErrInferenceReservationCleanupFailed), tc.wantRetentionFailure, tc.wantCleanupFailure, err)
+			}
+			reservations := fixture.usage.Calls["ReserveBusinessAccountInferenceCreditsWithID"]
+			settlements := fixture.usage.Calls["FinalizeBusinessAccountReservationWithCost"]
+			if len(reservations) != tc.wantReserve || len(settlements) != tc.wantSettle || fixture.providerCalls != tc.wantProvider {
+				t.Fatalf("reserve/provider/settle calls = %d/%d/%d, want %d/%d/%d", len(reservations), fixture.providerCalls, len(settlements), tc.wantReserve, tc.wantProvider, tc.wantSettle)
+			}
+			if len(fixture.usage.Calls["ReleaseBusinessAccountReservation"]) != tc.wantRelease || len(fixture.usage.Calls["RetainUncertainBusinessAccountReservation"]) != tc.wantRetain {
+				t.Fatalf("release/retain calls = %d/%d, want %d/%d", len(fixture.usage.Calls["ReleaseBusinessAccountReservation"]), len(fixture.usage.Calls["RetainUncertainBusinessAccountReservation"]), tc.wantRelease, tc.wantRetain)
+			}
+			if len(fixture.usage.Calls["RecordUsage"]) != 0 {
+				t.Fatalf("account-scoped inference must not write personal usage: %#v", fixture.usage.Calls["RecordUsage"])
+			}
+			if tc.wantSettle == 1 {
+				settlement := settlements[0].([]interface{})
+				if settlement[0] != "acct-test" || settlement[1] != "actor@example.com" || settlement[3] != tc.wantCost || settlement[4] != "web-console" || settlement[5] != "openai/gpt-4o-mini" || settlement[6] != int64(1234) || settlement[7] != tc.promptTokens || settlement[8] != tc.completionTokens || settlement[9] != "openrouter" {
+					t.Fatalf("settlement = %#v, want independently specified account, actor, app, price and measured usage", settlement)
+				}
+				if response == nil || response.CreditsCharged != tc.wantCost || response.BusinessAccountID != "acct-test" {
+					t.Fatalf("response = %#v, want account acct-test charged %d", response, tc.wantCost)
+				}
+			}
+			if tc.wantReserve == 1 {
+				reserve := reservations[0].([]interface{})
+				if reserve[0] != "acct-test" || reserve[1] != "actor@example.com" || reserve[2] != "business-pro" || reserve[3] != "web-console" || reserve[5] != browserEvidenceOperationID(fixture.request.Metadata.GatewayRootOperationID) {
+					t.Fatalf("reservation = %#v, want account/actor/tier/app/root binding", reserve)
+				}
+			}
+		})
 	}
-	settlement := settlements[0].([]interface{})
-	wantCost := CalculateCost(defaultModelPricing(), "openai/gpt-4o-mini", 100, 20)
-	if settlement[0] != "acct-fixture" || settlement[1] != "buyer@example.com" || settlement[3] != wantCost || settlement[6] != int64(1234) || settlement[7] != 100 || settlement[8] != 20 || settlement[10] != int64(0) || settlement[11] != int64(0) || settlement[12] != int64(0) {
-		t.Fatalf("account partial settlement = %#v, want token usage %d credits and no unattested browser usage", settlement, wantCost)
+}
+
+func TestExecuteInferenceStreamReservationLifecycle(t *testing.T) {
+	cases := []struct {
+		name                     string
+		usage                    *OpenRouterUsage
+		providerErr, reserveErr  error
+		settlementErr, retainErr error
+		wantErr                  error
+		wantErrText              string
+		wantReserve, wantSettle  int
+		wantProvider             int
+		wantRelease, wantRetain  int
+		wantRetentionFailure     bool
+		wantCost                 int64
+	}{
+		{name: "completed stream settles usage", usage: &OpenRouterUsage{PromptTokens: 10, CompletionTokens: 3, TotalTokens: 13}, wantReserve: 1, wantProvider: 1, wantSettle: 1, wantCost: 3_300},
+		{name: "insufficient credits stop before dispatch", reserveErr: ErrInsufficientCredits, wantErr: ErrInsufficientCredits, wantReserve: 1},
+		{name: "definitive rejection releases unused hold", providerErr: ErrProviderRequestRejected, wantErr: ErrProviderRequestRejected, wantErrText: "provider definitively rejected", wantReserve: 1, wantProvider: 1, wantRelease: 1},
+		{name: "ambiguous no usage retains hold", providerErr: errors.New("connection reset"), wantErr: ErrInferenceOutcomeUncertain, wantErrText: "streaming failed", wantReserve: 1, wantProvider: 1, wantRetain: 1},
+		{name: "partial reported usage settles before surfacing stream error", usage: &OpenRouterUsage{PromptTokens: 100, CompletionTokens: 20, TotalTokens: 120, CostMicros: 1234, UsageReported: true}, providerErr: errors.New("stream interrupted"), wantErrText: "stream interrupted", wantReserve: 1, wantProvider: 1, wantSettle: 1, wantCost: 27_000},
+		{name: "settlement and retention failures stay unresolved", usage: &OpenRouterUsage{PromptTokens: 10, CompletionTokens: 2, TotalTokens: 12, UsageReported: true}, providerErr: context.Canceled, settlementErr: errors.New("settlement unavailable"), retainErr: errors.New("retention unavailable"), wantErr: ErrInferenceOutcomeUncertain, wantReserve: 1, wantProvider: 1, wantSettle: 1, wantRetain: 1, wantRetentionFailure: true, wantCost: 2_700},
+		{name: "completed stream settlement failure retains without fallback", usage: &OpenRouterUsage{PromptTokens: 10, CompletionTokens: 2, TotalTokens: 12, UsageReported: true}, settlementErr: errors.New("settlement unavailable"), wantErr: ErrInferenceOutcomeUncertain, wantReserve: 1, wantProvider: 1, wantSettle: 1, wantRetain: 1, wantCost: 2_700},
 	}
-	if len(mockUsage.Calls["ReleaseBusinessAccountReservation"]) != 0 {
-		t.Fatal("measured partial output must not release the account reservation")
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newOwnedInferenceFixture(t)
+			fixture.streamUsage, fixture.streamError = tc.usage, tc.providerErr
+			fixture.streamChunk = "partial output"
+			fixture.usage.ReserveBusinessAccountWithIDFn = func(_ context.Context, _, _, _, _ string, _ int64, _ string) (string, bool, error) {
+				if tc.reserveErr != nil {
+					return "", false, tc.reserveErr
+				}
+				return "account-test-reservation-id", true, nil
+			}
+			fixture.usage.FinalizeBusinessAccountFn = func(context.Context, string, string, string, int64) error { return tc.settlementErr }
+			fixture.usage.RetainBusinessAccountFn = func(context.Context, string, string, string) error { return tc.retainErr }
+			writer := NewMockFlusherResponseWriter()
+			err := fixture.service.ExecuteInferenceStreamForCaller(context.Background(), "actor@example.com", "web-console", fixture.request, writer)
+			if tc.wantErr != nil && !errors.Is(err, tc.wantErr) {
+				t.Fatalf("ExecuteInferenceStreamForCaller error = %v, want %v", err, tc.wantErr)
+			}
+			if tc.wantErr == nil && tc.wantErrText == "" && err != nil {
+				t.Fatalf("ExecuteInferenceStreamForCaller: %v", err)
+			}
+			if tc.wantErrText != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErrText)) {
+				t.Fatalf("stream error = %v, want text %q", err, tc.wantErrText)
+			}
+			if errors.Is(err, ErrInferenceReservationRetentionFailed) != tc.wantRetentionFailure {
+				t.Fatalf("retention failure classification = %t, want %t: %v", errors.Is(err, ErrInferenceReservationRetentionFailed), tc.wantRetentionFailure, err)
+			}
+			reservations := fixture.usage.Calls["ReserveBusinessAccountInferenceCreditsWithID"]
+			settlements := fixture.usage.Calls["FinalizeBusinessAccountReservationWithCost"]
+			if len(reservations) != tc.wantReserve || len(settlements) != tc.wantSettle || fixture.providerCalls != tc.wantProvider {
+				t.Fatalf("reserve/provider/settle calls = %d/%d/%d, want %d/%d/%d", len(reservations), fixture.providerCalls, len(settlements), tc.wantReserve, tc.wantProvider, tc.wantSettle)
+			}
+			if len(fixture.usage.Calls["ReleaseBusinessAccountReservation"]) != tc.wantRelease || len(fixture.usage.Calls["RetainUncertainBusinessAccountReservation"]) != tc.wantRetain {
+				t.Fatalf("release/retain calls = %d/%d, want %d/%d", len(fixture.usage.Calls["ReleaseBusinessAccountReservation"]), len(fixture.usage.Calls["RetainUncertainBusinessAccountReservation"]), tc.wantRelease, tc.wantRetain)
+			}
+			if len(fixture.usage.Calls["RecordUsage"]) != 0 {
+				t.Fatalf("account-scoped streaming must not write personal usage: %#v", fixture.usage.Calls["RecordUsage"])
+			}
+			if tc.wantSettle == 1 {
+				settlement := settlements[0].([]interface{})
+				if settlement[0] != "acct-test" || settlement[1] != "actor@example.com" || settlement[3] != tc.wantCost || settlement[4] != "web-console" || settlement[5] != "openai/gpt-4o-mini" || settlement[7] != tc.usage.PromptTokens || settlement[8] != tc.usage.CompletionTokens || settlement[9] != "openrouter" {
+					t.Fatalf("stream settlement = %#v, want exact owner/app and measured usage", settlement)
+				}
+			}
+			if tc.name == "completed stream settles usage" && writer.Header().Get("Content-Type") != "text/event-stream" {
+				t.Fatalf("content type = %q, want event stream", writer.Header().Get("Content-Type"))
+			}
+			if tc.name == "partial reported usage settles before surfacing stream error" && !strings.Contains(writer.Body.String(), "partial output") {
+				t.Fatalf("partial output missing before stream error: %s", writer.Body.String())
+			}
+		})
 	}
 }
 
@@ -1605,360 +1448,25 @@ func TestExecuteInferenceForCallerRefusesRepeatedOperationBeforeProvider(t *test
 	}
 }
 
-func TestExecuteInferenceForCallerRetainsAmbiguousProviderReservation(t *testing.T) {
-	owners, err := monetization.EmbeddedCreditFeatureRegistry()
-	if err != nil {
-		t.Fatalf("EmbeddedCreditFeatureRegistry: %v", err)
-	}
-	for _, tc := range []struct {
-		name               string
-		retainErr          error
-		providerErr        error
-		releaseErr         error
-		wantRetentionError bool
-		wantUncertain      bool
-		wantCleanupError   bool
-	}{
-		{name: "retained after timeout", providerErr: context.DeadlineExceeded, wantUncertain: true},
-		{name: "retention failure surfaced", providerErr: context.DeadlineExceeded, retainErr: errors.New("synthetic database unavailable"), wantRetentionError: true, wantUncertain: true},
-		{name: "explicit provider rejection releases", providerErr: errors.Join(ErrProvider, ErrProviderRequestRejected)},
-		{name: "release failure surfaced", providerErr: errors.Join(ErrProvider, ErrProviderRequestRejected), releaseErr: errors.New("synthetic database unavailable"), wantCleanupError: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			usage := NewMockUsageService()
-			cleanupContextIndependent := false
-			releaseContextIndependent := false
-			usage.RetainBusinessAccountFn = func(ctx context.Context, account, actor, reservation string) error {
-				cleanupContextIndependent = ctx.Err() == nil && account == "acct" && actor == "actor@example.test" && reservation == "account-test-reservation-id"
-				return tc.retainErr
-			}
-			usage.ReleaseBusinessAccountFn = func(ctx context.Context, _, _, _ string) error {
-				releaseContextIndependent = ctx.Err() == nil
-				return tc.releaseErr
-			}
-			providerCalls := 0
-			provider := &MockOpenRouterClient{ChatFn: func(context.Context, OpenRouterChatRequest) (*OpenRouterChatResponse, error) {
-				providerCalls++
-				return nil, tc.providerErr
-			}}
-			service := NewMeteredInferenceService(MeteredInferenceServiceOptions{UsageService: usage, AccountService: &MockAccountService{}, OpenRouterClient: provider, CreditFeatureOwners: owners})
-			_, err := service.ExecuteInferenceForCaller(context.Background(), "actor@example.test", "web-console", InferenceRequest{
-				Role: "author.generator", BusinessAccountID: "acct", Messages: []AIMessage{{Role: "user", Content: "synthetic ambiguous request"}},
-				Metadata: AIMetadata{GatewayRootOperationID: strings.Repeat("e", 32)},
-			})
-			if errors.Is(err, ErrInferenceOutcomeUncertain) != tc.wantUncertain || errors.Is(err, ErrProviderRequestRejected) != (tc.providerErr != nil && errors.Is(tc.providerErr, ErrProviderRequestRejected)) {
-				t.Fatalf("error=%v wantUncertain=%t providerRejected=%t", err, tc.wantUncertain, errors.Is(tc.providerErr, ErrProviderRequestRejected))
-			}
-			if errors.Is(err, ErrInferenceReservationRetentionFailed) != tc.wantRetentionError {
-				t.Fatalf("retention error classification=%v, want %v", errors.Is(err, ErrInferenceReservationRetentionFailed), tc.wantRetentionError)
-			}
-			if errors.Is(err, ErrInferenceReservationCleanupFailed) != tc.wantCleanupError {
-				t.Fatalf("cleanup error classification=%v, want %v", errors.Is(err, ErrInferenceReservationCleanupFailed), tc.wantCleanupError)
-			}
-			if providerCalls != 1 || (tc.wantUncertain && !cleanupContextIndependent) || (tc.providerErr != nil && errors.Is(tc.providerErr, ErrProviderRequestRejected) && !releaseContextIndependent) {
-				t.Fatalf("providerCalls=%d retainIndependent=%t releaseIndependent=%t", providerCalls, cleanupContextIndependent, releaseContextIndependent)
-			}
-			wantRetains, wantReleases := 0, 0
-			if tc.wantUncertain {
-				wantRetains = 1
-			} else {
-				wantReleases = 1
-			}
-			if len(usage.Calls["RetainUncertainBusinessAccountReservation"]) != wantRetains || len(usage.Calls["ReleaseBusinessAccountReservation"]) != wantReleases {
-				t.Fatalf("retain=%#v release=%#v", usage.Calls["RetainUncertainBusinessAccountReservation"], usage.Calls["ReleaseBusinessAccountReservation"])
-			}
-		})
-	}
-}
+type nonFlusherWriter struct{ header http.Header }
 
-func TestExecuteInferenceStreamRetainsAmbiguousReservationWithoutUsage(t *testing.T) {
-	owners, err := monetization.EmbeddedCreditFeatureRegistry()
-	if err != nil {
-		t.Fatalf("EmbeddedCreditFeatureRegistry: %v", err)
-	}
-	usage := NewMockUsageService()
-	cleanupIndependent := false
-	usage.RetainBusinessAccountFn = func(ctx context.Context, _, _, _ string) error {
-		cleanupIndependent = ctx.Err() == nil
-		return nil
-	}
-	providerCalls := 0
-	provider := &MockOpenRouterClient{ChatStreamEventsFn: func(context.Context, OpenRouterChatRequest, func(OpenRouterStreamEvent)) (*OpenRouterUsage, error) {
-		providerCalls++
-		return nil, context.Canceled
-	}}
-	service := NewMeteredInferenceService(MeteredInferenceServiceOptions{UsageService: usage, AccountService: &MockAccountService{}, OpenRouterClient: provider, CreditFeatureOwners: owners})
-	err = service.ExecuteInferenceStreamForCaller(context.Background(), "actor@example.test", "web-console", InferenceRequest{
-		Role: "author.generator", BusinessAccountID: "acct", Messages: []AIMessage{{Role: "user", Content: "synthetic stream"}},
-		Metadata: AIMetadata{GatewayRootOperationID: strings.Repeat("f", 32)},
-	}, NewMockFlusherResponseWriter())
-	if !errors.Is(err, ErrInferenceOutcomeUncertain) || providerCalls != 1 || !cleanupIndependent {
-		t.Fatalf("err=%v providerCalls=%d cleanupIndependent=%t", err, providerCalls, cleanupIndependent)
-	}
-	if len(usage.Calls["RetainUncertainBusinessAccountReservation"]) != 1 || len(usage.Calls["ReleaseBusinessAccountReservation"]) != 0 {
-		t.Fatalf("retain=%#v release=%#v", usage.Calls["RetainUncertainBusinessAccountReservation"], usage.Calls["ReleaseBusinessAccountReservation"])
-	}
-}
+func (w *nonFlusherWriter) Header() http.Header          { return w.header }
+func (*nonFlusherWriter) Write(data []byte) (int, error) { return len(data), nil }
+func (*nonFlusherWriter) WriteHeader(int)                {}
 
-func TestExecuteInferenceStreamSurfacesPartialSettlementAndRetentionFailure(t *testing.T) {
-	owners, err := monetization.EmbeddedCreditFeatureRegistry()
-	if err != nil {
-		t.Fatalf("EmbeddedCreditFeatureRegistry: %v", err)
-	}
-	usage := NewMockUsageService()
-	usage.FinalizeBusinessAccountFn = func(context.Context, string, string, string, int64) error {
-		return errors.New("synthetic settlement failure")
-	}
-	retentionContextIndependent := false
-	usage.RetainBusinessAccountFn = func(ctx context.Context, _, _, _ string) error {
-		retentionContextIndependent = ctx.Err() == nil
-		return errors.New("synthetic retention failure")
-	}
-	provider := &MockOpenRouterClient{ChatStreamEventsFn: func(context.Context, OpenRouterChatRequest, func(OpenRouterStreamEvent)) (*OpenRouterUsage, error) {
-		return &OpenRouterUsage{PromptTokens: 10, CompletionTokens: 2, TotalTokens: 12, UsageReported: true}, context.Canceled
-	}}
-	service := NewMeteredInferenceService(MeteredInferenceServiceOptions{UsageService: usage, AccountService: &MockAccountService{}, OpenRouterClient: provider, CreditFeatureOwners: owners})
-	err = service.ExecuteInferenceStreamForCaller(context.Background(), "actor@example.test", "web-console", InferenceRequest{
-		Role: "author.generator", BusinessAccountID: "acct", Messages: []AIMessage{{Role: "user", Content: "synthetic partial stream"}},
-		Metadata: AIMetadata{GatewayRootOperationID: strings.Repeat("a", 32)},
-	}, NewMockFlusherResponseWriter())
-	if !errors.Is(err, ErrInferenceOutcomeUncertain) || !errors.Is(err, ErrInferenceReservationRetentionFailed) || !retentionContextIndependent {
-		t.Fatalf("error=%v retentionContextIndependent=%t", err, retentionContextIndependent)
-	}
-	if len(usage.Calls["FinalizeBusinessAccountReservationWithCost"]) != 1 || len(usage.Calls["RetainUncertainBusinessAccountReservation"]) != 1 || len(usage.Calls["ReleaseBusinessAccountReservation"]) != 0 {
-		t.Fatalf("finalize=%#v retain=%#v release=%#v", usage.Calls["FinalizeBusinessAccountReservationWithCost"], usage.Calls["RetainUncertainBusinessAccountReservation"], usage.Calls["ReleaseBusinessAccountReservation"])
-	}
-}
-
-func TestExecuteChatStream_PartialSettlementFailureRetainsReservation(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockUsage.FinalizeBusinessAccountFn = func(context.Context, string, string, string, int64) error {
-		return errors.New("settlement unavailable")
-	}
-	mockOpenRouter := &MockOpenRouterClient{
-		ChatStreamFn: func(context.Context, OpenRouterChatRequest, func(string)) (*OpenRouterUsage, error) {
-			return &OpenRouterUsage{PromptTokens: 10, CompletionTokens: 2, TotalTokens: 12, UsageReported: true}, errors.New("stream interrupted")
-		},
-	}
-	svc := &MeteredInferenceService{
-		usageService: mockUsage, accountService: &MockAccountService{}, openRouterClient: mockOpenRouter,
-		modelPricing: defaultModelPricing(), log: func(string, map[string]interface{}) {},
-	}
-
-	if err := svc.ExecuteChatStream(context.Background(), "user@test.com", AIRequest{
-		Model: "openai/gpt-4o-mini", BusinessAccountID: "acct-stream", creditOwnerVerified: true,
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}}, Metadata: AIMetadata{AppBundleKey: "web-console", GatewayRootOperationID: strings.Repeat("d", 32)},
-	}, NewMockFlusherResponseWriter()); err == nil {
-		t.Fatal("expected the interrupted stream error")
-	}
-	if got := len(mockUsage.Calls["RetainUncertainBusinessAccountReservation"]); got != 1 {
-		t.Fatalf("RetainUncertainBusinessAccountReservation calls = %d, want 1", got)
-	}
-	if got := len(mockUsage.Calls["RecordUsage"]); got != 0 {
-		t.Fatalf("RecordUsage calls = %d, want 0 to preserve reservation idempotency", got)
-	}
-	if got := len(mockUsage.Calls["ReleaseBusinessAccountReservation"]); got != 0 {
-		t.Fatalf("ReleaseBusinessAccountReservation calls = %d, want 0 while settlement is unresolved", got)
-	}
-}
-
-// TestExecuteChatStream_FinalizeFails_RetainsAccountReservation refuses to
-// bypass failed account settlement through a personal usage record.
-func TestExecuteChatStream_FinalizeFails_RetainsAccountReservation(t *testing.T) {
-	mockUsage := NewMockUsageService()
-	mockUsage.FinalizeBusinessAccountFn = func(ctx context.Context, accountID, actor, reservationID string, actualAmount int64) error {
-		return errors.New("finalize failed")
-	}
-	mockOpenRouter := &MockOpenRouterClient{ChatStreamFn: func(context.Context, OpenRouterChatRequest, func(string)) (*OpenRouterUsage, error) {
-		return &OpenRouterUsage{PromptTokens: 10, CompletionTokens: 2, TotalTokens: 12, UsageReported: true}, nil
-	}}
-
-	svc := &MeteredInferenceService{
-		usageService:     mockUsage,
-		accountService:   &MockAccountService{},
-		openRouterClient: mockOpenRouter,
-		modelPricing:     defaultModelPricing(),
-		log:              func(event string, fields map[string]interface{}) {},
-	}
-
-	w := NewMockFlusherResponseWriter()
-
-	err := svc.ExecuteChatStream(context.Background(), "user@test.com", AIRequest{
-		Model: "openai/gpt-4o-mini", BusinessAccountID: "acct-stream", creditOwnerVerified: true,
-		Messages: []AIMessage{{Role: "user", Content: "Hello"}},
-		Metadata: AIMetadata{AppBundleKey: "web-console", GatewayRootOperationID: strings.Repeat("e", 32)},
-	}, w)
-	if err == nil {
-		t.Fatal("expected account-scoped settlement failure")
-	}
-	if len(mockUsage.Calls["RetainUncertainBusinessAccountReservation"]) != 1 || len(mockUsage.Calls["RecordUsage"]) != 0 {
-		t.Fatalf("settlement failure must retain the account hold without personal fallback: %#v", mockUsage.Calls)
-	}
-}
-
-// nonFlusherWriter is a ResponseWriter that doesn't implement http.Flusher.
-type nonFlusherWriter struct {
-	headers    http.Header
-	statusCode int
-	body       []byte
-}
-
-func newNonFlusherWriter() *nonFlusherWriter {
-	return &nonFlusherWriter{headers: make(http.Header)}
-}
-
-func (w *nonFlusherWriter) Header() http.Header {
-	return w.headers
-}
-
-func (w *nonFlusherWriter) Write(data []byte) (int, error) {
-	w.body = append(w.body, data...)
-	return len(data), nil
-}
-
-func (w *nonFlusherWriter) WriteHeader(statusCode int) {
-	w.statusCode = statusCode
-}
-
-// NOTE: Deliberately not implementing http.Flusher
-
-// TestExecuteChatStream_NotFlusher_ReturnsError tests error when ResponseWriter doesn't support flushing.
+// Deliberately does not implement http.Flusher.
 func TestExecuteChatStream_NotFlusher_ReturnsError(t *testing.T) {
-	mockUsage := NewMockUsageService()
-
-	svc := &MeteredInferenceService{
-		usageService:   mockUsage,
-		accountService: &MockAccountService{},
-		modelPricing:   defaultModelPricing(),
-		log:            func(event string, fields map[string]interface{}) {},
+	fixture := newOwnedInferenceFixture(t)
+	fixture.usage.ReserveBusinessAccountWithIDFn = func(context.Context, string, string, string, string, int64, string) (string, bool, error) {
+		return "account-test-reservation-id", true, nil
 	}
-
-	// Use custom writer that doesn't implement Flusher
-	w := newNonFlusherWriter()
-
-	err := svc.ExecuteChatStream(context.Background(), "user@test.com", AIRequest{
-		Model:               "openai/gpt-4o-mini",
-		Messages:            []AIMessage{{Role: "user", Content: "Hello"}},
-		BusinessAccountID:   "acct-stream-fixture",
-		creditOwnerVerified: true,
-		Metadata:            AIMetadata{AppBundleKey: "web-console"},
-	}, w)
-
-	if !errors.Is(err, ErrStreamingNotSupported) {
-		t.Errorf("expected ErrStreamingNotSupported, got: %v", err)
-	}
-
-	// Should have released the reservation
-	if len(mockUsage.Calls["ReleaseBusinessAccountReservation"]) == 0 {
-		t.Error("expected account-scoped reservation release")
-	}
-	if len(mockUsage.Calls["ReleaseReservation"]) != 0 {
-		t.Error("must not release through the retired personal reservation contract")
+	err := fixture.service.ExecuteInferenceStreamForCaller(context.Background(), "actor@example.com", "web-console", fixture.request, &nonFlusherWriter{header: make(http.Header)})
+	if !errors.Is(err, ErrStreamingNotSupported) || len(fixture.usage.Calls["ReleaseBusinessAccountReservation"]) != 1 || len(fixture.usage.Calls["ReleaseReservation"]) != 0 {
+		t.Fatalf("non-flusher result=%v release=%#v personal=%#v", err, fixture.usage.Calls["ReleaseBusinessAccountReservation"], fixture.usage.Calls["ReleaseReservation"])
 	}
 }
 
 // TestGetUserTier_ValidSubscription tests tier extraction from subscription.
-func TestGetUserTier_ValidSubscription(t *testing.T) {
-	tier := "enterprise"
-	mockAccount := &MockAccountService{
-		GetSubscriptionFn: func(userIdentity string) (*landing_page_business_suite_v1.SubscriptionStatus, error) {
-			return &landing_page_business_suite_v1.SubscriptionStatus{PlanTier: &tier}, nil
-		},
-	}
-
-	svc := &MeteredInferenceService{
-		accountService: mockAccount,
-		log:            func(event string, fields map[string]interface{}) {},
-	}
-
-	result, err := svc.getUserTier(context.Background(), "user@test.com")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result != "enterprise" {
-		t.Errorf("expected tier 'enterprise', got: %s", result)
-	}
-}
-
-// TestGetUserTier_NilSubscription_DefaultsFree tests fallback when subscription is nil.
-func TestGetUserTier_NilSubscription_DefaultsFree(t *testing.T) {
-	mockAccount := &MockAccountService{
-		GetSubscriptionFn: func(userIdentity string) (*landing_page_business_suite_v1.SubscriptionStatus, error) {
-			return nil, nil
-		},
-	}
-
-	svc := &MeteredInferenceService{
-		accountService: mockAccount,
-		log:            func(event string, fields map[string]interface{}) {},
-	}
-
-	result, err := svc.getUserTier(context.Background(), "user@test.com")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result != "free" {
-		t.Errorf("expected tier 'free', got: %s", result)
-	}
-}
-
-// TestGetUserTier_ErrorLogsWarning tests that errors are logged but don't fail.
-func TestGetUserTier_ErrorLogsWarning(t *testing.T) {
-	var loggedEvents []string
-	mockAccount := &MockAccountService{
-		GetSubscriptionFn: func(userIdentity string) (*landing_page_business_suite_v1.SubscriptionStatus, error) {
-			return nil, errors.New("database error")
-		},
-	}
-
-	svc := &MeteredInferenceService{
-		accountService: mockAccount,
-		log: func(event string, fields map[string]interface{}) {
-			loggedEvents = append(loggedEvents, event)
-		},
-	}
-
-	result, err := svc.getUserTier(context.Background(), "user@test.com")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result != "free" {
-		t.Errorf("expected tier 'free', got: %s", result)
-	}
-
-	// Verify warning was logged
-	found := false
-	for _, event := range loggedEvents {
-		if event == "tier_lookup_failed_defaulting_to_free" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Error("expected warning to be logged")
-	}
-}
-
-// TestGetUserTier_NoAccountService tests behavior when account service is nil.
-func TestGetUserTier_NoAccountService(t *testing.T) {
-	var loggedEvents []string
-	svc := &MeteredInferenceService{
-		accountService: nil,
-		log: func(event string, fields map[string]interface{}) {
-			loggedEvents = append(loggedEvents, event)
-		},
-	}
-
-	result, err := svc.getUserTier(context.Background(), "user@test.com")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result != "free" {
-		t.Errorf("expected tier 'free', got: %s", result)
-	}
-}
-
-// TestGetOpenRouterClient_Injected tests using injected client.
 func TestGetOpenRouterClient_Injected(t *testing.T) {
 	injectedClient := &MockOpenRouterClient{}
 

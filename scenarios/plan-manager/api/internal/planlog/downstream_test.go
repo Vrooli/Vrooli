@@ -2,17 +2,17 @@ package planlog
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
-	heartbeatv1 "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/heartbeat"
-	heartbeatconnect "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/heartbeat/heartbeat_v1connect"
-	"google.golang.org/protobuf/types/known/structpb"
+	"github.com/vrooli/api-core/memoryclient"
+	journal "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/journal"
+	journalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/journal/journal_v1connect"
 
 	planmodel "plan-manager/internal/planmodel"
 )
@@ -26,71 +26,60 @@ func (r staticURLResolver) ResolveScenarioURLDefault(_ context.Context, scenario
 	return "", errors.New("missing scenario URL")
 }
 
-func TestScenarioQABugReporterForwardsFullPayloadAndDraftDisposition(t *testing.T) {
-	var got bugCaptureRequest
-	owner := &bugCaptureOwner{t: t, got: &got}
-	path, handler := heartbeatconnect.NewHeartbeatServiceHandler(owner)
+func TestMemoryBugReporterPreservesPlanEvidenceAndReceipt(t *testing.T) {
+	owner := &rememberOwner{}
+	path, handler := journalconnect.NewJournalServiceHandler(owner)
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
 	server := httptest.NewServer(mux)
 	defer server.Close()
 
-	ref, err := NewScenarioQABugReporter(server.Client(), staticURLResolver{promptManagerSystem: server.URL}).FileBug(context.Background(), Entry{ID: "entry-1", CreatedAt: "2026-08-22T23:54:44.636107174Z", Title: "cache drift", Bug: planmodel.BugReportPayload{SignalType: "regression", Severity: "major", Repro: []string{"start service"}, Expected: "fresh cache", Actual: "stale cache", Description: "details", Context: map[string]string{"scenario": "plan-manager"}, HonestyFlags: []string{"minimal-context"}}})
+	reporter := NewMemoryBugReporter(server.Client(), staticURLResolver{memoryclient.Scenario: server.URL})
+	entry := Entry{
+		ID: "entry-1", CreatedAt: "2026-08-22T23:54:44.636107174Z", Title: "cache drift",
+		Evidence: []string{"run://cache-test"},
+		Bug:      planmodel.BugReportPayload{SignalType: "regression", Severity: "major", Repro: []string{"start service"}, Expected: "fresh cache", Actual: "stale cache", Description: "details", Context: map[string]string{"scenario": "plan-manager"}, HonestyFlags: []string{"minimal-context"}},
+	}
+	ref, err := reporter.FileBug(context.Background(), entry)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.SignalType != "regression" || got.Severity != "major" || got.Actual != "stale cache" || got.Context["scenario"] != "plan-manager" {
-		t.Fatalf("payload was reshaped: %#v", got)
+	got := owner.got
+	if len(got.Observations) != 1 || !strings.Contains(got.Observations[0], "Observed: stale cache") || !strings.Contains(got.Observations[0], "Expected: fresh cache") {
+		t.Fatalf("unexpected observation: %v", got)
 	}
-	if got.ObservedAt != "2026-08-22" {
-		t.Fatalf("observed_at = %q, want original observation date 2026-08-22", got.ObservedAt)
+	if !strings.HasPrefix(got.RequestKey, "plan-manager/plan-log/entry-1/") || got.RoutingHint != "defect" {
+		t.Fatalf("capture identity or hint lost: %v", got)
 	}
-	if got.IdempotencyKey != "entry-1" || len(got.Repro) != 1 || len(got.HonestyFlags) != 1 {
-		t.Fatalf("capture identity or evidence lost: %#v", got)
+	for _, item := range []string{"2026-08-22T23:54:44.636107174Z", "run://cache-test", "regression", "start service", "minimal-context"} {
+		if !strings.Contains(got.Evidence, item) {
+			t.Fatalf("evidence lost %q: %s", item, got.Evidence)
+		}
 	}
-	if ref.Reference != "bug-1" || ref.Capture.State != "draft" || ref.Capture.DraftID != "bug-1" || len(ref.Capture.NextAction) == 0 {
-		t.Fatalf("capture = %#v", ref)
+	if ref.System != memoryclient.Scenario || ref.Kind != "observation" || ref.Reference != "mem-1" {
+		t.Fatalf("reference = %#v", ref)
+	}
+	replay, err := reporter.FileBug(context.Background(), entry)
+	if err != nil || replay.Reference != ref.Reference || owner.got.RequestKey != got.RequestKey {
+		t.Fatalf("exact retry changed the memory identity: ref=%#v err=%v", replay, err)
 	}
 }
 
-type bugCaptureOwner struct {
-	heartbeatconnect.UnimplementedHeartbeatServiceHandler
-	t   *testing.T
-	got *bugCaptureRequest
+type rememberOwner struct {
+	journalconnect.UnimplementedJournalServiceHandler
+	got *journal.RememberRequest
 	err error
 }
 
-func (h *bugCaptureOwner) CaptureBug(_ context.Context, req *connect.Request[heartbeatv1.TeamMutationRequest]) (*connect.Response[heartbeatv1.JsonResponse], error) {
-	h.t.Helper()
+func (h *rememberOwner) Remember(_ context.Context, req *connect.Request[journal.RememberRequest]) (*connect.Response[journal.RememberResponse], error) {
 	if h.err != nil {
 		return nil, h.err
 	}
-	if req.Msg.GetTeamId() != "scenario-qa" {
-		h.t.Errorf("team = %q", req.Msg.GetTeamId())
-	}
-	attribution, err := base64.StdEncoding.DecodeString(req.Header().Get("X-Vrooli-Attribution"))
-	if err != nil || !json.Valid(attribution) {
-		h.t.Errorf("missing or invalid writer attribution: %q, %v", attribution, err)
-	}
-	var identity map[string]any
-	if err := json.Unmarshal(attribution, &identity); err != nil || identity["kind"] != "writer-skill" || identity["source_skill_id"] != "report-bug" || identity["team_id"] != "scenario-qa" {
-		h.t.Errorf("writer attribution changed: %q, %v", attribution, err)
-	}
-	encoded, err := json.Marshal(req.Msg.GetBody().AsInterface())
-	if err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(encoded, h.got); err != nil {
-		return nil, err
-	}
-	data, err := structpb.NewValue(map[string]any{"disposition": "draft", "draft_id": "bug-1", "needs": []any{"actual"}, "next_action": []any{"prompt-manager", "team", "bug-repair", "scenario-qa", "bug-1"}})
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&heartbeatv1.JsonResponse{Data: data}), nil
+	h.got = req.Msg
+	return connect.NewResponse(&journal.RememberResponse{Entries: []*journal.Entry{{Id: "mem-1"}}}), nil
 }
 
-func TestScenarioQABugReporterPreservesOwnerFailureDisposition(t *testing.T) {
+func TestMemoryBugReporterPreservesOwnerFailureDisposition(t *testing.T) {
 	for _, test := range []struct {
 		name        string
 		code        connect.Code
@@ -101,13 +90,13 @@ func TestScenarioQABugReporterPreservesOwnerFailureDisposition(t *testing.T) {
 		{"rejected observation", connect.CodeInvalidArgument, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			owner := &bugCaptureOwner{t: t, err: connect.NewError(test.code, errors.New("owner diagnosis"))}
-			path, handler := heartbeatconnect.NewHeartbeatServiceHandler(owner)
+			owner := &rememberOwner{err: connect.NewError(test.code, errors.New("owner diagnosis"))}
+			path, handler := journalconnect.NewJournalServiceHandler(owner)
 			mux := http.NewServeMux()
 			mux.Handle(path, handler)
 			server := httptest.NewServer(mux)
 			defer server.Close()
-			ref, err := NewScenarioQABugReporter(server.Client(), staticURLResolver{promptManagerSystem: server.URL}).FileBug(context.Background(), Entry{ID: "same-entry"})
+			ref, err := NewMemoryBugReporter(server.Client(), staticURLResolver{memoryclient.Scenario: server.URL}).FileBug(context.Background(), Entry{ID: "same-entry"})
 			var unavailable ErrDownstreamUnavailable
 			if err == nil || errors.As(err, &unavailable) != test.unavailable || ref.Reference != "" {
 				t.Fatalf("owner failure became ref=%#v err=%v", ref, err)
@@ -142,7 +131,7 @@ func TestSwarmRecordWriterForwardsClassificationAndPublishedDisposition(t *testi
 }
 
 func TestDownstreamAdaptersMapResolutionFailureToUnavailable(t *testing.T) {
-	_, err := NewScenarioQABugReporter(http.DefaultClient, staticURLResolver{}).FileBug(context.Background(), Entry{ID: "entry-1"})
+	_, err := NewMemoryBugReporter(http.DefaultClient, staticURLResolver{}).FileBug(context.Background(), Entry{ID: "entry-1"})
 	var unavailable ErrDownstreamUnavailable
 	if !errors.As(err, &unavailable) {
 		t.Fatalf("FileBug error = %T %[1]v", err)

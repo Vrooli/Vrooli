@@ -68,6 +68,11 @@ Add these events to the endpoint:
 - `invoice.paid`
 - `invoice.payment_failed`
 
+Other valid, signed event types are recorded and acknowledged without running a
+domain handler. A repeat delivery of the same event ID remains a no-op. Adding
+an event to Stripe's endpoint does not enable business behavior; implement and
+test its handler before relying on it.
+
 ## Create the signing secret
 
 1. Stripe Dashboard → **Developers → Webhooks**.  

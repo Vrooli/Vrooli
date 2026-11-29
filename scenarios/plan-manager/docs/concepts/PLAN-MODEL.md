@@ -730,7 +730,7 @@ entry types that must never be conflated:
 |---|---|---|
 | `decision` | An in-flow design decision (feeds the handoff). | local-only |
 | `finding` | An **unvalidated** candidate observation (a possible bug). | local-only |
-| `bug_report` | A defect **deliberately filed** to the issue tracker. | forwarded → scenario-qa |
+| `bug_report` | An observed defect with available evidence. | forwarded → Vrooli Memory |
 | `record` | Reusable learning/work captured for the learning loop. | forwarded → swarm-manager |
 | `note` | A lightweight progress/context note. | local-only |
 

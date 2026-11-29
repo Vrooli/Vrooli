@@ -43,7 +43,7 @@ Convergence: a green suite starts a fresh hostile pass; it never ends the work. 
 
 Operator feedback: append each item verbatim to OPERATOR_FEEDBACK.md the moment it arrives, before acting; re-read it every pass; you are not done while any item is open.
 
-Do not use Plan Manager; the plan and ledger are the tracking system. No git. Dependencies only through scenario-dependency-analyzer. Adjacent defects in image-tools, ai-gateway, personal-planner, or the component library: fix at the owner when understood and blocking; otherwise file with the report-bug skill and continue.
+Do not use Plan Manager; the plan and ledger are the tracking system. No git. Dependencies only through scenario-dependency-analyzer. Adjacent defects in image-tools, ai-gateway, personal-planner, or the component library: fix at the owner when understood and blocking; otherwise save the observation with `vrooli-memory remember` and continue.
 
 Blocked means a decision, credential, or approval you lack. Record the exact ask in the ledger and keep working; blocked items never hold the rest open. Friction you can diagnose is not blocked, and a list of remaining work is your next instruction, not a blocker.
 

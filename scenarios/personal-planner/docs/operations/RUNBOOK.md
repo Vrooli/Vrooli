@@ -128,10 +128,7 @@ surfaces expose `/health`.
 
 ## Escalation
 
-File operational defects as bug observations to **scenario-qa** using the
-report-bug skill (`prompt-manager skill read report-bug`) — it is a skill,
-not a shell command, and it writes a bug-inbox entry for the
-bug-investigator to drain. Do not carry a private host-repair
+Capture operational defects with `vrooli-memory remember`. Include the affected scenario and available evidence. Do not carry a private host-repair
 implementation in this scenario: detection and remediation of host state
 belong to the control plane; Personal Planner may observe and report host
 state but must not repair it. Append meaningful completed operational work

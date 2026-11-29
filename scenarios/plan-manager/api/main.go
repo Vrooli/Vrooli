@@ -17,6 +17,7 @@ import (
 	internalvalidation "plan-manager/internal/validation"
 
 	"github.com/vrooli/api-core/retention"
+	"github.com/vrooli/api-core/retention/sqlitemaintenance"
 	"github.com/vrooli/api-core/schedule"
 
 	"github.com/vrooli/api-core/apihttp"
@@ -67,6 +68,10 @@ func main() {
 	})
 	if err != nil {
 		log.Fatalf("Database connection failed: %v", err)
+	}
+	if err := sqlitemaintenance.Initialize(context.Background(), db); err != nil {
+		_ = db.Close()
+		log.Fatalf("SQLite reclamation initialization failed: %v", err)
 	}
 
 	if err := internalvalidation.EnsureMigrations(context.Background(), db.Primary()); err != nil {

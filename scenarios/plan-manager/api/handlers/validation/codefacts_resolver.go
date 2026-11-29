@@ -2,24 +2,23 @@ package validation
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"net/http"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/codefacts"
 	"github.com/vrooli/api-core/discovery"
 
 	planmodel "plan-manager/internal/planmodel"
 	internalvalidation "plan-manager/internal/validation"
 
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
-	factsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts/facts_v1connect"
 )
 
 const (
-	codeFactsScenarioID     = "code-facts"
 	defaultCodeFactsTimeout = 3 * time.Second
 )
 
@@ -79,10 +78,6 @@ func (r codeFactsReferenceResolver) resolveWithCodeFacts(ctx context.Context, re
 	if resolver == nil {
 		resolver = discovery.NewResolver(discovery.ResolverConfig{})
 	}
-	httpClient := r.httpClient
-	if httpClient == nil {
-		httpClient = http.DefaultClient
-	}
 	timeout := r.timeout
 	if timeout <= 0 {
 		timeout = defaultCodeFactsTimeout
@@ -90,12 +85,8 @@ func (r codeFactsReferenceResolver) resolveWithCodeFacts(ctx context.Context, re
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	baseURL, err := resolver.ResolveScenarioURLDefault(callCtx, codeFactsScenarioID)
-	if err != nil {
-		return ref, fmt.Errorf("resolve code-facts URL: %w", err)
-	}
 	targetPath := r.absoluteTarget(ref.Target)
-	resp, err := factsconnect.NewCodeFactsServiceClient(httpClient, baseURL).DescribeCodeFacts(callCtx, connect.NewRequest(&factsv1.DescribeCodeFactsRequest{
+	report, err := (codefacts.Client{Resolver: resolver, HTTPClient: r.httpClient}).Describe(callCtx, &factsv1.DescribeCodeFactsRequest{
 		Target: &factsv1.CodeTarget{
 			Kind:     factsv1.TargetKind_TARGET_KIND_PATH,
 			Path:     targetPath,
@@ -106,8 +97,12 @@ func (r codeFactsReferenceResolver) resolveWithCodeFacts(ctx context.Context, re
 			factsv1.FactFamily_FACT_FAMILY_PARSE_UNITS,
 		},
 		UseCache: true,
-	}))
+	})
 	if err != nil {
+		var resolutionError *codefacts.ResolutionError
+		if errors.As(err, &resolutionError) {
+			return ref, fmt.Errorf("resolve code-facts URL: %w", err)
+		}
 		return ref, fmt.Errorf("describe code facts: %w", err)
 	}
 	// Proven evidence wins over unrelated missing surfaces. A single-file (or
@@ -116,12 +111,12 @@ func (r codeFactsReferenceResolver) resolveWithCodeFacts(ctx context.Context, re
 	// PROVEN or its target root resolves. Checking missing first marked every
 	// existing file MISSING; a genuinely absent target is rejected upstream by
 	// code-facts (stat error) and resolved by the filesystem floor instead.
-	if hasProvenEvidence(resp.Msg) || resp.Msg.GetTarget().GetRootPath() != "" {
+	if hasProvenEvidence(report) || report.GetTarget().GetRootPath() != "" {
 		ref.Resolution = planmodel.ResolutionResolved
 		ref.Note = "resolved by code-facts"
 		return ref, nil
 	}
-	if hasMissingEvidence(resp.Msg) {
+	if hasMissingEvidence(report) {
 		ref.Resolution = planmodel.ResolutionMissing
 		ref.Note = "code-facts reported missing target evidence"
 		return ref, nil

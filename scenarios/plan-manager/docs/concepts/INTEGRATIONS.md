@@ -22,7 +22,7 @@ re-implementing it, and every dependency is soft and degrades gracefully.
 | `prompt-manager` | Scenario | Relevant-context skill/action discovery for authoring and setup guidance | Soft |
 | `meta-optimization-manager` | Scenario | Velocity signal sink (trials) | Soft |
 | `agent-manager` | Scenario | Typed investigation admission, evidence, diagnosis, and run-id attribution; owns prose-handoff capture | Soft |
-| `scenario-qa` | Scenario | Downstream sink for `log` **bug_report** entries (issue tracker) | Soft |
+| `vrooli-memory` | Scenario | Stores defect observations from the plan log | Soft |
 | `swarm-manager` | Scenario | Downstream sink for `log` **record** entries (`records create`) | Soft |
 
 Future consumers to be **inverted** (they will depend on plan-manager, not the
@@ -114,28 +114,21 @@ failing the flow:
   used to dedup handoff actions. **It owns prose final-handoff capture** (it has
   the transcript); Plan Manager links to it by reference but never reads
   transcripts itself.
-- **scenario-qa / swarm-manager** — downstream sinks for `log` `bug_report` and
+- **vrooli-memory / swarm-manager** — downstream sinks for `log` `bug_report` and
   `record` entries. See [Downstream log forwarding](#downstream-log-forwarding)
   below.
 
 ### Downstream log forwarding
 
-The `log` domain owns downstream submission of bug reports and reusable records
-**internally**, behind seams (`BugReporter` → scenario-qa, `RecordWriter` →
-`swarm-manager records create`). This is a hard contract: an agent **must never
-be told to run an external scenario CLI** (`scenario-qa`, `swarm-manager`, or a
-bug-filing skill) from the plan workflow — it records the entry through
-`plan-manager log bug-add` / `log record-add`, and Plan Manager forwards it.
+Use `plan-manager log bug-add` to capture a defect in a plan and
+`plan-manager log record-add` to capture a reusable work record. The log forwards
+defect observations to Vrooli Memory's `Remember` RPC with plan, execution, run
+and evidence references. It forwards work records to Swarm Manager's
+`/api/v1/records/capture` endpoint with the supplied classification and evidence.
 
-Production wires owner capture adapters behind those seams. Bug reports use
-Prompt Manager's generated `HeartbeatService.CaptureBug` client for
-`team:scenario-qa`, with report-bug attribution and the supplied signal type,
-severity, reproduction, context, and honesty flags. Records use Swarm Manager's
-`/api/v1/records/capture` endpoint and preserve the supplied work classification
-and evidence. Both pass the durable plan-log entry ID as the idempotency key,
-so `plan-manager log sync <id>` retries the same observation without creating
-duplicate downstream artifacts. Each owner returns a published or private draft
-disposition; incomplete input remains reviewable with its repair instructions.
+A successful bug sync stores the observation ID. A successful work record sync
+stores the downstream record or private draft disposition. A retry of the same
+observation or record through `plan-manager log sync <id>` is idempotent.
 
 Downstream failure is **never fatal**: discovery/network/5xx unavailability
 leaves the local entry `pending`, downstream rejection leaves it `sync_failed`,

@@ -306,7 +306,7 @@ describe("ExecutionRunner", () => {
   it("captures bug reports, records, notes, and explicit no-feedback checkpoints", async () => {
     const user = await startAndLand();
     addBug.mockResolvedValue({
-      entry: create(LogEntrySchema, { id: "b1", title: "confirmed defect", detail: "breaks done gate", capture: { state: "draft", draftId: "bug-1", needs: ["actual"], nextAction: ["prompt-manager", "team", "bug-repair", "scenario-qa", "bug-1"] } }),
+      entry: create(LogEntrySchema, { id: "b1", title: "confirmed defect", detail: "breaks done gate", syncStatus: LogSyncStatus.SYNCED, downstream: { system: "vrooli-memory", kind: "observation", reference: "mem-1" } }),
       step,
       deduplicated: false,
     });
@@ -329,7 +329,7 @@ describe("ExecutionRunner", () => {
     await user.type(screen.getByLabelText(/Bug reproduction steps/), "start, open plan");
     await user.type(screen.getByLabelText(/Bug expected behavior/), "fresh data");
     await user.type(screen.getByLabelText(/Bug actual behavior/), "stale data");
-    await user.type(screen.getByLabelText(/Bug taxonomy description/), "details");
+    await user.type(screen.getByLabelText(/^Bug details$/), "details");
     await user.click(screen.getByTestId(selectors.execution.recordBugButton));
 
     await user.type(screen.getByTestId(selectors.execution.recordTitle), "checkpoint pattern");
@@ -356,7 +356,7 @@ describe("ExecutionRunner", () => {
         detail: "phase-close review", kind: "execute", scenario: "plan-manager", trigger: "close phase",
         approach: "use checkpoint", recordEvidence: "go test", outcome: "shipped",
       });
-      expect(screen.getByText(/private draft bug-1/i)).toBeInTheDocument();
+      expect(screen.getByText(/Reference: mem-1/i)).toBeInTheDocument();
       expect(addNote).toHaveBeenCalledWith("exec-1", "p1", "operator note", { detail: "" });
       expect(addNote).toHaveBeenCalledWith("exec-1", "p1", "Phase feedback reviewed: none", {
         detail: "No decisions, findings, bugs, records, or reusable notes to capture for this phase.",
@@ -378,7 +378,6 @@ describe("ExecutionRunner", () => {
         needs: ["actual"],
         invalid: [{ field: "severity", value: "urgent", message: "choose a taxonomy severity" }],
         warnings: ["reproduction is incomplete"],
-        nextAction: ["prompt-manager", "team", "bug-repair", "scenario-qa", "bug-draft-42"],
       },
       downstream: {
         system: "scenario-qa",
@@ -407,6 +406,7 @@ describe("ExecutionRunner", () => {
       expect(screen.getByTestId(selectors.execution.logEntry({ id: "persisted-bug" }))).toBeInTheDocument();
     });
     expect(screen.getByText(/private draft bug-draft-42/i)).toBeInTheDocument();
+    expect(screen.queryByText(/bug-repair/)).not.toBeInTheDocument();
     expect(screen.getByText(/Needs: actual/i)).toBeInTheDocument();
     expect(screen.getByText(/Invalid severity: choose a taxonomy severity/i)).toBeInTheDocument();
     expect(screen.getByText(/Warning: reproduction is incomplete/i)).toBeInTheDocument();
