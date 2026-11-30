@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-13T22:51:14-04:00"
+    "last_validated_at": "2026-11-13T21:38:19-05:00"
   },
   "requirements": [
     {
       "id": "REQ-P0-006",
       "title": "Stable Diff Generation",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-005",
       "category": "core",
       "description": "Generate unified diffs with stable file ordering showing changes in sandbox upper layer",
@@ -15,14 +15,14 @@
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestGetDiffSuccess",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "API returns diff result with unified diff format"
         },
         {
           "type": "test",
           "ref": "api/internal/driver/overlayfs_test.go::TestDetectChangeType",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Driver detects changed files in upper layer"
         },
         {

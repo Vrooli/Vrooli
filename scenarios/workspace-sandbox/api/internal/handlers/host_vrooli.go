@@ -57,9 +57,16 @@ type hostVrooliCLIRefreshResponse struct {
 // endpoint: the only accepted operations are start, restart, stop, and the
 // read-only port lookup used by scenario CLIs.
 func (h *Handlers) HostVrooliScenario(w http.ResponseWriter, r *http.Request) {
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
 	var req hostVrooliScenarioRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := decoder.Decode(&req); err != nil {
 		writeHostJSON(w, http.StatusBadRequest, hostVrooliScenarioResponse{Success: false, Error: "invalid JSON request: " + err.Error()})
+		return
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); err != io.EOF {
+		writeHostJSON(w, http.StatusBadRequest, hostVrooliScenarioResponse{Success: false, Error: "request must contain exactly one JSON object"})
 		return
 	}
 	if err := validateHostVrooliScenarioRequest(req); err != nil {
@@ -203,15 +210,19 @@ func validateHostVrooliScenarioRequest(req hostVrooliScenarioRequest) error {
 	if !hostScenarioNamePattern.MatchString(req.Name) {
 		return fmt.Errorf("invalid scenario name %q", req.Name)
 	}
+	if req.CustomPath != "" && (req.Action == "start" || req.Action == "restart") {
+		return fmt.Errorf("host lifecycle proxy cannot start mutable custom source; use canonical scenario source until a sandbox-contained lifecycle backend is available")
+	}
 	return nil
 }
 
 func hostLifecycleEnv(env []string) []string {
 	out := make([]string, 0, len(env))
 	blocked := map[string]struct{}{
-		"VROOLI_SANDBOX_ID":     {},
-		"VROOLI_SANDBOX_MERGED": {},
-		"VROOLI_SANDBOX_SCOPE":  {},
+		"VROOLI_SANDBOX_ID":            {},
+		"VROOLI_SANDBOX_MERGED":        {},
+		"VROOLI_SANDBOX_SCOPE":         {},
+		"VROOLI_HOST_LIFECYCLE_SOCKET": {},
 	}
 	for _, item := range env {
 		key, _, ok := strings.Cut(item, "=")

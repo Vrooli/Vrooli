@@ -30,7 +30,8 @@ type IsolationProfile struct {
 	Builtin bool `json:"builtin"`
 
 	// NetworkAccess controls network visibility.
-	// Options: "none", "localhost", "full"
+	// Options: "none" or "full". "localhost" remains a compatibility alias
+	// for unrestricted networking; current backends cannot enforce loopback-only.
 	NetworkAccess string `json:"networkAccess"`
 
 	// ReadOnlyBinds maps host paths to sandbox paths (read-only).
@@ -186,9 +187,9 @@ func DefaultProfiles() []IsolationProfile {
 		{
 			ID:            "vrooli-aware",
 			Name:          "Vrooli-Aware",
-			Description:   "Access to Vrooli CLIs, configs, and localhost network for API communication.",
+			Description:   "Access to Vrooli CLIs, configs, and unrestricted network for API communication.",
 			Builtin:       true,
-			NetworkAccess: "localhost",
+			NetworkAccess: "full",
 			// PATH=$HOME/... and HOME=$HOME require the host-home overlay
 			// to be present; the handler refuses exec otherwise.
 			HomeOverlayRequirement: types.HomeOverlayRequired,

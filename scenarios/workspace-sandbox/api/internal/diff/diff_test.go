@@ -86,6 +86,29 @@ func TestEvidenceReadRefusesParentSymlinkEscape(t *testing.T) {
 	}
 }
 
+func TestModifiedDiffRejectsParentSymlinkEscape(t *testing.T) {
+	lower, upper := t.TempDir(), t.TempDir()
+	external := t.TempDir()
+	if err := os.WriteFile(filepath.Join(external, "private"), []byte("outside evidence"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, root := range []string{lower, upper} {
+		if err := os.Symlink(external, filepath.Join(root, "escape")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runner := NewMockCommandRunner().AddResponse("diff", CommandResult{})
+	_, err := NewGeneratorWithRunner(runner).GenerateDiff(context.Background(), &types.Sandbox{
+		ID: uuid.New(), LowerDir: lower, UpperDir: upper,
+	}, []*types.FileChange{{FilePath: "escape/private", ChangeType: types.ChangeTypeModified}}, nil)
+	if len(runner.Calls) != 0 {
+		t.Fatalf("modified diff invoked a command with an escaped path: %+v", runner.Calls)
+	}
+	if err == nil {
+		t.Fatal("modified diff must reject a parent-symlink path outside its layer")
+	}
+}
+
 func TestBinaryChangesApplyExactBytes(t *testing.T) {
 	for _, gitRepo := range []bool{false, true} {
 		for _, kind := range []types.ChangeType{types.ChangeTypeAdded, types.ChangeTypeModified, types.ChangeTypeDeleted} {

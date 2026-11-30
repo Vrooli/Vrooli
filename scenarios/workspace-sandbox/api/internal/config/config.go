@@ -58,6 +58,15 @@ type Config struct {
 
 	// Retention controls the diff-archive retention reconciler.
 	Retention RetentionConfig
+
+	// TaskScope is the trusted server-side workspace mapping used by the
+	// task-scoped creation API. It is deliberately separate from request data.
+	TaskScope TaskScopeConfig
+}
+
+type TaskScopeConfig struct {
+	Root  string // absolute directory containing per-task workspaces
+	Owner string // server-attributed owner for task-scoped sandboxes
 }
 
 // ServerConfig controls HTTP server behavior.
@@ -650,6 +659,11 @@ func LoadFromEnv() (Config, error) {
 	cfg.Retention.MaxArchiveAgeDays = envInt("WORKSPACE_SANDBOX_RETENTION_MAX_AGE_DAYS", cfg.Retention.MaxArchiveAgeDays)
 	cfg.Retention.MaxArchiveSizeBytes = envInt64("WORKSPACE_SANDBOX_RETENTION_MAX_SIZE_BYTES", cfg.Retention.MaxArchiveSizeBytes)
 	cfg.Retention.MaxArchivesPerProject = envInt("WORKSPACE_SANDBOX_RETENTION_MAX_PER_PROJECT", cfg.Retention.MaxArchivesPerProject)
+	cfg.TaskScope.Root = envString("WORKSPACE_SANDBOX_TASK_SCOPE_ROOT", cfg.TaskScope.Root)
+	cfg.TaskScope.Owner = envString("WORKSPACE_SANDBOX_TASK_SCOPE_OWNER", cfg.TaskScope.Owner)
+	if cfg.TaskScope.Owner == "" {
+		cfg.TaskScope.Owner = "workspace-sandbox-task-service"
+	}
 
 	if len(errs) > 0 {
 		return cfg, fmt.Errorf("missing required environment variables: %s", strings.Join(errs, ", "))

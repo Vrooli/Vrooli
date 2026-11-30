@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-08-22T18:31:43-04:00"
+    "last_validated_at": "2026-11-13T21:38:19-05:00"
   },
   "requirements": [
     {
@@ -28,13 +28,13 @@
         {
           "type": "test",
           "phase": "api",
-          "status": "failing",
+          "status": "implemented",
           "notes": "POST /sandboxes/{id}/rebase updates BaseCommitHash"
         },
         {
           "type": "test",
           "phase": "api",
-          "status": "failing",
+          "status": "implemented",
           "notes": "GET /sandboxes/{id}/conflicts returns conflict info"
         }
       ]
@@ -42,23 +42,23 @@
     {
       "id": "REQ-P2-003-002",
       "title": "Conflict and Rebase API Operations",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P2-003",
       "category": "feature",
       "description": "HTTP operations for conflict checking and rebasing show conflict details, changed files, and actionable options. A separate CLI surface remains future work.",
       "validation": [
         {
-          "type": "manual",
+          "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestCheckConflictsSuccess",
-          "phase": "api",
-          "status": "failing",
+          "phase": "unit",
+          "status": "implemented",
           "notes": "conflicts command shows conflict status"
         },
         {
-          "type": "manual",
+          "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestRebaseSuccess",
-          "phase": "api",
-          "status": "failing",
+          "phase": "unit",
+          "status": "implemented",
           "notes": "rebase command updates sandbox baseline"
         }
       ]

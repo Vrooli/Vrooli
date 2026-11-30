@@ -448,6 +448,7 @@ func validateFixtureXML(body string) error {
 type N8NHTTPMockOwner interface {
 	StartHTTPMock(context.Context, uuid.UUID, string, string, []HTTPMockFixture) (N8NHTTPMockReceipt, error)
 	StopHTTPMock(context.Context, uuid.UUID, string) error
+	ReadHTTPMockRouteHits(context.Context, uuid.UUID, string) (HTTPMockRouteHitsReceipt, error)
 }
 
 type N8NHTTPMockReceipt struct {
@@ -514,11 +515,46 @@ func (p N8NHTTPMockServiceProvider) Stop(ctx context.Context, sandboxID uuid.UUI
 	return p.Owner.StopHTTPMock(ctx, sandboxID, state.RuntimeID)
 }
 
+func (p N8NHTTPMockServiceProvider) RouteHits(ctx context.Context, sandboxID uuid.UUID, state CompanionServiceState) (HTTPMockRouteHitsReceipt, error) {
+	if p.Owner == nil || state.Spec.Kind != "http-mock" || !ownerCompanionRuntimeID.MatchString(strings.TrimSpace(state.RuntimeID)) {
+		return HTTPMockRouteHitsReceipt{}, errors.New("valid running HTTP mock companion is required for route evidence")
+	}
+	receipt, err := p.Owner.ReadHTTPMockRouteHits(ctx, sandboxID, state.RuntimeID)
+	if err != nil {
+		return HTTPMockRouteHitsReceipt{}, err
+	}
+	if receipt.SandboxID != sandboxID.String() || receipt.CompanionRuntimeID != state.RuntimeID || receipt.Status != "available" {
+		return HTTPMockRouteHitsReceipt{}, errors.New("n8n owner returned an invalid HTTP mock route evidence receipt")
+	}
+	var total uint64
+	seen := map[string]bool{}
+	for _, route := range receipt.Routes {
+		if !syntheticFixtureHost.MatchString(strings.ToLower(route.Host)) || !validFixtureMethod(strings.ToUpper(route.Method)) || !validFixturePath(route.Path) {
+			return HTTPMockRouteHitsReceipt{}, errors.New("n8n owner returned an invalid HTTP mock route identity")
+		}
+		query, queryErr := normalizeFixtureQuery(route.Query)
+		if queryErr != nil {
+			return HTTPMockRouteHitsReceipt{}, errors.New("n8n owner returned an invalid HTTP mock route query")
+		}
+		key := strings.ToUpper(route.Method) + " " + strings.ToLower(route.Host) + " " + route.Path + "?" + query
+		if seen[key] || ^uint64(0)-total < route.Count {
+			return HTTPMockRouteHitsReceipt{}, errors.New("n8n owner returned duplicate routes or an overflowing hit count")
+		}
+		seen[key] = true
+		total += route.Count
+	}
+	if total != receipt.TotalHits || len(seen) == 0 {
+		return HTTPMockRouteHitsReceipt{}, errors.New("n8n owner route evidence total does not match its route counters")
+	}
+	return receipt, nil
+}
+
 // N8NCompanionServiceRouter combines the supported Postgres and HTTP mock
 // owner contracts while leaving unsupported kinds fail-closed.
 type N8NCompanionServiceRouter struct {
-	Postgres N8NCompanionServiceProvider
-	HTTPMock N8NHTTPMockServiceProvider
+	Postgres   N8NCompanionServiceProvider
+	HTTPMock   N8NHTTPMockServiceProvider
+	VirtualAPI N8NVirtualAPIServiceProvider
 }
 
 func (r N8NCompanionServiceRouter) Start(ctx context.Context, sandboxID uuid.UUID, spec CompanionServiceSpec) (CompanionRuntime, error) {
@@ -527,6 +563,8 @@ func (r N8NCompanionServiceRouter) Start(ctx context.Context, sandboxID uuid.UUI
 		return r.Postgres.Start(ctx, sandboxID, spec)
 	case "http-mock":
 		return r.HTTPMock.Start(ctx, sandboxID, spec)
+	case "virtual-api":
+		return r.VirtualAPI.Start(ctx, sandboxID, spec)
 	default:
 		return CompanionRuntime{}, fmt.Errorf("unsupported companion service kind %q", spec.Kind)
 	}
@@ -538,9 +576,21 @@ func (r N8NCompanionServiceRouter) Stop(ctx context.Context, sandboxID uuid.UUID
 		return r.Postgres.Stop(ctx, sandboxID, state)
 	case "http-mock":
 		return r.HTTPMock.Stop(ctx, sandboxID, state)
+	case "virtual-api":
+		return r.VirtualAPI.Stop(ctx, sandboxID, state)
 	default:
 		return fmt.Errorf("unsupported companion service kind %q", state.Spec.Kind)
 	}
+}
+
+func (r N8NCompanionServiceRouter) RouteHits(ctx context.Context, sandboxID uuid.UUID, state CompanionServiceState) (HTTPMockRouteHitsReceipt, error) {
+	if state.Spec.Kind != "http-mock" {
+		if state.Spec.Kind == "virtual-api" {
+			return r.VirtualAPI.RouteHits(ctx, sandboxID, state)
+		}
+		return HTTPMockRouteHitsReceipt{}, fmt.Errorf("route-hit evidence is unsupported for companion kind %q", state.Spec.Kind)
+	}
+	return r.HTTPMock.RouteHits(ctx, sandboxID, state)
 }
 
 func fixtureHosts(fixtures []HTTPMockFixture) []string {
@@ -608,6 +658,21 @@ func (c N8NHTTPMockCLI) StopHTTPMock(ctx context.Context, sandboxID uuid.UUID, r
 	}
 	_, err := c.run(ctx, nil, "resource", "n8n", "runtime", "companion-stop-http-mock", "--sandbox-id", sandboxID.String(), "--companion-runtime-id", runtimeID, "--json")
 	return err
+}
+
+func (c N8NHTTPMockCLI) ReadHTTPMockRouteHits(ctx context.Context, sandboxID uuid.UUID, runtimeID string) (HTTPMockRouteHitsReceipt, error) {
+	if c.Binary == "" {
+		return HTTPMockRouteHitsReceipt{}, errors.New("vrooli control-plane executable is not configured")
+	}
+	output, err := c.run(ctx, nil, "resource", "n8n", "runtime", "companion-route-hits", "--sandbox-id", sandboxID.String(), "--companion-runtime-id", runtimeID, "--json")
+	if err != nil {
+		return HTTPMockRouteHitsReceipt{}, err
+	}
+	var receipt HTTPMockRouteHitsReceipt
+	if err := json.Unmarshal(output, &receipt); err != nil {
+		return HTTPMockRouteHitsReceipt{}, fmt.Errorf("decode HTTP mock route-hit evidence: %w", err)
+	}
+	return receipt, nil
 }
 
 func (c N8NHTTPMockCLI) run(ctx context.Context, input []byte, args ...string) ([]byte, error) {

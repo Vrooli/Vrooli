@@ -3,10 +3,12 @@ package handlers
 import (
 	"context"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/vrooli/api-core/databasetest"
 	"github.com/vrooli/api-core/schedule"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
@@ -48,6 +50,9 @@ func TestProviderLifecycleFencePersistsAcrossReplacementAndRequiresExactResume(t
 	standing := prepared.Msg.GetStanding()
 	if !standing.GetAdmissionClosed() || standing.GetOperationId() != "operation-1" || standing.GetFenceToken() == "" || standing.GetRevision() <= 0 {
 		t.Fatalf("prepared standing = %+v", standing)
+	}
+	if standing.GetFencePersistence() != commonv1.LifecycleFencePersistence_LIFECYCLE_FENCE_PERSISTENCE_OPERATION_DURABLE {
+		t.Fatalf("prepared fence persistence = %s, want operation-durable for SQLite CAS state", standing.GetFencePersistence())
 	}
 	if _, err := first.beginProcess(t.Context()); err == nil {
 		t.Fatal("new admission was accepted after prepare")
@@ -112,6 +117,34 @@ func TestProviderLifecycleSameOperationPrepareIsIdempotent(t *testing.T) {
 	}
 	if first.Msg.GetStanding().GetRevision() != second.Msg.GetStanding().GetRevision() || first.Msg.GetStanding().GetFenceToken() != second.Msg.GetStanding().GetFenceToken() {
 		t.Fatalf("idempotent prepare changed fence: first=%+v second=%+v", first.Msg.GetStanding(), second.Msg.GetStanding())
+	}
+}
+
+func TestProviderLifecycleDrainIgnoresExitedProcessWhosePIDWasReused(t *testing.T) {
+	repo := newLifecycleTestRepo(t)
+	tracker := process.NewTracker(schedule.System())
+	proc, err := tracker.Track(uuid.New(), os.Getpid(), "old-process", "")
+	if err != nil {
+		t.Fatalf("Track: %v", err)
+	}
+	// The PID remains live as this test process, but the owner has an exit
+	// receipt for the process incarnation it actually launched.
+	tracker.RecordExit(proc.SandboxID, proc.PID, process.ExitInfo{ExitCode: 0, StoppedAt: time.Now()})
+	provider, err := newProviderLifecycle(t.Context(), tracker, repo, "workspace-sandbox", "workspace-sandbox", "instance-1")
+	if err != nil {
+		t.Fatalf("newProviderLifecycle: %v", err)
+	}
+	prepared, err := provider.Prepare(t.Context(), connect.NewRequest(&commonv1.LifecyclePrepareRequest{OperationId: "operation-pid-reuse", Reason: "test stale process receipt"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	standing := prepared.Msg.GetStanding()
+	if standing.GetRemaining() != 0 || !standing.GetDrained() {
+		t.Fatalf("standing after terminal process receipt = %+v, want drained with no remaining work", standing)
+	}
+	drained, err := provider.Drain(t.Context(), connect.NewRequest(&commonv1.LifecycleDrainRequest{OperationId: standing.GetOperationId(), FenceToken: standing.GetFenceToken(), Revision: standing.GetRevision()}))
+	if err != nil || !drained.Msg.GetStanding().GetDrained() {
+		t.Fatalf("Drain = %+v, err=%v; want immediate drained response", drained, err)
 	}
 }
 

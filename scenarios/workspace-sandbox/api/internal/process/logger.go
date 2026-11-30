@@ -47,8 +47,9 @@ type LogConfig struct {
 	// Logs are stored in {BaseDir}/{sandboxID}/logs/
 	BaseDir string
 
-	// MaxLogSize is the maximum size of a single log file in bytes.
-	// When exceeded, the log is rotated. 0 = no limit.
+	// MaxLogSize is the maximum size of a single log file in bytes. Once
+	// reached, further output is discarded and a truncation marker is retained.
+	// 0 = no limit.
 	MaxLogSize int64
 
 	// RetainLogs is how long to keep log files after process exits.
@@ -95,10 +96,14 @@ type logWriter struct {
 	stream    Stream
 	sizeBytes int64
 	startedAt time.Time
+	maxBytes  int64
+	truncated bool
 
 	subsMu      sync.Mutex
 	subscribers []chan []byte
 }
+
+const logTruncationMarker = "\n[process output truncated]\n"
 
 // LogPair pairs writers for the two streams of a single process.
 type LogPair struct {
@@ -159,11 +164,11 @@ func (l *Logger) CreatePendingLogPair(sandboxID uuid.UUID) (*PendingLogPair, err
 
 	tempID := uuid.New().String()[:8]
 
-	stdoutLW, err := openPendingStream(logDir, tempID, sandboxID, StreamStdout, l.clock)
+	stdoutLW, err := openPendingStream(logDir, tempID, sandboxID, StreamStdout, l.clock, l.config.MaxLogSize)
 	if err != nil {
 		return nil, err
 	}
-	stderrLW, err := openPendingStream(logDir, tempID, sandboxID, StreamStderr, l.clock)
+	stderrLW, err := openPendingStream(logDir, tempID, sandboxID, StreamStderr, l.clock, l.config.MaxLogSize)
 	if err != nil {
 		_ = stdoutLW.Close()
 		_ = os.Remove(stdoutLW.path)
@@ -178,7 +183,7 @@ func (l *Logger) CreatePendingLogPair(sandboxID uuid.UUID) (*PendingLogPair, err
 	}, nil
 }
 
-func openPendingStream(logDir, tempID string, sandboxID uuid.UUID, stream Stream, clk schedule.Clock) (*logWriter, error) {
+func openPendingStream(logDir, tempID string, sandboxID uuid.UUID, stream Stream, clk schedule.Clock, maxBytes int64) (*logWriter, error) {
 	tempPath := filepath.Join(logDir, fmt.Sprintf("pending_%s.%s.log", tempID, stream))
 	file, err := os.OpenFile(tempPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
@@ -187,9 +192,29 @@ func openPendingStream(logDir, tempID string, sandboxID uuid.UUID, stream Stream
 	now := clk.Now()
 	header := fmt.Sprintf("=== Process Log (%s) | Sandbox %s | Started %s ===\n\n",
 		stream, sandboxID.String(), now.Format(time.RFC3339))
-	if _, err := file.WriteString(header); err != nil {
+	headerBytes := []byte(header)
+	if maxBytes > 0 && int64(len(headerBytes)) > maxBytes {
+		headerBytes = headerBytes[:int(maxBytes)]
+	}
+	if _, err := file.Write(headerBytes); err != nil {
 		_ = file.Close()
 		return nil, fmt.Errorf("failed to write pending log header: %w", err)
+	}
+	truncated := int64(len(headerBytes)) < int64(len(header))
+	if truncated && maxBytes >= int64(len(logTruncationMarker)) {
+		markerStart := maxBytes - int64(len(logTruncationMarker))
+		if _, err := file.Seek(markerStart, io.SeekStart); err != nil {
+			_ = file.Close()
+			return nil, fmt.Errorf("failed to mark truncated log header: %w", err)
+		}
+		if _, err := file.WriteString(logTruncationMarker); err != nil {
+			_ = file.Close()
+			return nil, fmt.Errorf("failed to mark truncated log header: %w", err)
+		}
+		if _, err := file.Seek(0, io.SeekEnd); err != nil {
+			_ = file.Close()
+			return nil, fmt.Errorf("failed to finish truncated log header: %w", err)
+		}
 	}
 	return &logWriter{
 		file:      file,
@@ -197,8 +222,10 @@ func openPendingStream(logDir, tempID string, sandboxID uuid.UUID, stream Stream
 		pid:       0,
 		sandboxID: sandboxID,
 		stream:    stream,
-		sizeBytes: int64(len(header)),
+		sizeBytes: int64(len(headerBytes)),
 		startedAt: now,
+		maxBytes:  maxBytes,
+		truncated: truncated,
 	}, nil
 }
 
@@ -584,6 +611,39 @@ func (lw *logWriter) Write(p []byte) (n int, err error) {
 
 	if lw.file == nil {
 		return 0, fmt.Errorf("log file closed")
+	}
+	if lw.truncated {
+		// Keep consuming the child pipe after the disk budget is exhausted.
+		return len(p), nil
+	}
+	if lw.maxBytes > 0 && int64(len(p)) > lw.maxBytes-lw.sizeBytes {
+		remaining := lw.maxBytes - lw.sizeBytes
+		if remaining < 0 {
+			remaining = 0
+		}
+		writeBytes := p[:int(remaining)]
+		n, err = lw.file.Write(writeBytes)
+		lw.sizeBytes += int64(n)
+		if err != nil {
+			return n, err
+		}
+		lw.truncated = true
+		if lw.maxBytes >= int64(len(logTruncationMarker)) {
+			markerStart := lw.maxBytes - int64(len(logTruncationMarker))
+			if _, err = lw.file.Seek(markerStart, io.SeekStart); err != nil {
+				return len(p), err
+			}
+			if _, err = lw.file.WriteString(logTruncationMarker); err != nil {
+				return len(p), err
+			}
+			if _, err = lw.file.Seek(0, io.SeekEnd); err != nil {
+				return len(p), err
+			}
+		}
+		if n > 0 {
+			lw.broadcast(append([]byte(nil), writeBytes[:n]...))
+		}
+		return len(p), nil
 	}
 
 	n, err = lw.file.Write(p)

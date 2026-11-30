@@ -3,7 +3,9 @@
 package exec
 
 import (
+	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,6 +16,39 @@ import (
 	"workspace-sandbox/internal/testutil/mocks/procmocks"
 	"workspace-sandbox/internal/types"
 )
+
+func TestLoopbackOnlyProfileRefusesAtProcessLauncher(t *testing.T) {
+	cfg := DefaultBwrapConfig()
+	if err := ApplyIsolationProfile(&cfg, &IsolationProfile{ID: "local", NetworkAccess: "localhost"}); !errors.Is(err, ErrLoopbackNetworkUnsupported) {
+		t.Fatalf("apply localhost profile error=%v, want explicit unsupported policy", err)
+	}
+	if cfg.AllowNetwork {
+		t.Fatal("unsupported localhost profile must not enable unrestricted network in generated arguments")
+	}
+	args := BuildBwrapArgs(newSandboxFor(t), cfg)
+	deniesNetwork := false
+	for _, arg := range args {
+		if arg == "--unshare-net" {
+			deniesNetwork = true
+			break
+		}
+	}
+	if !deniesNetwork {
+		t.Fatalf("localhost profile should remain network-denied in built args: %v", args)
+	}
+
+	starter := procmocks.NewFakeStarter()
+	cfg.NetworkAccess = "localhost"
+	for _, level := range []driver.ContainmentLevel{driver.ContainmentNone, driver.ContainmentPreferred, driver.ContainmentRequired} {
+		_, _, err := StartProcessHandle(context.Background(), starter, newSandboxFor(t), level, cfg, "/bin/true")
+		if !errors.Is(err, ErrLoopbackNetworkUnsupported) {
+			t.Fatalf("level %v launch error=%v, want explicit unsupported policy", level, err)
+		}
+	}
+	if len(starter.Calls) != 0 {
+		t.Fatalf("unsupported profile invoked process starter %d times", len(starter.Calls))
+	}
+}
 
 func TestPolicyFilesRefuseUnsafeLaunches(t *testing.T) {
 	for _, name := range []string{"valid", "changed bytes", "missing identity", "symlink", "hardlink", "tracking", "shared pid", "writable alias", "workspace target", "masked target", "overlap"} {

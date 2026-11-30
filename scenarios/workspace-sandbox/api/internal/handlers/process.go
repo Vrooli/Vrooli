@@ -113,9 +113,12 @@ type ExecRequest struct {
 
 	// IsolationLevel controls filesystem access.
 	// "full" (default): maximum isolation, only /workspace accessible.
-	// "vrooli-aware": can access Vrooli CLIs, configs, and localhost APIs.
+	// "vrooli-aware": can access Vrooli CLIs/configs; its network is unrestricted.
 	IsolationLevel string `json:"isolationLevel,omitempty"`
 	ExecutionMode  string `json:"executionMode,omitempty"`
+	// DisableHostHome omits the per-sandbox home overlay from the namespace.
+	// Owner-run frozen evaluators use it to avoid exposing unrelated host-home data.
+	DisableHostHome bool `json:"disableHostHome,omitempty"`
 
 	// Resource limits (0 = unlimited)
 	MemoryLimitMB int `json:"memoryLimitMB,omitempty"` // Max address space in MB
@@ -143,6 +146,14 @@ type ExecResponse struct {
 	// (backend + enforcement guarantees), stamped from the exec backend
 	// dispatch so callers get per-launch provenance rather than inference.
 	Containment *types.SandboxContainment `json:"containment,omitempty"`
+}
+
+func executionEnv(disableHostHome bool) driverexec.EnvSnapshot {
+	env := driverexec.CaptureEnv()
+	if disableHostHome {
+		env.Home = ""
+	}
+	return env
 }
 
 // Exec executes a command inside a sandbox with bubblewrap isolation.
@@ -213,7 +224,7 @@ func (h *Handlers) Exec(w http.ResponseWriter, r *http.Request) {
 	}
 
 	cfg := driverexec.DefaultBwrapConfig()
-	driverexec.CaptureEnv().ApplyTo(&cfg)
+	executionEnv(req.DisableHostHome).ApplyTo(&cfg)
 	if req.WorkingDir != "" {
 		cfg.WorkingDir = req.WorkingDir
 	}

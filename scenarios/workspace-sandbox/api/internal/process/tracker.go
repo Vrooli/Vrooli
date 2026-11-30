@@ -23,7 +23,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
+	"strconv"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -96,10 +100,31 @@ type TrackedProcess struct {
 
 	// exitMu guards stdin closure idempotency.
 	stdinMu sync.Mutex
+	// terminal is published by RecordExit before callers can treat this PID
+	// as absent. PIDs can be reused immediately, so process existence alone
+	// does not establish that the process originally tracked here is alive.
+	terminal atomic.Bool
+	// processStartTicks identifies the PID incarnation captured at Track time
+	// on Linux. A matching numeric PID can belong to an unrelated process later.
+	processStartTicks uint64
+	// handle retains the starter-owned child while this tracker owns its wait
+	// reaper. It is intentionally process-local and never serialized.
+	handle        Handle
+	reaperStarted bool
 }
 
 // IsRunning checks if the process is still running.
 func (p *TrackedProcess) IsRunning() bool {
+	if p == nil || p.terminal.Load() {
+		return false
+	}
+	if p.processStartTicks != 0 && runtime.GOOS == "linux" {
+		if current, err := linuxProcessStartTicks(p.PID); err == nil {
+			return current == p.processStartTicks
+		}
+		// If procfs cannot provide identity, retain the conservative PID
+		// existence fallback below. An unreadable identity is not proof of exit.
+	}
 	process, err := os.FindProcess(p.PID)
 	if err != nil {
 		return false
@@ -206,12 +231,84 @@ func (t *Tracker) Track(sandboxID uuid.UUID, pid int, command string, sessionID 
 		SessionID: sessionID,
 		exitCh:    make(chan struct{}),
 	}
+	if runtime.GOOS == "linux" {
+		proc.processStartTicks, _ = linuxProcessStartTicks(pid)
+	}
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
 	t.processes[sandboxID] = append(t.processes[sandboxID], proc)
 	return proc, nil
+}
+
+// TrackHandle registers a just-started child and retains its process handle.
+// StartReaper transfers the sole Wait owner after caller-owned metadata such
+// as containment and stdin has been attached.
+func (t *Tracker) TrackHandle(sandboxID uuid.UUID, handle Handle, command, sessionID string) (*TrackedProcess, error) {
+	if handle == nil {
+		return nil, fmt.Errorf("process handle is required")
+	}
+	tracked, err := t.Track(sandboxID, handle.PID(), command, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	t.mu.Lock()
+	tracked.handle = handle
+	t.mu.Unlock()
+	return tracked, nil
+}
+
+// StartReaper transfers the process handle's sole Wait owner to this tracker.
+// onExit runs after exit publication for secondary work such as closing logs.
+func (t *Tracker) StartReaper(sandboxID uuid.UUID, pid int, onExit func(int, int, bool)) error {
+	tracked := t.findProcess(sandboxID, pid)
+	if tracked == nil {
+		return fmt.Errorf("process %d not found in sandbox %s", pid, sandboxID)
+	}
+	t.mu.Lock()
+	if tracked.handle == nil {
+		t.mu.Unlock()
+		return fmt.Errorf("process %d has no owned process handle", pid)
+	}
+	if tracked.reaperStarted {
+		t.mu.Unlock()
+		return nil
+	}
+	tracked.reaperStarted = true
+	handle := tracked.handle
+	t.mu.Unlock()
+	go func() {
+		exit, _ := handle.Wait(context.Background())
+		t.mu.Lock()
+		tracked.handle = nil
+		t.mu.Unlock()
+		t.RecordExit(sandboxID, pid, ExitInfo{ExitCode: exit.ExitCode, Signal: exit.Signal, OOMKilled: exit.OOMKilled})
+		if onExit != nil {
+			onExit(exit.ExitCode, exit.Signal, exit.OOMKilled)
+		}
+	}()
+	return nil
+}
+
+// linuxProcessStartTicks reads field 22 from /proc/<pid>/stat. The command
+// field may contain spaces and parentheses, so parse fields only after the
+// final closing parenthesis.
+func linuxProcessStartTicks(pid int) (uint64, error) {
+	data, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
+	if err != nil {
+		return 0, err
+	}
+	closeParen := strings.LastIndexByte(string(data), ')')
+	if closeParen < 0 || closeParen+1 >= len(data) {
+		return 0, fmt.Errorf("malformed process stat for PID %d", pid)
+	}
+	fields := strings.Fields(string(data[closeParen+1:]))
+	// The first field after comm is field 3 (state); starttime is field 22.
+	if len(fields) <= 19 {
+		return 0, fmt.Errorf("process stat for PID %d has no start time", pid)
+	}
+	return strconv.ParseUint(fields[19], 10, 64)
 }
 
 // SetStdin attaches a stdin writer to the tracked process. The writer is
@@ -310,6 +407,7 @@ func (t *Tracker) RecordExit(sandboxID uuid.UUID, pid int, info ExitInfo) {
 		target.OOMKilled = &oom
 	}
 	target.StoppedAt = &stoppedAt
+	target.terminal.Store(true)
 	exitCh := target.exitCh
 	t.mu.Unlock()
 

@@ -407,7 +407,7 @@ func (h *Handlers) SaveProfile(w http.ResponseWriter, r *http.Request) {
 	// Validate network access value
 	validNetworkAccess := map[string]bool{"none": true, "localhost": true, "full": true}
 	if !validNetworkAccess[profile.NetworkAccess] {
-		h.JSONError(w, "networkAccess must be one of: none, localhost, full", http.StatusBadRequest)
+		h.JSONError(w, "networkAccess must be one of: none, full, localhost (currently rejected at execution because loopback-only networking is unsupported)", http.StatusBadRequest)
 		return
 	}
 

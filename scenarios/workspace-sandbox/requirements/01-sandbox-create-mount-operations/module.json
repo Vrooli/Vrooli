@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-13T22:51:14-04:00"
+    "last_validated_at": "2026-11-13T21:38:19-05:00"
   },
   "requirements": [
     {
       "id": "REQ-P0-001",
       "title": "Fast Sandbox Creation",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-001",
       "category": "performance",
       "description": "System must create and mount a sandbox environment within 2 seconds maximum latency, generating a unique stable identifier and tracking its lifecycle status",
@@ -15,35 +15,35 @@
           "type": "test",
           "ref": "api/internal/sandbox/pathutil_test.go::TestUUIDGeneration",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Verify UUID generation is unique"
         },
         {
           "type": "test",
           "ref": "api/internal/sandbox/pathutil_test.go::TestStatusTransitions",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Verify status transitions are valid"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestCreateSandboxSuccess",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "API handler creates sandbox and returns 201 Created"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestCreateSandboxInvalidJSON",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "API returns 400 for invalid JSON input"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestGetWorkspaceSuccess",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "API provides workspace path after creation"
         },
         {
@@ -65,7 +65,7 @@
     {
       "id": "REQ-P0-002",
       "title": "Stable Sandbox Identifier",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-001",
       "category": "core",
       "description": "Each sandbox must have a unique, stable UUID and normalized scope path that persists across restarts",
@@ -74,35 +74,35 @@
           "type": "test",
           "ref": "api/internal/sandbox/pathutil_test.go::TestUUIDGeneration",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "UUID format validation"
         },
         {
           "type": "test",
           "ref": "api/internal/sandbox/pathutil_test.go::TestPathNormalization",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Path normalization test cases"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestGetSandboxSuccess",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "API retrieves sandbox by ID"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestGetSandboxNotFound",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "API returns 404 for unknown sandbox ID"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestGetSandboxInvalidID",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "API validates UUID format in requests"
         },
         {

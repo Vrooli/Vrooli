@@ -56,6 +56,9 @@ func (noneBackend) buildStartOpts(_ process.Starter, s *types.Sandbox, _ BwrapCo
 //	ContainmentRequired:  platform backend, or a hard error when none is
 //	                      available on this host.
 func buildStartOpts(starter process.Starter, s *types.Sandbox, level driver.ContainmentLevel, cfg BwrapConfig, cmd string, args ...string) (process.StartOpts, string, error) {
+	if cfg.NetworkAccess == "localhost" {
+		return process.StartOpts{}, "", ErrLoopbackNetworkUnsupported
+	}
 	if len(cfg.PolicyFiles) > 0 {
 		if level != driver.ContainmentRequired || runtime.GOOS != "linux" {
 			return process.StartOpts{}, "", fmt.Errorf("policy files require the Linux required-containment backend")

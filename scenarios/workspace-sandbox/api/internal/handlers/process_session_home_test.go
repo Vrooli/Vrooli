@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	driverexec "workspace-sandbox/internal/driver/exec"
 	"workspace-sandbox/internal/types"
 )
@@ -77,5 +79,39 @@ func TestAddWritableMounts_RejectsSymlinkEscape(t *testing.T) {
 	err := addWritableMounts(&cfg, sb, []WritableMount{{Path: link, Purpose: "codec-state"}})
 	if err == nil {
 		t.Fatal("expected symlink escape to be rejected")
+	}
+}
+
+func TestDisposableInstanceRootsAreNotExecWritableMounts(t *testing.T) {
+	root := t.TempDir()
+	merged := filepath.Join(t.TempDir(), "merged")
+	sourceManifest := filepath.Join(merged, "scenarios", "alpha", ".vrooli")
+	if err := os.MkdirAll(sourceManifest, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sourceManifest, "service.json"), []byte(`{"service":{"name":"alpha"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sb := &types.Sandbox{
+		ID: uuid.New(), Status: types.StatusActive, ScopePath: root,
+		ProjectRoot: root, MergedDir: merged,
+	}
+	stateBase := t.TempDir()
+	instance, err := types.DeriveDisposableScenarioInstance(sb, "alpha", stateBase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, root := range []struct{ name, path string }{{"state", instance.StateRoot}, {"build output", instance.BuildOutputRoot}} {
+		if err := os.MkdirAll(root.path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		cfg := driverexec.DefaultBwrapConfig()
+		err = addWritableMounts(&cfg, sb, []WritableMount{{Path: root.path, Purpose: "scenario-instance-" + root.name}})
+		if err == nil {
+			t.Fatalf("lifecycle %s root outside sandbox-registered roots must not become an arbitrary writable exec mount", root.name)
+		}
+		if len(cfg.ReadWriteBinds) != 0 {
+			t.Fatalf("rejected instance %s root left writable binds: %#v", root.name, cfg.ReadWriteBinds)
+		}
 	}
 }

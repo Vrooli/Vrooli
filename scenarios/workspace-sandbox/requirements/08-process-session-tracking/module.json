@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-13T22:51:14-04:00"
+    "last_validated_at": "2026-11-13T21:38:19-05:00"
   },
   "requirements": [
     {
       "id": "REQ-P0-009",
       "title": "Process Group Tracking",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-008",
       "category": "core",
       "description": "Track and manage all processes spawned within sandbox context",
@@ -15,49 +15,49 @@
           "type": "test",
           "ref": "api/internal/process/tracker_test.go::TestTrackerBasicOperations",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test process tracking logic"
         },
         {
           "type": "test",
           "ref": "api/internal/process/tracker_test.go::TestTrackedProcessIsRunning",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test running process detection"
         },
         {
           "type": "test",
           "ref": "api/internal/process/tracker_test.go::TestGetProcesses",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test process listing"
         },
         {
           "type": "test",
           "ref": "api/internal/process/tracker_test.go::TestGetRunningProcesses",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test running process filtering"
         },
         {
           "type": "test",
           "ref": "api/internal/process/tracker_test.go::TestSessionWorkflow",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test session workflow"
         },
         {
           "type": "test",
           "ref": "api/internal/process/tracker_test.go::TestGetAllStats",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test process statistics"
         },
         {
           "type": "test",
           "ref": "api/internal/process/tracker_test.go::TestCleanup",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test cleanup removes tracking data"
         }
       ]

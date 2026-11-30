@@ -18,10 +18,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/google/uuid"
 
 	"workspace-sandbox/internal/config"
@@ -38,6 +42,9 @@ import (
 	httpx "github.com/vrooli/api-core/servertest"
 
 	"github.com/vrooli/api-core/schedule"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	commonconnect "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1/commonv1connect"
+	"workspace-sandbox/internal/repository"
 )
 
 // liveOpt customizes the *handlers.Handlers built by newLive before
@@ -51,6 +58,107 @@ func withDriver(d driver.Driver) liveOpt {
 
 func withStarter(s process.Starter) liveOpt {
 	return func(h *handlers.Handlers) { h.Starter = s }
+}
+
+func withProcessTracker(tracker *process.Tracker) liveOpt {
+	return func(h *handlers.Handlers) { h.ProcessTracker = tracker }
+}
+
+func withDefaultProfileSnapshot() liveOpt {
+	return func(h *handlers.Handlers) {
+		profiles := make(map[string]config.IsolationProfile)
+		for _, profile := range config.DefaultProfiles() {
+			profiles[profile.ID] = profile
+		}
+		h.SetProfileSnapshot(profiles)
+	}
+}
+
+func withLifecycleFence(t *testing.T, service *commonconnect.LifecycleMaintenanceServiceHandler) liveOpt {
+	t.Helper()
+	return func(h *handlers.Handlers) {
+		db := databasetest.NewSQLite(t)
+		clk := schedule.System()
+		if err := repository.EnsureSchema(t.Context(), db, clk); err != nil {
+			t.Fatalf("EnsureSchema: %v", err)
+		}
+		h.ProcessTracker = process.NewTracker(clk)
+		if err := h.ConfigureLifecycle(t.Context(), repository.NewSandboxRepository(db, clk), "workspace-sandbox", "workspace-sandbox", "test-incarnation"); err != nil {
+			t.Fatalf("ConfigureLifecycle: %v", err)
+		}
+		*service = h.LifecycleService()
+	}
+}
+
+func TestLifecycleAPIMiddlewareTracksInFlightRequestsAndReturnsStructuredConflict(t *testing.T) {
+	entered := make(chan struct{})
+	releaseRequest := make(chan struct{})
+	svc := &sandboxiface.FakeService{ListFn: func(ctx context.Context, _ *types.ListFilter) (*types.ListResult, error) {
+		close(entered)
+		select {
+		case <-releaseRequest:
+			return &types.ListResult{}, nil
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}}
+	var lifecycle commonconnect.LifecycleMaintenanceServiceHandler
+	live := newLive(t, svc, withLifecycleFence(t, &lifecycle))
+	requestDone := make(chan struct {
+		status int
+		err    error
+	}, 1)
+	go func() {
+		resp, err := live.Client.Get(live.URL + "/api/v1/sandboxes")
+		if err != nil {
+			requestDone <- struct {
+				status int
+				err    error
+			}{err: err}
+			return
+		}
+		_ = resp.Body.Close()
+		requestDone <- struct {
+			status int
+			err    error
+		}{status: resp.StatusCode}
+	}()
+	<-entered
+
+	prepared, err := lifecycle.Prepare(t.Context(), connect.NewRequest(&commonv1.LifecyclePrepareRequest{OperationId: "operation-http-drain", Reason: "test API request drain"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	standing := prepared.Msg.GetStanding()
+	if standing.GetAdmitting() != 1 || standing.GetDrained() {
+		t.Fatalf("standing while API request is active = %+v, want one admission and not drained", standing)
+	}
+	blocked, body := live.Do(t, http.MethodPost, "/api/v1/sandboxes", strings.NewReader(`{}`))
+	var failure handlers.ErrorResponse
+	if err := json.Unmarshal(body, &failure); err != nil {
+		t.Fatalf("decode fenced API response: %v (body=%s)", err, body)
+	}
+	if blocked.StatusCode != http.StatusConflict || failure.Error != "provider admission is closed for lifecycle maintenance" || failure.Code != http.StatusConflict || failure.Success {
+		t.Fatalf("fenced API response = status %d body %+v, want structured lifecycle conflict", blocked.StatusCode, failure)
+	}
+
+	drainDone := make(chan error, 1)
+	go func() {
+		_, err := lifecycle.Drain(t.Context(), connect.NewRequest(&commonv1.LifecycleDrainRequest{OperationId: standing.GetOperationId(), FenceToken: standing.GetFenceToken(), Revision: standing.GetRevision()}))
+		drainDone <- err
+	}()
+	select {
+	case err := <-drainDone:
+		t.Fatalf("Drain completed before in-flight API request finished: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	close(releaseRequest)
+	if got := <-requestDone; got.err != nil || got.status != http.StatusOK {
+		t.Fatalf("active API request result = %+v, want status %d", got, http.StatusOK)
+	}
+	if err := <-drainDone; err != nil {
+		t.Fatalf("Drain after API request completed: %v", err)
+	}
 }
 
 // newLive builds a *handlers.Handlers using a default-fake stack and
@@ -173,6 +281,78 @@ func TestCreateSandboxScopeConflict(t *testing.T) {
 		`{"scopePath": "/project/src/sub", "projectRoot": "/project"}`)
 	if resp.StatusCode != http.StatusConflict {
 		t.Errorf("status = %d, want 409", resp.StatusCode)
+	}
+}
+
+func TestCreateTaskScopeUsesServerOwnedPathAndOwner(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "managed", "task-scopes")
+	workspace := filepath.Join(root, "run-42")
+	testID := uuid.New()
+	var captured *types.CreateRequest
+	svc := &sandboxiface.FakeService{CreateFn: func(_ context.Context, req *types.CreateRequest) (*types.Sandbox, error) {
+		captured = req
+		return &types.Sandbox{ID: testID, ScopePath: req.ScopePath, ProjectRoot: req.ProjectRoot, Owner: req.Owner, OwnerType: req.OwnerType, Status: types.StatusActive}, nil
+	}}
+	live := newLive(t, svc, func(h *handlers.Handlers) {
+		h.Config.TaskScope = config.TaskScopeConfig{Root: root, Owner: "trusted-service"}
+	})
+	resp, body := live.DoJSON(t, "POST", "/api/v1/task-scopes", `{"taskId":"run-42","scopePath":"/etc","owner":"attacker"}`)
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400 for caller supplied scope/owner; body=%s", resp.StatusCode, body)
+	}
+	resp, body = live.DoJSON(t, "POST", "/api/v1/task-scopes", `{"taskId":"run-42","name":"rehearsal"}`)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("status = %d, want 201; body=%s", resp.StatusCode, body)
+	}
+	if captured == nil || captured.ScopePath != workspace || captured.ProjectRoot != root || captured.Owner != "trusted-service:run-42" || captured.OwnerType != types.OwnerTypeTask {
+		t.Fatalf("create request did not use server-owned scope/owner: %#v", captured)
+	}
+	if info, err := os.Stat(workspace); err != nil || !info.IsDir() {
+		t.Fatalf("server did not provision logical task workspace: info=%v err=%v", info, err)
+	}
+	for _, path := range []string{root, workspace} {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatalf("stat provisioned directory %s: %v", path, err)
+		}
+		if got := info.Mode().Perm(); got != 0o700 {
+			t.Errorf("directory %s permissions = %04o, want 0700", path, got)
+		}
+	}
+	legacyWorkspace := filepath.Join(root, "legacy-run")
+	if err := os.Mkdir(legacyWorkspace, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(legacyWorkspace, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	resp, body = live.DoJSON(t, "POST", "/api/v1/task-scopes", `{"taskId":"legacy-run"}`)
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("existing task scope status = %d, want 201; body=%s", resp.StatusCode, body)
+	}
+	info, err := os.Stat(legacyWorkspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o700 {
+		t.Fatalf("existing task workspace permissions = %04o, want 0700", info.Mode().Perm())
+	}
+}
+
+func TestCreateTaskScopeRejectsTraversalAndSymlinkEscape(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, "escape")); err != nil {
+		t.Fatal(err)
+	}
+	live := newLive(t, &sandboxiface.FakeService{}, func(h *handlers.Handlers) {
+		h.Config.TaskScope = config.TaskScopeConfig{Root: root, Owner: "trusted"}
+	})
+	for _, payload := range []string{`{"taskId":"../outside"}`, `{"taskId":"escape"}`} {
+		resp, _ := live.DoJSON(t, "POST", "/api/v1/task-scopes", payload)
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("payload %s status = %d, want 400", payload, resp.StatusCode)
+		}
 	}
 }
 
@@ -692,6 +872,7 @@ func TestStartSandboxInvalidState(t *testing.T) {
 // --- CheckConflicts Handler Tests ---
 
 func TestCheckConflictsSuccess(t *testing.T) {
+	// [REQ:REQ-P2-003-002] API returns conflict state and the repository base identity.
 	testID := uuid.New()
 	now := time.Now()
 	svc := &sandboxiface.FakeService{
@@ -768,6 +949,7 @@ func TestCheckConflictsNotFound(t *testing.T) {
 // --- Rebase Handler Tests ---
 
 func TestRebaseSuccess(t *testing.T) {
+	// [REQ:REQ-P2-003-002] API returns the previous and updated sandbox base identities.
 	testID := uuid.New()
 	now := time.Now()
 	svc := &sandboxiface.FakeService{

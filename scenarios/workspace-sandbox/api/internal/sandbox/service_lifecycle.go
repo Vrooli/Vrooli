@@ -171,6 +171,11 @@ func (s *Service) Stop(ctx context.Context, id uuid.UUID) (*types.Sandbox, error
 			return nil, types.NewStateError(err.(*types.InvalidTransitionError))
 		}
 	}
+	if s.disposableScenarioTeardown != nil {
+		if err := s.disposableScenarioTeardown(ctx, id); err != nil {
+			return nil, fmt.Errorf("stop disposable scenario instances before sandbox unmount: %w", err)
+		}
+	}
 	if s.processDrainer != nil {
 		if err := s.processDrainer.Drain(ctx, id); err != nil {
 			return nil, fmt.Errorf("drain sandbox processes: %w", err)
@@ -307,6 +312,11 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 
 	if sandbox.Status == types.StatusDeleted {
 		return nil
+	}
+	if s.disposableScenarioTeardown != nil {
+		if err := s.disposableScenarioTeardown(ctx, id); err != nil {
+			return fmt.Errorf("stop disposable scenario instances before sandbox deletion: %w", err)
+		}
 	}
 
 	// Snapshot before teardown if we're deleting a sandbox that doesn't

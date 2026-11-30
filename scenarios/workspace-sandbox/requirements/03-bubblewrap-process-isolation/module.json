@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-13T22:51:14-04:00"
+    "last_validated_at": "2026-11-13T21:38:19-05:00"
   },
   "requirements": [
     {
       "id": "REQ-P0-004",
       "title": "Process Isolation with Bubblewrap",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-003",
       "category": "security",
       "description": "Configure bubblewrap to provide process isolation with restricted filesystem view",
@@ -15,35 +15,35 @@
           "type": "test",
           "ref": "api/internal/driver/exec/args_test.go::TestBuildBwrapArgs",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Verify bwrap configuration"
         },
         {
           "type": "test",
           "ref": "api/internal/driver/exec/args_test.go::TestBwrapNetworkConfig",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test filesystem restrictions"
         },
         {
           "type": "test",
           "ref": "api/internal/driver/exec/args_test.go::TestBwrapPIDNamespaceConfig",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Validate process isolation"
         },
         {
           "type": "test",
           "ref": "api/internal/driver/exec/run_test.go::TestIsBwrapAvailable",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Check bwrap availability"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/process_git_allowlist_test.go::TestEvaluateProtectedGitAllowlist_BlocksMutatingVerbs",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Safe-git wrapper creation"
         }
       ]

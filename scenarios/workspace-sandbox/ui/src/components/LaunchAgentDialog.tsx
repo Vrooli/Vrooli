@@ -1,16 +1,14 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   Zap,
   Clock,
   MessageSquare,
   Lock,
-  Link,
   Loader2,
   ChevronDown,
   ChevronRight,
   Copy,
   Check,
-  Play,
   Terminal,
   AlertCircle,
   Cpu,
@@ -25,15 +23,15 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
   DialogClose,
 } from "./ui/dialog";
-import { Button } from "./ui/button";
 import { Input, Label } from "./ui/input";
 import type { Sandbox, IsolationProfile } from "../lib/api";
+import { networkAccessLabel } from "../lib/networkAccess";
 import { useProfiles, useExecutionConfig } from "../lib/hooks";
 import { SELECTORS } from "../consts/selectors";
 import { buildApiUrl, resolveApiBase } from "@vrooli/api-base";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 
 // --- Types ---
 
@@ -107,7 +105,6 @@ const WS_BASE = API_BASE.replace(/^http/, "ws");
 // Get icon for profile based on network access and builtin status
 function getProfileIcon(profile: IsolationProfile): React.ElementType {
   if (profile.networkAccess === "none") return Lock;
-  if (profile.networkAccess === "localhost") return Link;
   return Network;
 }
 
@@ -133,11 +130,8 @@ function getProfileSummary(profile: IsolationProfile): { access: string[]; block
   // Network access
   if (profile.networkAccess === "none") {
     blocked.push("Network access");
-  } else if (profile.networkAccess === "localhost") {
-    access.push("Localhost network");
-    blocked.push("External network");
   } else {
-    access.push("Full network access");
+    access.push(networkAccessLabel(profile.networkAccess));
   }
 
   // Common blocked items
@@ -334,6 +328,7 @@ export function LaunchAgentDialog({
   onLaunch,
   isLaunching,
 }: LaunchAgentDialogProps) {
+  const formRef = useRef<HTMLFormElement>(null);
   // Fetch profiles and execution config from API
   const profilesQuery = useProfiles();
   const execConfigQuery = useExecutionConfig();
@@ -591,7 +586,7 @@ ${JSON.stringify(wsBody, null, 2)}`;
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-5">
+        <form ref={formRef} onSubmit={handleSubmit} className="mt-4 space-y-5">
           {/* Execution Mode Selection */}
           <div className="space-y-2">
             <Label>Execution Mode</Label>
@@ -867,46 +862,10 @@ ${JSON.stringify(wsBody, null, 2)}`;
             )}
           </div>
 
-          {/* Footer */}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClose}
-              disabled={isLaunching}
-            >
-              {isInteractiveMode ? "Close" : "Cancel"}
-            </Button>
-            {isInteractiveMode ? (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setShowCommands(true)}
-                data-testid={SELECTORS.launchSubmit}
-              >
-                <Terminal className="h-4 w-4 mr-2" />
-                Show CLI Commands
-              </Button>
-            ) : (
-              <Button
-                type="submit"
-                disabled={!canSubmit}
-                data-testid={SELECTORS.launchSubmit}
-              >
-                {isLaunching ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Launching...
-                  </>
-                ) : (
-                  <>
-                    <Play className="h-4 w-4 mr-2" />
-                    {mode === "run" ? "Start Process" : "Execute"}
-                  </>
-                )}
-              </Button>
-            )}
-          </DialogFooter>
+          <OverlayActionBar className="flex-row-reverse" actions={[
+            { id: "launch", label: isInteractiveMode ? "Show CLI commands" : isLaunching ? "Launching…" : mode === "run" ? "Start process" : "Execute", onSelect: isInteractiveMode ? () => setShowCommands(true) : () => formRef.current?.requestSubmit(), disabled: !isInteractiveMode && !canSubmit, primary: true, testId: SELECTORS.launchSubmit },
+            { id: "close", label: isInteractiveMode ? "Close" : "Cancel", onSelect: handleClose, disabled: isLaunching },
+          ]} />
         </form>
       </DialogContent>
     </Dialog>

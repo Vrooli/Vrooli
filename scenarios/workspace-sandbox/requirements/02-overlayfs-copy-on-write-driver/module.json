@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-13T22:51:14-04:00"
+    "last_validated_at": "2026-11-13T21:38:19-05:00"
   },
   "requirements": [
     {
       "id": "REQ-P0-003",
       "title": "Overlayfs Mount Configuration",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-002",
       "category": "core",
       "description": "Implement overlayfs driver with read-only lower dir pointing to canonical repo and writable upper/work dirs per sandbox",
@@ -15,28 +15,28 @@
           "type": "test",
           "ref": "api/internal/driver/overlayfs_test.go::TestOverlayfsDriverType",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Verify driver type returns overlayfs"
         },
         {
           "type": "test",
           "ref": "api/internal/driver/overlayfs_test.go::TestOverlayfsDriverDirectoryStructure",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test directory structure creation"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestDriverInfoAvailable",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "API reports driver availability status"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestDriverInfoUnavailable",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "API reports driver unavailable status correctly"
         },
         {

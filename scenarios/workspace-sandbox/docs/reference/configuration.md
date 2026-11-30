@@ -507,9 +507,11 @@ time.
 - Related: `WORKSPACE_SANDBOX_AGENT_MANAGER_SYNC_ENABLED`
 
 ### `WORKSPACE_SANDBOX_AGENT_MANAGER_SYNC_ENABLED` (bool, default `true`)
-Whether the Service sends sync POSTs to agent-manager when sandbox
-state changes (approved, rejected, etc.). Setting `false` makes the
-Service silently skip the callback.
+Whether the Service sends the generated Agent Manager
+`SyncRunFromSandbox` Connect request when sandbox state changes (approved,
+rejected, etc.). The callback is best-effort: failures are logged and do not
+change the sandbox operation result. Setting `false` makes the Service skip
+the callback.
 
 - Audience: operators
 
@@ -518,6 +520,31 @@ Per-request deadline for outbound agent-manager sync.
 
 - Range: `>= 0`
 - Audience: operators
+
+## Task-scoped API
+
+`POST /api/v1/task-scopes` accepts a logical `taskId` and optional `name`;
+the server resolves `scopePath` as a child of the configured task root and
+attributes ownership itself. The endpoint is disabled unless a trusted root
+is configured. The server creates the configured root and each task directory
+with owner-only permissions when first requested, and corrects existing task
+directories to that mode. Callers cannot choose either path or the owner identity.
+
+### `WORKSPACE_SANDBOX_TASK_SCOPE_ROOT` (absolute path, default empty)
+Absolute path containing one server-created directory per task key. The
+scenario default is `${SCENARIO_DATA_DIR}/task-scopes`. Task keys are
+restricted to letters, digits, dot, underscore, and hyphen, and symlinks
+that escape this root are rejected.
+
+- Audience: operators / trusted scenario deployment
+- Validated: per request; the root and task directory are provisioned by the server
+- Related: `WORKSPACE_SANDBOX_TASK_SCOPE_OWNER`
+
+### `WORKSPACE_SANDBOX_TASK_SCOPE_OWNER` (string, default `workspace-sandbox-task-service`)
+Server-owned owner prefix used for task-scoped sandbox attribution. The
+logical task key is appended to this value; request bodies cannot set it.
+
+- Audience: operators / trusted scenario deployment
 
 ## Diff-archive retention
 

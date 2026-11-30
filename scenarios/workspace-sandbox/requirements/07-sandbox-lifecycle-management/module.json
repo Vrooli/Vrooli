@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-13T22:51:14-04:00"
+    "last_validated_at": "2026-11-13T21:38:19-05:00"
   },
   "requirements": [
     {
       "id": "REQ-P0-008",
       "title": "Sandbox Lifecycle API",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-007",
       "category": "api",
       "description": "Implement REST API endpoints for sandbox CRUD operations with proper cleanup",
@@ -15,49 +15,49 @@
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestListSandboxesEmpty",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "List sandboxes returns empty array when none exist"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestListSandboxesWithFilter",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "List sandboxes filters by status and owner"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestListSandboxesWithResults",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "List sandboxes returns results with count"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestDeleteSandboxSuccess",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Delete sandbox returns 204 No Content on success"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestDeleteSandboxNotFound",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Delete sandbox returns 404 for unknown ID"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestStopSandboxSuccess",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Stop sandbox transitions status to stopped"
         },
         {
           "type": "test",
           "ref": "api/internal/handlers/handlers_test.go::TestRejectSuccess",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Reject sandbox transitions status to rejected"
         },
         {

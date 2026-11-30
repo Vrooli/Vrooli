@@ -67,6 +67,7 @@ import type {
   IsolationProfile,
   NetworkAccess,
 } from "../lib/api";
+import { networkAccessDetails, networkAccessLabel } from "../lib/networkAccess";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -1023,10 +1024,13 @@ function ProfileEditor({
             onChange={(e) => setLocalProfile({ ...localProfile, networkAccess: e.target.value as NetworkAccess })}
             className="w-full h-8 px-2 rounded-md bg-slate-800 border border-slate-700 text-sm text-slate-200"
           >
-            <option value="none">None (isolated)</option>
-            <option value="localhost">Localhost only</option>
-            <option value="full">Full network</option>
+            <option value="none">No network</option>
+            <option value="localhost">{networkAccessLabel("localhost")}</option>
+            <option value="full">Unrestricted network</option>
           </select>
+          <p className={`mt-1 text-xs ${localProfile.networkAccess === "localhost" ? "text-amber-300" : "text-slate-400"}`} role="note">
+            {networkAccessDetails(localProfile.networkAccess ?? "none")}
+          </p>
         </div>
 
         {/* Read-Only Binds */}
@@ -1132,7 +1136,7 @@ function ProfileCard({
               className={`text-[10px] ${networkBadgeColor[profile.networkAccess]}`}
             >
               <Wifi className="h-2.5 w-2.5 mr-1" />
-              {profile.networkAccess}
+              {networkAccessLabel(profile.networkAccess)}
             </Badge>
           </div>
           <p className="text-xs text-slate-500 mt-1">{profile.description}</p>

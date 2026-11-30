@@ -1,9 +1,12 @@
 {
+  "_metadata": {
+    "last_validated_at": "2026-11-13T21:38:19-05:00"
+  },
   "requirements": [
     {
       "id": "REQ-P2-008",
       "title": "Agent-Manager Trusted Patch Application",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P2-008",
       "category": "integration",
       "description": "Provide an explicit agent-manager apply-at-run-end contract with source attribution, run metadata, typed conflict handling, and request-shape parity.",

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,23 +65,28 @@ func fingerprintAt(root, path string) (types.FileFingerprint, error) {
 }
 
 func fingerprintAtLimit(root, path string, limit int64) (types.FileFingerprint, error) {
+	fingerprint, _, err := fingerprintAtWithInfo(root, path, limit)
+	return fingerprint, err
+}
+
+func fingerprintAtWithInfo(root, path string, limit int64) (types.FileFingerprint, os.FileInfo, error) {
 	if !filepath.IsLocal(path) || path == "." || filepath.Clean(path) != path {
-		return types.FileFingerprint{}, fmt.Errorf("invalid approval path %q", path)
+		return types.FileFingerprint{}, nil, fmt.Errorf("invalid approval path %q", path)
 	}
 	result := types.FileFingerprint{Path: path}
 	content, info, err := diff.ReadFileBytesLimit(root, path, limit)
 	if errors.Is(err, os.ErrNotExist) {
-		return result, nil
+		return result, nil, nil
 	}
 	if err != nil {
-		return result, err
+		return result, info, err
 	}
 	if !info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0 {
-		return result, fmt.Errorf("unsupported source type at %q", path)
+		return result, info, fmt.Errorf("unsupported source type at %q", path)
 	}
 	result.Mode = fingerprintMode(info.Mode())
 	result.SHA256 = fmt.Sprintf("%x", sha256.Sum256(content))
-	return result, nil
+	return result, info, nil
 }
 
 func matchFingerprints(root string, want []types.FileFingerprint) (bool, error) {
@@ -246,11 +250,6 @@ func (s *Service) recoverArchivedTurnProvenance(ctx context.Context, sb *types.S
 	if rootPath == "" {
 		rootPath = sb.ProjectRoot
 	}
-	root, err := os.OpenRoot(rootPath)
-	if err != nil {
-		return nil, fmt.Errorf("open recovery scope: %w", err)
-	}
-	defer root.Close()
 	revision := fmt.Sprintf("sandbox-archive:%s:%s", sb.ID, archive.SnapshotAt.UTC().Format(time.RFC3339Nano))
 	changes := make([]*types.AppliedChange, 0, len(archive.Files))
 	var total int64
@@ -265,9 +264,13 @@ func (s *Service) recoverArchivedTurnProvenance(ctx context.Context, sb *types.S
 		if evaluateAcceptance(sb, change).Status != types.AcceptanceStatusAccepted {
 			return nil, fmt.Errorf("archive path %q requires manual review", path)
 		}
+		current, info, err := fingerprintAtWithInfo(rootPath, path, entry.Size)
+		if err != nil {
+			return nil, fmt.Errorf("inspect current archive path %q: %w", path, err)
+		}
 		digest := ""
 		if entry.ChangeType == types.ChangeTypeDeleted {
-			if _, err := root.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+			if info != nil {
 				return nil, fmt.Errorf("deleted archive path %q is present or unreadable", path)
 			}
 		} else {
@@ -282,18 +285,11 @@ func (s *Service) recoverArchivedTurnProvenance(ctx context.Context, sb *types.S
 			if fmt.Sprintf("%x", sum) != entry.BlobSHA256 || int64(len(content)) != entry.Size {
 				return nil, fmt.Errorf("retained archive file %q does not match its digest or size", path)
 			}
-			info, err := root.Lstat(path)
-			if err != nil || !info.Mode().IsRegular() {
+			if info == nil || !info.Mode().IsRegular() {
 				return nil, fmt.Errorf("archive path %q is absent or not a regular file", path)
 			}
-			file, err := root.Open(path)
-			if err != nil {
-				return nil, fmt.Errorf("read current archive path %q: %w", path, err)
-			}
-			hash := sha256.New()
-			n, readErr := io.Copy(hash, file)
-			closeErr := file.Close()
-			if readErr != nil || closeErr != nil || n != entry.Size || fmt.Sprintf("%x", hash.Sum(nil)) != entry.BlobSHA256 {
+			expected := types.FileFingerprint{Path: path, SHA256: entry.BlobSHA256, Mode: fingerprintMode(os.FileMode(entry.FileMode))}
+			if info.Size() != entry.Size || current != expected {
 				return nil, fmt.Errorf("archive path %q changed since finalization; recovery did not write source", path)
 			}
 			digest = "sha256:" + entry.BlobSHA256

@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"sync/atomic"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 
 	commonconnect "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1/commonv1connect"
@@ -45,26 +46,30 @@ type Handlers struct {
 	// ProviderIncarnationID is generated once per API process. It lets callers
 	// distinguish a provider restart from a transient request failure without
 	// inferring identity from logs, ports, or timestamps.
-	ProviderIncarnationID string
-	Service               sandbox.ServiceAPI    // Service interface for testability
-	CompanionServices     CompanionServiceAPI   // Optional isolated-service lifecycle provider
-	CompanionStore        companionSandboxStore // Durable sandbox metadata and audit seam
-	DriverSlot            *driver.Slot          // Atomic holder for the active driver (hot-swap via SwitchDriver)
-	DB                    Pinger
-	Config                config.Config         // Unified configuration for accessing levers
-	Behavior              config.BehaviorConfig // Operator-tunable behavior knobs (loaded from .vrooli/config.json)
-	StatsGetter           StatsGetter           // For retrieving sandbox statistics
-	ProcessTracker        *process.Tracker      // For tracking sandbox processes (OT-P0-008)
-	ProcessLogger         *process.Logger       // For capturing process logs (Phase 2)
-	GCService             GCService             // For garbage collection operations (OT-P1-003)
-	ProfileStore          config.ProfileStore   // For isolation profile storage (admin write paths)
-	InUserNamespace       bool                  // Whether API is running in a user namespace
-	Reconcilers           *sandbox.Runner       // Periodic reconciler dispatcher (Phase 2 Round 3)
-	RetentionStore        config.RetentionStore // Diff-archive retention config (Phase 4)
-	Clock                 schedule.Clock        // Wall-clock seam (Round 4 Phase 2). Required.
-	Mounter               fsmount.Mounter       // Mount/unmount seam (Round 4 Phase 7). Required.
-	Starter               process.Starter       // Process exec seam (Round 4 Phase 7). Required.
-	lifecycle             *providerLifecycle
+	ProviderIncarnationID     string
+	Service                   sandbox.ServiceAPI    // Service interface for testability
+	CompanionServices         CompanionServiceAPI   // Optional isolated-service lifecycle provider
+	CompanionStore            companionSandboxStore // Durable sandbox metadata and audit seam
+	DisposableScenarioManager *DisposableScenarioManager
+	DriverSlot                *driver.Slot // Atomic holder for the active driver (hot-swap via SwitchDriver)
+	DB                        Pinger
+	Config                    config.Config         // Unified configuration for accessing levers
+	Behavior                  config.BehaviorConfig // Operator-tunable behavior knobs (loaded from .vrooli/config.json)
+	StatsGetter               StatsGetter           // For retrieving sandbox statistics
+	ProcessTracker            *process.Tracker      // For tracking sandbox processes (OT-P0-008)
+	ProcessLogger             *process.Logger       // For capturing process logs (Phase 2)
+	GCService                 GCService             // For garbage collection operations (OT-P1-003)
+	ProfileStore              config.ProfileStore   // For isolation profile storage (admin write paths)
+	InUserNamespace           bool                  // Whether API is running in a user namespace
+	Reconcilers               *sandbox.Runner       // Periodic reconciler dispatcher (Phase 2 Round 3)
+	RetentionStore            config.RetentionStore // Diff-archive retention config (Phase 4)
+	Clock                     schedule.Clock        // Wall-clock seam (Round 4 Phase 2). Required.
+	Mounter                   fsmount.Mounter       // Mount/unmount seam (Round 4 Phase 7). Required.
+	Starter                   process.Starter       // Process exec seam (Round 4 Phase 7). Required.
+	lifecycle                 *providerLifecycle
+	// LifecycleControlSocket is a server-owned private Unix socket path. It is
+	// mounted at one fixed in-sandbox path for tracked processes only.
+	LifecycleControlSocket string
 
 	// profileSnapshot holds the immutable {ID → profile} snapshot used
 	// by every Resolve in the request path. Loaded once at startup
@@ -101,6 +106,22 @@ func (h *Handlers) ConfigureLifecycle(ctx context.Context, store lifecycleFenceS
 
 func (h *Handlers) LifecycleService() commonconnect.LifecycleMaintenanceServiceHandler {
 	return h.lifecycle
+}
+
+// providerAdmission wraps API requests in the provider lifecycle fence.
+// Process launches and interactive sessions also acquire a lease at their
+// owner boundary; this shared lease covers all other operations and keeps
+// restart drain from racing mutations or long-lived responses.
+func (h *Handlers) providerAdmission(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		release, err := h.lifecycle.beginProcess(r.Context())
+		if err != nil {
+			h.JSONError(w, err.Error(), http.StatusConflict)
+			return
+		}
+		defer release()
+		next.ServeHTTP(w, r)
+	})
 }
 
 // ProfileSnapshot returns the current snapshot or an empty map when
@@ -144,6 +165,17 @@ var Version = "1.0.0"
 // Pinger is an interface for checking database connectivity.
 type Pinger interface {
 	PingContext(ctx context.Context) error
+}
+
+type disposableScenarioStore interface {
+	Ensure(context.Context, types.DisposableScenarioInstance) (*types.DisposableScenarioInstance, error)
+	Get(context.Context, uuid.UUID, string) (*types.DisposableScenarioInstance, error)
+	List(context.Context, uuid.UUID) ([]types.DisposableScenarioInstance, error)
+	SetStatus(context.Context, uuid.UUID, string, string) error
+	SetRestartStatus(context.Context, types.DisposableScenarioInstance, string) (bool, error)
+	SetConfirmedChildStopped(context.Context, types.DisposableScenarioInstance) (bool, error)
+	RecordChild(context.Context, uuid.UUID, string, types.DisposableScenarioChild) error
+	ListRestartCandidates(context.Context) ([]types.DisposableScenarioInstance, error)
 }
 
 // --- Response Types ---
@@ -287,11 +319,19 @@ func (h *Handlers) RegisterRoutes(router *mux.Router, metricsCollector *metrics.
 
 	// API v1 subrouter
 	api := router.PathPrefix("/api/v1").Subrouter()
+	// The lifecycle Connect service is mounted separately in main.go so it
+	// remains available for Status and Resume while this provider is fenced.
+	// Every ordinary API request participates in lifecycle drain, including
+	// mutations that do not launch a tracked process.
+	if h.lifecycle != nil {
+		api.Use(h.providerAdmission)
+	}
 
 	// --- Sandbox CRUD ---
 	// /sandboxes/history must be registered BEFORE /sandboxes/{id} so
 	// gorilla/mux matches the literal path before the UUID variable.
 	api.HandleFunc("/sandboxes", h.CreateSandbox).Methods("POST")
+	api.HandleFunc("/task-scopes", h.CreateTaskScope).Methods("POST")
 	api.HandleFunc("/sandboxes", h.ListSandboxes).Methods("GET")
 	api.HandleFunc("/sandboxes/history", h.ListHistory).Methods("GET")
 	api.HandleFunc("/sandboxes/{id}", h.GetSandbox).Methods("GET")
@@ -299,10 +339,13 @@ func (h *Handlers) RegisterRoutes(router *mux.Router, metricsCollector *metrics.
 	api.HandleFunc("/sandboxes/{id}/stop", h.StopSandbox).Methods("POST")
 	api.HandleFunc("/sandboxes/{id}/start", h.StartSandbox).Methods("POST")
 	api.HandleFunc("/sandboxes/{id}/resume", h.ResumeSandbox).Methods("POST")
+	api.HandleFunc("/sandboxes/{id}/disposable-scenarios/{scenario}/start", h.StartDisposableScenario).Methods("POST")
+	api.HandleFunc("/sandboxes/{id}/disposable-scenarios/{scenario}/stop", h.StopDisposableScenario).Methods("POST")
 	api.HandleFunc("/sandboxes/{id}/companion-services", h.PutCompanionServices).Methods("PUT")
 	api.HandleFunc("/sandboxes/{id}/companion-services", h.GetCompanionServices).Methods("GET")
 	api.HandleFunc("/sandboxes/{id}/companion-services/{name}/start", h.StartCompanionService).Methods("POST")
 	api.HandleFunc("/sandboxes/{id}/companion-services/{name}/stop", h.StopCompanionService).Methods("POST")
+	api.HandleFunc("/sandboxes/{id}/companion-services/{name}/route-hits", h.GetCompanionRouteHits).Methods("GET")
 
 	// --- Workflow: Diff and Approval ---
 	// Closed-sandbox archives are served through GetDiff (status-driven

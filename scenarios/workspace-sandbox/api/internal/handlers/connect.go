@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -11,6 +12,9 @@ import (
 	workspacev1 "github.com/vrooli/vrooli/packages/proto/gen/go/workspace-sandbox/v1/workspace"
 	workspaceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/workspace-sandbox/v1/workspace/workspaceconnect"
 
+	"workspace-sandbox/internal/replayseal"
+	"workspace-sandbox/internal/replaytest"
+	"workspace-sandbox/internal/repositorytest"
 	"workspace-sandbox/internal/sandbox"
 	"workspace-sandbox/internal/types"
 )
@@ -19,11 +23,27 @@ import (
 // workspace-sandbox contract. Domain behavior remains in ServiceAPI; this
 // layer only translates wire messages and stable transport errors.
 type ConnectHandler struct {
-	Service sandbox.ServiceAPI
+	Service             sandbox.ServiceAPI
+	sealOnce            sync.Once
+	sealOwner           *replayseal.Owner
+	sealErr             error
+	processHandlers     *Handlers
+	replayTestOnce      sync.Once
+	replayTestOwner     *replaytest.Owner
+	replayTestErr       error
+	replayTestRoot      string
+	repositoryTestOnce  sync.Once
+	repositoryTestOwner *repositorytest.Owner
+	repositoryTestErr   error
+	repositoryTestRoot  string
 }
 
-func NewConnectHandler(service sandbox.ServiceAPI) *ConnectHandler {
-	return &ConnectHandler{Service: service}
+func NewConnectHandler(service sandbox.ServiceAPI, processHandlers ...*Handlers) *ConnectHandler {
+	h := &ConnectHandler{Service: service}
+	if len(processHandlers) > 0 {
+		h.processHandlers = processHandlers[0]
+	}
+	return h
 }
 
 var _ workspaceconnect.WorkspaceSandboxServiceHandler = (*ConnectHandler)(nil)

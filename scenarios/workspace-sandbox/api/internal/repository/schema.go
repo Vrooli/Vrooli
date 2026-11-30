@@ -30,7 +30,7 @@ var SchemaSQL string
 // durable diff snapshots taken at terminal status transitions. Pure
 // additive change — the new table is created via IF NOT EXISTS, no
 // existing tables are altered.
-const ExpectedSchemaVersion = 5
+const ExpectedSchemaVersion = 8
 
 // EnsureSchema applies the embedded schema and records the schema
 // version. It is the single startup entry point for all DDL: legacy
@@ -155,9 +155,69 @@ var migrations = map[int]func(context.Context, *sql.DB) error{
 	3: migrateToV3,
 	4: migrateToV4,
 	5: migrateToV5,
+	6: migrateToV6,
+	7: migrateToV7,
+	8: func(context.Context, *sql.DB) error { return nil },
 }
 
 func migrateToV5(_ context.Context, _ *sql.DB) error { return nil }
+func migrateToV6(_ context.Context, _ *sql.DB) error { return nil }
+
+// migrateToV7 adds the disposable-scenario indeterminate status without
+// discarding persisted identity. SQLite cannot alter a CHECK constraint in
+// place, so rebuild only this owner table in one transaction.
+func migrateToV7(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var tableSQL string
+	if err := tx.QueryRowContext(ctx, "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'disposable_scenario_instances'").Scan(&tableSQL); err != nil {
+		return fmt.Errorf("read disposable scenario schema: %w", err)
+	}
+	if strings.Contains(tableSQL, "'indeterminate'") {
+		return tx.Commit()
+	}
+
+	for _, statement := range []string{
+		"CREATE TABLE disposable_scenario_instances_v7 (\n" +
+			" sandbox_id TEXT NOT NULL REFERENCES sandboxes(id) ON DELETE CASCADE,\n" +
+			" scenario TEXT NOT NULL,\n" +
+			" variant TEXT NOT NULL,\n" +
+			" lock_key TEXT NOT NULL,\n" +
+			" port_namespace TEXT NOT NULL,\n" +
+			" source_root TEXT NOT NULL,\n" +
+			" build_output_root TEXT NOT NULL,\n" +
+			" state_root TEXT NOT NULL,\n" +
+			" child_pid INTEGER NOT NULL DEFAULT 0,\n" +
+			" child_process_group INTEGER NOT NULL DEFAULT 0,\n" +
+			" child_start_ticks INTEGER NOT NULL DEFAULT 0,\n" +
+			" child_boot_id TEXT NOT NULL DEFAULT '',\n" +
+			" status TEXT NOT NULL,\n" +
+			" created_at TEXT NOT NULL,\n" +
+			" updated_at TEXT NOT NULL,\n" +
+			" PRIMARY KEY (sandbox_id, scenario),\n" +
+			" UNIQUE (scenario, variant),\n" +
+			" CHECK (status IN ('start-pending', 'blocked-containment', 'starting', 'running', 'stopping', 'indeterminate', 'stopped'))\n" +
+			")",
+		"INSERT INTO disposable_scenario_instances_v7 (\n" +
+			" sandbox_id, scenario, variant, lock_key, port_namespace,\n" +
+			" source_root, build_output_root, state_root, status, created_at, updated_at\n" +
+			") SELECT sandbox_id, scenario, variant, lock_key, port_namespace,\n" +
+			" source_root, build_output_root, state_root, status, created_at, updated_at\n" +
+			" FROM disposable_scenario_instances",
+		"DROP TABLE disposable_scenario_instances",
+		"ALTER TABLE disposable_scenario_instances_v7 RENAME TO disposable_scenario_instances",
+		"CREATE INDEX idx_disposable_scenario_status ON disposable_scenario_instances(sandbox_id, status)",
+	} {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			return fmt.Errorf("rebuild disposable scenario status constraint: %w", err)
+		}
+	}
+	return tx.Commit()
+}
 
 func migrateToV4(ctx context.Context, db *sql.DB) error {
 	for _, statement := range []string{

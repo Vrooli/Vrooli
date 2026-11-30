@@ -63,6 +63,89 @@ func TestEnsureSchema_FreshInitWritesExpectedVersion(t *testing.T) {
 	}
 }
 
+func TestEnsureSchemaV8AddsChildIdentityToExistingDisposableRows(t *testing.T) {
+	db := openRawSQLite(t)
+	legacySQL := strings.Replace(repository.SchemaSQL,
+		"    child_pid          INTEGER NOT NULL DEFAULT 0,\n"+
+			"    child_process_group INTEGER NOT NULL DEFAULT 0,\n"+
+			"    child_start_ticks  INTEGER NOT NULL DEFAULT 0,\n"+
+			"    child_boot_id      TEXT NOT NULL DEFAULT '',\n", "", 1)
+	if legacySQL == repository.SchemaSQL {
+		t.Fatal("failed to derive the v7 disposable-scenario schema fixture")
+	}
+	if _, err := db.Exec(legacySQL); err != nil {
+		t.Fatalf("create v7 schema: %v", err)
+	}
+	id := uuid.New()
+	if _, err := db.Exec(`INSERT INTO sandboxes(id, scope_path, project_root, created_at, last_used_at, updated_at) VALUES (?, '/repo', '/repo', 'now', 'now', 'now')`, id.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO disposable_scenario_instances (
+		sandbox_id, scenario, variant, lock_key, port_namespace, source_root, build_output_root, state_root, status, created_at, updated_at
+	) VALUES (?, 'alpha', 'wsb-old', 'alpha@wsb-old', 'wsb-old', '/merged/scenarios/alpha', '/state/build-output', '/state', 'running', 'then', 'then')`, id.String()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO schema_version(version, applied_at) VALUES (7, 'then')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := repository.EnsureSchema(context.Background(), db, schedule.System()); err != nil {
+		t.Fatalf("upgrade schema to v8: %v", err)
+	}
+	stored, err := repository.NewDisposableScenarioStore(db, schedule.System()).Get(context.Background(), id, "alpha")
+	if err != nil || stored.Status != types.DisposableScenarioRunning || stored.Child != nil || stored.Variant != "wsb-old" || stored.StateRoot != "/state" {
+		t.Fatalf("legacy row after additive migration = %+v err=%v", stored, err)
+	}
+}
+
+func TestEnsureSchema_V7PreservesDisposableIdentityAndAllowsIndeterminate(t *testing.T) {
+	db := openRawSQLite(t)
+	ctx := context.Background()
+	clk := scheduletest.New(time.Date(2026, 11, 22, 12, 0, 0, 0, time.UTC))
+	legacySchema := strings.Replace(repository.SchemaSQL,
+		"'starting', 'running', 'stopping', 'indeterminate', 'stopped'",
+		"'starting', 'running', 'stopping', 'stopped'", 1)
+	if legacySchema == repository.SchemaSQL {
+		t.Fatal("v6 fixture did not remove indeterminate from the status constraint")
+	}
+	if _, err := db.Exec(legacySchema); err != nil {
+		t.Fatalf("apply v6 schema: %v", err)
+	}
+	const stamp = "2026-11-21T12:00:00Z"
+	sandboxID := uuid.New()
+	if _, err := db.Exec(`INSERT INTO sandboxes(id, scope_path, project_root, created_at, last_used_at, updated_at) VALUES (?, '/project', '/project', ?, ?, ?)`, sandboxID.String(), stamp, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	identity := types.DisposableScenarioInstance{
+		SandboxID: sandboxID, Scenario: "alpha", Variant: "alpha-test-v1", LockKey: "lock-1",
+		PortNamespace: "port-1", SourceRoot: "/project/scenarios/alpha", BuildOutputRoot: "/state/build-output",
+		StateRoot: "/state", Status: types.DisposableScenarioRunning,
+	}
+	if _, err := db.Exec(`INSERT INTO disposable_scenario_instances(sandbox_id, scenario, variant, lock_key, port_namespace, source_root, build_output_root, state_root, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, identity.SandboxID.String(), identity.Scenario, identity.Variant, identity.LockKey, identity.PortNamespace, identity.SourceRoot, identity.BuildOutputRoot, identity.StateRoot, identity.Status, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO schema_version(version, applied_at) VALUES (6, ?)`, stamp); err != nil {
+		t.Fatal(err)
+	}
+	if err := repository.EnsureSchema(ctx, db, clk); err != nil {
+		t.Fatalf("migrate v6 database: %v", err)
+	}
+	store := repository.NewDisposableScenarioStore(db, clk)
+	got, err := store.Get(ctx, sandboxID, "alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.SandboxID != identity.SandboxID || got.Variant != identity.Variant || got.LockKey != identity.LockKey || got.PortNamespace != identity.PortNamespace || got.SourceRoot != identity.SourceRoot || got.BuildOutputRoot != identity.BuildOutputRoot || got.StateRoot != identity.StateRoot || got.Status != types.DisposableScenarioRunning {
+		t.Fatalf("migration changed persisted identity/state: got %+v want %+v", got, identity)
+	}
+	if err := store.SetStatus(ctx, sandboxID, "alpha", types.DisposableScenarioIndeterminate); err != nil {
+		t.Fatalf("persist indeterminate after migration: %v", err)
+	}
+	var version int
+	if err := db.QueryRow(`SELECT MAX(version) FROM schema_version`).Scan(&version); err != nil || version != repository.ExpectedSchemaVersion {
+		t.Fatalf("schema version=%d err=%v want=%d", version, err, repository.ExpectedSchemaVersion)
+	}
+}
+
 func TestEnsureSchema_IdempotentReinit(t *testing.T) {
 	db := openRawSQLite(t)
 	clk := scheduletest.New(time.Date(2026, 4, 29, 12, 0, 0, 0, time.UTC))

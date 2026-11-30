@@ -97,6 +97,7 @@ func (g *providerLifecycle) standingLocked(state repository.ProviderLifecycleFen
 		InstanceId: g.instance, OperationId: state.OperationID, FenceToken: fenceToken(state.Revision), Revision: state.Revision,
 		Phase: phase, AdmissionClosed: state.AdmissionClosed, Admitting: int32(g.admitting), Remaining: int32(running),
 		InventoryComplete: true, Drained: drained, ObservedAt: timestamppb.Now(), Interlock: "scenario-lock-v1",
+		FencePersistence: commonv1.LifecycleFencePersistence_LIFECYCLE_FENCE_PERSISTENCE_OPERATION_DURABLE,
 	}
 }
 

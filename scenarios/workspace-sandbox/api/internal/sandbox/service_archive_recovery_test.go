@@ -10,7 +10,7 @@ import (
 )
 
 func TestTurnCheckpoint_RecoversDeletedArchiveWithoutReapplying(t *testing.T) {
-	for _, scenario := range []string{"matching", "partial-prior", "changed", "wrong-run", "missing-blob", "symlink"} {
+	for _, scenario := range []string{"matching", "partial-prior", "changed", "mode-changed", "wrong-run", "missing-blob", "symlink"} {
 		t.Run(scenario, func(t *testing.T) {
 			env := newArchiveTestEnv(t)
 			ctx := context.Background()
@@ -36,6 +36,10 @@ func TestTurnCheckpoint_RecoversDeletedArchiveWithoutReapplying(t *testing.T) {
 				if err := os.WriteFile(path, []byte("someone else's later change\n"), 0o644); err != nil {
 					t.Fatal(err)
 				}
+			case "mode-changed":
+				if err := os.Chmod(path, 0o755); err != nil {
+					t.Fatal(err)
+				}
 			case "wrong-run":
 				req.AgentManagerRunID = "different-run"
 			case "missing-blob":
@@ -55,6 +59,10 @@ func TestTurnCheckpoint_RecoversDeletedArchiveWithoutReapplying(t *testing.T) {
 				}
 			}
 			before, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			beforeInfo, err := os.Stat(path)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,6 +90,10 @@ func TestTurnCheckpoint_RecoversDeletedArchiveWithoutReapplying(t *testing.T) {
 			after, err := os.ReadFile(path)
 			if err != nil || string(after) != string(before) {
 				t.Fatalf("recovery changed source: %q %v", after, err)
+			}
+			afterInfo, err := os.Stat(path)
+			if err != nil || afterInfo.Mode().Perm() != beforeInfo.Mode().Perm() {
+				t.Fatalf("recovery changed file mode: before=%v after=%v err=%v", beforeInfo.Mode().Perm(), afterInfo.Mode().Perm(), err)
 			}
 			stored, err := env.repo.Get(ctx, sb.ID)
 			if err != nil || stored.Status != types.StatusDeleted {

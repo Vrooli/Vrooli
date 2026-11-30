@@ -28,10 +28,11 @@ func TestHostLifecycleEnvStripsSandboxIdentity(t *testing.T) {
 		"VROOLI_SANDBOX_ID=sbx",
 		"VROOLI_SANDBOX_MERGED=/tmp/merged",
 		"VROOLI_SANDBOX_SCOPE=scenarios/demo",
+		"VROOLI_HOST_LIFECYCLE_SOCKET=/tmp/vrooli-lifecycle-control.sock",
 		"VROOLI_ROOT=/repo",
 	})
 	joined := strings.Join(env, "\n")
-	for _, forbidden := range []string{"VROOLI_SANDBOX_ID=", "VROOLI_SANDBOX_MERGED=", "VROOLI_SANDBOX_SCOPE="} {
+	for _, forbidden := range []string{"VROOLI_SANDBOX_ID=", "VROOLI_SANDBOX_MERGED=", "VROOLI_SANDBOX_SCOPE=", "VROOLI_HOST_LIFECYCLE_SOCKET="} {
 		if strings.Contains(joined, forbidden) {
 			t.Fatalf("sandbox env leaked into host lifecycle env: %s", joined)
 		}

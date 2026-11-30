@@ -101,20 +101,6 @@ export function DialogDescription({ className, ...props }: DialogDescriptionProp
   );
 }
 
-type DialogFooterProps = React.HTMLAttributes<HTMLDivElement>;
-
-export function DialogFooter({ className, ...props }: DialogFooterProps) {
-  return (
-    <div
-      className={cn(
-        "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 mt-6",
-        className
-      )}
-      {...props}
-    />
-  );
-}
-
 interface DialogCloseProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   onClose: () => void;
 }

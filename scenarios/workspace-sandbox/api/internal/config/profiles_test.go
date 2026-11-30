@@ -47,8 +47,8 @@ func TestDefaultProfiles(t *testing.T) {
 	if !vrooliProfile.Builtin {
 		t.Error("expected 'vrooli-aware' profile to be builtin")
 	}
-	if vrooliProfile.NetworkAccess != "localhost" {
-		t.Errorf("expected 'vrooli-aware' network access to be 'localhost', got %s", vrooliProfile.NetworkAccess)
+	if vrooliProfile.NetworkAccess != "full" {
+		t.Errorf("expected 'vrooli-aware' network access to be explicit unrestricted 'full', got %s", vrooliProfile.NetworkAccess)
 	}
 }
 

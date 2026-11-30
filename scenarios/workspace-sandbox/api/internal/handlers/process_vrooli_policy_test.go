@@ -73,6 +73,15 @@ func TestProcessNetworkOverridePreservesExplicitDenial(t *testing.T) {
 						body += `,"allowNetwork":` + override
 					}
 					resp, raw := live.DoJSON(t, "POST", sandboxesPath(sb.ID, endpoint), body+"}")
+					if network == "localhost" {
+						if resp.StatusCode != http.StatusConflict {
+							t.Fatalf("unsupported loopback-only profile: HTTP %d: %s", resp.StatusCode, raw)
+						}
+						if len(starter.Calls) != 0 {
+							t.Fatalf("unsupported profile reached starter %d times", len(starter.Calls))
+						}
+						return
+					}
 					if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 						t.Fatalf("launch: HTTP %d: %s", resp.StatusCode, raw)
 					}

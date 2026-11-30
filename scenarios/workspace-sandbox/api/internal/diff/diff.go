@@ -276,8 +276,6 @@ func countUnifiedDiffLines(unified string) (added, removed int) {
 // relPath is the scope-relative path (used for file operations).
 // pathPrefix is prepended to create project-relative paths (used in diff headers).
 func (g *Generator) diffNewFile(ctx context.Context, upperDir, relPath, pathPrefix string) (string, error) {
-	filePath := filepath.Join(upperDir, relPath)
-
 	// Compute the project-relative path for diff headers
 	diffPath := relPath
 	if pathPrefix != "" {
@@ -305,7 +303,12 @@ func (g *Generator) diffNewFile(ctx context.Context, upperDir, relPath, pathPref
 
 	// Check if binary
 	if g.isBinary(content) {
-		return g.diffBinaryFile(ctx, os.DevNull, filePath, diffPath)
+		stagedPath, cleanup, err := stageDiffContent(content, info.Mode())
+		if err != nil {
+			return "", err
+		}
+		defer cleanup()
+		return g.diffBinaryFile(ctx, os.DevNull, stagedPath, diffPath)
 	}
 
 	// Create unified diff header
@@ -349,8 +352,6 @@ func (g *Generator) diffNewFile(ctx context.Context, upperDir, relPath, pathPref
 // relPath is the scope-relative path (used for file operations).
 // pathPrefix is prepended to create project-relative paths (used in diff headers).
 func (g *Generator) diffDeletedFile(ctx context.Context, lowerDir, relPath, pathPrefix string) (string, error) {
-	filePath := filepath.Join(lowerDir, relPath)
-
 	// Compute the project-relative path for diff headers
 	diffPath := relPath
 	if pathPrefix != "" {
@@ -373,7 +374,12 @@ func (g *Generator) diffDeletedFile(ctx context.Context, lowerDir, relPath, path
 	}
 
 	if g.isBinary(content) {
-		return g.diffBinaryFile(ctx, filePath, os.DevNull, diffPath)
+		stagedPath, cleanup, err := stageDiffContent(content, info.Mode())
+		if err != nil {
+			return "", err
+		}
+		defer cleanup()
+		return g.diffBinaryFile(ctx, stagedPath, os.DevNull, diffPath)
 	}
 
 	var builder strings.Builder
@@ -415,23 +421,30 @@ func (g *Generator) diffDeletedFile(ctx context.Context, lowerDir, relPath, path
 // relPath is the scope-relative path (used for file operations).
 // pathPrefix is prepended to create project-relative paths (used in diff headers).
 func (g *Generator) diffModifiedFile(ctx context.Context, lowerDir, upperDir, relPath, pathPrefix string) (string, error) {
-	oldPath := filepath.Join(lowerDir, relPath)
-	newPath := filepath.Join(upperDir, relPath)
-	for _, path := range []string{oldPath, newPath} {
-		info, err := os.Lstat(path)
+	stageDir, err := os.MkdirTemp("", "workspace-sandbox-diff-*")
+	if err != nil {
+		return "", fmt.Errorf("create diff snapshot directory: %w", err)
+	}
+	defer os.RemoveAll(stageDir)
+
+	oldPath, oldInfo, err := stageDiffLayerFile(lowerDir, relPath, stageDir)
+	if err != nil {
+		return "", fmt.Errorf("snapshot original %q: %w", relPath, err)
+	}
+	newPath, newInfo, err := stageDiffLayerFile(upperDir, relPath, stageDir)
+	if err != nil {
+		return "", fmt.Errorf("snapshot changed %q: %w", relPath, err)
+	}
+	if !oldInfo.Mode().IsRegular() || !newInfo.Mode().IsRegular() {
+		// Git applies a delete/add pair for link replacement and file-type
+		// changes. The layer readers preserve link bytes without dereferencing
+		// links, and reject parent paths that escape the layer root.
+		removed, err := g.diffDeletedFile(ctx, lowerDir, relPath, pathPrefix)
 		if err != nil {
 			return "", err
 		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			// Git applies a delete/add pair for link replacement and file-type
-			// changes. Never dereference either link, including dangling ones.
-			removed, err := g.diffDeletedFile(ctx, lowerDir, relPath, pathPrefix)
-			if err != nil {
-				return "", err
-			}
-			added, err := g.diffNewFile(ctx, upperDir, relPath, pathPrefix)
-			return removed + added, err
-		}
+		added, err := g.diffNewFile(ctx, upperDir, relPath, pathPrefix)
+		return removed + added, err
 	}
 
 	// Compute the project-relative path for diff headers
@@ -469,6 +482,84 @@ func (g *Generator) diffModifiedFile(ctx context.Context, lowerDir, upperDir, re
 
 	// No difference (exit code 0, no error)
 	return "", nil
+}
+
+// stageDiffLayerFile snapshots a regular file through an os.Root before it is
+// passed to an external diff command. The command never receives a path that
+// can resolve through a mutable or escaping workspace parent symlink.
+func stageDiffLayerFile(rootPath, relPath, stageDir string) (string, os.FileInfo, error) {
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return "", nil, err
+	}
+	defer root.Close()
+
+	info, err := root.Lstat(relPath)
+	if err != nil {
+		return "", nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return "", info, nil
+	}
+
+	source, err := root.Open(relPath)
+	if err != nil {
+		return "", nil, err
+	}
+	defer source.Close()
+	openedInfo, err := source.Stat()
+	if err != nil {
+		return "", nil, err
+	}
+	if !os.SameFile(info, openedInfo) || !openedInfo.Mode().IsRegular() {
+		return "", nil, fmt.Errorf("file changed while opening snapshot")
+	}
+
+	targetPath, err := writeDiffSnapshot(stageDir, source, info.Mode())
+	if err != nil {
+		return "", nil, err
+	}
+	return targetPath, info, nil
+}
+
+func stageDiffContent(content []byte, mode os.FileMode) (string, func(), error) {
+	dir, err := os.MkdirTemp("", "workspace-sandbox-diff-*")
+	if err != nil {
+		return "", nil, err
+	}
+	path, err := writeDiffSnapshot(dir, bytes.NewReader(content), mode)
+	if err != nil {
+		_ = os.RemoveAll(dir)
+		return "", nil, err
+	}
+	cleanup := func() { _ = os.RemoveAll(dir) }
+	return path, cleanup, nil
+}
+
+func writeDiffSnapshot(dir string, source io.Reader, mode os.FileMode) (string, error) {
+	target, err := os.CreateTemp(dir, "workspace-sandbox-diff-*")
+	if err != nil {
+		return "", err
+	}
+	path := target.Name()
+	success := false
+	defer func() {
+		if !success {
+			_ = target.Close()
+			_ = os.Remove(path)
+		}
+	}()
+	if _, err := io.Copy(target, source); err != nil {
+		return "", err
+	}
+	if err := target.Chmod(mode.Perm()); err != nil {
+		return "", err
+	}
+	if err := target.Close(); err != nil {
+		return "", err
+	}
+	success = true
+	return path, nil
 }
 
 // diffBinaryFile retains Git's binary payload and blob identities, replacing

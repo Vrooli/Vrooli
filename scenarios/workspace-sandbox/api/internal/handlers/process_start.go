@@ -39,7 +39,7 @@ type StartProcessRequest struct {
 
 	// IsolationLevel controls filesystem access.
 	// "full" (default): maximum isolation, only /workspace accessible.
-	// "vrooli-aware": can access Vrooli CLIs, configs, and localhost APIs.
+	// "vrooli-aware": can access Vrooli CLIs/configs; its network is unrestricted.
 	IsolationLevel string `json:"isolationLevel,omitempty"`
 	ExecutionMode  string `json:"executionMode,omitempty"`
 
@@ -131,6 +131,12 @@ func (h *Handlers) StartProcess(w http.ResponseWriter, r *http.Request) {
 		h.HandleDomainError(w, err)
 		return
 	}
+	if h.LifecycleControlSocket != "" {
+		if err := addLifecycleControlSocketBind(&cfg, h.LifecycleControlSocket); err != nil {
+			h.JSONError(w, "private lifecycle control socket is unavailable", http.StatusServiceUnavailable)
+			return
+		}
+	}
 	if err := addWritableMounts(&cfg, sb, req.WritableMounts); err != nil {
 		h.JSONError(w, err.Error(), http.StatusBadRequest)
 		return
@@ -169,34 +175,19 @@ func (h *Handlers) StartProcess(w http.ResponseWriter, r *http.Request) {
 		stdinWriter = sw
 	}
 
-	// onExit fires from the driver's wait reaper after the spawned process exits.
-	// It records ExitInfo on the tracker (which closes the per-process exit
-	// channel and unblocks subscribers / SSE consumers) and finalises the
-	// log pair so subscribers see EOF.
-	pidCh := make(chan int, 1)
-	var onExitOnce sync.Once
+	// The tracker owns Wait and publishes exit state before this callback closes
+	// the log pair. pid is set before its reaper starts.
+	var pid int
 	cfg.OnExit = func(exitCode, signal int, oomKilled bool) {
-		// The driver starts a reaper only after a successful spawn; that path
-		// always publishes the PID after registration or failure cleanup.
-		pid := <-pidCh
-		onExitOnce.Do(func() {
-			// StoppedAt is left zero so the tracker stamps it via its
-			// injected clock — keeps a single source of truth for the
-			// exit timestamp and avoids handlers needing a clock of
-			// their own for fallback exit info.
-			info := process.ExitInfo{ExitCode: exitCode, Signal: signal, OOMKilled: oomKilled}
-			if h.ProcessTracker != nil {
-				h.ProcessTracker.RecordExit(id, pid, info)
-			}
-			if h.ProcessLogger != nil {
-				_ = h.ProcessLogger.CloseLogPair(id, pid, info)
-			}
-		})
+		info := process.ExitInfo{ExitCode: exitCode, Signal: signal, OOMKilled: oomKilled}
+		if h.ProcessLogger != nil {
+			_ = h.ProcessLogger.CloseLogPair(id, pid, info)
+		}
 	}
 
 	d := h.Driver()
 	level := d.RequiredContainment()
-	pid, backendID, err := driverexec.StartProcess(r.Context(), h.Starter, sb, level, cfg, req.Command, req.Args...)
+	handle, backendID, err := driverexec.StartProcessHandle(r.Context(), h.Starter, sb, level, cfg, req.Command, req.Args...)
 	if err != nil {
 		if pendingPair != nil {
 			if abortErr := h.ProcessLogger.AbortPair(pendingPair); abortErr != nil {
@@ -210,15 +201,24 @@ func (h *Handlers) StartProcess(w http.ResponseWriter, r *http.Request) {
 		h.JSONError(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	pid = handle.PID()
 
-	// Publish only after tracking is registered, including for immediate exit.
-	// On setup failure, kill the launched group before releasing admission.
+	// The tracker owns the handle on success. Any earlier failure kills the
+	// process group and still starts one Wait owner so the child is reaped.
+	trackerOwnsHandle := false
+	reaperStarted := false
 	registered := false
 	defer func() {
 		if !registered {
 			_ = driverexec.KillProcessGroup(pid)
+			if !reaperStarted {
+				if h.ProcessTracker != nil && trackerOwnsHandle {
+					_ = h.ProcessTracker.StartReaper(id, pid, cfg.OnExit)
+				} else {
+					driverexec.ReapProcess(handle, cfg.OnExit)
+				}
+			}
 		}
-		pidCh <- pid
 	}()
 
 	// Effective containment: the backend that actually launched this process
@@ -246,11 +246,12 @@ func (h *Handlers) StartProcess(w http.ResponseWriter, r *http.Request) {
 			displayName = req.Name
 		}
 		var trackErr error
-		trackedProc, trackErr = h.ProcessTracker.Track(id, pid, displayName, req.SessionID)
+		trackedProc, trackErr = h.ProcessTracker.TrackHandle(id, handle, displayName, req.SessionID)
 		if trackErr != nil {
 			h.JSONError(w, trackErr.Error(), http.StatusInternalServerError)
 			return
 		}
+		trackerOwnsHandle = true
 		_ = h.ProcessTracker.SetContainment(id, pid, effectiveContainment)
 		if stdinWriter != nil {
 			if err := h.ProcessTracker.SetStdin(id, pid, stdinWriter); err != nil {
@@ -258,11 +259,20 @@ func (h *Handlers) StartProcess(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		if err := h.ProcessTracker.StartReaper(id, pid, cfg.OnExit); err != nil {
+			h.JSONError(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		reaperStarted = true
 	} else if stdinWriter != nil {
 		// No tracker means there is no place to store the stdin writer;
 		// close it so the process gets EOF immediately rather than blocking
 		// on stdin forever.
 		_ = stdinWriter.Close()
+	}
+	if h.ProcessTracker == nil {
+		driverexec.ReapProcess(handle, cfg.OnExit)
+		reaperStarted = true
 	}
 
 	registered = true

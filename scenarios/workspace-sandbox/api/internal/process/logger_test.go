@@ -78,6 +78,40 @@ func TestLogger_CreateAndReadStreams(t *testing.T) {
 	}
 }
 
+func TestLogger_MaxLogSizeCapsDiskAndKeepsPipeDrained(t *testing.T) {
+	const maxBytes = int64(512)
+	logger := NewLogger(LogConfig{BaseDir: t.TempDir(), MaxLogSize: maxBytes}, schedule.System())
+	sandboxID := uuid.New()
+	pid := 24680
+	pending, stdoutPath, _ := withPair(t, logger, sandboxID, pid)
+
+	output := strings.Repeat("x", 2048)
+	n, err := pending.Stdout.Write([]byte(output))
+	if err != nil || n != len(output) {
+		t.Fatalf("oversized write = (%d, %v), want consumed %d bytes without child pipe error", n, err, len(output))
+	}
+	info, err := os.Stat(stdoutPath)
+	if err != nil {
+		t.Fatalf("stat capped log: %v", err)
+	}
+	if info.Size() != maxBytes {
+		t.Fatalf("log size = %d, want cap %d", info.Size(), maxBytes)
+	}
+	content, err := os.ReadFile(stdoutPath)
+	if err != nil {
+		t.Fatalf("read capped log: %v", err)
+	}
+	if !strings.HasSuffix(string(content), logTruncationMarker) {
+		t.Fatalf("capped log does not expose truncation marker: %q", content[len(content)-len(logTruncationMarker):])
+	}
+	if n, err = pending.Stdout.Write([]byte("later output")); err != nil || n != len("later output") {
+		t.Fatalf("write after cap = (%d, %v), want consumed output", n, err)
+	}
+	if got, err := os.Stat(stdoutPath); err != nil || got.Size() != maxBytes {
+		t.Fatalf("log grew after cap: stat=%v err=%v", got, err)
+	}
+}
+
 // TestLogger_RejectsInvalidStream verifies the Stream type guard.
 func TestLogger_RejectsInvalidStream(t *testing.T) {
 	tmpDir := t.TempDir()

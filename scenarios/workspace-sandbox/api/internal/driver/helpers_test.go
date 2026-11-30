@@ -20,6 +20,7 @@ import (
 // =============================================================================
 
 func TestRemoveFromUpperSecure_RemovesFile(t *testing.T) {
+	// [REQ:REQ-P1-010] The driver can remove an approved overlay file safely.
 	upperDir := t.TempDir()
 
 	testFile := filepath.Join(upperDir, "toremove.txt")

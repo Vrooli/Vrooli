@@ -62,6 +62,52 @@
       "service": "WorkspaceSandboxService",
       "method": "ResolveWorkspace",
       "reason": "Program Runtime consumes workspace resolution through the generated client; the CLI exposes the sanctioned create, diff, and promote change path only."
+    },
+    {
+      "service": "WorkspaceSandboxService",
+      "method": "CreateReplaySeal",
+      "reason": "Replay seals are an owner-only Program Runtime operation and must not expose reference sealing through the general CLI.",
+      "program_only": {
+        "binding_id": "workspace-sandbox/replay-seal/create",
+        "program": "program-runtime.bounty-replay",
+        "digest": "88476240333e656c8ed063337978843bbe3d55b349d085c741f4dd89348a19f9",
+        "effect": "write",
+        "permissions": ["network:internal", "filesystem:read", "filesystem:write"]
+      }
+    },
+    {
+      "service": "WorkspaceSandboxService",
+      "method": "ResolveReplaySeal",
+      "reason": "Replay seal paths are resolved only for the trusted owner flow; the general CLI must not expose candidate or reference paths.",
+      "program_only": {
+        "binding_id": "workspace-sandbox/replay-seal/resolve",
+        "program": "program-runtime.bounty-replay",
+        "digest": "88476240333e656c8ed063337978843bbe3d55b349d085c741f4dd89348a19f9",
+        "effect": "read",
+        "permissions": ["network:internal", "filesystem:read"]
+      }
+    },
+    {
+      "service": "WorkspaceSandboxService",
+      "method": "VerifyReplaySeal",
+      "reason": "Replay seal verification is an owner operation consumed by the bounty-replay program, not a general CLI command.",
+      "program_only": {
+        "binding_id": "workspace-sandbox/replay-seal/verify",
+        "program": "program-runtime.bounty-replay",
+        "digest": "88476240333e656c8ed063337978843bbe3d55b349d085c741f4dd89348a19f9",
+        "effect": "read",
+        "permissions": ["network:internal", "filesystem:read"]
+      }
+    },
+    {
+      "service": "WorkspaceSandboxService",
+      "method": "StartReplayTest",
+      "reason": "Only Test Genie’s internal F9 producer may start the bounded, network-denied frozen evaluator; the general CLI must not expose code execution."
+    },
+    {
+      "service": "WorkspaceSandboxService",
+      "method": "WaitReplayTest",
+      "reason": "Only Test Genie’s internal F9 producer may observe frozen evaluator results; the general CLI must not expose replay operations."
     }
   ],
   "measures": {

@@ -1,6 +1,6 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-08-02T21:56:28-04:00"
+    "last_validated_at": "2026-11-13T21:38:19-05:00"
   },
   "requirements": [
     {
@@ -12,37 +12,18 @@
       "description": "Allow selective application of diff hunks while maintaining sandbox state for unapproved changes. Must track partial approval state and support incremental commits.",
       "validation": [
         {
-          "type": "manual",
-          "ref": "api/internal/sandbox/service.go:Approve",
-          "phase": "manual",
+          "type": "test",
+          "ref": "api/internal/sandbox/service_archive_test.go::TestSnapshot_ApprovePartial_NoArchive",
+          "phase": "unit",
           "status": "implemented",
-          "notes": "Service tracks total vs applied changes, determines IsPartial flag"
-        },
-        {
-          "type": "manual",
-          "ref": "api/internal/driver/overlayfs.go:RemoveFromUpper",
-          "phase": "manual",
-          "status": "implemented",
-          "notes": "RemoveFromUpper driver method cleans up applied files"
-        },
-        {
-          "type": "manual",
-          "ref": "api/internal/types/types.go:ApprovalResult",
-          "phase": "manual",
-          "status": "implemented",
-          "notes": "ApprovalResult includes Remaining and IsPartial fields"
+          "notes": "Regression proves incremental approvals, Applied and Remaining counts, IsPartial, and terminal closure"
         },
         {
           "type": "test",
-          "phase": "performance",
+          "ref": "api/internal/driver/helpers_test.go::TestRemoveFromUpperSecure_RemovesFile",
+          "phase": "unit",
           "status": "implemented",
-          "notes": "Partial apply completes within 1s"
-        },
-        {
-          "type": "test",
-          "phase": "business",
-          "status": "implemented",
-          "notes": "Users can iteratively review and approve changes"
+          "notes": "Driver regression proves approved overlay files can be removed securely"
         }
       ]
     }

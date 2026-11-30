@@ -155,6 +155,32 @@ CREATE TABLE IF NOT EXISTS heal_state (
 );
 CREATE INDEX IF NOT EXISTS idx_heal_state_failures ON heal_state(consecutive_failures);
 
+-- disposable_scenario_instances: durable server-derived identity for a
+-- scenario lifecycle instance owned by one workspace sandbox. The row is
+-- written before lifecycle actions and retained until sandbox deletion so
+-- a lost acknowledgement can replay the same stop identity after API restart.
+CREATE TABLE IF NOT EXISTS disposable_scenario_instances (
+    sandbox_id         TEXT NOT NULL REFERENCES sandboxes(id) ON DELETE CASCADE,
+    scenario           TEXT NOT NULL,
+    variant            TEXT NOT NULL,
+    lock_key           TEXT NOT NULL,
+    port_namespace     TEXT NOT NULL,
+    source_root        TEXT NOT NULL,
+    build_output_root  TEXT NOT NULL,
+    state_root         TEXT NOT NULL,
+    child_pid          INTEGER NOT NULL DEFAULT 0,
+    child_process_group INTEGER NOT NULL DEFAULT 0,
+    child_start_ticks  INTEGER NOT NULL DEFAULT 0,
+    child_boot_id      TEXT NOT NULL DEFAULT '',
+    status             TEXT NOT NULL,
+    created_at         TEXT NOT NULL,
+    updated_at         TEXT NOT NULL,
+    PRIMARY KEY (sandbox_id, scenario),
+    UNIQUE (scenario, variant),
+    CHECK (status IN ('start-pending', 'blocked-containment', 'starting', 'running', 'stopping', 'indeterminate', 'stopped'))
+);
+CREATE INDEX IF NOT EXISTS idx_disposable_scenario_status ON disposable_scenario_instances(sandbox_id, status);
+
 -- schema_version records the canonical schema generation this binary
 -- expects. EnsureSchema (repository/schema.go) reads MAX(version),
 -- writes ExpectedSchemaVersion on first init, and refuses to start when

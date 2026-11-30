@@ -23,6 +23,15 @@ import (
 // preset is the bug class this contract eliminates.
 var ErrIsolationProfileRequired = errors.New("isolation profile is required")
 
+// ErrLoopbackNetworkUnsupported is returned before launch when a profile asks
+// for loopback-only networking. Current containment backends can only deny all
+// networking or allow unrestricted networking; silently mapping localhost to
+// unrestricted egress would violate the profile contract.
+var ErrLoopbackNetworkUnsupported = &types.ExecutionModeUnavailableError{
+	Mode:   "loopback-only networking",
+	Reason: "the active containment backend only supports deny-all or unrestricted networking",
+}
+
 // ResourceLimits configures process resource constraints via prlimit.
 // Zero values mean unlimited (no limit applied).
 type ResourceLimits struct {
@@ -64,9 +73,12 @@ type BwrapConfig struct {
 	// return an error if the owner cannot track it.
 	OnStart      func(int) error
 	AllowNetwork bool
-	AllowDevices bool
-	SharePID     bool
-	Hostname     string
+	// NetworkAccess retains the resolved profile request for launch-time
+	// validation. `localhost` must not be lowered to unrestricted egress.
+	NetworkAccess string
+	AllowDevices  bool
+	SharePID      bool
+	Hostname      string
 
 	ResourceLimits ResourceLimits
 
@@ -228,14 +240,14 @@ func ApplyIsolationProfile(cfg *BwrapConfig, profile *IsolationProfile) error {
 
 	switch profile.NetworkAccess {
 	case "none":
+		cfg.NetworkAccess = "none"
 		cfg.AllowNetwork = false
-	case "localhost", "full":
-		// Network control is binary (bwrap: --unshare-net or nothing;
-		// Seatbelt: deny network* or nothing), so "localhost" grants
-		// unrestricted network exactly like "full". The vocabulary name
-		// driver.EnforcementNetworkLoopbackOnly stays unclaimed until a
-		// backend can actually restrict egress to loopback
-		// (knw-1784006975589682125).
+	case "localhost":
+		cfg.NetworkAccess = "localhost"
+		cfg.AllowNetwork = false
+		return ErrLoopbackNetworkUnsupported
+	case "full":
+		cfg.NetworkAccess = "full"
 		cfg.AllowNetwork = true
 	}
 

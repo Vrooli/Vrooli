@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -42,6 +43,7 @@ func syntheticAPIOperationProfile() handlers.HTTPMockProfile {
 
 type n8nHTTPMockOwnerFake struct {
 	receipt                  handlers.N8NHTTPMockReceipt
+	hits                     handlers.HTTPMockRouteHitsReceipt
 	startErr                 error
 	stopErr                  error
 	starts                   int
@@ -62,6 +64,11 @@ func (f *n8nHTTPMockOwnerFake) StopHTTPMock(_ context.Context, sandboxID uuid.UU
 	f.stops++
 	f.sandboxID, f.runtimeID = sandboxID, runtimeID
 	return f.stopErr
+}
+
+func (f *n8nHTTPMockOwnerFake) ReadHTTPMockRouteHits(_ context.Context, sandboxID uuid.UUID, runtimeID string) (handlers.HTTPMockRouteHitsReceipt, error) {
+	f.sandboxID, f.runtimeID = sandboxID, runtimeID
+	return f.hits, nil
 }
 
 func TestValidateHTTPMockFixturesRequiresBoundedExactSyntheticRoutes(t *testing.T) {
@@ -318,9 +325,19 @@ func TestHTTPMockDeclarationAPIStoresExactFixturesAndSandboxDeleteCleansOwner(t 
 
 type routeHTTPMockOwner struct {
 	sandboxID uuid.UUID
+	runtimeID string
 	server    *httptest.Server
 	starts    int
 	stops     int
+}
+
+func (o *routeHTTPMockOwner) ReadHTTPMockRouteHits(_ context.Context, sandboxID uuid.UUID, runtimeID string) (handlers.HTTPMockRouteHitsReceipt, error) {
+	o.sandboxID = sandboxID
+	o.runtimeID = runtimeID
+	if runtimeID == "" {
+		return handlers.HTTPMockRouteHitsReceipt{}, errors.New("runtime ID missing")
+	}
+	return handlers.HTTPMockRouteHitsReceipt{SandboxID: sandboxID.String(), CompanionRuntimeID: runtimeID, Status: "available", Routes: []handlers.HTTPMockRouteHit{{Host: "crm.synthetic.invalid", Method: http.MethodPost, Path: "/v1/contacts", Count: 1}}, TotalHits: 1}, nil
 }
 
 func (o *routeHTTPMockOwner) StartHTTPMock(_ context.Context, sandboxID uuid.UUID, name, version string, fixtures []handlers.HTTPMockFixture) (handlers.N8NHTTPMockReceipt, error) {
@@ -518,6 +535,11 @@ func TestTaskOwnedSandboxCreateAssociateProfileAndCleanup(t *testing.T) {
 	resp, body = live.DoJSON(t, http.MethodPost, sandboxesPath(created.ID, "/companion-services/workflow-apis/start"), "{}")
 	if resp.StatusCode != http.StatusOK || owner.sandboxID != created.ID || owner.starts != 1 {
 		t.Fatalf("start on created task sandbox status=%d owner sandbox=%s starts=%d body=%s", resp.StatusCode, owner.sandboxID, owner.starts, body)
+	}
+	resp, body = live.DoJSON(t, http.MethodGet, sandboxesPath(created.ID, "/companion-services/workflow-apis/route-hits"), "")
+	var hits handlers.HTTPMockRouteHitsReceipt
+	if err := json.Unmarshal([]byte(body), &hits); resp.StatusCode != http.StatusOK || err != nil || hits.TotalHits != 1 || hits.SandboxID != created.ID.String() || owner.runtimeID == "" {
+		t.Fatalf("route-hit receipt status=%d receipt=%+v owner=%+v err=%v body=%s", resp.StatusCode, hits, owner, err, body)
 	}
 	resp, body = live.DoJSON(t, http.MethodPost, sandboxesPath(created.ID, "/companion-services/workflow-apis/stop"), "{}")
 	if resp.StatusCode != http.StatusOK || owner.stops != 1 {

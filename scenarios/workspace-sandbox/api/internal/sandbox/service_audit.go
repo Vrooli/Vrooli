@@ -1,17 +1,17 @@
 package sandbox
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
+	ampb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
+	amconnect "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 
 	"workspace-sandbox/internal/audit"
 	"workspace-sandbox/internal/types"
@@ -86,23 +86,17 @@ func (s *Service) notifyAgentManager(ctx context.Context, sandbox *types.Sandbox
 		actor = "workspace-sandbox"
 	}
 
-	payload := map[string]interface{}{
-		"runId":     runID,
-		"sandboxId": sandbox.ID.String(),
-		"status":    status,
-		"actor":     actor,
+	request := &ampb.SyncRunFromSandboxRequest{
+		RunId:     runID,
+		SandboxId: stringPtr(sandbox.ID.String()),
+		Status:    status,
+		Actor:     actor,
 	}
 	if result != nil {
-		payload["applied"] = result.Applied
-		payload["remaining"] = result.Remaining
-		payload["isPartial"] = result.IsPartial
-		payload["commitHash"] = result.CommitHash
-	}
-
-	body, err := json.Marshal(payload)
-	if err != nil {
-		log.Printf("agent-manager sync: failed to encode payload for sandbox %s: %v", sandbox.ID, err)
-		return
+		request.Applied = int32(result.Applied)
+		request.Remaining = int32(result.Remaining)
+		request.IsPartial = result.IsPartial
+		request.CommitHash = result.CommitHash
 	}
 
 	timeout := s.config.AgentManagerSyncTimeout
@@ -113,26 +107,15 @@ func (s *Service) notifyAgentManager(ctx context.Context, sandbox *types.Sandbox
 	reqCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, baseURL+"/api/v1/runs/"+runID+"/sandbox-sync", bytes.NewReader(body))
-	if err != nil {
-		log.Printf("agent-manager sync: failed to create request for sandbox %s: %v", sandbox.ID, err)
-		return
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	client := &http.Client{Timeout: timeout}
-	resp, err := client.Do(req)
+	client := amconnect.NewAgentManagerServiceClient(&http.Client{Timeout: timeout}, baseURL)
+	_, err = client.SyncRunFromSandbox(reqCtx, connect.NewRequest(request))
 	if err != nil {
 		log.Printf("agent-manager sync: request failed for sandbox %s: %v", sandbox.ID, err)
 		return
 	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= http.StatusMultipleChoices {
-		respBody, _ := io.ReadAll(resp.Body)
-		log.Printf("agent-manager sync: non-2xx response for sandbox %s: %s", sandbox.ID, strings.TrimSpace(string(respBody)))
-	}
 }
+
+func stringPtr(value string) *string { return &value }
 
 // logAuditEventWithSource records an audit event with an explicit
 // ApprovalSource. Used by the manual-review TTL GC path to stamp

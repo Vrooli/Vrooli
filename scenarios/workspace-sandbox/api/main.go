@@ -3,11 +3,14 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
 	osexec "os/exec"
+	"path/filepath"
+	"time"
 
 	"github.com/google/uuid"
 	gorillahandlers "github.com/gorilla/handlers"
@@ -29,6 +32,7 @@ import (
 	"workspace-sandbox/internal/fsmount"
 	"workspace-sandbox/internal/gc"
 	"workspace-sandbox/internal/handlers"
+	"workspace-sandbox/internal/lifecyclecontrol"
 	"workspace-sandbox/internal/logging"
 	"workspace-sandbox/internal/metrics"
 	"workspace-sandbox/internal/namespace"
@@ -47,17 +51,19 @@ import (
 
 // Server wires the HTTP router, database, and services.
 type Server struct {
-	config           config.Config
-	db               *sql.DB
-	router           *mux.Router
-	driver           driver.Driver
-	handlers         *handlers.Handlers
-	logger           *logging.Logger
-	clock            schedule.Clock   // Wall-clock seam (Round 4 Phase 2). Threads through middleware.
-	processTracker   *process.Tracker // OT-P0-008: Process/Session Tracking
-	gcService        *gc.Service      // OT-P1-003: GC/Prune Operations
-	lifecycleRecon   *sandbox.Runner
-	metricsCollector *metrics.Collector // OT-P1-008: Metrics/Observability
+	config              config.Config
+	db                  *sql.DB
+	router              *mux.Router
+	driver              driver.Driver
+	handlers            *handlers.Handlers
+	logger              *logging.Logger
+	clock               schedule.Clock   // Wall-clock seam (Round 4 Phase 2). Threads through middleware.
+	processTracker      *process.Tracker // OT-P0-008: Process/Session Tracking
+	gcService           *gc.Service      // OT-P1-003: GC/Prune Operations
+	lifecycleRecon      *sandbox.Runner
+	metricsCollector    *metrics.Collector // OT-P1-008: Metrics/Observability
+	lifecycleControl    *lifecyclecontrol.Server
+	lifecycleControlDir string
 }
 
 // NewServer initializes configuration, database, and routes.
@@ -237,6 +243,11 @@ func NewServer() (*Server, error) {
 		GracePeriod: cfg.Lifecycle.ProcessGracePeriod,
 		KillWait:    cfg.Lifecycle.ProcessKillWait,
 	}, clk)
+	disposableScenarioManager := handlers.NewDisposableScenarioManager(repository.NewDisposableScenarioStore(db, clk), starter)
+	if _, err := disposableScenarioManager.ReconcileAfterRestart(context.Background()); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("reconcile disposable scenario state after API restart: %w", err)
+	}
 
 	svc := sandbox.NewService(repo, driverSlot, svcCfg, clk, auditEmitter, starter,
 		sandbox.WithAttributionPolicy(attributionPolicy),
@@ -245,6 +256,7 @@ func NewServer() (*Server, error) {
 		sandbox.WithMetrics(metricsCollector),
 		sandbox.WithArchive(archiveRepo, blobs),
 		sandbox.WithProcessDrainer(processTracker),
+		sandbox.WithDisposableScenarioTeardown(disposableScenarioManager.StopSandbox),
 	)
 	healCfg := sandbox.HealConfig{
 		IdleGracePeriod:        cfg.Lifecycle.AutoHealIdleGrace,
@@ -320,29 +332,31 @@ func NewServer() (*Server, error) {
 
 	// Create handlers with injected dependencies
 	h := &handlers.Handlers{
-		ProviderIncarnationID: uuid.NewString(),
-		Service:               svc,
-		CompanionStore:        repo,
-		DriverSlot:            driverSlot,
-		DB:                    db,
-		Config:                cfg,
-		Behavior:              behavior,
-		StatsGetter:           repo, // Repository implements StatsGetter
-		ProcessTracker:        processTracker,
-		ProcessLogger:         processLogger,
-		GCService:             gcService,
-		ProfileStore:          profileStore,
-		InUserNamespace:       inUserNS,
-		Reconcilers:           lifecycleRecon,
-		RetentionStore:        retentionStore,
-		Clock:                 clk,
-		Mounter:               mounter,
-		Starter:               starter,
+		ProviderIncarnationID:     uuid.NewString(),
+		Service:                   svc,
+		CompanionStore:            repo,
+		DisposableScenarioManager: disposableScenarioManager,
+		DriverSlot:                driverSlot,
+		DB:                        db,
+		Config:                    cfg,
+		Behavior:                  behavior,
+		StatsGetter:               repo, // Repository implements StatsGetter
+		ProcessTracker:            processTracker,
+		ProcessLogger:             processLogger,
+		GCService:                 gcService,
+		ProfileStore:              profileStore,
+		InUserNamespace:           inUserNS,
+		Reconcilers:               lifecycleRecon,
+		RetentionStore:            retentionStore,
+		Clock:                     clk,
+		Mounter:                   mounter,
+		Starter:                   starter,
 	}
 	if vrooliPath, pathErr := osexec.LookPath("vrooli"); pathErr == nil {
 		h.CompanionServices = handlers.N8NCompanionServiceRouter{
-			Postgres: handlers.N8NCompanionServiceProvider{Owner: handlers.N8NCompanionCLI{Binary: vrooliPath}},
-			HTTPMock: handlers.N8NHTTPMockServiceProvider{Owner: handlers.N8NHTTPMockCLI{Binary: vrooliPath}},
+			Postgres:   handlers.N8NCompanionServiceProvider{Owner: handlers.N8NCompanionCLI{Binary: vrooliPath}},
+			HTTPMock:   handlers.N8NHTTPMockServiceProvider{Owner: handlers.N8NHTTPMockCLI{Binary: vrooliPath}},
+			VirtualAPI: handlers.N8NVirtualAPIServiceProvider{Owner: handlers.N8NVirtualAPICLI{N8NHTTPMockCLI: handlers.N8NHTTPMockCLI{Binary: vrooliPath}}},
 		}
 	}
 	if err := h.ConfigureLifecycle(context.Background(), repo, "workspace-sandbox", "workspace-sandbox", h.ProviderIncarnationID); err != nil {
@@ -368,6 +382,26 @@ func NewServer() (*Server, error) {
 	}
 
 	srv.setupRoutes()
+	controlDir, err := os.MkdirTemp("/tmp", "wsb-")
+	if err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("create private lifecycle control directory: %w", err)
+	}
+	if err := os.Chmod(controlDir, 0700); err != nil {
+		_ = os.RemoveAll(controlDir)
+		_ = db.Close()
+		return nil, err
+	}
+	controlPath := filepath.Join(controlDir, "control.sock")
+	control, err := lifecyclecontrol.Listen(controlPath, processTracker, h.LifecycleControlHandler())
+	if err != nil {
+		_ = os.RemoveAll(controlDir)
+		_ = db.Close()
+		return nil, fmt.Errorf("initialize private lifecycle control: %w", err)
+	}
+	h.LifecycleControlSocket = control.Path()
+	srv.lifecycleControl = control
+	srv.lifecycleControlDir = controlDir
 
 	logger.Info("server.initialized", "Server initialized successfully", map[string]interface{}{
 		"port":         cfg.Server.Port,
@@ -399,7 +433,7 @@ func (s *Server) setupRoutes() {
 	s.router.HandleFunc("/health", healthHandler).Methods("GET")
 	s.router.HandleFunc("/api/v1/health", healthHandler).Methods("GET")
 	s.router.HandleFunc("/api/v1/identity", s.handlers.Identity).Methods("GET")
-	connectPath, connectHandler := workspaceconnect.NewWorkspaceSandboxServiceHandler(handlers.NewConnectHandler(s.handlers.Service))
+	connectPath, connectHandler := workspaceconnect.NewWorkspaceSandboxServiceHandler(handlers.NewConnectHandler(s.handlers.Service, s.handlers))
 	connectx.RegisterServices(s.router, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
 
 	// Delegate remaining route registration to handlers package
@@ -412,8 +446,29 @@ func (s *Server) Router() http.Handler {
 	return gorillahandlers.RecoveryHandler()(s.router)
 }
 
+// apiCoreServerConfig keeps the domain-specific persistent lifecycle service
+// mounted by setupRoutes authoritative. api-core's default lifecycle provider
+// is process-local and would shadow that durable Connect handler.
+func apiCoreServerConfig(s *Server) apicoreserver.Config {
+	return apicoreserver.Config{
+		Handler:                       s.Router(),
+		Port:                          s.config.Server.Port,
+		ReadTimeout:                   s.config.Server.ReadTimeout,
+		WriteTimeout:                  s.config.Server.WriteTimeout,
+		IdleTimeout:                   s.config.Server.IdleTimeout,
+		ShutdownTimeout:               s.config.Server.ShutdownTimeout,
+		LifecycleConfiguredExternally: true,
+		Cleanup: func(context.Context) error {
+			return s.Cleanup()
+		},
+	}
+}
+
 // StartServices starts background services (call before server.Run)
 func (s *Server) StartServices() {
+	if s.lifecycleControl != nil {
+		s.lifecycleControl.Start()
+	}
 	if s.lifecycleRecon != nil {
 		s.lifecycleRecon.Start()
 	}
@@ -421,13 +476,24 @@ func (s *Server) StartServices() {
 
 // Cleanup releases resources when the server shuts down
 func (s *Server) Cleanup() error {
+	var cleanupErr error
+	if s.lifecycleControl != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		if err := s.lifecycleControl.Close(ctx); err != nil {
+			cleanupErr = errors.Join(cleanupErr, fmt.Errorf("close private lifecycle control: %w", err))
+		}
+		cancel()
+	}
+	if s.lifecycleControlDir != "" {
+		_ = os.RemoveAll(s.lifecycleControlDir)
+	}
 	if s.lifecycleRecon != nil {
 		s.lifecycleRecon.Stop()
 	}
 	if s.db != nil {
-		return s.db.Close()
+		cleanupErr = errors.Join(cleanupErr, s.db.Close())
 	}
-	return nil
+	return cleanupErr
 }
 
 // resolveSQLiteDSN returns the DSN for workspace-sandbox's own database.
@@ -490,17 +556,7 @@ func main() {
 	// endpoint isn't capped by api-core's 30s WriteTimeout default.
 	// WriteTimeout is intentionally 0 (disabled) for this service —
 	// see config.Default for the rationale.
-	if err := apicoreserver.Run(apicoreserver.Config{
-		Handler:         srv.Router(),
-		Port:            srv.config.Server.Port,
-		ReadTimeout:     srv.config.Server.ReadTimeout,
-		WriteTimeout:    srv.config.Server.WriteTimeout,
-		IdleTimeout:     srv.config.Server.IdleTimeout,
-		ShutdownTimeout: srv.config.Server.ShutdownTimeout,
-		Cleanup: func(ctx context.Context) error {
-			return srv.Cleanup()
-		},
-	}); err != nil {
+	if err := apicoreserver.Run(apiCoreServerConfig(srv)); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 }

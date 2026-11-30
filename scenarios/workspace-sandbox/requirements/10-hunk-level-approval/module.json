@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-13T22:51:14-04:00"
+    "last_validated_at": "2026-11-13T21:38:19-05:00"
   },
   "requirements": [
     {
       "id": "REQ-P1-001",
       "title": "Hunk Parsing and Filtering",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P1-001",
       "category": "api",
       "description": "API support for parsing unified diffs and filtering to selected hunks",
@@ -15,21 +15,21 @@
           "type": "test",
           "ref": "api/internal/diff/diff_test.go::TestParseUnifiedDiff",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Parse unified diff into structured format with hunks"
         },
         {
           "type": "test",
           "ref": "api/internal/diff/diff_test.go::TestFilterHunks",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Filter diff to only selected hunks"
         },
         {
           "type": "test",
           "ref": "api/internal/diff/diff_test.go::TestGetHunksForFile",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Get hunks for specific file"
         }
       ]
@@ -37,7 +37,7 @@
     {
       "id": "REQ-P1-002",
       "title": "Hunk Selection UI",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P1-001",
       "category": "ui",
       "description": "Implement UI components for selecting individual diff hunks for approval",
@@ -46,14 +46,14 @@
           "type": "test",
           "ref": "ui/src/components/DiffViewer.tsx::HunkSelection",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "DiffViewer supports hunk selection mode"
         },
         {
           "type": "test",
           "ref": "ui/src/components/DiffViewer.tsx::HunkDisplay",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "HunkDisplay shows checkboxes for selection"
         }
       ]
@@ -61,7 +61,7 @@
     {
       "id": "REQ-P1-003",
       "title": "Hunks Mode in Approval Service",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P1-001",
       "category": "api",
       "description": "Service layer support for hunks approval mode",
@@ -70,7 +70,7 @@
           "type": "test",
           "ref": "api/internal/sandbox/service.go::Approve",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Approve service handles hunks mode and filters diff"
         }
       ]

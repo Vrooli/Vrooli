@@ -115,11 +115,25 @@ func Exec(ctx context.Context, starter process.Starter, s *types.Sandbox, level 
 // cfg.OnExit fires exactly once after the spawned process exits.
 // Stdout/Stderr/Stdin are wired from cfg.
 func StartProcess(ctx context.Context, starter process.Starter, s *types.Sandbox, level driver.ContainmentLevel, cfg BwrapConfig, cmd string, args ...string) (int, string, error) {
+	handle, backendID, err := StartProcessHandle(ctx, starter, s, level, cfg, cmd, args...)
+	if err != nil {
+		return 0, "", err
+	}
+	ReapProcess(handle, cfg.OnExit)
+	return handle.PID(), backendID, nil
+}
+
+// StartProcessHandle launches cmd asynchronously and returns the owned
+// process handle plus the id of the containment backend that ran it. The
+// caller must transfer the handle to a lifecycle owner or call ReapProcess.
+// cfg.OnExit fires exactly once after the process exits when ReapProcess is
+// started by that owner.
+func StartProcessHandle(ctx context.Context, starter process.Starter, s *types.Sandbox, level driver.ContainmentLevel, cfg BwrapConfig, cmd string, args ...string) (process.Handle, string, error) {
 	if starter == nil {
 		panic("exec.StartProcess: starter is required")
 	}
 	if s.MergedDir == "" {
-		return 0, "", fmt.Errorf("sandbox is not mounted (merged directory empty)")
+		return nil, "", fmt.Errorf("sandbox is not mounted (merged directory empty)")
 	}
 
 	// Background processes must not inherit a wall-clock timeout.
@@ -128,7 +142,7 @@ func StartProcess(ctx context.Context, starter process.Starter, s *types.Sandbox
 
 	opts, backendID, err := buildStartOpts(starter, s, level, cfg, cmd, args...)
 	if err != nil {
-		return 0, "", err
+		return nil, "", err
 	}
 
 	for k, v := range cfg.Env {
@@ -144,11 +158,10 @@ func StartProcess(ctx context.Context, starter process.Starter, s *types.Sandbox
 
 	handle, err := starter.Start(ctxNoTimeout, opts)
 	if err != nil {
-		return 0, "", fmt.Errorf("failed to start process: %w", err)
+		return nil, "", fmt.Errorf("failed to start process: %w", err)
 	}
 
-	spawnExitReaper(handle, cfg.OnExit)
-	return handle.PID(), backendID, nil
+	return handle, backendID, nil
 }
 
 // wireStartIO wires StartOpts.Stdout / .Stderr / .Stdin from cfg.
@@ -182,6 +195,16 @@ func spawnExitReaper(handle process.Handle, onExit func(int, int, bool)) {
 		exit, _ := handle.Wait(context.Background())
 		onExit(exit.ExitCode, exit.Signal, exit.OOMKilled)
 	}()
+}
+
+// ReapProcess transfers wait ownership to one background goroutine. It is
+// exported so the process tracker can keep the handle with tracked metadata
+// while preserving the starter's single Wait owner.
+func ReapProcess(handle process.Handle, onExit func(int, int, bool)) {
+	if handle == nil {
+		return
+	}
+	spawnExitReaper(handle, onExit)
 }
 
 // ExitInfoFromState extracts (exitCode, signal, oomKilled) from a

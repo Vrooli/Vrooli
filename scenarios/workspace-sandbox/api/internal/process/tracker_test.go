@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -15,6 +16,99 @@ import (
 
 	"github.com/vrooli/api-core/schedule"
 )
+
+type trackerOwnedHandleFixture struct {
+	mu        sync.Mutex
+	pid       int
+	done      chan struct{}
+	waitCalls int
+	exit      ProcessExit
+}
+
+func (h *trackerOwnedHandleFixture) PID() int { return h.pid }
+func (h *trackerOwnedHandleFixture) Wait(ctx context.Context) (ProcessExit, error) {
+	h.mu.Lock()
+	h.waitCalls++
+	h.mu.Unlock()
+	select {
+	case <-h.done:
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		return h.exit, nil
+	case <-ctx.Done():
+		return ProcessExit{}, ctx.Err()
+	}
+}
+func (h *trackerOwnedHandleFixture) Kill() error { return h.KillProcessGroup() }
+func (h *trackerOwnedHandleFixture) KillProcessGroup() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	select {
+	case <-h.done:
+	default:
+		h.exit = ProcessExit{ExitCode: -1, Signal: int(syscall.SIGKILL)}
+		close(h.done)
+	}
+	return nil
+}
+func (h *trackerOwnedHandleFixture) finish(exit ProcessExit) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.exit = exit
+	close(h.done)
+}
+
+func TestTrackerOwnsHandleReaperAndPublishesExitBeforeCallback(t *testing.T) {
+	tracker := NewTracker(schedule.System())
+	sandboxID := uuid.New()
+	handle := &trackerOwnedHandleFixture{pid: os.Getpid(), done: make(chan struct{})}
+	callback := make(chan struct{})
+	tracked, err := tracker.TrackHandle(sandboxID, handle, "fixture", "session")
+	if err != nil {
+		t.Fatalf("TrackHandle: %v", err)
+	}
+	if tracked.handle != handle {
+		t.Fatal("tracker did not retain the starter-owned handle")
+	}
+	handle.mu.Lock()
+	waitsBeforeReaper := handle.waitCalls
+	handle.mu.Unlock()
+	if waitsBeforeReaper != 0 {
+		t.Fatal("TrackHandle started Wait before caller finished attaching process metadata")
+	}
+	if err := tracker.StartReaper(sandboxID, handle.PID(), func(int, int, bool) {
+		if tracked.Status() != "exited" {
+			t.Error("exit callback ran before tracker published terminal state")
+		}
+		close(callback)
+	}); err != nil {
+		t.Fatalf("StartReaper: %v", err)
+	}
+	if err := tracker.StartReaper(sandboxID, handle.PID(), nil); err != nil {
+		t.Fatalf("idempotent StartReaper: %v", err)
+	}
+	handle.finish(ProcessExit{ExitCode: 23})
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	info, err := tracker.WaitForExit(ctx, sandboxID, handle.PID())
+	if err != nil || info == nil || info.ExitCode != 23 {
+		t.Fatalf("WaitForExit = %+v, %v", info, err)
+	}
+	if tracked.handle != nil {
+		t.Fatal("tracker retained a completed process handle after Wait")
+	}
+	select {
+	case <-callback:
+	case <-ctx.Done():
+		t.Fatal("exit callback was not delivered")
+	}
+	handle.mu.Lock()
+	waits := handle.waitCalls
+	handle.mu.Unlock()
+	if waits != 1 {
+		t.Fatalf("handle Wait calls = %d, want exactly one owner", waits)
+	}
+}
 
 // [REQ:REQ-P0-009] Test process tracking basic operations
 func TestTrackerBasicOperations(t *testing.T) {
@@ -98,6 +192,46 @@ func TestTrackedProcessIsRunning(t *testing.T) {
 
 	if proc.IsRunning() {
 		t.Error("process should not be running after kill")
+	}
+}
+
+func TestTrackedProcessExitReceiptOverridesReusedPID(t *testing.T) {
+	tracker := NewTracker(schedule.System())
+	sandboxID := uuid.New()
+	proc, err := tracker.Track(sandboxID, os.Getpid(), "old-process", "")
+	if err != nil {
+		t.Fatalf("Track failed: %v", err)
+	}
+	if !proc.IsRunning() {
+		t.Fatal("current process should initially satisfy the tracked PID")
+	}
+
+	// Simulate a PID reused by a different live process: the recorded process
+	// has an authoritative exit receipt, while this test process still exists.
+	tracker.RecordExit(sandboxID, proc.PID, ExitInfo{ExitCode: 0, StoppedAt: time.Now()})
+	if proc.IsRunning() {
+		t.Fatal("a recorded terminal process must not become running when its PID exists again")
+	}
+	if got := tracker.GetActiveCount(sandboxID); got != 0 {
+		t.Fatalf("active process count = %d, want 0 after exit receipt", got)
+	}
+}
+
+func TestTrackedProcessRejectsReusedPIDIncarnation(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("process birth identity is available from procfs on Linux")
+	}
+	tracker := NewTracker(schedule.System())
+	proc, err := tracker.Track(uuid.New(), os.Getpid(), "prior-incarnation", "")
+	if err != nil {
+		t.Fatalf("Track failed: %v", err)
+	}
+	if !proc.IsRunning() {
+		t.Fatal("current process should match its captured PID incarnation")
+	}
+	proc.processStartTicks++ // Simulate the same PID belonging to a newer process.
+	if proc.IsRunning() {
+		t.Fatal("a different process birth identity must not satisfy the tracked PID")
 	}
 }
 

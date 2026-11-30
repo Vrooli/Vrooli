@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-07-13T22:51:14-04:00"
+    "last_validated_at": "2026-11-13T21:38:19-05:00"
   },
   "requirements": [
     {
       "id": "REQ-P1-008",
       "title": "Sandbox Metrics Collection",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P1-008",
       "category": "performance",
       "description": "Collect and expose metrics for sandbox count, disk usage, size distribution, operation latencies, and success rates. Support standard monitoring integrations.",
@@ -15,42 +15,42 @@
           "type": "test",
           "ref": "api/internal/metrics/metrics_test.go::TestCollector_Counters",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test metric collection for counters (created, stopped, approved, rejected, deleted, errors, gc runs)"
         },
         {
           "type": "test",
           "ref": "api/internal/metrics/metrics_test.go::TestCollector_Gauges",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test gauge metrics (active sandboxes, disk usage, process count)"
         },
         {
           "type": "test",
           "ref": "api/internal/metrics/metrics_test.go::TestCollector_Latencies",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test latency tracking for create and diff operations"
         },
         {
           "type": "test",
           "ref": "api/internal/metrics/metrics_test.go::TestCollector_ExportPrometheus",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Verify Prometheus format export with correct metric types and help text"
         },
         {
           "type": "test",
           "ref": "api/internal/metrics/metrics_test.go::TestCollector_LatencyRingBuffer",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Test latency ring buffer handles overflow correctly"
         },
         {
           "type": "test",
           "ref": "api/internal/metrics/metrics_test.go::TestDefault",
           "phase": "unit",
-          "status": "failing",
+          "status": "implemented",
           "notes": "Default collector singleton is available and functional"
         }
       ]

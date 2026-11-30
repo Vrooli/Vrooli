@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "workspace-sandbox",
   "generator": "v1.0.0",
-  "manifest_hash": "b567d2c610412d9334316691524416e185571b479c1c46d1ead3ce7da8c0f77f",
+  "manifest_hash": "1cab733bfee66b83353e78870fd857df1e0c8469708541c2b21ab6f774ff43dd",
   "commands": [
     {
       "path": "change approve",

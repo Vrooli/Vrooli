@@ -63,14 +63,15 @@
 ## Abstraction Status
 
 Deleted-sandbox finalization recovery uses the retained complete archive and
-the original Agent Manager run ID. `TurnCheckpoint` verifies each accepted
-archive file against canonical content inside an `os.Root` boundary before
-opening a provenance transaction. It does not apply archive bytes or restore
-deleted sandbox state. Missing or changed evidence fails without provenance
-writes. Stable archive/path IDs and transactional provenance reads make repeat
-recovery idempotent, including a previous checkpoint that recorded only part
-of the exact run/file/digest set. Existing provenance timestamps and commit
-links are preserved.
+the original Agent Manager run ID. `TurnCheckpoint` verifies every accepted
+archive file against canonical content, size, and Git-relevant mode through the
+shared rooted fingerprint reader before opening a provenance transaction. It
+does not apply archive bytes or restore deleted sandbox state. Missing, changed,
+or mode-divergent evidence fails without provenance writes. Stable archive/path
+IDs and transactional provenance reads make repeat recovery idempotent,
+including a previous checkpoint that recorded only part of the exact
+run/file/digest set. Existing provenance timestamps and commit links are
+preserved.
 - [x] `Repository` interface defined in
   `api/internal/repository/sandbox_repo.go`; business logic talks to the
   interface, not directly to `*sql.DB`.

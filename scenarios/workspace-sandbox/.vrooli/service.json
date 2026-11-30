@@ -44,6 +44,16 @@
           "max_age": "30d",
           "rationale": "Regenerable storage is retained for 30 days and reclaimed by age; the window is the workload retention requirement."
         }
+      },
+      "task-scopes": {
+        "rung": "owned",
+        "kind": "dir",
+        "class": "data",
+        "subpath": "task-scopes",
+        "regenerable": false,
+        "sensitive": true,
+        "agent_removal": "deny",
+        "rationale": "Server-owned roots for task-scoped sandboxes. Each logical task receives a private workspace directory under this root; retention and deletion stay with Workspace Sandbox ownership."
       }
     },
     "cleanup_providers": [
@@ -55,7 +65,7 @@
         "default_approval": "owner"
       }
     ],
-    "rationale": "Declares scenario logs, retained archive content and approval-lock coordination. This is not a complete inventory of overlay or database storage and does not authorize generic deletion of retained evidence."
+    "rationale": "Declares scenario logs, retained archive content, task-scoped workspace roots and approval-lock coordination. This is not a complete inventory of overlay or database storage and does not authorize generic deletion of retained evidence."
   },
   "service": {
     "parent": "vrooli",
@@ -92,6 +102,9 @@
     "support": {
       "issues": "https://github.com/Vrooli/Vrooli/issues"
     }
+  },
+  "environment": {
+    "WORKSPACE_SANDBOX_TASK_SCOPE_ROOT": "${SCENARIO_DATA_DIR}/task-scopes"
   },
   "plugin": {
     "slug": "workspace-sandbox",

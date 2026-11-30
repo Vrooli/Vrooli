@@ -49,8 +49,9 @@ func TestSeatbeltProfile_NetworkDenied(t *testing.T) {
 }
 
 // TestSeatbeltProfile_NetworkAllowed asserts the deny network* line is absent
-// when the profile permits network (localhost or full both map to
-// AllowNetwork=true, matching the bwrap path's --unshare-net toggle).
+// when the caller explicitly enables network (AllowNetwork=true, matching
+// the bwrap path's --unshare-net toggle). `localhost` profiles are rejected
+// before this backend is reached because loopback-only egress is unsupported.
 func TestSeatbeltProfile_NetworkAllowed(t *testing.T) {
 	cfg := DefaultBwrapConfig()
 	cfg.AllowNetwork = true

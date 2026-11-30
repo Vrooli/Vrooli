@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -115,6 +116,88 @@ func TestCompanionServiceDeclarationRejectsUnboundedFields(t *testing.T) {
 		if resp.StatusCode != http.StatusBadRequest {
 			t.Errorf("input %s status = %d, want 400", input, resp.StatusCode)
 		}
+	}
+}
+
+func TestVirtualAPIDeclarationAcceptsAllowlistedHostAndRejectsReservedHosts(t *testing.T) {
+	profile := func(host string) string {
+		body, err := json.Marshal(map[string]any{"services": []any{map[string]any{
+			"name": "api", "kind": "virtual-api", "version": "1.0.0",
+			"virtualAPI": map[string]any{
+				"hosts":  []string{host},
+				"routes": []any{map[string]any{"host": host, "method": "GET", "path": "/v1/items", "status": 200, "contentType": "application/json", "body": `{"items":[]}`}},
+			},
+		}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	store := newCompanionStore()
+	live := newLive(t, &sandboxiface.FakeService{}, withCompanionStore(store))
+	resp, body := live.DoJSON(t, http.MethodPut, sandboxesPath(store.sandbox.ID, "/companion-services"), profile("api.notion.com"))
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("valid exact API host declaration status=%d body=%s", resp.StatusCode, body)
+	}
+	for _, host := range []string{"localhost", "api.localhost", "metadata.internal", "service.local", "example.test", "api.example", "127.0.0.1"} {
+		t.Run(host, func(t *testing.T) {
+			store := newCompanionStore()
+			live := newLive(t, &sandboxiface.FakeService{}, withCompanionStore(store))
+			resp, body := live.DoJSON(t, http.MethodPut, sandboxesPath(store.sandbox.ID, "/companion-services"), profile(host))
+			if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "virtual API host must not use localhost, an IP address, or a reserved local suffix") {
+				t.Fatalf("reserved host status=%d body=%s", resp.StatusCode, body)
+			}
+		})
+	}
+}
+
+func TestVirtualAPIDeclarationRejectsUnsafeRouteProfiles(t *testing.T) {
+	base := handlers.VirtualAPIProfile{
+		Hosts:  []string{"api.notion.com"},
+		Routes: []handlers.VirtualAPIRoute{{Host: "api.notion.com", Method: http.MethodGet, Path: "/v1/items", Status: http.StatusOK, ContentType: "application/json", Body: `{"items":[]}`}},
+	}
+	cases := map[string]func(*handlers.VirtualAPIProfile){
+		"route host is not declared": func(p *handlers.VirtualAPIProfile) { p.Routes[0].Host = "other.example.net" },
+		"non-exact path":             func(p *handlers.VirtualAPIProfile) { p.Routes[0].Path = "/v1/items/{id}" },
+		"credential query":           func(p *handlers.VirtualAPIProfile) { p.Routes[0].Query = "access_token=synthetic" },
+		"redirect":                   func(p *handlers.VirtualAPIProfile) { p.Routes[0].Status = http.StatusFound },
+		"credential response field":  func(p *handlers.VirtualAPIProfile) { p.Routes[0].Body = `{"api_key":"synthetic"}` },
+		"credential response value":  func(p *handlers.VirtualAPIProfile) { p.Routes[0].Body = `{"note":"Bearer synthetic-token-value"}` },
+		"real email":                 func(p *handlers.VirtualAPIProfile) { p.Routes[0].Body = `{"email":"person@gmail.com"}` },
+		"oversized response": func(p *handlers.VirtualAPIProfile) {
+			p.Routes[0].ContentType = "text/plain"
+			p.Routes[0].Body = strings.Repeat("x", (1<<20)+1)
+		},
+	}
+	for name, mutate := range cases {
+		t.Run(name, func(t *testing.T) {
+			profile := base
+			profile.Hosts = append([]string(nil), base.Hosts...)
+			profile.Routes = append([]handlers.VirtualAPIRoute(nil), base.Routes...)
+			mutate(&profile)
+			input, err := json.Marshal(map[string]any{"services": []any{map[string]any{
+				"name": "api", "kind": "virtual-api", "version": "1.0.0", "virtualAPI": profile,
+			}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			store := newCompanionStore()
+			live := newLive(t, &sandboxiface.FakeService{}, withCompanionStore(store))
+			resp, body := live.DoJSON(t, http.MethodPut, sandboxesPath(store.sandbox.ID, "/companion-services"), string(input))
+			if resp.StatusCode != http.StatusBadRequest {
+				t.Fatalf("unsafe virtual API profile status=%d body=%s", resp.StatusCode, body)
+			}
+		})
+	}
+}
+
+func TestVirtualAPIDeclarationRejectsUnknownCompanionFields(t *testing.T) {
+	store := newCompanionStore()
+	live := newLive(t, &sandboxiface.FakeService{}, withCompanionStore(store))
+	input := `{"services":[{"name":"api","kind":"virtual-api","version":"1.0.0","virtualAPI":{"hosts":["api.notion.com"],"routes":[{"host":"api.notion.com","method":"GET","path":"/v1/items","status":200,"contentType":"application/json","body":"{}"}]},"image":"attacker/image"}]}`
+	resp, body := live.DoJSON(t, http.MethodPut, sandboxesPath(store.sandbox.ID, "/companion-services"), input)
+	if resp.StatusCode != http.StatusBadRequest || !strings.Contains(string(body), "unknown field") {
+		t.Fatalf("unknown companion field must fail closed, status=%d body=%s", resp.StatusCode, body)
 	}
 }
 

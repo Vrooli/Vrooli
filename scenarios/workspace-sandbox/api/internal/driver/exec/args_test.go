@@ -611,21 +611,24 @@ func TestApplyIsolationProfile_RejectsNil(t *testing.T) {
 	}
 }
 
-func TestApplyIsolationProfile_AppliesNetworkAndHostname(t *testing.T) {
+func TestApplyIsolationProfile_RejectsUnsupportedLoopbackNetwork(t *testing.T) {
 	cfg := DefaultBwrapConfig()
 	p := &IsolationProfile{
 		ID:            "p",
 		NetworkAccess: "localhost",
 		Hostname:      "custom",
 	}
-	if err := ApplyIsolationProfile(&cfg, p); err != nil {
-		t.Fatalf("ApplyIsolationProfile: %v", err)
+	if err := ApplyIsolationProfile(&cfg, p); !errors.Is(err, ErrLoopbackNetworkUnsupported) {
+		t.Fatalf("ApplyIsolationProfile error=%v, want explicit unsupported policy", err)
 	}
-	if !cfg.AllowNetwork {
-		t.Error("expected AllowNetwork=true for NetworkAccess=localhost")
+	if cfg.AllowNetwork {
+		t.Error("loopback-only profile must stay network-denied until launch support exists")
 	}
-	if cfg.Hostname != "custom" {
-		t.Errorf("expected Hostname=custom, got %q", cfg.Hostname)
+	if cfg.NetworkAccess != "localhost" {
+		t.Errorf("NetworkAccess=%q, want localhost to survive profile resolution", cfg.NetworkAccess)
+	}
+	if cfg.Hostname != "sandbox" {
+		t.Errorf("unsupported profile must not partially apply hostname, got %q", cfg.Hostname)
 	}
 }
 

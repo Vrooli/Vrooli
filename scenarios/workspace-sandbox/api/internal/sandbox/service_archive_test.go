@@ -909,6 +909,7 @@ func TestSnapshot_ApproveFull_WritesArchive(t *testing.T) {
 // --- Approve partial: no archive ---
 
 func TestSnapshot_ApprovePartial_NoArchive(t *testing.T) {
+	// [REQ:REQ-P1-010] Partial approvals apply selected files and leave the remainder reviewable.
 	env := newArchiveTestEnv(t)
 	sb := env.makeSandbox(types.StatusActive, map[string]string{
 		"a.txt": "AAA\n",
@@ -919,7 +920,7 @@ func TestSnapshot_ApprovePartial_NoArchive(t *testing.T) {
 	// stays Active. No archive should be written until full approval
 	// (or rejection).
 	picked := env.drv.ChangedFiles[0]
-	_, err := env.svc.Approve(context.Background(), &types.ApprovalRequest{
+	first, err := env.svc.Approve(context.Background(), &types.ApprovalRequest{
 		SandboxID: sb.ID,
 		Mode:      "files",
 		Actor:     "test-user",
@@ -927,6 +928,9 @@ func TestSnapshot_ApprovePartial_NoArchive(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("Approve partial: %v", err)
+	}
+	if !first.Success || first.Applied != 1 || first.Remaining != 1 || !first.IsPartial {
+		t.Fatalf("partial approval result = %+v, want one applied, one remaining, partial=true", first)
 	}
 
 	got, err := env.repo.Get(context.Background(), sb.ID)
@@ -942,6 +946,31 @@ func TestSnapshot_ApprovePartial_NoArchive(t *testing.T) {
 	}
 	if archive != nil {
 		t.Errorf("partial approval should not write archive (got %v)", archive)
+	}
+
+	// The next review sees only the remaining change. Approving it should close
+	// the workflow and produce the terminal archive.
+	remaining := env.drv.ChangedFiles[1]
+	env.drv.ChangedFiles = []*types.FileChange{remaining}
+	second, err := env.svc.Approve(context.Background(), &types.ApprovalRequest{
+		SandboxID: sb.ID,
+		Mode:      "files",
+		Actor:     "test-user",
+		FileIDs:   []uuid.UUID{remaining.ID},
+	})
+	if err != nil {
+		t.Fatalf("Approve remaining change: %v", err)
+	}
+	if !second.Success || second.Applied != 1 || second.Remaining != 0 || second.IsPartial {
+		t.Fatalf("final approval result = %+v, want one applied, none remaining, partial=false", second)
+	}
+	closed, err := env.repo.Get(context.Background(), sb.ID)
+	if err != nil || closed.Status != types.StatusApproved {
+		t.Fatalf("final sandbox state = %+v, err=%v; want approved", closed, err)
+	}
+	archive, err = env.archiveRepo.Get(context.Background(), sb.ID)
+	if err != nil || archive == nil {
+		t.Fatalf("final approval archive = %+v, err=%v; want archive", archive, err)
 	}
 }
 

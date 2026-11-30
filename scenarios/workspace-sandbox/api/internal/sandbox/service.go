@@ -171,9 +171,10 @@ type Service struct {
 	}
 
 	// Policies — volatile decision points wired via ServiceOption.
-	attributionPolicy policy.AttributionPolicy
-	validationPolicy  policy.ValidationPolicy
-	teardownPolicy    policy.TeardownPolicy
+	attributionPolicy          policy.AttributionPolicy
+	validationPolicy           policy.ValidationPolicy
+	teardownPolicy             policy.TeardownPolicy
+	disposableScenarioTeardown func(context.Context, uuid.UUID) error
 
 	// gitOps is the seam for git operations, enabling test isolation.
 	// When nil, the default production GitOps is used; tests inject a
@@ -236,6 +237,12 @@ func (s *Service) resolveNoLock(req *types.CreateRequest) {
 
 // ServiceOption configures the service.
 type ServiceOption func(*Service)
+
+// WithDisposableScenarioTeardown installs the owner callback that stops every
+// registered lifecycle instance before a sandbox is unmounted or deleted.
+func WithDisposableScenarioTeardown(stop func(context.Context, uuid.UUID) error) ServiceOption {
+	return func(s *Service) { s.disposableScenarioTeardown = stop }
+}
 
 // WithAttributionPolicy sets the attribution policy.
 func WithAttributionPolicy(p policy.AttributionPolicy) ServiceOption {
