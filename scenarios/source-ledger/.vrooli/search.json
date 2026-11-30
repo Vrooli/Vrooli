@@ -68,7 +68,10 @@
         "metadata_fields": {
           "node_id": "nodeId",
           "scope": "scope",
-          "summary": "summary"
+          "summary": "summary",
+          "source": "source",
+          "trust": "trust",
+          "citation_node_ids": "citationNodeIds"
         },
         "degradations_field": "degradations"
       },
@@ -103,7 +106,7 @@
         },
         "suite_id": "source-ledger.scopes.primary",
         "name": "Source Ledger scope-filtered recall corpus",
-        "description": "Reviewed cases for scope-filtered source history retrieval.",
+        "description": "Shared agent-memory and named scenario recall. Cases cover defect reports and verified dispositions, past work, capability evidence, and irrelevant questions.",
         "cases": [
           {
             "id": "scope-work-record",
@@ -115,7 +118,8 @@
             "status": "reviewed",
             "tags": [
               "reviewed",
-              "work-record"
+              "work-record",
+              "strong"
             ]
           },
           {
@@ -129,7 +133,9 @@
             "tags": [
               "reviewed",
               "defect",
-              "resolution"
+              "resolution",
+              "closed-case",
+              "strong"
             ]
           },
           {
@@ -142,7 +148,145 @@
             "status": "reviewed",
             "tags": [
               "reviewed",
-              "capability-gap"
+              "capability-gap",
+              "strong"
+            ]
+          },
+          {
+            "id": "qdrant-stalled-collection-report",
+            "query": "Was there a report that a Qdrant collection stayed stuck for days?",
+            "expect_ids": [
+              "9eeb0bb4-ce79-40d8-8500-9a2aae32bbc8"
+            ],
+            "expect_within_top_k": 5,
+            "status": "reviewed",
+            "tags": [
+              "reviewed",
+              "defect",
+              "observation",
+              "hard"
+            ]
+          },
+          {
+            "id": "takeover-dependency-holder-fix",
+            "query": "How did we fix the lifecycle takeover error that named the wrong live dependency holder?",
+            "expect_ids": [
+              "28e55ac4-9aac-42e4-a42b-7707f969b36f"
+            ],
+            "expect_within_top_k": 5,
+            "status": "reviewed",
+            "tags": [
+              "reviewed",
+              "defect",
+              "closed-case",
+              "strong"
+            ]
+          },
+          {
+            "id": "succeeded-program-retention-fix",
+            "query": "What fixed Program Runtime keeping successful executions indefinitely?",
+            "expect_ids": [
+              "b5b3e5b3-d328-4939-80cd-1a1e8429c335"
+            ],
+            "expect_within_top_k": 5,
+            "status": "reviewed",
+            "tags": [
+              "reviewed",
+              "defect",
+              "closed-case",
+              "weak-real"
+            ]
+          },
+          {
+            "id": "unsupported-workflow-demand-fix",
+            "query": "What was changed when Test Genie workflow validation invoked an unsupported scenario demand?",
+            "expect_ids": [
+              "57cdf161-f668-4508-b314-5c3b30c173e7"
+            ],
+            "expect_within_top_k": 5,
+            "status": "reviewed",
+            "tags": [
+              "reviewed",
+              "defect",
+              "closed-case",
+              "strong"
+            ]
+          },
+          {
+            "id": "unit-health-workspace-filter-fix",
+            "query": "What fixed Unit Health accepting the workspace filter and then ignoring it?",
+            "expect_ids": [
+              "79d5439a-c133-4080-a257-a8069c6d8d7e"
+            ],
+            "expect_within_top_k": 5,
+            "status": "reviewed",
+            "tags": [
+              "reviewed",
+              "defect",
+              "closed-case",
+              "weak-real"
+            ]
+          },
+          {
+            "id": "mobile-shell-safe-area-disposition",
+            "query": "What was the disposition of the React Vite mobile shell safe-area floor overlap report?",
+            "expect_ids": [
+              "25dfbe1d-96b2-4fa8-bd0a-36d9dfe45259"
+            ],
+            "expect_within_top_k": 5,
+            "status": "reviewed",
+            "tags": [
+              "reviewed",
+              "defect",
+              "closed-case",
+              "strong"
+            ]
+          },
+          {
+            "id": "source-ledger-test-helper-fix",
+            "query": "What happened to the Source Ledger UI test that imported a missing RenderWithProviders helper?",
+            "expect_ids": [
+              "08d6fb03-1008-4e4c-b274-704b091c3fba"
+            ],
+            "expect_within_top_k": 5,
+            "status": "reviewed",
+            "tags": [
+              "reviewed",
+              "defect",
+              "closed-case",
+              "strong"
+            ]
+          },
+          {
+            "id": "bas-launch-shutdown-race-work",
+            "query": "How did we handle simultaneous browser launches and shutdowns in Browser Automation Studio?",
+            "scope": "scenario:browser-automation-studio",
+            "expect_ids": [
+              "3027de53-5c5c-404b-9693-f85010d71807"
+            ],
+            "expect_within_top_k": 5,
+            "status": "reviewed",
+            "tags": [
+              "reviewed",
+              "work-record",
+              "scenario-scope",
+              "hard"
+            ]
+          },
+          {
+            "id": "bas-delayed-viewer-paints-work",
+            "query": "What did we change about frames disappearing during delayed viewer paints?",
+            "scope": "scenario:browser-automation-studio",
+            "expect_ids": [
+              "551d89d3-c11e-46a7-8a55-a89e0de154b0"
+            ],
+            "expect_within_top_k": 5,
+            "status": "reviewed",
+            "tags": [
+              "reviewed",
+              "work-record",
+              "scenario-scope",
+              "hard"
             ]
           },
           {
@@ -153,7 +297,8 @@
             "status": "reviewed",
             "tags": [
               "reviewed",
-              "negative"
+              "negative",
+              "weak-real"
             ]
           },
           {
@@ -164,7 +309,34 @@
             "status": "reviewed",
             "tags": [
               "reviewed",
-              "negative"
+              "negative",
+              "gibberish"
+            ]
+          },
+          {
+            "id": "historical-fix-outside-scope",
+            "query": "What changed about Test Genie phase cache retention?",
+            "scope": "scenario:browser-automation-studio",
+            "expect_no_strong_hit": true,
+            "expect_max_score": 0.6,
+            "status": "reviewed",
+            "tags": [
+              "reviewed",
+              "negative",
+              "scenario-scope",
+              "scope-isolation"
+            ]
+          },
+          {
+            "id": "closed-defect-requested-as-open",
+            "query": "open Test Genie phase cache retention bugs",
+            "expect_no_strong_hit": true,
+            "expect_max_score": 0.6,
+            "status": "reviewed",
+            "tags": [
+              "reviewed",
+              "negative",
+              "current-case"
             ]
           }
         ]

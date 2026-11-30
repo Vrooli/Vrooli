@@ -16,12 +16,15 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/schedule"
 	sourcejournal "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal"
-	sourceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal/journal_v1connect"
 )
+
+type journalAppender interface {
+	AppendEntry(context.Context, *connect.Request[sourcejournal.AppendEntryRequest]) (*connect.Response[sourcejournal.AppendEntryResponse], error)
+}
 
 type (
 	Importer struct {
-		journal           sourceconnect.JournalServiceClient
+		journal           journalAppender
 		claudeRoot        string
 		adapters          map[string]AdapterDescriptor
 		projectionTargets map[string]struct{}
@@ -38,13 +41,13 @@ type (
 	}
 )
 
-func NewImporter(s sourceconnect.JournalServiceClient, claudeRoot string, projectionTargets []string, databases ...*sql.DB) *Importer {
+func NewImporter(s journalAppender, claudeRoot string, projectionTargets []string, databases ...*sql.DB) *Importer {
 	return NewImporterWithClock(s, claudeRoot, projectionTargets, schedule.System(), databases...)
 }
 
 // NewImporterWithClock builds the importer and uses clk for persisted import
 // run and cursor timestamps.
-func NewImporterWithClock(s sourceconnect.JournalServiceClient, claudeRoot string, projectionTargets []string, clk schedule.Clock, databases ...*sql.DB) *Importer {
+func NewImporterWithClock(s journalAppender, claudeRoot string, projectionTargets []string, clk schedule.Clock, databases ...*sql.DB) *Importer {
 	if clk == nil {
 		clk = schedule.System()
 	}

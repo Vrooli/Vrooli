@@ -11,11 +11,13 @@ import (
 	"github.com/vrooli/cli-core/cliapp"
 	journalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal"
 	journalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal/journal_v1connect"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
 type handlers struct {
 	client journalLister
+	trust  journalTrustClient
 	Now    func() time.Time
 }
 
@@ -27,11 +29,22 @@ type journalLister interface {
 
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	http, base := cliapp.NewConnectHTTPClientWithTimeout(core, 0)
-	return &handlers{client: journalconnect.NewJournalServiceClient(http, base), Now: time.Now}
+	client := journalconnect.NewJournalServiceClient(http, base)
+	return &handlers{client: client, trust: client, Now: time.Now}
 }
 
 func (h *handlers) noteCall(ctx cliapp.OperationContext) (*journalv1.AppendEntryResponse, error) {
-	response, err := h.client.AppendEntry(context.Background(), connect.NewRequest(&journalv1.AppendEntryRequest{Body: ctx.Positional("body"), Scope: ctx.Flag("scope"), Kind: ctx.Flag("kind"), Trigger: ctx.Flag("trigger"), Approach: ctx.Flag("approach"), Evidence: ctx.Flag("evidence"), Outcome: ctx.Flag("outcome")}))
+	input := &journalv1.AppendEntryRequest{Body: ctx.Positional("body"), Scope: ctx.Flag("scope"), Kind: ctx.Flag("kind"), Trigger: ctx.Flag("trigger"), Approach: ctx.Flag("approach"), Evidence: ctx.Flag("evidence"), Outcome: ctx.Flag("outcome")}
+	source := &sharedv1.SourceReference{
+		SourceId: ctx.Flag("source-id"), Author: ctx.Flag("author"), ArtifactUri: ctx.Flag("artifact-uri"),
+		ArtifactVersion: ctx.Flag("artifact-version"), ArtifactSha256: ctx.Flag("artifact-sha256"),
+		EvidenceChainId: ctx.Flag("evidence-chain"),
+	}
+	if source.SourceId != "" || source.Author != "" || source.ArtifactUri != "" || source.ArtifactVersion != "" ||
+		source.ArtifactSha256 != "" || source.EvidenceChainId != "" {
+		input.Source = source
+	}
+	response, err := h.client.AppendEntry(context.Background(), connect.NewRequest(input))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("append source-ledger entry", err, nil)
 	}
@@ -75,7 +88,11 @@ func (h *handlers) listReport(_ cliapp.OperationContext, msg *journalv1.ListEntr
 	return cliapp.ListReport{Summary: []string{fmt.Sprintf("%d journal entries", len(lines))}, Results: lines}
 }
 
-const exportPageSize = 500
+const (
+	exportPageSize         = 500
+	revisionHeader         = "X-Source-Ledger-Policy-Revision"
+	expectedRevisionHeader = "X-Source-Ledger-Expected-Revision"
+)
 
 type journalExport struct {
 	Source            string            `json:"source"`
@@ -100,13 +117,24 @@ func (h *handlers) export(ctx context.Context, scope string, pageSize int, snaps
 	seenCursors := map[string]struct{}{}
 	seenIDs := map[string]struct{}{}
 	cursor := ""
+	revision := ""
 	for {
-		response, err := h.client.ListEntries(ctx, connect.NewRequest(&journalv1.ListEntriesRequest{
+		request := connect.NewRequest(&journalv1.ListEntriesRequest{
 			Scope:  scope,
 			Limit:  int32(pageSize),
 			Cursor: cursor,
-		}))
+		})
+		if revision != "" {
+			request.Header().Set(expectedRevisionHeader, revision)
+		}
+		response, err := h.client.ListEntries(ctx, request)
 		if err != nil {
+			// A versioned export needs a live, consistent corpus policy
+			// through the last page. Keep earlier pages only for legacy
+			// servers that never advertised a policy revision.
+			if revision != "" {
+				out.Entries = out.Entries[:0]
+			}
 			out.Degraded = true
 			out.DegradationReason = fmt.Sprintf("page %d failed: %v", out.PageCount+1, err)
 			return out
@@ -114,6 +142,15 @@ func (h *handlers) export(ctx context.Context, scope string, pageSize int, snaps
 		if response == nil || response.Msg == nil {
 			out.Degraded = true
 			out.DegradationReason = fmt.Sprintf("page %d returned no response", out.PageCount+1)
+			return out
+		}
+		receivedRevision := response.Header().Get(revisionHeader)
+		if out.PageCount == 0 {
+			revision = receivedRevision
+		} else if receivedRevision != revision {
+			out.Entries = out.Entries[:0]
+			out.Degraded = true
+			out.DegradationReason = "corpus policy changed between export pages"
 			return out
 		}
 		page := response.Msg
@@ -171,7 +208,7 @@ func (h *handlers) exportRun(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) getCall(ctx cliapp.OperationContext) (*journalv1.GetEntryResponse, error) {
-	response, err := h.client.GetEntry(context.Background(), connect.NewRequest(&journalv1.GetEntryRequest{Id: ctx.Positional("id"), Scope: ctx.Flag("scope")}))
+	response, err := h.client.GetEntry(context.Background(), connect.NewRequest(&journalv1.GetEntryRequest{Id: ctx.Positional("id"), Scope: ctx.Flag("scope"), Audit: ctx.BoolFlag("audit")}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("get journal entry", err, nil)
 	}

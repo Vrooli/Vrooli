@@ -5,6 +5,7 @@ package maintenance
 
 import (
 	"context"
+	"errors"
 	"log"
 	"os"
 	"sort"
@@ -36,17 +37,9 @@ const (
 	// a large catch-up budget. Source Ledger commits each cluster separately.
 	compactRequestLimit = 2
 	CompactTimeout      = 30 * time.Minute
-	RetryInterval       = 5 * time.Minute
-	RetryPassTimeout    = 60 * time.Second
-	RetryScopeTimeout   = 15 * time.Second
-	RetryScopeLimit     = 2
 )
 
 type (
-	EmbeddingRetrier interface {
-		ListScopes(context.Context) ([]string, error)
-		RetryEmbeddings(context.Context, string, int) (int, int, error)
-	}
 	Outcome struct {
 		Runtime, ImportStatus, ImportError, ProjectionStatus, ProjectionError string
 		ProjectionSizeBytes, ProjectionSizeLines                              int64
@@ -94,16 +87,16 @@ type (
 		Project(context.Context, string, bool) (harness.ProjectionResult, error)
 	}
 	Service struct {
-		store            Store
-		importer         Importer
-		projector        Projector
-		compactor        Compactor
-		embeddingRetrier EmbeddingRetrier
-		clock            schedule.Clock
-		logger           *log.Logger
-		interval         time.Duration
-		compactLimit     int
-		running          atomic.Bool
+		store                  Store
+		importer               Importer
+		projector              Projector
+		compactor              Compactor
+		computeMaintenanceFile string
+		clock                  schedule.Clock
+		logger                 *log.Logger
+		interval               time.Duration
+		compactLimit           int
+		running                atomic.Bool
 	}
 )
 
@@ -114,7 +107,7 @@ func NewService(store Store, importer Importer, projector Projector, clk schedul
 	return &Service{store: store, importer: importer, projector: projector, clock: clk, logger: log.Default(), interval: interval, compactLimit: DefaultCompactLimit}
 }
 
-// WithLogger routes background retry diagnostics through the application logger.
+// WithLogger routes scheduled maintenance diagnostics through the application logger.
 // A nil logger keeps the standard process logger as the default.
 func (s *Service) WithLogger(logger *log.Logger) *Service {
 	if logger != nil {
@@ -131,46 +124,19 @@ func (s *Service) WithCompaction(compactor Compactor, limit int) *Service {
 	return s
 }
 
-// WithEmbeddingRetries reuses this maintenance pass for bounded queued work.
-func (s *Service) WithEmbeddingRetries(retrier EmbeddingRetrier) *Service {
-	s.embeddingRetrier = retrier
+// WithComputeMaintenanceFile binds provider work to the operator's live window.
+func (s *Service) WithComputeMaintenanceFile(path string) *Service {
+	s.computeMaintenanceFile = path
 	return s
 }
 
-// retryEmbeddings shares one whole-pass deadline across all scopes and rotates
-// its starting point so a slow or unavailable scope cannot starve later ones.
-func (s *Service) retryEmbeddings(ctx context.Context) {
-	if s.embeddingRetrier == nil {
-		return
-	}
-	pass, cancel := context.WithTimeout(ctx, RetryPassTimeout)
-	defer cancel()
-	scopes, err := s.embeddingRetrier.ListScopes(pass)
-	if err != nil {
-		s.logger.Printf("maintenance embedding retries: list scopes: %v", err)
-		return
-	}
-	sort.Strings(scopes)
-	if len(scopes) == 0 {
-		return
-	}
-	offset := int((s.clock.Now().Unix() / int64(RetryInterval.Seconds())) % int64(len(scopes)))
-	if offset < 0 {
-		offset += len(scopes)
-	}
-	for i := 0; i < len(scopes) && pass.Err() == nil; i++ {
-		scope := scopes[(i+offset)%len(scopes)]
-		attempt, stop := context.WithTimeout(pass, RetryScopeTimeout)
-		processed, deferred, err := s.embeddingRetrier.RetryEmbeddings(attempt, scope, RetryScopeLimit)
-		stop()
-		if err != nil || deferred > 0 {
-			s.logger.Printf("maintenance embedding retries scope=%q processed=%d deferred=%d error=%v", scope, processed, deferred, err)
-		}
-	}
-	if pass.Err() != nil {
-		s.logger.Printf("maintenance embedding retry pass incomplete: %v", pass.Err())
-	}
+func (s *Service) computePause() string {
+	return schedule.MaintenanceReason(s.computeMaintenanceFile, s.clock.Now())
 }
+
+type computePaused string
+
+func (p computePaused) Error() string { return string(p) }
 
 func CompactLimitFromEnv(getenv func(string) (string, bool)) (int, error) {
 	raw, ok := getenv(CompactLimitEnv)
@@ -195,52 +161,33 @@ func IntervalFromEnv(getenv func(string) (string, bool)) (time.Duration, error) 
 
 func IntervalFromOS() (time.Duration, error) { return IntervalFromEnv(os.LookupEnv) }
 
-func (s *Service) Start(ctx context.Context) {
+func (s *Service) Start(ctx context.Context) <-chan struct{} {
+	done := make(chan struct{})
 	if s.interval <= 0 {
-		return
+		close(done)
+		return done
 	}
 	go func() {
-		// One executor and one timer own both cadences. Harness projection and
-		// compaction retain their configured interval; only pending embeddings are
-		// retried at the shorter cadence.
-		_, _ = s.RunOnce(ctx)
-		now := s.clock.Now()
-		fullDue := now.Add(s.interval)
-		retryDue := now.Add(RetryInterval)
-		delay := func() time.Duration {
-			next := fullDue
-			if s.embeddingRetrier != nil && retryDue.Before(next) {
-				next = retryDue
+		defer close(done)
+		run := func() {
+			if _, err := s.RunOnce(ctx); err != nil && ctx.Err() == nil {
+				s.logger.Printf("memory maintenance: %v", err)
 			}
-			remaining := next.Sub(s.clock.Now())
-			if remaining < 0 {
-				return 0
-			}
-			return remaining
 		}
-		timer := s.clock.NewTimer(delay())
+		run()
+		timer := s.clock.NewTimer(s.interval)
 		defer timer.Stop()
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-timer.C():
-				now = s.clock.Now()
-				if !now.Before(fullDue) {
-					_, _ = s.RunOnce(ctx)
-					fullDue = s.clock.Now().Add(s.interval)
-					retryDue = s.clock.Now().Add(RetryInterval)
-				} else if s.embeddingRetrier != nil && !now.Before(retryDue) {
-					if s.running.CompareAndSwap(false, true) {
-						s.retryEmbeddings(ctx)
-						s.running.Store(false)
-					}
-					retryDue = s.clock.Now().Add(RetryInterval)
-				}
-				timer.Reset(delay())
+				run()
+				timer.Reset(s.interval)
 			}
 		}
 	}()
+	return done
 }
 
 func (s *Service) RunOnce(ctx context.Context) (bool, error) {
@@ -294,12 +241,9 @@ func (s *Service) RunOnce(ctx context.Context) (bool, error) {
 			return true, err
 		}
 	}
-	s.retryEmbeddings(ctx)
-
 	// Compaction runs last. It is the only step whose duration scales with the
 	// backlog, so putting it ahead of projection would hold every harness memory
-	// file hostage to a long catch-up pass. The canopy this pass grows is picked
-	// up by the next tick's projection; ambient memory is never blocked on it.
+	// file updates behind a long catch-up pass.
 	compaction, err := s.compact(ctx, run.ID)
 	if err != nil {
 		return true, err
@@ -354,7 +298,11 @@ func (s *Service) compact(ctx context.Context, runID string) (Compaction, error)
 			FrontierAfter:  result.EligibleFrontierAfter,
 			Target:         result.Target,
 		}
-		if runErr != nil {
+		var paused computePaused
+		if errors.As(runErr, &paused) {
+			item.Status, item.Error = "paused", paused.Error()
+			out.Status, out.Error = "paused", paused.Error()
+		} else if runErr != nil {
 			item.Status, item.Error = "failed", runErr.Error()
 			out.Status = "failed"
 			if out.Error != "" {
@@ -373,6 +321,9 @@ func (s *Service) compact(ctx context.Context, runID string) (Compaction, error)
 			out.Target = item.Target
 		}
 		out.Scopes = append(out.Scopes, item)
+		if paused != "" {
+			break
+		}
 	}
 	return out, s.store.PutCompaction(ctx, runID, out)
 }
@@ -382,6 +333,9 @@ func (s *Service) compactScope(ctx context.Context, scope string) (CompactionRes
 	for remaining := s.compactLimit; remaining > 0; remaining = s.compactLimit - result.CompactedCount {
 		if err := ctx.Err(); err != nil {
 			return result, err
+		}
+		if reason := s.computePause(); reason != "" {
+			return result, computePaused(reason)
 		}
 		next, err := s.compactor.RunBounded(ctx, scope, min(remaining, compactRequestLimit))
 		if err != nil {

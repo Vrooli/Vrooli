@@ -46,12 +46,21 @@ type dimensionCounts struct {
 // rows do not carry model, recipe, or generation identity.
 func Schema() string { return generationSchema }
 
-// CensusExistingVectors observes the two Source Ledger datasets without
-// assigning a recipe to historical vectors. It records per-dimension counts,
-// missing/corrupt rows, and unresolved generation sentinels in the same SQLite
-// transaction. Only an explicit caller of this API writes census evidence.
+// CensusExistingVectors records evidence about historical vector shapes without
+// assigning a recipe to historical vectors.
 func CensusExistingVectors(ctx context.Context, db SQLCensusDB, observedAt time.Time) ([]CensusRecord, error) {
-	if db == nil {
+	return CensusExistingVectorsWithReader(ctx, db, db, observedAt)
+}
+
+type censusReader interface {
+	BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error)
+}
+
+// CensusExistingVectorsWithReader takes a consistent observation on the read
+// pool, then records its small result in a separate writer transaction. A
+// maintenance scan cannot hold the ledger's only writer while it decodes vectors.
+func CensusExistingVectorsWithReader(ctx context.Context, db SQLCensusDB, reader censusReader, observedAt time.Time) ([]CensusRecord, error) {
+	if db == nil || reader == nil {
 		return nil, errors.New("Source Ledger vector census requires its owner database")
 	}
 	if observedAt.IsZero() {
@@ -60,7 +69,18 @@ func CensusExistingVectors(ctx context.Context, db SQLCensusDB, observedAt time.
 	if _, err := db.ExecContext(ctx, Schema()); err != nil {
 		return nil, fmt.Errorf("initialize Source Ledger vector census: %w", err)
 	}
-	tx, err := db.BeginTx(ctx, nil)
+	records, err := observeCensus(ctx, reader, observedAt.UTC())
+	if err != nil {
+		return nil, err
+	}
+	if err := persistCensus(ctx, db, records); err != nil {
+		return nil, err
+	}
+	return records, nil
+}
+
+func observeCensus(ctx context.Context, reader censusReader, observedAt time.Time) ([]CensusRecord, error) {
+	tx, err := reader.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, fmt.Errorf("begin Source Ledger census snapshot: %w", err)
 	}
@@ -69,16 +89,16 @@ func CensusExistingVectors(ctx context.Context, db SQLCensusDB, observedAt time.
 	if err != nil {
 		return nil, fmt.Errorf("read active Source Ledger generation: %w", err)
 	}
-	records := make([]CensusRecord, 0)
+	var records []CensusRecord
 	for _, dataset := range censusDatasets {
-		observed, err := censusDataset(ctx, tx, dataset.name, dataset.query, active, observedAt.UTC())
+		observed, err := censusDataset(ctx, tx, dataset.name, dataset.query, active, observedAt)
 		if err != nil {
 			return nil, err
 		}
 		records = append(records, observed...)
 	}
 	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("commit Source Ledger vector census: %w", err)
+		return nil, fmt.Errorf("finish Source Ledger census snapshot: %w", err)
 	}
 	return records, nil
 }
@@ -109,6 +129,15 @@ func censusDataset(ctx context.Context, tx *sql.Tx, dataset, legacyQuery string,
 			RecipeID: active.RecipeID, IdentityState: "recipe_bound", ObservedAt: observedAt,
 		}, counts)
 	}
+	return records, nil
+}
+
+func persistCensus(ctx context.Context, db SQLCensusDB, records []CensusRecord) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin Source Ledger census receipt: %w", err)
+	}
+	defer tx.Rollback()
 	for _, record := range records {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO vector_generation_census
 (store_id,dataset_id,generation_id,recipe_id,identity_state,dimensions,vector_count,missing_count,invalid_count,observed_at)
@@ -119,10 +148,10 @@ ON CONFLICT(store_id,dataset_id,generation_id,dimensions) DO UPDATE SET
 			observed_at=excluded.observed_at`, record.StoreID, record.DatasetID, record.GenerationID, record.RecipeID,
 			record.IdentityState, record.Dimensions, record.VectorCount, record.MissingCount,
 			record.InvalidCount, record.ObservedAt.Format(time.RFC3339Nano)); err != nil {
-			return nil, fmt.Errorf("persist Source Ledger census for %s: %w", record.DatasetID, err)
+			return fmt.Errorf("persist Source Ledger census for %s: %w", record.DatasetID, err)
 		}
 	}
-	return records, nil
+	return tx.Commit()
 }
 
 // appendCensus appends one record per dimension; an empty observation still

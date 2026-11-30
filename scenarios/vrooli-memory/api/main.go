@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 
 	"vrooli-memory/internal/ledgerclient"
 	"vrooli-memory/internal/maintenance"
@@ -17,6 +18,7 @@ import (
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
@@ -76,12 +78,13 @@ func main() {
 	}
 	fileRoots := filerouting.New(primaryFileRoots)
 
-	ledger, err := ledgerclient.New(context.Background())
-	if err != nil {
-		log.Fatalf("source-ledger client configuration failed: %v", err)
-	}
+	ledger := ledgerclient.New()
+	ownerLedger := ledgerclient.NewPrivate()
 
 	clock := schedule.System()
+	maintenanceCtx, stopMaintenance := context.WithCancel(context.Background())
+	defer stopMaintenance()
+	harnessModule, maintenanceDone := harnessH.Module(maintenanceCtx, db, fileRoots, ownerLedger, log.Default(), ownerLedger, clock)
 	srv := server.New(
 		server.Deps{Clock: clock, Logger: log.Default()},
 		healthH.Module(db, "vrooli-memory-api", "1.0.0", maintenance.NewSQLiteStore(db.Primary()), db.Primary()),
@@ -90,7 +93,7 @@ func main() {
 		facetsH.Module(ledger, log.Default()),
 		forestH.Module(ledger, log.Default()),
 		recallH.Module(ledger, log.Default(), clock),
-		harnessH.Module(db, fileRoots, ledger, log.Default(), ledger, clock),
+		harnessModule,
 		rulesH.Module(ledger, log.Default()),
 		scopesH.Module(ledger, log.Default()),
 	)
@@ -106,11 +109,37 @@ func main() {
 	// apihttp.TestModeMiddleware reads X-Vrooli-Test-Mode: 1 and marks the
 	// request context so *database.RoutedDB routes the call to the
 	// installed test pool. Self-disables in production mode.
-	handler := apihttp.TestModeMiddleware(rootMux)
+	handler := apihttp.TestModeMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if !localhttp.IsOwner(r.Context()) && (database.IsTestMode(r.Context()) || strings.HasPrefix(r.URL.Path, "/vrooli.dev_routing.")) {
+			http.Error(w, "test routing requires private owner ingress", http.StatusForbidden)
+			return
+		}
+		if localhttp.IsPersonalBrowser(r.Context()) && !personalBrowserOperation(r.URL.Path) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"code":"permission_denied","message":"operation requires private owner ingress"}`))
+			return
+		}
+		rootMux.ServeHTTP(w, r)
+	}))
+	ownerNamespace := ""
+	if localhttp.Supported {
+		ownerNamespace = localhttp.ScenarioNamespace("vrooli-memory")
+	}
 
 	if err := apiserver.Run(apiserver.Config{
-		Handler: handler,
-		Cleanup: func(ctx context.Context) error { return db.Close() },
+		Handler:          handler,
+		LocalOwnerSocket: ownerNamespace,
+		Cleanup: func(ctx context.Context) error {
+			stopMaintenance()
+			select {
+			case <-maintenanceDone:
+				return db.Close()
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		},
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}

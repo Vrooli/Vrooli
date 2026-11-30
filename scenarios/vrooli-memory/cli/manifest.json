@@ -639,6 +639,11 @@
               "description": "Limit results to a category ID, name, or alias"
             },
             {
+              "name": "subscriber-intelligence",
+              "description": "Send the query to the subscriber provider using VROOLI_SUBSCRIBER_ACCESS_TOKEN",
+              "bool": true
+            },
+            {
               "name": "limit",
               "description": "Maximum hits"
             }

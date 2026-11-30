@@ -2,7 +2,9 @@
 
 package generated
 
-import "fmt"
+import (
+	"fmt"
+)
 
 type JournalWriteStatus string
 type JournalWriteEvent string
@@ -19,9 +21,9 @@ const (
 const JournalWriteContractPath = "api/internal/journal/flow/flow.json"
 const JournalWriteModelPath = "api/internal/journal/flow/generated/model.qnt"
 const JournalWriteGeneratorPath = "flow-verifier"
-const JournalWriteContractSHA256 = "cfafaa5353794c44705ca331cbed00525b3f84dab5ce003028942e1af015e089"
-const JournalWriteModelSHA256 = "7aa80e773add4a43631cbfa8ed93a22a88e8c5d0dc55b05373c883b16aabac68"
-const JournalWriteGeneratorSHA256 = "2f4bdb4736a693e8d45276b8ad50a7f9078816d749b1d31b315d67302d62b864"
+const JournalWriteContractSHA256 = "58c410f4878e4e92029677190288cf621ab0681500707be2f3b38ef166227651"
+const JournalWriteModelSHA256 = "708cbcf6e36e48c1ff2bde0693b03556706c9eab8d7b81e6c3b635b18f8f11b9"
+const JournalWriteGeneratorSHA256 = "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090"
 
 var journalWriteFormalInvariants = []string{"TypeOK", "TerminalClosure", "IllegalTransitionsPreserveState"}
 var journalWriteFormalGeneratedChecks = []string{"transitionTable"}

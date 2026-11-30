@@ -11,9 +11,12 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
+	"source-ledger/internal/access"
 	"source-ledger/internal/classification"
 	internaljournal "source-ledger/internal/journal"
 	"source-ledger/internal/policy"
+	"source-ledger/internal/sourcepolicy"
 
 	"github.com/vrooli/api-core/provenance"
 	measures "github.com/vrooli/measures-go"
@@ -24,6 +27,7 @@ type connectHandler struct {
 	service    *internaljournal.Service
 	logger     *log.Logger
 	classifier *classification.Service
+	trust      *sourcepolicy.Repository
 }
 
 func (h *connectHandler) ListClassificationNotices(ctx context.Context, req *connect.Request[journalv1.ListClassificationNoticesRequest]) (*connect.Response[journalv1.ListClassificationNoticesResponse], error) {
@@ -55,7 +59,7 @@ func (h *connectHandler) ListClassificationNotices(ctx context.Context, req *con
 }
 
 func (h *connectHandler) CountEntries(ctx context.Context, req *connect.Request[journalv1.CountEntriesRequest]) (*connect.Response[journalv1.CountEntriesResponse], error) {
-	ctx = policy.WithScope(ctx, req.Msg.GetScope())
+	ctx = internaljournal.WithVisibleEvidence(policy.WithScope(ctx, req.Msg.GetScope()))
 	window := req.Msg.GetWindow()
 	rng, err := measures.ResolveTimeWindow(window, time.Now().UTC(), time.UTC)
 	if window == nil || window.GetWindow() == nil {
@@ -99,19 +103,36 @@ func (h *connectHandler) AppendEntry(ctx context.Context, req *connect.Request[j
 	if err := authorizeReservedRequestKey(ctx, req.Msg.GetRequestKey()); err != nil {
 		return nil, err
 	}
-	created, err := h.service.Append(ctx, entryFromAppend(req.Msg, provenance.FromContext(ctx)))
+	entryInput := entryFromAppend(req.Msg, provenance.FromContext(ctx))
+	entryInput.Submitter = sourcepolicy.SubmitterFromContext(ctx, access.Actor(ctx))
+	created, err := h.service.Append(ctx, entryInput)
 	if err != nil {
-		if errors.Is(err, internaljournal.ErrAppendConflict) {
+		switch {
+		case errors.Is(err, access.ErrExpired):
+			return nil, connect.NewError(connect.CodeUnavailable, access.ErrExpired)
+		case errors.Is(err, internaljournal.ErrAppendConflict), errors.Is(err, access.ErrConflict):
 			return nil, connect.NewError(connect.CodeAborted, err)
+		case errors.Is(err, internaljournal.ErrIndependentReviewerRequired):
+			return nil, connect.NewError(connect.CodePermissionDenied, err)
+		case errors.Is(err, internaljournal.ErrReviewReceiptImport), errors.Is(err, sourcepolicy.ErrInvalid):
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
 		h.logger.Printf("journal.AppendEntry: %v", err)
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(&journalv1.AppendEntryResponse{Entry: entryToProto(created), Existing: created.Existing}), nil
+	entry := entryToProto(created)
+	if created.Existing && (created.Trust == sharedv1.TrustState_TRUST_STATE_QUARANTINED ||
+		!access.CanReadEntry(ctx, string(policy.ScopeFromContext(ctx)))) {
+		entry = &journalv1.Entry{Id: created.ID}
+	}
+	return connect.NewResponse(&journalv1.AppendEntryResponse{Entry: entry, Existing: created.Existing}), nil
 }
 
 func (h *connectHandler) GetEntry(ctx context.Context, req *connect.Request[journalv1.GetEntryRequest]) (*connect.Response[journalv1.GetEntryResponse], error) {
 	ctx = policy.WithScope(ctx, req.Msg.GetScope())
+	if !req.Msg.GetAudit() {
+		ctx = internaljournal.WithVisibleEvidence(ctx)
+	}
 	selectors := 0
 	if strings.TrimSpace(req.Msg.GetId()) != "" {
 		selectors++
@@ -152,7 +173,7 @@ func (h *connectHandler) GetEntry(ctx context.Context, req *connect.Request[jour
 }
 
 func (h *connectHandler) ListEntries(ctx context.Context, req *connect.Request[journalv1.ListEntriesRequest]) (*connect.Response[journalv1.ListEntriesResponse], error) {
-	ctx = policy.WithScope(ctx, req.Msg.GetScope())
+	ctx = internaljournal.WithVisibleEvidence(policy.WithScope(ctx, req.Msg.GetScope()))
 	limit := int(req.Msg.GetLimit())
 	if limit <= 0 {
 		limit = 100
@@ -233,7 +254,7 @@ func entryFromAppend(in *journalv1.AppendEntryRequest, source provenance.Provena
 	attribution, correlation := internaljournal.AttributionFrom(source, internaljournal.Attribution{})
 	return internaljournal.Entry{
 		Body: body, Scope: string(policy.NormalizeScope(in.GetScope())), FacetID: in.GetFacetId(), Kind: in.GetKind(),
-		Evidence: evidence, RoutingHint: in.GetRoutingHint(),
+		Evidence: evidence, RoutingHint: in.GetRoutingHint(), Source: sourcepolicy.ReferenceFromProto(in.GetSource()),
 		Attribution:    attribution,
 		Correlation:    correlation,
 		ImportKey:      importKey(in.GetImportProvenance()),
@@ -250,6 +271,9 @@ func importKey(p *journalv1.ImportProvenance) string {
 
 func entryToProto(e internaljournal.Entry) *journalv1.Entry {
 	out := &journalv1.Entry{Id: e.ID, Body: e.Body, FacetId: e.FacetID, Kind: e.Kind, Evidence: e.Evidence, RoutingHint: e.RoutingHint, Attribution: &journalv1.Attribution{ActorId: e.Attribution.ActorID, ActorKind: e.Attribution.ActorKind, SourceRuntime: e.Attribution.SourceRuntime, VerificationStatus: e.Attribution.VerificationStatus, HarnessSessionId: e.Attribution.HarnessSessionID, HarnessKind: e.Attribution.HarnessKind}, Correlation: &journalv1.Correlation{RunId: e.Correlation.RunID, WorkflowExecutionId: e.Correlation.WorkflowExecutionID, ActorKind: e.Correlation.ActorKind}, CreatedAt: timestamppb.New(e.CreatedAt)}
+	out.Source = e.Source.Proto()
+	out.Trust = e.Trust
+	out.Submitter = e.Submitter.Proto()
 	for _, f := range e.FacetTexts {
 		out.FacetTexts = append(out.FacetTexts, &journalv1.FacetText{Kind: f.Kind, Text: f.Text, EmbeddingRef: f.EmbeddingRef})
 	}

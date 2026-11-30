@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/schedule"
 	source "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal"
+	journalc "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal/journal_v1connect"
 	scopes "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes"
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/learning"
 	"vrooli-memory/internal/learning"
@@ -158,14 +159,23 @@ func (h *Handler) MeasureLearning(ctx context.Context, in *connect.Request[pb.Me
 	var entries []*source.Entry
 	cursor := ""
 	truncated := false
+	revision := ""
 	seen := map[string]bool{}
 	for page := 0; page < maxPages; page++ {
 		req := connect.NewRequest(&source.ListEntriesRequest{Scope: in.Msg.Scope, Limit: pageSize, Cursor: cursor})
 		ledgerclient.ForwardHeaders(in.Header(), req.Header())
+		if revision != "" {
+			req.Header().Set(ledgerclient.ExpectedRevisionHeader, revision)
+		}
 		res, e := h.client.Journal.ListEntries(ctx, req)
 		if e != nil {
 			return nil, ledgerclient.RPCError("measure learning", e)
 		}
+		observedRevision := res.Header().Get(ledgerclient.RevisionHeader)
+		if revision != "" && observedRevision != revision {
+			return nil, connect.NewError(connect.CodeAborted, fmt.Errorf("source-ledger policy changed during learning measurement"))
+		}
+		revision = observedRevision
 		entries = append(entries, res.Msg.Entries...)
 		next := res.Msg.NextCursor
 		if next == "" {
@@ -180,5 +190,11 @@ func (h *Handler) MeasureLearning(ctx context.Context, in *connect.Request[pb.Me
 			truncated = true
 		}
 	}
-	return connect.NewResponse(learning.Measure(entries, in.Msg.Scope, from, to, in.Msg.Operation, in.Msg.ContextKey, truncated, now)), nil
+	result := learning.Measure(entries, in.Msg.Scope, from, to, in.Msg.Operation, in.Msg.ContextKey, truncated, now)
+	if revision != "" {
+		if err := ledgerclient.VerifyRead(ctx, h.client.Scopes, in.Msg.Scope, journalc.JournalServiceListEntriesProcedure, revision, in.Header()); err != nil {
+			return nil, err
+		}
+	}
+	return connect.NewResponse(result), nil
 }

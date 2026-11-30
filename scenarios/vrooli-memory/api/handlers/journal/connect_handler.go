@@ -56,6 +56,7 @@ func (h *connectHandler) Remember(ctx context.Context, in *connect.Request[memor
 	}
 
 	out := &memoryv1.RememberResponse{Entries: make([]*memoryv1.Entry, 0, len(observations))}
+	revision := ""
 	for i, observation := range observations {
 		req := connect.NewRequest(&sourcev1.AppendEntryRequest{
 			Scope: ledgerclient.NormalizeScope(in.Msg.GetScope()), Body: observation, Kind: "observation",
@@ -65,26 +66,31 @@ func (h *connectHandler) Remember(ctx context.Context, in *connect.Request[memor
 			req.Msg.RequestKey = fmt.Sprintf("remember/%s/%d", key, i)
 		}
 		ledgerclient.ForwardHeaders(in.Header(), req.Header())
+		if revision != "" {
+			req.Header().Set(ledgerclient.ExpectedRevisionHeader, revision)
+		}
 		resp, err := h.client.AppendEntry(ctx, req)
 		if err != nil {
 			h.logger.Printf("source-ledger Remember: %v", err)
 			rpcErr := ledgerclient.RPCError("remember observation", err)
-			partial := connect.NewError(connect.CodeOf(rpcErr), fmt.Errorf("observation %d of %d could not be confirmed (%d confirmed): %w", i+1, len(observations), len(out.Entries), rpcErr))
-			if len(out.Entries) != 0 {
-				detail, err := connect.NewErrorDetail(out)
-				if err == nil {
-					partial.AddDetail(detail)
-				}
-			}
-			return nil, partial
+			return nil, connect.NewError(connect.CodeOf(rpcErr), fmt.Errorf("observation %d of %d could not be confirmed (%d confirmed): %w", i+1, len(observations), len(out.Entries), rpcErr))
 		}
+		observedRevision := resp.Header().Get(ledgerclient.RevisionHeader)
+		if revision != "" && observedRevision != revision {
+			return nil, connect.NewError(connect.CodeAborted, fmt.Errorf("source-ledger policy changed during batch (%d confirmed)", len(out.Entries)))
+		}
+		revision = observedRevision
 		entry := &memoryv1.Entry{}
 		if err := ledgerclient.Translate(resp.Msg.GetEntry(), entry); err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
 		out.Entries = append(out.Entries, entry)
 	}
-	return connect.NewResponse(out), nil
+	result := connect.NewResponse(out)
+	if revision != "" {
+		result.Header().Set(ledgerclient.RevisionHeader, revision)
+	}
+	return result, nil
 }
 
 func (h *connectHandler) AppendEntry(ctx context.Context, in *connect.Request[memoryv1.AppendEntryRequest]) (*connect.Response[memoryv1.AppendEntryResponse], error) {

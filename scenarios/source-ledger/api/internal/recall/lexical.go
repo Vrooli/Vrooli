@@ -27,16 +27,44 @@ func lexicalScores(query string, nodes []Node) []float64 {
 	lastSeen := make([]int, len(terms))
 	lastPairSeen := make([]int, len(terms))
 	matches := make([][]int, len(nodes))
+	leadingMatches := make([][]int, len(nodes))
 	adjacent := make([]int, len(nodes))
 	wordCounts := make([]int, len(nodes))
+	leadingPhrase := make([]bool, len(nodes))
 	for i, node := range nodes {
+		lower := strings.ToLower(node.Text)
+		// Most notes do not contain any term in a focused query. Avoid
+		// tokenizing their bodies while preserving document frequency and
+		// exact Unicode token matching for candidates.
+		if len(terms) <= 8 && !slices.ContainsFunc(terms, func(term string) bool {
+			return strings.Contains(lower, term)
+		}) {
+			continue
+		}
 		previous := -2
-		for word := range strings.FieldsFuncSeq(strings.ToLower(node.Text), lexicalSeparator) {
+		run := 0
+		// A bounded first line often carries an observation or case title.
+		// Long prose still gets ordinary whole-body scoring.
+		lead, _, _ := strings.Cut(node.Text, "\n")
+		leadingWords := 0
+		if len(lead) <= 200 {
+			leadingWords = len(lexicalWords(lead))
+		}
+		for word := range strings.FieldsFuncSeq(lower, lexicalSeparator) {
 			wordCounts[i]++
 			term, ok := termIndex[word]
 			if !ok {
 				previous = -2
+				run = 0
 				continue
+			}
+			if term == previous+1 {
+				run++
+			} else {
+				run = 1
+			}
+			if run >= 3 && wordCounts[i] <= leadingWords {
+				leadingPhrase[i] = true
 			}
 			if term == previous+1 && lastPairSeen[term] != i+1 {
 				lastPairSeen[term] = i + 1
@@ -47,6 +75,9 @@ func lexicalScores(query string, nodes []Node) []float64 {
 				lastSeen[term] = i + 1
 				frequency[term]++
 				matches[i] = append(matches[i], term)
+				if wordCounts[i] <= leadingWords {
+					leadingMatches[i] = append(leadingMatches[i], term)
+				}
 			}
 		}
 	}
@@ -63,12 +94,22 @@ func lexicalScores(query string, nodes []Node) []float64 {
 			got += weights[term]
 		}
 		coverage := got / total
+		slices.Sort(leadingMatches[i])
+		var leading float64
+		for _, term := range leadingMatches[i] {
+			leading += weights[term]
+		}
 		focus := 160 / (160 + float64(wordCounts[i]))
 		proximity := 0.0
 		if len(terms) > 1 {
 			proximity = float64(adjacent[i]) / float64(len(terms)-1)
 		}
-		scores[i] = 0.99 * coverage * (0.62 + 0.24*focus + 0.14*proximity)
+		scores[i] = 0.99 * (coverage*(0.54+0.20*focus+0.10*proximity) + 0.16*leading/total)
+		if leadingPhrase[i] {
+			// Adjacent subject words in a title are a more precise signal
+			// than the same words spread across separate paragraphs.
+			scores[i] += 0.25 * (0.99 - scores[i])
+		}
 	}
 	return scores
 }
@@ -96,8 +137,8 @@ func tokens(text string) []string {
 
 func queryStopWord(word string) bool {
 	switch word {
-	case "an", "and", "are", "can", "did", "do", "does", "for", "how", "in", "is", "it",
-		"me", "of", "on", "or", "the", "to", "was", "we", "what", "when", "where", "which", "with":
+	case "about", "an", "and", "are", "can", "did", "do", "does", "for", "had", "has", "have", "how", "in", "is", "it",
+		"me", "of", "on", "or", "that", "the", "there", "they", "this", "to", "was", "we", "were", "what", "when", "where", "which", "with":
 		return true
 	default:
 		return false

@@ -9,6 +9,7 @@ import (
 	"github.com/vrooli/api-core/database"
 
 	"source-ledger/internal/policy"
+	"source-ledger/internal/sourcepolicy"
 	vectorcodec "source-ledger/internal/vector"
 )
 
@@ -22,7 +23,15 @@ type sqliteReader interface {
 type SQLiteSource struct {
 	db          sqliteReader
 	generations *vectorcodec.SQLiteGenerationServing
-	vectors     vectorSnapshot
+	vectors     scopedSnapshot[vectorSnapshotVersion, map[string][][]float64]
+	text        *scopedSnapshot[textSnapshotVersion, []Node]
+}
+
+// WithTextSnapshot enables the recall projection cache on owner databases
+// initialized with Schema. Dry-run test routes always use their own reader.
+func (s *SQLiteSource) WithTextSnapshot() *SQLiteSource {
+	s.text = new(scopedSnapshot[textSnapshotVersion, []Node])
+	return s
 }
 
 func NewSQLiteSource(db sqliteReader, generations ...*vectorcodec.SQLiteGenerationServing) *SQLiteSource {
@@ -57,8 +66,7 @@ func (s *SQLiteSource) Liveness(ctx context.Context) (CompactionLiveness, error)
 SELECT COUNT(*), COALESCE(MIN(e.created_at), ''),
        COALESCE((SELECT MAX(created_at) FROM summaries WHERE scope=?), '')
 FROM entries e
-WHERE e.scope=?
-
+WHERE e.scope=? AND ` + sourcepolicy.Visible + `
   AND NOT EXISTS (SELECT 1 FROM tree_edges WHERE child_id=e.id AND child_kind='entry')`
 	args := []any{scope, scope}
 	if policyCount > 0 {
@@ -75,7 +83,7 @@ WITH latest_assignment AS (
   FROM entries e
   JOIN latest_assignment la ON la.entry_id=e.id
   JOIN facet_policies fp ON fp.scope=? AND fp.facet_id=la.facet_id AND fp.compaction_eligible=1
-  WHERE e.scope=?
+  WHERE e.scope=? AND ` + sourcepolicy.Visible + `
     AND NOT EXISTS(SELECT 1 FROM journal_observation_context oc WHERE oc.entry_id=e.id AND oc.routing_hint='defect-account')
     AND e.created_at<=?
     AND NOT EXISTS (SELECT 1 FROM tree_edges WHERE child_id=e.id AND child_kind='entry')
@@ -124,7 +132,9 @@ func (s *SQLiteSource) NodeVectors(ctx context.Context) (map[string][][]float64,
 	if s.generations == nil || database.IsTestMode(ctx) {
 		return load()
 	}
-	return s.vectors.get(ctx, scope, s.db, load)
+	return s.vectors.get(ctx, scope, func() (vectorSnapshotVersion, error) {
+		return readVectorSnapshotVersion(ctx, scope, s.db)
+	}, load, vectorSnapshotSize, maxVectorSnapshotBytes)
 }
 
 func setNodeVectors(nodes []Node, vectors map[string][][]float64) {
@@ -135,7 +145,13 @@ func setNodeVectors(nodes []Node, vectors map[string][][]float64) {
 
 // TextNodes projects the scoped canopy without reading the embedding corpus.
 func (s *SQLiteSource) TextNodes(ctx context.Context) ([]Node, error) {
-	now := time.Now().UTC().Format(time.RFC3339Nano)
+	if s.text != nil && !database.IsTestMode(ctx) {
+		return s.projectedText(ctx, string(policy.ScopeFromContext(ctx)))
+	}
+	return s.loadTextNodes(ctx, time.Now().UTC().Format(time.RFC3339Nano))
+}
+
+func (s *SQLiteSource) loadTextNodes(ctx context.Context, now string) ([]Node, error) {
 	scope := policy.ScopeFromContext(ctx)
 	rows, err := s.db.QueryContext(ctx, `
 WITH RECURSIVE scoped_facets AS MATERIALIZED (
@@ -169,9 +185,10 @@ SELECT e.id,
          OR EXISTS(SELECT 1 FROM tree_edges te JOIN tainted_summaries ts ON ts.id=te.parent_id WHERE te.child_id=e.id AND te.child_kind='entry'),
        0,
        0,
-       0
+       0,`+sourcepolicy.ReferenceFields+`,`+sourcepolicy.TrustFields+`,'[]'
 FROM scoped_facets sf JOIN entries e ON e.id=sf.id
-WHERE NOT EXISTS(SELECT 1 FROM superseded_entries se WHERE se.id=e.id)
+`+sourcepolicy.ReferenceJoin+sourcepolicy.TrustJoin+`
+WHERE `+sourcepolicy.Visible+` AND NOT EXISTS(SELECT 1 FROM superseded_entries se WHERE se.id=e.id)
   AND NOT (EXISTS(SELECT 1 FROM facet_policies fp WHERE fp.scope=e.scope AND fp.facet_id=sf.facet AND fp.retention_policy=?) AND EXISTS(SELECT 1 FROM marks m WHERE m.entry_id=e.id AND m.kind='resolved'))
 UNION ALL
 SELECT s.id,
@@ -182,7 +199,7 @@ SELECT s.id,
          OR EXISTS(SELECT 1 FROM tree_edges te JOIN tainted_summaries ts ON ts.id=te.parent_id WHERE te.child_id=s.id AND te.child_kind='summary'),
        s.depth,
        (SELECT COUNT(*) FROM tree_edges children WHERE children.parent_id=s.id),
-       1
+       1,'','','','','','',`+sourcepolicy.SummaryTrust+`,`+sourcepolicy.SummaryCitations+`
 FROM summaries s
 WHERE s.scope=? AND NOT EXISTS(SELECT 1 FROM tainted_summaries ts WHERE ts.id=s.id)`, scope, scope, scope, scope, now, policy.ExpireOnResolution, scope)
 	if err != nil {
@@ -193,7 +210,7 @@ WHERE s.scope=? AND NOT EXISTS(SELECT 1 FROM tainted_summaries ts WHERE ts.id=s.
 	for rows.Next() {
 		var n Node
 		var created string
-		if err = rows.Scan(&n.ID, &n.ParentID, &n.EntryID, &n.FacetID, &n.Text, &created, &n.Pinned, &n.Frontier, &n.Depth, &n.Span, &n.Summary); err != nil {
+		if err := scanNodeProvenance(rows, &n, &n.ID, &n.ParentID, &n.EntryID, &n.FacetID, &n.Text, &created, &n.Pinned, &n.Frontier, &n.Depth, &n.Span, &n.Summary); err != nil {
 			return nil, err
 		}
 		n.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
@@ -259,13 +276,13 @@ WITH candidates AS (
   WHERE e.scope=? AND e.id IN (SELECT value FROM json_each(?))
   AND NOT EXISTS(SELECT 1 FROM marks m WHERE m.entry_id=e.id AND m.kind='superseded')
 )
-SELECT id,body,created_at,facet
-FROM candidates c
-WHERE NOT (
-  EXISTS(SELECT 1 FROM facet_policies fp WHERE fp.scope=c.scope AND fp.facet_id=c.facet AND fp.retention_policy=?)
-  AND EXISTS(SELECT 1 FROM marks m WHERE m.entry_id=c.id AND m.kind='resolved')
+SELECT e.id,e.body,e.created_at,e.facet,`+sourcepolicy.ReferenceFields+`,`+sourcepolicy.TrustFields+`,'[]'
+FROM candidates e `+sourcepolicy.ReferenceJoin+sourcepolicy.TrustJoin+`
+WHERE `+sourcepolicy.Visible+` AND NOT (
+  EXISTS(SELECT 1 FROM facet_policies fp WHERE fp.scope=e.scope AND fp.facet_id=e.facet AND fp.retention_policy=?)
+  AND EXISTS(SELECT 1 FROM marks m WHERE m.entry_id=e.id AND m.kind='resolved')
 )
-ORDER BY created_at,id`, policy.ScopeFromContext(ctx), string(candidates), policy.ExpireOnResolution)
+ORDER BY e.created_at,e.id`, policy.ScopeFromContext(ctx), string(candidates), policy.ExpireOnResolution)
 	if err != nil {
 		return nil, err
 	}
@@ -274,7 +291,7 @@ ORDER BY created_at,id`, policy.ScopeFromContext(ctx), string(candidates), polic
 	for rows.Next() {
 		var n Node
 		var created string
-		if err := rows.Scan(&n.ID, &n.Text, &created, &n.FacetID); err != nil {
+		if err := scanNodeProvenance(rows, &n, &n.ID, &n.Text, &created, &n.FacetID); err != nil {
 			return nil, err
 		}
 		n.EntryID = n.ID
@@ -350,13 +367,17 @@ WITH RECURSIVE latest_assignment AS (
 	  JOIN tainted_summaries child ON te.child_kind='summary' AND te.child_id=child.id
 	  JOIN summaries parent ON parent.id=te.parent_id AND parent.scope=?
 	)
-SELECT id,entry_id,facet_id,body,created_at,pinned,depth,span,summary FROM (
+SELECT id,entry_id,facet_id,body,created_at,pinned,depth,span,summary,source_id,author,artifact_uri,artifact_version,evidence_chain_id,artifact_sha256,trust,citations FROM (
 SELECT e.id AS id,e.id AS entry_id,COALESCE(la.facet_id,e.facet_id) AS facet_id,e.body AS body,e.created_at AS created_at,
        EXISTS(SELECT 1 FROM pins p WHERE p.entry_id=e.id AND (p.review_at IS NULL OR p.review_at>?)) AS pinned,
        0 AS depth,0 AS span,0 AS summary,
-       ROW_NUMBER() OVER (PARTITION BY COALESCE(la.facet_id,e.facet_id) ORDER BY e.created_at DESC, e.id) AS rank
+       ROW_NUMBER() OVER (PARTITION BY COALESCE(la.facet_id,e.facet_id) ORDER BY e.created_at DESC, e.id) AS rank,
+       COALESCE(sr.source_id,'') AS source_id, COALESCE(sr.author,'') AS author, COALESCE(sr.artifact_uri,'') AS artifact_uri,
+       COALESCE(sr.artifact_version,'') AS artifact_version, COALESCE(sr.evidence_chain_id,'') AS evidence_chain_id,
+       COALESCE(sr.artifact_sha256,'') AS artifact_sha256, `+sourcepolicy.TrustFields+` AS trust,'[]' AS citations
 FROM entries e LEFT JOIN latest_assignment la ON la.entry_id=e.id
-WHERE e.scope=? AND NOT EXISTS(SELECT 1 FROM superseded_entries se WHERE se.id=e.id)
+`+sourcepolicy.ReferenceJoin+sourcepolicy.TrustJoin+`
+WHERE e.scope=? AND `+sourcepolicy.Visible+` AND NOT EXISTS(SELECT 1 FROM superseded_entries se WHERE se.id=e.id)
   AND (NOT EXISTS(SELECT 1 FROM tree_edges WHERE child_id=e.id AND child_kind='entry')
        OR EXISTS(SELECT 1 FROM pins p WHERE p.entry_id=e.id AND (p.review_at IS NULL OR p.review_at>?))
        OR EXISTS(SELECT 1 FROM tree_edges te JOIN tainted_summaries ts ON ts.id=te.parent_id WHERE te.child_kind='entry' AND te.child_id=e.id))
@@ -365,7 +386,8 @@ WHERE e.scope=? AND NOT EXISTS(SELECT 1 FROM superseded_entries se WHERE se.id=e
 UNION ALL
 SELECT s.id,s.id,s.facet_id,s.body,s.created_at,0,s.depth,
        (SELECT COUNT(*) FROM tree_edges children WHERE children.parent_id=s.id),1,
-       ROW_NUMBER() OVER (PARTITION BY s.facet_id ORDER BY s.created_at DESC, s.id)
+       ROW_NUMBER() OVER (PARTITION BY s.facet_id ORDER BY s.created_at DESC, s.id),
+       '','','','','','',`+sourcepolicy.SummaryTrust+`,`+sourcepolicy.SummaryCitations+`
 FROM summaries s
 WHERE s.scope=? AND NOT EXISTS(SELECT 1 FROM tainted_summaries ts WHERE ts.id=s.id)
   AND (NOT EXISTS(SELECT 1 FROM tree_edges WHERE child_id=s.id AND child_kind='summary')
@@ -380,7 +402,7 @@ ORDER BY created_at DESC,id`, scope, scope, string(hiddenJSON), scope, scope, sc
 	for rows.Next() {
 		var n Node
 		var created string
-		if err := rows.Scan(&n.ID, &n.EntryID, &n.FacetID, &n.Text, &created, &n.Pinned, &n.Depth, &n.Span, &n.Summary); err != nil {
+		if err := scanNodeProvenance(rows, &n, &n.ID, &n.EntryID, &n.FacetID, &n.Text, &created, &n.Pinned, &n.Depth, &n.Span, &n.Summary); err != nil {
 			return nil, err
 		}
 		n.CreatedAt, _ = time.Parse(time.RFC3339Nano, created)
@@ -392,4 +414,17 @@ ORDER BY created_at DESC,id`, scope, scope, string(hiddenJSON), scope, scope, sc
 		out = append(out, n)
 	}
 	return out, rows.Err()
+}
+
+func scanNodeProvenance(rows *sql.Rows, n *Node, fields ...any) error {
+	var citations string
+	fields = append(fields, n.Source.Destinations()...)
+	fields = append(fields, &n.Trust, &citations)
+	if err := rows.Scan(fields...); err != nil {
+		return err
+	}
+	if citations != "[]" {
+		return json.Unmarshal([]byte(citations), &n.CitationIDs)
+	}
+	return nil
 }

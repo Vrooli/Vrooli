@@ -14,7 +14,10 @@ import (
 )
 
 func Module(client *ledgerclient.Client, logger *log.Logger, clock schedule.Clock) module.Module {
-	path, h := recallconnect.NewRecallServiceHandler(NewConnectHandler(client.Recall, logger, clock, client.Journal))
+	handler := NewConnectHandler(client.Recall, logger, clock, client.Journal)
+	handler.policy = client.Scopes
+	handler.subscriber = newSubscriber()
+	path, h := recallconnect.NewRecallServiceHandler(handler)
 	return module.Module{Name: "recall", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: h}) }, Endpoints: Endpoints}
 }
 

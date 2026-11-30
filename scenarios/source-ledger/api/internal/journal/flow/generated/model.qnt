@@ -7,6 +7,7 @@ module JournalWriteWorkflow {
   var event: Event
   var rejected: bool
 
+
   pure def isValid(s: Status, e: Event): bool =
     (s == Received and e == Append)
 
@@ -14,16 +15,20 @@ module JournalWriteWorkflow {
     if (s == Received and e == Append) Appended
     else s
 
+
+
   action init = all {
     status' = Received,
     event' = Append,
     rejected' = false,
+
   }
 
   action apply(e: Event): bool = all {
     event' = e,
     status' = nextStatus(status, e),
     rejected' = not(isValid(status, e)),
+
   }
 
   action step = any {
@@ -41,8 +46,11 @@ module JournalWriteWorkflow {
 
 
 
+
+
   run transitionTable = {
     assert(isValid(Received, Append) and nextStatus(Received, Append) == Appended)
       .then(assert(not(isValid(Appended, Append)) and nextStatus(Appended, Append) == Appended))
   }
+
 }

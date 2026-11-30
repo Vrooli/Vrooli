@@ -28,10 +28,15 @@ func TestPrimitiveEvidenceArtifactCurrent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("assemble command tree: %v", err)
 	}
+	var topLevel []cliapp.Command
+	for _, group := range domains.CommandGroups(nil) {
+		topLevel = append(topLevel, group.Commands...)
+	}
 	cliapptest.RequirePrimitiveEvidence(t, cliapp.EvidenceArtifactPath(".."), cliapp.EvidenceExportInput{
 		Scenario:    "source-ledger",
 		ManifestRaw: manifestBytes,
 		Groups:      groups,
+		TopLevel:    topLevel,
 	}, os.Getenv("UPDATE_CLI_EVIDENCE") == "1")
 }
 

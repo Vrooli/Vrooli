@@ -1,15 +1,18 @@
 package main
 
 import (
+	"net/http"
+
 	"source-ledger/cli/domains"
 
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 const (
-	appName        = "source-ledger"
-	appVersion     = "0.1.0"
-	defaultAPIBase = ""
+	appName    = "source-ledger"
+	appVersion = "0.1.0"
 )
 
 var (
@@ -35,11 +38,10 @@ func NewApp() (*App, error) {
 		}
 		return groups
 	}
-	core, err := cliapp.NewStandardScenarioApp(cliapp.StandardScenarioOptions{
+	options := cliapp.StandardScenarioOptions{
 		Name:             appName,
 		Version:          appVersion,
 		Description:      "Source Ledger CLI",
-		DefaultAPIBase:   defaultAPIBase,
 		ExtraAPIEnvVars:  []string{"API_BASE_URL", "VITE_API_BASE_URL"},
 		BuildFingerprint: buildFingerprint,
 		BuildTimestamp:   buildTimestamp,
@@ -47,7 +49,13 @@ func NewApp() (*App, error) {
 		AllowAnonymous:   true,
 		CommandGroups:    domains.CommandGroups,
 		SubcommandGroups: subcommandGroups,
-	})
+	}
+	if localhttp.Supported {
+		options.DefaultAPIBase = localhttp.BaseURL
+		options.DisableAPIPortDiscovery = true
+		options.HTTPClientOptions = cliutil.HTTPClientOptions{Client: &http.Client{Transport: localhttp.NewScenarioTransport(appName, true)}}
+	}
+	core, err := cliapp.NewStandardScenarioApp(options)
 	if err != nil {
 		return nil, err
 	}

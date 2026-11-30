@@ -41,6 +41,7 @@ func NewConnectHandler(s *internalrecall.Service, l *log.Logger, journals ...*in
 func (h *connectHandler) SetUsageRecorder(usage *internalfacets.Service) { h.usage = usage }
 
 func (h *connectHandler) Recall(ctx context.Context, req *connect.Request[recallv1.RecallRequest]) (*connect.Response[recallv1.RecallResponse], error) {
+	start := time.Now()
 	ctx = policy.WithScope(ctx, req.Msg.GetScope())
 	result, err := h.service.RecallCategory(ctx, req.Msg.GetQuery(), int(req.Msg.GetLimit()), req.Msg.GetCategory())
 	if errors.Is(err, internalrecall.ErrUnknownCategory) {
@@ -50,6 +51,7 @@ func (h *connectHandler) Recall(ctx context.Context, req *connect.Request[recall
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	hits := result.Hits
+	usageStart := time.Now()
 	if h.usage != nil {
 		ids := make([]string, 0, len(hits))
 		seen := make(map[string]struct{}, len(hits))
@@ -67,6 +69,7 @@ func (h *connectHandler) Recall(ctx context.Context, req *connect.Request[recall
 			h.logger.Printf("record recall usage: %v", err)
 		}
 	}
+	usageTime := time.Since(usageStart)
 	response := &recallv1.RecallResponse{Hits: hitsProto(ctx, hits)}
 	if result.Lexical {
 		response.Degradations = append(response.Degradations, &sharedv1.Degradation{Reason: "SEMANTIC_UNAVAILABLE", Leg: "semantic", Detail: result.Reason, Retryable: true})
@@ -81,7 +84,15 @@ func (h *connectHandler) Recall(ctx context.Context, req *connect.Request[recall
 			Reason: "CASE_STATUS_UNVERIFIED", Leg: "case-status", Detail: "Matching observations lack a published case status. Recall without the open filter to see their evidence.",
 		})
 	}
-	return connect.NewResponse(response), nil
+	out := connect.NewResponse(response)
+	out.Header().Set("Server-Timing", fmt.Sprintf("recall;dur=%.2f, projection;dur=%.2f, dense_wait;dur=%.2f, ranking;dur=%.2f, usage;dur=%.2f",
+		milliseconds(time.Since(start)), milliseconds(result.ProjectionTime), milliseconds(result.DenseWaitTime),
+		milliseconds(result.RankingTime), milliseconds(usageTime)))
+	return out, nil
+}
+
+func milliseconds(duration time.Duration) float64 {
+	return float64(duration) / float64(time.Millisecond)
 }
 
 func (h *connectHandler) Wake(ctx context.Context, req *connect.Request[recallv1.WakeRequest]) (*connect.Response[recallv1.WakeResponse], error) {
@@ -110,13 +121,14 @@ func (h *connectHandler) Zoom(ctx context.Context, req *connect.Request[recallv1
 	// Open a raw observation directly, including historical entries omitted
 	// by recall. Handle the common leaf lookup without loading the forest.
 	if h.journal != nil {
-		entry, err := h.journal.Get(ctx, id)
+		entry, err := h.journal.Get(internaljournal.WithVisibleEvidence(ctx), id)
 		if err == nil {
 			hit := &recallv1.RecallHit{
 				NodeId: entry.ID, EntryId: entry.ID, Scope: string(policy.ScopeFromContext(ctx)),
 				FacetId: entry.FacetID, Text: entry.Body, CreatedAt: entry.CreatedAt.Format(time.RFC3339Nano),
 				Evidence: entry.Evidence, RoutingHint: entry.RoutingHint,
 				ActorId: entry.Attribution.ActorID, RunId: entry.Correlation.RunID, SourceRuntime: entry.Attribution.SourceRuntime,
+				Source: entry.Source.Proto(), Trust: entry.Trust,
 			}
 			return connect.NewResponse(&recallv1.ZoomResponse{Constituents: []*recallv1.RecallHit{hit}}), nil
 		}
@@ -143,21 +155,21 @@ func (h *connectHandler) ListSiblingEvents(ctx context.Context, req *connect.Req
 	if h.journal == nil {
 		return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("journal source unavailable"))
 	}
-	entry, err := h.journal.Get(ctx, req.Msg.GetEntryId())
+	entry, err := h.journal.Get(internaljournal.WithVisibleEvidence(ctx), req.Msg.GetEntryId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 	if entry.Correlation.RunID == "" {
 		return connect.NewResponse(&recallv1.ListSiblingEventsResponse{}), nil
 	}
-	entries, err := h.journal.ListByRun(ctx, entry.Correlation.RunID, 500)
+	entries, err := h.journal.ListByRun(internaljournal.WithVisibleEvidence(ctx), entry.Correlation.RunID, 500)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	response := &recallv1.ListSiblingEventsResponse{}
 	for _, sibling := range entries {
 		if sibling.ID != entry.ID {
-			response.Entries = append(response.Entries, &recallv1.RecallHit{EntryId: sibling.ID, FacetId: sibling.FacetID, Text: sibling.Body})
+			response.Entries = append(response.Entries, &recallv1.RecallHit{EntryId: sibling.ID, FacetId: sibling.FacetID, Text: sibling.Body, NodeId: sibling.ID, Scope: sibling.Scope, Source: sibling.Source.Proto(), Trust: sibling.Trust})
 		}
 	}
 	return connect.NewResponse(response), nil
@@ -166,7 +178,7 @@ func (h *connectHandler) ListSiblingEvents(ctx context.Context, req *connect.Req
 func hitsProto(ctx context.Context, hits []internalrecall.Hit) []*recallv1.RecallHit {
 	out := make([]*recallv1.RecallHit, 0, len(hits))
 	for _, h := range hits {
-		out = append(out, &recallv1.RecallHit{EntryId: h.Node.EntryID, FacetId: h.Node.FacetID, Text: h.Node.Text, Score: h.Score, Depth: int32(h.Node.Depth), NodeId: h.Node.ID, Summary: h.Node.Summary, Span: int32(h.Node.Span), Scope: string(policy.ScopeFromContext(ctx)), CategoryIds: h.Node.CategoryIDs, CreatedAt: h.Node.CreatedAt.Format(time.RFC3339Nano), Evidence: h.Node.Evidence, RoutingHint: h.Node.RoutingHint, ActorId: h.Node.ActorID, RunId: h.Node.RunID, SourceRuntime: h.Node.SourceRuntime})
+		out = append(out, &recallv1.RecallHit{EntryId: h.Node.EntryID, FacetId: h.Node.FacetID, Text: h.Node.Text, Score: h.Score, Depth: int32(h.Node.Depth), NodeId: h.Node.ID, Summary: h.Node.Summary, Span: int32(h.Node.Span), Scope: string(policy.ScopeFromContext(ctx)), CategoryIds: h.Node.CategoryIDs, CreatedAt: h.Node.CreatedAt.Format(time.RFC3339Nano), Evidence: h.Node.Evidence, RoutingHint: h.Node.RoutingHint, ActorId: h.Node.ActorID, RunId: h.Node.RunID, SourceRuntime: h.Node.SourceRuntime, Source: h.Node.Source.Proto(), Trust: h.Node.Trust, CitationNodeIds: h.Node.CitationIDs})
 	}
 	return out
 }

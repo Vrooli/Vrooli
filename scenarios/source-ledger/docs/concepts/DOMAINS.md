@@ -11,6 +11,7 @@ are consumers or controls around that authority.
 | journal | Append immutable source entries, provenance, retry state, cursor positions, and high-water marks. | `entries`, `journal_entry_positions`, `journal_retry_queue`, `journal_high_water_mark`, `marks`, attachments. | `api/internal/journal/`, `packages/proto/schemas/source-ledger/v1/journal/` | mutation | `SL-P0-001`, `SL-P0-005`; append/list CLI and Connect service. |
 | forest | Build and query the rebuildable compaction canopy, frontier, summaries, and tree edges. | `summaries`, `tree_edges`, derived embeddings used by compaction. | `api/internal/forest/`, `packages/proto/schemas/source-ledger/v1/forest/` | service | `SL-P0-003`; frontier, compact, and rebuild operations. |
 | facets | Define scope vocabularies, retention policies, assignments, rules, pins, reviews, and supersession. | `facet_definitions`, `facet_policies`, `facet_assignments`, `classification_rules`, `pins`, `pin_reviews`, `merge_proposals`. | `api/internal/facets/`, `packages/proto/schemas/source-ledger/v1/facets/` | mutation | `SL-P1-001`; vocabulary and curation operations. |
+| publications | Share selected journal artifacts under explicit reuse terms and track revisions and withdrawal. | `publication_events`, `publication_artifacts`. | `api/internal/publications/`, `packages/proto/schemas/source-ledger/v1/publications/` | mutation | [Publish, current status, and withdraw](../reference/cli-commands.md#source-ledger-publications). |
 | recall | Select bounded ambient wake and semantic recall results from journal and derived nodes. | Recall statistics and no corpus authority. | `api/internal/recall/`, `packages/proto/schemas/source-ledger/v1/recall/` | query | `SL-P0-002`, `SL-P1-005`; recall, wake, siblings, and search queries. |
 | policy | Resolve scope configuration and enforce engine purity, budgets, and retention decisions. | `scopes` and policy cache state. | `api/internal/policy/`, `packages/proto/schemas/source-ledger/v1/policy/` | service | `SL-P0-002`, `SL-P0-004`; scope registry and request policy. |
 | federation | Publish one search-hub provider per scope and route scope-labelled results. | Provider descriptors and registration state; no journal rows. | `api/internal/federation/`, `packages/proto/schemas/source-ledger/v1/federation/` | provider | `SL-P1-002`; provider registration and federated search. |
@@ -20,6 +21,7 @@ are consumers or controls around that authority.
 
 - `journal` owns the sole durable corpus. No other domain edits or deletes a
   journal row.
+- `publications` owns the explicit release of selected journal bodies and preserves its own version history.
 - `forest` is a cache. Rebuild may discard and recreate derived rows without
   changing journal content.
 - `facets` appends corrections and never mutates the original entry.

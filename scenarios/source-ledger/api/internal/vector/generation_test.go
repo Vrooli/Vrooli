@@ -2,6 +2,7 @@ package vector_test
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	dbtest "github.com/vrooli/api-core/databasetest"
 	"source-ledger/internal/forest"
 	"source-ledger/internal/journal"
+	"source-ledger/internal/ledgerdb"
 	"source-ledger/internal/vector"
 )
 
@@ -71,4 +73,59 @@ func TestCensusRequiresOwnerDBAndObservationTime(t *testing.T) {
 	require.Error(t, err)
 	_, err = vector.CensusExistingVectors(context.Background(), dbtest.NewSQLite(t), time.Time{})
 	require.Error(t, err)
+}
+
+type pausedCensusReader struct {
+	reader  *apidb.RoutedReader
+	started chan struct{}
+	resume  chan struct{}
+}
+
+func (r pausedCensusReader) BeginTx(ctx context.Context, options *sql.TxOptions) (*sql.Tx, error) {
+	tx, err := r.reader.BeginTx(ctx, options)
+	if err != nil {
+		return nil, err
+	}
+	close(r.started)
+	select {
+	case <-r.resume:
+		return tx, nil
+	case <-ctx.Done():
+		_ = tx.Rollback()
+		return nil, ctx.Err()
+	}
+}
+
+func TestCensusReadPoolDoesNotHoldLedgerWriter(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	cfg := ledgerdb.LedgerConfig()
+	cfg.RootOverride = t.TempDir()
+	cfg.EnvGet = func(string) string { return "" }
+	db, err := ledgerdb.Open(ctx, cfg)
+	require.NoError(t, err)
+	defer db.Close()
+	require.NoError(t, apidb.EnsureSchemas(ctx, db,
+		apidb.SchemaProviderFunc(journal.Schema), apidb.SchemaProviderFunc(forest.Schema),
+		apidb.SchemaProviderFunc(vector.Schema),
+	))
+
+	reader := pausedCensusReader{reader: db.Reader(), started: make(chan struct{}), resume: make(chan struct{})}
+	done := make(chan error, 1)
+	go func() {
+		_, err := vector.CensusExistingVectorsWithReader(ctx, db, reader, time.Now())
+		done <- err
+	}()
+	select {
+	case <-reader.started:
+	case <-ctx.Done():
+		t.Fatal("census never opened its read snapshot")
+	}
+	// The census read lease is still open. The production writer must be
+	// independently available before the census is permitted to complete.
+	_, err = db.ExecContext(ctx, `INSERT INTO entries(id,body,facet_id,kind,created_at)
+VALUES('write-during-census','independent append','unclassified','note','2026-11-30')`)
+	require.NoError(t, err)
+	close(reader.resume)
+	require.NoError(t, <-done)
 }

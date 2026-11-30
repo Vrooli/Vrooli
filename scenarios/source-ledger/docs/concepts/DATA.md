@@ -140,3 +140,22 @@ not copied into consumer projections.
 - [`ARCHITECTURE.md`](ARCHITECTURE.md)
 - [`DOMAINS.md`](DOMAINS.md)
 - [`FLOWS.md`](FLOWS.md)
+
+## Physical deletion design
+
+Quarantine, withdrawal and membership revocation remove evidence from serving.
+The journal and historical backups can still contain the original bytes.
+Deployments with physical-erasure commitments need a separate payload store
+before admitting such evidence into the immutable journal.
+
+Use a per-corpus payload reference on a new write path. Put body text,
+descriptive metadata that can itself be identifying, and evidence snippets
+behind that reference. Keep only permissible audit identifiers, checksums and
+policy decisions in the journal. Treat every summary, embedding, search
+projection, model request, export and backup as a copy with its own retention
+authority. A deletion transaction first denies release and schedules dependent
+purges through the recorded lineage. Complete the deletion receipt only after
+all owned copies have been erased or their isolated encryption keys destroyed.
+Apply the same purge during backup recovery before serving restored data.
+External recipients retain their downloaded copies according to publication
+terms. Subscriber results therefore stay request-scoped by default.

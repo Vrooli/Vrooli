@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -330,4 +331,17 @@ func TestRecallFallsBackToLexicalWhenEmbeddingIsDown(t *testing.T) {
 	require.Len(t, recalled.Hits, 2, "nodes sharing no query term are not hits")
 	require.Equal(t, "a", recalled.Hits[0].Node.EntryID)
 	require.Less(t, recalled.Hits[0].Score, 1.0)
+}
+
+func TestRecallModerateSemanticMatchDoesNotOverrideFocusedEvidence(t *testing.T) {
+	nodes := source{
+		{ID: "unrelated", Text: "General progress and recovery discussion", Vectors: [][]float64{{.67, math.Sqrt(1 - .67*.67)}}},
+		{ID: "focused", Text: "Lifecycle dependency takeover\n\nPrevious process was still running."},
+	}
+	svc := NewService(nodes, embedder{[]float64{1, 0}}, Config{})
+	result, err := svc.Recall(t.Context(), "What happened during lifecycle dependency takeover?", 5)
+	require.NoError(t, err)
+	require.Len(t, result.Hits, 2, "semantic-only evidence stays inspectable")
+	require.Equal(t, "focused", result.Hits[0].Node.ID)
+	require.Less(t, result.Hits[1].Score, 0.6, "a moderate cosine similarity alone is weak evidence")
 }

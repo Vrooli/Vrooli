@@ -2,7 +2,9 @@ package scopes
 
 import (
 	"log"
+	"source-ledger/internal/access"
 
+	internaljournal "source-ledger/internal/journal"
 	"source-ledger/internal/module"
 	internalpolicy "source-ledger/internal/policy"
 
@@ -14,7 +16,9 @@ import (
 )
 
 func Module(db *database.RoutedDB, registry *internalpolicy.Registry, logger *log.Logger, liveness ...livenessProvider) module.Module {
-	path, handler := scopesconnect.NewScopesServiceHandler(NewConnectHandler(registry, logger, liveness...))
+	service := NewConnectHandler(registry, logger, liveness...)
+	service.enrichment = internaljournal.NewSQLiteRepository(db, db.Reader())
+	path, handler := scopesconnect.NewScopesServiceHandler(service, access.ConnectOptions()...)
 	return module.Module{Name: "scopes", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) }, Endpoints: Endpoints}
 }
 

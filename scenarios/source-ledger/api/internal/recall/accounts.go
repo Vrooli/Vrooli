@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"source-ledger/internal/policy"
+	"source-ledger/internal/sourcepolicy"
 )
 
 const accountPrefix = "account:"
@@ -26,7 +27,7 @@ SELECT e.id, e.kind, COALESCE(e.import_key,''), metadata.evidence,
        )
 FROM journal_observation_context metadata
 JOIN entries e ON e.id=metadata.entry_id
-WHERE metadata.routing_hint='defect-account' AND e.scope=?`
+WHERE metadata.routing_hint='defect-account' AND e.scope=? AND ` + sourcepolicy.Visible
 
 // An account is a published observation with a stable case ID and links to
 // source observations. Scope-specific status lives alongside the authored
@@ -146,10 +147,12 @@ func (s *SQLiteSource) AccountEvidence(ctx context.Context, id string) ([]Node, 
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `
-SELECT e.id,e.facet_id,e.body,e.created_at,COALESCE(context.evidence,''),COALESCE(context.routing_hint,''),e.actor_id,e.run_id,e.source_runtime
+SELECT e.id,e.facet_id,e.body,e.created_at,COALESCE(context.evidence,''),COALESCE(context.routing_hint,''),e.actor_id,e.run_id,e.source_runtime,
+       `+sourcepolicy.ReferenceFields+`,`+sourcepolicy.TrustFields+`,'[]'
 FROM entries e
 LEFT JOIN journal_observation_context context ON context.entry_id=e.id
-WHERE e.scope=? AND e.id IN (SELECT value FROM json_each(?))
+`+sourcepolicy.ReferenceJoin+sourcepolicy.TrustJoin+`
+WHERE e.scope=? AND e.id IN (SELECT value FROM json_each(?)) AND `+sourcepolicy.Visible+`
 ORDER BY e.created_at,e.id`, scope, string(ids))
 	if err != nil {
 		return nil, err
@@ -159,7 +162,7 @@ ORDER BY e.created_at,e.id`, scope, string(ids))
 	for rows.Next() {
 		var n Node
 		var created string
-		if err := rows.Scan(&n.ID, &n.FacetID, &n.Text, &created, &n.Evidence, &n.RoutingHint, &n.ActorID, &n.RunID, &n.SourceRuntime); err != nil {
+		if err := scanNodeProvenance(rows, &n, &n.ID, &n.FacetID, &n.Text, &created, &n.Evidence, &n.RoutingHint, &n.ActorID, &n.RunID, &n.SourceRuntime); err != nil {
 			return nil, err
 		}
 		n.EntryID = n.ID
@@ -181,6 +184,7 @@ func (n *Node) applyAccount(account accountEvidence) {
 	n.CaseID = account.CaseID
 	n.Open = account.open()
 	n.EvidenceIDs = account.EvidenceIDs
+	n.CitationIDs = account.EvidenceIDs
 	n.ReconciledIDs = account.ReconciledIDs
 }
 

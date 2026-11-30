@@ -11,13 +11,16 @@ import (
 	"source-ledger/internal/policy"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/database"
 )
 
 const pinReviewInterval = 90 * 24 * time.Hour
 
-type SQLiteRepository struct{ db *sql.DB }
+type SQLiteRepository struct{ db database.SQLTxExecutor }
 
-func NewSQLiteRepository(db *sql.DB) *SQLiteRepository { return &SQLiteRepository{db: db} }
+func NewSQLiteRepository(db database.SQLTxExecutor) *SQLiteRepository {
+	return &SQLiteRepository{db: db}
+}
 
 var seeds = []Definition{
 	{ID: "standing-rule", Label: "Standing rule", ClassificationGuidance: "A durable instruction, policy, invariant, or reusable guidance that should be followed across work.", RetentionPolicy: "pinned-or-review", ResidentBudget: 8},

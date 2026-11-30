@@ -444,10 +444,10 @@ func classificationExcerptLimit(memory string, limit int) string {
 // leaking into persisted facet IDs or summary nodes.
 func generatedText(output string) (string, error) {
 	var response struct {
-		Response string `json:"response"`
+		Response *string `json:"response"`
 	}
-	if err := json.Unmarshal([]byte(output), &response); err == nil {
-		return strings.TrimSpace(response.Response), nil
+	if err := json.Unmarshal([]byte(output), &response); err == nil && response.Response != nil {
+		return strings.TrimSpace(*response.Response), nil
 	}
 	return strings.TrimSpace(output), nil
 }

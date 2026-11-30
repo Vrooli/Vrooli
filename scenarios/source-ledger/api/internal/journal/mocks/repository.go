@@ -81,10 +81,12 @@ func (r *Repository) ClassificationRetries(context.Context, int) ([]journal.Retr
 	return append([]journal.RetryItem(nil), r.RetryItems...), nil
 }
 
-func (r *Repository) AcknowledgeRetry(_ context.Context, id string) error {
-	r.Acknowledged = append(r.Acknowledged, id)
-	return nil
+func (r *Repository) CompleteClassificationRetry(_ context.Context, item journal.RetryItem, _, _ string) (bool, error) {
+	r.Acknowledged = append(r.Acknowledged, item.ID)
+	return true, nil
 }
+
+func (r *Repository) DeferClassificationRetry(context.Context, string) error { return nil }
 
 func (r *Repository) PruneResolvedClassificationRetries(context.Context) (int, error) {
 	return r.Pruned, nil
@@ -94,6 +96,12 @@ func (r *Repository) EnqueueUnclassified(context.Context) (int, error) {
 	r.Reconciled++
 	return r.Reconciled, nil
 }
+
+func (r *Repository) NextEnrichmentScope(context.Context, string) (string, error) {
+	return "", nil
+}
+
+func (r *Repository) EnrichmentEligible(context.Context, string) (bool, error) { return true, nil }
 
 func (r *Repository) EmbeddingRetries(context.Context, int) ([]journal.RetryItem, error) {
 	return append([]journal.RetryItem(nil), r.RetryItems...), nil

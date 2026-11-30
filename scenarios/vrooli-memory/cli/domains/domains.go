@@ -10,6 +10,7 @@ import (
 	"vrooli-memory/cli/domains/rules"
 	"vrooli-memory/cli/domains/scopes"
 
+	"github.com/vrooli/api-core/localhttp/browserbridge"
 	"github.com/vrooli/cli-core/cliapp"
 )
 
@@ -19,7 +20,8 @@ func CommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.CommandG
 	if err != nil {
 		return nil, err
 	}
-	return []cliapp.CommandGroup{capture}, nil
+	browser := browserbridge.Command(browserbridge.Options{Scenario: "vrooli-memory", RPCPrefix: "/vrooli.vrooli_memory."})
+	return []cliapp.CommandGroup{capture, {Title: "Local Browser", Commands: []cliapp.Command{browser}}}, nil
 }
 
 // SubcommandGroups aggregates hierarchical command groups from domain packages.

@@ -11,28 +11,27 @@ import (
 	"path/filepath"
 	"time"
 
+	"source-ledger/internal/access"
 	"source-ledger/internal/capabilities"
 	"source-ledger/internal/classification"
 	"source-ledger/internal/facets"
 	"source-ledger/internal/files"
-	"source-ledger/internal/forest"
 	"source-ledger/internal/inference"
 	"source-ledger/internal/journal"
 	"source-ledger/internal/ledgerdb"
-	"source-ledger/internal/modules"
 	"source-ledger/internal/policy"
 	internalrecall "source-ledger/internal/recall"
 	"source-ledger/internal/server"
+	"source-ledger/internal/sourcepolicy"
 	vectorstore "source-ledger/internal/vector"
 
 	"github.com/vrooli/api-core/schedule"
 
-	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/filerouting"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/researchhome"
 	apiserver "github.com/vrooli/api-core/server"
@@ -48,6 +47,7 @@ import (
 	forestH "source-ledger/handlers/forest"
 	healthH "source-ledger/handlers/health"
 	journalH "source-ledger/handlers/journal"
+	publicationsH "source-ledger/handlers/publications"
 	recallH "source-ledger/handlers/recall"
 	rulesH "source-ledger/handlers/rules"
 	scopesH "source-ledger/handlers/scopes"
@@ -77,20 +77,8 @@ func main() {
 		log.Fatalf("database connection failed: %v", err)
 	}
 
-	if err := journal.EnsureMigrations(ctx, db.Primary()); err != nil {
-		log.Fatalf("journal schema migration failed: %v", err)
-	}
-	if err := forest.EnsureMigrations(ctx, db.Primary()); err != nil {
-		log.Fatalf("forest schema migration failed: %v", err)
-	}
-	if err := policy.EnsureMigrations(ctx, db.Primary()); err != nil {
-		log.Fatalf("policy schema migration failed: %v", err)
-	}
-	if err := facets.EnsureMigrations(ctx, db.Primary()); err != nil {
-		log.Fatalf("facet schema migration failed: %v", err)
-	}
-	if err := database.EnsureSchemas(ctx, db.Primary(), modules.AllSchemas()...); err != nil {
-		log.Fatalf("schema initialization failed: %v", err)
+	if err := initializeLedgerSchema(ctx, db.Primary()); err != nil {
+		log.Fatalf("ledger schema initialization failed: %v", err)
 	}
 	generationServing, err := vectorstore.NewSQLiteGenerationServing(db.Reader())
 	if err != nil {
@@ -106,14 +94,7 @@ func main() {
 		log.Fatalf("Source Ledger generation lifecycle configuration failed: %v", err)
 	}
 	log.Printf("Source Ledger vector-generation mutations are fail-closed until the governed shared-capacity disk-job adapter is available")
-	if census, err := vectorstore.CensusExistingVectors(ctx, db.Primary(), time.Now().UTC()); err != nil {
-		log.Printf("Source Ledger vector census unavailable; historical recipe identity remains unresolved: %v", err)
-	} else {
-		for _, dataset := range census {
-			log.Printf("Source Ledger vector census: dataset=%s identity=%s dimensions=%d vectors=%d missing=%d invalid=%d", dataset.DatasetID, dataset.IdentityState, dataset.Dimensions, dataset.VectorCount, dataset.MissingCount, dataset.InvalidCount)
-		}
-	}
-	facetService := facets.NewService(facets.NewSQLiteRepository(db.Primary()))
+	facetService := facets.NewService(facets.NewSQLiteRepository(db))
 	if err := facetService.Seed(ctx); err != nil {
 		log.Fatalf("seed facet definitions: %v", err)
 	}
@@ -126,15 +107,12 @@ func main() {
 	}
 	fileRoots := filerouting.New(primaryFileRoots)
 
-	gatewayURL, err := discovery.ResolveScenarioURLDefault(ctx, "ai-gateway")
-	if err != nil {
-		log.Fatalf("resolve ai-gateway endpoint: %v", err)
-	}
 	policyConfig, err := policy.LoadDefaults(policy.DefaultPolicyPath())
 	if err != nil {
 		log.Fatalf("source-ledger policy configuration failed: %v", err)
 	}
-	registry := policy.NewRegistry(db.Primary(), policyConfig)
+	configureLeasedLedger(db, policyConfig)
+	registry := policy.NewRegistry(db, policyConfig)
 	if err := registry.Ensure(ctx, policyConfig); err != nil {
 		log.Fatalf("scope registry initialization failed: %v", err)
 	}
@@ -172,7 +150,13 @@ func main() {
 		facetBudgets[definition.ID] = definition.ResidentBudget
 	}
 	recallConfig := internalrecall.Config{FrontierTarget: policyConfig.FrontierTarget, WakeBudget: policyConfig.WakeBudget, WakeBudgetChars: policyConfig.WakeBudgetChars, MaxEntryLines: policyConfig.MaxEntryLines, MaxEntryChars: policyConfig.MaxEntryChars, FacetBudgets: facetBudgets}
-	gatewayClient := inference.NewGatewayClient(routingconnect.NewRoutingServiceClient(http.DefaultClient, gatewayURL), func(ctx context.Context) ([]inference.VocabularyEntry, error) {
+	gatewayHTTP := inference.DiscoveredHTTP{
+		Client: http.DefaultClient,
+		Resolve: func(ctx context.Context) (string, error) {
+			return discovery.ResolveScenarioURLDefault(ctx, "ai-gateway")
+		},
+	}
+	gatewayClient := inference.NewGatewayClient(routingconnect.NewRoutingServiceClient(gatewayHTTP, inference.GatewayPlaceholder), func(ctx context.Context) ([]inference.VocabularyEntry, error) {
 		definitions, err := resolver.Vocabulary(ctx)
 		if err != nil {
 			return nil, err
@@ -185,40 +169,67 @@ func main() {
 	})
 	gatewayClient.WithSummaryMaxOutputTokens(policyConfig.SummaryMaxOutputTokens)
 	forestService := forestH.NewService(db, gatewayClient, recallConfig.FrontierTarget, registry, generationServing)
-	gatewayInference := inferenceconnect.NewInferenceServiceClient(http.DefaultClient, gatewayURL)
+	gatewayInference := inferenceconnect.NewInferenceServiceClient(gatewayHTTP, inference.GatewayPlaceholder)
 	gatewayClient.WithBatchEmbedding(gatewayInference)
 	classifier := classification.NewService(classification.NewSQLiteRepository(db), gatewayInference, categories)
 	fileService, indexDB, err := openFileCorpus(ctx, inference.Embedder{Client: gatewayClient})
 	if err != nil {
 		log.Fatalf("file corpus index: %v", err)
 	}
+	journalService := journal.NewService(journal.NewSQLiteRepository(db, db.Reader()), gatewayClient, facetService)
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, "source-ledger-api", "1.0.0"),
 		capsH.Module(capabilities.NewRegistry()),
-		journalH.Module(db, gatewayClient, facetService, log.Default(), classifier),
+		journalH.Module(journalService, log.Default(), classifier, sourcepolicy.NewRepository(db, db.Reader())),
 		facetsH.Module(db, log.Default(), registry),
 		filesH.Module(fileService),
+		publicationsH.Module(db, log.Default()),
 		forestH.Module(forestService, log.Default()),
-		recallH.Module(db, gatewayClient, recallConfig, registry, log.Default(), generationServing, generationRuntime, classifier),
+		recallH.Module(db, gatewayClient, recallConfig, registry, log.Default(), generationServing, generationRuntime, classifier, journalService),
 		rulesH.ModuleWithRegistry(db, log.Default(), registry, gatewayClient),
 		scopesH.Module(db, registry, log.Default(), internalrecall.NewSQLiteSource(db.Reader(), generationServing)),
 		vectorH.Module(generationBackend, log.Default()),
 	)
 
-	rootMux := http.NewServeMux()
-	devrouting.RegisterWithFileRoots(rootMux, db, fileRoots)
-	rootMux.Handle("/", srv.Handler())
-	handler := apihttp.TestModeMiddleware(rootMux)
-	authConfig, err := authn.FromEnvironment(os.Getenv)
-	if err != nil {
-		log.Fatalf("Source Ledger authentication configuration failed: %v", err)
+	authConfig, authConfigErr := authn.FromEnvironment(os.Getenv)
+	if authConfigErr != nil {
+		log.Printf("source-ledger shared ingress authentication unavailable: %v", authConfigErr)
+	} else {
+		authConfig = authConfig.WithScenarioAuthenticator("source-ledger")
 	}
+	accessRepository := access.NewSQLiteRepository(db, db.Reader())
+	accessGate := &access.Gate{
+		Service:           access.NewService(accessRepository, time.Now),
+		IsPrivate:         localhttp.IsOwner,
+		IsPersonalBrowser: localhttp.IsPersonalBrowser,
+		TrustRevision: func(ctx context.Context, scope string) (int64, error) {
+			return sourcepolicy.Revision(ctx, db.Reader(), scope)
+		},
+		SharedUnavailable: authConfigErr != nil,
+	}
+	handler := ledgerIngress(srv.Handler(), db, fileRoots, accessGate)
 	// Compaction and rebuild are server-owned passes that hold one unary RPC
 	// open for minutes (each cluster summary is a bounded model call). The
 	// shared server's 30 s WriteTimeout closed that connection mid-pass and
 	// every consumer saw "unexpected EOF" while the pass kept running; the
 	// write bound must cover vrooli-memory's 30 min CompactTimeout.
+	censusDone := make(chan struct{})
+	go func() {
+		defer close(censusDone)
+		censusCtx, stop := context.WithTimeout(ctx, 2*time.Minute)
+		defer stop()
+		census, err := vectorstore.CensusExistingVectorsWithReader(censusCtx, db, db.Reader(), time.Now().UTC())
+		if err != nil {
+			if ctx.Err() == nil {
+				log.Printf("Source Ledger vector census unavailable; historical recipe identity remains unresolved: %v", err)
+			}
+			return
+		}
+		for _, dataset := range census {
+			log.Printf("Source Ledger vector census: dataset=%s identity=%s dimensions=%d vectors=%d missing=%d invalid=%d", dataset.DatasetID, dataset.IdentityState, dataset.Dimensions, dataset.VectorCount, dataset.MissingCount, dataset.InvalidCount)
+		}
+	}()
 	fileWorkerDone := make(chan struct{})
 	go func() {
 		defer close(fileWorkerDone)
@@ -234,9 +245,19 @@ func main() {
 		defer close(classificationDone)
 		classifier.Run(ctx, schedule.System(), slog.Default())
 	}()
+	enrichmentDone := make(chan struct{})
+	go func() {
+		defer close(enrichmentDone)
+		journalService.RunEnrichment(ctx, schedule.System(), slog.Default())
+	}()
+	compactionDone := make(chan struct{})
+	go func() {
+		defer close(compactionDone)
+		forestService.RunScheduled(ctx, schedule.System(), slog.Default(), accessRepository.NextTeamCompactionScope)
+	}()
 	cleanup := func(cleanupCtx context.Context) error {
 		cancel()
-		for _, done := range []chan struct{}{fileWorkerDone, maintenanceDone, classificationDone} {
+		for _, done := range []chan struct{}{fileWorkerDone, maintenanceDone, classificationDone, enrichmentDone, compactionDone, censusDone} {
 			select {
 			case <-done:
 			case <-cleanupCtx.Done():
@@ -245,7 +266,11 @@ func main() {
 		}
 		return errors.Join(indexDB.Close(), db.Close())
 	}
-	if err := apiserver.Run(apiserver.Config{Handler: handler, Authentication: &authConfig, WriteTimeout: 35 * time.Minute, Cleanup: cleanup}); err != nil {
+	serverConfig := apiserver.Config{Handler: handler, Authentication: &authConfig, WriteTimeout: 35 * time.Minute, Cleanup: cleanup}
+	if localhttp.Supported {
+		serverConfig.LocalOwnerSocket = localhttp.ScenarioNamespace("source-ledger")
+	}
+	if err := apiserver.Run(serverConfig); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 }

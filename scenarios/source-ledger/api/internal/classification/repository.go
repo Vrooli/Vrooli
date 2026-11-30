@@ -20,15 +20,16 @@ type work struct {
 }
 
 type observation struct {
-	position  int64
-	attempts  int
-	id        string
-	scope     string
-	body      string
-	kind      string
-	evidence  string
-	hint      string
-	importKey string
+	position    int64
+	attempts    int
+	id          string
+	scope       string
+	body        string
+	kind        string
+	evidence    string
+	hint        string
+	importKey   string
+	quarantined bool
 }
 
 type decision struct {

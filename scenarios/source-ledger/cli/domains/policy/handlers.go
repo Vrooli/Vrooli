@@ -72,7 +72,8 @@ func (h *handlers) resetCall(ctx cliapp.OperationContext) (*scopesv1.ResetPolicy
 }
 
 func (h *handlers) showReport(_ cliapp.OperationContext, msg *scopesv1.GetPolicyResponse) cliapp.ListReport {
-	return cliapp.ListReport{Summary: []string{"Effective Source Ledger policy:"}, Results: append(snapshotLines(msg.GetEffective(), msg.GetDefaults()), livenessLines(msg.GetLiveness())...)}
+	lines := append(snapshotLines(msg.GetEffective(), msg.GetDefaults()), livenessLines(msg.GetLiveness())...)
+	return cliapp.ListReport{Summary: []string{"Effective Source Ledger policy:"}, Results: append(lines, enrichmentLines(msg.GetEnrichment())...)}
 }
 
 func (h *handlers) setReport(_ cliapp.OperationContext, msg *scopesv1.SetPolicyResponse) cliapp.MutationReport {
@@ -91,6 +92,17 @@ func livenessLines(value *scopesv1.CompactionLiveness) []string {
 		fmt.Sprintf("unsummarized-leaves=%d", value.GetUnsummarizedLeafCount()),
 		fmt.Sprintf("oldest-unsummarized-leaf-at=%s", value.GetOldestUnsummarizedLeafAt()),
 		fmt.Sprintf("last-summary-at=%s", value.GetLastSummaryAt()),
+	}
+}
+
+func enrichmentLines(value *scopesv1.EnrichmentLiveness) []string {
+	if value == nil {
+		return []string{"enrichment-liveness=unavailable"}
+	}
+	return []string{
+		fmt.Sprintf("pending-embeddings=%d (deferred=%d)", value.GetPendingEmbeddings(), value.GetDeferredEmbeddings()),
+		fmt.Sprintf("pending-classifications=%d (deferred=%d)", value.GetPendingClassifications(), value.GetDeferredClassifications()),
+		fmt.Sprintf("oldest-pending-entry-at=%s", value.GetOldestPendingEntryAt()),
 	}
 }
 

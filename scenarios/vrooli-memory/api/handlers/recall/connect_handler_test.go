@@ -16,8 +16,12 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/scheduletest"
+	routing "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing"
 	sourcev1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall"
 	sourceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall/recall_v1connect"
+	scopes "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes"
+	scopesc "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes/scopesv1connect"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
 	memoryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/recall"
 	"google.golang.org/protobuf/proto"
 )
@@ -48,6 +52,94 @@ func TestRecallReturnsTypedUnavailableWhenSourceLedgerIsDown(t *testing.T) {
 	h := NewConnectHandler(unavailableRecall{}, nil, scheduletest.New(recallTestNow))
 	_, err := h.Recall(context.Background(), connect.NewRequest(&memoryv1.RecallRequest{Query: "durable memory", Scope: "agent-memory"}))
 	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
+}
+
+type revisionRecall struct{ unavailableRecall }
+
+func (revisionRecall) Recall(_ context.Context, req *connect.Request[sourcev1.RecallRequest]) (*connect.Response[sourcev1.RecallResponse], error) {
+	if req.Header().Get(subscriberAuthorization) != "" {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("subscriber credential reached ledger"))
+	}
+	resp := connect.NewResponse(&sourcev1.RecallResponse{Hits: []*sourcev1.RecallHit{{Text: "local evidence", Trust: shared.TrustState_TRUST_STATE_ACCEPTED, CitationNodeIds: []string{"citation"}}}})
+	resp.Header().Set(ledgerclient.RevisionHeader, "3.4")
+	return resp, nil
+}
+
+type revisionPolicy struct {
+	scopesc.ScopesServiceClient
+	req *connect.Request[scopes.GetPolicyRequest]
+	err error
+}
+
+func (p *revisionPolicy) GetPolicy(_ context.Context, req *connect.Request[scopes.GetPolicyRequest]) (*connect.Response[scopes.GetPolicyResponse], error) {
+	p.req = req
+	if p.err != nil {
+		return nil, p.err
+	}
+	resp := connect.NewResponse(&scopes.GetPolicyResponse{})
+	resp.Header().Set(ledgerclient.RevisionHeader, "3.4")
+	return resp, nil
+}
+
+type subscriberFixture struct {
+	req        *connect.Request[routing.QueryRequest]
+	err        error
+	validUntil time.Time
+}
+
+func (s *subscriberFixture) Query(_ context.Context, req *connect.Request[routing.QueryRequest]) (*connect.Response[routing.QueryResponse], error) {
+	s.req = req
+	if s.err != nil {
+		return nil, s.err
+	}
+	resp := connect.NewResponse(&routing.QueryResponse{Ranked: []*routing.SearchHit{{Snippet: "subscriber evidence"}}})
+	resp.Header().Set(subscriberValidUntil, s.validUntil.Format(time.RFC3339Nano))
+	return resp, nil
+}
+
+func TestRecallSubscriberIsOptInAndRechecksOriginalGrant(t *testing.T) {
+	h := NewConnectHandler(revisionRecall{}, nil, scheduletest.New(recallTestNow))
+	policy, provider := &revisionPolicy{}, &subscriberFixture{validUntil: recallTestNow.Add(time.Minute)}
+	h.policy, h.subscriber = policy, provider
+	req := connect.NewRequest(&memoryv1.RecallRequest{Query: "weather", Category: "private-category", Scope: "private-team", Limit: 4})
+	req.Header().Set("Authorization", "Bearer ledger-caller")
+	req.Header().Set(subscriberAuthorization, "Bearer subscriber-caller")
+	resp, err := h.Recall(t.Context(), req)
+	require.NoError(t, err)
+	require.Nil(t, resp.Msg.GetSubscriberIntelligence())
+	require.Nil(t, provider.req)
+	require.Equal(t, shared.TrustState_TRUST_STATE_ACCEPTED, resp.Msg.GetHits()[0].GetTrust())
+	require.Equal(t, []string{"citation"}, resp.Msg.GetHits()[0].GetCitationNodeIds())
+	req.Msg.IncludeSubscriberIntelligence = true
+	resp, err = h.Recall(t.Context(), req)
+	require.NoError(t, err)
+	require.Equal(t, "subscriber evidence", resp.Msg.GetSubscriberIntelligence().GetRanked()[0].GetSnippet())
+	require.Len(t, resp.Msg.GetHits(), 1)
+	require.True(t, proto.Equal(&routing.QueryRequest{Query: "weather", Types: []string{subscriberProvider}, Limit: 4}, provider.req.Msg))
+	require.Equal(t, "Bearer subscriber-caller", provider.req.Header().Get("Authorization"))
+	require.Equal(t, "private-team", policy.req.Msg.GetScope())
+	require.Equal(t, "Bearer ledger-caller", policy.req.Header().Get("Authorization"))
+	require.Empty(t, policy.req.Header().Get(subscriberAuthorization))
+	require.Equal(t, sourceconnect.RecallServiceRecallProcedure, policy.req.Header().Get(ledgerclient.ExpectedOperationHeader))
+	require.Equal(t, "3.4", policy.req.Header().Get(ledgerclient.ExpectedRevisionHeader))
+	provider.validUntil = recallTestNow
+	resp, err = h.Recall(t.Context(), req)
+	require.NoError(t, err)
+	require.Len(t, resp.Msg.GetHits(), 1)
+	require.Nil(t, resp.Msg.GetSubscriberIntelligence())
+	require.Equal(t, "entitlement_expired", resp.Msg.GetDegradations()[0].GetReason())
+
+	provider.err = connect.NewError(connect.CodeUnavailable, errors.New("fixture outage"))
+	resp, err = h.Recall(t.Context(), req)
+	require.NoError(t, err)
+	require.Len(t, resp.Msg.GetHits(), 1)
+	require.Nil(t, resp.Msg.GetSubscriberIntelligence())
+	require.Equal(t, "provider_unavailable", resp.Msg.GetDegradations()[0].GetReason())
+
+	policy.err = connect.NewError(connect.CodeAborted, errors.New("fixture policy changed"))
+	resp, err = h.Recall(t.Context(), req)
+	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
+	require.Nil(t, resp)
 }
 
 // [REQ:LV-12] Later-run negative feedback changes the evidence on recalled advice.

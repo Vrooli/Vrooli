@@ -45,7 +45,9 @@ func EnsureMigrations(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-func tableExists(ctx context.Context, db *sql.DB, table string) (bool, error) {
+func tableExists(ctx context.Context, db interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, table string) (bool, error) {
 	var n int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?`, table).Scan(&n); err != nil {
 		return false, fmt.Errorf("inspect %s table: %w", table, err)

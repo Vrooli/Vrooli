@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"source-ledger/internal/sourcepolicy"
+
 	"github.com/vrooli/api-core/database"
 )
 
@@ -13,7 +15,7 @@ type SQLiteRepository struct{ db *database.RoutedDB }
 func NewSQLiteRepository(db *database.RoutedDB) *SQLiteRepository { return &SQLiteRepository{db: db} }
 
 const observations = `
-p.position,e.id,e.scope,e.body,e.kind,COALESCE(c.evidence,''),COALESCE(c.routing_hint,''),COALESCE(e.import_key,'')
+p.position,e.id,e.scope,e.body,e.kind,COALESCE(c.evidence,''),COALESCE(c.routing_hint,''),COALESCE(e.import_key,''),NOT (` + sourcepolicy.Visible + `)
 FROM journal_entry_positions p
 JOIN entries e ON e.id=p.entry_id
 LEFT JOIN journal_observation_context c ON c.entry_id=e.id
@@ -40,7 +42,7 @@ WHERE category_id=? AND definition_version=?
 
 	retries, err := r.readObservations(ctx, `SELECT q.attempts,`+observations+`
 JOIN classification_retries q ON q.position=p.position
-WHERE q.category_id=? AND q.definition_version=? AND q.next_attempt<=?
+WHERE q.category_id=? AND q.definition_version=? AND q.next_attempt<=? AND `+sourcepolicy.Visible+`
 ORDER BY q.next_attempt,q.position LIMIT ?
 `, def.category.ID, def.version, now.Unix(), limit/4)
 	if err != nil {
@@ -87,7 +89,7 @@ func (r *SQLiteRepository) readObservations(ctx context.Context, query string, a
 	var items []observation
 	for rows.Next() {
 		var item observation
-		if err := rows.Scan(&item.attempts, &item.position, &item.id, &item.scope, &item.body, &item.kind, &item.evidence, &item.hint, &item.importKey); err != nil {
+		if err := rows.Scan(&item.attempts, &item.position, &item.id, &item.scope, &item.body, &item.kind, &item.evidence, &item.hint, &item.importKey, &item.quarantined); err != nil {
 			return nil, err
 		}
 		items = append(items, item)
@@ -188,16 +190,16 @@ func (r *SQLiteRepository) coverage(ctx context.Context, scope string, def defin
 	var pending bool
 	err := r.db.Reader().QueryRowContext(ctx, `
 SELECT CASE
-  WHEN cp.category_id IS NULL THEN EXISTS (SELECT 1 FROM entries WHERE scope=?3)
+  WHEN cp.category_id IS NULL THEN EXISTS (SELECT 1 FROM entries e WHERE scope=?3 AND `+sourcepolicy.Visible+`)
   ELSE (
     ((cp.history_position<cp.history_through OR cp.live_position<wm.max_rowid) AND EXISTS (
       SELECT 1 FROM entries e JOIN journal_entry_positions p ON p.entry_id=e.id
-      WHERE e.scope=?3 AND (p.position>cp.live_position OR
+      WHERE e.scope=?3 AND `+sourcepolicy.Visible+` AND (p.position>cp.live_position OR
             (p.position>cp.history_position AND p.position<=cp.history_through))
     )) OR EXISTS (
       SELECT 1 FROM classification_retries q
       JOIN journal_entry_positions p ON p.position=q.position JOIN entries e ON e.id=p.entry_id
-      WHERE q.category_id=?1 AND q.definition_version=?2 AND e.scope=?3
+      WHERE q.category_id=?1 AND q.definition_version=?2 AND e.scope=?3 AND `+sourcepolicy.Visible+`
     )
   )
 END
@@ -219,7 +221,7 @@ func (r *SQLiteRepository) notices(ctx context.Context, scope string, def defini
 SELECT m.sequence,m.entry_id FROM classification_matches m
 JOIN entries e ON e.id=m.entry_id
 LEFT JOIN journal_observation_context c ON c.entry_id=e.id
-WHERE m.scope=? AND m.category_id=? AND m.definition_version=? AND m.sequence>?
+WHERE m.scope=? AND m.category_id=? AND m.definition_version=? AND m.sequence>? AND `+sourcepolicy.Visible+`
 AND (e.kind='observation' OR COALESCE(TRIM(c.routing_hint),'') NOT IN ('','defect-account'))
 AND NOT (e.kind='observation' AND COALESCE(c.routing_hint,'')='defect-account'
          AND COALESCE(e.import_key,'') GLOB 'request:remember/scenario-qa/defect-*/*/0')

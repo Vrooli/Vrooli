@@ -23,6 +23,10 @@ func classify(ctx context.Context, client DecideClient, category Category, items
 	var states []*inferencev1.DecideBatchItem
 	var indexes []int
 	for i, item := range items {
+		if item.quarantined {
+			answers[i] = decision{failure: "source quarantine"}
+			continue
+		}
 		if matchesSource(category.Sources, item) {
 			answers[i] = decision{match: true, method: "ledger-source-rule"}
 			continue

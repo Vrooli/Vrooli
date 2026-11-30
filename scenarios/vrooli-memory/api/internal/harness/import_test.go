@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/require"
 	localdb "github.com/vrooli/api-core/databasetest"
 	sourcejournal "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal"
-	journalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal/journal_v1connect"
 )
 
 type fakeJournal struct {
@@ -37,32 +36,6 @@ func (f *fakeJournal) AppendEntry(_ context.Context, req *connect.Request[source
 	f.entries = append(f.entries, &sourcejournal.Entry{Id: id, Body: req.Msg.GetBody(), Kind: req.Msg.GetKind(), ImportProvenance: req.Msg.GetImportProvenance()})
 	return connect.NewResponse(&sourcejournal.AppendEntryResponse{Entry: f.entries[len(f.entries)-1]}), nil
 }
-
-func (*fakeJournal) GetEntry(context.Context, *connect.Request[sourcejournal.GetEntryRequest]) (*connect.Response[sourcejournal.GetEntryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
-
-func (*fakeJournal) ListEntries(context.Context, *connect.Request[sourcejournal.ListEntriesRequest]) (*connect.Response[sourcejournal.ListEntriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
-
-func (*fakeJournal) ProcessClassificationRetries(context.Context, *connect.Request[sourcejournal.ProcessClassificationRetriesRequest]) (*connect.Response[sourcejournal.ProcessClassificationRetriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
-
-func (*fakeJournal) ProcessEmbeddingRetries(context.Context, *connect.Request[sourcejournal.ProcessEmbeddingRetriesRequest]) (*connect.Response[sourcejournal.ProcessEmbeddingRetriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
-
-func (*fakeJournal) CountEntries(context.Context, *connect.Request[sourcejournal.CountEntriesRequest]) (*connect.Response[sourcejournal.CountEntriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
-
-func (*fakeJournal) ListClassificationNotices(context.Context, *connect.Request[sourcejournal.ListClassificationNoticesRequest]) (*connect.Response[sourcejournal.ListClassificationNoticesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, nil)
-}
-
-var _ journalconnect.JournalServiceClient = (*fakeJournal)(nil)
 
 func TestImportAndCaptureAreRemoteAndContentAddressed(t *testing.T) {
 	dir := t.TempDir()

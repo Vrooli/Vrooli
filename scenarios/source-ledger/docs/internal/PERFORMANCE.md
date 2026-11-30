@@ -114,6 +114,53 @@ journal entries. Both runs returned the same first result with zero lexical
 fallbacks. The benchmark omits gateway and client work. At that larger corpus
 size, the exact scan alone exceeds the provider target.
 
+### Follow-up stage measurements
+
+Recall now reports `Server-Timing` with total, projection, dense wait,
+ranking, and usage durations. Dense wait measures the time spent after the
+text projection finishes. The embedding and vector reads can overlap with
+the projection. Both caches retain up to two scopes within their byte limits.
+Scoped text revisions advance with journal, case metadata, policy, pin, and
+forest changes. Crossing a pin review date also invalidates the text cache.
+Foreground embedding has an 1,100 ms budget. An open-case query with no open
+accounts still checks matching text for unverified observations.
+
+A warm mixed-scope live probe measured a 411 ms sample p95 for 16 direct
+Source Ledger calls, 441 ms for 12 direct calls at concurrency four, and
+376 ms for 12 explicit Search Hub provider calls. The same probe measured
+373 ms through the direct Memory API. These samples contain closed, scoped,
+open, and unrelated prompts. The probe does not establish sustained, cold,
+or growth-scale service percentiles.
+
+### Journal availability and lexical recall under inference failure
+
+Run from `scenarios/source-ledger`:
+
+```sh
+SOURCE_LEDGER_PERF_ENTRIES=5000 go -C api test -run '^TestLocalOutagePerformance$' -count=1 -v .
+SOURCE_LEDGER_PERF_ENTRIES=29000 go -C api test -run '^TestLocalOutagePerformance$' -count=1 -v .
+go -C api test -run '^TestAppendAndFindNewEvidenceWhileCompactionWaitsForProvider$' -count=1 .
+```
+
+The fixture uses a disposable file-backed SQLite journal and 21 distinct
+captures. A fake inference provider fails each request after 8 ms. The
+first query after each append has an invalidated text projection. The
+second query reuses the warm projection. Both must return the new entry
+first. SQLite filesystem caches are warm from loading the fixture.
+
+| Fixture | Append p50 / p95 | Invalidated recall p50 / p95 | Warm recall p50 / p95 | Append through recall p50 / p95 |
+|---|---:|---:|---:|---:|
+| 5,000 entries, old synchronous append and lexical scoring | 17.29 / 19.65 ms | 67.93 / 83.25 ms | 23.13 / 27.36 ms | 85.03 / 102.53 ms |
+| 5,000 entries, background enrichment | 0.58 / 0.67 ms | 41.28 / 42.84 ms | 10.31 / 10.85 ms | 41.82 / 43.36 ms |
+| 29,000 entries, background enrichment | 0.60 / 9.22 ms | 231.33 / 248.72 ms | 24.73 / 26.79 ms | 234.10 / 253.77 ms |
+
+The baseline uses the append method from `fcee2c0fc1a` and the prior
+lexical loop through a temporary Go overlay on the same fixture and
+machine. This measures the service paths. Live network, provider, and
+full-corpus ranking latencies vary. The separate compaction test holds
+the summarizer in flight and requires an append and first lexical recall
+within a two-second request deadline.
+
 ## Context ceilings
 
 The default bounded-view policy is 96 lines / 12,000 characters for the whole
@@ -152,3 +199,27 @@ warm. Cold-start and provider enrichment timings remain separately observable.
 - [`../operations/DEPLOYMENT.md`](../operations/DEPLOYMENT.md) — release checklist
 - [`TESTING.md`](TESTING.md) — coverage and test expectations
 - [`PROBLEMS.md`](PROBLEMS.md) — unresolved performance debt
+
+On 2026-11-30 the isolated binary queried a read-only backup of the existing
+26,476-entry ledger with its inference peer unavailable. Nine of the 12
+reviewed positive cases in `source-ledger.scopes.primary` returned an expected
+entry within their declared top-k. Every response reported
+`SEMANTIC_UNAVAILABLE`. This measures lexical fallback coverage on the reviewed
+positives. The fixture does not establish semantic retrieval quality or whether
+a model's generated claim is entailed by its cited inputs.
+
+A separate local `qwen3.5:4b` evaluation used four held-out synthetic pairs.
+All four outputs passed the citation format checks, all eight scored fact
+anchors appeared under their expected source IDs, and the downstream model
+answered all four short questions correctly. Manual review found an extra
+incorrect qualification in one accepted summary. It attributed “untouched”
+to the west collector when the source applied it to the east collector. The
+citation validator checks source identity and coverage. Original evidence
+remains available for checking entailment.
+
+To rerun the model sample with an already installed local Ollama model:
+
+```bash
+SOURCE_LEDGER_LOCAL_MODEL_EVAL=qwen3.5:4b go -C api test ./internal/forest \
+  -run TestLocalModelSummaryAndAnswerEvaluation -count=1 -v
+```

@@ -48,6 +48,7 @@ func (h *connectHandler) GetFrontier(ctx context.Context, in *connect.Request[me
 	if err := ledgerclient.TranslateWithScope(in.Msg, req.Msg, ledgerclient.ScopeOf(in.Msg)); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	ledgerclient.ForwardHeaders(in.Header(), req.Header())
 	resp, err := h.client.GetFrontier(ctx, req)
 	if err != nil {
 		return nil, ledgerclient.RPCError("get frontier", err)
@@ -64,6 +65,7 @@ func (h *connectHandler) GetNode(ctx context.Context, in *connect.Request[memory
 	if err := ledgerclient.TranslateWithScope(in.Msg, req.Msg, ledgerclient.ScopeOf(in.Msg)); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	ledgerclient.ForwardHeaders(in.Header(), req.Header())
 	resp, err := h.client.GetNode(ctx, req)
 	if err != nil {
 		return nil, ledgerclient.RPCError("get node", err)
@@ -80,6 +82,7 @@ func (h *connectHandler) RebuildForest(ctx context.Context, in *connect.Request[
 	if err := ledgerclient.TranslateWithScope(in.Msg, req.Msg, ledgerclient.ScopeOf(in.Msg)); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	ledgerclient.ForwardHeaders(in.Header(), req.Header())
 	resp, err := h.client.RebuildForest(ctx, req)
 	if err != nil {
 		return nil, ledgerclient.RPCError("rebuild forest", err)

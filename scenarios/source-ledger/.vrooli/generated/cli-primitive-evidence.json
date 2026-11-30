@@ -4,8 +4,13 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "source-ledger",
   "generator": "v1.0.0",
-  "manifest_hash": "d04c481f9f140b3a96a39d45003120024951b593cc8e57221deb91147e1014ca",
+  "manifest_hash": "0d1d280c7bc8feef3445cb49eba29920b78f83f644410a6b3be8adf25aa2e3c3",
   "commands": [
+    {
+      "path": "browser",
+      "command": "browser",
+      "declared_exception": "streaming"
+    },
     {
       "path": "facets assign",
       "group": "facets",
@@ -135,10 +140,26 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "journal list-trust",
+      "group": "journal",
+      "command": "list-trust",
+      "binding": "JournalService.ListSourceTrust",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "journal note",
       "group": "journal",
       "command": "note",
       "binding": "JournalService.AppendEntry",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "journal set-trust",
+      "group": "journal",
+      "command": "set-trust",
+      "binding": "JournalService.SetSourceTrust",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -171,6 +192,30 @@
       "binding": "ScopesService.GetPolicy",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "publications current",
+      "group": "publications",
+      "command": "current",
+      "binding": "PublicationsService.GetCurrent",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "publications publish",
+      "group": "publications",
+      "command": "publish",
+      "binding": "PublicationsService.Publish",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "publications withdraw",
+      "group": "publications",
+      "command": "withdraw",
+      "binding": "PublicationsService.Withdraw",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     },
     {
       "path": "recall recall",
@@ -253,6 +298,14 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "scopes access",
+      "group": "scopes",
+      "command": "access",
+      "binding": "ScopesService.GetCorpusAccess",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
       "path": "scopes create",
       "group": "scopes",
       "command": "create",
@@ -267,6 +320,14 @@
       "binding": "ScopesService.ListScopes",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "scopes replace-access",
+      "group": "scopes",
+      "command": "replace-access",
+      "binding": "ScopesService.ReplaceCorpusAccess",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     }
   ]
 }

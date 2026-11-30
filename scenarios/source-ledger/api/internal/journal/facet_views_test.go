@@ -2,6 +2,7 @@ package journal
 
 import (
 	"context"
+	"database/sql"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -22,14 +23,14 @@ func TestPruneRedundantFacetViewsKeepsTopicAndIsIdempotent(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	planned, err := MeasureRedundantFacetViews(ctx, repo.db)
+	planned, err := MeasureRedundantFacetViews(ctx, repo.db.(*sql.DB))
 	require.NoError(t, err)
 	require.Equal(t, 1, planned.Entries)
 	require.Equal(t, 2, planned.FacetTexts)
 	require.Equal(t, 2, planned.Embeddings)
 	require.Positive(t, planned.EmbeddingBytes)
 
-	removed, err := PruneRedundantFacetViews(ctx, repo.db, 1)
+	removed, err := PruneRedundantFacetViews(ctx, repo.db.(*sql.DB), 1)
 	require.NoError(t, err)
 	require.Equal(t, 2, removed.FacetTexts)
 	require.Equal(t, 2, removed.Embeddings)
@@ -40,7 +41,7 @@ func TestPruneRedundantFacetViewsKeepsTopicAndIsIdempotent(t *testing.T) {
 	require.Equal(t, 2, texts, "each entry keeps its topic row")
 	require.Equal(t, 2, embeddings, "each entry keeps its topic vector")
 
-	again, err := PruneRedundantFacetViews(ctx, repo.db, 0)
+	again, err := PruneRedundantFacetViews(ctx, repo.db.(*sql.DB), 0)
 	require.NoError(t, err)
 	require.Zero(t, again.FacetTexts)
 }
@@ -50,7 +51,7 @@ func TestPruneRedundantFacetViewsNeverRemovesAnEntrysOnlyView(t *testing.T) {
 	ctx := context.Background()
 	_, err := repo.Append(ctx, Entry{ID: "odd", Scope: "agent-memory", Body: "odd", FacetID: "episode", FacetTexts: []FacetText{{ID: "o-rule", Kind: "rule", Text: "Implication: odd", Vector: []float64{1}}}}, nil)
 	require.NoError(t, err)
-	removed, err := PruneRedundantFacetViews(ctx, repo.db, 0)
+	removed, err := PruneRedundantFacetViews(ctx, repo.db.(*sql.DB), 0)
 	require.NoError(t, err)
 	require.Zero(t, removed.FacetTexts)
 }

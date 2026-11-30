@@ -90,6 +90,7 @@ func (h *connectHandler) ListPinProposals(ctx context.Context, in *connect.Reque
 	if err := ledgerclient.TranslateWithScope(in.Msg, req.Msg, ledgerclient.ScopeOf(in.Msg)); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	ledgerclient.ForwardHeaders(in.Header(), req.Header())
 	resp, err := h.client.ListPinProposals(ctx, req)
 	if err != nil {
 		return nil, ledgerclient.RPCError("list pin proposals", err)
@@ -106,6 +107,7 @@ func (h *connectHandler) ListPinCandidates(ctx context.Context, in *connect.Requ
 	if err := ledgerclient.TranslateWithScope(in.Msg, req.Msg, ledgerclient.ScopeOf(in.Msg)); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	ledgerclient.ForwardHeaders(in.Header(), req.Header())
 	resp, err := h.client.ListPinCandidates(ctx, req)
 	if err != nil {
 		return nil, ledgerclient.RPCError("list pin candidates", err)
@@ -122,6 +124,7 @@ func (h *connectHandler) ResolvePinProposal(ctx context.Context, in *connect.Req
 	if err := ledgerclient.TranslateWithScope(in.Msg, req.Msg, ledgerclient.ScopeOf(in.Msg)); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	ledgerclient.ForwardHeaders(in.Header(), req.Header())
 	resp, err := h.client.ResolvePinProposal(ctx, req)
 	if err != nil {
 		return nil, ledgerclient.RPCError("resolve pin proposal", err)
@@ -138,6 +141,7 @@ func (h *connectHandler) MarkSuperseded(ctx context.Context, in *connect.Request
 	if err := ledgerclient.TranslateWithScope(in.Msg, req.Msg, ledgerclient.ScopeOf(in.Msg)); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	ledgerclient.ForwardHeaders(in.Header(), req.Header())
 	resp, err := h.client.MarkSuperseded(ctx, req)
 	if err != nil {
 		return nil, ledgerclient.RPCError("mark superseded", err)
@@ -154,6 +158,7 @@ func (h *connectHandler) ResolveThread(ctx context.Context, in *connect.Request[
 	if err := ledgerclient.TranslateWithScope(in.Msg, req.Msg, ledgerclient.ScopeOf(in.Msg)); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	ledgerclient.ForwardHeaders(in.Header(), req.Header())
 	resp, err := h.client.ResolveThread(ctx, req)
 	if err != nil {
 		return nil, ledgerclient.RPCError("resolve thread", err)

@@ -15,6 +15,7 @@ import (
 	"source-ledger/internal/policy"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/database"
 )
 
 type Rule struct {
@@ -348,7 +349,7 @@ func priorFacet(assignments []Assignment, actor string) string {
 }
 
 // queryStrings returns the single text column of every row.
-func queryStrings(ctx context.Context, db *sql.DB, query string, args ...any) ([]string, error) {
+func queryStrings(ctx context.Context, db database.SQLExecutor, query string, args ...any) ([]string, error) {
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -431,7 +432,7 @@ func globMatch(glob, value, what, ruleID string) (bool, error) {
 	return ok, nil
 }
 
-func corpusFingerprint(ctx context.Context, db *sql.DB, scope string) (string, error) {
+func corpusFingerprint(ctx context.Context, db database.SQLExecutor, scope string) (string, error) {
 	var count int
 	var latest sql.NullString
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*),MAX(created_at) FROM entries WHERE scope=?`, scope).Scan(&count, &latest); err != nil {

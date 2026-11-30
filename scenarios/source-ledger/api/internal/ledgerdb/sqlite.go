@@ -3,10 +3,12 @@ package ledgerdb
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -31,16 +33,22 @@ func FilesIndexConfig() storage.SQLiteConfig {
 // Open initializes a new file before its domain creates any schema. An existing
 // ledger can still serve with its prior auto-vacuum mode.
 func Open(ctx context.Context, cfg storage.SQLiteConfig) (*database.RoutedDB, error) {
+	path, err := storage.SQLitePath(cfg)
+	if err != nil {
+		return nil, err
+	}
+	cfg.DirPerm = 0o700
 	dsn, err := storage.SQLiteDSN(cfg)
 	if err != nil {
 		return nil, err
 	}
-	var readDSN string
-	if cfg.Filename == "" {
-		path, err := storage.SQLitePath(cfg)
-		if err != nil {
+	if runtime.GOOS != "windows" {
+		if err := restrictLedgerFiles(path); err != nil {
 			return nil, err
 		}
+	}
+	var readDSN string
+	if cfg.Filename == "" {
 		readDSN, err = storage.SQLiteReadPoolDSNAt(path, cfg.Tuning)
 		if err != nil {
 			return nil, err
@@ -55,6 +63,48 @@ func Open(ctx context.Context, cfg storage.SQLiteConfig) (*database.RoutedDB, er
 		return nil, err
 	}
 	return db, nil
+}
+
+// Restrict both the journal and its derived cache. A SQLite sidecar can
+// contain journal payloads, so it inherits the same ownership boundary.
+func restrictLedgerFiles(path string) error {
+	dir := filepath.Dir(path)
+	info, err := os.Lstat(dir)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("ledger parent must be a direct directory: %s", dir)
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		return fmt.Errorf("protect ledger directory: %w", err)
+	}
+	for _, filename := range []string{path, path + "-wal", path + "-shm"} {
+		info, err := os.Lstat(filename)
+		if os.IsNotExist(err) {
+			if filename != path {
+				continue
+			}
+			file, err := os.OpenFile(filename, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+			if err != nil {
+				return fmt.Errorf("create private ledger file: %w", err)
+			}
+			if err := file.Close(); err != nil {
+				return err
+			}
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("ledger storage must be a regular file: %s", filename)
+		}
+		if err := os.Chmod(filename, 0o600); err != nil {
+			return fmt.Errorf("protect ledger file: %w", err)
+		}
+	}
+	return nil
 }
 
 func open(ctx context.Context, dsn string) (*database.RoutedDB, error) {

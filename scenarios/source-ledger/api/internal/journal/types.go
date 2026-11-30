@@ -1,21 +1,31 @@
 package journal
 
-import "time"
+import (
+	"time"
+
+	"source-ledger/internal/sourcepolicy"
+
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
+)
 
 const UnclassifiedFacet = "unclassified"
 
 type (
 	Entry struct {
 		ID, Scope, Body, FacetID, Kind, ImportKey string
-		Evidence, RoutingHint                      string
+		Evidence, RoutingHint                     string
 		ExpectedLatest                            *string
 		RequestKey                                string
 		Existing                                  bool
 		Attribution                               Attribution
+		Source                                    sourcepolicy.Reference
+		Submitter                                 sourcepolicy.Submitter
+		Trust                                     sharedv1.TrustState
 		Import                                    ImportProvenance
 		Correlation                               Correlation
 		FacetTexts                                []FacetText
 		CreatedAt                                 time.Time
+		initialFacetActor                         string
 	}
 	RetryItem struct {
 		ID, Reason string
@@ -37,6 +47,10 @@ type (
 )
 
 func (e Entry) matchesReplay(existing Entry) bool {
+	if e.isDenominatorReviewReceipt() && (e.Attribution.ActorID != existing.Attribution.ActorID ||
+		e.Attribution.ActorKind != existing.Attribution.ActorKind || e.Attribution.VerificationStatus != existing.Attribution.VerificationStatus) {
+		return false
+	}
 	return e.Body == existing.Body && e.Kind == existing.Kind &&
-		e.Evidence == existing.Evidence && e.RoutingHint == existing.RoutingHint
+		e.Evidence == existing.Evidence && e.RoutingHint == existing.RoutingHint && e.Source == existing.Source
 }

@@ -19,12 +19,15 @@ import (
 	"github.com/vrooli/api-core/scheduletest"
 	sourcerecall "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall"
 	recallconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall/recall_v1connect"
+	scopes "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes"
+	scopesc "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes/scopesv1connect"
 )
 
 type fakeRecall struct {
-	hits    []*sourcerecall.RecallHit
-	err     error
-	request *sourcerecall.WakeRequest
+	hits     []*sourcerecall.RecallHit
+	err      error
+	revision string
+	request  *sourcerecall.WakeRequest
 }
 
 func (f *fakeRecall) Wake(_ context.Context, request *connect.Request[sourcerecall.WakeRequest]) (*connect.Response[sourcerecall.WakeResponse], error) {
@@ -32,7 +35,9 @@ func (f *fakeRecall) Wake(_ context.Context, request *connect.Request[sourcereca
 	if f.err != nil {
 		return nil, f.err
 	}
-	return connect.NewResponse(&sourcerecall.WakeResponse{Hits: f.hits}), nil
+	response := connect.NewResponse(&sourcerecall.WakeResponse{Hits: f.hits})
+	response.Header().Set(ledgerclient.RevisionHeader, f.revision)
+	return response, nil
 }
 
 func (*fakeRecall) Recall(context.Context, *connect.Request[sourcerecall.RecallRequest]) (*connect.Response[sourcerecall.RecallResponse], error) {
@@ -76,29 +81,54 @@ func TestProjectionTimestampUsesInjectedClock(t *testing.T) {
 	require.Equal(t, instant.Format(time.RFC3339Nano), updatedAt)
 }
 
-func TestProjectionWritesManagedBlockFromSourceWake(t *testing.T) {
+func TestProjectionPersistsOnlyLiveLookup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "MEMORY.md")
-	p, db := newProjectionTest(t, &fakeRecall{hits: []*sourcerecall.RecallHit{{Text: "remote durable memory"}}}, path)
+	wake := &fakeRecall{hits: []*sourcerecall.RecallHit{{Text: "remote durable memory"}}}
+	p, db := newProjectionTest(t, wake, path)
 	defer db.Close()
 	result, err := p.Project(context.Background(), "claude-code", false)
 	require.NoError(t, err)
-	require.Contains(t, result.Content, "remote durable memory")
+	require.Contains(t, result.Content, "vrooli-memory recall wake")
+	require.NotContains(t, result.Content, "remote durable memory")
+	require.Nil(t, wake.request)
 	got, err := os.ReadFile(path)
 	require.NoError(t, err)
 	require.Contains(t, string(got), wakeStart)
 }
 
-func TestProjectionLeavesLastSuccessfulBlockUntouchedDuringOutage(t *testing.T) {
+func TestProjectionMigratesStaleBlockDuringOutage(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "MEMORY.md")
 	original := generatedHeader + "# Unified Vrooli Memory\n\n" + wakeStart + "\n- last successful wake\n\n" + wakeEnd + "\n"
 	require.NoError(t, os.WriteFile(path, []byte(original), 0o600))
 	p, db := newProjectionTest(t, &fakeRecall{err: &ledgerclient.UnavailableError{Operation: "wake", Err: errors.New("source stopped")}}, path)
 	defer db.Close()
-	_, err := p.Project(context.Background(), "claude-code", false)
-	require.Error(t, err)
+	require.NoError(t, p.Migrate(t.Context(), "claude-code"))
 	got, readErr := os.ReadFile(path)
 	require.NoError(t, readErr)
-	require.Equal(t, original, string(got))
+	require.NotContains(t, string(got), "last successful wake")
+	require.Contains(t, string(got), "vrooli-memory recall wake")
+	_, err := p.Project(t.Context(), "claude-code", true)
+	require.True(t, ledgerclient.IsUnavailable(err))
+}
+
+type revokedWakePolicy struct{ scopesc.ScopesServiceClient }
+
+func (revokedWakePolicy) GetPolicy(_ context.Context, req *connect.Request[scopes.GetPolicyRequest]) (*connect.Response[scopes.GetPolicyResponse], error) {
+	if req.Header().Get(ledgerclient.ExpectedOperationHeader) != recallconnect.RecallServiceWakeProcedure || req.Header().Get(ledgerclient.ExpectedRevisionHeader) != "1.2" {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("wake release omitted the source policy revision"))
+	}
+	return nil, connect.NewError(connect.CodeAborted, errors.New("fixture revoked the wake evidence"))
+}
+
+func TestProjectionRevocationSuppressesLivePreview(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "MEMORY.md")
+	p, _ := newProjectionTest(t, &fakeRecall{hits: []*sourcerecall.RecallHit{{Text: "revoked wake material"}}, revision: "1.2"}, path)
+	p.WithReadPolicy(revokedWakePolicy{})
+	result, err := p.Project(t.Context(), "claude-code", true)
+	require.Equal(t, connect.CodeAborted, connect.CodeOf(err))
+	require.Empty(t, result.Content)
+	_, err = os.Stat(path)
+	require.ErrorIs(t, err, os.ErrNotExist)
 }
 
 func TestProjectionPreservesCuratedBytes(t *testing.T) {
@@ -112,7 +142,8 @@ func TestProjectionPreservesCuratedBytes(t *testing.T) {
 	got, _ := os.ReadFile(path)
 	require.Contains(t, string(got), "# Curated")
 	require.Contains(t, string(got), "## Tail")
-	require.Contains(t, string(got), "new generated memory")
+	require.Contains(t, string(got), "vrooli-memory recall wake")
+	require.NotContains(t, string(got), "new generated memory")
 	require.NotContains(t, string(got), "old\n")
 }
 
@@ -132,7 +163,8 @@ func TestGeminiProjectionIsScopedToNativeMemorySection(t *testing.T) {
 	require.Contains(t, result.Content, "# Curated instructions")
 	require.Contains(t, result.Content, "## Other content\npreserve this")
 	require.Contains(t, result.Content, "native memory")
-	require.Contains(t, result.Content, "generated memory")
+	require.Contains(t, result.Content, "vrooli-memory recall wake")
+	require.NotContains(t, result.Content, "generated memory")
 	require.Equal(t, 1, strings.Count(result.Content, wakeStart))
 	sectionStart := strings.Index(result.Content, "## Gemini Added Memories")
 	otherStart := strings.Index(result.Content, "## Other content")

@@ -30,7 +30,7 @@ reference](../../../docs/reference/port-allocation.md) for the full policy.
 | Variable | Default | Purpose |
 |---|---|---|
 | _(none)_ | — | The SQLite file location is **not** configurable through the environment. It is resolved from the scenario's own identity by `api-core/storage`, so no inherited variable can point one scenario at another's database. To relocate storage for a test run, set `VROOLI_STORAGE_ROOT`, which redirects the whole class tree and stays scenario-agnostic. |
-| `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
+| `VROOLI_AUTH_PROVIDERS` | native scenario authenticator | Verified identity for shared network ingress. Private personal ingress needs no identity provider. |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
 
 These runtime variables do not control memory policy. In particular,
@@ -90,7 +90,7 @@ substitute your scenario's prefix for `<PREFIX>`:
 
 | Purpose | Variables |
 |---|---|
-| API base URL | `<PREFIX>_API_BASE`, `<PREFIX>_API_URL`, `VROOLI_API_BASE` |
+| API base URL | `<PREFIX>_API_BASE`, `<PREFIX>_API_URL`, `API_BASE_URL`, `VITE_API_BASE_URL` |
 | API port | `<PREFIX>_API_PORT` |
 | API token | `<PREFIX>_API_TOKEN`, `VROOLI_API_TOKEN` |
 | Config dir | `<PREFIX>_CONFIG_DIR`, `VROOLI_CLI_CONFIG_DIR` |
@@ -189,12 +189,24 @@ When the CLI calls the API, the base URL is resolved in this order
 1. `--api-base <url>` flag
 2. Scenario-prefixed env vars (above)
 3. CLI config file (`api_base` field)
-4. Vrooli lifecycle port detection (`vrooli scenario port source-ledger API_PORT`)
-5. Compile-time default (only set if explicitly configured in `app.go`)
+4. Explicit `SOURCE_LEDGER_API_PORT`
+5. The owner-only Unix socket for the selected instance on Linux and macOS. Other platforms use Vrooli lifecycle TCP port discovery.
 
-If none of these resolve, the command exits with an actionable error
-("API not available — try `--auto-start` or `vrooli scenario start
-source-ledger`").
+Use `--instance <name>` for a named local instance. A missing private socket
+returns a connection error with start and recovery guidance. Explicit HTTP
+targets use the shared API and its corpus-grant checks.
+
+Clear a saved HTTP base with `source-ledger configure api_base ""` to resume
+using the private default after removing API base and port environment overrides.
+
+### Private browser session
+
+Run `source-ledger browser` and open the one-time link in a browser on that
+machine within two minutes. Keep the command running for the session. The
+session expires after eight hours or when the terminal command stops. The
+local browser can read and append to personal corpora. Corpus access policy,
+audit and installation administration require the owner CLI. Web Console and
+other shared proxies continue to use authenticated network ingress.
 
 ## Test/CI configuration
 
@@ -240,3 +252,51 @@ governed by the policy profile.
 - [`cli-commands.md`](cli-commands.md) — CLI command reference
 - [`../guides/troubleshooting.md`](../guides/troubleshooting.md) — fixes for env/port/lifecycle issues
 - [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md) — why these surfaces exist
+
+## Corpus access
+
+The normal local CLI uses the OS-private ingress. Network clients must pass a
+verified scenario credential and a corpus grant, including when a same-host
+reverse proxy forwards the request. A personal corpus works through its
+private ingress when identity and billing are unavailable.
+
+Use `source-ledger scopes access <scope> --json` to inspect a snapshot. Use
+`source-ledger scopes replace-access <scope> --policy-file <path>
+--expected-revision <revision> --reason <reason>` to install a complete reviewed
+replacement. A corpus without a replacement starts at revision 0. The policy
+file uses protobuf JSON, including RFC 3339 timestamps. For a new team corpus,
+create a named scope first, then supply a policy such as:
+
+```json
+{
+  "mode": "team",
+  "tenant": "example-workspace",
+  "owner": "owner-subject",
+  "ownerProvider": "scenario_authenticator",
+  "ownerIssuer": "scenario-authenticator",
+  "validUntil": "2030-01-01T00:00:00Z",
+  "grants": [
+    {
+      "principalKind": "agent",
+      "provider": "agent_provenance",
+      "subject": "exact-run-id",
+      "permissions": ["read"],
+      "expiresAt": "2029-12-31T00:00:00Z"
+    }
+  ]
+}
+```
+
+Choose a validity window that matches the deployment's revocation bound. Use
+the issuer and realm from the verified human credential for human grants and
+the owner binding. The human realm is empty when the issuer supplies no realm.
+Grant permissions are `read`, `append`, `audit` and `manage`. Each still
+requires its corresponding scenario capability. Revocation replaces the
+snapshot with the grant removed. Expiry denies team requests even during an
+identity or policy distribution outage. Private personal requests keep
+working across that expiry. Run `source-ledger browser`, or open **Private
+browser sessions** in the native Web Console's **Settings → Integrations**.
+The private link is single-use and expires after two minutes. Native Web
+Console verifies the local desktop credential before issuing it. Browsers
+using a shared Web Console endpoint use verified network credentials and
+corpus grants.

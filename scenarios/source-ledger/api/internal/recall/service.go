@@ -10,10 +10,12 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	aisearch "github.com/vrooli/ai-go/search"
 
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
 	"source-ledger/internal/classification"
 	"source-ledger/internal/policy"
 )
@@ -97,9 +99,16 @@ type Result struct {
 	Reason                string
 	ClassificationPending bool
 	UnverifiedCaseMatches bool
+	ProjectionTime        time.Duration
+	DenseWaitTime         time.Duration
+	RankingTime           time.Duration
 }
 
 var errRecipeEmbedder = errors.New("Source Ledger active embedding generation requires its exact-recipe query embedder")
+
+// Leave time for projection and ranking within the registered 1.5 s
+// provider budget. A slow inference leg still returns lexical evidence.
+const denseRecallBudget = 1100 * time.Millisecond
 
 func (s *Service) Recall(ctx context.Context, query string, limit int) (Result, error) {
 	return s.RecallCategory(ctx, query, limit, "")
@@ -162,8 +171,10 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 		}
 	}
 	// Query embedding, stored vectors, and text can be fetched independently.
-	embedCtx, cancelEmbed := context.WithTimeout(ctx, aisearch.DefaultDenseBudget)
+	embedCtx, cancelEmbed := context.WithTimeout(ctx, denseRecallBudget)
 	defer cancelEmbed()
+	vectorCtx, cancelVectors := context.WithTimeout(ctx, aisearch.DefaultDenseBudget)
+	defer cancelVectors()
 	type embedded struct {
 		vec []float64
 		err error
@@ -201,16 +212,24 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 	stored := make(chan storedVectors, 1)
 	if separateVectors && !categoryOnly {
 		go func() {
-			vectors, err := vectorSource.NodeVectors(embedCtx)
+			vectors, err := vectorSource.NodeVectors(vectorCtx)
 			stored <- storedVectors{vectors: vectors, err: err}
 		}()
 	}
+	projectionStart := time.Now()
 	nodes, err := loadNodes(ctx)
 	if err != nil {
 		return Result{}, err
 	}
+	projectionTime := time.Since(projectionStart)
+	denseWaitStart := time.Now()
 	var e embedded
-	if !categoryOnly {
+	useSemantic := !categoryOnly && (!selection.openOnly || slices.ContainsFunc(nodes, func(n Node) bool { return n.Open }))
+	if !useSemantic {
+		cancelEmbed()
+		cancelVectors()
+	}
+	if useSemantic {
 		select {
 		case e = <-queryVec:
 		case <-embedCtx.Done():
@@ -224,18 +243,18 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 			var loaded storedVectors
 			select {
 			case loaded = <-stored:
-			case <-embedCtx.Done():
+			case <-vectorCtx.Done():
 				select {
 				case loaded = <-stored:
 				default:
-					loaded.err = embedCtx.Err()
+					loaded.err = vectorCtx.Err()
 				}
 			}
 			e.err = loaded.err
 			setNodeVectors(nodes, loaded.vectors)
 		}
 	}
-	if tracksGeneration && !categoryOnly {
+	if tracksGeneration && useSemantic {
 		observedRecipeID, observedActive, err := identitySource.ActiveRecipeID(ctx)
 		if err != nil {
 			return Result{}, err
@@ -244,12 +263,16 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 			return Result{}, errors.New("Source Ledger embedding generation changed during recall; retry the request")
 		}
 	}
+	rankingStart := time.Now()
 	const categoryBoost = 0.14
 	const summaryBoost = 0.08
 	parents := nodeParents(nodes)
 	historical := historicalAccountNodes(nodes, parents)
 	var labels map[string][]string
-	result := Result{Lexical: e.err != nil, ClassificationPending: classificationPending}
+	result := Result{
+		Lexical: e.err != nil, ClassificationPending: classificationPending,
+		ProjectionTime: projectionTime, DenseWaitTime: rankingStart.Sub(denseWaitStart),
+	}
 	if len(selection.ids) > 0 {
 		labels = inheritedCategories(nodes, matches, parents, historical)
 	}
@@ -259,12 +282,14 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 	}
 	if result.Lexical {
 		result.Reason = "semantic scoring unavailable: " + e.err.Error()
-	} else if !categoryOnly {
+	} else if useSemantic {
 		for i, node := range nodes {
 			dense := bestSpaceScore(e.vec, node.Vectors)
-			// Lexical evidence should improve a paraphrase match or carry
-			// a recently captured observation that has no embedding yet.
-			scores[i] = max(scores[i], dense*(0.9+0.1*dense))
+			// Moderate embedding similarity is common in large corpora.
+			// Return paraphrases while reserving high confidence for strong
+			// similarity or corroborating text. Original captures also remain
+			// searchable while their vectors are pending.
+			scores[i] = max(scores[i], dense*(0.6+0.4*max(dense, scores[i])))
 		}
 	}
 	inherited := inheritCategoryRelevance(nodes, scores, labels, parents)
@@ -316,6 +341,14 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 			// Preserve the score range advertised to Search Hub.
 			score /= 1 + (categoryBoost + summaryBoost)
 		}
+		switch node.Trust {
+		case sharedv1.TrustState_TRUST_STATE_QUARANTINED:
+			continue
+		case sharedv1.TrustState_TRUST_STATE_DISPUTED:
+			score *= 0.65
+		case sharedv1.TrustState_TRUST_STATE_ACCEPTED:
+			score = min(1, score*1.12)
+		}
 		hits = append(hits, Hit{Node: node, Score: score})
 	}
 	sort.Slice(hits, func(i, j int) bool {
@@ -332,6 +365,7 @@ func (s *Service) RecallCategory(ctx context.Context, query string, limit int, f
 		return a.Node.ID < b.Node.ID
 	})
 	result.Hits = collapseWithParents(hits, limit, parents)
+	result.RankingTime = time.Since(rankingStart)
 	return result, nil
 }
 
@@ -363,7 +397,12 @@ func (s *Service) Wake(ctx context.Context, budget int) (Wake, error) {
 	sort.SliceStable(frontier, func(i, j int) bool { return frontier[i].CreatedAt.After(frontier[j].CreatedAt) })
 	out := Wake{BudgetLines: budget, BudgetChars: config.WakeBudgetChars}
 	usedLines, usedChars := 0, 0
+	admittedChains := make(map[string]struct{})
 	admit := func(n Node) {
+		chain := n.Source.EvidenceChainID
+		if _, copied := admittedChains[chain]; copied {
+			return
+		}
 		hit := excerpt(n, config.MaxEntryLines, config.MaxEntryChars)
 		lineCost, charCost := lines(hit.Text), chars(hit.Text)
 		if usedLines+lineCost > budget || usedChars+charCost > config.WakeBudgetChars {
@@ -372,6 +411,9 @@ func (s *Service) Wake(ctx context.Context, budget int) (Wake, error) {
 			return
 		}
 		out.Hits = append(out.Hits, Hit{Node: hit})
+		if chain != "" {
+			admittedChains[chain] = struct{}{}
+		}
 		usedLines += lineCost
 		usedChars += charCost
 	}
@@ -581,6 +623,7 @@ func collapse(hits []Hit, limit int) []Hit {
 
 func collapseWithParents(hits []Hit, limit int, parents map[string]string) []Hit {
 	selected := make([]Hit, 0, min(limit, len(hits)))
+	chains := make(map[string]struct{})
 	for _, hit := range hits {
 		if len(selected) == limit {
 			break
@@ -602,6 +645,12 @@ func collapseWithParents(hits []Hit, limit int, parents map[string]string) []Hit
 		if ancestor >= 0 {
 			selected[ancestor].Descendants = append(selected[ancestor].Descendants, hit.Node)
 			continue
+		}
+		if chain := hit.Node.Source.EvidenceChainID; chain != "" {
+			if _, redundant := chains[chain]; redundant {
+				continue
+			}
+			chains[chain] = struct{}{}
 		}
 		selected = append(selected, hit)
 	}

@@ -4,8 +4,13 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "vrooli-memory",
   "generator": "v1.0.0",
-  "manifest_hash": "47418642e96e0ff3e679268aca3acafc265072cc87eaca4395a7b1b6ab4c83ec",
+  "manifest_hash": "1bced8f34f8d303c7bd2850ebf84932871862326f36c1d276e5b859b161c6533",
   "commands": [
+    {
+      "path": "browser",
+      "command": "browser",
+      "declared_exception": "streaming"
+    },
     {
       "path": "facets candidates",
       "group": "facets",

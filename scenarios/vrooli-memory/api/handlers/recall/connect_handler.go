@@ -2,6 +2,7 @@ package recall
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"strings"
@@ -18,6 +19,7 @@ import (
 
 	sourcev1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall"
 	sourceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall/recall_v1connect"
+	scopesc "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes/scopesv1connect"
 	memoryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/recall"
 	memoryconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/recall/recall_v1connect"
 
@@ -25,10 +27,12 @@ import (
 )
 
 type connectHandler struct {
-	client  sourceconnect.RecallServiceClient
-	logger  *log.Logger
-	journal journalconnect.JournalServiceClient
-	clock   schedule.Clock
+	client     sourceconnect.RecallServiceClient
+	logger     *log.Logger
+	journal    journalconnect.JournalServiceClient
+	clock      schedule.Clock
+	policy     scopesc.ScopesServiceClient
+	subscriber subscriberQuery
 }
 
 func NewConnectHandler(client sourceconnect.RecallServiceClient, logger *log.Logger, clock schedule.Clock, journals ...journalconnect.JournalServiceClient) *connectHandler {
@@ -59,8 +63,27 @@ func (h *connectHandler) Recall(ctx context.Context, in *connect.Request[memoryv
 	if err := ledgerclient.Translate(resp.Msg, out); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	h.enrichLearning(ctx, in.Msg.GetScope(), in.Header(), out.Hits)
-	return connect.NewResponse(out), nil
+	revision := resp.Header().Get(ledgerclient.RevisionHeader)
+	enriched := h.enrichLearning(ctx, req.Msg.GetScope(), in.Header(), out.Hits, revision)
+	var subscriberExpiry time.Time
+	if in.Msg.GetIncludeSubscriberIntelligence() {
+		intelligence, validUntil, degradation := querySubscriber(ctx, h.subscriber, in.Msg.GetQuery(), in.Msg.GetLimit(), in.Header())
+		out.SubscriberIntelligence = intelligence
+		subscriberExpiry = validUntil
+		if degradation != nil {
+			out.Degradations = append(out.Degradations, degradation)
+		}
+	}
+	if h.policy != nil && (enriched || in.Msg.GetIncludeSubscriberIntelligence()) {
+		if err := ledgerclient.VerifyRead(ctx, h.policy, req.Msg.GetScope(), sourceconnect.RecallServiceRecallProcedure, revision, in.Header()); err != nil {
+			return nil, err
+		}
+	}
+	if !subscriberExpiry.IsZero() && !h.clock.Now().Before(subscriberExpiry) {
+		out.SubscriberIntelligence = nil
+		out.Degradations = append(out.Degradations, subscriberDegradation("entitlement_expired", "Subscriber intelligence access expired before release.", false))
+	}
+	return release(h, out, revision)
 }
 
 func (h *connectHandler) Wake(ctx context.Context, in *connect.Request[memoryv1.WakeRequest]) (*connect.Response[memoryv1.WakeResponse], error) {
@@ -77,7 +100,7 @@ func (h *connectHandler) Wake(ctx context.Context, in *connect.Request[memoryv1.
 	if err := ledgerclient.Translate(resp.Msg, out); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(out), nil
+	return release(h, out, resp.Header().Get(ledgerclient.RevisionHeader))
 }
 
 func (h *connectHandler) Zoom(ctx context.Context, in *connect.Request[memoryv1.ZoomRequest]) (*connect.Response[memoryv1.ZoomResponse], error) {
@@ -94,7 +117,7 @@ func (h *connectHandler) Zoom(ctx context.Context, in *connect.Request[memoryv1.
 	if err := ledgerclient.Translate(resp.Msg, out); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(out), nil
+	return release(h, out, resp.Header().Get(ledgerclient.RevisionHeader))
 }
 
 func (h *connectHandler) ListSiblingEvents(ctx context.Context, in *connect.Request[memoryv1.ListSiblingEventsRequest]) (*connect.Response[memoryv1.ListSiblingEventsResponse], error) {
@@ -102,6 +125,7 @@ func (h *connectHandler) ListSiblingEvents(ctx context.Context, in *connect.Requ
 	if err := ledgerclient.TranslateWithScope(in.Msg, req.Msg, in.Msg.GetScope()); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
+	ledgerclient.ForwardHeaders(in.Header(), req.Header())
 	resp, err := h.client.ListSiblingEvents(ctx, req)
 	if err != nil {
 		return nil, ledgerclient.RPCError("list sibling events", err)
@@ -110,14 +134,25 @@ func (h *connectHandler) ListSiblingEvents(ctx context.Context, in *connect.Requ
 	if err := ledgerclient.Translate(resp.Msg, out); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	return connect.NewResponse(out), nil
+	return release(h, out, resp.Header().Get(ledgerclient.RevisionHeader))
+}
+
+func release[T any](h *connectHandler, out *T, revision string) (*connect.Response[T], error) {
+	if h.policy != nil && revision == "" {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("source-ledger response has no policy revision"))
+	}
+	resp := connect.NewResponse(out)
+	if revision != "" {
+		resp.Header().Set(ledgerclient.RevisionHeader, revision)
+	}
+	return resp, nil
 }
 
 var _ memoryconnect.RecallServiceHandler = (*connectHandler)(nil)
 
 // enrichLearning joins recalled note IDs to bounded authoritative attempt evidence.
 // Partial scans carry reliability=false; they never turn missing evidence into zero.
-func (h *connectHandler) enrichLearning(ctx context.Context, scope string, headers http.Header, hits []*memoryv1.RecallHit) {
+func (h *connectHandler) enrichLearning(ctx context.Context, scope string, headers http.Header, hits []*memoryv1.RecallHit, revision string) bool {
 	wanted := false
 	for _, hit := range hits {
 		if strings.Contains(hit.Text, "preference/v1 ") || strings.Contains(hit.Text, "avoid/v1 ") || strings.Contains(hit.Text, "learning-observation/v1 ") || strings.Contains(hit.Text, "learning-attempt/v1 ") {
@@ -125,23 +160,26 @@ func (h *connectHandler) enrichLearning(ctx context.Context, scope string, heade
 		}
 	}
 	if !wanted {
-		return
+		return false
 	}
 	reliable := false
 	for _, hit := range hits {
 		hit.EvidenceReliable = &reliable
 	}
 	if h.journal == nil {
-		return
+		return false
 	}
 	var entries []*journal.Entry
 	cursor := ""
 	for page := 0; page < 10; page++ {
 		req := connect.NewRequest(&journal.ListEntriesRequest{Scope: scope, Limit: 100, Cursor: cursor})
 		ledgerclient.ForwardHeaders(headers, req.Header())
+		if revision != "" {
+			req.Header().Set(ledgerclient.ExpectedRevisionHeader, revision)
+		}
 		res, err := h.journal.ListEntries(ctx, req)
-		if err != nil {
-			return
+		if err != nil || (revision != "" && res.Header().Get(ledgerclient.RevisionHeader) != revision) {
+			return true
 		}
 		entries = append(entries, res.Msg.Entries...)
 		next := res.Msg.NextCursor
@@ -150,7 +188,7 @@ func (h *connectHandler) enrichLearning(ctx context.Context, scope string, heade
 			break
 		}
 		if next == cursor {
-			return
+			return true
 		}
 		cursor = next
 	}
@@ -158,6 +196,7 @@ func (h *connectHandler) enrichLearning(ctx context.Context, scope string, heade
 		hit.EvidenceReliable = nil
 	}
 	applyLearningEvidence(hits, entries, reliable, h.clock.Now().UTC())
+	return true
 }
 
 func applyLearningEvidence(hits []*memoryv1.RecallHit, entries []*journal.Entry, reliable bool, now time.Time) {

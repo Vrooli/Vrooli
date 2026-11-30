@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log"
 
+	"source-ledger/internal/access"
+	internaljournal "source-ledger/internal/journal"
 	internalpolicy "source-ledger/internal/policy"
 	internalrecall "source-ledger/internal/recall"
 
@@ -16,10 +18,15 @@ type livenessProvider interface {
 	Liveness(context.Context) (internalrecall.CompactionLiveness, error)
 }
 
+type enrichmentProvider interface {
+	EnrichmentLiveness(context.Context) (internaljournal.EnrichmentLiveness, error)
+}
+
 type connectHandler struct {
-	registry *internalpolicy.Registry
-	logger   *log.Logger
-	liveness livenessProvider
+	registry   *internalpolicy.Registry
+	logger     *log.Logger
+	liveness   livenessProvider
+	enrichment enrichmentProvider
 }
 
 func NewConnectHandler(registry *internalpolicy.Registry, logger *log.Logger, liveness ...livenessProvider) *connectHandler {
@@ -58,13 +65,20 @@ func (h *connectHandler) CreateScope(ctx context.Context, req *connect.Request[s
 	return connect.NewResponse(&scopesv1.CreateScopeResponse{Scope: pb}), nil
 }
 
-func (h *connectHandler) ListScopes(ctx context.Context, _ *connect.Request[scopesv1.ListScopesRequest]) (*connect.Response[scopesv1.ListScopesResponse], error) {
-	items, err := h.registry.List(ctx)
+func (h *connectHandler) ListScopes(ctx context.Context, req *connect.Request[scopesv1.ListScopesRequest]) (*connect.Response[scopesv1.ListScopesResponse], error) {
+	gate := access.FromContext(ctx)
+	visible := func(scope string) bool {
+		return (req.Msg.GetScope() == "" || scope == req.Msg.GetScope()) && (gate == nil || gate.Discoverable(ctx, scope))
+	}
+	items, err := h.registry.ListVisible(ctx, visible)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	response := &scopesv1.ListScopesResponse{}
 	for _, item := range items {
+		if !visible(item.ID) {
+			continue
+		}
 		response.Scopes = append(response.Scopes, &scopesv1.Scope{Id: item.ID, Label: item.Label, FrontierTarget: int32(item.Config.FrontierTarget), WakeBudget: int32(item.Config.WakeBudget), MaxEntryLines: int32(item.Config.MaxEntryLines), WakeBudgetChars: int32(item.Config.WakeBudgetChars), MaxEntryChars: int32(item.Config.MaxEntryChars)})
 	}
 	return connect.NewResponse(response), nil
@@ -75,7 +89,11 @@ func (h *connectHandler) GetPolicy(ctx context.Context, req *connect.Request[sco
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
-	return connect.NewResponse(&scopesv1.GetPolicyResponse{Effective: snapshot(effective), Defaults: snapshot(h.registry.Defaults()), Liveness: h.livenessSnapshot(internalpolicy.WithScope(ctx, req.Msg.GetScope()))}), nil
+	ctx = internalpolicy.WithScope(ctx, req.Msg.GetScope())
+	return connect.NewResponse(&scopesv1.GetPolicyResponse{
+		Effective: snapshot(effective), Defaults: snapshot(h.registry.Defaults()),
+		Liveness: h.livenessSnapshot(ctx), Enrichment: h.enrichmentSnapshot(ctx),
+	}), nil
 }
 
 func (h *connectHandler) SetPolicy(ctx context.Context, req *connect.Request[scopesv1.SetPolicyRequest]) (*connect.Response[scopesv1.SetPolicyResponse], error) {
@@ -125,6 +143,22 @@ func (h *connectHandler) livenessSnapshot(ctx context.Context) *scopesv1.Compact
 		return nil
 	}
 	return &scopesv1.CompactionLiveness{UnsummarizedLeafCount: int32(value.UnsummarizedLeafCount), OldestUnsummarizedLeafAt: value.OldestUnsummarizedLeafAt, LastSummaryAt: value.LastSummaryAt}
+}
+
+func (h *connectHandler) enrichmentSnapshot(ctx context.Context) *scopesv1.EnrichmentLiveness {
+	if h.enrichment == nil {
+		return nil
+	}
+	value, err := h.enrichment.EnrichmentLiveness(ctx)
+	if err != nil {
+		h.logger.Printf("read enrichment liveness: %v", err)
+		return nil
+	}
+	return &scopesv1.EnrichmentLiveness{
+		PendingEmbeddings: value.PendingEmbeddings, PendingClassifications: value.PendingClassifications,
+		OldestPendingEntryAt: value.OldestPendingEntryAt,
+		DeferredEmbeddings:   value.DeferredEmbeddings, DeferredClassifications: value.DeferredClassifications,
+	}
 }
 
 func snapshot(config internalpolicy.Config) *scopesv1.PolicySnapshot {

@@ -1,6 +1,7 @@
 package files
 
 import (
+	"source-ledger/internal/access"
 	"source-ledger/internal/files"
 	"source-ledger/internal/module"
 
@@ -12,7 +13,7 @@ import (
 
 // Module mounts the file-corpus search service.
 func Module(service *files.Service) module.Module {
-	path, handler := filesconnect.NewFilesServiceHandler(NewConnectHandler(service))
+	path, handler := filesconnect.NewFilesServiceHandler(NewConnectHandler(service), access.ConnectOptions()...)
 	return module.Module{Name: "files", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) }, Endpoints: Endpoints}
 }
 

@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// Repository deliberately exposes append and reads only. The journal has no
-// update or delete operation because entries are permanent evidence.
+// Repository keeps journal entries immutable. Its write operations cover
+// appending evidence and advancing the independent enrichment outbox.
 type Repository interface {
 	Append(context.Context, Entry, []string) (Entry, error)
 	Get(context.Context, string) (Entry, error)
@@ -19,11 +19,14 @@ type Repository interface {
 	// ClassificationRetries returns queued classification work without exposing
 	// any mutation surface for immutable journal entries.
 	ClassificationRetries(context.Context, int) ([]RetryItem, error)
-	AcknowledgeRetry(context.Context, string) error
+	CompleteClassificationRetry(context.Context, RetryItem, string, string) (bool, error)
+	DeferClassificationRetry(context.Context, string) error
 	PruneResolvedClassificationRetries(context.Context) (int, error)
 	// EnqueueUnclassified re-queues every entry still carrying the sentinel
 	// facet, so a lost queue row cannot strand a memory outside the vocabulary.
 	EnqueueUnclassified(context.Context) (int, error)
+	NextEnrichmentScope(context.Context, string) (string, error)
+	EnrichmentEligible(context.Context, string) (bool, error)
 	EmbeddingRetries(context.Context, int) ([]RetryItem, error)
 	StoreFacetEmbedding(context.Context, string, []float64) error
 	AcknowledgeEmbeddingRetries(context.Context, string) error

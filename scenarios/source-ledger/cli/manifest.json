@@ -4,9 +4,80 @@
   "description": "Source Ledger operator CLI for named team scopes, append-only journal entries, bounded ambient wake, and scoped semantic recall.",
   "groups": [
     {
+      "name": "publications",
+      "description": "Share selected journal artifacts and check their current status",
+      "commands": [
+        {
+          "name": "publish",
+          "description": "Opt in to sharing the selected journal body with authenticated holders of the publication ID",
+          "positionals": [
+            {"name": "scope", "description": "Source corpus", "required": true},
+            {"name": "entry-id", "description": "Selected immutable journal entry", "required": true}
+          ],
+          "flags": [
+            {"name": "publication-id", "description": "Existing publication ID when publishing a replacement"},
+            {"name": "expected-revision", "description": "Current publication revision for replacements", "default": "0"},
+            {"name": "request-key", "description": "Unique retry key for this change in the source corpus", "required": true},
+            {"name": "expected-body-sha256", "description": "SHA-256 of the selected exact UTF-8 body", "required": true},
+            {"name": "reuse-terms", "description": "Terms or license governing reuse", "required": true},
+            {"name": "rights-basis", "description": "Publishable declaration of authority for those terms", "required": true},
+            {"name": "include-source-reference", "description": "Share the original source reference after checking that its fields are cleared", "bool": true}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "PublicationsService", "method": "Publish"},
+          "governance": {"effect": "destructive", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "current",
+          "description": "Check a publication ID and get its artifact while available",
+          "positionals": [{"name": "publication-id", "description": "Publication ID from the publisher", "required": true}],
+          "binding": {"kind": "connect-rpc", "service": "PublicationsService", "method": "GetCurrent"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "withdraw",
+          "description": "Permanently stop future delivery of a publication",
+          "positionals": [
+            {"name": "scope", "description": "Source corpus", "required": true},
+            {"name": "publication-id", "description": "Publication ID to withdraw", "required": true}
+          ],
+          "flags": [
+            {"name": "expected-revision", "description": "Current publication revision", "required": true},
+            {"name": "request-key", "description": "Unique retry key for this change in the source corpus", "required": true},
+            {"name": "reason", "description": "Private reason retained in publication history", "required": true}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "PublicationsService", "method": "Withdraw"},
+          "governance": {"effect": "destructive", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        }
+      ]
+    },
+    {
       "name": "scopes",
       "description": "Register and inspect team ledger scopes",
       "commands": [
+        {
+          "name": "access",
+          "description": "Inspect the current corpus access snapshot through private ingress",
+          "positionals": [{"name": "scope", "description": "Corpus scope", "required": true}],
+          "binding": {"kind": "connect-rpc", "service": "ScopesService", "method": "GetCorpusAccess"},
+          "governance": {"effect": "read", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "replace-access",
+          "description": "Replace a corpus access snapshot with a reviewed JSON policy file",
+          "positionals": [{"name": "scope", "description": "Corpus scope", "required": true}],
+          "flags": [
+            {"name": "policy-file", "description": "Path to a CorpusAccessPolicy JSON file", "bind": {"field": "policy"}, "bind_waiver": "The CLI decodes the local policy file into the policy message."},
+            {"name": "expected-revision", "description": "Current access revision from scopes access"},
+            {"name": "reason", "description": "Reason recorded in the immutable access audit"}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "ScopesService", "method": "ReplaceCorpusAccess"},
+          "governance": {"effect": "destructive", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
         {
           "name": "create",
           "description": "Create or verify a named team scope",
@@ -236,7 +307,13 @@
             {
               "name": "outcome",
               "description": "Observed outcome"
-            }
+            },
+            {"name":"source-id","description":"Stable publisher identifier"},
+            {"name":"author","description":"Original author"},
+            {"name":"artifact-uri","description":"Source artifact URI"},
+            {"name":"artifact-version","description":"Source artifact version"},
+            {"name":"artifact-sha256","description":"Source artifact SHA-256"},
+            {"name":"evidence-chain","description":"Identifier of the original evidence chain"}
           ],
           "binding": {
             "kind": "connect-rpc",
@@ -333,7 +410,8 @@
               "name": "scope",
               "description": "Ledger scope",
               "default": "agent-memory"
-            }
+            },
+            {"name":"audit","description":"Read evidence including quarantine; requires corpus audit permission","bool":true}
           ],
           "positionals": [
             {
@@ -357,6 +435,36 @@
           "architecture": {
             "primitive": "proto_list"
           }
+        },
+        {
+          "name": "list-trust",
+          "description": "Read a corpus trust decision history and current revision",
+          "flags": [
+            {"name":"scope","description":"Corpus scope","default":"agent-memory"},
+            {"name":"after-revision","description":"Return decisions after this revision","default":"0"},
+            {"name":"limit","description":"Maximum decisions to return","default":"100"}
+          ],
+          "binding": {"kind":"connect-rpc","service":"JournalService","method":"ListSourceTrust"},
+          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal"]},
+          "architecture": {"primitive":"proto_list"}
+        },
+        {
+          "name": "set-trust",
+          "description": "Record a corpus trust decision for one source, artifact, chain, or entry",
+          "positionals": [{"name":"state","description":"unreviewed, accepted, disputed, or quarantined","required":true}],
+          "flags": [
+            {"name":"scope","description":"Corpus scope","default":"agent-memory"},
+            {"name":"source-id","description":"Stable publisher identifier"},
+            {"name":"artifact-uri","description":"Source artifact URI"},
+            {"name":"artifact-version","description":"Optionally limit the artifact decision to this version"},
+            {"name":"evidence-chain","description":"Identifier of the original evidence chain"},
+            {"name":"entry-id","description":"Exact immutable journal entry identifier"},
+            {"name":"reason","description":"Reason recorded in audit history"},
+            {"name":"expected-revision","description":"Current revision shown by list-trust"}
+          ],
+          "binding": {"kind":"connect-rpc","service":"JournalService","method":"SetSourceTrust"},
+          "governance": {"effect":"write","run_eligible":true,"permissions":["network:internal"]},
+          "architecture": {"primitive":"proto_mutation"}
         }
       ]
     },
@@ -1310,7 +1418,13 @@
       }
     ]
   },
-  "exceptions": [],
+  "exceptions": [
+    {
+      "command": "browser",
+      "class": "streaming",
+      "reason": "Hosts a foreground local browser session until shutdown and emits a one-time link directly to the terminal."
+    }
+  ],
   "omitted": [
     {
       "service": "FacetsService",

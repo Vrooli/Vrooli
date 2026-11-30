@@ -45,7 +45,7 @@ func TestAppendPreservesWriteOrderAndFacetEmbeddings(t *testing.T) { // [REQ:VME
 // An entry is embedded once, as its body. The rule and entities views this
 // replaced were the body behind a fixed prefix (0.97-0.99 cosine to the topic
 // vector on real data), so each append cost three embedding calls for no recall.
-func TestAppendEmbedsEachEntryOnce(t *testing.T) { // [REQ:VMEM-P1-005]
+func TestEnrichmentEmbedsEachEntryOnce(t *testing.T) { // [REQ:VMEM-P1-005]
 	repo := journalDB(t)
 	client := &mocks.FakeInference{ClassifyOut: "episode", EmbedOut: []float64{0.1, 0.2}}
 	entry, err := NewService(repo, client).Append(context.Background(), Entry{Body: "one memory", Kind: "memory"})
@@ -53,7 +53,13 @@ func TestAppendEmbedsEachEntryOnce(t *testing.T) { // [REQ:VMEM-P1-005]
 	require.Len(t, entry.FacetTexts, 1)
 	require.Equal(t, TopicFacetKind, entry.FacetTexts[0].Kind)
 	require.Equal(t, "one memory", entry.FacetTexts[0].Text)
-	require.Equal(t, []float64{0.1, 0.2}, entry.FacetTexts[0].Vector)
+	require.Empty(t, client.EmbedTasks)
+	require.Empty(t, entry.FacetTexts[0].Vector)
+	svc := NewService(repo, client)
+	for pass := 0; pass < 2; pass++ {
+		_, err := svc.ProcessEmbeddingRetries(t.Context(), 10)
+		require.NoError(t, err)
+	}
 	require.Len(t, client.EmbedTasks, 1)
 }
 
@@ -67,7 +73,7 @@ func TestClassifierFailureStillAppendsUnclassifiedEntry(t *testing.T) { // [REQ:
 	require.NoError(t, err)
 	require.Equal(t, UnclassifiedFacet, stored.FacetID)
 	var queuedEntryID, reason string
-	require.NoError(t, repo.db.QueryRowContext(context.Background(), `SELECT entry_id, reason FROM journal_retry_queue`).Scan(&queuedEntryID, &reason))
+	require.NoError(t, repo.db.QueryRowContext(context.Background(), `SELECT entry_id, reason FROM journal_retry_queue WHERE reason='classify'`).Scan(&queuedEntryID, &reason))
 	require.Equal(t, entry.ID, queuedEntryID)
 	require.Equal(t, "classify", reason)
 }
@@ -88,13 +94,24 @@ func (*contextualTestInference) Embed(context.Context, string, inference.Embeddi
 }
 func (*contextualTestInference) Summarize(context.Context, string) (string, error) { return "", nil }
 
-func TestAppendPassesValidatedEntryKindToContextualClassifier(t *testing.T) {
+func TestEnrichmentPassesValidatedEntryKindToContextualClassifier(t *testing.T) {
 	repo := journalDB(t)
+	require.NoError(t, apidb.EnsureSchemas(t.Context(), repo.db, apidb.SchemaProviderFunc(facets.Schema)))
+	facetsRepo := facets.NewSQLiteRepository(repo.db)
+	require.NoError(t, facetsRepo.Seed(t.Context()))
 	client := &contextualTestInference{}
-	entry, err := NewService(repo, client).Append(context.Background(), Entry{Body: "Trigger: request\nApproach: work\nEvidence: tests\nOutcome: done", Kind: "work-record"})
+	service := NewService(repo, client, facets.NewService(facetsRepo))
+	entry, err := service.Append(t.Context(), Entry{Body: "Trigger: request\nApproach: work\nEvidence: tests\nOutcome: done", Kind: "work-record"})
+	require.NoError(t, err)
+	require.Empty(t, client.kind)
+	require.Equal(t, UnclassifiedFacet, entry.FacetID)
+	_, err = service.ProcessClassificationRetries(t.Context(), 10)
 	require.NoError(t, err)
 	require.Equal(t, "work-record", client.kind)
-	require.Equal(t, "episode", entry.FacetID)
+	assignments, err := facetsRepo.Assignments(t.Context(), entry.ID)
+	require.NoError(t, err)
+	require.Len(t, assignments, 1)
+	require.Equal(t, "episode", assignments[0].FacetID)
 }
 
 func TestAppendPreservesExplicitFacetForDeterministicImports(t *testing.T) {
@@ -140,7 +157,7 @@ func TestProcessClassificationRetriesAppendsFacetAssignmentAndAcknowledgesQueue(
 	require.Len(t, assignments, 1)
 	require.Equal(t, "standing-rule", assignments[0].FacetID)
 	var queued int
-	require.NoError(t, d.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM journal_retry_queue`).Scan(&queued))
+	require.NoError(t, d.QueryRowContext(context.Background(), `SELECT COUNT(*) FROM journal_retry_queue WHERE reason='classify'`).Scan(&queued))
 	require.Zero(t, queued)
 	stored, err := repo.Get(context.Background(), entry.ID)
 	require.NoError(t, err)
@@ -219,16 +236,14 @@ func (f *slowAppendInference) Embed(ctx context.Context, _ string, _ inference.E
 	return nil, ctx.Err()
 }
 
-func TestAppendBoundsAggregateProviderWorkAndPersistsRetry(t *testing.T) {
+func TestAppendNeverCallsInferenceAndPersistsRetry(t *testing.T) {
 	repo := journalDB(t)
 	for _, facet := range []string{"", "episode"} {
 		t.Run("facet="+facet, func(t *testing.T) {
 			client := &slowAppendInference{}
-			began := time.Now()
 			entry, err := NewService(repo, client).Append(context.Background(), Entry{Body: "Durable despite slow providers", FacetID: facet, Kind: "work-record"})
 			require.NoError(t, err)
-			require.Less(t, time.Since(began), 3*time.Second, "one aggregate budget covers classification and embedding")
-			require.Equal(t, 1, client.calls, "exhausted provider budget must not start more work")
+			require.Zero(t, client.calls, "append must perform no model work")
 			stored, err := repo.Get(context.Background(), entry.ID)
 			require.NoError(t, err)
 			require.Equal(t, entry.Body, stored.Body)
@@ -310,9 +325,13 @@ func TestEmbeddingRetryStopsAfterConsecutiveFailures(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, MaxConsecutiveInferenceFailures, result.Deferred)
 	require.Len(t, client.EmbedTasks, MaxConsecutiveInferenceFailures)
-	items, err := repo.EmbeddingRetries(ctx, 10)
+	status, err := repo.EnrichmentLiveness(ctx)
 	require.NoError(t, err)
-	require.Len(t, items, 5, "no queued embedding is dropped by a failing route")
+	require.EqualValues(t, 5, status.PendingEmbeddings, "no queued embedding is dropped by a failing route")
+	require.EqualValues(t, 3, status.DeferredEmbeddings)
+	due, err := repo.EmbeddingRetries(ctx, 10)
+	require.NoError(t, err)
+	require.Len(t, due, 2, "deferred retries become eligible after their durable backoff")
 }
 
 func TestEmbeddingRetryCancellationDoesNotReorderQueue(t *testing.T) {

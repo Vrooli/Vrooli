@@ -7,17 +7,34 @@ import (
 	"fmt"
 	"time"
 
+	"source-ledger/internal/access"
 	"source-ledger/internal/policy"
+	"source-ledger/internal/sourcepolicy"
 	vectorcodec "source-ledger/internal/vector"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/database"
 )
 
 var ErrAppendConflict = errors.New("journal append conflicts with predecessor or request key")
 
-type SQLiteRepository struct{ db *sql.DB }
+type enrichmentReader interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
 
-func NewSQLiteRepository(db *sql.DB) *SQLiteRepository { return &SQLiteRepository{db: db} }
+type SQLiteRepository struct {
+	db   database.SQLTxExecutor
+	read enrichmentReader
+}
+
+func NewSQLiteRepository(db database.SQLTxExecutor, readers ...enrichmentReader) *SQLiteRepository {
+	repository := &SQLiteRepository{db: db, read: db}
+	if len(readers) > 0 {
+		repository.read = readers[0]
+	}
+	return repository
+}
 func (r *SQLiteRepository) Append(ctx context.Context, e Entry, retries []string) (Entry, error) {
 	if e.Scope == "" {
 		e.Scope = "agent-memory"
@@ -94,10 +111,20 @@ WHERE e.scope=? AND e.kind=? ORDER BY e.created_at DESC,p.position DESC LIMIT 1`
 		existing.Existing = true
 		return existing, nil
 	}
+	e.Trust, err = sourcepolicy.StoreObservation(ctx, tx, e.ID, e.Scope, e.Source, e.Submitter)
+	if err != nil {
+		return Entry{}, fmt.Errorf("append source attribution: %w", err)
+	}
 	if e.Evidence != "" || e.RoutingHint != "" {
 		_, err = tx.ExecContext(ctx, `INSERT INTO journal_observation_context (entry_id,evidence,routing_hint) VALUES (?,?,?)`, e.ID, e.Evidence, e.RoutingHint)
 		if err != nil {
 			return Entry{}, fmt.Errorf("append observation context: %w", err)
+		}
+	}
+	if e.initialFacetActor != "" {
+		_, err := tx.ExecContext(ctx, `INSERT INTO facet_assignments(id,entry_id,facet_id,assigned_at,actor_id) VALUES(?,?,?,?,?)`, uuid.NewString(), e.ID, e.FacetID, time.Now().UTC().Format(time.RFC3339Nano), e.initialFacetActor)
+		if err != nil {
+			return Entry{}, fmt.Errorf("append initial facet assignment: %w", err)
 		}
 	}
 	for i := range e.FacetTexts {
@@ -122,6 +149,9 @@ WHERE e.scope=? AND e.kind=? ORDER BY e.created_at DESC,p.position DESC LIMIT 1`
 			return Entry{}, err
 		}
 	}
+	if err := access.CheckWriteRevision(ctx, tx, e.Scope); err != nil {
+		return Entry{}, err
+	}
 	return e, tx.Commit()
 }
 
@@ -142,7 +172,11 @@ func (r *SQLiteRepository) List(ctx context.Context, limit int) ([]Entry, error)
 
 func (r *SQLiteRepository) CountInWindow(ctx context.Context, from, to time.Time) (int64, error) {
 	var count int64
-	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM entries WHERE scope = ? AND created_at >= ? AND created_at < ?`, policy.ScopeFromContext(ctx), from.UTC().Format(time.RFC3339Nano), to.UTC().Format(time.RFC3339Nano)).Scan(&count)
+	query := `SELECT COUNT(*) FROM entries e WHERE e.scope = ? AND e.created_at >= ? AND e.created_at < ?`
+	if visibleEvidence(ctx) {
+		query += " AND " + sourcepolicy.Visible
+	}
+	err := r.db.QueryRowContext(ctx, query, policy.ScopeFromContext(ctx), from.UTC().Format(time.RFC3339Nano), to.UTC().Format(time.RFC3339Nano)).Scan(&count)
 	return count, err
 }
 
@@ -182,10 +216,10 @@ func (r *SQLiteRepository) ClassificationRetries(ctx context.Context, limit int)
 	if limit <= 0 {
 		return nil, nil
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT q.id,e.id,e.scope,e.body,e.facet_id,e.kind,e.actor_id,e.actor_kind,e.source_runtime,e.verification_status,e.harness_session_id,e.harness_kind,e.run_id,e.workflow_execution_id,e.import_key,e.source_harness,e.source_path,e.imported_at,e.created_at
+	rows, err := r.read.QueryContext(ctx, `SELECT q.id,e.id,e.scope,e.body,e.facet_id,e.kind,e.actor_id,e.actor_kind,e.source_runtime,e.verification_status,e.harness_session_id,e.harness_kind,e.run_id,e.workflow_execution_id,e.import_key,e.source_harness,e.source_path,e.imported_at,e.created_at
 FROM journal_retry_queue q JOIN entries e ON e.id=q.entry_id
-WHERE q.reason='classify' AND e.scope=? AND NOT EXISTS (SELECT 1 FROM facet_assignments a WHERE a.entry_id=e.id AND a.facet_id<>?)
-ORDER BY q.created_at,q.id LIMIT ?`, policy.ScopeFromContext(ctx), UnclassifiedFacet, limit)
+WHERE q.reason='classify' AND e.scope=? AND q.next_attempt_at<=? AND `+sourcepolicy.Visible+` AND NOT EXISTS (SELECT 1 FROM facet_assignments a WHERE a.entry_id=e.id AND a.facet_id<>?)
+ORDER BY q.created_at,q.id LIMIT ?`, policy.ScopeFromContext(ctx), time.Now().UnixMilli(), UnclassifiedFacet, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -213,9 +247,9 @@ func (r *SQLiteRepository) EnqueueUnclassified(ctx context.Context) (int, error)
 	result, err := r.db.ExecContext(ctx, `INSERT INTO journal_retry_queue(id,entry_id,reason,created_at)
 SELECT lower(hex(randomblob(16))),e.id,'classify',?
 FROM entries e
-WHERE e.scope=? AND NOT EXISTS (SELECT 1 FROM facet_assignments a WHERE a.entry_id=e.id AND a.facet_id<>?)
+WHERE e.scope=? AND e.facet_id=? AND NOT EXISTS (SELECT 1 FROM facet_assignments a WHERE a.entry_id=e.id AND a.facet_id<>?)
   AND NOT EXISTS (SELECT 1 FROM journal_retry_queue q WHERE q.entry_id=e.id AND q.reason='classify')`,
-		time.Now().UTC().Format(time.RFC3339Nano), policy.ScopeFromContext(ctx), UnclassifiedFacet)
+		time.Now().UTC().Format(time.RFC3339Nano), policy.ScopeFromContext(ctx), UnclassifiedFacet, UnclassifiedFacet)
 	if err != nil {
 		return 0, err
 	}
@@ -223,9 +257,37 @@ WHERE e.scope=? AND NOT EXISTS (SELECT 1 FROM facet_assignments a WHERE a.entry_
 	return int(n), err
 }
 
-func (r *SQLiteRepository) AcknowledgeRetry(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM journal_retry_queue WHERE id=?`, id)
+func (r *SQLiteRepository) DeferClassificationRetry(ctx context.Context, id string) error {
+	_, err := r.db.ExecContext(ctx, deferRetrySQL+` WHERE id=? AND reason='classify' AND EXISTS (SELECT 1 FROM entries WHERE id=journal_retry_queue.entry_id AND scope=?)`,
+		time.Now().UnixMilli(), id, policy.ScopeFromContext(ctx))
 	return err
+}
+
+// CompleteClassificationRetry gives an explicit assignment precedence even
+// when it arrives while the inference request is running.
+func (r *SQLiteRepository) CompleteClassificationRetry(ctx context.Context, item RetryItem, facetID, actorID string) (bool, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+	result, err := tx.ExecContext(ctx, `INSERT INTO facet_assignments(id,entry_id,facet_id,assigned_at,actor_id)
+SELECT ?,e.id,?,?,? FROM journal_retry_queue q JOIN entries e ON e.id=q.entry_id
+WHERE q.id=? AND q.reason='classify' AND e.id=? AND e.scope=? AND `+sourcepolicy.Visible+`
+  AND NOT EXISTS (SELECT 1 FROM facet_assignments a WHERE a.entry_id=e.id AND a.facet_id<>?)`,
+		uuid.NewString(), facetID, time.Now().UTC().Format(time.RFC3339Nano), actorID, item.ID, item.Entry.ID, policy.ScopeFromContext(ctx), UnclassifiedFacet)
+	if err != nil {
+		return false, err
+	}
+	assigned, err := result.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM journal_retry_queue WHERE id=? AND reason='classify' AND EXISTS (
+SELECT 1 FROM entries e WHERE e.id=journal_retry_queue.entry_id AND e.scope=? AND `+sourcepolicy.Visible+`)`, item.ID, policy.ScopeFromContext(ctx)); err != nil {
+		return false, err
+	}
+	return assigned != 0, tx.Commit()
 }
 
 func (r *SQLiteRepository) PruneResolvedClassificationRetries(ctx context.Context) (int, error) {
@@ -241,49 +303,66 @@ func (r *SQLiteRepository) PruneResolvedClassificationRetries(ctx context.Contex
 }
 
 func (r *SQLiteRepository) EmbeddingRetries(ctx context.Context, limit int) ([]RetryItem, error) {
-	rows, err := r.db.QueryContext(ctx, `WITH pending AS (
- SELECT q.entry_id,MIN(q.created_at) AS queued_at FROM journal_retry_queue q JOIN entries je ON je.id=q.entry_id
- WHERE q.reason='embed' AND je.scope=? AND EXISTS (SELECT 1 FROM facet_texts ft WHERE ft.entry_id=q.entry_id AND NOT EXISTS (SELECT 1 FROM embeddings e WHERE e.facet_text_id=ft.id)) GROUP BY q.entry_id
-), ranked AS (
- SELECT entry_id, ROW_NUMBER() OVER (ORDER BY queued_at,entry_id) AS oldest, ROW_NUMBER() OVER (ORDER BY queued_at DESC,entry_id DESC) AS newest FROM pending
-)
-SELECT entry_id FROM ranked ORDER BY MIN(oldest,newest),oldest LIMIT ?`, policy.ScopeFromContext(ctx), limit)
+	// Fetch the two queue ends with index-backed limits. Old work keeps
+	// moving and a large historical backlog doesn't strand new captures.
+	oldest, err := r.pendingEmbeddingIDs(ctx, limit/2+limit%2, false)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var entryIDs []string
-	for rows.Next() {
-		var entryID string
-		if err := rows.Scan(&entryID); err != nil {
-			return nil, err
+	newest, err := r.pendingEmbeddingIDs(ctx, limit/2, true)
+	if err != nil {
+		return nil, err
+	}
+	entryIDs := make([]string, 0, len(oldest)+len(newest))
+	seen := make(map[string]struct{}, len(oldest)+len(newest))
+	for i := range oldest {
+		entryIDs = append(entryIDs, oldest[i])
+		if i < len(newest) {
+			entryIDs = append(entryIDs, newest[i])
 		}
-		entryIDs = append(entryIDs, entryID)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
 	}
 	items := make([]RetryItem, 0, len(entryIDs))
 	for _, entryID := range entryIDs {
-		entry, err := r.Get(ctx, entryID)
-		if err != nil {
-			return nil, err
+		if _, duplicate := seen[entryID]; duplicate {
+			continue
 		}
+		seen[entryID] = struct{}{}
 		missing, err := r.missingFacetTexts(ctx, entryID)
 		if err != nil {
 			return nil, err
 		}
-		entry.FacetTexts = missing
-		items = append(items, RetryItem{Reason: "embed", Entry: entry})
+		items = append(items, RetryItem{Reason: "embed", Entry: Entry{ID: entryID, FacetTexts: missing}})
 	}
 	return items, nil
 }
 
+func (r *SQLiteRepository) pendingEmbeddingIDs(ctx context.Context, limit int, newest bool) ([]string, error) {
+	if limit == 0 {
+		return nil, nil
+	}
+	order := "q.created_at,q.id"
+	if newest {
+		order = "q.created_at DESC,q.id DESC"
+	}
+	rows, err := r.read.QueryContext(ctx, `SELECT q.entry_id FROM journal_retry_queue q JOIN entries e ON e.id=q.entry_id
+WHERE q.reason='embed' AND e.scope=? AND q.next_attempt_at<=? AND `+sourcepolicy.Visible+` ORDER BY `+order+` LIMIT ?`, policy.ScopeFromContext(ctx), time.Now().UnixMilli(), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 func (r *SQLiteRepository) missingFacetTexts(ctx context.Context, entryID string) ([]FacetText, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT ft.id,ft.kind,ft.text,ft.embedding_ref FROM facet_texts ft WHERE ft.entry_id=? AND NOT EXISTS (SELECT 1 FROM embeddings e WHERE e.facet_text_id=ft.id) ORDER BY ft.id`, entryID)
+	rows, err := r.read.QueryContext(ctx, `SELECT ft.id,ft.kind,ft.text,ft.embedding_ref FROM facet_texts ft WHERE ft.entry_id=? AND NOT EXISTS (SELECT 1 FROM embeddings e WHERE e.facet_text_id=ft.id) ORDER BY ft.id`, entryID)
 	if err != nil {
 		return nil, err
 	}
@@ -299,10 +378,13 @@ func (r *SQLiteRepository) missingFacetTexts(ctx context.Context, entryID string
 	return texts, rows.Err()
 }
 
-// A failed item goes behind other queued work, so a bad provider response for
-// one entry cannot permanently monopolize bounded retries.
+// Backoff is durable and capped at four minutes, so a bad provider response
+// cannot monopolize a bounded batch or keep probing a failed route on restart.
+const deferRetrySQL = `UPDATE journal_retry_queue
+SET next_attempt_at=? + 15000*(1 << MIN(attempts,4)), attempts=attempts+1`
+
 func (r *SQLiteRepository) DeferEmbeddingRetries(ctx context.Context, entryID string) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE journal_retry_queue SET created_at=? WHERE entry_id=? AND reason='embed' AND EXISTS (SELECT 1 FROM entries e WHERE e.id=journal_retry_queue.entry_id AND e.scope=?)`, time.Now().UTC().Format(time.RFC3339Nano), entryID, policy.ScopeFromContext(ctx))
+	_, err := r.db.ExecContext(ctx, deferRetrySQL+` WHERE entry_id=? AND reason='embed' AND EXISTS (SELECT 1 FROM entries e WHERE e.id=journal_retry_queue.entry_id AND e.scope=?)`, time.Now().UnixMilli(), entryID, policy.ScopeFromContext(ctx))
 	return err
 }
 
@@ -345,8 +427,13 @@ func (r *SQLiteRepository) listOrdered(ctx context.Context, where, order string,
 	if limit <= 0 {
 		return nil, nil
 	}
-	q := `SELECT e.id,e.scope,e.body,e.facet_id,e.kind,e.actor_id,e.actor_kind,e.source_runtime,e.verification_status,e.harness_session_id,e.harness_kind,e.run_id,e.workflow_execution_id,e.import_key,e.source_harness,e.source_path,e.imported_at,e.created_at,COALESCE(oc.evidence,''),COALESCE(oc.routing_hint,'')
-FROM entries e LEFT JOIN journal_observation_context oc ON oc.entry_id=e.id ` + where + ` ORDER BY ` + order + ` LIMIT ?`
+	if visibleEvidence(ctx) {
+		where += " AND " + sourcepolicy.Visible
+	}
+	q := `SELECT e.id,e.scope,e.body,e.facet_id,e.kind,e.actor_id,e.actor_kind,e.source_runtime,e.verification_status,e.harness_session_id,e.harness_kind,e.run_id,e.workflow_execution_id,e.import_key,e.source_harness,e.source_path,e.imported_at,e.created_at,COALESCE(oc.evidence,''),COALESCE(oc.routing_hint,''),` +
+		sourcepolicy.ReferenceFields + `,` + sourcepolicy.TrustFields + `,` + sourcepolicy.SubmitterFields +
+		` FROM entries e LEFT JOIN journal_observation_context oc ON oc.entry_id=e.id ` +
+		sourcepolicy.ReferenceJoin + sourcepolicy.TrustJoin + sourcepolicy.SubmitterJoin + where + ` ORDER BY ` + order + ` LIMIT ?`
 	args = append(args, limit)
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
@@ -358,7 +445,11 @@ FROM entries e LEFT JOIN journal_observation_context oc ON oc.entry_id=e.id ` + 
 		var e Entry
 		var created string
 		var importKey, importedAt sql.NullString
-		if err = rows.Scan(&e.ID, &e.Scope, &e.Body, &e.FacetID, &e.Kind, &e.Attribution.ActorID, &e.Attribution.ActorKind, &e.Attribution.SourceRuntime, &e.Attribution.VerificationStatus, &e.Attribution.HarnessSessionID, &e.Attribution.HarnessKind, &e.Correlation.RunID, &e.Correlation.WorkflowExecutionID, &importKey, &e.Import.Harness, &e.Import.Path, &importedAt, &created, &e.Evidence, &e.RoutingHint); err != nil {
+		fields := []any{&e.ID, &e.Scope, &e.Body, &e.FacetID, &e.Kind, &e.Attribution.ActorID, &e.Attribution.ActorKind, &e.Attribution.SourceRuntime, &e.Attribution.VerificationStatus, &e.Attribution.HarnessSessionID, &e.Attribution.HarnessKind, &e.Correlation.RunID, &e.Correlation.WorkflowExecutionID, &importKey, &e.Import.Harness, &e.Import.Path, &importedAt, &created, &e.Evidence, &e.RoutingHint}
+		fields = append(fields, e.Source.Destinations()...)
+		fields = append(fields, &e.Trust)
+		fields = append(fields, e.Submitter.Destinations()...)
+		if err = rows.Scan(fields...); err != nil {
 			return nil, err
 		}
 		e.ImportKey = importKey.String

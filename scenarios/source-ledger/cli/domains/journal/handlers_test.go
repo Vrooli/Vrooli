@@ -20,18 +20,20 @@ type listPage struct {
 }
 
 type fakeJournalLister struct {
-	pages          []listPage
-	requests       []*journalv1.ListEntriesRequest
-	getRequests    []*journalv1.GetEntryRequest
-	appendRequest  *journalv1.AppendEntryRequest
-	getResponse    *connect.Response[journalv1.GetEntryResponse]
-	appendResponse *connect.Response[journalv1.AppendEntryResponse]
-	getErr         error
-	appendErr      error
+	pages             []listPage
+	requests          []*journalv1.ListEntriesRequest
+	expectedRevisions []string
+	getRequests       []*journalv1.GetEntryRequest
+	appendRequest     *journalv1.AppendEntryRequest
+	getResponse       *connect.Response[journalv1.GetEntryResponse]
+	appendResponse    *connect.Response[journalv1.AppendEntryResponse]
+	getErr            error
+	appendErr         error
 }
 
 func (f *fakeJournalLister) ListEntries(_ context.Context, request *connect.Request[journalv1.ListEntriesRequest]) (*connect.Response[journalv1.ListEntriesResponse], error) {
 	f.requests = append(f.requests, request.Msg)
+	f.expectedRevisions = append(f.expectedRevisions, request.Header().Get(expectedRevisionHeader))
 	page := f.pages[0]
 	f.pages = f.pages[1:]
 	return page.response, page.err
@@ -142,7 +144,7 @@ func TestJournalCommandsForwardOwnerRequestsAndRenderReturnedEntries(t *testing.
 	h := &handlers{client: client}
 
 	appendCtx := cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
-		Schema:      cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "scope"}, {Name: "kind"}, {Name: "trigger"}, {Name: "approach"}, {Name: "evidence"}, {Name: "outcome"}}, Positionals: []cliapp.Positional{{Name: "body"}}},
+		Schema:      cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "scope"}, {Name: "kind"}, {Name: "trigger"}, {Name: "approach"}, {Name: "evidence"}, {Name: "outcome"}, {Name: "source-id"}, {Name: "author"}, {Name: "artifact-uri"}, {Name: "artifact-version"}, {Name: "artifact-sha256"}, {Name: "evidence-chain"}}, Positionals: []cliapp.Positional{{Name: "body"}}},
 		Flags:       map[string]string{"scope": "ecosystem-hunt", "kind": "finding", "trigger": "issue-8", "approach": "inject clock", "evidence": "receipt.json", "outcome": "deterministic export"},
 		Positionals: map[string]string{"body": "source-confirmed defect"},
 	})
@@ -161,7 +163,7 @@ func TestJournalCommandsForwardOwnerRequestsAndRenderReturnedEntries(t *testing.
 	require.Equal(t, []string{"entry-1 [finding] source-confirmed defect"}, h.listReport(listCtx, listed).Results)
 
 	getCtx := cliapp.NewTestRunContext(cliapp.TestRunContextOptions{
-		Schema: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "scope"}}, Positionals: []cliapp.Positional{{Name: "id"}}},
+		Schema: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "scope"}, {Name: "audit", Bool: true}}, Positionals: []cliapp.Positional{{Name: "id"}}},
 		Flags:  map[string]string{"scope": "ecosystem-hunt"}, Positionals: map[string]string{"id": "entry-1"},
 	})
 	got, err := h.getCall(getCtx)
@@ -192,7 +194,7 @@ func TestIncompleteJournalResponsesReturnErrors(t *testing.T) {
 	_, err := h.listCall(listCtx)
 	require.ErrorContains(t, err, "server returned no journal response")
 
-	getCtx := cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Schema: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "scope"}}, Positionals: []cliapp.Positional{{Name: "id"}}}, Positionals: map[string]string{"id": "missing"}})
+	getCtx := cliapp.NewTestRunContext(cliapp.TestRunContextOptions{Schema: cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "scope"}, {Name: "audit", Bool: true}}, Positionals: []cliapp.Positional{{Name: "id"}}}, Positionals: map[string]string{"id": "missing"}})
 	_, err = h.getCall(getCtx)
 	require.ErrorContains(t, err, "server returned no journal entry")
 	client.getResponse = connect.NewResponse(&journalv1.GetEntryResponse{})
@@ -213,4 +215,15 @@ func TestExportRunUsesInjectedClock(t *testing.T) {
 	require.NoError(t, json.Unmarshal(output.Bytes(), &exported))
 	require.Equal(t, "2026-11-21T18:00:00.000000123Z", exported.SnapshotAt)
 	require.True(t, exported.Complete)
+}
+
+func TestExportDropsAllPagesWhenCorpusPolicyCanNoLongerBeVerified(t *testing.T) {
+	page := connect.NewResponse(&journalv1.ListEntriesResponse{Entries: []*journalv1.Entry{{Id: "a", Body: "previous policy"}}, NextCursor: "next"})
+	page.Header().Set(revisionHeader, "3.4")
+	client := &fakeJournalLister{pages: []listPage{{response: page}, {err: connect.NewError(connect.CodeUnavailable, errors.New("corpus policy snapshot expired"))}}}
+	result := (&handlers{client: client}).export(context.Background(), "team", 500, time.Unix(1, 0))
+	require.Equal(t, []string{"", "3.4"}, client.expectedRevisions)
+	require.True(t, result.Degraded)
+	require.Empty(t, result.Entries)
+	require.Zero(t, result.EntryCount)
 }

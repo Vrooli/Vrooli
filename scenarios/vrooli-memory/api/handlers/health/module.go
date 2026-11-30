@@ -8,6 +8,7 @@ import (
 	"vrooli-memory/internal/module"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/localhttp"
 )
 
 // Module returns the health domain's contribution to the API: the
@@ -21,7 +22,15 @@ func Module(pinger database.Pinger, service, version string, canopy CanopyReport
 	if len(maintenanceDB) > 0 {
 		db = maintenanceDB[0]
 	}
-	h := NewHandler(Deps{Pinger: pinger, Service: service, Version: version, MaintenanceDB: db, Canopy: canopy})
+	shared := NewHandler(Deps{Pinger: pinger, Service: service, Version: version})
+	owner := NewHandler(Deps{Pinger: pinger, Service: service, Version: version, MaintenanceDB: db, Canopy: canopy})
+	h := func(w http.ResponseWriter, r *http.Request) {
+		if localhttp.IsOwner(r.Context()) {
+			owner(w, r)
+			return
+		}
+		shared(w, r)
+	}
 	return module.Module{
 		Name: "health",
 		Mount: func(r *mux.Router) {

@@ -5,20 +5,28 @@ import (
 	"sync"
 )
 
-// The snapshot serves one scope so repeat queries do not decode the same
-// corpus. Other scopes and oversized corpora keep the same streaming read.
+// Oversized corpora keep the same streaming read.
 const maxVectorSnapshotBytes = 256 << 20
+const maxCachedScopes = 2
 
 type vectorSnapshotVersion struct {
 	scope                                 string
 	pointer, generation, sources, vectors int64
 }
 
-type vectorSnapshot struct {
+// scopedSnapshot coalesces reads of the same scope. It retains two scopes
+// within one byte budget so a small scoped query can leave shared memory warm.
+type scopedSnapshot[K comparable, V any] struct {
 	mu      sync.Mutex
-	version vectorSnapshotVersion
-	vectors map[string][][]float64
-	loading chan struct{}
+	recent  []scopeSnapshotEntry[K, V]
+	loading map[string]chan struct{}
+}
+
+type scopeSnapshotEntry[K comparable, V any] struct {
+	scope   string
+	version K
+	value   V
+	bytes   int64
 }
 
 func readVectorSnapshotVersion(ctx context.Context, scope string, db sqliteReader) (vectorSnapshotVersion, error) {
@@ -33,44 +41,71 @@ WHERE active.singleton=1`).Scan(&version.pointer, &version.generation, &version.
 	return version, err
 }
 
-func (s *vectorSnapshot) get(ctx context.Context, scope string, db sqliteReader, load func() (map[string][][]float64, error)) (map[string][][]float64, error) {
+func (s *scopedSnapshot[K, V]) get(ctx context.Context, scope string, readVersion func() (K, error), load func() (V, error), size func(V) int64, budget int64) (V, error) {
+	var zero V
 	for {
-		version, err := readVectorSnapshotVersion(ctx, scope, db)
+		version, err := readVersion()
 		if err != nil {
-			return nil, err
+			return zero, err
 		}
 		s.mu.Lock()
-		if s.vectors != nil && s.version == version {
-			vectors := s.vectors
-			s.mu.Unlock()
-			return vectors, nil
+		for i, item := range s.recent {
+			if item.scope != scope {
+				continue
+			}
+			copy(s.recent[i:], s.recent[i+1:])
+			s.recent[len(s.recent)-1] = scopeSnapshotEntry[K, V]{}
+			s.recent = s.recent[:len(s.recent)-1]
+			if item.version == version {
+				s.recent = append(s.recent, item)
+				s.mu.Unlock()
+				return item.value, nil
+			}
+			break
 		}
-		if waiting := s.loading; waiting != nil {
+		if waiting := s.loading[scope]; waiting != nil {
 			s.mu.Unlock()
 			select {
 			case <-waiting:
 				continue
 			case <-ctx.Done():
-				return nil, ctx.Err()
+				return zero, ctx.Err()
 			}
 		}
-		s.loading = make(chan struct{})
+		if s.loading == nil {
+			s.loading = make(map[string]chan struct{})
+		}
+		done := make(chan struct{})
+		s.loading[scope] = done
 		s.mu.Unlock()
 
-		vectors, err := load()
-		var cacheable bool
-		if err == nil && vectorSnapshotSize(vectors) <= maxVectorSnapshotBytes {
-			after, versionErr := readVectorSnapshotVersion(ctx, scope, db)
-			cacheable = versionErr == nil && after == version
+		value, err := load()
+		item := scopeSnapshotEntry[K, V]{scope: scope, version: version, value: value}
+		cacheable := false
+		if err == nil {
+			item.bytes = size(value)
+			if item.bytes <= budget {
+				after, versionErr := readVersion()
+				cacheable = versionErr == nil && after == version
+			}
 		}
 		s.mu.Lock()
 		if cacheable {
-			s.version, s.vectors = version, vectors
+			var resident int64
+			for _, current := range s.recent {
+				resident += current.bytes
+			}
+			for len(s.recent) == maxCachedScopes || resident+item.bytes > budget {
+				resident -= s.recent[0].bytes
+				s.recent[0] = scopeSnapshotEntry[K, V]{}
+				s.recent = s.recent[1:]
+			}
+			s.recent = append(s.recent, item)
 		}
-		close(s.loading)
-		s.loading = nil
+		delete(s.loading, scope)
+		close(done)
 		s.mu.Unlock()
-		return vectors, err
+		return value, err
 	}
 }
 

@@ -2,6 +2,7 @@ package forest
 
 import (
 	"log"
+	"source-ledger/internal/access"
 
 	internalforest "source-ledger/internal/forest"
 	"source-ledger/internal/inference"
@@ -20,13 +21,13 @@ import (
 // single instance because the scheduled maintenance pass and the operator RPC
 // must share one run mutex; two instances would compact concurrently.
 func NewService(db *database.RoutedDB, client inference.Client, target int, registry *policy.Registry, generations ...*vectorcodec.SQLiteGenerationServing) *internalforest.Service {
-	svc := internalforest.NewService(internalforest.NewSQLiteRepository(db.Primary(), generations...), internalforest.NewSQLiteCandidateSource(db.Primary(), generations...), client, internalforest.Config{Target: target})
+	svc := internalforest.NewService(internalforest.NewSQLiteRepository(db, generations...), internalforest.NewSQLiteCandidateSource(db.Reader(), generations...), client, internalforest.Config{Target: target})
 	svc.SetPolicyRegistry(registry)
 	return svc
 }
 
 func Module(svc *internalforest.Service, logger *log.Logger) module.Module {
-	path, h := forestconnect.NewForestServiceHandler(NewConnectHandler(svc, logger))
+	path, h := forestconnect.NewForestServiceHandler(NewConnectHandler(svc, logger), access.ConnectOptions()...)
 	return module.Module{Name: "forest", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: h}) }, Endpoints: Endpoints}
 }
 

@@ -1,10 +1,10 @@
 package maintenance
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"log"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -12,7 +12,6 @@ import (
 	"vrooli-memory/internal/harness"
 
 	"github.com/stretchr/testify/require"
-	"github.com/vrooli/api-core/schedule"
 	"github.com/vrooli/api-core/scheduletest"
 )
 
@@ -292,129 +291,28 @@ func TestCompactLimitFromEnv(t *testing.T) {
 	require.Error(t, err)
 }
 
-type fakeEmbeddingRetrier struct {
-	scopes   []string
-	called   []string
-	errScope string
-	listErr  error
-}
-
-func (f *fakeEmbeddingRetrier) ListScopes(context.Context) ([]string, error) {
-	return append([]string(nil), f.scopes...), f.listErr
-}
-
-func (f *fakeEmbeddingRetrier) RetryEmbeddings(ctx context.Context, scope string, limit int) (int, int, error) {
-	if _, ok := ctx.Deadline(); !ok {
-		return 0, 0, errors.New("missing deadline")
+func TestComputeMaintenanceDrainsOneCompactionRequest(t *testing.T) {
+	ctx := context.Background()
+	start := time.Date(2026, 12, 1, 7, 59, 0, 0, time.UTC)
+	path := filepath.Join(t.TempDir(), "window.json")
+	require.NoError(t, os.WriteFile(path, []byte(`{"start":"2026-12-01T08:00:00Z","end":"2026-12-01T09:00:00Z"}`), 0600))
+	clk := scheduletest.New(start)
+	compactor := &fakeCompactor{
+		known: []string{"agent-memory", "team:example"},
+		run: func(_ string, limit int) CompactionResult {
+			clk.Advance(time.Minute)
+			return CompactionResult{CompactedCount: limit, EligibleFrontierBefore: 100, EligibleFrontierAfter: 90}
+		},
 	}
-	if limit != RetryScopeLimit {
-		return 0, 0, errors.New("wrong limit")
-	}
-	f.called = append(f.called, scope)
-	if scope == f.errScope {
-		return 0, 1, errors.New("offline")
-	}
-	return 1, 0, nil
-}
-
-func TestEmbeddingRetriesContinueAcrossScopeFailure(t *testing.T) {
-	retrier := &fakeEmbeddingRetrier{scopes: []string{"b", "a", "c"}, errScope: "a"}
-	svc := NewService(newMemoryStore(), &fakeImporter{}, &fakeProjector{}, scheduletest.New(time.Unix(0, 0)), 0).WithEmbeddingRetries(retrier)
-	svc.retryEmbeddings(context.Background())
-	require.Equal(t, []string{"a", "b", "c"}, retrier.called)
-}
-
-func TestEmbeddingRetryDiagnosticsUseInjectedLogger(t *testing.T) {
-	var output bytes.Buffer
-	logger := log.New(&output, "", 0)
-	retrier := &fakeEmbeddingRetrier{scopes: []string{"scope-a", "scope-b"}, errScope: "scope-a"}
-	service := NewService(newMemoryStore(), &fakeImporter{}, &fakeProjector{}, scheduletest.New(time.Unix(0, 0)), 0).
-		WithEmbeddingRetries(retrier).
-		WithLogger(logger)
-
-	service.retryEmbeddings(context.Background())
-
-	require.Contains(t, output.String(), `scope="scope-a" processed=0 deferred=1 error=offline`)
-	require.Contains(t, retrier.called, "scope-b")
-}
-
-func TestEmbeddingRetryListFailureUsesInjectedLogger(t *testing.T) {
-	var output bytes.Buffer
-	logger := log.New(&output, "", 0)
-	retrier := &fakeEmbeddingRetrier{listErr: errors.New("ledger unavailable")}
-	service := NewService(newMemoryStore(), &fakeImporter{}, &fakeProjector{}, scheduletest.New(time.Unix(0, 0)), 0).
-		WithEmbeddingRetries(retrier).
-		WithLogger(logger)
-
-	service.retryEmbeddings(context.Background())
-
-	require.Contains(t, output.String(), "maintenance embedding retries: list scopes: ledger unavailable")
-}
-
-func TestEmbeddingRetryCanceledPassUsesInjectedLogger(t *testing.T) {
-	var output bytes.Buffer
-	logger := log.New(&output, "", 0)
-	retrier := &fakeEmbeddingRetrier{scopes: []string{"scope"}}
-	service := NewService(newMemoryStore(), &fakeImporter{}, &fakeProjector{}, scheduletest.New(time.Unix(0, 0)), 0).
-		WithEmbeddingRetries(retrier).
-		WithLogger(logger)
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-
-	service.retryEmbeddings(ctx)
-
-	require.Contains(t, output.String(), "maintenance embedding retry pass incomplete: context canceled")
-}
-
-type signalingClock struct {
-	schedule.Clock
-	armed chan struct{}
-}
-
-func (c signalingClock) NewTimer(d time.Duration) schedule.Timer {
-	timer := c.Clock.NewTimer(d)
-	select {
-	case c.armed <- struct{}{}:
-	default:
-	}
-	return timer
-}
-
-type signalingRetrier struct{ calls chan string }
-
-func (f signalingRetrier) ListScopes(context.Context) ([]string, error) {
-	return []string{"scope"}, nil
-}
-
-func (f signalingRetrier) RetryEmbeddings(_ context.Context, scope string, _ int) (int, int, error) {
-	f.calls <- scope
-	return 1, 0, nil
-}
-
-func TestRetryCadenceDoesNotRepeatHarnessRefresh(t *testing.T) {
-	fake := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	clock := signalingClock{Clock: fake, armed: make(chan struct{}, 1)}
-	var order []string
-	retrier := signalingRetrier{calls: make(chan string, 3)}
-	svc := NewService(newMemoryStore(), &fakeImporter{runtimes: []string{"test"}, order: &order}, &fakeProjector{}, clock, 6*time.Hour).WithEmbeddingRetries(retrier)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	svc.Start(ctx)
-	select {
-	case <-clock.armed:
-	case <-time.After(time.Second):
-		t.Fatal("timer not armed")
-	}
-	select {
-	case <-retrier.calls:
-	case <-time.After(time.Second):
-		t.Fatal("initial retry missing")
-	}
-	fake.Advance(RetryInterval)
-	select {
-	case <-retrier.calls:
-	case <-time.After(time.Second):
-		t.Fatal("retry cadence missing")
-	}
-	require.Equal(t, []string{"import:test"}, order)
+	store := newMemoryStore()
+	service := NewService(store, &fakeImporter{}, &fakeProjector{}, clk, 0).
+		WithCompaction(compactor, 3).
+		WithComputeMaintenanceFile(path)
+	_, err := service.RunOnce(ctx)
+	require.NoError(t, err)
+	run, err := service.Latest(ctx)
+	require.NoError(t, err)
+	require.Equal(t, []string{"agent-memory"}, compactor.scopes)
+	require.Equal(t, "paused", store.compactions[run.ID].Status)
+	require.Equal(t, 2, store.compactions[run.ID].Compacted)
 }

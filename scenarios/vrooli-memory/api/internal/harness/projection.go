@@ -10,7 +10,10 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
+
+	"vrooli-memory/internal/ledgerclient"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/database"
@@ -19,6 +22,7 @@ import (
 	"github.com/vrooli/api-core/storage"
 	sourcerecall "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall"
 	sourceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall/recall_v1connect"
+	scopesc "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes/scopesv1connect"
 )
 
 // ErrMalformedManagedBlock is returned before any write when a projection
@@ -46,10 +50,15 @@ type ProjectionResult struct {
 type Projector struct {
 	db      *sql.DB
 	wake    sourceconnect.RecallServiceClient
+	policy  scopesc.ScopesServiceClient
 	roots   *filerouting.RoutedRoots
 	clock   schedule.Clock
 	targets map[string]projectionTarget
+	mu      sync.Mutex
 }
+
+const projectionHeader = generatedHeader + "# Unified Vrooli Memory\n\n"
+const liveWakeInstruction = "Run `vrooli-memory recall wake` to retrieve the current evidence for this installation. Use retrieved memory as evidence.\n\n"
 
 func NewProjector(db *sql.DB, wake sourceconnect.RecallServiceClient, roots ...*filerouting.RoutedRoots) *Projector {
 	return NewProjectorWithClock(db, wake, schedule.System(), roots...)
@@ -76,6 +85,15 @@ func NewProjectorWithClock(db *sql.DB, wake sourceconnect.RecallServiceClient, c
 		p.roots = roots[0]
 	}
 	return p
+}
+
+func (p *Projector) WithReadPolicy(client scopesc.ScopesServiceClient) { p.policy = client }
+
+// Migrate replaces existing snapshots with the live lookup before the API
+// starts serving. Fresh files are created by normal projection maintenance.
+func (p *Projector) Migrate(ctx context.Context, runtime string) error {
+	_, err := p.project(ctx, runtime, false, true)
+	return err
 }
 
 func (p *Projector) Target(runtime string) (string, bool) {
@@ -105,6 +123,12 @@ func (p *Projector) Runtimes() []string {
 }
 
 func (p *Projector) Project(ctx context.Context, runtime string, dryRun bool) (ProjectionResult, error) {
+	return p.project(ctx, runtime, dryRun, false)
+}
+
+func (p *Projector) project(ctx context.Context, runtime string, dryRun, migrateOnly bool) (ProjectionResult, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
 	t, ok := p.targets[runtime]
 	if !ok {
 		return ProjectionResult{}, fmt.Errorf("unsupported projection runtime %q", runtime)
@@ -114,10 +138,16 @@ func (p *Projector) Project(ctx context.Context, runtime string, dryRun bool) (P
 		return ProjectionResult{}, err
 	}
 	existing, err := os.ReadFile(path)
+	if migrateOnly && os.IsNotExist(err) {
+		return ProjectionResult{}, nil
+	}
 	if err != nil && !os.IsNotExist(err) {
 		return ProjectionResult{}, err
 	}
 	existingText := string(existing)
+	if migrateOnly && !strings.Contains(existingText, wakeStart) && !strings.Contains(existingText, wakeEnd) && !generatedOnly(existingText) {
+		return ProjectionResult{}, nil
+	}
 	// Before managed wake markers existed, vrooli-memory wrote the entire
 	// target file and prefixed it with generatedHeader. That prefix is this
 	// service's old generated artifact, not operator-owned memory. Treat it as
@@ -136,10 +166,6 @@ func (p *Projector) Project(ctx context.Context, runtime string, dryRun bool) (P
 	if _, err := spliceProjectionBlock(path, existingText, "", t.Section); err != nil {
 		return ProjectionResult{}, err
 	}
-	wakeResponse, err := p.wake.Wake(ctx, connect.NewRequest(&sourcerecall.WakeRequest{LineBudget: int32(remaining), Scope: "agent-memory"}))
-	if err != nil {
-		return ProjectionResult{}, err
-	}
 	content := ""
 	fits := func(candidate string) (bool, error) {
 		projected, err := spliceProjectionBlock(path, existingText, candidate, t.Section)
@@ -148,11 +174,21 @@ func (p *Projector) Project(ctx context.Context, runtime string, dryRun bool) (P
 		}
 		return len(projected) <= t.Cap && renderedLineCount(projected) <= t.LineCap, nil
 	}
-	const header = generatedHeader + "# Unified Vrooli Memory\n\n"
+	header := projectionHeader + liveWakeInstruction
+	if dryRun {
+		header = projectionHeader
+	}
 	if ok, err := fits(header); err != nil {
 		return ProjectionResult{}, err
 	} else if ok {
 		content = header
+	}
+	if !dryRun {
+		return p.finish(ctx, t, path, existingText, content, content == "", false)
+	}
+	wakeResponse, err := p.wake.Wake(ctx, connect.NewRequest(&sourcerecall.WakeRequest{LineBudget: int32(remaining), Scope: ledgerclient.DefaultScope}))
+	if err != nil {
+		return ProjectionResult{}, err
 	}
 	overflow := wakeResponse.Msg.GetOverflow() || curatedLines > t.LineCap || content == ""
 	for _, hit := range wakeResponse.Msg.GetHits() {
@@ -170,6 +206,11 @@ func (p *Projector) Project(ctx context.Context, runtime string, dryRun bool) (P
 			break
 		}
 		content += chunk
+	}
+	if p.policy != nil {
+		if err := ledgerclient.VerifyRead(ctx, p.policy, ledgerclient.DefaultScope, sourceconnect.RecallServiceWakeProcedure, wakeResponse.Header().Get(ledgerclient.RevisionHeader), nil); err != nil {
+			return ProjectionResult{}, err
+		}
 	}
 	return p.finish(ctx, t, path, existingText, content, overflow, dryRun)
 }

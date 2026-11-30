@@ -172,3 +172,26 @@ func TestRegistryOverrideWinsAndResetRestoresFileDefaults(t *testing.T) { // [RE
 	require.Equal(t, DefaultWakeBudget, restored.WakeBudget)
 	require.Equal(t, OriginBuiltIn, restored.Origins.WakeBudget)
 }
+
+func TestRegistryAdoptsExistingUnregisteredScopesWithoutRewritingEntries(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	db.SetMaxOpenConns(1)
+	ctx := context.Background()
+	_, err = db.ExecContext(ctx, `CREATE TABLE entries (id TEXT PRIMARY KEY, scope TEXT NOT NULL, body TEXT NOT NULL);
+INSERT INTO entries VALUES ('original','legacy:research','historical evidence');`)
+	require.NoError(t, err)
+	defaults := BuiltInDefaults()
+	registry := NewRegistry(db, defaults)
+	require.NoError(t, registry.Ensure(ctx, defaults))
+	require.NoError(t, registry.Ensure(ctx, defaults))
+	items, err := registry.List(ctx)
+	require.NoError(t, err)
+	require.Len(t, items, 2)
+	require.Equal(t, "legacy:research", items[1].ID)
+	var scope, body string
+	require.NoError(t, db.QueryRowContext(ctx, `SELECT scope,body FROM entries WHERE id='original'`).Scan(&scope, &body))
+	require.Equal(t, "legacy:research", scope)
+	require.Equal(t, "historical evidence", body)
+}

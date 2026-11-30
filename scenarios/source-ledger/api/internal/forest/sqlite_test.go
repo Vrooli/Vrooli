@@ -18,7 +18,10 @@ func TestSummaryAndEdgesCommitAtomicallyAndRebuild(t *testing.T) { // [REQ:VMEM-
 	db, err := apidb.Open(context.Background(), apidb.Config{Driver: apidb.DriverSQLite, DSN: "file:forest?mode=memory&cache=shared"})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, db.Close()) })
-	require.NoError(t, apidb.EnsureSchemas(context.Background(), db.Primary(), apidb.SchemaProviderFunc(Schema)))
+	require.NoError(t, apidb.EnsureSchemas(context.Background(), db.Primary(), apidb.SchemaProviderFunc(journal.Schema), apidb.SchemaProviderFunc(Schema)))
+	_, err = db.Primary().Exec(`INSERT INTO entries(id,body,facet_id,kind,created_at) VALUES
+      ('entry','first','episode','test',?), ('entry-2','second','episode','test',?)`, time.Now().UTC(), time.Now().UTC())
+	require.NoError(t, err)
 	r := NewSQLiteRepository(db.Primary())
 	_, err = r.CreateSummary(context.Background(), Summary{ID: "summary", Body: "summary", FacetID: "episode", Depth: 1}, []Edge{{ChildID: "entry", ChildKind: "invalid"}, {ChildID: "entry-2", ChildKind: "entry"}})
 	require.Error(t, err)

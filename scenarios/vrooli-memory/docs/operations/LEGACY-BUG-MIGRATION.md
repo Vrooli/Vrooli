@@ -4,6 +4,6 @@ The November 2026 cutover verified 1,980 published records and 275 closed or ret
 
 The private audit directory at `~/.vrooli/state/vrooli/vrooli-memory/migrations/legacy-scenario-qa-bugs/` contains the final source-to-memory ID and content-hash mapping in `final-inventory.json`, the original case handoff in `final-triage-seed.json`, and the verification in `source-audit.json` and `cutover-verification.json`.
 
-Use `vrooli-memory recall` and `vrooli-memory recall zoom` to review published evidence. Use a receipt's source entry ID with `source-ledger journal get --scope team:scenario-qa <entry-id>` to recover a specific original record. The inventory identifies private draft IDs in that same scope.
+Use `vrooli-memory recall --category 'bug reports'` to find published evidence and closed case accounts. Zoom the returned node ID to see the immutable constituents. A raw entry ID opens the original text directly. To recover a source-only draft, look up its `legacy_entry_id` in the private inventory and pass it to `source-ledger journal get --scope team:scenario-qa <entry-id>`.
 
-Source Ledger retains historical receipt reads and rejects writes under the retired import namespace. New observations use `vrooli-memory remember`.
+Source Ledger recognizes the sealed import receipts during recall. The imported dispositions predate explicit reconciliation lists, so each sealed closed account reconciles its recorded evidence IDs. The journal keeps the exact bodies, evidence, scopes, and receipts. Source Ledger rejects writes under the retired import namespace. New observations use `vrooli-memory remember`.

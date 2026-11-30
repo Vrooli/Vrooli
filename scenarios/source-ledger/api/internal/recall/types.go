@@ -1,6 +1,12 @@
 package recall
 
-import "time"
+import (
+	"time"
+
+	"source-ledger/internal/sourcepolicy"
+
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
+)
 
 type Node struct {
 	ID, ParentID, EntryID, FacetID, Text string
@@ -9,6 +15,9 @@ type Node struct {
 	Evidence, RoutingHint                string
 	ActorID, RunID, SourceRuntime        string
 	CaseID                               string
+	Source                               sourcepolicy.Reference
+	Trust                                sharedv1.TrustState
+	CitationIDs                          []string
 	Open                                 bool
 	// Vectors holds the node's embeddings: one for a leaf (its topic text) and
 	// one for a summary. Entries written before the single-view change carried

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -367,4 +368,63 @@ func TestRunBoundedWithoutBudgetRunsToTarget(t *testing.T) {
 	result, err := svc.RunBounded(context.Background(), 0)
 	require.NoError(t, err)
 	require.Equal(t, 2, result.EligibleFrontierAfter)
+}
+
+func TestCompactionValidatesEachClaimAndPreservesDisagreeingSources(t *testing.T) {
+	const issuer = "The issuer revoked certificate X."
+	const seller = "The seller says certificate X is still valid."
+	const valid = `{"claims":[{"text":"The issuer revoked certificate X.","citations":["A"]},{"text":"The seller says certificate X is still valid.","citations":["B"]},{"text":"The sources disagree about certificate X.","citations":["B","A"]}]}`
+	tests := []struct {
+		name, response  string
+		wantCitedClaims bool
+	}{
+		{name: "grounded disagreement", response: valid, wantCitedClaims: true},
+		{name: "unrecognized citation", response: strings.Replace(valid, `["B"]`, `["invented-id"]`, 1)},
+		{name: "invented marker inside claim", response: strings.Replace(valid, issuer, "[source fabricated-id] The issuer reinstated certificate X.", 1)},
+		{name: "fabricated prose after claims", response: valid + "\nCertificate X was reinstated."},
+		{name: "extra prose inside JSON", response: strings.Replace(valid, `{"claims":`, `{"summary":"Certificate X was reinstated.","claims":`, 1)},
+		{name: "uncited claim", response: strings.Replace(valid, `["A"]`, `[]`, 1)},
+		{name: "merged claim hides second input", response: strings.Replace(valid, `["B"]`, `["A","B"]`, 1)},
+		{name: "duplicate citation", response: strings.Replace(valid, `["B","A"]`, `["A","A"]`, 1)},
+		{name: "oversized claim", response: strings.Replace(valid, issuer, strings.Repeat("x", maxSummaryClaimRunes+1), 1)},
+		{name: "oversized response", response: valid + strings.Repeat(" ", maxSummaryResponseBytes)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			timestamp := time.Now().UTC().Add(-48 * time.Hour)
+			source := &memorySource{candidates: []Candidate{
+				{ID: "seller-b", FacetID: "episode", Compactable: true, Body: seller, Vectors: [][]float64{{1, 0}}, CreatedAt: timestamp, Kind: "entry"},
+				{ID: "issuer-a", FacetID: "episode", Compactable: true, Body: issuer, Vectors: [][]float64{{1, 0}}, CreatedAt: timestamp, Kind: "entry"},
+			}}
+			repo := &memoryRepo{source: source}
+			svc := NewService(repo, source, &mocks.FakeInference{SummarizeOut: tt.response, EmbedOut: []float64{1, 0}}, Config{Target: 1})
+			result, err := svc.RunBounded(t.Context(), 1)
+			require.NoError(t, err)
+			require.Equal(t, 1, result.CompactedCount)
+			require.ElementsMatch(t, []string{"issuer-a", "seller-b"}, repo.edges[0].childIDs())
+			require.Len(t, source.candidates, 1)
+			body := source.candidates[0].Body
+			if tt.wantCitedClaims {
+				require.Equal(t, "[source issuer-a] "+issuer+"\n[source seller-b] "+seller+
+					"\n[source issuer-a] [source seller-b] The sources disagree about certificate X.", body)
+			} else {
+				require.Equal(t, "[source issuer-a] Excerpt \""+issuer+"\"\n[source seller-b] Excerpt \""+seller+"\"", body)
+			}
+		})
+	}
+}
+
+func TestFallbackSummaryQuotesAndBoundsEachInput(t *testing.T) {
+	longSource := "start\n" + strings.Repeat("測", 1500) + "\nfinal status"
+	body := renderSummary("invalid prose", [2]Candidate{{ID: "a", Body: longSource}, {ID: "b", Body: "source two"}})
+	lines := strings.Split(body, "\n")
+	require.Len(t, lines, 2)
+	first, ok := strings.CutPrefix(lines[0], "[source a] Excerpt ")
+	require.True(t, ok)
+	excerpt, err := strconv.Unquote(first)
+	require.NoError(t, err)
+	require.LessOrEqual(t, utf8.RuneCountInString(excerpt), maxExcerptRunes)
+	require.True(t, strings.HasPrefix(excerpt, "start\n"))
+	require.True(t, strings.HasSuffix(excerpt, "\nfinal status"))
+	require.Equal(t, `[source b] Excerpt "source two"`, lines[1])
 }

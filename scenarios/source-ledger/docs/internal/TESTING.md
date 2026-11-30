@@ -24,6 +24,55 @@ Existing local entry points (choose the domain test for the behavior you change)
 - [ui/src/layout/AppShell.a11y.test.tsx](../../ui/src/layout/AppShell.a11y.test.tsx)
 - [cli/app_test.go](../../cli/app_test.go)
 
+### Development ledger lease isolation
+
+```sh
+go -C api test -run '^TestDevelopmentLeaseIsolates' -count=1 -v .
+```
+
+Run the canary from the Source Ledger scenario directory. It starts the
+production HTTP routing stack with disposable authority and leased SQLite
+files. It checks that journal entries and pending enrichment, facet
+assignments, forest rebuilds, corpus policy, and trust decisions stay in
+the pinned test database. It also exercises missing and cleared leases,
+rejects an alias of the authoritative file, and verifies that leased
+policy reads bypass the primary cache. Use a separately isolated process for tests
+that require a live inference provider, file index, or vector-generation
+mutations.
+
+## Memory classification quality
+
+Run the opt-in evaluation from `scenarios/source-ledger/api`. It uses the
+production classifier with synthetic, pre-labeled examples and sends requests
+to a loopback AI Gateway using the confidential local-only profile. It writes
+no ledger data.
+
+```bash
+SOURCE_LEDGER_EVAL_GATEWAY="http://127.0.0.1:$(vrooli scenario port ai-gateway API_PORT)" \
+SOURCE_LEDGER_EVAL_PIN=classify.fast \
+SOURCE_LEDGER_EVAL_REPORT=/tmp/source-ledger-classification-baseline.json \
+go test ./internal/classification -run '^TestLiveClassificationQuality$' -v -count=1 -timeout=10m
+```
+
+Omit the pin to measure the configured production route or set
+`decide.local.accurate` to test the native decision model in isolation. For a
+catalog change, repeat with an absolute `SOURCE_LEDGER_EVAL_CATALOG` path, a
+new report path, and `SOURCE_LEDGER_EVAL_BASELINE` pointed at a complete
+report from the same route. The test fails on unanswered decisions, a changed
+answering route, more false positives or false negatives in any category, or
+fewer records with an exact label set. Reports include precision, recall,
+per-example decisions, and timings. Typed source-rule results are reported
+separately from model results. Existing report files are preserved.
+
+The [gold fixtures](../../api/internal/classification/testdata/quality.json)
+cover deliberate observations, multi-field work records, typed imports,
+and other journal kinds. They test hard positive and negative cases, so their
+class balance differs from ledger traffic. Freeze a new holdout before tuning
+to observed errors. This check catches changes in model quality on those
+examples (R6). The deterministic test plants a false positive, a false
+negative, a changed model, a malformed answer, and an outage to verify the
+gate.
+
 ## TL;DR — the canonical examples
 
 These files are the source of truth. When in doubt, copy their shape:
@@ -191,3 +240,32 @@ test alongside, re-export from `test-utils/index.ts`.
   is the single source of fake behavior. Inline mocks in tests
   fragment the contract; when the interface grows a method, every
   inline mock has to be updated. One mock in `mocks/`, one update.
+
+## Corpus boundary and migration rehearsal
+
+Run the isolated binary and the leased-storage canary from the scenario root:
+
+```bash
+go -C api test -tags e2e -run 'TestE2E_(Binary|Private|Signed)' -count=1
+go -C api test -run TestDevelopmentLeaseIsolatesJournalFacetForestAndPolicyMutations -count=1
+```
+
+The binary tests use temporary storage, a unique owner socket, and
+variant-scoped dependency discovery. They exercise append and lexical recall
+with identity and inference unavailable, refusal through a loopback reverse
+proxy, signed workspace identities, metadata filtering, cross-corpus lookup,
+and revision revalidation after revocation.
+
+On 2026-11-30 a read-only SQLite backup of the existing ledger was migrated
+by booting the new binary against the copy. The rehearsal preserved all
+26,476 journal entries, the digest of every original entry column in ID
+order, and the journal high-water mark. SQLite `quick_check` returned
+`ok`. The new access and provenance tables were present, existing corpora had
+no shared access revisions, and the copied database mode was `0600`. The
+isolated API served health in 16.56 seconds and shut down cleanly.
+
+This run exposed an expensive synchronous vector census during startup. The
+census now runs under a bounded background deadline and observes vectors on
+the read pool. Its receipt is persisted separately, so it does not monopolize
+the journal writer. `TestCensusReadPoolDoesNotHoldLedgerWriter` exercises that
+invariant with an open census read snapshot.

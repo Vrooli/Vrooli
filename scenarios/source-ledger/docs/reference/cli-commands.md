@@ -123,6 +123,54 @@ The scaffold ships one fully worked CRUD command group as a copyable
 reference (see the fenced example below); `template-manager detemplate
 <scenario>` removes it once your real domains are green.
 
+### `source-ledger publications`
+
+Publish selects one immutable journal body by scope, entry ID, and SHA-256.
+The digest covers the exact UTF-8 bytes in the journal entry, including any
+trailing newline. The publisher supplies the reuse terms and a declaration of
+their authority to grant them. Both fields are visible to recipients.
+
+```bash
+source-ledger publications publish team:research "$entry_id" \
+  --expected-body-sha256 "$body_sha256" --request-key "$new_request_key" \
+  --reuse-terms "May retain and quote with attribution" \
+  --rights-basis "Our team authored and owns the selected text"
+source-ledger publications current "$publication_id" --json
+source-ledger publications withdraw team:research "$publication_id" \
+  --expected-revision "$current_revision" --request-key "$withdrawal_request_key" \
+  --reason "The publisher withdrew this version"
+```
+
+The original source reference is included only with
+`--include-source-reference`. Review all its fields for sharing. A publication
+otherwise reports the publishing principal and leaves original provenance
+unknown. The publisher must be authorized to manage and read the source
+corpus. Over shared ingress, publication and withdrawal require an independent
+verified human with the corresponding write and destructive capabilities.
+
+Share the publishing instance's endpoint and publication ID with the intended
+recipient. The ID is randomly generated and retrieval also requires verified
+read capability. Anyone who meets that requirement and has the ID can retrieve
+the selected version. A recipient agent additionally needs a grant under
+`ledger-publication-reading` for the exact
+`source-ledger:publication/<publication-id>` target.
+Publication reads do not grant access to the source corpus. Use the publisher's
+trusted API endpoint. Identify a publisher by that endpoint and the reported
+principal ID together. A publication receipt and checksum identify what the
+endpoint delivered.
+
+For an update, pass `--publication-id` and the current `--expected-revision`
+to `publish`. Use a fresh request key for each change and repeat the original
+request with the same key if delivery of its receipt fails. Preserve the
+publication ID to check or withdraw it later.
+
+Recipients should check current status and compare the artifact version and
+SHA-256 before using a retained copy. Apply the recipient corpus's own trust
+policy and respect the recorded reuse terms before importing. Quarantining the
+original evidence temporarily removes the artifact from delivery. Withdrawal
+is terminal and stops future delivery. Copies previously received remain with
+their recipients, and withdrawal retains the publisher's audit record.
+
 ### `source-ledger policy`
 
 Policy commands operate on one named scope and use the Source Ledger API as

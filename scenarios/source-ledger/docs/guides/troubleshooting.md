@@ -73,9 +73,13 @@ make start
 # Or let the CLI auto-start it
 source-ledger status --auto-start
 
-# Or override the API base for this invocation
-source-ledger status --api-base "http://localhost:$(vrooli scenario port source-ledger API_PORT)/api/v1"
+# For a named local instance, select its private socket
+source-ledger --instance <name> status
 ```
+
+Use `source-ledger browser` for a private browser session on the same machine.
+An explicit `--api-base` URL uses the shared network ingress and its access
+policy.
 
 ### CLI behaves like an old version after editing source
 

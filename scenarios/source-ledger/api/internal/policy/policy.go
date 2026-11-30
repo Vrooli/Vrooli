@@ -8,6 +8,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/vrooli/api-core/database"
 	"sort"
 	"strings"
 	"sync"
@@ -79,13 +80,13 @@ type FacetDefinition struct {
 }
 
 type Registry struct {
-	db       *sql.DB
+	db       database.SQLTxExecutor
 	defaults Config
 	mu       sync.RWMutex
 	cache    map[Scope]Config
 }
 
-func NewRegistry(db *sql.DB, defaults ...Config) *Registry {
+func NewRegistry(db database.SQLTxExecutor, defaults ...Config) *Registry {
 	configured := BuiltInDefaults()
 	if len(defaults) > 0 {
 		configured = normalizeDefaults(defaults[0])
@@ -130,17 +131,32 @@ func (r *Registry) Ensure(ctx context.Context, defaults Config) error {
 		string(AgentMemory), "Agent memory", defaults.FrontierTarget, defaults.WakeBudget, defaults.MaxEntryLines, now, now); err != nil {
 		return fmt.Errorf("ensure agent-memory scope: %w", err)
 	}
-	r.Invalidate(AgentMemory)
+	// Older Journal clients could append named scopes before registering them.
+	// Preserve access to those entries as private local corpora. Registration
+	// changes only metadata and can be replayed safely after a restart.
+	if exists, err := tableExists(ctx, r.db, "entries"); err != nil {
+		return err
+	} else if exists {
+		if _, err := r.db.ExecContext(ctx, `INSERT INTO scopes(id,label,frontier_target,wake_budget,max_entry_lines,created_at,updated_at)
+SELECT DISTINCT scope,scope,?,?,?,?,? FROM entries WHERE scope<>''
+ON CONFLICT(id) DO NOTHING`, defaults.FrontierTarget, defaults.WakeBudget, defaults.MaxEntryLines, now, now); err != nil {
+			return fmt.Errorf("register existing journal scopes: %w", err)
+		}
+	}
+	r.invalidate(ctx, AgentMemory)
 	return nil
 }
 
 func (r *Registry) Resolve(ctx context.Context, raw string) (Config, error) {
 	scope := NormalizeScope(raw)
-	r.mu.RLock()
-	config, ok := r.cache[scope]
-	r.mu.RUnlock()
-	if ok {
-		return config, nil
+	cacheable := !database.IsTestMode(ctx)
+	if cacheable {
+		r.mu.RLock()
+		config, ok := r.cache[scope]
+		r.mu.RUnlock()
+		if ok {
+			return config, nil
+		}
 	}
 	var exists int
 	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM scopes WHERE id=?`, string(scope)).Scan(&exists)
@@ -158,9 +174,11 @@ func (r *Registry) Resolve(ctx context.Context, raw string) (Config, error) {
 	if c.FacetBudgets, err = r.facetBudgets(ctx, scope); err != nil {
 		return Config{}, err
 	}
-	r.mu.Lock()
-	r.cache[scope] = c
-	r.mu.Unlock()
+	if cacheable {
+		r.mu.Lock()
+		r.cache[scope] = c
+		r.mu.Unlock()
+	}
 	return c, nil
 }
 
@@ -274,7 +292,7 @@ func (r *Registry) SetOverride(ctx context.Context, raw string, override Overrid
 	if err := tx.Commit(); err != nil {
 		return Config{}, fmt.Errorf("commit scope %q policy: %w", scope, err)
 	}
-	r.Invalidate(scope)
+	r.invalidate(ctx, scope)
 	return r.Resolve(ctx, string(scope))
 }
 
@@ -295,32 +313,38 @@ func (r *Registry) ResetOverride(ctx context.Context, raw string) (Config, error
 	if _, err := r.db.ExecContext(ctx, `DELETE FROM scope_policies WHERE scope=?`, string(scope)); err != nil {
 		return Config{}, fmt.Errorf("reset scope %q policy: %w", scope, err)
 	}
-	r.Invalidate(scope)
+	r.invalidate(ctx, scope)
 	return r.Resolve(ctx, string(scope))
 }
 
 func (r *Registry) Defaults() Config { return normalizeDefaults(r.defaults) }
 
-func (r *Registry) Invalidate(scope Scope) {
+func (r *Registry) invalidate(ctx context.Context, scope Scope) {
+	if database.IsTestMode(ctx) {
+		return
+	}
 	r.mu.Lock()
 	delete(r.cache, NormalizeScope(string(scope)))
 	r.mu.Unlock()
 }
 
 func (r *Registry) List(ctx context.Context) ([]ScopeDefinition, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT id,label,frontier_target,wake_budget,max_entry_lines FROM scopes ORDER BY id`)
+	return r.ListVisible(ctx, func(string) bool { return true })
+}
+
+func (r *Registry) ListVisible(ctx context.Context, visible func(string) bool) ([]ScopeDefinition, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT id,label FROM scopes ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	type scopeRow struct {
-		id, label                 string
-		frontier, wake, entryLine int
+		id, label string
 	}
 	var scopes []scopeRow
 	for rows.Next() {
 		var scope scopeRow
-		if err := rows.Scan(&scope.id, &scope.label, &scope.frontier, &scope.wake, &scope.entryLine); err != nil {
+		if err := rows.Scan(&scope.id, &scope.label); err != nil {
 			_ = rows.Close()
 			return nil, err
 		}
@@ -334,6 +358,9 @@ func (r *Registry) List(ctx context.Context) ([]ScopeDefinition, error) {
 	}
 	out := make([]ScopeDefinition, 0, len(scopes))
 	for _, scope := range scopes {
+		if !visible(scope.id) {
+			continue
+		}
 		d := ScopeDefinition{ID: scope.id, Label: scope.label}
 		resolved, err := r.Resolve(ctx, scope.id)
 		if err != nil {
@@ -407,7 +434,7 @@ func (r *Registry) Create(ctx context.Context, definition ScopeDefinition) error
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit scope %q: %w", definition.ID, err)
 	}
-	r.Invalidate(Scope(definition.ID))
+	r.invalidate(ctx, Scope(definition.ID))
 	return nil
 }
 

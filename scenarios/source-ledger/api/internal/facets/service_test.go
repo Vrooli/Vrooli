@@ -174,7 +174,7 @@ func TestRefacetCorpusPassesEntryKindToContextualClassifier(t *testing.T) {
 	s, _ := newService(t)
 	repo := s.repo.(*SQLiteRepository)
 	db := repo.db
-	_, err := db.Exec(`INSERT INTO entries(id,scope,body,facet_id,source_runtime,kind,created_at) VALUES('contextual-entry','agent-memory','Trigger: request\nApproach: work\nEvidence: tests\nOutcome: done','unclassified','','work-record','2026-08-05T00:00:00Z')`)
+	_, err := db.ExecContext(t.Context(), `INSERT INTO entries(id,scope,body,facet_id,source_runtime,kind,created_at) VALUES('contextual-entry','agent-memory','Trigger: request\nApproach: work\nEvidence: tests\nOutcome: done','unclassified','','work-record','2026-08-05T00:00:00Z')`)
 	require.NoError(t, err)
 	classifier := &contextualRefacetClassifier{}
 	result, err := NewService(repo, classifier).RefacetCorpus(context.Background(), "agent-memory")

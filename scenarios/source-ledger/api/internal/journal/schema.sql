@@ -50,6 +50,13 @@ CREATE TABLE IF NOT EXISTS journal_retry_queue (
   entry_id TEXT NOT NULL,
   reason TEXT NOT NULL,
   created_at TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_attempt_at INTEGER NOT NULL DEFAULT 0,
   FOREIGN KEY (entry_id) REFERENCES entries(id)
 );
 
+CREATE INDEX IF NOT EXISTS idx_journal_retry_queue_entry_reason ON journal_retry_queue(entry_id, reason);
+CREATE INDEX IF NOT EXISTS idx_journal_retry_queue_reason_time ON journal_retry_queue(reason, created_at, id);
+CREATE TABLE IF NOT EXISTS journal_enrichment_recovery (
+  id INTEGER PRIMARY KEY CHECK (id = 1)
+);

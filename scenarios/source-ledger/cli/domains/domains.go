@@ -7,10 +7,12 @@ import (
 	"source-ledger/cli/domains/journal"
 	"source-ledger/cli/domains/measures"
 	"source-ledger/cli/domains/policy"
+	"source-ledger/cli/domains/publications"
 	"source-ledger/cli/domains/recall"
 	"source-ledger/cli/domains/rules"
 	"source-ledger/cli/domains/scopes"
 
+	"github.com/vrooli/api-core/localhttp/browserbridge"
 	"github.com/vrooli/cli-core/cliapp"
 )
 
@@ -22,7 +24,8 @@ import (
 // default architecture; do not treat flat command files as the long-term plan.
 func CommandGroups(core *cliapp.ScenarioApp) []cliapp.CommandGroup {
 	_ = core
-	return nil
+	command := browserbridge.Command(browserbridge.Options{Scenario: "source-ledger", RPCPrefix: "/vrooli.source_ledger."})
+	return []cliapp.CommandGroup{{Title: "Local Browser", Commands: []cliapp.Command{command}}}
 }
 
 // SubcommandGroups aggregates hierarchical command groups from domain packages.
@@ -57,7 +60,11 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 	if err != nil {
 		return nil, err
 	}
-	groups = append(groups, scopesGroup, journalGroup, recallGroup)
+	publicationsGroup, err := publications.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	groups = append(groups, scopesGroup, journalGroup, recallGroup, publicationsGroup)
 	measuresGroup, err := measures.Register(core, manifest)
 	if err != nil {
 		return nil, err

@@ -2,24 +2,25 @@ package forest
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"source-ledger/internal/policy"
+	"source-ledger/internal/sourcepolicy"
 	vectorcodec "source-ledger/internal/vector"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/database"
 )
 
 type SQLiteRepository struct {
-	db          *sql.DB
+	db          database.SQLTxExecutor
 	generations *vectorcodec.SQLiteGenerationServing
 }
 
-func NewSQLiteRepository(db *sql.DB, generations ...*vectorcodec.SQLiteGenerationServing) *SQLiteRepository {
+func NewSQLiteRepository(db database.SQLTxExecutor, generations ...*vectorcodec.SQLiteGenerationServing) *SQLiteRepository {
 	repo := &SQLiteRepository{db: db}
 	if len(generations) > 0 {
 		repo.generations = generations[0]
@@ -42,23 +43,35 @@ func (r *SQLiteRepository) CreateSummary(ctx context.Context, s Summary, edges [
 		return Summary{}, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	for _, e := range edges {
-		if e.ParentID != s.ID {
-			e.ParentID = s.ID
-		}
-		if e.ChildKind != "entry" && e.ChildKind != "summary" {
-			return Summary{}, fmt.Errorf("unknown child kind %q", e.ChildKind)
-		}
-		var parents int
-		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM tree_edges WHERE child_id=? AND child_kind=?`, e.ChildID, e.ChildKind).Scan(&parents); err != nil {
-			return Summary{}, err
-		}
-		if parents != 0 {
-			return Summary{}, fmt.Errorf("child %s/%s is no longer on frontier", e.ChildKind, e.ChildID)
-		}
-	}
+	// Acquire the SQLite writer slot before validating eligibility. A trust
+	// change either removes this result after commit or is observed here and
+	// prevents the summary from being stored.
 	if _, err = tx.ExecContext(ctx, `INSERT INTO summaries (id,scope,body,facet_id,vector_json,vector_blob,depth,generation,created_at) VALUES (?,?,?,?,?,?,?,?,?)`, s.ID, s.Scope, s.Body, s.FacetID, "", vectorcodec.Encode(s.Vector), s.Depth, s.Generation, s.CreatedAt.Format(time.RFC3339Nano)); err != nil {
 		return Summary{}, err
+	}
+	for _, edge := range edges {
+		var child string
+		switch edge.ChildKind {
+		case "entry":
+			child = `SELECT 1 FROM entries e WHERE e.id=? AND e.scope=? AND ` + sourcepolicy.Visible
+		case "summary":
+			child = `SELECT 1 FROM summaries s WHERE s.id=? AND s.scope=? AND s.id<>?`
+		default:
+			return Summary{}, fmt.Errorf("unknown child kind %q", edge.ChildKind)
+		}
+		args := []any{edge.ChildID, s.Scope}
+		if edge.ChildKind == "summary" {
+			args = append(args, s.ID)
+		}
+		args = append(args, edge.ChildID, edge.ChildKind)
+		var eligible bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(`+child+`)
+            AND NOT EXISTS(SELECT 1 FROM tree_edges WHERE child_id=? AND child_kind=?)`, args...).Scan(&eligible); err != nil {
+			return Summary{}, err
+		}
+		if !eligible {
+			return Summary{}, fmt.Errorf("%w: %s/%s", ErrCandidateChanged, edge.ChildKind, edge.ChildID)
+		}
 	}
 	for _, e := range edges {
 		e.ParentID = s.ID
@@ -83,7 +96,7 @@ WITH latest_assignment AS (
 )
 SELECT e.id,e.id,COALESCE(la.facet_id,e.facet_id),e.body,X'', '',e.created_at,0,0,0
 FROM entries e LEFT JOIN latest_assignment la ON la.entry_id=e.id
-WHERE e.scope=? AND NOT EXISTS(SELECT 1 FROM tree_edges WHERE child_id=e.id AND child_kind='entry')
+WHERE e.scope=? AND `+sourcepolicy.Visible+` AND NOT EXISTS(SELECT 1 FROM tree_edges WHERE child_id=e.id AND child_kind='entry')
 UNION ALL
 SELECT s.id,s.id,s.facet_id,s.body,s.vector_blob,s.vector_json,s.created_at,s.depth,s.generation,1
 FROM summaries s WHERE s.scope=? AND NOT EXISTS(SELECT 1 FROM tree_edges WHERE child_id=s.id AND child_kind='summary')

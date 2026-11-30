@@ -73,8 +73,8 @@ func TestWalkBriefingSurvivesInferenceLossAndJournalRestart(t *testing.T) {
 	if entryID == "" || first.Msg.GetEntry().GetBody() != request.GetBody() {
 		t.Fatalf("initial durable append = %+v", first.Msg.GetEntry())
 	}
-	if first.Msg.GetEntry().GetFacetId() != "episode" {
-		t.Fatalf("provider outage facet = %q, want classified entry with deferred embedding", first.Msg.GetEntry().GetFacetId())
+	if first.Msg.GetEntry().GetFacetId() != internaljournal.UnclassifiedFacet || len(inference.EmbedTasks) != 0 {
+		t.Fatalf("append used inference: facet=%q embedding calls=%d", first.Msg.GetEntry().GetFacetId(), len(inference.EmbedTasks))
 	}
 	deferred, err := route.client.ProcessEmbeddingRetries(ctx, connect.NewRequest(&journalv1.ProcessEmbeddingRetriesRequest{Scope: request.GetScope(), Limit: 10}))
 	if err != nil {
@@ -117,6 +117,10 @@ func TestWalkBriefingSurvivesInferenceLossAndJournalRestart(t *testing.T) {
 		t.Fatalf("same request key did not recover the original briefing: %+v", retried.Msg)
 	}
 
+	// Advance the recovered queue past its durable cooldown without sleeping.
+	if _, err := route.db.Primary().ExecContext(ctx, `UPDATE journal_retry_queue SET next_attempt_at=0 WHERE reason='embed'`); err != nil {
+		t.Fatal(err)
+	}
 	processed, err := route.client.ProcessEmbeddingRetries(ctx, connect.NewRequest(&journalv1.ProcessEmbeddingRetriesRequest{Scope: request.GetScope(), Limit: 10}))
 	if err != nil {
 		t.Fatal(err)

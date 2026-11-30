@@ -8,11 +8,17 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/apihttp"
+	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/localhttp"
+	"github.com/vrooli/cli-core/cliutil"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -20,7 +26,6 @@ import (
 	sourcefacetsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/facets/facets_v1connect"
 	sourceforest "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/forest"
 	sourceforestconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/forest/forest_v1connect"
-	sourcejournal "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal"
 	sourcejournalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal/journal_v1connect"
 	sourcerecallconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/recall/recall_v1connect"
 	sourcerulesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/rules/rules_v1connect"
@@ -28,11 +33,16 @@ import (
 	sourcescopesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/scopes/scopesv1connect"
 )
 
-const DefaultScope = "agent-memory"
+const (
+	DefaultScope            = "agent-memory"
+	RevisionHeader          = "X-Source-Ledger-Policy-Revision"
+	ExpectedRevisionHeader  = "X-Source-Ledger-Expected-Revision"
+	ExpectedOperationHeader = "X-Source-Ledger-Expected-Operation"
+)
 
-// Client holds Connect clients created once during startup. Keeping discovery
-// out of request paths makes dependency resolution deterministic and avoids a
-// partially discovered client graph during an outage.
+// Client holds Connect clients created once during startup. The private path
+// reaches the socket directly. Shared requests use the cached scenario resolver
+// so a port change or a delayed start can recover without restarting Memory.
 type Client struct {
 	BaseURL string
 	Journal sourcejournalconnect.JournalServiceClient
@@ -43,17 +53,80 @@ type Client struct {
 	Scopes  sourcescopesconnect.ScopesServiceClient
 }
 
-func New(ctx context.Context) (*Client, error) {
+func New() *Client {
+	return newAt(localhttp.BaseURL, &ingressClient{
+		private: privateHTTPClient(), browser: directHTTPClient(localhttp.NewScenarioBrowserTransport("source-ledger")),
+		resolveShared: resolveLedger, network: directHTTPClient(nil),
+	})
+}
+
+func resolveLedger(ctx context.Context) (*url.URL, error) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
 	baseURL, err := discovery.ResolveScenarioURLDefault(ctx, "source-ledger")
 	if err != nil {
-		return nil, fmt.Errorf("resolve source-ledger endpoint: %w", err)
+		return nil, err
 	}
-	return NewAt(baseURL), nil
+	shared, err := url.Parse(baseURL)
+	if err != nil || (shared.Scheme != "http" && shared.Scheme != "https") || shared.Host == "" || shared.User != nil || shared.RawQuery != "" || shared.Fragment != "" {
+		return nil, errors.New("invalid shared endpoint URL")
+	}
+	return shared, nil
+}
+
+// NewPrivate is reserved for installation work and owner-only handlers.
+func NewPrivate() *Client {
+	return newAt(localhttp.BaseURL, privateHTTPClient())
+}
+
+func privateHTTPClient() connect.HTTPClient {
+	return privateLedgerHTTP{directHTTPClient(localhttp.NewScenarioTransport("source-ledger", false))}
+}
+
+func directHTTPClient(transport http.RoundTripper) *http.Client {
+	return &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+type ingressClient struct {
+	private, browser, network connect.HTTPClient
+	resolveShared             func(context.Context) (*url.URL, error)
+}
+
+type privateLedgerHTTP struct{ *http.Client }
+
+func (c privateLedgerHTTP) Do(req *http.Request) (*http.Response, error) {
+	if database.IsTestMode(req.Context()) {
+		req = req.Clone(req.Context())
+		req.Header.Set(apihttp.TestModeHeader, apihttp.TestModeValue)
+	}
+	return c.Client.Do(req)
+}
+
+func (c *ingressClient) Do(req *http.Request) (*http.Response, error) {
+	if localhttp.IsOwner(req.Context()) {
+		return c.private.Do(req)
+	}
+	if localhttp.IsPersonalBrowser(req.Context()) {
+		return c.browser.Do(req)
+	}
+	shared, err := c.resolveShared(req.Context())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("source-ledger shared endpoint unavailable"))
+	}
+	request := req.Clone(req.Context())
+	request.Host = ""
+	request.URL.Scheme, request.URL.Host = shared.Scheme, shared.Host
+	request.URL.Path = strings.TrimRight(shared.Path, "/") + req.URL.Path
+	request.URL.RawPath = ""
+	return c.network.Do(request)
 }
 
 func NewAt(baseURL string) *Client {
+	return newAt(baseURL, directHTTPClient(nil))
+}
+
+func newAt(baseURL string, httpClient connect.HTTPClient) *Client {
 	baseURL = strings.TrimRight(baseURL, "/")
-	httpClient := http.DefaultClient
 	return &Client{
 		BaseURL: baseURL,
 		Journal: sourcejournalconnect.NewJournalServiceClient(httpClient, baseURL),
@@ -143,11 +216,33 @@ func NormalizeScope(scope string) string {
 }
 
 func ForwardHeaders(from, to http.Header) {
-	for key, values := range from {
-		for _, value := range values {
+	// Source Ledger verifies each presented credential. Proxy, cookie, transport,
+	// and owner markers are never copied from the caller to the backend.
+	for _, key := range []string{"Authorization", "Cf-Access-Jwt-Assertion", "X-Correlation-Id", cliutil.HeaderAgentIdentityToken, cliutil.HeaderAgentOperationToken} {
+		for _, value := range from.Values(key) {
 			to.Add(key, value)
 		}
 	}
+}
+
+// VerifyRead asks Ledger to authorize release against the exact access and
+// trust revisions from the response whose content is being assembled.
+func VerifyRead(ctx context.Context, client sourcescopesconnect.ScopesServiceClient, scope, procedure, revision string, headers http.Header) error {
+	if revision == "" {
+		return connect.NewError(connect.CodeUnavailable, errors.New("source-ledger response has no policy revision"))
+	}
+	req := connect.NewRequest(&sourcescopes.GetPolicyRequest{Scope: NormalizeScope(scope)})
+	ForwardHeaders(headers, req.Header())
+	req.Header().Set(ExpectedRevisionHeader, revision)
+	req.Header().Set(ExpectedOperationHeader, procedure)
+	resp, err := client.GetPolicy(ctx, req)
+	if err != nil {
+		return RPCError("verify read policy", err)
+	}
+	if resp.Header().Get(RevisionHeader) != revision {
+		return connect.NewError(connect.CodeAborted, errors.New("source-ledger policy changed during request"))
+	}
+	return nil
 }
 
 func RPCError(operation string, err error) error {
@@ -187,13 +282,4 @@ func (c *Client) RunBounded(ctx context.Context, scope string, maxClusters int) 
 		return CompactionResult{}, NormalizeError("compaction", err)
 	}
 	return CompactionResult{CompactedCount: int(resp.Msg.GetCompactedCount()), EligibleFrontierBefore: int(resp.Msg.GetEligibleFrontierBefore()), EligibleFrontierAfter: int(resp.Msg.GetEligibleFrontierAfter()), Target: int(resp.Msg.GetTarget())}, nil
-}
-
-// RetryEmbeddings runs the ledger-owned bounded retry operation for one scope.
-func (c *Client) RetryEmbeddings(ctx context.Context, scope string, limit int) (processed, deferred int, err error) {
-	resp, err := c.Journal.ProcessEmbeddingRetries(ctx, connect.NewRequest(&sourcejournal.ProcessEmbeddingRetriesRequest{Scope: NormalizeScope(scope), Limit: int32(limit)}))
-	if err != nil {
-		return 0, 0, NormalizeError("embedding retry", err)
-	}
-	return int(resp.Msg.GetProcessed()), int(resp.Msg.GetDeferred()), nil
 }

@@ -27,6 +27,11 @@
       {
         "id": "source-ledger:write",
         "effect": "write",
+        "agent_eligible": true
+      },
+      {
+        "id": "source-ledger:destructive",
+        "effect": "destructive",
         "agent_eligible": false
       }
     ],
@@ -241,11 +246,10 @@
     "scenarios": {
       "ai-gateway": {
         "enabled": true,
-        "required": true,
+        "required": false,
         "startup_policy": "try_start",
         "description": "Provides governed classification, embedding, and summary inference for source-ledger enrichment and compaction.",
-        "degraded_behavior": "The append-only ledger remains durable, while enrichment and compaction pause until ai-gateway is available.",
-        "supervision_precedence": "required"
+        "degraded_behavior": "Appends and lexical recall stay available. Durable enrichment retries and compaction recover when inference is available."
       },
       "prompt-manager": {
         "enabled": true,

@@ -2,6 +2,7 @@ package rules
 
 import (
 	"log"
+	"source-ledger/internal/access"
 
 	internalfacets "source-ledger/internal/facets"
 	"source-ledger/internal/inference"
@@ -20,8 +21,8 @@ func Module(db *database.RoutedDB, logger *log.Logger, classifiers ...inference.
 }
 
 func ModuleWithRegistry(db *database.RoutedDB, logger *log.Logger, registry *policy.Registry, classifiers ...inference.Client) module.Module {
-	svc := internalfacets.NewService(internalfacets.NewSQLiteRepository(db.Primary()), classifiers...)
-	path, handler := rulesconnect.NewClassificationRulesServiceHandler(NewConnectHandler(svc, logger, registry))
+	svc := internalfacets.NewService(internalfacets.NewSQLiteRepository(db), classifiers...)
+	path, handler := rulesconnect.NewClassificationRulesServiceHandler(NewConnectHandler(svc, logger, registry), access.ConnectOptions()...)
 	return module.Module{Name: "rules", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) }, Endpoints: Endpoints}
 }
 

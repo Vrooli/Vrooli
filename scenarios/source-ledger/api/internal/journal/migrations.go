@@ -58,7 +58,33 @@ func EnsureMigrations(ctx context.Context, db *sql.DB) error {
 			}
 		}
 	}
-	return nil
+	return ensureRetryMigrations(ctx, db)
+}
+
+// ensureRetryMigrations preserves the existing outbox and treats historical
+// rows as due when enabling durable retry backoff.
+func ensureRetryMigrations(ctx context.Context, db *sql.DB) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	exists, err := tableExists(ctx, tx, "journal_retry_queue")
+	if err != nil || !exists {
+		return err
+	}
+	for _, column := range []string{"attempts", "next_attempt_at"} {
+		var found int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM pragma_table_info('journal_retry_queue') WHERE name=?`, column).Scan(&found); err != nil {
+			return err
+		}
+		if found == 0 {
+			if _, err := tx.ExecContext(ctx, `ALTER TABLE journal_retry_queue ADD COLUMN `+column+` INTEGER NOT NULL DEFAULT 0`); err != nil {
+				return fmt.Errorf("add retry queue column %s: %w", column, err)
+			}
+		}
+	}
+	return tx.Commit()
 }
 
 // ensureEntryMigrations adds compatibility columns and captures the existing

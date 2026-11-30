@@ -2,7 +2,9 @@ package recall
 
 import (
 	"context"
+	"errors"
 	"log"
+	"source-ledger/internal/access"
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
@@ -19,20 +21,19 @@ import (
 	vectorcodec "source-ledger/internal/vector"
 )
 
-func Module(db *database.RoutedDB, client inference.Client, config internalrecall.Config, registry *policy.Registry, logger *log.Logger, generations *vectorcodec.SQLiteGenerationServing, exact internalrecall.RecipeQueryEmbedder, categories internalrecall.ClassificationIndex) module.Module {
+func Module(db *database.RoutedDB, client inference.Client, config internalrecall.Config, registry *policy.Registry, logger *log.Logger, generations *vectorcodec.SQLiteGenerationServing, exact internalrecall.RecipeQueryEmbedder, categories internalrecall.ClassificationIndex, journal *internaljournal.Service) module.Module {
 	var embedder internalrecall.QueryEmbedder = inference.Embedder{Client: client}
 	if exact != nil {
 		// Recall uses the exact persisted recipe whenever a generation is active;
 		// the gateway default remains the pre-generation fallback.
 		embedder = exactQueryEmbedder{fallback: inference.Embedder{Client: client}, exact: exact}
 	}
-	svc := internalrecall.NewService(internalrecall.NewSQLiteSource(db.Reader(), generations), embedder, config)
+	svc := internalrecall.NewService(internalrecall.NewSQLiteSource(db.Reader(), generations).WithTextSnapshot(), embedder, config)
 	svc.SetPolicyRegistry(registry)
 	svc.SetClassificationIndex(categories)
-	journal := internaljournal.NewService(internaljournal.NewSQLiteRepository(db.Primary()), client)
 	handler := NewConnectHandler(svc, logger, journal)
-	handler.SetUsageRecorder(internalfacets.NewService(internalfacets.NewSQLiteRepository(db.Primary())))
-	path, h := recallconnect.NewRecallServiceHandler(handler)
+	handler.SetUsageRecorder(internalfacets.NewService(internalfacets.NewSQLiteRepository(db)))
+	path, h := recallconnect.NewRecallServiceHandler(handler, access.ConnectOptions()...)
 	return module.Module{Name: "recall", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: h}) }, Endpoints: Endpoints}
 }
 
@@ -46,6 +47,9 @@ func (e exactQueryEmbedder) EmbedQuery(ctx context.Context, query string) ([]flo
 }
 
 func (e exactQueryEmbedder) EmbedQueryForRecipe(ctx context.Context, recipeID, query string) ([]float64, error) {
+	if database.IsTestMode(ctx) {
+		return nil, errors.New("live exact-recipe inference is unavailable in a leased ledger; use an isolated fixture")
+	}
 	return e.exact.EmbedQueryForRecipe(ctx, recipeID, query)
 }
 

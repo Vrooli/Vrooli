@@ -15,9 +15,11 @@ import (
 func TestCommandGroups(t *testing.T) {
 	got, err := CommandGroups(&cliapp.ScenarioApp{}, readManifestForTest(t))
 	require.NoError(t, err)
-	require.Len(t, got, 1)
+	require.Len(t, got, 2)
 	require.Len(t, got[0].Commands, 1)
 	require.Equal(t, "remember", got[0].Commands[0].Name)
+	require.Len(t, got[1].Commands, 1)
+	require.Equal(t, "browser", got[1].Commands[0].Name)
 }
 
 // TestSubcommandGroups proves the aggregator returns whatever domains

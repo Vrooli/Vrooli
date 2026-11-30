@@ -70,6 +70,10 @@ func importRunMessage(run internalharness.ImportRun) *harnessv1.ImportRun {
 func (h *connectHandler) RefreshProjection(ctx context.Context, req *connect.Request[harnessv1.RefreshProjectionRequest]) (*connect.Response[harnessv1.RefreshProjectionResponse], error) {
 	result, err := h.projector.Project(ctx, req.Msg.GetRuntime(), req.Msg.GetDryRun())
 	if err != nil {
+		var rpcErr *connect.Error
+		if errors.As(err, &rpcErr) {
+			return nil, rpcErr
+		}
 		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	content := ""

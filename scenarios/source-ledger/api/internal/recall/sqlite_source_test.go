@@ -66,6 +66,70 @@ VALUES('public-vector','public-text','',?,?), ('private-vector','private-text','
 	require.Equal(t, map[string][][]float64{"private": {{1, 1}}}, privateVectors)
 }
 
+func TestTextSnapshotRefreshesCaseAndForestProjection(t *testing.T) {
+	ctx := t.Context()
+	db, err := apidb.Open(ctx, apidb.Config{Driver: apidb.DriverSQLite, DSN: "file:recall-text-version?mode=memory&cache=shared"})
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+	require.NoError(t, apidb.EnsureSchemas(ctx, db.Primary(), apidb.SchemaProviderFunc(localdb.SystemSchema),
+		apidb.SchemaProviderFunc(journal.Schema), apidb.SchemaProviderFunc(facets.Schema),
+		apidb.SchemaProviderFunc(forest.Schema), apidb.SchemaProviderFunc(Schema)))
+	entries := journal.NewSQLiteRepository(db.Primary())
+	appendEntry := func(scope, id, body string) {
+		_, err := entries.Append(ctx, journal.Entry{ID: id, Scope: scope, Body: body, FacetID: "episode"}, nil)
+		require.NoError(t, err)
+	}
+	appendEntry("agent-memory", "first", "Recorder stalled")
+	appendEntry("team:review", "private", "A private observation")
+	reader := NewSQLiteSource(db.Reader()).WithTextSnapshot()
+	first, err := reader.TextNodes(ctx)
+	require.NoError(t, err)
+	require.Len(t, first, 1)
+	require.Equal(t, "first", first[0].ID)
+	first[0].Text = "Client-side change"
+	reused, err := reader.TextNodes(ctx)
+	require.NoError(t, err)
+	require.Equal(t, "Recorder stalled", reused[0].Text)
+	version := reader.text.recent[0].version
+	appendEntry("team:review", "private-new", "A second private observation")
+	_, err = reader.TextNodes(ctx)
+	require.NoError(t, err)
+	require.Equal(t, version, reader.text.recent[0].version, "writes in a different scope retain this snapshot")
+
+	_, err = forest.NewSQLiteRepository(db.Primary()).CreateSummary(ctx,
+		forest.Summary{ID: "canopy", Body: "Recorder stalled", FacetID: "episode"},
+		[]forest.Edge{{ChildID: "first", ChildKind: "entry"}})
+	require.NoError(t, err)
+	projected, err := reader.TextNodes(ctx)
+	require.NoError(t, err)
+	require.Len(t, projected, 2)
+	_, err = db.ExecContext(ctx, `INSERT INTO marks(id,entry_id,kind,created_at)
+VALUES ('obsolete', 'first', 'superseded', '2026-11-27T00:00:00Z')`)
+	require.NoError(t, err)
+	projected, err = reader.TextNodes(ctx)
+	require.NoError(t, err)
+	require.Empty(t, projected, "a correction invalidates both the leaf and its stale summary")
+
+	appendEntry("agent-memory", "recent", "Recorder verified OK")
+	privateNodes, err := reader.TextNodes(policy.WithScope(ctx, "team:review"))
+	require.NoError(t, err)
+	require.Len(t, privateNodes, 2)
+	projected, err = reader.TextNodes(ctx)
+	require.NoError(t, err)
+	require.Len(t, projected, 1)
+	require.Equal(t, "recent", projected[0].ID)
+
+	_, err = db.ExecContext(ctx, `INSERT INTO pins(entry_id,review_at,pinned_at)
+VALUES ('recent', '2030-01-02T00:00:00Z', '2026-11-27T00:00:00Z')`)
+	require.NoError(t, err)
+	before, err := reader.readTextSnapshotVersion(ctx, "agent-memory", "2030-01-01T00:00:00Z")
+	require.NoError(t, err)
+	after, err := reader.readTextSnapshotVersion(ctx, "agent-memory", "2030-01-02T00:00:00Z")
+	require.NoError(t, err)
+	require.Equal(t, before.version, after.version)
+	require.NotEqual(t, before, after, "pin expiry changes the projection without a write")
+}
+
 func TestRecallSourceIsolatedByScopeAndDefaultsToAgentMemory(t *testing.T) { // [REQ:SL-P0-002]
 	ctx := context.Background()
 	db, err := apidb.Open(ctx, apidb.Config{Driver: apidb.DriverSQLite, DSN: "file:recall-scope?mode=memory&cache=shared"})

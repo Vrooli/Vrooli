@@ -12,6 +12,7 @@ import (
 
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/localhttp"
 	vectorv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/vector"
 )
 
@@ -198,6 +199,9 @@ func (h *connectHandler) withOperation(ctx context.Context, generation vectorsto
 }
 
 func authorize(ctx context.Context, operation, capability string) error {
+	if localhttp.IsOwner(ctx) {
+		return nil
+	}
 	if _, err := authn.RequireOperation(ctx, capability, operation, operationTarget); err != nil {
 		if principal, ok := identity.PrincipalFromContext(ctx); !ok || !principal.IsVerified() {
 			return connect.NewError(connect.CodeUnauthenticated, err)

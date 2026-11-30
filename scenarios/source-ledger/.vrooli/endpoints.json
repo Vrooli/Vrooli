@@ -247,6 +247,34 @@
       "category": "recall"
     },
     {
+      "id": "journal_set_source_trust",
+      "path": "/vrooli.source_ledger.v1.journal.JournalService/SetSourceTrust",
+      "method": "POST",
+      "summary": "Record a corpus source trust decision",
+      "description": "",
+      "category": "journal",
+      "request": {
+        "type": "SetSourceTrustRequest"
+      },
+      "response": {
+        "type": "SetSourceTrustResponse"
+      }
+    },
+    {
+      "id": "journal_list_source_trust",
+      "path": "/vrooli.source_ledger.v1.journal.JournalService/ListSourceTrust",
+      "method": "POST",
+      "summary": "List the corpus source trust decision history",
+      "description": "",
+      "category": "journal",
+      "request": {
+        "type": "ListSourceTrustRequest"
+      },
+      "response": {
+        "type": "ListSourceTrustResponse"
+      }
+    },
+    {
       "id": "journal_classification_notices",
       "path": "/vrooli.source_ledger.v1.journal.JournalService/ListClassificationNotices",
       "method": "POST",
@@ -405,6 +433,30 @@
       }
     },
     {
+      "id": "publication_publish",
+      "path": "/vrooli.source_ledger.v1.publications.PublicationsService/Publish",
+      "method": "POST",
+      "summary": "Publish an exact journal artifact under explicit reuse terms",
+      "description": "",
+      "category": "publications"
+    },
+    {
+      "id": "publication_current",
+      "path": "/vrooli.source_ledger.v1.publications.PublicationsService/GetCurrent",
+      "method": "POST",
+      "summary": "Resolve the current shared artifact or withdrawal status",
+      "description": "",
+      "category": "publications"
+    },
+    {
+      "id": "publication_withdraw",
+      "path": "/vrooli.source_ledger.v1.publications.PublicationsService/Withdraw",
+      "method": "POST",
+      "summary": "Withdraw a publication from future delivery",
+      "description": "",
+      "category": "publications"
+    },
+    {
       "id": "rules_list",
       "path": "/vrooli.source_ledger.v1.rules.ClassificationRulesService/ListRules",
       "method": "POST",
@@ -517,6 +569,22 @@
       "path": "/vrooli.source_ledger.v1.scopes.ScopesService/ResetPolicy",
       "method": "POST",
       "summary": "Reset scope policy overrides",
+      "description": "",
+      "category": "scopes"
+    },
+    {
+      "id": "scopes_access_get",
+      "path": "/vrooli.source_ledger.v1.scopes.ScopesService/GetCorpusAccess",
+      "method": "POST",
+      "summary": "Read corpus access policy and revision",
+      "description": "",
+      "category": "scopes"
+    },
+    {
+      "id": "scopes_access_replace",
+      "path": "/vrooli.source_ledger.v1.scopes.ScopesService/ReplaceCorpusAccess",
+      "method": "POST",
+      "summary": "Replace a corpus access snapshot through private ingress",
       "description": "",
       "category": "scopes"
     },

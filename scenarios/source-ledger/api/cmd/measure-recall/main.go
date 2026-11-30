@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"source-ledger/internal/ledgerdb"
+	"source-ledger/internal/policy"
 	"source-ledger/internal/recall"
 	vectorcodec "source-ledger/internal/vector"
 
@@ -183,7 +184,7 @@ func measure(path, scope string, _ int) (measurement, error) {
 	}
 	defer db.Close()
 	ctx := context.Background()
-	if err := database.EnsureSchemas(ctx, db.Primary(), database.SchemaProviderFunc(vectorcodec.Schema)); err != nil {
+	if err := database.EnsureSchemas(ctx, db.Primary(), database.SchemaProviderFunc(vectorcodec.Schema), database.SchemaProviderFunc(recall.Schema)); err != nil {
 		return measurement{}, err
 	}
 	var entries, summaries int
@@ -229,11 +230,12 @@ func measure(path, scope string, _ int) (measurement, error) {
 	if _, active, err := generations.ActiveRecipeID(ctx); err != nil || active {
 		return measurement{}, fmt.Errorf("fixed-vector benchmark requires column-based serving, active=%t, lookup error=%v", active, err)
 	}
-	service := recall.NewService(recall.NewSQLiteSource(reader, generations), fixedEmbedder{vector: vector}, recall.Config{})
+	scopeCtx := policy.WithScope(ctx, scope)
+	service := recall.NewService(recall.NewSQLiteSource(reader, generations).WithTextSnapshot(), fixedEmbedder{vector: vector}, recall.Config{})
 	result := measurement{Scope: scope, Entries: entries, Summaries: summaries}
 	for i := 0; i < 5; i++ {
 		start := time.Now()
-		recalled, err := service.Recall(ctx, "fixed recall performance fixture", 5)
+		recalled, err := service.Recall(scopeCtx, "fixed recall performance fixture", 5)
 		if err != nil {
 			return measurement{}, err
 		}

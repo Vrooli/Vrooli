@@ -3,7 +3,7 @@
   "kind": "temporal",
   "flowId": "journal-write",
   "domain": "journal",
-  "description": "Immutable journal append with bounded optional enrichment and atomic persistence of incomplete work.",
+  "description": "Immutable journal append with transactional background enrichment.",
   "model": {
     "module": "JournalWriteWorkflow",
     "seed": "2026072701",
@@ -90,8 +90,8 @@
       "constantPrefix": "JournalWrite"
     },
     "sideEffects": [
-      "Bound all optional provider enrichment to one two-second budget.",
-      "Persist source, derived text and incomplete enrichment work in one journal transaction."
+      "Keep all model inference off the append path.",
+      "Persist source, derived text and pending enrichment work in one journal transaction."
     ]
   },
   "replay": {

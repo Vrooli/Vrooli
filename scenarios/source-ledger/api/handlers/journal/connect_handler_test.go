@@ -58,7 +58,7 @@ func TestAppendPreservesHarnessObservationWithoutRunAttribution(t *testing.T) {
 func TestConnectHandlerAppendGetAndList(t *testing.T) { // [REQ:VMEM-P0-002] [REQ:SL-P0-004]
 	h := newHandler(t)
 	ctx := context.Background()
-	appended, err := h.AppendEntry(ctx, connect.NewRequest(&journalv1.AppendEntryRequest{Body: "Keep immutable evidence", Kind: "observation"}))
+	appended, err := h.AppendEntry(ctx, connect.NewRequest(&journalv1.AppendEntryRequest{Body: "Keep immutable evidence", Kind: "observation", FacetId: "decision"}))
 	require.NoError(t, err)
 	require.NotEmpty(t, appended.Msg.GetEntry().GetId())
 	require.Equal(t, "decision", appended.Msg.GetEntry().GetFacetId())

@@ -55,7 +55,7 @@ func TestRememberPreservesEachObservationAndForwardsProvenance(t *testing.T) {
 	}
 }
 
-func TestRememberValidatesBatchBeforeWriteAndReturnsPartialReceipt(t *testing.T) {
+func TestRememberValidatesBatchBeforeWriteAndReportsConfirmedCount(t *testing.T) {
 	j := &rememberJournal{fail: 2}
 	h := NewConnectHandler(j, nil)
 	_, err := h.Remember(t.Context(), connect.NewRequest(&memoryv1.RememberRequest{Observations: []string{"observed", "\t"}}))
@@ -67,8 +67,6 @@ func TestRememberValidatesBatchBeforeWriteAndReturnsPartialReceipt(t *testing.T)
 	require.ErrorAs(t, err, &failure)
 	require.Equal(t, connect.CodeUnavailable, failure.Code())
 	require.Len(t, j.requests, 2)
-	require.Len(t, failure.Details(), 1)
-	receipt, err := failure.Details()[0].Value()
-	require.NoError(t, err)
-	require.Len(t, receipt.(*memoryv1.RememberResponse).Entries, 1)
+	require.Empty(t, failure.Details())
+	require.Contains(t, failure.Message(), "1 confirmed")
 }

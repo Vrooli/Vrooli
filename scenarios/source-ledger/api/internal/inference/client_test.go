@@ -185,6 +185,14 @@ func TestGeneratedTextPreservesPlainTextForNonResourceFakes(t *testing.T) {
 	}
 }
 
+func TestGatewaySummarizePreservesStructuredOutput(t *testing.T) {
+	const claims = `{"claims":[{"text":"Claim A","citations":["A"]},{"text":"Claim B","citations":["B"]}]}`
+	client := NewGatewayClient(fakeRouting{response: claims, wantRole: SummaryRole, wantInput: "cluster", wantTimeout: SummaryTimeout, wantMaxOutputTokens: policy.DefaultSummaryMaxOutputTokens})
+	got, err := client.Summarize(t.Context(), "cluster")
+	require.NoError(t, err)
+	require.Equal(t, claims, got)
+}
+
 func TestClassificationExcerptPreservesHeadAndTailWithinBound(t *testing.T) {
 	input := strings.Repeat("a", classificationInputRunes/2+1) + "TAIL" + strings.Repeat("z", classificationInputRunes/2+1)
 	got := classificationExcerpt(input)

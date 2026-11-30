@@ -4,7 +4,9 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -218,4 +220,29 @@ func legacyDatabase(t *testing.T, cfg storage.SQLiteConfig) *database.RoutedDB {
 	db, err := open(context.Background(), dsn)
 	require.NoError(t, err)
 	return db
+}
+
+func TestRestrictLedgerFilesPreservesLegacyStorage(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix owner permissions")
+	}
+	dir := filepath.Join(t.TempDir(), "prior-ledger")
+	require.NoError(t, os.Mkdir(dir, 0o755))
+	path := filepath.Join(dir, "ledger.db")
+	original := []byte("existing authority and sidecars")
+	for _, file := range []string{path, path + "-wal", path + "-shm"} {
+		require.NoError(t, os.WriteFile(file, original, 0o644))
+	}
+	require.NoError(t, restrictLedgerFiles(path))
+	mode, err := os.Stat(dir)
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o700), mode.Mode().Perm())
+	for _, file := range []string{path, path + "-wal", path + "-shm"} {
+		mode, err := os.Stat(file)
+		require.NoError(t, err)
+		require.Equal(t, os.FileMode(0o600), mode.Mode().Perm())
+		preserved, err := os.ReadFile(file)
+		require.NoError(t, err)
+		require.Equal(t, original, preserved)
+	}
 }

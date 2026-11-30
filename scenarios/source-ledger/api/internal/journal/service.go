@@ -3,11 +3,13 @@ package journal
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 	"time"
 
 	"source-ledger/internal/inference"
 	"source-ledger/internal/policy"
+	"source-ledger/internal/sourcepolicy"
 
 	"github.com/vrooli/api-core/provenance"
 )
@@ -16,11 +18,14 @@ import (
 // inference route is probed a few times per pass, not once per queued item.
 const MaxConsecutiveInferenceFailures = 3
 
+var errInferenceUnavailable = errors.New("journal inference unavailable")
+
 type Service struct {
-	repo               Repository
-	inference          inference.Client
-	facets             FacetResolver
-	embeddingRetrySlot chan struct{}
+	repo                    Repository
+	inference               inference.Client
+	facets                  FacetResolver
+	embeddingRetrySlot      chan struct{}
+	classificationRetrySlot chan struct{}
 }
 
 func (s *Service) CountInWindow(ctx context.Context, from, to time.Time) (int64, error) {
@@ -31,12 +36,11 @@ func (s *Service) CountInWindow(ctx context.Context, from, to time.Time) (int64,
 // the seeded vocabulary and assignment history; journal only consumes it.
 type FacetResolver interface {
 	Validate(context.Context, string) error
-	Assign(context.Context, string, string, string) error
 	MatchRule(context.Context, string, string, string, string, string) (string, string, bool, error)
 }
 
 func NewService(repo Repository, client inference.Client, facetResolvers ...FacetResolver) *Service {
-	s := &Service{repo: repo, inference: client, embeddingRetrySlot: make(chan struct{}, 1)}
+	s := &Service{repo: repo, inference: client, embeddingRetrySlot: make(chan struct{}, 1), classificationRetrySlot: make(chan struct{}, 1)}
 	if len(facetResolvers) > 0 {
 		s.facets = facetResolvers[0]
 	}
@@ -44,7 +48,18 @@ func NewService(repo Repository, client inference.Client, facetResolvers ...Face
 }
 
 func (s *Service) Append(ctx context.Context, e Entry) (Entry, error) {
+	if err := e.Source.Validate(); err != nil {
+		return Entry{}, err
+	}
+	if e.Submitter == (sourcepolicy.Submitter{}) {
+		e.Submitter = sourcepolicy.SubmitterFromContext(ctx, "")
+	}
 	e.Scope = string(policy.NormalizeScope(e.Scope))
+	if e.isDenominatorReviewReceipt() {
+		if err := stampIndependentReviewer(ctx, &e); err != nil {
+			return Entry{}, err
+		}
+	}
 	if e.RequestKey != "" {
 		e.ImportKey = "request:" + e.RequestKey
 	}
@@ -72,65 +87,35 @@ func (s *Service) Append(ctx context.Context, e Entry) (Entry, error) {
 			return existing, nil
 		}
 	}
-	// Bound all optional provider work together; keep persistence on the caller context.
-	enrichCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	var retry []string
-	if e.FacetID != "" && s.facets != nil {
-		if err := s.facets.Validate(ctx, e.FacetID); err != nil {
-			return Entry{}, err
-		}
-	}
-	// An explicit facet is a caller-owned deterministic mapping (for example,
-	// a provenance adapter importing a typed JSONL file). Never replace it with
-	// a classifier guess. Automatic classification is only for entries that do
-	// not carry a validated facet.
-	actorID := "explicit"
-	if strings.TrimSpace(e.FacetID) == "" {
-		facet, ruleActor, matched, err := s.ruleFacet(ctx, e)
+	// The immutable entry, deterministic classification, text view and pending
+	// inference work are one commit. No model is consulted on the append path.
+	retry := []string{"embed"}
+	e.FacetID = strings.TrimSpace(e.FacetID)
+	if e.FacetID == "" {
+		facet, actor, matched, err := s.ruleFacet(ctx, e)
 		if err != nil {
 			return Entry{}, err
 		}
-		if !matched {
-			facet, err = s.classify(enrichCtx, e.Body, e.Kind)
-			ruleActor = "classifier"
-		}
-		if err != nil || strings.TrimSpace(facet) == "" {
-			e.FacetID = UnclassifiedFacet
-			actorID = "classifier"
-			retry = append(retry, "classify")
+		if matched {
+			e.FacetID, e.initialFacetActor = facet, actor
 		} else {
-			e.FacetID = strings.TrimSpace(facet)
-			actorID = ruleActor
-		}
-	}
-	if s.facets != nil {
-		if err := s.facets.Validate(ctx, e.FacetID); err != nil {
 			e.FacetID = UnclassifiedFacet
 			retry = append(retry, "classify")
 		}
+	} else if e.FacetID != UnclassifiedFacet {
+		e.initialFacetActor = "explicit"
 	}
-	// One embedding per entry: its body. The rule and entities views this
-	// replaced were the body behind a fixed prefix and scored 0.97-0.99 cosine
-	// to the topic vector, tripling embedding calls without changing recall.
-	e.FacetTexts = []FacetText{{Kind: TopicFacetKind, Text: e.Body}}
-	if enrichCtx.Err() != nil {
-		retry = append(retry, "embed")
-	} else if v, err := s.inference.Embed(enrichCtx, e.FacetTexts[0].Text, inference.EmbeddingClustering); err != nil {
-		retry = append(retry, "embed")
-	} else {
-		e.FacetTexts[0].Vector = v
-	}
-	persisted, err := s.repo.Append(ctx, e, retry)
-	if err != nil {
-		return Entry{}, err
-	}
-	if s.facets != nil && !persisted.Existing && persisted.FacetID != UnclassifiedFacet {
-		if err := s.facets.Assign(ctx, persisted.ID, persisted.FacetID, actorID); err != nil {
+	if e.initialFacetActor != "" {
+		if s.facets == nil {
+			// Unconfigured domain callers may store a facet label. There is
+			// no scoped facet vocabulary to refer to in their repository.
+			e.initialFacetActor = ""
+		} else if err := s.facets.Validate(ctx, e.FacetID); err != nil {
 			return Entry{}, err
 		}
 	}
-	return persisted, nil
+	e.FacetTexts = []FacetText{{Kind: TopicFacetKind, Text: e.Body}}
+	return s.repo.Append(ctx, e, retry)
 }
 
 func (s *Service) Get(ctx context.Context, id string) (Entry, error) { return s.repo.Get(ctx, id) }
@@ -154,17 +139,29 @@ func (s *Service) FindByImportKey(ctx context.Context, key string) (Entry, bool,
 // facet assignment. It never changes an immutable entries row; successful
 // retry work is acknowledged only after its assignment is persisted.
 func (s *Service) ProcessClassificationRetries(ctx context.Context, limit int) (RetryResult, error) {
+	select {
+	case s.classificationRetrySlot <- struct{}{}:
+		defer func() { <-s.classificationRetrySlot }()
+	case <-ctx.Done():
+		return RetryResult{}, ctx.Err()
+	}
+	return s.processClassificationRetries(ctx, limit, true)
+}
+
+func (s *Service) processClassificationRetries(ctx context.Context, limit int, reconcile bool) (RetryResult, error) {
 	if limit <= 0 {
 		limit = 100
 	}
-	if limit > 500 {
-		limit = 500
+	limit = min(limit, 500)
+	if s.facets == nil {
+		return RetryResult{}, nil
 	}
-	// Reconcile by state before draining the queue. An entry that was written
-	// while inference was unavailable is unclassified whether or not a queue row
-	// survived, and queue rows have been lost before. State is the authority.
-	if _, err := s.repo.EnqueueUnclassified(ctx); err != nil {
-		return RetryResult{}, err
+	// The explicit repair operation can reconstruct missing historical retries.
+	// The regular worker drains the transactional outbox directly.
+	if reconcile {
+		if _, err := s.repo.EnqueueUnclassified(ctx); err != nil {
+			return RetryResult{}, err
+		}
 	}
 	resolved, err := s.repo.PruneResolvedClassificationRetries(ctx)
 	if err != nil {
@@ -175,47 +172,58 @@ func (s *Service) ProcessClassificationRetries(ctx context.Context, limit int) (
 	if err != nil {
 		return result, err
 	}
-	consecutiveClassifyFailures := 0
+	consecutiveFailures := 0
 	for _, item := range items {
-		facet, actorID, matched, err := s.ruleFacet(ctx, item.Entry)
+		visible, err := s.repo.EnrichmentEligible(ctx, item.Entry.ID)
 		if err != nil {
-			result.Deferred++
-			continue
-		}
-		if !matched {
-			facet, err = s.classify(ctx, item.Entry.Body, item.Entry.Kind)
-			actorID = "classifier"
-			if err != nil {
-				if ctx.Err() != nil {
-					return result, ctx.Err()
-				}
-				result.Deferred++
-				consecutiveClassifyFailures++
-				if consecutiveClassifyFailures >= MaxConsecutiveInferenceFailures {
-					return result, nil
-				}
-				continue
-			}
-			consecutiveClassifyFailures = 0
-		}
-		if err != nil || strings.TrimSpace(facet) == "" {
-			result.Deferred++
-			continue
-		}
-		facet = strings.TrimSpace(facet)
-		if s.facets == nil || s.facets.Validate(ctx, facet) != nil || s.facets.Assign(ctx, item.Entry.ID, facet, actorID) != nil {
-			result.Deferred++
-			continue
-		}
-		if err := s.repo.AcknowledgeRetry(ctx, item.ID); err != nil {
 			return result, err
 		}
-		result.Processed++
+		if !visible {
+			continue
+		}
+		facet, actorID, matched, err := s.ruleFacet(ctx, item.Entry)
+		if err != nil {
+			return result, err
+		}
+		if !matched {
+			callCtx, cancel := context.WithTimeout(ctx, inference.GenerationTimeout)
+			facet, err = s.classify(callCtx, item.Entry.Body, item.Entry.Kind)
+			cancel()
+			actorID = "classifier"
+		}
+		if ctx.Err() != nil {
+			return result, ctx.Err()
+		}
+		facet = strings.TrimSpace(facet)
+		if err != nil || facet == "" || facet == UnclassifiedFacet || s.facets.Validate(ctx, facet) != nil {
+			if err := s.repo.DeferClassificationRetry(ctx, item.ID); err != nil {
+				return result, err
+			}
+			result.Deferred++
+			consecutiveFailures++
+			if consecutiveFailures >= MaxConsecutiveInferenceFailures {
+				break
+			}
+			continue
+		}
+		consecutiveFailures = 0
+		assigned, err := s.repo.CompleteClassificationRetry(ctx, item, facet, actorID)
+		if err != nil {
+			return result, err
+		}
+		if assigned {
+			result.Processed++
+		} else {
+			result.AlreadyResolved++
+		}
 	}
 	return result, nil
 }
 
 func (s *Service) classify(ctx context.Context, body, kind string) (string, error) {
+	if s.inference == nil {
+		return "", errInferenceUnavailable
+	}
 	if contextual, ok := s.inference.(inference.ContextualClassifier); ok {
 		return contextual.ClassifyEntry(ctx, body, kind)
 	}
@@ -244,6 +252,9 @@ func (s *Service) ProcessEmbeddingRetries(ctx context.Context, limit int) (Retry
 	case <-ctx.Done():
 		return RetryResult{}, ctx.Err()
 	}
+	if s.inference == nil {
+		return RetryResult{}, errInferenceUnavailable
+	}
 	if limit <= 0 {
 		limit = 100
 	}
@@ -261,10 +272,19 @@ func (s *Service) ProcessEmbeddingRetries(ctx context.Context, limit int) (Retry
 	}
 	consecutiveFailures := 0
 	for _, item := range items {
+		visible, err := s.repo.EnrichmentEligible(ctx, item.Entry.ID)
+		if err != nil {
+			return result, err
+		}
+		if !visible {
+			continue
+		}
 		complete := true
 		for _, facetText := range item.Entry.FacetTexts {
-			vector, err := s.inference.Embed(ctx, facetText.Text, inference.EmbeddingClustering)
-			if err != nil {
+			callCtx, cancel := context.WithTimeout(ctx, inference.EmbeddingTimeout)
+			vector, err := s.inference.Embed(callCtx, facetText.Text, inference.EmbeddingClustering)
+			cancel()
+			if err != nil || len(vector) == 0 {
 				// A cancelled pass is not an embedding failure: stop without
 				// touching the queue order of work that never ran.
 				if ctx.Err() != nil {

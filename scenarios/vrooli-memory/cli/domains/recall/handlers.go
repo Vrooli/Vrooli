@@ -3,6 +3,7 @@ package recall
 import (
 	"context"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 
@@ -35,9 +36,16 @@ func (h *handlers) recallCall(ctx cliapp.OperationContext) (*recallv1.RecallResp
 	if strings.TrimSpace(query) == "" && strings.TrimSpace(category) == "" {
 		return nil, fmt.Errorf("provide a recall query or --category")
 	}
-	resp, err := h.client.Recall(context.Background(), connect.NewRequest(&recallv1.RecallRequest{
+	request := connect.NewRequest(&recallv1.RecallRequest{
 		Query: query, Category: category, Scope: ctx.Flag("scope"), Limit: intFlag(ctx, "limit"),
-	}))
+		IncludeSubscriberIntelligence: ctx.BoolFlag("subscriber-intelligence"),
+	})
+	if request.Msg.GetIncludeSubscriberIntelligence() {
+		if token := strings.TrimSpace(os.Getenv("VROOLI_SUBSCRIBER_ACCESS_TOKEN")); token != "" {
+			request.Header().Set("X-Vrooli-Subscriber-Authorization", "Bearer "+token)
+		}
+	}
+	resp, err := h.client.Recall(context.Background(), request)
 	if err != nil {
 		return nil, cliapp.WrapAPIError("recall memory", err, nil)
 	}
@@ -75,6 +83,21 @@ func (h *handlers) recallReport(_ cliapp.OperationContext, msg *recallv1.RecallR
 	for _, degradation := range msg.GetDegradations() {
 		out.Summary = append(out.Summary, degradation.GetDetail())
 	}
+	if intelligence := msg.GetSubscriberIntelligence(); intelligence != nil {
+		hits := intelligence.GetRanked()
+		for _, group := range intelligence.GetGroups() {
+			if len(intelligence.GetRanked()) == 0 {
+				hits = append(hits, group.GetHits()...)
+			}
+			for _, degradation := range group.GetDegradations() {
+				out.Summary = append(out.Summary, degradation.GetDetail())
+			}
+		}
+		for _, hit := range hits {
+			out.Results = append(out.Results, fmt.Sprintf("[Subscriber intelligence] %s\n  %s\n  Source  %s", hit.GetTitle(), hit.GetSnippet(), hit.GetPath()))
+		}
+		out.Summary = append(out.Summary, fmt.Sprintf("Found %d subscriber intelligence item(s).", len(hits)))
+	}
 	return out
 }
 
@@ -83,7 +106,11 @@ func (h *handlers) zoomReport(_ cliapp.OperationContext, msg *recallv1.ZoomRespo
 }
 
 func (h *handlers) wakeReport(_ cliapp.OperationContext, msg *recallv1.WakeResponse) cliapp.ListReport {
-	return report("Wake", msg.Hits)
+	out := report("Wake", msg.Hits)
+	for _, degradation := range msg.GetDegradations() {
+		out.Summary = append(out.Summary, degradation.GetDetail())
+	}
+	return out
 }
 
 func (h *handlers) siblingsReport(_ cliapp.OperationContext, msg *recallv1.ListSiblingEventsResponse) cliapp.ListReport {
@@ -99,6 +126,15 @@ func report(title string, hits []*recallv1.RecallHit) cliapp.ListReport {
 		}
 		if h.Evidence != "" {
 			item += "\n  Source  " + h.Evidence
+		}
+		if source := h.GetSource(); source != nil {
+			attribution := strings.TrimSpace(strings.Join([]string{source.GetSourceId(), source.GetAuthor(), source.GetArtifactUri(), source.GetArtifactVersion()}, " "))
+			if attribution != "" {
+				item += "\n  Attribution  " + attribution
+			}
+		}
+		if h.GetTrust() != 0 {
+			item += "\n  Trust  " + strings.ToLower(strings.TrimPrefix(h.GetTrust().String(), "TRUST_STATE_"))
 		}
 		out = append(out, item)
 	}

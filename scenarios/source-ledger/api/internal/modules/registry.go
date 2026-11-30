@@ -17,11 +17,14 @@
 package modules
 
 import (
+	"source-ledger/internal/access"
 	"source-ledger/internal/classification"
 	"source-ledger/internal/facets"
 	"source-ledger/internal/forest"
 	"source-ledger/internal/journal"
 	"source-ledger/internal/module"
+	"source-ledger/internal/publications"
+	"source-ledger/internal/recall"
 	vectorstore "source-ledger/internal/vector"
 
 	capsH "source-ledger/handlers/capabilities"
@@ -29,6 +32,7 @@ import (
 	filesH "source-ledger/handlers/files"
 	forestH "source-ledger/handlers/forest"
 	journalH "source-ledger/handlers/journal"
+	publicationsH "source-ledger/handlers/publications"
 	recallH "source-ledger/handlers/recall"
 	rulesH "source-ledger/handlers/rules"
 	scopesH "source-ledger/handlers/scopes"
@@ -54,6 +58,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, forestH.Endpoints...)
 	out = append(out, recallH.Endpoints...)
 	out = append(out, journalH.Endpoints...)
+	out = append(out, publicationsH.Endpoints...)
 	out = append(out, rulesH.Endpoints...)
 	out = append(out, scopesH.Endpoints...)
 	out = append(out, vectorH.Endpoints...)
@@ -88,6 +93,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "forest", File: forestH.ProtoFile},
 		{Module: "recall", File: recallH.ProtoFile},
 		{Module: "journal", File: journalH.ProtoFile},
+		{Module: "publications", File: publicationsH.ProtoFile},
 		{Module: "rules", File: rulesH.ProtoFile},
 		{Module: "scopes", File: scopesH.ProtoFile},
 		{Module: "vector-generations", File: vectorH.ProtoFile},
@@ -106,9 +112,12 @@ func AllSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(localdb.SystemSchema),
 		apidb.SchemaProviderFunc(healthH.Schema),
 		apidb.SchemaProviderFunc(journal.Schema),
+		apidb.SchemaProviderFunc(access.Schema),
 		apidb.SchemaProviderFunc(classification.Schema),
 		apidb.SchemaProviderFunc(facets.Schema),
 		apidb.SchemaProviderFunc(forest.Schema),
+		apidb.SchemaProviderFunc(publications.Schema),
+		apidb.SchemaProviderFunc(recall.Schema),
 		apidb.SchemaProviderFunc(vectorstore.Schema),
 	}
 }
