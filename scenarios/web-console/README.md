@@ -12,6 +12,15 @@ adapter; the Windows build is cross-compiled in validation, while tmux
 persistence remains Unix-only. Platform claims and evidence live in
 `.vrooli/service.json`.
 
+## Open personal memory from the desktop app
+
+In personal-local Aquila Desktop, open **Settings → Integrations → Private
+browser sessions** and choose **Source Ledger** or **Vrooli Memory**. The
+selected scenario must already be running with its UI on the same device and
+under the same OS user. Open the one-time browser link within two minutes.
+Creating a new link for the same scenario ends its previous session. Sessions
+also end after eight hours or when the desktop service stops.
+
 ## Scope Status
 
 - This document describes the **target rewrite scope**.

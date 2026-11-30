@@ -9,18 +9,10 @@ export type SocketFactory = (url: string) => WebSocket;
 // the connect effect below.
 const defaultSocketFactory: SocketFactory = (u) => new WebSocket(u);
 
-/**
- * WebSocket close codes 1000 (Normal) and 1001 (Going Away) indicate
- * an intentional, expected close — e.g. the user closed the tab or
- * the server shut down gracefully. Any other code signals an
- * unexpected disconnection (network failure, server crash, etc.).
- */
-export function isCleanWsClose(code: number): boolean {
-  return code === 1000 || code === 1001;
-}
-
 const RECONNECT_BASE_DELAY_MS = 400;
 const RECONNECT_MAX_DELAY_MS = 5000;
+const HEARTBEAT_INTERVAL_MS = 15_000;
+const HEARTBEAT_TIMEOUT_MS = 45_000;
 
 /** bufferedAmount high-water mark above which sends are refused. */
 const WS_SEND_HIGH_WATER = 1 * 1024 * 1024;
@@ -56,12 +48,12 @@ export interface UseTerminalTransportOptions {
    */
   onOpen?: (wasReconnect: boolean, gen: number) => void;
   /**
-   * Called when the socket closes. `cleanClose` is true for 1000/1001.
-   * Callers should re-enqueue in-flight work and decide whether to
-   * wait for visibility before reconnecting (the transport handles
-   * backoff, but is oblivious to UI visibility).
+   * Called when the socket closes. The transport handles retry and
+   * defers reconnecting while the page is hidden.
    */
   onClose?: (event: CloseEvent) => void;
+  /** Whether a closed connection should be restored for this session. */
+  shouldReconnect?: () => boolean;
 }
 
 /**
@@ -79,16 +71,20 @@ export function useTerminalTransport({
   createSocket = defaultSocketFactory,
   onOpen,
   onClose,
+  shouldReconnect,
 }: UseTerminalTransportOptions): TransportHandle {
   const wsRef = useRef<WebSocket | null>(null);
+  const forceReconnectRef = useRef<(() => boolean) | null>(null);
   const genRef = useRef(0);
   const stateRef = useRef<ConnectionState>("idle");
   const messageSubsRef = useRef<Set<(msg: TerminalMessage) => void>>(new Set());
   const stateSubsRef = useRef<Set<(s: ConnectionState) => void>>(new Set());
   const onOpenRef = useRef(onOpen);
   const onCloseRef = useRef(onClose);
+  const shouldReconnectRef = useRef(shouldReconnect);
   onOpenRef.current = onOpen;
   onCloseRef.current = onClose;
+  shouldReconnectRef.current = shouldReconnect;
 
   const setState = (next: ConnectionState) => {
     if (stateRef.current === next) return;
@@ -108,6 +104,17 @@ export function useTerminalTransport({
     let connectedAtLeastOnce = false;
     let visibilityListener: (() => void) | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+    let lastReceivedAt = Date.now();
+    let lastHeartbeatAt = Date.now();
+    // A suspended tab cannot reliably run timers. Give it a fresh heartbeat
+    // window when it returns instead of treating suspension as a failure.
+    const onVisibilityChange = () => { lastReceivedAt = lastHeartbeatAt = Date.now(); };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    const stopHeartbeat = () => {
+      if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    };
 
     const connect = () => {
       if (disposed) return;
@@ -116,6 +123,28 @@ export function useTerminalTransport({
       wsRef.current = ws;
 
       ws.onopen = () => {
+        if (disposed || wsRef.current !== ws) return;
+        lastReceivedAt = lastHeartbeatAt = Date.now();
+        stopHeartbeat();
+        heartbeatTimer = setInterval(() => {
+          if (disposed || wsRef.current !== ws || document.visibilityState === "hidden") return;
+          const now = Date.now();
+          // A blocked or throttled event loop may have queued incoming data.
+          // Give it a fresh window to drain before judging the connection.
+          if (now - lastHeartbeatAt > HEARTBEAT_INTERVAL_MS * 2) lastReceivedAt = now;
+          lastHeartbeatAt = now;
+          if (now - lastReceivedAt >= HEARTBEAT_TIMEOUT_MS) {
+            // Do not wait for the browser's close handshake: a blackholed
+            // socket may remain CLOSING for a long time.
+            handleClose({ code: 4000, wasClean: false } as CloseEvent);
+            ws.close(4000, "Terminal heartbeat timed out");
+            return;
+          }
+          try { ws.send(JSON.stringify({ type: "ping" })); } catch {
+            handleClose({ code: 4000, wasClean: false } as CloseEvent);
+            ws.close();
+          }
+        }, HEARTBEAT_INTERVAL_MS);
         const wasReconnect = connectedAtLeastOnce;
         connectedAtLeastOnce = true;
         reconnectAttempts = 0;
@@ -125,6 +154,8 @@ export function useTerminalTransport({
       };
 
       ws.onmessage = (event) => {
+        if (disposed || wsRef.current !== ws) return;
+        lastReceivedAt = Date.now();
         let msg: TerminalMessage;
         try {
           msg = JSON.parse(event.data as string) as TerminalMessage;
@@ -141,11 +172,15 @@ export function useTerminalTransport({
         }
       };
 
-      ws.onclose = (event) => {
-        if (wsRef.current === ws) wsRef.current = null;
+      const handleClose = (event: CloseEvent) => {
+        if (wsRef.current !== ws) return;
+        wsRef.current = null;
+        stopHeartbeat();
         setState("closed");
         onCloseRef.current?.(event);
-        if (disposed || isCleanWsClose(event.code)) return;
+        // A clean close can still come from a restarting server or proxy.
+        // Only disposal of this mounted transport means retry is unwanted.
+        if (disposed || shouldReconnectRef.current?.() === false) return;
         const isPageHidden =
           typeof document !== "undefined" && document.visibilityState === "hidden";
         if (isPageHidden) {
@@ -168,12 +203,24 @@ export function useTerminalTransport({
         );
         reconnectTimer = setTimeout(connect, delay);
       };
+      ws.onclose = handleClose;
+      // Retire the connection locally before closing it: a blackholed peer
+      // can leave the browser in CLOSING without ever dispatching close.
+      forceReconnectRef.current = () => {
+        if (wsRef.current !== ws || ws.readyState !== WebSocket.OPEN) return false;
+        handleClose({ code: 4000, wasClean: false } as CloseEvent);
+        ws.close(4000, "Client requested terminal resync");
+        return true;
+      };
     };
 
     connect();
 
     return () => {
       disposed = true;
+      forceReconnectRef.current = null;
+      stopHeartbeat();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       if (reconnectTimer !== null) {
         clearTimeout(reconnectTimer);
         reconnectTimer = null;
@@ -203,10 +250,7 @@ export function useTerminalTransport({
   const sendJson = useCallback((msg: TerminalMessage): boolean => send(msg, true), [send]);
   const sendReliableJson = useCallback((msg: TerminalMessage): boolean => send(msg, false), [send]);
   const reconnect = useCallback((): boolean => {
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return false;
-    ws.close(4000, "Client requested terminal resync");
-    return true;
+    return forceReconnectRef.current?.() ?? false;
   }, []);
 
   const subscribe = useCallback((listener: (msg: TerminalMessage) => void) => {

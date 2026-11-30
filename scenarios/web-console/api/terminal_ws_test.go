@@ -985,3 +985,54 @@ func TestTerminalWS_OptionalCommandsStayRecoverable(t *testing.T) {
 }
 
 func intPtr(value int) *int { return &value }
+
+// Output arriving after subscription belongs to the live queue, not the
+// snapshot cursor or reconnect replay, even if it arrives before hello.
+func TestHandleTerminalWS_OutputDuringHandshake(t *testing.T) {
+	for _, resume := range []bool{false, true} {
+		t.Run(fmt.Sprintf("resume=%v", resume), func(t *testing.T) {
+			rig, fake := newTerminalWSRigWithPTY(t)
+			sess, ok := rig.srv.sessions.Get(rig.sessionID)
+			if !ok {
+				t.Fatal("missing session")
+			}
+			_, _ = fake.OutW.Write([]byte("before"))
+			deadline := time.Now().Add(time.Second)
+			for sess.OutputCursor() < 6 && time.Now().Before(deadline) {
+				time.Sleep(time.Millisecond)
+			}
+			conn := rig.dial("")
+			_, _ = fake.OutW.Write([]byte("after"))
+			for sess.OutputCursor() < 11 && time.Now().Before(deadline) {
+				time.Sleep(time.Millisecond)
+			}
+			if sess.OutputCursor() != 11 {
+				t.Fatal("output was not processed")
+			}
+			if resume {
+				rig.send(conn, TerminalMessage{Type: MsgTypeHello, WantResume: true, RenderedThrough: 6})
+			}
+			var beforeEnd, afterEnd string
+			var cursor int64
+			reachedEnd := false
+			for i := 0; i < 20; i++ {
+				msg := readTerminalMessage(t, conn)
+				if msg.Type == MsgTypeHistoryEnd {
+					cursor = msg.OutputCursor
+					reachedEnd = true
+					continue
+				}
+				if msg.Type == MsgTypeStdout {
+					if reachedEnd {
+						afterEnd += msg.Data
+						break
+					}
+					beforeEnd += msg.Data
+				}
+			}
+			if !reachedEnd || cursor != 6 || strings.Contains(beforeEnd, "after") || afterEnd != "after" {
+				t.Fatalf("history cursor=%d before=%q after=%q", cursor, beforeEnd, afterEnd)
+			}
+		})
+	}
+}

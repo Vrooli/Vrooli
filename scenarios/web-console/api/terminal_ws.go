@@ -260,15 +260,23 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 		}
 		replayed := false
 		if resume.want {
-			frames, cursor, ok := sess.ReplayFrom(resume.renderedThrough)
+			frames, _, ok := sess.ReplayFrom(resume.renderedThrough)
+			// The subscription captured its snapshot and registered its live queue
+			// atomically. Replay only through that boundary: newer frames are
+			// already queued, and advertising them early can lose output on a
+			// disconnect before the queued frames have been rendered.
+			ok = ok && resume.renderedThrough <= sub.OutputCursor
 			if ok {
 				for _, frame := range frames {
+					if frame.EndCursor > sub.OutputCursor {
+						break
+					}
 					if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeStdout, Data: string(frame.Data), OutputCursor: frame.EndCursor}); err != nil {
 						return
 					}
 					s.metrics.WSMessagesSent.Add(1)
 				}
-				if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: cursor}); err != nil {
+				if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: sub.OutputCursor}); err != nil {
 					return
 				}
 				replayed = true
@@ -298,7 +306,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 				}
 				s.metrics.WSMessagesSent.Add(1)
 			}
-			if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: sess.OutputCursor()}); err != nil {
+			if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: sub.OutputCursor}); err != nil {
 				return
 			}
 		}
@@ -385,7 +393,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				if sess.FlushPendingFrame(sub.FrameCh) {
-					snapshot, generation, ok := sess.Resync(sub.OutputCh)
+					snapshot, cursor, ok := sess.Resync(sub.OutputCh)
 					if !ok {
 						continue
 					}
@@ -407,10 +415,9 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 							return
 						}
 					}
-					if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: sess.OutputCursor()}); err != nil {
+					if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: cursor}); err != nil {
 						return
 					}
-					sess.CompleteResync(sub.OutputCh, generation)
 				}
 			case coalesced := <-sub.NotifyCh:
 				_ = writeTerminalJSON(conn, &writeMu, TerminalMessage{

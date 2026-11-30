@@ -24,7 +24,7 @@ import {
 } from "./messageActions";
 import { MessageActionList, useMessageActions, type ActionsOrigin } from "./MessageActionList";
 import { messageOutline, messagePreview } from "./outline";
-import { eventTime, speakerKey, speakerParams, voiceReceiptKey } from "./speaker";
+import { eventTime, speakerKey, speakerMark, speakerParams, voiceReceiptKey } from "./speaker";
 import { isHumanMessage } from "../../lib/conversationRows";
 
 // DOC: docs/internal/MESSAGES-VIEW-PROJECTION-UX.md#the-row-and-action-reveal
@@ -132,6 +132,7 @@ function MessageRowImpl({
   // Only the operator's own words sit in the "You" bubble; a peer's message
   // or a launch prompt arriving on the same channel reads as its writer's.
   const fromHuman = isHumanMessage(event);
+  const agentMark = speakerMark(event);
   const voiceReceipt = voiceReceiptKey(event);
   const isSpeaking = !isUser && isTtsSpeaking && activeSpeakingEventId === event.id;
   const outline = useMemo(() => (isTall ? messageOutline(event.text) : null), [event.text, isTall]);
@@ -161,7 +162,7 @@ function MessageRowImpl({
       // Focusable by code only: the reader returns focus here on close.
       tabIndex={-1}
       className={cn(
-        "relative border-b border-wc-default px-3 py-3 transition-colors",
+        "relative px-3 py-2.5 transition-colors",
         isSpeaking && "border-l-2 border-l-wc-accent",
         isFocused && "bg-wc-accent/5",
         selectionMode && selected && "bg-wc-accent/10",
@@ -218,9 +219,23 @@ function MessageRowImpl({
             <Check className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         )}
+        {agentMark && (
+          <span
+            aria-hidden="true"
+            data-testid={`msg-mark-${event.id}`}
+            className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[7px] border border-wc-default bg-wc-surface-input/40 text-[10px] font-bold text-wc-success"
+          >
+            {agentMark}
+          </span>
+        )}
         <b data-testid={`msg-speaker-${event.id}`} className="truncate text-[12.5px] font-semibold text-wc-text-secondary">
           {t(speakerKey(event) as never, speakerParams(event))}
         </b>
+        {fromHuman && (
+          <span className="shrink-0 rounded-full border border-wc-accent/30 bg-wc-accent/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-wc-accent">
+            {t("messagesPane.commandTag", { defaultValue: "Command" })}
+          </span>
+        )}
         <time
           data-testid={`msg-time-${event.id}`}
           dateTime={event.occurredAt || event.createdAt}
@@ -293,14 +308,14 @@ function MessageRowImpl({
       <div
         className={cn(
           "relative max-h-[400px] overflow-hidden",
-          fromHuman && "rounded-[10px] bg-sky-500/10 px-3 py-2",
+          fromHuman && "max-w-[72ch] rounded-e-[10px] border-s-2 border-wc-accent bg-wc-accent/10 px-3 py-2",
         )}
       >
         <div
           ref={contentRef}
           data-testid={`msg-markdown-${event.id}`}
           style={{ fontSize: `${String(fontSize)}px` }}
-          className="text-wc-text-primary"
+          className="max-w-[72ch] text-wc-text-primary"
         >
           {isPlaintext ? (
             <pre

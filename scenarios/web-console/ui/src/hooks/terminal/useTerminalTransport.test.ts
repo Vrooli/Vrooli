@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isCleanWsClose, useTerminalTransport } from "./useTerminalTransport";
+import { useTerminalTransport } from "./useTerminalTransport";
 
 class FakeWebSocket {
   static readonly OPEN = 1;
@@ -30,10 +30,117 @@ describe("useTerminalTransport", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("classifies only normal and going-away closes as clean", () => {
-    expect(isCleanWsClose(1000)).toBe(true);
-    expect(isCleanWsClose(1001)).toBe(true);
-    expect(isCleanWsClose(1006)).toBe(false);
+  it.each([1000, 1001])("reconnects a mounted terminal after server close %i", async (code) => {
+    const sockets: FakeWebSocket[] = [];
+    const createSocket = () => {
+      const socket = new FakeWebSocket();
+      sockets.push(socket);
+      return socket as unknown as WebSocket;
+    };
+    const { unmount } = renderHook(() => useTerminalTransport({ url: "ws://example.test/terminal", createSocket }));
+
+    act(() => sockets[0]?.onclose?.({ code, wasClean: true } as CloseEvent));
+    await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+    expect(sockets).toHaveLength(2);
+
+    unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(sockets).toHaveLength(2);
+  });
+
+  it("reconnects a blackholed open socket without waiting for its close event", () => {
+    const sockets: FakeWebSocket[] = [];
+    const { unmount } = renderHook(() => useTerminalTransport({
+      url: "ws://example.test/heartbeat",
+      createSocket: () => {
+        const socket = new FakeWebSocket();
+        // Simulate a browser whose close handshake never completes.
+        socket.close = vi.fn();
+        sockets.push(socket);
+        return socket as unknown as WebSocket;
+      },
+    }));
+    act(() => {
+      sockets[0]!.readyState = FakeWebSocket.OPEN;
+      sockets[0]!.onopen?.(new Event("open"));
+      vi.advanceTimersByTime(45_400);
+    });
+    expect(JSON.parse(sockets[0]!.sent[0]!)).toEqual({ type: "ping" });
+    expect(sockets).toHaveLength(2);
+    unmount();
+  });
+
+  it("reconnects an explicit resync even when the close handshake hangs", () => {
+    const sockets: FakeWebSocket[] = [];
+    const onClose = vi.fn();
+    const { result, unmount } = renderHook(() => useTerminalTransport({
+      url: "ws://example.test/resync", onClose,
+      createSocket: () => {
+        const socket = new FakeWebSocket();
+        socket.close = vi.fn(() => { socket.readyState = 2; });
+        sockets.push(socket);
+        return socket as unknown as WebSocket;
+      },
+    }));
+    act(() => {
+      sockets[0]!.readyState = FakeWebSocket.OPEN;
+      sockets[0]!.onopen?.(new Event("open"));
+      expect(result.current.reconnect()).toBe(true);
+      expect(result.current.reconnect()).toBe(false);
+      vi.advanceTimersByTime(400);
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(sockets).toHaveLength(2);
+    // A late close from the retired connection must not close the new one.
+    act(() => sockets[0]!.onclose?.({ code: 4000 } as CloseEvent));
+    expect(result.current.state()).toBe("connecting");
+    unmount();
+  });
+
+  it("keeps active and backgrounded sockets alive", () => {
+    const socket = new FakeWebSocket();
+    const visibility = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    const { unmount } = renderHook(() => useTerminalTransport({
+      url: "ws://example.test/heartbeat", createSocket: () => socket as unknown as WebSocket,
+    }));
+    try {
+      act(() => {
+        socket.readyState = FakeWebSocket.OPEN;
+        socket.onopen?.(new Event("open"));
+        for (let i = 0; i < 4; i++) {
+          vi.advanceTimersByTime(30_000);
+          socket.onmessage?.({ data: JSON.stringify({ type: i % 2 ? "stdout" : "pong" }) } as MessageEvent<string>);
+        }
+        Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+        document.dispatchEvent(new Event("visibilitychange"));
+        vi.advanceTimersByTime(120_000);
+        Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+        document.dispatchEvent(new Event("visibilitychange"));
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(socket.readyState).toBe(FakeWebSocket.OPEN);
+    } finally {
+      unmount();
+      if (visibility) Object.defineProperty(document, "visibilityState", visibility);
+    }
+  });
+
+  it("allows delayed event-loop work to drain and stops the watchdog on disposal", () => {
+    const socket = new FakeWebSocket();
+    const { unmount } = renderHook(() => useTerminalTransport({
+      url: "ws://example.test/stalled", createSocket: () => socket as unknown as WebSocket,
+    }));
+    act(() => {
+      socket.readyState = FakeWebSocket.OPEN;
+      socket.onopen?.(new Event("open"));
+      vi.setSystemTime(Date.now() + 120_000);
+      vi.advanceTimersByTime(15_000);
+    });
+    expect(socket.readyState).toBe(FakeWebSocket.OPEN);
+    unmount();
+    const sent = socket.sent.length;
+    act(() => vi.advanceTimersByTime(120_000));
+    expect(socket.sent).toHaveLength(sent);
   });
 
   it("keeps the transport handle identity stable across rerenders", () => {

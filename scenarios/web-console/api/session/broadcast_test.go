@@ -117,14 +117,13 @@ func TestBroadcast_OverflowRequestsResync(t *testing.T) {
 	if !s.FlushPending(ch) {
 		t.Fatal("overflow did not request resync")
 	}
-	snapshot, generation, ok := s.Resync(ch)
-	if !ok || len(snapshot) == 0 || generation == 0 {
-		t.Fatalf("Resync() = (%d bytes, %d, %v)", len(snapshot), generation, ok)
+	snapshot, cursor, ok := s.Resync(ch)
+	if !ok || len(snapshot) == 0 || cursor == 0 {
+		t.Fatalf("Resync() = (%d bytes, %d, %v)", len(snapshot), cursor, ok)
 	}
 	if info.pending != nil {
 		t.Fatalf("pending buffer retained after overflow: %d bytes", len(info.pending))
 	}
-	s.CompleteResync(ch, generation)
 	if _, _, ok := s.Resync(ch); ok {
 		t.Fatal("completed resync remained pending")
 	}
@@ -197,6 +196,62 @@ func TestFrameSubscriberContinuesAfterMegabyteOfOutput(t *testing.T) {
 		}
 		if s.FlushPendingFrame(sub.FrameCh) {
 			t.Fatalf("frame %d requested resync despite an actively draining subscriber", i)
+		}
+	}
+}
+
+func TestResyncPreservesOutputProducedWhileSnapshotIsSent(t *testing.T) {
+	s := newBroadcastSession(1)
+	ch, _, info := registerClient(s, 1)
+	info.FrameCh = make(chan OutputFrame, 1)
+	s.broadcast([]byte("old"))
+	s.broadcast(bytes.Repeat([]byte("x"), pendingBufferMax))
+	s.broadcast([]byte("overflow"))
+	if !s.FlushPendingFrame(info.FrameCh) {
+		t.Fatal("overflow did not request resync")
+	}
+	snapshot, _, ok := s.Resync(ch)
+	if !ok || len(snapshot) == 0 {
+		t.Fatal("missing snapshot")
+	}
+	s.broadcast([]byte("\x1b[?2026lafter"))
+	select {
+	case frame := <-info.FrameCh:
+		if string(frame.Data) != "\x1b[?2026lafter" {
+			t.Fatalf("stale or lost frame after snapshot: %q", frame.Data)
+		}
+	default:
+		t.Fatal("output produced during snapshot was lost")
+	}
+}
+
+func TestFrameSubscriberNotifiesOnSustainedBacklog(t *testing.T) {
+	s := newBroadcastSession(1)
+	sub := s.SubscribeFrames()
+	defer s.Unsubscribe(sub.OutputCh)
+	for i := 0; i < 9; i++ {
+		s.broadcast([]byte("x"))
+	}
+	select {
+	case count := <-sub.NotifyCh:
+		if count != 8 {
+			t.Fatalf("notification count = %d, want 8", count)
+		}
+	default:
+		t.Fatal("sustained backlog did not notify subscriber")
+	}
+}
+
+func BenchmarkFrameSubscriberBacklog(b *testing.B) {
+	s := newBroadcastSession(1)
+	info := &ClientInfo{FrameCh: make(chan OutputFrame, 1)}
+	frame := OutputFrame{Data: []byte("x")}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		info.pendingFrames = nil
+		info.pendingFrameBytes = 0
+		for j := 0; j < 10000; j++ {
+			s.deliverFrame(info, frame)
 		}
 	}
 }

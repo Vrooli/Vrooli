@@ -121,6 +121,33 @@ describe("stripTerminalResponses", () => {
 });
 
 describe("reconnect presentation", () => {
+  it("keeps an explicitly ended session closed and preserves its status", async () => {
+    vi.useFakeTimers();
+    const sockets: SessionSocket[] = [];
+    const statuses: unknown[] = [];
+    const terminal = createTerminalStub();
+    const createSocket = () => {
+      const socket = new SessionSocket();
+      sockets.push(socket);
+      return socket as unknown as WebSocket;
+    };
+    const { unmount } = renderHook(() => useTerminalSession({
+      sessionId: "ended-session", terminal: terminal as never, createSocket,
+      onStatus: (status) => statuses.push(status),
+    }));
+    act(() => {
+      sockets[0]!.readyState = SessionSocket.OPEN;
+      sockets[0]!.onopen?.();
+      sockets[0]!.onmessage?.({ data: JSON.stringify({ type: "exit", code: 7 }) } as MessageEvent<string>);
+      sockets[0]!.close();
+    });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(sockets).toHaveLength(1);
+    expect(statuses.at(-1)).toEqual({ kind: "session-ended", detail: "Session ended with exit code 7" });
+    unmount();
+    vi.useRealTimers();
+  });
+
   it("reports reconnect in pane status without writing operator text to xterm", async () => {
     const socket = new SessionSocket();
     const terminal = createTerminalStub();
@@ -143,6 +170,7 @@ describe("reconnect presentation", () => {
     message({ type: "stdout", data: "server-screen" });
 
     act(() => socket.onclose?.({ code: 1006 } as CloseEvent));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)); });
     act(() => socket.onopen?.());
 	message({ type: "session_ready", accepted_through: 0 });
 	message({ type: "stdout", data: "server-screen" });

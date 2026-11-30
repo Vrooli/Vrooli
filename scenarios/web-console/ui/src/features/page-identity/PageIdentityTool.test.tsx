@@ -1,13 +1,14 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
 import { describe, expect, it, vi } from "vitest";
-import report from "./fixtures/agent-buyer-range-notes.identity.json";
+// Captured from the retired Agent Buyer Range app; retained as parser test data.
+import report from "./fixtures/captured-page-identity-report.json";
 import { PageIdentityTool, parsePageIdentityReport } from "./PageIdentityTool";
 
 describe("PageIdentityTool", () => {
-  it("turns the real Agent Buyer Range report into an owner and evidence view", async () => {
+  it("turns a captured page identity report into an owner and evidence view", async () => {
     render(<PageIdentityTool onClose={vi.fn()} />);
-    const file = new File([JSON.stringify(report)], "agent-buyer-range-notes.identity.json", { type: "application/json" });
+    const file = new File([JSON.stringify(report)], "captured-page-identity-report.json", { type: "application/json" });
     Object.defineProperty(file, "text", { value: async () => JSON.stringify(report) });
     fireEvent.change(screen.getByLabelText(/Identity report/), { target: { files: [file] } });
 

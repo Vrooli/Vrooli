@@ -39,6 +39,8 @@ const emulatorBootWait = 180_000;
 const deviceSnapshotDelayMs = 250;
 const tvSnapshotDelayMs = 1_250;
 const deviceSnapshotIntervals = { active: 180, idle: 700, recovery: 700 };
+const inventoryCheckIntervalMs = 1_000;
+const inventoryDiscoveryWindowMs = 20_000;
 
 type EmulatorBootReceipt =
   | { state: "starting" }
@@ -86,14 +88,24 @@ async function requestOpenTarget({ provider, id }: WorkspaceTargetRef, signal?: 
   return opened;
 }
 
-async function loadTargets(provider: TargetProvider, signal: AbortSignal): Promise<ManagedTarget[]> {
+async function loadTargets(provider: TargetProvider, signal: AbortSignal, publish: (targets: ManagedTarget[], pending: boolean) => void) {
   const response = await workspaceTargetRequest(provider, "", { signal });
   if (provider === "browser") {
     const { targets } = await response.json() as { targets?: BrowserTarget[] };
-    return (targets ?? []).map((target) => ({ ...target, kind: "browser" }));
+    publish((targets ?? []).map((target) => ({ ...target, kind: "browser" })), false);
+    return;
   }
-  const { targets } = await response.json() as { targets?: DeviceTarget[] };
-  return targets ?? [];
+  const deadline = Date.now() + inventoryDiscoveryWindowMs;
+  let snapshot = await response.json() as { targets?: DeviceTarget[]; discovery_pending?: boolean };
+  while (!signal.aborted) {
+    const pending = snapshot.discovery_pending === true && Date.now() < deadline;
+    publish(snapshot.targets ?? [], pending);
+    if (!pending) return;
+    await new Promise<void>((resolve) => window.setTimeout(resolve, inventoryCheckIntervalMs));
+    if (signal.aborted) return;
+    const next = await workspaceTargetRequest(provider, "", { signal });
+    snapshot = await next.json() as typeof snapshot;
+  }
 }
 
 export interface BrowserWorkspaceDestination {
@@ -262,17 +274,20 @@ export function ManagedBrowserWorkspace({
     setInventoryErrors({});
     setInventoryLoading(providers);
     for (const provider of providers) {
-      void loadTargets(provider, signal).then((results) => {
-        if (!signal.aborted) setTargets((current) => {
+      const finishLoading = () => setInventoryLoading((current) => current.filter((item) => item !== provider));
+      void loadTargets(provider, signal, (results, pending) => {
+        if (signal.aborted) return;
+        setTargets((current) => {
           const other = current.filter((target) => providerFor(target.kind) !== provider);
           return provider === "browser" ? [...results, ...other] : [...other, ...results];
         });
+        if (results.length || !pending) finishLoading();
       }).catch(() => {
         if (!signal.aborted) setInventoryErrors((current) => ({
           ...current, [provider]: provider === "browser" ? "Browser targets are unavailable." : "Device targets are unavailable.",
         }));
       }).finally(() => {
-        if (!signal.aborted) setInventoryLoading((current) => current.filter((item) => item !== provider));
+        if (!signal.aborted) finishLoading();
       });
     }
     return signal;
@@ -307,13 +322,13 @@ export function ManagedBrowserWorkspace({
             }
           }
           if (signal.aborted) return;
+          refreshTargets();
           let pickerOffered = false;
           const showTargets = () => {
             if (signal.aborted || pickerOffered) return;
             pickerOffered = true;
             setOpening(false);
             setPicker(true);
-            refreshTargets();
           };
           offerPicker = window.setTimeout(showTargets, 220);
           const attachment = await discoverRunBrowser(conversationId, signal);

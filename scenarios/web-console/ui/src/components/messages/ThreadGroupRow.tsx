@@ -40,9 +40,9 @@ function ThreadGroupRowImpl({ thread, onOpen }: { thread: ConversationThreadSumm
         data-message-count={thread.messageCount}
         aria-label={t(strings.messagesPane.thread.openAria, { name })}
         onClick={() => { onOpen(thread.threadId); }}
-        className="flex w-full min-w-0 items-start gap-2 rounded-lg border border-wc-default bg-wc-surface-input/30 px-3 py-2 text-start transition-colors hover:bg-wc-surface-input/60"
+        className="flex w-full min-w-0 items-start gap-2.5 rounded-xl border border-wc-default/70 border-s-2 border-s-wc-success/40 bg-wc-surface-raised/50 px-3 py-2 text-start shadow-sm transition-colors hover:border-wc-default hover:bg-wc-surface-input/50"
       >
-        <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-wc-text-muted" />
+        <span aria-hidden="true" className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-wc-success/10 text-wc-success"><Icon className="h-4 w-4" /></span>
         <span className="min-w-0 flex-1">
           <span className="flex min-w-0 items-baseline gap-1.5">
             <b data-testid={`thread-name-${thread.threadId}`} className="truncate text-[12.5px] font-semibold text-wc-text-secondary">{name}</b>

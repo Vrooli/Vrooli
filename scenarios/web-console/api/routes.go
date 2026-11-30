@@ -52,6 +52,7 @@ func (s *Server) setupRoutes() {
 	// the host has to survive the hop into a Connect handler. Go moves the Host
 	// header onto Request.Host, where connect.Request.Header() cannot see it.
 	s.router.Use(discovery.ExternalHostMiddleware)
+	s.privateBrowsers.mount(s.router)
 
 	healthBuilder := health.New().Version("1.0.0").BuildIdentity(os.Getenv("VROOLI_BUILD_IDENTITY"))
 	if s.db != nil {

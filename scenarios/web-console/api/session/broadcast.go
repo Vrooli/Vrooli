@@ -12,7 +12,7 @@ import (
 //   - ClientInfo         (per-subscriber flow-control state)
 //   - (*Session).broadcast, .deliver, .notifyIfThreshold
 //   - (*Session).FlushPending
-//   - (*Session).Resync, .CompleteResync
+//   - (*Session).Resync
 //
 // PTY bytes flow through the per-session terminal.Emulator (the durable
 // state) and then to subscribed clients as live frames. The emulator is
@@ -53,9 +53,9 @@ type ClientInfo struct {
 	PresenceCh        chan PresenceState
 	FrameCh           chan OutputFrame
 	pendingFrames     []OutputFrame
+	pendingFrameBytes int
 	pending           []byte   // coalesced data awaiting consumer drain
 	resyncRequested   bool     // set when coalesced output is discarded
-	resyncGeneration  uint64   // identifies the request being served
 	CoalescedFrames   int      // count of coalesced frames (observability)
 	NotifyCh          chan int // receives cumulative coalesced count when threshold crossed
 	// SizeCh carries the authoritative terminal grid. It is deliberately
@@ -158,10 +158,13 @@ func (s *Session) deliverFrame(info *ClientInfo, frame OutputFrame) {
 	}
 	if len(info.pendingFrames) > 0 {
 		info.pendingFrames = append(info.pendingFrames, frame)
-		if pendingFrameBytes(info.pendingFrames) > pendingBufferMax {
+		info.pendingFrameBytes += len(frame.Data)
+		info.CoalescedFrames++
+		s.notifyIfThreshold(info)
+		if info.pendingFrameBytes > pendingBufferMax {
 			info.pendingFrames = nil
+			info.pendingFrameBytes = 0
 			info.resyncRequested = true
-			info.resyncGeneration++
 		}
 		return
 	}
@@ -169,17 +172,15 @@ func (s *Session) deliverFrame(info *ClientInfo, frame OutputFrame) {
 	case info.FrameCh <- frame:
 	default:
 		info.pendingFrames = append(info.pendingFrames, frame)
+		info.pendingFrameBytes += len(frame.Data)
 		info.CoalescedFrames++
 		s.notifyIfThreshold(info)
+		if info.pendingFrameBytes > pendingBufferMax {
+			info.pendingFrames = nil
+			info.pendingFrameBytes = 0
+			info.resyncRequested = true
+		}
 	}
-}
-
-func pendingFrameBytes(frames []OutputFrame) int {
-	total := 0
-	for _, frame := range frames {
-		total += len(frame.Data)
-	}
-	return total
 }
 
 // FlushPendingFrame drains cursor-bearing frames after a successful socket
@@ -200,6 +201,7 @@ func (s *Session) FlushPendingFrame(ch chan OutputFrame) bool {
 	for len(info.pendingFrames) > 0 {
 		select {
 		case ch <- info.pendingFrames[0]:
+			info.pendingFrameBytes -= len(info.pendingFrames[0].Data)
 			info.pendingFrames = info.pendingFrames[1:]
 		default:
 			return info.resyncRequested
@@ -247,7 +249,6 @@ func (s *Session) deliver(ch chan []byte, info *ClientInfo, data []byte) {
 		if len(info.pending) > pendingBufferMax {
 			info.pending = nil
 			info.resyncRequested = true
-			info.resyncGeneration++
 		}
 		s.notifyIfThreshold(info)
 		return
@@ -303,10 +304,12 @@ func (s *Session) FlushPending(ch chan []byte) bool {
 	return info.resyncRequested
 }
 
-// Resync returns the authoritative emulator snapshot requested for a slow
-// client. The generation lets completion avoid clearing a newer request that
-// arrived while this snapshot was being written.
-func (s *Session) Resync(ch chan []byte) ([]byte, uint64, bool) {
+// Resync atomically replaces queued output with a snapshot and resumes delivery.
+// Output published after the captured cursor is queued while the snapshot is
+// written, so a slow socket cannot lose terminal control sequences.
+func (s *Session) Resync(ch chan []byte) ([]byte, int64, bool) {
+	s.streamMu.Lock()
+	defer s.streamMu.Unlock()
 	s.clientsMu.Lock()
 	defer s.clientsMu.Unlock()
 	s.emuMu.Lock()
@@ -319,15 +322,20 @@ func (s *Session) Resync(ch chan []byte) ([]byte, uint64, bool) {
 		s.snapshotCache = s.emu.Snapshot()
 		s.snapshotCacheDirty = false
 	}
-	return append([]byte(nil), s.snapshotCache...), info.resyncGeneration, true
-}
-
-// CompleteResync clears exactly the generation that was written. A newer
-// overflow request remains pending for the next flush.
-func (s *Session) CompleteResync(ch chan []byte, generation uint64) {
-	s.clientsMu.Lock()
-	defer s.clientsMu.Unlock()
-	if info, ok := s.clients[ch]; ok && info.resyncGeneration == generation {
-		info.resyncRequested = false
+	// Every queued frame is already represented by this snapshot.
+	if info.FrameCh != nil {
+		for len(info.FrameCh) > 0 {
+			<-info.FrameCh
+		}
+	} else {
+		for len(ch) > 0 {
+			<-ch
+		}
 	}
+	info.pendingFrames = nil
+	info.pendingFrameBytes = 0
+	info.pending = nil
+	info.CoalescedFrames = 0
+	info.resyncRequested = false
+	return append([]byte(nil), s.snapshotCache...), s.outputCursor, true
 }

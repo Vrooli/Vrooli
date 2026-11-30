@@ -43,6 +43,30 @@ export function speakerParams(event: SpeakerShape): { name: string } | undefined
   return undefined;
 }
 
+const MARK_BY_SOURCE: Readonly<Record<string, string>> = {
+  claude_hook: "CL",
+  claude_archive: "CL",
+  codex_tailer: "CX",
+  codex_app_server: "CX",
+  codex_archive: "CX",
+  codex_voice: "CX",
+  codex_voice_handoff: "CX",
+  grok_tailer: "GR",
+  grok_archive: "GR",
+  opencode_api: "OC",
+  opencode_archive: "OC",
+};
+
+/**
+ * The two-letter callsign shown beside an agent's name. The operator has no
+ * mark; their message is already marked by the command card. Unknown sources
+ * fall back to `AG`, never to a made-up provider name.
+ */
+export function speakerMark(event: SpeakerShape): string | null {
+  if (event.author === "human" || event.role === "user") return null;
+  return MARK_BY_SOURCE[event.source] ?? "AG";
+}
+
 /**
  * A short time label: the clock for a message from today, a short date
  * otherwise. Empty when the timestamp cannot be parsed.

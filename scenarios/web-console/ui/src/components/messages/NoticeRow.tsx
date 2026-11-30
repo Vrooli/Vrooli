@@ -40,7 +40,7 @@ function NoticeRowImpl({ event, isDimmed = false, isSearchFocused = false }: Not
       data-testid={`msg-card-${event.id}`}
       data-notice={event.label ?? event.kind}
       tabIndex={-1}
-      className={cn("border-b border-wc-default/60 px-3", isDimmed && "opacity-40", isSearchFocused && "ring-1 ring-wc-accent/50")}
+      className={cn("px-3 py-0.5", isDimmed && "opacity-40", isSearchFocused && "ring-1 ring-wc-accent/50")}
     >
       <button
         type="button"

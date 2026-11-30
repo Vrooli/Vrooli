@@ -21,6 +21,7 @@ import {
   type ManagedConnection,
 } from "../api/monetization";
 import { getAccessToken } from "../lib/auth";
+import { PrivateBrowserLaunch } from "../features/desktop/PrivateBrowserLaunch";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import {
   IntegrationsOverview,
@@ -390,6 +391,7 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
 
   return (
     <div data-testid="integrations-panel">
+      <PrivateBrowserLaunch open={open} />
       <OptionalDependencies open={open} />
       <IntegrationsOverview
         header={header}

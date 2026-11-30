@@ -367,6 +367,38 @@ it("lets the user choose a browser while the shared target and Android inventory
   expect(calls.mock.calls.some(([url]) => url.endsWith("/previous-target/state"))).toBe(false);
 });
 
+it("shows known devices while discovery reconciles and adds newly found devices to the open picker", async () => {
+  const tv = { id: "tv", name: "Smart TV", kind: "device", device_class: "tv", availability: "ready", driver: "idle" };
+  const phone = { id: "phone", name: "Desk phone", kind: "device", availability: "ready", driver: "idle" };
+  let deviceReads = 0;
+  let finishScan: (response: Response) => void = () => undefined;
+  let finishRunLookup: (response: Response) => void = () => undefined;
+  const scan = new Promise<Response>((resolve) => { finishScan = resolve; });
+  const runLookup = new Promise<Response>((resolve) => { finishRunLookup = resolve; });
+  const calls = vi.fn(async (url: string) => {
+    if (url.endsWith("/workspace/sessions/thread/target")) return Response.json({ target: null });
+    if (url.endsWith("/browser/pane/sessions")) return runLookup;
+    if (url.endsWith("/browser/targets")) return Response.json({ targets: [defaultBrowser] });
+    if (url.endsWith("/device/targets")) return deviceReads++ === 0
+      ? Response.json({ targets: [tv], discovery_pending: true })
+      : scan;
+    throw new Error(`Unexpected request ${url}`);
+  });
+  vi.stubGlobal("fetch", calls);
+  render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "thread" }} />);
+
+  await waitFor(() => expect(deviceReads).toBe(1));
+  await act(async () => finishRunLookup(Response.json({ sessions: [] })));
+  const picker = await screen.findByRole("dialog", { name: "Browser & devices" });
+  expect(await within(picker).findByRole("button", { name: tv.name })).toBeEnabled();
+  expect(within(picker).queryByText("Checking for more targets…")).not.toBeInTheDocument();
+  expect(within(picker).queryByRole("button", { name: phone.name })).not.toBeInTheDocument();
+
+  await act(async () => finishScan(Response.json({ targets: [tv, phone] })));
+  expect(await within(picker).findByRole("button", { name: phone.name }, { timeout: 2_000 })).toBeEnabled();
+  expect(deviceReads).toBe(2);
+});
+
 it("checks an existing boot after a reload without starting a second emulator", async () => {
   const profile = { id: "aquila", name: "Aquila Android" };
   const target = { id: "running-android", name: profile.name, kind: "emulator", availability: "ready", driver: "idle" };

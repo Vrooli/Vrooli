@@ -87,7 +87,7 @@ function WorkSpanRowImpl({ sessionId, event, previousAt, nextAt, expanded, onTog
   if (summary.length === 0) return null;
   const regionId = `work-rows-${event.id}`;
   return (
-    <div data-testid={`work-row-${event.id}`} data-expanded={expanded || undefined} className="border-b border-wc-default/60 px-3">
+    <div data-testid={`work-row-${event.id}`} data-expanded={expanded || undefined} className="px-3 pb-2">
       <button
         type="button"
         data-testid={`work-toggle-${event.id}`}
@@ -95,13 +95,20 @@ function WorkSpanRowImpl({ sessionId, event, previousAt, nextAt, expanded, onTog
         aria-controls={regionId}
         aria-label={`${summary.join(" · ")}. ${t(expanded ? strings.messagesPane.work.hideAria : strings.messagesPane.work.showAria)}`}
         onClick={() => { onToggle(event.id); }}
-        className="flex min-h-9 w-full min-w-0 items-center gap-1.5 py-1 text-start text-[12px] text-wc-text-faint transition-colors hover:text-wc-text-secondary"
+        className="inline-flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-wc-default/70 bg-wc-surface-input/20 px-2.5 py-1 text-start text-[12px] text-wc-text-faint transition-colors hover:border-wc-default hover:bg-wc-surface-input/40 hover:text-wc-text-secondary"
       >
         <ChevronRight aria-hidden="true" className={cn("h-3.5 w-3.5 shrink-0 transition-transform rtl:-scale-x-100", expanded && "rotate-90 rtl:rotate-90")} />
-        <span data-testid={`work-summary-${event.id}`} className="truncate">{summary.join(" · ")}</span>
+        <span data-testid={`work-summary-${event.id}`} className="truncate">
+          {summary.map((part, index) => (
+            <span key={part}>
+              {index > 0 && <span className="mx-1 text-wc-text-faint/70">·</span>}
+              <span className={index === 0 ? "font-medium text-wc-text-secondary" : undefined}>{part}</span>
+            </span>
+          ))}
+        </span>
       </button>
       <CollapsibleRegion open={expanded}>
-        <div id={regionId} data-testid={`work-rows-${event.id}`} className="pb-2 ps-5">
+        <div id={regionId} data-testid={`work-rows-${event.id}`} className="mt-1 rounded-lg border border-wc-default/50 bg-wc-surface-input/15 pb-1.5 ps-3 pe-2">
           {load.state === "loading" && (
             <div className="flex items-center gap-2 py-1 text-[12px] text-wc-text-faint">
               <Spinner label={t(strings.messagesPane.work.loading)} className="h-3.5 w-3.5" />

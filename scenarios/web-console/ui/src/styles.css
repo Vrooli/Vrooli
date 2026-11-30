@@ -518,6 +518,69 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
   }
 }
 
+/* ── Messages · Flight Log timeline ──
+ * The rail is a fixed gutter outside the row content. It carries no time;
+ * the timestamp stays in the row header. The node is the event type.
+ * The virtual item is absolutely positioned, so the pseudo-elements ride
+ * with each measured row and the line stays continuous between them. */
+.wc-timeline-row {
+  padding-inline-start: 22px;
+}
+.wc-timeline-row::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 9px;
+  width: 1px;
+  background: rgb(var(--wc-border-default) / 0.55);
+  pointer-events: none;
+}
+.wc-timeline-row::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 4.5px;
+  top: 0.85rem;
+  width: 9px;
+  height: 9px;
+  border: 2px solid rgb(var(--wc-text-faint));
+  border-radius: 999px;
+  background: rgb(var(--wc-surface-base));
+  box-shadow: 0 0 0 3px rgb(var(--wc-surface-base));
+  pointer-events: none;
+}
+.wc-timeline-row[data-timeline-kind="user"]::after {
+  border-color: rgb(var(--wc-accent));
+  background: rgb(var(--wc-accent));
+}
+.wc-timeline-row[data-timeline-kind="assistant"]::after {
+  border-color: rgb(var(--wc-success));
+  background: rgb(var(--wc-success) / 0.18);
+}
+.wc-timeline-row[data-timeline-kind="work"]::after {
+  top: 0.8rem;
+  width: 6px;
+  height: 6px;
+  border: 0;
+  background: rgb(var(--wc-text-faint) / 0.85);
+}
+.wc-timeline-row[data-timeline-kind="notice"]::after {
+  top: 0.7rem;
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgb(var(--wc-text-faint));
+  border-radius: 2px;
+  background: rgb(var(--wc-surface-base));
+}
+.wc-timeline-row[data-timeline-kind="echo"]::after {
+  border-color: rgb(var(--wc-accent));
+  background: rgb(var(--wc-surface-base));
+}
+@media (min-width: 768px) {
+  .wc-timeline-row { padding-inline-start: 28px; }
+  .wc-timeline-row::before { inset-inline-start: 12px; }
+  .wc-timeline-row::after { inset-inline-start: 7.5px; }
+}
+
 /* ── Reduced motion ──
  * Users who request reduced motion (often for vestibular sensitivity) should
  * not receive non-essential animation/transition. We neutralize durations

@@ -183,6 +183,41 @@ Playback is one floating pill over the list that takes no layout height. It read
 - The jump-to-bottom button and the new-messages pill are centred by a full-width row, never by a transform.
 - Position restore loads the page containing the saved message before it scrolls, once, with no retries.
 
+## Design target: Flight Log (2026-11-30)
+
+**Status:** concept and mockups ratified with the operator's rail amendment (2026-11-30). Implementation may proceed inside the Messages view. The shell is explicitly out of scope.
+
+**Concept.** Messages is a mission log, not a chat room. One slim vertical event rail carries authorship and event type; time stays beside the author. One reading column carries the conversation; one instrument strip carries the session state. The operator's messages are command cards with an accent edge, agent messages are prose, work is a compact activity capsule, notices are quiet annotations, and agent threads are cards at the point they began. The concept is structure, not a skin: it drives row sequence, control grouping and the phone interaction model. The rail has **no timestamp column**; that was the operator's amendment.
+
+**Scope boundary — read before editing.** Only `MessagesPane` and the components/overlays it renders change: the control strip, transcript rows, timeline rail, work capsules, notices, threads, echo rows, working/waiting state, status strip, reader, thread view, search results, filter surface, message action list, selection bar, export drawer, rewind dialog, snippet sheet, and Mermaid viewer. The sessions sidebar, phone top bar, `MobileToolbar`, `FullScreenComposer`, composer wiring in `Workspace`, terminal, tabs, floating toolbar, settings, design tokens and RCL primitives are **not** part of this target. The mockups show them as context only; the command dock pictured there is a composition study, not a target.
+
+**Mockups.** `docs/mockups/messages-20261130/index.html` (decision page), `desktop-dark.png` / `desktop-light.png` (1440 × 900), `phone-dark.png` / `phone-light.png` (390 × 844), `states-dark.png` / `states-light.png` (waiting, search, actions, filters, reader, selection), and `BRIEF.md` (full capability map and scope-aware implementation plan). The images are rendered design studies, not captured product.
+
+**Composition.** Desktop uses the existing sessions rail, a new Messages-owned pane identity header, a search-led control strip with the shell-owned trailing actions unchanged, the timeline column, the instrument strip, and the existing composer bar below. Phone uses the existing top bar and composer unchanged, the Messages control strip, the same timeline rows, the instrument strip, and in-pane bottom sheets for search and filters. The rail is 34 px on desktop and 24 px on phone; the timestamp is only in the row header.
+
+**Preserved capabilities.** Every current Messages capability remains: search modes and results states; filters and active count; select, range, select-all, export and tokens; browser and Terminal actions; message Markdown/plain text, long-message reader, find, copy, actions and reply stepping; work spans and lazy rows; notices and attachments; threads and thread paging; working/waiting/answerable/interruption states; echo rows and send status; rewind, snippets, Mermaid, file preview; empty/loading/error states. The composer and its capabilities are shell, unchanged. The full table is in `BRIEF.md` §5.
+
+### Refinement and amendment ledger
+
+IDs are author-scoped and stable; operator-approved and agent-authored items are kept distinct.
+
+| ID | Source / author | Date | Surfaces and states | Intended change | Preserved behavior | Rationale and tradeoff | Evidence | Disposition |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| FL-20261130-01 | Agent design study; operator ratified | 2026-11-30 | Desktop and phone; default and long transcripts | Add the slim timeline rail, agent callsign mark and command card | Speaker/time/sequence, Markdown, actions, search focus | Makes a long session scannable; the rail costs only a 34 px desktop / 24 px phone gutter | `desktop-dark.png`, `phone-dark.png` | adopted as design target; amended by FL-09 |
+| FL-20261130-02 | Agent design study; operator ratified | 2026-11-30 | Desktop Messages header | Add conversation identity and live dot above the control strip, inside `MessagesPane` | Rail still shows the active session; no shell change | Gives context at the reading point; duplicates a little of the rail | `desktop-dark.png` | adopted as design target |
+| FL-20261130-03 | Agent design study; operator ratified | 2026-11-30 | Desktop Messages control strip | Make the view switch explicit and keep it with the shell-owned trailing actions | Same two views and session; same toggle behavior | Makes the other view discoverable; the implementation must not move shell-owned actions | `desktop-dark.png` | adopted as design target, shell-owned trailing actions preserved |
+| FL-20261130-04 | Agent design study; operator amended | 2026-11-30 | Phone Messages control strip | Select may move into a Messages-owned More; shell-owned Browser and view actions stay in their existing trailing position | Both actions remain reachable; no `Workspace` edit | Reduces Messages-owned clutter without changing the shell | `phone-dark.png` | adopted as design target; scoped to Messages-owned controls |
+| FL-20261130-05 | Agent design study; operator ratified | 2026-11-30 | Phone search and filters | Use bottom sheets instead of anchored popovers | Same query, modes, filters, results and states | Thumb-reachable and tall; covers the transcript while open | `states-dark.png` | adopted as design target |
+| FL-20261130-06 | Agent design study; **operator rejected** | 2026-11-30 | Phone composer | Fold attach/mic/More/expand into one dock | Every control and the shared draft | The composer is shell; changing it is out of scope | `phone-dark.png` | rejected — out of scope; `MobileToolbar` unchanged |
+| FL-20261130-07 | Agent design study; **operator rejected** | 2026-11-30 | Desktop composer | Align the dock to the reading column | Same composer, draft and send semantics | The composer is shell; changing it is out of scope | `desktop-dark.png` | rejected — out of scope; existing composer bar unchanged |
+| FL-20261130-08 | Agent design study; operator ratified | 2026-11-30 | Working state | Move the working presentation to a sticky instrument strip above the existing composer; keep waiting cards at the transcript end | Elapsed, last output, answerable options, cancel and Open terminal | Keeps state visible anywhere in the transcript; no shell change | `phone-dark.png`, `states-dark.png` | adopted as design target |
+| FL-20261130-09 | Operator directive (user-approved) | 2026-11-30 | Desktop and phone timeline rail | Remove the timestamp from the left rail; keep only the event node. The time remains beside the author. Shrink the rail to 34 px desktop / 24 px phone. | Speaker, time, sequence, search focus, row actions | The left time column duplicated the header and consumed message width; the rail still carries authorship and event type | `desktop-dark.png`, `phone-dark.png` | adopted |
+| FL-20261130-10 | Operator directive (user-approved) | 2026-11-30 | Scope boundary | Change only the Messages view and its in-pane drawers/overlays. Keep the sessions sidebar, phone top bar, composer/mobile toolbar, full-screen composer, terminal, tabs, floating toolbar, settings, tokens and primitives unchanged. | Every shell capability and layout | Prevents the redesign from spilling into unrelated surfaces; the mockup shell is context only | `BRIEF.md` §0 | adopted |
+
+**Maturity.** L1 is satisfied by the side-by-side desktop and phone mockups and the named concept. L2 requires the breakpoint composition and per-medium trees in `ui/src/`; L3 requires the procedural layer to be a dedicated component; L4 requires captures against this target plus operated behavior. None of L2–L4 is claimed yet.
+
+**Ratification.** The operator ratified the concept and mockups on 2026-11-30 with two amendments: no left-rail timestamps (FL-09), and no shell changes (FL-10). Implementation proceeds inside the Messages view only. A named objection to the header, rail, work capsule, status strip, or phone sheets supersedes the relevant ledger row.
+
 ## Decisions
 
 - **D1 — Two views, one toggle:** Terminal and Messages stay separate; the single icon toggle stays where it is.
@@ -262,5 +297,6 @@ see `docs/guides/CONVERSATION_TRACKING.md`). The reproducible served-browser saf
 
 ## Mockups
 
+- **Flight Log target (2026-11-30):** [`docs/mockups/messages-20261130/index.html`](../../mockups/messages-20261130/index.html) — current desktop and phone mockups, light/dark, state atlas (waiting, search, actions, filters, reader, selection/export), and the full capability map plus scope boundary in `BRIEF.md`. The sessions rail, phone top bar and composer are context only; see `BRIEF.md` §0.
 - Round-two mockup page: `/home/matthalloran8/.vrooli/plan-artifacts/web-console-messages-view-honest-projection-calm-scrolling/messages-view-redesign-round2.html` (published at https://claude.ai/code/artifact/5be808f9-9665-47e0-8d64-338e3bb7e468).
 - Operator decisions: `/home/matthalloran8/.vrooli/plan-artifacts/web-console-messages-view-honest-projection-calm-scrolling/operator-decisions-2026-09-11.md`.

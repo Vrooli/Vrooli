@@ -191,6 +191,7 @@ export function useTerminalSession({
 	onScrollNoHistory,
 }: UseTerminalSessionOptions): UseTerminalSessionResult {
   const sessionReadyRef = useRef(false);
+  const sessionEndedRef = useRef(false);
   const wsGenAtReadyRef = useRef(0);
   // True from terminal.reset() until history_end. While true, local-echo
   // stays disabled so the snapshot's alt-buffer markers / TUI paint render
@@ -296,6 +297,7 @@ export function useTerminalSession({
   terminalRef.current = terminal;
 
   const onTransportOpen = useCallback((wasReconnect: boolean, _gen: number) => {
+    sessionEndedRef.current = false;
     sessionReadyRef.current = false;
 	historyReadyRef.current = false;
 	clearOutputQueue();
@@ -417,6 +419,7 @@ export function useTerminalSession({
     stdin.handleClose();
     predictionOverlayRef.current?.clear();
 	predictionSentAtRef.current.clear();
+    if (sessionEndedRef.current) return;
     onStatus?.({ kind: "disconnected" });
   }, [onStatus, stdin]);
 
@@ -425,6 +428,7 @@ export function useTerminalSession({
     createSocket,
     onOpen: onTransportOpen,
     onClose: onTransportClose,
+    shouldReconnect: () => !sessionEndedRef.current,
   });
   transportRef.current = transport;
 
@@ -696,6 +700,7 @@ export function useTerminalSession({
           break;
         }
         case "exit": {
+          sessionEndedRef.current = true;
           inSnapshotRef.current = false;
           const code = msg.code ?? 0;
           onStatus?.({

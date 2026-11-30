@@ -91,6 +91,7 @@ type Server struct {
 	sessions        *session.Manager
 	hub             *ConversationHub
 	webSockets      *webSocketQuiescer
+	privateBrowsers privateBrowserLaunches
 	// agentTypes caches each session's agent harness for activity detection.
 	agentTypes agentTypeCache
 	// promptAnswering is the host policy for answering prompts from Messages.
@@ -1265,11 +1266,13 @@ func main() {
 		Quiesce: func(context.Context) error {
 			srv.hub.CloseSubscribers()
 			srv.webSockets.CloseAll()
+			srv.privateBrowsers.setQuiesced(true)
 			return nil
 		},
 		Resume: func(context.Context) error {
 			srv.hub.OpenSubscribers()
 			srv.webSockets.Open()
+			srv.privateBrowsers.setQuiesced(false)
 			return nil
 		},
 	}
@@ -1310,6 +1313,7 @@ func main() {
 		Cleanup: func(ctx context.Context) error {
 			hostErr := stopHost(ctx)
 			srv.webSockets.CloseAll()
+			srv.privateBrowsers.setQuiesced(true)
 			codexErr := srv.managedCodex.Shutdown(ctx)
 			stopContinuityPublisher()
 			srv.sweeper.Stop()
