@@ -14,10 +14,15 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/owneridentity"
+	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
+	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 	heartbeatconnect "github.com/vrooli/vrooli/packages/proto/gen/go/prompt-manager/v1/heartbeat/heartbeat_v1connect"
+	"google.golang.org/protobuf/encoding/protojson"
 	"prompt-manager/internal/paths"
 	"prompt-manager/internal/requestpolicy"
 	"prompt-manager/internal/store"
@@ -44,6 +49,12 @@ func invokeAdmissionDeferredManualTrigger(h *Handlers, token string) *httptest.R
 
 func admissionDeferredLimitRefusal() error {
 	return NewDispatchRejectedError(&AgentManagerHTTPError{StatusCode: 403, Message: "grant ceiling full", AdmissionReason: "grant_limit_reached"})
+}
+
+func writeAdmissionDeferredLimitRefusal(w http.ResponseWriter, r *http.Request) {
+	err := connect.NewError(connect.CodePermissionDenied, errors.New("grant ceiling full"))
+	err.Meta().Set(owneridentity.RunAdmissionReasonHeader, "grant_limit_reached")
+	_ = connect.NewErrorWriter().Write(w, r, err)
 }
 
 func admissionDeferredWaitExecution(t *testing.T, teamExecStore *TeamExecutionStore) {
@@ -480,7 +491,7 @@ func TestManualCapacityRetryBypassesWindowOnlyForSameFrozenCallerIntent(t *testi
 				switch {
 				case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/tasks/"):
 					w.WriteHeader(http.StatusNotFound)
-				case r.Method == http.MethodPost && r.URL.Path == "/api/v1/tasks":
+				case r.Method == http.MethodPost && r.URL.Path == apiconnect.AgentManagerServiceCreateTaskProcedure:
 					body, err := io.ReadAll(r.Body)
 					if err != nil {
 						t.Errorf("read task body: %v", err)
@@ -489,33 +500,33 @@ func TestManualCapacityRetryBypassesWindowOnlyForSameFrozenCallerIntent(t *testi
 					}
 					taskBodies = append(taskBodies, string(body))
 					taskAuthorizations = append(taskAuthorizations, r.Header.Get("Authorization"))
-					var requested CreateTaskRequest
-					if err := json.Unmarshal(body, &requested); err != nil || requested.Task == nil {
+					var requested apipb.CreateTaskRequest
+					if err := protojson.Unmarshal(body, &requested); err != nil || requested.Task == nil {
 						t.Errorf("decode frozen task request: task=%+v err=%v", requested.Task, err)
 						http.Error(w, "bad request", http.StatusBadRequest)
 						return
 					}
-					taskID = requested.Task.ID
+					taskID = requested.Task.GetId()
 					if len(taskBodies) == 1 {
-						w.WriteHeader(http.StatusForbidden)
-						_, _ = w.Write([]byte(`{"message":"capacity full","admission_reason":"grant_limit_reached"}`))
+						writeAdmissionDeferredLimitRefusal(w, r)
 						return
 					}
-					created := *requested.Task
-					created.Status = "queued"
-					w.Header().Set("Content-Type", "application/json")
-					w.WriteHeader(http.StatusCreated)
-					if err := json.NewEncoder(w).Encode(CreateTaskResponse{Task: &created}); err != nil {
+					requested.Task.Status = domainpb.TaskStatus_TASK_STATUS_QUEUED
+					response, err := protojson.Marshal(&apipb.CreateTaskResponse{Task: requested.Task})
+					if err != nil {
 						t.Errorf("encode queued task response: %v", err)
+						http.Error(w, "test fixture unavailable", http.StatusInternalServerError)
+						return
 					}
-				case r.Method == http.MethodPost && r.URL.Path == "/api/v1/runs":
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = w.Write(response)
+				case r.Method == http.MethodPost && r.URL.Path == apiconnect.AgentManagerServiceCreateRunProcedure:
 					runPosts++
 					w.Header().Set("Content-Type", "application/json")
-					w.WriteHeader(http.StatusCreated)
 					if err := json.NewEncoder(w).Encode(CreateRunResponse{Run: &Run{ID: "run-manual-retry", TaskID: taskID, Status: "RUN_STATUS_RUNNING"}}); err != nil {
 						t.Errorf("encode run response: %v", err)
 					}
-				case r.Method == http.MethodGet && r.URL.Path == "/api/v1/runs/run-manual-retry":
+				case r.Method == http.MethodPost && r.URL.Path == apiconnect.AgentManagerServiceGetRunProcedure:
 					w.Header().Set("Content-Type", "application/json")
 					if err := json.NewEncoder(w).Encode(GetRunResponse{Run: &Run{ID: "run-manual-retry", TaskID: taskID, Status: "RUN_STATUS_COMPLETE"}}); err != nil {
 						t.Errorf("encode terminal run response: %v", err)
@@ -570,6 +581,10 @@ func TestManualCapacityRetryBypassesWindowOnlyForSameFrozenCallerIntent(t *testi
 			if len(taskBodies) != 1 || runPosts != 0 || len(teamExecStore.Status("team-1").AdmissionDeferredAgentIDs) != 1 {
 				t.Fatalf("initial refusal did not retain one manual intent: tasks=%d runs=%d status=%+v", len(taskBodies), runPosts, teamExecStore.Status("team-1"))
 			}
+			initialConfig, err := teamStore.GetHeartbeatConfig(ctx, "team-1", "agent-1")
+			if err != nil || initialConfig == nil || initialConfig.LastManualTriggerAt == "" {
+				t.Fatalf("initial manual trigger marker missing: config=%+v err=%v", initialConfig, err)
+			}
 			executor.Shutdown()
 
 			// Restart reloads the exact manual origin and caller binding without a
@@ -609,6 +624,12 @@ func TestManualCapacityRetryBypassesWindowOnlyForSameFrozenCallerIntent(t *testi
 			if len(taskBodies) != 2 || taskBodies[1] != taskBodies[0] || runPosts != 1 {
 				t.Fatalf("manual retry changed task terms or did not create the single run: taskBodies=%v runPosts=%d", taskBodies, runPosts)
 			}
+			retriedConfig, err := teamStore.GetHeartbeatConfig(ctx, "team-1", "agent-1")
+			if err != nil || retriedConfig == nil || retriedConfig.LastExecution == nil ||
+				retriedConfig.LastExecution.RunID != "run-manual-retry" ||
+				retriedConfig.LastManualTriggerAt == "" || retriedConfig.LastManualTriggerAt == initialConfig.LastManualTriggerAt {
+				t.Fatalf("manual retry must preserve the new run and advance the marker: config=%+v err=%v", retriedConfig, err)
+			}
 			if serviceBacked {
 				if len(taskAuthorizations) != 2 || !strings.HasPrefix(taskAuthorizations[0], "Bearer service-token-") || !strings.HasPrefix(taskAuthorizations[1], "Bearer service-token-") || taskAuthorizations[0] == taskAuthorizations[1] {
 					t.Fatalf("retry did not preserve fresh service authority: %v", taskAuthorizations)
@@ -645,7 +666,7 @@ func TestAdmissionDeferredServiceReplayRefreshesCredentialAcrossRestart(t *testi
 	var bodies []string
 	var authorizations []string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/runs" {
+		if r.Method != http.MethodPost || r.URL.Path != apiconnect.AgentManagerServiceCreateRunProcedure {
 			http.NotFound(w, r)
 			return
 		}
@@ -658,12 +679,10 @@ func TestAdmissionDeferredServiceReplayRefreshesCredentialAcrossRestart(t *testi
 		bodies = append(bodies, string(body))
 		authorizations = append(authorizations, r.Header.Get("Authorization"))
 		if len(bodies) == 1 {
-			w.WriteHeader(http.StatusForbidden)
-			_, _ = w.Write([]byte(`{"message":"run ceiling full","admission_reason":"grant_limit_reached"}`))
+			writeAdmissionDeferredLimitRefusal(w, r)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"run":{"id":"run-service-retry","task_id":"8a3f78d1-b406-4cf5-bc9d-047c900c0101","status":"RUN_STATUS_RUNNING"}}`))
 	}))
 	defer server.Close()

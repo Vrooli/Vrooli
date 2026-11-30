@@ -9,14 +9,11 @@ import (
 	"net/http"
 	"strings"
 
+	"prompt-manager/internal/graph"
 	"prompt-manager/internal/store"
 
 	"github.com/gorilla/mux"
 )
-
-type GraphInvalidator interface {
-	Invalidate()
-}
 
 type AISearchIndexer interface {
 	IndexAction(ctx context.Context, actionID string) error
@@ -26,7 +23,7 @@ type AISearchIndexer interface {
 type Handlers struct {
 	service          *Service
 	aiIndexer        AISearchIndexer
-	graphInvalidator GraphInvalidator
+	graphInvalidator graph.GraphInvalidator
 }
 
 // ListActions and GetAction expose the action service without requiring an
@@ -43,18 +40,12 @@ func NewHandlers(service *Service) *Handlers {
 	return &Handlers{service: service}
 }
 
-func (h *Handlers) SetGraphInvalidator(inv GraphInvalidator) {
+func (h *Handlers) SetGraphInvalidator(inv graph.GraphInvalidator) {
 	h.graphInvalidator = inv
 }
 
 func (h *Handlers) SetAIIndexer(indexer AISearchIndexer) {
 	h.aiIndexer = indexer
-}
-
-func (h *Handlers) invalidateGraph() {
-	if h.graphInvalidator != nil {
-		h.graphInvalidator.Invalidate()
-	}
 }
 
 func (h *Handlers) triggerIndexAsync(actionID string) {
@@ -118,7 +109,7 @@ func (h *Handlers) Create(w http.ResponseWriter, r *http.Request) {
 		writeAPIJSON(w, http.StatusUnprocessableEntity, validation)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	h.triggerIndexAsync(created.ID)
 	writeAPIJSON(w, http.StatusCreated, MutationResponse{Action: created, Validation: validation})
 }
@@ -155,7 +146,7 @@ func (h *Handlers) Update(w http.ResponseWriter, r *http.Request) {
 		writeAPIJSON(w, http.StatusUnprocessableEntity, validation)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	h.triggerIndexAsync(updated.ID)
 	writeAPIJSON(w, http.StatusOK, MutationResponse{Action: updated, Validation: validation})
 }
@@ -172,7 +163,7 @@ func (h *Handlers) Delete(w http.ResponseWriter, r *http.Request) {
 		writeActionError(w, err)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	if strings.EqualFold(r.URL.Query().Get("hard"), "true") {
 		h.triggerDeleteAsync(id)
 	} else {

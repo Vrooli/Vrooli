@@ -399,6 +399,19 @@ func countOperatingDiffs(diffs []OperatingGraphContractDiff, kind string) int {
 	return count
 }
 
+func operatingGraphRelationshipsEquivalent(a, b OperatingRelationship) bool {
+	if a.Kind != b.Kind || a.Team != b.Team || a.Member != b.Member || a.External != b.External || a.ProducerTeam != b.ProducerTeam || a.TargetTeam != b.TargetTeam {
+		return false
+	}
+	if a.Path != "" || b.Path != "" {
+		return pathsEqual(a.Path, b.Path)
+	}
+	if a.Topic != "" || b.Topic != "" {
+		return topicsOverlap(a.Topic, b.Topic)
+	}
+	return true
+}
+
 func operatingRelationshipSetContains(set OperatingRelationshipSet, rel OperatingRelationship) bool {
 	for _, candidate := range set.All() {
 		if operatingGraphRelationshipsEquivalent(candidate, rel) {

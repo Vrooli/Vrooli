@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/cli-core/cliapp"
 	journalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal"
 	journalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal/journal_v1connect"
@@ -44,16 +45,22 @@ type Runtime struct {
 	Core *cliapp.ScenarioApp
 }
 
+var durableProductJournal = newDurableProductJournal()
+
+func newDurableProductJournal() journalconnect.JournalServiceClient {
+	if localhttp.Supported {
+		client := &http.Client{Transport: localhttp.NewScenarioTransport("source-ledger", false), Timeout: 15 * time.Second}
+		return journalconnect.NewJournalServiceClient(client, localhttp.BaseURL)
+	}
+	client, base := discovery.NewScenarioConnectClient("source-ledger")
+	return journalconnect.NewJournalServiceClient(client, base)
+}
+
 // HasDurableProduct reports whether the member's run has a recent Source
 // Ledger journal receipt. It is deliberately an optional Context capability so
 // command tests and isolated API fakes do not need a live Source Ledger.
 func (r Runtime) HasDurableProduct(teamID, runID string, cutoff time.Time) (bool, error) {
-	base, err := discovery.ResolveScenarioURLDefault(context.Background(), "source-ledger")
-	if err != nil {
-		return false, err
-	}
-	client := journalconnect.NewJournalServiceClient(http.DefaultClient, strings.TrimRight(base, "/"))
-	response, err := client.ListEntries(context.Background(), connect.NewRequest(&journalv1.ListEntriesRequest{
+	response, err := durableProductJournal.ListEntries(context.Background(), connect.NewRequest(&journalv1.ListEntriesRequest{
 		Scope: "team:" + strings.TrimPrefix(strings.TrimSpace(teamID), "team:"), Limit: 500,
 	}))
 	if err != nil {

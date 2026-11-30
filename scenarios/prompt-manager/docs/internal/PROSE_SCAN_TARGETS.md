@@ -68,7 +68,7 @@ Skill scanning is **conditional on skill kind** — the prose layer is held to a
 
 | Skill kind | Detection rule | Treatment |
 |---|---|---|
-| **Writer skill** — `skill.json::tags` contains `writer-skill` | `report-bug`, `report-friction`, `morning-vision-walk`; see § The writer-skill set | `SKILL.md` is **scanned**. Topic references must be a subset of the skill's `writes_to[]` declaration in `skill.json`. Mismatch → `prose_topic_leak`. |
+| **Writer skill** — `skill.json::tags` contains `writer-skill` | `report-friction`, `morning-vision-walk`; see § The writer-skill set | `SKILL.md` is **scanned**. Topic references must be a subset of the skill's `writes_to[]` declaration in `skill.json`. Mismatch → `prose_topic_leak`. |
 | **Classifier skill** — id matches `*-classifier` or `*-triage`, e.g. `signal-classifier` | Subject to the stricter rule by the kind-conditional join | `SKILL.md` is **scanned with stricter rule** — *any* topic reference (declared or not) is forbidden, because classifier skills must be portable across teams. The legacy `non_portable_classifier` P1 rule has been retired; coverage is subsumed by `prose_topic_leak`. |
 | **Generic skill** (everything else; the bulk of the ~144-skill catalog) | Default | `SKILL.md` is **scanned** with the classifier-skill rule (any topic reference is a finding) — generic skills should not embed team-specific topic strings. |
 | **Pack-level docs** (e.g. `local/`, `drafts/` packs) | Default | Same as generic skills. |
@@ -77,7 +77,6 @@ Skill scanning is **conditional on skill kind** — the prose layer is held to a
 
 | Skill id | `writer-skill` tag in `skill.json` | What it writes |
 |---|---|---|
-| `report-bug` | ✅ tagged | `bug-inbox/*` via `team knowledge-add scenario-qa` |
 | `report-friction` | ✅ tagged | `friction-inbox/*` via `team knowledge-add meta-optimization` |
 | `morning-vision-walk` | ✅ tagged | `research-inbox/*`, `opportunity-inbox/*`, `validation-inbox/*`, `vision-walk-record/*` across multiple teams |
 
@@ -147,7 +146,7 @@ The discriminator is the literal substring `team knowledge-` immediately precedi
 | `cli-knowledge-list-prefix` | ` `prompt-manager team knowledge-list\b[^\n]*?--topic-prefix[= ]"?([a-z][a-z0-9-]*(?:/[a-z0-9<>_*-]+)*/?)"?` ` | `prompt-manager team knowledge-list marketing-crew --topic-prefix=audience-scan/` | **error** |
 | `cli-knowledge-update-topic` | ` `prompt-manager team knowledge-update\b[^\n]*?--topic[= ]"?([a-z][a-z0-9-]*(?:/[a-z0-9<>_*-]+)+)"?` ` | `prompt-manager team knowledge-update marketing-crew knw-abc --topic="audience-scan/keep"` | **error** |
 | `marked-topic-ref` | parser-backed marked inline reference from `package:api-core/markedrefs` | `` `topic[example]:audience-scan/<date>/<slug>` `` for illustrative syntax; unqualified `topic:` refs require current declarations | **warning** |
-| `inferred-backtick-topic-ref` | `` `([a-z][a-z0-9-]*/[a-z0-9<>_*/-]+)` `` (an unmarked backticked string with at least one `/`, lower-kebab segments, optional `<>` placeholders, `*` wildcard) | `` `audience-scan/<date>/<slug>` ``, `` `bug-inbox/regression/cli-flag-confusion` `` | **warning** (only after membership recognition) |
+| `inferred-backtick-topic-ref` | `` `([a-z][a-z0-9-]*/[a-z0-9<>_*/-]+)` `` (an unmarked backticked string with at least one `/`, lower-kebab segments, optional `<>` placeholders, `*` wildcard) | `` `audience-scan/<date>/<slug>` ``, `` `friction-inbox/toolchain/cli-flag-confusion` `` | **warning** (only after membership recognition) |
 
 For regex-backed patterns, captured group `1` is the topic prefix. For `marked-topic-ref`, the value after the `topic:` marker is the topic prefix. The scanner treats segments containing `<...>` placeholders or trailing `*` as wildcards when joining against declarations (e.g., `audience-scan/<date>/<slug>` joins against the declared `audience-scan/*` output prefix).
 
@@ -300,6 +299,6 @@ These patterns explicitly do **not** appear in the scanner. Each requires a deci
 
 - **This document** — scan target inventory + canonical CLI patterns; the normative spec for what the scanner walks and matches.
 - **Scanner implementation** — `path:scenarios/prompt-manager/api/memberflow/prose_scan.go` (`ruleProseTopicLeak`, `joinProseMatch`, `normalizePlaceholderPrefix`).
-- **Writer-skill registry** — `skill.json::writes_to[]`, populated on every writer-skill (`report-bug`, `report-friction`, `morning-vision-walk`).
+- **Writer-skill registry** — `skill.json::writes_to[]`, populated on every writer-skill (`report-friction`, `morning-vision-walk`).
 - **Golden-fixture tests** — `path:scenarios/prompt-manager/api/memberflow/prose_scan_golden_test.go`.
 - **Subsumption proof for the retired `non_portable_classifier` rule** — `path:scenarios/prompt-manager/api/memberflow/non_portable_classifier_subsumption_test.go`.

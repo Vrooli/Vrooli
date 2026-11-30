@@ -1,0 +1,222 @@
+[
+  {
+    "subject": "test-genie runs follow → test-genie runs status → test-genie runs findings",
+    "sessions": 3,
+    "occurrences": 3,
+    "program": "",
+    "owner_skill": "test-genie",
+    "basis": "unmeasured",
+    "covered_steps": 0,
+    "total_steps": 3,
+    "expected": "unmatched"
+  },
+  {
+    "subject": "image-tools jobs get → image-tools jobs list",
+    "sessions": 3,
+    "occurrences": 5,
+    "program": "image-tools.scene-preparation-stage",
+    "owner_skill": "launch-video",
+    "basis": "binding",
+    "covered_steps": 2,
+    "total_steps": 2,
+    "expected": "exact"
+  },
+  {
+    "subject": "program-runtime library run → program-runtime programs wait → program-runtime programs get",
+    "sessions": 3,
+    "occurrences": 4,
+    "program": "program-runtime.portfolio-audit",
+    "owner_skill": "program-runtime-improve",
+    "basis": "affinity",
+    "covered_steps": 0,
+    "total_steps": 3,
+    "expected": "near-match"
+  },
+  {
+    "subject": "react-component-library components check → react-component-library components content-set",
+    "sessions": 3,
+    "occurrences": 5,
+    "program": "",
+    "owner_skill": "react-component-library",
+    "basis": "unmeasured",
+    "covered_steps": 0,
+    "total_steps": 2,
+    "expected": "unmatched"
+  },
+  {
+    "subject": "search-hub query → program-runtime library search → prompt-manager skill read",
+    "sessions": 3,
+    "occurrences": 3,
+    "program": "",
+    "owner_skill": "prompt-manager",
+    "basis": "unmeasured",
+    "covered_steps": 0,
+    "total_steps": 3,
+    "expected": "unmatched"
+  },
+  {
+    "subject": "search-hub query → prompt-manager discover → prompt-manager skill read",
+    "sessions": 7,
+    "occurrences": 7,
+    "program": "",
+    "owner_skill": "prompt-manager",
+    "basis": "unmeasured",
+    "covered_steps": 0,
+    "total_steps": 3,
+    "expected": "unmatched"
+  },
+  {
+    "subject": "search-hub query → prompt-manager discover → vrooli-memory journal note",
+    "sessions": 5,
+    "occurrences": 5,
+    "program": "",
+    "owner_skill": "search-hub",
+    "basis": "unmeasured",
+    "covered_steps": 0,
+    "total_steps": 3,
+    "expected": "unmatched"
+  },
+  {
+    "subject": "search-hub query → prompt-manager skill read",
+    "sessions": 18,
+    "occurrences": 47,
+    "program": "prompt-manager.skill-set-read",
+    "owner_skill": "scenario-skill-setup",
+    "basis": "binding",
+    "covered_steps": 1,
+    "total_steps": 2,
+    "expected": "near-match"
+  },
+  {
+    "subject": "search-hub query → vrooli capacity admit → search-hub query",
+    "sessions": 3,
+    "occurrences": 4,
+    "program": "",
+    "owner_skill": "search-hub",
+    "basis": "unmeasured",
+    "covered_steps": 0,
+    "total_steps": 3,
+    "expected": "unmatched"
+  },
+  {
+    "subject": "search-hub query → vrooli resource status → search-hub query",
+    "sessions": 3,
+    "occurrences": 3,
+    "program": "",
+    "owner_skill": "search-hub",
+    "basis": "unmeasured",
+    "covered_steps": 0,
+    "total_steps": 3,
+    "expected": "unmatched"
+  },
+  {
+    "subject": "search-hub query → vrooli scenario status → search-hub query",
+    "sessions": 3,
+    "occurrences": 3,
+    "program": "",
+    "owner_skill": "search-hub",
+    "basis": "unmeasured",
+    "covered_steps": 0,
+    "total_steps": 3,
+    "expected": "unmatched"
+  },
+  {
+    "subject": "test-genie execute → test-genie runs list → test-genie runs status",
+    "sessions": 3,
+    "occurrences": 3,
+    "program": "",
+    "owner_skill": "test-genie",
+    "basis": "unmeasured",
+    "covered_steps": 0,
+    "total_steps": 3,
+    "expected": "unmatched"
+  },
+  {
+    "subject": "test-genie phases → test-genie phases applicability → test-genie phases plan",
+    "sessions": 3,
+    "occurrences": 3,
+    "program": "test-genie.iterate",
+    "owner_skill": "test-genie",
+    "basis": "affinity",
+    "covered_steps": 0,
+    "total_steps": 3,
+    "expected": "near-match"
+  },
+  {
+    "subject": "test-genie runs artifacts → test-genie runs download-artifact",
+    "sessions": 17,
+    "occurrences": 149,
+    "program": "test-genie.run-evidence",
+    "owner_skill": "test-genie",
+    "basis": "binding",
+    "covered_steps": 1,
+    "total_steps": 2,
+    "expected": "near-match"
+  },
+  {
+    "subject": "vrooli capacity disk-complete → vrooli capacity disk-reserve",
+    "sessions": 3,
+    "occurrences": 8,
+    "program": "",
+    "owner_skill": "vrooli",
+    "basis": "unmeasured",
+    "covered_steps": 0,
+    "total_steps": 2,
+    "expected": "unmatched"
+  },
+  {
+    "subject": "vrooli capacity disk-list → vrooli capacity disk-reconcile",
+    "sessions": 5,
+    "occurrences": 19,
+    "program": "",
+    "owner_skill": "vrooli",
+    "basis": "unmeasured",
+    "covered_steps": 0,
+    "total_steps": 2,
+    "expected": "unmatched"
+  },
+  {
+    "subject": "vrooli scenario logs → vrooli scenario status",
+    "sessions": 5,
+    "occurrences": 12,
+    "program": "program-runtime.scenario-triage",
+    "owner_skill": "program-runtime",
+    "basis": "binding",
+    "covered_steps": 2,
+    "total_steps": 2,
+    "expected": "exact"
+  },
+  {
+    "subject": "vrooli scenario start → vrooli scenario status",
+    "sessions": 4,
+    "occurrences": 12,
+    "program": "program-runtime.scenario-triage",
+    "owner_skill": "program-runtime",
+    "basis": "binding",
+    "covered_steps": 1,
+    "total_steps": 2,
+    "expected": "near-match"
+  },
+  {
+    "subject": "vrooli scenario status → vrooli scenario freshness → vrooli scenario deploy-report",
+    "sessions": 4,
+    "occurrences": 9,
+    "program": "program-runtime.scenario-triage",
+    "owner_skill": "program-runtime",
+    "basis": "binding",
+    "covered_steps": 2,
+    "total_steps": 3,
+    "expected": "near-match"
+  },
+  {
+    "subject": "vrooli scenario status → vrooli scenario wait",
+    "sessions": 7,
+    "occurrences": 11,
+    "program": "program-runtime.scenario-wait",
+    "owner_skill": "program-runtime",
+    "basis": "binding",
+    "covered_steps": 2,
+    "total_steps": 2,
+    "expected": "exact"
+  }
+]

@@ -46,7 +46,13 @@ func TestHeartbeatConfigPublicationPreservesInFlightReaderSnapshot(t *testing.T)
 	if _, err := io.ReadFull(reader, prefix); err != nil {
 		t.Fatal(err)
 	}
-	after := &HeartbeatConfig{Enabled: true, Schedule: "@hourly", ProfileKey: "after"}
+	after := &HeartbeatConfig{
+		Enabled: true, Schedule: "@hourly", ProfileKey: "after",
+		LastExecution: &HeartbeatExecResult{
+			StartedAt: before.LastExecution.StartedAt,
+			Status:    before.LastExecution.Status,
+		},
+	}
 	if err := s.SetHeartbeatConfig(ctx, "team-1", "agent-1", after); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +72,7 @@ func TestHeartbeatConfigPublicationPreservesInFlightReaderSnapshot(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if current.ProfileKey != "after" || current.LastExecution != nil {
+	if current.ProfileKey != "after" || current.LastExecution == nil || current.LastExecution.Status != HeartbeatStatusFailed {
 		t.Fatalf("new reader did not receive replacement heartbeat: %+v", current)
 	}
 }
@@ -78,25 +84,25 @@ func TestHeartbeatHealthLifecycleAndFailureStreak(t *testing.T) {
 		t.Fatalf("initial health = %s/%d", cfg.LifecycleState, cfg.ConsecutiveFailures)
 	}
 
-	cfg.LastExecution = &HeartbeatExecResult{Status: HeartbeatStatusFailed}
-	cfg.RecordHeartbeatStatus(HeartbeatStatusFailed)
+	cfg.LastExecution = &HeartbeatExecResult{StartedAt: "first", Status: HeartbeatStatusFailed}
+	cfg.RecordLastExecutionOutcome()
 	if cfg.LifecycleState != HeartbeatLifecycleDegraded || cfg.ConsecutiveFailures != 1 {
 		t.Fatalf("first failure = %s/%d", cfg.LifecycleState, cfg.ConsecutiveFailures)
 	}
-	cfg.RecordHeartbeatStatus(HeartbeatStatusFailed)
+	cfg.RecordLastExecutionOutcome()
 	if cfg.LifecycleState != HeartbeatLifecycleBroken || cfg.ConsecutiveFailures != 2 {
 		t.Fatalf("second failure = %s/%d", cfg.LifecycleState, cfg.ConsecutiveFailures)
 	}
-	cfg.LastExecution.Status = HeartbeatStatusCompleted
-	cfg.RecordHeartbeatStatus(HeartbeatStatusCompleted)
+	cfg.LastExecution = &HeartbeatExecResult{StartedAt: "second", Status: HeartbeatStatusCompleted}
+	cfg.RecordLastExecutionOutcome()
 	if cfg.LifecycleState != HeartbeatLifecycleHealthy || cfg.ConsecutiveFailures != 0 {
 		t.Fatalf("completion = %s/%d", cfg.LifecycleState, cfg.ConsecutiveFailures)
 	}
 	if cfg.LastSuccessfulExecution == nil || cfg.LastSuccessfulExecution.Status != HeartbeatStatusCompleted {
 		t.Fatalf("completion did not hydrate last successful execution: %+v", cfg.LastSuccessfulExecution)
 	}
-	cfg.LastExecution = &HeartbeatExecResult{Status: HeartbeatStatusCompleted, RunID: "new-success"}
-	cfg.RecordHeartbeatStatus(HeartbeatStatusCompleted)
+	cfg.LastExecution = &HeartbeatExecResult{StartedAt: "third", Status: HeartbeatStatusCompleted, RunID: "new-success"}
+	cfg.RecordLastExecutionOutcome()
 	if cfg.LastSuccessfulExecution == nil || cfg.LastSuccessfulExecution.RunID != "new-success" {
 		t.Fatalf("new completion did not advance last successful execution: %+v", cfg.LastSuccessfulExecution)
 	}
@@ -119,6 +125,94 @@ func TestHeartbeatHealthLifecycleAndFailureStreak(t *testing.T) {
 	cfg.RefreshHealth()
 	if cfg.LifecycleState != HeartbeatLifecycleDisabled {
 		t.Fatalf("disabled lifecycle = %s", cfg.LifecycleState)
+	}
+}
+
+func TestHeartbeatExecutionTransitionGraphAndStoreBoundary(t *testing.T) {
+	valid := [][2]HeartbeatExecutionStatus{
+		{HeartbeatExecutionRunning, HeartbeatExecutionCompleted},
+		{HeartbeatExecutionRunning, HeartbeatExecutionFailed},
+		{HeartbeatExecutionRunning, HeartbeatExecutionCancelled},
+		{HeartbeatExecutionRunning, HeartbeatExecutionApprovalPending},
+		{HeartbeatExecutionRunning, HeartbeatExecutionNeedsReview},
+		{HeartbeatExecutionRunning, HeartbeatExecutionObserverUnavailable},
+		{HeartbeatExecutionObserverUnavailable, HeartbeatExecutionRunning},
+		{HeartbeatExecutionApprovalPending, HeartbeatExecutionRunning},
+		{HeartbeatExecutionNeedsReview, HeartbeatExecutionCompleted},
+	}
+	for _, edge := range valid {
+		status := edge[0]
+		if !status.CanTransitionTo(edge[1]) {
+			t.Errorf("expected valid edge %q -> %q", status, edge[1])
+		}
+	}
+	invalid := [][2]HeartbeatExecutionStatus{
+		{HeartbeatExecutionCompleted, HeartbeatExecutionRunning},
+		{HeartbeatExecutionFailed, HeartbeatExecutionCompleted},
+		{HeartbeatExecutionCancelled, HeartbeatExecutionRunning},
+		{HeartbeatExecutionRunning, "future_status"},
+		{"future_status", HeartbeatExecutionRunning},
+	}
+	for _, edge := range invalid {
+		status := edge[0]
+		if status.CanTransitionTo(edge[1]) {
+			t.Errorf("expected invalid edge %q -> %q", status, edge[1])
+		}
+	}
+	terminal := &HeartbeatExecResult{RunID: "terminal-run", Status: HeartbeatStatusCompleted}
+	if err := terminal.TransitionTo(HeartbeatExecutionRunning); err == nil || terminal.Status != HeartbeatStatusCompleted {
+		t.Fatalf("generic transition reopened terminal execution: status=%q err=%v", terminal.Status, err)
+	}
+	if err := terminal.ResumeRun("different-run"); err == nil || terminal.Status != HeartbeatStatusCompleted {
+		t.Fatalf("resume accepted a different run: status=%q err=%v", terminal.Status, err)
+	}
+
+	s := setupStateTestStore(t)
+	ctx := context.Background()
+	config := &HeartbeatConfig{
+		Enabled: true,
+		LastExecution: &HeartbeatExecResult{
+			ExecutionID: "old-execution",
+			StartedAt:   "2026-11-24T00:00:00Z",
+			RunID:       "old-run",
+			Status:      HeartbeatStatusCompleted,
+		},
+	}
+	if err := s.SetHeartbeatConfig(ctx, "team-1", "agent-1", config); err != nil {
+		t.Fatal(err)
+	}
+	config.LastExecution.Status = HeartbeatStatusRunning
+	if err := s.SetHeartbeatConfig(ctx, "team-1", "agent-1", config); err == nil {
+		t.Fatal("terminal reversal persisted")
+	}
+	stored, err := s.GetHeartbeatConfig(ctx, "team-1", "agent-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.LastExecution.Status != HeartbeatStatusCompleted {
+		t.Fatalf("rejected write changed durable status to %q", stored.LastExecution.Status)
+	}
+	config.LastExecution = stored.LastExecution
+	if err := config.LastExecution.ResumeRun("old-run"); err != nil {
+		t.Fatalf("same-run continuation: %v", err)
+	}
+	unauthorizedNewExecution := &HeartbeatExecResult{
+		ExecutionID: "new-execution", RunID: "new-run", Status: HeartbeatStatusRunning,
+	}
+	if err := ValidateHeartbeatExecutionTransition(stored.LastExecution, unauthorizedNewExecution); err == nil {
+		t.Fatal("new execution identity bypassed BeginRun")
+	}
+	if err := s.SetHeartbeatConfig(ctx, "team-1", "agent-1", config); err != nil {
+		t.Fatalf("owner-approved same-run continuation: %v", err)
+	}
+	if err := config.LastExecution.BeginRun("2026-11-25T00:00:00Z", "new-run"); err != nil {
+		t.Fatalf("explicit new run start: %v", err)
+	}
+	if err := s.SetHeartbeatConfig(ctx, "team-1", "agent-1", config); err != nil {
+		t.Fatalf("new latest execution may start: %v", err)
+	}
+	if config.LastExecution.Status != HeartbeatStatusRunning {
+		t.Fatalf("new run status = %q", config.LastExecution.Status)
 	}
 }
 

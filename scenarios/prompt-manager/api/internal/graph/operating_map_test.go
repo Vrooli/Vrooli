@@ -54,6 +54,30 @@ func TestOperatingMapStore_CachesAndInvalidates(t *testing.T) {
 	}
 }
 
+func TestOperatingMapStore_ReturnedSlicesDoNotMutateCachedMap(t *testing.T) {
+	store := &OperatingMapStore{cached: &OperatingMap{
+		Teams:  []OperatingMapTeam{{ID: "team-a"}},
+		Topics: []OperatingMapTopic{{ID: "topic-a"}},
+		Edges:  []OperatingMapEdge{{From: "team-a", To: "topic-a"}},
+	}}
+
+	first, err := store.Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.Teams[0].ID = "mutated"
+	first.Topics[0].ID = "mutated"
+	first.Edges[0].To = "mutated"
+
+	second, err := store.Get(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Teams[0].ID != "team-a" || second.Topics[0].ID != "topic-a" || second.Edges[0].To != "topic-a" {
+		t.Fatalf("caller mutation escaped into cached map: %#v", second)
+	}
+}
+
 func TestLoadTeamGoalLinkages_UsesContributionMap(t *testing.T) {
 	repoRoot := t.TempDir()
 	charterPath := filepath.Join(repoRoot, "docs", "director-swarm", "evidence", "OUTCOMES_CHARTER.md")

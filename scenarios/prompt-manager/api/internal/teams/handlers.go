@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"prompt-manager/internal/graph"
 	"prompt-manager/internal/store"
 	"prompt-manager/internal/teamconfig"
 	"prompt-manager/internal/validation"
@@ -20,11 +21,6 @@ import (
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
 )
-
-// GraphInvalidator allows triggering graph index invalidation.
-type GraphInvalidator interface {
-	Invalidate()
-}
 
 // AITeamIndexer defines the interface for AI search index operations on teams.
 type AITeamIndexer interface {
@@ -39,7 +35,7 @@ type Handlers struct {
 	relationStore      store.RelationStore
 	indexStore         store.IndexStore
 	heartbeatScheduler HeartbeatScheduler
-	graphInvalidator   GraphInvalidator
+	graphInvalidator   graph.GraphInvalidator
 	aiIndexer          AITeamIndexer
 }
 
@@ -77,19 +73,13 @@ func (h *Handlers) SetHeartbeatScheduler(scheduler HeartbeatScheduler) {
 }
 
 // SetGraphInvalidator sets the graph invalidator.
-func (h *Handlers) SetGraphInvalidator(inv GraphInvalidator) {
+func (h *Handlers) SetGraphInvalidator(inv graph.GraphInvalidator) {
 	h.graphInvalidator = inv
 }
 
 // SetAIIndexer sets the AI search indexer for async index updates.
 func (h *Handlers) SetAIIndexer(indexer AITeamIndexer) {
 	h.aiIndexer = indexer
-}
-
-func (h *Handlers) invalidateGraph() {
-	if h.graphInvalidator != nil {
-		h.graphInvalidator.Invalidate()
-	}
 }
 
 func (h *Handlers) asyncIndexTeam(ctx context.Context, teamID string) {
@@ -178,7 +168,7 @@ func (h *Handlers) CreateTeam(ctx context.Context, req CreateRequest) (TeamDetai
 	if h.indexStore != nil {
 		_ = h.indexStore.RegenerateTeams(ctx)
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	h.asyncIndexTeam(context.Background(), team.ID)
 	return h.toDetailsResponse(ctx, team), nil
 }
@@ -204,7 +194,7 @@ func (h *Handlers) DeleteTeam(ctx context.Context, id string) error {
 	if h.indexStore != nil {
 		_ = h.indexStore.RegenerateTeams(ctx)
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	h.asyncDeleteTeamFromIndex(context.Background(), id)
 	return nil
 }
@@ -754,7 +744,7 @@ func (h *Handlers) WriteTeamSharedFile(ctx context.Context, id, path, content st
 	if err := fileStore.WriteSharedFile(ctx, id, path, content); err != nil {
 		return err
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	return nil
 }
 
@@ -874,7 +864,7 @@ func (h *Handlers) SetSharedFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -890,7 +880,7 @@ func (h *Handlers) CreateTeamSharedFile(ctx context.Context, id string, req Team
 	if err := fileStore.CreateSharedFile(ctx, id, req.Path, req.Content, req.IsDir); err != nil {
 		return err
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	return nil
 }
 
@@ -905,7 +895,7 @@ func (h *Handlers) RenameTeamSharedFile(ctx context.Context, id string, req Team
 	if err := fileStore.RenameSharedFile(ctx, id, req.From, req.To); err != nil {
 		return err
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	return nil
 }
 
@@ -920,7 +910,7 @@ func (h *Handlers) DeleteTeamSharedFile(ctx context.Context, id, path string) er
 	if err := fileStore.DeleteSharedFile(ctx, id, path); err != nil {
 		return err
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	return nil
 }
 
@@ -954,7 +944,7 @@ func (h *Handlers) CreateSharedFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 
 	w.WriteHeader(http.StatusCreated)
 }
@@ -989,7 +979,7 @@ func (h *Handlers) RenameSharedFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -1019,7 +1009,7 @@ func (h *Handlers) DeleteSharedFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 
 	w.WriteHeader(http.StatusNoContent)
 }

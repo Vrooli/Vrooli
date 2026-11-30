@@ -25,6 +25,18 @@ type fakeEmbedRunner struct {
 	gotStdin string
 }
 
+func newEmbedderWithRunner(role string, run embedderRunner) Embedder {
+	role = strings.TrimSpace(role)
+	if role == "" {
+		role = defaultEmbedderRole
+	}
+	return &cliEmbedder{
+		bin:  defaultEmbedderBin,
+		role: role,
+		run:  run,
+	}
+}
+
 func (f *fakeEmbedRunner) run(_ context.Context, args []string, stdin []byte) ([]byte, error) {
 	f.gotArgs = append([]string(nil), args...)
 	f.gotStdin = string(stdin)

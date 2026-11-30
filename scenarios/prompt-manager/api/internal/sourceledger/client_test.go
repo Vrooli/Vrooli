@@ -1,7 +1,10 @@
 package sourceledger
 
 import (
+	"context"
 	"testing"
+
+	"github.com/vrooli/api-core/identity"
 )
 
 func TestTeamScopeFacetsUsesSemanticVocabularyAndFitsBothBudgets(t *testing.T) {
@@ -64,5 +67,32 @@ func TestValidRetentionPolicyKeepsSecondVocabularyEnsureIdempotent(t *testing.T)
 		if validRetentionPolicy(value) {
 			t.Errorf("invalid retention policy %q accepted", value)
 		}
+	}
+}
+
+func TestInstallationRoutingRequiresLocalAuthority(t *testing.T) {
+	local := &Client{}
+	client := &Client{installation: local}
+	for _, tc := range []struct {
+		name      string
+		principal identity.Principal
+		scheduled bool
+		wantLocal bool
+	}{
+		{name: "anonymous"},
+		{name: "unverified local claim", principal: identity.Principal{Kind: identity.ActorHuman, Source: identity.SourcePersonalLocal}},
+		{name: "network operator", principal: identity.Principal{Kind: identity.ActorHuman, Source: identity.SourceUIFailOpen, Verified: true}},
+		{name: "verified desktop session", principal: identity.Principal{Kind: identity.ActorHuman, Source: identity.SourcePersonalLocal, Subject: "verified-desktop", Verified: true}, wantLocal: true},
+		{name: "scheduled heartbeat", scheduled: true, wantLocal: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := identity.WithPrincipal(context.Background(), tc.principal)
+			if tc.scheduled {
+				ctx = WithScheduledAccess(ctx)
+			}
+			if got := client.forCaller(ctx) == local; got != tc.wantLocal {
+				t.Fatalf("private installation transport = %v, want %v", got, tc.wantLocal)
+			}
+		})
 	}
 }

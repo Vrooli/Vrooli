@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/storage"
+	"prompt-manager/internal/skillfrontmatter"
 )
 
 // skillIDRegex validates skill IDs: lowercase letters, numbers, hyphens.
@@ -74,12 +76,6 @@ func (s *FileSkillStore) forContext(ctx context.Context) (*FileSkillStore, error
 	copy.configDir = configDir
 	copy.roots = nil
 	return &copy, nil
-}
-
-func (s *FileSkillStore) recordWrite(ctx context.Context) {
-	if s.roots != nil {
-		s.roots.RecordWrite(ctx)
-	}
 }
 
 // skillsDir returns the path to the skills directory
@@ -309,7 +305,7 @@ func (s *FileSkillStore) Create(ctx context.Context, pack string, skill *Skill, 
 		return fmt.Errorf("writing history: %w", err)
 	}
 
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -395,7 +391,7 @@ func (s *FileSkillStore) Update(ctx context.Context, id string, updates *Skill, 
 		return fmt.Errorf("writing history: %w", err)
 	}
 
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -416,7 +412,7 @@ func (s *FileSkillStore) Delete(ctx context.Context, id string) error {
 	if err := DeleteDirectory(skillDir); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -489,15 +485,25 @@ func (s *FileSkillStore) listScenarioRoot(root string) ([]Skill, error) {
 				continue
 			}
 			sourceDir := filepath.Join(skillsDir, entry.Name())
-			content, readErr := os.ReadFile(filepath.Join(sourceDir, "SKILL.md"))
+			sourcePath := filepath.Join(sourceDir, "SKILL.md")
+			content, readErr := os.ReadFile(sourcePath)
 			if readErr != nil {
 				continue
 			}
-			name, description, valid := frontmatterSummary(string(content))
-			if !valid || name != entry.Name() {
-				return nil, fmt.Errorf("scenario skill %s has invalid or mismatched frontmatter", sourceDir)
+			front, err := skillfrontmatter.ParseContent(sourcePath, content)
+			if err != nil {
+				return nil, err
 			}
-			result = append(result, Skill{ID: entry.Name(), Name: name, Description: description, Status: StatusActive, Entry: "SKILL.md", Pack: "scenario", SourceDir: sourceDir, Timestamps: Timestamps{Revision: 1}})
+			// Legacy scenario skills have no revision, and the API field is int32.
+			revision, _ := front.Metadata["revision"].(int)
+			if revision < 1 || revision > math.MaxInt32 {
+				revision = 1
+			}
+			result = append(result, Skill{
+				ID: front.Name, Name: front.Name, Description: front.Description,
+				Status: StatusActive, Entry: "SKILL.md", Pack: "scenario", SourceDir: sourceDir,
+				Timestamps: Timestamps{Revision: revision},
+			})
 		}
 	}
 	return result, nil
@@ -568,28 +574,6 @@ func mustReadDir(path string) []os.DirEntry {
 	return entries
 }
 
-func frontmatterSummary(content string) (name, description string, valid bool) {
-	lines := strings.Split(content, "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
-		return "", "", false
-	}
-	closed := false
-	for _, raw := range lines[1:] {
-		line := strings.TrimSpace(raw)
-		if line == "---" {
-			closed = true
-			break
-		}
-		if strings.HasPrefix(line, "name:") {
-			name = strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "name:")), "\"'")
-		}
-		if strings.HasPrefix(line, "description:") {
-			description = strings.Trim(strings.TrimSpace(strings.TrimPrefix(line, "description:")), "\"'")
-		}
-	}
-	return name, description, closed && name != "" && description != ""
-}
-
 // ContentPath returns the path where a skill's content would be stored.
 // This is useful for pre-writing content during move operations.
 func (s *FileSkillStore) ContentPath(pack, skillID string) string {
@@ -608,7 +592,7 @@ func (s *FileSkillStore) ContentPathContext(ctx context.Context, pack, skillID s
 
 // RecordWrite is used by compatibility adapters that perform a direct content
 // write before skill metadata exists.
-func (s *FileSkillStore) RecordWrite(ctx context.Context) { s.recordWrite(ctx) }
+func (s *FileSkillStore) RecordWrite(ctx context.Context) { s.roots.RecordWrite(ctx) }
 
 // Rename renames a skill by changing its directory name and updating skill.json.
 // This is an atomic operation: if any step fails, the original state is preserved.
@@ -667,6 +651,6 @@ func (s *FileSkillStore) Rename(ctx context.Context, oldID, newID string) (*Skil
 		fmt.Printf("[skill_store] Warning: failed to write history for rename: %v\n", err)
 	}
 
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return skill, nil
 }

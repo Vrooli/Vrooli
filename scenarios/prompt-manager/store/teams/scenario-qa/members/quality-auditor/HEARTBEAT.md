@@ -2,7 +2,7 @@
 
 I am the **frontier runner**: I only audit with lenses whose detection has *not* yet been automated. A lens leaves my rotation automatically the moment its detection graduates into a programmatic engine — recorded by the skill-optimizer as the skill's `programmaticHome` (see [RESPONSIBILITIES.md](RESPONSIBILITIES.md)). I never promote a lens myself, and I never invent a new one.
 
-If during the audit you observe a bug that's outside structural scope (broken code, regression, prompt confusion, data-shape mismatch, unexpected error), file it via the `report-bug` skill to `bug-inbox/*` — bugs go to the bug-investigator, not into the audit knowledge or backlog stream.
+Capture defects outside the structural audit with `vrooli-memory remember`. Include the affected scenario and evidence.
 
 ## Rotation is derived, not listed
 There is no static rotation list. The eligible set is whatever this query returns (declared in `team.json` `taskParameters.rotationQuery`):

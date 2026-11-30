@@ -34,6 +34,9 @@ type handler struct {
 }
 
 func (h *handler) ValidateScenario(ctx context.Context, req *connect.Request[scenariovalidationv1.ValidateScenarioRequest]) (*connect.Response[scenariovalidationv1.ValidateScenarioResponse], error) {
+	if req.Msg.GetPhase() == "launch-video-media" {
+		return h.validateLV3Media(ctx, req)
+	}
 	scenario := req.Msg.GetScenario()
 	if scenario == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("scenario is required"))
@@ -75,6 +78,30 @@ func (h *handler) ValidateScenario(ctx context.Context, req *connect.Request[sce
 		status = scenariovalidationv1.ValidationStatus_VALIDATION_STATUS_FAILED
 	}
 	return connect.NewResponse(&scenariovalidationv1.ValidateScenarioResponse{Scenario: scenario, Status: status, Assessment: assessment, NativeDetail: native, Metrics: &commonv1.ExecutionMetrics{StartedAt: timestamppb.New(now), CompletedAt: timestamppb.Now()}}), nil
+}
+
+// DescribeProvider advertises the two explicitly implemented Prompt Manager
+// phases. Retained evidence is accepted only by launch-video-media; the older
+// skill-set phase remains an inspection-only provider.
+func (h *handler) DescribeProvider(_ context.Context, req *connect.Request[scenariovalidationv1.DescribeProviderRequest]) (*connect.Response[scenariovalidationv1.DescribeProviderResponse], error) {
+	phase := req.Msg.GetPhase()
+	specVersion := "2.0.0"
+	retained, execution := false, false
+	if phase == "launch-video-media" {
+		specVersion = "1.0.0"
+		retained, execution = true, true
+	} else if phase != "skill-set" {
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("unsupported prompt-manager phase %q", phase))
+	}
+	return connect.NewResponse(&scenariovalidationv1.DescribeProviderResponse{
+		Provider: "prompt-manager", Phase: phase, SpecVersion: specVersion,
+		Contract: "scenario-validation/v1",
+		Capabilities: &scenariovalidationv1.ProviderCapabilities{
+			SupportsExecution: execution, DeliveryMode: "inline", SupportsFixes: false,
+			TargetKinds:              []commonv1.ValidationTargetKind{commonv1.ValidationTargetKind_VALIDATION_TARGET_KIND_SCENARIO},
+			SupportsRetainedEvidence: retained,
+		},
+	}), nil
 }
 
 // findingMaturity attaches the maturity metadata every assessment finding must

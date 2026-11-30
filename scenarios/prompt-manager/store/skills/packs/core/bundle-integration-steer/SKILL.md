@@ -28,6 +28,7 @@ Your goal is to ensure `{{TARGET}}` enforces entitlements and consumes credits c
 
 Required reading:
 - `docs/concepts/PAID_FEATURES.md` — the engineering contract this skill implements. It owns the free/metered/gated decision, the Class A / Class B meter split, the trust boundary, and the current implementation status of each piece. Read it first; this skill is the wiring, not the contract.
+- [Deployment Hub tier vocabulary](../../../../../../../docs/deployment/README.md#two-tier-vocabularies) — use descriptive target names such as local stack, desktop app, or mobile target. Do not use deployment tier numbers to mean commercial subscription plans.
 
 Optional reading:
 - `prompt-manager skill read api-steer`
@@ -43,17 +44,17 @@ Earlier revisions told scenarios to validate LPBS tokens with a shared HS256 `JW
 
 ### 1. Scope Boundaries
 
-In scope: wiring `{{TARGET}}` to the shared LPBS consumer session; resolving and verifying the entitlement lease and gating on it; classifying every metered operation and wiring its Class A or B path; authoring `.vrooli/monetization.json` and passing `monetization-conformance`; registering `{{TARGET}}` as a downloadable app; error handling for auth failures, insufficient credits and lapsed subscriptions; auditing existing code for missing or unsafe integration. Out of scope: LPBS internals (webhooks, Stripe, subscription lifecycle), pricing and tier decisions, paywall UI design, app business logic away from the LPBS seam, landing page, A/B testing and admin portal.
+In scope: wiring `{{TARGET}}` to the shared LPBS consumer session; resolving and verifying the entitlement lease and gating on it; classifying every metered operation and wiring its Class A or B path; authoring `.vrooli/monetization.json` and passing `monetization-conformance`; registering `{{TARGET}}` as a downloadable app; error handling for auth failures, insufficient credits and lapsed subscriptions; auditing existing code for missing or unsafe integration. Out of scope: LPBS internals (webhooks, Stripe, subscription lifecycle), pricing and commercial plan-tier decisions, deployment-target selection, paywall UI design, app business logic away from the LPBS seam, landing page, A/B testing and admin portal.
 
 ### 2. Architecture
 
-LPBS is the trusted server: identity (magic link, JWT, JWKS), subscriptions and the signed entitlement lease, the credit wallet (reserve and finalize) and the usage ledger (dedupes on `operation_id`). `{{TARGET}}` is an untrusted client in tiers 2 and 3: the shared session (`credentialclient-go`), a gate that verifies the cached lease locally, and Class B meters (optimistic plus outbox). Class A is charged on LPBS, never on the client. `{{TARGET}}` is a consumer of LPBS, never a replica: accounts, subscription state and balances live there. The lease lets the client decide fast and offline; LPBS decides authoritatively for anything that costs money.
+LPBS is the trusted server: identity (magic link, JWT, JWKS), subscriptions and the signed entitlement lease, the credit wallet (reserve and finalize) and the usage ledger (dedupes on `operation_id`). A desktop or mobile package is an untrusted client: the shared session (`credentialclient-go`), a gate that verifies the cached lease locally, and Class B meters (optimistic plus outbox). Class A is charged on LPBS, never on the client. `{{TARGET}}` is a consumer of LPBS, never a replica: accounts, subscription state and balances live there. The lease lets the client decide fast and offline; LPBS decides authoritatively for anything that costs money.
 
 ---
 
 ### 3. The Trust Boundary: read this before writing any code
 
-A scenario on a user's machine is untrusted: in tier-2 desktop and tier-3 mobile its API binary ships in the bundle, its code is readable and its database writable. Anything it enforces locally is advisory and anything it holds is a secret the user has. `monetization-conformance` fails the build on three rules:
+A scenario packaged for a user's machine is untrusted: when its API binary ships in a desktop or mobile app bundle, its code is readable and its database writable. Anything it enforces locally is advisory and anything it holds is a secret the user has. `monetization-conformance` fails the build on three rules:
 
 | Rule | Finding code |
 |---|---|
@@ -102,7 +103,7 @@ Verify the loop: `GET /api/v1/downloads?app={{TARGET}}&platform=linux` with a su
 
 Connection details come from environment variables: `LPBS_BASE_URL`, `LPBS_JWKS_URL` (`<LPBS_BASE_URL>/.well-known/jwks.json`) and `JWT_ISSUER` (`landing-page-business-suite`). There is deliberately no shared signing secret (a `JWT_SECRET` is a defect, §3), and the refresh credential is not an environment variable (§4.1). Use a plain HTTP client with a 10-second timeout.
 
-**Offline is a normal state for a tier-2 desktop app**, and "deny everywhere" breaks a paying customer on a plane. Gated features follow the lease: valid means allow with a stale-data notice, expired means free tier with the reason in the UI. Class B runs and queues, never blocking. Class A fails with "this needs a connection", not "access denied", because it is a network call by definition. Sign-in and token refresh fail gracefully and keep the existing session. Revenue integrity lives in Class A, where the wallet check happens on LPBS; refusing gated features during an outage protects nothing and costs goodwill.
+**Offline is a normal state for a desktop app**, and "deny everywhere" breaks a paying customer on a plane. Gated features follow the lease: valid means allow with a stale-data notice, expired means free tier with the reason in the UI. Class B runs and queues, never blocking. Class A fails with "this needs a connection", not "access denied", because it is a network call by definition. Sign-in and token refresh fail gracefully and keep the existing session. Revenue integrity lives in Class A, where the wallet check happens on LPBS; refusing gated features during an outage protects nothing and costs goodwill.
 
 ### 8. Error Responses
 
@@ -113,11 +114,11 @@ Return LPBS-compatible shapes, `{"error": "<UI-safe message>", "error_type": "un
 ### 9. Integration Checklist
 
 Everything true before integration is complete:
-- **Trust boundary:** no shared service token or symmetric secret in any tier-2 or tier-3 bundle (including no `deployment.tiers.*.secrets` entry with `classification: service` in `.vrooli/service.json`); every write to LPBS carries the user's access token; no client-executed cost-bearing meter.
+- **Trust boundary:** no shared service token or symmetric secret in any desktop or mobile bundle (including no `.deployment.tiers.*.secrets` entry with `classification: service` in `.vrooli/service.json`); every write to LPBS carries the user's access token; no client-executed cost-bearing meter.
 - **Identity:** sign-in through `credentialclient-go` and `vrooli/lpbs-account`; JWKS verification; 401 with the standard shape; no own registration or login.
 - **Entitlements:** gates resolve through the lease; the status table (§4.4) is honored; a valid cached lease survives outages; limits come from the lease; one chokepoint per feature in `enforcement_paths`.
 - **Metering:** every meter declares a `class`; Class A runs on LPBS; Class B never blocks and uses a durable outbox with stable `operation_id`; BYOK bypasses charges; 402 handled; credits shown through the display multiplier.
-- **Declaration:** `.vrooli/monetization.json` validates; `bundle_key` names a real bundle and `app_key` matches the `download_apps` row; every declared meter has `subscription_tier_limits` rows for every tier; `test-genie execute {{TARGET}} --phases monetization-conformance` passes.
+- **Declaration:** `.vrooli/monetization.json` validates; `bundle_key` names a real bundle and `app_key` matches the `download_apps` row; every declared meter has `subscription_tier_limits` rows for every commercial plan tier; `test-genie execute {{TARGET}} --phases monetization-conformance` passes.
 - **Registration:** `download_apps` and `download_assets` rows exist per supported platform with correct `requires_entitlement`, version and checksum; a subscriber can download and a non-subscriber gets 403.
 - **Errors:** standard shape throughout, no raw LPBS messages, 10-second timeouts.
 
@@ -125,7 +126,7 @@ Everything true before integration is complete:
 
 ### 10. Bundle Integration Audit (Brownfield)
 
-Audit existing integration first with `rg` over `scenarios/{{TARGET}}`: JWT and bearer handling in the API; trust-boundary hits (`JWT_SECRET`, `SERVICE_SECRET`, `HS256`, `SigningMethodHMAC`, which are financial-security defects); `user_identity` read from payloads; `.deployment.tiers` tier-2 and tier-3 `secrets` in `service.json` (`jq`); existing LPBS, entitlement, credit, wallet, billing or stripe code; `type User struct`, `type Account struct`, `bcrypt`; and `LPBS_BASE_URL`, `JWT_SECRET`, `JWT_ISSUER` usage.
+Audit existing integration first with `rg` over `scenarios/{{TARGET}}`: JWT and bearer handling in the API; trust-boundary hits (`JWT_SECRET`, `SERVICE_SECRET`, `HS256`, `SigningMethodHMAC`, which are financial-security defects); `user_identity` read from payloads; every `.deployment.tiers` entry in `service.json` for `secrets` with `classification: service` (`jq`); existing LPBS, entitlement, credit, wallet, billing or stripe code; `type User struct`, `type Account struct`, `bcrypt`; and `LPBS_BASE_URL`, `JWT_SECRET`, `JWT_ISSUER` usage.
 
 Red flags, worst first (the first four are financial-security defects: stop and fix them before continuing):
 1. A shared service token or symmetric signing secret anywhere the client can reach.
@@ -134,7 +135,7 @@ Red flags, worst first (the first four are financial-security defects: stop and 
 4. Symmetric HMAC token verification.
 5. Own registration or login, or own Stripe integration.
 6. Gated features with no entitlement check, or one not represented in `enforcement_paths`.
-7. Tier limits read from scenario config; a local meter with in-memory retries and no durable outbox; a gate that hard-fails offline despite a valid lease.
+7. Commercial plan limits read from scenario config; a local meter with in-memory retries and no durable outbox; a gate that hard-fails offline despite a valid lease.
 8. No `.vrooli/monetization.json`, or one that does not match what the code gates.
 9. Raw LPBS errors passed through; no LPBS registration; `requires_entitlement` false on assets that should be gated.
 

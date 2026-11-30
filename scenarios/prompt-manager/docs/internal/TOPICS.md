@@ -31,7 +31,7 @@ This is the load-bearing claim that makes the substrate auditable. Adding a new 
 
 The drainer's classifier/triage skill (when one exists) is loaded by the heartbeat builder from the member's `intake[].classifier_skill` and lives at `path:scenarios/prompt-manager/store/skills/packs/core/<id>/`. Today's classifier is `signal-classifier`, parameterized over each member's `intake[].taxonomy`. Deterministic-prefix intakes need no classifier when the writer skill or producer-side contract already enforces the signal type.
 
-For **universal-source intakes** (`intake[].source_team = "*"` — any team's members may write; today: `bug-inbox/*` on scenario-qa, `friction-inbox/*` on meta-optimization), a producer-facing trigger paragraph is rendered into every member's heartbeat prompt so producers know when to invoke the writer skill. The declaration semantics, validator behavior, trigger-rendering mechanics, and the data-driven-rendering proposal for a third such intake all live in `TOPICS_SCHEMA.md` § Universal-source intakes.
+For **universal-source intakes** (`intake[].source_team = "*"` — any team's members may write; for example, `friction-inbox/*` on meta-optimization), a producer-facing trigger paragraph is rendered into every member's heartbeat prompt so producers know when to invoke the writer skill. The declaration semantics, validator behavior, trigger-rendering mechanics, and the data-driven-rendering proposal for a third such intake all live in `TOPICS_SCHEMA.md` § Universal-source intakes.
 
 ## When to create a topic
 
@@ -68,7 +68,7 @@ Topics use kebab-case, are scoped to a team's knowledge store unless cross-team 
 - **Wildcard.** `<prefix>/*` matches any entry whose key starts with `<prefix>/`. Bare `*` is disallowed by the validator.
 - **Slug last.** Every full entry key ends in a unique slug under the prefix (e.g., `audience-scan/<slug>`). Slugs are short, kebab-case, descriptive.
 - **One topic, one purpose.** A topic prefix is for one kind of work. Don't co-mingle audience observations and competitor pricing under a single prefix because they're in the same domain — they're different signal types and need different routing.
-- **Slash-slug entry keys.** Every knowledge entry's `topic` field is `<declared-prefix>/<slug>` — the prefix matches some member's `topics.json` declaration with any trailing `/*` stripped, the slug names the entry under that prefix. Date-rotated snapshots use the date as the slug (`audience-scan/2026-04-23`); per-case reports use a descriptive slug (`bug-investigation-report/login-500-2026-05-03`). Flat-hyphenated keys (`audience-scan-2026-04-23`) and bare tokens with no slash structure are forbidden — they don't match prefix-based queries (`prompt-manager team knowledge-list <team> --topic-prefix=<prefix>/` returns nothing for a flat key). The `topic_key_prefix_mismatch` validation rule (severity warning) flags any entry whose topic doesn't match a declared prefix on its team.
+- **Slash-slug entry keys.** Every knowledge entry's `topic` field is `<declared-prefix>/<slug>` — the prefix matches some member's `topics.json` declaration with any trailing `/*` stripped, the slug names the entry under that prefix. Date-rotated snapshots use the date as the slug (`audience-scan/2026-04-23`); per-case reports use a descriptive slug (`quality-audit/login-server/storage-audit`). Flat-hyphenated keys (`audience-scan-2026-04-23`) and bare tokens with no slash structure are forbidden — they don't match prefix-based queries (`prompt-manager team knowledge-list <team> --topic-prefix=<prefix>/` returns nothing for a flat key). The `topic_key_prefix_mismatch` validation rule (severity warning) flags any entry whose topic doesn't match a declared prefix on its team.
 - **Closed-vocabulary type suffix on canonical surfaces.** Every canonical-surface (durable) topic prefix has the shape `<subject>-<type>/*`, where `<type>` is drawn from a fixed eight-word vocabulary and `<subject>` is any kebab-case noun phrase that is not itself in the vocabulary. The vocabulary:
     | Suffix | Entry shape | Schema family |
     |---|---|---|
@@ -82,13 +82,13 @@ Topics use kebab-case, are scoped to a team's knowledge store unless cross-team 
     | `-prep` | Synthesis briefing for a downstream consumer | prep-shaped |
     Mechanical constraint: the `<subject>` must NOT itself be a vocabulary word, so `topic[example]:quality-audit/*` is fine (`quality` is the subject, `audit` is the suffix), but `topic[example]:audit-audit/*` is rejected. Picking the right suffix is structural, not aesthetic — `*-audit/*` carries audit-shaped front-matter, `*-scan/*` carries scan-shaped, and `*-finding` / `*-violation` / `*-gap` carry adversarial evidence. Reports vs. records: a report carries reasoning (a finding + evidence + rationale); a record carries one entity's state (one row, no narrative). Logs are append-only event streams; preps are synthesis briefings explicitly authored for a downstream consumer.
 - **Inbox / synthesis topics use purpose suffixes, not type suffixes.** The vocabulary above is for *canonical* surfaces. Transient and synthesis surfaces use `*-inbox/*` when a drainer must route entries per item.
-- **Team name in the prefix only when the team name is part of the *concept*.** Team scoping is implicit — every entry already lives in some team's knowledge store, and cross-team flow is declared explicitly via `destination_team` / `source_team`. Adding a team name to the prefix is therefore redundant by default, and *coupling* the topic to a particular team makes it harder to reorganize. The default is **no team in the prefix** — `audience-scan/*`, `competitor-record/*`, `bug-inbox/*`, `qa-run/*`. Add the team only when the team name is genuinely part of the concept, such as `marketing-canon/*` and `monetization-canon/*`, which are distinct PoR-write surfaces that need to coexist as named concepts.
+- **Team name in the prefix only when the team name is part of the *concept*.** Team scoping is implicit — every entry already lives in some team's knowledge store, and cross-team flow is declared explicitly via `destination_team` / `source_team`. Adding a team name to the prefix is therefore redundant by default, and *coupling* the topic to a particular team makes it harder to reorganize. The default is **no team in the prefix** — `audience-scan/*`, `competitor-record/*`, `qa-run/*`. Add the team only when the team name is genuinely part of the concept, such as `marketing-canon/*` and `monetization-canon/*`, which are distinct PoR-write surfaces that need to coexist as named concepts.
 
 ### Topic shapes (current usage)
 
 | Shape | Pattern | Examples | Lifetime |
 |---|---|---|---|
-| **Inbox (transient)** | `<inbox-name>/<signal-type>/<slug>` | `research-inbox/audience/foo`, `opportunity-inbox/competitor-move/bar`, `bug-inbox/regression/baz`, `friction-inbox/toolchain/qux` | drained → entry retagged or deleted |
+| **Inbox (transient)** | `<inbox-name>/<signal-type>/<slug>` | `research-inbox/audience/foo`, `opportunity-inbox/competitor-move/bar`, `friction-inbox/toolchain/qux` | drained → entry retagged or deleted |
 | **Scan (survey-shaped observation)** | `<subject>-scan/<slug>` | `audience-scan/foo`, `debt-scan/bar`, `topic[example]:quality-audit/baz` (audit, not scan — see below) | durable; the entry's permanent home |
 | **Audit (adversarial / compliance review)** | `<subject>-audit/<slug>` | `topic[example]:quality-audit/foo`, `toolchain-audit/bar`, `runtime-health-audit/baz`, `platform-code-audit/qux`, `skill-audit/quux`, `action-audit/...`, `team-audit/...`, `agent-audit/...` | durable; not retagged |
 | **Record (entity record)** | `<subject>-record/<slug>` | `competitor-record/foo`, `hook-record/bar`, `candidate-sku-record/baz`, `monetization-benchmark-record/qux`, `topic[example]:outcome-target-record/quux`, `initiative-portfolio-record/...`, `friction-triage-record/...` | durable; one entity per entry |
@@ -103,7 +103,7 @@ Topics use kebab-case, are scoped to a team's knowledge store unless cross-team 
 
 There is no residual catch-all topic. If a signal does not fit an existing typed inbox, the producer chooses the closest structural route:
 
-- code/scenario defect -> `bug-inbox/*`;
+- defects and capability gaps → `vrooli-memory remember`;
 - system friction, workaround, repeated manual pain, or process leak -> `friction-inbox/*`;
 - missing capability that blocks work -> `capability-work` work item;
 - domain evidence -> the owning domain's typed inbox or canonical observation prefix;
@@ -188,7 +188,7 @@ continuity only.
 
 **Observations (draft):**
 - Five proactive auditors plus one contrarian plus one friction router. This is the densest team.
-- `friction-inbox/*` is one of the system's two **universal-source intakes** (semantics in `TOPICS_SCHEMA.md` § Universal-source intakes; sister flow is `bug-inbox/*` on scenario-qa). The friction-curator validates scope, reclassifies `unknown`, and routes by writing to the existing `friction-report/<scope>/<date>/<slug>` topics on the scoped-topic owners' behalf. Curator owns no work types — routing is determinate; capability-works are still raised by the scoped-topic owners.
+- `friction-inbox/*` is a **universal-source intake** (see `TOPICS_SCHEMA.md` § Universal-source intakes). The friction-curator validates scope, reclassifies `unknown`, and routes by writing to the existing `friction-report/<scope>/<date>/<slug>` topics on the scoped-topic owners' behalf. Curator owns no work types — routing is determinate; capability-works are still raised by the scoped-topic owners.
 - `friction-triage-record/<YYYY-MM-DD>` is a daily snapshot, supersedesPrevious=true, drained by debt-curator (synthesis input) and by operator review. `orphan_output` warning is by-design here (no peer drainer).
 - `run-lesson-report/*` is consumed by `meta-contrarian` as evidence for Swarm Manager work and by other optimizers' input gathering, but no `intake[]` declares it. The flow goes through the unified work stream, not a direct topic-drain.
 - The four scoped friction topics (`friction-report/toolchain/*`, `friction-report/run-execution/*`, `friction-report/prompt-team-agent-storage/*`, `friction-report/recurring-workaround/*`) are now multi-producer: each scoped sub-member writes their own observations *and* receives routed entries from the friction-curator. Intentional architectural choice — curator delivers cross-team observations into the scoped topic; sub-member synthesizes patterns. Documented on team.json's knowledgeTopics comments.
@@ -212,16 +212,14 @@ continuity only.
 
 **Mission:** ensure scenario quality through structural quality audits, root-cause bug investigation, and contrarian challenge of QA outcomes. (Pre-emptive readiness ordering moved to swarm-manager's fix-before-feature gate.)
 
-**Plan of record:** [`path:docs/scenario-qa/`](../../../../docs/scenario-qa/) — README, three paired-doc-and-skill method registries (`methods/investigation/`, `methods/audit/`, `methods/readiness/`), and the `taxonomies/bug-report/` taxonomy. Owner-curated like every other team PoR.
+**Plan of record:** [`path:docs/scenario-qa/`](../../../../docs/scenario-qa/) — README, three paired-doc-and-skill method registries (`methods/investigation/`, `methods/audit/`, `methods/readiness/`). Owner-curated like every other team PoR.
 
 | Member | Drains (intake) | Writes (output) | Cross-team |
 |---|---|---|---|
 | `quality-auditor` | _(none — proactive)_ | `quality-audit/*` | — |
-| `bug-investigator` | `bug-inbox/*` (taxonomy: `bug-report`, source: `*` — universal-source) | `bug-investigation-report/*` | producers: every team via the `report-bug` writer skill |
+| `bug-investigator` | Vrooli Memory defect observations | Vrooli Memory findings | Case ownership and next action live with the investigator |
 
 **Observations:**
-- `bug-inbox/*` is one of the system's two **universal-source intakes** (semantics in `TOPICS_SCHEMA.md` § Universal-source intakes; sister flow is `friction-inbox/*` on meta-optimization). The investigator validates the producer's signal-type assignment as the first sub-step of investigation; deterministic-prefix routing, no separate classifier skill.
-- `bug-investigation-report/*` is an audit log, not an inbox. Append-only; one entry per closed bug; drives technique-graduation decisions on `meta-self-improvement`. No drainer; `orphan_output` warning is by-design here.
 - **Possible future gap:** `topic[future]:qa-inbox/*` / `topic[future]:audit-inbox/*` for operator-fed "look at this scenario" alpha. No producer today; would `orphan_input`. Documented as future PoR work in `path:docs/scenario-qa/README.md` § Future PoR work; revisit when (e.g.) `vision-walk-prep` adds them as output prefixes.
 
 ---
@@ -256,7 +254,6 @@ A taxonomy is the per-domain signal vocabulary, dispatch table, evidence rules a
 | `marketing-research` | `marketing-crew` | `path:docs/marketing/taxonomies/marketing-research/` | none declared (gap below) |
 | `monetization-opportunity` | `monetization` | `path:docs/monetization/taxonomies/monetization-opportunity/` | `team:monetization/opportunity-scout` |
 | `monetization-validation` | `monetization` | `path:docs/monetization/taxonomies/monetization-validation/` | `team:monetization/market-validator` |
-| `bug-report` | `scenario-qa` | `path:docs/scenario-qa/taxonomies/bug-report/` | `team:scenario-qa/bug-investigator` (universal-source intake: any team writes via `report-bug`) |
 | `friction-report` | `meta-optimization` | `path:docs/meta-optimization/taxonomies/friction-report/` | `team:meta-optimization/friction-curator` (universal-source intake: any team writes via `report-friction`) |
 
 **Gap, dated 2026-07-31: `marketing-research` has no drainer.** Its drainer `marketing-crew/researcher` was removed by the 2026-07-28 roster collapse. `marketing-crew/producer` inherited the destination schemas (`audience-scan/*`, `competitor-record/*`, `hook-record/*`, `monetization-benchmark-adjacent-record/*`) but declares no `intake[]`, so nothing drains `research-inbox/*`. Declare the intake on `producer`, or retire the taxonomy because campaign-driven evidence gathering replaced inbox-driven research, and record which. Do not name a drainer that declares no intake: the registry must not assert an edge the declarations do not carry.

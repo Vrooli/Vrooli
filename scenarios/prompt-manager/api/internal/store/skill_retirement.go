@@ -90,7 +90,7 @@ func (s *FileSkillStore) Retire(ctx context.Context, id, actor, reason string, e
 		// the caller can distinguish an attempted move from an accomplished one.
 		return nil, fmt.Errorf("moving skill into retirement custody: %w", err)
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return record, nil
 }
 
@@ -154,7 +154,7 @@ func (s *FileSkillStore) Restore(ctx context.Context, id, actor, reason string) 
 		if err := os.Rename(source, destination); err != nil {
 			return fmt.Errorf("restoring skill %s: %w", id, err)
 		}
-		original.recordWrite(ctx)
+		original.roots.RecordWrite(ctx)
 		return nil
 	}
 	return fmt.Errorf("retired skill not found: %s", id)

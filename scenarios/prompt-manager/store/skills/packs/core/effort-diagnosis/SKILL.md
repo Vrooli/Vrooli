@@ -134,7 +134,7 @@ layers.
 | Root instructions | `AGENTS.md` (also `CLAUDE.md` through its symlink). Independent review is required (`ecosystem-hunt` §8 step 6). |
 | Design canon | `docs/agent-system/LONG_EFFORT_DESIGN.md`: new structures, verified settings, new baselines. |
 | Harness configuration | Declared in `resources/<harness>/native-settings.json` and applied by `resource-<harness> ensure` (run by `vrooli setup`); change the document, not `~/.codex/config.toml`. Verify each new setting with a probe before declaring it. |
-| Platform capability | The owning scenario: Agent Manager for runs and goal-bearing children, Web Console for native sessions. File with `report-bug` when outside the current request. |
+| Platform capability | The owning scenario: Agent Manager for runs and goal-bearing children, Web Console for native sessions. File with `vrooli-memory remember` when outside the current request. |
 
 Recommend structure before wording. A fix that only adds exhortation to a goal leaves M8,
 M9, M10 and M11 in place.

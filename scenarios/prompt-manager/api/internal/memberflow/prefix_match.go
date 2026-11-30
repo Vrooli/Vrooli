@@ -16,6 +16,7 @@
 package memberflow
 
 import (
+	"context"
 	"fmt"
 	"sort"
 	"strings"
@@ -29,7 +30,7 @@ import (
 // Match semantics: an entry topic `T` matches a declared prefix `P` (with any
 // trailing `/*` stripped) when `T == P` or `T` starts with `P + "/"`. This
 // matches the same semantics the existing topics_knowledge_query.go uses.
-func EnrichWithKeyPrefixMismatch(members []MemberTopics, q KnowledgeQuery) []Finding {
+func EnrichWithKeyPrefixMismatch(ctx context.Context, members []MemberTopics, q KnowledgeQuery) []Finding {
 	if q == nil {
 		return nil
 	}
@@ -59,7 +60,7 @@ func EnrichWithKeyPrefixMismatch(members []MemberTopics, q KnowledgeQuery) []Fin
 	var findings []Finding
 	for _, team := range teams {
 		prefixes := prefixesByTeam[team]
-		entries, err := q.ListAll(team)
+		entries, err := q.ListAll(ctx, team)
 		if err != nil {
 			findings = append(findings, Finding{
 				Rule:     "topic_key_query_unavailable",

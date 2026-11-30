@@ -64,7 +64,7 @@ func NewOperatingMapStore(source operatingMapSource, repoRoot string) (*Operatin
 func (s *OperatingMapStore) Get(ctx context.Context) (OperatingMap, error) {
 	s.mu.RLock()
 	if s.cached != nil {
-		result := *s.cached
+		result := cloneOperatingMap(*s.cached)
 		s.mu.RUnlock()
 		return result, nil
 	}
@@ -73,7 +73,7 @@ func (s *OperatingMapStore) Get(ctx context.Context) (OperatingMap, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.cached != nil {
-		return *s.cached, nil
+		return cloneOperatingMap(*s.cached), nil
 	}
 	models, err := s.source.List(ctx, memberflow.OperatingModelFilter{})
 	if err != nil {
@@ -85,7 +85,15 @@ func (s *OperatingMapStore) Get(ctx context.Context) (OperatingMap, error) {
 	}
 	result := BuildOperatingMap(models.Models, validation.Validation, s.goalLinkages)
 	s.cached = &result
-	return result, nil
+	return cloneOperatingMap(result), nil
+}
+
+func cloneOperatingMap(source OperatingMap) OperatingMap {
+	return OperatingMap{
+		Teams:  append([]OperatingMapTeam(nil), source.Teams...),
+		Topics: append([]OperatingMapTopic(nil), source.Topics...),
+		Edges:  append([]OperatingMapEdge(nil), source.Edges...),
+	}
 }
 
 func (s *OperatingMapStore) Invalidate() {

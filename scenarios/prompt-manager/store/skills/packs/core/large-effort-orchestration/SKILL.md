@@ -283,7 +283,7 @@ Native pressure readings are in `path:scenarios/agent-manager/docs/reference/eff
 
 Blocked means a decision, credential or approval you lack. Name it. Diagnosable friction
 is not blocked. Repairs inside the approved destination stay with this effort; file work
-outside it to its owner with `prompt-manager skill read report-bug`. Swarm Manager launches
+outside it to its owner. Capture the defect and evidence with `vrooli-memory remember`. Swarm Manager launches
 runs only under a manager's grant (RULES.md). Preserve native identity,
 permissions, human-only choices and governed dependency/generation/lifecycle operations.
 Do not invent an extra grant, isolation or approval requirement from assignment wording.

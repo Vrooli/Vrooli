@@ -12,6 +12,9 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/identity"
+	"github.com/vrooli/api-core/localhttp"
+	"github.com/vrooli/api-core/provenance"
 	facetsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/facets"
 	facetsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/facets/facets_v1connect"
 	journalv1 "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/journal"
@@ -80,23 +83,33 @@ type WakeResult struct {
 }
 
 type Client struct {
+	installation  *Client
 	Journal       journalconnect.JournalServiceClient
 	RecallService recallconnect.RecallServiceClient
 	Scopes        scopesconnect.ScopesServiceClient
 	Facets        facetsconnect.FacetsServiceClient
 }
 
-func New(ctx context.Context) (*Client, error) {
-	base, err := discovery.ResolveScenarioURLDefault(ctx, "source-ledger")
-	if err != nil {
-		return nil, &UnavailableError{Operation: "endpoint discovery", Err: err}
+func New() *Client {
+	network, base := discovery.NewScenarioConnectClient("source-ledger")
+	client := newAt(base, network)
+	if localhttp.Supported {
+		client.installation = NewInstallation()
 	}
-	return NewAt(base), nil
+	return client
+}
+
+// NewInstallation is for the scenario's own local setup and scheduled work.
+func NewInstallation() *Client {
+	return newAt(localhttp.BaseURL, &http.Client{Transport: localhttp.NewScenarioTransport("source-ledger", false)})
 }
 
 func NewAt(base string) *Client {
+	return newAt(base, http.DefaultClient)
+}
+
+func newAt(base string, httpClient connect.HTTPClient) *Client {
 	base = strings.TrimRight(base, "/")
-	httpClient := http.DefaultClient
 	return &Client{
 		Journal:       journalconnect.NewJournalServiceClient(httpClient, base),
 		RecallService: recallconnect.NewRecallServiceClient(httpClient, base),
@@ -105,8 +118,31 @@ func NewAt(base string) *Client {
 	}
 }
 
+type scheduledAccessKey struct{}
+
+// WithScheduledAccess identifies a heartbeat dispatched by the local scheduler.
+// API handlers must keep the caller's context and authority.
+func WithScheduledAccess(ctx context.Context) context.Context {
+	return context.WithValue(ctx, scheduledAccessKey{}, true)
+}
+
+// forCaller uses network ingress for ordinary requests so the ledger can
+// authorize the caller against the current corpus policy.
+func (c *Client) forCaller(ctx context.Context) *Client {
+	if c.installation == nil {
+		return c
+	}
+	p, _ := identity.PrincipalFromContext(ctx)
+	scheduled, _ := ctx.Value(scheduledAccessKey{}).(bool)
+	if scheduled || localhttp.IsOwner(ctx) || (p.IsHuman() && p.Source == identity.SourcePersonalLocal && !provenance.FromContext(ctx).IsAgent()) {
+		return c.installation
+	}
+	return c
+}
+
 func (c *Client) EnsureScope(ctx context.Context, id, label string, facets []*scopesv1.FacetSpec) error {
-	response, err := c.Scopes.ListScopes(ctx, connect.NewRequest(&scopesv1.ListScopesRequest{}))
+	c = c.forCaller(ctx)
+	response, err := c.Scopes.ListScopes(ctx, connect.NewRequest(&scopesv1.ListScopesRequest{Scope: id}))
 	if err != nil {
 		return &UnavailableError{Operation: "list scopes", Err: err}
 	}
@@ -128,6 +164,7 @@ func (c *Client) EnsureScope(ctx context.Context, id, label string, facets []*sc
 func (c *Client) EnsureTeamScope(ctx context.Context, teamID string) error {
 	teamID = strings.TrimPrefix(strings.TrimSpace(teamID), "team:")
 	scope := "team:" + teamID
+	c = c.forCaller(ctx)
 	if err := c.EnsureScope(ctx, scope, "prompt-manager team "+teamID, TeamScopeFacets(teamID)); err != nil {
 		return err
 	}
@@ -190,7 +227,7 @@ func validRetentionPolicy(value string) bool {
 }
 
 func (c *Client) Append(ctx context.Context, scope, body, kind string) (Entry, error) {
-	response, err := c.Journal.AppendEntry(ctx, connect.NewRequest(&journalv1.AppendEntryRequest{Scope: scope, Body: body, Kind: kind}))
+	response, err := c.forCaller(ctx).Journal.AppendEntry(ctx, connect.NewRequest(&journalv1.AppendEntryRequest{Scope: scope, Body: body, Kind: kind}))
 	if err != nil {
 		return Entry{}, fmt.Errorf("append source-ledger entry: %w", err)
 	}
@@ -203,7 +240,7 @@ func (c *Client) List(ctx context.Context, scope string, limit int) ([]Entry, er
 }
 
 func (c *Client) ListPage(ctx context.Context, scope, cursor string, limit int) (EntryPage, error) {
-	response, err := c.Journal.ListEntries(ctx, connect.NewRequest(&journalv1.ListEntriesRequest{Scope: scope, Cursor: cursor, Limit: int32(limit)}))
+	response, err := c.forCaller(ctx).Journal.ListEntries(ctx, connect.NewRequest(&journalv1.ListEntriesRequest{Scope: scope, Cursor: cursor, Limit: int32(limit)}))
 	if err != nil {
 		return EntryPage{}, fmt.Errorf("list source-ledger entries: %w", err)
 	}
@@ -215,7 +252,7 @@ func (c *Client) ListPage(ctx context.Context, scope, cursor string, limit int) 
 }
 
 func (c *Client) Recall(ctx context.Context, scope, query string, limit int) ([]Entry, error) {
-	response, err := c.RecallService.Recall(ctx, connect.NewRequest(&recallv1.RecallRequest{Scope: scope, Query: query, Limit: int32(limit)}))
+	response, err := c.forCaller(ctx).RecallService.Recall(ctx, connect.NewRequest(&recallv1.RecallRequest{Scope: scope, Query: query, Limit: int32(limit)}))
 	if err != nil {
 		return nil, fmt.Errorf("recall source-ledger entries: %w", err)
 	}
@@ -227,7 +264,7 @@ func (c *Client) Recall(ctx context.Context, scope, query string, limit int) ([]
 }
 
 func (c *Client) Wake(ctx context.Context, scope string, budget int) (WakeResult, error) {
-	response, err := c.RecallService.Wake(ctx, connect.NewRequest(&recallv1.WakeRequest{Scope: scope, LineBudget: int32(budget)}))
+	response, err := c.forCaller(ctx).RecallService.Wake(ctx, connect.NewRequest(&recallv1.WakeRequest{Scope: scope, LineBudget: int32(budget)}))
 	if err != nil {
 		return WakeResult{}, fmt.Errorf("wake source-ledger scope: %w", err)
 	}

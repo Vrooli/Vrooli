@@ -106,7 +106,7 @@ type IntakeEntry struct {
 	// is cross-team. Empty / nil means same-team or external producer.
 	//
 	// The literal "*" (SourceTeamWildcard) means "any team's members may
-	// write" — used for universal-source intakes such as bug-inbox where
+	// write" — used for universal-source intakes such as friction-inbox where
 	// every agent on every team may report. The validator skips
 	// orphan_input for "*" entries; a paired wildcard_source_misuse warning
 	// fires when external_producers is empty (the producer-side anchor

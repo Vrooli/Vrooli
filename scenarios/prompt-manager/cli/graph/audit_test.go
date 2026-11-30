@@ -57,6 +57,14 @@ func stubCanonScript(t *testing.T, out string, err error) {
 	t.Cleanup(func() { canonScriptRunner = prev })
 }
 
+func auditTargetTitles(r auditReport) []string {
+	titles := make([]string, 0, len(r.Targets))
+	for _, t := range r.Targets {
+		titles = append(titles, strings.TrimSpace(t.Target))
+	}
+	return titles
+}
+
 func TestCmdAuditCoversEveryFrameworkHealthTarget(t *testing.T) {
 	ctx := cleanAuditContext(t)
 	stdout, _, err := clitest.Output(t, func() error {

@@ -124,7 +124,6 @@ var boundedRouteContracts = map[routeKey]routeContract{
 	{http.MethodPost, heartbeatconnect.HeartbeatServicePreviewPromptStructuredProcedure}: verifiedIdentityRoute,
 	{http.MethodPost, teamsconnect.TeamsServiceAddKnowledgeProcedure}:                    verifiedIdentityRoute,
 	{http.MethodPost, teamsconnect.TeamsServiceCloseKnowledgeProcedure}:                  verifiedIdentityRoute,
-	{http.MethodPost, heartbeatconnect.HeartbeatServiceCaptureBugProcedure}:              verifiedIdentityRoute,
 
 	// These heartbeat mutations already enforce exact operation/target rules in
 	// their domain owner. No authority is inferred by this classifier.

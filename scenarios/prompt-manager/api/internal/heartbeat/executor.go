@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"prompt-manager/internal/sourceledger"
 	"prompt-manager/internal/store"
 	"prompt-manager/internal/teamconfig"
 
@@ -279,6 +280,9 @@ func (e *Executor) Execute(ctx context.Context, teamID, agentID, profileKey stri
 		}
 		ctx = qualified
 	}
+	if heartbeatAdmissionOrigin(ctx) == AdmissionOriginScheduled {
+		ctx = sourceledger.WithScheduledAccess(ctx)
+	}
 	startedAt := time.Now().UTC()
 	result := &ExecutionResult{
 		TeamID:    teamID,
@@ -369,10 +373,13 @@ func (e *Executor) Execute(ctx context.Context, teamID, agentID, profileKey stri
 	// Update config to running
 	admissionOrigin := heartbeatAdmissionOrigin(ctx)
 	config.LastExecution = &store.HeartbeatExecResult{
+		ExecutionID:     attemptID,
 		StartedAt:       startedAt.Format(time.RFC3339),
-		Status:          store.HeartbeatStatusRunning,
 		LogPath:         logPath,
 		AdmissionOrigin: admissionOrigin,
+	}
+	if err := config.LastExecution.BeginExecution(attemptID, store.HeartbeatExecutionRunning); err != nil {
+		return result, fmt.Errorf("start heartbeat execution: %w", err)
 	}
 	if err := e.teamStore.SetHeartbeatConfig(ctx, teamID, agentID, config); err != nil {
 		result.Error = fmt.Errorf("updating config to running: %w", err)
@@ -886,27 +893,53 @@ func (e *Executor) WatchRecoveredRunWithProjection(teamID, agentID, runID, profi
 			}
 		}
 		if config.LastExecution == nil {
-			config.LastExecution = &store.HeartbeatExecResult{StartedAt: startedAtText}
+			config.LastExecution = &store.HeartbeatExecResult{}
 		}
-		if config.LastExecution.StartedAt == "" {
-			config.LastExecution.StartedAt = startedAtText
-		}
-		if config.LastExecution.RunID != runID {
+		newRun := config.LastExecution.RunID != runID
+		if newRun {
 			config.LastExecution.AdmissionOrigin = ""
+			if err := config.LastExecution.BeginRun(startedAtText, runID); err != nil {
+				log.Printf("heartbeat recovery refused invalid new run for %s/%s: %v", teamID, agentID, err)
+				return false
+			}
+		} else if IsTerminalStatus(ownerStatus) {
+			// Keep a terminal owner projection terminal while the result is
+			// refreshed. The durable transition below may update its terminal facts
+			// without inventing an intermediate running state.
+		} else if config.LastExecution.Status == store.HeartbeatStatusCompleted {
+			if err := config.LastExecution.ResumeRun(runID); err != nil {
+				log.Printf("heartbeat recovery refused invalid run continuation for %s/%s: %v", teamID, agentID, err)
+				return false
+			}
+		} else {
+			if config.LastExecution.ExecutionID == "" {
+				config.LastExecution.ExecutionID = runID
+			}
+			if config.LastExecution.StartedAt == "" {
+				config.LastExecution.StartedAt = startedAtText
+			}
+			if err := config.LastExecution.TransitionTo(store.HeartbeatExecutionRunning); err != nil {
+				log.Printf("heartbeat recovery refused invalid running transition for %s/%s: %v", teamID, agentID, err)
+				return false
+			}
 		}
 		if config.LastExecution.AdmissionOrigin == "" {
 			config.LastExecution.AdmissionOrigin = admissionOrigin
 		}
-		config.LastExecution.RunID = runID
 		config.LastExecution.EndedAt = ""
 		config.LastExecution.Phase = "recovered_run"
-		config.LastExecution.Status = store.HeartbeatStatusRunning
 		config.LastExecution.Error = ""
 		if IsNeedsReviewStatus(ownerStatus) {
-			config.LastExecution.Status = store.HeartbeatStatusNeedsReview
+			if err := config.LastExecution.TransitionTo(store.HeartbeatExecutionNeedsReview); err != nil {
+				log.Printf("heartbeat recovery refused invalid needs-review transition for %s/%s: %v", teamID, agentID, err)
+				return false
+			}
 			config.LastExecution.Error = "agent-manager run is waiting for operator review"
 		}
-		_ = e.teamStore.SetHeartbeatConfig(cfgCtx, teamID, agentID, config)
+		if err := e.teamStore.SetHeartbeatConfig(cfgCtx, teamID, agentID, config); err != nil {
+			log.Printf("heartbeat recovery failed to persist current execution projection for %s/%s run %s: %v", teamID, agentID, runID, err)
+			return false
+		}
 	}
 	if logPath == "" {
 		logPath = e.teamStore.GetMemberLogPathForContext(cfgCtx, teamID, agentID, observedAt.Format("2006-01-02T15-04-05Z"))
@@ -1196,6 +1229,13 @@ func (e *Executor) projectRunCompletion(ctx context.Context, teamID, agentID, ru
 	// it must not overwrite that independently newer member projection.
 	projectionSuperseded := config.LastExecution != nil && config.LastExecution.RunID != "" && config.LastExecution.RunID != runID
 	projectionStatus := store.HeartbeatStatusObserverUnavailable
+	executionID := runID
+	if config.LastExecution != nil && config.LastExecution.RunID == runID && config.LastExecution.ExecutionID != "" {
+		executionID = config.LastExecution.ExecutionID
+	}
+	if executionID == "" {
+		executionID = attemptID
+	}
 
 	if err != nil {
 		// A failed local observer says nothing definitive about owner-run
@@ -1205,13 +1245,17 @@ func (e *Executor) projectRunCompletion(ctx context.Context, teamID, agentID, ru
 		projectionStatus = status
 		if !projectionSuperseded {
 			config.LastExecution = &store.HeartbeatExecResult{
+				ExecutionID:     executionID,
 				StartedAt:       formatOptionalHeartbeatStartedAt(startedAt),
 				EndedAt:         endedAtText,
-				Status:          status,
 				RunID:           runID,
 				LogPath:         logPath,
 				Error:           err.Error(),
 				AdmissionOrigin: admissionOrigin,
+			}
+			if transitionErr := config.LastExecution.BeginExecution(executionID, store.HeartbeatExecutionStatus(status)); transitionErr != nil {
+				log.Printf("heartbeat observer outcome refused invalid transition for %s/%s: %v", teamID, agentID, transitionErr)
+				return retainedTerminalUnconfirmed
 			}
 			config.RefreshHealth()
 		}
@@ -1249,15 +1293,19 @@ func (e *Executor) projectRunCompletion(ctx context.Context, teamID, agentID, ru
 
 		if !projectionSuperseded {
 			config.LastExecution = &store.HeartbeatExecResult{
+				ExecutionID:     executionID,
 				StartedAt:       formatOptionalHeartbeatStartedAt(startedAt),
 				EndedAt:         endedAtText,
-				Status:          status,
 				RunID:           runID,
 				LogPath:         logPath,
 				Error:           errMsg,
 				AdmissionOrigin: admissionOrigin,
 			}
-			config.RecordHeartbeatStatus(status)
+			if err := config.LastExecution.BeginExecution(executionID, store.HeartbeatExecutionStatus(status)); err != nil {
+				log.Printf("heartbeat completion refused invalid transition for %s/%s: %v", teamID, agentID, err)
+				return retainedTerminalUnconfirmed
+			}
+			config.RecordLastExecutionOutcome()
 		}
 		category := ""
 		recovery := ""
@@ -1323,6 +1371,9 @@ func (e *Executor) projectRunCompletion(ctx context.Context, teamID, agentID, ru
 	if err == nil {
 		if releaseOwner {
 			e.completeTerminalRunOwner(teamID, agentID, runID, outcomeFailed, outcomeMessage)
+			if admissionOrigin == AdmissionOriginScheduled {
+				ctx = sourceledger.WithScheduledAccess(ctx)
+			}
 			e.extractAndStoreHandoff(ctx, teamID, agentID, runID, endedAt)
 		} else if e.runRegistry != nil {
 			e.runRegistry.CompleteRun(teamID, agentID, runID, outcomeFailed, outcomeMessage)
@@ -1453,13 +1504,17 @@ func (e *Executor) storeHandoff(ctx context.Context, teamID, agentID, runID stri
 func (e *Executor) updateConfigCancelled(ctx context.Context, teamID, agentID string, config *store.HeartbeatConfig, startedAt time.Time, detail, attemptID, profileKey, taskID, runID, tag, phase string) {
 	endedAt := time.Now().UTC()
 	config.LastExecution = &store.HeartbeatExecResult{
+		ExecutionID:     attemptID,
 		StartedAt:       startedAt.Format(time.RFC3339),
 		EndedAt:         endedAt.Format(time.RFC3339),
-		Status:          store.HeartbeatStatusCancelled,
 		Error:           detail,
 		AdmissionOrigin: heartbeatAdmissionOrigin(ctx),
 	}
-	config.RecordHeartbeatStatus(store.HeartbeatStatusCancelled)
+	if err := config.LastExecution.BeginExecution(attemptID, store.HeartbeatExecutionCancelled); err != nil {
+		log.Printf("heartbeat cancellation refused invalid transition for %s/%s: %v", teamID, agentID, err)
+		return
+	}
+	config.RecordLastExecutionOutcome()
 	persistCtx := context.Background()
 	_ = e.teamStore.SetHeartbeatConfig(persistCtx, teamID, agentID, config)
 	e.appendAttempt(persistCtx, &store.HeartbeatAttempt{
@@ -1493,15 +1548,19 @@ func isPreSendCancellation(err error) bool {
 func (e *Executor) updateConfigFailed(ctx context.Context, teamID, agentID string, config *store.HeartbeatConfig, startedAt time.Time, cause error, errMsg, attemptID, profileKey, taskID, runID, tag, phase string, attentionEligible, countAsFailure bool) {
 	endedAt := time.Now().UTC()
 	config.LastExecution = &store.HeartbeatExecResult{
+		ExecutionID:     attemptID,
 		StartedAt:       startedAt.Format(time.RFC3339),
 		EndedAt:         endedAt.Format(time.RFC3339),
-		Status:          store.HeartbeatStatusFailed,
 		Error:           errMsg,
 		AdmissionReason: admissionReasonFromError(cause),
 		AdmissionOrigin: heartbeatAdmissionOrigin(ctx),
 	}
+	if err := config.LastExecution.BeginExecution(attemptID, store.HeartbeatExecutionFailed); err != nil {
+		log.Printf("heartbeat failure refused invalid transition for %s/%s: %v", teamID, agentID, err)
+		return
+	}
 	if countAsFailure {
-		config.RecordHeartbeatStatus(store.HeartbeatStatusFailed)
+		config.RecordLastExecutionOutcome()
 	} else {
 		config.RefreshHealth()
 	}
@@ -1563,13 +1622,17 @@ func (e *Executor) attachFailureAttention(ctx context.Context, teamID, agentID s
 func (e *Executor) updateConfigApprovalPending(ctx context.Context, teamID, agentID string, config *store.HeartbeatConfig, startedAt time.Time, detail, attemptID, profileKey, taskID, runID, tag, phase string) {
 	endedAt := time.Now().UTC()
 	config.LastExecution = &store.HeartbeatExecResult{
+		ExecutionID:     attemptID,
 		StartedAt:       startedAt.Format(time.RFC3339),
 		EndedAt:         endedAt.Format(time.RFC3339),
-		Status:          store.HeartbeatStatusApprovalPending,
 		Phase:           phase,
 		RunID:           runID,
 		Error:           detail,
 		AdmissionOrigin: heartbeatAdmissionOrigin(ctx),
+	}
+	if err := config.LastExecution.BeginExecution(attemptID, store.HeartbeatExecutionApprovalPending); err != nil {
+		log.Printf("heartbeat approval-pending outcome refused invalid transition for %s/%s: %v", teamID, agentID, err)
+		return
 	}
 	config.RefreshHealth()
 	_ = e.teamStore.SetHeartbeatConfig(ctx, teamID, agentID, config)

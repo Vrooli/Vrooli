@@ -1,12 +1,13 @@
 package memberflow
 
 import (
+	"context"
 	"errors"
 	"testing"
 )
 
 func TestEnrichWithKeyPrefixMismatch_NilQueryReturnsNil(t *testing.T) {
-	got := EnrichWithKeyPrefixMismatch([]MemberTopics{
+	got := EnrichWithKeyPrefixMismatch(context.Background(), []MemberTopics{
 		mt("alpha", "researcher", IntakeEntry{Prefix: "research-inbox/*", Taxonomy: "marketing-research"}),
 	}, nil)
 	if got != nil {
@@ -33,7 +34,7 @@ func TestEnrichWithKeyPrefixMismatch_AllEntriesCovered(t *testing.T) {
 			},
 		},
 	}
-	findings := EnrichWithKeyPrefixMismatch(members, q)
+	findings := EnrichWithKeyPrefixMismatch(context.Background(), members, q)
 	if len(findings) != 0 {
 		t.Fatalf("expected zero findings, got %d: %+v", len(findings), findings)
 	}
@@ -58,7 +59,7 @@ func TestEnrichWithKeyPrefixMismatch_FlagsUndeclaredEntry(t *testing.T) {
 			},
 		},
 	}
-	findings := EnrichWithKeyPrefixMismatch(members, q)
+	findings := EnrichWithKeyPrefixMismatch(context.Background(), members, q)
 	if len(findings) != 2 {
 		t.Fatalf("expected 2 findings (competitor + flat), got %d: %+v", len(findings), findings)
 	}
@@ -93,7 +94,7 @@ func TestEnrichWithKeyPrefixMismatch_ScopesByTeam(t *testing.T) {
 			"beta":  {{ID: "knw-2", Topic: "competitor-record/y"}},
 		},
 	}
-	findings := EnrichWithKeyPrefixMismatch(members, q)
+	findings := EnrichWithKeyPrefixMismatch(context.Background(), members, q)
 	if len(findings) != 1 {
 		t.Fatalf("expected 1 cross-team-isolation finding, got %d: %+v", len(findings), findings)
 	}
@@ -128,7 +129,7 @@ func TestEnrichWithKeyPrefixMismatch_PlaceholderDeclarationCoversItsKeys(t *test
 			},
 		},
 	}
-	if findings := EnrichWithKeyPrefixMismatch(members, q); len(findings) != 0 {
+	if findings := EnrichWithKeyPrefixMismatch(context.Background(), members, q); len(findings) != 0 {
 		t.Fatalf("placeholder declarations should cover their own keys, got %d findings: %+v",
 			len(findings), findings)
 	}
@@ -151,7 +152,7 @@ func TestEnrichWithKeyPrefixMismatch_PlaceholderIsNotABlanketWildcard(t *testing
 			"alpha": {{ID: "knw-1", Topic: "quality-audit/dec-42"}},
 		},
 	}
-	findings := EnrichWithKeyPrefixMismatch(members, q)
+	findings := EnrichWithKeyPrefixMismatch(context.Background(), members, q)
 	if len(findings) != 1 {
 		t.Fatalf("expected the unrelated root to still be reported, got %d: %+v", len(findings), findings)
 	}
@@ -163,7 +164,7 @@ func TestEnrichWithKeyPrefixMismatch_PlaceholderIsNotABlanketWildcard(t *testing
 func TestEnrichWithKeyPrefixMismatch_QueryError(t *testing.T) {
 	q := stubKnowledgeQuery{err: errors.New("backend down")}
 	members := []MemberTopics{{Ref: MemberRef{Team: "alpha"}, Exists: true}}
-	findings := EnrichWithKeyPrefixMismatch(members, q)
+	findings := EnrichWithKeyPrefixMismatch(context.Background(), members, q)
 	if len(findings) != 1 {
 		t.Fatalf("expected 1 unavailable finding, got %d", len(findings))
 	}

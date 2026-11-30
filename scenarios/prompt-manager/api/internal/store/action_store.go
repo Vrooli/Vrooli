@@ -253,12 +253,6 @@ func (s *FileActionStore) forContext(ctx context.Context) (*FileActionStore, err
 	return &copy, nil
 }
 
-func (s *FileActionStore) recordWrite(ctx context.Context) {
-	if s.roots != nil {
-		s.roots.RecordWrite(ctx)
-	}
-}
-
 func (s *FileActionStore) actionsDir() string {
 	return filepath.Join(s.configDir, "actions")
 }
@@ -382,7 +376,7 @@ func (s *FileActionStore) Create(ctx context.Context, pack string, action *Actio
 	if err := s.appendHistory(actionDir, action.Revision, "created", "Initial version"); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -415,7 +409,7 @@ func (s *FileActionStore) Update(ctx context.Context, id string, updates *Action
 	if err := s.appendHistory(actionDir, action.Revision, "updated", "Updated action"); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -439,7 +433,7 @@ func (s *FileActionStore) Delete(ctx context.Context, id string) error {
 	if err := DeleteDirectory(filepath.Join(s.packsDir(), action.Pack, id)); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -466,7 +460,7 @@ func (s *FileActionStore) AppendRunHistory(ctx context.Context, id string, entry
 	if err := trimJSONLLines(path, maxActionRunHistoryEntries); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 

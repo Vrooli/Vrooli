@@ -9,9 +9,8 @@ Every adaptive endpoint returns one of two dispositions:
 
 - `published`: the supplied payload was complete and valid; the canonical
   artifact is now visible to its normal readers.
-- `draft`: the supplied input was durably retained for repair, but is private:
-  it must not enter search, a learning corpus, a bug inbox, or publication
-  events.
+- `draft`: the supplied input is durably retained for private repair. Only
+  publish it to search, a learning corpus, or publication events after repair.
 
 The response shape is stable across work products: `accepted` contains only
 safe canonical normalization; `needs` names missing fields; `invalid` preserves
@@ -28,9 +27,7 @@ Current ownership:
 
 - Swarm Manager owns learning-record capture (`records capture`) while strict
   `records create` stays fail-fast.
-- Scenario QA owns taxonomy-complete bug intake through `prompt-manager team
-  bug-capture scenario-qa`; its drafts never use `bug-inbox/*` topics.
-- Plan Manager forwards the complete typed contracts through its `log bug-add`
+- Vrooli Memory records defect observations directly with `vrooli-memory remember`.
+- Plan Manager forwards defect observations and learning records through its `log bug-add`
   and `log record-add` commands. Its ledger preserves the downstream
-  disposition, diagnostics, repair argv, and sync provenance rather than
-  fabricating taxonomy or record fields.
+  disposition, diagnostics, record repair commands, and sync provenance.

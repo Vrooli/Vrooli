@@ -9,6 +9,7 @@
 package memberflow
 
 import (
+	"context"
 	"fmt"
 	"time"
 )
@@ -39,8 +40,8 @@ type InboxEntry struct {
 // Used by the topic_key_prefix_mismatch rule to cross-check entries against
 // declared prefixes.
 type KnowledgeQuery interface {
-	ListUnrouted(team string, prefix string) ([]InboxEntry, error)
-	ListAll(team string) ([]InboxEntry, error)
+	ListUnrouted(ctx context.Context, team string, prefix string) ([]InboxEntry, error)
+	ListAll(ctx context.Context, team string) ([]InboxEntry, error)
 }
 
 // InboxAgingOptions configures the threshold behaviour for the inbox-aging
@@ -69,7 +70,7 @@ func (o InboxAgingOptions) normalised() InboxAgingOptions {
 // every intake declaration on every member. Returns an empty slice when
 // `q` is nil — callers without a knowledge backend get a clean signal that
 // the warnings are unavailable, not a misleading "all clean."
-func EnrichWithDrainStatus(members []MemberTopics, q KnowledgeQuery, opts InboxAgingOptions) []Finding {
+func EnrichWithDrainStatus(ctx context.Context, members []MemberTopics, q KnowledgeQuery, opts InboxAgingOptions) []Finding {
 	if q == nil {
 		return nil
 	}
@@ -78,7 +79,7 @@ func EnrichWithDrainStatus(members []MemberTopics, q KnowledgeQuery, opts InboxA
 	var findings []Finding
 	for _, m := range members {
 		for _, in := range m.Topics.Intake {
-			entries, err := q.ListUnrouted(m.Ref.Team, in.Prefix)
+			entries, err := q.ListUnrouted(ctx, m.Ref.Team, in.Prefix)
 			if err != nil {
 				// A query error becomes a single warning per intake so
 				// operators see the failure without blocking the report.

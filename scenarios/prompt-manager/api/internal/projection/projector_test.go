@@ -8,6 +8,48 @@ import (
 	"testing"
 )
 
+func TestBasePackProjectsTaskTimeProgramDiscoverySkill(t *testing.T) {
+	repoRoot, err := filepath.Abs("../../../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	packPath := filepath.Join(repoRoot, "scenarios", "prompt-manager", "store", "skills", "_base-pack.json")
+	pack, err := LoadBasePack(packPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected := false
+	for _, id := range pack.Skills {
+		selected = selected || id == "program-discovery"
+	}
+	if !selected {
+		t.Fatal("program-discovery is not in the governed native startup pack")
+	}
+	sourceRoot := filepath.Join(repoRoot, "scenarios", "prompt-manager", "store", "skills", "packs")
+	target := t.TempDir()
+	result, err := Project(sourceRoot, target, pack, func(id string) (string, error) {
+		if id == "implementation-plan-execution" {
+			return filepath.Join(repoRoot, "scenarios", "plan-manager", "skills", id), nil
+		}
+		return filepath.Join(sourceRoot, "core", id), nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Skills) != len(pack.Skills) || result.ResidentTokens == 0 || result.ResidentTokens > pack.MaxTokens {
+		t.Fatalf("unexpected projected result: %+v", result)
+	}
+	projected, err := os.ReadFile(filepath.Join(target, "program-discovery", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"neutral words", "Search by task family", "Tests and evidence:", "Scenario operations:", "Plans:", "Cross-owner work:", "Research and media:", "image-processing jobs", "prompt-manager skill read <id>", "test-genie.run-evidence", "program-runtime.supervision-sweep", "program-runtime.scenario-triage", "program-runtime.scenario-wait", "program-runtime.prepare-operation", "plan-manager.plan-inventory", "plan-manager.plan-read", "research-desk.operator-overview", "launch-video", "include_discover=true", "partial/degraded rank", "unrelated top result", "Leave caller and provenance unset"} {
+		if !strings.Contains(string(projected), want) {
+			t.Fatalf("native projection lacks %q", want)
+		}
+	}
+}
+
 func TestProjectRejectsQuarantinedImportedSkill(t *testing.T) {
 	source, target := t.TempDir(), t.TempDir()
 	dir := filepath.Join(source, "vendor-skill")

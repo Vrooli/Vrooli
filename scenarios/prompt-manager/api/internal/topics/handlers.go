@@ -9,16 +9,12 @@ import (
 	"log"
 	"net/http"
 
+	"prompt-manager/internal/graph"
 	"prompt-manager/internal/store"
 	"prompt-manager/internal/validation"
 
 	"github.com/gorilla/mux"
 )
-
-// GraphInvalidator allows triggering graph index invalidation.
-type GraphInvalidator interface {
-	Invalidate()
-}
 
 // AITopicIndexer defines the interface for AI search index operations on topics.
 type AITopicIndexer interface {
@@ -34,7 +30,7 @@ type TopicMatchFunc func(ctx context.Context, queries []string, limit int) ([]Ma
 type Handlers struct {
 	topicStore       store.TopicStore
 	indexStore       store.IndexStore
-	graphInvalidator GraphInvalidator
+	graphInvalidator graph.GraphInvalidator
 	aiIndexer        AITopicIndexer
 	topicMatchFn     TopicMatchFunc
 }
@@ -48,7 +44,7 @@ func NewHandlers(topicStore store.TopicStore, indexStore store.IndexStore) *Hand
 }
 
 // SetGraphInvalidator sets the graph invalidator.
-func (h *Handlers) SetGraphInvalidator(inv GraphInvalidator) {
+func (h *Handlers) SetGraphInvalidator(inv graph.GraphInvalidator) {
 	h.graphInvalidator = inv
 }
 
@@ -60,12 +56,6 @@ func (h *Handlers) SetAIIndexer(indexer AITopicIndexer) {
 // SetTopicMatchFn sets the function used by the Match handler for AI topic search.
 func (h *Handlers) SetTopicMatchFn(fn TopicMatchFunc) {
 	h.topicMatchFn = fn
-}
-
-func (h *Handlers) invalidateGraph() {
-	if h.graphInvalidator != nil {
-		h.graphInvalidator.Invalidate()
-	}
 }
 
 func (h *Handlers) asyncIndexTopic(ctx context.Context, topicID string) {
@@ -162,7 +152,7 @@ func (h *Handlers) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	h.asyncIndexTopic(ctx, id)
 
 	if err := h.indexStore.RegenerateTopics(ctx); err != nil {
@@ -214,7 +204,7 @@ func (h *Handlers) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	h.asyncIndexTopic(ctx, id)
 
 	if err := h.indexStore.RegenerateTopics(ctx); err != nil {
@@ -245,7 +235,7 @@ func (h *Handlers) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	h.asyncDeleteTopicFromIndex(ctx, id)
 
 	if err := h.indexStore.RegenerateTopics(ctx); err != nil {

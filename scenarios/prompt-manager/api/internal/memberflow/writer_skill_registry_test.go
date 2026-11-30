@@ -53,7 +53,7 @@ func TestWriterSkillRegistry_AllTaggedHaveWritesTo(t *testing.T) {
 	}
 
 	if checked == 0 {
-		t.Errorf("no writer-skill tagged skills found in registry; expected at least report-bug, report-friction, morning-vision-walk")
+		t.Errorf("no writer-skill tagged skills found in registry; expected at least report-friction and morning-vision-walk")
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/researchhome"
+	"prompt-manager/internal/skillfrontmatter"
 )
 
 // Research skills (research/<topic>/<name>, research/<name>) are files in the
@@ -26,7 +27,7 @@ func (h *Handlers) readResearchSkill(identifier string, variables map[string]str
 func researchResponse(ref researchhome.Ref, file researchhome.File, variables map[string]string) Response {
 	// The file is served even when its frontmatter is malformed; Research
 	// Desk reports the problem. Files are the authority.
-	front, _ := parseFrontmatterContent(file.Path, file.Content)
+	front, _ := skillfrontmatter.ParseContent(file.Path, file.Content)
 	content := StripFrontmatter(string(file.Content))
 	resp := Response{
 		ID:          ref.ID(),

@@ -5,7 +5,7 @@ The contrarian challenges reasoning, not outcomes per se. Every challenge cites 
 
 
 Reading list each heartbeat:
-- Recent `bug-investigation-report/*` entries from `literal:scenario-qa/bug-investigator` — challenge per `methods/investigation/<technique>.md` failure modes.
+- Recent defect findings from `vrooli-memory recall --category "bug reports"`. Zoom into the evidence and apply the failure modes in the investigation method.
 - Recent `quality-audit/*` entries from `literal:scenario-qa/quality-auditor` — challenge per `methods/audit/<lens>.md` failure modes.
 - Recent backlog items raised by `literal:scenario-qa/quality-auditor` — challenge for evidence completeness, false-positive risk, churn-without-value.
 - Pending work items on peer teams that involve scenario-qa outputs (operator review of QA backlog items, etc.).

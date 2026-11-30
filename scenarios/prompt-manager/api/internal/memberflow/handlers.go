@@ -222,11 +222,11 @@ func (h *Handlers) GetGraph(w http.ResponseWriter, r *http.Request) {
 
 	// Layer inbox-aging warnings if a knowledge query is wired in.
 	if h.knowledgeQuery != nil {
-		extra := EnrichWithDrainStatus(all, h.knowledgeQuery, h.agingOpts)
+		extra := EnrichWithDrainStatus(r.Context(), all, h.knowledgeQuery, h.agingOpts)
 		val = MergeFindings(val, extra)
 
 		// Cross-check entry topic keys against declared prefixes.
-		mismatchExtra := EnrichWithKeyPrefixMismatch(all, h.knowledgeQuery)
+		mismatchExtra := EnrichWithKeyPrefixMismatch(r.Context(), all, h.knowledgeQuery)
 		val = MergeFindings(val, mismatchExtra)
 
 		// The enrichment passes run outside the registry, so their findings
@@ -445,7 +445,7 @@ func (h *Handlers) GetDrainStatus(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		for _, in := range m.Topics.Intake {
-			entries, qerr := h.knowledgeQuery.ListUnrouted(m.Ref.Team, in.Prefix)
+			entries, qerr := h.knowledgeQuery.ListUnrouted(r.Context(), m.Ref.Team, in.Prefix)
 			if qerr != nil {
 				resp.Entries = append(resp.Entries, DrainStatusEntry{
 					Member: m.Ref,

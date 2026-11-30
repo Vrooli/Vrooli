@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"prompt-manager/internal/skillfrontmatter"
 )
 
 func TestGenerateSidecarUsesFrontmatterAsSourceOfTruth(t *testing.T) {
@@ -83,7 +85,7 @@ func TestParseFrontmatterRejectsLegacySkill(t *testing.T) {
 	if err := os.WriteFile(path, []byte("legacy body\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ParseFrontmatter(path); err == nil || !strings.Contains(err.Error(), "missing YAML frontmatter") {
+	if _, err := skillfrontmatter.ParseFile(path); err == nil || !strings.Contains(err.Error(), "missing YAML frontmatter") {
 		t.Fatalf("expected missing-frontmatter error, got %v", err)
 	}
 }

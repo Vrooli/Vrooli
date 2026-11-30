@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"prompt-manager/internal/graph"
 
 	"github.com/gorilla/mux"
 )
@@ -25,23 +26,18 @@ import (
 // ErrScenarioSkillReadOnly directs edits to the scenario that owns the source file.
 var ErrScenarioSkillReadOnly = errors.New("scenario-owned skills are read-only in Prompt Manager; edit the source SKILL.md in the owning scenario")
 
-// GraphInvalidator allows triggering graph index invalidation.
-type GraphInvalidator interface {
-	Invalidate()
-}
-
 // Handlers provides HTTP handlers for skill operations.
 // Depends on interfaces (SkillStore, MetricsService) for testability.
 type Handlers struct {
 	store            SkillStore
 	metrics          MetricsService
-	aiIndexer        AISearchIndexer       // Optional: nil if AI search not available
-	graphInvalidator GraphInvalidator      // Optional: nil if graph not available
-	identityVerifier IdentityVerifier      // Optional: verifies workflow provenance on skill reads
-	readRecorder     *ReadRecorder         // Optional: records skill-read telemetry
-	usageReporter    *UsageReporter        // Optional: serves the per-skill usage report
-	configDir        string                // Absolute path to store directory for computing file paths
-	researchHome     string                // Optional: pinned research home for research/ ids (see research.go)
+	aiIndexer        AISearchIndexer        // Optional: nil if AI search not available
+	graphInvalidator graph.GraphInvalidator // Optional: nil if graph not available
+	identityVerifier IdentityVerifier       // Optional: verifies workflow provenance on skill reads
+	readRecorder     *ReadRecorder          // Optional: records skill-read telemetry
+	usageReporter    *UsageReporter         // Optional: serves the per-skill usage report
+	configDir        string                 // Absolute path to store directory for computing file paths
+	researchHome     string                 // Optional: pinned research home for research/ ids (see research.go)
 }
 
 // storeFor binds the legacy SkillStore API to the request context when its
@@ -96,15 +92,8 @@ func (h *Handlers) SetUsageReporter(reporter *UsageReporter) {
 }
 
 // SetGraphInvalidator sets the graph invalidator.
-func (h *Handlers) SetGraphInvalidator(inv GraphInvalidator) {
+func (h *Handlers) SetGraphInvalidator(inv graph.GraphInvalidator) {
 	h.graphInvalidator = inv
-}
-
-// invalidateGraph triggers graph index invalidation if available.
-func (h *Handlers) invalidateGraph() {
-	if h.graphInvalidator != nil {
-		h.graphInvalidator.Invalidate()
-	}
 }
 
 // triggerIndexAsync asynchronously indexes a skill if AI search is available.
@@ -361,7 +350,7 @@ func (h *Handlers) CreateSkill(ctx context.Context, req CreateRequest) (Response
 
 	// Trigger async AI index update
 	h.triggerIndexAsync(req.ID)
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	return response, nil
 }
 
@@ -624,7 +613,7 @@ func (h *Handlers) UpdateSkill(ctx context.Context, id string, req UpdateRequest
 
 	// Trigger async AI index update
 	h.triggerIndexAsync(id)
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 
 	return response, nil
 }
@@ -731,7 +720,7 @@ func (h *Handlers) DeleteSkill(ctx context.Context, id string) error {
 
 	// Trigger async AI index delete
 	h.triggerDeleteAsync(id)
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	return nil
 }
 
@@ -1006,7 +995,7 @@ func (h *Handlers) RevertSkillVersion(ctx context.Context, id string, version in
 		newVersion = versions[len(versions)-1].Version + 1
 	}
 
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 
 	return RevertResponse{
 		SkillID:    id,

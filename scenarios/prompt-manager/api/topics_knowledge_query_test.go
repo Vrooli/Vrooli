@@ -36,7 +36,7 @@ func TestTeamKnowledgeQuery_StripsWildcardAndDelegates(t *testing.T) {
 	if q == nil {
 		t.Fatal("expected non-nil query")
 	}
-	got, err := q.ListUnrouted(teamID, "research-inbox/*")
+	got, err := q.ListUnrouted(context.Background(), teamID, "research-inbox/*")
 	if err != nil {
 		t.Fatalf("list: %v", err)
 	}

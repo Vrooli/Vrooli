@@ -126,7 +126,7 @@
             "scenario-qa"
           ],
           "rationale": "Strategic canon for cross-team friction observation: the friction-report taxonomy (scopes, severities, schemas, action-selection, what-is-NOT-friction guard) and the team-level overview of the universal-source friction-inbox flow. Cited by friction-curator/topics.json (intake taxonomy) and report-friction skill (required reading).",
-          "useFor": "friction-report taxonomy, friction routing rules, cross-team flow diagram, the second instance of the universal observation flow primitive (mirror of bug-inbox)"
+          "useFor": "friction-report taxonomy, friction routing rules, and cross-team flow"
         }
       ],
       "sharedState": [

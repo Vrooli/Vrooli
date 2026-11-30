@@ -381,7 +381,7 @@ func TestScoreWithWeights_SkipsMessagesForZeroWeightFactors(t *testing.T) {
 		IncomingEdges: 0.0,
 	}
 
-	_, _, messages := scoreWithWeights("team-1", g, weights)
+	_, _, messages := scoreWithWeightsEC("team-1", g, weights, buildEdgeCounts(g))
 	for _, msg := range messages {
 		if msg.Factor == "incoming-edges" {
 			t.Fatalf("did not expect incoming-edges recommendation when weight is zero")
@@ -400,7 +400,7 @@ func TestScoreWithWeights_OrdersMessagesByWeightedImpact(t *testing.T) {
 		IncomingEdges: 0.2,
 	}
 
-	_, _, messages := scoreWithWeights("team-1", g, weights)
+	_, _, messages := scoreWithWeightsEC("team-1", g, weights, buildEdgeCounts(g))
 	if len(messages) < 2 {
 		t.Fatalf("expected at least 2 messages, got %d", len(messages))
 	}

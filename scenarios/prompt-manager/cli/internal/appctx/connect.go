@@ -376,10 +376,6 @@ func callTeamHeartbeat(ctx context.Context, client heartbeatconnect.HeartbeatSer
 		} else {
 			resp, err = client.UpdateTask(ctx, connect.NewRequest(req))
 		}
-	case len(s) == 4 && s[2] == "bugs" && s[3] == "capture" && method == "POST":
-		resp, err = client.CaptureBug(ctx, connect.NewRequest(&heartbeatv1.TeamMutationRequest{TeamId: team, Body: body, Query: q}))
-	case len(s) == 5 && s[2] == "bugs" && s[4] == "capture":
-		resp, err = client.RepairBug(ctx, connect.NewRequest(&heartbeatv1.BugMutationRequest{TeamId: team, DraftId: s[3], Body: body}))
 	case len(s) == 3 && s[2] == "retention" && method == "GET":
 		resp, err = client.GetRetention(ctx, connect.NewRequest(&heartbeatv1.TeamRequest{TeamId: team}))
 	case len(s) == 3 && s[2] == "prune" && method == "POST":

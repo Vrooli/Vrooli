@@ -1395,40 +1395,6 @@
               "filesystem:write"
             ]
           }
-        },
-        {
-          "name": "bug-capture",
-          "description": "Publish a validated Scenario QA bug.",
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "HeartbeatService",
-            "method": "CaptureBug"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal",
-              "filesystem:write"
-            ]
-          }
-        },
-        {
-          "name": "bug-repair",
-          "description": "Repair and publish a Scenario QA bug draft.",
-          "binding": {
-            "kind": "connect-rpc",
-            "service": "HeartbeatService",
-            "method": "RepairBug"
-          },
-          "governance": {
-            "effect": "write",
-            "run_eligible": true,
-            "permissions": [
-              "network:internal",
-              "filesystem:write"
-            ]
-          }
         }
       ]
     },

@@ -1,13 +1,82 @@
 package skills
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"prompt-manager/internal/store"
 )
+
+func TestPinnedReadUsesScenarioSkillFrontmatterRevision(t *testing.T) {
+	config := t.TempDir()
+	scenarios := t.TempDir()
+	for _, fixture := range []struct {
+		id       string
+		metadata string
+	}{
+		{"scenario-revised", "metadata:\n  revision: 3 # source revision\n"},
+		{"scenario-inline", "metadata: {revision: 4}\n"},
+		{"scenario-unversioned", ""},
+		{"scenario-bad-revision", "metadata: {revision: invalid}\n"},
+	} {
+		dir := filepath.Join(scenarios, "example", "skills", fixture.id)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		source := "---\nname: " + fixture.id + "\ndescription: Example skill\n" + fixture.metadata + "---\nSame instruction body.\n"
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(source), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir := filepath.Join(config, "skills", "packs", "core", "pack-versioned")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: pack-versioned\ndescription: Example skill\nmetadata: {revision: 3}\n---\nSame instruction body.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveJSON(filepath.Join(dir, "skill.json"), &store.Skill{
+		ID: "pack-versioned", Name: "pack-versioned", Description: "Example skill",
+		Entry: "SKILL.md", Timestamps: store.Timestamps{Revision: 9},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	registry := store.NewFileSkillStoreWithScenarioRoots(config, scenarios)
+	handler := NewHandlers(NewStoreAdapter(registry, store.NewFileContentIO()), &MockMetricsService{}, config)
+	req := httptest.NewRequest(http.MethodPost, "/skills/read", strings.NewReader(`{
+		"identifiers": ["scenario-revised", "scenario-inline", "scenario-unversioned", "scenario-bad-revision", "pack-versioned"],
+		"output": "both",
+		"variantPolicy": "pinned"
+	}`))
+	rec := httptest.NewRecorder()
+	handler.Read(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("read status = %d, body = %s", rec.Code, rec.Body)
+	}
+	var result ReadResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	want := []int{3, 4, 1, 1, 9}
+	if len(result.Skills) != len(want) {
+		t.Fatalf("read returned %d skills, want %d", len(result.Skills), len(want))
+	}
+	for i, skill := range result.Skills {
+		if skill.Revision != want[i] {
+			t.Errorf("%s revision = %d, want %d", skill.ID, skill.Revision, want[i])
+		}
+		if skill.Content != "Same instruction body.\n" {
+			t.Errorf("%s content = %q", skill.ID, skill.Content)
+		}
+	}
+}
 
 func TestScenarioPackSkillsResolveThroughReadIndex(t *testing.T) {
 	if !slices.Contains(Folders, "scenario") {

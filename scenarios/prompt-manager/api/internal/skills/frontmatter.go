@@ -8,20 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"prompt-manager/internal/skillfrontmatter"
 )
-
-// Frontmatter is the small, runtime-neutral contract shared by all Vrooli
-// skills. The metadata block is intentionally opaque here: prompt-manager's
-// generated skill.json remains the compatibility index while runtimes only
-// need the specification fields at the top level.
-type Frontmatter struct {
-	Name        string
-	Description string
-	License     string
-	Metadata    map[string]any
-	Raw         map[string]any
-}
 
 // StripFrontmatter returns the instruction body represented by a skill file.
 // Native runtimes consume the envelope themselves; CLI consumers retain the
@@ -40,56 +28,6 @@ func StripFrontmatter(content string) string {
 		}
 	}
 	return content
-}
-
-// ParseFrontmatter validates the Agent Skills frontmatter envelope and returns
-// its required top-level fields. It deliberately rejects files that begin with
-// prose, rather than treating legacy sidecars as an implicit format.
-func ParseFrontmatter(path string) (Frontmatter, error) {
-	content, err := os.ReadFile(path)
-	if err != nil {
-		return Frontmatter{}, fmt.Errorf("%s: read: %w", path, err)
-	}
-	return parseFrontmatterContent(path, content)
-}
-
-// parseFrontmatterContent is ParseFrontmatter over bytes already read; path
-// names the file in errors and supplies the folder the name must match.
-func parseFrontmatterContent(path string, content []byte) (Frontmatter, error) {
-	lines := strings.Split(string(content), "\n")
-	if len(lines) == 0 || strings.TrimSpace(lines[0]) != "---" {
-		return Frontmatter{}, fmt.Errorf("%s: missing YAML frontmatter opener", path)
-	}
-	closeAt := -1
-	for i := 1; i < len(lines); i++ {
-		if strings.TrimSpace(lines[i]) == "---" {
-			closeAt = i
-			break
-		}
-	}
-	if closeAt < 0 {
-		return Frontmatter{}, fmt.Errorf("%s: unterminated YAML frontmatter", path)
-	}
-	var raw map[string]any
-	if err := yaml.Unmarshal([]byte(strings.Join(lines[1:closeAt], "\n")), &raw); err != nil {
-		return Frontmatter{}, fmt.Errorf("%s: invalid YAML frontmatter: %w", path, err)
-	}
-	fm := Frontmatter{Raw: raw}
-	fm.Name, _ = raw["name"].(string)
-	fm.Description, _ = raw["description"].(string)
-	fm.License, _ = raw["license"].(string)
-	if metadata, ok := raw["metadata"].(map[string]any); ok {
-		fm.Metadata = metadata
-	} else if raw["metadata"] != nil {
-		return Frontmatter{}, fmt.Errorf("%s: metadata must be a mapping", path)
-	}
-	if fm.Name == "" || fm.Description == "" {
-		return Frontmatter{}, fmt.Errorf("%s: frontmatter requires non-empty name and description", path)
-	}
-	if filepath.Base(filepath.Dir(path)) != fm.Name {
-		return Frontmatter{}, fmt.Errorf("%s: frontmatter name %q does not match folder %q", path, fm.Name, filepath.Base(filepath.Dir(path)))
-	}
-	return fm, nil
 }
 
 // ValidateCorpus walks every scenario-owned and prompt-manager skill root.
@@ -127,7 +65,7 @@ func ValidateCorpus(root string) error {
 			problems = append(problems, fmt.Sprintf("%s: no SKILL.md beside its skill.json", dir))
 			continue
 		}
-		if _, err := ParseFrontmatter(skillPath); err != nil {
+		if _, err := skillfrontmatter.ParseFile(skillPath); err != nil {
 			problems = append(problems, fmt.Sprintf("%s: %v", dir, err))
 			continue
 		}
@@ -153,7 +91,7 @@ func ValidateCorpus(root string) error {
 // SKILL.md. The remaining sidecar fields are retained so older consumers keep
 // their generated metadata until they are migrated to frontmatter directly.
 func GenerateSidecar(skillPath string) error {
-	fm, err := ParseFrontmatter(skillPath)
+	fm, err := skillfrontmatter.ParseFile(skillPath)
 	if err != nil {
 		return err
 	}
@@ -235,7 +173,7 @@ func validateGeneratedSidecar(skillPath string) error {
 	if err := json.Unmarshal(data, &sidecar); err != nil {
 		return fmt.Errorf("%s: invalid generated sidecar: %w", sidecarPath, err)
 	}
-	fm, err := ParseFrontmatter(skillPath)
+	fm, err := skillfrontmatter.ParseFile(skillPath)
 	if err != nil {
 		return err
 	}

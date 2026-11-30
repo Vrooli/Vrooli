@@ -36,12 +36,6 @@ func (s *FileTopicStore) forContext(ctx context.Context) (*FileTopicStore, error
 	return &copy, nil
 }
 
-func (s *FileTopicStore) recordWrite(ctx context.Context) {
-	if s.roots != nil {
-		s.roots.RecordWrite(ctx)
-	}
-}
-
 // NewFileTopicStore creates a new file-based topic store.
 func NewFileTopicStore(configDir string) *FileTopicStore {
 	return &FileTopicStore{
@@ -153,7 +147,7 @@ func (s *FileTopicStore) Create(ctx context.Context, topic *Topic, content strin
 		}
 	}
 
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -225,7 +219,7 @@ func (s *FileTopicStore) Update(ctx context.Context, id string, updates *Topic, 
 		}
 	}
 
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -245,7 +239,7 @@ func (s *FileTopicStore) Delete(ctx context.Context, id string) error {
 	if err := DeleteDirectory(topicDir); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 

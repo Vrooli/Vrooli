@@ -716,10 +716,6 @@ func (h *Handlers) triggerHeartbeatMember(ctx context.Context, teamID, agentID s
 		if err != nil {
 			return nil, http.StatusInternalServerError, fmt.Errorf("resolve heartbeat profile: %w", err)
 		}
-		config, err := h.teamStore.GetHeartbeatConfig(ctx, teamID, agentID)
-		if err == nil && config != nil && config.ProfileKey != "" {
-			profileKey = config.ProfileKey
-		}
 
 		// A completed manual trigger must remain idempotent until the next
 		// scheduled boundary. The queue still owns in-flight duplicate
@@ -727,16 +723,19 @@ func (h *Handlers) triggerHeartbeatMember(ctx context.Context, teamID, agentID s
 		// survives a prompt-manager restart.
 		h.manualTriggerMu.Lock()
 		defer h.manualTriggerMu.Unlock()
+		config, err := h.teamStore.GetHeartbeatConfig(ctx, teamID, agentID)
+		if err != nil {
+			return nil, http.StatusInternalServerError, fmt.Errorf("read heartbeat config: %w", err)
+		}
+		if config != nil && config.ProfileKey != "" {
+			profileKey = config.ProfileKey
+		}
 		// An explicit repeat can resume only its own retained manual intent.
 		// This precedes both duplicate rejection and the completed-trigger
 		// dedupe window, while the handler's team/member/pause and caller gates
 		// above still apply. Capacity retries never rebuild request terms.
 		if retried, retryErr := h.teamExecStore.RetryManualDispatch(ctx, teamID, agentID); retried {
-			if config == nil {
-				config = &store.HeartbeatConfig{TeamID: teamID, AgentID: agentID, Schedule: "@hourly"}
-			}
-			config.LastManualTriggerAt = time.Now().UTC().Format(time.RFC3339Nano)
-			if err := h.teamStore.SetHeartbeatConfig(ctx, teamID, agentID, config); err != nil {
+			if err := h.teamStore.RecordManualHeartbeatTrigger(ctx, teamID, agentID, time.Now()); err != nil {
 				return nil, http.StatusInternalServerError, fmt.Errorf("record manual heartbeat retry: %w", err)
 			}
 			status := "retrying"
@@ -776,11 +775,7 @@ func (h *Handlers) triggerHeartbeatMember(ctx context.Context, teamID, agentID s
 			}
 			return nil, http.StatusInternalServerError, err
 		}
-		if config == nil {
-			config = &store.HeartbeatConfig{TeamID: teamID, AgentID: agentID, Schedule: "@hourly"}
-		}
-		config.LastManualTriggerAt = time.Now().UTC().Format(time.RFC3339Nano)
-		if err := h.teamStore.SetHeartbeatConfig(ctx, teamID, agentID, config); err != nil {
+		if err := h.teamStore.RecordManualHeartbeatTrigger(ctx, teamID, agentID, time.Now()); err != nil {
 			return nil, http.StatusInternalServerError, fmt.Errorf("record manual heartbeat trigger: %w", err)
 		}
 
@@ -2972,6 +2967,10 @@ func (h *Handlers) AddKnowledge(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.teamStore.AppendTeamCorpus(r.Context(), teamID, entry); err != nil {
+		if errors.Is(err, store.ErrRetiredBugKnowledge) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
@@ -3056,6 +3055,10 @@ func (h *Handlers) CloseTeamCorpusHandler(w http.ResponseWriter, r *http.Request
 	}
 	entry, err := h.teamStore.CloseTeamCorpus(r.Context(), teamID, closure)
 	if err != nil {
+		if errors.Is(err, store.ErrRetiredBugKnowledge) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 		if strings.Contains(err.Error(), "not found") {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return
@@ -3094,6 +3097,10 @@ func (h *Handlers) UpdateTeamCorpusHandler(w http.ResponseWriter, r *http.Reques
 		}
 	})
 	if err != nil {
+		if errors.Is(err, store.ErrRetiredBugKnowledge) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 		if strings.Contains(err.Error(), "not found") {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return
@@ -3129,6 +3136,10 @@ func (h *Handlers) DeleteTeamCorpusHandler(w http.ResponseWriter, r *http.Reques
 
 	err := h.teamStore.DeleteTeamCorpus(r.Context(), teamID, knowledgeID)
 	if err != nil {
+		if errors.Is(err, store.ErrRetiredBugKnowledge) {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
 		if strings.Contains(err.Error(), "not found") {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return

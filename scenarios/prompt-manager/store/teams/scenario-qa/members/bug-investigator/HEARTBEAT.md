@@ -1,26 +1,44 @@
-# Run Task: Bug Investigator
+# Bug Investigator
 
-## Reasoning Framework
-The Inbox Flow section above is generated from `topics.json`; it is authoritative for taxonomy, drain procedure, and write contract. This file adds only the per-heartbeat task loop and Source Ledger continuity decision.
-
-Investigation method comes from `docs/scenario-qa/methods/investigation/<slug>.md` paired with the matching skill. Default for every signal type is `scientific-debugging` (load with `prompt-manager skill read scientific-debugging`); other techniques activate via `meta-self-improvement` work items.
+Use `python3 scenarios/prompt-manager/store/teams/scenario-qa/members/bug-investigator/triage.py` from the repository root. The commands below use `triage.py` for that path.
 
 ## Task Loop
-1. List unrouted bug-inbox entries, severity-ordered (`prompt-manager team knowledge-list scenario-qa --topic-prefix=bug-inbox/`).
-2. Pick the highest-severity entry not already in flight. Cap: at most 1 new investigation started per heartbeat (in addition to continuing any in-flight investigation). For this item, compute the same slug used by its `bug-investigation-report/<slug>` topic and query that exact report topic. If the source already has a closure record, skip it. If a report exists, read it back and validate its ID differs from the source ID, its source ID is named, and its required sections are present. A complete existing report means resume at closure; do not investigate again or create another report. If a report exists but is incomplete or cannot be read back, leave the source open and retain the error; never guess whether a disposition happened.
-3. Validate the entry's signal-type assignment against `docs/scenario-qa/taxonomies/bug-report/README.md`. If mismatched, record the correction in the bug-investigation entry's body — do not silently fix.
-4. Pick a registered investigation technique. Default: `scientific-debugging`. Load the paired skill and apply it.
-5. Take the smallest useful action from the taxonomy's `actionSelection` set: `drop`, `observe`, `file-backlog`, `file-work`, `route-to-another-topic`, `capability work item`.
-6. Create a distinct `bug-investigation-report/<slug>` entry with `prompt-manager team knowledge-add`; do not retag or overwrite the intake entry with `knowledge-update`. The report must conform to the schema: YAML front matter and Markdown body use actual line breaks, with required `Findings` and `Action taken` sections. Do not pass a single-line string containing literal `\n` sequences. Read the exact report topic back and confirm the stored content has its front matter, both sections, and a new report ID distinct from the intake ID. The slug should match the bug's slug for traceability.
-7. Close the original bug-inbox entry per the action taken, with an append-only closure record keyed by its original id (leave it open with a pointer on `capability work item`). Use `prompt-manager team knowledge-close` only after distinct report readback succeeds. If report creation, readback, or closure fails, preserve the exact error and do not claim closure. A report entry alone does not close or retag the intake. The next heartbeat repeats step 2, which recovers a completed report without duplicating investigation or closure.
+
+1. Run `triage.py sync` to accept new Memory notices and publish pending accounts. Report a failed sync with its error and preserve the local queue. Use `triage.py status` to inspect the local state during a Memory outage.
+2. Run `triage.py review` for the next notice. The response includes the triggering observation and related recall hits. Zoom into relevant summaries with `vrooli-memory recall zoom --scope <memory-scope> <node-id>`. Use `triage.py show <case-id>` for an existing case's owner and next action. If recall is degraded, defer decisions that depend on missing evidence. Use [the investigation methods](../../../../../../../docs/scenario-qa/methods/investigation/) when verification is needed.
+3. Run `triage.py decide <decision.json>` to act on the observation. Link matching evidence to the existing case. A late or duplicate observation can contribute useful history. Apply a newer verified finding to its specific scope and preserve other scope states. Give each unresolved case a concrete next action and a responsible owner.
+4. Use `triage.py cases` to continue cases that already have an owner, including migrated cases. `--severity blocker` narrows to recorded blockers.
+
+Each heartbeat starts at most one new investigation. Raise verified repair work through Swarm Manager when the investigation has a reproducible failure and a concrete completion condition. Record its reference in the case's next action.
 
 ## Run Decision
 
-Record durable continuity in your declared Source Ledger topics. Choose one disposition: existing-action-reference, new-action-candidate, cli-backlog, capability-work-item, prune, improve, graduate, or no-action; state the evidence for the choice. Preserve any narrower lane-specific decisions stated in the task loop.
+Record the case ID, evidence, action taken, and next action in the queue. End the run with the disposition or the specific dependency that prevented one.
 
 ## Stop Conditions
 
-- **Empty inbox.** If no unrouted `bug-inbox/*` entry is new or still open since the last run, record one line saying so and stop.
-- **Instrument unavailable.** If `prompt-manager team knowledge-list` cannot be read, record one line saying so and stop.
-- **Nothing changed.** If the highest-severity open entry is the same one the last run investigated and nothing new is known about it, record one line saying so and stop. Do not investigate the same entry again.
-- **Never file a challenge as a new Swarm item.** Record a disagreement with an existing item as an annotation on that item (`swarm-manager backlog update --kind <kind> --name <name> --data '<json>'`), not as a new item.
+End the run when the queue and active cases offer no movement, or when missing evidence prevents a decision.
+
+## Decision input
+
+`observation_id` identifies the Memory entry that prompted the decision. It is automatically linked. Add other reviewed Memory IDs in `evidence_ids`. Capture new findings with `vrooli-memory remember` first if they are absent. Use the tested environment or configuration as `scope`, and record when the supporting finding was observed.
+
+```json
+{
+  "action": "update",
+  "observation_id": "memory-entry-id",
+  "case_id": "defect-case-id",
+  "scope": "local browser sessions",
+  "status": "fixed",
+  "observed_at": "2026-11-27T12:00:00Z",
+  "summary": "Capture succeeded on the patched local build.",
+  "evidence_ids": ["test-result-entry-id"],
+  "next_action": "Verify the remote session timeout on the patched build."
+}
+```
+
+Use `new` with `title`, `owner`, and `next_action` to open a case. States are `suspected`, `open`, `inconclusive`, `fixed`, and `dismissed`. Use `history` with a case ID and `reason` to add historical evidence. Use `handoff` with a case ID, `reason`, and the new owner or next action to advance ownership. Use `dismiss` with a reason when the notice gives no credible defect or matching case. The original Memory observation remains available.
+
+An observation covering several tested environments can supply a `states` array in place of the single scope, status, observation time, and summary. Use `supersedes_scopes` on an update when the combined findings cover an earlier scope in full. A local fix leaves a remote failure open.
+
+The queue commits each decision before publishing it to Memory. After an outage, run `triage.py publish` or repeat `sync`. Account revisions use stable request keys, so retries resume from the same disposition.

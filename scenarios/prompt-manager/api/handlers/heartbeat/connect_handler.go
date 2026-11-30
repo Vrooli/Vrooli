@@ -123,14 +123,6 @@ func (h *connectHandler) DeleteTask(c context.Context, r *connect.Request[heartb
 	return h.task(c, r.Header(), h.legacy.DeleteTaskHandler, http.MethodDelete, r.Msg.GetTeamId(), r.Msg.GetTaskId(), r.Msg.GetBody())
 }
 
-func (h *connectHandler) CaptureBug(c context.Context, r *connect.Request[heartbeatv1.TeamMutationRequest]) (*connect.Response[heartbeatv1.JsonResponse], error) {
-	return h.team(c, r.Header(), h.legacy.CaptureBug, http.MethodPost, r.Msg.GetTeamId(), "/bugs/capture", r.Msg.GetBody(), r.Msg.GetQuery())
-}
-
-func (h *connectHandler) RepairBug(c context.Context, r *connect.Request[heartbeatv1.BugMutationRequest]) (*connect.Response[heartbeatv1.JsonResponse], error) {
-	return h.bug(c, r.Header(), h.legacy.RepairBugCapture, r.Msg.GetTeamId(), r.Msg.GetDraftId(), r.Msg.GetBody())
-}
-
 func (h *connectHandler) GetRetention(c context.Context, r *connect.Request[heartbeatv1.TeamRequest]) (*connect.Response[heartbeatv1.JsonResponse], error) {
 	return h.team(c, r.Header(), h.legacy.GetRetention, http.MethodGet, r.Msg.GetTeamId(), "/retention", nil, nil)
 }
@@ -269,10 +261,6 @@ func (h *connectHandler) memberLog(c context.Context, hd http.Header, fn http.Ha
 
 func (h *connectHandler) task(c context.Context, hd http.Header, fn http.HandlerFunc, method, team, taskID string, body any) (*connect.Response[heartbeatv1.JsonResponse], error) {
 	return h.simpleVars(c, hd, fn, method, "/teams/"+url.PathEscape(team)+"/tasks/"+url.PathEscape(taskID), body, nil, map[string]string{"id": team, "taskId": taskID})
-}
-
-func (h *connectHandler) bug(c context.Context, hd http.Header, fn http.HandlerFunc, team, draftID string, body any) (*connect.Response[heartbeatv1.JsonResponse], error) {
-	return h.simpleVars(c, hd, fn, http.MethodPut, "/teams/"+url.PathEscape(team)+"/bugs/"+url.PathEscape(draftID)+"/capture", body, nil, map[string]string{"id": team, "draftId": draftID})
 }
 
 func (h *connectHandler) run(c context.Context, hd http.Header, fn http.HandlerFunc, method, runID, suffix string, body any, q map[string]string) (*connect.Response[heartbeatv1.JsonResponse], error) {

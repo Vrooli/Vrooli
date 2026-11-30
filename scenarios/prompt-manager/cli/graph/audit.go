@@ -971,13 +971,3 @@ func writeAuditArtifact(path string, r auditReport) error {
 	}
 	return nil
 }
-
-// auditTargetTitles is used by tests and by the skill to confirm the sweep
-// still covers every canon target.
-func auditTargetTitles(r auditReport) []string {
-	titles := make([]string, 0, len(r.Targets))
-	for _, t := range r.Targets {
-		titles = append(titles, strings.TrimSpace(t.Target))
-	}
-	return titles
-}

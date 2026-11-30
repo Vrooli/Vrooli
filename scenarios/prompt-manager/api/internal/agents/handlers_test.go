@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"prompt-manager/internal/store"
@@ -34,7 +35,8 @@ func (m *MockAgentStore) List(ctx context.Context) ([]store.Agent, error) {
 
 func (m *MockAgentStore) Get(ctx context.Context, id string) (*store.Agent, error) {
 	if a, ok := m.agents[id]; ok {
-		return a, nil
+		copy := *a
+		return &copy, nil
 	}
 	return nil, fmt.Errorf("agent not found: %s", id)
 }
@@ -45,17 +47,11 @@ func (m *MockAgentStore) Create(ctx context.Context, agent *store.Agent) error {
 }
 
 func (m *MockAgentStore) Update(ctx context.Context, id string, agent *store.Agent) error {
-	if existing, ok := m.agents[id]; ok {
-		if agent.DisplayName != "" {
-			existing.DisplayName = agent.DisplayName
-		}
-		if agent.Appearance != nil {
-			existing.Appearance = agent.Appearance
-		}
-		if agent.Status != "" {
-			existing.Status = agent.Status
-		}
+	if _, ok := m.agents[id]; !ok {
+		return fmt.Errorf("agent not found: %s", id)
 	}
+	agent.ID = id
+	m.agents[id] = agent
 	return nil
 }
 
@@ -64,49 +60,15 @@ func (m *MockAgentStore) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-// MockIndexStore implements store.IndexStore for testing
-type MockIndexStore struct{}
+// Embed collaborators that these handler cases never call.
+type MockIndexStore struct{ store.IndexStore }
 
-func (m *MockIndexStore) RegenerateAll(ctx context.Context) error    { return nil }
-func (m *MockIndexStore) RegenerateSkills(ctx context.Context) error { return nil }
-func (m *MockIndexStore) RegenerateAgents(ctx context.Context) error { return nil }
-func (m *MockIndexStore) RegenerateTeams(ctx context.Context) error  { return nil }
-func (m *MockIndexStore) GetSkillsIndex(ctx context.Context) (*store.SkillsIndex, error) {
-	return nil, nil
-}
-
-func (m *MockIndexStore) GetAgentsIndex(ctx context.Context) (*store.AgentsIndex, error) {
-	return nil, nil
-}
-
-func (m *MockIndexStore) GetTeamsIndex(ctx context.Context) (*store.TeamsIndex, error) {
-	return nil, nil
-}
-
-func (m *MockIndexStore) RegenerateTopics(ctx context.Context) error { return nil }
-func (m *MockIndexStore) GetTopicsIndex(ctx context.Context) (*store.TopicsIndex, error) {
-	return nil, nil
-}
+func (*MockIndexStore) RegenerateAgents(context.Context) error { return nil }
 
 // MockRelationStore implements store.RelationStore for testing
 type MockRelationStore struct {
+	store.RelationStore
 	relations []store.TeamMemberRelation
-}
-
-func (m *MockRelationStore) GetTeamMember(ctx context.Context, teamID, agentID string) (*store.TeamMemberRelation, error) {
-	return nil, fmt.Errorf("not found")
-}
-
-func (m *MockRelationStore) SetTeamMember(ctx context.Context, rel *store.TeamMemberRelation) error {
-	return nil
-}
-
-func (m *MockRelationStore) DeleteTeamMember(ctx context.Context, teamID, agentID string) error {
-	return nil
-}
-
-func (m *MockRelationStore) ListTeamMembers(ctx context.Context, teamID string) ([]store.TeamMemberRelation, error) {
-	return nil, nil
 }
 
 func (m *MockRelationStore) ListAgentTeams(ctx context.Context, agentID string) ([]store.TeamMemberRelation, error) {
@@ -121,14 +83,10 @@ func (m *MockRelationStore) ListAgentTeams(ctx context.Context, agentID string) 
 
 // MockTeamStore implements store.TeamStore for testing
 type MockTeamStore struct {
+	store.TeamStore
 	teams map[string]*store.Team
 }
 
-func NewMockTeamStore() *MockTeamStore {
-	return &MockTeamStore{teams: make(map[string]*store.Team)}
-}
-
-func (m *MockTeamStore) List(ctx context.Context) ([]store.Team, error) { return nil, nil }
 func (m *MockTeamStore) Get(ctx context.Context, id string) (*store.Team, error) {
 	if t, ok := m.teams[id]; ok {
 		return t, nil
@@ -136,242 +94,121 @@ func (m *MockTeamStore) Get(ctx context.Context, id string) (*store.Team, error)
 	return nil, fmt.Errorf("team not found: %s", id)
 }
 
-func (m *MockTeamStore) Create(ctx context.Context, team *store.Team) error            { return nil }
-func (m *MockTeamStore) Update(ctx context.Context, id string, team *store.Team) error { return nil }
-func (m *MockTeamStore) Delete(ctx context.Context, id string) error                   { return nil }
-func (m *MockTeamStore) GetRoles(ctx context.Context, teamID string) (*store.TeamRoles, error) {
-	return nil, nil
+func newTestHandlers(agents ...store.Agent) (*Handlers, *MockAgentStore) {
+	agentStore := NewMockAgentStore()
+	for i := range agents {
+		agent := agents[i]
+		agentStore.agents[agent.ID] = &agent
+	}
+	return NewHandlers(agentStore, &MockIndexStore{}, "", &MockRelationStore{}, &MockTeamStore{}), agentStore
 }
 
-func (m *MockTeamStore) SetRoles(ctx context.Context, teamID string, roles *store.TeamRoles) error {
-	return nil
+func decode[T any](t *testing.T, w *httptest.ResponseRecorder) T {
+	t.Helper()
+	var response T
+	if err := json.NewDecoder(w.Body).Decode(&response); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	return response
 }
 
-func (m *MockTeamStore) GetOrgChart(ctx context.Context, teamID string) (*store.OrgChart, error) {
-	return nil, nil
+func testAgent() store.Agent {
+	return store.Agent{ID: "agent-1", DisplayName: "Test Agent", Status: store.AgentStatusActive, Description: "retained"}
 }
 
-func (m *MockTeamStore) GetMembers(ctx context.Context, teamID string) ([]store.TeamMemberRelation, error) {
-	return nil, nil
+func invoke(t *testing.T, handler func(http.ResponseWriter, *http.Request), method, path string, body any, vars map[string]string, status int) *httptest.ResponseRecorder {
+	t.Helper()
+	var req *http.Request
+	if body == nil {
+		req = httpx.Request(t, method, path, nil, vars)
+	} else {
+		req = httpx.JSONRequest(t, method, path, body, vars)
+	}
+	w := httpx.Recorder()
+	handler(w, req)
+	apihttptest.AssertStatus(t, w.Result(), status)
+	return w
+}
+
+func equal[T comparable](t *testing.T, got, want T) {
+	t.Helper()
+	if got != want {
+		t.Fatalf("got %v, want %v", got, want)
+	}
 }
 
 func TestList(t *testing.T) {
-	agentStore := NewMockAgentStore()
-	agentStore.agents["agent-1"] = &store.Agent{
-		ID:          "agent-1",
-		DisplayName: "Test Agent",
-		Status:      store.AgentStatusActive,
-	}
-
-	handlers := NewHandlers(agentStore, &MockIndexStore{}, "", &MockRelationStore{}, NewMockTeamStore())
-
-	req := httpx.Request(t, http.MethodGet, "/agents", nil, nil)
-	w := httpx.Recorder()
-
-	handlers.List(w, req)
-
-	apihttptest.AssertStatus(t, w.Result(), http.StatusOK)
-
-	var response []Response
-	if err := json.NewDecoder(w.Body).Decode(&response); err != nil {
-		t.Fatalf("Failed to decode response: %v", err)
-	}
-
-	if len(response) != 1 {
-		t.Errorf("Expected 1 agent, got %d", len(response))
-	}
-
-	if response[0].DisplayName != "Test Agent" {
-		t.Errorf("Expected display name 'Test Agent', got '%s'", response[0].DisplayName)
-	}
+	h, _ := newTestHandlers(testAgent())
+	response := decode[[]Response](t, invoke(t, h.List, http.MethodGet, "/agents", nil, nil, http.StatusOK))
+	equal(t, len(response), 1)
+	equal(t, response[0].DisplayName, "Test Agent")
 }
 
 func TestCreate(t *testing.T) {
-	agentStore := NewMockAgentStore()
-	handlers := NewHandlers(agentStore, &MockIndexStore{}, "", &MockRelationStore{}, NewMockTeamStore())
-
-	body := CreateRequest{
-		DisplayName: "New Agent",
-		Appearance: &AppearanceDTO{
-			Body:   "#FF0000",
-			Head:   "#00FF00",
-			Accent: "#0000FF",
-		},
-	}
-	req := httpx.JSONRequest(t, http.MethodPost, "/agents", body, nil)
-	w := httpx.Recorder()
-
-	handlers.Create(w, req)
-
-	apihttptest.AssertStatus(t, w.Result(), http.StatusCreated)
-
-	var response Response
-	if err := json.NewDecoder(w.Body).Decode(&response); err != nil {
-		t.Fatalf("Failed to decode response: %v", err)
-	}
-
-	if response.DisplayName != "New Agent" {
-		t.Errorf("Expected display name 'New Agent', got '%s'", response.DisplayName)
-	}
-
-	if response.ID != "new-agent" {
-		t.Errorf("Expected ID 'new-agent', got '%s'", response.ID)
-	}
+	h, _ := newTestHandlers()
+	response := decode[Response](t, invoke(t, h.Create, http.MethodPost, "/agents", CreateRequest{DisplayName: "New Agent", Appearance: &AppearanceDTO{Body: "#FF0000", Head: "#00FF00", Accent: "#0000FF"}}, nil, http.StatusCreated))
+	equal(t, response.DisplayName, "New Agent")
+	equal(t, response.ID, "new-agent")
 }
 
-func TestCreateMissingDisplayName(t *testing.T) {
-	agentStore := NewMockAgentStore()
-	handlers := NewHandlers(agentStore, &MockIndexStore{}, "", &MockRelationStore{}, NewMockTeamStore())
-
-	body := CreateRequest{}
-	req := httpx.JSONRequest(t, http.MethodPost, "/agents", body, nil)
-	w := httpx.Recorder()
-
-	handlers.Create(w, req)
-
-	apihttptest.AssertStatus(t, w.Result(), http.StatusBadRequest)
-}
-
-func TestCreateInvalidColor(t *testing.T) {
-	agentStore := NewMockAgentStore()
-	handlers := NewHandlers(agentStore, &MockIndexStore{}, "", &MockRelationStore{}, NewMockTeamStore())
-
-	body := CreateRequest{
-		DisplayName: "New Agent",
-		Appearance: &AppearanceDTO{
-			Body:   "not-a-color",
-			Head:   "#00FF00",
-			Accent: "#0000FF",
-		},
+func TestCreateValidation(t *testing.T) {
+	for name, body := range map[string]CreateRequest{
+		"display name required": {},
+		"invalid color":         {DisplayName: "New Agent", Appearance: &AppearanceDTO{Body: "bad", Head: "#00FF00", Accent: "#0000FF"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, _ := newTestHandlers()
+			invoke(t, h.Create, http.MethodPost, "/agents", body, nil, http.StatusBadRequest)
+		})
 	}
-	req := httpx.JSONRequest(t, http.MethodPost, "/agents", body, nil)
-	w := httpx.Recorder()
-
-	handlers.Create(w, req)
-
-	apihttptest.AssertStatus(t, w.Result(), http.StatusBadRequest)
 }
 
 func TestGet(t *testing.T) {
-	agentStore := NewMockAgentStore()
-	agentStore.agents["agent-1"] = &store.Agent{
-		ID:          "agent-1",
-		DisplayName: "Test Agent",
-		Status:      store.AgentStatusActive,
-	}
-
-	handlers := NewHandlers(agentStore, &MockIndexStore{}, "", &MockRelationStore{}, NewMockTeamStore())
-
-	req := httpx.Request(t, http.MethodGet, "/agents/agent-1", nil, map[string]string{"id": "agent-1"})
-	w := httpx.Recorder()
-
-	handlers.Get(w, req)
-
-	apihttptest.AssertStatus(t, w.Result(), http.StatusOK)
-
-	var response Response
-	if err := json.NewDecoder(w.Body).Decode(&response); err != nil {
-		t.Fatalf("Failed to decode response: %v", err)
-	}
-
-	if response.DisplayName != "Test Agent" {
-		t.Errorf("Expected display name 'Test Agent', got '%s'", response.DisplayName)
-	}
+	h, _ := newTestHandlers(testAgent())
+	response := decode[Response](t, invoke(t, h.Get, http.MethodGet, "/agents/agent-1", nil, map[string]string{"id": "agent-1"}, http.StatusOK))
+	equal(t, response.DisplayName, "Test Agent")
 }
 
 func TestGetNotFound(t *testing.T) {
-	agentStore := NewMockAgentStore()
-	handlers := NewHandlers(agentStore, &MockIndexStore{}, "", &MockRelationStore{}, NewMockTeamStore())
+	h, _ := newTestHandlers()
+	invoke(t, h.Get, http.MethodGet, "/agents/missing", nil, map[string]string{"id": "missing"}, http.StatusNotFound)
+}
 
-	req := httpx.Request(t, http.MethodGet, "/agents/nonexistent", nil, map[string]string{"id": "nonexistent"})
-	w := httpx.Recorder()
-
-	handlers.Get(w, req)
-
-	apihttptest.AssertStatus(t, w.Result(), http.StatusNotFound)
+func TestUpdateExplicitEmpty(t *testing.T) {
+	h, _ := newTestHandlers(testAgent())
+	empty := ""
+	response := decode[Response](t, invoke(t, h.Update, http.MethodPut, "/agents/agent-1", UpdateRequest{DisplayName: &empty}, map[string]string{"id": "agent-1"}, http.StatusOK))
+	equal(t, response.DisplayName, "")
+	equal(t, response.Description, "retained")
 }
 
 func TestDelete(t *testing.T) {
-	agentStore := NewMockAgentStore()
-	agentStore.agents["agent-1"] = &store.Agent{
-		ID:          "agent-1",
-		DisplayName: "Test Agent",
-		Status:      store.AgentStatusActive,
-	}
-
-	handlers := NewHandlers(agentStore, &MockIndexStore{}, "", &MockRelationStore{}, NewMockTeamStore())
-
-	req := httpx.Request(t, http.MethodDelete, "/agents/agent-1", nil, map[string]string{"id": "agent-1"})
-	w := httpx.Recorder()
-
-	handlers.Delete(w, req)
-
-	apihttptest.AssertStatus(t, w.Result(), http.StatusNoContent)
-
-	if _, ok := agentStore.agents["agent-1"]; ok {
-		t.Error("Expected agent to be deleted")
-	}
+	h, agents := newTestHandlers(testAgent())
+	invoke(t, h.Delete, http.MethodDelete, "/agents/agent-1", nil, map[string]string{"id": "agent-1"}, http.StatusNoContent)
+	equal(t, len(agents.agents), 0)
 }
 
 func TestListTeams(t *testing.T) {
-	agentStore := NewMockAgentStore()
-	agentStore.agents["agent-1"] = &store.Agent{
-		ID:          "agent-1",
-		DisplayName: "Test Agent",
-		Status:      store.AgentStatusActive,
-	}
-
-	relationStore := &MockRelationStore{
-		relations: []store.TeamMemberRelation{
-			{TeamID: "team-alpha", AgentID: "agent-1", Roles: []string{"developer"}, Status: "active"},
-			{TeamID: "team-beta", AgentID: "agent-1", Roles: []string{"lead"}, Status: "active"},
-		},
-	}
-
-	teamStore := NewMockTeamStore()
-	teamStore.teams["team-alpha"] = &store.Team{ID: "team-alpha", DisplayName: "Alpha Team"}
-	teamStore.teams["team-beta"] = &store.Team{ID: "team-beta", DisplayName: "Beta Team"}
-
-	handlers := NewHandlers(agentStore, &MockIndexStore{}, "", relationStore, teamStore)
-
-	req := httpx.Request(t, http.MethodGet, "/agents/agent-1/teams", nil, map[string]string{"id": "agent-1"})
-	w := httpx.Recorder()
-
-	handlers.ListTeams(w, req)
-
-	apihttptest.AssertStatus(t, w.Result(), http.StatusOK)
-
-	var response AgentTeamsResponse
-	if err := json.NewDecoder(w.Body).Decode(&response); err != nil {
-		t.Fatalf("Failed to decode response: %v", err)
-	}
-
-	if response.AgentID != "agent-1" {
-		t.Errorf("Expected agentId 'agent-1', got '%s'", response.AgentID)
-	}
-
-	if len(response.Memberships) != 2 {
-		t.Fatalf("Expected 2 memberships, got %d", len(response.Memberships))
-	}
-
-	// Check that display names are enriched
+	h, _ := newTestHandlers(testAgent())
+	h.relationStore = &MockRelationStore{relations: []store.TeamMemberRelation{
+		{TeamID: "team-alpha", AgentID: "agent-1", Roles: []string{"developer"}, Status: "active"},
+		{TeamID: "team-beta", AgentID: "agent-1", Roles: []string{"lead"}, Status: "active"},
+	}}
+	h.teamStore = &MockTeamStore{teams: map[string]*store.Team{
+		"team-alpha": {ID: "team-alpha", DisplayName: "Alpha Team"},
+		"team-beta":  {ID: "team-beta", DisplayName: "Beta Team"},
+	}}
+	response := decode[AgentTeamsResponse](t, invoke(t, h.ListTeams, http.MethodGet, "/agents/agent-1/teams", nil, map[string]string{"id": "agent-1"}, http.StatusOK))
+	equal(t, response.AgentID, "agent-1")
+	equal(t, len(response.Memberships), 2)
 	found := map[string]bool{}
-	for _, m := range response.Memberships {
-		found[m.TeamDisplayName] = true
+	for _, membership := range response.Memberships {
+		found[membership.TeamDisplayName] = true
 	}
-	if !found["Alpha Team"] || !found["Beta Team"] {
-		t.Errorf("Expected enriched display names, got %v", response.Memberships)
-	}
+	equal(t, found["Alpha Team"] && found["Beta Team"], true)
 }
 
 func TestListTeamsAgentNotFound(t *testing.T) {
-	agentStore := NewMockAgentStore()
-	handlers := NewHandlers(agentStore, &MockIndexStore{}, "", &MockRelationStore{}, NewMockTeamStore())
-
-	req := httpx.Request(t, http.MethodGet, "/agents/nonexistent/teams", nil, map[string]string{"id": "nonexistent"})
-	w := httpx.Recorder()
-
-	handlers.ListTeams(w, req)
-
-	apihttptest.AssertStatus(t, w.Result(), http.StatusNotFound)
+	h, _ := newTestHandlers()
+	invoke(t, h.ListTeams, http.MethodGet, "/agents/missing/teams", nil, map[string]string{"id": "missing"}, http.StatusNotFound)
 }

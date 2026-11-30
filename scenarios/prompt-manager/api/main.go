@@ -61,6 +61,7 @@ import (
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/health"
+	"github.com/vrooli/api-core/localhttp"
 	"github.com/vrooli/api-core/preflight"
 	"github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
@@ -436,24 +437,19 @@ func main() {
 	if err != nil {
 		log.Fatalf("initialize file store: %v", err)
 	}
-	// source-ledger and vrooli-events are declared dependencies, but the API
-	// must still come up when either is absent: the team store degrades to its
-	// local file seam (nil ledger) and skips event publishing (empty endpoint),
-	// and heartbeat execution re-attempts scope registration per run.
-	ledger, err := sourceledger.New(dbCtx)
-	if err != nil {
-		log.Printf("WARNING: source-ledger unavailable, team memory degrades to local files: %v", err)
-		ledger = nil
-	}
+	// Keep the ledger adapter installed through dependency restarts. The
+	// scheduler retries scope registration before each heartbeat.
+	ledger := sourceledger.New()
 	eventsBase, err := discovery.ResolveScenarioURLDefault(dbCtx, "vrooli-events")
 	if err != nil {
 		log.Printf("WARNING: vrooli-events unavailable, team event publishing disabled: %v", err)
 		eventsBase = ""
 	}
-	if ledger != nil {
+	if localhttp.Supported {
+		installationLedger := sourceledger.NewInstallation()
 		teamScopes := []string{"director-swarm", "infra-health", "marketing-crew", "meta-optimization", "monetization", "scenario-qa"}
 		for _, teamID := range teamScopes {
-			if err := ledger.EnsureTeamScope(dbCtx, teamID); err != nil {
+			if err := installationLedger.EnsureTeamScope(dbCtx, teamID); err != nil {
 				log.Printf("WARNING: register source-ledger scope %q deferred to heartbeat execution: %v", teamID, err)
 				break
 			}

@@ -749,14 +749,6 @@ func cmdShow(ctx appctx.Context, args []string) error {
 
 // cmdRead outputs skill content or combined formatted output.
 func cmdRead(ctx appctx.Context, args []string) error {
-	args = reorderFlagArgs(args, map[string]bool{
-		"resolve": true,
-		"output":  true,
-		"format":  true,
-		"sep":     true,
-		"scope":   true,
-		"lines":   true,
-	})
 	fs := flag.NewFlagSet("read", flag.ContinueOnError)
 	resolve := fs.String("resolve", "auto", "Resolution mode (auto|id|file|name)")
 	jsonOut := fs.Bool("json", false, "Output full JSON response")
@@ -787,7 +779,7 @@ func cmdRead(ctx appctx.Context, args []string) error {
 	if page.set {
 		stdout = &paged
 		defer func() {
-			fmt.Print(page.render(paged.String(), readPageCommand(fs.Args(), args)))
+			fmt.Print(page.render(paged.String(), readPageCommand(fs.Args(), fs)))
 		}()
 	}
 
@@ -1227,33 +1219,6 @@ func outputIncludesCombined(output string) bool {
 	}
 }
 
-func reorderFlagArgs(args []string, flagsWithValues map[string]bool) []string {
-	if len(args) == 0 {
-		return args
-	}
-	var flagArgs []string
-	var positional []string
-
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if strings.HasPrefix(arg, "-") {
-			flagArgs = append(flagArgs, arg)
-			name := strings.TrimLeft(arg, "-")
-			if eq := strings.IndexRune(name, '='); eq != -1 {
-				name = name[:eq]
-			}
-			if flagsWithValues[name] && !strings.Contains(arg, "=") && i+1 < len(args) {
-				flagArgs = append(flagArgs, args[i+1])
-				i++
-			}
-			continue
-		}
-		positional = append(positional, arg)
-	}
-
-	return append(flagArgs, positional...)
-}
-
 // lineRange is a 1-based inclusive page of `skill read` output.
 type lineRange struct {
 	set        bool
@@ -1304,23 +1269,26 @@ func (r lineRange) render(text, nextCommand string) string {
 	return b.String()
 }
 
-// readPageCommand rebuilds the invocation, identifiers first, without its
-// --lines flag. args is the flag-first order reorderFlagArgs produces.
-func readPageCommand(identifiers, args []string) string {
+// readPageCommand rebuilds the invocation from parsed flags, without --lines.
+func readPageCommand(identifiers []string, fs *flag.FlagSet) string {
 	parts := append([]string{"prompt-manager", "skill", "read"}, identifiers...)
-	flags := args
-	if len(identifiers) <= len(args) {
-		flags = args[:len(args)-len(identifiers)]
-	}
-	for i := 0; i < len(flags); i++ {
-		arg := flags[i]
-		switch {
-		case arg == "--lines" || arg == "-lines":
-			i++
-		case strings.HasPrefix(arg, "--lines=") || strings.HasPrefix(arg, "-lines="):
-		default:
-			parts = append(parts, arg)
+	fs.Visit(func(f *flag.Flag) {
+		if f.Name == "lines" || f.Name == "json" {
+			return
 		}
-	}
+		if boolFlag, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && boolFlag.IsBoolFlag() {
+			if f.Value.String() == "true" {
+				parts = append(parts, "--"+f.Name)
+			} else {
+				parts = append(parts, "--"+f.Name+"=false")
+			}
+			return
+		}
+		parts = append(parts, "--"+f.Name+"="+shellQuote(f.Value.String()))
+	})
 	return strings.Join(parts, " ")
+}
+
+func shellQuote(value string) string {
+	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }

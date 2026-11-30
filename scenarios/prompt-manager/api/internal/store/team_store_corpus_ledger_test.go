@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -79,6 +80,88 @@ func newLedgerBackedTestStore(t *testing.T) (*FileTeamStore, *fakeJournal) {
 	s := setupStateTestStore(t)
 	s.SetSourceLedger(sourceledger.NewAt(server.URL))
 	return s, journal
+}
+
+func TestScenarioQALegacyKnowledgeIsReadOnly(t *testing.T) {
+	const teamID = "scenario-qa"
+	ctx := context.Background()
+	for _, backend := range []string{"source-ledger", "fixture"} {
+		t.Run(backend, func(t *testing.T) {
+			history := []KnowledgeEntry{
+				{ID: "report", Topic: "bug-inbox/regression/a", Content: "original"},
+				{ID: "report", Topic: "low-signal/a", Content: "retagged"},
+				{ID: "investigation", Topic: "bug-investigation-report/a", Content: "investigated"},
+			}
+			var s *FileTeamStore
+			if backend == "source-ledger" {
+				var journal *fakeJournal
+				s, journal = newLedgerBackedTestStore(t)
+				for i, entry := range history {
+					body, err := encodeKnowledge(entry)
+					if err != nil {
+						t.Fatal(err)
+					}
+					_, err = journal.AppendEntry(ctx, connect.NewRequest(&journalv1.AppendEntryRequest{
+						Scope: sourceLedgerScope(teamID), Body: body, Kind: sourceLedgerKnowledgeKind,
+						RequestKey: strconv.Itoa(i),
+					}))
+					if err != nil {
+						t.Fatal(err)
+					}
+				}
+			} else {
+				s = setupStateTestStore(t)
+				s.corpus.knowledge[teamID] = history
+			}
+
+			for _, topic := range []string{"bug-inbox/regression/new", "bug-draft/new", " bug-investigation-report/new "} {
+				err := s.AppendTeamCorpus(ctx, teamID, &KnowledgeEntry{ID: "new", Topic: topic})
+				if !errors.Is(err, ErrRetiredBugKnowledge) {
+					t.Errorf("append %q: got %v, want retired knowledge error", topic, err)
+				}
+			}
+			for _, id := range []string{"report", "investigation"} {
+				err := s.UpdateTeamCorpus(ctx, teamID, id, func(k *KnowledgeEntry) { k.Content = "changed" })
+				if !errors.Is(err, ErrRetiredBugKnowledge) {
+					t.Errorf("update %q: got %v, want retired knowledge error", id, err)
+				}
+				_, err = s.CloseTeamCorpus(ctx, teamID, KnowledgeClosure{KnowledgeID: id, Reason: KnowledgeCloseFixed})
+				if !errors.Is(err, ErrRetiredBugKnowledge) {
+					t.Errorf("close %q: got %v, want retired knowledge error", id, err)
+				}
+			}
+			entry := &KnowledgeEntry{ID: "audit", Topic: "quality-audit/example/a", Content: "audit"}
+			if err := s.AppendTeamCorpus(ctx, teamID, entry); err != nil {
+				t.Fatal(err)
+			}
+			err := s.UpdateTeamCorpus(ctx, teamID, entry.ID, func(k *KnowledgeEntry) { k.Topic = "bug-inbox" })
+			if !errors.Is(err, ErrRetiredBugKnowledge) {
+				t.Errorf("retag ordinary knowledge into legacy namespace: got %v, want retired knowledge error", err)
+			}
+			if err := s.UpdateTeamCorpus(ctx, teamID, entry.ID, func(k *KnowledgeEntry) { k.Content = "updated audit" }); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.CloseTeamCorpus(ctx, teamID, KnowledgeClosure{KnowledgeID: entry.ID, Reason: KnowledgeCloseFixed}); err != nil {
+				t.Fatal(err)
+			}
+			current, err := s.QueryTeamCorpus(ctx, teamID, KnowledgeListOptions{IncludeClosed: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(current.Entries) != 3 {
+				t.Fatalf("unexpected entries: %+v", current.Entries)
+			}
+			if got := current.Entries[0]; got.Topic != "low-signal/a" || got.Content != "retagged" || got.Closure != nil {
+				t.Errorf("retagged history changed: %+v", got)
+			}
+			if got := current.Entries[1]; got.Content != "investigated" || got.Closure != nil {
+				t.Errorf("investigation history changed: %+v", got)
+			}
+			if got := current.Entries[2]; got.Topic != entry.Topic || got.Content != "updated audit" || got.Closure == nil {
+				t.Errorf("ordinary knowledge mutation missing: %+v", got)
+			}
+		})
+	}
 }
 
 func TestQueryTeamCorpusFollowsLedgerCursorsPastOnePage(t *testing.T) {

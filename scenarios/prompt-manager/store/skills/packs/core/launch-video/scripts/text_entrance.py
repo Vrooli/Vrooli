@@ -6,9 +6,11 @@ region. It complements, and does not replace, the production-plan hold check.
 """
 import argparse
 import csv
+from collections import Counter
 import io
 import hashlib
 import json
+import math
 import shutil
 import subprocess
 import sys
@@ -32,31 +34,37 @@ def classify_samples(expected_text, samples, *, require_atomic_entrance=False,
                      max_reveal_delay_seconds=1.0, minimum_hold_seconds=1.2,
                      minimum_word_confidence=50.0):
     """Classify partial entrances and measured complete-phrase holds."""
+    for name, value in (('maximum reveal delay', max_reveal_delay_seconds),
+                        ('minimum reading hold', minimum_hold_seconds)):
+        if (not isinstance(value, (int, float)) or isinstance(value, bool)
+                or not math.isfinite(value) or value < 0):
+            raise ValueError(f'{name} must be a finite nonnegative number')
     if (not isinstance(minimum_word_confidence, (int, float))
             or not 50.0 <= minimum_word_confidence <= 100.0):
         raise ValueError('minimum OCR word confidence must be between 50 and 100')
-    expected = set(words(expected_text))
-    if not expected:
+    expected_counts = Counter(words(expected_text))
+    expected = set(expected_counts)
+    if not expected_counts:
         raise ValueError('expected text cue must contain words')
     normalized = []
     for sample in samples:
-        accepted_words = set()
+        accepted_counts = Counter()
         if 'ocr_tokens' in sample:
             for token in sample.get('ocr_tokens', []):
                 confidence = token.get('confidence')
                 if (isinstance(confidence, (int, float)) and confidence >= minimum_word_confidence
                         and token.get('text')):
-                    accepted_words.update(words(token['text']))
+                    accepted_counts.update(words(token['text']))
             raw_words = [token.get('text', '') for token in sample.get('ocr_tokens', [])]
         else:
             # Deterministic corpus fixtures provide explicit recognized words.
             raw_words = sample.get('words', [])
-            accepted_words.update(words(' '.join(raw_words)))
-        matches = expected.intersection(accepted_words)
-        complete = expected.issubset(matches)
-        partial = bool(matches) and not complete
+            accepted_counts.update(words(' '.join(raw_words)))
+        matched = expected.intersection(accepted_counts)
+        complete = all(accepted_counts[word] >= count for word, count in expected_counts.items())
+        partial = bool(matched) and not complete
         normalized.append({**sample, 'words': raw_words,
-                           'accepted_words': sorted(accepted_words),
+                           'accepted_words': sorted(accepted_counts),
                            'complete': complete, 'partial': partial})
     complete_rows = [row for row in normalized if row['complete']]
     partial_rows = [row for row in normalized if row['partial']]
@@ -122,6 +130,11 @@ def recognize(crop, tesseract_path):
 
 def scan(video, cues, sample_every_frames=3):
     import cv2
+    if not isinstance(cues, list) or not cues:
+        raise ValueError('at least one frozen text cue is required')
+    if (not isinstance(sample_every_frames, int) or isinstance(sample_every_frames, bool)
+            or sample_every_frames < 1):
+        raise ValueError('sample interval must be a positive integer number of frames')
     tesseract_path = shutil.which('tesseract')
     if not tesseract_path:
         raise ValueError('tesseract is not installed; no tool installation was attempted')
@@ -129,7 +142,7 @@ def scan(video, cues, sample_every_frames=3):
     if not cap.isOpened():
         raise ValueError(f'cannot open video: {video}')
     fps = cap.get(cv2.CAP_PROP_FPS)
-    if fps <= 0 or not sample_every_frames:
+    if fps <= 0:
         cap.release()
         raise ValueError('invalid video fps or sampling interval')
     report_cues = []
@@ -137,9 +150,12 @@ def scan(video, cues, sample_every_frames=3):
         for cue in cues:
             start, end = cue.get('start_seconds'), cue.get('end_seconds')
             roi = cue.get('region')
-            if not isinstance(start, (int, float)) or not isinstance(end, (int, float)) or end <= start:
+            if (not isinstance(start, (int, float)) or isinstance(start, bool)
+                    or not math.isfinite(start) or not isinstance(end, (int, float))
+                    or isinstance(end, bool) or not math.isfinite(end) or end <= start):
                 raise ValueError(f"{cue.get('id', 'cue')}: invalid cue interval")
-            if not isinstance(roi, list) or len(roi) != 4 or any(not isinstance(x, int) for x in roi):
+            if (not isinstance(roi, list) or len(roi) != 4
+                    or any(not isinstance(x, int) or isinstance(x, bool) for x in roi)):
                 raise ValueError(f"{cue.get('id', 'cue')}: region must be [x,y,width,height]")
             x, y, width, height = roi
             cap.set(cv2.CAP_PROP_POS_MSEC, start * 1000)
@@ -150,7 +166,7 @@ def scan(video, cues, sample_every_frames=3):
                 cap.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
                 ok, frame = cap.read()
                 if not ok:
-                    break
+                    raise ValueError(f"{cue.get('id', 'cue')}: decoder ended before required text cue end at {end:.3f}s")
                 if x < 0 or y < 0 or width < 1 or height < 1 or x + width > frame.shape[1] or y + height > frame.shape[0]:
                     raise ValueError(f"{cue.get('id', 'cue')}: region outside decoded frame")
                 crop = frame[y:y + height, x:x + width]

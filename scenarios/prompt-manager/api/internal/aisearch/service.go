@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"sort"
 	"strings"
 	"sync/atomic"
 
@@ -243,7 +244,7 @@ func (s *Service) SearchMultiWithOptions(ctx context.Context, queries []string, 
 	for _, r := range seen {
 		results = append(results, r)
 	}
-	sortAIResults(results)
+	sortByScore(results)
 
 	// Apply limit
 	if len(results) > limit {
@@ -282,13 +283,19 @@ func (s *Service) SearchMultiWithOptions(ctx context.Context, queries []string, 
 	return resp, nil
 }
 
-// sortAIResults sorts AI search results by score descending.
-func sortAIResults(results []AISearchResult) {
-	for i := 1; i < len(results); i++ {
-		for j := i; j > 0 && results[j].Score > results[j-1].Score; j-- {
-			results[j], results[j-1] = results[j-1], results[j]
-		}
-	}
+type scoreSortable interface {
+	sortScore() float64
+}
+
+func (r AISearchResult) sortScore() float64       { return r.Score }
+func (r DiscoverResult) sortScore() float64       { return r.Score }
+func (r AIActionSearchResult) sortScore() float64 { return r.Score }
+
+// sortByScore keeps each result type's existing descending, stable ordering.
+func sortByScore[T scoreSortable](results []T) {
+	sort.SliceStable(results, func(i, j int) bool {
+		return results[i].sortScore() > results[j].sortScore()
+	})
 }
 
 // SearchTopics performs AI semantic search for topics with graceful fallback.
@@ -594,13 +601,13 @@ func (s *Service) DiscoverTyped(ctx context.Context, queries []string, complexit
 			individuals = append(individuals, entry.result)
 		}
 	}
-	sortDiscoverSearchResults(individuals)
+	sortByScore(individuals)
 
 	actionResults := make([]DiscoverResult, 0, len(seenActions))
 	for _, result := range seenActions {
 		actionResults = append(actionResults, result)
 	}
-	sortDiscoverSearchResults(actionResults)
+	sortByScore(actionResults)
 
 	var results []DiscoverResult
 	// protected = pack members + the top-N high-confidence individuals; the I7
@@ -656,7 +663,7 @@ func (s *Service) DiscoverTyped(ctx context.Context, queries []string, complexit
 		results = append(results, individuals...)
 		if includeActions {
 			results = append(results, actionResults...)
-			sortDiscoverSearchResults(results)
+			sortByScore(results)
 		}
 	}
 
@@ -775,14 +782,6 @@ func normalizeDiscoverType(discoverType string) string {
 		return "all"
 	default:
 		return ""
-	}
-}
-
-func sortDiscoverSearchResults(results []DiscoverResult) {
-	for i := 1; i < len(results); i++ {
-		for j := i; j > 0 && results[j].Score > results[j-1].Score; j-- {
-			results[j], results[j-1] = results[j-1], results[j]
-		}
 	}
 }
 
@@ -1201,7 +1200,7 @@ func (s *Service) SearchActions(ctx context.Context, query string, limit int) (*
 			seen[result.ID] = len(out) - 1
 		}
 	}
-	sortActionResults(out)
+	sortByScore(out)
 	if len(out) > limit {
 		out = out[:limit]
 	}
@@ -1224,7 +1223,7 @@ func (s *Service) fallbackToActionTextSearch(ctx context.Context, query string, 
 		}
 		results = append(results, actionToSearchResult(action, textActionScore(action, terms)))
 	}
-	sortActionResults(results)
+	sortByScore(results)
 	if len(results) > limit {
 		results = results[:limit]
 	}
@@ -1350,14 +1349,6 @@ func textActionScore(action store.Action, terms []string) float64 {
 		return 1
 	}
 	return score
-}
-
-func sortActionResults(results []AIActionSearchResult) {
-	for i := 1; i < len(results); i++ {
-		for j := i; j > 0 && results[j].Score > results[j-1].Score; j-- {
-			results[j], results[j-1] = results[j-1], results[j]
-		}
-	}
 }
 
 func actionDiscoveryChars(r AIActionSearchResult) int {

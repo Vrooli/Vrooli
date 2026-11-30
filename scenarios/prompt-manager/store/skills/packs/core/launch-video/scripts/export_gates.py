@@ -103,9 +103,20 @@ def run(video, plan_file, cues_file, output):
         results['audio-and-plan-quality'] = 'fail'
         _write(output / 'audio-and-plan-quality.json', _error_gate('audio-and-plan-quality', error))
 
-    cta = plan.get('cta') if isinstance(plan.get('cta'), dict) else {}
+    cta_value = plan.get('cta')
+    cta = cta_value if isinstance(cta_value, dict) else {}
     qr_spec = cues.get('qr')
-    if cta.get('qr') is True:
+    qr_enabled = cta.get('qr', False)
+    if cta_value is not None and not isinstance(cta_value, dict):
+        results['qr'] = 'fail'
+        _write(output / 'qr.json', _error_gate('qr', 'CTA must be an object when supplied'))
+    elif 'qr' in cta and not isinstance(qr_enabled, bool):
+        results['qr'] = 'fail'
+        _write(output / 'qr.json', _error_gate('qr', 'CTA qr flag must be a boolean'))
+    elif not qr_enabled and qr_spec is not None:
+        results['qr'] = 'fail'
+        _write(output / 'qr.json', _error_gate('qr', 'QR gate cues are present while the production plan disables the CTA QR'))
+    elif qr_enabled:
         if (not isinstance(qr_spec, dict) or not isinstance(qr_spec.get('times'), list)
                 or not isinstance(qr_spec.get('widths'), list) or not cta.get('url')
                 or qr_spec.get('phone_simulation') is not True):

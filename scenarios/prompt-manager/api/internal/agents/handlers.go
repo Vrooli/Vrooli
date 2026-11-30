@@ -10,17 +10,13 @@ import (
 	"path/filepath"
 	"strings"
 
+	"prompt-manager/internal/graph"
 	"prompt-manager/internal/store"
 	"prompt-manager/internal/validation"
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
 )
-
-// GraphInvalidator allows triggering graph index invalidation.
-type GraphInvalidator interface {
-	Invalidate()
-}
 
 // AIAgentIndexer defines the interface for AI search index operations on agents.
 type AIAgentIndexer interface {
@@ -34,7 +30,7 @@ type Handlers struct {
 	indexStore       store.IndexStore
 	relationStore    store.RelationStore
 	teamStore        store.TeamStore
-	graphInvalidator GraphInvalidator
+	graphInvalidator graph.GraphInvalidator
 	aiIndexer        AIAgentIndexer
 	configDir        string
 }
@@ -51,19 +47,13 @@ func NewHandlers(agentStore store.AgentStore, indexStore store.IndexStore, confi
 }
 
 // SetGraphInvalidator sets the graph invalidator.
-func (h *Handlers) SetGraphInvalidator(inv GraphInvalidator) {
+func (h *Handlers) SetGraphInvalidator(inv graph.GraphInvalidator) {
 	h.graphInvalidator = inv
 }
 
 // SetAIIndexer sets the AI search indexer for async index updates.
 func (h *Handlers) SetAIIndexer(indexer AIAgentIndexer) {
 	h.aiIndexer = indexer
-}
-
-func (h *Handlers) invalidateGraph() {
-	if h.graphInvalidator != nil {
-		h.graphInvalidator.Invalidate()
-	}
 }
 
 func (h *Handlers) asyncIndexAgent(ctx context.Context, agentID string) {
@@ -242,7 +232,7 @@ func (h *Handlers) Create(w http.ResponseWriter, r *http.Request) {
 	if h.indexStore != nil {
 		_ = h.indexStore.RegenerateAgents(ctx)
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	h.asyncIndexAgent(context.Background(), agent.ID)
 
 	w.Header().Set("Content-Type", "application/json")
@@ -386,7 +376,7 @@ func (h *Handlers) Delete(w http.ResponseWriter, r *http.Request) {
 	if h.indexStore != nil {
 		_ = h.indexStore.RegenerateAgents(ctx)
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	h.asyncDeleteAgentFromIndex(context.Background(), id)
 
 	w.WriteHeader(http.StatusNoContent)
@@ -498,7 +488,7 @@ func (h *Handlers) SetSoul(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 
 	resp := SoulResponse{
 		AgentID: id,
@@ -625,7 +615,7 @@ func (h *Handlers) SetFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -660,7 +650,7 @@ func (h *Handlers) CreateFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 
 	w.WriteHeader(http.StatusCreated)
 }
@@ -695,7 +685,7 @@ func (h *Handlers) RenameFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -725,7 +715,7 @@ func (h *Handlers) DeleteFile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 
 	w.WriteHeader(http.StatusNoContent)
 }

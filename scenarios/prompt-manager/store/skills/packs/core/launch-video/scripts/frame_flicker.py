@@ -19,6 +19,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+DEFAULT_RETURN_TOLERANCE = 7
+
 
 def digest(path: Path) -> str:
     h = hashlib.sha256()
@@ -42,15 +44,29 @@ def detect_frames(frames, fps: float, *, pixel_delta: int = 28,
     """
     if not math.isfinite(fps) or fps <= 0:
         raise ValueError('fps must be positive')
+    if (not isinstance(pixel_delta, int) or isinstance(pixel_delta, bool)
+            or not 0 <= pixel_delta <= 255):
+        raise ValueError('pixel delta must be an integer from 0 to 255')
+    if (not isinstance(return_tolerance, int) or isinstance(return_tolerance, bool)
+            or not 0 <= return_tolerance <= 255):
+        raise ValueError('return tolerance must be an integer from 0 to 255')
+    if not math.isfinite(min_area) or not 0 <= min_area <= 1:
+        raise ValueError('minimum area fraction must be finite and between 0 and 1')
+    if not isinstance(min_component, int) or isinstance(min_component, bool) or min_component < 1:
+        raise ValueError('minimum component size must be a positive integer')
+    if not math.isfinite(max_static_flow) or max_static_flow < 0:
+        raise ValueError('maximum static flow must be finite and nonnegative')
     it = iter(frames)
     try:
         prev = _gray(next(it))
         cur = _gray(next(it))
     except StopIteration:
-        return []
+        raise ValueError('at least three decoded frames are required for a transient scan')
     hits = []
     index = 1
+    decoded_frames = 2
     for nxt in it:
+        decoded_frames += 1
         nxt = _gray(nxt)
         if cur.shape != prev.shape or cur.shape != nxt.shape:
             raise ValueError('frame dimensions changed during video')
@@ -86,6 +102,8 @@ def detect_frames(frames, fps: float, *, pixel_delta: int = 28,
             })
         prev, cur = cur, nxt
         index += 1
+    if decoded_frames < 3:
+        raise ValueError('at least three decoded frames are required for a transient scan')
     return hits
 
 
@@ -102,15 +120,26 @@ def detect_repeated_flicker(frames, fps: float, *, pixel_delta: int = 28,
     """
     if not math.isfinite(fps) or fps <= 0 or not math.isfinite(window_seconds) or window_seconds <= 0:
         raise ValueError('fps and window duration must be positive')
-    if min_transitions < 4:
+    if (not isinstance(pixel_delta, int) or isinstance(pixel_delta, bool)
+            or not 0 <= pixel_delta <= 255):
+        raise ValueError('pixel delta must be an integer from 0 to 255')
+    if not isinstance(min_transitions, int) or isinstance(min_transitions, bool) or min_transitions < 4:
         raise ValueError('at least four transitions are required for repeated flicker')
+    if not math.isfinite(min_area) or not 0 <= min_area <= 1:
+        raise ValueError('minimum area fraction must be finite and between 0 and 1')
+    if not isinstance(min_component, int) or isinstance(min_component, bool) or min_component < 1:
+        raise ValueError('minimum component size must be a positive integer')
+    if not math.isfinite(max_static_flow) or max_static_flow < 0:
+        raise ValueError('maximum static flow must be finite and nonnegative')
     window_frames = max(4, round(fps * window_seconds))
     ring = deque(maxlen=window_frames + 1)
     transition_maps = deque(maxlen=window_frames)
     transition_counts = None
     expected_shape = None
     hits = []
+    decoded_frames = 0
     for index, frame in enumerate(frames):
+        decoded_frames = index + 1
         current = _gray(frame)
         if expected_shape is None:
             expected_shape = current.shape
@@ -157,6 +186,8 @@ def detect_repeated_flicker(frames, fps: float, *, pixel_delta: int = 28,
                          'flicker_pixels': flicker_pixels,
                          'frame_fraction': round(fraction, 7),
                          'components': len(components)})
+    if decoded_frames < window_frames + 1:
+        raise ValueError(f'at least {window_frames + 1} decoded frames are required for a complete repeated-flicker window')
     return hits
 
 
@@ -175,6 +206,8 @@ def group_repeated_windows(windows, fps):
     return [{
         'start_seconds': group[0]['start_seconds'],
         'end_seconds': group[-1]['end_seconds'],
+        'first_frame': group[0]['first_frame'],
+        'last_frame': group[-1]['last_frame'],
         'window_count': len(group),
         'max_transitions_in_window': max(row['max_transitions_in_window'] for row in group),
         'peak_flicker_pixels': max(row['flicker_pixels'] for row in group),
@@ -203,7 +236,7 @@ def scan_repeated_video(video: Path, *, analysis_width=480, **settings):
     return fps, hits
 
 
-def scan_video(video: Path, *, pixel_delta=28, return_tolerance=2,
+def scan_video(video: Path, *, pixel_delta=28, return_tolerance=DEFAULT_RETURN_TOLERANCE,
                min_area=.001, min_component=24, analysis_width=480,
                max_static_flow=.5):
     cap = cv2.VideoCapture(str(video))
@@ -257,7 +290,7 @@ def main():
     p.add_argument('video', type=Path)
     p.add_argument('--out', type=Path, required=True, help='new JSON receipt path')
     p.add_argument('--pixel-delta', type=int, default=28)
-    p.add_argument('--return-tolerance', type=int, default=7)
+    p.add_argument('--return-tolerance', type=int, default=DEFAULT_RETURN_TOLERANCE)
     p.add_argument('--min-area', type=float, default=.001)
     p.add_argument('--min-component', type=int, default=24)
     p.add_argument('--max-static-flow', type=float, default=.5,

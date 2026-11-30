@@ -213,7 +213,6 @@ import {
   MemberQueryRequestSchema as HeartbeatMemberQueryRequestSchema,
   MemberMutationRequestSchema as HeartbeatMemberMutationRequestSchema,
   TaskMutationRequestSchema as HeartbeatTaskMutationRequestSchema,
-  BugMutationRequestSchema as HeartbeatBugMutationRequestSchema,
   LogRequestSchema as HeartbeatLogRequestSchema,
   RunRequestSchema as HeartbeatRunRequestSchema,
   RunQueryRequestSchema as HeartbeatRunQueryRequestSchema,
@@ -547,8 +546,6 @@ async function connectHeartbeatRequest(s: string[], method: string, rawBody: Jso
   if (s[2] === 'handoff-history') return method === 'GET' ? json(await heartbeatClient.getHandoffHistory(create(HeartbeatTeamQueryRequestSchema, { teamId, query }), callOptions)) : json(await heartbeatClient.clearHandoffHistory(create(HeartbeatTeamMutationRequestSchema, { teamId, body, query }), callOptions))
   if (s[2] === 'tasks' && s.length === 3) return method === 'GET' ? json(await heartbeatClient.getTaskBoard(create(HeartbeatTeamQueryRequestSchema, { teamId, query }), callOptions)) : json(await heartbeatClient.addTask(create(HeartbeatTeamMutationRequestSchema, { teamId, body, query }), callOptions))
   if (s[2] === 'tasks' && s[3]) { const request = create(HeartbeatTaskMutationRequestSchema, { teamId, taskId: s[3], body }); return method === 'DELETE' ? json(await heartbeatClient.deleteTask(request, callOptions)) : json(await heartbeatClient.updateTask(request, callOptions)) }
-  if (s[2] === 'bugs' && s[3] === 'capture') return json(await heartbeatClient.captureBug(create(HeartbeatTeamMutationRequestSchema, { teamId, body, query }), callOptions))
-  if (s[2] === 'bugs' && s[4] === 'capture') return json(await heartbeatClient.repairBug(create(HeartbeatBugMutationRequestSchema, { teamId, draftId: s[3], body }), callOptions))
   if (s[2] === 'retention') return json(await heartbeatClient.getRetention(create(HeartbeatTeamRequestSchema, { teamId }), callOptions))
   if (s[2] === 'prune') return json(await heartbeatClient.pruneSharedState(create(HeartbeatTeamMutationRequestSchema, { teamId, body, query }), callOptions))
   if (s[2] === 'prompt-matrix') return json(await heartbeatClient.previewPromptMatrix(create(HeartbeatTeamQueryRequestSchema, { teamId, query }), callOptions))

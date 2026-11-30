@@ -38,12 +38,6 @@ func (s *FileAgentStore) forContext(ctx context.Context) (*FileAgentStore, error
 	return &copy, nil
 }
 
-func (s *FileAgentStore) recordWrite(ctx context.Context) {
-	if s.roots != nil {
-		s.roots.RecordWrite(ctx)
-	}
-}
-
 // agentProseFile is the single standing-prose file an agent owns. It replaced
 // SOUL.md + AGENTS.md + TOOLS.md, which were three files averaging seven lines
 // each and whose AGENTS.md body was byte-identical across 21 of 24 agents.
@@ -156,7 +150,7 @@ func (s *FileAgentStore) Create(ctx context.Context, agent *Agent) error {
 		return fmt.Errorf("creating default agent files: %w", err)
 	}
 
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -195,7 +189,7 @@ func (s *FileAgentStore) Update(ctx context.Context, id string, updates *Agent) 
 	if err := SaveJSON(agentPath, agent); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -215,7 +209,7 @@ func (s *FileAgentStore) Delete(ctx context.Context, id string) error {
 	if err := DeleteDirectory(agentDir); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -274,7 +268,7 @@ func (s *FileAgentStore) SetProse(ctx context.Context, agentID string, content s
 	if err := WriteContent(prosePath, content); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -384,7 +378,7 @@ func (s *FileAgentStore) WriteFile(ctx context.Context, agentID, relPath, conten
 	if err := WriteContent(fullPath, content); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -415,13 +409,13 @@ func (s *FileAgentStore) CreateFile(ctx context.Context, agentID, relPath, conte
 		if err := os.MkdirAll(fullPath, 0o755); err != nil {
 			return err
 		}
-		original.recordWrite(ctx)
+		original.roots.RecordWrite(ctx)
 		return nil
 	}
 	if err := WriteContent(fullPath, content); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -473,7 +467,7 @@ func (s *FileAgentStore) RenameFile(ctx context.Context, agentID, fromPath, toPa
 		return err
 	}
 
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -509,7 +503,7 @@ func (s *FileAgentStore) DeleteFile(ctx context.Context, agentID, relPath string
 	} else if err := DeleteFile(fullPath); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 

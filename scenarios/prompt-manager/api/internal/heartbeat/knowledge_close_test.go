@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"prompt-manager/internal/paths"
@@ -25,36 +26,45 @@ func TestCloseTeamCorpusHandlerHidesEntryFromDefaultInboxListing(t *testing.T) {
 		RelationStore: fileStore.Relations(),
 		Executor:      newTestExecutor(t, teamStore, agentStore, nil, "", nil, nil),
 	})
-	if err := teamStore.Create(context.Background(), newIndependentTestTeam(scenarioQATeamID, "Scenario QA")); err != nil {
+	const testTeamID = "scenario-qa"
+	if err := teamStore.Create(context.Background(), newIndependentTestTeam(testTeamID, "Scenario QA fixture")); err != nil {
 		t.Fatal(err)
 	}
 	for _, entry := range []store.KnowledgeEntry{
-		{ID: "knw-a", Topic: "bug-inbox/code-defect/a", Content: "a"},
-		{ID: "knw-b", Topic: "bug-inbox/code-defect/b", Content: "b"},
+		{ID: "knw-a", Topic: "quality-audit/example/a", Content: "a"},
+		{ID: "knw-b", Topic: "quality-audit/example/b", Content: "b"},
 	} {
 		entry := entry
-		if err := teamStore.AppendTeamCorpus(context.Background(), scenarioQATeamID, &entry); err != nil {
+		if err := teamStore.AppendTeamCorpus(context.Background(), testTeamID, &entry); err != nil {
 			t.Fatal(err)
 		}
 	}
 	header := encodeAttribution(t, store.AttributionInfo{Kind: store.KnowledgeKindOperatorDirect, SpawnOrigin: store.SpawnOriginOperatorCLI})
+	legacyWrite := httptest.NewRequest(http.MethodPost, "/teams/"+testTeamID+"/knowledge", strings.NewReader(`{"topic":"bug-inbox/regression/new","content":"fixture"}`))
+	legacyWrite.Header.Set(attributionHeaderName, header)
+	legacyWrite = mux.SetURLVars(legacyWrite, map[string]string{"id": testTeamID})
+	rejected := httptest.NewRecorder()
+	h.AddKnowledge(rejected, legacyWrite)
+	if rejected.Code != http.StatusConflict || !strings.Contains(rejected.Body.String(), "vrooli-memory remember") {
+		t.Fatalf("add retired bug report = %d: %s", rejected.Code, rejected.Body.String())
+	}
 
 	closeEntry := func(id string, body CloseTeamCorpusRequest, withHeader bool) *httptest.ResponseRecorder {
 		t.Helper()
 		raw, _ := json.Marshal(body)
-		req := httptest.NewRequest(http.MethodPost, "/teams/"+scenarioQATeamID+"/knowledge/"+id+"/close", bytes.NewReader(raw))
+		req := httptest.NewRequest(http.MethodPost, "/teams/"+testTeamID+"/knowledge/"+id+"/close", bytes.NewReader(raw))
 		if withHeader {
 			req.Header.Set(attributionHeaderName, header)
 		}
-		req = mux.SetURLVars(req, map[string]string{"id": scenarioQATeamID, "knowledgeId": id})
+		req = mux.SetURLVars(req, map[string]string{"id": testTeamID, "knowledgeId": id})
 		w := httptest.NewRecorder()
 		h.CloseTeamCorpusHandler(w, req)
 		return w
 	}
 	list := func(query string) KnowledgeListResponse {
 		t.Helper()
-		req := httptest.NewRequest(http.MethodGet, "/teams/"+scenarioQATeamID+"/knowledge?topic_prefix=bug-inbox/&"+query, nil)
-		req = mux.SetURLVars(req, map[string]string{"id": scenarioQATeamID})
+		req := httptest.NewRequest(http.MethodGet, "/teams/"+testTeamID+"/knowledge?topic_prefix=quality-audit/&"+query, nil)
+		req = mux.SetURLVars(req, map[string]string{"id": testTeamID})
 		w := httptest.NewRecorder()
 		h.ListTeamCorpus(w, req)
 		if w.Code != http.StatusOK {

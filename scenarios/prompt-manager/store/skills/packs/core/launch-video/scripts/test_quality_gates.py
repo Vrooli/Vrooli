@@ -21,6 +21,8 @@ class QualityGateTests(unittest.TestCase):
         self.signals = {
             'lufs': -16, 'true_peak_dbtp': -1.2, 'loop_similarity': .2,
             'seam_jump_db': 2, 'channel_rms': [[.02] * 80, [.018] * 80],
+            'decoded_sample_count': 80_000, 'rms_window_samples': 1_000,
+            'encoded_channels': 2,
         }
         self.channels = [
             {'channel': 'landing', 'width': 1920, 'height': 1080, 'burned_captions': True,
@@ -44,10 +46,43 @@ class QualityGateTests(unittest.TestCase):
     def test_channel_controls_pass_for_all_required_variants(self):
         self.assertEqual({}, self.channel_failures())
 
+    def test_channel_contract_rejects_duplicate_even_when_all_channels_exist(self):
+        duplicate = dict(self.channels[0])
+        duplicate['export_sha256'] = '5' * 64
+        self.plan['channel_cuts'] = self.channels + [duplicate]
+        findings = [x for x in quality_gates.evaluate(self.plan, self.signals)
+                    if x['gate'] == 'channel-cut']
+        self.assertIn({'gate': 'channel-cut', 'status': 'fail',
+                       'reason': 'each channel needs exactly one cut'}, findings)
+
     def test_vertical_cut_catches_center_crop_and_safe_area_defect(self):
         self.channels[-1]['center_crop_only'] = True
         self.channels[-1]['safe_area_conflicts'] = 1
         self.assertIn('vertical', self.channel_failures())
+
+    def test_channel_cut_required_flags_reject_truthy_nonbooleans(self):
+        self.plan['channel_cuts'] = self.channels
+        self.assertEqual({}, self.channel_failures())
+        mutations = [
+            ('landing', 'burned_captions', 'false', 'captions'),
+            ('landing', 'sound_on_reviewed', 'false', 'sound-on-review'),
+            ('X', 'burned_captions', 'false', 'captions'),
+            ('Reddit', 'recomposed', 'false', 'feed-recomposition'),
+            ('vertical', 'recomposed', 'false', 'vertical-recomposition'),
+            ('vertical', 'phone_legibility_pass', 'false', 'phone-legibility'),
+        ]
+        for channel, key, value, requirement in mutations:
+            with self.subTest(channel=channel, key=key):
+                row = next(row for row in self.channels if row['channel'] == channel)
+                row[key] = value
+                self.assertIn(requirement, self.channel_failures()[channel]['failed_requirements'])
+                row[key] = True
+
+    def test_vertical_safe_area_rejects_boolean_count(self):
+        self.plan['channel_cuts'] = self.channels
+        self.assertEqual({}, self.channel_failures())
+        self.channels[-1]['safe_area_conflicts'] = False
+        self.assertIn('safe-area', self.channel_failures()['vertical']['failed_requirements'])
 
     def test_x_cut_catches_late_hook_and_proof(self):
         self.channels[1]['hook_seconds'] = 3
@@ -78,9 +113,54 @@ class QualityGateTests(unittest.TestCase):
         self.plan['scenes'][0]['text'][0]['hold'] = .2
         self.assertIn('reading-time', self.failures())
 
+    def test_reading_time_catches_dense_unbroken_route_text(self):
+        text = 'https://example.com/product/agent-and-integrations'
+        self.plan['scenes'][0]['text'] = [{'value': text, 'hold': 1.5}]
+        findings = [x for x in quality_gates.evaluate(self.plan, self.signals)
+                    if x['gate'] == 'reading-time']
+        self.assertEqual([{'gate': 'reading-time', 'scene': 'a', 'status': 'fail'}], findings)
+
+    def test_reading_time_clean_control_allows_dense_text_with_enough_hold(self):
+        text = 'https://example.com/product/agent-and-integrations'
+        self.plan['scenes'][0]['text'] = [{'value': text, 'hold': 3}]
+        findings = [x for x in quality_gates.evaluate(self.plan, self.signals)
+                    if x['gate'] == 'reading-time']
+        self.assertEqual([], findings)
+
     def test_cut_rate_defect_is_planted_and_caught(self):
         self.plan['scenes'] = [{'id': str(i), 'start': i * 2, 'duration': 2, 'text': []} for i in range(6)]
         self.assertIn('cut-rate', self.failures())
+
+    def test_cut_rate_counts_three_actual_cuts_after_the_intro(self):
+        # The first scene start is not a cut. These three starts are.
+        self.plan['scenes'] = [
+            {'id': 'intro', 'start': 0, 'duration': 20, 'text': []},
+            {'id': 'cut-a', 'start': 20, 'duration': 1, 'text': []},
+            {'id': 'cut-b', 'start': 21, 'duration': 1, 'text': []},
+            {'id': 'cut-c', 'start': 22, 'duration': 1, 'text': []},
+        ]
+        findings = [x for x in quality_gates.evaluate(self.plan, self.signals) if x['gate'] == 'cut-rate']
+        self.assertEqual([{'gate': 'cut-rate', 'at': 20, 'status': 'fail'}], findings)
+
+    def test_cut_rate_clean_control_allows_two_cuts_in_ten_seconds(self):
+        self.plan['scenes'] = [
+            {'id': 'intro', 'start': 0, 'duration': 20, 'text': []},
+            {'id': 'cut-a', 'start': 20, 'duration': 1, 'text': []},
+            {'id': 'cut-b', 'start': 21, 'duration': 1, 'text': []},
+        ]
+        self.assertNotIn('cut-rate', self.failures())
+
+    def test_cut_rate_fails_closed_when_a_scene_start_is_missing(self):
+        self.plan['scenes'] = [
+            {'id': 'intro', 'start': 0, 'duration': 20, 'text': []},
+            {'id': 'cut-a', 'start': 20, 'duration': 1, 'text': []},
+            {'id': 'cut-b', 'start': 21, 'duration': 1, 'text': []},
+            {'id': 'cut-c', 'start': None, 'duration': 1, 'text': []},
+        ]
+        findings = [x for x in quality_gates.evaluate(self.plan, self.signals)
+                    if x['gate'] == 'cut-rate']
+        self.assertIn({'gate': 'cut-rate', 'status': 'fail',
+                       'reason': 'every scene needs a finite nonnegative start time'}, findings)
 
     def test_loudness_defects_are_planted_and_caught(self):
         self.signals['lufs'] = -20
@@ -95,6 +175,20 @@ class QualityGateTests(unittest.TestCase):
     def test_single_channel_dropout_is_planted_and_caught(self):
         self.signals['channel_rms'][1][30] = 0
         self.assertIn('channel-cut', self.failures())
+
+    def test_channel_cut_fails_closed_on_truncated_rms_windows(self):
+        self.signals['channel_rms'][1] = self.signals['channel_rms'][1][:1]
+        findings = [x for x in quality_gates.evaluate(self.plan, self.signals)
+                    if x['gate'] == 'channel-cut']
+        self.assertIn({'gate': 'channel-cut', 'channel': 1, 'status': 'fail',
+                       'reason': 'channel RMS window coverage is incomplete'}, findings)
+
+    def test_channel_cut_fails_closed_when_a_measured_channel_is_missing(self):
+        self.signals['channel_rms'] = self.signals['channel_rms'][:1]
+        findings = [x for x in quality_gates.evaluate(self.plan, self.signals)
+                    if x['gate'] == 'channel-cut']
+        self.assertIn({'gate': 'channel-cut', 'status': 'fail',
+                       'reason': 'measured channel count differs from encoded channel count'}, findings)
 
     def test_receipt_binds_measurements_to_exact_export_hash(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -150,6 +244,9 @@ class QualityGateTests(unittest.TestCase):
         pcm[16 * rate:, :] += 1.0
         pcm[20 * rate:21 * rate, 1] = 0
         measured = quality_gates.measure_audio_pcm(pcm, rate, join_times=[16.0])
+        self.assertEqual(measured['decoded_sample_count'], len(pcm))
+        self.assertEqual(measured['rms_window_samples'], rate // 10)
+        self.assertEqual(measured['encoded_channels'], 2)
         self.assertGreater(measured['seam_jump_db'], 12)
         self.assertLess(min(measured['channel_rms'][1][200:210]), .001)
         self.assertGreater(min(measured['channel_rms'][0][200:210]), .1)

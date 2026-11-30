@@ -290,12 +290,14 @@ func GetResourcePath() string { return getResourcePathNew() }
 
 ### **7. Memory Management with Tidiness Manager**
 
-Use `tidiness-manager` to rank current source opportunities by expected net production reduction. Inspect the detector, replacement estimate and historical calibration before selecting a candidate. Visit tracking records coverage independently.
+Use `tidiness-manager` with an explicit goal/evidence pair to rank current source opportunities. For a real repair, first select `reduce-duplication`, `reduce-complexity`, or `reduce-dead-code` with `structural` evidence; choose `policy-compliance` with `policy` evidence for policy work. `all/all` is exploratory only: rerun the selected pair before choosing a candidate. Inspect provider source/config identity and warnings, architecture, prerequisites, safe order, detector identity and replacement estimate. Visit tracking records coverage independently.
 
 **At the start of each iteration:**
 ```bash
-# Get opportunities with the highest expected net reduction
+# Example for duplicate-code repair; select a different explicit goal when appropriate.
 tidiness-manager recommend-refactors {{TARGET}} \
+  --goal reduce-duplication \
+  --analysis structural \
   --limit 5 \
   --min-lines 50
 

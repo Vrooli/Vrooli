@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -12,12 +13,11 @@ type memoryCorpus struct {
 	knowledge map[string][]KnowledgeEntry
 	handoffs  map[string][]HandoffEntry
 	attempts  map[string][]HeartbeatAttempt
-	drafts    map[string][]BugDraft
 	closures  map[string][]KnowledgeClosure
 }
 
 func newMemoryCorpus() *memoryCorpus {
-	return &memoryCorpus{knowledge: map[string][]KnowledgeEntry{}, handoffs: map[string][]HandoffEntry{}, attempts: map[string][]HeartbeatAttempt{}, drafts: map[string][]BugDraft{}, closures: map[string][]KnowledgeClosure{}}
+	return &memoryCorpus{knowledge: map[string][]KnowledgeEntry{}, handoffs: map[string][]HandoffEntry{}, attempts: map[string][]HeartbeatAttempt{}, closures: map[string][]KnowledgeClosure{}}
 }
 
 func sourceLedgerScope(teamID string) string {
@@ -32,7 +32,6 @@ const (
 	sourceLedgerKnowledgeKind       = "prompt-manager.team-knowledge"
 	sourceLedgerHandoffKind         = "prompt-manager.team-handoff"
 	sourceLedgerHandoffSnapshotKind = "prompt-manager.team-handoff-snapshot"
-	sourceLedgerBugDraftKind        = "prompt-manager.team-bug-draft"
 	// sourceLedgerKnowledgeClosureKind records that a knowledge entry is
 	// resolved. The ledger is append-only, so closure is a separate record
 	// keyed by knowledge id rather than a mutation of the entry.
@@ -76,9 +75,38 @@ type KnowledgeListOptions struct {
 // KnowledgeListResult is a filtered team-corpus listing. Total counts matches
 // before Last was applied; Truncated reports that the page bound was reached.
 type KnowledgeListResult struct {
-	Entries   []KnowledgeEntry
-	Total     int
-	Truncated bool
+	Entries          []KnowledgeEntry
+	Total            int
+	Truncated        bool
+	retiredBugTarget bool
+}
+
+// ErrRetiredBugKnowledge rejects changes to Scenario QA's imported history.
+var ErrRetiredBugKnowledge = errors.New("legacy Scenario QA bug history is read-only; capture new observations with vrooli-memory remember")
+
+func retiredBugTopic(teamID, topic string) bool {
+	if sourceLedgerScope(teamID) != "team:scenario-qa" {
+		return false
+	}
+	namespace, _, _ := strings.Cut(strings.TrimSpace(topic), "/")
+	switch namespace {
+	case "bug-inbox", "bug-draft", "bug-investigation-report":
+		return true
+	default:
+		return false
+	}
+}
+
+func retiredBugID(entries []KnowledgeEntry, teamID, id string) bool {
+	if id == "" || sourceLedgerScope(teamID) != "team:scenario-qa" {
+		return false
+	}
+	for _, entry := range entries {
+		if entry.ID == id && retiredBugTopic(teamID, entry.Topic) {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidateKnowledgeClosure normalizes and validates a closure request.

@@ -14,6 +14,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 import sys
 
+MAX_READING_CHARACTERS_PER_SECOND = 20.0
+
 
 def _finite(value):
     return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
@@ -38,17 +40,31 @@ def evaluate(plan, signals):
         scenes = []
     for scene in scenes:
         for line in scene.get('text', []):
-            words = len(line.get('value', '').split())
+            text = line.get('value', '')
+            words = len(text.split())
             minimum = .8 if words <= 3 else max(1.2, words * .3)
+            # Word counts alone understate hold time for an unbroken route,
+            # identifier, or other dense string represented as a single word.
+            minimum = max(minimum, len(text.strip()) / MAX_READING_CHARACTERS_PER_SECOND)
             hold = line.get('hold')
             if not _finite(hold) or hold < minimum or hold > scene.get('duration', 0):
                 findings.append({'gate': 'reading-time', 'scene': scene.get('id'), 'status': 'fail'})
 
     # Rapid cuts are measured over each rolling 10-second window. The threshold
     # is a diagnostic ceiling (12/min); brief action montages remain reviewable.
-    starts = sorted(s.get('start') for s in scenes if _finite(s.get('start')))
-    for index, start in enumerate(starts):
-        count = sum(start <= cut < start + 10 for cut in starts[index + 1:])
+    scene_starts = [scene.get('start') for scene in scenes if isinstance(scene, dict)]
+    timing_complete = (len(scene_starts) == len(scenes) and
+                       all(_finite(start) and start >= 0 for start in scene_starts))
+    if not timing_complete:
+        findings.append({'gate': 'cut-rate', 'status': 'fail',
+                         'reason': 'every scene needs a finite nonnegative start time'})
+    starts = sorted(scene_starts) if timing_complete else []
+    # The first scene start begins the film; only subsequent starts are cuts.
+    # Count the anchor cut itself, otherwise a window with exactly three cuts
+    # is miscounted as two and slips through.
+    cut_times = starts[1:]
+    for index, start in enumerate(cut_times):
+        count = sum(start <= cut < start + 10 for cut in cut_times[index:])
         if count > 2:
             findings.append({'gate': 'cut-rate', 'at': start, 'status': 'fail'})
             break
@@ -67,8 +83,26 @@ def evaluate(plan, signals):
     if not isinstance(channels, list) or not channels:
         findings.append({'gate': 'channel-cut', 'status': 'fail'})
     else:
+        decoded_samples = signals.get('decoded_sample_count')
+        window_samples = signals.get('rms_window_samples')
+        encoded_channels = signals.get('encoded_channels')
+        metadata_valid = all(isinstance(value, int) and not isinstance(value, bool) and value > 0
+                             for value in (decoded_samples, window_samples, encoded_channels))
+        if not metadata_valid:
+            findings.append({'gate': 'channel-cut', 'status': 'fail',
+                             'reason': 'complete decoded audio coverage metadata is required'})
+            expected_windows = None
+        else:
+            expected_windows = (decoded_samples + window_samples - 1) // window_samples
+            if len(channels) != encoded_channels:
+                findings.append({'gate': 'channel-cut', 'status': 'fail',
+                                 'reason': 'measured channel count differs from encoded channel count'})
         for index, windows in enumerate(channels):
-            if not isinstance(windows, list) or not windows or any(not _finite(v) or v < .001 for v in windows):
+            if (not isinstance(windows, list) or not windows or
+                    (expected_windows is not None and len(windows) != expected_windows)):
+                findings.append({'gate': 'channel-cut', 'channel': index, 'status': 'fail',
+                                 'reason': 'channel RMS window coverage is incomplete'})
+            elif any(not _finite(v) or v < .001 for v in windows):
                 findings.append({'gate': 'channel-cut', 'channel': index, 'status': 'fail'})
 
     # Channel variants are checked against the editorial contract maintained
@@ -78,7 +112,8 @@ def evaluate(plan, signals):
     if variants is not None:
         required = {'landing', 'X', 'Reddit', 'vertical'}
         by_channel = {row.get('channel'): row for row in variants if isinstance(row, dict)} if isinstance(variants, list) else {}
-        if set(by_channel) != required:
+        variant_count = len(variants) if isinstance(variants, list) else -1
+        if variant_count != len(required) or set(by_channel) != required:
             findings.append({'gate': 'channel-cut', 'status': 'fail',
                              'reason': 'each channel needs exactly one cut'})
         hashes = []
@@ -91,9 +126,9 @@ def evaluate(plan, signals):
                 errors.append('landscape-ratio')
             elif channel == 'vertical' and abs(width / height - 9 / 16) > .02:
                 errors.append('vertical-ratio')
-            if not row.get('burned_captions'):
+            if row.get('burned_captions') is not True:
                 errors.append('captions')
-            if channel == 'landing' and not row.get('sound_on_reviewed'):
+            if channel == 'landing' and row.get('sound_on_reviewed') is not True:
                 errors.append('sound-on-review')
             if channel == 'X':
                 if not _finite(row.get('hook_seconds')) or row['hook_seconds'] > 2:
@@ -101,18 +136,19 @@ def evaluate(plan, signals):
                 if not _finite(row.get('product_proof_seconds')) or row['product_proof_seconds'] > 5:
                     errors.append('early-product-proof')
             if channel == 'Reddit':
-                if not row.get('recomposed'):
+                if row.get('recomposed') is not True:
                     errors.append('feed-recomposition')
                 if row.get('qr') is not False:
                     errors.append('qr-disallowed')
                 if row.get('unsupported_route_claim') is not False:
                     errors.append('route-claim')
             if channel == 'vertical':
-                if not row.get('recomposed') or row.get('center_crop_only') is not False:
+                if row.get('recomposed') is not True or row.get('center_crop_only') is not False:
                     errors.append('vertical-recomposition')
-                if row.get('safe_area_conflicts') != 0:
+                safe_area_conflicts = row.get('safe_area_conflicts')
+                if type(safe_area_conflicts) is not int or safe_area_conflicts != 0:
                     errors.append('safe-area')
-                if not row.get('phone_legibility_pass'):
+                if row.get('phone_legibility_pass') is not True:
                     errors.append('phone-legibility')
                 if row.get('implies_native_mobile') is not False:
                     errors.append('native-mobile-implication')
@@ -228,6 +264,9 @@ def measure_audio_pcm(pcm, sample_rate, *, join_times=(), loop_window_seconds=8,
         'seam_measurements': joins,
         'channel_rms': channel_rms,
         'rms_window_seconds': rms_window_seconds,
+        'decoded_sample_count': int(len(values)),
+        'rms_window_samples': int(rms_width),
+        'encoded_channels': int(values.shape[1]),
     }
 
 

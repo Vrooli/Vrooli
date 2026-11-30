@@ -411,19 +411,23 @@ func TestSortDiscoverSearchResults(t *testing.T) {
 	results := []DiscoverResult{
 		{ID: "low", Score: 0.3},
 		{ID: "high", Score: 0.9},
+		{ID: "high-tie", Score: 0.9},
 		{ID: "mid", Score: 0.6},
 	}
 
-	sortDiscoverSearchResults(results)
+	sortByScore(results)
 
 	if results[0].ID != "high" {
 		t.Errorf("expected first result 'high', got %q", results[0].ID)
 	}
-	if results[1].ID != "mid" {
-		t.Errorf("expected second result 'mid', got %q", results[1].ID)
+	if results[1].ID != "high-tie" {
+		t.Errorf("equal scores should retain source order; got %q second", results[1].ID)
 	}
-	if results[2].ID != "low" {
-		t.Errorf("expected third result 'low', got %q", results[2].ID)
+	if results[2].ID != "mid" {
+		t.Errorf("expected third result 'mid', got %q", results[2].ID)
+	}
+	if results[3].ID != "low" {
+		t.Errorf("expected fourth result 'low', got %q", results[3].ID)
 	}
 }
 

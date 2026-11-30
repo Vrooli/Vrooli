@@ -25,7 +25,7 @@ Universal writer skill any agent on any team may invoke when they observe fricti
 
 This skill is **destination-coupled by design** — writer skills always are. The portability rule (`prose_topic_leak`) applies to classifier skills, not to writers. Friction reporting is a one-way producer pattern.
 
-This is the sister to `report-bug`. The two together form the universal observation flow: bugs go to scenario-qa, friction to meta-optimization. Use the right one — see § "When NOT to use" below.
+Use this skill when explicitly routing recurring process friction to meta-optimization.
 
 Required reading:
 - `docs/meta-optimization/taxonomies/friction-report/README.md` — scopes, severities, schemas, evidence rules, honesty flags. Read this before invoking; the taxonomy is the source of truth for valid input shape.
@@ -48,7 +48,7 @@ Use `report-friction` when you observe **structural friction** — a gap between
 
 Friction is *system-level capture-leak*. These adjacent signals look similar but route differently:
 
-- **Broken code or scenario behavior** — code defects, regressions, prompt confusion, data-shape mismatches, unexpected errors. Use [`report-bug`](../report-bug/SKILL.md) — writes to `bug-inbox/*` on scenario-qa. Bugs are defects against documented behavior; friction is gaps in promised capability.
+- **Broken code or scenario behavior** — code defects, regressions, prompt confusion, data-shape mismatches, unexpected errors. Capture the affected behavior and available evidence with `vrooli-memory remember`.
 - **Disagreement with a decision, plan, or contract.** Raise a decision in the appropriate context (e.g., `decision-rejection-proposed` for stale decisions, `framework-update` for contract-level disputes). Disagreement is structural input, not observation.
 - **A capability the system should have but doesn't.** The owning member raises a `capability-work` decision (toolchain-validator, run-introspector, or team-agent-optimizer). Capability gaps are commitments to build, not observations.
 - **A fix you can apply right now in five minutes.** Just apply it. Filing friction for things you can fix yourself is overhead. The whole point is signal that the *system* should change.
@@ -192,7 +192,7 @@ This skill writes; it does not read, classify, route, or resolve. The friction-c
 
 Friction-curator is a **router, not an analyst**. Synthesis stays with debt-curator (who reads scoped friction topics for recurring patterns). Deep root-cause analysis stays with `conversation-friction-analysis` (post-hoc, not in-flight). The curator owns no work types; capability-works and other decisions are still raised by the destination scoped-topic owners after they drain the routed entries.
 
-If the `report-friction` skill is itself buggy or ambiguous, file a `bug-inbox/prompt-confusion/<slug>` entry via `report-bug` and let the bug-investigator pick it up. Recursive correctness is intentional.
+Capture defects in this skill with `vrooli-memory remember`, including the instruction and what happened when you followed it.
 
 ---
 
@@ -200,8 +200,7 @@ If the `report-friction` skill is itself buggy or ambiguous, file a `bug-inbox/p
 
 - `docs/meta-optimization/taxonomies/friction-report/README.md` — taxonomy (required reading).
 - `docs/meta-optimization/README.md` — meta-optimization team's friction canon overview and cross-team flow diagram.
-- `docs/scenario-qa/taxonomies/bug-report/README.md` — sister taxonomy for the bug-inbox flow; useful context for understanding why these are separate writer skills with separate destinations.
-- `scenarios/prompt-manager/store/skills/packs/core/report-bug/SKILL.md` — sister writer skill for code/scenario defects.
+- `scenarios/vrooli-memory/README.md` — capture and recall defects and capability gaps.
 - `scenarios/prompt-manager/store/skills/packs/core/conversation-friction-analysis/SKILL.md` — deeper post-hoc analysis skill; complementary, not a replacement for in-flight `report-friction`.
 - `scenarios/prompt-manager/docs/internal/INTAKE_PIPELINE.md` — the inbox-router-drain pattern; friction-inbox uses deterministic-prefix routing (no separate classifier).
 - `scenarios/prompt-manager/docs/internal/TOPICS_SCHEMA.md` § Universal-source intakes — the `source_team: "*"` semantics that make `friction-inbox/*` reachable from every team.

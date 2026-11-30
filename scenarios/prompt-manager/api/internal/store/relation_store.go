@@ -33,12 +33,6 @@ func (s *FileRelationStore) forContext(ctx context.Context) (*FileRelationStore,
 	return &copy, nil
 }
 
-func (s *FileRelationStore) recordWrite(ctx context.Context) {
-	if s.roots != nil {
-		s.roots.RecordWrite(ctx)
-	}
-}
-
 // NewFileRelationStore creates a new file-based relation store
 func NewFileRelationStore(configDir string) *FileRelationStore {
 	return &FileRelationStore{configDir: configDir}
@@ -87,7 +81,7 @@ func (s *FileRelationStore) SetTeamMember(ctx context.Context, rel *TeamMemberRe
 	if err := SaveJSON(path, rel); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 
@@ -104,7 +98,7 @@ func (s *FileRelationStore) DeleteTeamMember(ctx context.Context, teamID, agentI
 	if err := DeleteFile(path); err != nil {
 		return err
 	}
-	original.recordWrite(ctx)
+	original.roots.RecordWrite(ctx)
 	return nil
 }
 

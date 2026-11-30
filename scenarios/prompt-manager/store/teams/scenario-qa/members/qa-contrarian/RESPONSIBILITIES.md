@@ -1,7 +1,7 @@
 # Standing Responsibilities: QA Contrarian
 
 ## Primary Duties
-- Read peer-member outputs (`bug-investigation-report/*`, `quality-audit/*`, `qa-run/*`, scenario-qa backlog items) and open work items.
+- Read peer-member outputs (Vrooli Memory defect findings, `quality-audit/*`, `qa-run/*`, scenario-qa backlog items) and open work items.
 - Score against the relevant technique's "What the qa-contrarian watches for" section in [`path:docs/scenario-qa/methods/investigation/`](../../../../../../../docs/scenario-qa/methods/investigation/README.md) and [`path:docs/scenario-qa/methods/audit/`](../../../../../../../docs/scenario-qa/methods/audit/README.md).
 - Surface registry gaps via `meta-self-improvement` only when a class of failure recurs and isn't covered by any registered failure mode.
 

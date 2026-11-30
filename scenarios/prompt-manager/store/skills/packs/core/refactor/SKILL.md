@@ -82,15 +82,16 @@ Required reading:
 
 ### **7. Memory Management with Tidiness Manager**
 
-Use the current Code Facts-backed reduction ranking to choose a candidate. Inspect its source locations, replacement estimate and calibration provenance. Historical precision is a measured sample, not a guarantee; an uncalibrated detector has no expected-net estimate.
+Choose a goal that matches the repair before ranking candidates. Use `reduce-duplication`, `reduce-complexity`, or `reduce-dead-code` with `structural` evidence for code-shape work; use `policy-compliance` with `policy` evidence for policy work. `all/all` is for exploration only: after choosing a goal, rerun the selected pair before choosing a repair. Read source/config identity, provider status and warnings, architecture, prerequisites, safe order, and the first action. Preserve provider ownership: Code Facts supplies graph facts and Scenario Auditor supplies policy findings. Historical precision is a measured sample, not a guarantee; an uncalibrated detector has no expected-net estimate.
 
 ```bash
-tidiness-manager recommend-refactors {{TARGET}} --limit 5 --min-lines 50
-# For a source-location list:
-tidiness-manager recommend-refactors {{TARGET}} --limit 5 --format paths
+# Example for a duplicate-code repair:
+tidiness-manager recommend-refactors {{TARGET}} --goal reduce-duplication --analysis structural --limit 5
+# For policy work, use --goal policy-compliance --analysis policy.
+# Use --goal all --analysis all only to explore available goals, then rerun the selected pair.
 ```
 
-Retain the selected detector ID and source hash with the reduction evidence. Measure production, test, documentation and generated changes separately after caller migration and owner validation. Visit tracking records coverage independently of this ranking.
+Retain the selected goal/analysis pair, provider source/config identity and detector IDs with the reduction evidence. Trace callers and obligations before changing code. Measure production, test, documentation and generated changes separately after caller migration and owner validation. Visit tracking records coverage independently of this ranking.
 
 **Output formats:**
 - `--format detailed` (default): Human-readable reduction estimates and calibration

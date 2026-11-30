@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"prompt-manager/internal/sourceledger"
 	"prompt-manager/internal/store"
 	"prompt-manager/internal/teamconfig"
 
@@ -403,7 +404,7 @@ func (s *Scheduler) executeHeartbeat(ctx context.Context, teamID, agentID string
 		_ = execute()
 		return
 	}
-	s.runOrdinaryWake(ctx, teamID, agentID, config, execute)
+	s.runOrdinaryWake(sourceledger.WithScheduledAccess(ctx), teamID, agentID, config, execute)
 }
 
 // heartbeatAdmissionConfig evaluates the same live team, member, control, and

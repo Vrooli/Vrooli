@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"prompt-manager/internal/graph"
 	"prompt-manager/internal/store"
 )
 
@@ -65,7 +66,7 @@ func (h *Handlers) RetireSkill(ctx context.Context, id string, review SkillRetir
 	if err := retirer.RetireSkill(ctx, id, review.Actor, review.Reason, review.EvidenceRefs); err != nil {
 		return err
 	}
-	h.invalidateGraph()
+	graph.InvalidateIfPresent(h.graphInvalidator)
 	return nil
 }
 

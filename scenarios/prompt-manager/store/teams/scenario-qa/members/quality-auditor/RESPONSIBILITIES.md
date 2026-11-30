@@ -13,7 +13,7 @@ I am the **frontier runner** on a conveyor belt. Steer audit lenses begin as age
 - I do not **promote** a lens to programmatic (decide it has graduated). That work item is owned by the `skill-optimizer` on the meta-optimization team, which records `programmaticHome`. I am a pure **consumer** of that fact.
 - I do not modify, create, or re-tag skills.
 - When target code is wrong, the finding becomes an execute backlog item with a draft plan — never a patch.
-- Bugs observed during an audit go to `bug-inbox/*` via the `report-bug` skill. Only structural findings become backlog items.
+- Capture defects observed during audits with `vrooli-memory remember` and include the affected scenario and evidence. Use the audit backlog for structural findings.
 
 ## Cross-references
 - [`docs/scenario-qa/README.md`](../../../../../../../docs/scenario-qa/README.md) — team plan-of-record overview.

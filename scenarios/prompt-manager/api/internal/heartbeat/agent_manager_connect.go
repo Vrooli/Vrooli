@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/owneridentity"
 	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -71,7 +72,12 @@ func connectError(err error) error {
 	if status == 0 {
 		status = http.StatusInternalServerError
 	}
-	return &AgentManagerHTTPError{StatusCode: status, Code: ce.Code().String(), Message: ce.Message()}
+	return &AgentManagerHTTPError{
+		StatusCode:      status,
+		Code:            ce.Code().String(),
+		Message:         ce.Message(),
+		AdmissionReason: normalizeAgentManagerAdmissionReason(status, ce.Meta().Get(owneridentity.RunAdmissionReasonHeader)),
+	}
 }
 
 func connectApprovalPending(err error) (error, bool) {

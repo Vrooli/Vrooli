@@ -78,7 +78,7 @@ Every post-cutoff `KnowledgeEntry` carries an `attribution` object. This is the 
 | Value | Who's writing | Required fields | Validator behavior |
 |---|---|---|---|
 | `agent-member` | A team member's agent process running under agent-manager | `member_id`, `team_id`, `run_id` (null permitted iff `spawn_origin` is `heartbeat` or `conversation` — see § Env-var bridge) | Joined to declaring topics.json; flagged if writer/topic combination is undeclared. |
-| `writer-skill` | A registered writer skill (e.g., `report-bug`, `report-friction`, `morning-vision-walk`) | `source_skill_id`, `team_id` (target); `member_id` if invoked by an agent; `run_id` if invoked from a run context | Joined to skill's `writes_to[]`; writes to topics not in the skill's declared set fire `actual_writer_undeclared`. |
+| `writer-skill` | A registered writer skill (e.g., `report-friction`, `morning-vision-walk`) | `source_skill_id`, `team_id` (target); `member_id` if invoked by an agent; `run_id` if invoked from a run context | Joined to skill's `writes_to[]`; writes to topics not in the skill's declared set fire `actual_writer_undeclared`. |
 | `operator-direct` | A human at the CLI, not running under any agent context | none beyond `kind`; `team_id` may be set to the URL team for cross-checks | Always permitted; flagged separately on the team's `policy.flagOperatorWritesPerWeek` if set. |
 | `external` | A non-Vrooli system (e.g., a webhook, a future external integration) | none beyond `kind` | Tracked, not flagged unless `team.json::policy.flagExternalWritesPerWeek` threshold is exceeded. |
 | `legacy` | Set by the one-time migration on every pre-cutoff entry | none beyond `kind`; the prior freeform `by` field is preserved as `caller_note` | Skipped by `actual_writer_undeclared`; treated as read-only relative to new validators. |
@@ -285,16 +285,17 @@ A post-cutoff entry that supersedes a pre-cutoff entry is **a new entry on the l
 5. The handler validates the header, confirms `team_id` matches the URL path, sees `kind=agent-member` with `spawn_origin=heartbeat` and accepts the null `run_id`, derives `caller="marketing-crew/producer"`, persists the entry.
 6. The ledger entry retains the verified writer provenance and the team's topic guidance remains the declaration authority. ✅
 
-### Example 2: Writer-skill `report-bug` invoked by an agent
+### Example 2: Writer skill invoked by an agent
 
-1. The agent (e.g., `literal:monetization/opportunity-scout`) runs and decides to file a bug.
-2. The agent invokes the `report-bug` skill, which files the issue once through swarm-manager and records any durable context in `source-ledger journal note` under `team:scenario-qa`.
-3. The skill knows it's a writer skill — its CLI invocation logic constructs **writer-skill attribution** by inheriting agent context from `VROOLI_PROMPT_MANAGER_ATTRIBUTION` and overlaying `kind=writer-skill` and `source_skill_id=report-bug`:
-   ```json
-   {"kind":"writer-skill","member_id":"opportunity-scout","team_id":"scenario-qa","run_id":"<inherited-run-id>","spawn_origin":"heartbeat","source_skill_id":"report-bug"}
-   ```
-   Note: `team_id` is the **target** team (scenario-qa, where the bug-inbox lives), not the originating team (monetization). This is correct — attribution.team_id matches the URL path's team. The originating member context flows via `member_id`.
-4. The handler validates as in example 1 — but here, the scanner joins against the skill's `writes_to[]` declaration on `report-bug/skill.json`. If `bug-inbox/regression/*` is in the skill's declared write set, no finding. ✅
+The `report-friction` CLI inherits the agent context from
+`VROOLI_PROMPT_MANAGER_ATTRIBUTION` and overlays the destination team and skill:
+
+```json
+{"kind":"writer-skill","member_id":"opportunity-scout","team_id":"meta-optimization","run_id":"<inherited-run-id>","spawn_origin":"heartbeat","source_skill_id":"report-friction"}
+```
+
+The handler verifies the target team against the request path. The scanner
+checks the written topic against the skill's declared `writes_to[]` prefixes.
 
 ### Example 3: Operator at the terminal
 
@@ -356,7 +357,7 @@ The knowledge-attribution cross-check still requires changes in three places (ag
 
 ### Per-skill attribution-derivation registry
 
-Today, each writer skill knows it's a writer and constructs `kind=writer-skill` attribution in its CLI invocation logic. As the writer-skill set grows (currently three: `report-bug`, `report-friction`, `morning-vision-walk`), a registry-based derivation — `skill.json::attribution_template` — could centralize the logic and remove per-skill boilerplate.
+Today, each writer skill knows it's a writer and constructs `kind=writer-skill` attribution in its CLI invocation logic. As the writer-skill set grows, a registry-based derivation — `skill.json::attribution_template` — could centralize the logic and remove per-skill boilerplate.
 
 This is deferred until the writer-skill set is large enough to make the registry's complexity worthwhile (rough threshold: five+ writer skills, all sharing the same attribution-derivation shape).
 

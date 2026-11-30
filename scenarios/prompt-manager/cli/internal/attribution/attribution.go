@@ -144,10 +144,6 @@ func restoreEnv(key, value string, existed bool) {
 	_ = os.Unsetenv(key)
 }
 
-func stringPtr(value string) *string {
-	return &value
-}
-
 // OperatorDirect returns the default attribution for a human at the
 // CLI: kind=operator-direct, spawn_origin=operator-cli, no
 // agent/team/run/skill context.

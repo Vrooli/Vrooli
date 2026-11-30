@@ -156,7 +156,7 @@ Canonical leaves are listed; aliases use the same route. Route sets show the cur
 | `team` entity | list, show, create, update, delete, add-member, update-member, remove-member, roles | `/api/v1/teams*` | `teams` |
 | `team` structure | org-list, org-set, org-remove, message-list, message-send, message-delete, message-clear, responsibilities, heartbeat-instructions, member-context | team/member org, messages, docs, context routes | `teams`/`heartbeat` |
 | `team` execution | heartbeat-list, heartbeat, heartbeat-enable, heartbeat-disable, heartbeat-trigger, heartbeat-logs, heartbeat-control, queue-clear, trigger, prompt-preview, prompt-preview-structured, prompt-matrix | heartbeat/run/prompt routes | `heartbeat` |
-| `team` knowledge | operating-contract, validate-contract, search, handoff-latest, handoff-history, task-list, task-add, task-update, task-delete, knowledge-add, knowledge-list, knowledge-update, knowledge-delete, bug-capture, bug-repair | operating models, handoffs, tasks, memberflow inbox/knowledge and bug routes | `memberflow`/`heartbeat` |
+| `team` knowledge | operating-contract, validate-contract, search, handoff-latest, handoff-history, task-list, task-add, task-update, task-delete, knowledge-add, knowledge-list, knowledge-update, knowledge-delete | operating models, handoffs, tasks, memberflow inbox and knowledge | `memberflow`/`heartbeat` |
 | `team` maintenance | import-cc, export-cc, retention, prune | team import/export/retention/prune routes | bind safe reads/writes; omit operator-destructive prune unless governance proves safe |
 | `heartbeat-control` | status, policy, pause, resume | `/api/v1/heartbeats/control*` | `heartbeat` |
 | `topic` | list, show, create, update, delete, skills, search, tree | `/api/v1/topics*` | `topics` |
@@ -258,7 +258,5 @@ Generated from the 201 literal `HandleFunc` registrations at audit time. Handler
 | POST | `/api/v1/teams/{id}/tasks` | `heartbeatHandlers.AddTask` | heartbeat |
 | PATCH/PUT | `/api/v1/teams/{id}/tasks/{taskId}` | `heartbeatHandlers.UpdateTaskHandler` | heartbeat |
 | DELETE | `/api/v1/teams/{id}/tasks/{taskId}` | `heartbeatHandlers.DeleteTaskHandler` | heartbeat |
-| POST | `/api/v1/teams/{id}/bugs/capture` | `heartbeatHandlers.CaptureBug` | heartbeat |
-| PATCH/PUT | `/api/v1/teams/{id}/bugs/{draftId}/capture` | `heartbeatHandlers.RepairBugCapture` | heartbeat |
 | GET | `/api/v1/teams/{id}/retention` | `heartbeatHandlers.GetRetention` | heartbeat |
 | POST | `/api/v1/teams/{id}/prune` | `heartbeatHandlers.PruneSharedState` | heartbeat |

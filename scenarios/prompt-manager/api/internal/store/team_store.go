@@ -689,6 +689,27 @@ func (s *FileTeamStore) SetHeartbeatConfig(ctx context.Context, teamID, agentID 
 
 	teamConfigMu.Lock()
 	defer teamConfigMu.Unlock()
+	return s.setHeartbeatConfigLocked(ctx, teamID, agentID, config, "")
+}
+
+// RecordManualHeartbeatTrigger updates the deduplication marker without
+// replacing execution state that dispatch or a waiter has already advanced.
+func (s *FileTeamStore) RecordManualHeartbeatTrigger(ctx context.Context, teamID, agentID string, at time.Time) error {
+	s = s.forContext(ctx)
+
+	teamConfigMu.Lock()
+	defer teamConfigMu.Unlock()
+	config, err := s.GetHeartbeatConfig(ctx, teamID, agentID)
+	if err != nil {
+		return err
+	}
+	if config == nil {
+		config = &HeartbeatConfig{Schedule: "@hourly"}
+	}
+	return s.setHeartbeatConfigLocked(ctx, teamID, agentID, config, at.UTC().Format(time.RFC3339Nano))
+}
+
+func (s *FileTeamStore) setHeartbeatConfigLocked(ctx context.Context, teamID, agentID string, config *HeartbeatConfig, manualTriggerAt string) error {
 	// Ensure member directory exists
 	if err := s.EnsureMemberDir(ctx, teamID, agentID); err != nil {
 		return err
@@ -708,7 +729,29 @@ func (s *FileTeamStore) SetHeartbeatConfig(ctx context.Context, teamID, agentID 
 	}
 
 	configPath := filepath.Join(s.runtimeMemberDir(teamID, agentID), "heartbeat.json")
-	return SaveJSON(configPath, config)
+	if FileExists(configPath) {
+		previous, err := LoadJSON[HeartbeatConfig](configPath)
+		if err != nil {
+			return fmt.Errorf("load current heartbeat config before update: %w", err)
+		}
+		if err := ValidateHeartbeatExecutionTransition(previous.LastExecution, config.LastExecution); err != nil {
+			return fmt.Errorf("validate latest heartbeat execution: %w", err)
+		}
+		config.LastManualTriggerAt = previous.LastManualTriggerAt
+	} else if err := ValidateHeartbeatExecutionTransition(nil, config.LastExecution); err != nil {
+		return fmt.Errorf("validate initial heartbeat execution: %w", err)
+	}
+	if manualTriggerAt != "" {
+		config.LastManualTriggerAt = manualTriggerAt
+	}
+	if err := SaveJSON(configPath, config); err != nil {
+		return err
+	}
+	if config.LastExecution != nil {
+		config.LastExecution.beginIntent = false
+		config.LastExecution.resumeIntent = false
+	}
+	return nil
 }
 
 // GetHeartbeatAdmissionState reads runtime-only wake admission evidence.
@@ -1500,6 +1543,9 @@ func (s *FileTeamStore) DeleteTask(ctx context.Context, teamID, taskID string) e
 
 // AppendTeamCorpus appends durable team context to the team's source-ledger scope.
 func (s *FileTeamStore) AppendTeamCorpus(ctx context.Context, teamID string, entry *KnowledgeEntry) error {
+	if retiredBugTopic(teamID, entry.Topic) {
+		return ErrRetiredBugKnowledge
+	}
 	s = s.forContext(ctx)
 	if s.ledger != nil {
 		body, err := encodeKnowledge(*entry)
@@ -1532,6 +1578,10 @@ func (s *FileTeamStore) ListTeamCorpus(ctx context.Context, teamID, topicFilter,
 // and applies the topic, closure, and recency filters. Total reports the
 // number of matches before Last was applied.
 func (s *FileTeamStore) QueryTeamCorpus(ctx context.Context, teamID string, opts KnowledgeListOptions) (KnowledgeListResult, error) {
+	return s.queryTeamCorpus(ctx, teamID, opts, "")
+}
+
+func (s *FileTeamStore) queryTeamCorpus(ctx context.Context, teamID string, opts KnowledgeListOptions, mutationTarget string) (KnowledgeListResult, error) {
 	s = s.forContext(ctx)
 	var knowledge []KnowledgeEntry
 	closures := map[string]KnowledgeClosure{}
@@ -1583,6 +1633,9 @@ func (s *FileTeamStore) QueryTeamCorpus(ctx context.Context, teamID string, opts
 	}
 	result := filterTeamCorpus(knowledge, closures, opts)
 	result.Truncated = truncated
+	// A retagged legacy entry stays protected even when its latest revision
+	// appears under another topic.
+	result.retiredBugTarget = retiredBugID(knowledge, teamID, mutationTarget)
 	return result, nil
 }
 
@@ -1635,9 +1688,12 @@ func (s *FileTeamStore) CloseTeamCorpus(ctx context.Context, teamID string, clos
 	if err := ValidateKnowledgeClosure(&closure); err != nil {
 		return KnowledgeEntry{}, err
 	}
-	current, err := s.QueryTeamCorpus(ctx, teamID, KnowledgeListOptions{IncludeClosed: true})
+	current, err := s.queryTeamCorpus(ctx, teamID, KnowledgeListOptions{IncludeClosed: true}, closure.KnowledgeID)
 	if err != nil {
 		return KnowledgeEntry{}, err
+	}
+	if current.retiredBugTarget {
+		return KnowledgeEntry{}, ErrRetiredBugKnowledge
 	}
 	var target *KnowledgeEntry
 	for i := range current.Entries {
@@ -1685,9 +1741,12 @@ func (s *FileTeamStore) WakeTeamCorpus(ctx context.Context, teamID string) (sour
 func (s *FileTeamStore) UpdateTeamCorpus(ctx context.Context, teamID, knowledgeID string, updater func(*KnowledgeEntry)) error {
 	s = s.forContext(ctx)
 	if s.ledger != nil {
-		current, err := s.QueryTeamCorpus(ctx, teamID, KnowledgeListOptions{IncludeClosed: true})
+		current, err := s.queryTeamCorpus(ctx, teamID, KnowledgeListOptions{IncludeClosed: true}, knowledgeID)
 		if err != nil {
 			return err
+		}
+		if current.retiredBugTarget {
+			return ErrRetiredBugKnowledge
 		}
 		entries := current.Entries
 		for i := range entries {
@@ -1702,10 +1761,16 @@ func (s *FileTeamStore) UpdateTeamCorpus(ctx context.Context, teamID, knowledgeI
 	s.corpus.mu.Lock()
 	defer s.corpus.mu.Unlock()
 	entries := append([]KnowledgeEntry(nil), s.corpus.knowledge[teamID]...)
+	if retiredBugID(entries, teamID, knowledgeID) {
+		return ErrRetiredBugKnowledge
+	}
 	found := false
 	for i := range entries {
 		if entries[i].ID == knowledgeID {
 			updater(&entries[i])
+			if retiredBugTopic(teamID, entries[i].Topic) {
+				return ErrRetiredBugKnowledge
+			}
 			found = true
 			break
 		}
@@ -1726,6 +1791,9 @@ func (s *FileTeamStore) DeleteTeamCorpus(ctx context.Context, teamID, knowledgeI
 	s.corpus.mu.Lock()
 	defer s.corpus.mu.Unlock()
 	entries := append([]KnowledgeEntry(nil), s.corpus.knowledge[teamID]...)
+	if retiredBugID(entries, teamID, knowledgeID) {
+		return ErrRetiredBugKnowledge
+	}
 	filtered := make([]KnowledgeEntry, 0, len(entries))
 	found := false
 	for _, e := range entries {
@@ -1739,93 +1807,6 @@ func (s *FileTeamStore) DeleteTeamCorpus(ctx context.Context, teamID, knowledgeI
 		return fmt.Errorf("knowledge entry not found: %s", knowledgeID)
 	}
 	s.corpus.knowledge[teamID] = filtered
-	return nil
-}
-
-// SaveBugDraft persists a private repairable intake draft. Drafts have their
-// own fixture store and are intentionally never returned by ListTeamCorpus.
-func (s *FileTeamStore) SaveBugDraft(ctx context.Context, teamID string, draft BugDraft) error {
-	s = s.forContext(ctx)
-	if s.ledger != nil {
-		data, err := json.Marshal(draft)
-		if err != nil {
-			return fmt.Errorf("marshal bug draft: %w", err)
-		}
-		_, err = s.ledger.Append(ctx, sourceLedgerScope(teamID), string(data), sourceLedgerBugDraftKind)
-		return err
-	}
-	s.corpus.mu.Lock()
-	defer s.corpus.mu.Unlock()
-	drafts := append([]BugDraft(nil), s.corpus.drafts[teamID]...)
-	replaced := false
-	for i := range drafts {
-		if drafts[i].ID == draft.ID {
-			drafts[i] = draft
-			replaced = true
-			break
-		}
-	}
-	if !replaced {
-		drafts = append(drafts, draft)
-	}
-	s.corpus.drafts[teamID] = drafts
-	return nil
-}
-
-// GetBugDraft returns one private draft. It is intentionally a direct-id read;
-// there is no broad draft listing in the normal knowledge/inbox surface.
-func (s *FileTeamStore) GetBugDraft(ctx context.Context, teamID, id string) (BugDraft, error) {
-	s = s.forContext(ctx)
-	if s.ledger != nil {
-		entries, err := s.ledger.List(ctx, sourceLedgerScope(teamID), 500)
-		if err != nil {
-			return BugDraft{}, err
-		}
-		for _, item := range entries {
-			if item.Kind != sourceLedgerBugDraftKind {
-				continue
-			}
-			var draft BugDraft
-			if err := json.Unmarshal([]byte(item.Body), &draft); err == nil && draft.ID == id {
-				return draft, nil
-			}
-		}
-		return BugDraft{}, fmt.Errorf("bug draft not found: %s", id)
-	}
-	s.corpus.mu.Lock()
-	defer s.corpus.mu.Unlock()
-	drafts := append([]BugDraft(nil), s.corpus.drafts[teamID]...)
-	for _, draft := range drafts {
-		if draft.ID == id {
-			return draft, nil
-		}
-	}
-	return BugDraft{}, fmt.Errorf("bug draft not found: %s", id)
-}
-
-// DeleteBugDraft removes a draft only after its corresponding bug-inbox entry
-// has been durably appended.
-func (s *FileTeamStore) DeleteBugDraft(ctx context.Context, teamID, id string) error {
-	s = s.forContext(ctx)
-	if s.ledger != nil {
-		return fmt.Errorf("source-ledger bug drafts are append-only; close %s through the swarm-manager work item", id)
-	}
-	s.corpus.mu.Lock()
-	defer s.corpus.mu.Unlock()
-	drafts := append([]BugDraft(nil), s.corpus.drafts[teamID]...)
-	filtered := drafts[:0]
-	found := false
-	for _, draft := range drafts {
-		if draft.ID == id {
-			found = true
-			continue
-		}
-		filtered = append(filtered, draft)
-	}
-	if !found {
-		return fmt.Errorf("bug draft not found: %s", id)
-	}
-	s.corpus.drafts[teamID] = filtered
 	return nil
 }
 

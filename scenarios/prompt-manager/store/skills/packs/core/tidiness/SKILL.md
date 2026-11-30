@@ -56,13 +56,23 @@ tidiness-manager issues list --scenario {{TARGET}} --json
 test-genie execute {{TARGET}} --phases tidiness --json
 ```
 
-Use recommendations to choose reduction candidates from current shared graph evidence:
+Select reduction candidates from current shared graph and policy evidence. Choose the goal from the debt you intend to remove, then choose its evidence owner:
+
+| Goal | Analysis | Evidence owner |
+|---|---|---|
+| `reduce-duplication`, `reduce-complexity`, or `reduce-dead-code` | `structural` | Code Facts graph and Tidiness detectors |
+| `policy-compliance` | `policy` | Scenario Auditor findings |
+| Mixed or exploratory scope | `all` | Both owners, with each result retaining its owner |
+
+Use an explicit pair for a real repair. Use `all/all` only to discover which goal fits; rerun with a specific pair before selecting work.
 
 ```bash
-tidiness-manager recommend-refactors {{TARGET}} --limit 10
+tidiness-manager recommend-refactors {{TARGET}} --goal reduce-dead-code --analysis structural --limit 10
+# Or for an obligation/policy issue:
+tidiness-manager recommend-refactors {{TARGET}} --goal policy-compliance --analysis policy --limit 10
 ```
 
-The scan output owns tidiness findings. `recommend-refactors` ranks reduction opportunities by measured expected net lines when an exact calibration is available. A row reports precision and recall for a matched complete target frame. The detector summary lists scoped frames, response coverage and limits. Apply a frame to a recommendation only when its source and detector config match. Do not generalize target rates to other scenarios or the fleet. Keep missing precision and recall unknown; synthetic regressions are not historical measurements. Scenario Auditor findings retain their detector identity and are not reduction estimates. Verify caller migration, owner tests and the measured whole-boundary delta before recording a successful approach.
+Read the response's `source_hash`, `config_hash`, provider status, warnings, architecture, prerequisites, safe order, first action and validation guidance before editing. A warning means the matching evidence is incomplete; it makes an empty result inconclusive. Do not infer findings from an unconsulted provider. Structural rows rank measured expected net lines only when exact calibration is available. Apply a precision/recall frame only when its source and detector config match. Do not generalize target rates to other scenarios or the fleet. Keep missing precision and recall unknown; synthetic regressions are not historical measurements. Scenario Auditor findings retain their detector identity and are not reduction estimates. Verify callers, owner tests and the measured whole-boundary delta before recording a successful approach.
 
 Tidiness Manager gets source-file inventory and non-empty line counts from
 Code Facts `FILE_METRICS`, backed by its active catalog. A stale or unsupported
@@ -199,6 +209,6 @@ program-runtime library run program-runtime.weekly-debt-ledger --input window_st
 
 Use a seven-day half-open UTC window. Read the report's source coverage before acting: Code Facts owns production file line counts and source hashes; Template Manager owns template debt; the scenario roster comes from Flow Verifier; reductions count only complete `DR6_REDUCTION_RECEIPT` records with before/after revisions, a complete boundary, and validation references. Detector recommendations are leads; compare their source hash with the measured snapshot and do not treat estimates as landed savings. Unknown or partial sources stay unknown.
 
-Before selecting work, use `tidiness-manager recommend-refactors <scenario> --limit 10`, confirm the owning paths and callers, then make a behavior-preserving reduction sized to the defect. Validate with the owner's focused tests and relevant Test Genie phases. Record the whole boundary (production, tests, docs, config), added and deleted lines separately, source stream, controlled approach, before/after revisions, and validation run IDs in a `DR6_REDUCTION_RECEIPT` in the owning source ledger.
+Before selecting work, choose an explicit goal/analysis pair and use `tidiness-manager recommend-refactors <scenario> --goal <goal> --analysis <analysis> --limit 10`. Confirm the evidence identity, provider limits, owning paths and callers, then make a behavior-preserving reduction sized to the defect. Validate with the owner's focused tests and relevant Test Genie phases. Record the whole boundary (production, tests, docs, config), added and deleted lines separately, source stream, controlled approach, before/after revisions, and validation run IDs in a `DR6_REDUCTION_RECEIPT` in the owning source ledger.
 
 Approach yield is maintained from validated receipts in the weekly ledger output. Current evidence is recorded in `research/topics/debt-reduction/runs/steward-free-host-maintainability-20261115/DR6/APPROACH-YIELD.md`; do not infer yield from recommendation counts or incomplete histories.

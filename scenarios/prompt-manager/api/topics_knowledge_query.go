@@ -32,7 +32,7 @@ func newTeamKnowledgeQuery(s *store.FileTeamStore) memberflow.KnowledgeQuery {
 // ListUnrouted returns team-knowledge entries whose Topic falls under the
 // given topic-prefix. Wildcard suffix is stripped: "research-inbox/*" ->
 // HasPrefix "research-inbox/".
-func (q *teamKnowledgeQuery) ListUnrouted(team string, prefix string) ([]memberflow.InboxEntry, error) {
+func (q *teamKnowledgeQuery) ListUnrouted(ctx context.Context, team string, prefix string) ([]memberflow.InboxEntry, error) {
 	literal := strings.TrimSuffix(prefix, "/*")
 	if literal == prefix && !strings.HasSuffix(literal, "/") {
 		// Exact-topic prefix. Team corpus listing matches both
@@ -43,7 +43,7 @@ func (q *teamKnowledgeQuery) ListUnrouted(team string, prefix string) ([]memberf
 		literal = literal + "/"
 	}
 
-	entries, err := q.store.ListTeamCorpus(context.Background(), team, "", literal, 0)
+	entries, err := q.store.ListTeamCorpus(ctx, team, "", literal, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -61,8 +61,8 @@ func (q *teamKnowledgeQuery) ListUnrouted(team string, prefix string) ([]memberf
 // ListAll returns every team-knowledge entry regardless of topic. Used by
 // the topic_key_prefix_mismatch validator rule to cross-check entries
 // against the team's declared topic prefixes.
-func (q *teamKnowledgeQuery) ListAll(team string) ([]memberflow.InboxEntry, error) {
-	entries, err := q.store.ListTeamCorpus(context.Background(), team, "", "", 0)
+func (q *teamKnowledgeQuery) ListAll(ctx context.Context, team string) ([]memberflow.InboxEntry, error) {
+	entries, err := q.store.ListTeamCorpus(ctx, team, "", "", 0)
 	if err != nil {
 		return nil, err
 	}

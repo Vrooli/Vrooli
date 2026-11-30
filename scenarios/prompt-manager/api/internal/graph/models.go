@@ -2,7 +2,10 @@
 // DOC: docs/concepts/GRAPH.md#edge-types
 package graph
 
-import "time"
+import (
+	"reflect"
+	"time"
+)
 
 // NodeType classifies graph nodes.
 type NodeType string
@@ -105,6 +108,18 @@ func NewGraphIndex(g Graph) *GraphIndex {
 // GraphInvalidator allows other packages to trigger graph index invalidation.
 type GraphInvalidator interface {
 	Invalidate()
+}
+
+// InvalidateIfPresent safely invalidates an optional graph consumer.
+func InvalidateIfPresent(invalidator GraphInvalidator) {
+	if invalidator == nil {
+		return
+	}
+	value := reflect.ValueOf(invalidator)
+	if value.Kind() == reflect.Ptr && value.IsNil() {
+		return
+	}
+	invalidator.Invalidate()
 }
 
 // CodeCategory classifies detected code references.

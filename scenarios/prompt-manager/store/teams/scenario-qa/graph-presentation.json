@@ -1,7 +1,6 @@
 {
   "shortNames": {
     "external:operator": "OP",
-    "external:report-bug": "RB",
     "external:swarm-manager": "SWARM",
     "member:bug-investigator": "BI",
     "member:quality-auditor": "QA",
@@ -34,15 +33,11 @@
     "team:rcl-prompt-manager-ux-design-campaign": "RCLPROMPTMAN",
     "team:unattended-self-improvement": "UNATTENDEDSE",
     "team:vega-redesign-delivery": "VEGAREDESIGN",
-    "topic:bug-inbox/*": "BUGINBOX",
-    "topic:bug-investigation-report/*": "BUGINVESTIGA",
-    "topic:bug-investigation-report/\u003cslug\u003e": "BUGREP",
     "topic:quality-audit/*": "QUALITYAUDIT",
     "topic:quality-audit/\u003cscenario-id\u003e/\u003cskill-id\u003e": "QUAUD"
   },
   "displays": {
     "external:operator": "Operator",
-    "external:report-bug": "report-bug skill",
     "external:swarm-manager": "Swarm Manager",
     "member:bug-investigator": "Bug Investigator",
     "member:quality-auditor": "Quality Auditor",
@@ -61,9 +56,6 @@
     "process:swarm-manager-backlog-routing",
     "member:bug-investigator",
     "team:browser-automation-studio-delivery",
-    "topic:bug-inbox/*",
-    "topic:bug-investigation-report/*",
-    "topic:bug-investigation-report/\u003cslug\u003e",
     "team:desktop-packaging-delivery",
     "team:director-swarm",
     "por:docs/scenario-qa/README.md",
@@ -89,7 +81,6 @@
     "member:quality-auditor",
     "topic:quality-audit/*",
     "topic:quality-audit/\u003cscenario-id\u003e/\u003cskill-id\u003e",
-    "external:report-bug",
     "team:rcl-prompt-manager-ux-design-campaign",
     "external:swarm-manager",
     "team:unattended-self-improvement",

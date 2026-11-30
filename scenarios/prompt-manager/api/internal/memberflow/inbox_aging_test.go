@@ -1,6 +1,7 @@
 package memberflow
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -12,14 +13,14 @@ type stubKnowledgeQuery struct {
 	err       error
 }
 
-func (s stubKnowledgeQuery) ListUnrouted(_ string, prefix string) ([]InboxEntry, error) {
+func (s stubKnowledgeQuery) ListUnrouted(_ context.Context, _ string, prefix string) ([]InboxEntry, error) {
 	if s.err != nil {
 		return nil, s.err
 	}
 	return s.byPrefix[prefix], nil
 }
 
-func (s stubKnowledgeQuery) ListAll(team string) ([]InboxEntry, error) {
+func (s stubKnowledgeQuery) ListAll(_ context.Context, team string) ([]InboxEntry, error) {
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -35,7 +36,7 @@ func mt(team, member string, intake ...IntakeEntry) MemberTopics {
 }
 
 func TestEnrichWithDrainStatus_NilQueryReturnsNothing(t *testing.T) {
-	got := EnrichWithDrainStatus(nil, nil, InboxAgingOptions{})
+	got := EnrichWithDrainStatus(context.Background(), nil, nil, InboxAgingOptions{})
 	if len(got) != 0 {
 		t.Fatalf("expected nil, got %v", got)
 	}
@@ -46,7 +47,7 @@ func TestEnrichWithDrainStatus_NoEntriesIsClean(t *testing.T) {
 		mt("t", "a", IntakeEntry{Prefix: "research-inbox/*", Taxonomy: "tx"}),
 	}
 	q := stubKnowledgeQuery{byPrefix: map[string][]InboxEntry{}}
-	got := EnrichWithDrainStatus(members, q, InboxAgingOptions{})
+	got := EnrichWithDrainStatus(context.Background(), members, q, InboxAgingOptions{})
 	if len(got) != 0 {
 		t.Fatalf("expected no findings, got %v", got)
 	}
@@ -63,7 +64,7 @@ func TestEnrichWithDrainStatus_PilingInbox(t *testing.T) {
 	}
 	q := stubKnowledgeQuery{byPrefix: map[string][]InboxEntry{"research-inbox/*": entries}}
 
-	findings := EnrichWithDrainStatus(members, q, InboxAgingOptions{PilingAt: 5, Now: now})
+	findings := EnrichWithDrainStatus(context.Background(), members, q, InboxAgingOptions{PilingAt: 5, Now: now})
 	if len(findings) != 1 || findings[0].Rule != "piling_inbox" {
 		t.Fatalf("expected one piling_inbox finding, got %+v", findings)
 	}
@@ -83,7 +84,7 @@ func TestEnrichWithDrainStatus_StalledDrain(t *testing.T) {
 		{ID: "2", At: now.Add(-2 * time.Hour)},
 	}
 	q := stubKnowledgeQuery{byPrefix: map[string][]InboxEntry{"research-inbox/*": entries}}
-	findings := EnrichWithDrainStatus(members, q, InboxAgingOptions{Now: now})
+	findings := EnrichWithDrainStatus(context.Background(), members, q, InboxAgingOptions{Now: now})
 
 	var stalled int
 	for _, f := range findings {
@@ -107,7 +108,7 @@ func TestEnrichWithDrainStatus_BothRulesAtOnce(t *testing.T) {
 		entries[i] = InboxEntry{ID: "e", At: old}
 	}
 	q := stubKnowledgeQuery{byPrefix: map[string][]InboxEntry{"p/*": entries}}
-	findings := EnrichWithDrainStatus(members, q, InboxAgingOptions{Now: now})
+	findings := EnrichWithDrainStatus(context.Background(), members, q, InboxAgingOptions{Now: now})
 
 	rules := map[string]int{}
 	for _, f := range findings {
@@ -123,7 +124,7 @@ func TestEnrichWithDrainStatus_QueryErrorBecomesWarning(t *testing.T) {
 		mt("t", "a", IntakeEntry{Prefix: "p/*", Taxonomy: "tx"}),
 	}
 	q := stubKnowledgeQuery{err: errors.New("boom")}
-	findings := EnrichWithDrainStatus(members, q, InboxAgingOptions{})
+	findings := EnrichWithDrainStatus(context.Background(), members, q, InboxAgingOptions{})
 	if len(findings) != 1 || findings[0].Rule != "drain_status_unavailable" {
 		t.Fatalf("expected drain_status_unavailable, got %+v", findings)
 	}

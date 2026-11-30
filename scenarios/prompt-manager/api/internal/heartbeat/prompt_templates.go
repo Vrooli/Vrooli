@@ -109,15 +109,6 @@ func newPromptSection(kind, sourcePath, content string) PromptSection {
 	}
 }
 
-// promptSectionHeadings returns every level-one heading the builder may emit.
-func promptSectionHeadings() map[string]string {
-	headings := make(map[string]string, len(promptSectionKinds))
-	for kind, entry := range promptSectionKinds {
-		headings[entry.Heading] = kind
-	}
-	return headings
-}
-
 // promptPrecedenceKinds are the reference and task sections ranked by the
 // standing rules. They are built from registry entries so a rename cannot leave
 // the authority list pointing at a section that no longer exists.

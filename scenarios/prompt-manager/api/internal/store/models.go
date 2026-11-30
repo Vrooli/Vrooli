@@ -1,8 +1,11 @@
 package store
 
 import (
-	"github.com/vrooli/cli-core/teamattribution"
+	"errors"
+	"fmt"
 	"time"
+
+	"github.com/vrooli/cli-core/teamattribution"
 
 	"prompt-manager/internal/teamconfig"
 	"prompt-manager/internal/teamcontract"
@@ -561,19 +564,175 @@ type HeartbeatAdmissionState struct {
 
 // HeartbeatExecResult represents the result of a heartbeat execution
 type HeartbeatExecResult struct {
-	StartedAt string `json:"startedAt"`
-	EndedAt   string `json:"endedAt,omitempty"`
-	Status    string `json:"status"` // running, completed, failed
-	Phase     string `json:"phase,omitempty"`
-	RunID     string `json:"runId,omitempty"`
-	LogPath   string `json:"logPath,omitempty"`
-	Error     string `json:"error,omitempty"`
+	ExecutionID string `json:"executionId,omitempty"`
+	StartedAt   string `json:"startedAt"`
+	EndedAt     string `json:"endedAt,omitempty"`
+	Status      string `json:"status"` // validated against HeartbeatExecutionStatus at the store boundary
+	Phase       string `json:"phase,omitempty"`
+	RunID       string `json:"runId,omitempty"`
+	LogPath     string `json:"logPath,omitempty"`
+	Error       string `json:"error,omitempty"`
 	// AdmissionReason is the bounded reason returned by Agent Manager's
 	// service-admission gate. It is an enum, never a response body or credential.
 	AdmissionReason string `json:"admissionReason,omitempty"`
 	// AdmissionOrigin records only an explicitly captured scheduled/manual trigger.
 	// Empty remains unknown for legacy and unqualified executions.
 	AdmissionOrigin string `json:"admissionOrigin,omitempty"`
+	beginIntent     bool   `json:"-"`
+	resumeIntent    bool   `json:"-"`
+}
+
+// HeartbeatExecutionStatus is the state of one latest-execution record. A new
+// execution id begins an execution; within it, status changes follow one graph.
+type HeartbeatExecutionStatus string
+
+const (
+	HeartbeatExecutionRunning             HeartbeatExecutionStatus = HeartbeatStatusRunning
+	HeartbeatExecutionCompleted           HeartbeatExecutionStatus = HeartbeatStatusCompleted
+	HeartbeatExecutionFailed              HeartbeatExecutionStatus = HeartbeatStatusFailed
+	HeartbeatExecutionCancelled           HeartbeatExecutionStatus = HeartbeatStatusCancelled
+	HeartbeatExecutionApprovalPending     HeartbeatExecutionStatus = HeartbeatStatusApprovalPending
+	HeartbeatExecutionNeedsReview         HeartbeatExecutionStatus = HeartbeatStatusNeedsReview
+	HeartbeatExecutionObserverUnavailable HeartbeatExecutionStatus = HeartbeatStatusObserverUnavailable
+)
+
+var ErrInvalidHeartbeatExecutionTransition = errors.New("invalid heartbeat execution status transition")
+
+func (status HeartbeatExecutionStatus) Valid() bool {
+	switch status {
+	case HeartbeatExecutionRunning, HeartbeatExecutionCompleted, HeartbeatExecutionFailed,
+		HeartbeatExecutionCancelled, HeartbeatExecutionApprovalPending,
+		HeartbeatExecutionNeedsReview, HeartbeatExecutionObserverUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+func (status HeartbeatExecutionStatus) CanTransitionTo(next HeartbeatExecutionStatus) bool {
+	if !status.Valid() || !next.Valid() {
+		return false
+	}
+	if status == next {
+		return true
+	}
+	switch status {
+	case HeartbeatExecutionRunning:
+		return next == HeartbeatExecutionCompleted || next == HeartbeatExecutionFailed ||
+			next == HeartbeatExecutionCancelled || next == HeartbeatExecutionApprovalPending ||
+			next == HeartbeatExecutionNeedsReview || next == HeartbeatExecutionObserverUnavailable
+	case HeartbeatExecutionApprovalPending, HeartbeatExecutionNeedsReview, HeartbeatExecutionObserverUnavailable:
+		return next == HeartbeatExecutionRunning || next == HeartbeatExecutionCompleted ||
+			next == HeartbeatExecutionFailed || next == HeartbeatExecutionCancelled ||
+			next == HeartbeatExecutionNeedsReview || next == HeartbeatExecutionObserverUnavailable
+	default:
+		return false
+	}
+}
+
+// TransitionTo is the only in-memory owner for a persisted execution status.
+// An empty status is accepted only for a newly created legacy-shaped record.
+func (result *HeartbeatExecResult) TransitionTo(next HeartbeatExecutionStatus) error {
+	return result.transitionTo(next, "")
+}
+
+func (result *HeartbeatExecResult) transitionTo(next HeartbeatExecutionStatus, resumedRunID string) error {
+	if result == nil || !next.Valid() {
+		return ErrInvalidHeartbeatExecutionTransition
+	}
+	current := HeartbeatExecutionStatus(result.Status)
+	if current == "" {
+		result.Status = string(next)
+		return nil
+	}
+	resumeSameRun := current == HeartbeatExecutionCompleted && next == HeartbeatExecutionRunning &&
+		resumedRunID != "" && result.RunID == resumedRunID
+	if !current.CanTransitionTo(next) && !resumeSameRun {
+		return fmt.Errorf("%w: %q -> %q", ErrInvalidHeartbeatExecutionTransition, current, next)
+	}
+	result.Status = string(next)
+	if resumeSameRun {
+		result.resumeIntent = true
+	}
+	return nil
+}
+
+// BeginExecution creates a new latest-execution identity with its first state.
+func (result *HeartbeatExecResult) BeginExecution(executionID string, first HeartbeatExecutionStatus) error {
+	if result == nil || executionID == "" || !first.Valid() {
+		return fmt.Errorf("%w: new execution requires an id and valid initial status", ErrInvalidHeartbeatExecutionTransition)
+	}
+	result.ExecutionID = executionID
+	result.Status = ""
+	result.beginIntent = true
+	return result.TransitionTo(first)
+}
+
+// BeginRun reuses the latest-execution slot for a different owner run. The
+// RunID is the identity boundary; its prior terminal status is historical data
+// about the previous run and cannot block the new run from starting.
+func (result *HeartbeatExecResult) BeginRun(startedAt, runID string) error {
+	if result == nil || runID == "" {
+		return fmt.Errorf("%w: new run requires run id", ErrInvalidHeartbeatExecutionTransition)
+	}
+	result.StartedAt = startedAt
+	result.RunID = runID
+	return result.BeginExecution(runID, HeartbeatExecutionRunning)
+}
+
+// ResumeRun records an owner-confirmed continuation of the same run after a
+// prior terminal projection. It cannot be used to reopen a different run.
+func (result *HeartbeatExecResult) ResumeRun(runID string) error {
+	if result == nil || runID == "" || result.RunID != runID {
+		return fmt.Errorf("%w: resume must match the current run id", ErrInvalidHeartbeatExecutionTransition)
+	}
+	return result.transitionTo(HeartbeatExecutionRunning, runID)
+}
+
+// ValidateHeartbeatExecutionTransition checks a proposed latest-execution
+// projection against the durable current value. New records use ExecutionID;
+// legacy records fall back to their run ID and then start time. It never
+// mutates either input.
+func ValidateHeartbeatExecutionTransition(current, next *HeartbeatExecResult) error {
+	if next == nil {
+		if current != nil {
+			return fmt.Errorf("%w: cannot remove the latest execution", ErrInvalidHeartbeatExecutionTransition)
+		}
+		return nil
+	}
+	proposed := *next
+	if current != nil && current.ExecutionID != "" && current.ExecutionID != next.ExecutionID {
+		if next.ExecutionID == "" || !next.beginIntent {
+			return fmt.Errorf("%w: changing execution identity requires BeginExecution", ErrInvalidHeartbeatExecutionTransition)
+		}
+		proposed.Status = ""
+		return proposed.TransitionTo(HeartbeatExecutionStatus(next.Status))
+	}
+	if current != nil && current.ExecutionID == "" && next.ExecutionID != "" &&
+		!(current.RunID != "" && current.RunID == next.RunID) {
+		if !next.beginIntent {
+			return fmt.Errorf("%w: adopting execution identity requires BeginExecution", ErrInvalidHeartbeatExecutionTransition)
+		}
+		proposed.Status = ""
+		return proposed.TransitionTo(HeartbeatExecutionStatus(next.Status))
+	}
+	legacyIdentityChanged := current != nil && current.ExecutionID == "" && next.ExecutionID == "" &&
+		((next.RunID != "" && current.RunID != next.RunID) || (next.RunID == "" && current.StartedAt != next.StartedAt))
+	if current == nil || legacyIdentityChanged {
+		proposed.Status = ""
+		return proposed.TransitionTo(HeartbeatExecutionStatus(next.Status))
+	}
+	proposed.Status = current.Status
+	if current.Status == HeartbeatStatusCompleted && next.resumeIntent && current.RunID != "" && current.RunID == next.RunID {
+		if err := proposed.ResumeRun(current.RunID); err != nil {
+			return err
+		}
+		if proposed.Status != next.Status {
+			return proposed.TransitionTo(HeartbeatExecutionStatus(next.Status))
+		}
+		return nil
+	}
+	return proposed.TransitionTo(HeartbeatExecutionStatus(next.Status))
 }
 
 // HeartbeatAttempt records an attempted heartbeat dispatch, including failures
@@ -701,9 +860,13 @@ func (c *HeartbeatConfig) RefreshHealth() {
 	c.LifecycleState = HeartbeatLifecycleHealthy
 }
 
-// RecordHeartbeatStatus updates the failure streak and its derived lifecycle.
+// RecordLastExecutionOutcome updates the failure streak and derived lifecycle.
 // Cancellation is not an execution failure, so it preserves the current streak.
-func (c *HeartbeatConfig) RecordHeartbeatStatus(status string) {
+func (c *HeartbeatConfig) RecordLastExecutionOutcome() {
+	status := ""
+	if c.LastExecution != nil {
+		status = c.LastExecution.Status
+	}
 	switch status {
 	case HeartbeatStatusFailed:
 		c.ConsecutiveFailures++
@@ -782,7 +945,7 @@ const (
 	// KnowledgeKindAgentMember is a team member's agent process running
 	// under agent-manager. Requires MemberID, TeamID, RunID on attribution.
 	KnowledgeKindAgentMember = teamattribution.KindAgentMember
-	// KnowledgeKindWriterSkill is a registered writer skill (e.g. report-bug,
+	// KnowledgeKindWriterSkill is a registered writer skill (e.g.
 	// report-friction, morning-vision-walk). Requires SourceSkillID and
 	// TeamID; MemberID/RunID are populated when invoked from a run.
 	KnowledgeKindWriterSkill = teamattribution.KindWriterSkill
@@ -895,27 +1058,4 @@ type KnowledgeEntry struct {
 	// this id; it is set only on listings that include closed entries and is
 	// never persisted in the entry body.
 	Closure *KnowledgeClosure `json:"closure,omitempty"`
-}
-
-// BugDraft is a private, repairable Scenario QA intake submission. It is kept
-// outside the team corpus deliberately: only published reports are bug-inbox
-// entries and therefore visible to the investigator or knowledge search.
-type BugDraft struct {
-	ID          string            `json:"id"`
-	CreatedAt   string            `json:"created_at"`
-	UpdatedAt   string            `json:"updated_at"`
-	Raw         map[string]any    `json:"raw"`
-	Accepted    map[string]string `json:"accepted"`
-	Needs       []string          `json:"needs"`
-	Invalid     []FieldDiagnostic `json:"invalid"`
-	Warnings    []string          `json:"warnings"`
-	Attribution AttributionInfo   `json:"attribution"`
-}
-
-// FieldDiagnostic explains one rejected capture field without discarding its
-// supplied value. It is shared by API and CLI recovery output.
-type FieldDiagnostic struct {
-	Field   string `json:"field"`
-	Value   string `json:"value,omitempty"`
-	Message string `json:"message"`
 }

@@ -3,7 +3,7 @@ import { copyToClipboard } from '@/lib/clipboard'
 import { motion } from 'framer-motion'
 import { AlertTriangle, RefreshCw, Bug, Copy, CheckCircle2 } from 'lucide-react'
 import { Button } from '@vrooli/react-component-library/Button/2.2.14'
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@vrooli/react-component-library/Card/1.3.1'
 import { cn } from '@/lib/utils'
 
 interface ErrorBoundaryState {

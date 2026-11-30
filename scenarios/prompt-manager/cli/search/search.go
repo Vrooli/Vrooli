@@ -160,18 +160,6 @@ func Commands(ctx appctx.Context) cliapp.CommandGroup {
 }
 
 func cmdSearch(ctx appctx.Context, args []string) error {
-	args = reorderFlagArgs(args, map[string]bool{
-		"tag":            true,
-		"folder":         true,
-		"limit":          true,
-		"output":         true,
-		"format":         true,
-		"render-limit":   true,
-		"content":        false,
-		"case-sensitive": false,
-		"whole-word":     false,
-		"regex":          false,
-	})
 	fs := flag.NewFlagSet("search", flag.ContinueOnError)
 	tag := fs.String("tag", "", "Filter by tag")
 	folder := fs.String("folder", "", "Filter by folder (core|local|drafts)")
@@ -570,33 +558,6 @@ func outputIncludesCombined(output string) bool {
 	default:
 		return false
 	}
-}
-
-func reorderFlagArgs(args []string, flagsWithValues map[string]bool) []string {
-	if len(args) == 0 {
-		return args
-	}
-	var flagArgs []string
-	var positional []string
-
-	for i := 0; i < len(args); i++ {
-		arg := args[i]
-		if strings.HasPrefix(arg, "-") {
-			flagArgs = append(flagArgs, arg)
-			name := strings.TrimLeft(arg, "-")
-			if eq := strings.IndexRune(name, '='); eq != -1 {
-				name = name[:eq]
-			}
-			if flagsWithValues[name] && !strings.Contains(arg, "=") && i+1 < len(args) {
-				flagArgs = append(flagArgs, args[i+1])
-				i++
-			}
-			continue
-		}
-		positional = append(positional, arg)
-	}
-
-	return append(flagArgs, positional...)
 }
 
 // cmdStatus checks AI search availability and displays status.

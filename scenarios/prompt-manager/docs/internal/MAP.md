@@ -14,25 +14,38 @@ flowchart LR
     team_scenario_qa["scenario-qa"]
   end
   subgraph TOPICS["Shared topic surfaces"]
-    topic_bug_inbox[("bug-inbox/*")]
     topic_friction_inbox[("friction-inbox/*")]
     topic_opportunity_inbox[("opportunity-inbox/*")]
     topic_research_inbox[("research-inbox/*")]
     topic_validation_inbox[("validation-inbox/*")]
   end
-  team_director_swarm --> topic_bug_inbox
+  topic_aquila_commercial_release --> topic_friction_inbox
+  topic_aquila_marketing_and_capability_maturity --> topic_friction_inbox
+  topic_aquila_product_presentation --> topic_friction_inbox
+  topic_browser_automation_studio_delivery --> topic_friction_inbox
+  topic_desktop_packaging_delivery --> topic_friction_inbox
   team_director_swarm --> topic_friction_inbox
-  team_infra_health --> topic_bug_inbox
+  topic_effort_supervision --> topic_friction_inbox
+  topic_experience_quality_delivery --> topic_friction_inbox
+  topic_external_knowledge_delivery --> topic_friction_inbox
+  topic_fleet_storage_disk_health --> topic_friction_inbox
   team_infra_health --> topic_friction_inbox
-  team_marketing_crew --> topic_bug_inbox
+  topic_landing_page_vps_qualification --> topic_friction_inbox
+  topic_local_inference_maturity_delivery --> topic_friction_inbox
+  topic_local_inference_maturity_supervision --> topic_friction_inbox
   team_marketing_crew --> topic_friction_inbox
-  team_meta_optimization --> topic_bug_inbox
-  team_monetization --> topic_bug_inbox
+  topic_marketing_i16_delivery --> topic_friction_inbox
   team_monetization --> topic_friction_inbox
+  topic_nooch_delivery --> topic_friction_inbox
+  topic_notification_hub_delivery --> topic_friction_inbox
   topic_opportunity_inbox --> team_monetization
+  topic_personal_planner_delivery --> topic_friction_inbox
+  topic_rcl_prompt_manager_ux_design_campaign --> topic_friction_inbox
   topic_research_inbox --> team_marketing_crew
   team_scenario_qa --> topic_friction_inbox
+  topic_unattended_self_improvement --> topic_friction_inbox
   topic_validation_inbox --> team_monetization
+  topic_vega_redesign_delivery --> topic_friction_inbox
 ```
 
 ## Teams

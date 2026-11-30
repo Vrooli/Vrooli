@@ -14,8 +14,7 @@ import (
 )
 
 // Embedder generates text embeddings. The production implementation shells out
-// to `resource-ollama gateway embed`; tests substitute fakes via
-// newEmbedderWithRunner.
+// to `resource-ollama gateway embed`; tests substitute fakes in test support.
 type Embedder interface {
 	Embed(ctx context.Context, text string) ([]float64, error)
 	Available(ctx context.Context) bool
@@ -44,18 +43,6 @@ func NewEmbedder(role string) Embedder {
 		bin:  defaultEmbedderBin,
 		role: role,
 		run:  defaultRunner,
-	}
-}
-
-func newEmbedderWithRunner(role string, run embedderRunner) Embedder {
-	role = strings.TrimSpace(role)
-	if role == "" {
-		role = defaultEmbedderRole
-	}
-	return &cliEmbedder{
-		bin:  defaultEmbedderBin,
-		role: role,
-		run:  run,
 	}
 }
 

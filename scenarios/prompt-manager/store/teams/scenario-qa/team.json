@@ -56,10 +56,6 @@
             },
             {
               "base": "repo-root",
-              "path": "docs/scenario-qa/taxonomies/bug-report/README.md"
-            },
-            {
-              "base": "repo-root",
               "path": "docs/scenario-qa/methods/investigation/README.md"
             },
             {
@@ -77,8 +73,8 @@
             "swarm-manager",
             "meta-optimization"
           ],
-          "rationale": "Strategic canon for scenario-qa: team plan-of-record overview, operating model, bug-report taxonomy, and three paired-doc-and-skill technique registries (investigation, audit, readiness).",
-          "useFor": "QA mission, member roster, work types, bug-report schemas, audit-technique applicability, investigation-technique applicability, future technique graduation"
+          "rationale": "Strategic canon for scenario-qa: operating model and investigation, audit, and readiness methods.",
+          "useFor": "QA mission, member roster, work types, and method applicability"
         }
       ],
       "sharedState": [
@@ -104,18 +100,6 @@
         "supersedesPrevious": true,
         "retention": "snapshot",
         "comment": "One-time gated adoption assessment for a steer audit-technique lens newly surfaced by the derived rotation query (ADOPTED vs NEEDS-REVIEW). Latest verdict per lens; prevents re-assessing the same lens every heartbeat. Adoption is from the existing catalog only — the auditor never invents a skill."
-      },
-      "bug-inbox/\u003csignal-type\u003e/\u003cslug\u003e": {
-        "ownerMemberId": "bug-investigator",
-        "supersedesPrevious": false,
-        "retention": "drained-on-close",
-        "comment": "Universal-source intake (source_team: \"*\") — any team's members may write via the report-bug skill. The bug-investigator drains."
-      },
-      "bug-investigation-report/\u003cslug\u003e": {
-        "ownerMemberId": "bug-investigator",
-        "supersedesPrevious": false,
-        "retention": "append-only",
-        "comment": "Audit log of closed bugs; one entry per investigation. Drives technique-graduation work items on meta-self-improvement."
       }
     },
     "members": {
@@ -154,7 +138,7 @@
         }
       },
       "bug-investigator": {
-        "lane": "Drain bug-inbox/* (universal-source — any team may write via the report-bug skill). Apply a registered investigation technique, identify root cause, take the smallest useful action, write a bug-investigation-report/\u003cslug\u003e audit-log entry on close.",
+        "lane": "Use Vrooli Memory recall and zoom to investigate defects. Maintain case ownership and next action, then append findings, evidence, and scoped corrections to memory.",
         "allowedWrites": [
           {
             "kind": "knowledge"
@@ -173,9 +157,7 @@
           }
         ],
         "safetyCriticalRules": [
-          "Do not modify target scenario code directly; investigation produces evidence, not patches.",
-          "Do not write to bug-inbox/* (the producer side); the investigator only drains. The constraint is enforced by the topics.json output declarations and RESPONSIBILITIES.md, not by forbiddenWrites at the kind level.",
-          "Close every drained entry with a bug-investigation-report/\u003cslug\u003e audit-log entry — never silently delete a bug-inbox entry."
+          "Do not modify target scenario code directly; investigation produces evidence, not patches."
         ],
         "readOnlyModeBehavior": {
           "stillWriteKnowledge": true,
@@ -188,7 +170,7 @@
         }
       },
       "qa-contrarian": {
-        "lane": "Read peer scenario-qa member outputs (bug-investigation-reports, audits, readiness backlog) and write Swarm Manager review evidence/* plus Swarm Manager review state/* entries citing specific failure modes from docs/scenario-qa/{investigation,audit}-techniques/. Does not generate positive-action proposals. Also this team's shape sensor: hold the team against the deviation list in `docs/agent-system/STANDING_TEAMS.md` and report deviations; never restructure.",
+        "lane": "Read peer scenario-qa member outputs (Vrooli Memory defect findings, audits, readiness backlog) and write Swarm Manager review evidence/* plus Swarm Manager review state/* entries citing specific failure modes from docs/scenario-qa/{investigation,audit}-techniques/. Does not generate positive-action proposals. Also this team's shape sensor: hold the team against the deviation list in `docs/agent-system/STANDING_TEAMS.md` and report deviations; never restructure.",
         "allowedWrites": [
           {
             "kind": "knowledge"
@@ -218,7 +200,6 @@
         "taskParameters": {
           "challengeNotesPerHeartbeatCap": 3,
           "peerOutputsToReview": [
-            "bug-investigation-report/*",
             "quality-audit/*"
           ]
         }
@@ -240,16 +221,6 @@
       "prefix": "quality-audit/\u003cscenario-id\u003e/\u003cskill-id\u003e",
       "status": "live",
       "purpose": "Judgment-based structural audit finding produced with a registered audit technique."
-    },
-    {
-      "prefix": "bug-inbox/\u003csignal-type\u003e/\u003cslug\u003e",
-      "status": "live",
-      "purpose": "Universal-source bug intake written by any team through the report-bug skill and drained by bug-investigator."
-    },
-    {
-      "prefix": "bug-investigation-report/\u003cslug\u003e",
-      "status": "live",
-      "purpose": "Closed bug-investigation audit log with root cause, evidence, action taken, and remaining gaps."
     }
   ],
   "updatedAt": "2026-10-21T03:26:34Z"

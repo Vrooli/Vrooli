@@ -129,6 +129,14 @@ func promptSectionBody(prompt, heading string) (string, bool) {
 	return strings.TrimSpace(strings.Join(lines[start+1:end], "\n")), true
 }
 
+func promptSectionHeadings() map[string]string {
+	headings := make(map[string]string, len(promptSectionKinds))
+	for kind, entry := range promptSectionKinds {
+		headings[entry.Heading] = kind
+	}
+	return headings
+}
+
 func TestPromptPrecedenceListNamesNonEmptySections(t *testing.T) {
 	// The headings the prompt precedence list ranks, read from the registry
 	// rather than restated here. A section that is ranked but

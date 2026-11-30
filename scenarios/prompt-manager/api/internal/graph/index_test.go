@@ -119,6 +119,17 @@ type countingInvalidator struct{ calls int }
 
 func (i *countingInvalidator) Invalidate() { i.calls++ }
 
+func TestInvalidateIfPresentIsNilSafeAndDelegates(t *testing.T) {
+	InvalidateIfPresent(nil)
+	var typedNil *countingInvalidator
+	InvalidateIfPresent(typedNil)
+	invalidator := &countingInvalidator{}
+	InvalidateIfPresent(invalidator)
+	if invalidator.calls != 1 {
+		t.Fatalf("invalidation calls = %d, want 1", invalidator.calls)
+	}
+}
+
 func TestIndexStore_Regenerate(t *testing.T) {
 	dir := t.TempDir()
 	mb := &mockGraphBuilder{

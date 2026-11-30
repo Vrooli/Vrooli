@@ -75,7 +75,6 @@ func TestPreparationGrantAllowsOnlyKnownOrdinaryAndOwnerCheckedOperations(t *tes
 		heartbeatconnect.HeartbeatServiceDeleteHeartbeatProcedure:            true,
 		heartbeatconnect.HeartbeatServiceSetHeartbeatInstructionsProcedure:   true,
 		heartbeatconnect.HeartbeatServiceSetResponsibilitiesProcedure:        true,
-		heartbeatconnect.HeartbeatServiceCaptureBugProcedure:                 true,
 		heartbeatconnect.HeartbeatServiceClearTeamQueueRunningProcedure:      true,
 		heartbeatconnect.HeartbeatServicePauseTeamHeartbeatControlProcedure:  true,
 		heartbeatconnect.HeartbeatServiceResumeTeamHeartbeatControlProcedure: true,
@@ -749,48 +748,6 @@ func TestCommissioningGrantsCannotReplaceKnowledge(t *testing.T) {
 	PreparationBoundary(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { effects++; w.WriteHeader(http.StatusNoContent) })).ServeHTTP(rec, req)
 	if rec.Code != http.StatusNoContent || effects != 1 {
 		t.Fatalf("ordinary caller changed: status=%d effects=%d", rec.Code, effects)
-	}
-}
-
-func TestBoundedCaptureBugRequiresVerifiedIdentity(t *testing.T) { // [REQ:PM-TEAM-PREPARATION]
-	grant := &identity.OperationGrant{
-		ID: "unrelated", Policy: "agent-management", Approver: "owner", ExpiresAt: time.Now().Add(time.Hour),
-		Rules: []identity.OperationRule{{Policy: "agent-management", Operations: []string{"agent.manage"}, Targets: []string{"agent-manager:run/run-123"}}},
-	}
-	for _, tc := range []struct {
-		name string
-		ctx  func(context.Context) context.Context
-	}{
-		{
-			name: "unverified principal with request authority",
-			ctx: func(ctx context.Context) context.Context {
-				ctx = identity.WithPrincipal(ctx, identity.Principal{Kind: identity.ActorAgent, Subject: "run-123", Grant: grant})
-				return authn.WithRequestOperationAuthority(ctx, denyAuthority{})
-			},
-		},
-		{
-			name: "authority without principal",
-			ctx: func(ctx context.Context) context.Context {
-				return authn.WithRequestOperationAuthority(ctx, denyAuthority{})
-			},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			entered := false
-			wire := PreparationBoundary(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				entered = true
-				w.WriteHeader(http.StatusNoContent)
-			}))
-			req := httptest.NewRequest(http.MethodPost, heartbeatconnect.HeartbeatServiceCaptureBugProcedure, strings.NewReader(`{"team_id":"scenario-qa"}`))
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("Connect-Protocol-Version", "1")
-			req = req.WithContext(tc.ctx(req.Context()))
-			rec := httptest.NewRecorder()
-			wire.ServeHTTP(rec, req)
-			if entered || rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "permission_denied") {
-				t.Fatalf("unverified capture caller was admitted: entered=%v status=%d body=%s", entered, rec.Code, rec.Body.String())
-			}
-		})
 	}
 }
 

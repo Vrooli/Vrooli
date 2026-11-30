@@ -73,7 +73,7 @@ deliberately out of the local-coding-readiness scope.
 | G26 | Dependency / package work | `platform-package-consumption-audit`, `platform-package-hardening` | PARTIAL | — | + scenario-dependency-analyzer flows. |
 | G27 | Deploy / publish | `deployment-coordinator`, `scenario-to-cloud`, `scenario-to-desktop`, `cross-platform-readiness` | COVERED | — | |
 | **Learning loop** | | | | | |
-| G28 | Report a bug / friction | `report-bug`, `report-friction`, `conversation-friction-analysis` | COVERED | — | |
+| G28 | Report a bug / friction | `vrooli-memory remember`, `report-friction`, `conversation-friction-analysis` | COVERED | — | |
 | G29 | Capture a capability | `capability-extraction`, `scenario-capability-extraction` | COVERED | — | |
 | G30 | Author / improve a skill | `skill-authoring` (+ variants), `skill-validation`, `reference-pattern-fitness` | COVERED | — | The meta loop: skills improving skills. |
 | **Candidate gaps (`SKETCH`)** | | | | | |

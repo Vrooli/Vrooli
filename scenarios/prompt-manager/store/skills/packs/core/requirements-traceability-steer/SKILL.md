@@ -109,7 +109,7 @@ Walk this table **after any change to `{{TARGET}}`**; it is the per-change refle
 The EM `gameguard` zeroes credit for suppression-shaped fixes; these are the suppression shapes for this dimension:
 
 1. **Never flip a status to `complete` without a passing validation ref.** Status is downstream of evidence; `vrooli scenario requirements sync` earns it on full runs. Hand-flipping is lying to the ladder.
-2. **Never rewrite a requirement's description to match drifted code without deciding which side is wrong.** Code-follows-spec or spec-follows-code is a *product decision*: cite the operational target it serves. If the OT still wants the old behavior, the code is the bug — surface it (`report-bug`) instead of papering the registry over it.
+2. **Never rewrite a requirement's description to match drifted code without deciding which side is wrong.** Code-follows-spec or spec-follows-code is a *product decision*: cite the operational target it serves. If the OT still wants the old behavior, the code is the bug — surface it (`vrooli-memory remember`) instead of papering the registry over it.
 3. **Never bulk-add boilerplate requirements** (one per file/endpoint, copy-pasted descriptions) to fatten linkage counts. One requirement = one falsifiable behavioral claim someone could test.
 4. **Never delete or waive a P0 requirement to silence a `business_req_no_validation` ERROR.** Write the missing test, or downgrade the criticality *with a written reason* if it was never truly P0.
 5. **Never point `validation[].ref` at a file that doesn't actually validate the claim** (e.g. an unrelated test that merely exists). The ref's job is to let a human jump from claim to proof.
