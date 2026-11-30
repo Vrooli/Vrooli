@@ -130,18 +130,26 @@ def decode_yunet(np, outputs, scale, score_threshold=DEFAULT_SCORE_THRESHOLD):
     ]
 
 
-def detect_faces(np, Image, detector, image, score_threshold=DEFAULT_SCORE_THRESHOLD):
+def detect_faces(np, Image, detector, image, score_threshold=DEFAULT_SCORE_THRESHOLD, *, centered=False):
     """Letterbox the RGB image into YuNet's fixed 640px input and decode faces."""
     width, height = image.size
     scale = max(width, height) / DETECTOR_SIZE
     resized = image.resize((max(1, round(width / scale)), max(1, round(height / scale))), Image.BILINEAR)
     canvas = np.zeros((DETECTOR_SIZE, DETECTOR_SIZE, 3), dtype=np.float32)
     arr = np.asarray(resized, dtype=np.float32)[:, :, ::-1]  # RGB -> BGR
-    canvas[: arr.shape[0], : arr.shape[1]] = arr
+    top, left = ((DETECTOR_SIZE - side) // 2 for side in arr.shape[:2]) if centered else (0, 0)
+    canvas[top : top + arr.shape[0], left : left + arr.shape[1]] = arr
     feed = {detector.get_inputs()[0].name: canvas.transpose(2, 0, 1)[np.newaxis]}
     names = [o.name for o in detector.get_outputs()]
     outputs = dict(zip(names, detector.run(None, feed)))
-    return decode_yunet(np, outputs, scale, score_threshold)
+    faces = decode_yunet(np, outputs, scale, score_threshold)
+    if centered and (top or left):
+        x, y = left * scale, top * scale
+        offset = np.array([x, y], dtype=np.float32)
+        for face in faces:
+            face["box"] = tuple(v - shift for v, shift in zip(face["box"], (x, y, x, y)))
+            face["landmarks"] -= offset
+    return faces
 
 
 def similarity_transform(np, src, dst):

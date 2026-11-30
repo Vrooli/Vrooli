@@ -22,7 +22,7 @@
         "rationale": "The managed store can contain installed daemon tags outside model-policy.json. models pull can reacquire only the allowlisted digest-pinned models and does not enumerate/prove every existing tag; preserve the whole store until it is partitioned or complete per-tag provenance exists.",
         "budget": {
           "max_bytes": "20GiB",
-          "rationale": "Alarm-only planning ceiling for the model store; the current DBM inventory observed about 9.54GB. Capacity pressure never authorizes deletion of installed model data."
+          "rationale": "The generic budget evaluator only reports a breach. The model retention controller can propose exact owner-fenced evictions under this ceiling even when the disk has headroom. Selection follows the model retention policy and cannot authorize generic file deletion."
         }
       }
     }

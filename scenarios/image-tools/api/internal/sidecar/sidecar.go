@@ -113,3 +113,49 @@ func RuntimeLibraries(python string) []string {
 	}
 	return dirs
 }
+
+// RuntimePythonPath lets a locked venv resolve its own packages before extra
+// site-package directories carried in PYTHONPATH. Source entries retain their
+// precedence, including the materialized sidecar and its startup guard.
+// An empty result means the inherited path can be used as-is.
+func RuntimePythonPath(python, inherited string) string {
+	if python == "" || inherited == "" {
+		return ""
+	}
+	var source, site []string
+	for _, path := range filepath.SplitList(inherited) {
+		switch strings.ToLower(filepath.Base(filepath.Clean(path))) {
+		case "site-packages", "dist-packages":
+			site = append(site, path)
+		default:
+			source = append(source, path)
+		}
+	}
+	if len(site) == 0 {
+		return ""
+	}
+	venv := filepath.Dir(filepath.Dir(python))
+	if _, err := os.Stat(filepath.Join(venv, "pyvenv.cfg")); err != nil {
+		return ""
+	}
+	paths, _ := filepath.Glob(filepath.Join(venv, "lib", "python*", "site-packages"))
+	if path := filepath.Join(venv, "Lib", "site-packages"); isDirectory(path) {
+		paths = append(paths, path)
+	}
+	if len(paths) != 1 || !isDirectory(paths[0]) {
+		return ""
+	}
+	managed := filepath.Clean(paths[0])
+	source = append(source, managed)
+	for _, path := range site {
+		if filepath.Clean(path) != managed {
+			source = append(source, path)
+		}
+	}
+	return strings.Join(source, string(os.PathListSeparator))
+}
+
+func isDirectory(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}

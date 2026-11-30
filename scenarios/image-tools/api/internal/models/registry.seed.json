@@ -31,6 +31,424 @@
   },
   "models": [
     {
+      "id": "ltx23-distilled-22b-q4",
+      "name": "LTX 2.3 Distilled 22B (Q4)",
+      "architecture": "ltx23",
+      "operations": [
+        "text_to_video"
+      ],
+      "default_for": [],
+      "tier": "quality",
+      "backend": "stable-diffusion.cpp",
+      "alt_backends": [],
+      "requires_comfyui": false,
+      "size_mb_approx": 24564,
+      "quant_variants": [
+        "LTX Q4 and Gemma 3 12B Q4; separate projection and video and audio decoders"
+      ],
+      "hardware": {
+        "cpu_capable": false,
+        "gpu_required": true,
+        "min_vram_gb": 11,
+        "min_ram_gb": 20,
+        "os_arch": [
+          "linux/amd64"
+        ],
+        "speed_note": "Measured on RTX 4070 Ti SUPER with CPU-backed layer streaming. At 640×384 and 49 frames in eight steps, the qualified recipe peaked at 9,754 MiB of GPU memory."
+      },
+      "capability_labels": {
+        "nsfw_capable": true,
+        "license": "LTX-2 Community License Agreement and Gemma Terms of Use",
+        "commercial_use": "conditional",
+        "commercial_use_notes": "LTX requires a paid license at USD 10 million in annual revenue across the operator group. The Gemma text encoder carries separate use and redistribution terms.",
+        "base_model_lineage": "Lightricks/LTX-2.3 via pinned Unsloth GGUF conversion.",
+        "known_risks": "Generated audio and video can diverge from the prompt. Local qualified profile covers short Vulkan clips."
+      },
+      "source": {
+        "source_repo": "https://huggingface.co/Lightricks/LTX-2.3",
+        "docs_url": "https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/ltx2.md",
+        "assets": [
+          {
+            "url": "https://huggingface.co/unsloth/LTX-2.3-GGUF/resolve/96e8ed4925ead3db9ff4d0084f165ef6a74f28d0/distilled/ltx-2.3-22b-distilled-Q4_K_M.gguf",
+            "filename": "ltx-2.3-22b-distilled-Q4_K_M.gguf",
+            "kind": "gguf",
+            "min_bytes": 14326856736,
+            "sha256": "4e4459bee04199bf93187ba385729f6b7d8e874d754b72d26e751fe2066f4358"
+          },
+          {
+            "url": "https://huggingface.co/unsloth/LTX-2.3-GGUF/resolve/96e8ed4925ead3db9ff4d0084f165ef6a74f28d0/text_encoders/ltx-2.3-22b-distilled_embeddings_connectors.safetensors",
+            "filename": "ltx-2.3-22b-distilled_embeddings_connectors.safetensors",
+            "kind": "safetensors",
+            "min_bytes": 2312144712,
+            "sha256": "c61cbb396e2a8175d8b2da51f0fdac885a4ccd22c9f64dafa5aa2c455dc8a507"
+          },
+          {
+            "url": "https://huggingface.co/unsloth/LTX-2.3-GGUF/resolve/96e8ed4925ead3db9ff4d0084f165ef6a74f28d0/vae/ltx-2.3-22b-distilled_audio_vae.safetensors",
+            "filename": "ltx-2.3-22b-distilled_audio_vae.safetensors",
+            "kind": "safetensors",
+            "min_bytes": 364853140,
+            "sha256": "3cd6a6eb8cb28f5ecc12f1f3126952b2a3d2b0b42ad3270e63cefafafe0d9b57"
+          },
+          {
+            "url": "https://huggingface.co/unsloth/LTX-2.3-GGUF/resolve/96e8ed4925ead3db9ff4d0084f165ef6a74f28d0/vae/ltx-2.3-22b-distilled_video_vae.safetensors",
+            "filename": "ltx-2.3-22b-distilled_video_vae.safetensors",
+            "kind": "safetensors",
+            "min_bytes": 1452256522,
+            "sha256": "e68d6d8f8a42942ac9b862cc315beb3bc30805a8876c7ad63ba5bf7a2b8e168a"
+          },
+          {
+            "url": "https://huggingface.co/unsloth/gemma-3-12b-it-GGUF/resolve/d15e4c7dc21dc55d56bf8549db57a71ad8a2a35d/gemma-3-12b-it-Q4_K_M.gguf",
+            "filename": "gemma-3-12b-it-Q4_K_M.gguf",
+            "kind": "gguf",
+            "min_bytes": 7300778336,
+            "sha256": "15b8fd9d8672cd4240c178c217ca781409291f34e353d2e913b29c7602ceb3ff"
+          }
+        ],
+        "checksum": {
+          "algo": "sha256",
+          "value": "4e4459bee04199bf93187ba385729f6b7d8e874d754b72d26e751fe2066f4358",
+          "status": "pinned"
+        }
+      },
+      "runtime": {
+        "video_memory": {
+          "parameter_source": "host_denoiser",
+          "graph_vram_mib": 6144,
+          "prefetch_layers": true,
+          "disable_vulkan_buffer_reuse": true
+        },
+        "video_artifacts": {
+          "diffusion": "ltx-2.3-22b-distilled-Q4_K_M.gguf",
+          "connectors": "ltx-2.3-22b-distilled_embeddings_connectors.safetensors",
+          "audio_vae": "ltx-2.3-22b-distilled_audio_vae.safetensors",
+          "video_vae": "ltx-2.3-22b-distilled_video_vae.safetensors",
+          "text_encoder": "gemma-3-12b-it-Q4_K_M.gguf"
+        }
+      },
+      "enabled": true,
+      "rights": {
+        "artifact_id": "ltx23-distilled-22b-q4",
+        "revision": "96e8ed4925ead3db9ff4d0084f165ef6a74f28d0",
+        "sha256": "4e4459bee04199bf93187ba385729f6b7d8e874d754b72d26e751fe2066f4358",
+        "license_id": "ltx-2-community-license-agreement",
+        "classification": "conditional",
+        "conditional_grants": [
+          {
+            "id": "community-inference",
+            "uses": [
+              "local_inference",
+              "monetized_use"
+            ],
+            "conditions": [
+              {
+                "id": "operator-group-revenue",
+                "kind": "annual_revenue",
+                "comparator": "lt",
+                "threshold": 10000000,
+                "unit": "USD",
+                "entity_scope": "operator-group",
+                "interpretation": "Include entities under common control."
+              }
+            ],
+            "obligations": [
+              "Comply with LTX-2 Community License Attachment A and the Gemma Terms of Use."
+            ]
+          }
+        ],
+        "lineage": [
+          {
+            "kind": "companion_encoder",
+            "identity": "google/gemma-3-12b-it via Unsloth GGUF",
+            "revision": "d15e4c7dc21dc55d56bf8549db57a71ad8a2a35d",
+            "sha256": "15b8fd9d8672cd4240c178c217ca781409291f34e353d2e913b29c7602ceb3ff"
+          }
+        ],
+        "review_triggers": [
+          "artifact_changed",
+          "license_changed",
+          "usage_changed",
+          "revenue_threshold_crossed"
+        ],
+        "evidence": {
+          "url": "https://raw.githubusercontent.com/Lightricks/LTX-2/a95ab856bf29407b6b066ede0abe1846050db56c/LICENSE-2",
+          "revision": "a95ab856bf29407b6b066ede0abe1846050db56c",
+          "sha256": "c325da090976a313b214bf0d6a1738003b96505c01c46043e80edc200a72c147",
+          "observed_at": "2026-11-30"
+        }
+      }
+    },
+    {
+      "id": "wan21-t2v-13b-q4",
+      "name": "Wan 2.1 T2V 1.3B (Q4)",
+      "architecture": "wan21",
+      "operations": [
+        "text_to_video"
+      ],
+      "default_for": ["text_to_video"],
+      "tier": "nice-to-have",
+      "backend": "stable-diffusion.cpp",
+      "alt_backends": [],
+      "requires_comfyui": false,
+      "size_mb_approx": 4725,
+      "quant_variants": [
+        "Q4 Wan diffusion and UMT5; Wan VAE safetensors"
+      ],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_ram_gb": 12,
+        "min_vram_gb": 5,
+        "os_arch": [
+          "linux/amd64",
+          "windows/amd64"
+        ],
+        "speed_note": "17 frames at 256×160 and 12 steps: 33 s on RTX 4070 Ti SUPER with CPU text encoding, 151 s on eight CPU threads."
+      },
+      "capability_labels": {
+        "nsfw_capable": true,
+        "license": "Apache-2.0",
+        "commercial_use": "yes",
+        "base_model_lineage": "Wan-AI/Wan2.1-T2V-1.3B via off-grid-ai Stable Diffusion.cpp GGUF conversion"
+      },
+      "source": {
+        "source_repo": "https://huggingface.co/off-grid-ai/Wan2.1-T2V-1.3B-GGUF",
+        "docs_url": "https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/wan.md",
+        "assets": [
+          {
+            "url": "https://huggingface.co/off-grid-ai/Wan2.1-T2V-1.3B-GGUF/resolve/1ba777b2426d5717dd0fddb1100078604a9d4667/Wan2.1-T2V-1.3B-Q4_K_S.gguf",
+            "filename": "Wan2.1-T2V-1.3B-Q4_K_S.gguf",
+            "kind": "gguf",
+            "min_bytes": 816061024,
+            "sha256": "65181afff758fba25cf311399ccb0638a746f8e0e6533e07a84a5a23e0c12318"
+          },
+          {
+            "url": "https://huggingface.co/off-grid-ai/Video-Companions-GGUF/resolve/18b5ae5e93799acd6cd20819f898ff60f4b822d1/umt5-xxl-encoder-Q4_K_M.gguf",
+            "filename": "umt5-xxl-encoder-Q4_K_M.gguf",
+            "kind": "gguf",
+            "min_bytes": 3655145312,
+            "sha256": "17cf97a5bbbc60a646d6105b832b6f657ce904a8a1ad970e4b59df0c67584a40"
+          },
+          {
+            "url": "https://huggingface.co/off-grid-ai/Video-Companions-GGUF/resolve/18b5ae5e93799acd6cd20819f898ff60f4b822d1/wan_2.1_vae.safetensors",
+            "filename": "wan_2.1_vae.safetensors",
+            "kind": "safetensors",
+            "min_bytes": 253815318,
+            "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"
+          }
+        ],
+        "checksum": {
+          "algo": "sha256",
+          "value": "65181afff758fba25cf311399ccb0638a746f8e0e6533e07a84a5a23e0c12318",
+          "status": "pinned"
+        }
+      },
+      "enabled": true,
+      "rights": {
+        "artifact_id": "wan21-t2v-13b-q4",
+        "revision": "1ba777b2426d5717dd0fddb1100078604a9d4667",
+        "sha256": "65181afff758fba25cf311399ccb0638a746f8e0e6533e07a84a5a23e0c12318",
+        "license_id": "Apache-2.0",
+        "classification": "unrestricted",
+        "review_triggers": ["artifact_changed", "license_changed", "usage_changed"],
+        "evidence": {
+          "url": "https://huggingface.co/off-grid-ai/Wan2.1-T2V-1.3B-GGUF/blob/1ba777b2426d5717dd0fddb1100078604a9d4667/NOTICE",
+          "revision": "1ba777b2426d5717dd0fddb1100078604a9d4667",
+          "observed_at": "2026-11-30"
+        }
+      }
+    },
+    {
+      "id": "wan21-t2v-13b-q8",
+      "name": "Wan 2.1 T2V 1.3B (Q8)",
+      "architecture": "wan21",
+      "operations": [
+        "text_to_video"
+      ],
+      "default_for": [],
+      "tier": "nice-to-have",
+      "backend": "stable-diffusion.cpp",
+      "alt_backends": [],
+      "requires_comfyui": false,
+      "size_mb_approx": 5428,
+      "quant_variants": [
+        "Q8 Wan diffusion and Q4 UMT5; Wan VAE safetensors"
+      ],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_ram_gb": 12,
+        "min_vram_gb": 5,
+        "os_arch": [
+          "linux/amd64",
+          "windows/amd64"
+        ],
+        "speed_note": "49 frames at 832×480 and 30 steps: 346 s on RTX 4070 Ti SUPER with CPU text encoding."
+      },
+      "capability_labels": {
+        "nsfw_capable": true,
+        "license": "Apache-2.0",
+        "commercial_use": "yes",
+        "base_model_lineage": "Wan-AI/Wan2.1-T2V-1.3B via off-grid-ai Stable Diffusion.cpp GGUF conversion"
+      },
+      "source": {
+        "source_repo": "https://huggingface.co/off-grid-ai/Wan2.1-T2V-1.3B-GGUF",
+        "docs_url": "https://github.com/leejet/stable-diffusion.cpp/blob/master/docs/models/wan.md",
+        "assets": [
+          {
+            "url": "https://huggingface.co/off-grid-ai/Wan2.1-T2V-1.3B-GGUF/resolve/1ba777b2426d5717dd0fddb1100078604a9d4667/Wan2.1-T2V-1.3B-Q8_0.gguf",
+            "filename": "Wan2.1-T2V-1.3B-Q8_0.gguf",
+            "kind": "gguf",
+            "min_bytes": 1519435360,
+            "sha256": "de0eb6b6b75abe801b59d7b2004ecc0ca424d4ed0eeb9eed34f0d8aaf321f888"
+          },
+          {
+            "url": "https://huggingface.co/off-grid-ai/Video-Companions-GGUF/resolve/18b5ae5e93799acd6cd20819f898ff60f4b822d1/umt5-xxl-encoder-Q4_K_M.gguf",
+            "filename": "umt5-xxl-encoder-Q4_K_M.gguf",
+            "kind": "gguf",
+            "min_bytes": 3655145312,
+            "sha256": "17cf97a5bbbc60a646d6105b832b6f657ce904a8a1ad970e4b59df0c67584a40"
+          },
+          {
+            "url": "https://huggingface.co/off-grid-ai/Video-Companions-GGUF/resolve/18b5ae5e93799acd6cd20819f898ff60f4b822d1/wan_2.1_vae.safetensors",
+            "filename": "wan_2.1_vae.safetensors",
+            "kind": "safetensors",
+            "min_bytes": 253815318,
+            "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"
+          }
+        ],
+        "checksum": {
+          "algo": "sha256",
+          "value": "de0eb6b6b75abe801b59d7b2004ecc0ca424d4ed0eeb9eed34f0d8aaf321f888",
+          "status": "pinned"
+        }
+      },
+      "enabled": true,
+      "rights": {
+        "artifact_id": "wan21-t2v-13b-q8",
+        "revision": "1ba777b2426d5717dd0fddb1100078604a9d4667",
+        "sha256": "de0eb6b6b75abe801b59d7b2004ecc0ca424d4ed0eeb9eed34f0d8aaf321f888",
+        "license_id": "Apache-2.0",
+        "classification": "unrestricted",
+        "review_triggers": ["artifact_changed", "license_changed", "usage_changed"],
+        "evidence": {
+          "url": "https://huggingface.co/off-grid-ai/Wan2.1-T2V-1.3B-GGUF/blob/1ba777b2426d5717dd0fddb1100078604a9d4667/NOTICE",
+          "revision": "1ba777b2426d5717dd0fddb1100078604a9d4667",
+          "observed_at": "2026-11-30"
+        }
+      }
+    },
+    {
+      "id": "wan21-vace-13b",
+      "name": "Wan 2.1 VACE 1.3B (video appearance and continuation)",
+      "architecture": "wan21",
+      "operations": [
+        "video_appearance_transfer",
+        "video_continue",
+        "image_to_video"
+      ],
+      "default_for": [],
+      "tier": "quality",
+      "backend": "diffusers",
+      "alt_backends": [],
+      "requires_comfyui": false,
+      "size_mb_approx": 19115,
+      "quant_variants": [
+        "Official Diffusers weights, loaded as BF16"
+      ],
+      "hardware": {
+        "cpu_capable": false,
+        "gpu_required": true,
+        "min_vram_gb": 7,
+        "min_ram_gb": 14,
+        "os_arch": [
+          "linux/amd64",
+          "windows/amd64"
+        ],
+        "speed_note": "25 frames at 480×272 in 92 s on an RTX 4070 Ti SUPER under a 14 GiB host RAM lease with staged CPU text encoding."
+      },
+      "capability_labels": {
+        "nsfw_capable": true,
+        "explicit_use_only": true,
+        "license": "Apache-2.0",
+        "commercial_use": "yes",
+        "base_model_lineage": "Wan-AI/Wan2.1-VACE-1.3B-diffusers"
+      },
+      "source": {
+        "source_repo": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+        "docs_url": "https://huggingface.co/docs/diffusers/api/pipelines/wan",
+        "checksum": {
+          "algo": "sha256",
+          "status": "unverified-capture-on-download"
+        },
+        "repo": {
+          "repo_id": "Wan-AI/Wan2.1-VACE-1.3B-diffusers",
+          "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+          "allow_patterns": [
+            "model_index.json",
+            "scheduler/scheduler_config.json",
+            "text_encoder/config.json",
+            "text_encoder/model-00001-of-00003.safetensors",
+            "text_encoder/model-00002-of-00003.safetensors",
+            "text_encoder/model-00003-of-00003.safetensors",
+            "text_encoder/model.safetensors.index.json",
+            "tokenizer/special_tokens_map.json",
+            "tokenizer/spiece.model",
+            "tokenizer/tokenizer.json",
+            "tokenizer/tokenizer_config.json",
+            "transformer/config.json",
+            "transformer/diffusion_pytorch_model-00001-of-00002.safetensors",
+            "transformer/diffusion_pytorch_model-00002-of-00002.safetensors",
+            "transformer/diffusion_pytorch_model.safetensors.index.json",
+            "vae/config.json",
+            "vae/diffusion_pytorch_model.safetensors"
+          ],
+          "file_sha256": {
+            "model_index.json": "078a0c056f61edae212c2e7e78fcb061e48a9bc886c08fb245bf5e165e371ea2",
+            "scheduler/scheduler_config.json": "070dc020808eec985634b83015c1596425c264d8fa80afe22aa1e02e9e903e6c",
+            "text_encoder/config.json": "6de5b5703cea483f528659de1e9f3b81955833a027b2a785d3c0f17dc07a938c",
+            "text_encoder/model-00001-of-00003.safetensors": "a8e861969c7433e707cc5a74065d795d36cca07ec96eb6763eb4083df7248f58",
+            "text_encoder/model-00002-of-00003.safetensors": "d57d948ece4837d850b7a859a4415121d57cacf8b9ee1d4db200c67f592902d7",
+            "text_encoder/model-00003-of-00003.safetensors": "0da9ee284e21d1406df708788db1d502d95d75f69faa25cd26151bf8829b7c5f",
+            "text_encoder/model.safetensors.index.json": "31c4c7bcce679eaa0dd4667462394ddb013dc2f748e0bffc893dc9146a320dab",
+            "tokenizer/special_tokens_map.json": "456b58fd240a06c743a7c2cf8008bec501240d68ebd1fc4018ea569505fea270",
+            "tokenizer/spiece.model": "e3909a67b780650b35cf529ac782ad2b6b26e6d1f849d3fbb6a872905f452458",
+            "tokenizer/tokenizer.json": "20a46ac256746594ed7e1e3ef733b83fbc5a6f0922aa7480eda961743de080ef",
+            "tokenizer/tokenizer_config.json": "89bef11d01c80a229079666dd470d536aba87b8eaa00b51cc481ba625be59269",
+            "transformer/config.json": "58a07adcbe6ae67624d66918ca2ba65615f931c4a26d8f384ae8ac1e68de0608",
+            "transformer/diffusion_pytorch_model-00001-of-00002.safetensors": "192804a4e10b5bb0a13f5c224bc4ec9707b3b8cc0def8eea005dbce7c9d6752a",
+            "transformer/diffusion_pytorch_model-00002-of-00002.safetensors": "dadaf1d5e9ccf826e2c497aa9fc2756a044f606d0aa919e5405a734a121bcf7e",
+            "transformer/diffusion_pytorch_model.safetensors.index.json": "2ed4b491e7a7f3e8185526d5d9a259944871a122a1eec86808bac9194a965d83",
+            "vae/config.json": "7a3afcf422b9a9d63e0b6ca7e0d3b5193220a61f5b203bb8417900bc090705e8",
+            "vae/diffusion_pytorch_model.safetensors": "d6e524b3fffede1787a74e81b30976dce5400c4439ba64222168e607ed19e793"
+          }
+        }
+      },
+      "runtime": {
+        "family": "wan-vace",
+        "pipeline_class": "WanVACEPipeline",
+        "dtype": "bfloat16",
+        "min_runtime": "diffusers>=0.38.0"
+      },
+      "enabled": true,
+      "rights": {
+        "artifact_id": "wan21-vace-13b",
+        "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+        "sha256": "192804a4e10b5bb0a13f5c224bc4ec9707b3b8cc0def8eea005dbce7c9d6752a",
+        "license_id": "Apache-2.0",
+        "classification": "unrestricted",
+        "review_triggers": [
+          "artifact_changed",
+          "license_changed",
+          "usage_changed"
+        ],
+        "evidence": {
+          "url": "https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers/blob/ec4d2cb062b548996b179d493fdd05340de702a1/README.md",
+          "revision": "ec4d2cb062b548996b179d493fdd05340de702a1",
+          "observed_at": "2026-11-30"
+        }
+      }
+    },
+    {
       "id": "sd-1.5",
       "name": "Stable Diffusion 1.5",
       "operations": [
@@ -2905,6 +3323,7 @@
             "url": "https://huggingface.co/facebook/sam2.1-hiera-base-plus/resolve/47b9e36ec942f6ff9900555727478a1c96f63225/config.json",
             "filename": "config.json",
             "kind": "config",
+            "sha256": "8e24a93b6a40d4dad86eaec383ce7b4044f37ec6360136460f5ff2ce55f87390",
             "min_bytes": 5705
           }
         ],
@@ -3130,9 +3549,10 @@
       "id": "segformer-b2-clothes",
       "name": "SegFormer B2 clothes/human parser",
       "operations": [
-        "segment"
+        "segment",
+        "video_appearance_transfer"
       ],
-      "default_for": [],
+      "default_for": ["video_appearance_transfer"],
       "tier": "nice-to-have",
       "backend": "segformer-transformers",
       "alt_backends": [],

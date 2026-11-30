@@ -204,23 +204,21 @@ func (p *backendProcess) GPUCapable() bool {
 		}
 		program = resolved
 	}
-	if p.program == pythonProgram {
-		// The private environment is provisioned asynchronously. A probe before
-		// Torch is ready must not pin this provider to CPU for its whole lifetime.
-		return p.gpuProbe(context.Background(), program)
-	}
-	// Host tools can be installed or replaced while image-tools is serving. Key
-	// the cached probe by the resolved executable and bound its lifetime so a
-	// first CPU-only observation does not pin this backend to CPU until restart.
+	// Key the capability by the resolved executable so newly installed tools
+	// take effect. A successful Python probe is shared by all of its operations.
+	// Leave failed Python probes retryable while the sidecar is provisioning.
 	p.gpuProbeMu.Lock()
 	defer p.gpuProbeMu.Unlock()
 	if p.gpuProbePath == program && time.Now().Before(p.gpuProbeUntil) {
 		return p.gpuProbeValue
 	}
-	p.gpuProbePath = program
-	p.gpuProbeValue = p.gpuProbe(context.Background(), program)
-	p.gpuProbeUntil = time.Now().Add(30 * time.Second)
-	return p.gpuProbeValue
+	ready := p.gpuProbe(context.Background(), program)
+	if ready || p.program != pythonProgram {
+		p.gpuProbePath = program
+		p.gpuProbeValue = ready
+		p.gpuProbeUntil = time.Now().Add(30 * time.Second)
+	}
+	return ready
 }
 
 // Available reports whether the backend program is resolvable on PATH.
@@ -253,7 +251,7 @@ func (p *backendProcess) Availability(ctx context.Context) backends.Availability
 		return a
 	}
 	return p.probe.Do(ctx, resolved+"\x00"+strings.Join(p.imports, ","), func() backends.Availability {
-		probeCtx := withPythonRuntimeLibraries(ctx, resolved)
+		probeCtx := withPythonRuntime(ctx, resolved)
 		check := p.checkPy
 		if check == nil {
 			check = defaultCheckPythonModules

@@ -138,6 +138,8 @@ const (
 	EngineAnalysis Engine = "analysis"
 	// EngineCompute is the in-process deterministic table (internal/ops).
 	EngineCompute Engine = "compute"
+	// EngineVideo is the local temporal media job lane.
+	EngineVideo Engine = "video"
 	// EngineUnwired is declared (models may serve it) but has no runner yet. An
 	// operation in this state is a promise, not a capability: discovery reports it
 	// and any attempt to run it fails with an actionable error.
@@ -146,7 +148,7 @@ const (
 
 func (e Engine) valid() bool {
 	switch e {
-	case EngineAI, EngineAnalysis, EngineCompute, EngineUnwired:
+	case EngineAI, EngineAnalysis, EngineCompute, EngineVideo, EngineUnwired:
 		return true
 	default:
 		return false
@@ -154,7 +156,7 @@ func (e Engine) valid() bool {
 }
 
 // Runs reports whether the engine has a runner for the operation.
-func (e Engine) Runs() bool { return e == EngineAI || e == EngineAnalysis || e == EngineCompute }
+func (e Engine) Runs() bool { return e.valid() && e != EngineUnwired }
 
 // CLISpec declares how an operation appears as a headless CLI subcommand. The
 // generated command table is produced from this, so adding an AI operation no
@@ -238,15 +240,17 @@ func validPanel(p string) bool {
 
 // Manifest is one capability record.
 type Manifest struct {
-	ID            string        `json:"id"`
-	Engine        Engine        `json:"engine"`
-	Summary       string        `json:"summary"`
-	Family        Family        `json:"family"`
-	Mechanism     Mechanism     `json:"mechanism"`
-	IO            IO            `json:"io"`
-	Requires      Requires      `json:"requires"`
-	Backends      []string      `json:"backends"`
-	ConsentWeight ConsentWeight `json:"consent_weight"`
+	// ModelOperation names a raster capability whose installed models this operation reuses.
+	ModelOperation string        `json:"model_operation,omitempty"`
+	ID             string        `json:"id"`
+	Engine         Engine        `json:"engine"`
+	Summary        string        `json:"summary"`
+	Family         Family        `json:"family"`
+	Mechanism      Mechanism     `json:"mechanism"`
+	IO             IO            `json:"io"`
+	Requires       Requires      `json:"requires"`
+	Backends       []string      `json:"backends"`
+	ConsentWeight  ConsentWeight `json:"consent_weight"`
 	// ParamsSchema is the operation's parameter contract (JSON Schema, validated
 	// by internal/paramschema). It replaces adding a typed AIParams sub-message
 	// for every new operation.
@@ -454,6 +458,13 @@ func (r *Registry) validate() error {
 	}
 	// Presets name other operations, so they are checked once all are known.
 	for _, m := range r.manifests {
+		if m.ModelOperation != "" {
+			source, ok := r.byID[m.ModelOperation]
+			if m.Engine != EngineVideo || !ok || source.Mechanism != MechanismInfer ||
+				(source.Engine != EngineAI && source.Engine != EngineAnalysis) {
+				return fmt.Errorf("capability: manifest %q must reference a raster inference operation", m.ID)
+			}
+		}
 		if err := validatePreset(r, m); err != nil {
 			return err
 		}

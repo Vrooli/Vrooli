@@ -47,6 +47,7 @@ func (r *Registry) DoctorCatalog() CatalogDoctorReport {
 	}
 
 	installableEnabledByOp := make(map[string]int, len(r.vocab))
+	installableExplicitByOp := make(map[string]int, len(r.vocab))
 	disabledDeclaredByOp := make(map[string]int, len(r.vocab))
 	for _, m := range r.models {
 		if f := fetchStrategyFinding(m); f != nil {
@@ -89,6 +90,9 @@ func (r *Registry) DoctorCatalog() CatalogDoctorReport {
 		if m.Enabled && installable {
 			for _, op := range m.Operations {
 				installableEnabledByOp[op]++
+				if m.CapabilityLabels.ExplicitUseOnly {
+					installableExplicitByOp[op]++
+				}
 			}
 		}
 	}
@@ -105,9 +109,13 @@ func (r *Registry) DoctorCatalog() CatalogDoctorReport {
 		if m, ok := capability.Get(op); ok && m.Preset != nil {
 			continue
 		}
-		if installableEnabledByOp[op] == 0 {
+		modelOp := op
+		if manifest, ok := capability.Get(op); ok && manifest.ModelOperation != "" {
+			modelOp = manifest.ModelOperation
+		}
+		if installableEnabledByOp[modelOp] == 0 {
 			severity, message := FindingError, "operation has no enabled model with resolvable install assets"
-			if disabledDeclaredByOp[op] > 0 {
+			if disabledDeclaredByOp[modelOp] > 0 {
 				severity, message = FindingWarning, "operation is intentionally unavailable: only disabled experimental models declare it"
 			}
 			add(CatalogFinding{
@@ -115,6 +123,13 @@ func (r *Registry) DoctorCatalog() CatalogDoctorReport {
 				Code:      "operation_without_installable_enabled_model",
 				Operation: op,
 				Message:   message,
+			})
+		} else if installableEnabledByOp[modelOp] == installableExplicitByOp[modelOp] {
+			add(CatalogFinding{
+				Severity:  FindingWarning,
+				Code:      "operation_requires_explicit_model",
+				Operation: op,
+				Message:   "operation requires selecting an opt-in model",
 			})
 		}
 	}

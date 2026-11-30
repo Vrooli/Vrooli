@@ -864,6 +864,44 @@ def test_ip_adapter_layout_finds_the_encoder_beside_or_above_the_weight():
         _eq(ip_adapter_layout(bare), (os.path.dirname(bare), "", "image_encoder"), "no encoder found keeps the default")
 
 
+def test_gpu_placement_respects_admitted_budget_and_observed_free():
+    class CUDA:
+        @staticmethod
+        def mem_get_info():
+            return (24 * 1024**3, 24 * 1024**3)
+
+    class Torch:
+        cuda = CUDA()
+
+    class Pipe:
+        def __init__(self):
+            self.choice = None
+
+        def enable_sequential_cpu_offload(self):
+            self.choice = "sequential"
+
+        def enable_model_cpu_offload(self):
+            self.choice = "model"
+
+    with patch.dict(os.environ, {"IMAGE_TOOLS_GPU_BUDGET_BYTES": str(6 * 1024**3)}):
+        _eq(_diffusers._free_vram(Torch()), 6 * 1024**3, "broker bound")
+        pipe = Pipe()
+        _eq(_diffusers._place_family_pipe(pipe, Torch(), True, True), "sequential_cpu_offload", "family placement")
+        _eq(pipe.choice, "sequential", "family uses streamed tier")
+        pipe = Pipe()
+        _diffusers._place_pipe(pipe, Torch(), True, True)
+        _eq(pipe.choice, "sequential", "inpaint uses streamed tier")
+    with patch.dict(os.environ, {"IMAGE_TOOLS_GPU_BUDGET_BYTES": str(30 * 1024**3)}):
+        _eq(_diffusers._free_vram(Torch()), 24 * 1024**3, "physical bound")
+    with patch.dict(os.environ, {"IMAGE_TOOLS_GPU_BUDGET_BYTES": "invalid"}):
+        try:
+            _diffusers._free_vram(Torch())
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid budget must fail closed")
+
+
 def main() -> int:
     tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
     for t in tests:

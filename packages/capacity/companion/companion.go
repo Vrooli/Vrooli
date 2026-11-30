@@ -44,6 +44,17 @@ type Footprint struct {
 	// (alive at its CPU fallback), where the claim is the record of that mode
 	// and the broker could never upshift it back once released.
 	Bytes int64
+	// AdmissionRequired marks a pre-operation reservation that is larger than
+	// the observed usage. A fresh claim is admitted through the broker, but an
+	// existing smaller claim must not be resized upward without admission.
+	AdmissionRequired bool
+	// ClaimPreferredBytes and ClaimFloorBytes override the declared ladder for
+	// a live owner reservation whose amount is chosen by resource policy.
+	ClaimPreferredBytes int64
+	ClaimFloorBytes     int64
+	// ObservedBytes carries current residency when Bytes also includes a
+	// pre-load reservation. Zero means there is no current model residency.
+	ObservedBytes int64
 	// Activity is "active" or "idle". Empty leaves the ledger's current
 	// activity state alone: idleness is the work-owner's truth to report, and
 	// an observer that cannot tell must not guess.
@@ -56,6 +67,12 @@ type Observer interface {
 	// Observe returns the current footprint. An error means "could not tell",
 	// and the loop leaves the ledger untouched rather than assuming zero.
 	Observe(ctx context.Context) (Footprint, error)
+}
+
+// SyncLocker optionally serializes a full observe-and-reconcile pass with an
+// owner's reservation handoff.
+type SyncLocker interface {
+	LockSync(ctx context.Context) (func(), error)
 }
 
 // ObserverFunc adapts a function to Observer.
@@ -269,6 +286,14 @@ func (r *Runner) parentGone() bool {
 // SyncOnce reconciles the ledger against one observation. Errors skip dependent
 // ledger actions while resource work continues.
 func (r *Runner) SyncOnce(ctx context.Context) {
+	if locker, ok := r.cfg.Observer.(SyncLocker); ok {
+		unlock, err := locker.LockSync(ctx)
+		if err != nil {
+			r.logf("reservation synchronization lock unavailable, leaving the ledger unchanged: %v", err)
+			return
+		}
+		defer unlock()
+	}
 	footprint, err := r.cfg.Observer.Observe(ctx)
 	if err != nil {
 		// Could not tell. Leaving the ledger alone is the only safe answer:
@@ -296,11 +321,22 @@ func (r *Runner) SyncOnce(ctx context.Context) {
 		r.release(ctx, active.ClaimID)
 		return
 	}
+	if footprint.AdmissionRequired && active != nil && active.AmountBytes < footprint.Bytes {
+		if footprint.ObservedBytes > 0 {
+			r.logf("reservation needs %d bytes but the active claim has %d while %d bytes are resident; refusing an unadmitted resize", footprint.Bytes, active.AmountBytes, footprint.ObservedBytes)
+			return
+		}
+		if !r.release(ctx, active.ClaimID) {
+			return
+		}
+		active = nil
+		r.invalidateActiveClaim()
+	}
 	activity := footprint.Activity
 	fresh := false
 	switch {
 	case active == nil:
-		active = r.claim(ctx, footprint.Bytes)
+		active = r.claim(ctx, footprint)
 		fresh = true
 	case r.driftedFromDeclaration(*active):
 		// The ledger row predates the manifest's current idle policy and no
@@ -311,7 +347,7 @@ func (r *Runner) SyncOnce(ctx context.Context) {
 			activity = active.ActivityState
 		}
 		r.release(ctx, active.ClaimID)
-		active = r.claim(ctx, footprint.Bytes)
+		active = r.claim(ctx, footprint)
 		fresh = true
 	case abs64(active.AmountBytes-footprint.Bytes) > r.cfg.resizeThreshold():
 		active = r.resize(ctx, active.ClaimID, active.Generation, footprint.Bytes)
@@ -456,12 +492,19 @@ func (r *Runner) invalidateActiveClaim() {
 	r.activeFetchedAt = time.Time{}
 }
 
-func (r *Runner) claim(ctx context.Context, amount int64) *LedgerClaim {
-	preferred := r.cfg.PreferredBytes
+func (r *Runner) claim(ctx context.Context, footprint Footprint) *LedgerClaim {
+	preferred := footprint.ClaimPreferredBytes
+	floor := footprint.ClaimFloorBytes
+	exactRung := preferred > 0
 	if preferred <= 0 {
-		preferred = amount
+		preferred = r.cfg.PreferredBytes
 	}
-	floor := r.cfg.FloorBytes
+	if preferred <= 0 {
+		preferred = footprint.Bytes
+	}
+	if !exactRung {
+		floor = r.cfg.FloorBytes
+	}
 	if floor < 0 {
 		floor = 0
 	}
@@ -492,7 +535,7 @@ func (r *Runner) claim(ctx context.Context, amount int64) *LedgerClaim {
 	if r.cfg.IdleUnloadTTL > 0 {
 		args = append(args, "--idle-unload-ttl", r.cfg.IdleUnloadTTL.String())
 	}
-	if profile := strings.TrimSpace(r.cfg.Profile); profile != "" {
+	if profile := strings.TrimSpace(r.cfg.Profile); profile != "" && !exactRung {
 		args = append(args, "--profile", profile)
 	}
 	args = append(args, "--json")
@@ -544,12 +587,21 @@ func (r *Runner) mutateCurrent(ctx context.Context, claimID string, generation i
 	return claim
 }
 
-func (r *Runner) release(ctx context.Context, claimID string) {
+func (r *Runner) release(ctx context.Context, claimID string) bool {
 	if strings.TrimSpace(claimID) == "" {
-		return
+		return false
 	}
-	r.run(ctx, "release", "capacity", "release", "--claim-id", claimID, "--json")
+	out, err := r.run(ctx, "release", "capacity", "release", "--claim-id", claimID, "--json")
 	r.invalidateActiveClaim()
+	if err != nil {
+		return false
+	}
+	var released LedgerClaim
+	if err := json.Unmarshal(out, &released); err != nil || !validClaim(released) || released.ClaimID != claimID || released.Status != "released" {
+		r.logf("release response did not verify claim %s as released", claimID)
+		return false
+	}
+	return true
 }
 
 func (r *Runner) activity(ctx context.Context, claimID string, generation int64, state string) {

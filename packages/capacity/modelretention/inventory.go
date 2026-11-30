@@ -36,6 +36,18 @@ type Inventory struct {
 	Models     []InventoryModel `json:"models"`
 }
 
+// EvictionRequest binds a requested effect to an installed artifact.
+type EvictionRequest struct {
+	Name, Digest string
+	Size         int64
+	Reason       string
+	RequestedBy  string
+	OperationID  string
+	ModelRoot    string
+	InstalledAt  time.Time
+	IdleBefore   time.Time
+}
+
 // EvictResult is what an owner's `models evict --json` prints.
 type EvictResult struct {
 	Resource       string   `json:"resource"`
@@ -48,4 +60,6 @@ type EvictResult struct {
 	ReceiptsFile   string   `json:"receipts_file"`
 	// Refused is the fence or precondition that stopped the eviction.
 	Refused string `json:"refused,omitempty"`
+	// Retryable is set when an owner fence or current activity blocks a retry.
+	Retryable bool `json:"retryable,omitempty"`
 }

@@ -39,10 +39,10 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 	}
 	return cliapp.SubcommandGroup{
 		Name:        "collections",
-		Description: "Read Qdrant collection and alias inventory",
+		Description: "Read Qdrant collection, alias, and storage inventory",
 		Subcommands: []cliapp.Command{{
 			Name:        "list",
-			Description: "List collection names, aliases, vector dimensions, and point counts",
+			Description: "List collection names, aliases, vector dimensions, point counts, and reported disk bytes",
 			Usage:       "resource-qdrant collections list [--base-url <url>] [--json]",
 			Run:         h.List,
 		}},
@@ -152,7 +152,11 @@ func (h *Handlers) List(args []string) error {
 		if collection.PointsCount != nil {
 			points = fmt.Sprint(*collection.PointsCount)
 		}
-		fmt.Fprintf(stdout, "%s\taliases=%s\tstatus=%s\tpoints=%s", collection.Name, aliases, valueOrUnknown(collection.Status), points)
+		disk := "unknown"
+		if collection.DiskDataSizeKnown {
+			disk = fmt.Sprint(collection.DiskDataSize)
+		}
+		fmt.Fprintf(stdout, "%s\taliases=%s\tstatus=%s\tpoints=%s\tdisk_data_size=%s", collection.Name, aliases, valueOrUnknown(collection.Status), points, disk)
 		for _, vector := range collection.Vectors {
 			fmt.Fprintf(stdout, "\tvector=%s:%d/%s", vector.Name, vector.Size, valueOrUnknown(vector.Distance))
 		}

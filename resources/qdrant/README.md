@@ -41,7 +41,7 @@ Current internal package boundaries:
 - `cli/internal/status`: richer Qdrant status interpretation
 - `cli/internal/health`: Qdrant-specific probe helpers
 - `cli/internal/env`: environment export and derived-config helpers
-- `cli/internal/collections`: read-only collection, alias, vector-dimension, and count inventory
+- `cli/internal/collections`: read-only collection/alias/vector inventory with point counts and Qdrant-reported `disk_data_size` when available
 
 ## Usage
 
@@ -52,7 +52,7 @@ vrooli resource install qdrant
 # Check status through the shared control plane
 resource-qdrant status
 
-# Inspect collection names, aliases, vector dimensions, and counts
+# Inspect collection names, aliases, vectors, counts, and reported disk bytes
 resource-qdrant collections list --json
 ```
 

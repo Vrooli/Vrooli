@@ -12,12 +12,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/vrooli/api-core/schedule"
 )
 
 func TestActivityEdgeUsesPrivateUnixUpstream(t *testing.T) {
@@ -741,6 +744,130 @@ func TestMissionResidencyEdgesSeparateWorkFromHealthAndProbeRequests(t *testing.
 	}
 }
 
+func TestOllamaPublicListenerProbesAndRefusedPullsNeverBecomeDemand(t *testing.T) {
+	h, err := ForResource("ollama")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.Stdout, h.Stderr = io.Discard, io.Discard
+	var statesMu sync.Mutex
+	var states []string
+	h.Exec = func(_ context.Context, name string, args ...string) ([]byte, error) {
+		if name != "vrooli" || len(args) < 2 || args[0] != "capacity" {
+			return nil, fmt.Errorf("unexpected activity-edge owner command: %s %v", name, args)
+		}
+		switch args[1] {
+		case "list":
+			return []byte(`{"claims":[{"claim_id":"ollama-fixture","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"generation":1,"status":"granted"}]}`), nil
+		case "activity":
+			state := ""
+			for i := 0; i+1 < len(args); i++ {
+				if args[i] == "--state" {
+					state = args[i+1]
+				}
+			}
+			statesMu.Lock()
+			states = append(states, state)
+			statesMu.Unlock()
+			return []byte(`{}`), nil
+		default:
+			return nil, fmt.Errorf("unexpected capacity operation %q", args[1])
+		}
+	}
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/tags" {
+			_, _ = io.WriteString(w, `{"models":[]}`)
+			return
+		}
+		if r.URL.Path == "/api/generate" {
+			_, _ = io.WriteString(w, `{"response":"fixture"}`)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer upstream.Close()
+	srv, tr, err := h.serverWithTracker("127.0.0.1:0", strings.TrimPrefix(upstream.URL, "http://"), 5*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	serveDone := make(chan struct{})
+	go func() {
+		defer close(serveDone)
+		_ = srv.Serve(listener)
+	}()
+	defer func() {
+		_ = srv.Close()
+		<-serveDone
+	}()
+
+	// The listening socket itself and repeated liveness traffic are not demand.
+	for i := 0; i < 5; i++ {
+		conn, err := net.DialTimeout("tcp4", listener.Addr().String(), time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = conn.Close()
+		response, err := http.Get("http://" + listener.Addr().String() + "/api/tags")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("liveness request status = %d", response.StatusCode)
+		}
+	}
+	refusedPull, err := http.Post("http://"+listener.Addr().String()+"/api/pull", "application/json", strings.NewReader(`{"name":"fixture"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = refusedPull.Body.Close()
+	if refusedPull.StatusCode != http.StatusForbidden {
+		t.Fatalf("unadmitted pull status = %d, want forbidden", refusedPull.StatusCode)
+	}
+	if requests, active := tr.snapshot(); requests != 0 || active {
+		t.Fatalf("listener/liveness/pull activity became work: requests=%d active=%t", requests, active)
+	}
+	statesMu.Lock()
+	if len(states) != 0 {
+		statesMu.Unlock()
+		t.Fatalf("listener/liveness/pull reported capacity activity: %v", states)
+	}
+	statesMu.Unlock()
+
+	response, err := http.Post("http://"+listener.Addr().String()+"/api/generate", "application/json", strings.NewReader(`{"model":"fixture","prompt":"fixture"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("inference fixture status = %d", response.StatusCode)
+	}
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		statesMu.Lock()
+		got := append([]string(nil), states...)
+		statesMu.Unlock()
+		if reflect.DeepEqual(got, []string{"active", "idle"}) {
+			break
+		}
+		time.Sleep(time.Millisecond)
+	}
+	statesMu.Lock()
+	got := append([]string(nil), states...)
+	statesMu.Unlock()
+	if !reflect.DeepEqual(got, []string{"active", "idle"}) {
+		t.Fatalf("accepted request capacity accounting = %v, want active then idle", got)
+	}
+	if requests, active := tr.snapshot(); requests != 1 || active {
+		t.Fatalf("inference demand tracking = requests:%d active:%t, want one completed request", requests, active)
+	}
+}
+
 func TestResourceWakeDoesNotStartAfterCancellation(t *testing.T) {
 	h, err := ForResource("reranker")
 	if err != nil {
@@ -1031,6 +1158,42 @@ func TestRunInvokesStartupReconcileBeforeServingAndContinuesOnError(t *testing.T
 	}
 	if got := stderr.String(); !strings.Contains(got, "startup reconciliation failed: reconcile warning") || !strings.Contains(got, "activity-edge exit: reason=signal") {
 		t.Fatalf("Run logs = %q; want reconciliation warning and normal signal exit", got)
+	}
+}
+
+func TestScheduledIdleReleaseUsesTheResourceBoundUpstream(t *testing.T) {
+	upstream := Upstream{BaseURL: "http://127.0.0.1:21434", Client: http.DefaultClient}
+	path := t.TempDir() + "/window.json"
+	now := time.Now()
+	if err := schedule.WriteMaintenance(path, schedule.MaintenanceWindow{
+		Start: now.Add(-time.Minute), End: now.Add(time.Minute),
+		IdleModels: []schedule.IdleModel{{Resource: "ollama", Model: "embed:latest"}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	results := make(chan Upstream, 1)
+	h := &Handlers{Resource: "ollama", ComputeMaintenancePath: path, startupUpstream: upstream,
+		UnloadIdleModel: func(ctx context.Context, target Upstream, model string) (ModelUnloadResult, error) {
+			if model != "embed:latest" {
+				return ModelUnloadResult{}, fmt.Errorf("unexpected model %q", model)
+			}
+			select {
+			case results <- target:
+				return ModelUnloadResult{Model: model}, nil
+			case <-ctx.Done():
+				return ModelUnloadResult{}, ctx.Err()
+			}
+		},
+	}
+	stop := h.startIdleModelRelease()
+	defer stop()
+	select {
+	case target := <-results:
+		if target != upstream {
+			t.Fatalf("scheduled unload target = %+v, want bound upstream", target)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("owner did not receive scheduled release")
 	}
 }
 

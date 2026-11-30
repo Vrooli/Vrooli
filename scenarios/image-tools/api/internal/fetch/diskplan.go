@@ -58,11 +58,19 @@ func PlanInstallDiskJob(ctx context.Context, ownerID, jobID, root string, sizeMB
 		}
 		size = int64(sizeMB) << 20
 	}
-	for _, a := range source.Assets {
-		if a.MinBytes > size {
-			size = a.MinBytes
+	// Each asset occupies space at the same time in the install staging
+	// directory. Size estimates may describe just the primary checkpoint.
+	var assetsMinimum int64
+	for _, asset := range source.Assets {
+		if asset.MinBytes <= 0 {
+			continue
 		}
+		if assetsMinimum > math.MaxInt64-asset.MinBytes {
+			return sharedcapacity.DiskJobRequest{}, errors.New("artifact bundle size overflows bytes")
+		}
+		assetsMinimum += asset.MinBytes
 	}
+	size = max(size, assetsMinimum)
 	// The fixed owner ceiling bounds an estimate the catalog does not declare
 	// (a bounded metadata probe). A catalog-declared size is a reviewed fact: its
 	// derived peak is bounded by that declaration, by the growth guard (which

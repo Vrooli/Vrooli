@@ -1,0 +1,77 @@
+{
+  "$schema": "../../.vrooli/schemas/resource.schema.json",
+  "name": "llama-cpp-server",
+  "display_name": "llama.cpp Server",
+  "description": "Managed local SenseNova CPU server with an owner-built, digest-pinned llama.cpp runtime.",
+  "driver": "managed-service",
+  "bundling": "host-required",
+  "privilege": "user",
+  "cli": {
+    "enabled": true,
+    "command": "resource-llama-cpp-server",
+    "adapter": { "kind": "go_module", "module_dir": "cli" },
+    "artifacts": { "manifest": { "location": "sibling" }, "build_metadata": { "location": "sibling" } },
+    "distribution": { "kind": "prebuilt_artifact", "artifact_name": "resource-llama-cpp-server_${os}_${arch}" },
+    "invoke": { "kind": "installed_command", "command": "resource-llama-cpp-server" },
+    "freshness": { "inputs": ["cli/**", "resource.json", "model-policy.json", "README.md"] },
+    "source_build": { "kind": "go_module" }
+  },
+  "storage": {
+    "entries": {
+      "models": {
+        "rung": "owned", "kind": "dir", "class": "data", "regenerable": false,
+        "subpath": "models", "budget": { "max_bytes": "20GiB", "rationale": "Preserve the exact model source and runtime identity; acquisition/deletion remains LM7-owned." },
+        "rationale": "Digest-pinned GGUF model artifacts imported from LM7-staged source and retained with lineage receipts."
+      },
+      "runtime-records": {
+        "rung": "owned", "kind": "dir", "class": "state", "regenerable": false,
+        "subpath": "runtime", "budget": { "max_bytes": "16MiB", "rationale": "Small model, capacity, and prior-selection receipts." },
+        "rationale": "Durable exact identity, reservation, and rollback receipts for managed model activation."
+      }
+    }
+  },
+  "managed_service": {
+    "artifact_role": "managed-service",
+    "provenance_class": "owner-pinned-source-build",
+    "provider_policy": {
+      "target_defaults": { "control-plane": "managed-private", "desktop-bundle": "managed-private" },
+      "allowed_modes": ["managed-private"],
+      "external_management": "forbidden"
+    },
+    "host_tool_executable": "resource-llama-cpp-server",
+    "host_tool_version": "llama-cpp-server CLI version 0.1.0",
+    "source_selection_required": true,
+    "artifact": { "path": "resource-llama-cpp-server", "version": "0.1.0", "verification": "host-tool" },
+    "acquisition": {
+      "kind": "none", "license": "MIT; llama.cpp upstream bundle", "provenance": { "kind": "none" },
+      "targets": [{ "when": { "os": "linux", "arch": "amd64" }, "executable": "resource-llama-cpp-server", "version": "0.1.0" }]
+    },
+    "arguments": ["runtime", "serve"],
+    "environment": { "LLAMA_CPP_CONTEXT": "4096", "LLAMA_CPP_MODEL_ID": "sensenova-loop-9b-q4_k_m" },
+    "environment_file": "active-model.env",
+    "shutdown": { "signal": "terminate" }
+  },
+  "acceleration": {
+    "backends": ["cpu"],
+    "require": "none",
+    "cpu": { "env": { "CUDA_VISIBLE_DEVICES": "-1", "ROCR_VISIBLE_DEVICES": "-1", "GGML_VK_VISIBLE_DEVICES": "-1" } },
+    "claim": {
+      "resource_kind": "ram", "default_preferred_bytes": 12884901888, "floor_bytes": 12884901888,
+      "default_priority": "interactive", "confidence": "estimated", "protected": true,
+      "profile": {
+        "model": { "name": "sensenova-loop-9b-q4_k_m", "digest": "sha256:5528b06c41a92d0a2413e827ab08531be56b10f881606c6659361b5da507eeed" },
+        "steps_source": "model-policy.json",
+        "steps": [{ "label": "sensenova-loop-9b-q4_k_m", "default_amount_bytes": 12884901888 }]
+      }
+    }
+  },
+  "category": "ai",
+  "requirements": { "ram_mb": 12288, "disk_mb": 8192, "cpu_cores": 4, "network": "optional", "bucket": "large", "source": "estimated", "confidence": "low", "class": "ai", "weight": 3 },
+  "platforms": { "linux": "supported", "macos": "unsupported", "windows": "unsupported" },
+  "ports": [{ "name": "http", "container": 0, "host": 11435 }],
+  "health_checks": [
+    { "type": "command", "kind": "readiness", "command": ["resource-llama-cpp-server", "runtime", "doctor", "--json"], "interval_seconds": 10, "timeout_seconds": 10 },
+    { "type": "http", "kind": "liveness", "target": "http://127.0.0.1:${RESOURCE_PORT_HTTP}/health", "interval_seconds": 30, "timeout_seconds": 10 }
+  ],
+  "orchestration": { "startup_order": 560, "startup_timeout_seconds": 300, "startup_time_estimate": "60-180s", "dependencies": [], "recovery_attempts": 2, "priority": "medium" }
+}

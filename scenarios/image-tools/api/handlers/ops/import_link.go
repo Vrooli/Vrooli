@@ -85,7 +85,7 @@ func importLinkHandler(store ImportLinkStore, fetcher RemoteImageFetcher, guard 
 			httpx.WriteError(w, http.StatusServiceUnavailable, httpx.CodeInternal, "import storage capacity is unavailable")
 			return
 		}
-		jobCtx, cancelJob, heartbeatDone := maintainImportLease(r.Context(), lease, importLinkHeartbeatInterval)
+		jobCtx, cancelJob, heartbeatDone := maintainDiskLease(r.Context(), lease, importLinkHeartbeatInterval)
 		complete := func() error {
 			cancelJob()
 			<-heartbeatDone
@@ -159,7 +159,7 @@ func importLinkHandler(store ImportLinkStore, fetcher RemoteImageFetcher, guard 
 	}
 }
 
-func maintainImportLease(parent context.Context, lease sharedcapacity.DiskJobLease, interval time.Duration) (context.Context, context.CancelFunc, <-chan struct{}) {
+func maintainDiskLease(parent context.Context, lease sharedcapacity.DiskJobLease, interval time.Duration) (context.Context, context.CancelFunc, <-chan struct{}) {
 	ctx, cancel := context.WithCancel(parent)
 	done := make(chan struct{})
 	go func() {

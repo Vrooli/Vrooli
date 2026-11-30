@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -69,7 +70,7 @@ func (p *execProvider) Operations() []string {
 
 func (p *execProvider) Execute(ctx context.Context, req backends.Request) (backends.Result, error) {
 	if p.pythonInterpreter != "" {
-		ctx = withPythonRuntimeLibraries(ctx, p.pythonInterpreter)
+		ctx = withPythonRuntime(ctx, p.pythonInterpreter)
 	}
 	if req.Output.LocalPath == "" {
 		return backends.Result{}, fmt.Errorf("ai: backend %q requires a local output path", p.name)
@@ -110,7 +111,12 @@ func (p *execProvider) Execute(ctx context.Context, req backends.Request) (backe
 	}
 	runner, peakRSSBytes, peakRSSMeasured, err := attempt(req)
 	fallback := map[string]string{}
-	if err != nil && p.cpuRetry && req.GPU && !req.GPURequired && req.Model.Hardware.CPUCapable && isGPUOutOfMemory(err) {
+	// A reserved warm worker releases its residency after any worker error.
+	// The scheduler must re-admit it; an in-place CPU attempt would have no RAM
+	// lease and can race the resident context's cancellation.
+	reservedWarm, _ := ctx.Value(warmReservationKey{}).(*warmSidecarRunner)
+	canRetryInPlace := reservedWarm == nil && !errors.Is(err, internaljobs.ErrReleaseLeaksWork)
+	if err != nil && canRetryInPlace && p.cpuRetry && req.GPU && !req.GPURequired && req.Model.Hardware.CPUCapable && isGPUOutOfMemory(err) {
 		// The lease promised GPU memory another service has since taken. The job is
 		// still wanted and the CPU can do it: say so and run it once there.
 		gpuErr := err
@@ -127,7 +133,10 @@ func (p *execProvider) Execute(ctx context.Context, req backends.Request) (backe
 		}
 	}
 	if err != nil {
-		if isGPUOutOfMemory(err) && req.GPU {
+		if reservedWarm != nil && p.cpuRetry && req.GPU && !req.GPURequired && req.Model.Hardware.CPUCapable && isAttributedClipGPUOOM(err) && !errors.Is(err, internaljobs.ErrReleaseLeaksWork) {
+			err = errors.Join(err, internaljobs.ErrRetryOnCPU)
+		}
+		if isGPUOutOfMemory(err) && req.GPU && !errors.Is(err, internaljobs.ErrReleaseLeaksWork) {
 			// No fallback recovered it: the memory the lease promised was taken by
 			// another service, which says nothing about the model.
 			if held := describeGPUHolders(p.holders(ctx)); held != "" {

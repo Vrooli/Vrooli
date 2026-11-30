@@ -93,9 +93,7 @@ Vrooli scenario backup substrate (data-backup-manager).
 
 ## Escalation
 
-If you spot a defect outside your current scope, file it via the
-`report-bug` workflow to scenario-qa
-(`prompt-manager skill read report-bug` → knowledge-add). Record known
+Capture defects outside your current scope with `vrooli-memory remember`. Record known
 operational issues in [`../internal/PROBLEMS.md`](../internal/PROBLEMS.md)
 and append meaningful completed work to
 [`../internal/PROGRESS.md`](../internal/PROGRESS.md).

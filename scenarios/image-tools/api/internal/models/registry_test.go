@@ -37,9 +37,8 @@ func TestLoadSeed(t *testing.T) {
 	}
 
 	// Every operation with an available default must select an enabled,
-	// CPU-capable model. Experimental GPU-only operations may remain unavailable
-	// while their only model is disabled; catalog doctor reports that state as a
-	// warning instead of promoting it or breaking unrelated startup.
+	// CPU-capable model. Disabled-only and explicit-use-only models have no
+	// automatic selection. Doctor reports both cases as actionable warnings.
 	doctor := r.DoctorCatalog()
 	for _, op := range r.SortedOperations() {
 		// A preset names its own model and runs another operation; the catalog
@@ -49,15 +48,16 @@ func TestLoadSeed(t *testing.T) {
 		}
 		def, ok := r.DefaultFor(op)
 		if !ok {
-			expectedUnavailable := false
+			expectedNoDefault := false
 			for _, finding := range doctor.Findings {
-				if finding.Code == "operation_without_installable_enabled_model" && finding.Operation == op && finding.Severity == FindingWarning {
-					expectedUnavailable = true
+				if finding.Operation == op && finding.Severity == FindingWarning &&
+					(finding.Code == "operation_without_installable_enabled_model" || finding.Code == "operation_requires_explicit_model") {
+					expectedNoDefault = true
 					break
 				}
 			}
-			if !expectedUnavailable {
-				t.Errorf("operation %q has no default and is not explicitly marked unavailable", op)
+			if !expectedNoDefault {
+				t.Errorf("operation %q has no default and the catalog does not explain why", op)
 			}
 			continue
 		}

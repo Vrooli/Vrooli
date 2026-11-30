@@ -31,6 +31,51 @@ func writeFile(t *testing.T, path, body string) {
 	}
 }
 
+func TestSelectLocalLlamaCPPModelProjectsLoopbackProviderAtomically(t *testing.T) {
+	input := []byte(`{"model":"openrouter/current","permission":{"bash":{"git push*":"deny"}},"provider":{"openrouter":{"models":{"current":{}}}}}`)
+	got, err := SelectLocalLlamaCPPModel(input, "sensenova-loop-9b-q4_k_m", "http://127.0.0.1:19080/v1", 4096)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(got, &doc); err != nil {
+		t.Fatal(err)
+	}
+	wantModel := "llama-cpp/sensenova-loop-9b-q4_k_m"
+	if doc["model"] != wantModel || doc["small_model"] != wantModel {
+		t.Fatalf("model/small_model = %v/%v, want %s", doc["model"], doc["small_model"], wantModel)
+	}
+	providers := doc["provider"].(map[string]any)
+	if _, ok := providers["openrouter"]; !ok {
+		t.Fatalf("cloud provider was removed: %v", providers)
+	}
+	local := providers["llama-cpp"].(map[string]any)
+	if local["options"].(map[string]any)["baseURL"] != "http://127.0.0.1:19080/v1" {
+		t.Fatalf("local provider options = %v", local["options"])
+	}
+	model := local["models"].(map[string]any)["sensenova-loop-9b-q4_k_m"].(map[string]any)
+	if model["limit"].(map[string]any)["context"].(float64) != 4096 {
+		t.Fatalf("projected model context = %v", model["limit"])
+	}
+	if doc["permission"].(map[string]any)["bash"].(map[string]any)["git push*"] != "deny" {
+		t.Fatalf("permission map changed: %v", doc["permission"])
+	}
+}
+
+func TestSelectLocalLlamaCPPModelRefusesExternalOrUnqualifiedInputs(t *testing.T) {
+	for _, tc := range []struct{ model, endpoint string }{
+		{"", "http://127.0.0.1:19080/v1"},
+		{"namespace/model", "http://127.0.0.1:19080/v1"},
+		{"sense:q4", "http://203.0.113.10:19080/v1"},
+		{"sense:q4", "https://127.0.0.1:19080/v1"},
+		{"sense:q4", "http://127.0.0.1:70000/v1"},
+	} {
+		if _, err := SelectLocalLlamaCPPModel(nil, tc.model, tc.endpoint, 4096); err == nil {
+			t.Fatalf("accepted model=%q endpoint=%q", tc.model, tc.endpoint)
+		}
+	}
+}
+
 func fptr(f float64) *float64 { return &f }
 func iptr(i int) *int         { return &i }
 

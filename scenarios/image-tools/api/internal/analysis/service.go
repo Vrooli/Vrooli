@@ -24,6 +24,8 @@ import (
 
 // Config configures a Service.
 type Config struct {
+	// MaintenanceFile defines the live window during which OCR waits.
+	MaintenanceFile string
 	// ModelInstalled reports whether a model's weights are on disk. Required for
 	// the model-backed ops (ocr/nsfw); probe never consults it.
 	ModelInstalled func(modelID string) bool
@@ -67,6 +69,7 @@ type Config struct {
 // Service runs the model-backed analysis ops (OCR, NSFW). Probe is a free
 // function (no deps).
 type Service struct {
+	maintenanceFile string
 	modelInstalled  func(string) bool
 	acquireModel    func(context.Context, string, string, func(int, string)) error
 	acquireCapacity func(context.Context, sharedcapacity.Request) (*sharedcapacity.Scope, error)
@@ -107,6 +110,7 @@ func NewService(cfg Config) (*Service, error) {
 		logger = log.Default()
 	}
 	return &Service{
+		maintenanceFile: cfg.MaintenanceFile,
 		modelInstalled:  cfg.ModelInstalled,
 		acquireModel:    cfg.AcquireModel,
 		acquireCapacity: cfg.AcquireCapacity,
@@ -165,6 +169,9 @@ func (s *Service) resolveRun() cmdOutput {
 		}
 		count := strconv.Itoa(threads)
 		env := append(os.Environ(), "CUDA_VISIBLE_DEVICES=", "OMP_NUM_THREADS="+count, "MKL_NUM_THREADS="+count, "OPENBLAS_NUM_THREADS="+count, "IMAGE_TOOLS_CPU_THREADS="+count)
+		if uuid, _ := ctx.Value(ocrGPUKey{}).(string); uuid != "" {
+			env = append(env, "CUDA_VISIBLE_DEVICES="+uuid, "CUDA_DEVICE_ORDER=PCI_BUS_ID")
+		}
 		env = withRuntimeLibraries(env, name)
 		cmd.Env = modelenv.Apply(env, modelenv.ModeInference)
 		return cmd.Output()
@@ -293,26 +300,67 @@ func withTempInput(src []byte, fn func(path string) error) error {
 
 // OCR extracts text via tesseract. Refuses with ErrBackendUnavailable when the
 // tesseract program is absent or the model is not installed.
-func (s *Service) OCR(ctx context.Context, src []byte) (result OCRResult, runErr error) {
-	ctx, finish, err := s.execution(ctx, OpOCR)
-	if err != nil {
-		return result, err
-	}
-	defer func() { runErr = errors.Join(runErr, finish()) }()
-	model, err := s.ocrModel(ctx)
+func (s *Service) OCR(ctx context.Context, src []byte) (OCRResult, error) {
+	results, err := s.runOCR(ctx, 0, func(recognize func([]string) error) error {
+		return withTempInput(src, func(path string) error { return recognize([]string{path}) })
+	})
 	if err != nil {
 		return OCRResult{}, err
 	}
-	if model.Backend == models.BackendTesseract {
-		return s.ocrTesseract(ctx, src)
-	}
-	return s.ocrONNX(ctx, model, src)
+	return results[0], nil
 }
 
-// ocrModel is the model this OCR run uses: the one admission acquired (so the
-// model that was installed and leased is the model that runs), else the
-// catalog's current selection.
-func (s *Service) ocrModel(ctx context.Context) (models.Model, error) {
+type ocrGPUKey struct{}
+
+// OCRFiles recognizes ordered rasters staged in the caller's private work
+// directory. PaddleOCR loads its detector and recognizer once per batch.
+// gpuUUID must come from a granted physical device lease. Empty selects CPU.
+func (s *Service) OCRFiles(ctx context.Context, paths []string, maxDetectorSide int, gpuUUID string) ([]OCRResult, error) {
+	if len(paths) < 1 || len(paths) > 12 {
+		return nil, errors.New("OCR requires between one and twelve input files")
+	}
+	if gpuUUID != "" {
+		ctx = context.WithValue(ctx, ocrGPUKey{}, gpuUUID)
+	}
+	return s.runOCR(ctx, maxDetectorSide, func(recognize func([]string) error) error {
+		return recognize(paths)
+	})
+}
+
+func (s *Service) runOCR(ctx context.Context, maxDetectorSide int, input func(func([]string) error) error) (results []OCRResult, runErr error) {
+	ctx, finish, err := s.execution(ctx, OpOCR)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { runErr = errors.Join(runErr, finish()) }()
+	model, err := s.OCRModel(ctx)
+	if err != nil {
+		return nil, err
+	}
+	err = input(func(paths []string) error {
+		if model.Backend != models.BackendTesseract {
+			results, err = s.ocrONNX(ctx, model, paths, maxDetectorSide)
+			return err
+		}
+		results = make([]OCRResult, 0, len(paths))
+		for _, path := range paths {
+			result, err := s.ocrTesseract(ctx, path)
+			if err != nil {
+				return err
+			}
+			results = append(results, result)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return results, nil
+}
+
+// OCRModel returns the model selected during admission. Direct callers can
+// query the registry if they have no admitted model in context.
+func (s *Service) OCRModel(ctx context.Context) (models.Model, error) {
 	if admitted, ok := ctx.Value(admittedModel{}).(models.Model); ok {
 		return admitted, nil
 	}
@@ -335,25 +383,17 @@ func (s *Service) selectOperationModel(ctx context.Context, operation string) (m
 	return models.Model{}, fmt.Errorf("%w: no model selector for %s", ErrBackendUnavailable, operation)
 }
 
-func (s *Service) ocrTesseract(ctx context.Context, src []byte) (OCRResult, error) {
+func (s *Service) ocrTesseract(ctx context.Context, path string) (OCRResult, error) {
 	if _, err := s.resolveLookPath()("tesseract"); err != nil {
 		return OCRResult{}, fmt.Errorf("%w: install tesseract (the `ocr` backend of the selected model)", ErrBackendUnavailable)
 	}
-	var out []byte
-	err := withTempInput(src, func(path string) error {
-		args := ocrArgs(path)
-		if s.modelsRoot != "" {
-			args = append(args, "--tessdata-dir", s.modelDir("tesseract"))
-		}
-		b, err := s.resolveRun()(ctx, "tesseract", args)
-		if err != nil {
-			return fmt.Errorf("analysis: tesseract: %w", err)
-		}
-		out = b
-		return nil
-	})
+	args := ocrArgs(path)
+	if s.modelsRoot != "" {
+		args = append(args, "--tessdata-dir", s.modelDir("tesseract"))
+	}
+	out, err := s.resolveRun()(ctx, "tesseract", args)
 	if err != nil {
-		return OCRResult{}, err
+		return OCRResult{}, fmt.Errorf("analysis: tesseract: %w", err)
 	}
 	return OCRResult{FullText: strings.TrimRight(string(out), "\n"), Language: "eng"}, nil
 }
@@ -361,36 +401,53 @@ func (s *Service) ocrTesseract(ctx context.Context, src []byte) (OCRResult, erro
 // ocrONNX runs a detector + recogniser model (PaddleOCR) through the sidecar's
 // ocr module and decodes its structured result: text lines with confidence and
 // pixel boxes in reading order.
-func (s *Service) ocrONNX(ctx context.Context, model models.Model, src []byte) (OCRResult, error) {
+func (s *Service) ocrONNX(ctx context.Context, model models.Model, paths []string, maxDetectorSide int) ([]OCRResult, error) {
 	if s.pythonProgram == "" {
-		return OCRResult{}, fmt.Errorf("%w: isolated Python environment is not provisioned; install uv and restart image-tools", ErrBackendUnavailable)
+		return nil, fmt.Errorf("%w: isolated Python environment is not provisioned; install uv and restart image-tools", ErrBackendUnavailable)
 	}
 	python, err := s.resolveLookPath()(s.pythonProgram)
 	if err != nil {
-		return OCRResult{}, fmt.Errorf("%w: isolated Python interpreter is unavailable at %q", ErrBackendUnavailable, s.pythonProgram)
+		return nil, fmt.Errorf("%w: isolated Python interpreter is unavailable at %q", ErrBackendUnavailable, s.pythonProgram)
 	}
 	if !s.modelInstalled(model.ID) {
-		return OCRResult{}, fmt.Errorf("%w: model %q not installed — run `image-tools models install %s`", ErrBackendUnavailable, model.ID, model.ID)
+		return nil, fmt.Errorf("%w: model %q not installed — run `image-tools models install %s`", ErrBackendUnavailable, model.ID, model.ID)
 	}
-	var raw []byte
-	err = withTempInput(src, func(path string) error {
-		outPath := path + ".ocr.json"
-		defer func() { _ = os.Remove(outPath) }()
-		args := []string{"-m", "image_tools_sidecar.ocr", "--model", s.modelDir(model.ID), "--image", path, "--out", outPath}
-		if _, err := s.resolveRun()(ctx, python, args); err != nil {
-			return commandError("analysis: onnx ocr", err)
-		}
-		b, readErr := os.ReadFile(outPath)
-		if readErr != nil {
-			return fmt.Errorf("analysis: read ocr output: %w", readErr)
-		}
-		raw = b
-		return nil
-	})
+	outPath := paths[0] + ".ocr.json"
+	defer func() { _ = os.Remove(outPath) }()
+	args := []string{"-m", "image_tools_sidecar.ocr", "--model", s.modelDir(model.ID), "--out", outPath}
+	for _, path := range paths {
+		args = append(args, "--image", path)
+	}
+	if maxDetectorSide != 0 {
+		args = append(args, "--max-detector-side", strconv.Itoa(maxDetectorSide))
+	}
+	if uuid, _ := ctx.Value(ocrGPUKey{}).(string); uuid != "" {
+		args = append(args, "--device", "cuda")
+	}
+	if _, err := s.resolveRun()(ctx, python, args); err != nil {
+		return nil, commandError("analysis: onnx ocr", err)
+	}
+	raw, err := os.ReadFile(outPath)
 	if err != nil {
-		return OCRResult{}, err
+		return nil, fmt.Errorf("analysis: read ocr output: %w", err)
 	}
-	return parseONNXOCR(raw)
+	frames := []json.RawMessage{raw}
+	if len(paths) > 1 {
+		if err := json.Unmarshal(raw, &frames); err != nil {
+			return nil, fmt.Errorf("analysis: decode OCR batch: %w", err)
+		}
+	}
+	if len(frames) != len(paths) {
+		return nil, fmt.Errorf("analysis: OCR returned %d results for %d samples", len(frames), len(paths))
+	}
+	results := make([]OCRResult, len(frames))
+	for i, frame := range frames {
+		results[i], err = parseONNXOCR(frame)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return results, nil
 }
 
 func parseONNXOCR(raw []byte) (OCRResult, error) {

@@ -10,7 +10,204 @@ import (
 // Connect procedure (discovery); the run + blob edges are deliberate REST
 // exceptions — image bytes can't ride a proto field, but params and result
 // metadata stay proto-typed (see the proto_payloads declarations).
+const videoAssemblePath = "/api/v1/video/assemble"
+
 var Endpoints = []module.EndpointDescriptor{
+	{
+		ID: "ops_video_generate", Path: videoGeneratePath, Method: "POST", Category: "ops",
+		Summary:     "Queue local text-to-video generation",
+		Description: "Uses an operator-enabled Wan model and reviews the complete generated clip before publishing an H.264 MP4.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonThirdPartyShape,
+			Note:   "The request uses the locally configured native generation profile.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "json", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_appearance", Path: appearanceClipPath, Method: "POST", Category: "ops",
+		Summary:     "Queue a consented hair or clothing appearance transfer",
+		Description: "Accepts params, file and reference multipart fields. Transfers hair or upper-clothing texture within one subject's existing silhouettes.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "Video and reference are multipart file parts, preceded by a bounded JSON parameters part.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_assemble", Path: videoAssemblePath, Method: "POST", Category: "ops",
+		Summary:     "Encode a parallax sequence as MP4",
+		Description: "Accepts an empty params object followed by the parallax ZIP in the file part. Validates the frame manifest and hashes, then encodes a durable local video job.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "The file part streams a frame archive.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_face_swap", Path: faceClipPath, Method: "POST", Category: "ops",
+		Summary:     "Queue a consented local video face swap",
+		Description: "Accepts params, file and reference multipart fields. Uses a deployment-qualified local model to swap one tracked subject, and reviews the clip and reference before publishing the output.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "Video and reference are streamed as multipart parts, with a bounded JSON parameters part.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_edit", Path: videoEditPath, Method: "POST", Category: "ops",
+		Summary:     "Queue a local video edit",
+		Description: "Accepts a params JSON part followed by a file part. Send an overlay image part when a frame operation uses use_overlay_image. Send an Idempotency-Key header. Edits support trim, resize, frame-rate conversion, retiming, stabilization, restoration, freeze-frame extension, compression, muting, and ordered image transforms with timed overlays. The result is a managed H.264 MP4.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_animate", Path: videoAnimatePath, Method: "POST", Category: "ops",
+		Summary:     "Animate a still image",
+		Description: "Accepts a params JSON part followed by a file part and returns a durable job ID. Send an Idempotency-Key header. Uses an admitted Wan VACE model to animate the uploaded still.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "The file part streams a PNG, JPEG or WebP image. The bounded params part is a JSON object.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_continue", Path: videoContinuePath, Method: "POST", Category: "ops",
+		Summary:     "Generate motion after a source clip",
+		Description: "Accepts a params JSON part followed by a file part and returns a durable job ID. Send an Idempotency-Key header. Uses an admitted Wan VACE model to generate motion conditioned on the clip tail.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_export_animation", Path: videoExportAnimationPath, Method: "POST", Category: "ops",
+		Summary:     "Export an animated image from a video",
+		Description: "Accepts a params JSON part followed by a file part and returns a durable job ID. Send an Idempotency-Key header. Exports the selected segment as a looping GIF or animated PNG.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_segment", Path: videoSegmentPath, Method: "POST", Category: "ops",
+		Summary:     "Track an object through a clip",
+		Description: "Accepts a params JSON part followed by a file part and returns a durable job ID. Send an Idempotency-Key header. Tracks the first-frame selection and renders a matte, cutout, or localized recolor. With use_background_image, send a still in the background part after file to replace the scene behind the object.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_analyze", Path: videoAnalyzePath, Method: "POST", Category: "ops",
+		Summary:     "Analyze a local video",
+		Description: "Accepts a params JSON part followed by a file part and returns a durable job ID. Send an Idempotency-Key header. Reports clip metadata and frame quality at requested timestamps or in an aggregate. Set all_frames and compare_reference and attach a matched clip as next to compare decoded frames in display order.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_ocr", Path: videoOCRPath, Method: "POST", Category: "ops",
+		Summary:     "Read text at selected video timestamps",
+		Description: "Accepts a params JSON part followed by a file part and returns a durable job ID. Send an Idempotency-Key header. Runs the installed image OCR backend on each selected video frame and publishes a JSON report.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_join", Path: videoJoinPath, Method: "POST", Category: "ops",
+		Summary:     "Join two local videos in order",
+		Description: "Accepts ordered params, file and next multipart parts and returns a durable job ID. Send an Idempotency-Key header. Fits both clips on the specified canvas and joins them at the requested frame rate.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "The file and next parts stream binary video. The bounded params part is a JSON object.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
+	{
+		ID: "ops_video_stills", Path: videoStillsPath, Method: "POST", Category: "ops",
+		Summary:     "Extract stills from a local video",
+		Description: "Accepts a params JSON part followed by a file part and returns a durable job ID. Send an Idempotency-Key header. Extracts the requested timestamps as one PNG still or a contact sheet.",
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonMultipartUpload,
+			Note:   "The file part streams binary video. The bounded params part is a JSON object.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "multipart/form-data", Conformance: "transport_only"},
+				Response: module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.ops.RunOpResponse", Transport: "json", Conformance: "protojson"},
+				Error:    module.RESTPayload{ProtoFullName: "vrooli.image_tools.v1.shared.ErrorEnvelope", Transport: "json", Conformance: "protojson"},
+			},
+		},
+	},
+
 	{
 		ID:          "ops_import_link",
 		Path:        "/api/v1/import/link",

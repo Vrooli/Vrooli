@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/schedule"
 	"github.com/vrooli/repo-contract-go"
 	hostconfig "github.com/vrooli/vrooli/internal/config"
 	resourceowner "github.com/vrooli/vrooli/internal/resources"
@@ -218,6 +219,11 @@ func newApp() (*cliapp.ResourceApp, error) {
 			runOllamaWake)
 	}
 	edge.StartupReconcile = normalizer.ReconcileLoadedResidency
+	edge.UnloadIdleModel = models.UnloadIdleManaged
+	edge.ComputeMaintenancePath, err = schedule.MaintenancePath(os.Getenv)
+	if err != nil {
+		edgeLog("ollama compute maintenance file unavailable: %v\n", err)
+	}
 	capacityCommands := companion.LifecycleCapacityCommands(companion.LifecycleVerbsConfig{
 		Resource:      appName,
 		DeclaredSteps: companion.ProfileSteps(os.Getenv, appName, ollamaCapacityStep),

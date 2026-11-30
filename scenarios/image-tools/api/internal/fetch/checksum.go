@@ -43,12 +43,19 @@ func HashFile(p string) (sum string, size int64, err error) {
 // HuggingFace cache bookkeeping dir (.cache) and the root load-smoke verdict file are excluded. Returns the hash and
 // the total bytes of the hashed files.
 func TreeManifestHash(dir string) (string, int64, error) {
-	type entry struct {
-		rel string
-		sha string
-	}
-	var entries []entry
-	var total int64
+	manifest, err := readTreeManifest(dir)
+	return manifest.checksum, manifest.size, err
+}
+
+type treeManifest struct {
+	checksum string
+	size     int64
+	files    map[string]string
+}
+
+func readTreeManifest(dir string) (treeManifest, error) {
+	manifest := treeManifest{files: make(map[string]string)}
+	var paths []string
 	walkErr := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -76,23 +83,26 @@ func TreeManifestHash(dir string) (string, int64, error) {
 		if relErr != nil {
 			return relErr
 		}
-		entries = append(entries, entry{rel: filepath.ToSlash(rel), sha: sum})
-		total += size
+		name := filepath.ToSlash(rel)
+		paths = append(paths, name)
+		manifest.files[name] = sum
+		manifest.size += size
 		return nil
 	})
 	if walkErr != nil {
-		return "", 0, walkErr
+		return treeManifest{}, walkErr
 	}
-	if len(entries) == 0 {
-		return "", 0, fmt.Errorf("repo snapshot is empty")
+	if len(paths) == 0 {
+		return treeManifest{}, fmt.Errorf("repo snapshot is empty")
 	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].rel < entries[j].rel })
+	sort.Strings(paths)
 	h := sha256.New()
-	for _, e := range entries {
-		_, _ = io.WriteString(h, e.rel)
+	for _, name := range paths {
+		_, _ = io.WriteString(h, name)
 		_, _ = h.Write([]byte{0})
-		_, _ = io.WriteString(h, e.sha)
+		_, _ = io.WriteString(h, manifest.files[name])
 		_, _ = h.Write([]byte{'\n'})
 	}
-	return hex.EncodeToString(h.Sum(nil)), total, nil
+	manifest.checksum = hex.EncodeToString(h.Sum(nil))
+	return manifest, nil
 }

@@ -111,3 +111,52 @@ func (d *Dispatcher) Run(ctx context.Context, job internaljobs.Job, emit func(pr
 	}
 	return run(ctx, job, emit)
 }
+
+// WrapAdmission composes a preparation step before the operation's existing
+// admission (including the default), preserving both lifetimes until the job
+// finishes. Partial admissions are returned for the scheduler to release.
+func (d *Dispatcher) WrapAdmission(operation string, before internaljobs.Admitter) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	next := d.admitters[operation]
+	if next == nil {
+		next = d.defaultAdmit
+	}
+	d.admitters[operation] = func(ctx context.Context, job internaljobs.Job) (internaljobs.Admission, error) {
+		first, err := before(ctx, job)
+		if err != nil || next == nil {
+			return first, err
+		}
+		nextCtx := ctx
+		if first.Context != nil {
+			nextCtx = first.Context
+		}
+		second, err := next(nextCtx, job)
+		result := second
+		if result.Context == nil {
+			result.Context = nextCtx
+		}
+		if first.Release != nil {
+			releaseFirst, releaseSecond := first.Release, second.Release
+			result.Release = func(cleanup context.Context) error {
+				var secondErr error
+				if releaseSecond != nil {
+					secondErr = releaseSecond(cleanup)
+				}
+				return errors.Join(secondErr, releaseFirst(cleanup))
+			}
+			result.ReleaseRetryable = first.ReleaseRetryable && (second.Release == nil || second.ReleaseRetryable)
+		}
+		if len(first.Meta) != 0 {
+			if result.Meta == nil {
+				result.Meta = make(map[string]string)
+			}
+			for key, value := range first.Meta {
+				if _, exists := result.Meta[key]; !exists {
+					result.Meta[key] = value
+				}
+			}
+		}
+		return result, err
+	}
+}

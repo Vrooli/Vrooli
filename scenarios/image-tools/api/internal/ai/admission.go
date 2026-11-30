@@ -14,9 +14,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/vrooli/api-core/schedule"
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
+
 	"image-tools/internal/adapters"
 	"image-tools/internal/backends"
 	"image-tools/internal/capabilities"
@@ -80,11 +83,43 @@ func (e *warmGPUCapacityFallbackError) Error() string { return e.detail }
 
 func (e *warmGPUCapacityFallbackError) Unwrap() error { return jobs.ErrCapacityBusy }
 
+func (e *Engine) ensureRuntimeModel(ctx context.Context, model models.Model, jobID string, autoAcquire bool) error {
+	installed := e.deps.ModelInstalled(model.ID)
+	revalidate := false
+	if installed && autoAcquire && e.deps.ModelRuntimeReadiness != nil {
+		ready, _ := e.deps.ModelRuntimeReadiness(ctx, model.ID)
+		revalidate = !ready
+	}
+	if !installed || revalidate {
+		if !autoAcquire || e.deps.AcquireModel == nil {
+			return fmt.Errorf("%w: %q", ErrModelNotInstalled, model.ID)
+		}
+		// Acquisition (or revalidation of weights already on disk) precedes
+		// every lease: it must not hold RAM, CPU or GPU claims, and the
+		// installer needs the model's exclusive lease.
+		if err := e.deps.AcquireModel(ctx, model.ID, jobID, jobs.AdmissionProgress(ctx)); err != nil {
+			if errors.Is(err, jobs.ErrCapacityBusy) {
+				return err
+			}
+			if errors.Is(err, models.ErrModelInUse) {
+				return fmt.Errorf("%w: %w", jobs.ErrCapacityBusy, err)
+			}
+			return fmt.Errorf("%w: %q: %w", ErrModelNotInstalled, model.ID, err)
+		}
+	}
+	return nil
+}
+
 // Admit is the single model-work admission boundary. The jobs scheduler owns
 // the returned lease through execution and cleanup; direct engine consumers
 // use this same boundary. Failed acquisition returns its partial ownership so
 // every acquired resource is released before retry or terminal completion.
 func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error) {
+	if job.Lane != jobs.LaneNetwork {
+		if reason := schedule.MaintenanceReasonFor(e.deps.MaintenanceFile, time.Now(), job.Priority == jobs.PriorityInteractive); reason != "" {
+			return jobs.Admission{}, fmt.Errorf("%w: %s", jobs.ErrCapacityBusy, reason)
+		}
+	}
 	ctx = capacity.WithPriority(ctx, string(job.Priority))
 	jobContext := ctx
 	group := newLeaseGroup(ctx)
@@ -104,28 +139,8 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 	if !ok {
 		return admission, fmt.Errorf("ai: model %q not in registry", pl.ModelID)
 	}
-	installed := e.deps.ModelInstalled(model.ID)
-	revalidate := false
-	if installed && pl.AutoAcquire && e.deps.ModelRuntimeReadiness != nil {
-		ready, _ := e.deps.ModelRuntimeReadiness(ctx, model.ID)
-		revalidate = !ready
-	}
-	if !installed || revalidate {
-		if !pl.AutoAcquire || e.deps.AcquireModel == nil {
-			return admission, fmt.Errorf("%w: %q", ErrModelNotInstalled, model.ID)
-		}
-		// Acquisition (or revalidation of weights already on disk) precedes
-		// every lease: it must not hold RAM, CPU or GPU claims, and the
-		// installer needs the model's exclusive lease.
-		if err := e.deps.AcquireModel(ctx, model.ID, job.ID, jobs.AdmissionProgress(ctx)); err != nil {
-			if errors.Is(err, jobs.ErrCapacityBusy) {
-				return admission, err
-			}
-			if errors.Is(err, models.ErrModelInUse) {
-				return admission, fmt.Errorf("%w: %w", jobs.ErrCapacityBusy, err)
-			}
-			return admission, fmt.Errorf("%w: %q: %w", ErrModelNotInstalled, model.ID, err)
-		}
+	if err := e.ensureRuntimeModel(ctx, model, job.ID, pl.AutoAcquire); err != nil {
+		return admission, err
 	}
 	// The safety review reads weights of its own. They are acquired here, in
 	// admission and before any lease, so waiting for them (or for the smoke
@@ -148,6 +163,15 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 	}
 	if pl.RequireGPU && e.deps.Capacity == nil {
 		return admission, fmt.Errorf("%w: capacity manager is unavailable", ErrGPURequired)
+	}
+
+	// The previous GPU worker exited and its leases were released before the
+	// scheduler persisted this bounded retry hint. Re-admit CPU resources anew;
+	// explicit GPU requirements and GPU-only models always take precedence.
+	if job.Meta[jobs.MetaCapacityRetryDevice] == "cpu" && !pl.RequireGPU && model.Hardware.CPUCapable {
+		pl.GPU = false
+		pl.GPUUUID = ""
+		meta["capacity_fallback"] = "cpu_after_gpu_oom"
 	}
 
 	bsel, err := e.deps.Backends.RevalidateProvider(ctx, backends.SelectRequest{
@@ -465,6 +489,17 @@ func (e *Engine) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, error
 			group.stops = append(group.stops, stop)
 			meta["gpu_capacity_claim_id"] = lease.ClaimID
 			meta["gpu_uuid"] = gpu.UUID
+		}
+	}
+	// Bind model placement to the actual ledger grant, not merely physical free
+	// memory: other jobs may already own the apparently free VRAM.
+	if bsel.Tier == backends.TierLocalGPU {
+		budgetKey := "gpu_claim_bytes"
+		if warmGPUResidency {
+			budgetKey = gpuCapacityClaimBytesMetadataKey
+		}
+		if budget, parseErr := strconv.ParseInt(meta[budgetKey], 10, 64); parseErr == nil && budget > 0 {
+			ctx = context.WithValue(ctx, gpuBudgetContextKey{}, budget)
 		}
 	}
 	// Admission is complete and the scheduler starts the work next: every claim

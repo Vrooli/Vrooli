@@ -302,3 +302,40 @@ func TestAdmitWaitsInsteadOfFailingWhenTheReviewWeightsHitBusyCapacity(t *testin
 		t.Fatalf("err = %v, want the job requeued as capacity-busy", err)
 	}
 }
+
+func TestVideoReviewAdmissionAcquiresAndHoldsClassifierAndEscalationModels(t *testing.T) {
+	a, _ := newAutoAcquireEngine(t)
+	a.deps.ReviewModels = []string{"classifier"}
+	a.deps.ReviewEscalationModels = []string{"face", "age"}
+	installed := map[string]bool{}
+	var acquired, held, released []string
+	a.deps.ModelInstalled = func(id string) bool { return installed[id] }
+	a.deps.AcquireModel = func(_ context.Context, id, _ string, _ func(int, string)) error {
+		acquired = append(acquired, id)
+		installed[id] = true
+		return nil
+	}
+	a.deps.AcquireModelUse = func(id string) (func(), error) {
+		held = append(held, id)
+		return func() { released = append(released, id) }, nil
+	}
+	admission, err := a.AdmitVideoReview(context.Background(), internaljobs.Job{ID: "video"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(acquired, ",") != "classifier,face,age" || strings.Join(held, ",") != "classifier,face,age" {
+		t.Fatalf("acquired=%v held=%v", acquired, held)
+	}
+	if len(released) != 0 {
+		t.Fatalf("released before execution: %v", released)
+	}
+	if err = admission.Release(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err = admission.Release(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(released, ",") != "age,face,classifier" {
+		t.Fatalf("release must be reverse and idempotent: %v", released)
+	}
+}

@@ -27,6 +27,12 @@ const (
 	ArchSDXL Architecture = "sdxl"
 	// ArchFlux is the FLUX.1/FLUX.2 architecture family.
 	ArchFlux Architecture = "flux"
+	// ArchWan21 is the Wan 2.1 video diffusion architecture.
+	ArchWan21 Architecture = "wan21"
+	// ArchWan22 is the Wan 2.2 video diffusion architecture.
+	ArchWan22 Architecture = "wan22"
+	// ArchLTX23 is the LTX 2.3 joint video and audio architecture.
+	ArchLTX23 Architecture = "ltx23"
 	// ArchInstructPix2Pix is the InstructPix2Pix instruction-edit architecture.
 	ArchInstructPix2Pix Architecture = "instruct-pix2pix"
 	// ArchQwenImageEdit is the Qwen-Image-Edit instruction-edit architecture.
@@ -41,6 +47,9 @@ var architectures = map[Architecture]struct{}{
 	ArchSD15:             {},
 	ArchSDXL:             {},
 	ArchFlux:             {},
+	ArchWan21:            {},
+	ArchWan22:            {},
+	ArchLTX23:            {},
 	ArchInstructPix2Pix:  {},
 	ArchQwenImageEdit:    {},
 	ArchLongCatImageEdit: {},

@@ -13,8 +13,6 @@ import (
 	"strconv"
 	"strings"
 
-	opsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ops"
-	"google.golang.org/protobuf/encoding/protojson"
 	"image-tools/internal/httpx"
 	"image-tools/internal/jobrunner"
 	internaljobs "image-tools/internal/jobs"
@@ -24,7 +22,7 @@ import (
 
 const parallaxJobOperation = "parallax"
 
-type parallaxQueue interface {
+type retainedJobQueue interface {
 	Submit(context.Context, internaljobs.Spec) (internaljobs.Job, error)
 	GetByClientOperation(context.Context, string) (internaljobs.Job, error)
 }
@@ -85,7 +83,7 @@ func RegisterParallaxRunner(dispatcher *jobrunner.Dispatcher, store BlobStore) {
 }
 
 func (h *Deps) submitParallax(w http.ResponseWriter, r *http.Request, input []byte, p *internalops.Params) {
-	queue, ok := h.Jobs.(parallaxQueue)
+	queue, ok := h.Jobs.(retainedJobQueue)
 	if !ok {
 		httpx.WriteError(w, 503, httpx.CodeInternal, "Parallax job runner is unavailable")
 		return
@@ -115,19 +113,13 @@ func (h *Deps) submitParallax(w http.ResponseWriter, r *http.Request, input []by
 		sum.Write(digest[:])
 	}
 	fingerprint := hex.EncodeToString(sum.Sum(nil))
-	respond := func(job internaljobs.Job) {
-		body, _ := protojson.Marshal(&opsv1.RunOpResponse{JobId: job.ID})
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Image-Tools-Job-Id", job.ID)
-		w.WriteHeader(http.StatusAccepted)
-		_, _ = w.Write(body)
-	}
+
 	if prior, err := queue.GetByClientOperation(r.Context(), operationID); err == nil {
 		if prior.RequestFingerprint != fingerprint {
 			httpx.WriteError(w, 409, httpx.CodeInvalidRequest, "Operation id already names different parallax inputs")
 			return
 		}
-		respond(prior)
+		respondRetainedJob(w, prior)
 		return
 	} else if !errors.Is(err, internaljobs.ErrNotFound) {
 		httpx.WriteError(w, 500, httpx.CodeInternal, "Could not inspect the saved operation")
@@ -171,5 +163,5 @@ func (h *Deps) submitParallax(w http.ResponseWriter, r *http.Request, input []by
 		httpx.WriteError(w, 500, httpx.CodeInternal, "Could not submit the retained parallax operation")
 		return
 	}
-	respond(job)
+	respondRetainedJob(w, job)
 }

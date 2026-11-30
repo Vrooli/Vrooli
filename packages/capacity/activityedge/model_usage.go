@@ -103,15 +103,23 @@ func (g *modelGate) enter(r *http.Request) (*http.Request, func(), error) {
 	if use {
 		at := g.recorder.Now()
 		g.recorder.Record(model)
+		g.trackActivity(model)
 		peerFrom(r.Context()).observe(func(caller string) { g.recorder.RecordCaller(model, caller, at) })
 	}
 	return r, func() {
 		if use {
 			// A long generation is use until it ends.
 			g.recorder.Touch(model)
+			g.trackActivity(model)
 		}
 		release()
 	}, nil
+}
+
+func (g *modelGate) trackActivity(model string) {
+	if err := g.fence.TrackActivity(model); err != nil {
+		g.logf("model activity marker unavailable: %v", err)
+	}
 }
 
 func peekModel(body io.ReadCloser) (string, bool, io.ReadCloser, error) {

@@ -43,9 +43,7 @@ func enumerateVulkanDevices() ([]VulkanDevice, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	var devices []VulkanDevice
-	if out, err := exec.CommandContext(ctx, "vulkaninfo", "--summary").Output(); err == nil {
-		devices = parseVulkaninfoSummary(string(out))
-	}
+	devices, _ = ObserveVulkanDevices(ctx)
 	if len(devices) == 0 {
 		// A bogus device id makes the tool print its device banner and exit
 		// without doing any work.
@@ -57,6 +55,16 @@ func enumerateVulkanDevices() ([]VulkanDevice, error) {
 	}
 	vulkanCache = devices
 	return devices, nil
+}
+
+// ObserveVulkanDevices returns the loader's current physical device order and
+// UUIDs. Callers binding a capacity claim need fresh enumeration.
+func ObserveVulkanDevices(ctx context.Context) ([]VulkanDevice, error) {
+	out, err := exec.CommandContext(ctx, "vulkaninfo", "--summary").Output()
+	if err != nil {
+		return nil, err
+	}
+	return parseVulkaninfoSummary(string(out)), nil
 }
 
 var (

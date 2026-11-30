@@ -26,10 +26,15 @@ with no detectable face fails loud (exit 9) instead of returning the input.
 from __future__ import annotations
 
 import argparse
+import sys
+from dataclasses import dataclass
 import json
 import os
 
+from .clip_geometry import intersection_over_union
+from .clip_packets import read_clip_packets, write_clip_packets
 from . import _common
+from ._color import lab_to_rgb, rgb_to_lab
 from .face_restore import detect_faces, similarity_transform, _is_detector
 
 MAX_INPUT_PIXELS = 64_000_000
@@ -152,13 +157,46 @@ def warp(np, Image, image, to_crop, size):
     return image.transform((size, size), Image.AFFINE, data, resample=Image.BICUBIC)
 
 
+def _aligned_embedding_input(np, Image, image, landmarks, template):
+    to_crop = similarity_transform(np, landmarks, template)
+    crop = np.asarray(warp(np, Image, image, to_crop, EMBED_SIZE), dtype=np.float32)
+    return (crop / 127.5 - 1.0).transpose(2, 0, 1)[np.newaxis]
+
+
+def _raw_embedding(np, graphs, tensor):
+    name = graphs.embedder.get_inputs()[0].name
+    return graphs.embedder.run(None, {name: tensor})[0].reshape(-1).astype(np.float32, copy=False)
+
+
+def _unit_embedding(np, raw):
+    return raw / max(float(np.linalg.norm(raw)), 1e-9)
+
+
 def embed_face(np, Image, graphs, image, landmarks):
     """ArcFace embedding of one face: (raw, unit) 512-d float32 vectors."""
-    to_crop = similarity_transform(np, landmarks, template_points(np, ARCFACE_112_V2, EMBED_SIZE))
-    crop = np.asarray(warp(np, Image, image, to_crop, EMBED_SIZE), dtype=np.float32)
-    x = (crop / 127.5 - 1.0).transpose(2, 0, 1)[np.newaxis]
-    raw = graphs.embedder.run(None, {graphs.embedder.get_inputs()[0].name: x})[0].reshape(-1).astype(np.float32)
-    return raw, raw / max(float(np.linalg.norm(raw)), 1e-9)
+    template = template_points(np, ARCFACE_112_V2, EMBED_SIZE)
+    raw = _raw_embedding(np, graphs, _aligned_embedding_input(np, Image, image, landmarks, template))
+    return raw, _unit_embedding(np, raw)
+
+
+def _measure_clip_face(np, Image, graphs, image, face, template):
+    if template is None:
+        embedding = embed_face(np, Image, graphs, image, face["landmarks"])
+        return embedding, embedding[1], face["box"]
+
+    landmarks = face["landmarks"]
+    tensor = _aligned_embedding_input(np, Image, image, landmarks, template)
+    raw = _raw_embedding(np, graphs, tensor)
+    flipped = _raw_embedding(np, graphs, tensor[..., ::-1])
+    tracking = _unit_embedding(np, raw + flipped)
+    # Project the same aligned crop back into each frame to measure position
+    # independently of the detector's box size at different head angles.
+    size = EMBED_SIZE
+    corners = np.array(((0, 0, 1), (size, 0, 1), (size, size, 1), (0, size, 1)))
+    from_crop = similarity_transform(np, template, landmarks)
+    bounds = (corners @ from_crop.T)[:, :2]
+    position = (*bounds.min(axis=0), *bounds.max(axis=0))
+    return (raw, _unit_embedding(np, raw)), tracking, position
 
 
 _EMAP_CACHE = {}
@@ -297,30 +335,6 @@ def occlusion_mask(np, Image, ImageFilter, graphs, crop_rgb):
     return (np.clip(blurred, 0.5, 1.0) - 0.5) * 2.0
 
 
-_D65 = (0.95047, 1.0, 1.08883)
-
-
-def rgb_to_lab(np, rgb):
-    """sRGB uint8 HxWx3 to CIELAB float32 (D65)."""
-    c = rgb.astype(np.float32) / 255.0
-    linear = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
-    m = np.array([[0.4124564, 0.3575761, 0.1804375], [0.2126729, 0.7151522, 0.0721750], [0.0193339, 0.1191920, 0.9503041]], np.float32)
-    xyz = (linear @ m.T) / np.array(_D65, np.float32)
-    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16.0 / 116.0)
-    return np.stack([116.0 * f[..., 1] - 16.0, 500.0 * (f[..., 0] - f[..., 1]), 200.0 * (f[..., 1] - f[..., 2])], axis=-1)
-
-
-def lab_to_rgb(np, lab):
-    """CIELAB (D65) to sRGB uint8."""
-    fy = (lab[..., 0] + 16.0) / 116.0
-    f = np.stack([fy + lab[..., 1] / 500.0, fy, fy - lab[..., 2] / 200.0], axis=-1)
-    xyz = np.where(f ** 3 > 0.008856, f ** 3, (f - 16.0 / 116.0) / 7.787) * np.array(_D65, np.float32)
-    m = np.array([[3.2404542, -1.5371385, -0.4985314], [-0.9692660, 1.8760108, 0.0415560], [0.0556434, -0.2040259, 1.0572252]], np.float32)
-    linear = np.clip(xyz @ m.T, 0.0, 1.0)
-    c = np.where(linear > 0.0031308, 1.055 * np.power(linear, 1.0 / 2.4) - 0.055, 12.92 * linear)
-    return np.clip(c * 255.0 + 0.5, 0, 255).astype(np.uint8)
-
-
 def match_colour(np, swapped, original, mask, strength):
     """Shift the swapped face's CIELAB statistics to the face it replaces.
 
@@ -395,12 +409,20 @@ def select_targets(faces, index, every):
     return [faces[index]]
 
 
-def swap_image(np, Image, ImageFilter, graphs, target, reference, options):
-    """Swap the chosen reference face onto the selected target face(s).
+@dataclass
+class PreparedSwap:
+    source_id: tuple
+    full_identity: object
+    reference_faces: int
+    template: object
+    feather: object
+    strength: float
+    color_match: float
+    use_occlusion: bool
 
-    Returns (RGB image, summary). ``options`` carries source_face, target_face,
-    all_faces, occlusion, color_match, face_strength and score_threshold.
-    """
+
+def prepare_swap(np, Image, ImageFilter, graphs, reference, options):
+    """Resolve the source identity and geometry once for a sequence."""
     threshold = options.get("score_threshold", DEFAULT_SCORE_THRESHOLD)
     ref_faces = sorted_faces(detect_faces(np, Image, graphs.detector, reference, threshold))
     if not ref_faces:
@@ -408,28 +430,39 @@ def swap_image(np, Image, ImageFilter, graphs, target, reference, options):
     source_index = int(options.get("source_face", 0))
     if source_index >= len(ref_faces):
         _common.fail(f"source_face {source_index} is out of range: the reference image has {len(ref_faces)} detected face(s)", code=2)
-    tgt_faces = sorted_faces(detect_faces(np, Image, graphs.detector, target, threshold))
-    if not tgt_faces:
-        _common.fail("no face detected in the target image; nothing to swap", code=9)
-    chosen = select_targets(tgt_faces, int(options.get("target_face", 0)), bool(options.get("all_faces", False)))
-
     source_id = embed_face(np, Image, graphs, reference, ref_faces[source_index]["landmarks"])
-    face_strength = min(1.0, max(0.0, float(options.get("face_strength", 1.0))))
+    strength = min(1.0, max(0.0, float(options.get("face_strength", 1.0))))
     size = graphs.profile["size"]
-    template = template_points(np, ARCFACE_128, size)
-    use_occlusion = bool(options.get("occlusion", True)) and graphs.occluder is not None
-    strength = float(options.get("color_match", 1.0))
+    return PreparedSwap(
+        source_id=source_id,
+        full_identity=source_embedding(np, graphs, *source_id) if strength >= 1.0 else None,
+        reference_faces=len(ref_faces),
+        template=template_points(np, ARCFACE_128, size),
+        feather=box_mask(np, Image, ImageFilter, size),
+        strength=strength,
+        color_match=float(options.get("color_match", 1.0)),
+        use_occlusion=bool(options.get("occlusion", True)) and graphs.occluder is not None,
+    )
+
+
+def swap_targets(np, Image, ImageFilter, graphs, target, chosen, target_faces, prepared):
+    source_id = prepared.source_id
+    size = graphs.profile["size"]
+    template, feather = prepared.template, prepared.feather
+    face_strength = prepared.strength
+    strength, use_occlusion = prepared.color_match, prepared.use_occlusion
     base = np.asarray(target, dtype=np.float32).copy()
-    feather = box_mask(np, Image, ImageFilter, size)
     mixes, reached = [], []
     # Smaller faces first so a large foreground face is blended last and wins any overlap.
     for face in sorted(chosen, key=face_area):
         to_crop = similarity_transform(np, face["landmarks"], template)
         original = np.asarray(warp(np, Image, target, to_crop, size), dtype=np.uint8)
         if face_strength >= 1.0:
-            swapped = swap_crop(np, graphs, original, source_embedding(np, graphs, *source_id))
+            swapped = swap_crop(np, graphs, original, prepared.full_identity)
         else:
-            target_id = embed_face(np, Image, graphs, target, face["landmarks"])
+            target_id = face.get("embedding")
+            if target_id is None:
+                target_id = embed_face(np, Image, graphs, target, face["landmarks"])
             swapped, weight, progress = calibrated_swap(np, Image, graphs, original, source_id, target_id, face_strength)
             mixes.append(weight)
             reached.append(progress)
@@ -441,8 +474,8 @@ def swap_image(np, Image, ImageFilter, graphs, target, reference, options):
     out = Image.fromarray(np.clip(base + 0.5, 0, 255).astype(np.uint8))
     return out, {
         "swapper": graphs.profile["family"],
-        "reference_faces": len(ref_faces),
-        "target_faces": len(tgt_faces),
+        "reference_faces": prepared.reference_faces,
+        "target_faces": target_faces,
         "faces_swapped": len(chosen),
         "occlusion_mask": use_occlusion,
         "face_strength": face_strength,
@@ -452,15 +485,142 @@ def swap_image(np, Image, ImageFilter, graphs, target, reference, options):
     }
 
 
+
+def swap_image(np, Image, ImageFilter, graphs, target, reference, options):
+    """Swap the chosen reference face onto the selected target face(s)."""
+    threshold = options.get("score_threshold", DEFAULT_SCORE_THRESHOLD)
+    prepared = prepare_swap(np, Image, ImageFilter, graphs, reference, options)
+    faces = sorted_faces(detect_faces(np, Image, graphs.detector, target, threshold))
+    if not faces:
+        _common.fail("no face detected in the target image; nothing to swap", code=9)
+    chosen = select_targets(faces, int(options.get("target_face", 0)), bool(options.get("all_faces", False)))
+    return swap_targets(np, Image, ImageFilter, graphs, target, chosen, len(faces), prepared)
+
+
+@dataclass(frozen=True)
+class IdentityLock:
+    """Calibrated cosine similarity and separation from the runner-up."""
+
+    minimum_similarity: float
+    minimum_margin: float
+    minimum_pose_similarity: float = 0.0
+    minimum_iou: float = 0.0
+
+    def __post_init__(self):
+        if not 0 < self.minimum_similarity <= 1 or not 0 < self.minimum_margin <= 2:
+            raise ValueError("face track requires positive similarity and uniqueness bounds")
+        if (self.minimum_pose_similarity, self.minimum_iou) != (0, 0) and not (
+            self.minimum_similarity <= self.minimum_pose_similarity <= 1 and 0 < self.minimum_iou <= 1
+        ):
+            raise ValueError("face pose coverage requires a pose similarity and an overlap bound")
+
+
+def swap_clip_frames(np, Image, ImageFilter, graphs, frames, reference, options, lock, *,
+                     landmark_tracking=False, motion_compensation=False):
+    """Swap one tracked subject, keeping an immutable anchor from the first frame.
+
+    The caller owns authorization and full-clip review. It must publish only
+    after consuming this stream successfully.
+    """
+    pairs = _swap_clip_pairs(np, Image, ImageFilter, graphs, frames, reference, options, lock,
+                             landmark_tracking=landmark_tracking)
+    if motion_compensation:
+        from .clip_motion import stabilize
+        yield from stabilize(pairs)
+    else:
+        for _, result in pairs:
+            yield result
+
+
+def _swap_clip_pairs(np, Image, ImageFilter, graphs, frames, reference, options, lock, *, landmark_tracking):
+    if options.get("all_faces"):
+        raise ValueError("clip face swap requires a single selected target")
+    threshold = options.get("score_threshold", DEFAULT_SCORE_THRESHOLD)
+    prepared = prepare_swap(np, Image, ImageFilter, graphs, reference, options)
+    template = template_points(np, ARCFACE_112_V2, EMBED_SIZE) if landmark_tracking else None
+    detect_options = {"centered": True} if landmark_tracking else {}
+    anchor = None
+    verified_pose = previous_pose = previous_box = None
+    previous_single = False
+    for number, frame in enumerate(frames, 1):
+        faces = sorted_faces(detect_faces(np, Image, graphs.detector, frame, threshold, **detect_options))
+        if not faces:
+            raise ValueError(f"frame {number}: no face detected")
+        if anchor is None:
+            index = int(options.get("target_face", 0))
+            if index < 0 or index >= len(faces):
+                raise ValueError("selected target face is outside the first frame")
+            chosen = faces[index]
+            embedding, tracking, position = _measure_clip_face(np, Image, graphs, frame, chosen, template)
+            anchor = tracking.copy()
+            if not np.isfinite(anchor).all() or not np.isclose(np.linalg.norm(anchor), 1):
+                raise ValueError("selected face has an invalid identity embedding")
+            verified_pose = anchor
+        else:
+            scores = []
+            for face in faces:
+                candidate, tracking, position = _measure_clip_face(np, Image, graphs, frame, face, template)
+                similarity = float(np.dot(anchor, tracking))
+                if not np.isfinite(similarity):
+                    raise ValueError(f"frame {number}: invalid face similarity")
+                scores.append((similarity, face, candidate, tracking, position))
+            scores.sort(key=lambda row: row[0], reverse=True)
+            similarity, chosen, embedding, tracking, position = scores[0]
+            if len(scores) > 1 and similarity - scores[1][0] < lock.minimum_margin:
+                raise ValueError(f"frame {number}: selected identity is ambiguous across multiple faces")
+            if similarity >= lock.minimum_similarity:
+                verified_pose = tracking
+            # Only the original anchor can authorize another trusted view.
+            # An occlusion, a second face, or a spatial jump ends pose coverage.
+            else:
+                if not lock.minimum_iou:
+                    raise ValueError(f"frame {number}: selected identity did not match")
+                if len(faces) != 1 or not previous_single:
+                    raise ValueError(f"frame {number}: pose verification requires one face in consecutive frames")
+                if not intersection_over_union(previous_box, position) >= lock.minimum_iou:
+                    raise ValueError(f"frame {number}: face position changed too far to verify the pose")
+                if not (
+                    float(verified_pose @ tracking) >= lock.minimum_pose_similarity
+                    and float(previous_pose @ tracking) >= lock.minimum_pose_similarity
+                ):
+                    raise ValueError(f"frame {number}: face pose could not be linked to the selected identity")
+        previous_pose, previous_box = tracking, position
+        previous_single = len(faces) == 1
+        output, _ = swap_targets(np, Image, ImageFilter, graphs, frame,
+                                 [{**chosen, "embedding": embedding}], len(faces), prepared)
+        yield frame, output
+    if anchor is None:
+        raise ValueError("face swap requires at least one target frame")
+
+
 def main():
     p = argparse.ArgumentParser(description="ONNX face swap (detect, embed, swap, blend back)")
     p.add_argument("--model", required=True, help="installed model directory (swapper, ArcFace, YuNet, optional XSeg)")
-    p.add_argument("--image", required=True, help="target image path (the face to replace lives here)")
+    target = p.add_mutually_exclusive_group(required=True)
+    target.add_argument("--image", help="target image path (the face to replace lives here)")
+    target.add_argument("--clip-stream", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--track-similarity", type=float, help=argparse.SUPPRESS)
+    p.add_argument("--track-margin", type=float, help=argparse.SUPPRESS)
+    p.add_argument("--track-pose-similarity", type=float, default=0.0, help=argparse.SUPPRESS)
+    p.add_argument("--track-iou", type=float, default=0.0, help=argparse.SUPPRESS)
+    p.add_argument("--landmark-tracking", action="store_true", help=argparse.SUPPRESS)
+    p.add_argument("--motion-compensation", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--reference", required=True, help="reference image path (the face to put on the target)")
-    p.add_argument("--out", required=True, help="output image path")
+    p.add_argument("--out", help="output image path")
     p.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     p.add_argument("--params", default="", help="JSON operation parameters (face_swap params_schema)")
     args = p.parse_args()
+    if args.clip_stream:
+        if args.out or args.track_similarity is None or args.track_margin is None:
+            p.error("clip stream requires calibrated tracking bounds and uses stdout for output")
+        if args.landmark_tracking and not args.track_pose_similarity:
+            p.error("landmark tracking requires calibrated pose coverage")
+        try:
+            lock = IdentityLock(args.track_similarity, args.track_margin, args.track_pose_similarity, args.track_iou)
+        except ValueError as exc:
+            p.error(str(exc))
+    elif not args.out:
+        p.error("--image requires --out")
     os.environ["IMAGE_TOOLS_DEVICE"] = args.device
     try:
         options = json.loads(args.params) if args.params else {}
@@ -474,13 +634,23 @@ def main():
 
     graphs = resolve_graphs(args.model)
     try:
-        target = _common.load_oriented_image(args.image, MAX_INPUT_PIXELS)[0]
-    except Exception as exc:  # noqa: BLE001
-        _common.fail(f"failed to open target image {args.image!r}: {exc}", code=6)
-    try:
         reference = _common.load_oriented_image(args.reference, MAX_INPUT_PIXELS)[0]
     except Exception as exc:  # noqa: BLE001
         _common.fail(f"failed to open reference image {args.reference!r}: {exc}", code=6)
+    if args.clip_stream:
+        try:
+            frames = read_clip_packets(Image, sys.stdin.buffer)
+            result = swap_clip_frames(np, Image, ImageFilter, graphs, frames, reference, options, lock,
+                                      landmark_tracking=args.landmark_tracking,
+                                      motion_compensation=args.motion_compensation)
+            write_clip_packets(result, sys.stdout.buffer)
+        except (OSError, ValueError) as exc:
+            _common.fail(f"clip face swap failed: {exc}", code=9)
+        return
+    try:
+        target = _common.load_oriented_image(args.image, MAX_INPUT_PIXELS)[0]
+    except Exception as exc:  # noqa: BLE001
+        _common.fail(f"failed to open target image {args.image!r}: {exc}", code=6)
     out, summary = swap_image(np, Image, ImageFilter, graphs, target, reference, options)
     try:
         out.save(args.out, format="PNG")

@@ -89,6 +89,15 @@ class FaceRestoreContracts(unittest.TestCase):
         np.testing.assert_allclose(faces[0]["landmarks"], np.array(marks) * 2.0, atol=1e-3)
         self.assertGreater(faces[0]["score"], 0.85)
 
+    def test_centered_detection_returns_marks_in_source_coordinates(self):
+        marks = np.array([(290, 290), (330, 290), (310, 330), (295, 350), (325, 350)])
+        image = Image.new("RGB", (320, 640), "red")
+        detector = FakeDetector(yunet_outputs(16, 20, 19, 64, marks))
+        face, = face_restore.detect_faces(np, Image, detector, image, centered=True)
+        np.testing.assert_allclose(face["landmarks"], marks - [160, 0], atol=1e-3)
+        self.assertAlmostEqual((face["box"][0] + face["box"][2]) / 2, 152.0)
+        np.testing.assert_array_equal(detector.seen[0, 2, 0, [159, 160, 479, 480]], [0, 255, 255, 0])
+
     def test_decode_yunet_drops_low_scores_and_suppresses_duplicates(self):
         marks = [(300, 310), (340, 310), (320, 330), (305, 350), (335, 350)]
         outputs = yunet_outputs(16, 20, 19, 64, marks)

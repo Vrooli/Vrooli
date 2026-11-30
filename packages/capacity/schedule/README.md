@@ -121,6 +121,37 @@ owner is at its share yields to a remaining group still below it. If every
 remaining group is at its share, the gate stands down rather than deadlocking
 the queue.
 
+## Planned compute downtime
+
+Set `VROOLI_COMPUTE_MAINTENANCE_FILE` in the Agent Manager, Vrooli Memory,
+and Image Tools service environments to the same absolute path in an
+operator-owned directory. Workers using `SchedulerConfig.MaintenanceFile`
+can share that file. Export the path in your shell or pass it to the command
+with `--file`.
+
+```sh
+vrooli capacity maintenance set --start 2026-12-01T03:00:00-05:00 --end 2026-12-01T05:00:00-05:00
+vrooli capacity maintenance status
+vrooli capacity maintenance clear
+```
+
+`set` validates the interval and replaces its JSON file in one rename.
+`clear` ends the configured window early. Each command supports `--json`.
+
+The interval includes its start and excludes its end. The scheduler checks it
+on every tick and at batch admission. An admitted batch finishes and releases
+its capacity lease. Queued work keeps its existing attempt count and eligibility.
+The scheduler resumes on its next tick after the interval ends or the file is
+removed. Invalid or unreadable files suspend dispatch and expose the cause in
+the scheduler's `maintenance` status.
+
+The gate covers scheduled annotations, Vrooli Memory’s embedding retry requests,
+and its bounded summary compaction requests. Image Tools waits before
+provisioning and running queued local models. Vrooli Memory checks the window
+between requests and resumes work at its next scheduled pass. Projection and
+import continue. Other deferred workers can use the same scheduler setting or
+the shared maintenance check in `api-core/schedule`.
+
 ## Agent Manager integration
 
 Agent Manager runs two planes with different compute shapes, both compiled into

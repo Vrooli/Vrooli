@@ -64,21 +64,21 @@ func TestResidencyValidation(t *testing.T) {
 	}
 }
 
-// The shipped policy keeps the shared small models loaded and lets the opt-in
-// quality chat model unload, so an idle 9B never holds GPU memory between uses.
-func TestShippedResidencyUnloadsLargeChatModel(t *testing.T) {
+// The default embedding model is resident. Both chat roles expire when idle.
+func TestShippedResidencyKeepsOnlyDefaultEmbeddingModelLoaded(t *testing.T) {
 	p, err := LoadFile(filepath.Join("..", "..", "..", "model-policy.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, role := range []string{"embedding.default", "chat.small"} {
-		if got, _ := p.KeepAliveSeconds(p.Roles[role].Model); got != KeepAliveForever {
-			t.Errorf("%s primary %s keep_alive = %d, want resident", role, p.Roles[role].Model, got)
-		}
+	embedding := p.Roles["embedding.default"].Model
+	if got, ok := p.KeepAliveSeconds(embedding); !ok || got != KeepAliveForever {
+		t.Errorf("embedding primary %s keep_alive = %d, %v; want resident", embedding, got, ok)
 	}
-	chat := p.Roles["chat.quality"].Model
-	if got, ok := p.KeepAliveSeconds(chat); !ok || got <= 0 {
-		t.Errorf("chat.quality primary %s keep_alive = %d, %v; want a positive idle unload", chat, got, ok)
+	for _, role := range []string{"chat.small", "chat.quality"} {
+		model := p.Roles[role].Model
+		if got, ok := p.KeepAliveSeconds(model); !ok || got <= 0 {
+			t.Errorf("%s primary %s keep_alive = %d, %v; want a positive idle unload", role, model, got, ok)
+		}
 	}
 }
 

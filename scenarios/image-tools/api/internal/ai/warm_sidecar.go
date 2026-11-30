@@ -77,6 +77,11 @@ func (r *warmSidecarRunner) Run(ctx context.Context, program string, args []stri
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	// A failed reserved worker tears down its residency. Its old reservation
+	// context must never start a replacement process without reacquiring RAM.
+	if reserved == r && r.resident == nil {
+		return errors.New("warm worker residency is no longer admitted")
+	}
 	r.activity++
 	if r.idleTimer != nil {
 		r.idleTimer.Stop()
@@ -121,12 +126,17 @@ func (r *warmSidecarRunner) Run(ctx context.Context, program string, args []stri
 
 	select {
 	case <-ctx.Done():
-		_ = r.stopLocked() // best-effort teardown; we are already returning the cancel error
+		stopErr := r.stopLocked()
 		<-done
+		if stopErr != nil {
+			return errors.Join(ctx.Err(), fmt.Errorf("%w: warm worker cleanup: %w", jobs.ErrReleaseLeaksWork, stopErr))
+		}
 		return ctx.Err()
 	case err := <-done:
 		if err != nil {
-			_ = r.stopLocked() // best-effort teardown; we are already returning the worker error
+			if stopErr := r.stopLocked(); stopErr != nil {
+				return errors.Join(err, fmt.Errorf("%w: warm worker cleanup: %w", jobs.ErrReleaseLeaksWork, stopErr))
+			}
 			return err
 		}
 		if reserved == r {
@@ -292,7 +302,7 @@ func (r *warmSidecarRunner) reserve(ctx context.Context, model, jobID string, ac
 		r.resident, r.residentModel = resident, model
 		r.residencyID = "image-tools-worker-residency:" + jobID
 		r.residentMeta = map[string]string{}
-		for _, key := range []string{"gpu_capacity_claim_id", "gpu_uuid", "gpu_capacity_policy"} {
+		for _, key := range []string{"gpu_capacity_claim_id", "gpu_uuid", "gpu_capacity_policy", gpuCapacityClaimBytesMetadataKey} {
 			if value := resultMeta[key]; value != "" {
 				r.residentMeta[key] = value
 			}

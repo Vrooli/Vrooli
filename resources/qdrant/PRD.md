@@ -150,7 +150,7 @@ resource-qdrant content remove --name <name>  # Remove content
 resource-qdrant content execute --file <path> # Execute operations
 
 # Qdrant-Specific read-only inventory
-resource-qdrant collections list [--json]     # List collections, aliases, vector dimensions, and point counts
+resource-qdrant collections list [--json]     # List collections, aliases, vector dimensions, point counts, and reported disk bytes
 resource-qdrant create-collection <name>      # Create collection
 resource-qdrant delete-collection <name>      # Delete collection
 resource-qdrant backup [--path <path>]        # Create backup

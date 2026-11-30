@@ -431,6 +431,36 @@ func TestOCR_RunsTheModelTheCatalogSelects(t *testing.T) {
 	}
 }
 
+func TestOCRFilesReadsOrderedFramesInOneSidecar(t *testing.T) {
+	directory := t.TempDir()
+	files := []string{filepath.Join(directory, "first.png"), filepath.Join(directory, "second.png")}
+	runs := 0
+	svc := mustService(t, Config{
+		ModelInstalled: func(string) bool { return true },
+		PythonProgram:  "/runtime/pyenv/bin/python",
+		SelectModel:    func(context.Context, string) (models.Model, error) { return ocrPaddleModel, nil },
+		LookPath:       func(program string) (string, error) { return program, nil },
+		Run: func(_ context.Context, _ string, args []string) ([]byte, error) {
+			runs++
+			var received []string
+			for i, arg := range args {
+				if arg == "--image" {
+					received = append(received, args[i+1])
+				}
+			}
+			if strings.Join(received, "|") != strings.Join(files, "|") {
+				t.Fatalf("OCR frame args = %v, want %v", received, files)
+			}
+			out := args[indexOf(t, args, "--out")+1]
+			return nil, os.WriteFile(out, []byte(`[{"full_text":"first"},{"full_text":"second"}]`), 0o600)
+		},
+	})
+	results, err := svc.OCRFiles(t.Context(), files, 1280, "")
+	if err != nil || len(results) != 2 || results[0].FullText != "first" || results[1].FullText != "second" || runs != 1 {
+		t.Fatalf("OCR results = %v in %d runs, %v", results, runs, err)
+	}
+}
+
 func TestOCR_ReportsAModelThatIsNotInstalled(t *testing.T) {
 	svc := mustService(t, Config{
 		ModelInstalled: func(string) bool { return false },

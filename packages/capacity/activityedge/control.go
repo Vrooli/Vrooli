@@ -2,8 +2,11 @@ package activityedge
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -109,6 +112,37 @@ func serveControlSocket(path string, h *Handlers) (*http.Server, net.Listener, e
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	if h.UnloadIdleModel != nil {
+		mux.HandleFunc("/unload-idle", func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST required", http.StatusMethodNotAllowed)
+				return
+			}
+			defer r.Body.Close()
+			var request modelUnloadRequest
+			decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024))
+			decoder.DisallowUnknownFields()
+			if err := decoder.Decode(&request); err != nil || !validUnloadModel(request.Model) ||
+				decoder.Decode(new(json.RawMessage)) != io.EOF {
+				http.Error(w, "one exact model name is required", http.StatusBadRequest)
+				return
+			}
+			h.startupMu.Lock()
+			upstream := h.startupUpstream
+			h.startupMu.Unlock()
+			if upstream.Client == nil {
+				http.Error(w, "private upstream is unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			result, err := h.UnloadIdleModel(r.Context(), upstream, request.Model)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusConflict)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(result)
+		})
+	}
 	return &http.Server{Handler: mux}, listener, nil
 }
 
@@ -119,6 +153,38 @@ func ControlSocketRequest(ctx context.Context, path, action string) error {
 	if action != "drain" && action != "resume" && action != "reconcile" {
 		return fmt.Errorf("unsupported activity-edge control action %q", action)
 	}
+	return postControlSocket(ctx, path, action, nil, nil)
+}
+
+type modelUnloadRequest struct {
+	Model string `json:"model"`
+}
+
+type ModelUnloadResult struct {
+	Model    string `json:"model"`
+	Unloaded bool   `json:"unloaded"`
+	Resident bool   `json:"resident"`
+}
+
+func validUnloadModel(model string) bool {
+	return len(model) > 0 && len(model) <= 255 && !strings.ContainsAny(model, " \t\r\n")
+}
+
+// ControlSocketUnloadIdle asks the owner edge to release one resident model.
+func ControlSocketUnloadIdle(ctx context.Context, path, model string) (ModelUnloadResult, error) {
+	var result ModelUnloadResult
+	if !validUnloadModel(model) {
+		return result, fmt.Errorf("one exact model name is required")
+	}
+	body, err := json.Marshal(modelUnloadRequest{Model: model})
+	if err != nil {
+		return result, err
+	}
+	err = postControlSocket(ctx, path, "unload-idle", body, &result)
+	return result, err
+}
+
+func postControlSocket(ctx context.Context, path, action string, payload []byte, result any) error {
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", path)
 	if err != nil {
 		return fmt.Errorf("connect activity-edge control socket: %w", err)
@@ -126,7 +192,7 @@ func ControlSocketRequest(ctx context.Context, path, action string) error {
 	defer conn.Close()
 	stopCancel := applyControlContext(ctx, conn)
 	defer stopCancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://activity-edge/"+action, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://activity-edge/"+action, bytes.NewReader(payload))
 	if err != nil {
 		return err
 	}
@@ -138,10 +204,17 @@ func ControlSocketRequest(ctx context.Context, path, action string) error {
 		return fmt.Errorf("read activity-edge control response: %w", err)
 	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("activity-edge %s returned %s", action, response.Status)
+	if result != nil && response.StatusCode == http.StatusOK {
+		return json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(result)
 	}
-	return nil
+	if result == nil && response.StatusCode == http.StatusNoContent {
+		return nil
+	}
+	if result != nil {
+		detail, _ := io.ReadAll(io.LimitReader(response.Body, 512))
+		return fmt.Errorf("activity-edge %s returned %s: %s", action, response.Status, strings.TrimSpace(string(detail)))
+	}
+	return fmt.Errorf("activity-edge %s returned %s", action, response.Status)
 }
 
 func ControlSocketReady(ctx context.Context, path string) error {

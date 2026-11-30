@@ -241,3 +241,54 @@ func TestReceiptsReturnTheLatestForAModel(t *testing.T) {
 		t.Fatal("absent model must have no receipt")
 	}
 }
+
+func TestReceiptAppendRecoversAfterPartialOwnerWrite(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "receipts.jsonl")
+	if err := os.WriteFile(path, []byte(`{"status":"evicting`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	receipt := Receipt{OperationID: "approved-operation", Model: "model:latest", Status: ReceiptEvicted}
+	if err := AppendReceipt(ctx, path, receipt); err != nil {
+		t.Fatal(err)
+	}
+	got, found, err := EvictionReceipt(path, receipt.OperationID)
+	if err != nil || !found || got.Status != ReceiptEvicted {
+		t.Fatalf("receipt = %+v, found=%v, err=%v", got, found, err)
+	}
+}
+
+func TestFinishedRequestIsVisibleToOwnerBeforeUsageFlush(t *testing.T) {
+	ctx := context.Background()
+	paths, err := StorePathsAt(t.TempDir(), "ollama")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const model = "library/model:latest"
+	before := time.Now().Add(-time.Hour)
+	rec := NewRecorder("ollama", paths.UsageFile, func() time.Time { return before.Add(-time.Hour) })
+	if err := rec.Flush(ctx); err != nil {
+		t.Fatal(err)
+	}
+	fence := Fence{Dir: paths.FenceDir}
+	if idle, err := CheckEvictionActivity(paths, model, before); err != nil || !idle {
+		t.Fatalf("untouched model: idle=%v err=%v", idle, err)
+	}
+	release, err := fence.EnterRequest(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fence.TrackActivity(model); err != nil {
+		release()
+		t.Fatal(err)
+	}
+	release()
+	evictRelease, err := fence.AcquireEviction(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer evictRelease()
+	if idle, err := CheckEvictionActivity(paths, model, before); err != nil || idle {
+		t.Fatalf("completed request escaped idle check: idle=%v err=%v", idle, err)
+	}
+}

@@ -120,6 +120,41 @@ func TestSelectLocalModelDoesNotWriteAfterCancellation(t *testing.T) {
 	}
 }
 
+func TestPrepareLocalLlamaCPPContextProjectsAndSelectsWithoutCloudCredentials(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "opencode.json")
+	content := `{"model":"openrouter/paid","permission":{"bash":{"git push*":"deny"}},"provider":{"openrouter":{"models":{"paid":{}}}}}`
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := &Handlers{GetEnv: func(key string) string {
+		if key == "OPENCODE_CONFIG_DIR" {
+			return dir
+		}
+		return ""
+	}, Stdout: &strings.Builder{}}
+	if err := h.PrepareLocalLlamaCPPContext(context.Background(), "sensenova-loop-9b-q4_k_m", "http://127.0.0.1:19080/v1", 4096); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc["model"] != "llama-cpp/sensenova-loop-9b-q4_k_m" || doc["small_model"] != doc["model"] {
+		t.Fatalf("selection = %v/%v", doc["model"], doc["small_model"])
+	}
+	if doc["permission"].(map[string]any)["bash"].(map[string]any)["git push*"] != "deny" {
+		t.Fatalf("permission config changed: %v", doc["permission"])
+	}
+	if strings.Contains(string(data), "apiKey") {
+		t.Fatalf("local-only selection persisted a credential: %s", data)
+	}
+}
+
 func TestSelectLocalModelPreservesConfigSymlink(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("requires filesystem symlinks")

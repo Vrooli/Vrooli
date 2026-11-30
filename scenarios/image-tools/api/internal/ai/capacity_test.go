@@ -452,6 +452,9 @@ func TestCapacity_StagedModelAsksForResidentFootprintThenFallsBackToStreamedFloo
 			if fmt.Sprint(broker.claims) != fmt.Sprint(tc.wantClaims) {
 				t.Fatalf("claims = %v, want %v", broker.claims, tc.wantClaims)
 			}
+			if got, _ := admission.Context.Value(gpuBudgetContextKey{}).(int64); got != tc.wantClaims[len(tc.wantClaims)-1] {
+				t.Fatalf("placement budget = %d, grants = %v", got, tc.wantClaims)
+			}
 			if admission.Meta["gpu_residency"] != tc.residency {
 				t.Fatalf("gpu_residency = %q, meta %v", admission.Meta["gpu_residency"], admission.Meta)
 			}
@@ -503,5 +506,41 @@ func TestCapacity_JobMetaRecordsWhatWasReclaimed(t *testing.T) {
 	defer func() { _ = admission.Release(context.Background()) }()
 	if got := admission.Meta["gpu_reclaimed_bytes"]; got != fmt.Sprint(int64(3<<30)) {
 		t.Fatalf("meta = %v", admission.Meta)
+	}
+}
+
+func TestWarmGPUOOMRetryHintReadmitsCPUWithoutOverridingRequireGPU(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		requireGPU bool
+		want       backends.Tier
+		claims     int
+	}{
+		{"CPU fallback", false, backends.TierLocalCPU, 0},
+		{"explicit GPU", true, backends.TierLocalGPU, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			broker := &fakeBroker{}
+			eng, id := newCapacityTestEngine(t, "text_to_image", &fakeProvider{}, broker)
+			raw, err := marshalPinnedPayload(t, eng, "text_to_image", Payload{Operation: "text_to_image", ModelID: id, GPU: true, RequireGPU: tc.requireGPU})
+			if err != nil {
+				t.Fatal(err)
+			}
+			job := internaljobs.Job{ID: "retry", Operation: "text_to_image", Payload: raw, Meta: map[string]string{internaljobs.MetaCapacityRetryDevice: "cpu"}}
+			a, err := eng.Admit(context.Background(), job)
+			if a.Release != nil {
+				defer func() { _ = a.Release(context.Background()) }()
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			prepared, ok := a.Context.Value(executionAdmissionKey{}).(*preparedExecution)
+			if !ok || prepared.selection.Tier != tc.want || broker.claimN != tc.claims {
+				t.Fatalf("prepared=%+v claims=%d want=%s", prepared, broker.claimN, tc.want)
+			}
+			if !tc.requireGPU && a.Meta["capacity_fallback"] != "cpu_after_gpu_oom" {
+				t.Fatalf("fallback metadata %v", a.Meta)
+			}
+		})
 	}
 }

@@ -69,7 +69,7 @@ func TestManifestBackendsExistInModelSeed(t *testing.T) {
 		byID[model.ID] = model
 	}
 	for _, m := range capability.All() {
-		if len(m.Backends) == 0 {
+		if len(m.Backends) == 0 || m.Mechanism == capability.MechanismCompute {
 			continue
 		}
 		// A preset has no models of its own: it is a named way of running another
@@ -80,10 +80,14 @@ func TestManifestBackendsExistInModelSeed(t *testing.T) {
 			checkPresetModel(t, m, byID)
 			continue
 		}
+		modelOp := m.ID
+		if m.ModelOperation != "" {
+			modelOp = m.ModelOperation
+		}
 		declared := make(map[string]struct{})
 		for _, model := range reg.Models() {
 			for _, op := range model.Operations {
-				if op == m.ID {
+				if op == modelOp {
 					declared[model.Backend] = struct{}{}
 					break
 				}

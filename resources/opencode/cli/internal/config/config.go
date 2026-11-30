@@ -19,6 +19,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"net"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/vrooli/vrooli/internal/cliout"
@@ -148,8 +151,9 @@ type OpenAIProvider struct {
 
 // ProviderModel is one selectable model and the provider's own display name.
 type ProviderModel struct {
-	ID   string
-	Name string
+	ID            string
+	Name          string
+	ContextWindow int
 }
 
 // Render produces the new opencode.json bytes from the existing file content
@@ -339,6 +343,56 @@ func SelectOllamaModel(data []byte, model string) ([]byte, error) {
 	return marshalDoc(top)
 }
 
+// SelectLocalLlamaCPPModel projects the pinned managed llama.cpp endpoint and
+// model, then selects it in the same config write. It preserves sibling
+// providers and permission settings and accepts only a loopback HTTP endpoint.
+func SelectLocalLlamaCPPModel(data []byte, model, baseURL string, numCtx int) ([]byte, error) {
+	model = strings.TrimSpace(model)
+	if model == "" || strings.Contains(model, "/") {
+		return nil, fmt.Errorf("local llama.cpp model id must be a non-empty unqualified model name")
+	}
+	if numCtx <= 0 || numCtx > maxProjectedContext {
+		return nil, fmt.Errorf("local llama.cpp context must be between 1 and %d tokens", maxProjectedContext)
+	}
+	if err := validateLoopbackOpenAIBaseURL(baseURL); err != nil {
+		return nil, err
+	}
+	top := map[string]json.RawMessage{}
+	if len(bytes.TrimSpace(data)) > 0 {
+		if err := json.Unmarshal(data, &top); err != nil {
+			return nil, fmt.Errorf("parse existing opencode.json: %w", err)
+		}
+	}
+	if err := writeOpenAIProvider(top, OpenAIProvider{
+		ID:      "llama-cpp",
+		Name:    "llama.cpp (local)",
+		NPM:     "@ai-sdk/openai-compatible",
+		BaseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		Models:  []ProviderModel{{ID: model, Name: model, ContextWindow: numCtx}},
+	}); err != nil {
+		return nil, err
+	}
+	selection := "llama-cpp/" + model
+	top[keyModel] = mustRaw(selection)
+	top[keySmallModel] = mustRaw(selection)
+	return marshalDoc(top)
+}
+
+func validateLoopbackOpenAIBaseURL(raw string) error {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Port() == "" {
+		return fmt.Errorf("local llama.cpp base URL must be a loopback HTTP URL with an explicit port")
+	}
+	port, err := strconv.Atoi(u.Port())
+	if err != nil || port < 1 || port > 65535 {
+		return fmt.Errorf("local llama.cpp base URL port must be between 1 and 65535")
+	}
+	if ip := net.ParseIP(strings.Trim(u.Hostname(), "[]")); ip == nil || !ip.IsLoopback() {
+		return fmt.Errorf("local llama.cpp base URL must use a loopback IP address")
+	}
+	return nil
+}
+
 // writeGoProvider writes or refreshes the OpenCode Go provider block.
 func writeGoProvider(top map[string]json.RawMessage) error {
 	return writeOpenAIProvider(top, OpenAIProvider{
@@ -398,6 +452,9 @@ func writeOpenAIProvider(top map[string]json.RawMessage, provider OpenAIProvider
 			entry := map[string]any{}
 			if name := strings.TrimSpace(model.Name); name != "" {
 				entry["name"] = name
+			}
+			if model.ContextWindow > 0 {
+				entry["limit"] = map[string]int{"context": model.ContextWindow}
 			}
 			models[id] = mustRaw(entry)
 		}

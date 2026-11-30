@@ -172,7 +172,8 @@ type recorder struct {
 	listErr error
 	failOn  string
 	// claimResp is the JSON a successful `capacity claim` returns.
-	claimResp string
+	claimResp   string
+	releaseResp string
 }
 
 func (r *recorder) exec(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -186,6 +187,9 @@ func (r *recorder) exec(_ context.Context, name string, args ...string) ([]byte,
 	}
 	if r.failOn != "" && strings.Contains(call, r.failOn) {
 		return nil, errors.New("broker unavailable")
+	}
+	if len(args) >= 2 && args[1] == "release" && r.releaseResp != "" {
+		return []byte(r.releaseResp), nil
 	}
 	if len(args) >= 2 && args[1] == "claim" && r.claimResp != "" {
 		return []byte(r.claimResp), nil
@@ -231,6 +235,127 @@ const noClaims = `{"claims":[]}`
 
 func oneClaim(amount int64) string {
 	return `{"claims":[{"claim_id":"clm-o","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"amount_bytes":` + itoa(amount) + `,"generation":3,"status":"granted"}]}`
+}
+
+func TestAdmissionRequiredReservationNeverResizesAnExistingClaimUpward(t *testing.T) {
+	rec := &recorder{list: oneClaim(4 << 30)}
+	var log bytes.Buffer
+	runner, err := companion.New(companion.Config{
+		Resource: "ollama",
+		Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
+			return companion.Footprint{Bytes: 8 << 30, AdmissionRequired: true, ObservedBytes: 2 << 30}, nil
+		}),
+		Exec:           rec.exec,
+		PreferredBytes: 8 << 30,
+		FloorBytes:     8 << 30,
+		Log:            &log,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	runner.SyncOnce(context.Background())
+	if rec.sawCall("capacity resize") {
+		t.Fatalf("calls = %v; a pending reservation cannot bypass admission by resizing an existing claim", rec.calls)
+	}
+	if !strings.Contains(log.String(), "refusing an unadmitted resize") {
+		t.Fatal("expected an actionable admission refusal in companion log")
+	}
+}
+
+func TestEmptyOllamaReleasesAnUndersizedClaimBeforeStrictReadmission(t *testing.T) {
+	rec := &recorder{
+		list:        oneClaim(4 << 30),
+		releaseResp: `{"claim_id":"clm-o","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"amount_bytes":4294967296,"generation":4,"status":"released"}`,
+		claimResp:   `{"claim":{"claim_id":"clm-new","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"amount_bytes":8589934592,"generation":1,"status":"granted"}}`,
+	}
+	runner, err := companion.New(companion.Config{
+		Resource: "ollama",
+		Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
+			return companion.Footprint{Bytes: 8 << 30, AdmissionRequired: true, ClaimPreferredBytes: 8 << 30, ClaimFloorBytes: 8 << 30}, nil
+		}),
+		Exec:           rec.exec,
+		PreferredBytes: 12 << 30,
+		FloorBytes:     3 << 30,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	runner.SyncOnce(context.Background())
+	if !rec.sawCall("capacity release --claim-id clm-o") || !rec.sawCall("capacity claim --no-reclaim") {
+		t.Fatalf("calls = %v, want release followed by fresh no-reclaim claim", rec.calls)
+	}
+	if rec.sawCall("capacity resize") {
+		t.Fatalf("calls = %v, undersized claim must not be resized upward", rec.calls)
+	}
+}
+
+func TestModelReservationCreatesAnExactNoReclaimClaim(t *testing.T) {
+	rec := &recorder{list: noClaims}
+	runner, err := companion.New(companion.Config{
+		Resource: "ollama",
+		Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
+			return companion.Footprint{Bytes: 8 << 30, AdmissionRequired: true, ClaimPreferredBytes: 8 << 30, ClaimFloorBytes: 8 << 30}, nil
+		}),
+		Exec:           rec.exec,
+		PreferredBytes: 12 << 30,
+		FloorBytes:     3 << 30,
+		Profile:        `{"steps":[{"label":"small"}]}`,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	runner.SyncOnce(context.Background())
+	if len(rec.calls) < 2 {
+		t.Fatalf("calls = %v, want list and exact claim", rec.calls)
+	}
+	claim := rec.calls[1]
+	if !strings.Contains(claim, "--no-reclaim") || !strings.Contains(claim, "--preferred 8589934592") || !strings.Contains(claim, "--floor 8589934592") || strings.Contains(claim, "--profile") {
+		t.Fatalf("claim = %q, want exact model-sized no-reclaim rung without manifest profile", claim)
+	}
+}
+
+type syncLockFixture struct{ held bool }
+
+func (f *syncLockFixture) LockSync(context.Context) (func(), error) {
+	f.held = true
+	return func() { f.held = false }, nil
+}
+
+func TestSyncOnceHoldsReservationLockAcrossObserveAndBrokerMutation(t *testing.T) {
+	lock := &syncLockFixture{}
+	var log bytes.Buffer
+	runner, err := companion.New(companion.Config{
+		Resource: "ollama",
+		Observer: observerWithSyncLock{SyncLocker: lock, observe: func() (companion.Footprint, error) {
+			if !lock.held {
+				t.Fatal("observation ran outside the reservation handoff lock")
+			}
+			return companion.Footprint{Bytes: 8 << 30, AdmissionRequired: true, ClaimPreferredBytes: 8 << 30, ClaimFloorBytes: 8 << 30}, nil
+		}},
+		Exec: func(context.Context, string, ...string) ([]byte, error) {
+			if !lock.held {
+				t.Fatal("broker mutation ran outside the reservation handoff lock")
+			}
+			return []byte(`{"claims":[]}`), nil
+		},
+		Log: &log,
+	})
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	runner.SyncOnce(context.Background())
+	if lock.held {
+		t.Fatal("sync lock remained held after reconciliation")
+	}
+}
+
+type observerWithSyncLock struct {
+	companion.SyncLocker
+	observe func() (companion.Footprint, error)
+}
+
+func (o observerWithSyncLock) Observe(context.Context) (companion.Footprint, error) {
+	return o.observe()
 }
 
 func itoa(v int64) string {

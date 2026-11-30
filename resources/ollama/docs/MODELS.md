@@ -198,6 +198,20 @@ Concurrency (`OLLAMA_NUM_PARALLEL`) is declared in
 `residency` in `model-policy.json` plus one turnover slot, so a non-resident
 load never evicts a resident. A test fails when the two disagree.
 
+Use the exact resident model name to free its RAM and VRAM during a compute
+window. The owner refuses while the model has an active request and verifies
+when the runner leaves memory. The installed checkpoint stays on disk.
+
+```bash
+resource-ollama models unload-idle --model nomic-embed-text:latest --json
+```
+
+Schedule the same memory release with `vrooli capacity maintenance set`.
+Pass `--unload-idle ollama=nomic-embed-text:latest` along with the window's
+`--start` and `--end` options. During the window the owner retries until the
+named worker is idle, then verifies its release. Add another `--unload-idle`
+option to name another worker.
+
 ### Custom models
 
 Import a local GGUF through the managed resource owner:

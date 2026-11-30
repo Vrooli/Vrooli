@@ -78,17 +78,7 @@ func (a Acquirer) Acquire(ctx context.Context, source Source, destination, pinne
 		emit = func(int, string) {}
 	}
 	if source.LocalPath != "" {
-		info, err := os.Stat(source.LocalPath)
-		if err != nil {
-			return out, fmt.Errorf("%w: %s: %w", ErrLocalPathMissing, source.LocalPath, err)
-		}
-		out.Path = source.LocalPath
-		if info.IsDir() {
-			out.Checksum, out.SizeBytes, err = TreeManifestHash(out.Path)
-		} else {
-			out.Checksum, out.SizeBytes, err = HashFile(out.Path)
-		}
-		return out, err
+		return acquireLocal(source, pinned)
 	}
 	if strings.TrimSpace(a.Root) == "" {
 		return out, errors.New("fetch: acquirer root is required to place staging")
@@ -192,30 +182,15 @@ func (a Acquirer) removeOwnedTree(path string) error {
 // authoritative when the catalog changes.
 func (a Acquirer) ValidateInstalled(source Source, installed, pinned string) error {
 	if source.LocalPath != "" {
-		path := source.LocalPath
-		var sum string
-		var err error
-		if info, statErr := os.Stat(path); statErr != nil {
-			return fmt.Errorf("fetch: inspect local artifact: %w", statErr)
-		} else if info.IsDir() {
-			sum, _, err = TreeManifestHash(path)
-		} else {
-			sum, _, err = HashFile(path)
-		}
-		if err != nil {
-			return err
-		}
-		return verifyChecksum(firstNonEmpty(source.Checksum.Value, pinned), sum)
+		_, err := acquireLocal(source, pinned)
+		return err
 	}
 	if source.HasRepo() {
-		if err := verifyRepoFiles(installed, source.Repo); err != nil {
-			return err
-		}
-		sum, _, err := TreeManifestHash(installed)
+		manifest, err := readRepoManifest(installed, source.Repo)
 		if err != nil {
 			return err
 		}
-		if err := verifyChecksum(firstNonEmpty(source.Checksum.Value, pinned), sum); err != nil {
+		if err := verifyChecksum(firstNonEmpty(source.Checksum.Value, pinned), manifest.checksum); err != nil {
 			return err
 		}
 		if len(source.Assets) == 0 {
@@ -244,6 +219,47 @@ func (a Acquirer) ValidateInstalled(source Source, installed, pinned string) err
 		}
 	}
 	return nil
+}
+
+func acquireLocal(source Source, fallbackPin string) (Acquisition, error) {
+	path := source.LocalPath
+	info, err := os.Stat(path)
+	if err != nil {
+		return Acquisition{}, fmt.Errorf("%w: %s: %w", ErrLocalPathMissing, path, err)
+	}
+	out := Acquisition{Path: path}
+	if info.IsDir() {
+		manifest, err := readTreeManifest(path)
+		if err != nil {
+			return Acquisition{}, err
+		}
+		for _, asset := range source.Assets {
+			if !filepath.IsLocal(asset.Filename) {
+				return Acquisition{}, fmt.Errorf("fetch: invalid local component filename %q", asset.Filename)
+			}
+			name := filepath.ToSlash(filepath.Clean(asset.Filename))
+			digest, present := manifest.files[name]
+			if !present {
+				return Acquisition{}, fmt.Errorf("fetch: local component %q is not a regular file in the weight directory", asset.Filename)
+			}
+			if err := ValidateArtifact(filepath.Join(path, asset.Filename), asset); err != nil {
+				return Acquisition{}, fmt.Errorf("fetch: local component %q: %w", asset.Filename, err)
+			}
+			if err := verifyChecksum(asset.SHA256, digest); err != nil {
+				return Acquisition{}, fmt.Errorf("fetch: local component %q: %w", asset.Filename, err)
+			}
+		}
+		out.Checksum, out.SizeBytes = manifest.checksum, manifest.size
+	} else {
+		out.Checksum, out.SizeBytes, err = HashFile(path)
+		if err != nil {
+			return Acquisition{}, err
+		}
+	}
+	if err := verifyChecksum(firstNonEmpty(source.Checksum.Value, fallbackPin), out.Checksum); err != nil {
+		return Acquisition{}, err
+	}
+	return out, nil
 }
 
 func firstNonEmpty(values ...string) string {
@@ -284,35 +300,40 @@ func (a Acquirer) repo(ctx context.Context, source Source, dir, pinned string, e
 	if fetchErr != nil {
 		return "", 0, fetchErr
 	}
-	if err := verifyRepoFiles(dir, source.Repo); err != nil {
-		return "", 0, err
-	}
 	emit(88, "verifying snapshot")
-	sum, size, err := TreeManifestHash(dir)
+	manifest, err := readRepoManifest(dir, source.Repo)
 	if err != nil {
 		return "", 0, err
 	}
 	expected := firstNonEmpty(source.Checksum.Value, pinned)
-	return sum, size, verifyChecksum(expected, sum)
+	return manifest.checksum, manifest.size, verifyChecksum(expected, manifest.checksum)
 }
 
-func verifyRepoFiles(root string, repo RepoSpec) error {
+func readRepoManifest(root string, repo RepoSpec) (treeManifest, error) {
+	manifest, err := readTreeManifest(root)
+	if err != nil {
+		return treeManifest{}, err
+	}
 	for name, expected := range repo.FileSHA256 {
 		if !filepath.IsLocal(name) || strings.Contains(name, "\\") || filepath.ToSlash(filepath.Clean(name)) != name || name == "." {
-			return fmt.Errorf("fetch: invalid pinned repository path %q", name)
+			return treeManifest{}, fmt.Errorf("fetch: invalid pinned repository path %q", name)
 		}
 		if !ValidSHA256(expected) {
-			return fmt.Errorf("fetch: invalid SHA-256 pin for repository file %q", name)
+			return treeManifest{}, fmt.Errorf("fetch: invalid SHA-256 pin for repository file %q", name)
 		}
-		actual, _, err := HashFile(filepath.Join(root, filepath.FromSlash(name)))
-		if err != nil {
-			return fmt.Errorf("fetch: verify pinned repository file %q: %w", name, err)
+		actual, exists := manifest.files[name]
+		if !exists {
+			// Explicit pins still apply to files excluded from the tree manifest.
+			actual, _, err = HashFile(filepath.Join(root, filepath.FromSlash(name)))
+			if err != nil {
+				return treeManifest{}, fmt.Errorf("fetch: verify pinned repository file %q: %w", name, err)
+			}
 		}
 		if err := verifyChecksum(expected, actual); err != nil {
-			return fmt.Errorf("fetch: repository file %q failed checksum validation: %w", name, err)
+			return treeManifest{}, fmt.Errorf("fetch: repository file %q failed checksum validation: %w", name, err)
 		}
 	}
-	return nil
+	return manifest, nil
 }
 
 func (a Acquirer) assets(ctx context.Context, source Source, dir, pinned string, emit func(int, string)) (primary string, total int64, err error) {
@@ -338,16 +359,24 @@ func (a Acquirer) assets(ctx context.Context, source Source, dir, pinned string,
 				emit(base+int(int64(span)*done/total), "downloading "+asset.Filename)
 			}
 		}
+		observe := func(done, total int64) error {
+			progress(done, total)
+			if a.DiskProgressObserver != nil {
+				return a.DiskProgressObserver(ctx, dest, done, total)
+			}
+			return nil
+		}
+		var sum string
+		var size int64
 		var downloadErr error
-		if a.DiskProgressObserver != nil {
+		if downloader, ok := a.Download.(digestDownloader); ok {
+			sum, size, downloadErr = downloader.downloadWithDigest(ctx, asset.URL, dest, observe)
+		} else if a.DiskProgressObserver != nil {
 			observed, ok := a.Download.(ObservedDownloader)
 			if !ok {
 				return "", 0, fmt.Errorf("fetch: configured downloader cannot enforce bounded disk progress")
 			}
-			downloadErr = observed.DownloadObserved(ctx, asset.URL, dest, func(done, total int64) error {
-				progress(done, total)
-				return a.DiskProgressObserver(ctx, dest, done, total)
-			})
+			downloadErr = observed.DownloadObserved(ctx, asset.URL, dest, observe)
 		} else {
 			downloadErr = a.Download.Download(ctx, asset.URL, dest, progress)
 		}
@@ -358,9 +387,11 @@ func (a Acquirer) assets(ctx context.Context, source Source, dir, pinned string,
 		if err := ValidateArtifact(dest, asset); err != nil {
 			return "", 0, err
 		}
-		sum, size, err := HashFile(dest)
-		if err != nil {
-			return "", 0, err
+		if sum == "" {
+			sum, size, err = HashFile(dest)
+			if err != nil {
+				return "", 0, err
+			}
 		}
 		expected := asset.SHA256
 		if i == 0 && expected == "" {

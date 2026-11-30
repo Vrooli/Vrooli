@@ -21,6 +21,8 @@ Each instance gets its own private, non-egress Docker network, MariaDB and OpenE
 
 `verify-snapshot` checks that a snapshot belongs to the named instance, its two archive hashes match the manifest, archive entries use supported safe paths, and the gzip streams pass their trailer checks. It is an offline check: it does not contact Docker, test host mount permissions, restore data, or verify the live instance. Use `restore` for an admitted isolated recovery operation.
 
+When a host Kopia storage policy is installed, `backup --destination` requires the configured filesystem to be mounted. Kopia reconnects existing repositories with a cache on that filesystem and uses it for temporary files too. OpenEMR keeps its private recovery config and password in the resource's credential storage. See the [Kopia operations guide](../kopia/docs/OPERATIONS.md).
+
 `remove` acquires a disk admission job covering the resource data path and Docker storage before stopping or deleting owner-labelled objects and private instance data. It removes the instance login secret while retaining Kopia recovery material because an external repository may still depend on it.
 
 This resource is supported only on a Linux host with Docker for the commissioned synthetic research path. A successful start or readiness check does not establish clinical adequacy, security certification, vendor support, production readiness, or compatibility with any particular practice.

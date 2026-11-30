@@ -467,17 +467,16 @@ func (p Policy) EvaluateWeight(w Weight, op string, consentAffirmed bool) Decisi
 	return d
 }
 
-// RequiresMinorReview reports whether this operation's SOURCE images must be
-// reviewed at the submit edge before the job is admitted. That edge review is the
-// public tier's: a personal install reviews every produced image in the AI engine
-// instead (see ai.Deps.ReviewOutput), which also acquires the reviewer's weights, so
-// a first submit never fails closed on weights the job itself would have fetched.
-// It is scoped to image output: an operation that returns data or a mesh cannot
-// depict a person.
+// RequiresMinorReview applies source review to public visual jobs and
+// to high-consent video jobs in any deployment. A video job uses the same
+// decision for source and result frames.
 func (p Policy) RequiresMinorReview(op string) bool {
-	if p.Tier != TierPublic {
+	m, ok := capability.Get(op)
+	if !ok {
 		return false
 	}
-	m, ok := capability.Get(op)
-	return ok && m.IO.Output.Kind == "image"
+	if m.IO.Output.Kind == "video" {
+		return p.Tier == TierPublic || m.Family == capability.FamilyGenerate || m.ConsentWeight == capability.ConsentWeightHigh
+	}
+	return p.Tier == TierPublic && m.IO.Output.Kind == "image"
 }

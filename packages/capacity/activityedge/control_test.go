@@ -244,3 +244,36 @@ func TestControlSocketRequestHonorsCancellationWhileReadingResponse(t *testing.T
 		t.Fatal("control request ignored context cancellation")
 	}
 }
+
+func TestControlSocketUnloadUsesPrivateUpstream(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "ae-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "edge.sock")
+	h := &Handlers{
+		startupUpstream: Upstream{BaseURL: "http://only-private", Client: http.DefaultClient},
+		UnloadIdleModel: func(_ context.Context, upstream Upstream, name string) (ModelUnloadResult, error) {
+			if upstream.BaseURL != "http://only-private" || name != "nomic-embed-text:latest" {
+				t.Errorf("unexpected upstream or model: %v %s", upstream, name)
+			}
+			return ModelUnloadResult{Model: name, Unloaded: true}, nil
+		},
+	}
+	srv, listener, err := serveControlSocket(path, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	go func() { _ = srv.Serve(listener) }()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	result, err := ControlSocketUnloadIdle(ctx, path, "nomic-embed-text:latest")
+	if err != nil || !result.Unloaded || result.Resident {
+		t.Fatalf("private idle unload = %+v, %v", result, err)
+	}
+	if err := ControlSocketRequest(ctx, path, "unload-idle"); err == nil {
+		t.Fatal("unload accepted without an explicit model")
+	}
+}

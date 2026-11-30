@@ -16,6 +16,8 @@ the standard full-stack Vrooli scenario shape:
 > domain map, design language, placeholder replacement, and first real
 > vertical slice. Run `make orient` for a machine-readable gate status.
 
+Local video editing is available through the durable job API. See the [video editing reference](docs/reference/video.md).
+
 ## What You Get
 
 - Go API (`api/`), Go CLI (`cli/`), and React/Vite UI (`ui/`)

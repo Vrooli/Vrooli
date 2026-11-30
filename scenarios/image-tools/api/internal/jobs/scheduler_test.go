@@ -115,6 +115,37 @@ func TestSchedulerRequeuesCapacityRefusalAfterPartialCleanup(t *testing.T) {
 	}
 }
 
+func TestPreparedInferenceRequeuesWithoutUsingARunRetry(t *testing.T) {
+	var attempts, releases, inferences atomic.Int32
+	m := startManager(t, Config{
+		Admit: func(ctx context.Context, _ Job) (Admission, error) {
+			return Admission{Context: ctx, Release: func(context.Context) error {
+				releases.Add(1)
+				return nil
+			}}, nil
+		},
+		Runner: func(_ context.Context, _ Job, emit func(int, string)) (Result, error) {
+			emit(35, "input media checked")
+			if attempts.Add(1) <= 2 {
+				return Result{}, fmt.Errorf("%w: GPU full", ErrPreparedAdmissionBusy)
+			}
+			inferences.Add(1)
+			return Result{Ref: "prepared-output"}, nil
+		},
+	})
+	job, err := m.Submit(t.Context(), Spec{Operation: "model"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+	defer cancel()
+	final, err := m.Wait(ctx, job.ID)
+	if err != nil || final.State != StateSucceeded || final.Meta[MetaCapacityRetries] != "" ||
+		final.ResultRef != "prepared-output" || attempts.Load() != 3 || releases.Load() != 3 || inferences.Load() != 1 {
+		t.Fatalf("prepared job: %+v, %v, attempts=%d releases=%d inferences=%d", final, err, attempts.Load(), releases.Load(), inferences.Load())
+	}
+}
+
 func TestCancelWaitsForEveryClaimAndIgnoresLateSuccess(t *testing.T) {
 	started, releasing, allowRelease := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var claims atomic.Int32

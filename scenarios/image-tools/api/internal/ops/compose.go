@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 
 	"github.com/disintegration/imaging"
 	"golang.org/x/image/font"
@@ -35,16 +36,64 @@ func overlayImage(base image.Image, p *Params) (image.Image, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ops: decode overlay image: %w", err)
 	}
+	dst := imaging.Clone(base)
+	PrepareImageOverlay(wm, p).Draw(dst)
+	return dst, nil
+}
+
+// ImageOverlay keeps a decoded watermark and its compositing parameters.
+type ImageOverlay struct {
+	watermark image.Image
+	position  string
+	opacity   float64
+}
+
+// PrepareImageOverlay reuses a decoded image across multiple frames.
+func PrepareImageOverlay(watermark image.Image, p *Params) ImageOverlay {
 	opacity := p.Opacity
 	if opacity <= 0 {
-		opacity = 1.0
+		opacity = 1
 	}
-	bg := imaging.Clone(base)
-	pos := overlayAnchorPoint(p.Position, bg.Bounds(), wm.Bounds(), "bottom-right")
-	return imaging.Overlay(bg, wm, pos, opacity), nil
+	return ImageOverlay{watermark: watermark, position: p.Position, opacity: opacity}
+}
+
+// Draw blends the intersecting patch using the same compositor as still edits.
+func (o ImageOverlay) Draw(dst *image.NRGBA) {
+	pos := overlayAnchorPoint(o.position, dst.Bounds(), o.watermark.Bounds(), "bottom-right").Add(dst.Bounds().Min)
+	area := image.Rectangle{Min: pos, Max: pos.Add(o.watermark.Bounds().Size())}.Intersect(dst.Bounds())
+	if area.Empty() {
+		return
+	}
+	patch := imaging.Overlay(dst.SubImage(area), o.watermark, pos, o.opacity)
+	draw.Draw(dst, area, patch, patch.Bounds().Min, draw.Src)
 }
 
 func overlayText(base image.Image, p *Params) (image.Image, error) {
+	overlay, err := PrepareTextOverlay(p)
+	if err != nil {
+		return nil, err
+	}
+	defer overlay.Close()
+	dst := imaging.Clone(base)
+	overlay.Draw(dst)
+	return dst, nil
+}
+
+// TextOverlay holds the layout and glyph buffers for repeated drawing. Its
+// font face belongs to one caller and must be closed after the final use.
+type TextOverlay struct {
+	face           font.Face
+	ink            *image.Uniform
+	text, position string
+	bounds         image.Rectangle
+	ascent         int
+}
+
+// PrepareTextOverlay measures the text and opens a reusable font face.
+func PrepareTextOverlay(p *Params) (*TextOverlay, error) {
+	if p.Text == "" {
+		return nil, fmt.Errorf("ops: overlay requires text")
+	}
 	col, err := parseHexColor(p.Color)
 	if err != nil {
 		return nil, err
@@ -60,22 +109,22 @@ func overlayText(base image.Image, p *Params) (image.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer face.Close()
-
-	dst := imaging.Clone(base)
-	// Measure so we can anchor the text box.
-	d := &font.Drawer{Face: face}
-	textWidth := d.MeasureString(p.Text).Ceil()
 	metrics := face.Metrics()
-	textHeight := (metrics.Ascent + metrics.Descent).Ceil()
+	return &TextOverlay{
+		face: face, ink: image.NewUniform(col), text: p.Text, position: p.Position,
+		bounds: image.Rect(0, 0, font.MeasureString(face, p.Text).Ceil(), (metrics.Ascent + metrics.Descent).Ceil()),
+		ascent: metrics.Ascent.Ceil(),
+	}, nil
+}
 
-	pt := overlayAnchorPoint(p.Position, dst.Bounds(), image.Rect(0, 0, textWidth, textHeight), "bottom-right")
-	d.Dst = dst
-	d.Src = image.NewUniform(col)
-	// font.Drawer draws from the baseline; offset by the ascent.
-	d.Dot = fixed.P(pt.X, pt.Y+metrics.Ascent.Ceil())
-	d.DrawString(p.Text)
-	return dst, nil
+func (o *TextOverlay) Close() error { return o.face.Close() }
+
+// Draw writes onto a caller-owned raster. The caller must avoid concurrent
+// use of the same overlay because the face keeps mutable glyph buffers.
+func (o *TextOverlay) Draw(dst *image.NRGBA) {
+	pt := overlayAnchorPoint(o.position, dst.Bounds(), o.bounds, "bottom-right").Add(dst.Bounds().Min)
+	d := font.Drawer{Face: o.face, Src: o.ink, Dst: dst, Dot: fixed.P(pt.X, pt.Y+o.ascent)}
+	d.DrawString(o.text)
 }
 
 func newFontFace(size float64) (font.Face, error) {

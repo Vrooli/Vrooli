@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"sync"
 	"time"
@@ -34,25 +35,40 @@ const ClaimTTL = 10 * time.Minute
 func GPUFor(host capabilities.Host, bytes int64, provider backends.Provider) (capabilities.GPU, error) {
 	binder, canBind := provider.(interface{ SupportsGPUUUID() bool })
 	canBind = canBind && binder.SupportsGPUUUID()
-	var best capabilities.GPU
-	var bestFree uint64
-	found := false
-	for _, g := range host.GPUs {
-		free, known := g.VRAMFreeBytes()
-		if !known || g.UUID == "" || g.VRAMBytes < uint64(bytes) {
-			continue
-		}
-		if !canBind && (len(host.GPUs) != 1 || g.Index != 0) {
-			continue
-		}
-		if !found || free > bestFree || (free == bestFree && g.Index < best.Index) {
-			best, bestFree, found = g, free, true
-		}
-	}
-	if !found {
+	return GPUForBinding(host, bytes, func(g capabilities.GPU) bool {
+		return canBind || (len(host.GPUs) == 1 && g.Index == 0)
+	})
+}
+
+// GPUForBinding selects the largest free device among those the runtime can
+// bind. The broker makes the final capacity decision against live claims.
+func GPUForBinding(host capabilities.Host, bytes int64, bindable func(capabilities.GPU) bool) (capabilities.GPU, error) {
+	gpus := GPUCandidates(host, bytes, bindable)
+	if len(gpus) == 0 {
 		return capabilities.GPU{}, fmt.Errorf("capacity: no GPU with known capacity and a supported physical-device binding; use a CPU-capable backend or qualify device selection")
 	}
-	return best, nil
+	return gpus[0], nil
+}
+
+// GPUCandidates ranks bindable physical devices by observed free memory.
+// Capacity may differ from observation because of the broker's reservations.
+func GPUCandidates(host capabilities.Host, bytes int64, bindable func(capabilities.GPU) bool) []capabilities.GPU {
+	var candidates []capabilities.GPU
+	for _, gpu := range host.GPUs {
+		if gpu.UUID != "" && gpu.VRAMKnown() && gpu.VRAMBytes >= uint64(bytes) && bindable(gpu) {
+			candidates = append(candidates, gpu)
+		}
+	}
+	sort.SliceStable(candidates, func(i, j int) bool {
+		left, right := candidates[i], candidates[j]
+		leftFree, _ := left.VRAMFreeBytes()
+		rightFree, _ := right.VRAMFreeBytes()
+		if leftFree == rightFree {
+			return left.Index < right.Index
+		}
+		return leftFree > rightFree
+	})
+	return candidates
 }
 
 // Lease retains the shared owner's exact lease along with diagnostics.

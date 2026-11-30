@@ -112,7 +112,7 @@ func (r *Registry) DoctorForModels(ctx context.Context, catalog []models.Model) 
 			Available:  avail.Available,
 			Standalone: a.p.Standalone(),
 			Cloud:      a.p.IsCloud(),
-			GPUCapable: providerGPUCapable(a.p),
+			GPUCapable: ProviderGPUCapable(a.p),
 			Detail:     avail.Detail,
 			Provision:  avail.Provision,
 		}

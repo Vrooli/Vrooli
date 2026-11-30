@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"image-tools/internal/adapters"
+	"image-tools/internal/capability"
 	"image-tools/internal/capacity"
 	"image-tools/internal/models"
 )
@@ -24,6 +25,9 @@ func TestDownloadsDeclareTransferSizedCPUNotAFullCore(t *testing.T) {
 func TestEveryProfiledOperationIsARealOperation(t *testing.T) {
 	known := map[string]bool{models.InstallJobOperation: true, adapters.InstallJobOperation: true}
 	for _, op := range capacity.SupportProfileOperations() {
+		if manifest, ok := capability.Get(op); ok && manifest.Engine.Runs() {
+			continue
+		}
 		if !known[op] {
 			t.Fatalf("support_profiles.json profiles %q, which no job runs under; fix the name or remove the row", op)
 		}

@@ -2825,6 +2825,73 @@
       "engine": "compute"
     },
     {
+      "id": "print_prep",
+      "summary": "Resize an illustration to a physical print box, tag DPI and produce colour or binary ink on alpha",
+      "family": "edit",
+      "presentation": {
+        "icon": "Printer",
+        "label_key": "workspace.op.print_prep.label",
+        "desc_key": "workspace.op.print_prep.desc",
+        "fields": [
+          {
+            "name": "width_in",
+            "control": "number",
+            "label_key": "workspace.field.widthIn",
+            "default": 6.0,
+            "min": 0.01,
+            "max": 30,
+            "step": 0.01,
+            "unit": "in"
+          },
+          {
+            "name": "height_in",
+            "control": "number",
+            "label_key": "workspace.field.heightIn",
+            "default": 9.0,
+            "min": 0.01,
+            "max": 30,
+            "step": 0.01,
+            "unit": "in"
+          },
+          {
+            "name": "dpi",
+            "control": "number",
+            "label_key": "workspace.field.dpi",
+            "default": 300,
+            "min": 72,
+            "max": 1200,
+            "step": 1
+          },
+          {
+            "name": "ink_mode",
+            "control": "segmented",
+            "label_key": "workspace.field.inkMode",
+            "default": "1bit",
+            "options": [
+              "1bit",
+              "colour"
+            ]
+          },
+          {
+            "name": "threshold",
+            "control": "slider",
+            "label_key": "workspace.field.threshold",
+            "default": 0.5,
+            "min": 0.0,
+            "max": 1.0,
+            "step": 0.01
+          },
+          {
+            "name": "gravity",
+            "control": "position",
+            "label_key": "workspace.field.gravity",
+            "default": "center"
+          }
+        ]
+      },
+      "engine": "compute"
+    },
+    {
       "id": "rasterize",
       "summary": "Rasterize an SVG at an exact pixel size",
       "family": "edit",
@@ -3401,71 +3468,202 @@
       "engine": "ai"
     },
     {
-      "id": "print_prep",
-      "summary": "Resize an illustration to a physical print box, tag DPI and produce colour or binary ink on alpha",
+      "id": "video_segment",
+      "engine": "video",
       "family": "edit",
-      "presentation": {
-        "icon": "Printer",
-        "label_key": "workspace.op.print_prep.label",
-        "desc_key": "workspace.op.print_prep.desc",
-        "fields": [
-          {
-            "name": "width_in",
-            "control": "number",
-            "label_key": "workspace.field.widthIn",
-            "default": 6.0,
-            "min": 0.01,
-            "max": 30,
-            "step": 0.01,
-            "unit": "in"
-          },
-          {
-            "name": "height_in",
-            "control": "number",
-            "label_key": "workspace.field.heightIn",
-            "default": 9.0,
-            "min": 0.01,
-            "max": 30,
-            "step": 0.01,
-            "unit": "in"
-          },
-          {
-            "name": "dpi",
-            "control": "number",
-            "label_key": "workspace.field.dpi",
-            "default": 300,
-            "min": 72,
-            "max": 1200,
-            "step": 1
-          },
-          {
-            "name": "ink_mode",
-            "control": "segmented",
-            "label_key": "workspace.field.inkMode",
-            "default": "1bit",
-            "options": [
-              "1bit",
-              "colour"
-            ]
-          },
-          {
-            "name": "threshold",
-            "control": "slider",
-            "label_key": "workspace.field.threshold",
-            "default": 0.5,
-            "min": 0.0,
-            "max": 1.0,
-            "step": 0.01
-          },
-          {
-            "name": "gravity",
-            "control": "position",
-            "label_key": "workspace.field.gravity",
-            "default": "center"
-          }
-        ]
+      "mechanism": "infer",
+      "model_operation": "segment",
+      "summary": "Track a first-frame point selection to render a matte, cutout, or localized recolor.",
+      "io": {
+        "inputs": [{"name": "video", "kind": "video", "required": true}],
+        "output": {"kind": "video"}
       },
-      "engine": "compute"
+      "requires": {"process": true, "weights": true},
+      "backends": ["sam2-transformers"],
+      "consent_weight": "low"
+    },
+    {
+      "id": "video_edit",
+      "engine": "video",
+      "family": "edit",
+      "mechanism": "compute",
+      "summary": "Trim, retime, interpolate, stabilize, restore, compress, or extend a local clip. Apply image operations or timed text and image overlays.",
+      "io": {
+        "inputs": [{"name": "video", "kind": "video", "required": true}],
+        "output": {"kind": "video"}
+      },
+      "requires": {"process": true},
+      "backends": ["ffmpeg"],
+      "consent_weight": "none"
+    },
+    {
+      "id": "video_export_animation",
+      "engine": "video",
+      "family": "edit",
+      "mechanism": "compute",
+      "summary": "Export a short video segment as a looping GIF or animated PNG.",
+      "io": {
+        "inputs": [{"name": "video", "kind": "video", "required": true}],
+        "output": {"kind": "image"}
+      },
+      "requires": {"process": true},
+      "backends": ["ffmpeg"],
+      "consent_weight": "none"
+    },
+    {
+      "id": "video_ocr",
+      "engine": "video",
+      "family": "extract",
+      "mechanism": "infer",
+      "model_operation": "ocr",
+      "summary": "Read visible text at selected video timestamps using the installed OCR model.",
+      "io": {
+        "inputs": [{"name": "video", "kind": "video", "required": true}],
+        "output": {"kind": "data"}
+      },
+      "requires": {"process": true},
+      "backends": ["tesseract", "onnxruntime"],
+      "consent_weight": "none"
+    },
+    {
+      "id": "video_analyze",
+      "engine": "video",
+      "family": "extract",
+      "mechanism": "compute",
+      "summary": "Measure frame quality and optionally compare a clip with a synchronized reference in an all-frame aggregate.",
+      "io": {
+        "inputs": [
+          {"name": "video", "kind": "video", "required": true},
+          {"name": "next", "kind": "video", "required": false}
+        ],
+        "output": {"kind": "data"}
+      },
+      "requires": {"process": true},
+      "backends": ["ffmpeg"],
+      "consent_weight": "none"
+    },
+    {
+      "id": "video_stills",
+      "engine": "video",
+      "family": "edit",
+      "mechanism": "compute",
+      "summary": "Extract a PNG still or contact sheet at selected video timestamps.",
+      "io": {
+        "inputs": [{"name": "video", "kind": "video", "required": true}],
+        "output": {"kind": "image"}
+      },
+      "requires": {"process": true},
+      "backends": ["ffmpeg"],
+      "consent_weight": "none"
+    },
+    {
+      "id": "image_to_video",
+      "engine": "video",
+      "family": "generate",
+      "mechanism": "infer",
+      "summary": "Animate an uploaded still image with a local Wan VACE model.",
+      "io": {
+        "inputs": [{"name": "image", "kind": "image", "required": true}],
+        "output": {"kind": "video"}
+      },
+      "requires": {"process": true, "weights": true},
+      "backends": ["diffusers"],
+      "consent_weight": "high"
+    },
+    {
+      "id": "video_continue",
+      "engine": "video",
+      "family": "generate",
+      "mechanism": "infer",
+      "summary": "Generate motion after the last frames of a video with local Wan VACE.",
+      "io": {
+        "inputs": [{"name": "video", "kind": "video", "required": true}],
+        "output": {"kind": "video"}
+      },
+      "requires": {"process": true, "weights": true},
+      "backends": ["diffusers"],
+      "consent_weight": "high"
+    },
+    {
+      "id": "video_face_swap",
+      "engine": "video",
+      "family": "edit",
+      "mechanism": "infer",
+      "model_operation": "face_swap",
+      "summary": "Transfer a reference identity onto one tracked subject in a video.",
+      "io": {
+        "inputs": [
+          {"name": "video", "kind": "video", "required": true},
+          {"name": "reference", "kind": "image", "required": true}
+        ],
+        "output": {"kind": "video"}
+      },
+      "requires": {"process": true, "weights": true},
+      "backends": ["onnxruntime"],
+      "consent_weight": "high"
+    },
+    {
+      "id": "video_join",
+      "engine": "video",
+      "family": "compose",
+      "mechanism": "compute",
+      "summary": "Join two clips on a shared canvas at a specified frame rate and preserve aligned audio.",
+      "io": {
+        "inputs": [
+          {"name": "video", "kind": "video", "required": true},
+          {"name": "next", "kind": "video", "required": true}
+        ],
+        "output": {"kind": "video"}
+      },
+      "requires": {"process": true},
+      "backends": ["ffmpeg"],
+      "consent_weight": "none"
+    },
+    {
+      "id": "video_assemble",
+      "engine": "video",
+      "family": "compose",
+      "mechanism": "compute",
+      "summary": "Encode a verified parallax frame sequence into an MP4.",
+      "io": {
+        "inputs": [{"name": "sequence", "kind": "data", "required": true}],
+        "output": {"kind": "video"}
+      },
+      "requires": {"process": true},
+      "backends": ["ffmpeg"],
+      "consent_weight": "none"
+    },
+    {
+      "id": "video_appearance_transfer",
+      "engine": "video",
+      "family": "edit",
+      "mechanism": "infer",
+      "model_operation": "segment",
+      "summary": "Transfer reference hair or upper-clothing appearance onto a single subject in a clip.",
+      "io": {
+        "inputs": [
+          {"name": "video", "kind": "video", "required": true},
+          {"name": "reference", "kind": "image", "required": true}
+        ],
+        "output": {"kind": "video"}
+      },
+      "requires": {"process": true, "weights": true},
+      "backends": ["segformer-transformers"],
+      "consent_weight": "high"
+    },
+    {
+      "id": "text_to_video",
+      "engine": "video",
+      "family": "generate",
+      "mechanism": "infer",
+      "summary": "Generate a short clip from a text prompt using a local Wan model.",
+      "io": {
+        "inputs": [{"name": "prompt", "kind": "text", "required": true}],
+        "output": {"kind": "video"}
+      },
+      "requires": {"process": true, "weights": true},
+      "backends": ["stable-diffusion.cpp"],
+      "consent_weight": "none"
     }
   ]
 }

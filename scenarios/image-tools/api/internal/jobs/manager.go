@@ -560,7 +560,7 @@ func (m *Manager) execute(entry *jobEntry) {
 	if jobCtx.Err() != nil && !released && cancellationExplainsFailure(err, requestCtx, jobCtx) && !errors.Is(err, context.Cause(jobCtx)) {
 		err = errors.Join(err, context.Cause(jobCtx))
 	}
-	retry := errors.Is(err, ErrCapacityBusy)
+	retry := errors.Is(err, ErrCapacityBusy) || errors.Is(err, ErrPreparedAdmissionBusy)
 	entry.mu.Lock()
 	var back *RouteBackError
 	if errors.As(err, &back) && !wasCanceled && entry.move == nil && (entry.job.State == StateAdmitting || entry.job.State == StateRunning) {
@@ -609,7 +609,11 @@ func (m *Manager) execute(entry *jobEntry) {
 		}
 	}
 	if retry && !wasCanceled {
-		if m.requeue(entry, err.Error()) {
+		from := StateAdmitting
+		if errors.Is(err, ErrPreparedAdmissionBusy) {
+			from = StateRunning
+		}
+		if m.requeueJob(entry, err.Error(), from, nil) {
 			return
 		}
 	}

@@ -3,6 +3,7 @@ package fetch
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -38,6 +39,30 @@ func TestHTTPDownloaderStreamsAndReportsProgress(t *testing.T) {
 	}
 	if calls == 0 || finalDone != int64(len(body)) || finalTotal != int64(len(body)) {
 		t.Fatalf("progress calls=%d done=%d total=%d", calls, finalDone, finalTotal)
+	}
+}
+
+func TestAcquirerChecksStreamingDownloadDigestBeforePublishing(t *testing.T) {
+	body := bytes.Repeat([]byte{0x33}, 65536)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(server.Close)
+	root := t.TempDir()
+	destination := filepath.Join(root, "model")
+	acquirer := Acquirer{Root: root, Download: HTTPDownloader{Client: server.Client()}}
+	asset := Asset{URL: server.URL + "/model.bin", Filename: "model.bin", SHA256: hashBytes(body)}
+	result, err := acquirer.Acquire(t.Context(), Source{Assets: []Asset{asset}}, destination, "", 1, nil)
+	if err != nil || result.Checksum != asset.SHA256 || result.SizeBytes != int64(len(body)) {
+		t.Fatalf("acquire streamed model: %+v, %v", result, err)
+	}
+	asset.SHA256 = hashBytes([]byte("different model"))
+	_, err = acquirer.Acquire(t.Context(), Source{Assets: []Asset{asset}}, destination, "", 1, nil)
+	if !errors.Is(err, ErrChecksumMismatch) {
+		t.Fatalf("replace with wrong digest: %v", err)
+	}
+	if sum, _, err := HashFile(filepath.Join(destination, "model.bin")); err != nil || sum != result.Checksum {
+		t.Fatalf("previous verified download changed after rejected replacement: %s, %v", sum, err)
 	}
 }
 

@@ -89,7 +89,7 @@ func linkHandler(store ImportLinkStore, fetcher RemoteImageFetcher, disk sharedc
 func TestImportLeaseHeartbeatFailureCancelsProducerContext(t *testing.T) {
 	called := make(chan struct{}, 1)
 	admission := &fakeLinkAdmission{heartbeatErr: errors.New("receipt renewal failed"), heartbeatCalled: called}
-	ctx, cancel, done := maintainImportLease(context.Background(), &fakeLinkLease{admission: admission}, time.Millisecond)
+	ctx, cancel, done := maintainDiskLease(context.Background(), &fakeLinkLease{admission: admission}, time.Millisecond)
 	defer cancel()
 	select {
 	case <-called:

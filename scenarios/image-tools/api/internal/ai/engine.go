@@ -163,6 +163,7 @@ type PosePreprocessor func(ctx context.Context, req posemap.Request) error
 
 // Deps wires the AI engine's seams.
 type Deps struct {
+	MaintenanceFile string
 	// Registry is the validated model registry (hardware-fit source of truth).
 	Registry *models.Registry
 	// Backends is the provider registry (selection ladder + boot invariant).

@@ -199,6 +199,50 @@ func (h *Handlers) PrepareLocalModelContext(ctx context.Context, model string) e
 	return nil
 }
 
+// PrepareLocalLlamaCPPContext atomically projects and selects a managed
+// loopback llama.cpp provider after the runtime owner has proved readiness.
+// It deliberately does not call general config Ensure, which may choose a
+// cloud provider or restore the Ollama default.
+func (h *Handlers) PrepareLocalLlamaCPPContext(ctx context.Context, model, baseURL string, numCtx int) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	getenv := h.GetEnv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	path := configPath(getenv)
+	canonical, err := config.CanonicalConfigPath(path)
+	if err != nil {
+		return err
+	}
+	unlock, err := config.LockConfig(ctx, canonical)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	existing, err := os.ReadFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("read OpenCode config before local llama.cpp selection: %w", err)
+	}
+	rendered, err := config.SelectLocalLlamaCPPModel(existing, model, baseURL, numCtx)
+	if err != nil {
+		return err
+	}
+	if string(existing) == string(rendered) {
+		fmt.Fprintf(h.Stdout, "OpenCode already projects and selects llama-cpp/%s\n", strings.TrimSpace(model))
+		return nil
+	}
+	if err := config.WriteConfigAtomically(ctx, path, rendered); err != nil {
+		return fmt.Errorf("write selected OpenCode llama.cpp model: %w", err)
+	}
+	fmt.Fprintf(h.Stdout, "Selected local llama.cpp model llama-cpp/%s in %s\n", strings.TrimSpace(model), path)
+	return nil
+}
+
 // SelectLocalModel activates a model that config ensure already projected from
 // the Ollama policy. It never writes a model ID that is absent from that list.
 func (h *Handlers) SelectLocalModel(model string) error {

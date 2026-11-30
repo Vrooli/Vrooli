@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"image-tools/internal/httpx"
 	internaljobs "image-tools/internal/jobs"
@@ -158,9 +159,9 @@ func (h *Deps) runHandler(w http.ResponseWriter, r *http.Request) {
 // Browser-facing binary fetch with no generated client (RESTReasonOpsProbe).
 func (h *Deps) blobHandler(w http.ResponseWriter, r *http.Request) {
 	key := mux.Vars(r)["key"]
-	// Quarantined refusals have their own bounded, admin-only route. The
-	// ordinary result-blob route must never serve them.
-	if internalquarantine.IsKey(key) {
+	// Quarantined refusals have a separate admin route. Retained video
+	// sources are internal job inputs.
+	if internalquarantine.IsKey(key) || strings.HasPrefix(key, videoInputPrefix) {
 		httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound, "blob not found")
 		return
 	}
@@ -174,6 +175,10 @@ func (h *Deps) blobHandler(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", mime)
 	}
 	w.Header().Set("Cache-Control", "private, max-age=300")
+	if content, ok := rc.(io.ReadSeeker); ok && mime == "video/mp4" {
+		http.ServeContent(w, r, "video.mp4", time.Time{}, content)
+		return
+	}
 	if _, err := io.Copy(w, rc); err != nil {
 		h.logf("ops.blob copy: %v", err)
 	}

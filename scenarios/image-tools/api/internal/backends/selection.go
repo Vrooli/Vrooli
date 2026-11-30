@@ -20,10 +20,10 @@ type operationGPUCapableProvider interface {
 	GPUCapableFor(operation string) bool
 }
 
-// providerGPUCapable reports whether p can use a GPU. Unknown capability is
+// ProviderGPUCapable reports whether p can use a GPU. Unknown capability is
 // CPU-only until explicitly qualified; silently assuming GPU support can hide
 // a CPU-only build behind a local-gpu tier.
-func providerGPUCapable(p Provider) bool {
+func ProviderGPUCapable(p Provider) bool {
 	if g, ok := p.(gpuCapableProvider); ok {
 		return g.GPUCapable()
 	}
@@ -34,7 +34,7 @@ func providerGPUCapableFor(p Provider, operation string) bool {
 	if g, ok := p.(operationGPUCapableProvider); ok {
 		return g.GPUCapableFor(operation)
 	}
-	return providerGPUCapable(p)
+	return ProviderGPUCapable(p)
 }
 
 // adapterCapableProvider is an optional Provider capability: a backend that can

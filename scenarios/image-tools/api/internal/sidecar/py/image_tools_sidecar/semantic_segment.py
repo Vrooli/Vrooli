@@ -194,8 +194,8 @@ def labels_under_points(label_map, points) -> list[int]:
     return sorted(ids)
 
 
-def clean_mask(mask, speck_fraction: float = SPECK_FRACTION):
-    """Drop specks and fill pinholes smaller than ``speck_fraction`` of the picture."""
+def clean_mask(mask, speck_fraction: float = SPECK_FRACTION, *, fill_holes=True):
+    """Drop specks and optionally fill pinholes below the image area fraction."""
     import numpy as np
     from scipy import ndimage
 
@@ -206,6 +206,8 @@ def clean_mask(mask, speck_fraction: float = SPECK_FRACTION):
         keep = np.zeros(count + 1, dtype=bool)
         keep[1:] = np.asarray(sizes) >= limit
         mask = keep[labelled]
+    if not fill_holes:
+        return mask
     holes, hole_count = ndimage.label(~mask)
     if hole_count:
         sizes = ndimage.sum(~mask, holes, index=range(1, hole_count + 1))
@@ -262,6 +264,19 @@ def smoke(model_dir: str, deep: bool = False) -> str:
     return summary
 
 
+def semantic_labels(processor, model, image, device, *, output_size=None):
+    """Parse the source image and project labels onto the requested raster."""
+    import torch
+
+    width, height = output_size or image.size
+    inputs = processor(images=image, return_tensors="pt").to(device)
+    with torch.inference_mode():
+        logits = model(**inputs).logits  # 1 x labels x H/4 x W/4
+        upsampled = torch.nn.functional.interpolate(logits, size=(height, width), mode="bilinear", align_corners=False)
+        label_map = upsampled.argmax(dim=1)[0].cpu().numpy()
+    return label_map
+
+
 def run(model_dir: str, image_path: str, out_path: str, prompt_json: str, device_name: str) -> dict:
     import numpy as np
     import torch
@@ -274,18 +289,12 @@ def run(model_dir: str, image_path: str, out_path: str, prompt_json: str, device
     device = torch.device(device_name)
     started = time.monotonic()
     image, _raster = _common.load_oriented_image(image_path, 16_000_000)
-    width, height = image.size
-
     (processor, model), cache_hit, load_ms = _resident_parser(model_dir, device)
     id2label = {int(k): v for k, v in model.config.id2label.items()}
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
     forward_started = time.monotonic()
-    inputs = processor(images=image, return_tensors="pt").to(device)
-    with torch.inference_mode():
-        logits = model(**inputs).logits  # 1 x labels x H/4 x W/4
-        upsampled = torch.nn.functional.interpolate(logits, size=(height, width), mode="bilinear", align_corners=False)
-        label_map = upsampled.argmax(dim=1)[0].cpu().numpy()
+    label_map = semantic_labels(processor, model, image, device)
     forward_ms = (time.monotonic() - forward_started) * 1000
 
     if kind == "text":

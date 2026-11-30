@@ -5,7 +5,9 @@ package localmodel
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -55,18 +57,46 @@ func (execRunner) Run(ctx context.Context, name string, args []string, progress 
 }
 
 type Hooks struct {
-	Runner          CommandRunner
-	CommitSelection func(context.Context, string) error
+	Runner               CommandRunner
+	CommitSelection      func(context.Context, string) error
+	CommitLlamaSelection func(context.Context, string, string, int) error
+	Runtime              string
+	// RuntimeIdentity, when set by a managed runtime adapter, supplies the
+	// owner identity receipt and exact pins OpenCode checks before tool probes
+	// or model selection.
+	RuntimeIdentity func(context.Context, string, string) (RuntimeIdentity, RuntimeIdentityExpectation, error)
 	Progress        io.Writer
 }
 
 type Receipt struct {
-	Status        string `json:"status"`
-	Role          string `json:"role"`
-	Model         string `json:"model"`
-	SelectedModel string `json:"selected_model"`
-	Stage         string `json:"stage,omitempty"`
-	Error         string `json:"error,omitempty"`
+	Status                 string                `json:"status"`
+	Role                   string                `json:"role"`
+	Runtime                string                `json:"runtime,omitempty"`
+	Model                  string                `json:"model"`
+	SelectedModel          string                `json:"selected_model"`
+	ReservationID          string                `json:"reservation_id,omitempty"`
+	ReservationExpiresAt   string                `json:"reservation_expires_at,omitempty"`
+	CapacityClaimID        string                `json:"capacity_claim_id,omitempty"`
+	CapacityLeaseExpiresAt string                `json:"capacity_lease_expires_at,omitempty"`
+	RequestedBytes         int64                 `json:"requested_bytes,omitempty"`
+	AdmissionBytes         int64                 `json:"admission_bytes,omitempty"`
+	Identity               *RuntimeIdentity      `json:"runtime_identity,omitempty"`
+	ToolReadiness          *ToolReadinessReceipt `json:"tool_readiness,omitempty"`
+	Stage                  string                `json:"stage,omitempty"`
+	Error                  string                `json:"error,omitempty"`
+}
+
+type ToolReadinessReceipt struct {
+	Runtime               string   `json:"runtime"`
+	Model                 string   `json:"model"`
+	Endpoint              string   `json:"endpoint,omitempty"`
+	ArtifactSHA256        string   `json:"artifact_sha256,omitempty"`
+	ProcessIncarnation    string   `json:"process_incarnation,omitempty"`
+	RuntimeIdentitySHA256 string   `json:"runtime_identity_sha256,omitempty"`
+	ToolCalls             []string `json:"tool_calls"`
+	ToolArguments         string   `json:"tool_arguments,omitempty"`
+	SupportsMultiTurn     bool     `json:"supports_multi_turn"`
+	FollowupToken         string   `json:"followup_token"`
 }
 
 type roleResolution struct {
@@ -81,6 +111,7 @@ type reservationReceipt struct {
 	RequestedBytes int64  `json:"requested_bytes"`
 	CapacityBytes  int64  `json:"capacity_bytes"`
 	AdmissionBytes int64  `json:"admission_bytes"`
+	ExpiresAt      string `json:"expires_at"`
 }
 
 type doctorResult struct {
@@ -100,14 +131,29 @@ type chatResult struct {
 }
 
 type toolProbeResult struct {
-	Model         string `json:"model"`
-	SupportsTools bool   `json:"supports_tools"`
+	Model                  string   `json:"model"`
+	SupportsTools          bool     `json:"supports_tools"`
+	SupportsMultiTurnTools bool     `json:"supports_multi_turn_tools"`
+	FollowupToken          string   `json:"followup_token"`
+	ToolCalls              []string `json:"tool_calls"`
+	ToolArguments          string   `json:"tool_arguments"`
 }
 
 // Prepare resolves a policy role, obtains a model-sized Ollama-owned capacity
 // reservation through the shared companion, acquires the model through Ollama's
 // disk-admitted ensure path, checks chat and tool readiness, and selects it.
 func Prepare(ctx context.Context, role string, hooks Hooks) (receipt Receipt, returnErr error) {
+	switch strings.TrimSpace(hooks.Runtime) {
+	case "", "ollama":
+		return prepareOllama(ctx, role, hooks)
+	case "llama-cpp":
+		return prepareLlamaCPP(ctx, role, hooks)
+	default:
+		return failed(Receipt{Role: strings.TrimSpace(role), Runtime: strings.TrimSpace(hooks.Runtime)}, "validate", errors.New("unsupported local runtime; choose ollama or llama-cpp"))
+	}
+}
+
+func prepareOllama(ctx context.Context, role string, hooks Hooks) (receipt Receipt, returnErr error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -152,6 +198,7 @@ func Prepare(ctx context.Context, role string, hooks Hooks) (receipt Receipt, re
 	if receipt.Model == "" {
 		return failed(receipt, "resolve", errors.New("Ollama policy returned an empty model"))
 	}
+	receipt.Runtime = "ollama"
 
 	reservationBytes, err := run("capacity-reserve", "resource-ollama", "capacity", "reserve-model", "--role", role, "--ttl-seconds", strconv.Itoa(reservationTTLSeconds(ctx)), "--json")
 	if err != nil {
@@ -175,8 +222,15 @@ func Prepare(ctx context.Context, role string, hooks Hooks) (receipt Receipt, re
 			receipt.Error = returnErr.Error()
 		}
 	}()
+	receipt.ReservationID = reservation.ID
+	receipt.ReservationExpiresAt = reservation.ExpiresAt
+	receipt.RequestedBytes = reservation.RequestedBytes
+	leaseMustOutlive := deadline(ctx).Add(30 * time.Second)
 	if reservation.ID == "" || reservation.Role != role || reservation.Model != receipt.Model || reservation.RequestedBytes <= 0 {
 		return failed(receipt, "capacity-reserve", errors.New("Ollama returned an incomplete or mismatched model capacity reservation"))
+	}
+	if !leaseIsFresh(reservation.ExpiresAt, time.Now(), leaseMustOutlive) {
+		return failed(receipt, "capacity-reserve", errors.New("Ollama model capacity reservation expires before the operation deadline and safety margin"))
 	}
 
 	confirmedBytes, err := run("capacity-admission", "resource-ollama", "capacity", "confirm-model-reservation", "--id", reservation.ID, "--wait-seconds", "30", "--json")
@@ -187,8 +241,14 @@ func Prepare(ctx context.Context, role string, hooks Hooks) (receipt Receipt, re
 	if err := json.Unmarshal(confirmedBytes, &confirmed); err != nil {
 		return failed(receipt, "capacity-admission", fmt.Errorf("decode admitted Ollama model capacity: %w", err))
 	}
+	receipt.CapacityClaimID = confirmed.ClaimID
+	receipt.CapacityLeaseExpiresAt = confirmed.ExpiresAt
+	receipt.AdmissionBytes = confirmed.AdmissionBytes
 	if confirmed.ID != reservation.ID || confirmed.ClaimID == "" || confirmed.Role != reservation.Role || confirmed.Model != reservation.Model || confirmed.RequestedBytes != reservation.RequestedBytes || confirmed.CapacityBytes < reservation.RequestedBytes || confirmed.AdmissionBytes < 0 || confirmed.AdmissionBytes > confirmed.CapacityBytes {
 		return failed(receipt, "capacity-admission", errors.New("Ollama returned an incomplete model-sized capacity admission"))
+	}
+	if !leaseIsFresh(confirmed.ExpiresAt, time.Now(), leaseMustOutlive) {
+		return failed(receipt, "capacity-admission", errors.New("Ollama confirmed a model capacity lease that expires before the operation deadline and safety margin"))
 	}
 	if _, err := run("runtime-start", "vrooli", "resource", "start", "ollama", "--no-reclaim", "--capacity-claim-id", confirmed.ClaimID, "--capacity-claim-min-bytes", strconv.FormatInt(confirmed.CapacityBytes, 10)); err != nil {
 		return failed(receipt, "runtime-start", fmt.Errorf("start Ollama under its admitted model-sized capacity claim: %w", err))
@@ -220,6 +280,17 @@ func Prepare(ctx context.Context, role string, hooks Hooks) (receipt Receipt, re
 	if checked.Role != role || checked.Model != receipt.Model || !checked.Installed || !checked.Pass || len(checked.LiveCapabilities) == 0 {
 		return failed(receipt, "model-check", fmt.Errorf("Ollama model doctor did not prove installed live capabilities for %q", receipt.Model))
 	}
+	if hooks.RuntimeIdentity != nil {
+		identity, expected, identityErr := hooks.RuntimeIdentity(ctx, role, receipt.Model)
+		if identityErr != nil {
+			return failed(receipt, "readiness-identity", identityErr)
+		}
+		expected.CapacityClaimID = confirmed.ClaimID
+		if err := identity.Validate(expected); err != nil {
+			return failed(receipt, "readiness-identity", err)
+		}
+		receipt.Identity = &identity
+	}
 
 	toolBytes, err := run("tool-check", "resource-ollama", "models", "probe-tools", "--role", role, "--json")
 	if err != nil {
@@ -229,9 +300,14 @@ func Prepare(ctx context.Context, role string, hooks Hooks) (receipt Receipt, re
 	if err := json.Unmarshal(toolBytes, &tools); err != nil {
 		return failed(receipt, "tool-check", fmt.Errorf("decode Ollama tool probe: %w", err))
 	}
-	if tools.Model != receipt.Model || !tools.SupportsTools {
-		return failed(receipt, "tool-check", fmt.Errorf("Ollama model %q did not prove structured tool calling", receipt.Model))
+	if tools.Model != receipt.Model || !tools.SupportsTools || !tools.SupportsMultiTurnTools || strings.TrimSpace(tools.FollowupToken) == "" {
+		return failed(receipt, "tool-check", fmt.Errorf("Ollama model %q did not prove exact multi-turn structured tool calling", receipt.Model))
 	}
+	toolReadiness, err := newToolReadinessReceipt("ollama", tools.Model, receipt.Identity, tools.ToolCalls, tools.ToolArguments, true, tools.FollowupToken)
+	if err != nil {
+		return failed(receipt, "tool-check", err)
+	}
+	receipt.ToolReadiness = &toolReadiness
 
 	chatBytes, err := run("chat-smoke", "resource-ollama", "gateway", "chat", "--role", role, "--prompt", "Reply with a short greeting.", "--max-tokens", "16", "--json")
 	if err != nil {
@@ -243,6 +319,24 @@ func Prepare(ctx context.Context, role string, hooks Hooks) (receipt Receipt, re
 	}
 	if strings.TrimSpace(chat.Response) == "" || chat.EvalCount == 0 {
 		return failed(receipt, "chat-smoke", errors.New("Ollama chat smoke returned no generated text"))
+	}
+	if hooks.RuntimeIdentity != nil {
+		latest, expected, identityErr := hooks.RuntimeIdentity(ctx, role, receipt.Model)
+		if identityErr != nil {
+			return failed(receipt, "readiness-identity-recheck", identityErr)
+		}
+		expected.CapacityClaimID = confirmed.ClaimID
+		if err := latest.Validate(expected); err != nil {
+			return failed(receipt, "readiness-identity-recheck", err)
+		}
+		same, compareErr := sameRuntimeIdentity(receipt.Identity, latest)
+		if compareErr != nil || !same {
+			if compareErr == nil {
+				compareErr = errors.New("runtime identity changed during the tool-readiness probe")
+			}
+			return failed(receipt, "readiness-identity-recheck", compareErr)
+		}
+		receipt.Identity = &latest
 	}
 	releaseBytes, err := run("capacity-handoff", "resource-ollama", "capacity", "release-model-reservation", "--id", reservation.ID, "--json")
 	if err != nil {
@@ -270,6 +364,60 @@ func Prepare(ctx context.Context, role string, hooks Hooks) (receipt Receipt, re
 	return receipt, nil
 }
 
+// leaseIsFresh rejects an absent, malformed, or expiring reservation before
+// the runtime can start. Confirmation may wait behind another capacity owner;
+// checking only the reservation ID would let a stale lease cross that boundary.
+func leaseIsFresh(raw string, now, requiredUntil time.Time) bool {
+	expires, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(raw))
+	return err == nil && expires.After(now) && expires.After(requiredUntil)
+}
+
+func newToolReadinessReceipt(runtimeName, model string, identity *RuntimeIdentity, calls []string, arguments string, multiTurn bool, followupToken string) (ToolReadinessReceipt, error) {
+	proof := ToolReadinessReceipt{
+		Runtime: runtimeName, Model: model, ToolCalls: append([]string(nil), calls...),
+		ToolArguments: arguments, SupportsMultiTurn: multiTurn, FollowupToken: followupToken,
+	}
+	if identity == nil {
+		return proof, nil
+	}
+	if identity.Model != model || !identity.Ready {
+		return ToolReadinessReceipt{}, errors.New("tool readiness does not match the validated runtime identity")
+	}
+	digest, err := runtimeIdentityDigest(*identity)
+	if err != nil {
+		return ToolReadinessReceipt{}, err
+	}
+	proof.Endpoint = identity.Endpoint
+	proof.ArtifactSHA256 = identity.ArtifactSHA256
+	proof.ProcessIncarnation = identity.ProcessIncarnation
+	proof.RuntimeIdentitySHA256 = digest
+	return proof, nil
+}
+
+func sameRuntimeIdentity(previous *RuntimeIdentity, latest RuntimeIdentity) (bool, error) {
+	if previous == nil {
+		return false, errors.New("preparation has no runtime identity to bind its tool probe")
+	}
+	before, err := runtimeIdentityDigest(*previous)
+	if err != nil {
+		return false, err
+	}
+	after, err := runtimeIdentityDigest(latest)
+	if err != nil {
+		return false, err
+	}
+	return before == after, nil
+}
+
+func runtimeIdentityDigest(identity RuntimeIdentity) (string, error) {
+	body, err := json.Marshal(identity)
+	if err != nil {
+		return "", err
+	}
+	digest := sha256.Sum256(body)
+	return hex.EncodeToString(digest[:]), nil
+}
+
 func failed(receipt Receipt, stage string, err error) (Receipt, error) {
 	receipt.Status = "failed"
 	receipt.Stage = stage
@@ -293,11 +441,11 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 	}
 	return cliapp.SubcommandGroup{
 		Name:        "local-model",
-		Description: "Prepare and select local Ollama models for OpenCode",
+		Description: "Prepare and select managed local models for OpenCode",
 		Subcommands: []cliapp.Command{{
 			Name:        "select",
-			Description: "Admit capacity, install, verify, and select a local Ollama role",
-			Usage:       "resource-opencode local-model select --role <ollama-policy-role> [--timeout-seconds <seconds>] [--json]",
+			Description: "Admit capacity, prepare, verify, and select one managed local runtime role",
+			Usage:       "resource-opencode local-model select --role <policy-role> [--runtime ollama|llama-cpp] [--timeout-seconds <seconds>] [--json]",
 			Run:         h.Select,
 		}},
 	}
@@ -306,7 +454,8 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 func (h *Handlers) Select(args []string) error {
 	fs := flag.NewFlagSet("local-model select", flag.ContinueOnError)
 	fs.SetOutput(h.Stderr)
-	role := fs.String("role", "", "Ollama policy role to prepare")
+	role := fs.String("role", "", "resource policy role to prepare")
+	runtimeName := fs.String("runtime", "ollama", "managed runtime: ollama or llama-cpp")
 	timeoutSeconds := fs.Int("timeout-seconds", int(defaultTimeout.Seconds()), "Total operation timeout")
 	asJSON := fs.Bool("json", false, "Emit a machine-readable final receipt")
 	if err := fs.Parse(args); err != nil {
@@ -314,6 +463,9 @@ func (h *Handlers) Select(args []string) error {
 	}
 	if fs.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	if *runtimeName != "ollama" && *runtimeName != "llama-cpp" {
+		return errors.New("--runtime must be ollama or llama-cpp")
 	}
 	if *timeoutSeconds <= 0 {
 		return errors.New("--timeout-seconds must be positive")
@@ -324,12 +476,13 @@ func (h *Handlers) Select(args []string) error {
 	if h.Hooks.Runner == nil {
 		h.Hooks.Runner = execRunner{}
 	}
+	h.Hooks.Runtime = *runtimeName
 	progress := h.Stdout
 	if *asJSON {
 		progress = h.Stderr
 	}
 	h.Hooks.Progress = progress
-	if h.Hooks.CommitSelection == nil {
+	if h.Hooks.CommitSelection == nil && *runtimeName == "ollama" {
 		configOut := h.Stdout
 		if *asJSON {
 			configOut = io.Discard
@@ -338,6 +491,17 @@ func (h *Handlers) Select(args []string) error {
 			config := configcli.Default()
 			config.Stdout, config.Stderr = configOut, h.Stderr
 			return config.PrepareLocalModelContext(ctx, model)
+		}
+	}
+	if h.Hooks.CommitLlamaSelection == nil && *runtimeName == "llama-cpp" {
+		configOut := h.Stdout
+		if *asJSON {
+			configOut = io.Discard
+		}
+		h.Hooks.CommitLlamaSelection = func(ctx context.Context, model, endpoint string, numCtx int) error {
+			config := configcli.Default()
+			config.Stdout, config.Stderr = configOut, h.Stderr
+			return config.PrepareLocalLlamaCPPContext(ctx, model, endpoint, numCtx)
 		}
 	}
 	signalCtx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

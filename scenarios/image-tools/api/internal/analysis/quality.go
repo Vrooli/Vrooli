@@ -23,6 +23,12 @@ func QualityAssess(src []byte) (QualityResult, error) {
 	if err != nil {
 		return QualityResult{}, fmt.Errorf("analysis: decode: %w", err)
 	}
+	return AssessImageQuality(img)
+}
+
+// AssessImageQuality measures decoded pixels with the same image-quality
+// heuristics used by QualityAssess.
+func AssessImageQuality(img image.Image) (QualityResult, error) {
 	luma := lumaPlane(img)
 	if luma.w == 0 || luma.h == 0 {
 		return QualityResult{}, fmt.Errorf("analysis: empty image")

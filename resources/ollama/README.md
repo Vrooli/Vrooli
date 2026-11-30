@@ -199,7 +199,7 @@ Defaults are tuned for a single-host workstation:
 | Host memory budget | `8192 MiB` | `requirements.ram_mb` and model policy | Select a smaller model role or adjust the declared policy after measurement |
 | Concurrent requests per runner | `1` | `managed_service.environment.OLLAMA_NUM_PARALLEL`; the gateway gives each resident model and the shared turnover slot that many admission slots | Same — edit and restart |
 | CPU threads per gateway request | `4` | Gateway resource budget; applied when omitted and larger overrides are rejected | Change the budget constant and tests after measurement |
-| Loaded-model slots | resident models + 1 (`3`) | `managed_service.environment.OLLAMA_MAX_LOADED_MODELS`, derived from `residency` in `model-policy.json` (a test fails when they disagree) | Change `residency.resident_roles`, update the slot count, restart |
+| Loaded-model slots | resident models + 1 (`2`) | `managed_service.environment.OLLAMA_MAX_LOADED_MODELS`, derived from `residency` in `model-policy.json` (a test fails when they disagree) | Change `residency.resident_roles`, update the slot count, restart |
 | Per-model idle unload | resident roles stay loaded; other models unload after `600` s idle | `residency` in `model-policy.json`, applied to every request by the activity edge | Edit the policy; the edge reloads it within 5 s |
 
 The 12 GiB VRAM cap is intended to keep one 7-8B model resident plus headroom;

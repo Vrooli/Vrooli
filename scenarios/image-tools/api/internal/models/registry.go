@@ -162,6 +162,67 @@ const (
 	ArtifactBinary = fetch.ArtifactBinary
 )
 
+// VideoMemoryProfile declares how native diffusion splits its weights and
+// working set. The graph budget leaves room in the brokered VRAM allocation
+// for the decoder, activations, and driver allocations.
+type VideoMemoryProfile struct {
+	ParameterSource          string `json:"parameter_source"`
+	TextEncoderSource        string `json:"text_encoder_source,omitempty"`
+	GraphVRAMMiB             int    `json:"graph_vram_mib"`
+	PrefetchLayers           bool   `json:"prefetch_layers,omitempty"`
+	DisableVulkanBufferReuse bool   `json:"disable_vulkan_buffer_reuse,omitempty"`
+}
+
+func (p VideoMemoryProfile) Validate(leaseVRAMGiB int) error {
+	if p.ParameterSource != "disk" && p.ParameterSource != "host_denoiser" {
+		return fmt.Errorf("native video parameter_source %q must be disk or host_denoiser", p.ParameterSource)
+	}
+	if p.TextEncoderSource != "" && p.TextEncoderSource != "disk" && p.TextEncoderSource != "host" {
+		return fmt.Errorf("native video text_encoder_source %q must be disk or host", p.TextEncoderSource)
+	}
+	if p.GraphVRAMMiB < 1 || p.GraphVRAMMiB/1024 >= leaseVRAMGiB {
+		return fmt.Errorf("native video graph_vram_mib must be positive and below the minimum VRAM lease")
+	}
+	return nil
+}
+
+// VideoSamplingProfile records inference values that differ from the runtime
+// family's default. HighNoiseSteps applies to a pinned second denoiser.
+type VideoSamplingProfile struct {
+	GuidanceScale          float64 `json:"guidance_scale"`
+	FlowShift              float64 `json:"flow_shift"`
+	HighNoiseSteps         int     `json:"high_noise_steps,omitempty"`
+	SeparateGuidancePasses bool    `json:"separate_guidance_passes,omitempty"`
+}
+
+func (p VideoSamplingProfile) Validate(dualDenoiser bool) error {
+	if !(p.GuidanceScale >= 1 && p.GuidanceScale <= 20) || !(p.FlowShift >= 1 && p.FlowShift <= 20) {
+		return fmt.Errorf("video sampling guidance_scale and flow_shift must be between 1 and 20")
+	}
+	if p.HighNoiseSteps < 0 || p.HighNoiseSteps > 30 || dualDenoiser != (p.HighNoiseSteps > 0) {
+		return fmt.Errorf("a second denoiser requires high_noise_steps between 1 and 30")
+	}
+	return nil
+}
+
+func (m Model) UsesHighNoiseDenoiser() bool {
+	return m.Runtime.VideoArtifacts["high_noise_diffusion"] != ""
+}
+
+// NativeVideoMemory supplies the old LTX recipe to previously saved catalog
+// rows written before memory placement became explicit.
+func (m Model) NativeVideoMemory() *VideoMemoryProfile {
+	if m.Runtime.VideoMemory != nil {
+		return m.Runtime.VideoMemory
+	}
+	if m.Architecture == ArchLTX23 {
+		return &VideoMemoryProfile{
+			ParameterSource: "host_denoiser", GraphVRAMMiB: 6144, PrefetchLayers: true, DisableVulkanBufferReuse: true,
+		}
+	}
+	return nil
+}
+
 // Runtime declares HOW a weight-backed model executes, so a single generic
 // sidecar runner can dispatch the correct pipeline class + call kwargs from data
 // instead of hardcoded per-model Python (the diffusers backend previously
@@ -170,6 +231,10 @@ const (
 // doctor asserts an enabled diffusers model names a registered family adapter —
 // and is the zero value for backends that need no such dispatch.
 type Runtime struct {
+	VideoMemory   *VideoMemoryProfile   `json:"video_memory,omitempty"`
+	VideoSampling *VideoSamplingProfile `json:"video_sampling,omitempty"`
+	// VideoArtifacts maps native runtime component roles to pinned source assets.
+	VideoArtifacts map[string]string `json:"video_artifacts,omitempty"`
 	// Family keys the sidecar adapter table AND the Go-side registered-family set
 	// (families.go). One family per pipeline architecture; a genuinely new
 	// architecture is one new adapter row, an existing one is reuse.
@@ -710,6 +775,24 @@ func (r *Registry) validateModel(m Model) error {
 	if m.Architecture != "" && !m.Architecture.valid() {
 		return fmt.Errorf("invalid architecture %q", m.Architecture)
 	}
+	if memory := m.NativeVideoMemory(); memory != nil {
+		if m.Backend != "stable-diffusion.cpp" || !m.ServesOperation("text_to_video") ||
+			(m.Architecture != ArchWan21 && m.Architecture != ArchWan22 && m.Architecture != ArchLTX23) {
+			return fmt.Errorf("video_memory requires a native diffusion video generation model")
+		}
+		if err := memory.Validate(m.Hardware.MinVRAMGB); err != nil {
+			return err
+		}
+	}
+	if sampling := m.Runtime.VideoSampling; sampling != nil || m.UsesHighNoiseDenoiser() {
+		if sampling == nil || m.Backend != "stable-diffusion.cpp" || !m.ServesOperation("text_to_video") ||
+			(m.Architecture != ArchWan21 && m.Architecture != ArchWan22) {
+			return fmt.Errorf("video_sampling requires a native Wan generation model and explicit sampling values")
+		}
+		if err := sampling.Validate(m.UsesHighNoiseDenoiser()); err != nil {
+			return err
+		}
+	}
 	// A declared runtime family must name a registered adapter (typo guard), and
 	// any declared pipeline_class must match that adapter's — so the registry
 	// can't drift from the executor. The doctor (DoctorCatalog) additionally
@@ -841,17 +924,16 @@ func (r *Registry) validateSeedInvariants() error {
 			}
 		}
 	}
-	// Every operation with an enabled model must have a default. Disabled-only
-	// operations remain structurally registered but unavailable until an
-	// experimental backend has passed its native qualification; DoctorCatalog
-	// reports that state as a warning.
+	// Every operation with an automatically selectable model needs a default.
+	// Disabled and explicit-use-only entries do not participate in automatic
+	// selection. An explicit deployment profile can still name an opt-in model.
 	for op := range r.byOperation {
 		if _, ok := r.defaultFor[op]; ok {
 			continue
 		}
 		available := false
 		for _, model := range r.byOperation[op] {
-			if model.Enabled {
+			if model.Enabled && !model.CapabilityLabels.ExplicitUseOnly {
 				available = true
 				break
 			}

@@ -44,6 +44,7 @@ import (
 	"image-tools/internal/server"
 	"image-tools/internal/sidecar"
 	"image-tools/internal/verdicts"
+	"image-tools/internal/video"
 
 	"github.com/vrooli/api-core/schedule"
 	"github.com/vrooli/pyenv-go"
@@ -576,6 +577,9 @@ func main() {
 	}
 
 	installer.BackendReadiness = func(ctx context.Context, model internalmodels.Model) error {
+		if model.ServesOperation(video.GenerateOperation) {
+			return internalai.NativeVideoRuntimeReady(ctx, model, probe)
+		}
 		for _, op := range model.Operations {
 			available := false
 			for _, provider := range backendReg.Providers(op) {
@@ -598,6 +602,9 @@ func main() {
 		},
 		EnsureBackend: func(ctx context.Context, model internalmodels.Model) error {
 			tool, ok := internalai.HostToolForProvider(model.Backend)
+			if model.ServesOperation(video.GenerateOperation) && model.Hardware.GPURequired {
+				tool, ok = "sd-gpu", true
+			}
 			if !ok || tool == "uv" {
 				return nil
 			}
@@ -681,7 +688,12 @@ func main() {
 	// The catalog selector is built further down (it needs the AI engine's GPU
 	// rule); analysis asks it lazily, on each admitted run.
 	var previewer *internalmodels.Previewer
+	computeMaintenanceFile, err := schedule.MaintenancePath(nil)
+	if err != nil {
+		log.Fatalf("resolve shared compute maintenance file: %v", err)
+	}
 	analysisService, err := internalanalysis.NewService(internalanalysis.Config{
+		MaintenanceFile: computeMaintenanceFile,
 		SelectModel: func(ctx context.Context, operation string) (internalmodels.Model, error) {
 			selection, _, err := previewer.Select(ctx, internalmodels.PreviewRequest{Operation: operation, AllowBYOK: false})
 			if err != nil {
@@ -787,6 +799,7 @@ func main() {
 	safetyPolicy = safetyGate.Policy()
 
 	aiEngine, err := internalai.NewEngineWithRightsEvaluator(internalai.Deps{
+		MaintenanceFile: computeMaintenanceFile,
 		Registry:        registry,
 		Backends:        backendReg,
 		Probe:           probe,
@@ -830,6 +843,30 @@ func main() {
 	if err != nil {
 		log.Fatalf("ai engine init failed: %v", err)
 	}
+	clipModels := &opsH.ModeledClips{Engine: aiEngine, Profiles: make(map[string]internalai.ClipModelProfile), Python: pythonInterpreter, Gate: safetyGate,
+		MaintenanceFile: computeMaintenanceFile, AdmitOCRGPU: aiEngine.AdmitClipOCRGPU}
+	for operation, setting := range map[string]string{
+		video.FaceSwapOperation:   "IMAGE_TOOLS_VIDEO_FACE_PROFILE",
+		video.AppearanceOperation: "IMAGE_TOOLS_VIDEO_APPEARANCE_PROFILE",
+		video.GenerateOperation:   "IMAGE_TOOLS_VIDEO_GENERATION_PROFILE",
+		video.ContinueOperation:   "IMAGE_TOOLS_VIDEO_CONTINUATION_PROFILE",
+		video.AnimateOperation:    "IMAGE_TOOLS_IMAGE_TO_VIDEO_PROFILE",
+		video.SegmentOperation:    "IMAGE_TOOLS_VIDEO_SEGMENT_PROFILE",
+	} {
+		raw := strings.TrimSpace(os.Getenv(setting))
+		if raw == "" {
+			continue
+		}
+		var profile internalai.ClipModelProfile
+		if err := json.Unmarshal([]byte(raw), &profile); err != nil {
+			log.Fatalf("%s: %v", setting, err)
+		}
+		if err := profile.Validate(operation); err != nil {
+			log.Fatalf("%s: %v", setting, err)
+		}
+		clipModels.Profiles[operation] = profile
+	}
+	opsH.RegisterVideoRunner(dispatcher, blobStore, imageCapacity, safetyGate, clipModels, analysisService)
 	rerouteEngine.Store(aiEngine)
 	// Register the AI op runners on the dispatcher (the jobs Manager fans its
 	// single Runner out to these per-operation handlers).
@@ -913,7 +950,7 @@ func main() {
 			Enabled:   adapterEnabled,
 			Installed: adapterInstalled,
 		}, rightsEvaluator, modelStorage, aiEngine.CapacityManagedGPU(), explainConsent(safetyGate), log.Default()),
-		opsH.Module(blobStore, jobManager, imageCapacity, log.Default()),
+		opsH.Module(blobStore, jobManager, imageCapacity, log.Default(), clipModels),
 		safetyH.ModuleWithDeps(safetyH.Deps{
 			Policy:       safetyPolicy,
 			Feedback:     safety.NewFeedbackStore(db.Primary()),

@@ -324,3 +324,25 @@ func TestInstallPlanChargesOneStagedCopyAndBoundedHubCache(t *testing.T) {
 		t.Fatalf("growth ceiling must scale with a large declared plan")
 	}
 }
+
+func TestInstallPlanReservesAllKnownAssetsBeforeFetching(t *testing.T) {
+	useManagedRoot(t)
+	root := t.TempDir()
+	const checkpoints = int64(14_326_856_736)
+	const companions = int64(11_429_865_710)
+	request, err := PlanInstallDiskJob(t.Context(), "image-tools:model-install", "bundle", root, 14000,
+		Source{Assets: []Asset{{Filename: "model.gguf", MinBytes: checkpoints}, {Filename: "companion", MinBytes: companions}}}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var peak int64
+	for _, path := range request.Paths {
+		if diskJobPathHasRole(path.Role, "model-adapter-staging-and-final") {
+			peak = path.PeakBytes
+		}
+	}
+	const total = checkpoints + companions
+	if peak < total+total/10 {
+		t.Fatalf("bundle install planned %d bytes for %d bytes of weights", peak, total)
+	}
+}

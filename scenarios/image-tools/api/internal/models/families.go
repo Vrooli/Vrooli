@@ -42,6 +42,13 @@ type DiffusersFamily struct {
 // class); a new architecture is one row here + one Python adapter + (once
 // proven) Ready=true.
 var diffusersFamilies = map[string]DiffusersFamily{
+	"wan-vace": {
+		Name:          "wan-vace",
+		PipelineClass: "WanVACEPipeline",
+		Ready:         true,
+		Operations:    []string{"video_appearance_transfer", "video_continue", "image_to_video"},
+		MinRuntime:    "diffusers>=0.38.0",
+	},
 	"instruct-pix2pix": {
 		Name:          "instruct-pix2pix",
 		PipelineClass: "StableDiffusionInstructPix2PixPipeline",

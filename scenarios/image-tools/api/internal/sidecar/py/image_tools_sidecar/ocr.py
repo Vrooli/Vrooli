@@ -255,13 +255,13 @@ def _recognise(np, session, chars, crop):
     return "".join(text), confidence
 
 
-def _pyramid(image):
+def _pyramid(image, limit=DET_MAX_SIDE_LEN):
     """Long-side targets for one image, descending: its own size (capped by the
     detector limit) plus each pyramid size at least DET_PYRAMID_STEP away from every
     size already chosen."""
-    sizes = [min(max(image.size), DET_MAX_SIDE_LEN)]
+    sizes = [min(max(image.size), limit)]
     for target in DET_PYRAMID_LONG_SIDES:
-        if all(max(target, kept) / float(min(target, kept)) >= DET_PYRAMID_STEP for kept in sizes):
+        if target <= limit and all(max(target, kept) / float(min(target, kept)) >= DET_PYRAMID_STEP for kept in sizes):
             sizes.append(target)
     return sorted(sizes, reverse=True)
 
@@ -318,43 +318,14 @@ def _reading_order(blocks):
     return [b for row in ordered for b in sorted(row, key=lambda item: item["box"]["x"])], ordered
 
 
-def main() -> None:
-    import argparse
-
-    parser = argparse.ArgumentParser(description="PaddleOCR ONNX text recognition")
-    parser.add_argument("--model", required=True, help="model directory (det.onnx, rec_<lang>.onnx, dict_<lang>.txt)")
-    parser.add_argument("--image", required=True)
-    parser.add_argument("--out", required=True)
-    parser.add_argument("--language", default=DEFAULT_LANGUAGE)
-    parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
-    args = parser.parse_args()
-    os.environ["IMAGE_TOOLS_DEVICE"] = args.device
-
-    np, _ort, Image = _common.require_deps()
-    model_dir = args.model
-    if not os.path.isdir(model_dir):
-        _common.fail(f"OCR model directory not found at {model_dir!r}", code=4)
-    languages = _languages(model_dir)
-    if args.language not in languages:
-        _common.fail(f"language {args.language!r} is not installed; installed: {', '.join(languages) or 'none'}", code=4)
-    det_path = os.path.join(model_dir, "det.onnx")
-    rec_path = os.path.join(model_dir, f"rec_{args.language}.onnx")
-    dict_path = os.path.join(model_dir, f"dict_{args.language}.txt")
-    for path in (det_path, rec_path, dict_path):
-        if not os.path.isfile(path):
-            _common.fail(f"missing OCR asset {path!r}", code=4)
-
+def _read_image(np, det, rec, chars, path, language, max_detector_side):
     try:
-        image, _meta = _common.load_oriented_image(args.image, max_pixels=100_000_000)
+        image, _meta = _common.load_oriented_image(path, max_pixels=100_000_000)
     except Exception as exc:  # noqa: BLE001
-        _common.fail(f"failed to open input image {args.image!r}: {exc}", code=6)
+        _common.fail(f"failed to open input image {path!r}: {exc}", code=6)
         raise
-    det = _common.make_session(det_path)
-    rec = _common.make_session(rec_path)
-    chars = _load_dictionary(dict_path)
-
     blocks = []
-    for long_side in _pyramid(image):
+    for long_side in _pyramid(image, max_detector_side):
         for points in _detect(np, det, image, long_side):
             crop = _crop(np, image, points)
             if crop is None:
@@ -375,11 +346,54 @@ def main() -> None:
     blocks = [{k: v for k, v in b.items() if k != "quad"} for b in _merge_scales(blocks)]
     ordered, rows = _reading_order(blocks)
     full_text = "\n".join(" ".join(b["text"] for b in sorted(row, key=lambda item: item["box"]["x"])) for row in rows)
-    payload = {"full_text": full_text, "language": args.language, "blocks": ordered}
+    return {"full_text": full_text, "language": language, "blocks": ordered}
+
+
+def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="PaddleOCR ONNX text recognition")
+    parser.add_argument("--model", required=True, help="model directory (det.onnx, rec_<lang>.onnx, dict_<lang>.txt)")
+    parser.add_argument("--image", required=True, action="append", help="input image; repeat up to twelve times for a batch")
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--language", default=DEFAULT_LANGUAGE)
+    parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument("--max-detector-side", type=int, default=DET_MAX_SIDE_LEN)
+    args = parser.parse_args()
+    if not DET_MIN_SIDE_LEN <= args.max_detector_side <= DET_MAX_SIDE_LEN:
+        parser.error(f"--max-detector-side must be in {DET_MIN_SIDE_LEN}..{DET_MAX_SIDE_LEN}")
+    if len(args.image) > 12:
+        parser.error("OCR accepts up to twelve input images")
+    os.environ["IMAGE_TOOLS_DEVICE"] = args.device
+
+    np, _ort, Image = _common.require_deps()
+    model_dir = args.model
+    if not os.path.isdir(model_dir):
+        _common.fail(f"OCR model directory not found at {model_dir!r}", code=4)
+    languages = _languages(model_dir)
+    if args.language not in languages:
+        _common.fail(f"language {args.language!r} is not installed; installed: {', '.join(languages) or 'none'}", code=4)
+    det_path = os.path.join(model_dir, "det.onnx")
+    rec_path = os.path.join(model_dir, f"rec_{args.language}.onnx")
+    dict_path = os.path.join(model_dir, f"dict_{args.language}.txt")
+    for path in (det_path, rec_path, dict_path):
+        if not os.path.isfile(path):
+            _common.fail(f"missing OCR asset {path!r}", code=4)
+
+    det = _common.make_session(det_path)
+    rec = _common.make_session(rec_path)
+    chars = _load_dictionary(dict_path)
+    results = [
+        _read_image(np, det, rec, chars, path, args.language, args.max_detector_side)
+        for path in args.image
+    ]
+    payload = results[0] if len(results) == 1 else results
+    serialized = json.dumps(payload, ensure_ascii=False, indent=2)
+    if len(results) > 1 and len(serialized.encode("utf-8")) >= 2 << 20:
+        _common.fail("OCR batch exceeds the output limit", code=7)
     try:
         with open(args.out, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
+            handle.write(serialized + "\n")
     except Exception as exc:  # noqa: BLE001
         _common.fail(f"failed to write output {args.out!r}: {exc}", code=7)
 

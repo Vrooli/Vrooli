@@ -42,8 +42,23 @@ type RunFunc func(in RunInput) (RunResult, error)
 // Op is one in-process operation. Discovery metadata (family, summary, ports)
 // comes from the operation's capability manifest; this table owns only execution.
 type Op struct {
-	Name string
-	run  RunFunc
+	Name           string
+	run            RunFunc
+	frameTransform PixelTransform
+}
+
+// PixelTransform applies an operation to already decoded pixels.
+type PixelTransform func(image.Image, *Params) (image.Image, error)
+
+func frameOp(name string, transform PixelTransform) Op {
+	return Op{Name: name, run: pixel(transform), frameTransform: transform}
+}
+
+// FrameTransform returns the shared implementation for edits that can use
+// fixed parameters and maintain consistent geometry throughout a shot.
+func FrameTransform(name string) (PixelTransform, bool) {
+	transform := registry[name].frameTransform
+	return transform, transform != nil
 }
 
 // registry is the canonical deterministic-op table. It is the single source of
@@ -51,41 +66,41 @@ type Op struct {
 // the CLI (command surface).
 var registry = func() map[string]Op {
 	ops := []Op{
-		{Name: "resize", run: pixel(Resize)},
-		{Name: "crop", run: pixel(Crop)},
-		{Name: "rotate", run: pixel(Rotate)},
-		{Name: "flip", run: pixel(Flip)},
+		frameOp("resize", Resize),
+		frameOp("crop", Crop),
+		frameOp("rotate", Rotate),
+		frameOp("flip", Flip),
 		{Name: "deskew", run: pixel(Deskew)},
-		{Name: "thumbnail", run: pixel(Thumbnail)},
-		{Name: "canvas", run: pixel(Canvas)},
-		{Name: "adjust", run: pixel(Adjust)},
-		{Name: "filter", run: pixel(Filter)},
-		{Name: "duotone", run: treatment(treatments.Duotone)},
-		{Name: "posterize", run: treatment(treatments.Posterize)},
-		{Name: "halftone", run: treatment(treatments.Halftone)},
-		{Name: "dither_ordered", run: treatment(treatments.DitherOrdered)},
-		{Name: "dither_diffusion", run: treatment(treatments.DitherDiffusion)},
-		{Name: "grain", run: treatment(treatments.Grain)},
-		{Name: "scrim", run: treatment(treatments.Scrim)},
-		{Name: "line_screen", run: tier2("line_screen")},
-		{Name: "stipple", run: tier2("stipple")},
-		{Name: "engraving", run: tier2("engraving")},
-		{Name: "aberration", run: tier2("aberration")},
-		{Name: "bloom", run: tier2("bloom")},
-		{Name: "curve", run: tier2("curve")},
-		{Name: "defocus", run: tier2("defocus")},
-		{Name: "motion_blur", run: tier2("motion_blur")},
-		{Name: "ascii_mosaic", run: tier2("ascii_mosaic")},
-		{Name: "pixel_sort", run: tier2("pixel_sort")},
-		{Name: "displacement", run: tier2("displacement")},
-		{Name: "canny", run: pixel(Canny)},
+		frameOp("thumbnail", Thumbnail),
+		frameOp("canvas", Canvas),
+		frameOp("adjust", Adjust),
+		frameOp("filter", Filter),
+		frameOp("duotone", treatment(treatments.Duotone)),
+		frameOp("posterize", treatment(treatments.Posterize)),
+		frameOp("halftone", treatment(treatments.Halftone)),
+		frameOp("dither_ordered", treatment(treatments.DitherOrdered)),
+		frameOp("dither_diffusion", treatment(treatments.DitherDiffusion)),
+		frameOp("grain", treatment(treatments.Grain)),
+		frameOp("scrim", treatment(treatments.Scrim)),
+		frameOp("line_screen", tier2("line_screen")),
+		frameOp("stipple", tier2("stipple")),
+		frameOp("engraving", tier2("engraving")),
+		frameOp("aberration", tier2("aberration")),
+		{Name: "bloom", run: pixel(tier2("bloom"))},
+		frameOp("curve", tier2("curve")),
+		{Name: "defocus", run: pixel(tier2("defocus"))},
+		{Name: "motion_blur", run: pixel(tier2("motion_blur"))},
+		frameOp("ascii_mosaic", tier2("ascii_mosaic")),
+		frameOp("pixel_sort", tier2("pixel_sort")),
+		frameOp("displacement", tier2("displacement")),
+		frameOp("canny", Canny),
 		{Name: "screenshot_cleanup", run: pixel(ScreenshotCleanup)},
 		{Name: "convert", run: pixel(convertImage)},
 		{Name: "rasterize", run: Rasterize},
 		{Name: "vectorize", run: Vectorize},
 		{Name: "icon_container", run: IconContainer},
 		{Name: "compress", run: compressRun},
-		{Name: "overlay", run: pixel(Overlay)},
+		frameOp("overlay", Overlay),
 		{Name: "parallax", run: parallaxSequence},
 		{Name: "composite", run: pixel(Composite)},
 		{Name: "metadata", run: metadataRun},
@@ -108,23 +123,23 @@ func Names() []string {
 	return names
 }
 
-func tier2(name string) RunFunc {
-	return pixel(func(img image.Image, p *Params) (image.Image, error) {
+func tier2(name string) PixelTransform {
+	return func(img image.Image, p *Params) (image.Image, error) {
 		tp := treatments.Params{Normalize: p.Normalize, Seed: p.Seed, Angle: p.Angle, Spacing: p.Spacing, Radius: p.Radius, BladeCount: p.BladeCount, Distance: p.Distance, Amplitude: p.Amplitude, Threshold: p.Threshold, Curve: p.Curve, BlockSize: p.BlockSize, Axis: p.Axis}
 		knockoutFrom(p, &tp)
 		return treatments.Tier2(treatments.ReserveBefore(img, tp), name, tp)
-	})
+	}
 }
 
-func treatment(fn func(image.Image, treatments.Params) (image.Image, error)) RunFunc {
-	return pixel(func(img image.Image, p *Params) (image.Image, error) {
+func treatment(fn func(image.Image, treatments.Params) (image.Image, error)) PixelTransform {
+	return func(img image.Image, p *Params) (image.Image, error) {
 		tp := treatments.Params{
 			Normalize: p.Normalize, Dark: p.Dark, Light: p.Light, Mid: p.Mid, MidLow: p.MidLow, MidHigh: p.MidHigh, Levels: p.Levels, LPI: p.LPI, Angle: p.Angle, Dot: p.Dot, Seed: p.Seed, Amount: p.Amount, Contrast: p.ContrastMultiplier, ScrimColor: p.ScrimColor, Direction: p.Direction, Opacity: p.Opacity,
 			RegionX: p.RegionX, RegionY: p.RegionY, RegionWidth: p.RegionWidth, RegionHeight: p.RegionHeight, RegionFeather: p.RegionFeather,
 		}
 		knockoutFrom(p, &tp)
 		return fn(treatments.ReserveBefore(img, tp), tp)
-	})
+	}
 }
 
 // knockoutFrom carries the reserved area across.
@@ -206,7 +221,7 @@ func ExecuteContext(ctx context.Context, name string, src []byte, p *Params) (Ru
 
 // pixel adapts a pixel transform (image→image) into a RunFunc by encoding the
 // result in the resolved output format with the request's quality options.
-func pixel(transform func(image.Image, *Params) (image.Image, error)) RunFunc {
+func pixel(transform PixelTransform) RunFunc {
 	return func(in RunInput) (RunResult, error) {
 		out, err := transform(in.Img, in.Params)
 		if err != nil {

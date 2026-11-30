@@ -135,7 +135,21 @@ def _unproven(_p: "Params") -> dict:  # pragma: no cover - guarded before call
     raise RuntimeError("family adapter is not yet proven (ready=False)")
 
 
+def _video_only(_params: "Params") -> dict:
+    raise ValueError("Wan VACE uses the video appearance runner")
+
+
 _ADAPTERS = {
+    "wan-vace": Adapter(
+        family="wan-vace",
+        pipeline_class="WanVACEPipeline",
+        dtype="bfloat16",
+        multi_image=False,
+        offload=False,
+        disable_safety=False,
+        ready=True,
+        build=_video_only,
+    ),
     "instruct-pix2pix": Adapter(
         family="instruct-pix2pix",
         pipeline_class="StableDiffusionInstructPix2PixPipeline",
@@ -610,7 +624,22 @@ def staged_min_free_bytes(model_dir: str) -> int:
 
 
 def _free_vram(torch) -> int:
+    """Bound placement by both live free VRAM and the broker's grant.
+
+    This is a planning bound, not a hard CUDA allocation limit. A missing
+    budget keeps standalone tools compatible; job subprocesses clear any
+    inherited value and carry their own admission when one was granted.
+    """
     free_bytes, _ = torch.cuda.mem_get_info()
+    budget = os.environ.get("IMAGE_TOOLS_GPU_BUDGET_BYTES", "")
+    if budget:
+        try:
+            admitted = int(budget)
+        except ValueError as exc:
+            raise ValueError("invalid admitted GPU memory budget") from exc
+        if admitted <= 0:
+            raise ValueError("admitted GPU memory budget must be positive")
+        free_bytes = min(int(free_bytes), admitted)
     return int(free_bytes)
 
 
@@ -745,8 +774,7 @@ def _place_family_pipe(pipe, torch, use_cuda: bool, offload: bool) -> str:
     if not offload:
         pipe.to("cuda")
         return "cuda"
-    free_bytes, _ = torch.cuda.mem_get_info()
-    if free_bytes < 10 * 1024**3:
+    if _free_vram(torch) < 10 * 1024**3:
         pipe.enable_sequential_cpu_offload()
         return "sequential_cpu_offload"
     pipe.enable_model_cpu_offload()
@@ -861,8 +889,7 @@ def _place_pipe(pipe, torch, use_cuda: bool, offload: bool):
     sequential per-submodule streaming so a contended GPU completes instead of
     OOMing."""
     if use_cuda and offload:
-        free_bytes, _ = torch.cuda.mem_get_info()
-        if free_bytes < 10 * 1024**3:
+        if _free_vram(torch) < 10 * 1024**3:
             pipe.enable_sequential_cpu_offload()
         else:
             pipe.enable_model_cpu_offload()

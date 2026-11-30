@@ -11,8 +11,10 @@ import (
 // providerSpecs() (RenderHostToolMatrix) — never hand-edited — and a freshness
 // test (TestBackendsDocHostToolMatrixUpToDate) fails the build on drift.
 const (
-	HostToolMatrixBeginMarker = "<!-- BEGIN GENERATED: host-tool-matrix (regenerate with `make backends-doc`) -->"
-	HostToolMatrixEndMarker   = "<!-- END GENERATED: host-tool-matrix -->"
+	HostToolMatrixBeginPrefix = "<!-- BEGIN GENERATED HOST TOOL MATRIX"
+	HostToolMatrixEndMarker   = "<!-- END GENERATED HOST TOOL MATRIX -->"
+	HostToolMatrixLegacyBegin = "<!-- BEGIN GENERATED: host-tool-matrix (regenerate with `make backends-doc`) -->"
+	HostToolMatrixLegacyEnd   = "<!-- END GENERATED: host-tool-matrix -->"
 )
 
 // RenderHostToolMatrix renders the provider→host-tool provisioning matrix as a

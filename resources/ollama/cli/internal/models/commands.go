@@ -113,6 +113,12 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 				Run:         h.Callers,
 			},
 			{
+				Name:        "unload-idle",
+				Description: "Release one idle model from memory while retaining its installed weights",
+				Usage:       "resource-ollama models unload-idle --model <name> [--json]",
+				Run:         h.UnloadIdle,
+			},
+			{
 				Name:        "evict",
 				Description: "Fenced disk eviction of one idle, non-required model; records the reacquire command first",
 				Usage:       "resource-ollama models evict <name> --digest <digest> --size <bytes> [--reason <text>] [--requested-by <who>] [--json]",

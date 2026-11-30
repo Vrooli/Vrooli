@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -46,6 +48,16 @@ func (f *fakeStore) handler() http.Handler {
 				models = append(models, map[string]string{"name": name, "model": name})
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"models": models})
+		case "/api/generate":
+			var body struct {
+				Model     string `json:"model"`
+				KeepAlive *int   `json:"keep_alive"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.KeepAlive == nil || *body.KeepAlive != 0 {
+				http.Error(w, "explicit unload required", http.StatusBadRequest)
+				return
+			}
+			f.loaded = slices.DeleteFunc(f.loaded, func(name string) bool { return name == body.Model })
 		case "/api/delete":
 			f.methods = append(f.methods, r.Method)
 			if r.Method != http.MethodDelete {
@@ -293,5 +305,30 @@ func TestReacquireRunsEnsureWithADocumentedDirectModelException(t *testing.T) {
 	}
 	if len(cfg.Models) != 1 || cfg.Models[0].Ref() != "llava:7b" || cfg.Models[0].Owner != "storage-manager" || cfg.Models[0].ReviewAfter != "2027-02-21" {
 		t.Fatalf("ensure config = %+v", cfg)
+	}
+}
+
+func TestUnloadIdlePreservesInstalledWeightsAndRefusesActiveRequests(t *testing.T) {
+	h := newRetentionHarness(t)
+	h.store.loaded = []string{"llama3.1:8b", "gemma4:12b"}
+	release, err := (modelretention.Fence{Dir: h.paths.FenceDir}).EnterRequest("llama3.1:8b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, unloadErr := unloadIdle(t.Context(), h.deps, "llama3.1:8b")
+	release()
+	if !errors.Is(unloadErr, modelretention.ErrModelInUse) {
+		t.Fatalf("active model unload: %v", unloadErr)
+	}
+	result, err := unloadIdle(t.Context(), h.deps, "llama3.1:8b")
+	if err != nil || !result.Unloaded || result.Resident {
+		t.Fatalf("idle model unload: %+v, %v", result, err)
+	}
+	if !slices.Equal(h.store.loaded, []string{"gemma4:12b"}) || len(h.store.tags) != 2 {
+		t.Fatalf("unexpected residency or installed tags: %v, %v", h.store.loaded, h.store.tags)
+	}
+	h.assertNothingDeleted(t)
+	if replay, err := unloadIdle(t.Context(), h.deps, "llama3.1:8b"); err != nil || replay.Unloaded || replay.Resident {
+		t.Fatalf("repeated model unload: %+v, %v", replay, err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrooli/api-core/schedule"
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	"image-tools/internal/jobs"
 	"image-tools/internal/models"
@@ -55,6 +56,11 @@ func (s *Service) Admit(ctx context.Context, job jobs.Job) (jobs.Admission, erro
 			return scope.Release(cleanup)
 		}
 		return nil
+	}
+	if job.Operation == OpOCR {
+		if reason := schedule.MaintenanceReasonFor(s.maintenanceFile, time.Now(), job.Priority == jobs.PriorityInteractive); reason != "" {
+			return admission, fmt.Errorf("%w: %s", jobs.ErrCapacityBusy, reason)
+		}
 	}
 	ram := int64(256 << 20)
 	if job.Operation == OpOCR {

@@ -37,8 +37,8 @@ func TestListCommandUsesConfiguredOwnerEndpointAndWritesJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	doer := &fakeDoer{responses: map[string]string{
-		"/collections":         `{"result":{"collections":[]}}`,
-		"/aliases":             `{"result":{"aliases":[]}}`,
+		"/collections": `{"result":{"collections":[]}}`,
+		"/aliases":     `{"result":{"aliases":[]}}`,
 	}}
 	var stdout bytes.Buffer
 	h := &Handlers{
@@ -114,10 +114,10 @@ func (f *fakeDoer) Do(request *http.Request) (*http.Response, error) {
 
 func TestListReturnsSortedCollectionAliasesVectorsAndCountsUsingGETOnly(t *testing.T) {
 	doer := &fakeDoer{responses: map[string]string{
-		"/collections":         `{"result":{"collections":[{"name":"zeta"},{"name":"alpha"}]}}`,
-		"/aliases":              `{"result":{"aliases":[{"alias_name":"notes-live","collection_name":"alpha"},{"alias_name":"old-notes","collection_name":"alpha"}]}}`,
-		"/collections/zeta":    `{"result":{"status":"green","points_count":8,"indexed_vectors_count":8,"segments_count":1,"config":{"params":{"vectors":{"size":3,"distance":"Cosine"}}}}}`,
-		"/collections/alpha":   `{"result":{"status":"green","points_count":4,"indexed_vectors_count":4,"segments_count":2,"config":{"params":{"vectors":{"body":{"size":4,"distance":"Dot"},"title":{"size":8,"distance":"Cosine"}}}}}}`,
+		"/collections":       `{"result":{"collections":[{"name":"zeta"},{"name":"alpha"}]}}`,
+		"/aliases":           `{"result":{"aliases":[{"alias_name":"notes-live","collection_name":"alpha"},{"alias_name":"old-notes","collection_name":"alpha"}]}}`,
+		"/collections/zeta":  `{"result":{"status":"green","points_count":8,"indexed_vectors_count":8,"segments_count":1,"disk_data_size":8192,"config":{"params":{"vectors":{"size":3,"distance":"Cosine"}}}}}`,
+		"/collections/alpha": `{"result":{"status":"green","points_count":4,"indexed_vectors_count":4,"segments_count":2,"disk_data_size":4096,"config":{"params":{"vectors":{"body":{"size":4,"distance":"Dot"},"title":{"size":8,"distance":"Cosine"}}}}}}`,
 	}}
 	inventory, err := (Client{BaseURL: "http://qdrant.test/", APIKey: "test-key", HTTP: doer}).List(context.Background())
 	if err != nil {
@@ -136,9 +136,15 @@ func TestListReturnsSortedCollectionAliasesVectorsAndCountsUsingGETOnly(t *testi
 	if alpha.PointsCount == nil || *alpha.PointsCount != 4 {
 		t.Fatalf("alpha points_count = %v, want 4", alpha.PointsCount)
 	}
+	if !alpha.DiskDataSizeKnown || alpha.DiskDataSize != 4096 {
+		t.Fatalf("alpha disk_data_size = (%d, known=%v), want (4096, true)", alpha.DiskDataSize, alpha.DiskDataSizeKnown)
+	}
 	zeta := inventory.Collections[1]
 	if len(zeta.Vectors) != 1 || zeta.Vectors[0].Name != "default" || zeta.Vectors[0].Size != 3 {
 		t.Fatalf("unnamed vector inventory = %+v", zeta.Vectors)
+	}
+	if !zeta.DiskDataSizeKnown || zeta.DiskDataSize != 8192 {
+		t.Fatalf("zeta disk_data_size = (%d, known=%v), want (8192, true)", zeta.DiskDataSize, zeta.DiskDataSizeKnown)
 	}
 	if len(doer.methods) != 4 {
 		t.Fatalf("request methods = %v, want 4 GET requests", doer.methods)
@@ -153,11 +159,54 @@ func TestListReturnsSortedCollectionAliasesVectorsAndCountsUsingGETOnly(t *testi
 	}
 }
 
+func TestListKeepsDiskMetricUnknownWhenMissingOrMalformed(t *testing.T) {
+	doer := &fakeDoer{responses: map[string]string{
+		"/collections":           `{"result":{"collections":[{"name":"missing"},{"name":"malformed"}]}}`,
+		"/aliases":               `{"result":{"aliases":[]}}`,
+		"/collections/missing":   `{"result":{"status":"green","points_count":3,"config":{"params":{"vectors":{"size":4,"distance":"Cosine"}}}}}`,
+		"/collections/malformed": `{"result":{"status":"green","points_count":2,"disk_data_size":"large","config":{"params":{"vectors":{"size":4,"distance":"Cosine"}}}}}`,
+	}}
+	inventory, err := (Client{BaseURL: "http://qdrant.test", HTTP: doer}).List(context.Background())
+	if err != nil {
+		t.Fatalf("List() error = %v; invalid optional disk fields must not break collection inventory", err)
+	}
+	wantPoints := map[string]int64{"missing": 3, "malformed": 2}
+	for _, collection := range inventory.Collections {
+		if collection.DiskDataSizeKnown || collection.DiskDataSize != 0 {
+			t.Errorf("%s disk_data_size = (%d, known=%v), want unknown zero", collection.Name, collection.DiskDataSize, collection.DiskDataSizeKnown)
+		}
+		if collection.PointsCount == nil || *collection.PointsCount != wantPoints[collection.Name] {
+			t.Errorf("%s points_count = %v, want %d despite unavailable disk_data_size", collection.Name, collection.PointsCount, wantPoints[collection.Name])
+		}
+	}
+}
+
+func TestListTextOutputShowsDiskMetricOrUnknown(t *testing.T) {
+	doer := &fakeDoer{responses: map[string]string{
+		"/collections":          `{"result":{"collections":[{"name":"measured"},{"name":"legacy"}]}}`,
+		"/aliases":              `{"result":{"aliases":[]}}`,
+		"/collections/measured": `{"result":{"status":"green","points_count":4,"disk_data_size":4096,"config":{"params":{"vectors":{"size":4,"distance":"Cosine"}}}}}`,
+		"/collections/legacy":   `{"result":{"status":"green","points_count":2,"config":{"params":{"vectors":{"size":4,"distance":"Cosine"}}}}}`,
+	}}
+	var stdout bytes.Buffer
+	h := &Handlers{Client: Client{HTTP: doer}, GetEnv: func(string) string { return "" }, Stdout: &stdout}
+	if err := h.List([]string{"--base-url", "http://qdrant.test"}); err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+	text := stdout.String()
+	if !strings.Contains(text, "measured\taliases=-\tstatus=green\tpoints=4\tdisk_data_size=4096") {
+		t.Fatalf("measured collection row missing disk bytes: %q", text)
+	}
+	if !strings.Contains(text, "legacy\taliases=-\tstatus=green\tpoints=2\tdisk_data_size=unknown") {
+		t.Fatalf("legacy collection row should show unknown disk bytes: %q", text)
+	}
+}
+
 func TestListRejectsMissingVectorConfiguration(t *testing.T) {
 	doer := &fakeDoer{responses: map[string]string{
-		"/collections":         `{"result":{"collections":[{"name":"broken"}]}}`,
-		"/aliases":             `{"result":{"aliases":[]}}`,
-		"/collections/broken":  `{"result":{"config":{"params":{"vectors":null}}}}`,
+		"/collections":        `{"result":{"collections":[{"name":"broken"}]}}`,
+		"/aliases":            `{"result":{"aliases":[]}}`,
+		"/collections/broken": `{"result":{"config":{"params":{"vectors":null}}}}`,
 	}}
 	if _, err := (Client{BaseURL: "http://qdrant.test", HTTP: doer}).List(context.Background()); err == nil || !strings.Contains(err.Error(), "vector configuration is unavailable") {
 		t.Fatalf("List() error = %v, want unavailable vector configuration", err)

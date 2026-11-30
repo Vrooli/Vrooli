@@ -967,3 +967,48 @@ func TestRunThatLosesCapacityThenSucceedsKeepsTheRetryRecord(t *testing.T) {
 		t.Fatalf("final=%+v err=%v", final, err)
 	}
 }
+
+func TestGPUOOMCPUPreferenceSurvivesCapacityRequeue(t *testing.T) {
+	clock := schedule.NewFake(time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC))
+	var runs atomic.Int32
+	admissions := make(chan Job, 2)
+	m := startManager(t, Config{Clock: clock, Admit: func(ctx context.Context, job Job) (Admission, error) {
+		admissions <- job
+		return Admission{Context: ctx}, nil
+	}, Runner: func(context.Context, Job, func(int, string)) (Result, error) {
+		if runs.Add(1) == 1 {
+			return Result{}, Kinded(FailureCapacity, errors.Join(errors.New("CUDA out of memory"), ErrRetryOnCPU))
+		}
+		return Result{Ref: "out/ok"}, nil
+	}})
+	job, err := m.Submit(context.Background(), Spec{Operation: "model", Lane: LaneGPU})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-admissions
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		current, _ := m.Get(context.Background(), job.ID)
+		if current.State == StateQueued && current.Meta[MetaCapacityRetryDevice] == "cpu" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("not queued with CPU preference: %+v", current)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	clock.Advance(runCapacityBackoff)
+	clock.Tick()
+	select {
+	case next := <-admissions:
+		if next.Meta[MetaCapacityRetryDevice] != "cpu" {
+			t.Fatalf("retry admission lost preference: %+v", next.Meta)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("retry admission did not start")
+	}
+	result, err := m.Wait(context.Background(), job.ID)
+	if err != nil || result.State != StateSucceeded || result.Meta[MetaCapacityRetryDevice] != "cpu" {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+}

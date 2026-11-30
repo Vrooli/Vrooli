@@ -529,10 +529,9 @@ image-tools ops parallax source.png --params-file movement.json \
 
 The ZIP contains `frames/000000.png` onward and `manifest.json`: profile,
 geometry, fps, smoothstep camera at each output ordinal, exact PNG hashes and
-source-layer hashes/distances. It is a master frame sequence, not a silent claim
-of MP4 or alpha-video support. Pass those frames to the film's existing managed
-composition/encoder. No extra native video daemon or private FFmpeg worker is
-introduced by this image operation.
+source-layer hashes/distances. Use the ZIP as a lossless master, or submit it to
+`image-tools video assemble movement.zip` for a silent MP4 at the original
+frame rate. See [Encode a prepared scene](video.md#encode-a-prepared-scene).
 
 ## Bounds and failure policy
 

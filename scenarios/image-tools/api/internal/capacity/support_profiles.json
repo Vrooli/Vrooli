@@ -5,6 +5,16 @@
     "reason": "support work (resize, compare, analysis glue) holds one core while it runs"
   },
   "operations": {
+    "video_assemble": {
+      "ram_bytes": 536870912,
+      "cpu_milli": 2000,
+      "reason": "local HD sequence decoding and encoding with one frame buffered at a time"
+    },
+    "video_edit": {
+      "ram_bytes": 1073741824,
+      "cpu_milli": 2000,
+      "reason": "local video decode, filter and encode use at most two threads each and bounded HD frame buffers"
+    },
     "model_install": {
       "ram_bytes": 268435456,
       "cpu_milli": 250,

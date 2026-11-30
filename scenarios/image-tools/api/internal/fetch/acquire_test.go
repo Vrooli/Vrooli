@@ -241,6 +241,33 @@ func TestAcquisitionRefusesEscapingAssetAndLeavesLocalReferenceUntouched(t *test
 	}
 }
 
+func TestAcquireAndRevalidatePinnedLocalComponentDirectory(t *testing.T) {
+	local := t.TempDir()
+	weights := bytes.Repeat([]byte("local weight data"), 256)
+	file := filepath.Join(local, "encoder.bin")
+	if err := os.WriteFile(file, weights, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	installer := Acquirer{Root: t.TempDir()}
+	source := Source{LocalPath: local, Assets: []Asset{{Filename: "encoder.bin", SHA256: hashBytes(weights)}}}
+	record, err := installer.Acquire(t.Context(), source, "", "", 0, nil)
+	if err != nil || record.Path != local || record.SizeBytes != int64(len(weights)) {
+		t.Fatalf("local acquisition = %+v, %v", record, err)
+	}
+	if err := installer.ValidateInstalled(source, record.Path, record.Checksum); err != nil {
+		t.Fatal(err)
+	}
+	source.Assets[0].SHA256 = hashBytes([]byte("different weights"))
+	if _, err := installer.Acquire(t.Context(), source, "", "", 0, nil); !errors.Is(err, ErrChecksumMismatch) {
+		t.Fatalf("mismatched local component acquired: %v", err)
+	}
+	source.Assets[0].SHA256 = hashBytes(weights)
+	source.Checksum.Value = hashBytes([]byte("wrong directory"))
+	if _, err := installer.Acquire(t.Context(), source, "", "", 0, nil); !errors.Is(err, ErrChecksumMismatch) {
+		t.Fatalf("mismatched local tree acquired: %v", err)
+	}
+}
+
 func TestAcquireRefusesADestinationOutsideTheManagedRoot(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()

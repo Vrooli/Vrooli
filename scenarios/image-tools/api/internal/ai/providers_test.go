@@ -83,6 +83,28 @@ func TestGPUDeviceBindingIsPerProcess(t *testing.T) {
 	}
 }
 
+func TestInferenceCommandUsesOnlyAdmittedGPUBudget(t *testing.T) {
+	t.Setenv("IMAGE_TOOLS_GPU_BUDGET_BYTES", "999999")
+	ctx := context.WithValue(context.Background(), gpuBudgetContextKey{}, int64(6<<30))
+	for _, tc := range []struct {
+		ctx  context.Context
+		want string
+	}{
+		{ctx, "IMAGE_TOOLS_GPU_BUDGET_BYTES=6442450944"},
+		{context.Background(), "IMAGE_TOOLS_GPU_BUDGET_BYTES="},
+	} {
+		var got []string
+		for _, value := range inferenceCommand(tc.ctx, "/bin/true").Env {
+			if strings.HasPrefix(value, "IMAGE_TOOLS_GPU_BUDGET_BYTES=") {
+				got = append(got, value)
+			}
+		}
+		if len(got) != 1 || got[0] != tc.want {
+			t.Fatalf("budget environment = %v, want %s", got, tc.want)
+		}
+	}
+}
+
 // Contract: no inference process starts without the containment overlay, with
 // or without a GPU/CPU admission binding, and the overlay beats any cache the
 // serving process inherited.
@@ -95,7 +117,7 @@ func TestInferenceCommandsCarryEveryModelCachePin(t *testing.T) {
 		"unbound": context.Background(),
 		"gpu":     context.WithValue(context.Background(), gpuDeviceContextKey{}, "GPU-reserved"),
 		"cpu":     context.WithValue(context.Background(), cpuThreadsContextKey{}, 3),
-		"libs":    context.WithValue(context.Background(), pythonLibrariesKey{}, []string{"/venv/nvidia/lib"}),
+		"libs":    context.WithValue(context.Background(), pythonRuntimeEnvKey{}, map[string]string{"LD_LIBRARY_PATH": "/venv/nvidia/lib"}),
 	}
 	builders := map[string]func(context.Context) []string{
 		"inference": func(ctx context.Context) []string { return inferenceCommand(ctx, "/bin/true").Env },
@@ -782,13 +804,17 @@ func TestTorchCUDAProbeRejectsCPUOnlyAndBrokenRuntimes(t *testing.T) {
 
 func TestPythonGPUCapabilityRecoversAfterEnvironmentConverges(t *testing.T) {
 	ready := false
-	p := execProvider{backendProcess: backendProcess{program: pythonProgram, pythonInterpreter: "/private/pyenv/bin/python", gpuCapable: true, gpuProbe: func(context.Context, string) bool { return ready }}}
+	probes := 0
+	p := execProvider{backendProcess: backendProcess{program: pythonProgram, pythonInterpreter: "/private/pyenv/bin/python", gpuCapable: true, gpuProbe: func(context.Context, string) bool { probes++; return ready }}}
 	if p.GPUCapable() {
 		t.Fatal("unprovisioned Torch runtime advertised CUDA")
 	}
 	ready = true
 	if !p.GPUCapable() {
 		t.Fatal("asynchronous environment convergence remained pinned to CPU until restart")
+	}
+	if !p.GPUCapable() || probes != 2 {
+		t.Fatalf("repeated operation checks caused %d probes, want one failure and one shared success", probes)
 	}
 }
 
@@ -895,6 +921,47 @@ func TestExecProvider_UnrecoveredGPUOutOfMemoryIsACapacityFailureNotAModelFault(
 			// Only a memory failure names who held the GPU: a crash is not about the neighbours.
 			if named := strings.Contains(err.Error(), "pid 2874707 6800 MiB (python -m other_service)"); named != (tc.want == internaljobs.FailureCapacity) {
 				t.Fatalf("holders named=%v for %q: %v", named, name, err)
+			}
+		})
+	}
+}
+
+func TestReservedWarmGPUFailureWaitsForReadmissionInsteadOfUnleasedCPURetry(t *testing.T) {
+	warm := &fakeWarmRunner{err: errors.New("CUDA out of memory")}
+	p := &execProvider{backendProcess: backendProcess{name: "onnxruntime", program: "python3", pythonInterpreter: "/private/python", warm: warm}, cpuRetry: true,
+		gpuHolders: func(context.Context) []gpuHolder { return nil },
+		techniques: technique.Single("colorize", func(backends.Request, string) ([]string, error) {
+			return []string{"-m", "image_tools_sidecar.colorize"}, nil
+		}),
+	}
+	req := backends.Request{Operation: "colorize", GPU: true, Model: models.Model{Hardware: models.Hardware{CPUCapable: true}}, Output: storage.OutputTarget{LocalPath: "/out.png"}}
+	ctx := context.WithValue(context.Background(), warmReservationKey{}, &warmSidecarRunner{})
+	_, err := p.Execute(ctx, req)
+	if err == nil || internaljobs.KindOf(err) != internaljobs.FailureCapacity || !errors.Is(err, internaljobs.ErrRetryOnCPU) || warm.calls != 1 {
+		t.Fatalf("err=%v kind=%s calls=%d", err, internaljobs.KindOf(err), warm.calls)
+	}
+}
+
+func TestWarmGPUOOMDoesNotRequestCPUWhenIneligible(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		reqGPU, cpuCapable bool
+		failure            error
+	}{
+		{"GPU required", true, true, errors.New("CUDA out of memory")},
+		{"no CPU support", false, false, errors.New("CUDA out of memory")},
+		{"unattributed memory", false, true, errors.New("out of memory")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			warm := &fakeWarmRunner{err: tc.failure}
+			p := &execProvider{backendProcess: backendProcess{name: "onnxruntime", program: "python3", pythonInterpreter: "/private/python", warm: warm}, cpuRetry: true, gpuHolders: func(context.Context) []gpuHolder { return nil }, techniques: technique.Single("colorize", func(backends.Request, string) ([]string, error) {
+				return []string{"-m", "image_tools_sidecar.colorize"}, nil
+			})}
+			req := backends.Request{Operation: "colorize", GPU: true, GPURequired: tc.reqGPU, Model: models.Model{Hardware: models.Hardware{CPUCapable: tc.cpuCapable}}, Output: storage.OutputTarget{LocalPath: "/out.png"}}
+			ctx := context.WithValue(context.Background(), warmReservationKey{}, &warmSidecarRunner{})
+			_, err := p.Execute(ctx, req)
+			if err == nil || errors.Is(err, internaljobs.ErrRetryOnCPU) || warm.calls != 1 {
+				t.Fatalf("err=%v calls=%d", err, warm.calls)
 			}
 		})
 	}

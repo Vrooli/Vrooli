@@ -16,6 +16,7 @@ import (
 	"image-tools/cli/domains/safety"
 	"image-tools/cli/domains/selection"
 	"image-tools/cli/domains/settings"
+	"image-tools/cli/domains/video"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -109,5 +110,5 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 	if err != nil {
 		return nil, err
 	}
-	return []cliapp.SubcommandGroup{preparationGroup, qualityGroup, measuresGroup, jobsGroup, modelsGroup, adaptersGroup, backendsGroup, opsGroup, aiGroup, analyzeGroup, settingsGroup, looksGroup, selectGroup, diffGroup, safetyGroup}, nil
+	return []cliapp.SubcommandGroup{preparationGroup, qualityGroup, measuresGroup, jobsGroup, modelsGroup, adaptersGroup, backendsGroup, opsGroup, video.Register(core), aiGroup, analyzeGroup, settingsGroup, looksGroup, selectGroup, diffGroup, safetyGroup}, nil
 }

@@ -15,18 +15,34 @@ import (
 
 type (
 	gpuDeviceContextKey  struct{}
+	gpuBudgetContextKey  struct{}
 	cpuThreadsContextKey struct{}
-	pythonLibrariesKey   struct{}
+	pythonRuntimeEnvKey  struct{}
 )
 
-func withPythonRuntimeLibraries(ctx context.Context, python string) context.Context {
-	return context.WithValue(ctx, pythonLibrariesKey{}, sidecar.RuntimeLibraries(python))
+// pythonRuntimeEnv binds probes and workers to the same managed environment.
+func pythonRuntimeEnv(python string) map[string]string {
+	overrides := make(map[string]string)
+	if path := sidecar.RuntimePythonPath(python, os.Getenv("PYTHONPATH")); path != "" {
+		overrides["PYTHONPATH"] = path
+	}
+	if libraries := sidecar.RuntimeLibraries(python); len(libraries) > 0 {
+		if current := strings.TrimSpace(os.Getenv("LD_LIBRARY_PATH")); current != "" {
+			libraries = append(libraries, current)
+		}
+		overrides["LD_LIBRARY_PATH"] = strings.Join(libraries, string(os.PathListSeparator))
+	}
+	return overrides
+}
+
+func withPythonRuntime(ctx context.Context, python string) context.Context {
+	return context.WithValue(ctx, pythonRuntimeEnvKey{}, pythonRuntimeEnv(python))
 }
 
 func pythonProbeCommand(ctx context.Context, python string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, python, args...)
-	cmd.Env = modelenv.Apply(nil, modelenv.ModeInference)
-	return withLibraryPath(cmd, sidecar.RuntimeLibraries(python))
+	cmd.Env = inferenceEnvironment(pythonRuntimeEnv(python))
+	return cmd
 }
 
 func probeTorchCUDA(ctx context.Context, python string) bool {
@@ -35,8 +51,7 @@ func probeTorchCUDA(ctx context.Context, python string) bool {
 	if python == "" {
 		return false
 	}
-	cmd := exec.CommandContext(ctx, python, "-c", "import torch; print('cuda-ready' if torch.cuda.is_available() else 'cpu-only')")
-	cmd.Env = modelenv.Apply(nil, modelenv.ModeInference)
+	cmd := pythonProbeCommand(ctx, python, "-c", "import torch; print('cuda-ready' if torch.cuda.is_available() else 'cpu-only')")
 	out, err := cmd.Output()
 	return err == nil && strings.TrimSpace(string(out)) == "cuda-ready"
 }
@@ -84,12 +99,23 @@ func inferenceCommand(ctx context.Context, name string, args ...string) *exec.Cm
 	cmd := exec.CommandContext(ctx, name, args...)
 	uuid, _ := ctx.Value(gpuDeviceContextKey{}).(string)
 	threads := admittedCPUThreads(ctx)
-	pythonLibraries, _ := ctx.Value(pythonLibrariesKey{}).([]string)
+	pythonEnv, _ := ctx.Value(pythonRuntimeEnvKey{}).(map[string]string)
 	// Never mutate the serving process environment: concurrent jobs and probes
 	// must keep their own bindings. CUDA enumerates this one UUID as logical 0.
-	overrides := map[string]string{"CUDA_VISIBLE_DEVICES": ""}
-	if uuid != "" {
+	overrides := make(map[string]string, len(pythonEnv)+7)
+	// Never inherit an unrelated process's budget. Only a live admission may
+	// tell a child how much GPU memory its placement is allowed to plan for.
+	overrides["IMAGE_TOOLS_GPU_BUDGET_BYTES"] = ""
+	if budget, ok := ctx.Value(gpuBudgetContextKey{}).(int64); ok && budget > 0 {
+		overrides["IMAGE_TOOLS_GPU_BUDGET_BYTES"] = strconv.FormatInt(budget, 10)
+	}
+	for key, value := range pythonEnv {
+		overrides[key] = value
+	}
+	if uuid != "" || threads > 0 || pythonEnv["LD_LIBRARY_PATH"] != "" {
 		overrides["CUDA_VISIBLE_DEVICES"] = uuid
+	}
+	if uuid != "" {
 		overrides["CUDA_DEVICE_ORDER"] = "PCI_BUS_ID"
 	}
 	if threads > 0 {
@@ -100,18 +126,13 @@ func inferenceCommand(ctx context.Context, name string, args ...string) *exec.Cm
 		// job must stay inside the threads admission reserved.
 		overrides["LP_NUM_THREADS"] = strconv.Itoa(threads)
 	}
-	if len(pythonLibraries) > 0 {
-		current := strings.TrimSpace(os.Getenv("LD_LIBRARY_PATH"))
-		if current != "" {
-			pythonLibraries = append(pythonLibraries, current)
-		}
-		overrides["LD_LIBRARY_PATH"] = strings.Join(pythonLibraries, string(os.PathListSeparator))
-	}
-	if uuid == "" && threads <= 0 && len(pythonLibraries) == 0 {
-		// No admission binding: keep the historical environment (CUDA hidden is
-		// only applied when a binding exists) and add containment alone.
-		cmd.Env = modelenv.Apply(nil, modelenv.ModeInference)
-		return cmd
+	cmd.Env = inferenceEnvironment(overrides)
+	return cmd
+}
+
+func inferenceEnvironment(overrides map[string]string) []string {
+	if len(overrides) == 0 {
+		return modelenv.Apply(nil, modelenv.ModeInference)
 	}
 	var env []string
 	for _, value := range os.Environ() {
@@ -123,29 +144,5 @@ func inferenceCommand(ctx context.Context, name string, args ...string) *exec.Cm
 	for key, value := range overrides {
 		env = append(env, key+"="+value)
 	}
-	cmd.Env = modelenv.Apply(env, modelenv.ModeInference)
-	return cmd
-}
-
-func withLibraryPath(cmd *exec.Cmd, libraries []string) *exec.Cmd {
-	if len(libraries) == 0 {
-		return cmd
-	}
-	current := strings.TrimSpace(os.Getenv("LD_LIBRARY_PATH"))
-	if current != "" {
-		libraries = append(libraries, current)
-	}
-	base := cmd.Env
-	if base == nil {
-		base = os.Environ()
-	}
-	key := "LD_LIBRARY_PATH="
-	env := make([]string, 0, len(base)+1)
-	for _, value := range base {
-		if !strings.HasPrefix(value, key) {
-			env = append(env, value)
-		}
-	}
-	cmd.Env = append(env, key+strings.Join(libraries, string(os.PathListSeparator)))
-	return cmd
+	return modelenv.Apply(env, modelenv.ModeInference)
 }

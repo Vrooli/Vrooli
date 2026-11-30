@@ -1,4 +1,6 @@
 """face_swap contracts with ONNX-session stand-ins; no model download or GPU."""
+import io
+import importlib.util
 import os
 import tempfile
 import unittest
@@ -10,6 +12,41 @@ from PIL import Image, ImageFilter
 
 from . import face_swap
 from .test_face_restore import FakeDetector, yunet_outputs
+
+@unittest.skipUnless(
+    importlib.util.find_spec("scipy") and importlib.util.find_spec("skimage"),
+    "clip motion requires the managed scipy and scikit-image dependencies",
+)
+class ClipMotionTests(unittest.TestCase):
+    def test_motion_tracks_a_translated_texture(self):
+        from .clip_motion import _motion, _prepare
+
+        rng = np.random.default_rng(13)
+        pixels = rng.integers(0, 256, (96, 96, 3), dtype=np.uint8)
+        first = Image.fromarray(pixels)
+        second = Image.fromarray(np.roll(pixels, 4, axis=1))
+        forward, reverse = _motion(_prepare(first, first), _prepare(second, second))
+        self.assertAlmostEqual(float(np.median(forward[1, 20:-20, 20:-20])), 4, delta=0.4)
+        self.assertAlmostEqual(float(np.median(reverse[1, 20:-20, 20:-20])), -4, delta=0.4)
+
+    def test_yields_every_frame_and_preserves_pixels_outside_the_edit(self):
+        from .clip_motion import stabilize
+
+        source = Image.new("RGB", (32, 32), (40, 50, 60))
+        edits = []
+        for bright in (80, 100, 90):
+            edit = source.copy()
+            edit.paste((bright, bright, bright), (8, 8, 24, 24))
+            edits.append(edit)
+        result = list(stabilize((source, edit) for edit in edits))
+        self.assertEqual(len(result), len(edits))
+        self.assertEqual(list(stabilize([])), [])
+        np.testing.assert_array_equal(list(stabilize([(source, edits[0])]))[0], edits[0])
+        for original, updated in zip(edits, result, strict=True):
+            support = np.any(np.asarray(original) != np.asarray(source), axis=2)
+            np.testing.assert_array_equal(np.asarray(updated)[~support], np.asarray(original)[~support])
+        self.assertLess(np.asarray(result[1])[16, 16, 0], 100)
+
 
 # Five landmarks of an upright face centred on (320, 250), eyes 40px apart.
 MARKS = [(300, 230), (340, 230), (320, 250), (305, 270), (335, 270)]
@@ -285,6 +322,111 @@ class SwapImageContracts(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             face_swap.swap_image(np, Image, ImageFilter, graphs_with(detector=quiet), self.target(), self.reference(), {})
         self.assertEqual(raised.exception.code, 9)
+
+
+class ClipIdentityContracts(unittest.TestCase):
+    def face(self, name, size):
+        return {"box": (0, 0, size, size), "landmarks": name}
+
+    def embedding(self, _np, _image, _graphs, target, name):
+        direction = {"subject": [1, 0], "bystander": [0, 1], "ambiguous": [0.99, 0.14]}[name]
+        return direction, np.asarray(direction, dtype=np.float32)
+
+    def test_keeps_selected_subject_when_bystander_becomes_larger(self):
+        first = [self.face("subject", 40), self.face("bystander", 20)]
+        second = [self.face("subject", 20), self.face("bystander", 40)]
+        prepared = object()
+        selected = []
+
+        def swap(_np, _image, _filter, _graphs, target, choice, count, session):
+            selected.append((choice[0]["landmarks"], session, count))
+            return target, {}
+
+        with mock.patch.object(face_swap, "detect_faces", side_effect=[first, second]), \
+             mock.patch.object(face_swap, "prepare_swap", return_value=prepared) as prepare, \
+             mock.patch.object(face_swap, "embed_face", side_effect=self.embedding), \
+             mock.patch.object(face_swap, "swap_targets", side_effect=swap):
+            output = list(face_swap.swap_clip_frames(
+                np, Image, ImageFilter, SimpleNamespace(detector=None), ["first", "second"], "reference", {},
+                face_swap.IdentityLock(0.75, 0.1),
+            ))
+        self.assertEqual(output, ["first", "second"])
+        self.assertEqual(selected, [("subject", prepared, 2), ("subject", prepared, 2)])
+        prepare.assert_called_once()
+
+    def test_landmark_measurement_uses_mirror_only_for_tracking(self):
+        face = {"landmarks": MARKS, "box": (1, 2, 3, 4)}
+        template = face_swap.template_points(np, face_swap.ARCFACE_112_V2, face_swap.EMBED_SIZE)
+        tensor = np.arange(24).reshape((1, 3, 2, 4))
+        first = np.array([3.0, 0.0], dtype=np.float32)
+        reflected = np.array([0.0, 4.0], dtype=np.float32)
+        with mock.patch.object(face_swap, "_aligned_embedding_input", return_value=tensor), \
+             mock.patch.object(face_swap, "_raw_embedding", side_effect=[first, reflected]) as run:
+            embedding, tracking, box = face_swap._measure_clip_face(np, Image, None, "test", face, template)
+        np.testing.assert_array_equal(run.call_args_list[0].args[2], tensor)
+        np.testing.assert_array_equal(run.call_args_list[1].args[2], tensor[..., ::-1])
+        np.testing.assert_allclose(embedding, [first, [1, 0]])
+        np.testing.assert_allclose(tracking, [0.6, 0.8])
+        self.assertNotEqual(box, face["box"])
+
+    def test_pose_coverage_cannot_promote_a_frame_the_original_anchor_did_not_verify(self):
+        names = ("original", "rooted", "side", "unverified")
+        faces = [[self.face(name, 40)] for name in names]
+        embeddings = {
+            "original": [1, 0],
+            "rooted": [0.8, 0.6],
+            "side": [0.6, 0.8],
+            "unverified": [0, 1],
+        }
+
+        def embed(_np, _image, _graphs, target, name):
+            unit = np.asarray(embeddings[name], dtype=np.float32)
+            return unit, unit
+
+        with mock.patch.object(face_swap, "detect_faces", side_effect=faces), \
+             mock.patch.object(face_swap, "prepare_swap"), \
+             mock.patch.object(face_swap, "embed_face", side_effect=embed), \
+             mock.patch.object(face_swap, "swap_targets", side_effect=lambda *args: (args[4], {})):
+            clip = face_swap.swap_clip_frames(
+                np, Image, ImageFilter, SimpleNamespace(detector=None), names, "reference", {},
+                face_swap.IdentityLock(0.75, 0.1, 0.75, 0.8),
+            )
+            self.assertEqual([next(clip) for _ in range(3)], list(names[:3]))
+            with self.assertRaisesRegex(ValueError, "frame 4: face pose could not be linked"):
+                next(clip)
+
+    def test_rejects_missing_and_ambiguous_matches(self):
+        first = [self.face("subject", 40)]
+        cases = (
+            ([], "no face detected"),
+            ([self.face("bystander", 40)], "selected identity did not match"),
+            ([self.face("subject", 40), self.face("ambiguous", 35)], "selected identity is ambiguous"),
+        )
+        for second, reason in cases:
+            with self.subTest(reason=reason), \
+                 mock.patch.object(face_swap, "detect_faces", side_effect=[first, second]), \
+                 mock.patch.object(face_swap, "prepare_swap"), \
+                 mock.patch.object(face_swap, "embed_face", side_effect=self.embedding), \
+                 mock.patch.object(face_swap, "swap_targets", return_value=("first", {})):
+                clip = face_swap.swap_clip_frames(
+                    np, Image, ImageFilter, SimpleNamespace(detector=None), ["first", "second"], "reference", {},
+                    face_swap.IdentityLock(0.75, 0.1),
+                )
+                self.assertEqual(next(clip), "first")
+                with self.assertRaisesRegex(ValueError, f"frame 2: {reason}"):
+                    next(clip)
+
+
+class ClipPacketContracts(unittest.TestCase):
+    def test_round_trip_and_reject_truncated_packet(self):
+        frame = Image.new("RGB", (16, 16), "red")
+        wire = io.BytesIO()
+        face_swap.write_clip_packets(iter((frame, frame)), wire)
+        data = wire.getvalue()
+        decoded = list(face_swap.read_clip_packets(Image, io.BytesIO(data)))
+        self.assertEqual([image.getpixel((0, 0)) for image in decoded], [(255, 0, 0)] * 2)
+        with self.assertRaisesRegex(ValueError, "truncated clip frame"):
+            list(face_swap.read_clip_packets(Image, io.BytesIO(data[:-1])))
 
 
 if __name__ == "__main__":

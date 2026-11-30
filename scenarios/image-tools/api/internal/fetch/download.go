@@ -2,6 +2,9 @@ package fetch
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -26,6 +29,10 @@ type HTTPDownloader struct {
 	Client *http.Client
 }
 
+type digestDownloader interface {
+	downloadWithDigest(ctx context.Context, rawURL, destPath string, observe func(done, total int64) error) (string, int64, error)
+}
+
 // Download streams rawURL to destPath, reporting byte progress.
 func (d HTTPDownloader) Download(ctx context.Context, rawURL, destPath string, emit func(done, total int64)) error {
 	return d.DownloadObserved(ctx, rawURL, destPath, func(done, total int64) error {
@@ -37,35 +44,40 @@ func (d HTTPDownloader) Download(ctx context.Context, rawURL, destPath string, e
 }
 
 func (d HTTPDownloader) DownloadObserved(ctx context.Context, rawURL, destPath string, observe func(done, total int64) error) error {
+	_, _, err := d.downloadWithDigest(ctx, rawURL, destPath, observe)
+	return err
+}
+
+// downloadWithDigest hashes the exact bytes written after each disk observation.
+func (d HTTPDownloader) downloadWithDigest(ctx context.Context, rawURL, destPath string, observe func(done, total int64) error) (string, int64, error) {
 	client := d.Client
 	if client == nil {
 		client = http.DefaultClient
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
-		return err
+		return "", 0, err
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return err
+		return "", 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("download %s: unexpected status %s", rawURL, resp.Status)
+		return "", 0, fmt.Errorf("download %s: unexpected status %s", rawURL, resp.Status)
 	}
 
 	f, err := os.Create(destPath) //nolint:gosec // destPath is engine-constructed under Root
 	if err != nil {
-		return err
+		return "", 0, err
 	}
-	defer f.Close()
-
-	total := resp.ContentLength
-	src := &progressReader{r: resp.Body, total: total, observe: observe}
-	if _, err := io.Copy(f, src); err != nil {
-		return err
+	hash := sha256.New()
+	source := &progressReader{r: resp.Body, total: resp.ContentLength, observe: observe}
+	written, err := io.Copy(io.MultiWriter(f, hash), source)
+	if err = errors.Join(err, f.Close()); err != nil {
+		return "", 0, err
 	}
-	return nil
+	return hex.EncodeToString(hash.Sum(nil)), written, nil
 }
 
 type progressReader struct {

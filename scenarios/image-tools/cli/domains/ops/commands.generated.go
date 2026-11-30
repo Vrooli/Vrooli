@@ -166,6 +166,14 @@ var generatedRunSpecs = []runSpec{
 		{Name: "light", Field: "light", Kind: flagString},
 		{Name: "normalize", Field: "normalize", Kind: flagBool},
 	}},
+	{Op: "print_prep", Desc: "Resize an illustration to a physical print box, tag DPI and produce colour or binary ink on alpha", Flags: []flagSpec{
+		{Name: "width-in", Field: "width_in", Kind: flagDouble},
+		{Name: "height-in", Field: "height_in", Kind: flagDouble},
+		{Name: "dpi", Field: "dpi", Kind: flagInt32},
+		{Name: "ink-mode", Field: "ink_mode", Kind: flagString},
+		{Name: "threshold", Field: "threshold", Kind: flagDouble},
+		{Name: "gravity", Field: "gravity", Kind: flagString},
+	}},
 	{Op: "rasterize", Desc: "Rasterize an SVG at an exact pixel size", Flags: []flagSpec{
 		{Name: "width", Field: "width", Kind: flagInt32},
 		{Name: "height", Field: "height", Kind: flagInt32},
@@ -218,13 +226,5 @@ var generatedRunSpecs = []runSpec{
 		{Name: "tolerance-px", Field: "tolerance_px", Kind: flagDouble},
 		{Name: "smoothing", Field: "smoothing", Kind: flagBool},
 		{Name: "min-area-px", Field: "min_area_px", Kind: flagDouble},
-	}},
-	{Op: "print_prep", Desc: "Resize an illustration to a physical print box, tag DPI and produce colour or binary ink on alpha", Flags: []flagSpec{
-		{Name: "width-in", Field: "width_in", Kind: flagDouble},
-		{Name: "height-in", Field: "height_in", Kind: flagDouble},
-		{Name: "dpi", Field: "dpi", Kind: flagInt32},
-		{Name: "ink-mode", Field: "ink_mode", Kind: flagString},
-		{Name: "threshold", Field: "threshold", Kind: flagDouble},
-		{Name: "gravity", Field: "gravity", Kind: flagString},
 	}},
 }

@@ -3,6 +3,7 @@ package jobrunner
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	internaljobs "image-tools/internal/jobs"
@@ -51,4 +52,27 @@ func TestDispatcherDuplicateRegistrationPanics(t *testing.T) {
 	d.Register("resize", func(context.Context, internaljobs.Job, func(int, string)) (internaljobs.Result, error) {
 		return internaljobs.Result{}, nil
 	})
+}
+
+func TestWrapAdmissionPreservesDefaultAndReleasesBothOnPartialFailure(t *testing.T) {
+	var events []string
+	failure := errors.New("CPU admission refused")
+	d := New(func(ctx context.Context, _ internaljobs.Job) (internaljobs.Admission, error) {
+		events = append(events, "cpu")
+		return internaljobs.Admission{Context: ctx, ReleaseRetryable: true, Release: func(context.Context) error { events = append(events, "release-cpu"); return nil }}, failure
+	})
+	d.WrapAdmission("video", func(ctx context.Context, _ internaljobs.Job) (internaljobs.Admission, error) {
+		events = append(events, "review")
+		return internaljobs.Admission{Context: ctx, ReleaseRetryable: true, Release: func(context.Context) error { events = append(events, "release-review"); return nil }}, nil
+	})
+	a, err := d.Admit(context.Background(), internaljobs.Job{Operation: "video"})
+	if !errors.Is(err, failure) || a.Release == nil || !a.ReleaseRetryable {
+		t.Fatalf("admission=%+v err=%v", a, err)
+	}
+	if err := a.Release(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(events, ","); got != "review,cpu,release-cpu,release-review" {
+		t.Fatalf("order=%s", got)
+	}
 }

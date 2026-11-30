@@ -30,6 +30,7 @@ func TestWarmResidencyRetainsClaimsAcrossJobsAndReleasesOnIdle(t *testing.T) {
 		acquire := func(ctx context.Context) (*leaseGroup, error) {
 			acquired.Add(1)
 			meta["gpu_capacity_claim_id"] = "resident-claim"
+			meta[gpuCapacityClaimBytesMetadataKey] = "6442450944"
 			group := newLeaseGroup(ctx)
 			group.renew("RAM", &memoryTestLease{onRelease: func(context.Context) {
 				if runner.cmd != nil || runner.exited != nil {
@@ -50,7 +51,7 @@ func TestWarmResidencyRetainsClaimsAcrossJobsAndReleasesOnIdle(t *testing.T) {
 		if got := meta["disk_job_attempt_id"]; got != fmt.Sprintf("job-%d", i) {
 			t.Fatalf("job-scoped metadata leaked across warm jobs: %q", got)
 		}
-		if meta["gpu_capacity_claim_id"] != "resident-claim" {
+		if meta["gpu_capacity_claim_id"] != "resident-claim" || meta[gpuCapacityClaimBytesMetadataKey] != "6442450944" {
 			t.Fatalf("resident GPU claim metadata was not retained: %#v", meta)
 		}
 		if !runner.hasResidency(meta[workerResidencyIDMetadataKey]) {
@@ -556,4 +557,59 @@ func TestPolicyRefusalsAreNotFaultsOfTheModel(t *testing.T) {
 			t.Error("the consent sentinel must still match errors.Is")
 		}
 	}
+}
+
+func TestFailedReservedWorkerCannotRestartWithExpiredResidency(t *testing.T) {
+	root, _, outputs := writeSleepySidecarPackage(t)
+	setPythonPath(t, root)
+	writeWarmFailureModule(t, root)
+	runner := newWarmSidecarRunner()
+	t.Cleanup(func() { _ = runner.Close() })
+	var released atomic.Int32
+	admission, err := runner.reserve(context.Background(), "model", "job", func(ctx context.Context) (*leaseGroup, error) {
+		group := newLeaseGroup(ctx)
+		group.renew("RAM", &memoryTestLease{onRelease: func(context.Context) { released.Add(1) }})
+		return group, nil
+	}, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = admission.Release(context.Background()) }()
+	err = runner.Run(admission.Context, "python3", []string{"-m", "benchmark_sidecar.explode", "--out", filepath.Join(outputs, "failed")})
+	if err == nil || released.Load() != 1 {
+		t.Fatalf("worker error=%v releases=%d", err, released.Load())
+	}
+	// Force the old values through an uncancelled context to exercise the guard
+	// even if resident cancellation already propagated asynchronously.
+	err = runner.Run(context.WithoutCancel(admission.Context), "python3", []string{"-m", "benchmark_sidecar.sleepy", "--out", filepath.Join(outputs, "unexpected")})
+	if err == nil || !strings.Contains(err.Error(), "residency is no longer admitted") {
+		t.Fatalf("replacement started without residency: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(outputs, "unexpected")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected output: %v", err)
+	}
+}
+
+func TestWarmWorkerFailurePreservesCleanupFailure(t *testing.T) {
+	root, _, outputs := writeSleepySidecarPackage(t)
+	setPythonPath(t, root)
+	writeWarmFailureModule(t, root)
+	runner := newWarmSidecarRunner()
+	t.Cleanup(func() { _ = runner.Close() })
+	releaseErr := errors.New("ledger release failed")
+	lease := &memoryTestLease{releaseErr: releaseErr}
+	admission, err := runner.reserve(context.Background(), "model", "job", func(ctx context.Context) (*leaseGroup, error) {
+		g := newLeaseGroup(ctx)
+		g.renew("RAM", lease)
+		return g, nil
+	}, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = runner.Run(admission.Context, "python3", []string{"-m", "benchmark_sidecar.explode", "--out", filepath.Join(outputs, "failed")})
+	if !errors.Is(err, releaseErr) || !errors.Is(err, internaljobs.ErrReleaseLeaksWork) {
+		t.Fatalf("cleanup failure was lost: %v", err)
+	}
+	lease.releaseErr = nil
+	_ = admission.Release(context.Background())
 }

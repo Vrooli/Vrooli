@@ -31,6 +31,8 @@ type Collection struct {
 	PointsCount         *int64   `json:"points_count,omitempty"`
 	IndexedVectorsCount *int64   `json:"indexed_vectors_count,omitempty"`
 	SegmentsCount       *int64   `json:"segments_count,omitempty"`
+	DiskDataSize        int64    `json:"disk_data_size"`
+	DiskDataSizeKnown   bool     `json:"disk_data_size_known"`
 }
 
 type Inventory struct {
@@ -62,10 +64,11 @@ type aliasesResponse struct {
 
 type collectionInfoResponse struct {
 	Result struct {
-		Status              string `json:"status"`
-		PointsCount         *int64 `json:"points_count"`
-		IndexedVectorsCount *int64 `json:"indexed_vectors_count"`
-		SegmentsCount       *int64 `json:"segments_count"`
+		Status              string          `json:"status"`
+		PointsCount         *int64          `json:"points_count"`
+		IndexedVectorsCount *int64          `json:"indexed_vectors_count"`
+		SegmentsCount       *int64          `json:"segments_count"`
+		DiskDataSize        json.RawMessage `json:"disk_data_size"`
 		Config              struct {
 			Params struct {
 				Vectors json.RawMessage `json:"vectors"`
@@ -122,6 +125,7 @@ func (c Client) List(ctx context.Context) (Inventory, error) {
 		if err != nil {
 			return Inventory{}, fmt.Errorf("inspect Qdrant collection %q vectors: %w", name, err)
 		}
+		diskDataSize, diskDataSizeKnown := parseDiskDataSize(info.Result.DiskDataSize)
 		out.Collections = append(out.Collections, Collection{
 			Name:                name,
 			Aliases:             aliasesByCollection[name],
@@ -130,10 +134,23 @@ func (c Client) List(ctx context.Context) (Inventory, error) {
 			PointsCount:         info.Result.PointsCount,
 			IndexedVectorsCount: info.Result.IndexedVectorsCount,
 			SegmentsCount:       info.Result.SegmentsCount,
+			DiskDataSize:        diskDataSize,
+			DiskDataSizeKnown:   diskDataSizeKnown,
 		})
 	}
 	sort.Slice(out.Collections, func(i, j int) bool { return out.Collections[i].Name < out.Collections[j].Name })
 	return out, nil
+}
+
+func parseDiskDataSize(raw json.RawMessage) (int64, bool) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return 0, false
+	}
+	var size int64
+	if err := json.Unmarshal(raw, &size); err != nil || size < 0 {
+		return 0, false
+	}
+	return size, true
 }
 
 func (c Client) getJSON(ctx context.Context, doer HTTPDoer, endpoint string, target any) error {

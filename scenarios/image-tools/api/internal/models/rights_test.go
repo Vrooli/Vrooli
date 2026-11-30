@@ -95,16 +95,26 @@ func TestSharedAdapterUsesCanonicalContextAndAllowsVerifiedOpenRAILLocalInferenc
 				if decision.Status != string(policy.RightsAllowed) || decision.Reason != "verified_unrestricted_grant" {
 					t.Errorf("verified SAM 2.1 checkpoint local-use rights = %+v, want allowed from pinned Apache-2.0 evidence", decision)
 				}
-			} else if candidate.ID == "u2netp" {
+			} else if candidate.Architecture == ArchLTX23 {
+				if decision.Status != string(policy.RightsAllowed) || len(decision.Obligations) == 0 {
+					t.Errorf("LTX local-use rights = %+v, want allowed with community license and Gemma obligations", decision)
+				}
+			} else if candidate.ID == "u2netp" || candidate.Architecture == ArchWan21 {
 				if decision.Status != string(policy.RightsAllowed) || decision.Reason != "verified_unrestricted_grant" {
-					t.Errorf("verified U2-Net-p ONNX local-use rights = %+v, want allowed from pinned Apache-2.0 evidence", decision)
+					t.Errorf("verified %s local-use rights = %+v, want allowed from pinned Apache-2.0 evidence", candidate.ID, decision)
 				}
 				var artifact policy.ArtifactRights
 				if err := json.Unmarshal(candidate.Rights, &artifact); err != nil {
-					t.Fatalf("decode U2-Net-p rights evidence: %v", err)
+					t.Fatalf("decode %s rights evidence: %v", candidate.ID, err)
 				}
-				if candidate.Source.Checksum.Status != "pinned" || candidate.Source.Checksum.Value != artifact.SHA256 {
-					t.Errorf("U2-Net-p artifact checksum %q/%s does not match rights digest %s", candidate.Source.Checksum.Value, candidate.Source.Checksum.Status, artifact.SHA256)
+				matches := candidate.Source.Checksum.Status == "pinned" && candidate.Source.Checksum.Value == artifact.SHA256
+				if candidate.Source.HasRepo() {
+					for _, digest := range candidate.Source.Repo.FileSHA256 {
+						matches = matches || digest == artifact.SHA256
+					}
+				}
+				if !matches {
+					t.Errorf("%s rights digest %s does not match a pinned artifact", candidate.ID, artifact.SHA256)
 				}
 			} else if candidate.ID == "flux-2-klein-4b" {
 				if decision.Status != string(policy.RightsAllowed) || decision.Reason != "verified_unrestricted_grant" {

@@ -8,7 +8,7 @@
 // pick a family icon and a fallback description for operations that do not yet
 // have a hand-written presentation entry.
 
-export type CapabilityEngine = "ai" | "analysis" | "compute" | "unwired";
+export type CapabilityEngine = "ai" | "analysis" | "compute" | "video" | "unwired";
 
 export interface ExtentStageMeta {
   readonly id: string;
@@ -126,6 +126,7 @@ export const CAPABILITIES: Readonly<Record<string, CapabilityMeta>> = {
   "parallax": { id: "parallax", engine: "compute", family: "compose", mechanism: "compute", inputKinds: ["image"], outputKind: "image", summary: "Render a bounded layered-depth parallax PNG sequence with provenance" },
   "pixel_sort": { id: "pixel_sort", engine: "compute", family: "edit", mechanism: "compute", inputKinds: ["image"], outputKind: "image", summary: "Sort bright runs by lightness along an axis" },
   "posterize": { id: "posterize", engine: "compute", family: "edit", mechanism: "compute", inputKinds: ["image"], outputKind: "image", summary: "Quantize perceptual lightness to a fixed number of levels" },
+  "print_prep": { id: "print_prep", engine: "compute", family: "edit", mechanism: "compute", inputKinds: ["image"], outputKind: "image", summary: "Resize an illustration to a physical print box, tag DPI and produce colour or binary ink on alpha", icon: "Printer", labelKey: "workspace.op.print_prep.label", descKey: "workspace.op.print_prep.desc" },
   "rasterize": { id: "rasterize", engine: "compute", family: "edit", mechanism: "compute", inputKinds: ["vector"], outputKind: "image", summary: "Rasterize an SVG at an exact pixel size" },
   "resize": { id: "resize", engine: "compute", family: "edit", mechanism: "compute", inputKinds: ["image"], outputKind: "image", summary: "Resize (fit/fill/stretch) preserving or forcing aspect", icon: "Maximize2", labelKey: "workspace.op.resize.label", descKey: "workspace.op.resize.desc" },
   "rotate": { id: "rotate", engine: "compute", family: "edit", mechanism: "compute", inputKinds: ["image"], outputKind: "image", summary: "Rotate by 90° steps or an arbitrary angle", icon: "RotateCw", labelKey: "workspace.op.rotate.label", descKey: "workspace.op.rotate.desc" },
@@ -139,7 +140,19 @@ export const CAPABILITIES: Readonly<Record<string, CapabilityMeta>> = {
   "book_art_comic_ink": { id: "book_art_comic_ink", engine: "ai", family: "generate", mechanism: "infer", inputKinds: ["text"], outputKind: "image", summary: "Book-art preset: comic ink", panel: "create", icon: "ImagePlus", labelKey: "workspace.aiOp.book_art_comic_ink.label", descKey: "workspace.aiOp.book_art_comic_ink.desc" },
   "book_art_cookbook": { id: "book_art_cookbook", engine: "ai", family: "generate", mechanism: "infer", inputKinds: ["text"], outputKind: "image", summary: "Book-art preset: cookbook", panel: "create", icon: "ImagePlus", labelKey: "workspace.aiOp.book_art_cookbook.label", descKey: "workspace.aiOp.book_art_cookbook.desc" },
   "book_art_cover_art": { id: "book_art_cover_art", engine: "ai", family: "generate", mechanism: "infer", inputKinds: ["text"], outputKind: "image", summary: "Book-art preset: cover art", panel: "create", icon: "ImagePlus", labelKey: "workspace.aiOp.book_art_cover_art.label", descKey: "workspace.aiOp.book_art_cover_art.desc" },
-  "print_prep": { id: "print_prep", engine: "compute", family: "edit", mechanism: "compute", inputKinds: ["image"], outputKind: "image", summary: "Resize an illustration to a physical print box, tag DPI and produce colour or binary ink on alpha", icon: "Printer", labelKey: "workspace.op.print_prep.label", descKey: "workspace.op.print_prep.desc" },
+  "video_segment": { id: "video_segment", engine: "video", family: "edit", mechanism: "infer", inputKinds: ["video"], outputKind: "video", summary: "Track a first-frame point selection to render a matte, cutout, or localized recolor." },
+  "video_edit": { id: "video_edit", engine: "video", family: "edit", mechanism: "compute", inputKinds: ["video"], outputKind: "video", summary: "Trim, retime, interpolate, stabilize, restore, compress, or extend a local clip. Apply image operations or timed text and image overlays." },
+  "video_export_animation": { id: "video_export_animation", engine: "video", family: "edit", mechanism: "compute", inputKinds: ["video"], outputKind: "image", summary: "Export a short video segment as a looping GIF or animated PNG." },
+  "video_ocr": { id: "video_ocr", engine: "video", family: "extract", mechanism: "infer", inputKinds: ["video"], outputKind: "data", summary: "Read visible text at selected video timestamps using the installed OCR model." },
+  "video_analyze": { id: "video_analyze", engine: "video", family: "extract", mechanism: "compute", inputKinds: ["video", "video"], outputKind: "data", summary: "Measure frame quality and optionally compare a clip with a synchronized reference in an all-frame aggregate." },
+  "video_stills": { id: "video_stills", engine: "video", family: "edit", mechanism: "compute", inputKinds: ["video"], outputKind: "image", summary: "Extract a PNG still or contact sheet at selected video timestamps." },
+  "image_to_video": { id: "image_to_video", engine: "video", family: "generate", mechanism: "infer", inputKinds: ["image"], outputKind: "video", summary: "Animate an uploaded still image with a local Wan VACE model." },
+  "video_continue": { id: "video_continue", engine: "video", family: "generate", mechanism: "infer", inputKinds: ["video"], outputKind: "video", summary: "Generate motion after the last frames of a video with local Wan VACE." },
+  "video_face_swap": { id: "video_face_swap", engine: "video", family: "edit", mechanism: "infer", inputKinds: ["video", "image"], outputKind: "video", summary: "Transfer a reference identity onto one tracked subject in a video." },
+  "video_join": { id: "video_join", engine: "video", family: "compose", mechanism: "compute", inputKinds: ["video", "video"], outputKind: "video", summary: "Join two clips on a shared canvas at a specified frame rate and preserve aligned audio." },
+  "video_assemble": { id: "video_assemble", engine: "video", family: "compose", mechanism: "compute", inputKinds: ["data"], outputKind: "video", summary: "Encode a verified parallax frame sequence into an MP4." },
+  "video_appearance_transfer": { id: "video_appearance_transfer", engine: "video", family: "edit", mechanism: "infer", inputKinds: ["video", "image"], outputKind: "video", summary: "Transfer reference hair or upper-clothing appearance onto a single subject in a clip." },
+  "text_to_video": { id: "text_to_video", engine: "video", family: "generate", mechanism: "infer", inputKinds: ["text"], outputKind: "video", summary: "Generate a short clip from a text prompt using a local Wan model." },
 };
 
 export const capabilityIds: readonly string[] = Object.keys(CAPABILITIES);

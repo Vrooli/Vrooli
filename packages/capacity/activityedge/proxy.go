@@ -51,6 +51,7 @@ import (
 
 	"github.com/vrooli/vrooli/internal/tuning"
 
+	"github.com/vrooli/api-core/schedule"
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/vrooli/packages/capacity/callerid"
 	"github.com/vrooli/vrooli/packages/capacity/companion"
@@ -188,6 +189,11 @@ type Handlers struct {
 	// must not start work the resource is not already running. Startup errors
 	// are logged; lifecycle-triggered errors are returned to the owner.
 	StartupReconcile func(context.Context, Upstream) error
+	// UnloadIdleModel is the owner's guarded operation for explicit and
+	// scheduled memory release. It is never forwarded through the public proxy.
+	UnloadIdleModel func(context.Context, Upstream, string) (ModelUnloadResult, error)
+	// ComputeMaintenancePath opts this owner into shared idle model release.
+	ComputeMaintenancePath string
 	// ModelStore enables per-model usage recording, per-caller attribution and
 	// the per-model eviction fence (model_usage.go, caller.go) for a resource
 	// whose requests name a model.
@@ -401,6 +407,10 @@ func (h *Handlers) Run(args []string) error {
 	}
 	h.startModelGate()
 	defer h.stopModelGate()
+	if h.UnloadIdleModel != nil && h.ComputeMaintenancePath != "" {
+		stop := h.startIdleModelRelease()
+		defer stop()
+	}
 	heartbeatStop, _ := h.startHeartbeat(tr, started, parentPID)
 	defer heartbeatStop()
 
@@ -438,6 +448,28 @@ func (h *Handlers) Run(args []string) error {
 			h.errorf("activity-edge exit: reason=serve-error err=%v\n", err)
 			return err
 		}
+	}
+}
+
+func (h *Handlers) startIdleModelRelease() func() {
+	ctx, cancel := context.WithCancel(context.Background())
+	h.startupMu.Lock()
+	upstream := h.startupUpstream
+	h.startupMu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		schedule.WatchIdleModelReleases(ctx, h.ComputeMaintenancePath, h.resource(), 15*time.Second, func(ctx context.Context, model string) error {
+			result, err := h.UnloadIdleModel(ctx, upstream, model)
+			if err == nil && result.Unloaded {
+				h.errorf("compute maintenance released %s model %s from memory\n", h.resource(), model)
+			}
+			return err
+		})
+	}()
+	return func() {
+		cancel()
+		<-done
 	}
 }
 

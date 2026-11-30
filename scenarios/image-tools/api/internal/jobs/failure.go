@@ -2,6 +2,10 @@ package jobs
 
 import "errors"
 
+// ErrRetryOnCPU is an internal capacity retry hint, emitted only after a
+// CPU-capable provider lost an admitted GPU to an allocation failure.
+var ErrRetryOnCPU = errors.New("retry on CPU after GPU allocation failure")
+
 // FailureKind says whose fault a failed job was. Verdicts and usage measures
 // count only FailureFault against a model: a request the service refused, a
 // phrase a parser cannot select or a restart that stopped the job say nothing
@@ -38,6 +42,8 @@ const (
 	MetaCapacityRetries = "capacity_retries"
 	// MetaCapacityRetryReason is the first line of the failure that sent it back.
 	MetaCapacityRetryReason = "capacity_retry_reason"
+	// MetaCapacityRetryDevice is an internal scheduler hint for the next admission.
+	MetaCapacityRetryDevice = "capacity_retry_device"
 	// maxRunCapacityRetries is how often a job may go back after a capacity failure.
 	maxRunCapacityRetries = 1
 	// runCapacityBackoff is the wait before a job that lost capacity is admitted again: the

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -166,6 +167,11 @@ func (h *Handlers) EvictModel(args []string) error {
 	size := fs.Int64("size", -1, "Installed size in bytes the decision saw (required)")
 	reason := fs.String("reason", "", "Why the model is evicted (recorded in the receipt)")
 	requestedBy := fs.String("requested-by", "", "Who asked (recorded in the receipt)")
+	operationID := fs.String("operation-id", "", "Stable identifier for a retried eviction")
+	modelRoot := fs.String("model-root", "", "Expected managed model root")
+	var installedAt, idleBefore time.Time
+	fs.Func("installed-at", "Expected installed revision timestamp (RFC3339)", modelretention.TimestampValue(&installedAt))
+	fs.Func("idle-before", "Latest permitted activity timestamp (RFC3339)", modelretention.TimestampValue(&idleBefore))
 	jsonOutput := fs.Bool("json", false, "Emit JSON")
 	var name string
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
@@ -182,7 +188,7 @@ func (h *Handlers) EvictModel(args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	result, err := h.evict(ctx, name, *digest, *size, *reason, *requestedBy)
+	result, err := h.evict(ctx, modelretention.EvictionRequest{Name: name, Digest: *digest, Size: *size, Reason: *reason, RequestedBy: *requestedBy, OperationID: *operationID, ModelRoot: *modelRoot, InstalledAt: installedAt, IdleBefore: idleBefore})
 	if *jsonOutput {
 		if writeErr := writeJSON(h.Stdout, result); writeErr != nil {
 			return writeErr
@@ -204,7 +210,7 @@ func (h *Handlers) EvictModel(args []string) error {
 // checkEvictable applies every refusal in a fixed order: residency (re-read
 // now), the policy (re-read now, so a route or default-pull change wins),
 // identity, then exact reacquisition. It fills result's model and reacquire.
-func (h *Handlers) checkEvictable(ctx context.Context, client *upstream.Client, key, digest string, size int64, result *modelretention.EvictResult) (string, *upstream.InstalledModel, error) {
+func (h *Handlers) checkEvictable(ctx context.Context, client *upstream.Client, key string, req modelretention.EvictionRequest, result *modelretention.EvictResult) (string, *upstream.InstalledModel, error) {
 	residents, err := client.Residents(ctx)
 	if err != nil {
 		return "", nil, err
@@ -231,8 +237,11 @@ func (h *Handlers) checkEvictable(ctx context.Context, client *upstream.Client, 
 		}
 		target := installed[i]
 		result.Model = target.Name
-		if target.Digest != digest || target.Size != size {
-			return fmt.Sprintf("model identity changed since the decision: installed digest %s size %d, decided digest %s size %d", target.Digest, target.Size, digest, size), &target, nil
+		if !req.InstalledAt.IsZero() && !target.ModifiedAt.Equal(req.InstalledAt) {
+			return "installed model revision changed since the decision", &target, nil
+		}
+		if target.Digest != req.Digest || target.Size != req.Size {
+			return fmt.Sprintf("model identity changed since the decision: installed digest %s size %d, decided digest %s size %d", target.Digest, target.Size, req.Digest, req.Size), &target, nil
 		}
 		blocked, reacquire := evictionBlock(p, target)
 		result.Reacquire = reacquire
@@ -245,9 +254,9 @@ func (h *Handlers) checkEvictable(ctx context.Context, client *upstream.Client, 
 	return "model is not installed", nil, nil
 }
 
-func (h *Handlers) evict(ctx context.Context, name, digest string, size int64, reason, requestedBy string) (modelretention.EvictResult, error) {
-	key := modelretention.CanonicalName(name)
-	result := modelretention.EvictResult{Resource: retentionResource, Model: name, Digest: digest}
+func (h *Handlers) evict(ctx context.Context, req modelretention.EvictionRequest) (modelretention.EvictResult, error) {
+	key := modelretention.CanonicalName(req.Name)
+	result := modelretention.EvictResult{Resource: retentionResource, Model: req.Name, Digest: req.Digest}
 	refuse := func(format string, args ...any) (modelretention.EvictResult, error) {
 		result.Refused = fmt.Sprintf(format, args...)
 		return result, nil
@@ -261,19 +270,32 @@ func (h *Handlers) evict(ctx context.Context, name, digest string, size int64, r
 	// already in flight refuses the eviction.
 	releaseFence, err := modelretention.Fence{Dir: paths.FenceDir}.AcquireEviction(key)
 	if errors.Is(err, modelretention.ErrModelInUse) {
+		result.Retryable = true
 		return refuse("%v", err)
 	}
 	if err != nil {
 		return result, err
 	}
 	defer releaseFence()
+	if prior, found, err := modelretention.ReplayEviction(paths.ReceiptsFile, retentionResource, req); err != nil || (found && prior.Evicted) {
+		return prior, err
+	}
+	idle, err := modelretention.CheckEvictionActivity(paths, key, req.IdleBefore)
+	if err != nil {
+		return result, err
+	}
+	if !idle {
+		result.Retryable = true
+		return refuse("recent or untracked model activity")
+	}
 	// An early pass through the public endpoint refuses a doomed eviction
 	// without taking the lifecycle lock; the pass under the lock is authoritative.
 	public := h.client()
-	if refusal, _, err := h.checkEvictable(ctx, &public, key, digest, size, &result); err != nil || refusal != "" {
+	if refusal, _, err := h.checkEvictable(ctx, &public, key, req, &result); err != nil || refusal != "" {
 		if err != nil {
 			return result, err
 		}
+		result.Retryable = refusal == "model is loaded in memory"
 		return refuse("%s", refusal)
 	}
 	var root string
@@ -291,17 +313,21 @@ func (h *Handlers) evict(ctx context.Context, name, digest string, size int64, r
 	if release != nil {
 		defer release()
 	}
+	if req.ModelRoot != "" && filepath.Clean(req.ModelRoot) != filepath.Clean(root) {
+		return refuse("managed model root changed since selection")
+	}
 	if client == nil || verify == nil {
 		return result, errors.New("managed Ollaya owner is incomplete; refusing daemon access")
 	}
 	if err := verify(ctx); err != nil {
 		return result, err
 	}
-	refusal, target, err := h.checkEvictable(ctx, client, key, digest, size, &result)
+	refusal, target, err := h.checkEvictable(ctx, client, key, req, &result)
 	if err != nil {
 		return result, err
 	}
 	if refusal != "" {
+		result.Retryable = refusal == "model is loaded in memory"
 		return refuse("%s", refusal)
 	}
 	var unique int64
@@ -314,9 +340,10 @@ func (h *Handlers) evict(ctx context.Context, name, digest string, size int64, r
 		now = h.Now
 	}
 	receipt := modelretention.Receipt{
+		OperationID: req.OperationID, ModelRoot: req.ModelRoot, InstalledAt: req.InstalledAt,
 		Resource: retentionResource, Model: target.Name, Digest: target.Digest, Bytes: target.Size, UniqueBytes: unique,
 		Status: modelretention.ReceiptEvicting, At: now().UTC(), LastRequestAt: usage.Models[key].LastRequestAt,
-		Reacquire: result.Reacquire, ReacquireExact: true, Reason: reason, RequestedBy: requestedBy,
+		Reacquire: result.Reacquire, ReacquireExact: true, Reason: req.Reason, RequestedBy: req.RequestedBy,
 	}
 	if err := modelretention.AppendReceipt(ctx, paths.ReceiptsFile, receipt); err != nil {
 		return result, fmt.Errorf("record reacquisition receipt before deleting: %w", err)
@@ -333,7 +360,7 @@ func (h *Handlers) evict(ctx context.Context, name, digest string, size int64, r
 		}
 	}
 	receipt.At = now().UTC()
-	if deleteErr != nil || !gone {
+	if !gone {
 		receipt.Status = modelretention.ReceiptFailed
 		if joined := errors.Join(deleteErr, listErr); joined != nil {
 			receipt.Error = joined.Error()

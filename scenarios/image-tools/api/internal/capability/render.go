@@ -28,7 +28,7 @@ func RenderTS() (string, error) {
 	b.WriteString("// pick a family icon and a fallback description for operations that do not yet\n")
 	b.WriteString("// have a hand-written presentation entry.\n\n")
 
-	b.WriteString("export type CapabilityEngine = \"ai\" | \"analysis\" | \"compute\" | \"unwired\";\n\n")
+	b.WriteString("export type CapabilityEngine = \"ai\" | \"analysis\" | \"compute\" | \"video\" | \"unwired\";\n\n")
 	b.WriteString("export interface ExtentStageMeta {\n")
 	b.WriteString("  readonly id: string;\n")
 	b.WriteString("  readonly kind: string;\n")

@@ -107,7 +107,7 @@ regenerate. A test (`TestBackendsDocHostToolMatrixUpToDate`) fails the build if
 it drifts. Host tools are declared as data in `internal/tools/<name>/tool.json`
 and surfaced (never auto-fetched) via `image-tools` `service.json` `hostTools`.
 
-<!-- BEGIN GENERATED: host-tool-matrix (regenerate with `make backends-doc`) -->
+<!-- BEGIN GENERATED HOST TOOL MATRIX source=api/internal/ai source_sha256=d1995a00fc24b3d36eeb6ccdb30d1ebe794557692784e77becfb210f5156cd94 block_sha256=fef2621b954207a7f19de4b76b195e1359f7f5f31c19fd61207d431149a08e9a -->
 | Backend (provider) | Host tool | Operations | Install / remediation |
 |---|---|---|---|
 | `diffusers` | `uv` | `text_to_image`, `image_to_image`, `inpaint`, `outpaint`, `background_replace`, `edit_instruct`, `face_swap`, `garment_replace` | `vrooli host install uv` |
@@ -123,7 +123,8 @@ and surfaced (never auto-fetched) via `image-tools` `service.json` `hostTools`.
 | `stable-diffusion.cpp` | `sd` | `text_to_image`, `image_to_image` | `vrooli host install sd` |
 | `tesseract` | `tesseract` | `ocr` | `vrooli host install tesseract` |
 | `triposr` | `uv` | `image_to_object` | `vrooli host install uv` |
-<!-- END GENERATED: host-tool-matrix -->
+<!-- END GENERATED HOST TOOL MATRIX -->
+
 
 ## Operation Support Matrix
 
@@ -447,3 +448,7 @@ runnability is gated instead by `Available()` — a usable `OPENROUTER_API_KEY`.
   come from `resources/openrouter/model-policy.json` — the single update point.
 - **Costs + privacy:** every call is billed to your key and sends the prompt (and
   any input image) to a third-party cloud — not for private/local-only data.
+
+Diffusers placement uses the smaller of observed free CUDA memory and the current job or warm-worker GPU reservation when choosing between resident and sequential CPU offload. The admission budget is passed to the inference subprocess and cleared for unrelated jobs; a reused worker retains its original residency budget. This bounds the placement decision, not CUDA allocations themselves: model footprint estimates and actual peak telemetry still need hardware validation, and a model that exceeds its estimate can still fail or exceed its reservation.
+
+If an eligible reserved warm worker loses GPU memory during inference, it is stopped and its residency is released. The scheduler records a bounded CPU retry preference and re-admits the job with fresh CPU/RAM ownership; it does not start a replacement under the expired worker lease. Explicit GPU requirements, GPU-only models, unqualified backends, unattributed memory errors and cleanup failures do not take that CPU fallback. The path has simulated failure tests but requires live GPU fault-injection on each supported runtime.

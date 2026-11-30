@@ -25,8 +25,9 @@ describe("generated capability catalog", () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(capabilityMeta("text_to_image")?.engine).toBe("ai");
     expect(capabilityMeta("resize")?.engine).toBe("compute");
+    expect(capabilityMeta("video_segment")?.engine).toBe("video");
     for (const [id, meta] of Object.entries(CAPABILITIES)) {
-      expect(meta.engine, id).toMatch(/^(ai|analysis|compute|unwired)$/);
+      expect(meta.engine, id).toMatch(/^(ai|analysis|compute|video|unwired)$/);
     }
   });
 

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	clockschedule "github.com/vrooli/api-core/schedule"
 )
 
 // Result is what an executor reports back: actual cost and resumable progress.
@@ -63,18 +65,21 @@ type SchedulerConfig struct {
 	LeaseTTL time.Duration
 	// Interval overrides Policy.Interval for Run.
 	Interval time.Duration
+	// MaintenanceFile is an optional absolute path to a live maintenance window.
+	MaintenanceFile string
 }
 
 // Scheduler selects, admits, executes and records deferred work.
 type Scheduler struct {
-	store      *Store
-	policy     Policy
-	admission  Admission
-	executor   Executor
-	observer   HostObserver
-	leaseOwner string
-	leaseTTL   time.Duration
-	interval   time.Duration
+	store           *Store
+	policy          Policy
+	admission       Admission
+	executor        Executor
+	observer        HostObserver
+	leaseOwner      string
+	leaseTTL        time.Duration
+	interval        time.Duration
+	maintenanceFile string
 
 	mu sync.Mutex
 }
@@ -113,14 +118,15 @@ func New(cfg SchedulerConfig) (*Scheduler, error) {
 		owner = NewID("scheduler")
 	}
 	return &Scheduler{
-		store:      cfg.Store,
-		policy:     policy,
-		admission:  cfg.Admission,
-		executor:   cfg.Executor,
-		observer:   cfg.Observer,
-		leaseOwner: owner,
-		leaseTTL:   policy.LeaseTTL,
-		interval:   policy.Interval,
+		store:           cfg.Store,
+		policy:          policy,
+		admission:       cfg.Admission,
+		executor:        cfg.Executor,
+		observer:        cfg.Observer,
+		leaseOwner:      owner,
+		leaseTTL:        policy.LeaseTTL,
+		interval:        policy.Interval,
+		maintenanceFile: cfg.MaintenanceFile,
 	}, nil
 }
 
@@ -265,11 +271,18 @@ func (s *Scheduler) tick(ctx context.Context) (TickResult, error) {
 	return result, nil
 }
 
+func (s *Scheduler) maintenanceGate() string {
+	return clockschedule.MaintenanceReason(s.maintenanceFile, s.store.now())
+}
+
 // gate evaluates mode, idle and window gating. It returns a reason when the tick
 // must not select, and "" when selection may proceed. A gating error (an
 // unreadable budget, a failed observation) is returned, never turned into a
 // silent "nothing to do".
 func (s *Scheduler) gate(ctx context.Context) (string, error) {
+	if reason := s.maintenanceGate(); reason != "" {
+		return reason, nil
+	}
 	now := s.store.now()
 	checksIdle := s.policy.Mode == ModeIdle || s.policy.RequireIdle
 	if checksIdle {
@@ -312,6 +325,9 @@ func (s *Scheduler) budgetGate(budget budgetSnapshot) string {
 // dispatch admits and runs one batch. stop reports that the tick must end
 // (capacity was refused, so lower-value groups will be refused too).
 func (s *Scheduler) dispatch(ctx context.Context, batch []Job, result *TickResult) (gate string, stop bool, err error) {
+	if reason := s.maintenanceGate(); reason != "" {
+		return reason, true, nil
+	}
 	ids := make([]string, len(batch))
 	for i, job := range batch {
 		ids[i] = job.ID
@@ -326,23 +342,22 @@ func (s *Scheduler) dispatch(ctx context.Context, batch []Job, result *TickResul
 		NoReclaim:     true,
 	}
 	lease, verdict, err := s.admission.Acquire(ctx, request)
+	if lease != nil {
+		defer releaseLease(lease)
+	}
 	if err != nil {
-		if lease != nil {
-			releaseLease(lease)
-		}
 		return "", true, fmt.Errorf("admit batch: %w", err)
 	}
+	if reason := s.maintenanceGate(); reason != "" {
+		return reason, true, nil
+	}
 	if !verdict.Granted() {
-		if lease != nil {
-			releaseLease(lease)
-		}
 		s.deferBatch(ctx, batch, verdictReason(verdict), result)
 		return "admission: " + verdict.Kind, true, nil
 	}
 	if lease == nil {
 		lease = releasedLease{}
 	}
-	defer releaseLease(lease)
 
 	leased, err := s.store.Lease(ctx, LeaseOptions{
 		JobIDs:     ids,
@@ -576,6 +591,10 @@ func (s *Scheduler) Status(ctx context.Context) (Status, error) {
 	status, err := s.store.Status(ctx, StatusOptions{Policy: s.policy})
 	if err != nil {
 		return Status{}, err
+	}
+	status.Maintenance, err = clockschedule.ReadMaintenance(s.maintenanceFile, status.At)
+	if err != nil {
+		status.Maintenance = &clockschedule.MaintenanceStatus{Error: err.Error()}
 	}
 	if s.observer != nil {
 		if state, observeErr := s.observer.Observe(ctx); observeErr == nil {

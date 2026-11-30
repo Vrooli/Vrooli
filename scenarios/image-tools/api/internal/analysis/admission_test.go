@@ -2,10 +2,14 @@ package analysis
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	"image-tools/internal/jobs"
@@ -222,5 +226,28 @@ func TestAnalysisAdmissionRefusesWhatRevalidationCannotResolve(t *testing.T) {
 				t.Fatalf("err=%v, want ErrBackendUnavailable naming %q", err, tc.wantInErr)
 			}
 		})
+	}
+}
+
+func TestOCRAdmissionDefersBeforeModelSelectionInMaintenance(t *testing.T) {
+	now := time.Now()
+	data, err := json.Marshal(map[string]time.Time{"start": now.Add(-time.Minute), "end": now.Add(time.Minute)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "maintenance.json")
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewService(Config{MaintenanceFile: path, ModelInstalled: func(string) bool {
+		t.Error("maintenance should defer before inspecting installed models")
+		return true
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.Admit(t.Context(), jobs.Job{Operation: OpOCR})
+	if !errors.Is(err, jobs.ErrCapacityBusy) || !strings.Contains(err.Error(), "maintenance: paused until") {
+		t.Fatalf("OCR maintenance admission: %v", err)
 	}
 }

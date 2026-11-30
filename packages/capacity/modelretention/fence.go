@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	platform "github.com/vrooli/platform-go"
 )
@@ -28,6 +29,34 @@ const anyModelKey = "_unidentified"
 // Fence is the per-model cross-process fence for one store.
 type Fence struct {
 	Dir string
+}
+
+// TrackActivity records activity while the caller holds its request fence.
+// The filesystem timestamps the write, avoiding a race between concurrent
+// request completions or between a request release and the usage-file flush.
+func (f Fence) TrackActivity(model string) error {
+	key := CanonicalName(model)
+	if key == "" {
+		return nil
+	}
+	file, err := platform.OpenLockFile(f.path(key)+".activity", 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteAt([]byte{1}, 0)
+	return errors.Join(err, file.Close())
+}
+
+// LastActivity reads the latest timestamp from a tracked request.
+func (f Fence) LastActivity(model string) (time.Time, error) {
+	info, err := os.Stat(f.path(CanonicalName(model)) + ".activity")
+	if errors.Is(err, os.ErrNotExist) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return info.ModTime(), nil
 }
 
 // EnterRequest holds a shared lock on the request's model until release.

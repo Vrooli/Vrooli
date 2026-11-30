@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"sort"
 	"time"
+
+	clockschedule "github.com/vrooli/api-core/schedule"
 )
 
 // StatusOptions tunes a status projection.
@@ -21,15 +23,16 @@ type StatusOptions struct {
 // question an operator actually asks: is it running, what is waiting, why is it
 // waiting, how much budget is left, and what did the last run really cost.
 type Status struct {
-	Mode      Mode         `json:"mode"`
-	At        time.Time    `json:"at"`
-	Queue     QueueStatus  `json:"queue"`
-	Deferrals []DeferCount `json:"deferrals,omitempty"`
-	Budget    BudgetStatus `json:"budget"`
-	Window    WindowStatus `json:"window"`
-	Idle      IdleStatus   `json:"idle"`
-	LastRun   *RunSummary  `json:"lastRun,omitempty"`
-	Running   []RunSummary `json:"running,omitempty"`
+	Mode        Mode                             `json:"mode"`
+	At          time.Time                        `json:"at"`
+	Queue       QueueStatus                      `json:"queue"`
+	Deferrals   []DeferCount                     `json:"deferrals,omitempty"`
+	Budget      BudgetStatus                     `json:"budget"`
+	Window      WindowStatus                     `json:"window"`
+	Maintenance *clockschedule.MaintenanceStatus `json:"maintenance,omitempty"`
+	Idle        IdleStatus                       `json:"idle"`
+	LastRun     *RunSummary                      `json:"lastRun,omitempty"`
+	Running     []RunSummary                     `json:"running,omitempty"`
 }
 
 // QueueStatus is the waiting set, sliced the ways operators slice it. Depth
