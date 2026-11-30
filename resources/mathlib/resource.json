@@ -55,8 +55,8 @@
           "scope": "process-tree"
         },
         "budget": {
-          "max_bytes": "16GiB",
-          "rationale": "One observed workspace uses 7.1 GiB. The ceiling also accommodates compressed downloads and replacement staging."
+          "max_bytes": "24GiB",
+          "rationale": "The two pinned workspaces each use about 7 GiB. The ceiling also accommodates compressed downloads and replacement staging."
         },
         "rationale": "Git checkout, compiled Lake dependencies, and downloaded Mathlib build artifacts are regenerated from pinned upstream sources."
       }

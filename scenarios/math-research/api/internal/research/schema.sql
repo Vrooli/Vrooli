@@ -14,6 +14,23 @@ CREATE TABLE IF NOT EXISTS catalog_snapshots (
     captured_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS reviewed_claims (
+    id TEXT PRIMARY KEY NOT NULL,
+    snapshot_id TEXT NOT NULL REFERENCES catalog_snapshots(id),
+    input_json TEXT NOT NULL,
+    recorded_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS reviewed_claims_snapshot ON reviewed_claims(snapshot_id, id);
+
+CREATE TABLE IF NOT EXISTS research_replays (
+    claim_id TEXT NOT NULL REFERENCES reviewed_claims(id),
+    id TEXT NOT NULL,
+    input_json TEXT NOT NULL,
+    recorded_at INTEGER NOT NULL,
+    PRIMARY KEY (claim_id, id)
+);
+
 CREATE TABLE IF NOT EXISTS statement_reviews (
     problem_id TEXT PRIMARY KEY NOT NULL REFERENCES problems(id),
     source_snapshot_id TEXT REFERENCES catalog_snapshots(id),

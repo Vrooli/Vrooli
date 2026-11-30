@@ -82,6 +82,7 @@ func problemProto(p research.Problem) *researchv1.Problem {
 	return &researchv1.Problem{
 		Id: p.ID, SourceUrl: p.SourceURL, Statement: p.Statement, Target: p.Target,
 		TargetSha256: p.TargetSHA256, RegisteredAt: timestamppb.New(p.RegisteredAt),
+		StatementSha256: p.StatementSHA256, StatementReview: reviewProto(p.Review),
 	}
 }
 
@@ -119,7 +120,7 @@ func connectError(err error) error {
 		return connect.NewError(connect.CodeAlreadyExists, err)
 	case errors.Is(err, research.ErrPrecondition):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, research.ErrCheckUnavailable):
+	case errors.Is(err, research.ErrCheckUnavailable), errors.Is(err, research.ErrCatalogUnavailable):
 		return connect.NewError(connect.CodeUnavailable, err)
 	case errors.Is(err, research.ErrCheckerBusy):
 		return connect.NewError(connect.CodeResourceExhausted, err)

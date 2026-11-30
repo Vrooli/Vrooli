@@ -27,9 +27,34 @@ type ProofProvenanceEvent struct {
 	RecordedAt  time.Time `json:"recorded_at"`
 }
 
+type ProofStatus struct {
+	Receipt  ProofReceipt
+	Review   *StatementReview
+	External []ProofProvenanceEvent
+}
+
 type ProofProvenanceRepository interface {
 	AppendProofProvenance(context.Context, ProofProvenanceEvent) (ProofProvenanceEvent, error)
 	ListProofProvenance(context.Context, string, string) ([]ProofProvenanceEvent, error)
+}
+
+func (s *Service) GetProofStatus(ctx context.Context, problemID, receiptID string) (ProofStatus, error) {
+	if err := requireID("receipt ID", receiptID); err != nil {
+		return ProofStatus{}, err
+	}
+	problem, err := s.GetProblem(ctx, problemID)
+	if err != nil {
+		return ProofStatus{}, err
+	}
+	receipt, err := s.repo.GetReceipt(ctx, problemID, receiptID)
+	if err != nil {
+		return ProofStatus{}, err
+	}
+	events, err := s.repo.ListProofProvenance(ctx, problemID, receiptID)
+	if err != nil {
+		return ProofStatus{}, err
+	}
+	return ProofStatus{Receipt: receipt, Review: problem.Review, External: events}, nil
 }
 
 func (s *Service) RecordProofProvenance(ctx context.Context, problemID, receiptID, destination, state, evidence string) (ProofProvenanceEvent, error) {

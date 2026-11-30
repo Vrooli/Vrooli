@@ -3,11 +3,44 @@ package profile
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 )
+
+func TestInspectionDoesNotRewriteGitRemote(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("Git is unavailable")
+	}
+	dir := t.TempDir()
+	const upstream = "https://example.com/mathlib"
+	for _, args := range [][]string{{"init", "--quiet"}, {"remote", "add", "origin", upstream}} {
+		cmd := exec.Command(git, args...)
+		cmd.Dir = dir
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("prepare checkout: %v: %s", err, output)
+		}
+	}
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "url.ssh://git@example.com/.insteadOf")
+	t.Setenv("GIT_CONFIG_VALUE_0", "https://example.com/")
+	svc, err := New(ComparatorVersion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	withRewrites, err := svc.output(ctx, dir, nil, git, "remote", "get-url", "origin")
+	if err != nil || strings.TrimSpace(withRewrites) != "ssh://git@example.com/mathlib" {
+		t.Fatalf("expected inherited Git URL rewrite, got %q: %v", withRewrites, err)
+	}
+	canonical, err := svc.output(ctx, dir, inspectionGitEnv(), git, "remote", "get-url", "origin")
+	if err != nil || strings.TrimSpace(canonical) != upstream {
+		t.Fatalf("expected pinned inspection URL %s, got %q: %v", upstream, canonical, err)
+	}
+}
 
 func TestWorkspaceLeanPathDropsUnusedDirectoriesAndToolchainStdlib(t *testing.T) {
 	workspace := t.TempDir()

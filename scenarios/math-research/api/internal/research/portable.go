@@ -228,6 +228,9 @@ func (p portableProof) validateStatementReview() error {
 	if err := validateCatalogSnapshot(snapshot); err != nil {
 		return fmt.Errorf("%w: invalid exported catalog snapshot: %v", ErrInvalid, err)
 	}
+	if !snapshot.Source.matchesURL(m.SourceURL) {
+		return fmt.Errorf("%w: registered source URL differs from the catalog snapshot", ErrInvalid)
+	}
 	return nil
 }
 

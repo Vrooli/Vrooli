@@ -18,12 +18,33 @@ type StatementReview struct {
 	ReviewedAt       time.Time `json:"reviewed_at"`
 }
 
+// PreviewCatalogEntry captures the publisher inputs used for the snapshot hash.
 func (s *Service) PreviewCatalogEntry(ctx context.Context, catalog, externalID string, definitions []int32) (CatalogSnapshot, error) {
 	source, err := s.catalog.lookup(ctx, catalog, externalID, definitions)
 	if err != nil {
 		return CatalogSnapshot{}, err
 	}
 	return newCatalogSnapshot(source, s.clock.Now())
+}
+
+func (s *Service) PreviewCatalogEntryWithPriority(ctx context.Context, catalog, externalID string, definitions []int32, additionalQueries []string) (CatalogSnapshot, CatalogPriorityChecks, error) {
+	queries, err := parsePriorityQueries(additionalQueries)
+	if err != nil {
+		return CatalogSnapshot{}, CatalogPriorityChecks{}, err
+	}
+	snapshot, err := s.PreviewCatalogEntry(ctx, catalog, externalID, definitions)
+	if err != nil {
+		return CatalogSnapshot{}, CatalogPriorityChecks{}, err
+	}
+	githubDone := make(chan CatalogPriorityCheck, 1)
+	go func() {
+		check := s.catalog.checkGitHubPriority(ctx, snapshot.Source, queries.githubFiles...)
+		check.CheckedAt = s.clock.Now().UTC()
+		githubDone <- check
+	}()
+	palomar := s.catalog.checkPriority(ctx, snapshot.Source, queries.palomar)
+	palomar.CheckedAt = s.clock.Now().UTC()
+	return snapshot, CatalogPriorityChecks{Palomar: palomar, GitHub: <-githubDone}, nil
 }
 
 func (s *Service) ImportCatalogEntry(ctx context.Context, catalog, externalID string, definitions []int32, expectedSHA256 string) (CatalogSnapshot, error) {
@@ -79,7 +100,7 @@ func (s *Service) RecordStatementReview(ctx context.Context, review StatementRev
 			return StatementReview{}, err
 		}
 		source := snapshot.Source
-		if p.SourceURL != source.PageURL && p.SourceURL != source.DataURL && p.SourceURL != source.Reference {
+		if !source.matchesURL(p.SourceURL) {
 			return StatementReview{}, fmt.Errorf("%w: registered source URL differs from the catalog snapshot", ErrPrecondition)
 		}
 		review.SourceSHA256 = snapshot.SHA256

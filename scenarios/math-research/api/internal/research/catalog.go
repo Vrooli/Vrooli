@@ -13,34 +13,42 @@ import (
 )
 
 const (
-	catalogWOWII       = "wowii"
-	catalogLeftToSolve = "left-to-solve"
-	wowiiPage          = "https://www.uhd.edu/academics/sciences/mathematics-statistics/wowii/"
-	wowiiConjectures   = wowiiPage + "files/conjectures.json"
-	wowiiDefinitions   = wowiiPage + "files/definitions.json"
-	leftToSolve        = "https://lefttosolve.com/"
-	maxCatalogBody     = 4 << 20
-	maxDefinitionIDs   = 32
+	catalogWOWII           = "wowii"
+	catalogLeftToSolve     = "left-to-solve"
+	catalogUnsolvedScience = "unsolved-science"
+	wowiiPage              = "https://www.uhd.edu/academics/sciences/mathematics-statistics/wowii/"
+	wowiiConjectures       = wowiiPage + "files/conjectures.json"
+	wowiiDefinitions       = wowiiPage + "files/definitions.json"
+	leftToSolve            = "https://lefttosolve.com/"
+	maxCatalogBody         = 4 << 20
+	maxDefinitionIDs       = 32
 )
 
 // CatalogSource is the canonical projection of public metadata. Text is kept
 // as published, including markup, and is data for review.
 type CatalogSource struct {
-	Catalog        string              `json:"catalog"`
-	ExternalID     string              `json:"external_id"`
-	PageURL        string              `json:"page_url"`
-	DataURL        string              `json:"data_url"`
-	Title          string              `json:"title"`
-	Statement      string              `json:"statement"`
-	Format         string              `json:"format"`
-	Status         string              `json:"status"`
-	Substatus      string              `json:"substatus,omitempty"`
-	Announced      string              `json:"announced,omitempty"`
-	Collection     string              `json:"collection,omitempty"`
-	Reference      string              `json:"reference,omitempty"`
-	UpstreamCommit string              `json:"upstream_commit,omitempty"`
-	DefinitionsURL string              `json:"definitions_url,omitempty"`
-	Definitions    []CatalogDefinition `json:"definitions,omitempty"`
+	Catalog        string                 `json:"catalog"`
+	ExternalID     string                 `json:"external_id"`
+	PageURL        string                 `json:"page_url"`
+	DataURL        string                 `json:"data_url"`
+	Title          string                 `json:"title"`
+	Statement      string                 `json:"statement"`
+	Format         string                 `json:"format"`
+	Status         string                 `json:"status"`
+	Substatus      string                 `json:"substatus,omitempty"`
+	Announced      string                 `json:"announced,omitempty"`
+	Collection     string                 `json:"collection,omitempty"`
+	Reference      string                 `json:"reference,omitempty"`
+	UpstreamCommit string                 `json:"upstream_commit,omitempty"`
+	DefinitionsURL string                 `json:"definitions_url,omitempty"`
+	Definitions    []CatalogDefinition    `json:"definitions,omitempty"`
+	Verification   *CatalogVerification   `json:"verification,omitempty"`
+	References     []CatalogReference     `json:"references,omitempty"`
+	RelatedRecords []CatalogRelatedRecord `json:"related_records,omitempty"`
+}
+
+func (source CatalogSource) matchesURL(sourceURL string) bool {
+	return sourceURL == source.PageURL || sourceURL == source.DataURL || sourceURL == source.Reference
 }
 
 type CatalogDefinition struct {
@@ -57,11 +65,12 @@ type CatalogSnapshot struct {
 }
 
 type catalogReader struct {
-	client *http.Client
+	client      *http.Client
+	githubQuota *githubSearchQuota
 }
 
 func newCatalogReader() catalogReader {
-	return catalogReader{client: &http.Client{
+	return catalogReader{githubQuota: &githubSearchQuota{}, client: &http.Client{
 		Timeout: 12 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
@@ -79,13 +88,16 @@ func (r catalogReader) lookup(ctx context.Context, catalog, externalID string, a
 			return CatalogSource{}, fmt.Errorf("%w: provide at most %d positive definition IDs", ErrInvalid, maxDefinitionIDs)
 		}
 		return r.wowii(ctx, externalID, additional)
-	case catalogLeftToSolve:
+	case catalogLeftToSolve, catalogUnsolvedScience:
 		if len(additional) != 0 {
 			return CatalogSource{}, fmt.Errorf("%w: additional definition IDs apply to %s", ErrInvalid, catalogWOWII)
 		}
+		if catalog == catalogUnsolvedScience {
+			return r.unsolvedScience(ctx, externalID)
+		}
 		return r.leftToSolve(ctx, externalID)
 	default:
-		return CatalogSource{}, fmt.Errorf("%w: catalog must be %s or %s", ErrInvalid, catalogWOWII, catalogLeftToSolve)
+		return CatalogSource{}, fmt.Errorf("%w: catalog must be %s, %s or %s", ErrInvalid, catalogWOWII, catalogLeftToSolve, catalogUnsolvedScience)
 	}
 }
 
@@ -164,13 +176,12 @@ func (r catalogReader) wowiiDefinitions(ctx context.Context, referenced, additio
 	additional = slices.Clone(additional)
 	slices.Sort(additional)
 	for _, id := range slices.Compact(additional) {
-		if seen[id] {
-			continue
-		}
 		if texts[id] == "" {
 			return nil, fmt.Errorf("%w: %s definition %d", ErrNotFound, catalogWOWII, id)
 		}
-		definitions = append(definitions, CatalogDefinition{ID: id, Text: texts[id]})
+		if !seen[id] {
+			definitions = append(definitions, CatalogDefinition{ID: id, Text: texts[id]})
+		}
 	}
 	return definitions, nil
 }
@@ -203,34 +214,42 @@ func (r catalogReader) leftToSolve(ctx context.Context, externalID string) (Cata
 }
 
 func (r catalogReader) getJSON(ctx context.Context, endpoint string, out any) error {
+	_, err := r.getPublicJSON(ctx, endpoint, out, nil)
+	return err
+}
+
+func (r catalogReader) getPublicJSON(ctx context.Context, endpoint string, out any, headers map[string]string) (int, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	request.Header.Set("Accept", "application/json")
 	request.Header.Set("User-Agent", "Vrooli Math Research/1.0")
+	for key, value := range headers {
+		request.Header.Set(key, value)
+	}
 	response, err := r.client.Do(request)
 	if err != nil {
-		return fmt.Errorf("%w: retrieve catalog JSON: %w", ErrCatalogUnavailable, err)
+		return 0, fmt.Errorf("%w: retrieve public JSON: %w", ErrCatalogUnavailable, err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode == http.StatusNotFound {
-		return fmt.Errorf("%w: %s", ErrNotFound, endpoint)
+		return response.StatusCode, fmt.Errorf("%w: %s", ErrNotFound, endpoint)
 	}
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("%w: %s returned HTTP %s", ErrCatalogUnavailable, endpoint, strconv.Itoa(response.StatusCode))
+		return response.StatusCode, fmt.Errorf("%w: %s returned HTTP %s", ErrCatalogUnavailable, endpoint, strconv.Itoa(response.StatusCode))
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxCatalogBody+1))
 	if err != nil {
-		return fmt.Errorf("%w: read %s: %w", ErrCatalogUnavailable, endpoint, err)
+		return response.StatusCode, fmt.Errorf("%w: read %s: %w", ErrCatalogUnavailable, endpoint, err)
 	}
 	if len(body) > maxCatalogBody || !utf8.Valid(body) {
-		return fmt.Errorf("%w: %s did not return bounded UTF-8 JSON", ErrCatalogUnavailable, endpoint)
+		return response.StatusCode, fmt.Errorf("%w: %s did not return bounded UTF-8 JSON", ErrCatalogUnavailable, endpoint)
 	}
 	if err := json.Unmarshal(body, out); err != nil {
-		return fmt.Errorf("%w: decode %s: %w", ErrCatalogUnavailable, endpoint, err)
+		return response.StatusCode, fmt.Errorf("%w: decode %s: %w", ErrCatalogUnavailable, endpoint, err)
 	}
-	return nil
+	return response.StatusCode, nil
 }
 
 func newCatalogSnapshot(source CatalogSource, capturedAt time.Time) (CatalogSnapshot, error) {

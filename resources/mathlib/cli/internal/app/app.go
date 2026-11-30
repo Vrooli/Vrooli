@@ -34,14 +34,11 @@ func New(ctx context.Context, fingerprint, timestamp, sourceRoot string) (*cliap
 		Values: []string{profile.DefaultVersion, profile.ComparatorVersion},
 	}}}
 	inspect := func(call cliapp.RunContext) error {
-		report, err := inspectProfile(ctx, call.Flag("profile"))
+		report, err := inspectProfile(ctx, call.Flag("profile"), false)
 		if err != nil {
 			return err
 		}
-		if call.JSON() {
-			return json.NewEncoder(call.Stdout()).Encode(report)
-		}
-		return renderReport(call.Stdout(), report)
+		return renderReport(call.Stdout(), report, call.JSON())
 	}
 	install := func(call cliapp.RunContext) error {
 		svc, err := profile.New(call.Flag("profile"))
@@ -54,7 +51,7 @@ func New(ctx context.Context, fingerprint, timestamp, sourceRoot string) (*cliap
 		if err != nil {
 			return err
 		}
-		return renderReport(call.Stdout(), report)
+		return renderReport(call.Stdout(), report, call.JSON())
 	}
 	app.SetCommandsWithSubgroups(append(app.StandardLifecycleCommands(), cliapp.CommandGroup{
 		Title: "Mathlib",
@@ -63,14 +60,14 @@ func New(ctx context.Context, fingerprint, timestamp, sourceRoot string) (*cliap
 				Name: "health", Description: "Verify that Lean elaborates and replays a Mathlib proof",
 				Args: profileArgs,
 				RunCtx: func(call cliapp.RunContext) error {
-					report, err := inspectProfile(ctx, call.Flag("profile"))
+					report, err := inspectProfile(ctx, call.Flag("profile"), true)
 					if err != nil {
 						return err
 					}
 					if !report.Ready {
 						return fmt.Errorf("%s", report.Reason)
 					}
-					return renderReport(call.Stdout(), report)
+					return renderReport(call.Stdout(), report, call.JSON())
 				},
 			},
 			{
@@ -83,7 +80,7 @@ func New(ctx context.Context, fingerprint, timestamp, sourceRoot string) (*cliap
 		{
 			Name: "profile", Description: "Pinned proof environment",
 			Subcommands: []cliapp.Command{
-				{Name: "inspect", Description: "Verify and report the Lean proof environment", Args: profileArgs, RunCtx: inspect},
+				{Name: "inspect", Description: "Resolve the pinned Lean proof environment", Args: profileArgs, RunCtx: inspect},
 				{Name: "install", Description: "Provision the selected Lean and Mathlib profile", Args: profileArgs, RunCtx: install},
 			},
 		},
@@ -91,21 +88,27 @@ func New(ctx context.Context, fingerprint, timestamp, sourceRoot string) (*cliap
 	return app, nil
 }
 
-func inspectProfile(ctx context.Context, version string) (profile.Report, error) {
+func inspectProfile(ctx context.Context, version string, checkProof bool) (profile.Report, error) {
 	svc, err := profile.New(version)
 	if err != nil {
 		return profile.Report{}, err
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
+	if checkProof {
+		return svc.Health(probeCtx), nil
+	}
 	return svc.Inspect(probeCtx), nil
 }
 
-func renderReport(w io.Writer, report profile.Report) error {
+func renderReport(w io.Writer, report profile.Report, jsonOutput bool) error {
+	if jsonOutput {
+		return json.NewEncoder(w).Encode(report)
+	}
 	if !report.Ready {
 		_, err := fmt.Fprintf(w, "Mathlib is unavailable at %s\n%s\n", report.Workspace, report.Reason)
 		return err
 	}
-	_, err := fmt.Fprintf(w, "%s with Mathlib %s verified at %s\n", report.LeanToolchain, report.MathlibCommit, report.Workspace)
+	_, err := fmt.Fprintf(w, "%s with Mathlib %s ready at %s\n", report.LeanToolchain, report.MathlibCommit, report.Workspace)
 	return err
 }

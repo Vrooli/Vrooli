@@ -22,12 +22,12 @@ const maxTextBytes = 1 << 20
 var recordID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 var (
-	ErrInvalid          = errors.New("invalid research input")
-	ErrNotFound         = errors.New("research record not found")
-	ErrConflict         = errors.New("immutable research record already exists")
-	ErrPrecondition     = errors.New("research precondition failed")
-	ErrCheckUnavailable = errors.New("proof checking unavailable")
-	ErrCheckerBusy      = errors.New("proof checker is already running")
+	ErrInvalid            = errors.New("invalid research input")
+	ErrNotFound           = errors.New("research record not found")
+	ErrConflict           = errors.New("immutable research record already exists")
+	ErrPrecondition       = errors.New("research precondition failed")
+	ErrCheckUnavailable   = errors.New("proof checking unavailable")
+	ErrCheckerBusy        = errors.New("proof checker is already running")
 	ErrCatalogUnavailable = errors.New("catalog unavailable")
 )
 

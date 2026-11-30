@@ -26,7 +26,27 @@ func commandGroups() ([]cliapp.SubcommandGroup, error) {
 				return cliapp.MutationReport{Result: []string{p.Id, p.SourceUrl, p.TargetSha256}}
 			}),
 			"MathResearchService.GetProblem": cliapp.ProtoList(getProblem, func(_ cliapp.OperationContext, p *researchv1.Problem) cliapp.ListReport {
-				return cliapp.ListReport{Summary: []string{p.Id, p.SourceUrl, p.TargetSha256}, Results: []string{p.Statement}}
+				return cliapp.ListReport{Summary: []string{p.Id, p.SourceUrl, p.StatementSha256, p.TargetSha256}, Results: []string{p.Statement}}
+			}),
+			"MathResearchService.RecordStatementReview": cliapp.ProtoMutation(recordStatementReview, func(_ cliapp.OperationContext, r *researchv1.StatementReview) cliapp.MutationReport {
+				return cliapp.MutationReport{Result: []string{r.ProblemId, r.Reviewer, r.TargetSha256}}
+			}),
+		}},
+		{"catalog", map[string]cliapp.PrimitiveHandler{
+			"MathResearchService.PreviewCatalogEntry": cliapp.ProtoList(previewCatalogEntry, renderCatalogSnapshot),
+			"MathResearchService.ImportCatalogEntry": cliapp.ProtoMutation(importCatalogEntry, func(_ cliapp.OperationContext, snapshot *researchv1.CatalogSnapshot) cliapp.MutationReport {
+				return cliapp.MutationReport{Result: catalogSnapshotSummary(snapshot)}
+			}),
+			"MathResearchService.GetCatalogSnapshot": cliapp.ProtoList(getCatalogSnapshot, renderCatalogSnapshot),
+		}},
+		{"claim", map[string]cliapp.PrimitiveHandler{
+			"MathResearchService.RecordReviewedClaim": cliapp.ProtoMutation(recordReviewedClaim, func(_ cliapp.OperationContext, claim *researchv1.ReviewedClaim) cliapp.MutationReport {
+				return cliapp.MutationReport{Result: claimSummary(claim)}
+			}),
+			"MathResearchService.GetReviewedClaim":   cliapp.ProtoList(getReviewedClaim, renderReviewedClaim),
+			"MathResearchService.ListReviewedClaims": cliapp.ProtoList(listReviewedClaims, renderReviewedClaims),
+			"MathResearchService.RecordResearchReplay": cliapp.ProtoMutation(recordResearchReplay, func(_ cliapp.OperationContext, replay *researchv1.ResearchReplay) cliapp.MutationReport {
+				return cliapp.MutationReport{Result: []string{replay.GetReplayId(), replay.GetInput().GetClaimId(), replay.GetInput().GetOutcome().String()}}
 			}),
 		}},
 		{"proof", map[string]cliapp.PrimitiveHandler{
@@ -45,6 +65,7 @@ func commandGroups() ([]cliapp.SubcommandGroup, error) {
 			"MathResearchService.RecordProofProvenance": cliapp.ProtoMutation(recordProofProvenance, func(_ cliapp.OperationContext, event *researchv1.ProofProvenanceEvent) cliapp.MutationReport {
 				return cliapp.MutationReport{Result: []string{event.State, event.Destination, event.Evidence}}
 			}),
+			"MathResearchService.GetProofStatus": cliapp.ProtoList(getProofStatus, renderProofStatus),
 		}},
 		{"attempt", map[string]cliapp.PrimitiveHandler{
 			"MathResearchService.PrepareAttempt": cliapp.ProtoMutationWithJSONRenderer(prepareAttempt, func(_ cliapp.OperationContext, r *researchv1.PrepareAttemptResponse) cliapp.MutationReport {

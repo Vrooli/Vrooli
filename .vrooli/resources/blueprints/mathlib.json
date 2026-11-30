@@ -4,9 +4,9 @@
   "display_name": "Mathlib (Lean)",
   "category": "formal-methods",
   "summary": "Lean and Mathlib environment for formal theorem proving, proof checking, and mathematically rigorous automation.",
-  "why_it_matters": "Mathlib preserves strong formal-verification capability knowledge, but there is no current validated scenario that needs Vrooli to support it as an active project-level resource.",
+  "why_it_matters": "Vrooli's math research workflow needs a pinned local environment that can elaborate and replay Lean proofs.",
   "when_to_use": [
-    "A future scenario needs formal proof checking or theorem exploration.",
+    "A scenario needs formal proof checking or theorem exploration.",
     "Operators want a Lean-based workflow for mathematical verification.",
     "The workflow depends on the Mathlib ecosystem rather than generic symbolic math."
   ],
@@ -15,47 +15,41 @@
     "Math research tooling",
     "Proof-backed educational systems"
   ],
-  "integration_kind": "library",
+  "integration_kind": "native-cli",
   "platform_support": {
-    "notes": "The toolchain is portable, but practical support depends on editor, CLI, and package-manager conventions.",
+    "notes": "The Lean and Mathlib profile has run on Linux amd64. Native validation on macOS and Windows is pending.",
     "linux": "supported",
-    "macos": "supported",
-    "windows": "supported"
+    "macos": "unknown",
+    "windows": "unknown"
   },
   "prerequisites": [
-    "Lean toolchain strategy",
-    "Project and dependency management conventions",
-    "Validated proof or library workflows"
+    "Elan",
+    "Git",
+    "curl"
   ],
   "dependencies": [],
   "suggested_template": "native-cli",
   "implementation_notes": [
-    "Promotion should validate one or two concrete proof workflows instead of generic theorem-prover support.",
-    "Keep editor tooling separate from CLI proof execution.",
-    "Do not maintain speculative wrappers when the underlying toolchain already has its own workflow."
+    "The native resource pins Lean and Mathlib and verifies the locked Lake package revisions.",
+    "The profile command returns the Lean and leanchecker executables and the library search paths for proof runners."
   ],
   "operational_notes": [
-    "Version pinning matters for proof reproducibility.",
-    "Validation should run a real Lean check, not only detect binaries.",
-    "The core value is correctness, so shallow health checks are not enough."
+    "The readiness check elaborates and replays a small Mathlib proof.",
+    "The initial cache and toolchain download are opt-in."
   ],
   "risks": [
-    "Formal tools create maintenance load if not tied to an active workflow.",
-    "A wrapper can add little value over direct tool usage."
+    "Toolchain and Mathlib revisions must move together. The compiled cache uses several gigabytes."
   ],
-  "status": "candidate",
-  "replacement_for": [
-    "mathlib"
-  ],
+  "status": "validated",
   "references": [
     {
       "kind": "doc",
-      "value": "docs/plans/resource-cross-platform-migration-plan.md"
+      "value": "resources/mathlib/README.md"
     },
     {
       "kind": "resource",
       "value": "resources/mathlib"
     }
   ],
-  "last_reviewed": "2026-04-11"
+  "last_reviewed": "2026-11-28"
 }

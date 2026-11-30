@@ -12,11 +12,14 @@ import (
 
 func (h Handler) PreviewCatalogEntry(ctx context.Context, req *connect.Request[researchv1.PreviewCatalogEntryRequest]) (*connect.Response[researchv1.PreviewCatalogEntryResponse], error) {
 	input := req.Msg
-	snapshot, err := h.Service.PreviewCatalogEntry(ctx, input.Catalog, input.ExternalId, input.AdditionalDefinitionIds)
+	snapshot, priority, err := h.Service.PreviewCatalogEntryWithPriority(ctx, input.Catalog, input.ExternalId, input.AdditionalDefinitionIds, input.AdditionalPriorityQueries)
 	if err != nil {
 		return nil, connectError(err)
 	}
-	return connect.NewResponse(&researchv1.PreviewCatalogEntryResponse{Snapshot: snapshotProto(snapshot)}), nil
+	response := snapshotProto(snapshot)
+	response.PriorityCheck = priorityCheckProto(priority.Palomar)
+	response.GithubPriorityCheck = priorityCheckProto(priority.GitHub)
+	return connect.NewResponse(&researchv1.PreviewCatalogEntryResponse{Snapshot: response}), nil
 }
 
 func (h Handler) ImportCatalogEntry(ctx context.Context, req *connect.Request[researchv1.ImportCatalogEntryRequest]) (*connect.Response[researchv1.ImportCatalogEntryResponse], error) {
@@ -56,6 +59,23 @@ func snapshotProto(snapshot research.CatalogSnapshot) *researchv1.CatalogSnapsho
 			Id: definition.ID, Text: definition.Text, Referenced: definition.Referenced,
 		})
 	}
+	var verification *researchv1.CatalogVerification
+	if value := source.Verification; value != nil {
+		verification = &researchv1.CatalogVerification{
+			Tier: value.Tier, Adapter: value.Adapter, Criteria: value.Criteria, Metric: value.Metric, Verifier: value.Verifier,
+		}
+	}
+	references := make([]*researchv1.CatalogReference, 0, len(source.References))
+	for _, value := range source.References {
+		references = append(references, &researchv1.CatalogReference{Label: value.Label, Url: value.URL})
+	}
+	related := make([]*researchv1.CatalogRelatedRecord, 0, len(source.RelatedRecords))
+	for _, value := range source.RelatedRecords {
+		related = append(related, &researchv1.CatalogRelatedRecord{
+			Id: value.ID, Relationship: value.Relationship, Title: value.Title, Description: value.Description,
+			Status: value.Status, RecordUrl: value.RecordURL, ReportSha256: value.ReportSHA256,
+		})
+	}
 	return &researchv1.CatalogSnapshot{
 		SnapshotId: snapshot.ID, Sha256: snapshot.SHA256, CapturedAt: timestamppb.New(snapshot.CapturedAt),
 		Source: &researchv1.CatalogSource{
@@ -63,8 +83,29 @@ func snapshotProto(snapshot research.CatalogSnapshot) *researchv1.CatalogSnapsho
 			Title: source.Title, Statement: source.Statement, Format: source.Format, Status: source.Status,
 			Substatus: source.Substatus, Announced: source.Announced, Collection: source.Collection,
 			Reference: source.Reference, UpstreamCommit: source.UpstreamCommit, DefinitionsUrl: source.DefinitionsURL,
-			Definitions: definitions,
+			Definitions: definitions, Verification: verification, References: references, RelatedRecords: related,
 		},
+	}
+}
+
+func priorityCheckProto(check research.CatalogPriorityCheck) *researchv1.CatalogPriorityCheck {
+	queries := make([]*researchv1.CatalogPriorityQuery, 0, len(check.Queries))
+	for _, query := range check.Queries {
+		queries = append(queries, &researchv1.CatalogPriorityQuery{
+			Text: query.Text, Revision: query.Revision, Complete: query.Complete, Issue: query.Issue, Kind: query.Kind,
+		})
+	}
+	candidates := make([]*researchv1.CatalogPriorityCandidate, 0, len(check.Candidates))
+	for _, hit := range check.Candidates {
+		candidates = append(candidates, &researchv1.CatalogPriorityCandidate{
+			Id: hit.ID, RecordUrl: hit.RecordURL, Title: hit.Title, Abstract: hit.Abstract,
+			RegistryStatus: hit.RegistryStatus, PublishedAt: hit.PublishedAt,
+			TheoremNames: hit.TheoremNames, MatchedQueries: hit.MatchedQueries, Kind: hit.Kind,
+		})
+	}
+	return &researchv1.CatalogPriorityCheck{
+		Status: check.Status, Complete: check.Complete, CheckedAt: timestamppb.New(check.CheckedAt),
+		SearchUrl: check.SearchURL, Queries: queries, Candidates: candidates,
 	}
 }
 

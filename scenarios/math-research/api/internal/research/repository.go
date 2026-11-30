@@ -65,4 +65,5 @@ type Repository interface {
 	GetAttempt(context.Context, string, string) (Attempt, error)
 	FinishAttempt(context.Context, Attempt, *ProofReceipt) (Attempt, error)
 	ProofProvenanceRepository
+	ReviewedClaimsRepository
 }

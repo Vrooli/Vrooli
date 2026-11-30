@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -26,29 +27,34 @@ import (
 const scenarioName = "math-research"
 
 func main() {
-	if preflight.Run(preflight.Config{ScenarioName: scenarioName}) {
+	if preflight.Run(preflight.Config{ScenarioName: "math-research"}) {
 		return
 	}
-	ctx := context.Background()
+	if err := run(context.Background()); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run(ctx context.Context) error {
 	db, err := database.Open(ctx, database.Config{
 		Driver: database.DriverSQLite, Scenario: scenarioName, MaxOpenConns: 1, MaxIdleConns: 1,
 	})
 	if err != nil {
-		log.Fatalf("open research database: %v", err)
+		return fmt.Errorf("open research database: %w", err)
 	}
 	defer db.Close()
 	initialize := func(ctx context.Context, pool *sql.DB) error {
 		return database.EnsureSchemas(ctx, pool, database.SchemaProviderFunc(research.Schema))
 	}
 	if err := initialize(ctx, db.Primary()); err != nil {
-		log.Fatalf("initialize research database: %v", err)
+		return fmt.Errorf("initialize research database: %w", err)
 	}
 	db.SetTestPoolInitializer(initialize)
 
 	service := research.NewService(research.NewSQLiteRepository(db), verify.New(""), schedule.System())
 	mux := http.NewServeMux()
 	mux.Handle(research_v1connect.NewMathResearchServiceHandler(transport.Handler{Service: service}, connect.WithReadMaxBytes(16<<20)))
-	mux.HandleFunc("GET /health", health.New(scenarioName).Version("0.1.0").Check(health.DB(db.Primary()), health.Critical).Handler())
+	mux.HandleFunc("/health", healthHandler(db.Primary()))
 	devrouting.Register(mux, db)
 
 	if err := server.Run(server.Config{
@@ -56,6 +62,19 @@ func main() {
 		Handler:      apihttp.TestModeMiddleware(mux),
 		WriteTimeout: 140 * time.Second,
 	}); err != nil {
-		log.Fatalf("serve Math Research: %v", err)
+		return fmt.Errorf("serve Math Research: %w", err)
+	}
+	return nil
+}
+
+func healthHandler(db *sql.DB) http.HandlerFunc {
+	check := health.New(scenarioName).Version("0.1.0").Check(health.DB(db), health.Critical).Handler()
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+			return
+		}
+		check(w, r)
 	}
 }

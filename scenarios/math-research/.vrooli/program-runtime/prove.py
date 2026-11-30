@@ -112,7 +112,13 @@ def run():
     if len(json.dumps(proof_input, ensure_ascii=False).encode("utf-8")) > 290 * 1024:
         return fail("invalid_input", "The registered problem and checkpoint exceed Agent Manager's workflow input limit")
     key = hashlib.sha256((problem_id + "/" + attempt_id).encode("utf-8")).hexdigest()
-    handle = agent.start(owner="math-research", workflow_key="math-research/prove", input=proof_input, idempotency_key="math-research/prove/" + key)
+    handle = agent.start(
+        owner="math-research",
+        workflow_key="math-research/prove",
+        input=proof_input,
+        idempotency_key="math-research/prove/" + key,
+        recoverable=True,
+    )
     started = handle.head(1)
     if not started or not started[0].get("execution_id"):
         return fail("invalid_response", "Agent Manager did not return an execution ID")

@@ -1,0 +1,486 @@
+syntax = "proto3";
+
+package vrooli.math_research.v1.research;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/math-research/v1/research;research_v1";
+
+// A problem records the local statement and exact Lean target supplied at registration.
+message Problem {
+  string id = 1;
+  string source_url = 2;
+  string statement = 3;
+  string target = 4;
+  string target_sha256 = 5;
+  google.protobuf.Timestamp registered_at = 6;
+  string statement_sha256 = 7;
+  StatementReview statement_review = 8;
+}
+
+// StatementReview is the reviewer's attestation about the pinned inputs.
+message StatementReview {
+  string problem_id = 1;
+  string source_snapshot_id = 2;
+  string source_sha256 = 3;
+  string statement_sha256 = 4;
+  string target_sha256 = 5;
+  string reviewer = 6;
+  string notes = 7;
+  google.protobuf.Timestamp reviewed_at = 8;
+}
+
+message CatalogDefinition {
+  int32 id = 1;
+  // An empty value indicates that the source references a missing definition.
+  string text = 2;
+  bool referenced = 3;
+}
+
+message CatalogVerification {
+  string tier = 1;
+  string adapter = 2;
+  string criteria = 3;
+  string metric = 4;
+  string verifier = 5;
+}
+
+message CatalogReference {
+  string label = 1;
+  string url = 2;
+}
+
+// A publisher's report about an attempt, milestone, or contribution.
+message CatalogRelatedRecord {
+  string id = 1;
+  string relationship = 2;
+  string title = 3;
+  string description = 4;
+  string status = 5;
+  string record_url = 6;
+  string report_sha256 = 7;
+}
+
+// CatalogSource preserves public statement text and context as inert data.
+message CatalogSource {
+  string catalog = 1;
+  string external_id = 2;
+  string page_url = 3;
+  string data_url = 4;
+  string title = 5;
+  string statement = 6;
+  string format = 7;
+  string status = 8;
+  string substatus = 9;
+  string announced = 10;
+  string collection = 11;
+  string reference = 12;
+  string upstream_commit = 13;
+  string definitions_url = 14;
+  repeated CatalogDefinition definitions = 15;
+  CatalogVerification verification = 16;
+  repeated CatalogReference references = 17;
+  repeated CatalogRelatedRecord related_records = 18;
+}
+
+message CatalogSnapshot {
+  string snapshot_id = 1;
+  string sha256 = 2;
+  CatalogSource source = 3;
+  google.protobuf.Timestamp captured_at = 4;
+  // Live Palomar advisory supplied only by PreviewCatalogEntry.
+  CatalogPriorityCheck priority_check = 5;
+  // Live GitHub advisory supplied only by PreviewCatalogEntry.
+  CatalogPriorityCheck github_priority_check = 6;
+}
+
+// A search observation about the published source. Each candidate requires statement review.
+message CatalogPriorityCheck {
+  // candidate_matches, no_matches, incomplete, or unavailable.
+  string status = 1;
+  // True when all requested queries returned complete results.
+  bool complete = 2;
+  google.protobuf.Timestamp checked_at = 3;
+  string search_url = 4;
+  repeated CatalogPriorityQuery queries = 5;
+  repeated CatalogPriorityCandidate candidates = 6;
+}
+
+message CatalogPriorityQuery {
+  string text = 1;
+  int64 revision = 2;
+  bool complete = 3;
+  string issue = 4;
+  // GitHub search scope, when applicable.
+  string kind = 5;
+}
+
+// An index hit. Registry status, when present, comes from Palomar.
+message CatalogPriorityCandidate {
+  string id = 1;
+  string record_url = 2;
+  string title = 3;
+  string abstract = 4;
+  string registry_status = 5;
+  string published_at = 6;
+  repeated string theorem_names = 7;
+  repeated string matched_queries = 8;
+  // GitHub result kind, when applicable.
+  string kind = 9;
+}
+
+// A proof receipt binds the checked term to the registered target and checker environment.
+message ProofReceipt {
+  string receipt_id = 1;
+  string problem_id = 2;
+  string verdict = 3;
+  string target_sha256 = 4;
+  string candidate_sha256 = 5;
+  string lean_toolchain = 6;
+  string mathlib_commit = 7;
+  string checker_sha256 = 8;
+  repeated string axioms = 9;
+  string diagnostics = 10;
+  google.protobuf.Timestamp checked_at = 11;
+}
+
+// A prepared attempt is pending until its checkpoint and optional proof are recorded.
+message Attempt {
+  string problem_id = 1;
+  string attempt_id = 2;
+  string resume_from = 3;
+  string status = 4;
+  google.protobuf.Timestamp started_at = 5;
+  google.protobuf.Timestamp finished_at = 6;
+  string execution_id = 7;
+  string checkpoint = 8;
+  string proof_receipt_id = 9;
+  string verdict = 10;
+}
+
+message RegisterProblemRequest {
+  string id = 1;
+  string source_url = 2;
+  string statement = 3;
+  string target = 4;
+}
+message RegisterProblemResponse {
+  Problem problem = 1;
+}
+
+message GetProblemRequest {
+  string id = 1;
+}
+message GetProblemResponse {
+  Problem problem = 1;
+}
+
+message PreviewCatalogEntryRequest {
+  string catalog = 1;
+  string external_id = 2;
+  repeated int32 additional_definition_ids = 3;
+  // Additional public theorem names or statement phrases to send to Palomar.
+  repeated string additional_priority_queries = 4;
+}
+message PreviewCatalogEntryResponse {
+  CatalogSnapshot snapshot = 1;
+}
+
+message ImportCatalogEntryRequest {
+  string catalog = 1;
+  string external_id = 2;
+  repeated int32 additional_definition_ids = 3;
+  string expected_sha256 = 4;
+}
+message ImportCatalogEntryResponse {
+  CatalogSnapshot snapshot = 1;
+}
+
+message GetCatalogSnapshotRequest {
+  string snapshot_id = 1;
+}
+message GetCatalogSnapshotResponse {
+  CatalogSnapshot snapshot = 1;
+}
+
+// A reviewed target is one selected question within a saved catalog entry.
+message ReviewedClaimInput {
+  string catalog_snapshot_id = 1;
+  // The entry's own page or a reference published in the saved entry.
+  string catalog_reference_url = 2;
+  // The precise location within the versioned primary document.
+  string source_locator = 3;
+  string source_version = 4;
+  string source_document_sha256 = 5;
+  string subproblem = 6;
+  string statement = 7;
+  string scope = 8;
+  string out_of_scope = 9;
+  string reviewer = 10;
+  repeated PriorWorkObservation prior_work = 11;
+}
+
+enum PriorWorkKind {
+  PRIOR_WORK_KIND_UNSPECIFIED = 0;
+  PRIOR_WORK_KIND_ACTIVE_WORK = 1;
+  PRIOR_WORK_KIND_PUBLISHED_RESULTS = 2;
+  PRIOR_WORK_KIND_PRIMARY_REFERENCE = 3;
+}
+
+enum PriorWorkOutcome {
+  PRIOR_WORK_OUTCOME_UNSPECIFIED = 0;
+  PRIOR_WORK_OUTCOME_NO_MATCH_IN_SEARCH = 1;
+  PRIOR_WORK_OUTCOME_RELATED = 2;
+  PRIOR_WORK_OUTCOME_DIRECT_MATCH = 3;
+  PRIOR_WORK_OUTCOME_INCOMPLETE = 4;
+}
+
+// A dated observation about the selected claim. NO_MATCH_IN_SEARCH is scoped
+// to the checks named in notes.
+message PriorWorkObservation {
+  PriorWorkKind kind = 1;
+  PriorWorkOutcome outcome = 2;
+  string reference_url = 3;
+  google.protobuf.Timestamp checked_at = 4;
+  string notes = 5;
+  string evidence_sha256 = 6;
+}
+
+message ReviewedClaim {
+  string claim_id = 1;
+  ReviewedClaimInput input = 2;
+  google.protobuf.Timestamp recorded_at = 3;
+}
+
+enum ResearchReplayKind {
+  RESEARCH_REPLAY_KIND_UNSPECIFIED = 0;
+  RESEARCH_REPLAY_KIND_FORMAL_PROOF = 1;
+  RESEARCH_REPLAY_KIND_EXACT_COMPUTATION = 2;
+  RESEARCH_REPLAY_KIND_SIMULATION = 3;
+}
+
+enum ResearchReplayOutcome {
+  RESEARCH_REPLAY_OUTCOME_UNSPECIFIED = 0;
+  RESEARCH_REPLAY_OUTCOME_PASSED = 1;
+  RESEARCH_REPLAY_OUTCOME_FAILED = 2;
+  RESEARCH_REPLAY_OUTCOME_INCONCLUSIVE = 3;
+}
+
+enum ReplayArtifactRole {
+  REPLAY_ARTIFACT_ROLE_UNSPECIFIED = 0;
+  REPLAY_ARTIFACT_ROLE_INPUT = 1;
+  REPLAY_ARTIFACT_ROLE_REPORT = 2;
+  REPLAY_ARTIFACT_ROLE_OTHER = 3;
+}
+
+message ReplayArtifact {
+  ReplayArtifactRole role = 1;
+  string locator = 2;
+  string sha256 = 3;
+}
+
+// A supplied observation about a replay. All commands and references are inert.
+message ResearchReplayInput {
+  string claim_id = 1;
+  ResearchReplayKind kind = 2;
+  ResearchReplayOutcome outcome = 3;
+  string checker = 4;
+  string checker_version = 5;
+  string checker_sha256 = 6;
+  string checked_scope = 7;
+  string coverage_limits = 8;
+  string replay_command = 9;
+  repeated ReplayArtifact artifacts = 10;
+  google.protobuf.Timestamp checked_at = 11;
+  string reporter = 12;
+}
+
+message ResearchReplay {
+  string replay_id = 1;
+  ResearchReplayInput input = 2;
+  google.protobuf.Timestamp recorded_at = 3;
+}
+
+message RecordReviewedClaimRequest {
+  ReviewedClaimInput input = 1;
+}
+message RecordReviewedClaimResponse {
+  ReviewedClaim claim = 1;
+}
+message GetReviewedClaimRequest {
+  string claim_id = 1;
+  string after_replay_id = 2;
+}
+message GetReviewedClaimResponse {
+  ReviewedClaim claim = 1;
+  repeated ResearchReplay replays = 2;
+  string next_after_replay_id = 3;
+}
+message ListReviewedClaimsRequest {
+  string catalog_snapshot_id = 1;
+  string after_claim_id = 2;
+}
+message ListReviewedClaimsResponse {
+  repeated ReviewedClaim claims = 1;
+  string next_after_claim_id = 2;
+}
+message RecordResearchReplayRequest {
+  ResearchReplayInput input = 1;
+}
+message RecordResearchReplayResponse {
+  ResearchReplay replay = 1;
+}
+
+message RecordStatementReviewRequest {
+  string problem_id = 1;
+  string statement_sha256 = 2;
+  string target_sha256 = 3;
+  string reviewer = 4;
+  string notes = 5;
+  string source_snapshot_id = 6;
+}
+message RecordStatementReviewResponse {
+  StatementReview review = 1;
+}
+
+message CheckProofRequest {
+  string problem_id = 1;
+  string proof = 2;
+}
+message CheckProofResponse {
+  ProofReceipt receipt = 1;
+}
+
+message ReplayProofRequest {
+  string problem_id = 1;
+  string receipt_id = 2;
+}
+message ReplayProofResponse {
+  ProofReceipt receipt = 1;
+}
+
+message ExportProofRequest {
+  string problem_id = 1;
+  string receipt_id = 2;
+  string review_note = 3;
+}
+message ExportProofResponse {
+  bytes bundle = 1;
+  string sha256 = 2;
+}
+
+message ReplayExportRequest {
+  bytes bundle = 1;
+}
+message ReplayExportResponse {
+  ProofReceipt receipt = 1;
+}
+
+message ProofProvenanceEvent {
+  string problem_id = 1;
+  string receipt_id = 2;
+  string destination = 3;
+  string state = 4;
+  string evidence = 5;
+  google.protobuf.Timestamp recorded_at = 6;
+}
+
+message RecordProofProvenanceRequest {
+  string problem_id = 1;
+  string receipt_id = 2;
+  string destination = 3;
+  string state = 4;
+  string evidence = 5;
+}
+message RecordProofProvenanceResponse {
+  ProofProvenanceEvent event = 1;
+}
+
+message GetProofStatusRequest {
+  string problem_id = 1;
+  string receipt_id = 2;
+}
+message GetProofStatusResponse {
+  ProofReceipt receipt = 1;
+  StatementReview statement_review = 2;
+  repeated ProofProvenanceEvent external_provenance = 3;
+}
+
+message PrepareAttemptRequest {
+  string problem_id = 1;
+  string attempt_id = 2;
+  string resume_from = 3;
+}
+message PrepareAttemptResponse {
+  Attempt attempt = 1;
+  Problem problem = 2;
+  string resume_checkpoint = 3;
+}
+
+message GetAttemptRequest {
+  string problem_id = 1;
+  string attempt_id = 2;
+}
+message GetAttemptResponse {
+  Attempt attempt = 1;
+}
+
+message FinishAttemptRequest {
+  string problem_id = 1;
+  string attempt_id = 2;
+  string execution_id = 3;
+  string checkpoint = 4;
+  string proof = 5;
+}
+message FinishAttemptResponse {
+  Attempt attempt = 1;
+}
+
+service MathResearchService {
+  // RegisterProblem is idempotent for the same ID and exact problem contents.
+  rpc RegisterProblem(RegisterProblemRequest) returns (RegisterProblemResponse) {}
+  rpc GetProblem(GetProblemRequest) returns (GetProblemResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc PreviewCatalogEntry(PreviewCatalogEntryRequest) returns (PreviewCatalogEntryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ImportCatalogEntry(ImportCatalogEntryRequest) returns (ImportCatalogEntryResponse) {}
+  rpc GetCatalogSnapshot(GetCatalogSnapshotRequest) returns (GetCatalogSnapshotResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RecordReviewedClaim(RecordReviewedClaimRequest) returns (RecordReviewedClaimResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc GetReviewedClaim(GetReviewedClaimRequest) returns (GetReviewedClaimResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListReviewedClaims(ListReviewedClaimsRequest) returns (ListReviewedClaimsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RecordResearchReplay(RecordResearchReplayRequest) returns (RecordResearchReplayResponse) {
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc RecordStatementReview(RecordStatementReviewRequest) returns (RecordStatementReviewResponse) {}
+  rpc CheckProof(CheckProofRequest) returns (CheckProofResponse) {}
+  // ReplayProof independently checks the original bytes against the recorded environment.
+  rpc ReplayProof(ReplayProofRequest) returns (ReplayProofResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ExportProof(ExportProofRequest) returns (ExportProofResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ReplayExport(ReplayExportRequest) returns (ReplayExportResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RecordProofProvenance(RecordProofProvenanceRequest) returns (RecordProofProvenanceResponse) {}
+  // GetProofStatus reads the kernel verdict, statement attestation, and locally recorded external evidence.
+  rpc GetProofStatus(GetProofStatusRequest) returns (GetProofStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc PrepareAttempt(PrepareAttemptRequest) returns (PrepareAttemptResponse) {}
+  rpc GetAttempt(GetAttemptRequest) returns (GetAttemptResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc FinishAttempt(FinishAttemptRequest) returns (FinishAttemptResponse) {}
+}

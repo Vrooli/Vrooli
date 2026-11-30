@@ -61,6 +61,7 @@ class ProofProgramTest(unittest.TestCase):
         self.assertEqual(finished["status"], "partial")
         self.assertEqual(finished["signals"]["attempt_status"], "finished")
         self.assertEqual(self.agent.start.call_args_list[0], self.agent.start.call_args_list[1])
+        self.assertIs(self.agent.start.call_args.kwargs["recoverable"], True)
         self.assertEqual(self.agent.start.call_args.kwargs["input"]["checkpoint"], "Use the constructor of True.")
         self.finish.assert_called_once_with(problem_id="example", attempt_id="attempt-b", execution_id="execution-b", proof="", checkpoint="Try `True.intro`.")
 

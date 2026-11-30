@@ -2,7 +2,7 @@
   "schemaVersion": "agent-workflow/v1",
   "owner": "math-research",
   "key": "math-research/prove",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Develop one Lean candidate or a checkpoint that can seed a later proof attempt.",
   "trigger": {"initiators": ["programmatic", "agent"], "selfTrigger": {"mode": "deny"}},
   "inputSchema": {
@@ -31,7 +31,7 @@
       "run": {
         "profileKey": "math-research/prover",
         "tag": "math-research-prover",
-        "scopePathTemplate": "scenarios/math-research/prover-workspace",
+        "scopePathTemplate": "scenarios/math-research",
         "promptRef": {"skillId": "math-research-proof-research"},
         "resultSpec": {
           "version": "result-spec/v1",
@@ -63,7 +63,7 @@
           "autoApply": false,
           "applyOnFailure": false,
           "networkMode": "full",
-          "writePolicy": {"paths": ["scenarios/math-research/prover-workspace"]}
+          "writePolicy": {"paths": ["prover-workspace"]}
         }
       }
     },

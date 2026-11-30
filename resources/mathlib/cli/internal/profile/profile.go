@@ -26,7 +26,7 @@ const (
 	smokeModule       = "VrooliMathlibSmoke"
 )
 
-const smokeProof = `import Mathlib.Data.Nat.Prime.Basic
+const smokeProof = `import Mathlib.Data.Nat.Prime.Defs
 
 theorem vrooliMathlibSmoke : Nat.Prime 2 := Nat.prime_two
 `
@@ -69,6 +69,7 @@ type Report struct {
 	Workspace     string   `json:"workspace"`
 	Lean          string   `json:"lean"`
 	LeanChecker   string   `json:"leanchecker"`
+	Lake          string   `json:"lake"`
 	LeanPath      []string `json:"lean_path"`
 	Reason        string   `json:"reason,omitempty"`
 }
@@ -102,10 +103,19 @@ func New(version string) (Service, error) {
 	return Service{cache: filepath.Clean(cache), home: home, pin: selected}, nil
 }
 
-// Inspect checks the pinned checkout and replays a small Mathlib theorem.
+// Inspect resolves the pinned checkout, tools, and import paths without elaborating a proof.
 func (s Service) Inspect(ctx context.Context) Report {
+	return s.inspect(ctx, s.resolve)
+}
+
+// Health also elaborates and replays a small Mathlib theorem.
+func (s Service) Health(ctx context.Context) Report {
+	return s.inspect(ctx, s.probe)
+}
+
+func (s Service) inspect(ctx context.Context, check func(context.Context, *Report) (string, error)) Report {
 	report := s.report(filepath.Join(s.cache, s.pin.version))
-	_, err := s.probe(ctx, &report)
+	_, err := check(ctx, &report)
 	report.Ready = err == nil
 	if err != nil {
 		report.Reason = err.Error()
@@ -221,6 +231,14 @@ func (s Service) report(workspace string) Report {
 }
 
 func (s Service) probe(ctx context.Context, report *Report) (string, error) {
+	lake, err := s.resolve(ctx, report)
+	if err != nil {
+		return lake, err
+	}
+	return lake, s.verifyProof(ctx, *report)
+}
+
+func (s Service) resolve(ctx context.Context, report *Report) (string, error) {
 	if err := s.checkWorkspace(ctx, report.Workspace); err != nil {
 		return "", err
 	}
@@ -238,7 +256,9 @@ func (s Service) probe(ctx context.Context, report *Report) (string, error) {
 	if info, err := os.Stat(umbrella); err != nil || !info.Mode().IsRegular() {
 		return lake, fmt.Errorf("Mathlib cache is incomplete at %s; run %s", report.Workspace, s.pin.installCommand())
 	}
-	lakeEnv, err := s.output(ctx, report.Workspace, nil, lake, "env")
+	// Keep Lake's installed-package lookup independent of URL rewrites. Newer
+	// Lake versions otherwise try to reset the origin on every inspection.
+	lakeEnv, err := s.output(ctx, report.Workspace, inspectionGitEnv(), lake, "env")
 	if err != nil {
 		return lake, err
 	}
@@ -247,7 +267,15 @@ func (s Service) probe(ctx context.Context, report *Report) (string, error) {
 		return lake, err
 	}
 	report.LeanPath = paths
-	return lake, s.verifyProof(ctx, *report)
+	return lake, nil
+}
+
+func inspectionGitEnv() []string {
+	return []string{
+		"GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + os.DevNull,
+		"GIT_CONFIG_COUNT=0", "GIT_CONFIG_PARAMETERS=", "GIT_OPTIONAL_LOCKS=0",
+		"LAKE_PKG_URL_MAP={}",
+	}
 }
 
 func (s Service) checkWorkspace(ctx context.Context, dir string) error {
@@ -280,14 +308,15 @@ func (s Service) checkCheckout(ctx context.Context, dir, pin string) error {
 	if _, err := os.Lstat(filepath.Join(dir, ".git")); err != nil {
 		return fmt.Errorf("locate pinned Git checkout at %s: %w", dir, err)
 	}
-	head, err := s.output(ctx, dir, nil, "git", "rev-parse", "HEAD")
+	env := inspectionGitEnv()
+	head, err := s.output(ctx, dir, env, "git", "rev-parse", "HEAD")
 	if err != nil {
 		return err
 	}
 	if strings.TrimSpace(head) != pin {
 		return fmt.Errorf("checkout at %s must be pinned to %s (found %s)", dir, pin, strings.TrimSpace(head))
 	}
-	status, err := s.output(ctx, dir, nil, "git", "status", "--porcelain", "--untracked-files=no")
+	status, err := s.output(ctx, dir, env, "git", "status", "--porcelain", "--untracked-files=no")
 	if err != nil {
 		return err
 	}
@@ -382,8 +411,8 @@ func (s Service) resolveTools(ctx context.Context, report *Report) (string, erro
 		}
 		tools = append(tools, path)
 	}
-	report.Lean, report.LeanChecker = tools[0], tools[1]
-	lake := tools[2]
+	report.Lean, report.LeanChecker, report.Lake = tools[0], tools[1], tools[2]
+	lake := report.Lake
 	if filepath.Dir(report.Lean) != filepath.Dir(report.LeanChecker) || filepath.Dir(report.Lean) != filepath.Dir(lake) {
 		return "", fmt.Errorf("Elan reported executables from different toolchains")
 	}
@@ -476,6 +505,9 @@ func (s Service) output(ctx context.Context, dir string, overlay []string, progr
 	cmd := s.command(ctx, dir, overlay, program, args)
 	output, err := cmd.Output()
 	if err != nil {
+		if ctx.Err() != nil {
+			return "", fmt.Errorf("%s %s: %w", filepath.Base(program), strings.Join(args, " "), ctx.Err())
+		}
 		detail := strings.TrimSpace(string(output))
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) {
