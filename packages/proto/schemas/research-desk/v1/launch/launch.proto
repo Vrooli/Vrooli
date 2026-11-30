@@ -372,6 +372,9 @@ enum ControlAction {
   // Paste STANCE-MESSAGE.txt again and submit it (it becomes one of the
   // messages Codex keeps at compaction).
   CONTROL_ACTION_RESEND_STANCE = 5;
+  // Recover a desk launch that failed at its goal boundary, only when the
+  // exact target thread is proven to have no goal (or already has this kernel).
+  CONTROL_ACTION_RETRY_GOAL = 6;
 }
 
 message ControlRequest {

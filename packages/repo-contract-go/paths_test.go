@@ -3,6 +3,7 @@ package repocontract
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -83,6 +84,19 @@ func TestTopLevelDirAndStandaloneScenarioRoot(t *testing.T) {
 	}
 	if got := ResourceTemplateRoot("/repo"); got != filepath.Join("/repo", "templates", "resources") {
 		t.Fatalf("ResourceTemplateRoot() = %q", got)
+	}
+}
+
+func TestStandaloneScenarioRootDoesNotEscapeForInvalidIdentifier(t *testing.T) {
+	root := fixtureRoot(t)
+	for _, scenario := range []string{"../../escape", `..\escape`, "/tmp/escape"} {
+		t.Run(scenario, func(t *testing.T) {
+			got := ScenarioRoot(root, scenario)
+			rel, err := filepath.Rel(root, got)
+			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				t.Fatalf("ScenarioRoot(%q) escaped repo root: %q (relative %q, error %v)", scenario, got, rel, err)
+			}
+		})
 	}
 }
 

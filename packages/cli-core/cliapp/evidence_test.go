@@ -153,3 +153,44 @@ func TestParsePrimitiveEvidence_RoundTripAndSchemaGuard(t *testing.T) {
 		t.Fatalf("expected schema-guard error for unknown schema")
 	}
 }
+
+func TestBuildPrimitiveEvidence_RecordsUnavailableCommandsAndOrphans(t *testing.T) {
+	bindings := panicBindings()
+	delete(bindings, "NotesService.CreateNote")
+	bindings["NotesService.Phantom"] = bindings["NotesService.ListNotes"]
+	group, err := LoadFromManifestPrimitives([]byte(panicManifest), "notes", bindings)
+	if err != nil {
+		t.Fatalf("assemble command tree: %v", err)
+	}
+	artifact, err := BuildPrimitiveEvidence(EvidenceExportInput{Scenario: "panic-scenario", ManifestRaw: []byte(panicManifest), Groups: []SubcommandGroup{group}})
+	if err != nil {
+		t.Fatalf("BuildPrimitiveEvidence: %v", err)
+	}
+	create, list := artifact.Commands[0], artifact.Commands[1]
+	if create.Path != "notes create" || create.Unavailable != "NotesService.CreateNote" || create.ObservedPrimitive != "" {
+		t.Fatalf("an unavailable command is recorded with its binding and no observed primitive: %+v", create)
+	}
+	if list.Unavailable != "" {
+		t.Fatalf("an available command is not marked: %+v", list)
+	}
+	if len(artifact.OrphanBindings) != 1 || artifact.OrphanBindings[0] != "notes NotesService.Phantom" {
+		t.Fatalf("OrphanBindings = %v", artifact.OrphanBindings)
+	}
+
+	// A consistent tree writes neither field, so existing artifacts do not change.
+	clean, err := LoadFromManifestPrimitives([]byte(panicManifest), "notes", panicBindings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cleanArtifact, err := BuildPrimitiveEvidence(EvidenceExportInput{Scenario: "panic-scenario", ManifestRaw: []byte(panicManifest), Groups: []SubcommandGroup{clean}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := MarshalPrimitiveEvidence(cleanArtifact)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "unavailable") || strings.Contains(string(raw), "orphan_bindings") {
+		t.Fatalf("a consistent tree must not emit the new fields:\n%s", raw)
+	}
+}

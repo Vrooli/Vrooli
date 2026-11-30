@@ -1519,6 +1519,49 @@ message UsageOperatorCorrections {
   repeated UsageInterventionExample examples = 7;
 }
 
+message UsageInferredAnnotations {
+  string pack_name = 1;
+  string pack_version = 2;
+  int64 eligible_runs = 3;
+  int64 observed_runs = 4;
+  double coverage = 5;
+  repeated UsageInferredAnnotation labels = 6;
+  string note = 7;
+}
+
+message UsageInferredAnnotation {
+  string id = 1;
+  string group = 2;
+  string state = 3;
+  int64 observed = 4;
+  int64 eligible = 5;
+  string gate_state = 6;
+  int64 gold = 7;
+  double precision = 8;
+  double recall = 9;
+  double target_precision = 10;
+  double target_recall = 11;
+  bool friction = 12;
+  string search_facet = 13;
+  optional double rate = 14;
+  double min_probability = 15;
+  double coverage = 16;
+  // Observations whose own model's hold-out clears the label's targets; rate
+  // counts only these.
+  int64 proven_observed = 17;
+  // The model and resource role the gate's measurement is for; empty when
+  // nothing was measured.
+  string gate_model = 18;
+  string gate_role = 19;
+  // Expected calibration error of that measurement; meaningful only when
+  // calibration is set.
+  double ece = 20;
+  // How the measurement reads probabilities: "raw", "calibrated" or "rule"; empty
+  // when nothing was measured. temperature is the fitted T when calibrated.
+  string calibration = 21;
+  double temperature = 22;
+}
+
 message UsageFrictionResponse {
   reserved 1, 6, 7;
   // Operator interventions classified as friction, under the accuracy gate.
@@ -1545,6 +1588,7 @@ message UsageFrictionResponse {
   // that owner's command profiles for the same window.
   int64 owner_profile_count = 15;
   int64 owner_call_count = 16;
+  UsageInferredAnnotations inferred_annotations = 17;
 }
 
 message UsageCoverageRequest {

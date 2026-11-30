@@ -94,7 +94,7 @@ func TestServiceUnitPointsAtTheInstalledScript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(unit, "ExecStart=\""+p.Binary+"\" --report-only --request-pressure") {
+	if !strings.Contains(unit, "ExecStart=\""+p.Binary+"\" --report-only --request-pressure --retry-core-start-limits") {
 		t.Errorf("service must run the portable watchdog binary with the shared argv, got:\n%s", unit)
 	}
 	if !strings.Contains(unit, "Documentation=https://github.com/Vrooli/Vrooli/blob/master/internal/safeguards/emergency-watchdog/handler.go") {
@@ -114,16 +114,20 @@ func TestServiceUnitPointsAtTheInstalledScript(t *testing.T) {
 	}
 }
 
-// [REQ:BOOT-RECOVERY-001] Every platform runs the watchdog with the same argv.
-func TestEveryPlatformRendersTheSameWatchdogArgv(t *testing.T) {
+// [REQ:BOOT-RECOVERY-001] Only Linux enables the systemd retry effect.
+func TestWatchdogArgvEnablesNativeRetryOnlyOnLinux(t *testing.T) {
 	p := resolvePaths("/home/u")
 	for _, target := range []string{"linux", "darwin", "windows"} {
 		d, err := definition(target, p)
 		if err != nil {
 			t.Fatalf("%s: %v", target, err)
 		}
-		if got := strings.Join(d.Args, " "); got != "--report-only --request-pressure" {
-			t.Errorf("%s argv = %q, want the shared argv", target, got)
+		want := "--report-only --request-pressure"
+		if target == "linux" {
+			want += " --retry-core-start-limits"
+		}
+		if got := strings.Join(d.Args, " "); got != want {
+			t.Errorf("%s argv = %q, want %q", target, got, want)
 		}
 	}
 }

@@ -406,7 +406,7 @@ class ListResponse(_message.Message):
     def __init__(self, sessions: _Optional[_Iterable[_Union[Session, _Mapping]]] = ..., supports_stable_create_identity: _Optional[bool] = ..., stable_create_owner: _Optional[str] = ..., recovery: _Optional[_Union[RecoveryStatus, _Mapping]] = ...) -> None: ...
 
 class ArchivedSession(_message.Message):
-    __slots__ = ("id", "archived_at", "created_at", "agent_type", "agent_session_id", "cwd", "pane_name", "header_color", "group_name", "message_count", "restore_state", "restore_state_reason", "awaiting_recovery")
+    __slots__ = ("id", "archived_at", "created_at", "agent_type", "agent_session_id", "cwd", "pane_name", "header_color", "group_name", "message_count", "restore_state", "restore_state_reason", "awaiting_recovery", "archive_note")
     ID_FIELD_NUMBER: _ClassVar[int]
     ARCHIVED_AT_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
@@ -420,6 +420,7 @@ class ArchivedSession(_message.Message):
     RESTORE_STATE_FIELD_NUMBER: _ClassVar[int]
     RESTORE_STATE_REASON_FIELD_NUMBER: _ClassVar[int]
     AWAITING_RECOVERY_FIELD_NUMBER: _ClassVar[int]
+    ARCHIVE_NOTE_FIELD_NUMBER: _ClassVar[int]
     id: str
     archived_at: str
     created_at: str
@@ -433,7 +434,8 @@ class ArchivedSession(_message.Message):
     restore_state: ArchiveRestoreState
     restore_state_reason: str
     awaiting_recovery: bool
-    def __init__(self, id: _Optional[str] = ..., archived_at: _Optional[str] = ..., created_at: _Optional[str] = ..., agent_type: _Optional[str] = ..., agent_session_id: _Optional[str] = ..., cwd: _Optional[str] = ..., pane_name: _Optional[str] = ..., header_color: _Optional[str] = ..., group_name: _Optional[str] = ..., message_count: _Optional[int] = ..., restore_state: _Optional[_Union[ArchiveRestoreState, str]] = ..., restore_state_reason: _Optional[str] = ..., awaiting_recovery: _Optional[bool] = ...) -> None: ...
+    archive_note: str
+    def __init__(self, id: _Optional[str] = ..., archived_at: _Optional[str] = ..., created_at: _Optional[str] = ..., agent_type: _Optional[str] = ..., agent_session_id: _Optional[str] = ..., cwd: _Optional[str] = ..., pane_name: _Optional[str] = ..., header_color: _Optional[str] = ..., group_name: _Optional[str] = ..., message_count: _Optional[int] = ..., restore_state: _Optional[_Union[ArchiveRestoreState, str]] = ..., restore_state_reason: _Optional[str] = ..., awaiting_recovery: _Optional[bool] = ..., archive_note: _Optional[str] = ...) -> None: ...
 
 class ListArchivedRequest(_message.Message):
     __slots__ = ()

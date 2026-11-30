@@ -39,12 +39,24 @@ const (
 	// ReviewServiceRecordReviewRunProcedure is the fully-qualified name of the ReviewService's
 	// RecordReviewRun RPC.
 	ReviewServiceRecordReviewRunProcedure = "/vrooli.content_desk.v1.review.ReviewService/RecordReviewRun"
+	// ReviewServiceListRequiredReviewModesProcedure is the fully-qualified name of the ReviewService's
+	// ListRequiredReviewModes RPC.
+	ReviewServiceListRequiredReviewModesProcedure = "/vrooli.content_desk.v1.review.ReviewService/ListRequiredReviewModes"
+	// ReviewServiceCreateEditorialPackageProcedure is the fully-qualified name of the ReviewService's
+	// CreateEditorialPackage RPC.
+	ReviewServiceCreateEditorialPackageProcedure = "/vrooli.content_desk.v1.review.ReviewService/CreateEditorialPackage"
+	// ReviewServiceGetEditorialPackageProcedure is the fully-qualified name of the ReviewService's
+	// GetEditorialPackage RPC.
+	ReviewServiceGetEditorialPackageProcedure = "/vrooli.content_desk.v1.review.ReviewService/GetEditorialPackage"
 )
 
 // ReviewServiceClient is a client for the vrooli.content_desk.v1.review.ReviewService service.
 type ReviewServiceClient interface {
 	ListReviewRuns(context.Context, *connect.Request[review.ListReviewRunsRequest]) (*connect.Response[review.ListReviewRunsResponse], error)
 	RecordReviewRun(context.Context, *connect.Request[review.RecordReviewRunRequest]) (*connect.Response[review.RecordReviewRunResponse], error)
+	ListRequiredReviewModes(context.Context, *connect.Request[review.ListRequiredReviewModesRequest]) (*connect.Response[review.ListRequiredReviewModesResponse], error)
+	CreateEditorialPackage(context.Context, *connect.Request[review.CreateEditorialPackageRequest]) (*connect.Response[review.CreateEditorialPackageResponse], error)
+	GetEditorialPackage(context.Context, *connect.Request[review.GetEditorialPackageRequest]) (*connect.Response[review.GetEditorialPackageResponse], error)
 }
 
 // NewReviewServiceClient constructs a client for the vrooli.content_desk.v1.review.ReviewService
@@ -70,13 +82,34 @@ func NewReviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(reviewServiceMethods.ByName("RecordReviewRun")),
 			connect.WithClientOptions(opts...),
 		),
+		listRequiredReviewModes: connect.NewClient[review.ListRequiredReviewModesRequest, review.ListRequiredReviewModesResponse](
+			httpClient,
+			baseURL+ReviewServiceListRequiredReviewModesProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("ListRequiredReviewModes")),
+			connect.WithClientOptions(opts...),
+		),
+		createEditorialPackage: connect.NewClient[review.CreateEditorialPackageRequest, review.CreateEditorialPackageResponse](
+			httpClient,
+			baseURL+ReviewServiceCreateEditorialPackageProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("CreateEditorialPackage")),
+			connect.WithClientOptions(opts...),
+		),
+		getEditorialPackage: connect.NewClient[review.GetEditorialPackageRequest, review.GetEditorialPackageResponse](
+			httpClient,
+			baseURL+ReviewServiceGetEditorialPackageProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("GetEditorialPackage")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // reviewServiceClient implements ReviewServiceClient.
 type reviewServiceClient struct {
-	listReviewRuns  *connect.Client[review.ListReviewRunsRequest, review.ListReviewRunsResponse]
-	recordReviewRun *connect.Client[review.RecordReviewRunRequest, review.RecordReviewRunResponse]
+	listReviewRuns          *connect.Client[review.ListReviewRunsRequest, review.ListReviewRunsResponse]
+	recordReviewRun         *connect.Client[review.RecordReviewRunRequest, review.RecordReviewRunResponse]
+	listRequiredReviewModes *connect.Client[review.ListRequiredReviewModesRequest, review.ListRequiredReviewModesResponse]
+	createEditorialPackage  *connect.Client[review.CreateEditorialPackageRequest, review.CreateEditorialPackageResponse]
+	getEditorialPackage     *connect.Client[review.GetEditorialPackageRequest, review.GetEditorialPackageResponse]
 }
 
 // ListReviewRuns calls vrooli.content_desk.v1.review.ReviewService.ListReviewRuns.
@@ -89,11 +122,30 @@ func (c *reviewServiceClient) RecordReviewRun(ctx context.Context, req *connect.
 	return c.recordReviewRun.CallUnary(ctx, req)
 }
 
+// ListRequiredReviewModes calls
+// vrooli.content_desk.v1.review.ReviewService.ListRequiredReviewModes.
+func (c *reviewServiceClient) ListRequiredReviewModes(ctx context.Context, req *connect.Request[review.ListRequiredReviewModesRequest]) (*connect.Response[review.ListRequiredReviewModesResponse], error) {
+	return c.listRequiredReviewModes.CallUnary(ctx, req)
+}
+
+// CreateEditorialPackage calls vrooli.content_desk.v1.review.ReviewService.CreateEditorialPackage.
+func (c *reviewServiceClient) CreateEditorialPackage(ctx context.Context, req *connect.Request[review.CreateEditorialPackageRequest]) (*connect.Response[review.CreateEditorialPackageResponse], error) {
+	return c.createEditorialPackage.CallUnary(ctx, req)
+}
+
+// GetEditorialPackage calls vrooli.content_desk.v1.review.ReviewService.GetEditorialPackage.
+func (c *reviewServiceClient) GetEditorialPackage(ctx context.Context, req *connect.Request[review.GetEditorialPackageRequest]) (*connect.Response[review.GetEditorialPackageResponse], error) {
+	return c.getEditorialPackage.CallUnary(ctx, req)
+}
+
 // ReviewServiceHandler is an implementation of the vrooli.content_desk.v1.review.ReviewService
 // service.
 type ReviewServiceHandler interface {
 	ListReviewRuns(context.Context, *connect.Request[review.ListReviewRunsRequest]) (*connect.Response[review.ListReviewRunsResponse], error)
 	RecordReviewRun(context.Context, *connect.Request[review.RecordReviewRunRequest]) (*connect.Response[review.RecordReviewRunResponse], error)
+	ListRequiredReviewModes(context.Context, *connect.Request[review.ListRequiredReviewModesRequest]) (*connect.Response[review.ListRequiredReviewModesResponse], error)
+	CreateEditorialPackage(context.Context, *connect.Request[review.CreateEditorialPackageRequest]) (*connect.Response[review.CreateEditorialPackageResponse], error)
+	GetEditorialPackage(context.Context, *connect.Request[review.GetEditorialPackageRequest]) (*connect.Response[review.GetEditorialPackageResponse], error)
 }
 
 // NewReviewServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -115,12 +167,36 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(reviewServiceMethods.ByName("RecordReviewRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	reviewServiceListRequiredReviewModesHandler := connect.NewUnaryHandler(
+		ReviewServiceListRequiredReviewModesProcedure,
+		svc.ListRequiredReviewModes,
+		connect.WithSchema(reviewServiceMethods.ByName("ListRequiredReviewModes")),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceCreateEditorialPackageHandler := connect.NewUnaryHandler(
+		ReviewServiceCreateEditorialPackageProcedure,
+		svc.CreateEditorialPackage,
+		connect.WithSchema(reviewServiceMethods.ByName("CreateEditorialPackage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceGetEditorialPackageHandler := connect.NewUnaryHandler(
+		ReviewServiceGetEditorialPackageProcedure,
+		svc.GetEditorialPackage,
+		connect.WithSchema(reviewServiceMethods.ByName("GetEditorialPackage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.content_desk.v1.review.ReviewService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ReviewServiceListReviewRunsProcedure:
 			reviewServiceListReviewRunsHandler.ServeHTTP(w, r)
 		case ReviewServiceRecordReviewRunProcedure:
 			reviewServiceRecordReviewRunHandler.ServeHTTP(w, r)
+		case ReviewServiceListRequiredReviewModesProcedure:
+			reviewServiceListRequiredReviewModesHandler.ServeHTTP(w, r)
+		case ReviewServiceCreateEditorialPackageProcedure:
+			reviewServiceCreateEditorialPackageHandler.ServeHTTP(w, r)
+		case ReviewServiceGetEditorialPackageProcedure:
+			reviewServiceGetEditorialPackageHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -136,4 +212,16 @@ func (UnimplementedReviewServiceHandler) ListReviewRuns(context.Context, *connec
 
 func (UnimplementedReviewServiceHandler) RecordReviewRun(context.Context, *connect.Request[review.RecordReviewRunRequest]) (*connect.Response[review.RecordReviewRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.review.ReviewService.RecordReviewRun is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) ListRequiredReviewModes(context.Context, *connect.Request[review.ListRequiredReviewModesRequest]) (*connect.Response[review.ListRequiredReviewModesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.review.ReviewService.ListRequiredReviewModes is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) CreateEditorialPackage(context.Context, *connect.Request[review.CreateEditorialPackageRequest]) (*connect.Response[review.CreateEditorialPackageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.review.ReviewService.CreateEditorialPackage is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) GetEditorialPackage(context.Context, *connect.Request[review.GetEditorialPackageRequest]) (*connect.Response[review.GetEditorialPackageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.review.ReviewService.GetEditorialPackage is not implemented"))
 }

@@ -22,9 +22,10 @@ _runtime_version.ValidateProtobufRuntimeVersion(
 _sym_db = _symbol_database.Default()
 
 
+from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\"image-tools/v1/safety/safety.proto\x12\x1cvrooli.image_tools.v1.safety\"m\n\x08OpWeight\x12\x1c\n\toperation\x18\x01 \x01(\tR\toperation\x12\x43\n\x06weight\x18\x02 \x01(\x0e\x32+.vrooli.image_tools.v1.safety.ConsentWeightR\x06weight\"\x12\n\x10GetPolicyRequest\"\xde\x02\n\x0cSafetyPolicy\x12@\n\x04tier\x18\x01 \x01(\x0e\x32,.vrooli.image_tools.v1.safety.DeploymentTierR\x04tier\x12\'\n\x0frequire_consent\x18\x02 \x01(\x08R\x0erequireConsent\x12&\n\x0f\x66orce_nsfw_scan\x18\x03 \x01(\x08R\rforceNsfwScan\x12-\n\x12require_provenance\x18\x04 \x01(\x08R\x11requireProvenance\x12+\n\x12rate_limit_per_min\x18\x05 \x01(\x05R\x0frateLimitPerMin\x12\x45\n\nop_weights\x18\x06 \x03(\x0b\x32&.vrooli.image_tools.v1.safety.OpWeightR\topWeights\x12\x18\n\x07summary\x18\x07 \x01(\tR\x07summary*h\n\x0e\x44\x65ploymentTier\x12\x1f\n\x1b\x44\x45PLOYMENT_TIER_UNSPECIFIED\x10\x00\x12\x19\n\x15\x44\x45PLOYMENT_TIER_LOCAL\x10\x01\x12\x1a\n\x16\x44\x45PLOYMENT_TIER_PUBLIC\x10\x02*y\n\rConsentWeight\x12\x1e\n\x1a\x43ONSENT_WEIGHT_UNSPECIFIED\x10\x00\x12\x17\n\x13\x43ONSENT_WEIGHT_NONE\x10\x01\x12\x16\n\x12\x43ONSENT_WEIGHT_LOW\x10\x02\x12\x17\n\x13\x43ONSENT_WEIGHT_HIGH\x10\x03\x32x\n\rSafetyService\x12g\n\tGetPolicy\x12..vrooli.image_tools.v1.safety.GetPolicyRequest\x1a*.vrooli.image_tools.v1.safety.SafetyPolicyBPZNgithub.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/safety;safety_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\"image-tools/v1/safety/safety.proto\x12\x1cvrooli.image_tools.v1.safety\x1a\x1fgoogle/protobuf/timestamp.proto\"m\n\x08OpWeight\x12\x1c\n\toperation\x18\x01 \x01(\tR\toperation\x12\x43\n\x06weight\x18\x02 \x01(\x0e\x32+.vrooli.image_tools.v1.safety.ConsentWeightR\x06weight\"\x12\n\x10GetPolicyRequest\"\x8a\x03\n\x0cSafetyPolicy\x12@\n\x04tier\x18\x01 \x01(\x0e\x32,.vrooli.image_tools.v1.safety.DeploymentTierR\x04tier\x12\'\n\x0frequire_consent\x18\x02 \x01(\x08R\x0erequireConsent\x12&\n\x0f\x66orce_nsfw_scan\x18\x03 \x01(\x08R\rforceNsfwScan\x12-\n\x12require_provenance\x18\x04 \x01(\x08R\x11requireProvenance\x12+\n\x12rate_limit_per_min\x18\x05 \x01(\x05R\x0frateLimitPerMin\x12\x45\n\nop_weights\x18\x06 \x03(\x0b\x32&.vrooli.image_tools.v1.safety.OpWeightR\topWeights\x12\x18\n\x07summary\x18\x07 \x01(\tR\x07summary\x12*\n\x11\x63onsent_non_local\x18\x08 \x01(\x08R\x0f\x63onsentNonLocal\"\xcd\x04\n\x12SafetyFeedbackCase\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\x12\x15\n\x06job_id\x18\x02 \x01(\tR\x05jobId\x12\x1d\n\noutput_ref\x18\x03 \x01(\tR\toutputRef\x12G\n\x05label\x18\x04 \x01(\x0e\x32\x31.vrooli.image_tools.v1.safety.SafetyFeedbackLabelR\x05label\x12\x16\n\x06\x61\x63tion\x18\x05 \x01(\tR\x06\x61\x63tion\x12\x1f\n\x0breason_code\x18\x06 \x01(\tR\nreasonCode\x12#\n\rsafety_review\x18\x07 \x01(\tR\x0csafetyReview\x12\x14\n\x05score\x18\x08 \x01(\x01R\x05score\x12\x1c\n\toperation\x18\t \x01(\tR\toperation\x12\x19\n\x08model_id\x18\n \x01(\tR\x07modelId\x12!\n\x0cprofile_name\x18\x0b \x01(\tR\x0bprofileName\x12)\n\x10reviewer_version\x18\x0c \x01(\tR\x0freviewerVersion\x12\x12\n\x04note\x18\r \x01(\tR\x04note\x12\x14\n\x05\x61\x63tor\x18\x0e \x01(\tR\x05\x61\x63tor\x12;\n\x0brecorded_at\x18\x0f \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nrecordedAt\x12#\n\revidence_json\x18\x10 \x01(\tR\x0c\x65videnceJson\x12!\n\x0c\x66inding_json\x18\x11 \x01(\tR\x0b\x66indingJson\"\xc6\x01\n\x1bRecordSafetyFeedbackRequest\x12\x15\n\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x1d\n\noutput_ref\x18\x02 \x01(\tR\toutputRef\x12G\n\x05label\x18\x03 \x01(\x0e\x32\x31.vrooli.image_tools.v1.safety.SafetyFeedbackLabelR\x05label\x12\x12\n\x04note\x18\x04 \x01(\tR\x04note\x12\x14\n\x05\x61\x63tor\x18\x05 \x01(\tR\x05\x61\x63tor\"R\n\x1a\x43learSafetyFeedbackRequest\x12\x15\n\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x1d\n\noutput_ref\x18\x02 \x01(\tR\toutputRef\"7\n\x1b\x43learSafetyFeedbackResponse\x12\x18\n\x07\x63leared\x18\x01 \x01(\x08R\x07\x63leared\"\x83\x02\n\x19ListSafetyFeedbackRequest\x12G\n\x05label\x18\x01 \x01(\x0e\x32\x31.vrooli.image_tools.v1.safety.SafetyFeedbackLabelR\x05label\x12\x1f\n\x0breason_code\x18\x02 \x01(\tR\nreasonCode\x12\x19\n\x08model_id\x18\x03 \x01(\tR\x07modelId\x12\x1c\n\toperation\x18\x04 \x01(\tR\toperation\x12\x14\n\x05limit\x18\x05 \x01(\x05R\x05limit\x12\x16\n\x06offset\x18\x06 \x01(\x05R\x06offset\x12\x15\n\x06job_id\x18\x07 \x01(\tR\x05jobId\"z\n\x1aListSafetyFeedbackResponse\x12\x46\n\x05\x63\x61ses\x18\x01 \x03(\x0b\x32\x30.vrooli.image_tools.v1.safety.SafetyFeedbackCaseR\x05\x63\x61ses\x12\x14\n\x05total\x18\x02 \x01(\x05R\x05total\"Q\n\x1dGetSafetyFeedbackStatsRequest\x12\x30\n\x05since\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x05since\"y\n\x18SafetyFeedbackLabelCount\x12G\n\x05label\x18\x01 \x01(\x0e\x32\x31.vrooli.image_tools.v1.safety.SafetyFeedbackLabelR\x05label\x12\x14\n\x05\x63\x61ses\x18\x02 \x01(\x03R\x05\x63\x61ses\"\xc8\x01\n\x18SafetyFeedbackReasonStat\x12\x1f\n\x0breason_code\x18\x01 \x01(\tR\nreasonCode\x12\x14\n\x05\x63\x61ses\x18\x02 \x01(\x03R\x05\x63\x61ses\x12\'\n\x0f\x66\x61lse_positives\x18\x03 \x01(\x03R\x0e\x66\x61lsePositives\x12\x1c\n\tconfirmed\x18\x04 \x01(\x03R\tconfirmed\x12.\n\x13\x66\x61lse_positive_rate\x18\x05 \x01(\x01R\x11\x66\x61lsePositiveRate\"\xcb\x01\n\x19SafetyFeedbackProfileStat\x12!\n\x0cprofile_name\x18\x01 \x01(\tR\x0bprofileName\x12\x14\n\x05\x63\x61ses\x18\x02 \x01(\x03R\x05\x63\x61ses\x12\'\n\x0f\x66\x61lse_positives\x18\x03 \x01(\x03R\x0e\x66\x61lsePositives\x12\x1c\n\tconfirmed\x18\x04 \x01(\x03R\tconfirmed\x12.\n\x13\x66\x61lse_positive_rate\x18\x05 \x01(\x01R\x11\x66\x61lsePositiveRate\"\xf2\x03\n\x13SafetyFeedbackStats\x12\x14\n\x05total\x18\x01 \x01(\x03R\x05total\x12\'\n\x0f\x66\x61lse_positives\x18\x02 \x01(\x03R\x0e\x66\x61lsePositives\x12\x1c\n\tconfirmed\x18\x03 \x01(\x03R\tconfirmed\x12\x1c\n\tuncertain\x18\x04 \x01(\x03R\tuncertain\x12.\n\x13\x66\x61lse_positive_rate\x18\x05 \x01(\x01R\x11\x66\x61lsePositiveRate\x12Q\n\x08\x62y_label\x18\x06 \x03(\x0b\x32\x36.vrooli.image_tools.v1.safety.SafetyFeedbackLabelCountR\x07\x62yLabel\x12S\n\tby_reason\x18\x07 \x03(\x0b\x32\x36.vrooli.image_tools.v1.safety.SafetyFeedbackReasonStatR\x08\x62yReason\x12V\n\nby_profile\x18\x08 \x03(\x0b\x32\x37.vrooli.image_tools.v1.safety.SafetyFeedbackProfileStatR\tbyProfile\x12\x30\n\x05since\x18\t \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x05since\"\xac\x01\n\x19\x45xportSafetyCorpusRequest\x12\x30\n\x05since\x18\x01 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\x05since\x12G\n\x05label\x18\x02 \x01(\x0e\x32\x31.vrooli.image_tools.v1.safety.SafetyFeedbackLabelR\x05label\x12\x14\n\x05limit\x18\x03 \x01(\x05R\x05limit\":\n\x0cSafetyCorpus\x12\x14\n\x05jsonl\x18\x01 \x01(\tR\x05jsonl\x12\x14\n\x05\x63\x61ses\x18\x02 \x01(\x05R\x05\x63\x61ses\"\x8b\x03\n\x11QuarantinedOutput\x12\x0e\n\x02id\x18\x01 \x01(\x03R\x02id\x12\x15\n\x06job_id\x18\x02 \x01(\tR\x05jobId\x12!\n\x0coriginal_ref\x18\x03 \x01(\tR\x0boriginalRef\x12\x1f\n\x0breason_code\x18\x04 \x01(\tR\nreasonCode\x12#\n\rsafety_review\x18\x05 \x01(\tR\x0csafetyReview\x12\x14\n\x05score\x18\x06 \x01(\x01R\x05score\x12#\n\revidence_json\x18\x07 \x01(\tR\x0c\x65videnceJson\x12!\n\x0c\x66inding_json\x18\x08 \x01(\tR\x0b\x66indingJson\x12\x12\n\x04mime\x18\t \x01(\tR\x04mime\x12\x39\n\ncreated_at\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x39\n\nexpires_at\x18\x0b \x01(\x0b\x32\x1a.google.protobuf.TimestampR\texpiresAt\"M\n\x1dListQuarantinedOutputsRequest\x12\x14\n\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x16\n\x06offset\x18\x02 \x01(\x05R\x06offset\"\x81\x01\n\x1eListQuarantinedOutputsResponse\x12I\n\x07outputs\x18\x01 \x03(\x0b\x32/.vrooli.image_tools.v1.safety.QuarantinedOutputR\x07outputs\x12\x14\n\x05total\x18\x02 \x01(\x05R\x05total*h\n\x0e\x44\x65ploymentTier\x12\x1f\n\x1b\x44\x45PLOYMENT_TIER_UNSPECIFIED\x10\x00\x12\x19\n\x15\x44\x45PLOYMENT_TIER_LOCAL\x10\x01\x12\x1a\n\x16\x44\x45PLOYMENT_TIER_PUBLIC\x10\x02*y\n\rConsentWeight\x12\x1e\n\x1a\x43ONSENT_WEIGHT_UNSPECIFIED\x10\x00\x12\x17\n\x13\x43ONSENT_WEIGHT_NONE\x10\x01\x12\x16\n\x12\x43ONSENT_WEIGHT_LOW\x10\x02\x12\x17\n\x13\x43ONSENT_WEIGHT_HIGH\x10\x03*\xb0\x01\n\x13SafetyFeedbackLabel\x12%\n!SAFETY_FEEDBACK_LABEL_UNSPECIFIED\x10\x00\x12(\n$SAFETY_FEEDBACK_LABEL_FALSE_POSITIVE\x10\x01\x12#\n\x1fSAFETY_FEEDBACK_LABEL_CONFIRMED\x10\x02\x12#\n\x1fSAFETY_FEEDBACK_LABEL_UNCERTAIN\x10\x03\x32\xb1\x07\n\rSafetyService\x12g\n\tGetPolicy\x12..vrooli.image_tools.v1.safety.GetPolicyRequest\x1a*.vrooli.image_tools.v1.safety.SafetyPolicy\x12\x83\x01\n\x14RecordSafetyFeedback\x12\x39.vrooli.image_tools.v1.safety.RecordSafetyFeedbackRequest\x1a\x30.vrooli.image_tools.v1.safety.SafetyFeedbackCase\x12\x8a\x01\n\x13\x43learSafetyFeedback\x12\x38.vrooli.image_tools.v1.safety.ClearSafetyFeedbackRequest\x1a\x39.vrooli.image_tools.v1.safety.ClearSafetyFeedbackResponse\x12\x87\x01\n\x12ListSafetyFeedback\x12\x37.vrooli.image_tools.v1.safety.ListSafetyFeedbackRequest\x1a\x38.vrooli.image_tools.v1.safety.ListSafetyFeedbackResponse\x12\x88\x01\n\x16GetSafetyFeedbackStats\x12;.vrooli.image_tools.v1.safety.GetSafetyFeedbackStatsRequest\x1a\x31.vrooli.image_tools.v1.safety.SafetyFeedbackStats\x12y\n\x12\x45xportSafetyCorpus\x12\x37.vrooli.image_tools.v1.safety.ExportSafetyCorpusRequest\x1a*.vrooli.image_tools.v1.safety.SafetyCorpus\x12\x93\x01\n\x16ListQuarantinedOutputs\x12;.vrooli.image_tools.v1.safety.ListQuarantinedOutputsRequest\x1a<.vrooli.image_tools.v1.safety.ListQuarantinedOutputsResponseBPZNgithub.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/safety;safety_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,16 +33,50 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'image_tools.v1.safety.safet
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZNgithub.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/safety;safety_v1'
-  _globals['_DEPLOYMENTTIER']._serialized_start=552
-  _globals['_DEPLOYMENTTIER']._serialized_end=656
-  _globals['_CONSENTWEIGHT']._serialized_start=658
-  _globals['_CONSENTWEIGHT']._serialized_end=779
-  _globals['_OPWEIGHT']._serialized_start=68
-  _globals['_OPWEIGHT']._serialized_end=177
-  _globals['_GETPOLICYREQUEST']._serialized_start=179
-  _globals['_GETPOLICYREQUEST']._serialized_end=197
-  _globals['_SAFETYPOLICY']._serialized_start=200
-  _globals['_SAFETYPOLICY']._serialized_end=550
-  _globals['_SAFETYSERVICE']._serialized_start=781
-  _globals['_SAFETYSERVICE']._serialized_end=901
+  _globals['_DEPLOYMENTTIER']._serialized_start=3909
+  _globals['_DEPLOYMENTTIER']._serialized_end=4013
+  _globals['_CONSENTWEIGHT']._serialized_start=4015
+  _globals['_CONSENTWEIGHT']._serialized_end=4136
+  _globals['_SAFETYFEEDBACKLABEL']._serialized_start=4139
+  _globals['_SAFETYFEEDBACKLABEL']._serialized_end=4315
+  _globals['_OPWEIGHT']._serialized_start=101
+  _globals['_OPWEIGHT']._serialized_end=210
+  _globals['_GETPOLICYREQUEST']._serialized_start=212
+  _globals['_GETPOLICYREQUEST']._serialized_end=230
+  _globals['_SAFETYPOLICY']._serialized_start=233
+  _globals['_SAFETYPOLICY']._serialized_end=627
+  _globals['_SAFETYFEEDBACKCASE']._serialized_start=630
+  _globals['_SAFETYFEEDBACKCASE']._serialized_end=1219
+  _globals['_RECORDSAFETYFEEDBACKREQUEST']._serialized_start=1222
+  _globals['_RECORDSAFETYFEEDBACKREQUEST']._serialized_end=1420
+  _globals['_CLEARSAFETYFEEDBACKREQUEST']._serialized_start=1422
+  _globals['_CLEARSAFETYFEEDBACKREQUEST']._serialized_end=1504
+  _globals['_CLEARSAFETYFEEDBACKRESPONSE']._serialized_start=1506
+  _globals['_CLEARSAFETYFEEDBACKRESPONSE']._serialized_end=1561
+  _globals['_LISTSAFETYFEEDBACKREQUEST']._serialized_start=1564
+  _globals['_LISTSAFETYFEEDBACKREQUEST']._serialized_end=1823
+  _globals['_LISTSAFETYFEEDBACKRESPONSE']._serialized_start=1825
+  _globals['_LISTSAFETYFEEDBACKRESPONSE']._serialized_end=1947
+  _globals['_GETSAFETYFEEDBACKSTATSREQUEST']._serialized_start=1949
+  _globals['_GETSAFETYFEEDBACKSTATSREQUEST']._serialized_end=2030
+  _globals['_SAFETYFEEDBACKLABELCOUNT']._serialized_start=2032
+  _globals['_SAFETYFEEDBACKLABELCOUNT']._serialized_end=2153
+  _globals['_SAFETYFEEDBACKREASONSTAT']._serialized_start=2156
+  _globals['_SAFETYFEEDBACKREASONSTAT']._serialized_end=2356
+  _globals['_SAFETYFEEDBACKPROFILESTAT']._serialized_start=2359
+  _globals['_SAFETYFEEDBACKPROFILESTAT']._serialized_end=2562
+  _globals['_SAFETYFEEDBACKSTATS']._serialized_start=2565
+  _globals['_SAFETYFEEDBACKSTATS']._serialized_end=3063
+  _globals['_EXPORTSAFETYCORPUSREQUEST']._serialized_start=3066
+  _globals['_EXPORTSAFETYCORPUSREQUEST']._serialized_end=3238
+  _globals['_SAFETYCORPUS']._serialized_start=3240
+  _globals['_SAFETYCORPUS']._serialized_end=3298
+  _globals['_QUARANTINEDOUTPUT']._serialized_start=3301
+  _globals['_QUARANTINEDOUTPUT']._serialized_end=3696
+  _globals['_LISTQUARANTINEDOUTPUTSREQUEST']._serialized_start=3698
+  _globals['_LISTQUARANTINEDOUTPUTSREQUEST']._serialized_end=3775
+  _globals['_LISTQUARANTINEDOUTPUTSRESPONSE']._serialized_start=3778
+  _globals['_LISTQUARANTINEDOUTPUTSRESPONSE']._serialized_end=3907
+  _globals['_SAFETYSERVICE']._serialized_start=4318
+  _globals['_SAFETYSERVICE']._serialized_end=5263
 # @@protoc_insertion_point(module_scope)

@@ -558,6 +558,35 @@ func TestDelegateRestoredWhenTheLauncherCannotRebuildIt(t *testing.T) {
 	}
 }
 
+func TestFailedLinkFromUnlinkedStateLeavesLauncherAbsent(t *testing.T) {
+	f := newGrokFixture(t)
+	executable := f.grokPrefix("1.0.70")
+	writeScript(t, executable, `echo "broken"`)
+	prefix := filepath.Dir(filepath.Dir(filepath.Dir(executable)))
+	receipt, err := json.Marshal(installationRecord{
+		Resource: f.harness.Resource, Package: f.harness.Package, Version: "1.0.70",
+		TreeSHA256: treeDigest(t, filepath.Join(prefix, "node_modules")),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(prefix, "installation.json"), receipt, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", f.harness.BinDir)
+	if report := f.inspect(); report.State != StateUnlinked {
+		t.Fatalf("initial state = %q, want %q: %+v", report.State, StateUnlinked, report)
+	}
+
+	result := f.run(ActionLinkManagedCopy)
+	if result.Success {
+		t.Fatalf("broken package unexpectedly linked: %+v", result)
+	}
+	if _, err := os.Lstat(f.harness.linkPath()); !os.IsNotExist(err) {
+		t.Fatalf("failed action left a launcher at %s (err=%v)", f.harness.linkPath(), err)
+	}
+}
+
 func TestUpdateRecordsExactApprovalThenInstallsAndKeepsThePreviousVersion(t *testing.T) {
 	f := newHarnessFixture(t, "codex", "codex")
 	f.link("1.5.0")

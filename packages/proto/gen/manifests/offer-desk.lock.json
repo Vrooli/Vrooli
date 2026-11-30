@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "offer-desk",
-  "input_digest": "sha256:e9006820af41085830051b90746453f8af6120e17fe75c913e110829f0d97306",
+  "input_digest": "sha256:ca601a5b393b9d8fa782929cc8e2504ad8a546fff28a6365e046d4e5a25ae71b",
   "input_files": [
     "schemas/money-ledger/v1/ledger/ledger.proto",
     "schemas/money-ledger/v1/shared/ledger_types.proto",
@@ -15,7 +15,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -25,8 +25,8 @@
   },
   "outputs": {
     "gen/go/offer-desk/v1/capabilities/capabilities.pb.go": "sha256:125c10a13139d3619769e1aa60a0ed69684f0736ef2e63fc043f4ed92e6ca254",
-    "gen/go/offer-desk/v1/offers/offers.pb.go": "sha256:e223ab1bf1b1ad635670866c30a2f4c95d1f645b84edc3d537a681874cb6fa94",
-    "gen/go/offer-desk/v1/offers/offers_v1connect/offers.connect.go": "sha256:75b1a2751a0c33d04dfed59288d6900d4c6c39eca8d5388bbdd78d5dc4453652",
+    "gen/go/offer-desk/v1/offers/offers.pb.go": "sha256:c19eac7754fafedc8de456ded83905945da4754eecbced8c52427ba172563a82",
+    "gen/go/offer-desk/v1/offers/offers_v1connect/offers.connect.go": "sha256:44804a380faa8ce2981e9a31c50a58f0d9c3d5eb225f60f7e7a894a607091096",
     "gen/go/offer-desk/v1/search/search.pb.go": "sha256:8dc143a4dedec6f747962a910ea0cfc6635745727f0a38f591a7e035164a87b8",
     "gen/go/offer-desk/v1/search/search_v1connect/search.connect.go": "sha256:784fe4f4ce1410c321f8b37952d8094f02041e3149a2e9121b7f721f4d43ed3f",
     "gen/go/offer-desk/v1/shared/errors.pb.go": "sha256:4d7dc18d92889c99204525efe7751a5ccd9b842c8e1e73762eba48e1edc58919",
@@ -35,8 +35,8 @@
     "gen/python/offer_desk/v1/capabilities/capabilities_pb2.py": "sha256:ff1a2e679c4adf93d677e591e48a271f7c3d37d43a36a2e1431b9a7777d0720a",
     "gen/python/offer_desk/v1/capabilities/capabilities_pb2.pyi": "sha256:b3ae7d413bb526c018e7d42df4b359a4770a944f6ab28fd55c76f3a1868eb07f",
     "gen/python/offer_desk/v1/capabilities/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/offer_desk/v1/offers/offers_pb2.py": "sha256:62c5d1609e0637cb298dc8c773872a205fcb7b711e206d01efc1556c3b21b959",
-    "gen/python/offer_desk/v1/offers/offers_pb2.pyi": "sha256:924bc5ab8575ee7044e515635d31298c82e8186c43be0e58a652c9bf9f6ab681",
+    "gen/python/offer_desk/v1/offers/offers_pb2.py": "sha256:cf2b84009f35a7bc27951bfdac4f19c662bf37017f0a96586c2a011ba880e618",
+    "gen/python/offer_desk/v1/offers/offers_pb2.pyi": "sha256:09a1007e3b172fe8943a395ec542cddb41b35b1a4215833eec138a32dbc66e79",
     "gen/python/offer_desk/v1/offers/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/offer_desk/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/offer_desk/v1/search/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -48,10 +48,10 @@
     "gen/python/offer_desk/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
     "gen/python/offer_desk/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/typescript/offer-desk/v1/capabilities/capabilities_pb.ts": "sha256:e37f1277d2290dafb0d6fdcbcaec37163ae12f4783aabc1c59bc9ee0b86c9c76",
-    "gen/typescript/offer-desk/v1/offers/offers_pb.ts": "sha256:a64d4b4870ca1a8924f896285a8ffad945f80fedc78e99636c2c46ca04059c7d",
+    "gen/typescript/offer-desk/v1/offers/offers_pb.ts": "sha256:312cb65a606778e5e95e9e29fd28f503bbf568e73a72497ba26f6129a3b6671c",
     "gen/typescript/offer-desk/v1/search/search_pb.ts": "sha256:481acab6199d52ec06b2b5daeb574b94770518bbf6c410b69c38e5aced914973",
     "gen/typescript/offer-desk/v1/shared/errors_pb.ts": "sha256:ca6c331090886380d26b08505e129312a14178a18b723fa48efab3a483a9ada9",
     "gen/typescript/offer-desk/v1/shared/health_pb.ts": "sha256:506d28c1616dc2182618bc0509013b07221f5cc795a5cae3cf6e578a44077d69",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6"
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
   }
 }

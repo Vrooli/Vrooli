@@ -116,16 +116,6 @@ class TaskMutationRequest(_message.Message):
     body: _struct_pb2.Value
     def __init__(self, team_id: _Optional[str] = ..., task_id: _Optional[str] = ..., body: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ...) -> None: ...
 
-class BugMutationRequest(_message.Message):
-    __slots__ = ("team_id", "draft_id", "body")
-    TEAM_ID_FIELD_NUMBER: _ClassVar[int]
-    DRAFT_ID_FIELD_NUMBER: _ClassVar[int]
-    BODY_FIELD_NUMBER: _ClassVar[int]
-    team_id: str
-    draft_id: str
-    body: _struct_pb2.Value
-    def __init__(self, team_id: _Optional[str] = ..., draft_id: _Optional[str] = ..., body: _Optional[_Union[_struct_pb2.Value, _Mapping]] = ...) -> None: ...
-
 class LogRequest(_message.Message):
     __slots__ = ("team_id", "agent_id", "log_id")
     TEAM_ID_FIELD_NUMBER: _ClassVar[int]

@@ -440,6 +440,130 @@ class DescribeFleetImportsResponse(_message.Message):
     results: _containers.RepeatedCompositeFieldContainer[CodeFactsResult]
     def __init__(self, results: _Optional[_Iterable[_Union[CodeFactsResult, _Mapping]]] = ...) -> None: ...
 
+class DescribeCompositionRequest(_message.Message):
+    __slots__ = ("target",)
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    target: CodeTarget
+    def __init__(self, target: _Optional[_Union[CodeTarget, _Mapping]] = ...) -> None: ...
+
+class CompositionBinding(_message.Message):
+    __slots__ = ("environment", "consumer", "dependency", "interface_type", "provider", "status", "source_path", "line", "source_hash", "provenance", "provider_expression")
+    ENVIRONMENT_FIELD_NUMBER: _ClassVar[int]
+    CONSUMER_FIELD_NUMBER: _ClassVar[int]
+    DEPENDENCY_FIELD_NUMBER: _ClassVar[int]
+    INTERFACE_TYPE_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_PATH_FIELD_NUMBER: _ClassVar[int]
+    LINE_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_HASH_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_EXPRESSION_FIELD_NUMBER: _ClassVar[int]
+    environment: str
+    consumer: str
+    dependency: str
+    interface_type: str
+    provider: str
+    status: str
+    source_path: str
+    line: int
+    source_hash: str
+    provenance: str
+    provider_expression: str
+    def __init__(self, environment: _Optional[str] = ..., consumer: _Optional[str] = ..., dependency: _Optional[str] = ..., interface_type: _Optional[str] = ..., provider: _Optional[str] = ..., status: _Optional[str] = ..., source_path: _Optional[str] = ..., line: _Optional[int] = ..., source_hash: _Optional[str] = ..., provenance: _Optional[str] = ..., provider_expression: _Optional[str] = ...) -> None: ...
+
+class CompositionReport(_message.Message):
+    __slots__ = ("target", "bindings", "analysis_scope")
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    BINDINGS_FIELD_NUMBER: _ClassVar[int]
+    ANALYSIS_SCOPE_FIELD_NUMBER: _ClassVar[int]
+    target: CodeTarget
+    bindings: _containers.RepeatedCompositeFieldContainer[CompositionBinding]
+    analysis_scope: str
+    def __init__(self, target: _Optional[_Union[CodeTarget, _Mapping]] = ..., bindings: _Optional[_Iterable[_Union[CompositionBinding, _Mapping]]] = ..., analysis_scope: _Optional[str] = ...) -> None: ...
+
+class SearchCompositionRequest(_message.Message):
+    __slots__ = ("query", "scenario", "limit")
+    QUERY_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    query: str
+    scenario: str
+    limit: int
+    def __init__(self, query: _Optional[str] = ..., scenario: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class SearchInvariantCandidatesRequest(_message.Message):
+    __slots__ = ("query", "scenario", "path", "limit")
+    QUERY_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    query: str
+    scenario: str
+    path: str
+    limit: int
+    def __init__(self, query: _Optional[str] = ..., scenario: _Optional[str] = ..., path: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class InvariantEnforcementLayers(_message.Message):
+    __slots__ = ("type", "database", "test", "runtime")
+    TYPE_FIELD_NUMBER: _ClassVar[int]
+    DATABASE_FIELD_NUMBER: _ClassVar[int]
+    TEST_FIELD_NUMBER: _ClassVar[int]
+    RUNTIME_FIELD_NUMBER: _ClassVar[int]
+    type: str
+    database: str
+    test: str
+    runtime: str
+    def __init__(self, type: _Optional[str] = ..., database: _Optional[str] = ..., test: _Optional[str] = ..., runtime: _Optional[str] = ...) -> None: ...
+
+class InvariantCandidate(_message.Message):
+    __slots__ = ("id", "title", "text", "scenario", "path", "line", "sha256", "evidence_kind", "score", "attestation", "enforcement")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    LINE_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_KIND_FIELD_NUMBER: _ClassVar[int]
+    SCORE_FIELD_NUMBER: _ClassVar[int]
+    ATTESTATION_FIELD_NUMBER: _ClassVar[int]
+    ENFORCEMENT_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    title: str
+    text: str
+    scenario: str
+    path: str
+    line: int
+    sha256: str
+    evidence_kind: str
+    score: float
+    attestation: str
+    enforcement: InvariantEnforcementLayers
+    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., text: _Optional[str] = ..., scenario: _Optional[str] = ..., path: _Optional[str] = ..., line: _Optional[int] = ..., sha256: _Optional[str] = ..., evidence_kind: _Optional[str] = ..., score: _Optional[float] = ..., attestation: _Optional[str] = ..., enforcement: _Optional[_Union[InvariantEnforcementLayers, _Mapping]] = ...) -> None: ...
+
+class InvariantCandidateDegradation(_message.Message):
+    __slots__ = ("code", "message")
+    CODE_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    code: str
+    message: str
+    def __init__(self, code: _Optional[str] = ..., message: _Optional[str] = ...) -> None: ...
+
+class SearchInvariantCandidatesResponse(_message.Message):
+    __slots__ = ("query", "scenario", "scope", "results", "degradations")
+    QUERY_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    RESULTS_FIELD_NUMBER: _ClassVar[int]
+    DEGRADATIONS_FIELD_NUMBER: _ClassVar[int]
+    query: str
+    scenario: str
+    scope: str
+    results: _containers.RepeatedCompositeFieldContainer[InvariantCandidate]
+    degradations: _containers.RepeatedCompositeFieldContainer[InvariantCandidateDegradation]
+    def __init__(self, query: _Optional[str] = ..., scenario: _Optional[str] = ..., scope: _Optional[str] = ..., results: _Optional[_Iterable[_Union[InvariantCandidate, _Mapping]]] = ..., degradations: _Optional[_Iterable[_Union[InvariantCandidateDegradation, _Mapping]]] = ...) -> None: ...
+
 class ListSurfacesRequest(_message.Message):
     __slots__ = ("target", "use_cache")
     TARGET_FIELD_NUMBER: _ClassVar[int]

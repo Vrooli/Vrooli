@@ -36,6 +36,15 @@ message RunAuditRequest {
   // Optional BAS recorded-workflow slug to drive the interaction; empty uses
   // the default navigate+mount-settle interaction.
   string workflow = 3;
+  // Optional cache arm for the preregistered Swarm Manager graph task only.
+  // Unspecified preserves the normal cache-enabled build behavior.
+  LayoutCacheArm layout_cache_arm = 4;
+}
+
+enum LayoutCacheArm {
+  LAYOUT_CACHE_ARM_UNSPECIFIED = 0;
+  LAYOUT_CACHE_ARM_ENABLED = 1;
+  LAYOUT_CACHE_ARM_DISABLED = 2;
 }
 
 // AuditOutcome describes whether the capture ran, was cleanly skipped, was
@@ -66,4 +75,11 @@ message RunAuditResponse {
   // Human-readable reason when the capture was skipped or failed.
   string reason = 6;
   common.v1.ExecutionMetrics metrics = 7;
+  // Selected arm for the supported graph task. Unspecified for ordinary audits.
+  LayoutCacheArm layout_cache_arm = 8;
+  // Capture-bound process-tree evidence, when BAS provides it.
+  string process_tree_artifact = 9;
+  string process_tree_reference = 10;
+  string process_tree_session_id = 11;
+  string process_tree_lease_sha256 = 12;
 }

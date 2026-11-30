@@ -273,6 +273,9 @@ enum CatalogFindingSeverity {
   CATALOG_FINDING_SEVERITY_UNSPECIFIED = 0;
   CATALOG_FINDING_SEVERITY_ERROR = 1;
   CATALOG_FINDING_SEVERITY_WARNING = 2;
+  // Needs no action for normal use (for example, which uses a license keeps
+  // refused).
+  CATALOG_FINDING_SEVERITY_INFO = 3;
 }
 
 // CatalogFinding is one actionable adapter-catalog integrity finding.

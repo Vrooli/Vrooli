@@ -41,6 +41,12 @@ const (
 	// ConversationServiceSearchArchivedProcedure is the fully-qualified name of the
 	// ConversationService's SearchArchived RPC.
 	ConversationServiceSearchArchivedProcedure = "/vrooli.web_console.v1.conversation.ConversationService/SearchArchived"
+	// ConversationServiceSearchSemanticProcedure is the fully-qualified name of the
+	// ConversationService's SearchSemantic RPC.
+	ConversationServiceSearchSemanticProcedure = "/vrooli.web_console.v1.conversation.ConversationService/SearchSemantic"
+	// ConversationServiceSearchNodeArchiveProcedure is the fully-qualified name of the
+	// ConversationService's SearchNodeArchive RPC.
+	ConversationServiceSearchNodeArchiveProcedure = "/vrooli.web_console.v1.conversation.ConversationService/SearchNodeArchive"
 	// ConversationServiceGetRangeProcedure is the fully-qualified name of the ConversationService's
 	// GetRange RPC.
 	ConversationServiceGetRangeProcedure = "/vrooli.web_console.v1.conversation.ConversationService/GetRange"
@@ -61,6 +67,8 @@ type ConversationServiceClient interface {
 	Get(context.Context, *connect.Request[conversation.GetRequest]) (*connect.Response[conversation.GetResponse], error)
 	Search(context.Context, *connect.Request[conversation.SearchRequest]) (*connect.Response[conversation.SearchResponse], error)
 	SearchArchived(context.Context, *connect.Request[conversation.SearchArchivedRequest]) (*connect.Response[conversation.SearchArchivedResponse], error)
+	SearchSemantic(context.Context, *connect.Request[conversation.SearchSemanticRequest]) (*connect.Response[conversation.SearchSemanticResponse], error)
+	SearchNodeArchive(context.Context, *connect.Request[conversation.SearchNodeArchiveRequest]) (*connect.Response[conversation.SearchNodeArchiveResponse], error)
 	GetRange(context.Context, *connect.Request[conversation.GetRangeRequest]) (*connect.Response[conversation.GetResponse], error)
 	ResolveEvents(context.Context, *connect.Request[conversation.ResolveEventsRequest]) (*connect.Response[conversation.ResolveEventsResponse], error)
 	UpdateCursor(context.Context, *connect.Request[conversation.UpdateCursorRequest]) (*connect.Response[conversation.UpdateCursorResponse], error)
@@ -97,6 +105,18 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(conversationServiceMethods.ByName("SearchArchived")),
 			connect.WithClientOptions(opts...),
 		),
+		searchSemantic: connect.NewClient[conversation.SearchSemanticRequest, conversation.SearchSemanticResponse](
+			httpClient,
+			baseURL+ConversationServiceSearchSemanticProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SearchSemantic")),
+			connect.WithClientOptions(opts...),
+		),
+		searchNodeArchive: connect.NewClient[conversation.SearchNodeArchiveRequest, conversation.SearchNodeArchiveResponse](
+			httpClient,
+			baseURL+ConversationServiceSearchNodeArchiveProcedure,
+			connect.WithSchema(conversationServiceMethods.ByName("SearchNodeArchive")),
+			connect.WithClientOptions(opts...),
+		),
 		getRange: connect.NewClient[conversation.GetRangeRequest, conversation.GetResponse](
 			httpClient,
 			baseURL+ConversationServiceGetRangeProcedure,
@@ -126,13 +146,15 @@ func NewConversationServiceClient(httpClient connect.HTTPClient, baseURL string,
 
 // conversationServiceClient implements ConversationServiceClient.
 type conversationServiceClient struct {
-	get            *connect.Client[conversation.GetRequest, conversation.GetResponse]
-	search         *connect.Client[conversation.SearchRequest, conversation.SearchResponse]
-	searchArchived *connect.Client[conversation.SearchArchivedRequest, conversation.SearchArchivedResponse]
-	getRange       *connect.Client[conversation.GetRangeRequest, conversation.GetResponse]
-	resolveEvents  *connect.Client[conversation.ResolveEventsRequest, conversation.ResolveEventsResponse]
-	updateCursor   *connect.Client[conversation.UpdateCursorRequest, conversation.UpdateCursorResponse]
-	summarizeEvent *connect.Client[conversation.SummarizeEventRequest, conversation.SummarizeEventResponse]
+	get               *connect.Client[conversation.GetRequest, conversation.GetResponse]
+	search            *connect.Client[conversation.SearchRequest, conversation.SearchResponse]
+	searchArchived    *connect.Client[conversation.SearchArchivedRequest, conversation.SearchArchivedResponse]
+	searchSemantic    *connect.Client[conversation.SearchSemanticRequest, conversation.SearchSemanticResponse]
+	searchNodeArchive *connect.Client[conversation.SearchNodeArchiveRequest, conversation.SearchNodeArchiveResponse]
+	getRange          *connect.Client[conversation.GetRangeRequest, conversation.GetResponse]
+	resolveEvents     *connect.Client[conversation.ResolveEventsRequest, conversation.ResolveEventsResponse]
+	updateCursor      *connect.Client[conversation.UpdateCursorRequest, conversation.UpdateCursorResponse]
+	summarizeEvent    *connect.Client[conversation.SummarizeEventRequest, conversation.SummarizeEventResponse]
 }
 
 // Get calls vrooli.web_console.v1.conversation.ConversationService.Get.
@@ -148,6 +170,16 @@ func (c *conversationServiceClient) Search(ctx context.Context, req *connect.Req
 // SearchArchived calls vrooli.web_console.v1.conversation.ConversationService.SearchArchived.
 func (c *conversationServiceClient) SearchArchived(ctx context.Context, req *connect.Request[conversation.SearchArchivedRequest]) (*connect.Response[conversation.SearchArchivedResponse], error) {
 	return c.searchArchived.CallUnary(ctx, req)
+}
+
+// SearchSemantic calls vrooli.web_console.v1.conversation.ConversationService.SearchSemantic.
+func (c *conversationServiceClient) SearchSemantic(ctx context.Context, req *connect.Request[conversation.SearchSemanticRequest]) (*connect.Response[conversation.SearchSemanticResponse], error) {
+	return c.searchSemantic.CallUnary(ctx, req)
+}
+
+// SearchNodeArchive calls vrooli.web_console.v1.conversation.ConversationService.SearchNodeArchive.
+func (c *conversationServiceClient) SearchNodeArchive(ctx context.Context, req *connect.Request[conversation.SearchNodeArchiveRequest]) (*connect.Response[conversation.SearchNodeArchiveResponse], error) {
+	return c.searchNodeArchive.CallUnary(ctx, req)
 }
 
 // GetRange calls vrooli.web_console.v1.conversation.ConversationService.GetRange.
@@ -176,6 +208,8 @@ type ConversationServiceHandler interface {
 	Get(context.Context, *connect.Request[conversation.GetRequest]) (*connect.Response[conversation.GetResponse], error)
 	Search(context.Context, *connect.Request[conversation.SearchRequest]) (*connect.Response[conversation.SearchResponse], error)
 	SearchArchived(context.Context, *connect.Request[conversation.SearchArchivedRequest]) (*connect.Response[conversation.SearchArchivedResponse], error)
+	SearchSemantic(context.Context, *connect.Request[conversation.SearchSemanticRequest]) (*connect.Response[conversation.SearchSemanticResponse], error)
+	SearchNodeArchive(context.Context, *connect.Request[conversation.SearchNodeArchiveRequest]) (*connect.Response[conversation.SearchNodeArchiveResponse], error)
 	GetRange(context.Context, *connect.Request[conversation.GetRangeRequest]) (*connect.Response[conversation.GetResponse], error)
 	ResolveEvents(context.Context, *connect.Request[conversation.ResolveEventsRequest]) (*connect.Response[conversation.ResolveEventsResponse], error)
 	UpdateCursor(context.Context, *connect.Request[conversation.UpdateCursorRequest]) (*connect.Response[conversation.UpdateCursorResponse], error)
@@ -205,6 +239,18 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 		ConversationServiceSearchArchivedProcedure,
 		svc.SearchArchived,
 		connect.WithSchema(conversationServiceMethods.ByName("SearchArchived")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSearchSemanticHandler := connect.NewUnaryHandler(
+		ConversationServiceSearchSemanticProcedure,
+		svc.SearchSemantic,
+		connect.WithSchema(conversationServiceMethods.ByName("SearchSemantic")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationServiceSearchNodeArchiveHandler := connect.NewUnaryHandler(
+		ConversationServiceSearchNodeArchiveProcedure,
+		svc.SearchNodeArchive,
+		connect.WithSchema(conversationServiceMethods.ByName("SearchNodeArchive")),
 		connect.WithHandlerOptions(opts...),
 	)
 	conversationServiceGetRangeHandler := connect.NewUnaryHandler(
@@ -239,6 +285,10 @@ func NewConversationServiceHandler(svc ConversationServiceHandler, opts ...conne
 			conversationServiceSearchHandler.ServeHTTP(w, r)
 		case ConversationServiceSearchArchivedProcedure:
 			conversationServiceSearchArchivedHandler.ServeHTTP(w, r)
+		case ConversationServiceSearchSemanticProcedure:
+			conversationServiceSearchSemanticHandler.ServeHTTP(w, r)
+		case ConversationServiceSearchNodeArchiveProcedure:
+			conversationServiceSearchNodeArchiveHandler.ServeHTTP(w, r)
 		case ConversationServiceGetRangeProcedure:
 			conversationServiceGetRangeHandler.ServeHTTP(w, r)
 		case ConversationServiceResolveEventsProcedure:
@@ -266,6 +316,14 @@ func (UnimplementedConversationServiceHandler) Search(context.Context, *connect.
 
 func (UnimplementedConversationServiceHandler) SearchArchived(context.Context, *connect.Request[conversation.SearchArchivedRequest]) (*connect.Response[conversation.SearchArchivedResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.conversation.ConversationService.SearchArchived is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SearchSemantic(context.Context, *connect.Request[conversation.SearchSemanticRequest]) (*connect.Response[conversation.SearchSemanticResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.conversation.ConversationService.SearchSemantic is not implemented"))
+}
+
+func (UnimplementedConversationServiceHandler) SearchNodeArchive(context.Context, *connect.Request[conversation.SearchNodeArchiveRequest]) (*connect.Response[conversation.SearchNodeArchiveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.conversation.ConversationService.SearchNodeArchive is not implemented"))
 }
 
 func (UnimplementedConversationServiceHandler) GetRange(context.Context, *connect.Request[conversation.GetRangeRequest]) (*connect.Response[conversation.GetResponse], error) {

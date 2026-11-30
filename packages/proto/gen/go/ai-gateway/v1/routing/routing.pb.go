@@ -470,8 +470,53 @@ type RouteEvidence struct {
 	TaskRole string `protobuf:"bytes,38,opt,name=task_role,json=taskRole,proto3" json:"task_role,omitempty"`
 	// selected_resource_role is the selected provider resource's resolved role.
 	SelectedResourceRole string `protobuf:"bytes,39,opt,name=selected_resource_role,json=selectedResourceRole,proto3" json:"selected_resource_role,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Runtime-independent gateway stage timings. Zero means the stage was not
+	// observed, not zero cost. These are service-side wall durations beginning
+	// when RoutingService.Execute enters the gateway; they exclude Connect/HTTP
+	// time before service dispatch and do not claim provider-internal queue or
+	// first-token timing. Attempt-stage values sum sequential attempts, including
+	// failed candidates and fallbacks, for the complete route operation.
+	PreparationDurationNs       int64 `protobuf:"varint,40,opt,name=preparation_duration_ns,json=preparationDurationNs,proto3" json:"preparation_duration_ns,omitempty"`
+	RoutePlanDurationNs         int64 `protobuf:"varint,41,opt,name=route_plan_duration_ns,json=routePlanDurationNs,proto3" json:"route_plan_duration_ns,omitempty"`
+	RoleResolutionDurationNs    int64 `protobuf:"varint,42,opt,name=role_resolution_duration_ns,json=roleResolutionDurationNs,proto3" json:"role_resolution_duration_ns,omitempty"`
+	EligibilityDurationNs       int64 `protobuf:"varint,43,opt,name=eligibility_duration_ns,json=eligibilityDurationNs,proto3" json:"eligibility_duration_ns,omitempty"`
+	CapacityAdmissionDurationNs int64 `protobuf:"varint,44,opt,name=capacity_admission_duration_ns,json=capacityAdmissionDurationNs,proto3" json:"capacity_admission_duration_ns,omitempty"`
+	ProviderExecutionDurationNs int64 `protobuf:"varint,45,opt,name=provider_execution_duration_ns,json=providerExecutionDurationNs,proto3" json:"provider_execution_duration_ns,omitempty"`
+	// Provider-reported timings from inside the resource command, summed over
+	// dispatched attempts. provider_runtime_duration_ns is the provider call
+	// itself (for Ollama, the /api/embed or generate request);
+	// provider_admission_wait_ns is the time the resource waited for its host
+	// admission slot before calling the provider. Zero means the resource did
+	// not report the value.
+	ProviderRuntimeDurationNs int64 `protobuf:"varint,46,opt,name=provider_runtime_duration_ns,json=providerRuntimeDurationNs,proto3" json:"provider_runtime_duration_ns,omitempty"`
+	ProviderAdmissionWaitNs   int64 `protobuf:"varint,47,opt,name=provider_admission_wait_ns,json=providerAdmissionWaitNs,proto3" json:"provider_admission_wait_ns,omitempty"`
+	// total_duration_ns is the service-side wall duration of the route
+	// operation up to recording its evidence (latency_ms at nanosecond
+	// precision).
+	TotalDurationNs int64 `protobuf:"varint,48,opt,name=total_duration_ns,json=totalDurationNs,proto3" json:"total_duration_ns,omitempty"`
+	// overhead_duration_ns is the part of total_duration_ns that was neither
+	// provider work nor waiting for provider admission: gateway preparation,
+	// planning, resolution and eligibility, plus the resource command's own
+	// start-up and verification. When the resource reported its provider
+	// runtime it is total - provider_runtime - provider_admission_wait;
+	// otherwise the whole resource command counts as provider time and it is
+	// total - provider_execution_duration_ns.
+	OverheadDurationNs int64 `protobuf:"varint,49,opt,name=overhead_duration_ns,json=overheadDurationNs,proto3" json:"overhead_duration_ns,omitempty"`
+	// caller is the process that sent the request, observed by the gateway from
+	// the loopback connection rather than declared by the caller: its Vrooli
+	// scope and executable, for example
+	// "scenario:agent-manager-start-api/agent-manager-api" or
+	// "agent:codex/ai-gateway". "unknown" means the peer was not on loopback or
+	// had gone before it was identified. scenario stays what the caller
+	// declared; for typed inference, which declares none, it is the scenario
+	// this caller's scope belongs to.
+	Caller string `protobuf:"bytes,50,opt,name=caller,proto3" json:"caller,omitempty"`
+	// resource_attempts retains each resource-reported provider attempt in
+	// order. Failed candidates and fallback attempts remain separate records;
+	// values are never collapsed into a partial aggregate.
+	ResourceAttempts []*ResourceAttemptTelemetry `protobuf:"bytes,51,rep,name=resource_attempts,json=resourceAttempts,proto3" json:"resource_attempts,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RouteEvidence) Reset() {
@@ -777,6 +822,456 @@ func (x *RouteEvidence) GetSelectedResourceRole() string {
 	return ""
 }
 
+func (x *RouteEvidence) GetPreparationDurationNs() int64 {
+	if x != nil {
+		return x.PreparationDurationNs
+	}
+	return 0
+}
+
+func (x *RouteEvidence) GetRoutePlanDurationNs() int64 {
+	if x != nil {
+		return x.RoutePlanDurationNs
+	}
+	return 0
+}
+
+func (x *RouteEvidence) GetRoleResolutionDurationNs() int64 {
+	if x != nil {
+		return x.RoleResolutionDurationNs
+	}
+	return 0
+}
+
+func (x *RouteEvidence) GetEligibilityDurationNs() int64 {
+	if x != nil {
+		return x.EligibilityDurationNs
+	}
+	return 0
+}
+
+func (x *RouteEvidence) GetCapacityAdmissionDurationNs() int64 {
+	if x != nil {
+		return x.CapacityAdmissionDurationNs
+	}
+	return 0
+}
+
+func (x *RouteEvidence) GetProviderExecutionDurationNs() int64 {
+	if x != nil {
+		return x.ProviderExecutionDurationNs
+	}
+	return 0
+}
+
+func (x *RouteEvidence) GetProviderRuntimeDurationNs() int64 {
+	if x != nil {
+		return x.ProviderRuntimeDurationNs
+	}
+	return 0
+}
+
+func (x *RouteEvidence) GetProviderAdmissionWaitNs() int64 {
+	if x != nil {
+		return x.ProviderAdmissionWaitNs
+	}
+	return 0
+}
+
+func (x *RouteEvidence) GetTotalDurationNs() int64 {
+	if x != nil {
+		return x.TotalDurationNs
+	}
+	return 0
+}
+
+func (x *RouteEvidence) GetOverheadDurationNs() int64 {
+	if x != nil {
+		return x.OverheadDurationNs
+	}
+	return 0
+}
+
+func (x *RouteEvidence) GetCaller() string {
+	if x != nil {
+		return x.Caller
+	}
+	return ""
+}
+
+func (x *RouteEvidence) GetResourceAttempts() []*ResourceAttemptTelemetry {
+	if x != nil {
+		return x.ResourceAttempts
+	}
+	return nil
+}
+
+// ResourceAttemptTelemetry is the typed, privacy-safe subset of a resource's
+// versioned request telemetry that the Gateway may retain with route evidence.
+// Zero numeric values remain ambiguous unless their status/availability says
+// otherwise, matching the resource contract.
+type ResourceAttemptTelemetry struct {
+	state                 protoimpl.MessageState         `protogen:"open.v1"`
+	Attempt               int32                          `protobuf:"varint,1,opt,name=attempt,proto3" json:"attempt,omitempty"`
+	Provider              string                         `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
+	ResourceRole          string                         `protobuf:"bytes,3,opt,name=resource_role,json=resourceRole,proto3" json:"resource_role,omitempty"`
+	Operation             string                         `protobuf:"bytes,4,opt,name=operation,proto3" json:"operation,omitempty"`
+	Role                  string                         `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"`
+	Model                 string                         `protobuf:"bytes,6,opt,name=model,proto3" json:"model,omitempty"`
+	RuntimeProfileVersion int32                          `protobuf:"varint,7,opt,name=runtime_profile_version,json=runtimeProfileVersion,proto3" json:"runtime_profile_version,omitempty"`
+	ContextWindowTokens   int32                          `protobuf:"varint,8,opt,name=context_window_tokens,json=contextWindowTokens,proto3" json:"context_window_tokens,omitempty"`
+	RequestedMaxTokens    int32                          `protobuf:"varint,9,opt,name=requested_max_tokens,json=requestedMaxTokens,proto3" json:"requested_max_tokens,omitempty"`
+	AdmissionWaitNs       int64                          `protobuf:"varint,10,opt,name=admission_wait_ns,json=admissionWaitNs,proto3" json:"admission_wait_ns,omitempty"`
+	ProviderDurationNs    int64                          `protobuf:"varint,11,opt,name=provider_duration_ns,json=providerDurationNs,proto3" json:"provider_duration_ns,omitempty"`
+	LoadDurationNs        int64                          `protobuf:"varint,12,opt,name=load_duration_ns,json=loadDurationNs,proto3" json:"load_duration_ns,omitempty"`
+	PromptEvalCount       int32                          `protobuf:"varint,13,opt,name=prompt_eval_count,json=promptEvalCount,proto3" json:"prompt_eval_count,omitempty"`
+	PromptEvalDurationNs  int64                          `protobuf:"varint,14,opt,name=prompt_eval_duration_ns,json=promptEvalDurationNs,proto3" json:"prompt_eval_duration_ns,omitempty"`
+	EvalCount             int32                          `protobuf:"varint,15,opt,name=eval_count,json=evalCount,proto3" json:"eval_count,omitempty"`
+	EvalDurationNs        int64                          `protobuf:"varint,16,opt,name=eval_duration_ns,json=evalDurationNs,proto3" json:"eval_duration_ns,omitempty"`
+	TotalDurationNs       int64                          `protobuf:"varint,17,opt,name=total_duration_ns,json=totalDurationNs,proto3" json:"total_duration_ns,omitempty"`
+	TtftAvailable         bool                           `protobuf:"varint,18,opt,name=ttft_available,json=ttftAvailable,proto3" json:"ttft_available,omitempty"`
+	TtftStatus            string                         `protobuf:"bytes,19,opt,name=ttft_status,json=ttftStatus,proto3" json:"ttft_status,omitempty"`
+	GatewayQueueStatus    string                         `protobuf:"bytes,20,opt,name=gateway_queue_status,json=gatewayQueueStatus,proto3" json:"gateway_queue_status,omitempty"`
+	RouteTotalStatus      string                         `protobuf:"bytes,21,opt,name=route_total_status,json=routeTotalStatus,proto3" json:"route_total_status,omitempty"`
+	VramStatus            string                         `protobuf:"bytes,22,opt,name=vram_status,json=vramStatus,proto3" json:"vram_status,omitempty"`
+	HostPressureBefore    *ResourceHostPressureTelemetry `protobuf:"bytes,23,opt,name=host_pressure_before,json=hostPressureBefore,proto3" json:"host_pressure_before,omitempty"`
+	HostPressureAfter     *ResourceHostPressureTelemetry `protobuf:"bytes,24,opt,name=host_pressure_after,json=hostPressureAfter,proto3" json:"host_pressure_after,omitempty"`
+	ContractVersion       string                         `protobuf:"bytes,25,opt,name=contract_version,json=contractVersion,proto3" json:"contract_version,omitempty"`
+	TtftDurationNs        int64                          `protobuf:"varint,26,opt,name=ttft_duration_ns,json=ttftDurationNs,proto3" json:"ttft_duration_ns,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ResourceAttemptTelemetry) Reset() {
+	*x = ResourceAttemptTelemetry{}
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResourceAttemptTelemetry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResourceAttemptTelemetry) ProtoMessage() {}
+
+func (x *ResourceAttemptTelemetry) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResourceAttemptTelemetry.ProtoReflect.Descriptor instead.
+func (*ResourceAttemptTelemetry) Descriptor() ([]byte, []int) {
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ResourceAttemptTelemetry) GetAttempt() int32 {
+	if x != nil {
+		return x.Attempt
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *ResourceAttemptTelemetry) GetResourceRole() string {
+	if x != nil {
+		return x.ResourceRole
+	}
+	return ""
+}
+
+func (x *ResourceAttemptTelemetry) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *ResourceAttemptTelemetry) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *ResourceAttemptTelemetry) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *ResourceAttemptTelemetry) GetRuntimeProfileVersion() int32 {
+	if x != nil {
+		return x.RuntimeProfileVersion
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetContextWindowTokens() int32 {
+	if x != nil {
+		return x.ContextWindowTokens
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetRequestedMaxTokens() int32 {
+	if x != nil {
+		return x.RequestedMaxTokens
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetAdmissionWaitNs() int64 {
+	if x != nil {
+		return x.AdmissionWaitNs
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetProviderDurationNs() int64 {
+	if x != nil {
+		return x.ProviderDurationNs
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetLoadDurationNs() int64 {
+	if x != nil {
+		return x.LoadDurationNs
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetPromptEvalCount() int32 {
+	if x != nil {
+		return x.PromptEvalCount
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetPromptEvalDurationNs() int64 {
+	if x != nil {
+		return x.PromptEvalDurationNs
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetEvalCount() int32 {
+	if x != nil {
+		return x.EvalCount
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetEvalDurationNs() int64 {
+	if x != nil {
+		return x.EvalDurationNs
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetTotalDurationNs() int64 {
+	if x != nil {
+		return x.TotalDurationNs
+	}
+	return 0
+}
+
+func (x *ResourceAttemptTelemetry) GetTtftAvailable() bool {
+	if x != nil {
+		return x.TtftAvailable
+	}
+	return false
+}
+
+func (x *ResourceAttemptTelemetry) GetTtftStatus() string {
+	if x != nil {
+		return x.TtftStatus
+	}
+	return ""
+}
+
+func (x *ResourceAttemptTelemetry) GetGatewayQueueStatus() string {
+	if x != nil {
+		return x.GatewayQueueStatus
+	}
+	return ""
+}
+
+func (x *ResourceAttemptTelemetry) GetRouteTotalStatus() string {
+	if x != nil {
+		return x.RouteTotalStatus
+	}
+	return ""
+}
+
+func (x *ResourceAttemptTelemetry) GetVramStatus() string {
+	if x != nil {
+		return x.VramStatus
+	}
+	return ""
+}
+
+func (x *ResourceAttemptTelemetry) GetHostPressureBefore() *ResourceHostPressureTelemetry {
+	if x != nil {
+		return x.HostPressureBefore
+	}
+	return nil
+}
+
+func (x *ResourceAttemptTelemetry) GetHostPressureAfter() *ResourceHostPressureTelemetry {
+	if x != nil {
+		return x.HostPressureAfter
+	}
+	return nil
+}
+
+func (x *ResourceAttemptTelemetry) GetContractVersion() string {
+	if x != nil {
+		return x.ContractVersion
+	}
+	return ""
+}
+
+func (x *ResourceAttemptTelemetry) GetTtftDurationNs() int64 {
+	if x != nil {
+		return x.TtftDurationNs
+	}
+	return 0
+}
+
+// Optional scalar metrics distinguish an absent platform signal from a real
+// measured zero. Timestamps are RFC3339 UTC values from the resource.
+type ResourceHostPressureTelemetry struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	ObservedAt        string                 `protobuf:"bytes,1,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	MemTotalBytes     *int64                 `protobuf:"varint,2,opt,name=mem_total_bytes,json=memTotalBytes,proto3,oneof" json:"mem_total_bytes,omitempty"`
+	MemAvailableBytes *int64                 `protobuf:"varint,3,opt,name=mem_available_bytes,json=memAvailableBytes,proto3,oneof" json:"mem_available_bytes,omitempty"`
+	SwapTotalBytes    *int64                 `protobuf:"varint,4,opt,name=swap_total_bytes,json=swapTotalBytes,proto3,oneof" json:"swap_total_bytes,omitempty"`
+	SwapFreeBytes     *int64                 `protobuf:"varint,5,opt,name=swap_free_bytes,json=swapFreeBytes,proto3,oneof" json:"swap_free_bytes,omitempty"`
+	CpuSomeAvg10      *float64               `protobuf:"fixed64,6,opt,name=cpu_some_avg10,json=cpuSomeAvg10,proto3,oneof" json:"cpu_some_avg10,omitempty"`
+	MemorySomeAvg10   *float64               `protobuf:"fixed64,7,opt,name=memory_some_avg10,json=memorySomeAvg10,proto3,oneof" json:"memory_some_avg10,omitempty"`
+	MemoryFullAvg10   *float64               `protobuf:"fixed64,8,opt,name=memory_full_avg10,json=memoryFullAvg10,proto3,oneof" json:"memory_full_avg10,omitempty"`
+	IoSomeAvg10       *float64               `protobuf:"fixed64,9,opt,name=io_some_avg10,json=ioSomeAvg10,proto3,oneof" json:"io_some_avg10,omitempty"`
+	IoFullAvg10       *float64               `protobuf:"fixed64,10,opt,name=io_full_avg10,json=ioFullAvg10,proto3,oneof" json:"io_full_avg10,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ResourceHostPressureTelemetry) Reset() {
+	*x = ResourceHostPressureTelemetry{}
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResourceHostPressureTelemetry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResourceHostPressureTelemetry) ProtoMessage() {}
+
+func (x *ResourceHostPressureTelemetry) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResourceHostPressureTelemetry.ProtoReflect.Descriptor instead.
+func (*ResourceHostPressureTelemetry) Descriptor() ([]byte, []int) {
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ResourceHostPressureTelemetry) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return ""
+}
+
+func (x *ResourceHostPressureTelemetry) GetMemTotalBytes() int64 {
+	if x != nil && x.MemTotalBytes != nil {
+		return *x.MemTotalBytes
+	}
+	return 0
+}
+
+func (x *ResourceHostPressureTelemetry) GetMemAvailableBytes() int64 {
+	if x != nil && x.MemAvailableBytes != nil {
+		return *x.MemAvailableBytes
+	}
+	return 0
+}
+
+func (x *ResourceHostPressureTelemetry) GetSwapTotalBytes() int64 {
+	if x != nil && x.SwapTotalBytes != nil {
+		return *x.SwapTotalBytes
+	}
+	return 0
+}
+
+func (x *ResourceHostPressureTelemetry) GetSwapFreeBytes() int64 {
+	if x != nil && x.SwapFreeBytes != nil {
+		return *x.SwapFreeBytes
+	}
+	return 0
+}
+
+func (x *ResourceHostPressureTelemetry) GetCpuSomeAvg10() float64 {
+	if x != nil && x.CpuSomeAvg10 != nil {
+		return *x.CpuSomeAvg10
+	}
+	return 0
+}
+
+func (x *ResourceHostPressureTelemetry) GetMemorySomeAvg10() float64 {
+	if x != nil && x.MemorySomeAvg10 != nil {
+		return *x.MemorySomeAvg10
+	}
+	return 0
+}
+
+func (x *ResourceHostPressureTelemetry) GetMemoryFullAvg10() float64 {
+	if x != nil && x.MemoryFullAvg10 != nil {
+		return *x.MemoryFullAvg10
+	}
+	return 0
+}
+
+func (x *ResourceHostPressureTelemetry) GetIoSomeAvg10() float64 {
+	if x != nil && x.IoSomeAvg10 != nil {
+		return *x.IoSomeAvg10
+	}
+	return 0
+}
+
+func (x *ResourceHostPressureTelemetry) GetIoFullAvg10() float64 {
+	if x != nil && x.IoFullAvg10 != nil {
+		return *x.IoFullAvg10
+	}
+	return 0
+}
+
 // AttachmentDimension is the metadata retained for evidence. It deliberately
 // has no payload field, so persisted route evidence cannot contain image bytes.
 type AttachmentDimension struct {
@@ -792,7 +1287,7 @@ type AttachmentDimension struct {
 
 func (x *AttachmentDimension) Reset() {
 	*x = AttachmentDimension{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[5]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -804,7 +1299,7 @@ func (x *AttachmentDimension) String() string {
 func (*AttachmentDimension) ProtoMessage() {}
 
 func (x *AttachmentDimension) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[5]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -817,7 +1312,7 @@ func (x *AttachmentDimension) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachmentDimension.ProtoReflect.Descriptor instead.
 func (*AttachmentDimension) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{5}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AttachmentDimension) GetModality() shared.Modality {
@@ -872,7 +1367,7 @@ type ExecuteRouteResponse struct {
 
 func (x *ExecuteRouteResponse) Reset() {
 	*x = ExecuteRouteResponse{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[6]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -884,7 +1379,7 @@ func (x *ExecuteRouteResponse) String() string {
 func (*ExecuteRouteResponse) ProtoMessage() {}
 
 func (x *ExecuteRouteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[6]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -897,7 +1392,7 @@ func (x *ExecuteRouteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteRouteResponse.ProtoReflect.Descriptor instead.
 func (*ExecuteRouteResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{6}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ExecuteRouteResponse) GetValid() bool {
@@ -954,7 +1449,7 @@ type MediaInput struct {
 
 func (x *MediaInput) Reset() {
 	*x = MediaInput{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[7]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -966,7 +1461,7 @@ func (x *MediaInput) String() string {
 func (*MediaInput) ProtoMessage() {}
 
 func (x *MediaInput) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[7]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -979,7 +1474,7 @@ func (x *MediaInput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaInput.ProtoReflect.Descriptor instead.
 func (*MediaInput) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{7}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *MediaInput) GetReference() string {
@@ -1010,7 +1505,7 @@ type MediaOutput struct {
 
 func (x *MediaOutput) Reset() {
 	*x = MediaOutput{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[8]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1022,7 +1517,7 @@ func (x *MediaOutput) String() string {
 func (*MediaOutput) ProtoMessage() {}
 
 func (x *MediaOutput) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[8]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1035,7 +1530,7 @@ func (x *MediaOutput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaOutput.ProtoReflect.Descriptor instead.
 func (*MediaOutput) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{8}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *MediaOutput) GetReference() string {
@@ -1085,7 +1580,7 @@ type SubmitMediaRequest struct {
 
 func (x *SubmitMediaRequest) Reset() {
 	*x = SubmitMediaRequest{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[9]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1097,7 +1592,7 @@ func (x *SubmitMediaRequest) String() string {
 func (*SubmitMediaRequest) ProtoMessage() {}
 
 func (x *SubmitMediaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[9]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1110,7 +1605,7 @@ func (x *SubmitMediaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitMediaRequest.ProtoReflect.Descriptor instead.
 func (*SubmitMediaRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{9}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SubmitMediaRequest) GetRequest() *shared.GatewayRequest {
@@ -1179,7 +1674,7 @@ type MediaExecution struct {
 
 func (x *MediaExecution) Reset() {
 	*x = MediaExecution{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[10]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1191,7 +1686,7 @@ func (x *MediaExecution) String() string {
 func (*MediaExecution) ProtoMessage() {}
 
 func (x *MediaExecution) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[10]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1204,7 +1699,7 @@ func (x *MediaExecution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaExecution.ProtoReflect.Descriptor instead.
 func (*MediaExecution) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{10}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *MediaExecution) GetExecutionId() string {
@@ -1314,7 +1809,7 @@ type SubmitMediaResponse struct {
 
 func (x *SubmitMediaResponse) Reset() {
 	*x = SubmitMediaResponse{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[11]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1326,7 +1821,7 @@ func (x *SubmitMediaResponse) String() string {
 func (*SubmitMediaResponse) ProtoMessage() {}
 
 func (x *SubmitMediaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[11]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1339,7 +1834,7 @@ func (x *SubmitMediaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitMediaResponse.ProtoReflect.Descriptor instead.
 func (*SubmitMediaResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{11}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SubmitMediaResponse) GetExecution() *MediaExecution {
@@ -1358,7 +1853,7 @@ type GetMediaExecutionRequest struct {
 
 func (x *GetMediaExecutionRequest) Reset() {
 	*x = GetMediaExecutionRequest{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[12]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1370,7 +1865,7 @@ func (x *GetMediaExecutionRequest) String() string {
 func (*GetMediaExecutionRequest) ProtoMessage() {}
 
 func (x *GetMediaExecutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[12]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1383,7 +1878,7 @@ func (x *GetMediaExecutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMediaExecutionRequest.ProtoReflect.Descriptor instead.
 func (*GetMediaExecutionRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{12}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetMediaExecutionRequest) GetExecutionId() string {
@@ -1402,7 +1897,7 @@ type GetMediaExecutionResponse struct {
 
 func (x *GetMediaExecutionResponse) Reset() {
 	*x = GetMediaExecutionResponse{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[13]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1414,7 +1909,7 @@ func (x *GetMediaExecutionResponse) String() string {
 func (*GetMediaExecutionResponse) ProtoMessage() {}
 
 func (x *GetMediaExecutionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[13]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1427,7 +1922,7 @@ func (x *GetMediaExecutionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMediaExecutionResponse.ProtoReflect.Descriptor instead.
 func (*GetMediaExecutionResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{13}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetMediaExecutionResponse) GetExecution() *MediaExecution {
@@ -1448,7 +1943,7 @@ type WaitMediaExecutionRequest struct {
 
 func (x *WaitMediaExecutionRequest) Reset() {
 	*x = WaitMediaExecutionRequest{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[14]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1460,7 +1955,7 @@ func (x *WaitMediaExecutionRequest) String() string {
 func (*WaitMediaExecutionRequest) ProtoMessage() {}
 
 func (x *WaitMediaExecutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[14]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1473,7 +1968,7 @@ func (x *WaitMediaExecutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitMediaExecutionRequest.ProtoReflect.Descriptor instead.
 func (*WaitMediaExecutionRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{14}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *WaitMediaExecutionRequest) GetExecutionId() string {
@@ -1492,7 +1987,7 @@ type WaitMediaExecutionResponse struct {
 
 func (x *WaitMediaExecutionResponse) Reset() {
 	*x = WaitMediaExecutionResponse{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[15]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1504,7 +1999,7 @@ func (x *WaitMediaExecutionResponse) String() string {
 func (*WaitMediaExecutionResponse) ProtoMessage() {}
 
 func (x *WaitMediaExecutionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[15]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1517,7 +2012,7 @@ func (x *WaitMediaExecutionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitMediaExecutionResponse.ProtoReflect.Descriptor instead.
 func (*WaitMediaExecutionResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{15}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *WaitMediaExecutionResponse) GetExecution() *MediaExecution {
@@ -1536,7 +2031,7 @@ type CancelMediaExecutionRequest struct {
 
 func (x *CancelMediaExecutionRequest) Reset() {
 	*x = CancelMediaExecutionRequest{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[16]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1548,7 +2043,7 @@ func (x *CancelMediaExecutionRequest) String() string {
 func (*CancelMediaExecutionRequest) ProtoMessage() {}
 
 func (x *CancelMediaExecutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[16]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1561,7 +2056,7 @@ func (x *CancelMediaExecutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelMediaExecutionRequest.ProtoReflect.Descriptor instead.
 func (*CancelMediaExecutionRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{16}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *CancelMediaExecutionRequest) GetExecutionId() string {
@@ -1580,7 +2075,7 @@ type CancelMediaExecutionResponse struct {
 
 func (x *CancelMediaExecutionResponse) Reset() {
 	*x = CancelMediaExecutionResponse{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[17]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1592,7 +2087,7 @@ func (x *CancelMediaExecutionResponse) String() string {
 func (*CancelMediaExecutionResponse) ProtoMessage() {}
 
 func (x *CancelMediaExecutionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[17]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1605,7 +2100,7 @@ func (x *CancelMediaExecutionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelMediaExecutionResponse.ProtoReflect.Descriptor instead.
 func (*CancelMediaExecutionResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{17}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CancelMediaExecutionResponse) GetExecution() *MediaExecution {
@@ -1625,7 +2120,7 @@ type RetryMediaExecutionRequest struct {
 
 func (x *RetryMediaExecutionRequest) Reset() {
 	*x = RetryMediaExecutionRequest{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[18]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1637,7 +2132,7 @@ func (x *RetryMediaExecutionRequest) String() string {
 func (*RetryMediaExecutionRequest) ProtoMessage() {}
 
 func (x *RetryMediaExecutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[18]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1650,7 +2145,7 @@ func (x *RetryMediaExecutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryMediaExecutionRequest.ProtoReflect.Descriptor instead.
 func (*RetryMediaExecutionRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{18}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RetryMediaExecutionRequest) GetExecutionId() string {
@@ -1676,7 +2171,7 @@ type RetryMediaExecutionResponse struct {
 
 func (x *RetryMediaExecutionResponse) Reset() {
 	*x = RetryMediaExecutionResponse{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[19]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1688,7 +2183,7 @@ func (x *RetryMediaExecutionResponse) String() string {
 func (*RetryMediaExecutionResponse) ProtoMessage() {}
 
 func (x *RetryMediaExecutionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[19]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1701,7 +2196,7 @@ func (x *RetryMediaExecutionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryMediaExecutionResponse.ProtoReflect.Descriptor instead.
 func (*RetryMediaExecutionResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{19}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RetryMediaExecutionResponse) GetExecution() *MediaExecution {
@@ -1721,7 +2216,7 @@ type ListRouteEvidenceRequest struct {
 
 func (x *ListRouteEvidenceRequest) Reset() {
 	*x = ListRouteEvidenceRequest{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[20]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1733,7 +2228,7 @@ func (x *ListRouteEvidenceRequest) String() string {
 func (*ListRouteEvidenceRequest) ProtoMessage() {}
 
 func (x *ListRouteEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[20]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1746,7 +2241,7 @@ func (x *ListRouteEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRouteEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*ListRouteEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{20}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListRouteEvidenceRequest) GetLimit() int32 {
@@ -1772,7 +2267,7 @@ type ListRouteEvidenceResponse struct {
 
 func (x *ListRouteEvidenceResponse) Reset() {
 	*x = ListRouteEvidenceResponse{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[21]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1784,7 +2279,7 @@ func (x *ListRouteEvidenceResponse) String() string {
 func (*ListRouteEvidenceResponse) ProtoMessage() {}
 
 func (x *ListRouteEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[21]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1797,7 +2292,7 @@ func (x *ListRouteEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRouteEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*ListRouteEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{21}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListRouteEvidenceResponse) GetEvents() []*RouteEvidence {
@@ -1816,7 +2311,7 @@ type GetRouteEvidenceRequest struct {
 
 func (x *GetRouteEvidenceRequest) Reset() {
 	*x = GetRouteEvidenceRequest{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[22]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1828,7 +2323,7 @@ func (x *GetRouteEvidenceRequest) String() string {
 func (*GetRouteEvidenceRequest) ProtoMessage() {}
 
 func (x *GetRouteEvidenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[22]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1841,7 +2336,7 @@ func (x *GetRouteEvidenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRouteEvidenceRequest.ProtoReflect.Descriptor instead.
 func (*GetRouteEvidenceRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{22}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetRouteEvidenceRequest) GetEventId() string {
@@ -1860,7 +2355,7 @@ type GetRouteEvidenceResponse struct {
 
 func (x *GetRouteEvidenceResponse) Reset() {
 	*x = GetRouteEvidenceResponse{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[23]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1872,7 +2367,7 @@ func (x *GetRouteEvidenceResponse) String() string {
 func (*GetRouteEvidenceResponse) ProtoMessage() {}
 
 func (x *GetRouteEvidenceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[23]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1885,7 +2380,7 @@ func (x *GetRouteEvidenceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRouteEvidenceResponse.ProtoReflect.Descriptor instead.
 func (*GetRouteEvidenceResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{23}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetRouteEvidenceResponse) GetEvent() *RouteEvidence {
@@ -1920,7 +2415,7 @@ type ProviderHealth struct {
 
 func (x *ProviderHealth) Reset() {
 	*x = ProviderHealth{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[24]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1932,7 +2427,7 @@ func (x *ProviderHealth) String() string {
 func (*ProviderHealth) ProtoMessage() {}
 
 func (x *ProviderHealth) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[24]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1945,7 +2440,7 @@ func (x *ProviderHealth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderHealth.ProtoReflect.Descriptor instead.
 func (*ProviderHealth) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{24}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ProviderHealth) GetProvider() string {
@@ -2047,7 +2542,7 @@ type ListProviderHealthRequest struct {
 
 func (x *ListProviderHealthRequest) Reset() {
 	*x = ListProviderHealthRequest{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[25]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2059,7 +2554,7 @@ func (x *ListProviderHealthRequest) String() string {
 func (*ListProviderHealthRequest) ProtoMessage() {}
 
 func (x *ListProviderHealthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[25]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2072,7 +2567,7 @@ func (x *ListProviderHealthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProviderHealthRequest.ProtoReflect.Descriptor instead.
 func (*ListProviderHealthRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{25}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{27}
 }
 
 type ListProviderHealthResponse struct {
@@ -2084,7 +2579,7 @@ type ListProviderHealthResponse struct {
 
 func (x *ListProviderHealthResponse) Reset() {
 	*x = ListProviderHealthResponse{}
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[26]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2096,7 +2591,7 @@ func (x *ListProviderHealthResponse) String() string {
 func (*ListProviderHealthResponse) ProtoMessage() {}
 
 func (x *ListProviderHealthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[26]
+	mi := &file_ai_gateway_v1_routing_routing_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2109,7 +2604,7 @@ func (x *ListProviderHealthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProviderHealthResponse.ProtoReflect.Descriptor instead.
 func (*ListProviderHealthResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{26}
+	return file_ai_gateway_v1_routing_routing_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListProviderHealthResponse) GetItems() []*ProviderHealth {
@@ -2151,7 +2646,7 @@ const file_ai_gateway_v1_routing_routing_proto_rawDesc = "" +
 	"\x13ExecuteRouteRequest\x12E\n" +
 	"\arequest\x18\x01 \x01(\v2+.vrooli.ai_gateway.v1.shared.GatewayRequestR\arequest\x12\x1d\n" +
 	"\n" +
-	"input_text\x18\x02 \x01(\tR\tinputText\"\x83\x0e\n" +
+	"input_text\x18\x02 \x01(\tR\tinputText\"\xca\x13\n" +
 	"\rRouteEvidence\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1d\n" +
 	"\n" +
@@ -2196,8 +2691,73 @@ const file_ai_gateway_v1_routing_routing_proto_rawDesc = "" +
 	"\x1csampling_temperature_support\x18$ \x01(\x0e2,.vrooli.ai_gateway.v1.shared.SamplingSupportR\x1asamplingTemperatureSupport\x12-\n" +
 	"\x12privacy_provenance\x18% \x01(\tR\x11privacyProvenance\x12\x1b\n" +
 	"\ttask_role\x18& \x01(\tR\btaskRole\x124\n" +
-	"\x16selected_resource_role\x18' \x01(\tR\x14selectedResourceRoleB\x17\n" +
-	"\x15_sampling_temperature\"\xbb\x01\n" +
+	"\x16selected_resource_role\x18' \x01(\tR\x14selectedResourceRole\x126\n" +
+	"\x17preparation_duration_ns\x18( \x01(\x03R\x15preparationDurationNs\x123\n" +
+	"\x16route_plan_duration_ns\x18) \x01(\x03R\x13routePlanDurationNs\x12=\n" +
+	"\x1brole_resolution_duration_ns\x18* \x01(\x03R\x18roleResolutionDurationNs\x126\n" +
+	"\x17eligibility_duration_ns\x18+ \x01(\x03R\x15eligibilityDurationNs\x12C\n" +
+	"\x1ecapacity_admission_duration_ns\x18, \x01(\x03R\x1bcapacityAdmissionDurationNs\x12C\n" +
+	"\x1eprovider_execution_duration_ns\x18- \x01(\x03R\x1bproviderExecutionDurationNs\x12?\n" +
+	"\x1cprovider_runtime_duration_ns\x18. \x01(\x03R\x19providerRuntimeDurationNs\x12;\n" +
+	"\x1aprovider_admission_wait_ns\x18/ \x01(\x03R\x17providerAdmissionWaitNs\x12*\n" +
+	"\x11total_duration_ns\x180 \x01(\x03R\x0ftotalDurationNs\x120\n" +
+	"\x14overhead_duration_ns\x181 \x01(\x03R\x12overheadDurationNs\x12\x16\n" +
+	"\x06caller\x182 \x01(\tR\x06caller\x12c\n" +
+	"\x11resource_attempts\x183 \x03(\v26.vrooli.ai_gateway.v1.routing.ResourceAttemptTelemetryR\x10resourceAttemptsB\x17\n" +
+	"\x15_sampling_temperature\"\xb5\t\n" +
+	"\x18ResourceAttemptTelemetry\x12\x18\n" +
+	"\aattempt\x18\x01 \x01(\x05R\aattempt\x12\x1a\n" +
+	"\bprovider\x18\x02 \x01(\tR\bprovider\x12#\n" +
+	"\rresource_role\x18\x03 \x01(\tR\fresourceRole\x12\x1c\n" +
+	"\toperation\x18\x04 \x01(\tR\toperation\x12\x12\n" +
+	"\x04role\x18\x05 \x01(\tR\x04role\x12\x14\n" +
+	"\x05model\x18\x06 \x01(\tR\x05model\x126\n" +
+	"\x17runtime_profile_version\x18\a \x01(\x05R\x15runtimeProfileVersion\x122\n" +
+	"\x15context_window_tokens\x18\b \x01(\x05R\x13contextWindowTokens\x120\n" +
+	"\x14requested_max_tokens\x18\t \x01(\x05R\x12requestedMaxTokens\x12*\n" +
+	"\x11admission_wait_ns\x18\n" +
+	" \x01(\x03R\x0fadmissionWaitNs\x120\n" +
+	"\x14provider_duration_ns\x18\v \x01(\x03R\x12providerDurationNs\x12(\n" +
+	"\x10load_duration_ns\x18\f \x01(\x03R\x0eloadDurationNs\x12*\n" +
+	"\x11prompt_eval_count\x18\r \x01(\x05R\x0fpromptEvalCount\x125\n" +
+	"\x17prompt_eval_duration_ns\x18\x0e \x01(\x03R\x14promptEvalDurationNs\x12\x1d\n" +
+	"\n" +
+	"eval_count\x18\x0f \x01(\x05R\tevalCount\x12(\n" +
+	"\x10eval_duration_ns\x18\x10 \x01(\x03R\x0eevalDurationNs\x12*\n" +
+	"\x11total_duration_ns\x18\x11 \x01(\x03R\x0ftotalDurationNs\x12%\n" +
+	"\x0ettft_available\x18\x12 \x01(\bR\rttftAvailable\x12\x1f\n" +
+	"\vttft_status\x18\x13 \x01(\tR\n" +
+	"ttftStatus\x120\n" +
+	"\x14gateway_queue_status\x18\x14 \x01(\tR\x12gatewayQueueStatus\x12,\n" +
+	"\x12route_total_status\x18\x15 \x01(\tR\x10routeTotalStatus\x12\x1f\n" +
+	"\vvram_status\x18\x16 \x01(\tR\n" +
+	"vramStatus\x12m\n" +
+	"\x14host_pressure_before\x18\x17 \x01(\v2;.vrooli.ai_gateway.v1.routing.ResourceHostPressureTelemetryR\x12hostPressureBefore\x12k\n" +
+	"\x13host_pressure_after\x18\x18 \x01(\v2;.vrooli.ai_gateway.v1.routing.ResourceHostPressureTelemetryR\x11hostPressureAfter\x12)\n" +
+	"\x10contract_version\x18\x19 \x01(\tR\x0fcontractVersion\x12(\n" +
+	"\x10ttft_duration_ns\x18\x1a \x01(\x03R\x0ettftDurationNs\"\x95\x05\n" +
+	"\x1dResourceHostPressureTelemetry\x12\x1f\n" +
+	"\vobserved_at\x18\x01 \x01(\tR\n" +
+	"observedAt\x12+\n" +
+	"\x0fmem_total_bytes\x18\x02 \x01(\x03H\x00R\rmemTotalBytes\x88\x01\x01\x123\n" +
+	"\x13mem_available_bytes\x18\x03 \x01(\x03H\x01R\x11memAvailableBytes\x88\x01\x01\x12-\n" +
+	"\x10swap_total_bytes\x18\x04 \x01(\x03H\x02R\x0eswapTotalBytes\x88\x01\x01\x12+\n" +
+	"\x0fswap_free_bytes\x18\x05 \x01(\x03H\x03R\rswapFreeBytes\x88\x01\x01\x12)\n" +
+	"\x0ecpu_some_avg10\x18\x06 \x01(\x01H\x04R\fcpuSomeAvg10\x88\x01\x01\x12/\n" +
+	"\x11memory_some_avg10\x18\a \x01(\x01H\x05R\x0fmemorySomeAvg10\x88\x01\x01\x12/\n" +
+	"\x11memory_full_avg10\x18\b \x01(\x01H\x06R\x0fmemoryFullAvg10\x88\x01\x01\x12'\n" +
+	"\rio_some_avg10\x18\t \x01(\x01H\aR\vioSomeAvg10\x88\x01\x01\x12'\n" +
+	"\rio_full_avg10\x18\n" +
+	" \x01(\x01H\bR\vioFullAvg10\x88\x01\x01B\x12\n" +
+	"\x10_mem_total_bytesB\x16\n" +
+	"\x14_mem_available_bytesB\x13\n" +
+	"\x11_swap_total_bytesB\x12\n" +
+	"\x10_swap_free_bytesB\x11\n" +
+	"\x0f_cpu_some_avg10B\x14\n" +
+	"\x12_memory_some_avg10B\x14\n" +
+	"\x12_memory_full_avg10B\x10\n" +
+	"\x0e_io_some_avg10B\x10\n" +
+	"\x0e_io_full_avg10\"\xbb\x01\n" +
 	"\x13AttachmentDimension\x12A\n" +
 	"\bmodality\x18\x01 \x01(\x0e2%.vrooli.ai_gateway.v1.shared.ModalityR\bmodality\x12\x1d\n" +
 	"\n" +
@@ -2333,97 +2893,102 @@ func file_ai_gateway_v1_routing_routing_proto_rawDescGZIP() []byte {
 }
 
 var file_ai_gateway_v1_routing_routing_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_ai_gateway_v1_routing_routing_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_ai_gateway_v1_routing_routing_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_ai_gateway_v1_routing_routing_proto_goTypes = []any{
-	(MediaExecutionStatus)(0),            // 0: vrooli.ai_gateway.v1.routing.MediaExecutionStatus
-	(*RouteCandidate)(nil),               // 1: vrooli.ai_gateway.v1.routing.RouteCandidate
-	(*PreviewRouteRequest)(nil),          // 2: vrooli.ai_gateway.v1.routing.PreviewRouteRequest
-	(*PreviewRouteResponse)(nil),         // 3: vrooli.ai_gateway.v1.routing.PreviewRouteResponse
-	(*ExecuteRouteRequest)(nil),          // 4: vrooli.ai_gateway.v1.routing.ExecuteRouteRequest
-	(*RouteEvidence)(nil),                // 5: vrooli.ai_gateway.v1.routing.RouteEvidence
-	(*AttachmentDimension)(nil),          // 6: vrooli.ai_gateway.v1.routing.AttachmentDimension
-	(*ExecuteRouteResponse)(nil),         // 7: vrooli.ai_gateway.v1.routing.ExecuteRouteResponse
-	(*MediaInput)(nil),                   // 8: vrooli.ai_gateway.v1.routing.MediaInput
-	(*MediaOutput)(nil),                  // 9: vrooli.ai_gateway.v1.routing.MediaOutput
-	(*SubmitMediaRequest)(nil),           // 10: vrooli.ai_gateway.v1.routing.SubmitMediaRequest
-	(*MediaExecution)(nil),               // 11: vrooli.ai_gateway.v1.routing.MediaExecution
-	(*SubmitMediaResponse)(nil),          // 12: vrooli.ai_gateway.v1.routing.SubmitMediaResponse
-	(*GetMediaExecutionRequest)(nil),     // 13: vrooli.ai_gateway.v1.routing.GetMediaExecutionRequest
-	(*GetMediaExecutionResponse)(nil),    // 14: vrooli.ai_gateway.v1.routing.GetMediaExecutionResponse
-	(*WaitMediaExecutionRequest)(nil),    // 15: vrooli.ai_gateway.v1.routing.WaitMediaExecutionRequest
-	(*WaitMediaExecutionResponse)(nil),   // 16: vrooli.ai_gateway.v1.routing.WaitMediaExecutionResponse
-	(*CancelMediaExecutionRequest)(nil),  // 17: vrooli.ai_gateway.v1.routing.CancelMediaExecutionRequest
-	(*CancelMediaExecutionResponse)(nil), // 18: vrooli.ai_gateway.v1.routing.CancelMediaExecutionResponse
-	(*RetryMediaExecutionRequest)(nil),   // 19: vrooli.ai_gateway.v1.routing.RetryMediaExecutionRequest
-	(*RetryMediaExecutionResponse)(nil),  // 20: vrooli.ai_gateway.v1.routing.RetryMediaExecutionResponse
-	(*ListRouteEvidenceRequest)(nil),     // 21: vrooli.ai_gateway.v1.routing.ListRouteEvidenceRequest
-	(*ListRouteEvidenceResponse)(nil),    // 22: vrooli.ai_gateway.v1.routing.ListRouteEvidenceResponse
-	(*GetRouteEvidenceRequest)(nil),      // 23: vrooli.ai_gateway.v1.routing.GetRouteEvidenceRequest
-	(*GetRouteEvidenceResponse)(nil),     // 24: vrooli.ai_gateway.v1.routing.GetRouteEvidenceResponse
-	(*ProviderHealth)(nil),               // 25: vrooli.ai_gateway.v1.routing.ProviderHealth
-	(*ListProviderHealthRequest)(nil),    // 26: vrooli.ai_gateway.v1.routing.ListProviderHealthRequest
-	(*ListProviderHealthResponse)(nil),   // 27: vrooli.ai_gateway.v1.routing.ListProviderHealthResponse
-	(*shared.GatewayRequest)(nil),        // 28: vrooli.ai_gateway.v1.shared.GatewayRequest
-	(*shared.ValidationIssue)(nil),       // 29: vrooli.ai_gateway.v1.shared.ValidationIssue
-	(shared.Profile)(0),                  // 30: vrooli.ai_gateway.v1.shared.Profile
-	(shared.PrivacyClass)(0),             // 31: vrooli.ai_gateway.v1.shared.PrivacyClass
-	(shared.SamplingSupport)(0),          // 32: vrooli.ai_gateway.v1.shared.SamplingSupport
-	(shared.Modality)(0),                 // 33: vrooli.ai_gateway.v1.shared.Modality
-	(*shared.AppliedSettings)(nil),       // 34: vrooli.ai_gateway.v1.shared.AppliedSettings
-	(shared.RequestKind)(0),              // 35: vrooli.ai_gateway.v1.shared.RequestKind
+	(MediaExecutionStatus)(0),             // 0: vrooli.ai_gateway.v1.routing.MediaExecutionStatus
+	(*RouteCandidate)(nil),                // 1: vrooli.ai_gateway.v1.routing.RouteCandidate
+	(*PreviewRouteRequest)(nil),           // 2: vrooli.ai_gateway.v1.routing.PreviewRouteRequest
+	(*PreviewRouteResponse)(nil),          // 3: vrooli.ai_gateway.v1.routing.PreviewRouteResponse
+	(*ExecuteRouteRequest)(nil),           // 4: vrooli.ai_gateway.v1.routing.ExecuteRouteRequest
+	(*RouteEvidence)(nil),                 // 5: vrooli.ai_gateway.v1.routing.RouteEvidence
+	(*ResourceAttemptTelemetry)(nil),      // 6: vrooli.ai_gateway.v1.routing.ResourceAttemptTelemetry
+	(*ResourceHostPressureTelemetry)(nil), // 7: vrooli.ai_gateway.v1.routing.ResourceHostPressureTelemetry
+	(*AttachmentDimension)(nil),           // 8: vrooli.ai_gateway.v1.routing.AttachmentDimension
+	(*ExecuteRouteResponse)(nil),          // 9: vrooli.ai_gateway.v1.routing.ExecuteRouteResponse
+	(*MediaInput)(nil),                    // 10: vrooli.ai_gateway.v1.routing.MediaInput
+	(*MediaOutput)(nil),                   // 11: vrooli.ai_gateway.v1.routing.MediaOutput
+	(*SubmitMediaRequest)(nil),            // 12: vrooli.ai_gateway.v1.routing.SubmitMediaRequest
+	(*MediaExecution)(nil),                // 13: vrooli.ai_gateway.v1.routing.MediaExecution
+	(*SubmitMediaResponse)(nil),           // 14: vrooli.ai_gateway.v1.routing.SubmitMediaResponse
+	(*GetMediaExecutionRequest)(nil),      // 15: vrooli.ai_gateway.v1.routing.GetMediaExecutionRequest
+	(*GetMediaExecutionResponse)(nil),     // 16: vrooli.ai_gateway.v1.routing.GetMediaExecutionResponse
+	(*WaitMediaExecutionRequest)(nil),     // 17: vrooli.ai_gateway.v1.routing.WaitMediaExecutionRequest
+	(*WaitMediaExecutionResponse)(nil),    // 18: vrooli.ai_gateway.v1.routing.WaitMediaExecutionResponse
+	(*CancelMediaExecutionRequest)(nil),   // 19: vrooli.ai_gateway.v1.routing.CancelMediaExecutionRequest
+	(*CancelMediaExecutionResponse)(nil),  // 20: vrooli.ai_gateway.v1.routing.CancelMediaExecutionResponse
+	(*RetryMediaExecutionRequest)(nil),    // 21: vrooli.ai_gateway.v1.routing.RetryMediaExecutionRequest
+	(*RetryMediaExecutionResponse)(nil),   // 22: vrooli.ai_gateway.v1.routing.RetryMediaExecutionResponse
+	(*ListRouteEvidenceRequest)(nil),      // 23: vrooli.ai_gateway.v1.routing.ListRouteEvidenceRequest
+	(*ListRouteEvidenceResponse)(nil),     // 24: vrooli.ai_gateway.v1.routing.ListRouteEvidenceResponse
+	(*GetRouteEvidenceRequest)(nil),       // 25: vrooli.ai_gateway.v1.routing.GetRouteEvidenceRequest
+	(*GetRouteEvidenceResponse)(nil),      // 26: vrooli.ai_gateway.v1.routing.GetRouteEvidenceResponse
+	(*ProviderHealth)(nil),                // 27: vrooli.ai_gateway.v1.routing.ProviderHealth
+	(*ListProviderHealthRequest)(nil),     // 28: vrooli.ai_gateway.v1.routing.ListProviderHealthRequest
+	(*ListProviderHealthResponse)(nil),    // 29: vrooli.ai_gateway.v1.routing.ListProviderHealthResponse
+	(*shared.GatewayRequest)(nil),         // 30: vrooli.ai_gateway.v1.shared.GatewayRequest
+	(*shared.ValidationIssue)(nil),        // 31: vrooli.ai_gateway.v1.shared.ValidationIssue
+	(shared.Profile)(0),                   // 32: vrooli.ai_gateway.v1.shared.Profile
+	(shared.PrivacyClass)(0),              // 33: vrooli.ai_gateway.v1.shared.PrivacyClass
+	(shared.SamplingSupport)(0),           // 34: vrooli.ai_gateway.v1.shared.SamplingSupport
+	(shared.Modality)(0),                  // 35: vrooli.ai_gateway.v1.shared.Modality
+	(*shared.AppliedSettings)(nil),        // 36: vrooli.ai_gateway.v1.shared.AppliedSettings
+	(shared.RequestKind)(0),               // 37: vrooli.ai_gateway.v1.shared.RequestKind
 }
 var file_ai_gateway_v1_routing_routing_proto_depIdxs = []int32{
-	28, // 0: vrooli.ai_gateway.v1.routing.PreviewRouteRequest.request:type_name -> vrooli.ai_gateway.v1.shared.GatewayRequest
-	29, // 1: vrooli.ai_gateway.v1.routing.PreviewRouteResponse.issues:type_name -> vrooli.ai_gateway.v1.shared.ValidationIssue
+	30, // 0: vrooli.ai_gateway.v1.routing.PreviewRouteRequest.request:type_name -> vrooli.ai_gateway.v1.shared.GatewayRequest
+	31, // 1: vrooli.ai_gateway.v1.routing.PreviewRouteResponse.issues:type_name -> vrooli.ai_gateway.v1.shared.ValidationIssue
 	1,  // 2: vrooli.ai_gateway.v1.routing.PreviewRouteResponse.candidates:type_name -> vrooli.ai_gateway.v1.routing.RouteCandidate
-	28, // 3: vrooli.ai_gateway.v1.routing.ExecuteRouteRequest.request:type_name -> vrooli.ai_gateway.v1.shared.GatewayRequest
-	30, // 4: vrooli.ai_gateway.v1.routing.RouteEvidence.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
-	31, // 5: vrooli.ai_gateway.v1.routing.RouteEvidence.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
-	6,  // 6: vrooli.ai_gateway.v1.routing.RouteEvidence.attachment_dimensions:type_name -> vrooli.ai_gateway.v1.routing.AttachmentDimension
-	32, // 7: vrooli.ai_gateway.v1.routing.RouteEvidence.sampling_temperature_support:type_name -> vrooli.ai_gateway.v1.shared.SamplingSupport
-	33, // 8: vrooli.ai_gateway.v1.routing.AttachmentDimension.modality:type_name -> vrooli.ai_gateway.v1.shared.Modality
-	29, // 9: vrooli.ai_gateway.v1.routing.ExecuteRouteResponse.issues:type_name -> vrooli.ai_gateway.v1.shared.ValidationIssue
-	5,  // 10: vrooli.ai_gateway.v1.routing.ExecuteRouteResponse.evidence:type_name -> vrooli.ai_gateway.v1.routing.RouteEvidence
-	34, // 11: vrooli.ai_gateway.v1.routing.ExecuteRouteResponse.applied:type_name -> vrooli.ai_gateway.v1.shared.AppliedSettings
-	28, // 12: vrooli.ai_gateway.v1.routing.SubmitMediaRequest.request:type_name -> vrooli.ai_gateway.v1.shared.GatewayRequest
-	8,  // 13: vrooli.ai_gateway.v1.routing.SubmitMediaRequest.inputs:type_name -> vrooli.ai_gateway.v1.routing.MediaInput
-	0,  // 14: vrooli.ai_gateway.v1.routing.MediaExecution.status:type_name -> vrooli.ai_gateway.v1.routing.MediaExecutionStatus
-	5,  // 15: vrooli.ai_gateway.v1.routing.MediaExecution.route_evidence:type_name -> vrooli.ai_gateway.v1.routing.RouteEvidence
-	9,  // 16: vrooli.ai_gateway.v1.routing.MediaExecution.outputs:type_name -> vrooli.ai_gateway.v1.routing.MediaOutput
-	11, // 17: vrooli.ai_gateway.v1.routing.SubmitMediaResponse.execution:type_name -> vrooli.ai_gateway.v1.routing.MediaExecution
-	11, // 18: vrooli.ai_gateway.v1.routing.GetMediaExecutionResponse.execution:type_name -> vrooli.ai_gateway.v1.routing.MediaExecution
-	11, // 19: vrooli.ai_gateway.v1.routing.WaitMediaExecutionResponse.execution:type_name -> vrooli.ai_gateway.v1.routing.MediaExecution
-	11, // 20: vrooli.ai_gateway.v1.routing.CancelMediaExecutionResponse.execution:type_name -> vrooli.ai_gateway.v1.routing.MediaExecution
-	11, // 21: vrooli.ai_gateway.v1.routing.RetryMediaExecutionResponse.execution:type_name -> vrooli.ai_gateway.v1.routing.MediaExecution
-	5,  // 22: vrooli.ai_gateway.v1.routing.ListRouteEvidenceResponse.events:type_name -> vrooli.ai_gateway.v1.routing.RouteEvidence
-	5,  // 23: vrooli.ai_gateway.v1.routing.GetRouteEvidenceResponse.event:type_name -> vrooli.ai_gateway.v1.routing.RouteEvidence
-	35, // 24: vrooli.ai_gateway.v1.routing.ProviderHealth.kind:type_name -> vrooli.ai_gateway.v1.shared.RequestKind
-	25, // 25: vrooli.ai_gateway.v1.routing.ListProviderHealthResponse.items:type_name -> vrooli.ai_gateway.v1.routing.ProviderHealth
-	2,  // 26: vrooli.ai_gateway.v1.routing.RoutingService.PreviewRoute:input_type -> vrooli.ai_gateway.v1.routing.PreviewRouteRequest
-	4,  // 27: vrooli.ai_gateway.v1.routing.RoutingService.ExecuteRoute:input_type -> vrooli.ai_gateway.v1.routing.ExecuteRouteRequest
-	10, // 28: vrooli.ai_gateway.v1.routing.RoutingService.SubmitMedia:input_type -> vrooli.ai_gateway.v1.routing.SubmitMediaRequest
-	13, // 29: vrooli.ai_gateway.v1.routing.RoutingService.GetMediaExecution:input_type -> vrooli.ai_gateway.v1.routing.GetMediaExecutionRequest
-	15, // 30: vrooli.ai_gateway.v1.routing.RoutingService.WaitMediaExecution:input_type -> vrooli.ai_gateway.v1.routing.WaitMediaExecutionRequest
-	17, // 31: vrooli.ai_gateway.v1.routing.RoutingService.CancelMediaExecution:input_type -> vrooli.ai_gateway.v1.routing.CancelMediaExecutionRequest
-	19, // 32: vrooli.ai_gateway.v1.routing.RoutingService.RetryMediaExecution:input_type -> vrooli.ai_gateway.v1.routing.RetryMediaExecutionRequest
-	21, // 33: vrooli.ai_gateway.v1.routing.RoutingService.ListRouteEvidence:input_type -> vrooli.ai_gateway.v1.routing.ListRouteEvidenceRequest
-	23, // 34: vrooli.ai_gateway.v1.routing.RoutingService.GetRouteEvidence:input_type -> vrooli.ai_gateway.v1.routing.GetRouteEvidenceRequest
-	26, // 35: vrooli.ai_gateway.v1.routing.RoutingService.ListProviderHealth:input_type -> vrooli.ai_gateway.v1.routing.ListProviderHealthRequest
-	3,  // 36: vrooli.ai_gateway.v1.routing.RoutingService.PreviewRoute:output_type -> vrooli.ai_gateway.v1.routing.PreviewRouteResponse
-	7,  // 37: vrooli.ai_gateway.v1.routing.RoutingService.ExecuteRoute:output_type -> vrooli.ai_gateway.v1.routing.ExecuteRouteResponse
-	12, // 38: vrooli.ai_gateway.v1.routing.RoutingService.SubmitMedia:output_type -> vrooli.ai_gateway.v1.routing.SubmitMediaResponse
-	14, // 39: vrooli.ai_gateway.v1.routing.RoutingService.GetMediaExecution:output_type -> vrooli.ai_gateway.v1.routing.GetMediaExecutionResponse
-	16, // 40: vrooli.ai_gateway.v1.routing.RoutingService.WaitMediaExecution:output_type -> vrooli.ai_gateway.v1.routing.WaitMediaExecutionResponse
-	18, // 41: vrooli.ai_gateway.v1.routing.RoutingService.CancelMediaExecution:output_type -> vrooli.ai_gateway.v1.routing.CancelMediaExecutionResponse
-	20, // 42: vrooli.ai_gateway.v1.routing.RoutingService.RetryMediaExecution:output_type -> vrooli.ai_gateway.v1.routing.RetryMediaExecutionResponse
-	22, // 43: vrooli.ai_gateway.v1.routing.RoutingService.ListRouteEvidence:output_type -> vrooli.ai_gateway.v1.routing.ListRouteEvidenceResponse
-	24, // 44: vrooli.ai_gateway.v1.routing.RoutingService.GetRouteEvidence:output_type -> vrooli.ai_gateway.v1.routing.GetRouteEvidenceResponse
-	27, // 45: vrooli.ai_gateway.v1.routing.RoutingService.ListProviderHealth:output_type -> vrooli.ai_gateway.v1.routing.ListProviderHealthResponse
-	36, // [36:46] is the sub-list for method output_type
-	26, // [26:36] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	30, // 3: vrooli.ai_gateway.v1.routing.ExecuteRouteRequest.request:type_name -> vrooli.ai_gateway.v1.shared.GatewayRequest
+	32, // 4: vrooli.ai_gateway.v1.routing.RouteEvidence.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
+	33, // 5: vrooli.ai_gateway.v1.routing.RouteEvidence.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
+	8,  // 6: vrooli.ai_gateway.v1.routing.RouteEvidence.attachment_dimensions:type_name -> vrooli.ai_gateway.v1.routing.AttachmentDimension
+	34, // 7: vrooli.ai_gateway.v1.routing.RouteEvidence.sampling_temperature_support:type_name -> vrooli.ai_gateway.v1.shared.SamplingSupport
+	6,  // 8: vrooli.ai_gateway.v1.routing.RouteEvidence.resource_attempts:type_name -> vrooli.ai_gateway.v1.routing.ResourceAttemptTelemetry
+	7,  // 9: vrooli.ai_gateway.v1.routing.ResourceAttemptTelemetry.host_pressure_before:type_name -> vrooli.ai_gateway.v1.routing.ResourceHostPressureTelemetry
+	7,  // 10: vrooli.ai_gateway.v1.routing.ResourceAttemptTelemetry.host_pressure_after:type_name -> vrooli.ai_gateway.v1.routing.ResourceHostPressureTelemetry
+	35, // 11: vrooli.ai_gateway.v1.routing.AttachmentDimension.modality:type_name -> vrooli.ai_gateway.v1.shared.Modality
+	31, // 12: vrooli.ai_gateway.v1.routing.ExecuteRouteResponse.issues:type_name -> vrooli.ai_gateway.v1.shared.ValidationIssue
+	5,  // 13: vrooli.ai_gateway.v1.routing.ExecuteRouteResponse.evidence:type_name -> vrooli.ai_gateway.v1.routing.RouteEvidence
+	36, // 14: vrooli.ai_gateway.v1.routing.ExecuteRouteResponse.applied:type_name -> vrooli.ai_gateway.v1.shared.AppliedSettings
+	30, // 15: vrooli.ai_gateway.v1.routing.SubmitMediaRequest.request:type_name -> vrooli.ai_gateway.v1.shared.GatewayRequest
+	10, // 16: vrooli.ai_gateway.v1.routing.SubmitMediaRequest.inputs:type_name -> vrooli.ai_gateway.v1.routing.MediaInput
+	0,  // 17: vrooli.ai_gateway.v1.routing.MediaExecution.status:type_name -> vrooli.ai_gateway.v1.routing.MediaExecutionStatus
+	5,  // 18: vrooli.ai_gateway.v1.routing.MediaExecution.route_evidence:type_name -> vrooli.ai_gateway.v1.routing.RouteEvidence
+	11, // 19: vrooli.ai_gateway.v1.routing.MediaExecution.outputs:type_name -> vrooli.ai_gateway.v1.routing.MediaOutput
+	13, // 20: vrooli.ai_gateway.v1.routing.SubmitMediaResponse.execution:type_name -> vrooli.ai_gateway.v1.routing.MediaExecution
+	13, // 21: vrooli.ai_gateway.v1.routing.GetMediaExecutionResponse.execution:type_name -> vrooli.ai_gateway.v1.routing.MediaExecution
+	13, // 22: vrooli.ai_gateway.v1.routing.WaitMediaExecutionResponse.execution:type_name -> vrooli.ai_gateway.v1.routing.MediaExecution
+	13, // 23: vrooli.ai_gateway.v1.routing.CancelMediaExecutionResponse.execution:type_name -> vrooli.ai_gateway.v1.routing.MediaExecution
+	13, // 24: vrooli.ai_gateway.v1.routing.RetryMediaExecutionResponse.execution:type_name -> vrooli.ai_gateway.v1.routing.MediaExecution
+	5,  // 25: vrooli.ai_gateway.v1.routing.ListRouteEvidenceResponse.events:type_name -> vrooli.ai_gateway.v1.routing.RouteEvidence
+	5,  // 26: vrooli.ai_gateway.v1.routing.GetRouteEvidenceResponse.event:type_name -> vrooli.ai_gateway.v1.routing.RouteEvidence
+	37, // 27: vrooli.ai_gateway.v1.routing.ProviderHealth.kind:type_name -> vrooli.ai_gateway.v1.shared.RequestKind
+	27, // 28: vrooli.ai_gateway.v1.routing.ListProviderHealthResponse.items:type_name -> vrooli.ai_gateway.v1.routing.ProviderHealth
+	2,  // 29: vrooli.ai_gateway.v1.routing.RoutingService.PreviewRoute:input_type -> vrooli.ai_gateway.v1.routing.PreviewRouteRequest
+	4,  // 30: vrooli.ai_gateway.v1.routing.RoutingService.ExecuteRoute:input_type -> vrooli.ai_gateway.v1.routing.ExecuteRouteRequest
+	12, // 31: vrooli.ai_gateway.v1.routing.RoutingService.SubmitMedia:input_type -> vrooli.ai_gateway.v1.routing.SubmitMediaRequest
+	15, // 32: vrooli.ai_gateway.v1.routing.RoutingService.GetMediaExecution:input_type -> vrooli.ai_gateway.v1.routing.GetMediaExecutionRequest
+	17, // 33: vrooli.ai_gateway.v1.routing.RoutingService.WaitMediaExecution:input_type -> vrooli.ai_gateway.v1.routing.WaitMediaExecutionRequest
+	19, // 34: vrooli.ai_gateway.v1.routing.RoutingService.CancelMediaExecution:input_type -> vrooli.ai_gateway.v1.routing.CancelMediaExecutionRequest
+	21, // 35: vrooli.ai_gateway.v1.routing.RoutingService.RetryMediaExecution:input_type -> vrooli.ai_gateway.v1.routing.RetryMediaExecutionRequest
+	23, // 36: vrooli.ai_gateway.v1.routing.RoutingService.ListRouteEvidence:input_type -> vrooli.ai_gateway.v1.routing.ListRouteEvidenceRequest
+	25, // 37: vrooli.ai_gateway.v1.routing.RoutingService.GetRouteEvidence:input_type -> vrooli.ai_gateway.v1.routing.GetRouteEvidenceRequest
+	28, // 38: vrooli.ai_gateway.v1.routing.RoutingService.ListProviderHealth:input_type -> vrooli.ai_gateway.v1.routing.ListProviderHealthRequest
+	3,  // 39: vrooli.ai_gateway.v1.routing.RoutingService.PreviewRoute:output_type -> vrooli.ai_gateway.v1.routing.PreviewRouteResponse
+	9,  // 40: vrooli.ai_gateway.v1.routing.RoutingService.ExecuteRoute:output_type -> vrooli.ai_gateway.v1.routing.ExecuteRouteResponse
+	14, // 41: vrooli.ai_gateway.v1.routing.RoutingService.SubmitMedia:output_type -> vrooli.ai_gateway.v1.routing.SubmitMediaResponse
+	16, // 42: vrooli.ai_gateway.v1.routing.RoutingService.GetMediaExecution:output_type -> vrooli.ai_gateway.v1.routing.GetMediaExecutionResponse
+	18, // 43: vrooli.ai_gateway.v1.routing.RoutingService.WaitMediaExecution:output_type -> vrooli.ai_gateway.v1.routing.WaitMediaExecutionResponse
+	20, // 44: vrooli.ai_gateway.v1.routing.RoutingService.CancelMediaExecution:output_type -> vrooli.ai_gateway.v1.routing.CancelMediaExecutionResponse
+	22, // 45: vrooli.ai_gateway.v1.routing.RoutingService.RetryMediaExecution:output_type -> vrooli.ai_gateway.v1.routing.RetryMediaExecutionResponse
+	24, // 46: vrooli.ai_gateway.v1.routing.RoutingService.ListRouteEvidence:output_type -> vrooli.ai_gateway.v1.routing.ListRouteEvidenceResponse
+	26, // 47: vrooli.ai_gateway.v1.routing.RoutingService.GetRouteEvidence:output_type -> vrooli.ai_gateway.v1.routing.GetRouteEvidenceResponse
+	29, // 48: vrooli.ai_gateway.v1.routing.RoutingService.ListProviderHealth:output_type -> vrooli.ai_gateway.v1.routing.ListProviderHealthResponse
+	39, // [39:49] is the sub-list for method output_type
+	29, // [29:39] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_ai_gateway_v1_routing_routing_proto_init() }
@@ -2432,14 +2997,15 @@ func file_ai_gateway_v1_routing_routing_proto_init() {
 		return
 	}
 	file_ai_gateway_v1_routing_routing_proto_msgTypes[4].OneofWrappers = []any{}
-	file_ai_gateway_v1_routing_routing_proto_msgTypes[10].OneofWrappers = []any{}
+	file_ai_gateway_v1_routing_routing_proto_msgTypes[6].OneofWrappers = []any{}
+	file_ai_gateway_v1_routing_routing_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ai_gateway_v1_routing_routing_proto_rawDesc), len(file_ai_gateway_v1_routing_routing_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   27,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

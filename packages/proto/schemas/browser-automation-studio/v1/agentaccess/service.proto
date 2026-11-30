@@ -1,0 +1,272 @@
+syntax = "proto3";
+
+package browser_automation_studio.v1.agentaccess;
+
+import "browser-automation-studio/v1/actions/action.proto";
+import "browser-automation-studio/v1/workflows/definition.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/agentaccess;agentaccessv1";
+
+// BrowserSessionService exposes the BAS-owned session broker to governed
+// agent bindings. It does not own a browser lifecycle or accept identity,
+// caller, run, or grant fields in protobuf requests.
+service BrowserSessionService {
+  rpc OpenSession(OpenSessionRequest) returns (OpenSessionResponse);
+  rpc Observe(ObserveRequest) returns (ObserveResponse);
+  rpc Act(ActRequest) returns (ActResponse);
+  rpc AttachSession(AttachSessionRequest) returns (AttachSessionResponse);
+  rpc RunTask(RunTaskRequest) returns (RunTaskResponse);
+  rpc ReadTrace(ReadTraceRequest) returns (ReadTraceResponse);
+  rpc DraftTrace(DraftTraceRequest) returns (DraftTraceResponse);
+  rpc PromoteTrace(PromoteTraceRequest) returns (PromoteTraceResponse);
+  rpc ReplayWorkflow(ReplayWorkflowRequest) returns (ReplayWorkflowResponse);
+  rpc CloseSession(CloseSessionRequest) returns (CloseSessionResponse);
+}
+
+message OpenSessionRequest {
+  string permission_ref = 1;
+  string consent_receipt = 2;
+  string tab_id = 3;
+  string backend = 4;
+  string start_url = 5;
+  string reuse_mode = 6;
+  int32 viewport_width = 7;
+  int32 viewport_height = 8;
+  string audio_mode = 9;
+  int32 audio_playback_pause_ms = 10;
+}
+
+message OpenSessionResponse {
+  string session_id = 1;
+  string permission_ref = 2;
+  string mode = 3;
+  string role = 4;
+  repeated string capabilities = 5;
+  string pairing_code = 6;
+  google.protobuf.Timestamp pairing_expires = 7;
+  bool audio_device_enumerated = 8;
+  string audio_device_label = 9;
+  int32 audio_sample_rate = 10;
+  int32 audio_channel_count = 11;
+  // Trusted identity settings selected by the Agent Manager run capability.
+  // This describes configured context options, not a detection guarantee.
+  BrowserIdentityProfile identity_profile = 12;
+  // The viewport dimensions observed from the managed browser owner.
+  ObservedViewport actual_viewport = 13;
+  // Owner-measured values for this exact managed session. An effective value
+  // is present only when the clean-page observation matches its configuration.
+  EffectiveIdentityEvidence identity_evidence = 14;
+}
+
+message IdentityDimensionEvidence {
+  google.protobuf.Value configured = 1;
+  google.protobuf.Value observed = 2;
+  google.protobuf.Value effective = 3;
+  string status = 4;
+  string source = 5;
+  string reason = 6;
+}
+
+message EffectiveIdentityEvidence {
+  string engine = 1;
+  string engine_version = 2;
+  string engine_source = 3;
+  IdentityDimensionEvidence user_agent = 4;
+  IdentityDimensionEvidence locale = 5;
+  IdentityDimensionEvidence timezone = 6;
+  IdentityDimensionEvidence color_scheme = 7;
+  IdentityDimensionEvidence device_scale_factor = 8;
+  IdentityDimensionEvidence viewport = 9;
+}
+
+message BrowserIdentityProfile {
+  string preset = 1;
+  int32 viewport_width = 2;
+  int32 viewport_height = 3;
+  double device_scale_factor = 4;
+  string locale = 5;
+  string timezone_id = 6;
+  string color_scheme = 7;
+}
+
+message ObservedViewport {
+  int32 width = 1;
+  int32 height = 2;
+  string source = 3;
+  string reason = 4;
+}
+
+message ObserveRequest {
+  string session_id = 1;
+  string page_id = 2;
+}
+
+message ObserveResponse {
+  string session_id = 1;
+  google.protobuf.Timestamp observed_at = 2;
+  string url = 3;
+  string title = 4;
+  string text = 5;
+  string screenshot_data = 6;
+  string screenshot_media_type = 7;
+  int32 screenshot_width = 8;
+  int32 screenshot_height = 9;
+  google.protobuf.Timestamp screenshot_captured_at = 10;
+}
+
+message ActRequest {
+  string session_id = 1;
+  int32 instruction_index = 2;
+  string node_id = 3;
+  browser_automation_studio.v1.ActionDefinition action = 4;
+  string target_url = 5;
+  string approval_receipt = 6;
+}
+
+message ActResponse {
+  string session_id = 1;
+  bool success = 2;
+  string step_type = 3;
+  string failure_class = 4;
+  string failure_detail = 5;
+}
+
+message AttachSessionRequest {
+  string session_id = 1;
+  string permission_ref = 2;
+  string tab_id = 3;
+  string consent_receipt = 4;
+  string approval_receipt = 5;
+}
+
+message AttachSessionResponse {
+  string session_id = 1;
+  string permission_ref = 2;
+  string mode = 3;
+  string role = 4;
+  repeated string capabilities = 5;
+  string pairing_code = 6;
+  google.protobuf.Timestamp pairing_expires = 7;
+}
+
+message RunTaskRequest {
+  string session_id = 1;
+  repeated RunTaskInstruction instructions = 2;
+}
+
+message RunTaskInstruction {
+  int32 instruction_index = 1;
+  string node_id = 2;
+  browser_automation_studio.v1.ActionDefinition action = 3;
+  string target_url = 4;
+  string approval_receipt = 5;
+}
+
+message RunTaskActionResult {
+  int32 instruction_index = 1;
+  bool success = 2;
+  string step_type = 3;
+  string failure_class = 4;
+}
+
+message RunTaskResponse {
+  string session_id = 1;
+  bool completed = 2;
+  repeated RunTaskActionResult results = 3;
+}
+
+message ReadTraceRequest {
+  string session_id = 1;
+}
+
+message TraceEvent {
+  uint64 sequence = 1;
+  string kind = 2;
+  google.protobuf.Timestamp occurred_at = 3;
+  string url = 4;
+  string title = 5;
+  browser_automation_studio.v1.ActionDefinition instruction = 6;
+  bool action_succeeded = 7;
+  repeated TraceParameter parameters = 8;
+  string unpromotable_reason = 9;
+}
+
+message TraceParameter {
+  string name = 1;
+  string kind = 2;
+}
+
+message ReadTraceResponse {
+  string trace_id = 1;
+  string session_id = 2;
+  string permission_ref = 3;
+  repeated TraceEvent events = 4;
+}
+
+message PromoteTraceRequest {
+  string session_id = 1;
+  string name = 2;
+  string description = 3;
+  repeated browser_automation_studio.v1.ActionDefinition assertions = 4;
+  string project_id = 5;
+}
+
+// DraftTrace compiles a deterministic preview from the current broker trace.
+// It has no project identifier and never writes workflow persistence.
+message DraftTraceRequest {
+  string session_id = 1;
+  string name = 2;
+  string description = 3;
+  repeated browser_automation_studio.v1.ActionDefinition assertions = 4;
+}
+
+message DraftTraceResponse {
+  string trace_id = 1;
+  string session_id = 2;
+  browser_automation_studio.v1.WorkflowDefinitionV2 definition = 3;
+  repeated TraceParameter required_parameters = 4;
+  int32 action_count = 5;
+  string draft_digest = 6;
+}
+
+message PromoteTraceResponse {
+  string trace_id = 1;
+  string session_id = 2;
+  browser_automation_studio.v1.WorkflowDefinitionV2 definition = 3;
+  repeated TraceParameter required_parameters = 4;
+  int32 action_count = 5;
+  string workflow_id = 6;
+  int32 workflow_version = 7;
+}
+
+message ReplayWorkflowRequest {
+  string session_id = 1;
+  string workflow_id = 2;
+  map<string, string> parameters = 3;
+  int32 workflow_version = 4;
+}
+
+message ReplayWorkflowResponse {
+  string session_id = 1;
+  string workflow_id = 2;
+  int32 workflow_version = 3;
+  bool completed = 4;
+  repeated ReplayWorkflowActionResult results = 5;
+}
+
+message ReplayWorkflowActionResult {
+  string node_id = 1;
+  bool success = 2;
+  string step_type = 3;
+  string failure_class = 4;
+}
+
+message CloseSessionRequest {
+  string session_id = 1;
+}
+
+message CloseSessionResponse {
+  bool closed = 1;
+}

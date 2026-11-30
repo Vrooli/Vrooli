@@ -7,6 +7,7 @@
 package recall_v1
 
 import (
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/source-ledger/v1/shared"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -22,22 +23,30 @@ const (
 )
 
 type RecallHit struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	EntryId          string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	FacetId          string                 `protobuf:"bytes,2,opt,name=facet_id,json=facetId,proto3" json:"facet_id,omitempty"`
-	Text             string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
-	Score            float64                `protobuf:"fixed64,4,opt,name=score,proto3" json:"score,omitempty"`
-	Depth            int32                  `protobuf:"varint,5,opt,name=depth,proto3" json:"depth,omitempty"`
-	NodeId           string                 `protobuf:"bytes,6,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	Summary          bool                   `protobuf:"varint,7,opt,name=summary,proto3" json:"summary,omitempty"`
-	Span             int32                  `protobuf:"varint,8,opt,name=span,proto3" json:"span,omitempty"`
-	Supported        int32                  `protobuf:"varint,9,opt,name=supported,proto3" json:"supported,omitempty"`
-	Contradicted     int32                  `protobuf:"varint,10,opt,name=contradicted,proto3" json:"contradicted,omitempty"`
-	CreatedAt        string                 `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	EvidenceReliable *bool                  `protobuf:"varint,12,opt,name=evidence_reliable,json=evidenceReliable,proto3,oneof" json:"evidence_reliable,omitempty"`
-	ContextKey       string                 `protobuf:"bytes,13,opt,name=context_key,json=contextKey,proto3" json:"context_key,omitempty"`
-	Operation        string                 `protobuf:"bytes,14,opt,name=operation,proto3" json:"operation,omitempty"`
-	Provenance       string                 `protobuf:"bytes,15,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	EntryId     string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	FacetId     string                 `protobuf:"bytes,2,opt,name=facet_id,json=facetId,proto3" json:"facet_id,omitempty"`
+	Text        string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Score       float64                `protobuf:"fixed64,4,opt,name=score,proto3" json:"score,omitempty"`
+	Depth       int32                  `protobuf:"varint,5,opt,name=depth,proto3" json:"depth,omitempty"`
+	NodeId      string                 `protobuf:"bytes,6,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Summary     bool                   `protobuf:"varint,7,opt,name=summary,proto3" json:"summary,omitempty"`
+	Span        int32                  `protobuf:"varint,8,opt,name=span,proto3" json:"span,omitempty"`
+	Scope       string                 `protobuf:"bytes,16,opt,name=scope,proto3" json:"scope,omitempty"`
+	CategoryIds []string               `protobuf:"bytes,17,rep,name=category_ids,json=categoryIds,proto3" json:"category_ids,omitempty"`
+	// Original evidence and routing hint are exposed when zooming a leaf.
+	Evidence         string `protobuf:"bytes,18,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	RoutingHint      string `protobuf:"bytes,19,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
+	ActorId          string `protobuf:"bytes,20,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	RunId            string `protobuf:"bytes,21,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	SourceRuntime    string `protobuf:"bytes,22,opt,name=source_runtime,json=sourceRuntime,proto3" json:"source_runtime,omitempty"`
+	Supported        int32  `protobuf:"varint,9,opt,name=supported,proto3" json:"supported,omitempty"`
+	Contradicted     int32  `protobuf:"varint,10,opt,name=contradicted,proto3" json:"contradicted,omitempty"`
+	CreatedAt        string `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	EvidenceReliable *bool  `protobuf:"varint,12,opt,name=evidence_reliable,json=evidenceReliable,proto3,oneof" json:"evidence_reliable,omitempty"`
+	ContextKey       string `protobuf:"bytes,13,opt,name=context_key,json=contextKey,proto3" json:"context_key,omitempty"`
+	Operation        string `protobuf:"bytes,14,opt,name=operation,proto3" json:"operation,omitempty"`
+	Provenance       string `protobuf:"bytes,15,opt,name=provenance,proto3" json:"provenance,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -128,6 +137,55 @@ func (x *RecallHit) GetSpan() int32 {
 	return 0
 }
 
+func (x *RecallHit) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *RecallHit) GetCategoryIds() []string {
+	if x != nil {
+		return x.CategoryIds
+	}
+	return nil
+}
+
+func (x *RecallHit) GetEvidence() string {
+	if x != nil {
+		return x.Evidence
+	}
+	return ""
+}
+
+func (x *RecallHit) GetRoutingHint() string {
+	if x != nil {
+		return x.RoutingHint
+	}
+	return ""
+}
+
+func (x *RecallHit) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *RecallHit) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *RecallHit) GetSourceRuntime() string {
+	if x != nil {
+		return x.SourceRuntime
+	}
+	return ""
+}
+
 func (x *RecallHit) GetSupported() int32 {
 	if x != nil {
 		return x.Supported
@@ -178,10 +236,12 @@ func (x *RecallHit) GetProvenance() string {
 }
 
 type RecallRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
-	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
-	Scope         string                 `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Query string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Limit int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	Scope string                 `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	// Limits recall to a category by stable ID, name, or alias.
+	Category      string `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -237,9 +297,17 @@ func (x *RecallRequest) GetScope() string {
 	return ""
 }
 
+func (x *RecallRequest) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
 type RecallResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Hits          []*RecallHit           `protobuf:"bytes,1,rep,name=hits,proto3" json:"hits,omitempty"`
+	Degradations  []*shared.Degradation  `protobuf:"bytes,2,rep,name=degradations,proto3" json:"degradations,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -277,6 +345,13 @@ func (*RecallResponse) Descriptor() ([]byte, []int) {
 func (x *RecallResponse) GetHits() []*RecallHit {
 	if x != nil {
 		return x.Hits
+	}
+	return nil
+}
+
+func (x *RecallResponse) GetDegradations() []*shared.Degradation {
+	if x != nil {
+		return x.Degradations
 	}
 	return nil
 }
@@ -582,7 +657,7 @@ var File_vrooli_memory_v1_recall_recall_proto protoreflect.FileDescriptor
 
 const file_vrooli_memory_v1_recall_recall_proto_rawDesc = "" +
 	"\n" +
-	"$vrooli-memory/v1/recall/recall.proto\x12\x1evrooli.vrooli_memory.v1.recall\"\xd0\x03\n" +
+	"$vrooli-memory/v1/recall/recall.proto\x12\x1evrooli.vrooli_memory.v1.recall\x1a)source-ledger/v1/shared/degradation.proto\"\xa1\x05\n" +
 	"\tRecallHit\x12\x19\n" +
 	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x19\n" +
 	"\bfacet_id\x18\x02 \x01(\tR\afacetId\x12\x12\n" +
@@ -591,7 +666,14 @@ const file_vrooli_memory_v1_recall_recall_proto_rawDesc = "" +
 	"\x05depth\x18\x05 \x01(\x05R\x05depth\x12\x17\n" +
 	"\anode_id\x18\x06 \x01(\tR\x06nodeId\x12\x18\n" +
 	"\asummary\x18\a \x01(\bR\asummary\x12\x12\n" +
-	"\x04span\x18\b \x01(\x05R\x04span\x12\x1c\n" +
+	"\x04span\x18\b \x01(\x05R\x04span\x12\x14\n" +
+	"\x05scope\x18\x10 \x01(\tR\x05scope\x12!\n" +
+	"\fcategory_ids\x18\x11 \x03(\tR\vcategoryIds\x12\x1a\n" +
+	"\bevidence\x18\x12 \x01(\tR\bevidence\x12!\n" +
+	"\frouting_hint\x18\x13 \x01(\tR\vroutingHint\x12\x19\n" +
+	"\bactor_id\x18\x14 \x01(\tR\aactorId\x12\x15\n" +
+	"\x06run_id\x18\x15 \x01(\tR\x05runId\x12%\n" +
+	"\x0esource_runtime\x18\x16 \x01(\tR\rsourceRuntime\x12\x1c\n" +
 	"\tsupported\x18\t \x01(\x05R\tsupported\x12\"\n" +
 	"\fcontradicted\x18\n" +
 	" \x01(\x05R\fcontradicted\x12\x1d\n" +
@@ -604,13 +686,15 @@ const file_vrooli_memory_v1_recall_recall_proto_rawDesc = "" +
 	"\n" +
 	"provenance\x18\x0f \x01(\tR\n" +
 	"provenanceB\x14\n" +
-	"\x12_evidence_reliable\"Q\n" +
+	"\x12_evidence_reliable\"m\n" +
 	"\rRecallRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x14\n" +
-	"\x05scope\x18\x03 \x01(\tR\x05scope\"O\n" +
+	"\x05scope\x18\x03 \x01(\tR\x05scope\x12\x1a\n" +
+	"\bcategory\x18\x04 \x01(\tR\bcategory\"\xa0\x01\n" +
 	"\x0eRecallResponse\x12=\n" +
-	"\x04hits\x18\x01 \x03(\v2).vrooli.vrooli_memory.v1.recall.RecallHitR\x04hits\"D\n" +
+	"\x04hits\x18\x01 \x03(\v2).vrooli.vrooli_memory.v1.recall.RecallHitR\x04hits\x12O\n" +
+	"\fdegradations\x18\x02 \x03(\v2+.vrooli.source_ledger.v1.shared.DegradationR\fdegradations\"D\n" +
 	"\vWakeRequest\x12\x1f\n" +
 	"\vline_budget\x18\x01 \x01(\x05R\n" +
 	"lineBudget\x12\x14\n" +
@@ -657,25 +741,27 @@ var file_vrooli_memory_v1_recall_recall_proto_goTypes = []any{
 	(*ZoomResponse)(nil),              // 6: vrooli.vrooli_memory.v1.recall.ZoomResponse
 	(*ListSiblingEventsRequest)(nil),  // 7: vrooli.vrooli_memory.v1.recall.ListSiblingEventsRequest
 	(*ListSiblingEventsResponse)(nil), // 8: vrooli.vrooli_memory.v1.recall.ListSiblingEventsResponse
+	(*shared.Degradation)(nil),        // 9: vrooli.source_ledger.v1.shared.Degradation
 }
 var file_vrooli_memory_v1_recall_recall_proto_depIdxs = []int32{
 	0, // 0: vrooli.vrooli_memory.v1.recall.RecallResponse.hits:type_name -> vrooli.vrooli_memory.v1.recall.RecallHit
-	0, // 1: vrooli.vrooli_memory.v1.recall.WakeResponse.hits:type_name -> vrooli.vrooli_memory.v1.recall.RecallHit
-	0, // 2: vrooli.vrooli_memory.v1.recall.ZoomResponse.constituents:type_name -> vrooli.vrooli_memory.v1.recall.RecallHit
-	0, // 3: vrooli.vrooli_memory.v1.recall.ListSiblingEventsResponse.entries:type_name -> vrooli.vrooli_memory.v1.recall.RecallHit
-	1, // 4: vrooli.vrooli_memory.v1.recall.RecallService.Recall:input_type -> vrooli.vrooli_memory.v1.recall.RecallRequest
-	3, // 5: vrooli.vrooli_memory.v1.recall.RecallService.Wake:input_type -> vrooli.vrooli_memory.v1.recall.WakeRequest
-	5, // 6: vrooli.vrooli_memory.v1.recall.RecallService.Zoom:input_type -> vrooli.vrooli_memory.v1.recall.ZoomRequest
-	7, // 7: vrooli.vrooli_memory.v1.recall.RecallService.ListSiblingEvents:input_type -> vrooli.vrooli_memory.v1.recall.ListSiblingEventsRequest
-	2, // 8: vrooli.vrooli_memory.v1.recall.RecallService.Recall:output_type -> vrooli.vrooli_memory.v1.recall.RecallResponse
-	4, // 9: vrooli.vrooli_memory.v1.recall.RecallService.Wake:output_type -> vrooli.vrooli_memory.v1.recall.WakeResponse
-	6, // 10: vrooli.vrooli_memory.v1.recall.RecallService.Zoom:output_type -> vrooli.vrooli_memory.v1.recall.ZoomResponse
-	8, // 11: vrooli.vrooli_memory.v1.recall.RecallService.ListSiblingEvents:output_type -> vrooli.vrooli_memory.v1.recall.ListSiblingEventsResponse
-	8, // [8:12] is the sub-list for method output_type
-	4, // [4:8] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	9, // 1: vrooli.vrooli_memory.v1.recall.RecallResponse.degradations:type_name -> vrooli.source_ledger.v1.shared.Degradation
+	0, // 2: vrooli.vrooli_memory.v1.recall.WakeResponse.hits:type_name -> vrooli.vrooli_memory.v1.recall.RecallHit
+	0, // 3: vrooli.vrooli_memory.v1.recall.ZoomResponse.constituents:type_name -> vrooli.vrooli_memory.v1.recall.RecallHit
+	0, // 4: vrooli.vrooli_memory.v1.recall.ListSiblingEventsResponse.entries:type_name -> vrooli.vrooli_memory.v1.recall.RecallHit
+	1, // 5: vrooli.vrooli_memory.v1.recall.RecallService.Recall:input_type -> vrooli.vrooli_memory.v1.recall.RecallRequest
+	3, // 6: vrooli.vrooli_memory.v1.recall.RecallService.Wake:input_type -> vrooli.vrooli_memory.v1.recall.WakeRequest
+	5, // 7: vrooli.vrooli_memory.v1.recall.RecallService.Zoom:input_type -> vrooli.vrooli_memory.v1.recall.ZoomRequest
+	7, // 8: vrooli.vrooli_memory.v1.recall.RecallService.ListSiblingEvents:input_type -> vrooli.vrooli_memory.v1.recall.ListSiblingEventsRequest
+	2, // 9: vrooli.vrooli_memory.v1.recall.RecallService.Recall:output_type -> vrooli.vrooli_memory.v1.recall.RecallResponse
+	4, // 10: vrooli.vrooli_memory.v1.recall.RecallService.Wake:output_type -> vrooli.vrooli_memory.v1.recall.WakeResponse
+	6, // 11: vrooli.vrooli_memory.v1.recall.RecallService.Zoom:output_type -> vrooli.vrooli_memory.v1.recall.ZoomResponse
+	8, // 12: vrooli.vrooli_memory.v1.recall.RecallService.ListSiblingEvents:output_type -> vrooli.vrooli_memory.v1.recall.ListSiblingEventsResponse
+	9, // [9:13] is the sub-list for method output_type
+	5, // [5:9] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_memory_v1_recall_recall_proto_init() }

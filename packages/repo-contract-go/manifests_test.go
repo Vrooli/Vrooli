@@ -89,6 +89,18 @@ func TestScenarioManifestPathRejectsEmpty(t *testing.T) {
 	}
 }
 
+func TestScenarioManifestPathsRejectTraversal(t *testing.T) {
+	root := fixtureRoot(t)
+	for _, scenario := range []string{"../escape", "../../escape", `..\escape`, "/tmp/escape"} {
+		t.Run(scenario, func(t *testing.T) {
+			_, err := ScenarioWellKnownRepoRel(root, scenario, ScenarioPathService)
+			assertErrorKind(t, err, ErrInvalidInput)
+			_, err = ScenarioServiceManifestPath(root, scenario)
+			assertErrorKind(t, err, ErrInvalidInput)
+		})
+	}
+}
+
 func TestScenarioManifestRel(t *testing.T) {
 	root := fixtureRoot(t)
 	docs, err := ScenarioDocsManifestRel(root)

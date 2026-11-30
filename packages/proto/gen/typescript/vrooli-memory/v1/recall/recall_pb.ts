@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Degradation } from "../../../source-ledger/v1/shared/degradation_pb";
+import { file_source_ledger_v1_shared_degradation } from "../../../source-ledger/v1/shared/degradation_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file vrooli-memory/v1/recall/recall.proto.
  */
 export const file_vrooli_memory_v1_recall_recall: GenFile = /*@__PURE__*/
-  fileDesc("CiR2cm9vbGktbWVtb3J5L3YxL3JlY2FsbC9yZWNhbGwucHJvdG8SHnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbCK6AgoJUmVjYWxsSGl0EhAKCGVudHJ5X2lkGAEgASgJEhAKCGZhY2V0X2lkGAIgASgJEgwKBHRleHQYAyABKAkSDQoFc2NvcmUYBCABKAESDQoFZGVwdGgYBSABKAUSDwoHbm9kZV9pZBgGIAEoCRIPCgdzdW1tYXJ5GAcgASgIEgwKBHNwYW4YCCABKAUSEQoJc3VwcG9ydGVkGAkgASgFEhQKDGNvbnRyYWRpY3RlZBgKIAEoBRISCgpjcmVhdGVkX2F0GAsgASgJEh4KEWV2aWRlbmNlX3JlbGlhYmxlGAwgASgISACIAQESEwoLY29udGV4dF9rZXkYDSABKAkSEQoJb3BlcmF0aW9uGA4gASgJEhIKCnByb3ZlbmFuY2UYDyABKAlCFAoSX2V2aWRlbmNlX3JlbGlhYmxlIjwKDVJlY2FsbFJlcXVlc3QSDQoFcXVlcnkYASABKAkSDQoFbGltaXQYAiABKAUSDQoFc2NvcGUYAyABKAkiSQoOUmVjYWxsUmVzcG9uc2USNwoEaGl0cxgBIAMoCzIpLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5SZWNhbGxIaXQiMQoLV2FrZVJlcXVlc3QSEwoLbGluZV9idWRnZXQYASABKAUSDQoFc2NvcGUYAiABKAkiWQoMV2FrZVJlc3BvbnNlEjcKBGhpdHMYASADKAsyKS52cm9vbGkudnJvb2xpX21lbW9yeS52MS5yZWNhbGwuUmVjYWxsSGl0EhAKCG92ZXJmbG93GAIgASgIIi0KC1pvb21SZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSDQoFc2NvcGUYAiABKAkiTwoMWm9vbVJlc3BvbnNlEj8KDGNvbnN0aXR1ZW50cxgBIAMoCzIpLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5SZWNhbGxIaXQiOwoYTGlzdFNpYmxpbmdFdmVudHNSZXF1ZXN0EhAKCGVudHJ5X2lkGAEgASgJEg0KBXNjb3BlGAIgASgJIlcKGUxpc3RTaWJsaW5nRXZlbnRzUmVzcG9uc2USOgoHZW50cmllcxgBIAMoCzIpLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5SZWNhbGxIaXQyyQMKDVJlY2FsbFNlcnZpY2USZwoGUmVjYWxsEi0udnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLlJlY2FsbFJlcXVlc3QaLi52cm9vbGkudnJvb2xpX21lbW9yeS52MS5yZWNhbGwuUmVjYWxsUmVzcG9uc2USYQoEV2FrZRIrLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5XYWtlUmVxdWVzdBosLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5XYWtlUmVzcG9uc2USYQoEWm9vbRIrLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5ab29tUmVxdWVzdBosLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5ab29tUmVzcG9uc2USiAEKEUxpc3RTaWJsaW5nRXZlbnRzEjgudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLkxpc3RTaWJsaW5nRXZlbnRzUmVxdWVzdBo5LnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5MaXN0U2libGluZ0V2ZW50c1Jlc3BvbnNlQlJaUGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdnJvb2xpLW1lbW9yeS92MS9yZWNhbGw7cmVjYWxsX3YxYgZwcm90bzM");
+  fileDesc("CiR2cm9vbGktbWVtb3J5L3YxL3JlY2FsbC9yZWNhbGwucHJvdG8SHnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbCLBAwoJUmVjYWxsSGl0EhAKCGVudHJ5X2lkGAEgASgJEhAKCGZhY2V0X2lkGAIgASgJEgwKBHRleHQYAyABKAkSDQoFc2NvcmUYBCABKAESDQoFZGVwdGgYBSABKAUSDwoHbm9kZV9pZBgGIAEoCRIPCgdzdW1tYXJ5GAcgASgIEgwKBHNwYW4YCCABKAUSDQoFc2NvcGUYECABKAkSFAoMY2F0ZWdvcnlfaWRzGBEgAygJEhAKCGV2aWRlbmNlGBIgASgJEhQKDHJvdXRpbmdfaGludBgTIAEoCRIQCghhY3Rvcl9pZBgUIAEoCRIOCgZydW5faWQYFSABKAkSFgoOc291cmNlX3J1bnRpbWUYFiABKAkSEQoJc3VwcG9ydGVkGAkgASgFEhQKDGNvbnRyYWRpY3RlZBgKIAEoBRISCgpjcmVhdGVkX2F0GAsgASgJEh4KEWV2aWRlbmNlX3JlbGlhYmxlGAwgASgISACIAQESEwoLY29udGV4dF9rZXkYDSABKAkSEQoJb3BlcmF0aW9uGA4gASgJEhIKCnByb3ZlbmFuY2UYDyABKAlCFAoSX2V2aWRlbmNlX3JlbGlhYmxlIk4KDVJlY2FsbFJlcXVlc3QSDQoFcXVlcnkYASABKAkSDQoFbGltaXQYAiABKAUSDQoFc2NvcGUYAyABKAkSEAoIY2F0ZWdvcnkYBCABKAkijAEKDlJlY2FsbFJlc3BvbnNlEjcKBGhpdHMYASADKAsyKS52cm9vbGkudnJvb2xpX21lbW9yeS52MS5yZWNhbGwuUmVjYWxsSGl0EkEKDGRlZ3JhZGF0aW9ucxgCIAMoCzIrLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnNoYXJlZC5EZWdyYWRhdGlvbiIxCgtXYWtlUmVxdWVzdBITCgtsaW5lX2J1ZGdldBgBIAEoBRINCgVzY29wZRgCIAEoCSJZCgxXYWtlUmVzcG9uc2USNwoEaGl0cxgBIAMoCzIpLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5SZWNhbGxIaXQSEAoIb3ZlcmZsb3cYAiABKAgiLQoLWm9vbVJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRINCgVzY29wZRgCIAEoCSJPCgxab29tUmVzcG9uc2USPwoMY29uc3RpdHVlbnRzGAEgAygLMikudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLlJlY2FsbEhpdCI7ChhMaXN0U2libGluZ0V2ZW50c1JlcXVlc3QSEAoIZW50cnlfaWQYASABKAkSDQoFc2NvcGUYAiABKAkiVwoZTGlzdFNpYmxpbmdFdmVudHNSZXNwb25zZRI6CgdlbnRyaWVzGAEgAygLMikudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLlJlY2FsbEhpdDLJAwoNUmVjYWxsU2VydmljZRJnCgZSZWNhbGwSLS52cm9vbGkudnJvb2xpX21lbW9yeS52MS5yZWNhbGwuUmVjYWxsUmVxdWVzdBouLnZyb29saS52cm9vbGlfbWVtb3J5LnYxLnJlY2FsbC5SZWNhbGxSZXNwb25zZRJhCgRXYWtlEisudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLldha2VSZXF1ZXN0GiwudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLldha2VSZXNwb25zZRJhCgRab29tEisudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLlpvb21SZXF1ZXN0GiwudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLlpvb21SZXNwb25zZRKIAQoRTGlzdFNpYmxpbmdFdmVudHMSOC52cm9vbGkudnJvb2xpX21lbW9yeS52MS5yZWNhbGwuTGlzdFNpYmxpbmdFdmVudHNSZXF1ZXN0GjkudnJvb2xpLnZyb29saV9tZW1vcnkudjEucmVjYWxsLkxpc3RTaWJsaW5nRXZlbnRzUmVzcG9uc2VCUlpQZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktbWVtb3J5L3YxL3JlY2FsbDtyZWNhbGxfdjFiBnByb3RvMw", [file_source_ledger_v1_shared_degradation]);
 
 /**
  * @generated from message vrooli.vrooli_memory.v1.recall.RecallHit
@@ -55,6 +57,43 @@ export type RecallHit = Message<"vrooli.vrooli_memory.v1.recall.RecallHit"> & {
    * @generated from field: int32 span = 8;
    */
   span: number;
+
+  /**
+   * @generated from field: string scope = 16;
+   */
+  scope: string;
+
+  /**
+   * @generated from field: repeated string category_ids = 17;
+   */
+  categoryIds: string[];
+
+  /**
+   * Original evidence and routing hint are exposed when zooming a leaf.
+   *
+   * @generated from field: string evidence = 18;
+   */
+  evidence: string;
+
+  /**
+   * @generated from field: string routing_hint = 19;
+   */
+  routingHint: string;
+
+  /**
+   * @generated from field: string actor_id = 20;
+   */
+  actorId: string;
+
+  /**
+   * @generated from field: string run_id = 21;
+   */
+  runId: string;
+
+  /**
+   * @generated from field: string source_runtime = 22;
+   */
+  sourceRuntime: string;
 
   /**
    * @generated from field: int32 supported = 9;
@@ -117,6 +156,13 @@ export type RecallRequest = Message<"vrooli.vrooli_memory.v1.recall.RecallReques
    * @generated from field: string scope = 3;
    */
   scope: string;
+
+  /**
+   * Limits recall to a category by stable ID, name, or alias.
+   *
+   * @generated from field: string category = 4;
+   */
+  category: string;
 };
 
 /**
@@ -134,6 +180,11 @@ export type RecallResponse = Message<"vrooli.vrooli_memory.v1.recall.RecallRespo
    * @generated from field: repeated vrooli.vrooli_memory.v1.recall.RecallHit hits = 1;
    */
   hits: RecallHit[];
+
+  /**
+   * @generated from field: repeated vrooli.source_ledger.v1.shared.Degradation degradations = 2;
+   */
+  degradations: Degradation[];
 };
 
 /**

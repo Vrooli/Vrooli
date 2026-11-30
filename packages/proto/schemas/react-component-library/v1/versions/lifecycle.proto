@@ -144,6 +144,9 @@ message CleanupDraftRequest {
   string component_id = 1;
   int32 older_than_days = 2;
   bool confirm = 3;
+  // A draft that differs from its release beyond the version stamp carries
+  // work and is refused unless force is set.
+  bool force = 4;
 }
 message CleanupDraftResponse {
   CleanupItem item = 1;

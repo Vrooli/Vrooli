@@ -80,7 +80,7 @@ class ExecuteRouteRequest(_message.Message):
     def __init__(self, request: _Optional[_Union[_gateway_pb2.GatewayRequest, _Mapping]] = ..., input_text: _Optional[str] = ...) -> None: ...
 
 class RouteEvidence(_message.Message):
-    __slots__ = ("event_id", "request_id", "scenario", "operation", "role", "profile", "privacy_class", "selected_provider", "selected_locality", "status", "policy_reasons", "failure_reasons", "fallback_used", "prompt_redacted", "response_redacted", "latency_ms", "created_at", "breaker_state", "failure_class", "rejection_reason", "capacity_verdict", "capacity_claim_id", "capacity_required_bytes", "capacity_granted_bytes", "capacity_reclaim_required", "input_tokens", "output_tokens", "cost_estimate", "selected_model", "image_count", "attachment_bytes", "attachment_sha256", "attachments_redacted", "attachment_dimensions", "sampling_temperature", "sampling_temperature_support", "privacy_provenance", "task_role", "selected_resource_role")
+    __slots__ = ("event_id", "request_id", "scenario", "operation", "role", "profile", "privacy_class", "selected_provider", "selected_locality", "status", "policy_reasons", "failure_reasons", "fallback_used", "prompt_redacted", "response_redacted", "latency_ms", "created_at", "breaker_state", "failure_class", "rejection_reason", "capacity_verdict", "capacity_claim_id", "capacity_required_bytes", "capacity_granted_bytes", "capacity_reclaim_required", "input_tokens", "output_tokens", "cost_estimate", "selected_model", "image_count", "attachment_bytes", "attachment_sha256", "attachments_redacted", "attachment_dimensions", "sampling_temperature", "sampling_temperature_support", "privacy_provenance", "task_role", "selected_resource_role", "preparation_duration_ns", "route_plan_duration_ns", "role_resolution_duration_ns", "eligibility_duration_ns", "capacity_admission_duration_ns", "provider_execution_duration_ns", "provider_runtime_duration_ns", "provider_admission_wait_ns", "total_duration_ns", "overhead_duration_ns", "caller", "resource_attempts")
     EVENT_ID_FIELD_NUMBER: _ClassVar[int]
     REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
@@ -120,6 +120,18 @@ class RouteEvidence(_message.Message):
     PRIVACY_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     TASK_ROLE_FIELD_NUMBER: _ClassVar[int]
     SELECTED_RESOURCE_ROLE_FIELD_NUMBER: _ClassVar[int]
+    PREPARATION_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    ROUTE_PLAN_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    ROLE_RESOLUTION_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    ELIGIBILITY_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    CAPACITY_ADMISSION_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_EXECUTION_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_RUNTIME_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_ADMISSION_WAIT_NS_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    OVERHEAD_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    CALLER_FIELD_NUMBER: _ClassVar[int]
+    RESOURCE_ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
     event_id: str
     request_id: str
     scenario: str
@@ -159,7 +171,99 @@ class RouteEvidence(_message.Message):
     privacy_provenance: str
     task_role: str
     selected_resource_role: str
-    def __init__(self, event_id: _Optional[str] = ..., request_id: _Optional[str] = ..., scenario: _Optional[str] = ..., operation: _Optional[str] = ..., role: _Optional[str] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., selected_provider: _Optional[str] = ..., selected_locality: _Optional[str] = ..., status: _Optional[str] = ..., policy_reasons: _Optional[_Iterable[str]] = ..., failure_reasons: _Optional[_Iterable[str]] = ..., fallback_used: _Optional[bool] = ..., prompt_redacted: _Optional[bool] = ..., response_redacted: _Optional[bool] = ..., latency_ms: _Optional[int] = ..., created_at: _Optional[str] = ..., breaker_state: _Optional[str] = ..., failure_class: _Optional[str] = ..., rejection_reason: _Optional[str] = ..., capacity_verdict: _Optional[str] = ..., capacity_claim_id: _Optional[str] = ..., capacity_required_bytes: _Optional[int] = ..., capacity_granted_bytes: _Optional[int] = ..., capacity_reclaim_required: _Optional[bool] = ..., input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ..., cost_estimate: _Optional[float] = ..., selected_model: _Optional[str] = ..., image_count: _Optional[int] = ..., attachment_bytes: _Optional[int] = ..., attachment_sha256: _Optional[str] = ..., attachments_redacted: _Optional[bool] = ..., attachment_dimensions: _Optional[_Iterable[_Union[AttachmentDimension, _Mapping]]] = ..., sampling_temperature: _Optional[float] = ..., sampling_temperature_support: _Optional[_Union[_gateway_pb2.SamplingSupport, str]] = ..., privacy_provenance: _Optional[str] = ..., task_role: _Optional[str] = ..., selected_resource_role: _Optional[str] = ...) -> None: ...
+    preparation_duration_ns: int
+    route_plan_duration_ns: int
+    role_resolution_duration_ns: int
+    eligibility_duration_ns: int
+    capacity_admission_duration_ns: int
+    provider_execution_duration_ns: int
+    provider_runtime_duration_ns: int
+    provider_admission_wait_ns: int
+    total_duration_ns: int
+    overhead_duration_ns: int
+    caller: str
+    resource_attempts: _containers.RepeatedCompositeFieldContainer[ResourceAttemptTelemetry]
+    def __init__(self, event_id: _Optional[str] = ..., request_id: _Optional[str] = ..., scenario: _Optional[str] = ..., operation: _Optional[str] = ..., role: _Optional[str] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., selected_provider: _Optional[str] = ..., selected_locality: _Optional[str] = ..., status: _Optional[str] = ..., policy_reasons: _Optional[_Iterable[str]] = ..., failure_reasons: _Optional[_Iterable[str]] = ..., fallback_used: _Optional[bool] = ..., prompt_redacted: _Optional[bool] = ..., response_redacted: _Optional[bool] = ..., latency_ms: _Optional[int] = ..., created_at: _Optional[str] = ..., breaker_state: _Optional[str] = ..., failure_class: _Optional[str] = ..., rejection_reason: _Optional[str] = ..., capacity_verdict: _Optional[str] = ..., capacity_claim_id: _Optional[str] = ..., capacity_required_bytes: _Optional[int] = ..., capacity_granted_bytes: _Optional[int] = ..., capacity_reclaim_required: _Optional[bool] = ..., input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ..., cost_estimate: _Optional[float] = ..., selected_model: _Optional[str] = ..., image_count: _Optional[int] = ..., attachment_bytes: _Optional[int] = ..., attachment_sha256: _Optional[str] = ..., attachments_redacted: _Optional[bool] = ..., attachment_dimensions: _Optional[_Iterable[_Union[AttachmentDimension, _Mapping]]] = ..., sampling_temperature: _Optional[float] = ..., sampling_temperature_support: _Optional[_Union[_gateway_pb2.SamplingSupport, str]] = ..., privacy_provenance: _Optional[str] = ..., task_role: _Optional[str] = ..., selected_resource_role: _Optional[str] = ..., preparation_duration_ns: _Optional[int] = ..., route_plan_duration_ns: _Optional[int] = ..., role_resolution_duration_ns: _Optional[int] = ..., eligibility_duration_ns: _Optional[int] = ..., capacity_admission_duration_ns: _Optional[int] = ..., provider_execution_duration_ns: _Optional[int] = ..., provider_runtime_duration_ns: _Optional[int] = ..., provider_admission_wait_ns: _Optional[int] = ..., total_duration_ns: _Optional[int] = ..., overhead_duration_ns: _Optional[int] = ..., caller: _Optional[str] = ..., resource_attempts: _Optional[_Iterable[_Union[ResourceAttemptTelemetry, _Mapping]]] = ...) -> None: ...
+
+class ResourceAttemptTelemetry(_message.Message):
+    __slots__ = ("attempt", "provider", "resource_role", "operation", "role", "model", "runtime_profile_version", "context_window_tokens", "requested_max_tokens", "admission_wait_ns", "provider_duration_ns", "load_duration_ns", "prompt_eval_count", "prompt_eval_duration_ns", "eval_count", "eval_duration_ns", "total_duration_ns", "ttft_available", "ttft_status", "gateway_queue_status", "route_total_status", "vram_status", "host_pressure_before", "host_pressure_after", "contract_version", "ttft_duration_ns")
+    ATTEMPT_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    RESOURCE_ROLE_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_FIELD_NUMBER: _ClassVar[int]
+    ROLE_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    RUNTIME_PROFILE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    CONTEXT_WINDOW_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    REQUESTED_MAX_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    ADMISSION_WAIT_NS_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    LOAD_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    PROMPT_EVAL_COUNT_FIELD_NUMBER: _ClassVar[int]
+    PROMPT_EVAL_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    EVAL_COUNT_FIELD_NUMBER: _ClassVar[int]
+    EVAL_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    TTFT_AVAILABLE_FIELD_NUMBER: _ClassVar[int]
+    TTFT_STATUS_FIELD_NUMBER: _ClassVar[int]
+    GATEWAY_QUEUE_STATUS_FIELD_NUMBER: _ClassVar[int]
+    ROUTE_TOTAL_STATUS_FIELD_NUMBER: _ClassVar[int]
+    VRAM_STATUS_FIELD_NUMBER: _ClassVar[int]
+    HOST_PRESSURE_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    HOST_PRESSURE_AFTER_FIELD_NUMBER: _ClassVar[int]
+    CONTRACT_VERSION_FIELD_NUMBER: _ClassVar[int]
+    TTFT_DURATION_NS_FIELD_NUMBER: _ClassVar[int]
+    attempt: int
+    provider: str
+    resource_role: str
+    operation: str
+    role: str
+    model: str
+    runtime_profile_version: int
+    context_window_tokens: int
+    requested_max_tokens: int
+    admission_wait_ns: int
+    provider_duration_ns: int
+    load_duration_ns: int
+    prompt_eval_count: int
+    prompt_eval_duration_ns: int
+    eval_count: int
+    eval_duration_ns: int
+    total_duration_ns: int
+    ttft_available: bool
+    ttft_status: str
+    gateway_queue_status: str
+    route_total_status: str
+    vram_status: str
+    host_pressure_before: ResourceHostPressureTelemetry
+    host_pressure_after: ResourceHostPressureTelemetry
+    contract_version: str
+    ttft_duration_ns: int
+    def __init__(self, attempt: _Optional[int] = ..., provider: _Optional[str] = ..., resource_role: _Optional[str] = ..., operation: _Optional[str] = ..., role: _Optional[str] = ..., model: _Optional[str] = ..., runtime_profile_version: _Optional[int] = ..., context_window_tokens: _Optional[int] = ..., requested_max_tokens: _Optional[int] = ..., admission_wait_ns: _Optional[int] = ..., provider_duration_ns: _Optional[int] = ..., load_duration_ns: _Optional[int] = ..., prompt_eval_count: _Optional[int] = ..., prompt_eval_duration_ns: _Optional[int] = ..., eval_count: _Optional[int] = ..., eval_duration_ns: _Optional[int] = ..., total_duration_ns: _Optional[int] = ..., ttft_available: _Optional[bool] = ..., ttft_status: _Optional[str] = ..., gateway_queue_status: _Optional[str] = ..., route_total_status: _Optional[str] = ..., vram_status: _Optional[str] = ..., host_pressure_before: _Optional[_Union[ResourceHostPressureTelemetry, _Mapping]] = ..., host_pressure_after: _Optional[_Union[ResourceHostPressureTelemetry, _Mapping]] = ..., contract_version: _Optional[str] = ..., ttft_duration_ns: _Optional[int] = ...) -> None: ...
+
+class ResourceHostPressureTelemetry(_message.Message):
+    __slots__ = ("observed_at", "mem_total_bytes", "mem_available_bytes", "swap_total_bytes", "swap_free_bytes", "cpu_some_avg10", "memory_some_avg10", "memory_full_avg10", "io_some_avg10", "io_full_avg10")
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    MEM_TOTAL_BYTES_FIELD_NUMBER: _ClassVar[int]
+    MEM_AVAILABLE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SWAP_TOTAL_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SWAP_FREE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    CPU_SOME_AVG10_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_SOME_AVG10_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_FULL_AVG10_FIELD_NUMBER: _ClassVar[int]
+    IO_SOME_AVG10_FIELD_NUMBER: _ClassVar[int]
+    IO_FULL_AVG10_FIELD_NUMBER: _ClassVar[int]
+    observed_at: str
+    mem_total_bytes: int
+    mem_available_bytes: int
+    swap_total_bytes: int
+    swap_free_bytes: int
+    cpu_some_avg10: float
+    memory_some_avg10: float
+    memory_full_avg10: float
+    io_some_avg10: float
+    io_full_avg10: float
+    def __init__(self, observed_at: _Optional[str] = ..., mem_total_bytes: _Optional[int] = ..., mem_available_bytes: _Optional[int] = ..., swap_total_bytes: _Optional[int] = ..., swap_free_bytes: _Optional[int] = ..., cpu_some_avg10: _Optional[float] = ..., memory_some_avg10: _Optional[float] = ..., memory_full_avg10: _Optional[float] = ..., io_some_avg10: _Optional[float] = ..., io_full_avg10: _Optional[float] = ...) -> None: ...
 
 class AttachmentDimension(_message.Message):
     __slots__ = ("modality", "media_type", "width", "height", "bytes")

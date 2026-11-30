@@ -52,8 +52,14 @@ service ModelsService {
   // SQLite overlay) and returns the updated entry.
   rpc SetModelEnabled(SetModelEnabledRequest) returns (SetModelEnabledResponse);
 
-  // ListBlocklist returns the license-encumbered models that must never be
-  // seeded or adopted, with the reason each is excluded.
+  // ClearModelOverride deletes a model's enabled-state override so it follows
+  // the seed again. Returns the updated entry.
+  rpc ClearModelOverride(ClearModelOverrideRequest) returns (ClearModelOverrideResponse);
+
+  // ListBlocklist returns every catalog gate: license gates, which restrict
+  // only monetized, hosted and redistributed use (normal local use is never
+  // license-gated), and exclusions, which keep a model out of the catalog for a
+  // safety, technical or hardware-fit reason.
   rpc ListBlocklist(ListBlocklistRequest) returns (ListBlocklistResponse);
 
   // InstallModel downloads a model's weights as a durable job (checksum pinned
@@ -72,6 +78,23 @@ service ModelsService {
   // record. A custom local model is unlinked; its referenced path is never
   // deleted.
   rpc RemoveModel(RemoveModelRequest) returns (RemoveModelResponse);
+
+  // GetModelStorage reports model-weight storage: free-disk headroom above the
+  // shared disk floor, the adaptive idle threshold it implies, every installed
+  // weight-backed model ranked by offload value with its protections, and the
+  // most recent offload receipts. Read-only.
+  rpc GetModelStorage(GetModelStorageRequest) returns (GetModelStorageResponse);
+
+  // OffloadModels evaluates the adaptive offload policy. Without apply it is a
+  // dry-run that returns the plan; with apply it removes the selected weights
+  // through the installer and writes one durable receipt per attempt. model_ids
+  // restricts the pass to named models (bypassing the idle threshold, never a
+  // protection). Offloaded governed weights are re-acquired on next use.
+  rpc OffloadModels(OffloadModelsRequest) returns (OffloadModelsResponse);
+
+  // SetModelKeep pins (keep=true) or unpins a model. A kept model is never
+  // offloaded automatically or by a targeted offload.
+  rpc SetModelKeep(SetModelKeepRequest) returns (SetModelKeepResponse);
 
   // AddCustomModel registers a custom/fine-tuned local model entry merged on top
   // of the read-only seed. The id must not collide with a seed model.
@@ -201,6 +224,76 @@ message Model {
   // resolution and its architecture's latent stride. Callers size a generation
   // from this instead of hardcoding one model family's constants.
   Geometry geometry = 16;
+  // The explicit override behind `enabled`, with its provenance. Absent when the
+  // model follows the seed.
+  StateOverride override = 17;
+  // Roll-up verdict across every operation the model serves (the best grade
+  // among operations with evidence; untested when there is none).
+  Verdict verdict = 18;
+  // One verdict per operation the model serves, in `operations` order.
+  repeated Verdict verdicts = 19;
+}
+
+// VerdictGrade is the evidence-derived judgement of a model for an operation.
+// It is derived on read (api/internal/verdicts), never stored.
+enum VerdictGrade {
+  VERDICT_GRADE_UNSPECIFIED = 0;
+  // Evidence says this is the best choice for the operation.
+  VERDICT_GRADE_RECOMMENDED = 1;
+  // Produces acceptable results; a better choice may exist.
+  VERDICT_GRADE_WORKS = 2;
+  // It ran, but the evidence is thin or mixed.
+  VERDICT_GRADE_EXPERIMENTAL = 3;
+  // No evidence yet: the state of every new model.
+  VERDICT_GRADE_UNTESTED = 4;
+  // It runs but lost comparisons or rates poorly; avoid it.
+  VERDICT_GRADE_NOT_RECOMMENDED = 5;
+  // It does not run, or fails the task it claims.
+  VERDICT_GRADE_BROKEN = 6;
+}
+
+// VerdictEvidence is one pointer behind a verdict.
+message VerdictEvidence {
+  // qualification | judged_comparison | live_run | provider_evidence |
+  // operator_assessment (curated, from the evidence seed) or job_history |
+  // operator_rating (live signals).
+  string kind = 1;
+  string summary = 2;
+  // A path (a "research:" prefix is the Image Tools research topic), a job id, or
+  // the command that lists the live data.
+  string ref = 3;
+  // YYYY-MM-DD for curated evidence; empty for live signals.
+  string date = 4;
+}
+
+// Verdict answers "does this model work for this operation, should I use it?".
+message Verdict {
+  // The operation the verdict is for; empty on a model's roll-up.
+  string operation = 1;
+  VerdictGrade grade = 2;
+  // One line saying why, naming the evidence that decided the grade.
+  string reason = 3;
+  repeated VerdictEvidence evidence = 4;
+}
+
+// StateOverride is a stored enabled-state override with its provenance.
+message StateOverride {
+  bool enabled = 1;
+  // Who set it: a declared actor (an agent or the operator), not an
+  // authenticated identity. "unknown (before provenance)" for old rows.
+  string set_by = 2;
+  // RFC3339; empty for rows written before provenance existed.
+  string set_at = 3;
+  string reason = 4;
+  // A pinned override always wins over a later seed change.
+  bool pinned = 5;
+  // The seed's enabled flag now.
+  bool seed_enabled = 6;
+  // agrees (same as the seed), contradicts_seed (applied, and differs from the
+  // seed), or superseded (a later seed change replaced it; not applied).
+  string relation = 7;
+  // Explains a contradiction or a supersession; empty when the override agrees.
+  string note = 8;
 }
 
 // Geometry is the canvas a model can actually draw well — a property of the
@@ -237,7 +330,7 @@ message InstallState {
   string installed_at = 5;
 }
 
-// BlocklistEntry records a license-encumbered model excluded from the catalog.
+// BlocklistEntry records a restricted model: a license gate or an exclusion.
 message BlocklistEntry {
   string id = 1;
   repeated string operations = 2;
@@ -246,6 +339,13 @@ message BlocklistEntry {
   // Whether exporting to ONNX/GGUF would (falsely) appear to remove the
   // restriction — always documented so the trap is explicit.
   bool exporting_onnx_removes_restriction = 5;
+  // "license" (gates only the uses in gated_uses) or "exclusion" (never seeded).
+  string gate = 6;
+  // Rights uses a license gate refuses (monetized_use, hosted_inference,
+  // redistribute_weights, ...). Never local_inference.
+  repeated string gated_uses = 7;
+  // Why an exclusion holds: safety, technical or hardware_fit.
+  string exclusion_kind = 8;
 }
 
 message ListModelsRequest {
@@ -297,11 +397,28 @@ message SelectModelResponse {
   string reason = 3;
   // Non-fatal cautions (CPU time warning, unknown-VRAM fallback, …).
   repeated string warnings = 4;
+  // The chosen model's verdict for the requested operation.
+  Verdict verdict = 5;
 }
 
 message SetModelEnabledRequest {
   string id = 1;
   bool enabled = 2;
+  // Who is setting it (an agent id or "operator"); recorded as provenance.
+  // Declared by the caller, not authenticated. Empty is recorded as "api".
+  string actor = 3;
+  // Why; recorded as provenance. Strongly encouraged for a disable.
+  string reason = 4;
+  // Pin the override so a later seed change never supersedes it.
+  bool pinned = 5;
+}
+
+message ClearModelOverrideRequest {
+  string id = 1;
+}
+
+message ClearModelOverrideResponse {
+  Model model = 1;
 }
 
 message SetModelEnabledResponse {
@@ -335,6 +452,157 @@ message RemoveModelRequest {
 
 message RemoveModelResponse {
   bool removed = 1;
+}
+
+// ModelStoragePolicy is the effective adaptive offload configuration.
+message ModelStoragePolicy {
+  // floor_bytes is the shared host disk floor every Image Tools disk admission
+  // requests; headroom is free bytes minus this floor.
+  uint64 floor_bytes = 1;
+  // reserve_bytes is the headroom the policy restores when it falls short.
+  uint64 reserve_bytes = 2;
+  // ample_bytes is the headroom at or above which nothing idles out.
+  uint64 ample_bytes = 3;
+  // min_idle_seconds is the idle threshold at (or below) the reserve.
+  int64 min_idle_seconds = 4;
+  // max_idle_seconds is the idle threshold just below ample headroom.
+  int64 max_idle_seconds = 5;
+  // recent_install_grace_seconds protects freshly installed weights.
+  int64 recent_install_grace_seconds = 6;
+  // auto_acquire: jobs acquire missing governed weights on demand.
+  bool auto_acquire = 7;
+  // auto_offload: periodic and pre-acquisition passes may remove weights.
+  bool auto_offload = 8;
+  // interval_seconds between periodic passes.
+  int64 interval_seconds = 9;
+  // staging_grace_seconds is how long an unowned acquisition staging directory
+  // must go without a write before it is reclaimed as abandoned.
+  int64 staging_grace_seconds = 10;
+}
+
+// ModelStorageCandidate is one installed, weight-backed model as the offload
+// policy sees it.
+message ModelStorageCandidate {
+  string model_id = 1;
+  // bytes the weights occupy (allocated blocks, inodes counted once).
+  uint64 bytes = 2;
+  // bytes_basis: "allocated", "install_receipt" (measurement failed) or
+  // "external_reference" (custom local path; never deleted).
+  string bytes_basis = 3;
+  // RFC3339 install receipt time ("" when unknown).
+  string installed_at = 4;
+  // RFC3339 latest successful durable job using the model ("" when none).
+  string last_successful_use = 5;
+  // last_use is the later of last_successful_use and installed_at.
+  string last_use = 6;
+  // last_use_basis: "successful_job", "install_receipt" or "unknown".
+  string last_use_basis = 7;
+  int64 idle_seconds = 8;
+  // reacquire_seconds estimates the time to acquire the weights again.
+  double reacquire_seconds = 9;
+  // priority ranks offload value (higher is offloaded first).
+  double priority = 10;
+  // protected lists every protection that prevents offload: in_use,
+  // held_by_active_job, kept_by_operator, installed_within_grace,
+  // not_auto_reacquirable, locally_built_export, use_unknown.
+  repeated string protected = 11;
+  // selected: this pass would offload the model.
+  bool selected = 12;
+  // selection_reason: idle_beyond_threshold, reserve_deficit or
+  // operator_requested.
+  string selection_reason = 13;
+}
+
+// ModelOffloadReceipt is the durable record of one offload attempt.
+message ModelOffloadReceipt {
+  string id = 1;
+  string model_id = 2;
+  // trigger: periodic, pre_acquire:<model> or operator.
+  string trigger = 3;
+  string reason = 4;
+  // outcome: removed, skipped or failed.
+  string outcome = 5;
+  string error = 6;
+  uint64 bytes = 7;
+  string checksum = 8;
+  string last_use_at = 9;
+  string last_use_basis = 10;
+  int64 idle_seconds = 11;
+  // idle_threshold_seconds is -1 when headroom was ample.
+  int64 idle_threshold_seconds = 12;
+  string mode = 13;
+  uint64 free_before_bytes = 14;
+  uint64 free_after_bytes = 15;
+  string created_at = 16;
+}
+
+// ModelStorageReport is one evaluation of the offload policy.
+message ModelStorageReport {
+  string observed_at = 1;
+  string trigger = 2;
+  ModelStoragePolicy policy = 3;
+  uint64 free_bytes = 4;
+  // headroom_bytes is free_bytes minus the floor (negative below the floor).
+  int64 headroom_bytes = 5;
+  // mode: ample, adaptive or reserve_deficit.
+  string mode = 6;
+  // idle_threshold_seconds is -1 when headroom is ample (nothing idles out).
+  int64 idle_threshold_seconds = 7;
+  // need_bytes is extra headroom a pending acquisition requires.
+  uint64 need_bytes = 8;
+  int64 target_headroom_bytes = 9;
+  uint64 selected_bytes = 10;
+  int64 projected_headroom_bytes = 11;
+  uint64 shortfall_bytes = 12;
+  uint64 installed_bytes = 13;
+  // candidates in offload-priority order (eligible first).
+  repeated ModelStorageCandidate candidates = 14;
+  // staging_bytes is the disk held by every acquisition staging directory,
+  // in progress or left behind by an interrupted install.
+  uint64 staging_bytes = 15;
+  // abandoned_staging_bytes is the part of staging_bytes with no owner and no
+  // write within the grace period; the periodic pass reclaims it.
+  uint64 abandoned_staging_bytes = 16;
+  int32 abandoned_staging_count = 17;
+}
+
+message GetModelStorageRequest {
+  // receipt_limit bounds returned receipts (default 20, max 500).
+  int32 receipt_limit = 1;
+}
+
+message GetModelStorageResponse {
+  ModelStorageReport report = 1;
+  repeated ModelOffloadReceipt receipts = 2;
+}
+
+message OffloadModelsRequest {
+  // apply executes the plan; false (the default) is a dry-run.
+  bool apply = 1;
+  // model_ids restricts the pass to these models.
+  repeated string model_ids = 2;
+  // need_bytes previews making room for an acquisition of this size.
+  uint64 need_bytes = 3;
+}
+
+message OffloadModelsResponse {
+  ModelStorageReport report = 1;
+  // receipts written by this call (empty for a dry-run).
+  repeated ModelOffloadReceipt receipts = 2;
+  bool applied = 3;
+}
+
+message SetModelKeepRequest {
+  string id = 1;
+  // keep pins the model; false removes the pin.
+  bool keep = 2;
+  // reason is recorded with the pin.
+  string reason = 3;
+}
+
+message SetModelKeepResponse {
+  string id = 1;
+  bool kept = 2;
 }
 
 message AddCustomModelRequest {
@@ -391,6 +659,7 @@ message InspectModelSourceResponse {
   // Declared license ("unverified" when the source declares none) + NSFW flag.
   string license = 6;
   bool nsfw = 7;
+  // What the import would download (the planned file set for a diffusers repo).
   uint64 size_bytes = 8;
   // diffusers _class_name when the source is a diffusers repo (else "").
   string pipeline_class = 9;
@@ -399,6 +668,13 @@ message InspectModelSourceResponse {
   // The registry entry that WOULD be added (pre-confirmation); the client shows
   // it for confirmation and may override id/name/architecture/operations.
   Model proposed = 11;
+  // The diffusers adapter family resolved from pipeline_class ("" when the source
+  // is not a diffusers repo or no adapter is registered for its class).
+  string runtime_family = 12;
+  // What still stands between this source and a model that runs, in plain words
+  // (a missing adapter and where it goes, an architecture to confirm, an adapter
+  // not yet proven). Empty means it is selectable as soon as it installs.
+  repeated string needs = 13;
 }
 
 message ImportModelRequest {
@@ -413,8 +689,9 @@ message ImportModelRequest {
   string architecture = 4;
   // Operator-confirmed operations (defaults to the architecture's base ops).
   repeated string operations = 5;
-  // Attest commercial rights to allow public/BYOK serving (decision D4). Local
-  // serving never requires this.
+  // Optionally attest commercial rights to allow public/BYOK serving (decision
+  // D4). Local serving never requires this; an unattested import carries a
+  // conditional commercial label that keeps hosted/monetized use refused.
   bool attest_commercial_rights = 6;
 }
 
@@ -459,6 +736,9 @@ enum CatalogFindingSeverity {
   CATALOG_FINDING_SEVERITY_UNSPECIFIED = 0;
   CATALOG_FINDING_SEVERITY_ERROR = 1;
   CATALOG_FINDING_SEVERITY_WARNING = 2;
+  // Needs no action for normal use (for example, which uses a license keeps
+  // refused).
+  CATALOG_FINDING_SEVERITY_INFO = 3;
 }
 
 // CatalogFinding is one actionable model-catalog integrity finding.
@@ -614,6 +894,20 @@ message Resolution {
   // unconditioned op. weight (field 8) is ELEVATED to max(op, adapters...) when
   // present (decision C4).
   repeated ResolvedAdapter adapters = 12;
+  // verdict is the chosen model's verdict for the resolved operation.
+  Verdict verdict = 13;
+  // consent_required is true when a request resolved this way must carry
+  // consent_affirmed: either the deployment tier asks for it on every
+  // high-weight op, or the resolved route leaves this machine (a cloud
+  // provider) and the operation is high-weight. Local runs of a local-tier
+  // deployment are never asked. The UI shows its consent checkbox exactly when
+  // this is true.
+  bool consent_required = 14;
+  // consent_basis names the rule that asks: "tier" (deployment tier) or "route"
+  // (the route leaves this machine). Empty when consent is not required.
+  string consent_basis = 15;
+  // consent_reason is a plain-language sentence for the person being asked.
+  string consent_reason = 16;
 }
 
 // AdapterRef is one requested conditioning modifier on an --explain dry-run
@@ -773,6 +1067,9 @@ message CandidateModel {
   // caveat is the derived-op quality note ("" for native ops). The picker shows
   // it as a "via workflow" warning chip / banner.
   string caveat = 8;
+  // verdict is this model's verdict for the REQUESTED operation. The picker
+  // shows it beside the name so a person sees what works before choosing.
+  Verdict verdict = 9;
 }
 
 message ListOperationModelsResponse {

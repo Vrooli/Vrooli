@@ -23,6 +23,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type LayoutCacheArm int32
+
+const (
+	LayoutCacheArm_LAYOUT_CACHE_ARM_UNSPECIFIED LayoutCacheArm = 0
+	LayoutCacheArm_LAYOUT_CACHE_ARM_ENABLED     LayoutCacheArm = 1
+	LayoutCacheArm_LAYOUT_CACHE_ARM_DISABLED    LayoutCacheArm = 2
+)
+
+// Enum value maps for LayoutCacheArm.
+var (
+	LayoutCacheArm_name = map[int32]string{
+		0: "LAYOUT_CACHE_ARM_UNSPECIFIED",
+		1: "LAYOUT_CACHE_ARM_ENABLED",
+		2: "LAYOUT_CACHE_ARM_DISABLED",
+	}
+	LayoutCacheArm_value = map[string]int32{
+		"LAYOUT_CACHE_ARM_UNSPECIFIED": 0,
+		"LAYOUT_CACHE_ARM_ENABLED":     1,
+		"LAYOUT_CACHE_ARM_DISABLED":    2,
+	}
+)
+
+func (x LayoutCacheArm) Enum() *LayoutCacheArm {
+	p := new(LayoutCacheArm)
+	*p = x
+	return p
+}
+
+func (x LayoutCacheArm) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LayoutCacheArm) Descriptor() protoreflect.EnumDescriptor {
+	return file_performance_health_v1_audit_audit_proto_enumTypes[0].Descriptor()
+}
+
+func (LayoutCacheArm) Type() protoreflect.EnumType {
+	return &file_performance_health_v1_audit_audit_proto_enumTypes[0]
+}
+
+func (x LayoutCacheArm) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LayoutCacheArm.Descriptor instead.
+func (LayoutCacheArm) EnumDescriptor() ([]byte, []int) {
+	return file_performance_health_v1_audit_audit_proto_rawDescGZIP(), []int{0}
+}
+
 // AuditOutcome describes whether the capture ran, was cleanly skipped, was
 // impossible because no capture mechanism was reachable, or failed.
 type AuditOutcome int32
@@ -70,11 +119,11 @@ func (x AuditOutcome) String() string {
 }
 
 func (AuditOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_performance_health_v1_audit_audit_proto_enumTypes[0].Descriptor()
+	return file_performance_health_v1_audit_audit_proto_enumTypes[1].Descriptor()
 }
 
 func (AuditOutcome) Type() protoreflect.EnumType {
-	return &file_performance_health_v1_audit_audit_proto_enumTypes[0]
+	return &file_performance_health_v1_audit_audit_proto_enumTypes[1]
 }
 
 func (x AuditOutcome) Number() protoreflect.EnumNumber {
@@ -83,7 +132,7 @@ func (x AuditOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AuditOutcome.Descriptor instead.
 func (AuditOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_performance_health_v1_audit_audit_proto_rawDescGZIP(), []int{0}
+	return file_performance_health_v1_audit_audit_proto_rawDescGZIP(), []int{1}
 }
 
 type RunAuditRequest struct {
@@ -92,9 +141,12 @@ type RunAuditRequest struct {
 	Path     string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	// Optional BAS recorded-workflow slug to drive the interaction; empty uses
 	// the default navigate+mount-settle interaction.
-	Workflow      string `protobuf:"bytes,3,opt,name=workflow,proto3" json:"workflow,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Workflow string `protobuf:"bytes,3,opt,name=workflow,proto3" json:"workflow,omitempty"`
+	// Optional cache arm for the preregistered Swarm Manager graph task only.
+	// Unspecified preserves the normal cache-enabled build behavior.
+	LayoutCacheArm LayoutCacheArm `protobuf:"varint,4,opt,name=layout_cache_arm,json=layoutCacheArm,proto3,enum=vrooli.performance_health.v1.audit.LayoutCacheArm" json:"layout_cache_arm,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RunAuditRequest) Reset() {
@@ -148,6 +200,13 @@ func (x *RunAuditRequest) GetWorkflow() string {
 	return ""
 }
 
+func (x *RunAuditRequest) GetLayoutCacheArm() LayoutCacheArm {
+	if x != nil {
+		return x.LayoutCacheArm
+	}
+	return LayoutCacheArm_LAYOUT_CACHE_ARM_UNSPECIFIED
+}
+
 type RunAuditResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Scenario string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
@@ -159,10 +218,17 @@ type RunAuditResponse struct {
 	// Storage key / path of the captured web-vitals artifact, if any.
 	WebVitalsArtifact string `protobuf:"bytes,5,opt,name=web_vitals_artifact,json=webVitalsArtifact,proto3" json:"web_vitals_artifact,omitempty"`
 	// Human-readable reason when the capture was skipped or failed.
-	Reason        string               `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
-	Metrics       *v1.ExecutionMetrics `protobuf:"bytes,7,opt,name=metrics,proto3" json:"metrics,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Reason  string               `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	Metrics *v1.ExecutionMetrics `protobuf:"bytes,7,opt,name=metrics,proto3" json:"metrics,omitempty"`
+	// Selected arm for the supported graph task. Unspecified for ordinary audits.
+	LayoutCacheArm LayoutCacheArm `protobuf:"varint,8,opt,name=layout_cache_arm,json=layoutCacheArm,proto3,enum=vrooli.performance_health.v1.audit.LayoutCacheArm" json:"layout_cache_arm,omitempty"`
+	// Capture-bound process-tree evidence, when BAS provides it.
+	ProcessTreeArtifact    string `protobuf:"bytes,9,opt,name=process_tree_artifact,json=processTreeArtifact,proto3" json:"process_tree_artifact,omitempty"`
+	ProcessTreeReference   string `protobuf:"bytes,10,opt,name=process_tree_reference,json=processTreeReference,proto3" json:"process_tree_reference,omitempty"`
+	ProcessTreeSessionId   string `protobuf:"bytes,11,opt,name=process_tree_session_id,json=processTreeSessionId,proto3" json:"process_tree_session_id,omitempty"`
+	ProcessTreeLeaseSha256 string `protobuf:"bytes,12,opt,name=process_tree_lease_sha256,json=processTreeLeaseSha256,proto3" json:"process_tree_lease_sha256,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
 }
 
 func (x *RunAuditResponse) Reset() {
@@ -244,15 +310,51 @@ func (x *RunAuditResponse) GetMetrics() *v1.ExecutionMetrics {
 	return nil
 }
 
+func (x *RunAuditResponse) GetLayoutCacheArm() LayoutCacheArm {
+	if x != nil {
+		return x.LayoutCacheArm
+	}
+	return LayoutCacheArm_LAYOUT_CACHE_ARM_UNSPECIFIED
+}
+
+func (x *RunAuditResponse) GetProcessTreeArtifact() string {
+	if x != nil {
+		return x.ProcessTreeArtifact
+	}
+	return ""
+}
+
+func (x *RunAuditResponse) GetProcessTreeReference() string {
+	if x != nil {
+		return x.ProcessTreeReference
+	}
+	return ""
+}
+
+func (x *RunAuditResponse) GetProcessTreeSessionId() string {
+	if x != nil {
+		return x.ProcessTreeSessionId
+	}
+	return ""
+}
+
+func (x *RunAuditResponse) GetProcessTreeLeaseSha256() string {
+	if x != nil {
+		return x.ProcessTreeLeaseSha256
+	}
+	return ""
+}
+
 var File_performance_health_v1_audit_audit_proto protoreflect.FileDescriptor
 
 const file_performance_health_v1_audit_audit_proto_rawDesc = "" +
 	"\n" +
-	"'performance-health/v1/audit/audit.proto\x12\"vrooli.performance_health.v1.audit\x1a\x17common/v1/metrics.proto\x1a/performance-health/v1/readiness/readiness.proto\"]\n" +
+	"'performance-health/v1/audit/audit.proto\x12\"vrooli.performance_health.v1.audit\x1a\x17common/v1/metrics.proto\x1a/performance-health/v1/readiness/readiness.proto\"\xbb\x01\n" +
 	"\x0fRunAuditRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1a\n" +
-	"\bworkflow\x18\x03 \x01(\tR\bworkflow\"\xe9\x02\n" +
+	"\bworkflow\x18\x03 \x01(\tR\bworkflow\x12\\\n" +
+	"\x10layout_cache_arm\x18\x04 \x01(\x0e22.vrooli.performance_health.v1.audit.LayoutCacheArmR\x0elayoutCacheArm\"\xa3\x05\n" +
 	"\x10RunAuditResponse\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\x12J\n" +
 	"\aoutcome\x18\x02 \x01(\x0e20.vrooli.performance_health.v1.audit.AuditOutcomeR\aoutcome\x12G\n" +
@@ -260,7 +362,17 @@ const file_performance_health_v1_audit_audit_proto_rawDesc = "" +
 	"\x0etrace_artifact\x18\x04 \x01(\tR\rtraceArtifact\x12.\n" +
 	"\x13web_vitals_artifact\x18\x05 \x01(\tR\x11webVitalsArtifact\x12\x16\n" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x125\n" +
-	"\ametrics\x18\a \x01(\v2\x1b.common.v1.ExecutionMetricsR\ametrics*\x9d\x01\n" +
+	"\ametrics\x18\a \x01(\v2\x1b.common.v1.ExecutionMetricsR\ametrics\x12\\\n" +
+	"\x10layout_cache_arm\x18\b \x01(\x0e22.vrooli.performance_health.v1.audit.LayoutCacheArmR\x0elayoutCacheArm\x122\n" +
+	"\x15process_tree_artifact\x18\t \x01(\tR\x13processTreeArtifact\x124\n" +
+	"\x16process_tree_reference\x18\n" +
+	" \x01(\tR\x14processTreeReference\x125\n" +
+	"\x17process_tree_session_id\x18\v \x01(\tR\x14processTreeSessionId\x129\n" +
+	"\x19process_tree_lease_sha256\x18\f \x01(\tR\x16processTreeLeaseSha256*o\n" +
+	"\x0eLayoutCacheArm\x12 \n" +
+	"\x1cLAYOUT_CACHE_ARM_UNSPECIFIED\x10\x00\x12\x1c\n" +
+	"\x18LAYOUT_CACHE_ARM_ENABLED\x10\x01\x12\x1d\n" +
+	"\x19LAYOUT_CACHE_ARM_DISABLED\x10\x02*\x9d\x01\n" +
 	"\fAuditOutcome\x12\x1d\n" +
 	"\x19AUDIT_OUTCOME_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16AUDIT_OUTCOME_CAPTURED\x10\x01\x12\x19\n" +
@@ -282,26 +394,29 @@ func file_performance_health_v1_audit_audit_proto_rawDescGZIP() []byte {
 	return file_performance_health_v1_audit_audit_proto_rawDescData
 }
 
-var file_performance_health_v1_audit_audit_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_performance_health_v1_audit_audit_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_performance_health_v1_audit_audit_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_performance_health_v1_audit_audit_proto_goTypes = []any{
-	(AuditOutcome)(0),           // 0: vrooli.performance_health.v1.audit.AuditOutcome
-	(*RunAuditRequest)(nil),     // 1: vrooli.performance_health.v1.audit.RunAuditRequest
-	(*RunAuditResponse)(nil),    // 2: vrooli.performance_health.v1.audit.RunAuditResponse
-	(readiness.CaptureTier)(0),  // 3: vrooli.performance_health.v1.readiness.CaptureTier
-	(*v1.ExecutionMetrics)(nil), // 4: common.v1.ExecutionMetrics
+	(LayoutCacheArm)(0),         // 0: vrooli.performance_health.v1.audit.LayoutCacheArm
+	(AuditOutcome)(0),           // 1: vrooli.performance_health.v1.audit.AuditOutcome
+	(*RunAuditRequest)(nil),     // 2: vrooli.performance_health.v1.audit.RunAuditRequest
+	(*RunAuditResponse)(nil),    // 3: vrooli.performance_health.v1.audit.RunAuditResponse
+	(readiness.CaptureTier)(0),  // 4: vrooli.performance_health.v1.readiness.CaptureTier
+	(*v1.ExecutionMetrics)(nil), // 5: common.v1.ExecutionMetrics
 }
 var file_performance_health_v1_audit_audit_proto_depIdxs = []int32{
-	0, // 0: vrooli.performance_health.v1.audit.RunAuditResponse.outcome:type_name -> vrooli.performance_health.v1.audit.AuditOutcome
-	3, // 1: vrooli.performance_health.v1.audit.RunAuditResponse.tier:type_name -> vrooli.performance_health.v1.readiness.CaptureTier
-	4, // 2: vrooli.performance_health.v1.audit.RunAuditResponse.metrics:type_name -> common.v1.ExecutionMetrics
-	1, // 3: vrooli.performance_health.v1.audit.AuditService.RunAudit:input_type -> vrooli.performance_health.v1.audit.RunAuditRequest
-	2, // 4: vrooli.performance_health.v1.audit.AuditService.RunAudit:output_type -> vrooli.performance_health.v1.audit.RunAuditResponse
-	4, // [4:5] is the sub-list for method output_type
-	3, // [3:4] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	0, // 0: vrooli.performance_health.v1.audit.RunAuditRequest.layout_cache_arm:type_name -> vrooli.performance_health.v1.audit.LayoutCacheArm
+	1, // 1: vrooli.performance_health.v1.audit.RunAuditResponse.outcome:type_name -> vrooli.performance_health.v1.audit.AuditOutcome
+	4, // 2: vrooli.performance_health.v1.audit.RunAuditResponse.tier:type_name -> vrooli.performance_health.v1.readiness.CaptureTier
+	5, // 3: vrooli.performance_health.v1.audit.RunAuditResponse.metrics:type_name -> common.v1.ExecutionMetrics
+	0, // 4: vrooli.performance_health.v1.audit.RunAuditResponse.layout_cache_arm:type_name -> vrooli.performance_health.v1.audit.LayoutCacheArm
+	2, // 5: vrooli.performance_health.v1.audit.AuditService.RunAudit:input_type -> vrooli.performance_health.v1.audit.RunAuditRequest
+	3, // 6: vrooli.performance_health.v1.audit.AuditService.RunAudit:output_type -> vrooli.performance_health.v1.audit.RunAuditResponse
+	6, // [6:7] is the sub-list for method output_type
+	5, // [5:6] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_performance_health_v1_audit_audit_proto_init() }
@@ -314,7 +429,7 @@ func file_performance_health_v1_audit_audit_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_performance_health_v1_audit_audit_proto_rawDesc), len(file_performance_health_v1_audit_audit_proto_rawDesc)),
-			NumEnums:      1,
+			NumEnums:      2,
 			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   1,

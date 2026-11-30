@@ -54,6 +54,9 @@ const (
 	// RepoServiceGetRepoStatusProcedure is the fully-qualified name of the RepoService's GetRepoStatus
 	// RPC.
 	RepoServiceGetRepoStatusProcedure = "/vrooli.git_control_tower.v1.repo.RepoService/GetRepoStatus"
+	// RepoServiceGetRepoChangeMetricsProcedure is the fully-qualified name of the RepoService's
+	// GetRepoChangeMetrics RPC.
+	RepoServiceGetRepoChangeMetricsProcedure = "/vrooli.git_control_tower.v1.repo.RepoService/GetRepoChangeMetrics"
 	// RepoServiceGetRepoDiffProcedure is the fully-qualified name of the RepoService's GetRepoDiff RPC.
 	RepoServiceGetRepoDiffProcedure = "/vrooli.git_control_tower.v1.repo.RepoService/GetRepoDiff"
 	// RepoServiceGetRepoGroupsProcedure is the fully-qualified name of the RepoService's GetRepoGroups
@@ -199,6 +202,7 @@ type RepoServiceClient interface {
 	CloneRepository(context.Context, *connect.Request[repo.CloneRepositoryRequest]) (*connect.Response[repo.RepoMutationResponse], error)
 	RemoveRepository(context.Context, *connect.Request[repo.RemoveRepositoryRequest]) (*connect.Response[repo.RemoveRepositoryResponse], error)
 	GetRepoStatus(context.Context, *connect.Request[repo.GetRepoStatusRequest]) (*connect.Response[repo.GetRepoStatusResponse], error)
+	GetRepoChangeMetrics(context.Context, *connect.Request[repo.GetRepoChangeMetricsRequest]) (*connect.Response[repo.GetRepoChangeMetricsResponse], error)
 	GetRepoDiff(context.Context, *connect.Request[repo.GetRepoDiffRequest]) (*connect.Response[repo.GetRepoDiffResponse], error)
 	GetRepoGroups(context.Context, *connect.Request[repo.GetRepoGroupsRequest]) (*connect.Response[repo.GetRepoGroupsResponse], error)
 	GetSyncStatus(context.Context, *connect.Request[repo.GetSyncStatusRequest]) (*connect.Response[repo.GetSyncStatusResponse], error)
@@ -301,6 +305,12 @@ func NewRepoServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			httpClient,
 			baseURL+RepoServiceGetRepoStatusProcedure,
 			connect.WithSchema(repoServiceMethods.ByName("GetRepoStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		getRepoChangeMetrics: connect.NewClient[repo.GetRepoChangeMetricsRequest, repo.GetRepoChangeMetricsResponse](
+			httpClient,
+			baseURL+RepoServiceGetRepoChangeMetricsProcedure,
+			connect.WithSchema(repoServiceMethods.ByName("GetRepoChangeMetrics")),
 			connect.WithClientOptions(opts...),
 		),
 		getRepoDiff: connect.NewClient[repo.GetRepoDiffRequest, repo.GetRepoDiffResponse](
@@ -597,6 +607,7 @@ type repoServiceClient struct {
 	cloneRepository               *connect.Client[repo.CloneRepositoryRequest, repo.RepoMutationResponse]
 	removeRepository              *connect.Client[repo.RemoveRepositoryRequest, repo.RemoveRepositoryResponse]
 	getRepoStatus                 *connect.Client[repo.GetRepoStatusRequest, repo.GetRepoStatusResponse]
+	getRepoChangeMetrics          *connect.Client[repo.GetRepoChangeMetricsRequest, repo.GetRepoChangeMetricsResponse]
 	getRepoDiff                   *connect.Client[repo.GetRepoDiffRequest, repo.GetRepoDiffResponse]
 	getRepoGroups                 *connect.Client[repo.GetRepoGroupsRequest, repo.GetRepoGroupsResponse]
 	getSyncStatus                 *connect.Client[repo.GetSyncStatusRequest, repo.GetSyncStatusResponse]
@@ -679,6 +690,11 @@ func (c *repoServiceClient) RemoveRepository(ctx context.Context, req *connect.R
 // GetRepoStatus calls vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatus.
 func (c *repoServiceClient) GetRepoStatus(ctx context.Context, req *connect.Request[repo.GetRepoStatusRequest]) (*connect.Response[repo.GetRepoStatusResponse], error) {
 	return c.getRepoStatus.CallUnary(ctx, req)
+}
+
+// GetRepoChangeMetrics calls vrooli.git_control_tower.v1.repo.RepoService.GetRepoChangeMetrics.
+func (c *repoServiceClient) GetRepoChangeMetrics(ctx context.Context, req *connect.Request[repo.GetRepoChangeMetricsRequest]) (*connect.Response[repo.GetRepoChangeMetricsResponse], error) {
+	return c.getRepoChangeMetrics.CallUnary(ctx, req)
 }
 
 // GetRepoDiff calls vrooli.git_control_tower.v1.repo.RepoService.GetRepoDiff.
@@ -929,6 +945,7 @@ type RepoServiceHandler interface {
 	CloneRepository(context.Context, *connect.Request[repo.CloneRepositoryRequest]) (*connect.Response[repo.RepoMutationResponse], error)
 	RemoveRepository(context.Context, *connect.Request[repo.RemoveRepositoryRequest]) (*connect.Response[repo.RemoveRepositoryResponse], error)
 	GetRepoStatus(context.Context, *connect.Request[repo.GetRepoStatusRequest]) (*connect.Response[repo.GetRepoStatusResponse], error)
+	GetRepoChangeMetrics(context.Context, *connect.Request[repo.GetRepoChangeMetricsRequest]) (*connect.Response[repo.GetRepoChangeMetricsResponse], error)
 	GetRepoDiff(context.Context, *connect.Request[repo.GetRepoDiffRequest]) (*connect.Response[repo.GetRepoDiffResponse], error)
 	GetRepoGroups(context.Context, *connect.Request[repo.GetRepoGroupsRequest]) (*connect.Response[repo.GetRepoGroupsResponse], error)
 	GetSyncStatus(context.Context, *connect.Request[repo.GetSyncStatusRequest]) (*connect.Response[repo.GetSyncStatusResponse], error)
@@ -1027,6 +1044,12 @@ func NewRepoServiceHandler(svc RepoServiceHandler, opts ...connect.HandlerOption
 		RepoServiceGetRepoStatusProcedure,
 		svc.GetRepoStatus,
 		connect.WithSchema(repoServiceMethods.ByName("GetRepoStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	repoServiceGetRepoChangeMetricsHandler := connect.NewUnaryHandler(
+		RepoServiceGetRepoChangeMetricsProcedure,
+		svc.GetRepoChangeMetrics,
+		connect.WithSchema(repoServiceMethods.ByName("GetRepoChangeMetrics")),
 		connect.WithHandlerOptions(opts...),
 	)
 	repoServiceGetRepoDiffHandler := connect.NewUnaryHandler(
@@ -1327,6 +1350,8 @@ func NewRepoServiceHandler(svc RepoServiceHandler, opts ...connect.HandlerOption
 			repoServiceRemoveRepositoryHandler.ServeHTTP(w, r)
 		case RepoServiceGetRepoStatusProcedure:
 			repoServiceGetRepoStatusHandler.ServeHTTP(w, r)
+		case RepoServiceGetRepoChangeMetricsProcedure:
+			repoServiceGetRepoChangeMetricsHandler.ServeHTTP(w, r)
 		case RepoServiceGetRepoDiffProcedure:
 			repoServiceGetRepoDiffHandler.ServeHTTP(w, r)
 		case RepoServiceGetRepoGroupsProcedure:
@@ -1456,6 +1481,10 @@ func (UnimplementedRepoServiceHandler) RemoveRepository(context.Context, *connec
 
 func (UnimplementedRepoServiceHandler) GetRepoStatus(context.Context, *connect.Request[repo.GetRepoStatusRequest]) (*connect.Response[repo.GetRepoStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatus is not implemented"))
+}
+
+func (UnimplementedRepoServiceHandler) GetRepoChangeMetrics(context.Context, *connect.Request[repo.GetRepoChangeMetricsRequest]) (*connect.Response[repo.GetRepoChangeMetricsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.repo.RepoService.GetRepoChangeMetrics is not implemented"))
 }
 
 func (UnimplementedRepoServiceHandler) GetRepoDiff(context.Context, *connect.Request[repo.GetRepoDiffRequest]) (*connect.Response[repo.GetRepoDiffResponse], error) {

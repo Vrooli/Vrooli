@@ -5,6 +5,8 @@
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_google_protobuf_struct } from "@bufbuild/protobuf/wkt";
+import type { Verdict } from "../models/models_pb";
+import { file_image_tools_v1_models_models } from "../models/models_pb";
 import { file_image_tools_v1_selection_selection } from "../selection/selection_pb";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
 
@@ -12,7 +14,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file image-tools/v1/ai/ai.proto.
  */
 export const file_image_tools_v1_ai_ai: GenFile = /*@__PURE__*/
-  fileDesc("ChppbWFnZS10b29scy92MS9haS9haS5wcm90bxIYdnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpIqIBCg9BSU9wZXJhdGlvbkluZm8SDAoEbmFtZRgBIAEoCRIQCghjYXRlZ29yeRgCIAEoCRIPCgdzdW1tYXJ5GAMgASgJEhYKDnJlcXVpcmVzX2ltYWdlGAQgASgIEhUKDXJlcXVpcmVzX21hc2sYBSABKAgSFQoNcHJvbXB0X2RyaXZlbhgGIAEoCBIYChBkZWZhdWx0X21vZGVsX2lkGAcgASgJIhkKF0xpc3RBSU9wZXJhdGlvbnNSZXF1ZXN0IlkKGExpc3RBSU9wZXJhdGlvbnNSZXNwb25zZRI9CgpvcGVyYXRpb25zGAEgAygLMikudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpLkFJT3BlcmF0aW9uSW5mbyK5BQoIQUlQYXJhbXMSDgoGcHJvbXB0GAEgASgJEhcKD25lZ2F0aXZlX3Byb21wdBgCIAEoCRIMCgRzZWVkGAMgASgDEg0KBXdpZHRoGAQgASgFEg4KBmhlaWdodBgFIAEoBRINCgVzdGVwcxgGIAEoBRIRCgljZmdfc2NhbGUYByABKAESEgoKdmFyaWF0aW9ucxgIIAEoBRIQCghzdHJlbmd0aBgJIAEoARINCgVzY2FsZRgKIAEoBRIWCg5tb2RlbF9vdmVycmlkZRgLIAEoCRISCgphbGxvd19ieW9rGAwgASgIEhYKDmF1dG9fc2Nhbl9uc2Z3GA0gASgIEg8KB3JlYWxpc20YDiABKAESEgoKZmFjZV9hd2FyZRgPIAEoCBIYChBjb25zZW50X2FmZmlybWVkGBAgASgIEjYKCGFkYXB0ZXJzGBEgAygLMiQudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpLkFkYXB0ZXJSZWYSFgoOcXVhbGl0eV9wb2xpY3kYEiABKAkSFwoPZmFsbGJhY2tfcG9saWN5GBMgASgJEhAKCHByaW9yaXR5GBQgASgJEhoKDWFsbG93X3JlY2xhaW0YFSABKAhIAIgBARIXCg9vcGVucm91dGVyX3JvbGUYFiABKAkSEwoLcmVxdWlyZV9ncHUYHCABKAgSEQoJZm9yY2VfY3B1GB0gASgIEioKCW9wX3BhcmFtcxgeIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3RCEAoOX2FsbG93X3JlY2xhaW1KBAgXEBhKBAgYEBlKBAgZEBpKBAgaEBtKBAgbEBxSDHNlZ21lbnRhdGlvblIOc2NlbmVfZ2VvbWV0cnlSD2ltYWdlX3RvX29iamVjdFIRYmFja2dyb3VuZF9yZXBhaXJSB2lucGFpbnQidAoNSW5wYWludFBhcmFtcxIUCgxjcm9wX3RvX21hc2sYASABKAgSFgoOY29udGV4dF9waXhlbHMYAiABKA0SEwoLbWF4X2VkZ2VfcHgYAyABKA0SIAoYbmV1dHJhbGl6ZV9tYXNrZWRfcGl4ZWxzGAQgASgIIo4BCgpBZGFwdGVyUmVmEhIKCmFkYXB0ZXJfaWQYASABKAkSDQoFc2NhbGUYAiABKAESHgoWY29uZGl0aW9uaW5nX2ltYWdlX2tleRgDIAEoCRIdChVwcmVwcm9jZXNzb3Jfb3ZlcnJpZGUYBCABKAkSHgoWbGljZW5zZV90ZXJtc19hY2NlcHRlZBgFIAEoCCJvChBTdWJtaXRBSVJlc3BvbnNlEg4KBmpvYl9pZBgBIAEoCRIZChFlc3RpbWF0ZWRfc2Vjb25kcxgCIAEoBRIQCghtb2RlbF9pZBgDIAEoCRIMCgR0aWVyGAQgASgJEhAKCHdhcm5pbmdzGAUgAygJIpkBChVTdWJtaXRTdG9yZWRBSVJlcXVlc3QSEQoJb3BlcmF0aW9uGAEgASgJEjIKBnBhcmFtcxgCIAEoCzIiLnZyb29saS5pbWFnZV90b29scy52MS5haS5BSVBhcmFtcxIRCglpbnB1dF9yZWYYAyABKAkSEAoIbWFza19yZWYYBCABKAkSFAoMb3BlcmF0aW9uX2lkGAUgASgJMvUBCglBSVNlcnZpY2USeQoQTGlzdEFJT3BlcmF0aW9ucxIxLnZyb29saS5pbWFnZV90b29scy52MS5haS5MaXN0QUlPcGVyYXRpb25zUmVxdWVzdBoyLnZyb29saS5pbWFnZV90b29scy52MS5haS5MaXN0QUlPcGVyYXRpb25zUmVzcG9uc2USbQoOU3VibWl0U3RvcmVkQUkSLy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYWkuU3VibWl0U3RvcmVkQUlSZXF1ZXN0GioudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpLlN1Ym1pdEFJUmVzcG9uc2VCSFpGZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9pbWFnZS10b29scy92MS9haTthaV92MWIGcHJvdG8z", [file_google_protobuf_struct, file_image_tools_v1_selection_selection]);
+  fileDesc("ChppbWFnZS10b29scy92MS9haS9haS5wcm90bxIYdnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpIpsCCg9BSU9wZXJhdGlvbkluZm8SDAoEbmFtZRgBIAEoCRIQCghjYXRlZ29yeRgCIAEoCRIPCgdzdW1tYXJ5GAMgASgJEhYKDnJlcXVpcmVzX2ltYWdlGAQgASgIEhUKDXJlcXVpcmVzX21hc2sYBSABKAgSFQoNcHJvbXB0X2RyaXZlbhgGIAEoCBIYChBkZWZhdWx0X21vZGVsX2lkGAcgASgJEj4KD2RlZmF1bHRfdmVyZGljdBgIIAEoCzIlLnZyb29saS5pbWFnZV90b29scy52MS5tb2RlbHMuVmVyZGljdBIbChNkZWZhdWx0X3VuYXZhaWxhYmxlGAkgASgJEhoKEnJlcXVpcmVzX3JlZmVyZW5jZRgKIAEoCCIZChdMaXN0QUlPcGVyYXRpb25zUmVxdWVzdCJZChhMaXN0QUlPcGVyYXRpb25zUmVzcG9uc2USPQoKb3BlcmF0aW9ucxgBIAMoCzIpLnZyb29saS5pbWFnZV90b29scy52MS5haS5BSU9wZXJhdGlvbkluZm8ijwcKCEFJUGFyYW1zEg4KBnByb21wdBgBIAEoCRIXCg9uZWdhdGl2ZV9wcm9tcHQYAiABKAkSDAoEc2VlZBgDIAEoAxINCgV3aWR0aBgEIAEoBRIOCgZoZWlnaHQYBSABKAUSDQoFc3RlcHMYBiABKAUSEQoJY2ZnX3NjYWxlGAcgASgBEhIKCnZhcmlhdGlvbnMYCCABKAUSEAoIc3RyZW5ndGgYCSABKAESDQoFc2NhbGUYCiABKAUSFgoObW9kZWxfb3ZlcnJpZGUYCyABKAkSEgoKYWxsb3dfYnlvaxgMIAEoCBIWCg5hdXRvX3NjYW5fbnNmdxgNIAEoCBIPCgdyZWFsaXNtGA4gASgBEhIKCmZhY2VfYXdhcmUYDyABKAgSGAoQY29uc2VudF9hZmZpcm1lZBgQIAEoCBI2CghhZGFwdGVycxgRIAMoCzIkLnZyb29saS5pbWFnZV90b29scy52MS5haS5BZGFwdGVyUmVmEhYKDnF1YWxpdHlfcG9saWN5GBIgASgJEhcKD2ZhbGxiYWNrX3BvbGljeRgTIAEoCRIQCghwcmlvcml0eRgUIAEoCRIaCg1hbGxvd19yZWNsYWltGBUgASgISACIAQESFwoPb3BlbnJvdXRlcl9yb2xlGBYgASgJEhMKC3JlcXVpcmVfZ3B1GBwgASgIEhEKCWZvcmNlX2NwdRgdIAEoCBIqCglvcF9wYXJhbXMYHiABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EhkKDGF1dG9fYWNxdWlyZRgfIAEoCEgBiAEBEh0KEG1heF93YWl0X3NlY29uZHMYICABKAVIAogBARIZCgxtYXhfY29zdF91c2QYISABKAFIA4gBARIeChFwcmVzZXJ2ZV9pZGVudGl0eRgiIAEoCEgEiAEBEhIKCmVkaXRfc3R5bGUYIyABKAlCEAoOX2FsbG93X3JlY2xhaW1CDwoNX2F1dG9fYWNxdWlyZUITChFfbWF4X3dhaXRfc2Vjb25kc0IPCg1fbWF4X2Nvc3RfdXNkQhQKEl9wcmVzZXJ2ZV9pZGVudGl0eUoECBcQGEoECBgQGUoECBkQGkoECBoQG0oECBsQHFIMc2VnbWVudGF0aW9uUg5zY2VuZV9nZW9tZXRyeVIPaW1hZ2VfdG9fb2JqZWN0UhFiYWNrZ3JvdW5kX3JlcGFpclIHaW5wYWludCJ0Cg1JbnBhaW50UGFyYW1zEhQKDGNyb3BfdG9fbWFzaxgBIAEoCBIWCg5jb250ZXh0X3BpeGVscxgCIAEoDRITCgttYXhfZWRnZV9weBgDIAEoDRIgChhuZXV0cmFsaXplX21hc2tlZF9waXhlbHMYBCABKAgijgEKCkFkYXB0ZXJSZWYSEgoKYWRhcHRlcl9pZBgBIAEoCRINCgVzY2FsZRgCIAEoARIeChZjb25kaXRpb25pbmdfaW1hZ2Vfa2V5GAMgASgJEh0KFXByZXByb2Nlc3Nvcl9vdmVycmlkZRgEIAEoCRIeChZsaWNlbnNlX3Rlcm1zX2FjY2VwdGVkGAUgASgIIm8KEFN1Ym1pdEFJUmVzcG9uc2USDgoGam9iX2lkGAEgASgJEhkKEWVzdGltYXRlZF9zZWNvbmRzGAIgASgFEhAKCG1vZGVsX2lkGAMgASgJEgwKBHRpZXIYBCABKAkSEAoId2FybmluZ3MYBSADKAkisAEKFVN1Ym1pdFN0b3JlZEFJUmVxdWVzdBIRCglvcGVyYXRpb24YASABKAkSMgoGcGFyYW1zGAIgASgLMiIudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpLkFJUGFyYW1zEhEKCWlucHV0X3JlZhgDIAEoCRIQCghtYXNrX3JlZhgEIAEoCRIUCgxvcGVyYXRpb25faWQYBSABKAkSFQoNcmVmZXJlbmNlX3JlZhgGIAEoCTL1AQoJQUlTZXJ2aWNlEnkKEExpc3RBSU9wZXJhdGlvbnMSMS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYWkuTGlzdEFJT3BlcmF0aW9uc1JlcXVlc3QaMi52cm9vbGkuaW1hZ2VfdG9vbHMudjEuYWkuTGlzdEFJT3BlcmF0aW9uc1Jlc3BvbnNlEm0KDlN1Ym1pdFN0b3JlZEFJEi8udnJvb2xpLmltYWdlX3Rvb2xzLnYxLmFpLlN1Ym1pdFN0b3JlZEFJUmVxdWVzdBoqLnZyb29saS5pbWFnZV90b29scy52MS5haS5TdWJtaXRBSVJlc3BvbnNlQkhaRmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vaW1hZ2UtdG9vbHMvdjEvYWk7YWlfdjFiBnByb3RvMw", [file_google_protobuf_struct, file_image_tools_v1_models_models, file_image_tools_v1_selection_selection]);
 
 /**
  * AIOperationInfo describes one model-backed operation for discovery.
@@ -70,11 +72,40 @@ export type AIOperationInfo = Message<"vrooli.image_tools.v1.ai.AIOperationInfo"
   promptDriven: boolean;
 
   /**
-   * DefaultModelId is the seeded default model for this op (for display).
+   * DefaultModelId is the model a submit with no override would run on this
+   * host right now: the same selection `ModelsService.SelectModel` returns
+   * (operator pins, enabled overrides, rights and hardware fit included), never
+   * the seed's static default. Empty when nothing can run; see
+   * default_unavailable.
    *
    * @generated from field: string default_model_id = 7;
    */
   defaultModelId: string;
+
+  /**
+   * DefaultVerdict is the evidence-derived verdict of default_model_id for this
+   * operation. Unset when there is no default.
+   *
+   * @generated from field: vrooli.image_tools.v1.models.Verdict default_verdict = 8;
+   */
+  defaultVerdict?: Verdict | undefined;
+
+  /**
+   * DefaultUnavailable says why no model can run this operation here (for
+   * example "no enabled model for operation"). Empty when a default exists.
+   *
+   * @generated from field: string default_unavailable = 9;
+   */
+  defaultUnavailable: string;
+
+  /**
+   * RequiresReference is true when the op takes a second image that supplies
+   * what to transfer rather than what to edit: the face for face_swap. It rides
+   * the `reference` multipart part.
+   *
+   * @generated from field: bool requires_reference = 10;
+   */
+  requiresReference: boolean;
 };
 
 /**
@@ -339,6 +370,57 @@ export type AIParams = Message<"vrooli.image_tools.v1.ai.AIParams"> & {
    * @generated from field: google.protobuf.Struct op_params = 30;
    */
   opParams?: JsonObject | undefined;
+
+  /**
+   * AutoAcquire lets the job download the selected model's weights through the
+   * governed installer when they are not installed yet (enabled, rights-
+   * permitted catalog models with a non-manual source). Unset means the service
+   * default (on unless IMAGE_TOOLS_MODEL_AUTO_ACQUIRE=off); false opts out and
+   * keeps the "not installed" refusal.
+   *
+   * @generated from field: optional bool auto_acquire = 31;
+   */
+  autoAcquire?: boolean | undefined;
+
+  /**
+   * MaxWaitSeconds is the longest the job may wait for local admission (queue
+   * plus capacity) before it re-routes to the cloud, when the cloud tier is
+   * permitted and the spend caps allow it. Unset uses the deployment default
+   * (IMAGE_TOOLS_CLOUD_WAIT_BUDGET, 10 minutes); 0 waits locally without limit.
+   * A job that already started running locally is never re-routed.
+   *
+   * @generated from field: optional int32 max_wait_seconds = 32;
+   */
+  maxWaitSeconds?: number | undefined;
+
+  /**
+   * MaxCostUSD is the per-job spend cap for any cloud route (re-route, GPU-less
+   * preference or an explicit allow_byok job). Unset uses the deployment default
+   * (IMAGE_TOOLS_CLOUD_MAX_JOB_USD, $0.25); 0 forbids cloud spend for this job.
+   * The rolling daily cap is deployment-owned and not settable per request.
+   *
+   * @generated from field: optional double max_cost_usd = 33;
+   */
+  maxCostUsd?: number | undefined;
+
+  /**
+   * PreserveIdentity appends an identity-preservation instruction to an
+   * edit_instruct prompt so the subject keeps its pose, face and markings.
+   * Unset means on; false sends the prompt exactly as written. The effective
+   * prompt is always recorded in the job's meta.
+   *
+   * @generated from field: optional bool preserve_identity = 34;
+   */
+  preserveIdentity?: boolean | undefined;
+
+  /**
+   * EditStyle steers cloud role choice for edits: "identity" (keep the subject
+   * recognisable: image.edit.identity) or "stylized" (restyle it, e.g. anime or
+   * illustration: image.edit.default). Empty detects it from the prompt.
+   *
+   * @generated from field: string edit_style = 35;
+   */
+  editStyle: string;
 };
 
 /**
@@ -534,6 +616,14 @@ export type SubmitStoredAIRequest = Message<"vrooli.image_tools.v1.ai.SubmitStor
    * @generated from field: string operation_id = 5;
    */
   operationId: string;
+
+  /**
+   * reference_ref names the owned blob that supplies the reference image of an
+   * op that requires one (the face for face_swap).
+   *
+   * @generated from field: string reference_ref = 6;
+   */
+  referenceRef: string;
 };
 
 /**

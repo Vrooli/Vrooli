@@ -2058,6 +2058,682 @@ func (x *DescribeFleetImportsResponse) GetResults() []*CodeFactsResult {
 	return nil
 }
 
+type DescribeCompositionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Target        *CodeTarget            `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DescribeCompositionRequest) Reset() {
+	*x = DescribeCompositionRequest{}
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DescribeCompositionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DescribeCompositionRequest) ProtoMessage() {}
+
+func (x *DescribeCompositionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DescribeCompositionRequest.ProtoReflect.Descriptor instead.
+func (*DescribeCompositionRequest) Descriptor() ([]byte, []int) {
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *DescribeCompositionRequest) GetTarget() *CodeTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+type CompositionBinding struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Environment        string                 `protobuf:"bytes,1,opt,name=environment,proto3" json:"environment,omitempty"`
+	Consumer           string                 `protobuf:"bytes,2,opt,name=consumer,proto3" json:"consumer,omitempty"`
+	Dependency         string                 `protobuf:"bytes,3,opt,name=dependency,proto3" json:"dependency,omitempty"`
+	InterfaceType      string                 `protobuf:"bytes,4,opt,name=interface_type,json=interfaceType,proto3" json:"interface_type,omitempty"`
+	Provider           string                 `protobuf:"bytes,5,opt,name=provider,proto3" json:"provider,omitempty"`
+	Status             string                 `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
+	SourcePath         string                 `protobuf:"bytes,7,opt,name=source_path,json=sourcePath,proto3" json:"source_path,omitempty"`
+	Line               int32                  `protobuf:"varint,8,opt,name=line,proto3" json:"line,omitempty"`
+	SourceHash         string                 `protobuf:"bytes,9,opt,name=source_hash,json=sourceHash,proto3" json:"source_hash,omitempty"`
+	Provenance         string                 `protobuf:"bytes,10,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	ProviderExpression string                 `protobuf:"bytes,11,opt,name=provider_expression,json=providerExpression,proto3" json:"provider_expression,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *CompositionBinding) Reset() {
+	*x = CompositionBinding{}
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompositionBinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompositionBinding) ProtoMessage() {}
+
+func (x *CompositionBinding) ProtoReflect() protoreflect.Message {
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompositionBinding.ProtoReflect.Descriptor instead.
+func (*CompositionBinding) Descriptor() ([]byte, []int) {
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *CompositionBinding) GetEnvironment() string {
+	if x != nil {
+		return x.Environment
+	}
+	return ""
+}
+
+func (x *CompositionBinding) GetConsumer() string {
+	if x != nil {
+		return x.Consumer
+	}
+	return ""
+}
+
+func (x *CompositionBinding) GetDependency() string {
+	if x != nil {
+		return x.Dependency
+	}
+	return ""
+}
+
+func (x *CompositionBinding) GetInterfaceType() string {
+	if x != nil {
+		return x.InterfaceType
+	}
+	return ""
+}
+
+func (x *CompositionBinding) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *CompositionBinding) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *CompositionBinding) GetSourcePath() string {
+	if x != nil {
+		return x.SourcePath
+	}
+	return ""
+}
+
+func (x *CompositionBinding) GetLine() int32 {
+	if x != nil {
+		return x.Line
+	}
+	return 0
+}
+
+func (x *CompositionBinding) GetSourceHash() string {
+	if x != nil {
+		return x.SourceHash
+	}
+	return ""
+}
+
+func (x *CompositionBinding) GetProvenance() string {
+	if x != nil {
+		return x.Provenance
+	}
+	return ""
+}
+
+func (x *CompositionBinding) GetProviderExpression() string {
+	if x != nil {
+		return x.ProviderExpression
+	}
+	return ""
+}
+
+type CompositionReport struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Target        *CodeTarget            `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Bindings      []*CompositionBinding  `protobuf:"bytes,2,rep,name=bindings,proto3" json:"bindings,omitempty"`
+	AnalysisScope string                 `protobuf:"bytes,3,opt,name=analysis_scope,json=analysisScope,proto3" json:"analysis_scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompositionReport) Reset() {
+	*x = CompositionReport{}
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompositionReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompositionReport) ProtoMessage() {}
+
+func (x *CompositionReport) ProtoReflect() protoreflect.Message {
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompositionReport.ProtoReflect.Descriptor instead.
+func (*CompositionReport) Descriptor() ([]byte, []int) {
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *CompositionReport) GetTarget() *CodeTarget {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *CompositionReport) GetBindings() []*CompositionBinding {
+	if x != nil {
+		return x.Bindings
+	}
+	return nil
+}
+
+func (x *CompositionReport) GetAnalysisScope() string {
+	if x != nil {
+		return x.AnalysisScope
+	}
+	return ""
+}
+
+type SearchCompositionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Scenario      string                 `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchCompositionRequest) Reset() {
+	*x = SearchCompositionRequest{}
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchCompositionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchCompositionRequest) ProtoMessage() {}
+
+func (x *SearchCompositionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchCompositionRequest.ProtoReflect.Descriptor instead.
+func (*SearchCompositionRequest) Descriptor() ([]byte, []int) {
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *SearchCompositionRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchCompositionRequest) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *SearchCompositionRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type SearchInvariantCandidatesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Scenario      string                 `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+	Limit         int32                  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchInvariantCandidatesRequest) Reset() {
+	*x = SearchInvariantCandidatesRequest{}
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchInvariantCandidatesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchInvariantCandidatesRequest) ProtoMessage() {}
+
+func (x *SearchInvariantCandidatesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchInvariantCandidatesRequest.ProtoReflect.Descriptor instead.
+func (*SearchInvariantCandidatesRequest) Descriptor() ([]byte, []int) {
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SearchInvariantCandidatesRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchInvariantCandidatesRequest) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *SearchInvariantCandidatesRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SearchInvariantCandidatesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type InvariantEnforcementLayers struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Type          string                 `protobuf:"bytes,1,opt,name=type,proto3" json:"type,omitempty"`
+	Database      string                 `protobuf:"bytes,2,opt,name=database,proto3" json:"database,omitempty"`
+	Test          string                 `protobuf:"bytes,3,opt,name=test,proto3" json:"test,omitempty"`
+	Runtime       string                 `protobuf:"bytes,4,opt,name=runtime,proto3" json:"runtime,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InvariantEnforcementLayers) Reset() {
+	*x = InvariantEnforcementLayers{}
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InvariantEnforcementLayers) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InvariantEnforcementLayers) ProtoMessage() {}
+
+func (x *InvariantEnforcementLayers) ProtoReflect() protoreflect.Message {
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InvariantEnforcementLayers.ProtoReflect.Descriptor instead.
+func (*InvariantEnforcementLayers) Descriptor() ([]byte, []int) {
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *InvariantEnforcementLayers) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *InvariantEnforcementLayers) GetDatabase() string {
+	if x != nil {
+		return x.Database
+	}
+	return ""
+}
+
+func (x *InvariantEnforcementLayers) GetTest() string {
+	if x != nil {
+		return x.Test
+	}
+	return ""
+}
+
+func (x *InvariantEnforcementLayers) GetRuntime() string {
+	if x != nil {
+		return x.Runtime
+	}
+	return ""
+}
+
+type InvariantCandidate struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Id            string                      `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         string                      `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Text          string                      `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Scenario      string                      `protobuf:"bytes,4,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Path          string                      `protobuf:"bytes,5,opt,name=path,proto3" json:"path,omitempty"`
+	Line          int32                       `protobuf:"varint,6,opt,name=line,proto3" json:"line,omitempty"`
+	Sha256        string                      `protobuf:"bytes,7,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	EvidenceKind  string                      `protobuf:"bytes,8,opt,name=evidence_kind,json=evidenceKind,proto3" json:"evidence_kind,omitempty"`
+	Score         float64                     `protobuf:"fixed64,9,opt,name=score,proto3" json:"score,omitempty"`
+	Attestation   string                      `protobuf:"bytes,10,opt,name=attestation,proto3" json:"attestation,omitempty"`
+	Enforcement   *InvariantEnforcementLayers `protobuf:"bytes,11,opt,name=enforcement,proto3" json:"enforcement,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InvariantCandidate) Reset() {
+	*x = InvariantCandidate{}
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InvariantCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InvariantCandidate) ProtoMessage() {}
+
+func (x *InvariantCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InvariantCandidate.ProtoReflect.Descriptor instead.
+func (*InvariantCandidate) Descriptor() ([]byte, []int) {
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *InvariantCandidate) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *InvariantCandidate) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *InvariantCandidate) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *InvariantCandidate) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *InvariantCandidate) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *InvariantCandidate) GetLine() int32 {
+	if x != nil {
+		return x.Line
+	}
+	return 0
+}
+
+func (x *InvariantCandidate) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *InvariantCandidate) GetEvidenceKind() string {
+	if x != nil {
+		return x.EvidenceKind
+	}
+	return ""
+}
+
+func (x *InvariantCandidate) GetScore() float64 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *InvariantCandidate) GetAttestation() string {
+	if x != nil {
+		return x.Attestation
+	}
+	return ""
+}
+
+func (x *InvariantCandidate) GetEnforcement() *InvariantEnforcementLayers {
+	if x != nil {
+		return x.Enforcement
+	}
+	return nil
+}
+
+type InvariantCandidateDegradation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InvariantCandidateDegradation) Reset() {
+	*x = InvariantCandidateDegradation{}
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InvariantCandidateDegradation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InvariantCandidateDegradation) ProtoMessage() {}
+
+func (x *InvariantCandidateDegradation) ProtoReflect() protoreflect.Message {
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InvariantCandidateDegradation.ProtoReflect.Descriptor instead.
+func (*InvariantCandidateDegradation) Descriptor() ([]byte, []int) {
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *InvariantCandidateDegradation) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *InvariantCandidateDegradation) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type SearchInvariantCandidatesResponse struct {
+	state         protoimpl.MessageState           `protogen:"open.v1"`
+	Query         string                           `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Scenario      string                           `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Scope         string                           `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	Results       []*InvariantCandidate            `protobuf:"bytes,4,rep,name=results,proto3" json:"results,omitempty"`
+	Degradations  []*InvariantCandidateDegradation `protobuf:"bytes,5,rep,name=degradations,proto3" json:"degradations,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchInvariantCandidatesResponse) Reset() {
+	*x = SearchInvariantCandidatesResponse{}
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchInvariantCandidatesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchInvariantCandidatesResponse) ProtoMessage() {}
+
+func (x *SearchInvariantCandidatesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchInvariantCandidatesResponse.ProtoReflect.Descriptor instead.
+func (*SearchInvariantCandidatesResponse) Descriptor() ([]byte, []int) {
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *SearchInvariantCandidatesResponse) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchInvariantCandidatesResponse) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *SearchInvariantCandidatesResponse) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *SearchInvariantCandidatesResponse) GetResults() []*InvariantCandidate {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+func (x *SearchInvariantCandidatesResponse) GetDegradations() []*InvariantCandidateDegradation {
+	if x != nil {
+		return x.Degradations
+	}
+	return nil
+}
+
 type ListSurfacesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Target        *CodeTarget            `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
@@ -2068,7 +2744,7 @@ type ListSurfacesRequest struct {
 
 func (x *ListSurfacesRequest) Reset() {
 	*x = ListSurfacesRequest{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[20]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2080,7 +2756,7 @@ func (x *ListSurfacesRequest) String() string {
 func (*ListSurfacesRequest) ProtoMessage() {}
 
 func (x *ListSurfacesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[20]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2093,7 +2769,7 @@ func (x *ListSurfacesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSurfacesRequest.ProtoReflect.Descriptor instead.
 func (*ListSurfacesRequest) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{20}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListSurfacesRequest) GetTarget() *CodeTarget {
@@ -2121,7 +2797,7 @@ type CheckProtoAdoptionRequest struct {
 
 func (x *CheckProtoAdoptionRequest) Reset() {
 	*x = CheckProtoAdoptionRequest{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[21]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2133,7 +2809,7 @@ func (x *CheckProtoAdoptionRequest) String() string {
 func (*CheckProtoAdoptionRequest) ProtoMessage() {}
 
 func (x *CheckProtoAdoptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[21]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2146,7 +2822,7 @@ func (x *CheckProtoAdoptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckProtoAdoptionRequest.ProtoReflect.Descriptor instead.
 func (*CheckProtoAdoptionRequest) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{21}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CheckProtoAdoptionRequest) GetTarget() *CodeTarget {
@@ -2181,7 +2857,7 @@ type CheckEndpointProofRequest struct {
 
 func (x *CheckEndpointProofRequest) Reset() {
 	*x = CheckEndpointProofRequest{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[22]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2193,7 +2869,7 @@ func (x *CheckEndpointProofRequest) String() string {
 func (*CheckEndpointProofRequest) ProtoMessage() {}
 
 func (x *CheckEndpointProofRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[22]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2206,7 +2882,7 @@ func (x *CheckEndpointProofRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckEndpointProofRequest.ProtoReflect.Descriptor instead.
 func (*CheckEndpointProofRequest) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{22}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CheckEndpointProofRequest) GetTarget() *CodeTarget {
@@ -2239,7 +2915,7 @@ type GetCacheStatusRequest struct {
 
 func (x *GetCacheStatusRequest) Reset() {
 	*x = GetCacheStatusRequest{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[23]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2251,7 +2927,7 @@ func (x *GetCacheStatusRequest) String() string {
 func (*GetCacheStatusRequest) ProtoMessage() {}
 
 func (x *GetCacheStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[23]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2264,7 +2940,7 @@ func (x *GetCacheStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCacheStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetCacheStatusRequest) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{23}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetCacheStatusRequest) GetTarget() *CodeTarget {
@@ -2284,7 +2960,7 @@ type InspectCacheRequest struct {
 
 func (x *InspectCacheRequest) Reset() {
 	*x = InspectCacheRequest{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[24]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2296,7 +2972,7 @@ func (x *InspectCacheRequest) String() string {
 func (*InspectCacheRequest) ProtoMessage() {}
 
 func (x *InspectCacheRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[24]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2309,7 +2985,7 @@ func (x *InspectCacheRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectCacheRequest.ProtoReflect.Descriptor instead.
 func (*InspectCacheRequest) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{24}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *InspectCacheRequest) GetTarget() *CodeTarget {
@@ -2337,7 +3013,7 @@ type ClearCacheRequest struct {
 
 func (x *ClearCacheRequest) Reset() {
 	*x = ClearCacheRequest{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[25]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2349,7 +3025,7 @@ func (x *ClearCacheRequest) String() string {
 func (*ClearCacheRequest) ProtoMessage() {}
 
 func (x *ClearCacheRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[25]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2362,7 +3038,7 @@ func (x *ClearCacheRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearCacheRequest.ProtoReflect.Descriptor instead.
 func (*ClearCacheRequest) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{25}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ClearCacheRequest) GetTarget() *CodeTarget {
@@ -2400,7 +3076,7 @@ type TargetContext struct {
 
 func (x *TargetContext) Reset() {
 	*x = TargetContext{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[26]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2412,7 +3088,7 @@ func (x *TargetContext) String() string {
 func (*TargetContext) ProtoMessage() {}
 
 func (x *TargetContext) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[26]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2425,7 +3101,7 @@ func (x *TargetContext) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TargetContext.ProtoReflect.Descriptor instead.
 func (*TargetContext) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{26}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *TargetContext) GetRequested() *CodeTarget {
@@ -2483,7 +3159,7 @@ type SourceRange struct {
 
 func (x *SourceRange) Reset() {
 	*x = SourceRange{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[27]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2495,7 +3171,7 @@ func (x *SourceRange) String() string {
 func (*SourceRange) ProtoMessage() {}
 
 func (x *SourceRange) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[27]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2508,7 +3184,7 @@ func (x *SourceRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SourceRange.ProtoReflect.Descriptor instead.
 func (*SourceRange) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{27}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SourceRange) GetFile() string {
@@ -2560,7 +3236,7 @@ type Evidence struct {
 
 func (x *Evidence) Reset() {
 	*x = Evidence{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[28]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2572,7 +3248,7 @@ func (x *Evidence) String() string {
 func (*Evidence) ProtoMessage() {}
 
 func (x *Evidence) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[28]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2585,7 +3261,7 @@ func (x *Evidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Evidence.ProtoReflect.Descriptor instead.
 func (*Evidence) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{28}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *Evidence) GetStatus() EvidenceStatus {
@@ -2648,7 +3324,7 @@ type ParseUnit struct {
 
 func (x *ParseUnit) Reset() {
 	*x = ParseUnit{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[29]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2660,7 +3336,7 @@ func (x *ParseUnit) String() string {
 func (*ParseUnit) ProtoMessage() {}
 
 func (x *ParseUnit) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[29]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2673,7 +3349,7 @@ func (x *ParseUnit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParseUnit.ProtoReflect.Descriptor instead.
 func (*ParseUnit) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{29}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ParseUnit) GetId() string {
@@ -2749,7 +3425,7 @@ type ToolchainObservation struct {
 
 func (x *ToolchainObservation) Reset() {
 	*x = ToolchainObservation{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[30]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2761,7 +3437,7 @@ func (x *ToolchainObservation) String() string {
 func (*ToolchainObservation) ProtoMessage() {}
 
 func (x *ToolchainObservation) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[30]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2774,7 +3450,7 @@ func (x *ToolchainObservation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ToolchainObservation.ProtoReflect.Descriptor instead.
 func (*ToolchainObservation) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{30}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ToolchainObservation) GetEcosystem() string {
@@ -2853,7 +3529,7 @@ type Surface struct {
 
 func (x *Surface) Reset() {
 	*x = Surface{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[31]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2865,7 +3541,7 @@ func (x *Surface) String() string {
 func (*Surface) ProtoMessage() {}
 
 func (x *Surface) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[31]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2878,7 +3554,7 @@ func (x *Surface) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Surface.ProtoReflect.Descriptor instead.
 func (*Surface) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{31}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *Surface) GetId() string {
@@ -2930,7 +3606,7 @@ type GenericFact struct {
 
 func (x *GenericFact) Reset() {
 	*x = GenericFact{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[32]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2942,7 +3618,7 @@ func (x *GenericFact) String() string {
 func (*GenericFact) ProtoMessage() {}
 
 func (x *GenericFact) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[32]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2955,7 +3631,7 @@ func (x *GenericFact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenericFact.ProtoReflect.Descriptor instead.
 func (*GenericFact) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{32}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GenericFact) GetId() string {
@@ -3011,7 +3687,7 @@ type Warning struct {
 
 func (x *Warning) Reset() {
 	*x = Warning{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[33]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3023,7 +3699,7 @@ func (x *Warning) String() string {
 func (*Warning) ProtoMessage() {}
 
 func (x *Warning) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[33]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3036,7 +3712,7 @@ func (x *Warning) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Warning.ProtoReflect.Descriptor instead.
 func (*Warning) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{33}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *Warning) GetCode() string {
@@ -3086,7 +3762,7 @@ type CacheMetadata struct {
 
 func (x *CacheMetadata) Reset() {
 	*x = CacheMetadata{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[34]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3098,7 +3774,7 @@ func (x *CacheMetadata) String() string {
 func (*CacheMetadata) ProtoMessage() {}
 
 func (x *CacheMetadata) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[34]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3111,7 +3787,7 @@ func (x *CacheMetadata) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CacheMetadata.ProtoReflect.Descriptor instead.
 func (*CacheMetadata) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{34}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CacheMetadata) GetCacheKey() string {
@@ -3251,7 +3927,7 @@ type CacheScopeSummary struct {
 
 func (x *CacheScopeSummary) Reset() {
 	*x = CacheScopeSummary{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[35]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3263,7 +3939,7 @@ func (x *CacheScopeSummary) String() string {
 func (*CacheScopeSummary) ProtoMessage() {}
 
 func (x *CacheScopeSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[35]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3276,7 +3952,7 @@ func (x *CacheScopeSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CacheScopeSummary.ProtoReflect.Descriptor instead.
 func (*CacheScopeSummary) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{35}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CacheScopeSummary) GetScope() string {
@@ -3318,7 +3994,7 @@ type CacheStatus struct {
 
 func (x *CacheStatus) Reset() {
 	*x = CacheStatus{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[36]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3330,7 +4006,7 @@ func (x *CacheStatus) String() string {
 func (*CacheStatus) ProtoMessage() {}
 
 func (x *CacheStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[36]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3343,7 +4019,7 @@ func (x *CacheStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CacheStatus.ProtoReflect.Descriptor instead.
 func (*CacheStatus) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{36}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CacheStatus) GetTarget() *CodeTarget {
@@ -3428,7 +4104,7 @@ type ClearCacheResponse struct {
 
 func (x *ClearCacheResponse) Reset() {
 	*x = ClearCacheResponse{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[37]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3440,7 +4116,7 @@ func (x *ClearCacheResponse) String() string {
 func (*ClearCacheResponse) ProtoMessage() {}
 
 func (x *ClearCacheResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[37]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3453,7 +4129,7 @@ func (x *ClearCacheResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearCacheResponse.ProtoReflect.Descriptor instead.
 func (*ClearCacheResponse) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{37}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ClearCacheResponse) GetCacheKey() string {
@@ -3502,7 +4178,7 @@ type CodeFactsReport struct {
 
 func (x *CodeFactsReport) Reset() {
 	*x = CodeFactsReport{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[38]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3514,7 +4190,7 @@ func (x *CodeFactsReport) String() string {
 func (*CodeFactsReport) ProtoMessage() {}
 
 func (x *CodeFactsReport) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[38]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3527,7 +4203,7 @@ func (x *CodeFactsReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CodeFactsReport.ProtoReflect.Descriptor instead.
 func (*CodeFactsReport) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{38}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CodeFactsReport) GetTarget() *TargetContext {
@@ -3619,7 +4295,7 @@ type LanguageGraph struct {
 
 func (x *LanguageGraph) Reset() {
 	*x = LanguageGraph{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[39]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3631,7 +4307,7 @@ func (x *LanguageGraph) String() string {
 func (*LanguageGraph) ProtoMessage() {}
 
 func (x *LanguageGraph) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[39]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3644,7 +4320,7 @@ func (x *LanguageGraph) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LanguageGraph.ProtoReflect.Descriptor instead.
 func (*LanguageGraph) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{39}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *LanguageGraph) GetParseUnit() *ParseUnit {
@@ -3713,7 +4389,7 @@ type GraphInformationOmission struct {
 
 func (x *GraphInformationOmission) Reset() {
 	*x = GraphInformationOmission{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[40]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3725,7 +4401,7 @@ func (x *GraphInformationOmission) String() string {
 func (*GraphInformationOmission) ProtoMessage() {}
 
 func (x *GraphInformationOmission) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[40]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3738,7 +4414,7 @@ func (x *GraphInformationOmission) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GraphInformationOmission.ProtoReflect.Descriptor instead.
 func (*GraphInformationOmission) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{40}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GraphInformationOmission) GetCapability() string {
@@ -3767,7 +4443,7 @@ type ListSurfacesResponse struct {
 
 func (x *ListSurfacesResponse) Reset() {
 	*x = ListSurfacesResponse{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[41]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3779,7 +4455,7 @@ func (x *ListSurfacesResponse) String() string {
 func (*ListSurfacesResponse) ProtoMessage() {}
 
 func (x *ListSurfacesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[41]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3792,7 +4468,7 @@ func (x *ListSurfacesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSurfacesResponse.ProtoReflect.Descriptor instead.
 func (*ListSurfacesResponse) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{41}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListSurfacesResponse) GetTarget() *TargetContext {
@@ -3837,7 +4513,7 @@ type ProofReport struct {
 
 func (x *ProofReport) Reset() {
 	*x = ProofReport{}
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[42]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3849,7 +4525,7 @@ func (x *ProofReport) String() string {
 func (*ProofReport) ProtoMessage() {}
 
 func (x *ProofReport) ProtoReflect() protoreflect.Message {
-	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[42]
+	mi := &file_code_facts_v1_facts_facts_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3862,7 +4538,7 @@ func (x *ProofReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProofReport.ProtoReflect.Descriptor instead.
 func (*ProofReport) Descriptor() ([]byte, []int) {
-	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{42}
+	return file_code_facts_v1_facts_facts_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ProofReport) GetTarget() *TargetContext {
@@ -4069,7 +4745,68 @@ const file_code_facts_v1_facts_facts_proto_rawDesc = "" +
 	"\x06report\x18\x02 \x01(\v2+.vrooli.code_facts.v1.facts.CodeFactsReportR\x06report\x12\x14\n" +
 	"\x05error\x18\x03 \x01(\tR\x05error\"e\n" +
 	"\x1cDescribeFleetImportsResponse\x12E\n" +
-	"\aresults\x18\x01 \x03(\v2+.vrooli.code_facts.v1.facts.CodeFactsResultR\aresults\"r\n" +
+	"\aresults\x18\x01 \x03(\v2+.vrooli.code_facts.v1.facts.CodeFactsResultR\aresults\"\\\n" +
+	"\x1aDescribeCompositionRequest\x12>\n" +
+	"\x06target\x18\x01 \x01(\v2&.vrooli.code_facts.v1.facts.CodeTargetR\x06target\"\xf4\x02\n" +
+	"\x12CompositionBinding\x12 \n" +
+	"\venvironment\x18\x01 \x01(\tR\venvironment\x12\x1a\n" +
+	"\bconsumer\x18\x02 \x01(\tR\bconsumer\x12\x1e\n" +
+	"\n" +
+	"dependency\x18\x03 \x01(\tR\n" +
+	"dependency\x12%\n" +
+	"\x0einterface_type\x18\x04 \x01(\tR\rinterfaceType\x12\x1a\n" +
+	"\bprovider\x18\x05 \x01(\tR\bprovider\x12\x16\n" +
+	"\x06status\x18\x06 \x01(\tR\x06status\x12\x1f\n" +
+	"\vsource_path\x18\a \x01(\tR\n" +
+	"sourcePath\x12\x12\n" +
+	"\x04line\x18\b \x01(\x05R\x04line\x12\x1f\n" +
+	"\vsource_hash\x18\t \x01(\tR\n" +
+	"sourceHash\x12\x1e\n" +
+	"\n" +
+	"provenance\x18\n" +
+	" \x01(\tR\n" +
+	"provenance\x12/\n" +
+	"\x13provider_expression\x18\v \x01(\tR\x12providerExpression\"\xc6\x01\n" +
+	"\x11CompositionReport\x12>\n" +
+	"\x06target\x18\x01 \x01(\v2&.vrooli.code_facts.v1.facts.CodeTargetR\x06target\x12J\n" +
+	"\bbindings\x18\x02 \x03(\v2..vrooli.code_facts.v1.facts.CompositionBindingR\bbindings\x12%\n" +
+	"\x0eanalysis_scope\x18\x03 \x01(\tR\ranalysisScope\"b\n" +
+	"\x18SearchCompositionRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x1a\n" +
+	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"~\n" +
+	" SearchInvariantCandidatesRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x1a\n" +
+	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x12\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\x12\x14\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"z\n" +
+	"\x1aInvariantEnforcementLayers\x12\x12\n" +
+	"\x04type\x18\x01 \x01(\tR\x04type\x12\x1a\n" +
+	"\bdatabase\x18\x02 \x01(\tR\bdatabase\x12\x12\n" +
+	"\x04test\x18\x03 \x01(\tR\x04test\x12\x18\n" +
+	"\aruntime\x18\x04 \x01(\tR\aruntime\"\xe1\x02\n" +
+	"\x12InvariantCandidate\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x1a\n" +
+	"\bscenario\x18\x04 \x01(\tR\bscenario\x12\x12\n" +
+	"\x04path\x18\x05 \x01(\tR\x04path\x12\x12\n" +
+	"\x04line\x18\x06 \x01(\x05R\x04line\x12\x16\n" +
+	"\x06sha256\x18\a \x01(\tR\x06sha256\x12#\n" +
+	"\revidence_kind\x18\b \x01(\tR\fevidenceKind\x12\x14\n" +
+	"\x05score\x18\t \x01(\x01R\x05score\x12 \n" +
+	"\vattestation\x18\n" +
+	" \x01(\tR\vattestation\x12X\n" +
+	"\venforcement\x18\v \x01(\v26.vrooli.code_facts.v1.facts.InvariantEnforcementLayersR\venforcement\"M\n" +
+	"\x1dInvariantCandidateDegradation\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\x94\x02\n" +
+	"!SearchInvariantCandidatesResponse\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x1a\n" +
+	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x14\n" +
+	"\x05scope\x18\x03 \x01(\tR\x05scope\x12H\n" +
+	"\aresults\x18\x04 \x03(\v2..vrooli.code_facts.v1.facts.InvariantCandidateR\aresults\x12]\n" +
+	"\fdegradations\x18\x05 \x03(\v29.vrooli.code_facts.v1.facts.InvariantCandidateDegradationR\fdegradations\"r\n" +
 	"\x13ListSurfacesRequest\x12>\n" +
 	"\x06target\x18\x01 \x01(\v2&.vrooli.code_facts.v1.facts.CodeTargetR\x06target\x12\x1b\n" +
 	"\tuse_cache\x18\x02 \x01(\bR\buseCache\"\x94\x01\n" +
@@ -4311,11 +5048,14 @@ const file_code_facts_v1_facts_facts_proto_rawDesc = "" +
 	"\x19INDEX_JOB_STATE_SUCCEEDED\x10\x04\x12\x1a\n" +
 	"\x16INDEX_JOB_STATE_FAILED\x10\x05\x12\x1d\n" +
 	"\x19INDEX_JOB_STATE_CANCELLED\x10\x06\x12\x1f\n" +
-	"\x1bINDEX_JOB_STATE_INTERRUPTED\x10\a2\x85\x0f\n" +
+	"\x1bINDEX_JOB_STATE_INTERRUPTED\x10\a2\x9b\x12\n" +
 	"\x10CodeFactsService\x12x\n" +
 	"\x11DescribeCodeFacts\x124.vrooli.code_facts.v1.facts.DescribeCodeFactsRequest\x1a+.vrooli.code_facts.v1.facts.CodeFactsReport\"\x00\x12a\n" +
 	"\x06Search\x12).vrooli.code_facts.v1.facts.SearchRequest\x1a*.vrooli.code_facts.v1.facts.SearchResponse\"\x00\x12\x8b\x01\n" +
-	"\x14DescribeFleetImports\x127.vrooli.code_facts.v1.facts.DescribeFleetImportsRequest\x1a8.vrooli.code_facts.v1.facts.DescribeFleetImportsResponse\"\x00\x12s\n" +
+	"\x14DescribeFleetImports\x127.vrooli.code_facts.v1.facts.DescribeFleetImportsRequest\x1a8.vrooli.code_facts.v1.facts.DescribeFleetImportsResponse\"\x00\x12~\n" +
+	"\x13DescribeComposition\x126.vrooli.code_facts.v1.facts.DescribeCompositionRequest\x1a-.vrooli.code_facts.v1.facts.CompositionReport\"\x00\x12w\n" +
+	"\x11SearchComposition\x124.vrooli.code_facts.v1.facts.SearchCompositionRequest\x1a*.vrooli.code_facts.v1.facts.SearchResponse\"\x00\x12\x9a\x01\n" +
+	"\x19SearchInvariantCandidates\x12<.vrooli.code_facts.v1.facts.SearchInvariantCandidatesRequest\x1a=.vrooli.code_facts.v1.facts.SearchInvariantCandidatesResponse\"\x00\x12s\n" +
 	"\fListSurfaces\x12/.vrooli.code_facts.v1.facts.ListSurfacesRequest\x1a0.vrooli.code_facts.v1.facts.ListSurfacesResponse\"\x00\x12v\n" +
 	"\x12CheckProtoAdoption\x125.vrooli.code_facts.v1.facts.CheckProtoAdoptionRequest\x1a'.vrooli.code_facts.v1.facts.ProofReport\"\x00\x12v\n" +
 	"\x12CheckEndpointProof\x125.vrooli.code_facts.v1.facts.CheckEndpointProofRequest\x1a'.vrooli.code_facts.v1.facts.ProofReport\"\x00\x12n\n" +
@@ -4344,60 +5084,69 @@ func file_code_facts_v1_facts_facts_proto_rawDescGZIP() []byte {
 }
 
 var file_code_facts_v1_facts_facts_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_code_facts_v1_facts_facts_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_code_facts_v1_facts_facts_proto_msgTypes = make([]protoimpl.MessageInfo, 53)
 var file_code_facts_v1_facts_facts_proto_goTypes = []any{
-	(TargetKind)(0),                        // 0: vrooli.code_facts.v1.facts.TargetKind
-	(FactFamily)(0),                        // 1: vrooli.code_facts.v1.facts.FactFamily
-	(EvidenceStatus)(0),                    // 2: vrooli.code_facts.v1.facts.EvidenceStatus
-	(SurfaceKind)(0),                       // 3: vrooli.code_facts.v1.facts.SurfaceKind
-	(SurfaceStatus)(0),                     // 4: vrooli.code_facts.v1.facts.SurfaceStatus
-	(IndexJobState)(0),                     // 5: vrooli.code_facts.v1.facts.IndexJobState
-	(*CodeTarget)(nil),                     // 6: vrooli.code_facts.v1.facts.CodeTarget
-	(*DescribeCodeFactsRequest)(nil),       // 7: vrooli.code_facts.v1.facts.DescribeCodeFactsRequest
-	(*SearchRequest)(nil),                  // 8: vrooli.code_facts.v1.facts.SearchRequest
-	(*SearchHit)(nil),                      // 9: vrooli.code_facts.v1.facts.SearchHit
-	(*SearchRankFactor)(nil),               // 10: vrooli.code_facts.v1.facts.SearchRankFactor
-	(*SearchExpansion)(nil),                // 11: vrooli.code_facts.v1.facts.SearchExpansion
-	(*SearchResponse)(nil),                 // 12: vrooli.code_facts.v1.facts.SearchResponse
-	(*IndexJob)(nil),                       // 13: vrooli.code_facts.v1.facts.IndexJob
-	(*GetIndexStatusRequest)(nil),          // 14: vrooli.code_facts.v1.facts.GetIndexStatusRequest
-	(*IndexStatus)(nil),                    // 15: vrooli.code_facts.v1.facts.IndexStatus
-	(*ReconcileIndexRequest)(nil),          // 16: vrooli.code_facts.v1.facts.ReconcileIndexRequest
-	(*ReindexRequest)(nil),                 // 17: vrooli.code_facts.v1.facts.ReindexRequest
-	(*CancelIndexJobRequest)(nil),          // 18: vrooli.code_facts.v1.facts.CancelIndexJobRequest
-	(*PromoteIndexGenerationRequest)(nil),  // 19: vrooli.code_facts.v1.facts.PromoteIndexGenerationRequest
-	(*RollbackIndexGenerationRequest)(nil), // 20: vrooli.code_facts.v1.facts.RollbackIndexGenerationRequest
-	(*CleanupIndexRequest)(nil),            // 21: vrooli.code_facts.v1.facts.CleanupIndexRequest
-	(*IndexControlResponse)(nil),           // 22: vrooli.code_facts.v1.facts.IndexControlResponse
-	(*DescribeFleetImportsRequest)(nil),    // 23: vrooli.code_facts.v1.facts.DescribeFleetImportsRequest
-	(*CodeFactsResult)(nil),                // 24: vrooli.code_facts.v1.facts.CodeFactsResult
-	(*DescribeFleetImportsResponse)(nil),   // 25: vrooli.code_facts.v1.facts.DescribeFleetImportsResponse
-	(*ListSurfacesRequest)(nil),            // 26: vrooli.code_facts.v1.facts.ListSurfacesRequest
-	(*CheckProtoAdoptionRequest)(nil),      // 27: vrooli.code_facts.v1.facts.CheckProtoAdoptionRequest
-	(*CheckEndpointProofRequest)(nil),      // 28: vrooli.code_facts.v1.facts.CheckEndpointProofRequest
-	(*GetCacheStatusRequest)(nil),          // 29: vrooli.code_facts.v1.facts.GetCacheStatusRequest
-	(*InspectCacheRequest)(nil),            // 30: vrooli.code_facts.v1.facts.InspectCacheRequest
-	(*ClearCacheRequest)(nil),              // 31: vrooli.code_facts.v1.facts.ClearCacheRequest
-	(*TargetContext)(nil),                  // 32: vrooli.code_facts.v1.facts.TargetContext
-	(*SourceRange)(nil),                    // 33: vrooli.code_facts.v1.facts.SourceRange
-	(*Evidence)(nil),                       // 34: vrooli.code_facts.v1.facts.Evidence
-	(*ParseUnit)(nil),                      // 35: vrooli.code_facts.v1.facts.ParseUnit
-	(*ToolchainObservation)(nil),           // 36: vrooli.code_facts.v1.facts.ToolchainObservation
-	(*Surface)(nil),                        // 37: vrooli.code_facts.v1.facts.Surface
-	(*GenericFact)(nil),                    // 38: vrooli.code_facts.v1.facts.GenericFact
-	(*Warning)(nil),                        // 39: vrooli.code_facts.v1.facts.Warning
-	(*CacheMetadata)(nil),                  // 40: vrooli.code_facts.v1.facts.CacheMetadata
-	(*CacheScopeSummary)(nil),              // 41: vrooli.code_facts.v1.facts.CacheScopeSummary
-	(*CacheStatus)(nil),                    // 42: vrooli.code_facts.v1.facts.CacheStatus
-	(*ClearCacheResponse)(nil),             // 43: vrooli.code_facts.v1.facts.ClearCacheResponse
-	(*CodeFactsReport)(nil),                // 44: vrooli.code_facts.v1.facts.CodeFactsReport
-	(*LanguageGraph)(nil),                  // 45: vrooli.code_facts.v1.facts.LanguageGraph
-	(*GraphInformationOmission)(nil),       // 46: vrooli.code_facts.v1.facts.GraphInformationOmission
-	(*ListSurfacesResponse)(nil),           // 47: vrooli.code_facts.v1.facts.ListSurfacesResponse
-	(*ProofReport)(nil),                    // 48: vrooli.code_facts.v1.facts.ProofReport
-	nil,                                    // 49: vrooli.code_facts.v1.facts.GenericFact.AttributesEntry
-	(*v1.CodeGraph)(nil),                   // 50: common.v1.CodeGraph
-	(*v1.CodeGraphWarning)(nil),            // 51: common.v1.CodeGraphWarning
+	(TargetKind)(0),                           // 0: vrooli.code_facts.v1.facts.TargetKind
+	(FactFamily)(0),                           // 1: vrooli.code_facts.v1.facts.FactFamily
+	(EvidenceStatus)(0),                       // 2: vrooli.code_facts.v1.facts.EvidenceStatus
+	(SurfaceKind)(0),                          // 3: vrooli.code_facts.v1.facts.SurfaceKind
+	(SurfaceStatus)(0),                        // 4: vrooli.code_facts.v1.facts.SurfaceStatus
+	(IndexJobState)(0),                        // 5: vrooli.code_facts.v1.facts.IndexJobState
+	(*CodeTarget)(nil),                        // 6: vrooli.code_facts.v1.facts.CodeTarget
+	(*DescribeCodeFactsRequest)(nil),          // 7: vrooli.code_facts.v1.facts.DescribeCodeFactsRequest
+	(*SearchRequest)(nil),                     // 8: vrooli.code_facts.v1.facts.SearchRequest
+	(*SearchHit)(nil),                         // 9: vrooli.code_facts.v1.facts.SearchHit
+	(*SearchRankFactor)(nil),                  // 10: vrooli.code_facts.v1.facts.SearchRankFactor
+	(*SearchExpansion)(nil),                   // 11: vrooli.code_facts.v1.facts.SearchExpansion
+	(*SearchResponse)(nil),                    // 12: vrooli.code_facts.v1.facts.SearchResponse
+	(*IndexJob)(nil),                          // 13: vrooli.code_facts.v1.facts.IndexJob
+	(*GetIndexStatusRequest)(nil),             // 14: vrooli.code_facts.v1.facts.GetIndexStatusRequest
+	(*IndexStatus)(nil),                       // 15: vrooli.code_facts.v1.facts.IndexStatus
+	(*ReconcileIndexRequest)(nil),             // 16: vrooli.code_facts.v1.facts.ReconcileIndexRequest
+	(*ReindexRequest)(nil),                    // 17: vrooli.code_facts.v1.facts.ReindexRequest
+	(*CancelIndexJobRequest)(nil),             // 18: vrooli.code_facts.v1.facts.CancelIndexJobRequest
+	(*PromoteIndexGenerationRequest)(nil),     // 19: vrooli.code_facts.v1.facts.PromoteIndexGenerationRequest
+	(*RollbackIndexGenerationRequest)(nil),    // 20: vrooli.code_facts.v1.facts.RollbackIndexGenerationRequest
+	(*CleanupIndexRequest)(nil),               // 21: vrooli.code_facts.v1.facts.CleanupIndexRequest
+	(*IndexControlResponse)(nil),              // 22: vrooli.code_facts.v1.facts.IndexControlResponse
+	(*DescribeFleetImportsRequest)(nil),       // 23: vrooli.code_facts.v1.facts.DescribeFleetImportsRequest
+	(*CodeFactsResult)(nil),                   // 24: vrooli.code_facts.v1.facts.CodeFactsResult
+	(*DescribeFleetImportsResponse)(nil),      // 25: vrooli.code_facts.v1.facts.DescribeFleetImportsResponse
+	(*DescribeCompositionRequest)(nil),        // 26: vrooli.code_facts.v1.facts.DescribeCompositionRequest
+	(*CompositionBinding)(nil),                // 27: vrooli.code_facts.v1.facts.CompositionBinding
+	(*CompositionReport)(nil),                 // 28: vrooli.code_facts.v1.facts.CompositionReport
+	(*SearchCompositionRequest)(nil),          // 29: vrooli.code_facts.v1.facts.SearchCompositionRequest
+	(*SearchInvariantCandidatesRequest)(nil),  // 30: vrooli.code_facts.v1.facts.SearchInvariantCandidatesRequest
+	(*InvariantEnforcementLayers)(nil),        // 31: vrooli.code_facts.v1.facts.InvariantEnforcementLayers
+	(*InvariantCandidate)(nil),                // 32: vrooli.code_facts.v1.facts.InvariantCandidate
+	(*InvariantCandidateDegradation)(nil),     // 33: vrooli.code_facts.v1.facts.InvariantCandidateDegradation
+	(*SearchInvariantCandidatesResponse)(nil), // 34: vrooli.code_facts.v1.facts.SearchInvariantCandidatesResponse
+	(*ListSurfacesRequest)(nil),               // 35: vrooli.code_facts.v1.facts.ListSurfacesRequest
+	(*CheckProtoAdoptionRequest)(nil),         // 36: vrooli.code_facts.v1.facts.CheckProtoAdoptionRequest
+	(*CheckEndpointProofRequest)(nil),         // 37: vrooli.code_facts.v1.facts.CheckEndpointProofRequest
+	(*GetCacheStatusRequest)(nil),             // 38: vrooli.code_facts.v1.facts.GetCacheStatusRequest
+	(*InspectCacheRequest)(nil),               // 39: vrooli.code_facts.v1.facts.InspectCacheRequest
+	(*ClearCacheRequest)(nil),                 // 40: vrooli.code_facts.v1.facts.ClearCacheRequest
+	(*TargetContext)(nil),                     // 41: vrooli.code_facts.v1.facts.TargetContext
+	(*SourceRange)(nil),                       // 42: vrooli.code_facts.v1.facts.SourceRange
+	(*Evidence)(nil),                          // 43: vrooli.code_facts.v1.facts.Evidence
+	(*ParseUnit)(nil),                         // 44: vrooli.code_facts.v1.facts.ParseUnit
+	(*ToolchainObservation)(nil),              // 45: vrooli.code_facts.v1.facts.ToolchainObservation
+	(*Surface)(nil),                           // 46: vrooli.code_facts.v1.facts.Surface
+	(*GenericFact)(nil),                       // 47: vrooli.code_facts.v1.facts.GenericFact
+	(*Warning)(nil),                           // 48: vrooli.code_facts.v1.facts.Warning
+	(*CacheMetadata)(nil),                     // 49: vrooli.code_facts.v1.facts.CacheMetadata
+	(*CacheScopeSummary)(nil),                 // 50: vrooli.code_facts.v1.facts.CacheScopeSummary
+	(*CacheStatus)(nil),                       // 51: vrooli.code_facts.v1.facts.CacheStatus
+	(*ClearCacheResponse)(nil),                // 52: vrooli.code_facts.v1.facts.ClearCacheResponse
+	(*CodeFactsReport)(nil),                   // 53: vrooli.code_facts.v1.facts.CodeFactsReport
+	(*LanguageGraph)(nil),                     // 54: vrooli.code_facts.v1.facts.LanguageGraph
+	(*GraphInformationOmission)(nil),          // 55: vrooli.code_facts.v1.facts.GraphInformationOmission
+	(*ListSurfacesResponse)(nil),              // 56: vrooli.code_facts.v1.facts.ListSurfacesResponse
+	(*ProofReport)(nil),                       // 57: vrooli.code_facts.v1.facts.ProofReport
+	nil,                                       // 58: vrooli.code_facts.v1.facts.GenericFact.AttributesEntry
+	(*v1.CodeGraph)(nil),                      // 59: common.v1.CodeGraph
+	(*v1.CodeGraphWarning)(nil),               // 60: common.v1.CodeGraphWarning
 }
 var file_code_facts_v1_facts_facts_proto_depIdxs = []int32{
 	0,  // 0: vrooli.code_facts.v1.facts.CodeTarget.kind:type_name -> vrooli.code_facts.v1.facts.TargetKind
@@ -4415,93 +5164,105 @@ var file_code_facts_v1_facts_facts_proto_depIdxs = []int32{
 	13, // 12: vrooli.code_facts.v1.facts.IndexStatus.active_jobs:type_name -> vrooli.code_facts.v1.facts.IndexJob
 	13, // 13: vrooli.code_facts.v1.facts.IndexControlResponse.job:type_name -> vrooli.code_facts.v1.facts.IndexJob
 	15, // 14: vrooli.code_facts.v1.facts.IndexControlResponse.status:type_name -> vrooli.code_facts.v1.facts.IndexStatus
-	44, // 15: vrooli.code_facts.v1.facts.CodeFactsResult.report:type_name -> vrooli.code_facts.v1.facts.CodeFactsReport
+	53, // 15: vrooli.code_facts.v1.facts.CodeFactsResult.report:type_name -> vrooli.code_facts.v1.facts.CodeFactsReport
 	24, // 16: vrooli.code_facts.v1.facts.DescribeFleetImportsResponse.results:type_name -> vrooli.code_facts.v1.facts.CodeFactsResult
-	6,  // 17: vrooli.code_facts.v1.facts.ListSurfacesRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
-	6,  // 18: vrooli.code_facts.v1.facts.CheckProtoAdoptionRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
-	6,  // 19: vrooli.code_facts.v1.facts.CheckEndpointProofRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
-	6,  // 20: vrooli.code_facts.v1.facts.GetCacheStatusRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
-	6,  // 21: vrooli.code_facts.v1.facts.InspectCacheRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
-	6,  // 22: vrooli.code_facts.v1.facts.ClearCacheRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
-	6,  // 23: vrooli.code_facts.v1.facts.TargetContext.requested:type_name -> vrooli.code_facts.v1.facts.CodeTarget
-	0,  // 24: vrooli.code_facts.v1.facts.TargetContext.resolved_kind:type_name -> vrooli.code_facts.v1.facts.TargetKind
-	2,  // 25: vrooli.code_facts.v1.facts.Evidence.status:type_name -> vrooli.code_facts.v1.facts.EvidenceStatus
-	33, // 26: vrooli.code_facts.v1.facts.Evidence.range:type_name -> vrooli.code_facts.v1.facts.SourceRange
-	2,  // 27: vrooli.code_facts.v1.facts.ParseUnit.status:type_name -> vrooli.code_facts.v1.facts.EvidenceStatus
-	34, // 28: vrooli.code_facts.v1.facts.ParseUnit.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
-	36, // 29: vrooli.code_facts.v1.facts.ParseUnit.toolchain:type_name -> vrooli.code_facts.v1.facts.ToolchainObservation
-	2,  // 30: vrooli.code_facts.v1.facts.ToolchainObservation.status:type_name -> vrooli.code_facts.v1.facts.EvidenceStatus
-	34, // 31: vrooli.code_facts.v1.facts.ToolchainObservation.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
-	3,  // 32: vrooli.code_facts.v1.facts.Surface.kind:type_name -> vrooli.code_facts.v1.facts.SurfaceKind
-	4,  // 33: vrooli.code_facts.v1.facts.Surface.status:type_name -> vrooli.code_facts.v1.facts.SurfaceStatus
-	34, // 34: vrooli.code_facts.v1.facts.Surface.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
-	1,  // 35: vrooli.code_facts.v1.facts.GenericFact.family:type_name -> vrooli.code_facts.v1.facts.FactFamily
-	34, // 36: vrooli.code_facts.v1.facts.GenericFact.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
-	49, // 37: vrooli.code_facts.v1.facts.GenericFact.attributes:type_name -> vrooli.code_facts.v1.facts.GenericFact.AttributesEntry
-	2,  // 38: vrooli.code_facts.v1.facts.Warning.status:type_name -> vrooli.code_facts.v1.facts.EvidenceStatus
-	6,  // 39: vrooli.code_facts.v1.facts.CacheStatus.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
-	40, // 40: vrooli.code_facts.v1.facts.CacheStatus.entries_metadata:type_name -> vrooli.code_facts.v1.facts.CacheMetadata
-	41, // 41: vrooli.code_facts.v1.facts.CacheStatus.scopes:type_name -> vrooli.code_facts.v1.facts.CacheScopeSummary
-	32, // 42: vrooli.code_facts.v1.facts.CodeFactsReport.target:type_name -> vrooli.code_facts.v1.facts.TargetContext
-	35, // 43: vrooli.code_facts.v1.facts.CodeFactsReport.parse_units:type_name -> vrooli.code_facts.v1.facts.ParseUnit
-	37, // 44: vrooli.code_facts.v1.facts.CodeFactsReport.surfaces:type_name -> vrooli.code_facts.v1.facts.Surface
-	38, // 45: vrooli.code_facts.v1.facts.CodeFactsReport.facts:type_name -> vrooli.code_facts.v1.facts.GenericFact
-	34, // 46: vrooli.code_facts.v1.facts.CodeFactsReport.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
-	39, // 47: vrooli.code_facts.v1.facts.CodeFactsReport.warnings:type_name -> vrooli.code_facts.v1.facts.Warning
-	40, // 48: vrooli.code_facts.v1.facts.CodeFactsReport.cache:type_name -> vrooli.code_facts.v1.facts.CacheMetadata
-	45, // 49: vrooli.code_facts.v1.facts.CodeFactsReport.graphs:type_name -> vrooli.code_facts.v1.facts.LanguageGraph
-	35, // 50: vrooli.code_facts.v1.facts.LanguageGraph.parse_unit:type_name -> vrooli.code_facts.v1.facts.ParseUnit
-	50, // 51: vrooli.code_facts.v1.facts.LanguageGraph.graph:type_name -> common.v1.CodeGraph
-	51, // 52: vrooli.code_facts.v1.facts.LanguageGraph.warnings:type_name -> common.v1.CodeGraphWarning
-	46, // 53: vrooli.code_facts.v1.facts.LanguageGraph.omitted_information:type_name -> vrooli.code_facts.v1.facts.GraphInformationOmission
-	40, // 54: vrooli.code_facts.v1.facts.LanguageGraph.cache:type_name -> vrooli.code_facts.v1.facts.CacheMetadata
-	32, // 55: vrooli.code_facts.v1.facts.ListSurfacesResponse.target:type_name -> vrooli.code_facts.v1.facts.TargetContext
-	37, // 56: vrooli.code_facts.v1.facts.ListSurfacesResponse.surfaces:type_name -> vrooli.code_facts.v1.facts.Surface
-	39, // 57: vrooli.code_facts.v1.facts.ListSurfacesResponse.warnings:type_name -> vrooli.code_facts.v1.facts.Warning
-	40, // 58: vrooli.code_facts.v1.facts.ListSurfacesResponse.cache:type_name -> vrooli.code_facts.v1.facts.CacheMetadata
-	32, // 59: vrooli.code_facts.v1.facts.ProofReport.target:type_name -> vrooli.code_facts.v1.facts.TargetContext
-	1,  // 60: vrooli.code_facts.v1.facts.ProofReport.family:type_name -> vrooli.code_facts.v1.facts.FactFamily
-	38, // 61: vrooli.code_facts.v1.facts.ProofReport.facts:type_name -> vrooli.code_facts.v1.facts.GenericFact
-	34, // 62: vrooli.code_facts.v1.facts.ProofReport.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
-	39, // 63: vrooli.code_facts.v1.facts.ProofReport.warnings:type_name -> vrooli.code_facts.v1.facts.Warning
-	40, // 64: vrooli.code_facts.v1.facts.ProofReport.cache:type_name -> vrooli.code_facts.v1.facts.CacheMetadata
-	7,  // 65: vrooli.code_facts.v1.facts.CodeFactsService.DescribeCodeFacts:input_type -> vrooli.code_facts.v1.facts.DescribeCodeFactsRequest
-	8,  // 66: vrooli.code_facts.v1.facts.CodeFactsService.Search:input_type -> vrooli.code_facts.v1.facts.SearchRequest
-	23, // 67: vrooli.code_facts.v1.facts.CodeFactsService.DescribeFleetImports:input_type -> vrooli.code_facts.v1.facts.DescribeFleetImportsRequest
-	26, // 68: vrooli.code_facts.v1.facts.CodeFactsService.ListSurfaces:input_type -> vrooli.code_facts.v1.facts.ListSurfacesRequest
-	27, // 69: vrooli.code_facts.v1.facts.CodeFactsService.CheckProtoAdoption:input_type -> vrooli.code_facts.v1.facts.CheckProtoAdoptionRequest
-	28, // 70: vrooli.code_facts.v1.facts.CodeFactsService.CheckEndpointProof:input_type -> vrooli.code_facts.v1.facts.CheckEndpointProofRequest
-	29, // 71: vrooli.code_facts.v1.facts.CodeFactsService.GetCacheStatus:input_type -> vrooli.code_facts.v1.facts.GetCacheStatusRequest
-	30, // 72: vrooli.code_facts.v1.facts.CodeFactsService.InspectCache:input_type -> vrooli.code_facts.v1.facts.InspectCacheRequest
-	31, // 73: vrooli.code_facts.v1.facts.CodeFactsService.ClearCache:input_type -> vrooli.code_facts.v1.facts.ClearCacheRequest
-	14, // 74: vrooli.code_facts.v1.facts.CodeFactsService.GetIndexStatus:input_type -> vrooli.code_facts.v1.facts.GetIndexStatusRequest
-	16, // 75: vrooli.code_facts.v1.facts.CodeFactsService.ReconcileIndex:input_type -> vrooli.code_facts.v1.facts.ReconcileIndexRequest
-	17, // 76: vrooli.code_facts.v1.facts.CodeFactsService.Reindex:input_type -> vrooli.code_facts.v1.facts.ReindexRequest
-	18, // 77: vrooli.code_facts.v1.facts.CodeFactsService.CancelIndexJob:input_type -> vrooli.code_facts.v1.facts.CancelIndexJobRequest
-	19, // 78: vrooli.code_facts.v1.facts.CodeFactsService.PromoteIndexGeneration:input_type -> vrooli.code_facts.v1.facts.PromoteIndexGenerationRequest
-	20, // 79: vrooli.code_facts.v1.facts.CodeFactsService.RollbackIndexGeneration:input_type -> vrooli.code_facts.v1.facts.RollbackIndexGenerationRequest
-	21, // 80: vrooli.code_facts.v1.facts.CodeFactsService.CleanupIndex:input_type -> vrooli.code_facts.v1.facts.CleanupIndexRequest
-	44, // 81: vrooli.code_facts.v1.facts.CodeFactsService.DescribeCodeFacts:output_type -> vrooli.code_facts.v1.facts.CodeFactsReport
-	12, // 82: vrooli.code_facts.v1.facts.CodeFactsService.Search:output_type -> vrooli.code_facts.v1.facts.SearchResponse
-	25, // 83: vrooli.code_facts.v1.facts.CodeFactsService.DescribeFleetImports:output_type -> vrooli.code_facts.v1.facts.DescribeFleetImportsResponse
-	47, // 84: vrooli.code_facts.v1.facts.CodeFactsService.ListSurfaces:output_type -> vrooli.code_facts.v1.facts.ListSurfacesResponse
-	48, // 85: vrooli.code_facts.v1.facts.CodeFactsService.CheckProtoAdoption:output_type -> vrooli.code_facts.v1.facts.ProofReport
-	48, // 86: vrooli.code_facts.v1.facts.CodeFactsService.CheckEndpointProof:output_type -> vrooli.code_facts.v1.facts.ProofReport
-	42, // 87: vrooli.code_facts.v1.facts.CodeFactsService.GetCacheStatus:output_type -> vrooli.code_facts.v1.facts.CacheStatus
-	42, // 88: vrooli.code_facts.v1.facts.CodeFactsService.InspectCache:output_type -> vrooli.code_facts.v1.facts.CacheStatus
-	43, // 89: vrooli.code_facts.v1.facts.CodeFactsService.ClearCache:output_type -> vrooli.code_facts.v1.facts.ClearCacheResponse
-	15, // 90: vrooli.code_facts.v1.facts.CodeFactsService.GetIndexStatus:output_type -> vrooli.code_facts.v1.facts.IndexStatus
-	22, // 91: vrooli.code_facts.v1.facts.CodeFactsService.ReconcileIndex:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
-	22, // 92: vrooli.code_facts.v1.facts.CodeFactsService.Reindex:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
-	22, // 93: vrooli.code_facts.v1.facts.CodeFactsService.CancelIndexJob:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
-	22, // 94: vrooli.code_facts.v1.facts.CodeFactsService.PromoteIndexGeneration:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
-	22, // 95: vrooli.code_facts.v1.facts.CodeFactsService.RollbackIndexGeneration:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
-	22, // 96: vrooli.code_facts.v1.facts.CodeFactsService.CleanupIndex:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
-	81, // [81:97] is the sub-list for method output_type
-	65, // [65:81] is the sub-list for method input_type
-	65, // [65:65] is the sub-list for extension type_name
-	65, // [65:65] is the sub-list for extension extendee
-	0,  // [0:65] is the sub-list for field type_name
+	6,  // 17: vrooli.code_facts.v1.facts.DescribeCompositionRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
+	6,  // 18: vrooli.code_facts.v1.facts.CompositionReport.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
+	27, // 19: vrooli.code_facts.v1.facts.CompositionReport.bindings:type_name -> vrooli.code_facts.v1.facts.CompositionBinding
+	31, // 20: vrooli.code_facts.v1.facts.InvariantCandidate.enforcement:type_name -> vrooli.code_facts.v1.facts.InvariantEnforcementLayers
+	32, // 21: vrooli.code_facts.v1.facts.SearchInvariantCandidatesResponse.results:type_name -> vrooli.code_facts.v1.facts.InvariantCandidate
+	33, // 22: vrooli.code_facts.v1.facts.SearchInvariantCandidatesResponse.degradations:type_name -> vrooli.code_facts.v1.facts.InvariantCandidateDegradation
+	6,  // 23: vrooli.code_facts.v1.facts.ListSurfacesRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
+	6,  // 24: vrooli.code_facts.v1.facts.CheckProtoAdoptionRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
+	6,  // 25: vrooli.code_facts.v1.facts.CheckEndpointProofRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
+	6,  // 26: vrooli.code_facts.v1.facts.GetCacheStatusRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
+	6,  // 27: vrooli.code_facts.v1.facts.InspectCacheRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
+	6,  // 28: vrooli.code_facts.v1.facts.ClearCacheRequest.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
+	6,  // 29: vrooli.code_facts.v1.facts.TargetContext.requested:type_name -> vrooli.code_facts.v1.facts.CodeTarget
+	0,  // 30: vrooli.code_facts.v1.facts.TargetContext.resolved_kind:type_name -> vrooli.code_facts.v1.facts.TargetKind
+	2,  // 31: vrooli.code_facts.v1.facts.Evidence.status:type_name -> vrooli.code_facts.v1.facts.EvidenceStatus
+	42, // 32: vrooli.code_facts.v1.facts.Evidence.range:type_name -> vrooli.code_facts.v1.facts.SourceRange
+	2,  // 33: vrooli.code_facts.v1.facts.ParseUnit.status:type_name -> vrooli.code_facts.v1.facts.EvidenceStatus
+	43, // 34: vrooli.code_facts.v1.facts.ParseUnit.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
+	45, // 35: vrooli.code_facts.v1.facts.ParseUnit.toolchain:type_name -> vrooli.code_facts.v1.facts.ToolchainObservation
+	2,  // 36: vrooli.code_facts.v1.facts.ToolchainObservation.status:type_name -> vrooli.code_facts.v1.facts.EvidenceStatus
+	43, // 37: vrooli.code_facts.v1.facts.ToolchainObservation.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
+	3,  // 38: vrooli.code_facts.v1.facts.Surface.kind:type_name -> vrooli.code_facts.v1.facts.SurfaceKind
+	4,  // 39: vrooli.code_facts.v1.facts.Surface.status:type_name -> vrooli.code_facts.v1.facts.SurfaceStatus
+	43, // 40: vrooli.code_facts.v1.facts.Surface.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
+	1,  // 41: vrooli.code_facts.v1.facts.GenericFact.family:type_name -> vrooli.code_facts.v1.facts.FactFamily
+	43, // 42: vrooli.code_facts.v1.facts.GenericFact.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
+	58, // 43: vrooli.code_facts.v1.facts.GenericFact.attributes:type_name -> vrooli.code_facts.v1.facts.GenericFact.AttributesEntry
+	2,  // 44: vrooli.code_facts.v1.facts.Warning.status:type_name -> vrooli.code_facts.v1.facts.EvidenceStatus
+	6,  // 45: vrooli.code_facts.v1.facts.CacheStatus.target:type_name -> vrooli.code_facts.v1.facts.CodeTarget
+	49, // 46: vrooli.code_facts.v1.facts.CacheStatus.entries_metadata:type_name -> vrooli.code_facts.v1.facts.CacheMetadata
+	50, // 47: vrooli.code_facts.v1.facts.CacheStatus.scopes:type_name -> vrooli.code_facts.v1.facts.CacheScopeSummary
+	41, // 48: vrooli.code_facts.v1.facts.CodeFactsReport.target:type_name -> vrooli.code_facts.v1.facts.TargetContext
+	44, // 49: vrooli.code_facts.v1.facts.CodeFactsReport.parse_units:type_name -> vrooli.code_facts.v1.facts.ParseUnit
+	46, // 50: vrooli.code_facts.v1.facts.CodeFactsReport.surfaces:type_name -> vrooli.code_facts.v1.facts.Surface
+	47, // 51: vrooli.code_facts.v1.facts.CodeFactsReport.facts:type_name -> vrooli.code_facts.v1.facts.GenericFact
+	43, // 52: vrooli.code_facts.v1.facts.CodeFactsReport.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
+	48, // 53: vrooli.code_facts.v1.facts.CodeFactsReport.warnings:type_name -> vrooli.code_facts.v1.facts.Warning
+	49, // 54: vrooli.code_facts.v1.facts.CodeFactsReport.cache:type_name -> vrooli.code_facts.v1.facts.CacheMetadata
+	54, // 55: vrooli.code_facts.v1.facts.CodeFactsReport.graphs:type_name -> vrooli.code_facts.v1.facts.LanguageGraph
+	44, // 56: vrooli.code_facts.v1.facts.LanguageGraph.parse_unit:type_name -> vrooli.code_facts.v1.facts.ParseUnit
+	59, // 57: vrooli.code_facts.v1.facts.LanguageGraph.graph:type_name -> common.v1.CodeGraph
+	60, // 58: vrooli.code_facts.v1.facts.LanguageGraph.warnings:type_name -> common.v1.CodeGraphWarning
+	55, // 59: vrooli.code_facts.v1.facts.LanguageGraph.omitted_information:type_name -> vrooli.code_facts.v1.facts.GraphInformationOmission
+	49, // 60: vrooli.code_facts.v1.facts.LanguageGraph.cache:type_name -> vrooli.code_facts.v1.facts.CacheMetadata
+	41, // 61: vrooli.code_facts.v1.facts.ListSurfacesResponse.target:type_name -> vrooli.code_facts.v1.facts.TargetContext
+	46, // 62: vrooli.code_facts.v1.facts.ListSurfacesResponse.surfaces:type_name -> vrooli.code_facts.v1.facts.Surface
+	48, // 63: vrooli.code_facts.v1.facts.ListSurfacesResponse.warnings:type_name -> vrooli.code_facts.v1.facts.Warning
+	49, // 64: vrooli.code_facts.v1.facts.ListSurfacesResponse.cache:type_name -> vrooli.code_facts.v1.facts.CacheMetadata
+	41, // 65: vrooli.code_facts.v1.facts.ProofReport.target:type_name -> vrooli.code_facts.v1.facts.TargetContext
+	1,  // 66: vrooli.code_facts.v1.facts.ProofReport.family:type_name -> vrooli.code_facts.v1.facts.FactFamily
+	47, // 67: vrooli.code_facts.v1.facts.ProofReport.facts:type_name -> vrooli.code_facts.v1.facts.GenericFact
+	43, // 68: vrooli.code_facts.v1.facts.ProofReport.evidence:type_name -> vrooli.code_facts.v1.facts.Evidence
+	48, // 69: vrooli.code_facts.v1.facts.ProofReport.warnings:type_name -> vrooli.code_facts.v1.facts.Warning
+	49, // 70: vrooli.code_facts.v1.facts.ProofReport.cache:type_name -> vrooli.code_facts.v1.facts.CacheMetadata
+	7,  // 71: vrooli.code_facts.v1.facts.CodeFactsService.DescribeCodeFacts:input_type -> vrooli.code_facts.v1.facts.DescribeCodeFactsRequest
+	8,  // 72: vrooli.code_facts.v1.facts.CodeFactsService.Search:input_type -> vrooli.code_facts.v1.facts.SearchRequest
+	23, // 73: vrooli.code_facts.v1.facts.CodeFactsService.DescribeFleetImports:input_type -> vrooli.code_facts.v1.facts.DescribeFleetImportsRequest
+	26, // 74: vrooli.code_facts.v1.facts.CodeFactsService.DescribeComposition:input_type -> vrooli.code_facts.v1.facts.DescribeCompositionRequest
+	29, // 75: vrooli.code_facts.v1.facts.CodeFactsService.SearchComposition:input_type -> vrooli.code_facts.v1.facts.SearchCompositionRequest
+	30, // 76: vrooli.code_facts.v1.facts.CodeFactsService.SearchInvariantCandidates:input_type -> vrooli.code_facts.v1.facts.SearchInvariantCandidatesRequest
+	35, // 77: vrooli.code_facts.v1.facts.CodeFactsService.ListSurfaces:input_type -> vrooli.code_facts.v1.facts.ListSurfacesRequest
+	36, // 78: vrooli.code_facts.v1.facts.CodeFactsService.CheckProtoAdoption:input_type -> vrooli.code_facts.v1.facts.CheckProtoAdoptionRequest
+	37, // 79: vrooli.code_facts.v1.facts.CodeFactsService.CheckEndpointProof:input_type -> vrooli.code_facts.v1.facts.CheckEndpointProofRequest
+	38, // 80: vrooli.code_facts.v1.facts.CodeFactsService.GetCacheStatus:input_type -> vrooli.code_facts.v1.facts.GetCacheStatusRequest
+	39, // 81: vrooli.code_facts.v1.facts.CodeFactsService.InspectCache:input_type -> vrooli.code_facts.v1.facts.InspectCacheRequest
+	40, // 82: vrooli.code_facts.v1.facts.CodeFactsService.ClearCache:input_type -> vrooli.code_facts.v1.facts.ClearCacheRequest
+	14, // 83: vrooli.code_facts.v1.facts.CodeFactsService.GetIndexStatus:input_type -> vrooli.code_facts.v1.facts.GetIndexStatusRequest
+	16, // 84: vrooli.code_facts.v1.facts.CodeFactsService.ReconcileIndex:input_type -> vrooli.code_facts.v1.facts.ReconcileIndexRequest
+	17, // 85: vrooli.code_facts.v1.facts.CodeFactsService.Reindex:input_type -> vrooli.code_facts.v1.facts.ReindexRequest
+	18, // 86: vrooli.code_facts.v1.facts.CodeFactsService.CancelIndexJob:input_type -> vrooli.code_facts.v1.facts.CancelIndexJobRequest
+	19, // 87: vrooli.code_facts.v1.facts.CodeFactsService.PromoteIndexGeneration:input_type -> vrooli.code_facts.v1.facts.PromoteIndexGenerationRequest
+	20, // 88: vrooli.code_facts.v1.facts.CodeFactsService.RollbackIndexGeneration:input_type -> vrooli.code_facts.v1.facts.RollbackIndexGenerationRequest
+	21, // 89: vrooli.code_facts.v1.facts.CodeFactsService.CleanupIndex:input_type -> vrooli.code_facts.v1.facts.CleanupIndexRequest
+	53, // 90: vrooli.code_facts.v1.facts.CodeFactsService.DescribeCodeFacts:output_type -> vrooli.code_facts.v1.facts.CodeFactsReport
+	12, // 91: vrooli.code_facts.v1.facts.CodeFactsService.Search:output_type -> vrooli.code_facts.v1.facts.SearchResponse
+	25, // 92: vrooli.code_facts.v1.facts.CodeFactsService.DescribeFleetImports:output_type -> vrooli.code_facts.v1.facts.DescribeFleetImportsResponse
+	28, // 93: vrooli.code_facts.v1.facts.CodeFactsService.DescribeComposition:output_type -> vrooli.code_facts.v1.facts.CompositionReport
+	12, // 94: vrooli.code_facts.v1.facts.CodeFactsService.SearchComposition:output_type -> vrooli.code_facts.v1.facts.SearchResponse
+	34, // 95: vrooli.code_facts.v1.facts.CodeFactsService.SearchInvariantCandidates:output_type -> vrooli.code_facts.v1.facts.SearchInvariantCandidatesResponse
+	56, // 96: vrooli.code_facts.v1.facts.CodeFactsService.ListSurfaces:output_type -> vrooli.code_facts.v1.facts.ListSurfacesResponse
+	57, // 97: vrooli.code_facts.v1.facts.CodeFactsService.CheckProtoAdoption:output_type -> vrooli.code_facts.v1.facts.ProofReport
+	57, // 98: vrooli.code_facts.v1.facts.CodeFactsService.CheckEndpointProof:output_type -> vrooli.code_facts.v1.facts.ProofReport
+	51, // 99: vrooli.code_facts.v1.facts.CodeFactsService.GetCacheStatus:output_type -> vrooli.code_facts.v1.facts.CacheStatus
+	51, // 100: vrooli.code_facts.v1.facts.CodeFactsService.InspectCache:output_type -> vrooli.code_facts.v1.facts.CacheStatus
+	52, // 101: vrooli.code_facts.v1.facts.CodeFactsService.ClearCache:output_type -> vrooli.code_facts.v1.facts.ClearCacheResponse
+	15, // 102: vrooli.code_facts.v1.facts.CodeFactsService.GetIndexStatus:output_type -> vrooli.code_facts.v1.facts.IndexStatus
+	22, // 103: vrooli.code_facts.v1.facts.CodeFactsService.ReconcileIndex:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
+	22, // 104: vrooli.code_facts.v1.facts.CodeFactsService.Reindex:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
+	22, // 105: vrooli.code_facts.v1.facts.CodeFactsService.CancelIndexJob:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
+	22, // 106: vrooli.code_facts.v1.facts.CodeFactsService.PromoteIndexGeneration:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
+	22, // 107: vrooli.code_facts.v1.facts.CodeFactsService.RollbackIndexGeneration:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
+	22, // 108: vrooli.code_facts.v1.facts.CodeFactsService.CleanupIndex:output_type -> vrooli.code_facts.v1.facts.IndexControlResponse
+	90, // [90:109] is the sub-list for method output_type
+	71, // [71:90] is the sub-list for method input_type
+	71, // [71:71] is the sub-list for extension type_name
+	71, // [71:71] is the sub-list for extension extendee
+	0,  // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_code_facts_v1_facts_facts_proto_init() }
@@ -4515,7 +5276,7 @@ func file_code_facts_v1_facts_facts_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_code_facts_v1_facts_facts_proto_rawDesc), len(file_code_facts_v1_facts_facts_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   44,
+			NumMessages:   53,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -3,6 +3,7 @@ syntax = "proto3";
 package vrooli.deployment_manager.v1.releases;
 
 import "buf/validate/validate.proto";
+import "compute-manager/v1/instance/instance.proto";
 import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases;releasesv1";
@@ -151,6 +152,130 @@ message ReleaseOperation {
   google.protobuf.Timestamp created_at = 8 [(buf.validate.field).required = true];
   google.protobuf.Timestamp updated_at = 9 [(buf.validate.field).required = true];
   google.protobuf.Timestamp completed_at = 10;
+  ReleaseCloudStep cloud_step = 11;
+  // References validated by Deployment Manager before S2C effects. These are
+  // identifiers only; quote facts remain owned by Compute Manager.
+  string cloud_spend_quote_idempotency_key = 12;
+  string cloud_compute_manager_instance_id = 13;
+  string cloud_acquire_idempotency_key = 14;
+  string cloud_acquire_region = 15;
+  // Exact CM GetAcquireReceipt source, wrapped with DM-owned immutable binding.
+  CloudAcquireReceipt cloud_acquire_receipt = 16;
+  // Fenced teardown request/result, including the exact typed CM release
+  // receipt when available.
+  CloudTeardownReceipt cloud_teardown_receipt = 17;
+  // DM's durable lease-renewal standing. This records due/blocked state; it
+  // does not imply a CM renewal effect without an exact owner receipt.
+  CloudLeaseRenewalReceipt cloud_lease_renewal_receipt = 18;
+}
+
+message CloudAcquireReceipt {
+  uint32 schema_version = 1;
+  string operation_id = 2 [(buf.validate.field).string.min_len = 1];
+  string release_id = 3 [(buf.validate.field).string.min_len = 1];
+  string profile_id = 4 [(buf.validate.field).string.min_len = 1];
+  string acquisition_idempotency_key = 5 [(buf.validate.field).string.min_len = 1];
+  string compute_manager_instance_id = 6 [(buf.validate.field).string.min_len = 1];
+  string stored_target_sha256 = 7 [(buf.validate.field).string.min_len = 1];
+  string source_receipt_sha256 = 8 [(buf.validate.field).string.min_len = 1];
+  google.protobuf.Timestamp persisted_at = 9 [(buf.validate.field).required = true];
+  vrooli.compute_manager.v1.instance.GetAcquireReceiptResponse source_receipt = 10 [(buf.validate.field).required = true];
+}
+
+enum CloudTeardownState {
+  CLOUD_TEARDOWN_STATE_UNSPECIFIED = 0;
+  CLOUD_TEARDOWN_STATE_PENDING = 1;
+  CLOUD_TEARDOWN_STATE_RELEASED = 2;
+  CLOUD_TEARDOWN_STATE_REFUSED = 3;
+  CLOUD_TEARDOWN_STATE_FAILED = 4;
+  CLOUD_TEARDOWN_STATE_AMBIGUOUS = 5;
+}
+
+// DM-owned teardown standing. It is bound to the acquisition receipt and
+// records outcomes; it never asserts a provider effect without CM evidence.
+message CloudTeardownReceipt {
+  uint32 schema_version = 1;
+  string operation_id = 2 [(buf.validate.field).string.min_len = 1];
+  string release_id = 3 [(buf.validate.field).string.min_len = 1];
+  string profile_id = 4 [(buf.validate.field).string.min_len = 1];
+  string teardown_idempotency_key = 5 [(buf.validate.field).string.min_len = 1];
+  string acquisition_receipt_sha256 = 6;
+  string compute_manager_instance_id = 7;
+  string provider = 8;
+  string provider_instance_id = 9;
+  string stored_target_sha256 = 10;
+  CloudTeardownState state = 11 [(buf.validate.field).enum = {defined_only: true}];
+  string reason = 12;
+  google.protobuf.Timestamp persisted_at = 13 [(buf.validate.field).required = true];
+  // Exact typed CM owner receipt; DM never infers release from local state.
+  vrooli.compute_manager.v1.instance.ReleaseReceipt owner_receipt = 14;
+}
+
+enum CloudLeaseRenewalState {
+  CLOUD_LEASE_RENEWAL_STATE_UNSPECIFIED = 0;
+  CLOUD_LEASE_RENEWAL_STATE_DUE = 1;
+  CLOUD_LEASE_RENEWAL_STATE_PENDING = 2;
+  CLOUD_LEASE_RENEWAL_STATE_RENEWED = 3;
+  CLOUD_LEASE_RENEWAL_STATE_BLOCKED = 4;
+}
+
+// Operation-bound lease status, linked to the immutable CM acquisition.
+message CloudLeaseRenewalReceipt {
+  uint32 schema_version = 1;
+  string operation_id = 2;
+  string release_id = 3;
+  string profile_id = 4;
+  string renewal_idempotency_key = 5;
+  string acquisition_receipt_sha256 = 6;
+  string compute_manager_instance_id = 7;
+  google.protobuf.Timestamp old_expires_at = 8;
+  google.protobuf.Timestamp new_expires_at = 9;
+  string quote_idempotency_key = 10;
+  string quote_fingerprint = 11;
+  string authorization_fact = 12;
+  CloudLeaseRenewalState state = 13;
+  string reason = 14;
+  google.protobuf.Timestamp persisted_at = 15;
+  string compute_manager_provider = 16;
+  string compute_manager_provider_instance_id = 17;
+  google.protobuf.Timestamp requested_until = 18;
+  vrooli.compute_manager.v1.instance.RenewalReceipt compute_manager_receipt = 19;
+}
+
+// Durable DM-to-Scenario-to-Cloud hand-off standing. The request key and
+// digest identify the exact effect intent; the owner operation id is the
+// recovery reference after an accepted response is lost.
+message ReleaseCloudStep {
+  string operation_id = 1;
+  uint64 fence = 2;
+  string request_key = 3;
+  string request_digest = 4;
+  string state = 5;
+  string deployment_id = 6;
+  string owner_operation_id = 7;
+  string receipt_json = 8;
+  string reason = 9;
+  google.protobuf.Timestamp updated_at = 10;
+  string verification_receipt_json = 11;
+  // Stable key exposed before the operator starts recovery in S2C.
+  string recovery_idempotency_key = 12;
+  // Exact S2C recovery operation attached by DM readback. DM never starts it.
+  string recovery_owner_operation_id = 13;
+  string recovery_state = 14;
+  string recovery_preview_ref = 15;
+  string recovery_receipt_json = 16;
+  string recovery_reason = 17;
+  string verification_key = 18;
+  string verification_request_digest = 19;
+  string verification_state = 20;
+  google.protobuf.Timestamp verification_attempted_at = 21;
+  string managed_dns_state = 22;
+  string managed_dns_reason = 23;
+  string managed_dns_evidence_sha256 = 24;
+}
+
+message ReconcileCloudRecoveryOperationRequest {
+  string operation_id = 1 [(buf.validate.field).string.min_len = 1];
 }
 
 // Lifecycle standing for a durable release operation.
@@ -223,6 +348,35 @@ message GetReleaseOperationRequest {
 
 message GetReleaseOperationResponse {
   ReleaseOperation operation = 1 [(buf.validate.field).required = true];
+}
+
+// Read-only profile-scoped index. The returned IDs are stable identities;
+// callers obtain the canonical current standing with GetReleaseOperation.
+message ListReleaseOperationsByProfileRequest {
+  string profile_id = 1 [(buf.validate.field).string.min_len = 1];
+  int32 page_size = 2 [(buf.validate.field).int32 = {gte: 0, lte: 100}];
+  string page_token = 3;
+}
+
+message ListReleaseOperationsByProfileResponse {
+  repeated string operation_ids = 1;
+  string next_page_token = 2;
+}
+
+message ResumeCloudOperationRequest {
+  string operation_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message ResumeCloudVerificationRequest {
+  string operation_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message RequestCloudTeardownRequest {
+  string operation_id = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message RequestCloudLeaseRenewalRequest {
+  string operation_id = 1 [(buf.validate.field).string.min_len = 1];
 }
 
 message ReleaseAlert {
@@ -348,6 +502,12 @@ message StartReleaseRequest {
   string cloud_bundle_sha256 = 16;
   int64 cloud_bundle_size_bytes = 17;
   bool cloud_run_preflight = 18;
+  string cloud_spend_quote_idempotency_key = 19;
+  string cloud_compute_manager_instance_id = 20;
+  // When true, Deployment Manager asks Compute Manager to acquire the
+  // profile's approved compute after persisting this request snapshot.
+  bool cloud_acquire_compute = 21;
+  string cloud_acquire_region = 22;
 }
 
 message StartReleaseResponse {

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-bridge/v1/credentialgrant/credentialgrant.proto.
  */
 export const file_vrooli_bridge_v1_credentialgrant_credentialgrant: GenFile = /*@__PURE__*/
-  fileDesc("CjZ2cm9vbGktYnJpZGdlL3YxL2NyZWRlbnRpYWxncmFudC9jcmVkZW50aWFsZ3JhbnQucHJvdG8SJ3Zyb29saS52cm9vbGlfYnJpZGdlLnYxLmNyZWRlbnRpYWxncmFudCLsAwoPQ3JlZGVudGlhbEdyYW50EgoKAmlkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSEgoKbG9naWNhbF9pZBgDIAEoCRINCgVmaWVsZBgEIAEoCRINCgVjbGFzcxgFIAEoCRIRCglyZXRlbnRpb24YBiABKAkSEgoKZ2VuZXJhdGlvbhgHIAEoAxIYChBhY2tlZF9nZW5lcmF0aW9uGAggASgDEi4KCmdyYW50ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnJldm9rZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnJlY2VpcHRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEHJlY2VpcHRfYWNjZXB0ZWQYDCABKAgSFgoOcmVjZWlwdF9yZWFzb24YDSABKAkSEwoLcHVyZ2Vfc3RhdGUYDiABKAkSNAoQcHVyZ2VfcmVjZWlwdF9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHgoWcHVyZ2VfcmVjZWlwdF9hY2NlcHRlZBgQIAEoCBIcChRwdXJnZV9yZWNlaXB0X3JlYXNvbhgRIAEoCSJ+ChJDcmVhdGVHcmFudFJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRISCgpsb2dpY2FsX2lkGAIgASgJEg0KBWZpZWxkGAMgASgJEg0KBWNsYXNzGAQgASgJEhEKCXJldGVudGlvbhgFIAEoCRISCgpnZW5lcmF0aW9uGAYgASgDInoKE0Fuc3dlclNlY3JldFJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRISCgpsb2dpY2FsX2lkGAIgASgJEg0KBWZpZWxkGAMgASgJEg0KBWNsYXNzGAQgASgJEhEKCXJldGVudGlvbhgFIAEoCRINCgV2YWx1ZRgGIAEoCSIkChFMaXN0R3JhbnRzUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJIl4KEkxpc3RHcmFudHNSZXNwb25zZRJICgZncmFudHMYASADKAsyOC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuQ3JlZGVudGlhbEdyYW50IiAKElJldm9rZUdyYW50UmVxdWVzdBIKCgJpZBgBIAEoCSIoChVTeW5jTm9kZUdyYW50c1JlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCSI5ChRSb3RhdGVBZGRyZXNzUmVxdWVzdBISCgpsb2dpY2FsX2lkGAEgASgJEg0KBWZpZWxkGAIgASgJIqsBChBSb3RhdGlvblJlc3BvbnNlEhIKCmxvZ2ljYWxfaWQYASABKAkSDQoFZmllbGQYAiABKAkSEgoKZ2VuZXJhdGlvbhgDIAEoAxJICgZncmFudHMYBCADKAsyOC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuQ3JlZGVudGlhbEdyYW50EhYKDnJvdGF0aW9uX3Njb3BlGAUgASgJMtMGChZDcmVkZW50aWFsR3JhbnRTZXJ2aWNlEoQBCgtDcmVhdGVHcmFudBI7LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNyZWRlbnRpYWxncmFudC5DcmVhdGVHcmFudFJlcXVlc3QaOC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuQ3JlZGVudGlhbEdyYW50EoYBCgxBbnN3ZXJTZWNyZXQSPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuQW5zd2VyU2VjcmV0UmVxdWVzdBo4LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNyZWRlbnRpYWxncmFudC5DcmVkZW50aWFsR3JhbnQShQEKCkxpc3RHcmFudHMSOi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuTGlzdEdyYW50c1JlcXVlc3QaOy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuTGlzdEdyYW50c1Jlc3BvbnNlEoQBCgtSZXZva2VHcmFudBI7LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNyZWRlbnRpYWxncmFudC5SZXZva2VHcmFudFJlcXVlc3QaOC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuQ3JlZGVudGlhbEdyYW50EokBCg1Sb3RhdGVBZGRyZXNzEj0udnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50LlJvdGF0ZUFkZHJlc3NSZXF1ZXN0GjkudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50LlJvdGF0aW9uUmVzcG9uc2USjQEKDlN5bmNOb2RlR3JhbnRzEj4udnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50LlN5bmNOb2RlR3JhbnRzUmVxdWVzdBo7LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNyZWRlbnRpYWxncmFudC5MaXN0R3JhbnRzUmVzcG9uc2VCZFpiZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktYnJpZGdlL3YxL2NyZWRlbnRpYWxncmFudDtjcmVkZW50aWFsZ3JhbnRfdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("CjZ2cm9vbGktYnJpZGdlL3YxL2NyZWRlbnRpYWxncmFudC9jcmVkZW50aWFsZ3JhbnQucHJvdG8SJ3Zyb29saS52cm9vbGlfYnJpZGdlLnYxLmNyZWRlbnRpYWxncmFudCLsAwoPQ3JlZGVudGlhbEdyYW50EgoKAmlkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSEgoKbG9naWNhbF9pZBgDIAEoCRINCgVmaWVsZBgEIAEoCRINCgVjbGFzcxgFIAEoCRIRCglyZXRlbnRpb24YBiABKAkSEgoKZ2VuZXJhdGlvbhgHIAEoAxIYChBhY2tlZF9nZW5lcmF0aW9uGAggASgDEi4KCmdyYW50ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnJldm9rZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnJlY2VpcHRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhgKEHJlY2VpcHRfYWNjZXB0ZWQYDCABKAgSFgoOcmVjZWlwdF9yZWFzb24YDSABKAkSEwoLcHVyZ2Vfc3RhdGUYDiABKAkSNAoQcHVyZ2VfcmVjZWlwdF9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASHgoWcHVyZ2VfcmVjZWlwdF9hY2NlcHRlZBgQIAEoCBIcChRwdXJnZV9yZWNlaXB0X3JlYXNvbhgRIAEoCSJ+ChJDcmVhdGVHcmFudFJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRISCgpsb2dpY2FsX2lkGAIgASgJEg0KBWZpZWxkGAMgASgJEg0KBWNsYXNzGAQgASgJEhEKCXJldGVudGlvbhgFIAEoCRISCgpnZW5lcmF0aW9uGAYgASgDInoKE0Fuc3dlclNlY3JldFJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRISCgpsb2dpY2FsX2lkGAIgASgJEg0KBWZpZWxkGAMgASgJEg0KBWNsYXNzGAQgASgJEhEKCXJldGVudGlvbhgFIAEoCRINCgV2YWx1ZRgGIAEoCSIkChFMaXN0R3JhbnRzUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJIkoKGExpc3RHcmFudE1ldGFkYXRhUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEh0KFWVucm9sbG1lbnRfZ2VuZXJhdGlvbhgCIAEoAyKdAQoZTGlzdEdyYW50TWV0YWRhdGFSZXNwb25zZRIPCgdub2RlX2lkGAEgASgJEh0KFWVucm9sbG1lbnRfZ2VuZXJhdGlvbhgCIAEoAxJQCgZncmFudHMYAyADKAsyQC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuQ3JlZGVudGlhbEdyYW50TWV0YWRhdGEiVQoXR2V0R3JhbnRNZXRhZGF0YVJlcXVlc3QSCgoCaWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRIdChVlbnJvbGxtZW50X2dlbmVyYXRpb24YAyABKAMi1wEKHUNyZWF0ZUdyYW50V2l0aFJlY2VpcHRSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSHQoVZW5yb2xsbWVudF9nZW5lcmF0aW9uGAIgASgDEhIKCmxvZ2ljYWxfaWQYAyABKAkSDQoFZmllbGQYBCABKAkSDQoFY2xhc3MYBSABKAkSEQoJcmV0ZW50aW9uGAYgASgJEhIKCmdlbmVyYXRpb24YByABKAMSGQoRZXhwZWN0ZWRfcmV2aXNpb24YCCABKAMSEgoKcmVxdWVzdF9pZBgJIAEoCSKKAQodUmV2b2tlR3JhbnRXaXRoUmVjZWlwdFJlcXVlc3QSCgoCaWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRIdChVlbnJvbGxtZW50X2dlbmVyYXRpb24YAyABKAMSGQoRZXhwZWN0ZWRfcmV2aXNpb24YBCABKAMSEgoKcmVxdWVzdF9pZBgFIAEoCSKjAwoeQ3JlZGVudGlhbEdyYW50TXV0YXRpb25SZWNlaXB0EgoKAmlkGAEgASgJEhEKCW9wZXJhdGlvbhgCIAEoCRISCgpyZXF1ZXN0X2lkGAMgASgJEhAKCGFjdG9yX2lkGAQgASgJEhYKDnRhcmdldF9ub2RlX2lkGAUgASgJEh0KFWVucm9sbG1lbnRfZ2VuZXJhdGlvbhgGIAEoAxIPCgdzdWJqZWN0GAcgASgJEhkKEWV4cGVjdGVkX3JldmlzaW9uGAggASgDEhcKD3Jlc3VsdF9yZXZpc2lvbhgJIAEoAxIWCg5wYXlsb2FkX2RpZ2VzdBgKIAEoCRIPCgdvdXRjb21lGAsgASgJEi4KCmNyZWF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEk8KBWdyYW50GA0gASgLMkAudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50LkNyZWRlbnRpYWxHcmFudE1ldGFkYXRhEhYKDmRlbGl2ZXJ5X3N0YXRlGA4gASgJIs8DChdDcmVkZW50aWFsR3JhbnRNZXRhZGF0YRIKCgJpZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhIKCmxvZ2ljYWxfaWQYAyABKAkSDQoFZmllbGQYBCABKAkSDQoFY2xhc3MYBSABKAkSEQoJcmV0ZW50aW9uGAYgASgJEhIKCmdlbmVyYXRpb24YByABKAMSGAoQYWNrZWRfZ2VuZXJhdGlvbhgIIAEoAxIuCgpncmFudGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpyZXZva2VkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpyZWNlaXB0X2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIYChByZWNlaXB0X2FjY2VwdGVkGAwgASgIEhMKC3B1cmdlX3N0YXRlGA0gASgJEjQKEHB1cmdlX3JlY2VpcHRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEh4KFnB1cmdlX3JlY2VpcHRfYWNjZXB0ZWQYDyABKAgSDwoHdmVyc2lvbhgQIAEoCSJeChJMaXN0R3JhbnRzUmVzcG9uc2USSAoGZ3JhbnRzGAEgAygLMjgudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50LkNyZWRlbnRpYWxHcmFudCIgChJSZXZva2VHcmFudFJlcXVlc3QSCgoCaWQYASABKAkiKAoVU3luY05vZGVHcmFudHNSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkiOQoUUm90YXRlQWRkcmVzc1JlcXVlc3QSEgoKbG9naWNhbF9pZBgBIAEoCRINCgVmaWVsZBgCIAEoCSKrAQoQUm90YXRpb25SZXNwb25zZRISCgpsb2dpY2FsX2lkGAEgASgJEg0KBWZpZWxkGAIgASgJEhIKCmdlbmVyYXRpb24YAyABKAMSSAoGZ3JhbnRzGAQgAygLMjgudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50LkNyZWRlbnRpYWxHcmFudBIWCg5yb3RhdGlvbl9zY29wZRgFIAEoCTLhCwoWQ3JlZGVudGlhbEdyYW50U2VydmljZRKEAQoLQ3JlYXRlR3JhbnQSOy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuQ3JlYXRlR3JhbnRSZXF1ZXN0GjgudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50LkNyZWRlbnRpYWxHcmFudBKGAQoMQW5zd2VyU2VjcmV0EjwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50LkFuc3dlclNlY3JldFJlcXVlc3QaOC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuQ3JlZGVudGlhbEdyYW50EoUBCgpMaXN0R3JhbnRzEjoudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50Lkxpc3RHcmFudHNSZXF1ZXN0GjsudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50Lkxpc3RHcmFudHNSZXNwb25zZRKaAQoRTGlzdEdyYW50TWV0YWRhdGESQS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuTGlzdEdyYW50TWV0YWRhdGFSZXF1ZXN0GkIudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50Lkxpc3RHcmFudE1ldGFkYXRhUmVzcG9uc2USlgEKEEdldEdyYW50TWV0YWRhdGESQC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuR2V0R3JhbnRNZXRhZGF0YVJlcXVlc3QaQC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuQ3JlZGVudGlhbEdyYW50TWV0YWRhdGESqQEKFkNyZWF0ZUdyYW50V2l0aFJlY2VpcHQSRi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuQ3JlYXRlR3JhbnRXaXRoUmVjZWlwdFJlcXVlc3QaRy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuQ3JlZGVudGlhbEdyYW50TXV0YXRpb25SZWNlaXB0EqkBChZSZXZva2VHcmFudFdpdGhSZWNlaXB0EkYudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50LlJldm9rZUdyYW50V2l0aFJlY2VpcHRSZXF1ZXN0GkcudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50LkNyZWRlbnRpYWxHcmFudE11dGF0aW9uUmVjZWlwdBKEAQoLUmV2b2tlR3JhbnQSOy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuUmV2b2tlR3JhbnRSZXF1ZXN0GjgudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY3JlZGVudGlhbGdyYW50LkNyZWRlbnRpYWxHcmFudBKJAQoNUm90YXRlQWRkcmVzcxI9LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNyZWRlbnRpYWxncmFudC5Sb3RhdGVBZGRyZXNzUmVxdWVzdBo5LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNyZWRlbnRpYWxncmFudC5Sb3RhdGlvblJlc3BvbnNlEo0BCg5TeW5jTm9kZUdyYW50cxI+LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNyZWRlbnRpYWxncmFudC5TeW5jTm9kZUdyYW50c1JlcXVlc3QaOy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jcmVkZW50aWFsZ3JhbnQuTGlzdEdyYW50c1Jlc3BvbnNlQmRaYmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdnJvb2xpLWJyaWRnZS92MS9jcmVkZW50aWFsZ3JhbnQ7Y3JlZGVudGlhbGdyYW50X3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
@@ -213,6 +213,360 @@ export const ListGrantsRequestSchema: GenMessage<ListGrantsRequest> = /*@__PURE_
   messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 3);
 
 /**
+ * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataRequest
+ */
+export type ListGrantMetadataRequest = Message<"vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataRequest"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: int64 enrollment_generation = 2;
+   */
+  enrollmentGeneration: bigint;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataRequest.
+ * Use `create(ListGrantMetadataRequestSchema)` to create a new message.
+ */
+export const ListGrantMetadataRequestSchema: GenMessage<ListGrantMetadataRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 4);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataResponse
+ */
+export type ListGrantMetadataResponse = Message<"vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataResponse"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: int64 enrollment_generation = 2;
+   */
+  enrollmentGeneration: bigint;
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata grants = 3;
+   */
+  grants: CredentialGrantMetadata[];
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataResponse.
+ * Use `create(ListGrantMetadataResponseSchema)` to create a new message.
+ */
+export const ListGrantMetadataResponseSchema: GenMessage<ListGrantMetadataResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 5);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.GetGrantMetadataRequest
+ */
+export type GetGrantMetadataRequest = Message<"vrooli.vrooli_bridge.v1.credentialgrant.GetGrantMetadataRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: int64 enrollment_generation = 3;
+   */
+  enrollmentGeneration: bigint;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.credentialgrant.GetGrantMetadataRequest.
+ * Use `create(GetGrantMetadataRequestSchema)` to create a new message.
+ */
+export const GetGrantMetadataRequestSchema: GenMessage<GetGrantMetadataRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 6);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.CreateGrantWithReceiptRequest
+ */
+export type CreateGrantWithReceiptRequest = Message<"vrooli.vrooli_bridge.v1.credentialgrant.CreateGrantWithReceiptRequest"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: int64 enrollment_generation = 2;
+   */
+  enrollmentGeneration: bigint;
+
+  /**
+   * @generated from field: string logical_id = 3;
+   */
+  logicalId: string;
+
+  /**
+   * @generated from field: string field = 4;
+   */
+  field: string;
+
+  /**
+   * @generated from field: string class = 5;
+   */
+  class: string;
+
+  /**
+   * @generated from field: string retention = 6;
+   */
+  retention: string;
+
+  /**
+   * @generated from field: int64 generation = 7;
+   */
+  generation: bigint;
+
+  /**
+   * @generated from field: int64 expected_revision = 8;
+   */
+  expectedRevision: bigint;
+
+  /**
+   * @generated from field: string request_id = 9;
+   */
+  requestId: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.credentialgrant.CreateGrantWithReceiptRequest.
+ * Use `create(CreateGrantWithReceiptRequestSchema)` to create a new message.
+ */
+export const CreateGrantWithReceiptRequestSchema: GenMessage<CreateGrantWithReceiptRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 7);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantWithReceiptRequest
+ */
+export type RevokeGrantWithReceiptRequest = Message<"vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantWithReceiptRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: int64 enrollment_generation = 3;
+   */
+  enrollmentGeneration: bigint;
+
+  /**
+   * @generated from field: int64 expected_revision = 4;
+   */
+  expectedRevision: bigint;
+
+  /**
+   * @generated from field: string request_id = 5;
+   */
+  requestId: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantWithReceiptRequest.
+ * Use `create(RevokeGrantWithReceiptRequestSchema)` to create a new message.
+ */
+export const RevokeGrantWithReceiptRequestSchema: GenMessage<RevokeGrantWithReceiptRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 8);
+
+/**
+ * Secret-free durable evidence for exactly one owner-authorized grant
+ * mutation. Request IDs are globally unique at the Bridge control plane.
+ *
+ * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMutationReceipt
+ */
+export type CredentialGrantMutationReceipt = Message<"vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMutationReceipt"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string operation = 2;
+   */
+  operation: string;
+
+  /**
+   * @generated from field: string request_id = 3;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: string actor_id = 4;
+   */
+  actorId: string;
+
+  /**
+   * @generated from field: string target_node_id = 5;
+   */
+  targetNodeId: string;
+
+  /**
+   * @generated from field: int64 enrollment_generation = 6;
+   */
+  enrollmentGeneration: bigint;
+
+  /**
+   * @generated from field: string subject = 7;
+   */
+  subject: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 8;
+   */
+  expectedRevision: bigint;
+
+  /**
+   * @generated from field: int64 result_revision = 9;
+   */
+  resultRevision: bigint;
+
+  /**
+   * @generated from field: string payload_digest = 10;
+   */
+  payloadDigest: string;
+
+  /**
+   * @generated from field: string outcome = 11;
+   */
+  outcome: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 12;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata grant = 13;
+   */
+  grant?: CredentialGrantMetadata | undefined;
+
+  /**
+   * Delivery progresses independently of mutation acceptance. `pending` and
+   * `retryable` are not target completion; only `confirmed` or `refused` is a
+   * terminal target receipt persisted by Bridge.
+   *
+   * @generated from field: string delivery_state = 14;
+   */
+  deliveryState: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMutationReceipt.
+ * Use `create(CredentialGrantMutationReceiptSchema)` to create a new message.
+ */
+export const CredentialGrantMutationReceiptSchema: GenMessage<CredentialGrantMutationReceipt> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 9);
+
+/**
+ * CredentialGrantMetadata is a strictly allowlisted status projection. It
+ * intentionally has no value, sealed payload, or free-form receipt reason.
+ *
+ * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata
+ */
+export type CredentialGrantMetadata = Message<"vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string node_id = 2;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: string logical_id = 3;
+   */
+  logicalId: string;
+
+  /**
+   * @generated from field: string field = 4;
+   */
+  field: string;
+
+  /**
+   * @generated from field: string class = 5;
+   */
+  class: string;
+
+  /**
+   * @generated from field: string retention = 6;
+   */
+  retention: string;
+
+  /**
+   * @generated from field: int64 generation = 7;
+   */
+  generation: bigint;
+
+  /**
+   * @generated from field: int64 acked_generation = 8;
+   */
+  ackedGeneration: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp granted_at = 9;
+   */
+  grantedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp revoked_at = 10;
+   */
+  revokedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp receipt_at = 11;
+   */
+  receiptAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool receipt_accepted = 12;
+   */
+  receiptAccepted: boolean;
+
+  /**
+   * @generated from field: string purge_state = 13;
+   */
+  purgeState: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp purge_receipt_at = 14;
+   */
+  purgeReceiptAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool purge_receipt_accepted = 15;
+   */
+  purgeReceiptAccepted: boolean;
+
+  /**
+   * @generated from field: string version = 16;
+   */
+  version: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata.
+ * Use `create(CredentialGrantMetadataSchema)` to create a new message.
+ */
+export const CredentialGrantMetadataSchema: GenMessage<CredentialGrantMetadata> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 10);
+
+/**
  * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse
  */
 export type ListGrantsResponse = Message<"vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse"> & {
@@ -227,7 +581,7 @@ export type ListGrantsResponse = Message<"vrooli.vrooli_bridge.v1.credentialgran
  * Use `create(ListGrantsResponseSchema)` to create a new message.
  */
 export const ListGrantsResponseSchema: GenMessage<ListGrantsResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 4);
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 11);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantRequest
@@ -244,7 +598,7 @@ export type RevokeGrantRequest = Message<"vrooli.vrooli_bridge.v1.credentialgran
  * Use `create(RevokeGrantRequestSchema)` to create a new message.
  */
 export const RevokeGrantRequestSchema: GenMessage<RevokeGrantRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 5);
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 12);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.SyncNodeGrantsRequest
@@ -261,7 +615,7 @@ export type SyncNodeGrantsRequest = Message<"vrooli.vrooli_bridge.v1.credentialg
  * Use `create(SyncNodeGrantsRequestSchema)` to create a new message.
  */
 export const SyncNodeGrantsRequestSchema: GenMessage<SyncNodeGrantsRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 6);
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 13);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.RotateAddressRequest
@@ -283,7 +637,7 @@ export type RotateAddressRequest = Message<"vrooli.vrooli_bridge.v1.credentialgr
  * Use `create(RotateAddressRequestSchema)` to create a new message.
  */
 export const RotateAddressRequestSchema: GenMessage<RotateAddressRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 7);
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 14);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.credentialgrant.RotationResponse
@@ -323,7 +677,7 @@ export type RotationResponse = Message<"vrooli.vrooli_bridge.v1.credentialgrant.
  * Use `create(RotationResponseSchema)` to create a new message.
  */
 export const RotationResponseSchema: GenMessage<RotationResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 8);
+  messageDesc(file_vrooli_bridge_v1_credentialgrant_credentialgrant, 15);
 
 /**
  * CredentialGrantService is the owner-facing metadata surface for grant
@@ -359,6 +713,41 @@ export const CredentialGrantService: GenService<{
     methodKind: "unary";
     input: typeof ListGrantsRequestSchema;
     output: typeof ListGrantsResponseSchema;
+  },
+  /**
+   * Side-effect-free owner projection for permission inventory/read. Unlike
+   * ListGrants, this method never delivers or reconciles values to agents.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrantMetadata
+   */
+  listGrantMetadata: {
+    methodKind: "unary";
+    input: typeof ListGrantMetadataRequestSchema;
+    output: typeof ListGrantMetadataResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.GetGrantMetadata
+   */
+  getGrantMetadata: {
+    methodKind: "unary";
+    input: typeof GetGrantMetadataRequestSchema;
+    output: typeof CredentialGrantMetadataSchema;
+  },
+  /**
+   * @generated from rpc vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.CreateGrantWithReceipt
+   */
+  createGrantWithReceipt: {
+    methodKind: "unary";
+    input: typeof CreateGrantWithReceiptRequestSchema;
+    output: typeof CredentialGrantMutationReceiptSchema;
+  },
+  /**
+   * @generated from rpc vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RevokeGrantWithReceipt
+   */
+  revokeGrantWithReceipt: {
+    methodKind: "unary";
+    input: typeof RevokeGrantWithReceiptRequestSchema;
+    output: typeof CredentialGrantMutationReceiptSchema;
   },
   /**
    * @generated from rpc vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RevokeGrant

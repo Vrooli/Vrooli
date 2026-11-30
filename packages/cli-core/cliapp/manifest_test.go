@@ -1,6 +1,7 @@
 package cliapp
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -68,27 +69,78 @@ func TestLoadFromManifestSuccess(t *testing.T) {
 	}
 }
 
-func TestLoadFromManifestMissingHandler(t *testing.T) {
+// A declared command with no handler must not take the whole CLI down: an
+// installed binary that fails at startup cannot rebuild itself, so one verb in
+// flight would break every caller. The verb registers as unavailable and fails
+// only when used.
+func TestLoadFromManifestRegistersCommandWithoutHandlerAsUnavailable(t *testing.T) {
 	bindings := map[string]func(RunContext) error{
 		"NotesService.ListNotes":  okHandler,
 		"NotesService.CreateNote": okHandler,
 	}
-	_, err := LoadFromManifest([]byte(validManifest), "notes", bindings)
-	if err == nil || !strings.Contains(err.Error(), "GetNote") {
-		t.Fatalf("expected missing-handler error mentioning GetNote; got %v", err)
+	group, err := LoadFromManifest([]byte(validManifest), "notes", bindings)
+	if err != nil {
+		t.Fatalf("a missing handler must not fail loading: %v", err)
+	}
+	if len(group.Subcommands) != 3 {
+		t.Fatalf("the unavailable command stays listed; got %d subcommands", len(group.Subcommands))
+	}
+	if got := findCommand(t, group, "list").Unavailable(); got != "" {
+		t.Fatalf("a command with a handler is available; Unavailable() = %q", got)
+	}
+	get := findCommand(t, group, "get")
+	if got := get.Unavailable(); got != "NotesService.GetNote" {
+		t.Fatalf("Unavailable() = %q, want the missing binding", got)
+	}
+	if len(get.Args.Positionals) != 1 || !get.Args.Positionals[0].Required {
+		t.Fatalf("an unavailable command keeps its declared arguments: %+v", get.Args)
+	}
+	if get.NeedsAPIOverride == nil || *get.NeedsAPIOverride {
+		t.Fatalf("an unavailable command has nothing to call and must not start the API")
+	}
+	err = get.RunCtx(NewTestRunContext(TestRunContextOptions{Schema: ArgSchema{}}))
+	var unavailable *UnavailableCommandError
+	if !errors.As(err, &unavailable) {
+		t.Fatalf("using it returns UnavailableCommandError; got %v", err)
+	}
+	for _, want := range []string{`"notes get"`, "NotesService.GetNote", "rebuild the CLI"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error %q does not mention %q", err, want)
+		}
 	}
 }
 
-func TestLoadFromManifestUnusedHandler(t *testing.T) {
+func TestLoadFromManifestReportsHandlerWithNoCommandAsOrphan(t *testing.T) {
 	bindings := map[string]func(RunContext) error{
 		"NotesService.ListNotes":  okHandler,
 		"NotesService.CreateNote": okHandler,
 		"NotesService.GetNote":    okHandler,
 		"NotesService.Phantom":    okHandler,
+		"NotesService.Ghost":      okHandler,
 	}
-	_, err := LoadFromManifest([]byte(validManifest), "notes", bindings)
-	if err == nil || !strings.Contains(err.Error(), "Phantom") {
-		t.Fatalf("expected unused-handler error mentioning Phantom; got %v", err)
+	group, err := LoadFromManifest([]byte(validManifest), "notes", bindings)
+	if err != nil {
+		t.Fatalf("an orphan handler must not fail loading: %v", err)
+	}
+	if got := strings.Join(group.OrphanBindings, ","); got != "NotesService.Ghost,NotesService.Phantom" {
+		t.Fatalf("OrphanBindings = %q, want the unbound handlers sorted", got)
+	}
+}
+
+func TestLoadFromManifestConsistentTreeHasNoUnavailableOrOrphan(t *testing.T) {
+	group, err := LoadFromManifest([]byte(validManifest), "notes", map[string]func(RunContext) error{
+		"NotesService.ListNotes": okHandler, "NotesService.CreateNote": okHandler, "NotesService.GetNote": okHandler,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(group.OrphanBindings) != 0 {
+		t.Fatalf("OrphanBindings = %v", group.OrphanBindings)
+	}
+	for _, c := range group.Subcommands {
+		if c.Unavailable() != "" {
+			t.Fatalf("%s is unavailable", c.Name)
+		}
 	}
 }
 

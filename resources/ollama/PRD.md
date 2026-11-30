@@ -12,7 +12,7 @@ Local Large Language Model (LLM) inference and management infrastructure that pr
 - Enables privacy-sensitive AI processing without external API dependencies or costs
 - Creates consistent AI reasoning patterns that scenarios can rely on for decision-making
 - Establishes local embedding generation for semantic search and knowledge organization
-- Offers specialized model customization through Modelfiles for domain-specific intelligence
+- Supports digest-pinned local GGUF import into a fresh managed tag; custom Modelfile overlays remain future work
 
 ### Enabling Value
 **What new scenarios become possible when this resource is available?**
@@ -35,7 +35,8 @@ Local Large Language Model (LLM) inference and management infrastructure that pr
   - [x] System service installation with GPU support
   
 - **Should Have (P1)**
-  - [x] Custom model creation via Modelfiles
+  - [ ] Arbitrary custom model creation via Modelfiles
+  - [x] Digest-pinned single-file GGUF import through the managed resource owner
   - [x] Automatic model selection based on task type
   - [x] GPU acceleration for performance
   - [x] Embedding generation for vector operations
@@ -313,9 +314,9 @@ resource_specific_actions:
     example: resource-ollama content execute --prompt "Explain AI" --model llama3.1:8b
     
   - name: modelfile
-    description: Create custom model from Modelfile
-    flags: [--file <path>, --name <model_name>]
-    example: resource-ollama content add --modelfile custom.modelfile --name my-specialist
+    description: Admit and import a local GGUF as a fresh model tag
+    flags: [--file <path>, --name <repo:tag>, --sha256 <digest>]
+    example: resource-ollama models import-gguf --file model.gguf --name my-specialist:q4 --sha256 <digest>
 ```
 
 ### Management Standards
@@ -349,7 +350,7 @@ content_storage:
   
   implementation_patterns:
     - Model storage: ${RESOURCE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/vrooli/resources/ollama}/models
-    - Custom models: Created via Modelfiles
+    - Local GGUF variants: imported through the managed resource owner after digest and disk admission; policy selection remains separate
     - Prompt templates: Stored for reuse across scenarios
     - Metadata tracking: Model sizes, creation dates, usage stats
     
@@ -530,7 +531,7 @@ test_specification:
         test_results: includes last test timestamp
         
     - name: "Content Management - Add Model"
-      command: resource-ollama content add --modelfile custom.modelfile --name test-model
+      command: resource-ollama models import-gguf --file model.gguf --name test-model:q4 --sha256 <digest>
       fixture: __test/fixtures/data/documents/llm-prompt.json
       expect:
         exit_code: 0
@@ -651,7 +652,7 @@ release_management:
 ### Version Latest (Current)
 - Local LLM inference with 50+ supported models
 - RESTful API for programmatic access
-- Custom model creation via Modelfiles
+- Digest-pinned single-file GGUF import through the managed resource owner
 - GPU acceleration support
 - Integration with Vrooli resource framework
 

@@ -32,7 +32,7 @@ var (
 		return hostreqkit.RunCommandFn(name, args, opts)
 	}
 	installFileFn         = hostreqkit.InstallUserFile
-	restoreDefinitionFn   = func(path, content string) error { return config.WriteOwnedFileDurable(path, []byte(content), 0644) }
+	restoreDefinitionFn   = func(path, content string) error { return config.WriteOwnedFileDurable(path, []byte(content), 0o644) }
 	validateFn            = platformgo.ValidateArtifact
 	processImageMatchesFn = processImageMatches
 	executableFn          = func(home, requested string) (string, bool, error) {

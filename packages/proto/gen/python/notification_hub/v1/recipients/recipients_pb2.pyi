@@ -53,8 +53,10 @@ class RemovePushSubscriptionResponse(_message.Message):
     def __init__(self) -> None: ...
 
 class ListDevicesRequest(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
+    __slots__ = ("current_push_endpoint",)
+    CURRENT_PUSH_ENDPOINT_FIELD_NUMBER: _ClassVar[int]
+    current_push_endpoint: str
+    def __init__(self, current_push_endpoint: _Optional[str] = ...) -> None: ...
 
 class Device(_message.Message):
     __slots__ = ("id", "name", "machine_id", "channels")
@@ -69,12 +71,14 @@ class Device(_message.Message):
     def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., machine_id: _Optional[str] = ..., channels: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class ListDevicesResponse(_message.Message):
-    __slots__ = ("devices", "vapid_public_key")
+    __slots__ = ("devices", "vapid_public_key", "current_push_device_id")
     DEVICES_FIELD_NUMBER: _ClassVar[int]
     VAPID_PUBLIC_KEY_FIELD_NUMBER: _ClassVar[int]
+    CURRENT_PUSH_DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
     devices: _containers.RepeatedCompositeFieldContainer[Device]
     vapid_public_key: str
-    def __init__(self, devices: _Optional[_Iterable[_Union[Device, _Mapping]]] = ..., vapid_public_key: _Optional[str] = ...) -> None: ...
+    current_push_device_id: str
+    def __init__(self, devices: _Optional[_Iterable[_Union[Device, _Mapping]]] = ..., vapid_public_key: _Optional[str] = ..., current_push_device_id: _Optional[str] = ...) -> None: ...
 
 class UpsertDeviceRequest(_message.Message):
     __slots__ = ("id", "name", "machine_id")

@@ -34,10 +34,14 @@ func acquireManagedOllamaLifecycleLockWithPath(ctx context.Context, pathFn func(
 const managedServiceTokenEnv = "VROOLI_MANAGED_SERVICE_INSTANCE_TOKEN"
 
 type managedOllamaIdentity struct {
-	PID         int
-	Incarnation string
-	ModelRoot   string
-	BaseURL     string
+	PID                    int
+	Incarnation            string
+	InstanceID             string
+	OwnershipTokenHash     string
+	EnvironmentPID         int
+	EnvironmentIncarnation string
+	ModelRoot              string
+	BaseURL                string
 }
 
 // resolveManagedOllamaClient binds a missing-model pull to the process Vrooli
@@ -75,18 +79,40 @@ func inspectManagedOllama(expectedRoot string) (managedOllamaIdentity, error) {
 			break
 		}
 	}
-	if state == nil || state.PID <= 0 {
-		return managedOllamaIdentity{}, errors.New("managed Ollama process identity is unavailable; refusing model pull")
+	if state == nil || state.PID <= 1 || state.StoppedAt != nil || !process.IsPIDRunning(state.PID) {
+		return managedOllamaIdentity{}, errors.New("managed Ollama process identity is unavailable")
 	}
-	incarnation, err := process.Incarnation(state.PID)
+	envPID, err := resources.ActivityNetworkOwnerEnvironmentPID("ollama", state.PID)
 	if err != nil {
-		return managedOllamaIdentity{}, fmt.Errorf("read managed Ollama process incarnation: %w", err)
+		return managedOllamaIdentity{}, fmt.Errorf("resolve managed Ollama environment process: %w", err)
 	}
-	env, err := process.ReadEnvironment(state.PID)
+	envIncarnation, err := process.Incarnation(envPID)
+	if err != nil {
+		return managedOllamaIdentity{}, fmt.Errorf("read managed Ollama environment process incarnation: %w", err)
+	}
+	env, err := process.ReadEnvironment(envPID)
 	if err != nil {
 		return managedOllamaIdentity{}, fmt.Errorf("read managed Ollama process environment: %w", err)
 	}
-	return managedOllamaIdentityFromOwner(*state, expectedRoot, process.IsPIDRunning(state.PID), incarnation, env)
+	currentEnvPID, err := resources.ActivityNetworkOwnerEnvironmentPID("ollama", state.PID)
+	if err != nil {
+		return managedOllamaIdentity{}, fmt.Errorf("recheck managed Ollama environment process: %w", err)
+	}
+	currentEnvIncarnation, err := process.Incarnation(currentEnvPID)
+	if err != nil || currentEnvPID != envPID || currentEnvIncarnation != envIncarnation {
+		return managedOllamaIdentity{}, errors.New("managed Ollama environment process changed while reading ownership")
+	}
+	ownerIncarnation, err := process.Incarnation(state.PID)
+	if err != nil {
+		return managedOllamaIdentity{}, fmt.Errorf("read managed Ollama process incarnation: %w", err)
+	}
+	identity, err := managedOllamaIdentityFromOwner(*state, expectedRoot, process.IsPIDRunning(state.PID), ownerIncarnation, env)
+	if err != nil {
+		return managedOllamaIdentity{}, err
+	}
+	identity.EnvironmentPID = envPID
+	identity.EnvironmentIncarnation = envIncarnation
+	return identity, nil
 }
 
 func managedOllamaIdentityFromOwner(state resources.ManagedServiceState, expectedRoot string, processAlive bool, actualIncarnation string, env map[string]string) (managedOllamaIdentity, error) {
@@ -123,7 +149,10 @@ func managedOllamaIdentityFromOwner(state resources.ManagedServiceState, expecte
 		return managedOllamaIdentity{}, fmt.Errorf("managed Ollama listener is not local: %w", err)
 	}
 	baseURL = localClient.BaseURL
-	return managedOllamaIdentity{PID: state.PID, Incarnation: state.Incarnation, ModelRoot: modelRoot, BaseURL: baseURL}, nil
+	return managedOllamaIdentity{
+		PID: state.PID, Incarnation: state.Incarnation, InstanceID: state.InstanceID,
+		OwnershipTokenHash: state.OwnershipTokenHash, ModelRoot: modelRoot, BaseURL: baseURL,
+	}, nil
 }
 
 func verifyManagedOllama(ctx context.Context, expected managedOllamaIdentity) error {
@@ -134,8 +163,8 @@ func verifyManagedOllama(ctx context.Context, expected managedOllamaIdentity) er
 	if err != nil {
 		return err
 	}
-	if current.PID != expected.PID || current.Incarnation != expected.Incarnation || current.ModelRoot != expected.ModelRoot || current.BaseURL != expected.BaseURL {
-		return errors.New("managed Ollama process or model-store configuration changed during acquisition")
+	if current != expected {
+		return errors.New("managed Ollama process or model-store configuration changed during the operation")
 	}
 	return nil
 }

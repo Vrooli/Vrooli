@@ -100,6 +100,18 @@ class ReportArtifactReceiptResponse(_message.Message):
     accepted: bool
     def __init__(self, accepted: _Optional[bool] = ...) -> None: ...
 
+class ReportClosureShipmentReceiptRequest(_message.Message):
+    __slots__ = ("receipt",)
+    RECEIPT_FIELD_NUMBER: _ClassVar[int]
+    receipt: _channel_pb2.ClosureShipmentReceipt
+    def __init__(self, receipt: _Optional[_Union[_channel_pb2.ClosureShipmentReceipt, _Mapping]] = ...) -> None: ...
+
+class ReportClosureShipmentReceiptResponse(_message.Message):
+    __slots__ = ("accepted",)
+    ACCEPTED_FIELD_NUMBER: _ClassVar[int]
+    accepted: bool
+    def __init__(self, accepted: _Optional[bool] = ...) -> None: ...
+
 class ReportScenarioResponseRequest(_message.Message):
     __slots__ = ("response",)
     RESPONSE_FIELD_NUMBER: _ClassVar[int]

@@ -32,7 +32,7 @@ func TestEmbedBatchTruncatesAndForwardsVariantOptions(t *testing.T) {
 		if len(request.Options) != len(variant) {
 			t.Errorf("options = %#v, want only the cpu-only variant %#v", request.Options, variant)
 		}
-		_ = json.NewEncoder(w).Encode(EmbedResponse{Model: request.Model, Embeddings: [][]float64{{1, 2}, {3, 4}}, TotalDuration: 900, LoadDuration: 100, PromptEvalCount: 2})
+		_ = json.NewEncoder(w).Encode(EmbedResponse{Model: request.Model, Embeddings: [][]float64{{1, 2}, {3, 4}}, TotalDuration: 900, LoadDuration: 100, PromptEvalCount: 2, PromptEvalDuration: 250})
 	}))
 	defer server.Close()
 
@@ -41,7 +41,7 @@ func TestEmbedBatchTruncatesAndForwardsVariantOptions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("EmbedBatch: %v", err)
 	}
-	if len(response.Embeddings) != 2 || response.TotalDuration != 900 || response.LoadDuration != 100 || response.PromptEvalCount != 2 {
+	if len(response.Embeddings) != 2 || response.TotalDuration != 900 || response.LoadDuration != 100 || response.PromptEvalCount != 2 || response.PromptEvalDuration != 250 {
 		t.Fatalf("response = %+v", response)
 	}
 }

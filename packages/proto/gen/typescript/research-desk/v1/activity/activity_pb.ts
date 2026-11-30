@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file research-desk/v1/activity/activity.proto.
  */
 export const file_research_desk_v1_activity_activity: GenFile = /*@__PURE__*/
-  fileDesc("CihyZXNlYXJjaC1kZXNrL3YxL2FjdGl2aXR5L2FjdGl2aXR5LnByb3RvEiB2cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eSLtAQoMU2Vzc2lvbk1hdGNoEjkKBGtpbmQYASABKA4yKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5NYXRjaEtpbmQSDQoFYmFzaXMYAiABKAkSHgoWd2ViX2NvbnNvbGVfc2Vzc2lvbl9pZBgDIAEoCRIRCgl0aHJlYWRfaWQYBCABKAkSEwoLZ29hbF9zdGF0dXMYBSABKAkSJgoCYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnNvdXJjZRgHIAEoCRITCgt3aW5kb3dfb3BlbhgIIAEoCCI4CghUb3BpY1JlZhINCgV0b3BpYxgBIAEoCRINCgViYXNpcxgCIAEoCRIOCgZzb3VyY2UYAyABKAkizQgKEUNvbW1pc3Npb25TdW1tYXJ5EgoKAmlkGAEgASgJEg4KBmZvbGRlchgCIAEoCRI6CgV0aXRsZRgDIAEoCzIrLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5EZXJpdmVkVGV4dBJACgVzdGF0ZRgEIAEoDjIxLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LkNvbW1pc3Npb25TdGF0ZRISCgpzdGF0ZV9ydWxlGAUgASgJEkAKDnN0YXRlX2V2aWRlbmNlGAYgAygLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlEg8KB3N0YWxsZWQYByABKAgSOgoGdG9waWNzGAggAygLMioudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuVG9waWNSZWYSQQoPdG9waWNzX2V2aWRlbmNlGAkgASgLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlEjwKB3N0YXJ0ZWQYCiABKAsyKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRGVyaXZlZFRpbWUSQgoNYWxsb3dhbmNlX2VuZBgLIAEoCzIrLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5EZXJpdmVkVGltZRI/CgpsYXN0X3dyaXRlGAwgASgLMisudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkRlcml2ZWRUaW1lEjoKBWNsYWltGA0gASgLMisudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkRlcml2ZWRUZXh0Ej8KB3Nlc3Npb24YDiABKAsyLi52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5TZXNzaW9uTWF0Y2gSEwoLbGF1bmNoZWRfYnkYDyABKAkSOgoFZW5kZWQYECABKAsyKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRGVyaXZlZFRpbWUSRgoRdG91Y2hlZF9hZnRlcl9lbmQYESABKAsyKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRGVyaXZlZFRpbWUSQwoNbmV2ZXJfc3RhcnRlZBgSIAEoCzIsLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5OZXZlclN0YXJ0ZWQSQwoNZW50cnlfcmVhZGluZxgTIAEoCzIsLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5FbnRyeVJlYWRpbmcSVQoVaGlzdG9yaWNhbF9zZXR0bGVtZW50GBQgASgLMjYudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuSGlzdG9yaWNhbFNldHRsZW1lbnQipQIKFEhpc3RvcmljYWxTZXR0bGVtZW50Eg4KBnN0YXR1cxgBIAEoCRIpCgVhc19vZhgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLcmVjb3JkZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnJlYXNvbhgEIAEoCRIWCg5ldmlkZW5jZV9wYXRocxgFIAMoCRITCgtyZWNvcmRlZF9ieRgGIAEoCRIyCg5hY3Rpdml0eV9zdGFydBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMYWN0aXZpdHlfZW5kGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKnAQoJUnVuRm9sZGVyEg0KBXRvcGljGAEgASgJEgwKBHBhdGgYAiABKAkSPAoKY2hlY2twb2ludBgEIAEoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5GaWxlRmFjdBI/CgpsYXN0X3dyaXRlGAUgASgLMisudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkRlcml2ZWRUaW1lIjAKB092ZXJsYXASDQoFdG9waWMYASABKAkSFgoOY29tbWlzc2lvbl9pZHMYAiADKAkiSAoETGVucxIMCgRuYW1lGAEgASgJEhEKCWF2YWlsYWJsZRgCIAEoCBIOCgZyZWFzb24YAyABKAkSDwoHY29tbWFuZBgEIAEoCSJdCgpTdGF0ZUNvdW50EkAKBXN0YXRlGAEgASgOMjEudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuQ29tbWlzc2lvblN0YXRlEg0KBWNvdW50GAIgASgFIoMCCgxNaXNzaW9uQ2hlY2sSDAoEbW9kZRgBIAEoCRIMCgRvcGVuGAIgASgFEg4KBmFjdGl2ZRgDIAEoBRIYChB3YWl0aW5nX29wZXJhdG9yGAQgASgFEg4KBmxhbmRlZBgFIAEoBRIOCgZlcnJvcnMYBiADKAkSEAoId2FybmluZ3MYByADKAkSOgoIZXZpZGVuY2UYCCABKAsyKC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRXZpZGVuY2USPwoLd29ya3N0cmVhbXMYCSADKAsyKi52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuV29ya3N0cmVhbSLJAQoNUmVzZWFyY2hXcml0ZRI3CgJhdBgBIAEoCzIrLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5EZXJpdmVkVGltZRIVCg1jb21taXNzaW9uX2lkGAIgASgJEksKEGNvbW1pc3Npb25fc3RhdGUYAyABKA4yMS52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5Db21taXNzaW9uU3RhdGUSDAoEbm90ZRgEIAEoCRINCgV0b3BpYxgFIAEoCSJYCgtSZXZpZXdUb3VjaBIRCglyZXZpZXdfaWQYASABKAkSNgoEZmlsZRgCIAEoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5GaWxlRmFjdCLCBAoMVG9waWNTdW1tYXJ5Eg0KBXRvcGljGAEgASgJEjoKBXRpdGxlGAIgASgLMisudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkRlcml2ZWRUZXh0EhYKDmNvbW1pc3Npb25faWRzGAQgAygJEjkKB21pc3Npb24YBiABKAsyKC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRmlsZUZhY3QSRQoNbWlzc2lvbl9jaGVjaxgHIAEoCzIuLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5Lk1pc3Npb25DaGVjaxIbChNsaXZlX2NvbW1pc3Npb25faWRzGAggAygJEh0KFXBhdXNlZF9jb21taXNzaW9uX2lkcxgJIAMoCRIeChZsaW1pdGVkX2NvbW1pc3Npb25faWRzGAogAygJEg8KB2FsaWFzZXMYCyADKAkSTAoTbGFzdF9yZXNlYXJjaF93cml0ZRgMIAEoCzIvLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlJlc2VhcmNoV3JpdGUSQgoLbGFzdF9yZXZpZXcYDSABKAsyLS52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5SZXZpZXdUb3VjaBJOCg93b3Jrc3BhY2VfZmlsZXMYDiABKAsyNS52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5Ub3BpY1dvcmtzcGFjZUZpbGVzIocBChFUb3BpY09wdGlvbmFsRmlsZRI2CgRmaWxlGAEgASgLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkZpbGVGYWN0EjoKCGV2aWRlbmNlGAIgASgLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlItwDChNUb3BpY1dvcmtzcGFjZUZpbGVzEkkKDGN1cnJlbnRfdmlldxgBIAEoCzIzLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlRvcGljT3B0aW9uYWxGaWxlEkIKBXRvb2xzGAIgASgLMjMudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuVG9waWNPcHRpb25hbEZpbGUSQAoOZmVlZGJhY2tfZmlsZXMYAyADKAsyKC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRmlsZUZhY3QSQwoRZmVlZGJhY2tfZXZpZGVuY2UYBCABKAsyKC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRXZpZGVuY2USGgoSZmVlZGJhY2tfdHJ1bmNhdGVkGAUgASgIEkoKDGNhcGFiaWxpdGllcxgGIAMoCzI0LnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlJlc2VhcmNoQ2FwYWJpbGl0eRJHChVjYXBhYmlsaXRpZXNfZXZpZGVuY2UYByABKAsyKC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRXZpZGVuY2UigAEKElJlc2VhcmNoQ2FwYWJpbGl0eRIKCgJpZBgBIAEoCRI+CgRraW5kGAIgASgOMjAudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuQ2FwYWJpbGl0eUtpbmQSDAoEcGF0aBgDIAEoCRIQCghwcm9ibGVtcxgEIAMoCSIUChJHZXRPdmVydmlld1JlcXVlc3QingUKE0dldE92ZXJ2aWV3UmVzcG9uc2USMAoMZ2VuZXJhdGVkX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1yZXNlYXJjaF9ob21lGAIgASgJEkIKDHN0YXRlX2NvdW50cxgDIAMoCzIsLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlN0YXRlQ291bnQSRAoHcnVubmluZxgFIAMoCzIzLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LkNvbW1pc3Npb25TdW1tYXJ5EjsKCG92ZXJsYXBzGAYgAygLMikudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuT3ZlcmxhcBI2CgZsZW5zZXMYByADKAsyJi52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5MZW5zEjwKCnVucmVhZGFibGUYCCADKAsyKC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRXZpZGVuY2USTgoVbGF0ZXN0X3Jlc2VhcmNoX3dyaXRlGAkgASgLMi8udnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuUmVzZWFyY2hXcml0ZRJTChd3ZWJfY29uc29sZV9hY2Nlc3Nfa2luZBgKIAEoDjIyLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LldlYkNvbnNvbGVBY2Nlc3MSGgoSd2ViX2NvbnNvbGVfYWNjZXNzGAsgASgJEkAKDW9wZW5fb3ZlcmxhcHMYDCADKAsyKS52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5PdmVybGFwIlsKFkxpc3RDb21taXNzaW9uc1JlcXVlc3QSQQoGc3RhdGVzGAEgAygOMjEudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuQ29tbWlzc2lvblN0YXRlImMKF0xpc3RDb21taXNzaW9uc1Jlc3BvbnNlEkgKC2NvbW1pc3Npb25zGAEgAygLMjMudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuQ29tbWlzc2lvblN1bW1hcnkiIgoUR2V0Q29tbWlzc2lvblJlcXVlc3QSCgoCaWQYASABKAkimAYKFUdldENvbW1pc3Npb25SZXNwb25zZRJHCgpjb21taXNzaW9uGAEgASgLMjMudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuQ29tbWlzc2lvblN1bW1hcnkSPwoHbWF0Y2hlcxgCIAMoCzIuLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlNlc3Npb25NYXRjaBI3CgVmaWxlcxgDIAMoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5GaWxlRmFjdBI5CgRydW5zGAQgAygLMisudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuUnVuRm9sZGVyEjoKCXJlYWRfc2V0cxgFIAMoCzInLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5SZWFkU2V0EjoKCGNlaWxpbmdzGAYgASgLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlEhUKDXJlY29yZF9lcnJvcnMYByADKAkSRwoQb3BlcmF0b3JfZW50cmllcxgIIAMoCzItLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5PcGVyYXRvckVudHJ5Ej0KCHN0ZWVyaW5nGAogASgLMisudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkRlcml2ZWRGbGFnEj4KCWRlY2lzaW9ucxgLIAEoCzIrLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5EZXJpdmVkRmxhZxI8Cgp1bnJlYWRhYmxlGAwgAygLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlEhcKD2VudHJ5X2NoYXJzX21heBgNIAEoBRJTChpvcGVyYXRvcl91bnBhcnNlZF9oZWFkaW5ncxgOIAMoCzIvLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5VbnBhcnNlZEhlYWRpbmciEwoRTGlzdFRvcGljc1JlcXVlc3QiuwIKEkxpc3RUb3BpY3NSZXNwb25zZRI+CgZ0b3BpY3MYASADKAsyLi52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5Ub3BpY1N1bW1hcnkSFQoNcmVzZWFyY2hfaG9tZRgCIAEoCRIvCgtvYnNlcnZlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASTwoRaG9tZV9jYXBhYmlsaXRpZXMYBCADKAsyNC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5SZXNlYXJjaENhcGFiaWxpdHkSTAoaaG9tZV9jYXBhYmlsaXRpZXNfZXZpZGVuY2UYBSABKAsyKC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRXZpZGVuY2UijAEKEUdldENoYW5nZXNSZXF1ZXN0EkAKB3N1YmplY3QYASABKA4yLy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5DaGFuZ2VTdWJqZWN0EgoKAmlkGAIgASgJEikKBXNpbmNlGAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJcCg5MZWRnZXJBZGRpdGlvbhIMCgRwYXRoGAEgASgJEgwKBHRleHQYAiABKAkSEQoJdHJ1bmNhdGVkGAMgASgIEhsKE2Zyb21fZGF0ZWRfaGVhZGluZ3MYBCABKAgiUAoMU3RhdHVzQ2hhbmdlEg0KBXRvcGljGAEgASgJEhIKCndvcmtzdHJlYW0YAiABKAkSDgoGYmVmb3JlGAMgASgJEg0KBWFmdGVyGAQgASgJIpIEChJHZXRDaGFuZ2VzUmVzcG9uc2USKQoFc2luY2UYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEkAKBmxlZGdlchgCIAMoCzIwLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LkxlZGdlckFkZGl0aW9uEj0KC2NoZWNrcG9pbnRzGAMgAygLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkZpbGVGYWN0EhYKDnNob3djYXNlX2xpbmVzGAQgAygJEkYKDnN0YXR1c19jaGFuZ2VzGAUgAygLMi4udnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuU3RhdHVzQ2hhbmdlEjcKBWZpbGVzGAYgAygLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkZpbGVGYWN0EhEKCXRydW5jYXRlZBgHIAEoCBIQCghiYXNlbGluZRgJIAEoCRI8Cgp1bnJlYWRhYmxlGAogAygLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlEkEKDWJhc2VsaW5lX2tpbmQYCyABKA4yKi52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5CYXNlbGluZRIRCglub3Rfc2hvd24YDCADKAkqgAIKD0NvbW1pc3Npb25TdGF0ZRIgChxDT01NSVNTSU9OX1NUQVRFX1VOU1BFQ0lGSUVEEAASGgoWQ09NTUlTU0lPTl9TVEFURV9FTkRFRBABEh0KGUNPTU1JU1NJT05fU1RBVEVfUFJFUEFSRUQQAhIcChhDT01NSVNTSU9OX1NUQVRFX1VOS05PV04QAxIcChhDT01NSVNTSU9OX1NUQVRFX1NUT1BQRUQQBBIZChVDT01NSVNTSU9OX1NUQVRFX0xJVkUQBRIbChdDT01NSVNTSU9OX1NUQVRFX1BBVVNFRBAGEhwKGENPTU1JU1NJT05fU1RBVEVfTElNSVRFRBAHKlUKCU1hdGNoS2luZBIaChZNQVRDSF9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQTUFUQ0hfS0lORF9FWEFDVBABEhYKEk1BVENIX0tJTkRfUkVMQVRFRBACKrEBChBXZWJDb25zb2xlQWNjZXNzEiIKHldFQl9DT05TT0xFX0FDQ0VTU19VTlNQRUNJRklFRBAAEikKJVdFQl9DT05TT0xFX0FDQ0VTU19TRVJWSUNFX0NSRURFTlRJQUwQARIqCiZXRUJfQ09OU09MRV9BQ0NFU1NfQVZBSUxBQklMSVRZX1BPTElDWRACEiIKHldFQl9DT05TT0xFX0FDQ0VTU19VTkFWQUlMQUJMRRADKmkKDkNhcGFiaWxpdHlLaW5kEh8KG0NBUEFCSUxJVFlfS0lORF9VTlNQRUNJRklFRBAAEhkKFUNBUEFCSUxJVFlfS0lORF9TS0lMTBABEhsKF0NBUEFCSUxJVFlfS0lORF9QUk9HUkFNEAIqaAoNQ2hhbmdlU3ViamVjdBIeChpDSEFOR0VfU1VCSkVDVF9VTlNQRUNJRklFRBAAEh0KGUNIQU5HRV9TVUJKRUNUX0NPTU1JU1NJT04QARIYChRDSEFOR0VfU1VCSkVDVF9UT1BJQxACKmIKCEJhc2VsaW5lEhgKFEJBU0VMSU5FX1VOU1BFQ0lGSUVEEAASEQoNQkFTRUxJTkVfTE9PSxABEhIKDkJBU0VMSU5FX0FTS0VEEAISFQoRQkFTRUxJTkVfTEFTVF9EQVkQAzKLBQoPQWN0aXZpdHlTZXJ2aWNlEnoKC0dldE92ZXJ2aWV3EjQudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuR2V0T3ZlcnZpZXdSZXF1ZXN0GjUudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuR2V0T3ZlcnZpZXdSZXNwb25zZRKGAQoPTGlzdENvbW1pc3Npb25zEjgudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuTGlzdENvbW1pc3Npb25zUmVxdWVzdBo5LnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5Lkxpc3RDb21taXNzaW9uc1Jlc3BvbnNlEoABCg1HZXRDb21taXNzaW9uEjYudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuR2V0Q29tbWlzc2lvblJlcXVlc3QaNy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5HZXRDb21taXNzaW9uUmVzcG9uc2USdwoKTGlzdFRvcGljcxIzLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5Lkxpc3RUb3BpY3NSZXF1ZXN0GjQudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuTGlzdFRvcGljc1Jlc3BvbnNlEncKCkdldENoYW5nZXMSMy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5HZXRDaGFuZ2VzUmVxdWVzdBo0LnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LkdldENoYW5nZXNSZXNwb25zZUJWWlRnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Jlc2VhcmNoLWRlc2svdjEvYWN0aXZpdHk7YWN0aXZpdHlfdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_research_desk_v1_shared_entry, file_research_desk_v1_shared_commission, file_research_desk_v1_shared_evidence]);
+  fileDesc("CihyZXNlYXJjaC1kZXNrL3YxL2FjdGl2aXR5L2FjdGl2aXR5LnByb3RvEiB2cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eSLtAQoMU2Vzc2lvbk1hdGNoEjkKBGtpbmQYASABKA4yKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5NYXRjaEtpbmQSDQoFYmFzaXMYAiABKAkSHgoWd2ViX2NvbnNvbGVfc2Vzc2lvbl9pZBgDIAEoCRIRCgl0aHJlYWRfaWQYBCABKAkSEwoLZ29hbF9zdGF0dXMYBSABKAkSJgoCYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnNvdXJjZRgHIAEoCRITCgt3aW5kb3dfb3BlbhgIIAEoCCI4CghUb3BpY1JlZhINCgV0b3BpYxgBIAEoCRINCgViYXNpcxgCIAEoCRIOCgZzb3VyY2UYAyABKAkilgkKEUNvbW1pc3Npb25TdW1tYXJ5EgoKAmlkGAEgASgJEg4KBmZvbGRlchgCIAEoCRI6CgV0aXRsZRgDIAEoCzIrLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5EZXJpdmVkVGV4dBJACgVzdGF0ZRgEIAEoDjIxLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LkNvbW1pc3Npb25TdGF0ZRISCgpzdGF0ZV9ydWxlGAUgASgJEkAKDnN0YXRlX2V2aWRlbmNlGAYgAygLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlEg8KB3N0YWxsZWQYByABKAgSOgoGdG9waWNzGAggAygLMioudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuVG9waWNSZWYSQQoPdG9waWNzX2V2aWRlbmNlGAkgASgLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlEjwKB3N0YXJ0ZWQYCiABKAsyKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRGVyaXZlZFRpbWUSQgoNYWxsb3dhbmNlX2VuZBgLIAEoCzIrLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5EZXJpdmVkVGltZRI/CgpsYXN0X3dyaXRlGAwgASgLMisudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkRlcml2ZWRUaW1lEjoKBWNsYWltGA0gASgLMisudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkRlcml2ZWRUZXh0Ej8KB3Nlc3Npb24YDiABKAsyLi52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5TZXNzaW9uTWF0Y2gSEwoLbGF1bmNoZWRfYnkYDyABKAkSOgoFZW5kZWQYECABKAsyKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRGVyaXZlZFRpbWUSRgoRdG91Y2hlZF9hZnRlcl9lbmQYESABKAsyKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRGVyaXZlZFRpbWUSQwoNbmV2ZXJfc3RhcnRlZBgSIAEoCzIsLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5OZXZlclN0YXJ0ZWQSQwoNZW50cnlfcmVhZGluZxgTIAEoCzIsLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5FbnRyeVJlYWRpbmcSVQoVaGlzdG9yaWNhbF9zZXR0bGVtZW50GBQgASgLMjYudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuSGlzdG9yaWNhbFNldHRsZW1lbnQSDQoFZmxhZ3MYFSADKAkSOAoEaGFsdBgWIAEoCzIqLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlR1cm5IYWx0IvoCCghUdXJuSGFsdBImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHdHVybl9pZBgCIAEoCRIOCgZzb3VyY2UYAyABKAkSDwoHbWVzc2FnZRgEIAEoCRIYChBjb2RleF9lcnJvcl9pbmZvGAUgASgJEhMKC2h0dHBfc3RhdHVzGAYgASgFEhMKC2Vycm9yX2NsYXNzGAcgASgJEg8KB21lYW5pbmcYCCABKAkSDAoEcnVsZRgJIAEoCRIXCg9yZWNvdmVyeV9hY3Rpb24YCiABKAkSEAoIYXR0ZW1wdHMYCyABKAUSFAoMbWF4X2F0dGVtcHRzGAwgASgFEjMKD25leHRfYXR0ZW1wdF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKZXNjYWxhdGlvbhgOIAEoCRIRCgllc2NhbGF0ZWQYDyABKAgSFAoMbGFzdF9vdXRjb21lGBAgASgJIqUCChRIaXN0b3JpY2FsU2V0dGxlbWVudBIOCgZzdGF0dXMYASABKAkSKQoFYXNfb2YYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC3JlY29yZGVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZyZWFzb24YBCABKAkSFgoOZXZpZGVuY2VfcGF0aHMYBSADKAkSEwoLcmVjb3JkZWRfYnkYBiABKAkSMgoOYWN0aXZpdHlfc3RhcnQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGFjdGl2aXR5X2VuZBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAipwEKCVJ1bkZvbGRlchINCgV0b3BpYxgBIAEoCRIMCgRwYXRoGAIgASgJEjwKCmNoZWNrcG9pbnQYBCABKAsyKC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRmlsZUZhY3QSPwoKbGFzdF93cml0ZRgFIAEoCzIrLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5EZXJpdmVkVGltZSIwCgdPdmVybGFwEg0KBXRvcGljGAEgASgJEhYKDmNvbW1pc3Npb25faWRzGAIgAygJIkgKBExlbnMSDAoEbmFtZRgBIAEoCRIRCglhdmFpbGFibGUYAiABKAgSDgoGcmVhc29uGAMgASgJEg8KB2NvbW1hbmQYBCABKAkiXQoKU3RhdGVDb3VudBJACgVzdGF0ZRgBIAEoDjIxLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LkNvbW1pc3Npb25TdGF0ZRINCgVjb3VudBgCIAEoBSKDAgoMTWlzc2lvbkNoZWNrEgwKBG1vZGUYASABKAkSDAoEb3BlbhgCIAEoBRIOCgZhY3RpdmUYAyABKAUSGAoQd2FpdGluZ19vcGVyYXRvchgEIAEoBRIOCgZsYW5kZWQYBSABKAUSDgoGZXJyb3JzGAYgAygJEhAKCHdhcm5pbmdzGAcgAygJEjoKCGV2aWRlbmNlGAggASgLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlEj8KC3dvcmtzdHJlYW1zGAkgAygLMioudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLldvcmtzdHJlYW0iyQEKDVJlc2VhcmNoV3JpdGUSNwoCYXQYASABKAsyKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRGVyaXZlZFRpbWUSFQoNY29tbWlzc2lvbl9pZBgCIAEoCRJLChBjb21taXNzaW9uX3N0YXRlGAMgASgOMjEudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuQ29tbWlzc2lvblN0YXRlEgwKBG5vdGUYBCABKAkSDQoFdG9waWMYBSABKAkiWAoLUmV2aWV3VG91Y2gSEQoJcmV2aWV3X2lkGAEgASgJEjYKBGZpbGUYAiABKAsyKC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRmlsZUZhY3QijQUKDFRvcGljU3VtbWFyeRINCgV0b3BpYxgBIAEoCRI6CgV0aXRsZRgCIAEoCzIrLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5EZXJpdmVkVGV4dBIWCg5jb21taXNzaW9uX2lkcxgEIAMoCRI5CgdtaXNzaW9uGAYgASgLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkZpbGVGYWN0EkUKDW1pc3Npb25fY2hlY2sYByABKAsyLi52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5NaXNzaW9uQ2hlY2sSGwoTbGl2ZV9jb21taXNzaW9uX2lkcxgIIAMoCRIdChVwYXVzZWRfY29tbWlzc2lvbl9pZHMYCSADKAkSHgoWbGltaXRlZF9jb21taXNzaW9uX2lkcxgKIAMoCRIdChVoYWx0ZWRfY29tbWlzc2lvbl9pZHMYESADKAkSDwoHYWxpYXNlcxgLIAMoCRJMChNsYXN0X3Jlc2VhcmNoX3dyaXRlGAwgASgLMi8udnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuUmVzZWFyY2hXcml0ZRJCCgtsYXN0X3JldmlldxgNIAEoCzItLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlJldmlld1RvdWNoEk4KD3dvcmtzcGFjZV9maWxlcxgOIAEoCzI1LnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlRvcGljV29ya3NwYWNlRmlsZXMSEgoKbGFuZGVkXzEwZBgPIAEoBRIWCg5sYXN0X2xhbmRlZF9hdBgQIAEoCSKHAQoRVG9waWNPcHRpb25hbEZpbGUSNgoEZmlsZRgBIAEoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5GaWxlRmFjdBI6CghldmlkZW5jZRgCIAEoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5FdmlkZW5jZSLcAwoTVG9waWNXb3Jrc3BhY2VGaWxlcxJJCgxjdXJyZW50X3ZpZXcYASABKAsyMy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5Ub3BpY09wdGlvbmFsRmlsZRJCCgV0b29scxgCIAEoCzIzLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlRvcGljT3B0aW9uYWxGaWxlEkAKDmZlZWRiYWNrX2ZpbGVzGAMgAygLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkZpbGVGYWN0EkMKEWZlZWRiYWNrX2V2aWRlbmNlGAQgASgLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlEhoKEmZlZWRiYWNrX3RydW5jYXRlZBgFIAEoCBJKCgxjYXBhYmlsaXRpZXMYBiADKAsyNC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5SZXNlYXJjaENhcGFiaWxpdHkSRwoVY2FwYWJpbGl0aWVzX2V2aWRlbmNlGAcgASgLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlIoABChJSZXNlYXJjaENhcGFiaWxpdHkSCgoCaWQYASABKAkSPgoEa2luZBgCIAEoDjIwLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LkNhcGFiaWxpdHlLaW5kEgwKBHBhdGgYAyABKAkSEAoIcHJvYmxlbXMYBCADKAkiFAoSR2V0T3ZlcnZpZXdSZXF1ZXN0IugFChNHZXRPdmVydmlld1Jlc3BvbnNlEjAKDGdlbmVyYXRlZF9hdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNcmVzZWFyY2hfaG9tZRgCIAEoCRJCCgxzdGF0ZV9jb3VudHMYAyADKAsyLC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5TdGF0ZUNvdW50EkQKB3J1bm5pbmcYBSADKAsyMy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5Db21taXNzaW9uU3VtbWFyeRI7CghvdmVybGFwcxgGIAMoCzIpLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5Lk92ZXJsYXASNgoGbGVuc2VzGAcgAygLMiYudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuTGVucxI8Cgp1bnJlYWRhYmxlGAggAygLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlEk4KFWxhdGVzdF9yZXNlYXJjaF93cml0ZRgJIAEoCzIvLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlJlc2VhcmNoV3JpdGUSUwoXd2ViX2NvbnNvbGVfYWNjZXNzX2tpbmQYCiABKA4yMi52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5XZWJDb25zb2xlQWNjZXNzEhoKEndlYl9jb25zb2xlX2FjY2VzcxgLIAEoCRJACg1vcGVuX292ZXJsYXBzGAwgAygLMikudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuT3ZlcmxhcBJICg9hbnN3ZXJzX3dhaXRpbmcYDSADKAsyLy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5BbnN3ZXJXYWl0aW5nIpoBCg1BbnN3ZXJXYWl0aW5nEg0KBW93bmVyGAEgASgJEg8KB2l0ZW1faWQYAiABKAkSDgoGYW5zd2VyGAMgASgJEi8KC2Fuc3dlcmVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgVpbmJveBgFIAEoCRIZChFsaXZlX3dpbmRvd19yZWFkcxgGIAEoCCJbChZMaXN0Q29tbWlzc2lvbnNSZXF1ZXN0EkEKBnN0YXRlcxgBIAMoDjIxLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LkNvbW1pc3Npb25TdGF0ZSJjChdMaXN0Q29tbWlzc2lvbnNSZXNwb25zZRJICgtjb21taXNzaW9ucxgBIAMoCzIzLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LkNvbW1pc3Npb25TdW1tYXJ5IiIKFEdldENvbW1pc3Npb25SZXF1ZXN0EgoKAmlkGAEgASgJIpgGChVHZXRDb21taXNzaW9uUmVzcG9uc2USRwoKY29tbWlzc2lvbhgBIAEoCzIzLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LkNvbW1pc3Npb25TdW1tYXJ5Ej8KB21hdGNoZXMYAiADKAsyLi52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5TZXNzaW9uTWF0Y2gSNwoFZmlsZXMYAyADKAsyKC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRmlsZUZhY3QSOQoEcnVucxgEIAMoCzIrLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlJ1bkZvbGRlchI6CglyZWFkX3NldHMYBSADKAsyJy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuUmVhZFNldBI6CghjZWlsaW5ncxgGIAEoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5FdmlkZW5jZRIVCg1yZWNvcmRfZXJyb3JzGAcgAygJEkcKEG9wZXJhdG9yX2VudHJpZXMYCCADKAsyLS52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuT3BlcmF0b3JFbnRyeRI9CghzdGVlcmluZxgKIAEoCzIrLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5EZXJpdmVkRmxhZxI+CglkZWNpc2lvbnMYCyABKAsyKy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuRGVyaXZlZEZsYWcSPAoKdW5yZWFkYWJsZRgMIAMoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5FdmlkZW5jZRIXCg9lbnRyeV9jaGFyc19tYXgYDSABKAUSUwoab3BlcmF0b3JfdW5wYXJzZWRfaGVhZGluZ3MYDiADKAsyLy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5zaGFyZWQuVW5wYXJzZWRIZWFkaW5nIhMKEUxpc3RUb3BpY3NSZXF1ZXN0IrsCChJMaXN0VG9waWNzUmVzcG9uc2USPgoGdG9waWNzGAEgAygLMi4udnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuVG9waWNTdW1tYXJ5EhUKDXJlc2VhcmNoX2hvbWUYAiABKAkSLwoLb2JzZXJ2ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEk8KEWhvbWVfY2FwYWJpbGl0aWVzGAQgAygLMjQudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuUmVzZWFyY2hDYXBhYmlsaXR5EkwKGmhvbWVfY2FwYWJpbGl0aWVzX2V2aWRlbmNlGAUgASgLMigudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuc2hhcmVkLkV2aWRlbmNlIowBChFHZXRDaGFuZ2VzUmVxdWVzdBJACgdzdWJqZWN0GAEgASgOMi8udnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuQ2hhbmdlU3ViamVjdBIKCgJpZBgCIAEoCRIpCgVzaW5jZRgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiXAoOTGVkZ2VyQWRkaXRpb24SDAoEcGF0aBgBIAEoCRIMCgR0ZXh0GAIgASgJEhEKCXRydW5jYXRlZBgDIAEoCBIbChNmcm9tX2RhdGVkX2hlYWRpbmdzGAQgASgIIlAKDFN0YXR1c0NoYW5nZRINCgV0b3BpYxgBIAEoCRISCgp3b3Jrc3RyZWFtGAIgASgJEg4KBmJlZm9yZRgDIAEoCRINCgVhZnRlchgEIAEoCSKSBAoSR2V0Q2hhbmdlc1Jlc3BvbnNlEikKBXNpbmNlGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBJACgZsZWRnZXIYAiADKAsyMC52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5MZWRnZXJBZGRpdGlvbhI9CgtjaGVja3BvaW50cxgDIAMoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5GaWxlRmFjdBIWCg5zaG93Y2FzZV9saW5lcxgEIAMoCRJGCg5zdGF0dXNfY2hhbmdlcxgFIAMoCzIuLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LlN0YXR1c0NoYW5nZRI3CgVmaWxlcxgGIAMoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5GaWxlRmFjdBIRCgl0cnVuY2F0ZWQYByABKAgSEAoIYmFzZWxpbmUYCSABKAkSPAoKdW5yZWFkYWJsZRgKIAMoCzIoLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLnNoYXJlZC5FdmlkZW5jZRJBCg1iYXNlbGluZV9raW5kGAsgASgOMioudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuQmFzZWxpbmUSEQoJbm90X3Nob3duGAwgAygJKp0CCg9Db21taXNzaW9uU3RhdGUSIAocQ09NTUlTU0lPTl9TVEFURV9VTlNQRUNJRklFRBAAEhoKFkNPTU1JU1NJT05fU1RBVEVfRU5ERUQQARIdChlDT01NSVNTSU9OX1NUQVRFX1BSRVBBUkVEEAISHAoYQ09NTUlTU0lPTl9TVEFURV9VTktOT1dOEAMSHAoYQ09NTUlTU0lPTl9TVEFURV9TVE9QUEVEEAQSGQoVQ09NTUlTU0lPTl9TVEFURV9MSVZFEAUSGwoXQ09NTUlTU0lPTl9TVEFURV9QQVVTRUQQBhIcChhDT01NSVNTSU9OX1NUQVRFX0xJTUlURUQQBxIbChdDT01NSVNTSU9OX1NUQVRFX0hBTFRFRBAIKlUKCU1hdGNoS2luZBIaChZNQVRDSF9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQTUFUQ0hfS0lORF9FWEFDVBABEhYKEk1BVENIX0tJTkRfUkVMQVRFRBACKrEBChBXZWJDb25zb2xlQWNjZXNzEiIKHldFQl9DT05TT0xFX0FDQ0VTU19VTlNQRUNJRklFRBAAEikKJVdFQl9DT05TT0xFX0FDQ0VTU19TRVJWSUNFX0NSRURFTlRJQUwQARIqCiZXRUJfQ09OU09MRV9BQ0NFU1NfQVZBSUxBQklMSVRZX1BPTElDWRACEiIKHldFQl9DT05TT0xFX0FDQ0VTU19VTkFWQUlMQUJMRRADKmkKDkNhcGFiaWxpdHlLaW5kEh8KG0NBUEFCSUxJVFlfS0lORF9VTlNQRUNJRklFRBAAEhkKFUNBUEFCSUxJVFlfS0lORF9TS0lMTBABEhsKF0NBUEFCSUxJVFlfS0lORF9QUk9HUkFNEAIqaAoNQ2hhbmdlU3ViamVjdBIeChpDSEFOR0VfU1VCSkVDVF9VTlNQRUNJRklFRBAAEh0KGUNIQU5HRV9TVUJKRUNUX0NPTU1JU1NJT04QARIYChRDSEFOR0VfU1VCSkVDVF9UT1BJQxACKmIKCEJhc2VsaW5lEhgKFEJBU0VMSU5FX1VOU1BFQ0lGSUVEEAASEQoNQkFTRUxJTkVfTE9PSxABEhIKDkJBU0VMSU5FX0FTS0VEEAISFQoRQkFTRUxJTkVfTEFTVF9EQVkQAzKLBQoPQWN0aXZpdHlTZXJ2aWNlEnoKC0dldE92ZXJ2aWV3EjQudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuR2V0T3ZlcnZpZXdSZXF1ZXN0GjUudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuR2V0T3ZlcnZpZXdSZXNwb25zZRKGAQoPTGlzdENvbW1pc3Npb25zEjgudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuTGlzdENvbW1pc3Npb25zUmVxdWVzdBo5LnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5Lkxpc3RDb21taXNzaW9uc1Jlc3BvbnNlEoABCg1HZXRDb21taXNzaW9uEjYudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuR2V0Q29tbWlzc2lvblJlcXVlc3QaNy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5HZXRDb21taXNzaW9uUmVzcG9uc2USdwoKTGlzdFRvcGljcxIzLnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5Lkxpc3RUb3BpY3NSZXF1ZXN0GjQudnJvb2xpLnJlc2VhcmNoX2Rlc2sudjEuYWN0aXZpdHkuTGlzdFRvcGljc1Jlc3BvbnNlEncKCkdldENoYW5nZXMSMy52cm9vbGkucmVzZWFyY2hfZGVzay52MS5hY3Rpdml0eS5HZXRDaGFuZ2VzUmVxdWVzdBo0LnZyb29saS5yZXNlYXJjaF9kZXNrLnYxLmFjdGl2aXR5LkdldENoYW5nZXNSZXNwb25zZUJWWlRnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Jlc2VhcmNoLWRlc2svdjEvYWN0aXZpdHk7YWN0aXZpdHlfdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_research_desk_v1_shared_entry, file_research_desk_v1_shared_commission, file_research_desk_v1_shared_evidence]);
 
 /**
  * SessionMatch ties one Codex thread to a commission.
@@ -262,6 +262,23 @@ export type CommissionSummary = Message<"vrooli.research_desk.v1.activity.Commis
    * @generated from field: vrooli.research_desk.v1.activity.HistoricalSettlement historical_settlement = 20;
    */
   historicalSettlement?: HistoricalSettlement | undefined;
+
+  /**
+   * Where a running window's own record disagrees with what the desk observes:
+   * no STATE.md an hour into the window, or a STATE.md `Goal:` line that says
+   * active while the goal is not. Empty when the window's record is honest.
+   * Each is one plain sentence; the steward reads them from here.
+   *
+   * @generated from field: repeated string flags = 21;
+   */
+  flags: string[];
+
+  /**
+   * Why a halted commission's goal stopped; unset in every other state.
+   *
+   * @generated from field: vrooli.research_desk.v1.activity.TurnHalt halt = 22;
+   */
+  halt?: TurnHalt | undefined;
 };
 
 /**
@@ -270,6 +287,122 @@ export type CommissionSummary = Message<"vrooli.research_desk.v1.activity.Commis
  */
 export const CommissionSummarySchema: GenMessage<CommissionSummary> = /*@__PURE__*/
   messageDesc(file_research_desk_v1_activity_activity, 2);
+
+/**
+ * TurnHalt is a goal Codex blocked because a goal turn ended on an error:
+ * the error, its class in packages/codex-rollout/turn_errors.json, and what
+ * the desk's recovery pass does about it (SYSTEM.md §6).
+ *
+ * @generated from message vrooli.research_desk.v1.activity.TurnHalt
+ */
+export type TurnHalt = Message<"vrooli.research_desk.v1.activity.TurnHalt"> & {
+  /**
+   * When the turn ended on the error, and the rollout it was read from.
+   *
+   * @generated from field: google.protobuf.Timestamp at = 1;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string turn_id = 2;
+   */
+  turnId: string;
+
+  /**
+   * @generated from field: string source = 3;
+   */
+  source: string;
+
+  /**
+   * Codex's error message verbatim, and its codex_error_info normalised to
+   * one key ("other", "server_overloaded", "http_connection_failed").
+   *
+   * @generated from field: string message = 4;
+   */
+  message: string;
+
+  /**
+   * @generated from field: string codex_error_info = 5;
+   */
+  codexErrorInfo: string;
+
+  /**
+   * @generated from field: int32 http_status = 6;
+   */
+  httpStatus: number;
+
+  /**
+   * The class ("transient", "capacity", ...), what it means, and the
+   * matching rule's id (empty when no rule matched).
+   *
+   * @generated from field: string error_class = 7;
+   */
+  errorClass: string;
+
+  /**
+   * @generated from field: string meaning = 8;
+   */
+  meaning: string;
+
+  /**
+   * @generated from field: string rule = 9;
+   */
+  rule: string;
+
+  /**
+   * "resume" while an automatic resume is due, else "escalate".
+   *
+   * @generated from field: string recovery_action = 10;
+   */
+  recoveryAction: string;
+
+  /**
+   * Automatic resumes counted within the class's window, and the cap.
+   *
+   * @generated from field: int32 attempts = 11;
+   */
+  attempts: number;
+
+  /**
+   * @generated from field: int32 max_attempts = 12;
+   */
+  maxAttempts: number;
+
+  /**
+   * When the next automatic resume may be made; unset when escalating.
+   *
+   * @generated from field: google.protobuf.Timestamp next_attempt_at = 13;
+   */
+  nextAttemptAt?: Timestamp | undefined;
+
+  /**
+   * Why the halt is not resumed automatically; empty while it will be.
+   *
+   * @generated from field: string escalation = 14;
+   */
+  escalation: string;
+
+  /**
+   * LAUNCH.json records the escalation of this halt.
+   *
+   * @generated from field: bool escalated = 15;
+   */
+  escalated: boolean;
+
+  /**
+   * The newest recovery entry for this halt: its outcome, empty when none.
+   *
+   * @generated from field: string last_outcome = 16;
+   */
+  lastOutcome: string;
+};
+
+/**
+ * Describes the message vrooli.research_desk.v1.activity.TurnHalt.
+ * Use `create(TurnHaltSchema)` to create a new message.
+ */
+export const TurnHaltSchema: GenMessage<TurnHalt> = /*@__PURE__*/
+  messageDesc(file_research_desk_v1_activity_activity, 3);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.HistoricalSettlement
@@ -323,7 +456,7 @@ export type HistoricalSettlement = Message<"vrooli.research_desk.v1.activity.His
  * Use `create(HistoricalSettlementSchema)` to create a new message.
  */
 export const HistoricalSettlementSchema: GenMessage<HistoricalSettlement> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 3);
+  messageDesc(file_research_desk_v1_activity_activity, 4);
 
 /**
  * RunFolder is one topic's run folder for a commission: topics/<t>/runs/<id>
@@ -363,7 +496,7 @@ export type RunFolder = Message<"vrooli.research_desk.v1.activity.RunFolder"> & 
  * Use `create(RunFolderSchema)` to create a new message.
  */
 export const RunFolderSchema: GenMessage<RunFolder> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 4);
+  messageDesc(file_research_desk_v1_activity_activity, 5);
 
 /**
  * Overlap is a topic covered by two commissions whose intervals intersect;
@@ -388,7 +521,7 @@ export type Overlap = Message<"vrooli.research_desk.v1.activity.Overlap"> & {
  * Use `create(OverlapSchema)` to create a new message.
  */
 export const OverlapSchema: GenMessage<Overlap> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 5);
+  messageDesc(file_research_desk_v1_activity_activity, 6);
 
 /**
  * Lens is one optional source the projection reads.
@@ -427,7 +560,7 @@ export type Lens = Message<"vrooli.research_desk.v1.activity.Lens"> & {
  * Use `create(LensSchema)` to create a new message.
  */
 export const LensSchema: GenMessage<Lens> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 6);
+  messageDesc(file_research_desk_v1_activity_activity, 7);
 
 /**
  * StateCount counts commissions in one state.
@@ -451,7 +584,7 @@ export type StateCount = Message<"vrooli.research_desk.v1.activity.StateCount"> 
  * Use `create(StateCountSchema)` to create a new message.
  */
 export const StateCountSchema: GenMessage<StateCount> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 7);
+  messageDesc(file_research_desk_v1_activity_activity, 8);
 
 /**
  * MissionCheck is the topic summary from the research-coordination skill's
@@ -511,7 +644,7 @@ export type MissionCheck = Message<"vrooli.research_desk.v1.activity.MissionChec
  * Use `create(MissionCheckSchema)` to create a new message.
  */
 export const MissionCheckSchema: GenMessage<MissionCheck> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 8);
+  messageDesc(file_research_desk_v1_activity_activity, 9);
 
 /**
  * ResearchWrite is the newest write in a topic's run folders.
@@ -557,7 +690,7 @@ export type ResearchWrite = Message<"vrooli.research_desk.v1.activity.ResearchWr
  * Use `create(ResearchWriteSchema)` to create a new message.
  */
 export const ResearchWriteSchema: GenMessage<ResearchWrite> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 9);
+  messageDesc(file_research_desk_v1_activity_activity, 10);
 
 /**
  * ReviewTouch is the newest review file that names a topic.
@@ -581,7 +714,7 @@ export type ReviewTouch = Message<"vrooli.research_desk.v1.activity.ReviewTouch"
  * Use `create(ReviewTouchSchema)` to create a new message.
  */
 export const ReviewTouchSchema: GenMessage<ReviewTouch> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 10);
+  messageDesc(file_research_desk_v1_activity_activity, 11);
 
 /**
  * TopicSummary is one row of the topic list.
@@ -634,6 +767,11 @@ export type TopicSummary = Message<"vrooli.research_desk.v1.activity.TopicSummar
   limitedCommissionIds: string[];
 
   /**
+   * @generated from field: repeated string halted_commission_ids = 17;
+   */
+  haltedCommissionIds: string[];
+
+  /**
    * Other names under topics/ that link to this topic's folder; a link
    * through one names this topic.
    *
@@ -663,6 +801,20 @@ export type TopicSummary = Message<"vrooli.research_desk.v1.activity.TopicSummar
    * @generated from field: vrooli.research_desk.v1.activity.TopicWorkspaceFiles workspace_files = 14;
    */
   workspaceFiles?: TopicWorkspaceFiles | undefined;
+
+  /**
+   * Workstreams whose status cell says `landed <date>` within the last 10 days,
+   * and the newest such date (YYYY-MM-DD, empty when none): the same numbers as
+   * the research README's "Landed (10 d)" column, both from mission_check.py.
+   *
+   * @generated from field: int32 landed_10d = 15;
+   */
+  landed10d: number;
+
+  /**
+   * @generated from field: string last_landed_at = 16;
+   */
+  lastLandedAt: string;
 };
 
 /**
@@ -670,7 +822,7 @@ export type TopicSummary = Message<"vrooli.research_desk.v1.activity.TopicSummar
  * Use `create(TopicSummarySchema)` to create a new message.
  */
 export const TopicSummarySchema: GenMessage<TopicSummary> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 11);
+  messageDesc(file_research_desk_v1_activity_activity, 12);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.TopicOptionalFile
@@ -695,7 +847,7 @@ export type TopicOptionalFile = Message<"vrooli.research_desk.v1.activity.TopicO
  * Use `create(TopicOptionalFileSchema)` to create a new message.
  */
 export const TopicOptionalFileSchema: GenMessage<TopicOptionalFile> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 12);
+  messageDesc(file_research_desk_v1_activity_activity, 13);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.TopicWorkspaceFiles
@@ -744,7 +896,7 @@ export type TopicWorkspaceFiles = Message<"vrooli.research_desk.v1.activity.Topi
  * Use `create(TopicWorkspaceFilesSchema)` to create a new message.
  */
 export const TopicWorkspaceFilesSchema: GenMessage<TopicWorkspaceFiles> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 13);
+  messageDesc(file_research_desk_v1_activity_activity, 14);
 
 /**
  * ResearchCapability is one research skill or program as files: the prefix id
@@ -780,7 +932,7 @@ export type ResearchCapability = Message<"vrooli.research_desk.v1.activity.Resea
  * Use `create(ResearchCapabilitySchema)` to create a new message.
  */
 export const ResearchCapabilitySchema: GenMessage<ResearchCapability> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 14);
+  messageDesc(file_research_desk_v1_activity_activity, 15);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.GetOverviewRequest
@@ -793,7 +945,7 @@ export type GetOverviewRequest = Message<"vrooli.research_desk.v1.activity.GetOv
  * Use `create(GetOverviewRequestSchema)` to create a new message.
  */
 export const GetOverviewRequestSchema: GenMessage<GetOverviewRequest> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 15);
+  messageDesc(file_research_desk_v1_activity_activity, 16);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.GetOverviewResponse
@@ -873,6 +1025,15 @@ export type GetOverviewResponse = Message<"vrooli.research_desk.v1.activity.GetO
    * @generated from field: repeated vrooli.research_desk.v1.activity.Overlap open_overlaps = 12;
    */
   openOverlaps: Overlap[];
+
+  /**
+   * Operator answers still in a level's INBOX.md, oldest first: each is an
+   * approved decision whose executor has not been started (`needs_you.py
+   * spawn <item_id>` prints the message that starts it).
+   *
+   * @generated from field: repeated vrooli.research_desk.v1.activity.AnswerWaiting answers_waiting = 13;
+   */
+  answersWaiting: AnswerWaiting[];
 };
 
 /**
@@ -880,7 +1041,61 @@ export type GetOverviewResponse = Message<"vrooli.research_desk.v1.activity.GetO
  * Use `create(GetOverviewResponseSchema)` to create a new message.
  */
 export const GetOverviewResponseSchema: GenMessage<GetOverviewResponse> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 16);
+  messageDesc(file_research_desk_v1_activity_activity, 17);
+
+/**
+ * AnswerWaiting is one operator answer that has landed in a level's inbox and
+ * has not been drained: nothing has acted on it yet.
+ *
+ * @generated from message vrooli.research_desk.v1.activity.AnswerWaiting
+ */
+export type AnswerWaiting = Message<"vrooli.research_desk.v1.activity.AnswerWaiting"> & {
+  /**
+   * "topic:<slug>" or "supervisor" (the research home's own level).
+   *
+   * @generated from field: string owner = 1;
+   */
+  owner: string;
+
+  /**
+   * @generated from field: string item_id = 2;
+   */
+  itemId: string;
+
+  /**
+   * The chosen option key; empty when the entry does not parse.
+   *
+   * @generated from field: string answer = 3;
+   */
+  answer: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp answered_at = 4;
+   */
+  answeredAt?: Timestamp | undefined;
+
+  /**
+   * The INBOX.md holding the entry.
+   *
+   * @generated from field: string inbox = 5;
+   */
+  inbox: string;
+
+  /**
+   * True while a manager window is live on the topic: it drains the inbox at
+   * its next review. False means no window reads it.
+   *
+   * @generated from field: bool live_window_reads = 6;
+   */
+  liveWindowReads: boolean;
+};
+
+/**
+ * Describes the message vrooli.research_desk.v1.activity.AnswerWaiting.
+ * Use `create(AnswerWaitingSchema)` to create a new message.
+ */
+export const AnswerWaitingSchema: GenMessage<AnswerWaiting> = /*@__PURE__*/
+  messageDesc(file_research_desk_v1_activity_activity, 18);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.ListCommissionsRequest
@@ -899,7 +1114,7 @@ export type ListCommissionsRequest = Message<"vrooli.research_desk.v1.activity.L
  * Use `create(ListCommissionsRequestSchema)` to create a new message.
  */
 export const ListCommissionsRequestSchema: GenMessage<ListCommissionsRequest> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 17);
+  messageDesc(file_research_desk_v1_activity_activity, 19);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.ListCommissionsResponse
@@ -916,7 +1131,7 @@ export type ListCommissionsResponse = Message<"vrooli.research_desk.v1.activity.
  * Use `create(ListCommissionsResponseSchema)` to create a new message.
  */
 export const ListCommissionsResponseSchema: GenMessage<ListCommissionsResponse> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 18);
+  messageDesc(file_research_desk_v1_activity_activity, 20);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.GetCommissionRequest
@@ -933,7 +1148,7 @@ export type GetCommissionRequest = Message<"vrooli.research_desk.v1.activity.Get
  * Use `create(GetCommissionRequestSchema)` to create a new message.
  */
 export const GetCommissionRequestSchema: GenMessage<GetCommissionRequest> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 19);
+  messageDesc(file_research_desk_v1_activity_activity, 21);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.GetCommissionResponse
@@ -1040,7 +1255,7 @@ export type GetCommissionResponse = Message<"vrooli.research_desk.v1.activity.Ge
  * Use `create(GetCommissionResponseSchema)` to create a new message.
  */
 export const GetCommissionResponseSchema: GenMessage<GetCommissionResponse> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 20);
+  messageDesc(file_research_desk_v1_activity_activity, 22);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.ListTopicsRequest
@@ -1053,7 +1268,7 @@ export type ListTopicsRequest = Message<"vrooli.research_desk.v1.activity.ListTo
  * Use `create(ListTopicsRequestSchema)` to create a new message.
  */
 export const ListTopicsRequestSchema: GenMessage<ListTopicsRequest> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 21);
+  messageDesc(file_research_desk_v1_activity_activity, 23);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.ListTopicsResponse
@@ -1095,7 +1310,7 @@ export type ListTopicsResponse = Message<"vrooli.research_desk.v1.activity.ListT
  * Use `create(ListTopicsResponseSchema)` to create a new message.
  */
 export const ListTopicsResponseSchema: GenMessage<ListTopicsResponse> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 22);
+  messageDesc(file_research_desk_v1_activity_activity, 24);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.GetChangesRequest
@@ -1127,7 +1342,7 @@ export type GetChangesRequest = Message<"vrooli.research_desk.v1.activity.GetCha
  * Use `create(GetChangesRequestSchema)` to create a new message.
  */
 export const GetChangesRequestSchema: GenMessage<GetChangesRequest> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 23);
+  messageDesc(file_research_desk_v1_activity_activity, 25);
 
 /**
  * LedgerAddition is text appended to a ledger since the last look.
@@ -1166,7 +1381,7 @@ export type LedgerAddition = Message<"vrooli.research_desk.v1.activity.LedgerAdd
  * Use `create(LedgerAdditionSchema)` to create a new message.
  */
 export const LedgerAdditionSchema: GenMessage<LedgerAddition> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 24);
+  messageDesc(file_research_desk_v1_activity_activity, 26);
 
 /**
  * StatusChange is one workstream whose status moved since the last look.
@@ -1200,7 +1415,7 @@ export type StatusChange = Message<"vrooli.research_desk.v1.activity.StatusChang
  * Use `create(StatusChangeSchema)` to create a new message.
  */
 export const StatusChangeSchema: GenMessage<StatusChange> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 25);
+  messageDesc(file_research_desk_v1_activity_activity, 27);
 
 /**
  * @generated from message vrooli.research_desk.v1.activity.GetChangesResponse
@@ -1286,7 +1501,7 @@ export type GetChangesResponse = Message<"vrooli.research_desk.v1.activity.GetCh
  * Use `create(GetChangesResponseSchema)` to create a new message.
  */
 export const GetChangesResponseSchema: GenMessage<GetChangesResponse> = /*@__PURE__*/
-  messageDesc(file_research_desk_v1_activity_activity, 26);
+  messageDesc(file_research_desk_v1_activity_activity, 28);
 
 /**
  * CommissionState is derived on every read (SYSTEM.md §4); never stored.
@@ -1342,11 +1557,20 @@ export enum CommissionState {
   PAUSED = 6,
 
   /**
-   * Supervisor window open, goal usage-limited, budget-limited or blocked.
+   * Supervisor window open, goal usage-limited or budget-limited, or blocked
+   * for a reason other than a turn error.
    *
    * @generated from enum value: COMMISSION_STATE_LIMITED = 7;
    */
   LIMITED = 7,
+
+  /**
+   * Supervisor window open, goal blocked because its last turn ended on an
+   * error (CommissionSummary.halt says which and what recovery does).
+   *
+   * @generated from enum value: COMMISSION_STATE_HALTED = 8;
+   */
+  HALTED = 8,
 }
 
 /**

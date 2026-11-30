@@ -30,6 +30,46 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v
 
 service MetricsService {
   rpc Insights(InsightsRequest) returns (InsightsResponse);
+  rpc EmbeddingTelemetry(EmbeddingTelemetryRequest) returns (EmbeddingTelemetryResponse);
+}
+
+// EmbeddingTelemetryRequest asks for one bounded slice of the retained,
+// metadata-only embedding observer. from is inclusive and to is exclusive.
+message EmbeddingTelemetryRequest {
+  string from = 1; // RFC3339Nano timestamp, inclusive
+  string to = 2;   // RFC3339Nano timestamp, exclusive
+  int32 limit = 3; // optional row cap; defaults to 1000, maximum 10000
+}
+
+message EmbeddingTelemetryObservation {
+  string kind = 1;
+  string role = 2;
+  string model = 3;
+  int64 duration_us = 4;
+  int32 vector_count = 5;
+  bool failed = 6;
+  string created_at = 7;
+}
+
+message EmbeddingTelemetryResponse {
+  repeated EmbeddingTelemetryObservation observations = 1;
+  bool truncated = 2;
+  string retained_from = 3; // empty when no rows are retained
+  string retained_to = 4;   // empty when no rows are retained
+  uint64 observer_dropped_total = 5; // process-local since API start
+  uint64 observer_write_failures = 6; // process-local since API start
+  repeated EmbeddingTelemetryProfile profiles = 7;
+}
+
+message EmbeddingTelemetryProfile {
+  string kind = 1;
+  string role = 2;
+  string model = 3;
+  int64 sample_count = 4;
+  int64 failed_count = 5;
+  int64 duration_p50_us = 6;
+  int64 duration_p95_us = 7;
+  bool complete = 8; // false when the enclosing response was truncated
 }
 
 message InsightsRequest {

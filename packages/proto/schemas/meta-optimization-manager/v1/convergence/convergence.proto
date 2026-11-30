@@ -18,7 +18,7 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/meta-optimiz
 // proof). It delegates raw code structure to code-facts / architecture-cartographer
 // and toolchain-clean results to test-genie / scenario-auditor; it never re-runs
 // the toolchain. It surfaces numbers + candidates only — tiering/substrate/
-// nomination stay agentic. See docs/agent-system/REFERENCE_PATTERN_FITNESS.md.
+// nomination stay agentic. See scenarios/meta-optimization-manager/docs/reference/REFERENCE_PATTERN_FITNESS.md.
 // =============================================================================
 
 service ConvergenceService {

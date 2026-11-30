@@ -19,6 +19,7 @@ import (
 	platformgo "github.com/vrooli/platform-go"
 	repocontract "github.com/vrooli/repo-contract-go"
 	"github.com/vrooli/repo-contract-go/cliinvoke"
+	"github.com/vrooli/vrooli/internal/artifactlock"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
 	"github.com/vrooli/vrooli/internal/repocontractmeta"
@@ -159,6 +160,15 @@ func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedR
 	return status
 }
 
+// AcquireNativeUpdateLock serializes Linux loop publication and unit
+// convergence with the emergency watchdog's native start requests.
+func AcquireNativeUpdateLock(ctx context.Context, home string) (func(), error) {
+	path := platformgo.SystemdUserUnitPath(home, serviceName)
+	return artifactlock.AcquireWithPathContext(ctx, "autoheal-native-update:"+path, func(string) (string, error) {
+		return path + ".lock", nil
+	})
+}
+
 func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts hostreqkit.EnsureOptions) (hostreqkit.ItemStatus, error) {
 	if status.SupportClass != hostreqkit.SupportSupported || status.Applied {
 		return status, nil
@@ -167,6 +177,17 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 	if err != nil {
 		status.ExecutionState = hostreqkit.ExecutionFailed
 		return status, nil
+	}
+	if hostreqspec.PlatformFromGOOS(host.OS) == hostreqspec.PlatformLinux && !opts.DryRun {
+		ctx := opts.Context
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		release, err := AcquireNativeUpdateLock(ctx, home)
+		if err != nil {
+			return hostreqkit.FailureStatus(status, err), nil
+		}
+		defer release()
 	}
 	root, err := resolveRootFn()
 	if err != nil {

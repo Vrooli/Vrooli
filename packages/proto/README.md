@@ -26,7 +26,7 @@ This package hosts Protocol Buffers schemas for inter-scenario contracts and the
 - `JsonValue`/`JsonObject`/`JsonList` now live in `common.v1` so all scenarios can share the same typed JSON primitives; migrate imports accordingly.
 - Optional scalars (`optional string ...`, `optional int64 ...`) are present throughout the BAS timeline/billing contracts to distinguish “unset” from zero values. In generated code, check presence (e.g., `HasError` in Go or truthy `error` plus `hasError()` in TS) instead of assuming defaults.
 - `JsonValue` supports explicit nulls and raw bytes; use these when round-tripping JSON that contains `null` or binary blobs instead of dropping intent or coercing to zero values.
-- The `@vrooli/proto-types` package is ESM-only; CJS consumers should `import()` dynamically or transpile to ESM when wiring into Jest/older Node runtimes.
+- `@vrooli/proto-types` ships generated TypeScript sources. TypeScript consumers should use `moduleResolution: "bundler"` (as Vite does) so extensionless generated imports resolve; direct Node ESM/NodeNext loading is not supported by the current `protoc-gen-es` output. CJS consumers should bundle/transpile to ESM.
 
 ## JSON casing & compatibility
 
@@ -93,7 +93,7 @@ parsed = json_format.ParseDict(
 ## Adoption
 
 - Go: scenarios that import `github.com/vrooli/vrooli/packages/proto/gen/go/...` must add a local `replace github.com/vrooli/vrooli/packages/proto => ../../../packages/proto` (path adjusted per module) so proto adoption stays explicit and workspace-independent. Go package names mirror scenario slugs with underscores, e.g. `browser_automation_studio_v1` and `landing_page_react_vite_v1`.
-- TypeScript/JavaScript: `@vrooli/proto-types` is published from `gen/typescript` (ESM JS lives under `js/`) and adopted by isolated consumers via governed local `file:` dependencies rather than a shared workspace.
+- TypeScript: `@vrooli/proto-types` is published from `gen/typescript` as generated `.ts` sources. Its generated package manifest exports each generated subpath, includes the `.ts` files in tarballs, and declares `@bufbuild/protobuf` as a runtime dependency. Consumers adopt it through governed local `file:` dependencies rather than a shared workspace; transpilation belongs to the consuming UI build.
 - Python: generated under `packages/proto/gen/python`; Tier 1 import support is not guaranteed yet (Protovalidate annotations require additional Python packaging), but you can install this directory in editable mode for local experiments.
 
 ## Package Governance
@@ -248,9 +248,9 @@ That page is the authority for the staged generation and verification workflow.
 
 ### TypeScript import issues
 
-- `@vrooli/proto-types` is ESM-only
-- For Jest/CJS consumers, use dynamic `import()` or configure Jest for ESM
-- Ensure `tsconfig.json` includes `"moduleResolution": "bundler"` or `"node16"`
+- Generated package subpaths use exports such as `@vrooli/proto-types/vrooli-onboarding/v1/permissions/permissions_pb`.
+- Ensure the consumer `tsconfig.json` uses `"moduleResolution": "bundler"` (or a bundler-compatible setup). The current generated `.ts` files use extensionless relative imports, so NodeNext/Node16 module resolution reports missing `.js` extensions.
+- The package contains generated TypeScript, not precompiled JavaScript. The consumer's build tool must transpile those sources.
 
 ### Python import errors
 

@@ -23,6 +23,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type StreamDeliveryClass int32
+
+const (
+	StreamDeliveryClass_STREAM_DELIVERY_CLASS_UNSPECIFIED StreamDeliveryClass = 0
+	StreamDeliveryClass_STREAM_DELIVERY_CLASS_PROGRESS    StreamDeliveryClass = 1
+	StreamDeliveryClass_STREAM_DELIVERY_CLASS_DURABLE     StreamDeliveryClass = 2
+)
+
+// Enum value maps for StreamDeliveryClass.
+var (
+	StreamDeliveryClass_name = map[int32]string{
+		0: "STREAM_DELIVERY_CLASS_UNSPECIFIED",
+		1: "STREAM_DELIVERY_CLASS_PROGRESS",
+		2: "STREAM_DELIVERY_CLASS_DURABLE",
+	}
+	StreamDeliveryClass_value = map[string]int32{
+		"STREAM_DELIVERY_CLASS_UNSPECIFIED": 0,
+		"STREAM_DELIVERY_CLASS_PROGRESS":    1,
+		"STREAM_DELIVERY_CLASS_DURABLE":     2,
+	}
+)
+
+func (x StreamDeliveryClass) Enum() *StreamDeliveryClass {
+	p := new(StreamDeliveryClass)
+	*p = x
+	return p
+}
+
+func (x StreamDeliveryClass) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (StreamDeliveryClass) Descriptor() protoreflect.EnumDescriptor {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_enumTypes[0].Descriptor()
+}
+
+func (StreamDeliveryClass) Type() protoreflect.EnumType {
+	return &file_web_console_v1_audio_runtime_audio_runtime_proto_enumTypes[0]
+}
+
+func (x StreamDeliveryClass) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use StreamDeliveryClass.Descriptor instead.
+func (StreamDeliveryClass) EnumDescriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{0}
+}
+
 type TranscribeRequest struct {
 	state                   protoimpl.MessageState   `protogen:"open.v1"`
 	Audio                   []byte                   `protobuf:"bytes,1,opt,name=audio,proto3" json:"audio,omitempty"`
@@ -191,6 +240,1420 @@ func (x *TranscribeResponse) GetLatencyMs() float64 {
 	return 0
 }
 
+// TranscribeStreamRequest / Event mirror audio-tools' STT streaming messages
+// by field number and wire type. The package/type names remain web-console
+// owned so UI callers do not depend on another scenario's proto package.
+type TranscribeStreamRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Payload:
+	//
+	//	*TranscribeStreamRequest_Start
+	//	*TranscribeStreamRequest_AudioChunk
+	//	*TranscribeStreamRequest_End
+	Payload       isTranscribeStreamRequest_Payload `protobuf_oneof:"payload"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TranscribeStreamRequest) Reset() {
+	*x = TranscribeStreamRequest{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TranscribeStreamRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TranscribeStreamRequest) ProtoMessage() {}
+
+func (x *TranscribeStreamRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TranscribeStreamRequest.ProtoReflect.Descriptor instead.
+func (*TranscribeStreamRequest) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *TranscribeStreamRequest) GetPayload() isTranscribeStreamRequest_Payload {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
+}
+
+func (x *TranscribeStreamRequest) GetStart() *StreamStart {
+	if x != nil {
+		if x, ok := x.Payload.(*TranscribeStreamRequest_Start); ok {
+			return x.Start
+		}
+	}
+	return nil
+}
+
+func (x *TranscribeStreamRequest) GetAudioChunk() *StreamAudioChunk {
+	if x != nil {
+		if x, ok := x.Payload.(*TranscribeStreamRequest_AudioChunk); ok {
+			return x.AudioChunk
+		}
+	}
+	return nil
+}
+
+func (x *TranscribeStreamRequest) GetEnd() *StreamEnd {
+	if x != nil {
+		if x, ok := x.Payload.(*TranscribeStreamRequest_End); ok {
+			return x.End
+		}
+	}
+	return nil
+}
+
+type isTranscribeStreamRequest_Payload interface {
+	isTranscribeStreamRequest_Payload()
+}
+
+type TranscribeStreamRequest_Start struct {
+	Start *StreamStart `protobuf:"bytes,1,opt,name=start,proto3,oneof"`
+}
+
+type TranscribeStreamRequest_AudioChunk struct {
+	AudioChunk *StreamAudioChunk `protobuf:"bytes,2,opt,name=audio_chunk,json=audioChunk,proto3,oneof"`
+}
+
+type TranscribeStreamRequest_End struct {
+	End *StreamEnd `protobuf:"bytes,3,opt,name=end,proto3,oneof"`
+}
+
+func (*TranscribeStreamRequest_Start) isTranscribeStreamRequest_Payload() {}
+
+func (*TranscribeStreamRequest_AudioChunk) isTranscribeStreamRequest_Payload() {}
+
+func (*TranscribeStreamRequest_End) isTranscribeStreamRequest_Payload() {}
+
+// StreamConfig mirrors the current audio-tools STT stream tuning shape by
+// field number and type. It is specific to the transport contract and stays
+// separate from AudioAdminService's settings projection.
+type StreamConfig struct {
+	state                      protoimpl.MessageState          `protogen:"open.v1"`
+	FlushIntervalMs            int32                           `protobuf:"varint,1,opt,name=flush_interval_ms,json=flushIntervalMs,proto3" json:"flush_interval_ms,omitempty"`
+	MinDeltaBytes              int32                           `protobuf:"varint,2,opt,name=min_delta_bytes,json=minDeltaBytes,proto3" json:"min_delta_bytes,omitempty"`
+	OverlapBytes               int32                           `protobuf:"varint,3,opt,name=overlap_bytes,json=overlapBytes,proto3" json:"overlap_bytes,omitempty"`
+	PersistentMode             bool                            `protobuf:"varint,4,opt,name=persistent_mode,json=persistentMode,proto3" json:"persistent_mode,omitempty"`
+	WakeWordEnabled            bool                            `protobuf:"varint,5,opt,name=wake_word_enabled,json=wakeWordEnabled,proto3" json:"wake_word_enabled,omitempty"`
+	WakeWordThreshold          float64                         `protobuf:"fixed64,6,opt,name=wake_word_threshold,json=wakeWordThreshold,proto3" json:"wake_word_threshold,omitempty"`
+	SegmentSilenceMs           int32                           `protobuf:"varint,7,opt,name=segment_silence_ms,json=segmentSilenceMs,proto3" json:"segment_silence_ms,omitempty"`
+	StreamingMode              audio_common.StreamingMode      `protobuf:"varint,8,opt,name=streaming_mode,json=streamingMode,proto3,enum=vrooli.web_console.v1.audio_common.StreamingMode" json:"streaming_mode,omitempty"`
+	StrategyPreference         audio_common.StrategyPreference `protobuf:"varint,9,opt,name=strategy_preference,json=strategyPreference,proto3,enum=vrooli.web_console.v1.audio_common.StrategyPreference" json:"strategy_preference,omitempty"`
+	VadSilenceMs               int32                           `protobuf:"varint,10,opt,name=vad_silence_ms,json=vadSilenceMs,proto3" json:"vad_silence_ms,omitempty"`
+	OverlapWindowMs            int32                           `protobuf:"varint,11,opt,name=overlap_window_ms,json=overlapWindowMs,proto3" json:"overlap_window_ms,omitempty"`
+	OverlapCommitRuns          int32                           `protobuf:"varint,12,opt,name=overlap_commit_runs,json=overlapCommitRuns,proto3" json:"overlap_commit_runs,omitempty"`
+	HallucinationFilterEnabled bool                            `protobuf:"varint,13,opt,name=hallucination_filter_enabled,json=hallucinationFilterEnabled,proto3" json:"hallucination_filter_enabled,omitempty"`
+	VadFilterEnabled           bool                            `protobuf:"varint,14,opt,name=vad_filter_enabled,json=vadFilterEnabled,proto3" json:"vad_filter_enabled,omitempty"`
+	NoSpeechThreshold          float64                         `protobuf:"fixed64,15,opt,name=no_speech_threshold,json=noSpeechThreshold,proto3" json:"no_speech_threshold,omitempty"`
+	LogprobThreshold           float64                         `protobuf:"fixed64,16,opt,name=logprob_threshold,json=logprobThreshold,proto3" json:"logprob_threshold,omitempty"`
+	EngineId                   string                          `protobuf:"bytes,17,opt,name=engine_id,json=engineId,proto3" json:"engine_id,omitempty"`
+	DenoiseEnabled             bool                            `protobuf:"varint,18,opt,name=denoise_enabled,json=denoiseEnabled,proto3" json:"denoise_enabled,omitempty"`
+	OverlapMaxStallRejects     int32                           `protobuf:"varint,19,opt,name=overlap_max_stall_rejects,json=overlapMaxStallRejects,proto3" json:"overlap_max_stall_rejects,omitempty"`
+	unknownFields              protoimpl.UnknownFields
+	sizeCache                  protoimpl.SizeCache
+}
+
+func (x *StreamConfig) Reset() {
+	*x = StreamConfig{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamConfig) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamConfig) ProtoMessage() {}
+
+func (x *StreamConfig) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamConfig.ProtoReflect.Descriptor instead.
+func (*StreamConfig) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *StreamConfig) GetFlushIntervalMs() int32 {
+	if x != nil {
+		return x.FlushIntervalMs
+	}
+	return 0
+}
+
+func (x *StreamConfig) GetMinDeltaBytes() int32 {
+	if x != nil {
+		return x.MinDeltaBytes
+	}
+	return 0
+}
+
+func (x *StreamConfig) GetOverlapBytes() int32 {
+	if x != nil {
+		return x.OverlapBytes
+	}
+	return 0
+}
+
+func (x *StreamConfig) GetPersistentMode() bool {
+	if x != nil {
+		return x.PersistentMode
+	}
+	return false
+}
+
+func (x *StreamConfig) GetWakeWordEnabled() bool {
+	if x != nil {
+		return x.WakeWordEnabled
+	}
+	return false
+}
+
+func (x *StreamConfig) GetWakeWordThreshold() float64 {
+	if x != nil {
+		return x.WakeWordThreshold
+	}
+	return 0
+}
+
+func (x *StreamConfig) GetSegmentSilenceMs() int32 {
+	if x != nil {
+		return x.SegmentSilenceMs
+	}
+	return 0
+}
+
+func (x *StreamConfig) GetStreamingMode() audio_common.StreamingMode {
+	if x != nil {
+		return x.StreamingMode
+	}
+	return audio_common.StreamingMode(0)
+}
+
+func (x *StreamConfig) GetStrategyPreference() audio_common.StrategyPreference {
+	if x != nil {
+		return x.StrategyPreference
+	}
+	return audio_common.StrategyPreference(0)
+}
+
+func (x *StreamConfig) GetVadSilenceMs() int32 {
+	if x != nil {
+		return x.VadSilenceMs
+	}
+	return 0
+}
+
+func (x *StreamConfig) GetOverlapWindowMs() int32 {
+	if x != nil {
+		return x.OverlapWindowMs
+	}
+	return 0
+}
+
+func (x *StreamConfig) GetOverlapCommitRuns() int32 {
+	if x != nil {
+		return x.OverlapCommitRuns
+	}
+	return 0
+}
+
+func (x *StreamConfig) GetHallucinationFilterEnabled() bool {
+	if x != nil {
+		return x.HallucinationFilterEnabled
+	}
+	return false
+}
+
+func (x *StreamConfig) GetVadFilterEnabled() bool {
+	if x != nil {
+		return x.VadFilterEnabled
+	}
+	return false
+}
+
+func (x *StreamConfig) GetNoSpeechThreshold() float64 {
+	if x != nil {
+		return x.NoSpeechThreshold
+	}
+	return 0
+}
+
+func (x *StreamConfig) GetLogprobThreshold() float64 {
+	if x != nil {
+		return x.LogprobThreshold
+	}
+	return 0
+}
+
+func (x *StreamConfig) GetEngineId() string {
+	if x != nil {
+		return x.EngineId
+	}
+	return ""
+}
+
+func (x *StreamConfig) GetDenoiseEnabled() bool {
+	if x != nil {
+		return x.DenoiseEnabled
+	}
+	return false
+}
+
+func (x *StreamConfig) GetOverlapMaxStallRejects() int32 {
+	if x != nil {
+		return x.OverlapMaxStallRejects
+	}
+	return 0
+}
+
+type StreamStart struct {
+	state                   protoimpl.MessageState   `protogen:"open.v1"`
+	Config                  *StreamConfig            `protobuf:"bytes,1,opt,name=config,proto3" json:"config,omitempty"`
+	Language                string                   `protobuf:"bytes,2,opt,name=language,proto3" json:"language,omitempty"`
+	InitialPrompt           string                   `protobuf:"bytes,3,opt,name=initial_prompt,json=initialPrompt,proto3" json:"initial_prompt,omitempty"`
+	SkipSpeakerVerification bool                     `protobuf:"varint,4,opt,name=skip_speaker_verification,json=skipSpeakerVerification,proto3" json:"skip_speaker_verification,omitempty"`
+	InputFormat             audio_common.AudioFormat `protobuf:"varint,5,opt,name=input_format,json=inputFormat,proto3,enum=vrooli.web_console.v1.audio_common.AudioFormat" json:"input_format,omitempty"`
+	InputSampleRateHz       int32                    `protobuf:"varint,6,opt,name=input_sample_rate_hz,json=inputSampleRateHz,proto3" json:"input_sample_rate_hz,omitempty"`
+	ProtocolVersion         int32                    `protobuf:"varint,7,opt,name=protocol_version,json=protocolVersion,proto3" json:"protocol_version,omitempty"`
+	SessionId               string                   `protobuf:"bytes,8,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Generation              uint64                   `protobuf:"varint,9,opt,name=generation,proto3" json:"generation,omitempty"`
+	ResumeToken             string                   `protobuf:"bytes,10,opt,name=resume_token,json=resumeToken,proto3" json:"resume_token,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *StreamStart) Reset() {
+	*x = StreamStart{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamStart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamStart) ProtoMessage() {}
+
+func (x *StreamStart) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamStart.ProtoReflect.Descriptor instead.
+func (*StreamStart) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *StreamStart) GetConfig() *StreamConfig {
+	if x != nil {
+		return x.Config
+	}
+	return nil
+}
+
+func (x *StreamStart) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *StreamStart) GetInitialPrompt() string {
+	if x != nil {
+		return x.InitialPrompt
+	}
+	return ""
+}
+
+func (x *StreamStart) GetSkipSpeakerVerification() bool {
+	if x != nil {
+		return x.SkipSpeakerVerification
+	}
+	return false
+}
+
+func (x *StreamStart) GetInputFormat() audio_common.AudioFormat {
+	if x != nil {
+		return x.InputFormat
+	}
+	return audio_common.AudioFormat(0)
+}
+
+func (x *StreamStart) GetInputSampleRateHz() int32 {
+	if x != nil {
+		return x.InputSampleRateHz
+	}
+	return 0
+}
+
+func (x *StreamStart) GetProtocolVersion() int32 {
+	if x != nil {
+		return x.ProtocolVersion
+	}
+	return 0
+}
+
+func (x *StreamStart) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *StreamStart) GetGeneration() uint64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *StreamStart) GetResumeToken() string {
+	if x != nil {
+		return x.ResumeToken
+	}
+	return ""
+}
+
+type StreamAudioChunk struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Audio         []byte                 `protobuf:"bytes,1,opt,name=audio,proto3" json:"audio,omitempty"`
+	Sequence      uint64                 `protobuf:"varint,2,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	StartSample   int64                  `protobuf:"varint,3,opt,name=start_sample,json=startSample,proto3" json:"start_sample,omitempty"`
+	EndSample     int64                  `protobuf:"varint,4,opt,name=end_sample,json=endSample,proto3" json:"end_sample,omitempty"`
+	Sha256        []byte                 `protobuf:"bytes,5,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamAudioChunk) Reset() {
+	*x = StreamAudioChunk{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamAudioChunk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamAudioChunk) ProtoMessage() {}
+
+func (x *StreamAudioChunk) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamAudioChunk.ProtoReflect.Descriptor instead.
+func (*StreamAudioChunk) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *StreamAudioChunk) GetAudio() []byte {
+	if x != nil {
+		return x.Audio
+	}
+	return nil
+}
+
+func (x *StreamAudioChunk) GetSequence() uint64 {
+	if x != nil {
+		return x.Sequence
+	}
+	return 0
+}
+
+func (x *StreamAudioChunk) GetStartSample() int64 {
+	if x != nil {
+		return x.StartSample
+	}
+	return 0
+}
+
+func (x *StreamAudioChunk) GetEndSample() int64 {
+	if x != nil {
+		return x.EndSample
+	}
+	return 0
+}
+
+func (x *StreamAudioChunk) GetSha256() []byte {
+	if x != nil {
+		return x.Sha256
+	}
+	return nil
+}
+
+type StreamEnd struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamEnd) Reset() {
+	*x = StreamEnd{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamEnd) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamEnd) ProtoMessage() {}
+
+func (x *StreamEnd) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamEnd.ProtoReflect.Descriptor instead.
+func (*StreamEnd) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{6}
+}
+
+type TranscribeStreamEvent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Event:
+	//
+	//	*TranscribeStreamEvent_Segment
+	//	*TranscribeStreamEvent_Partial
+	//	*TranscribeStreamEvent_WakeWord
+	//	*TranscribeStreamEvent_SpeakerRejection
+	//	*TranscribeStreamEvent_Error
+	//	*TranscribeStreamEvent_Done
+	//	*TranscribeStreamEvent_VadState
+	//	*TranscribeStreamEvent_Acknowledgement
+	//	*TranscribeStreamEvent_SessionStatus
+	Event         isTranscribeStreamEvent_Event `protobuf_oneof:"event"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TranscribeStreamEvent) Reset() {
+	*x = TranscribeStreamEvent{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TranscribeStreamEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TranscribeStreamEvent) ProtoMessage() {}
+
+func (x *TranscribeStreamEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TranscribeStreamEvent.ProtoReflect.Descriptor instead.
+func (*TranscribeStreamEvent) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *TranscribeStreamEvent) GetEvent() isTranscribeStreamEvent_Event {
+	if x != nil {
+		return x.Event
+	}
+	return nil
+}
+
+func (x *TranscribeStreamEvent) GetSegment() *StreamSegment {
+	if x != nil {
+		if x, ok := x.Event.(*TranscribeStreamEvent_Segment); ok {
+			return x.Segment
+		}
+	}
+	return nil
+}
+
+func (x *TranscribeStreamEvent) GetPartial() *StreamPartial {
+	if x != nil {
+		if x, ok := x.Event.(*TranscribeStreamEvent_Partial); ok {
+			return x.Partial
+		}
+	}
+	return nil
+}
+
+func (x *TranscribeStreamEvent) GetWakeWord() *StreamWakeWord {
+	if x != nil {
+		if x, ok := x.Event.(*TranscribeStreamEvent_WakeWord); ok {
+			return x.WakeWord
+		}
+	}
+	return nil
+}
+
+func (x *TranscribeStreamEvent) GetSpeakerRejection() *StreamSpeakerRejection {
+	if x != nil {
+		if x, ok := x.Event.(*TranscribeStreamEvent_SpeakerRejection); ok {
+			return x.SpeakerRejection
+		}
+	}
+	return nil
+}
+
+func (x *TranscribeStreamEvent) GetError() *StreamError {
+	if x != nil {
+		if x, ok := x.Event.(*TranscribeStreamEvent_Error); ok {
+			return x.Error
+		}
+	}
+	return nil
+}
+
+func (x *TranscribeStreamEvent) GetDone() *StreamDone {
+	if x != nil {
+		if x, ok := x.Event.(*TranscribeStreamEvent_Done); ok {
+			return x.Done
+		}
+	}
+	return nil
+}
+
+func (x *TranscribeStreamEvent) GetVadState() *StreamVadState {
+	if x != nil {
+		if x, ok := x.Event.(*TranscribeStreamEvent_VadState); ok {
+			return x.VadState
+		}
+	}
+	return nil
+}
+
+func (x *TranscribeStreamEvent) GetAcknowledgement() *StreamAcknowledgement {
+	if x != nil {
+		if x, ok := x.Event.(*TranscribeStreamEvent_Acknowledgement); ok {
+			return x.Acknowledgement
+		}
+	}
+	return nil
+}
+
+func (x *TranscribeStreamEvent) GetSessionStatus() *StreamSessionStatus {
+	if x != nil {
+		if x, ok := x.Event.(*TranscribeStreamEvent_SessionStatus); ok {
+			return x.SessionStatus
+		}
+	}
+	return nil
+}
+
+type isTranscribeStreamEvent_Event interface {
+	isTranscribeStreamEvent_Event()
+}
+
+type TranscribeStreamEvent_Segment struct {
+	Segment *StreamSegment `protobuf:"bytes,1,opt,name=segment,proto3,oneof"`
+}
+
+type TranscribeStreamEvent_Partial struct {
+	Partial *StreamPartial `protobuf:"bytes,2,opt,name=partial,proto3,oneof"`
+}
+
+type TranscribeStreamEvent_WakeWord struct {
+	WakeWord *StreamWakeWord `protobuf:"bytes,3,opt,name=wake_word,json=wakeWord,proto3,oneof"`
+}
+
+type TranscribeStreamEvent_SpeakerRejection struct {
+	SpeakerRejection *StreamSpeakerRejection `protobuf:"bytes,4,opt,name=speaker_rejection,json=speakerRejection,proto3,oneof"`
+}
+
+type TranscribeStreamEvent_Error struct {
+	Error *StreamError `protobuf:"bytes,5,opt,name=error,proto3,oneof"`
+}
+
+type TranscribeStreamEvent_Done struct {
+	Done *StreamDone `protobuf:"bytes,6,opt,name=done,proto3,oneof"`
+}
+
+type TranscribeStreamEvent_VadState struct {
+	VadState *StreamVadState `protobuf:"bytes,7,opt,name=vad_state,json=vadState,proto3,oneof"`
+}
+
+type TranscribeStreamEvent_Acknowledgement struct {
+	Acknowledgement *StreamAcknowledgement `protobuf:"bytes,8,opt,name=acknowledgement,proto3,oneof"`
+}
+
+type TranscribeStreamEvent_SessionStatus struct {
+	SessionStatus *StreamSessionStatus `protobuf:"bytes,9,opt,name=session_status,json=sessionStatus,proto3,oneof"`
+}
+
+func (*TranscribeStreamEvent_Segment) isTranscribeStreamEvent_Event() {}
+
+func (*TranscribeStreamEvent_Partial) isTranscribeStreamEvent_Event() {}
+
+func (*TranscribeStreamEvent_WakeWord) isTranscribeStreamEvent_Event() {}
+
+func (*TranscribeStreamEvent_SpeakerRejection) isTranscribeStreamEvent_Event() {}
+
+func (*TranscribeStreamEvent_Error) isTranscribeStreamEvent_Event() {}
+
+func (*TranscribeStreamEvent_Done) isTranscribeStreamEvent_Event() {}
+
+func (*TranscribeStreamEvent_VadState) isTranscribeStreamEvent_Event() {}
+
+func (*TranscribeStreamEvent_Acknowledgement) isTranscribeStreamEvent_Event() {}
+
+func (*TranscribeStreamEvent_SessionStatus) isTranscribeStreamEvent_Event() {}
+
+type StreamAcknowledgement struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	ReceivedSequence   int64                  `protobuf:"varint,1,opt,name=received_sequence,json=receivedSequence,proto3" json:"received_sequence,omitempty"`
+	ProcessedSequence  int64                  `protobuf:"varint,2,opt,name=processed_sequence,json=processedSequence,proto3" json:"processed_sequence,omitempty"`
+	ReceivedEndSample  int64                  `protobuf:"varint,3,opt,name=received_end_sample,json=receivedEndSample,proto3" json:"received_end_sample,omitempty"`
+	ProcessedEndSample int64                  `protobuf:"varint,4,opt,name=processed_end_sample,json=processedEndSample,proto3" json:"processed_end_sample,omitempty"`
+	DeliveryClass      StreamDeliveryClass    `protobuf:"varint,5,opt,name=delivery_class,json=deliveryClass,proto3,enum=vrooli.web_console.v1.audio_runtime.StreamDeliveryClass" json:"delivery_class,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *StreamAcknowledgement) Reset() {
+	*x = StreamAcknowledgement{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamAcknowledgement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamAcknowledgement) ProtoMessage() {}
+
+func (x *StreamAcknowledgement) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamAcknowledgement.ProtoReflect.Descriptor instead.
+func (*StreamAcknowledgement) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *StreamAcknowledgement) GetReceivedSequence() int64 {
+	if x != nil {
+		return x.ReceivedSequence
+	}
+	return 0
+}
+
+func (x *StreamAcknowledgement) GetProcessedSequence() int64 {
+	if x != nil {
+		return x.ProcessedSequence
+	}
+	return 0
+}
+
+func (x *StreamAcknowledgement) GetReceivedEndSample() int64 {
+	if x != nil {
+		return x.ReceivedEndSample
+	}
+	return 0
+}
+
+func (x *StreamAcknowledgement) GetProcessedEndSample() int64 {
+	if x != nil {
+		return x.ProcessedEndSample
+	}
+	return 0
+}
+
+func (x *StreamAcknowledgement) GetDeliveryClass() StreamDeliveryClass {
+	if x != nil {
+		return x.DeliveryClass
+	}
+	return StreamDeliveryClass_STREAM_DELIVERY_CLASS_UNSPECIFIED
+}
+
+type StreamSessionStatus struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	SessionId         string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	Generation        uint64                 `protobuf:"varint,2,opt,name=generation,proto3" json:"generation,omitempty"`
+	State             string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	QueuePosition     int32                  `protobuf:"varint,4,opt,name=queue_position,json=queuePosition,proto3" json:"queue_position,omitempty"`
+	CapabilityOutcome string                 `protobuf:"bytes,5,opt,name=capability_outcome,json=capabilityOutcome,proto3" json:"capability_outcome,omitempty"`
+	RecoveryGuidance  string                 `protobuf:"bytes,6,opt,name=recovery_guidance,json=recoveryGuidance,proto3" json:"recovery_guidance,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *StreamSessionStatus) Reset() {
+	*x = StreamSessionStatus{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamSessionStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamSessionStatus) ProtoMessage() {}
+
+func (x *StreamSessionStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamSessionStatus.ProtoReflect.Descriptor instead.
+func (*StreamSessionStatus) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *StreamSessionStatus) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *StreamSessionStatus) GetGeneration() uint64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *StreamSessionStatus) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *StreamSessionStatus) GetQueuePosition() int32 {
+	if x != nil {
+		return x.QueuePosition
+	}
+	return 0
+}
+
+func (x *StreamSessionStatus) GetCapabilityOutcome() string {
+	if x != nil {
+		return x.CapabilityOutcome
+	}
+	return ""
+}
+
+func (x *StreamSessionStatus) GetRecoveryGuidance() string {
+	if x != nil {
+		return x.RecoveryGuidance
+	}
+	return ""
+}
+
+type StreamSegment struct {
+	state            protoimpl.MessageState    `protogen:"open.v1"`
+	Text             string                    `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	StartMs          int64                     `protobuf:"varint,2,opt,name=start_ms,json=startMs,proto3" json:"start_ms,omitempty"`
+	EndMs            int64                     `protobuf:"varint,3,opt,name=end_ms,json=endMs,proto3" json:"end_ms,omitempty"`
+	DetectedLanguage string                    `protobuf:"bytes,4,opt,name=detected_language,json=detectedLanguage,proto3" json:"detected_language,omitempty"`
+	ProviderTier     audio_common.ProviderTier `protobuf:"varint,5,opt,name=provider_tier,json=providerTier,proto3,enum=vrooli.web_console.v1.audio_common.ProviderTier" json:"provider_tier,omitempty"`
+	ModelId          string                    `protobuf:"bytes,6,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	LatencyMs        float64                   `protobuf:"fixed64,7,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
+	SegmentId        string                    `protobuf:"bytes,8,opt,name=segment_id,json=segmentId,proto3" json:"segment_id,omitempty"`
+	Generation       uint64                    `protobuf:"varint,9,opt,name=generation,proto3" json:"generation,omitempty"`
+	StartSample      int64                     `protobuf:"varint,10,opt,name=start_sample,json=startSample,proto3" json:"start_sample,omitempty"`
+	EndSample        int64                     `protobuf:"varint,11,opt,name=end_sample,json=endSample,proto3" json:"end_sample,omitempty"`
+	AlignmentQuality string                    `protobuf:"bytes,12,opt,name=alignment_quality,json=alignmentQuality,proto3" json:"alignment_quality,omitempty"`
+	SpeakerPolicy    string                    `protobuf:"bytes,13,opt,name=speaker_policy,json=speakerPolicy,proto3" json:"speaker_policy,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *StreamSegment) Reset() {
+	*x = StreamSegment{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamSegment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamSegment) ProtoMessage() {}
+
+func (x *StreamSegment) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamSegment.ProtoReflect.Descriptor instead.
+func (*StreamSegment) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *StreamSegment) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *StreamSegment) GetStartMs() int64 {
+	if x != nil {
+		return x.StartMs
+	}
+	return 0
+}
+
+func (x *StreamSegment) GetEndMs() int64 {
+	if x != nil {
+		return x.EndMs
+	}
+	return 0
+}
+
+func (x *StreamSegment) GetDetectedLanguage() string {
+	if x != nil {
+		return x.DetectedLanguage
+	}
+	return ""
+}
+
+func (x *StreamSegment) GetProviderTier() audio_common.ProviderTier {
+	if x != nil {
+		return x.ProviderTier
+	}
+	return audio_common.ProviderTier(0)
+}
+
+func (x *StreamSegment) GetModelId() string {
+	if x != nil {
+		return x.ModelId
+	}
+	return ""
+}
+
+func (x *StreamSegment) GetLatencyMs() float64 {
+	if x != nil {
+		return x.LatencyMs
+	}
+	return 0
+}
+
+func (x *StreamSegment) GetSegmentId() string {
+	if x != nil {
+		return x.SegmentId
+	}
+	return ""
+}
+
+func (x *StreamSegment) GetGeneration() uint64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *StreamSegment) GetStartSample() int64 {
+	if x != nil {
+		return x.StartSample
+	}
+	return 0
+}
+
+func (x *StreamSegment) GetEndSample() int64 {
+	if x != nil {
+		return x.EndSample
+	}
+	return 0
+}
+
+func (x *StreamSegment) GetAlignmentQuality() string {
+	if x != nil {
+		return x.AlignmentQuality
+	}
+	return ""
+}
+
+func (x *StreamSegment) GetSpeakerPolicy() string {
+	if x != nil {
+		return x.SpeakerPolicy
+	}
+	return ""
+}
+
+type StreamPartial struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamPartial) Reset() {
+	*x = StreamPartial{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamPartial) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamPartial) ProtoMessage() {}
+
+func (x *StreamPartial) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamPartial.ProtoReflect.Descriptor instead.
+func (*StreamPartial) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *StreamPartial) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type StreamWakeWord struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Score         float64                `protobuf:"fixed64,1,opt,name=score,proto3" json:"score,omitempty"`
+	SampleId      string                 `protobuf:"bytes,2,opt,name=sample_id,json=sampleId,proto3" json:"sample_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamWakeWord) Reset() {
+	*x = StreamWakeWord{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamWakeWord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamWakeWord) ProtoMessage() {}
+
+func (x *StreamWakeWord) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamWakeWord.ProtoReflect.Descriptor instead.
+func (*StreamWakeWord) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *StreamWakeWord) GetScore() float64 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *StreamWakeWord) GetSampleId() string {
+	if x != nil {
+		return x.SampleId
+	}
+	return ""
+}
+
+type StreamSpeakerRejection struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reason        string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	FallbackUsed  bool                   `protobuf:"varint,2,opt,name=fallback_used,json=fallbackUsed,proto3" json:"fallback_used,omitempty"`
+	Score         float64                `protobuf:"fixed64,3,opt,name=score,proto3" json:"score,omitempty"`
+	Threshold     float64                `protobuf:"fixed64,4,opt,name=threshold,proto3" json:"threshold,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamSpeakerRejection) Reset() {
+	*x = StreamSpeakerRejection{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamSpeakerRejection) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamSpeakerRejection) ProtoMessage() {}
+
+func (x *StreamSpeakerRejection) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamSpeakerRejection.ProtoReflect.Descriptor instead.
+func (*StreamSpeakerRejection) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *StreamSpeakerRejection) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *StreamSpeakerRejection) GetFallbackUsed() bool {
+	if x != nil {
+		return x.FallbackUsed
+	}
+	return false
+}
+
+func (x *StreamSpeakerRejection) GetScore() float64 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *StreamSpeakerRejection) GetThreshold() float64 {
+	if x != nil {
+		return x.Threshold
+	}
+	return 0
+}
+
+type StreamError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StreamError) Reset() {
+	*x = StreamError{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamError) ProtoMessage() {}
+
+func (x *StreamError) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamError.ProtoReflect.Descriptor instead.
+func (*StreamError) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *StreamError) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *StreamError) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type StreamVadState struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Voiced           bool                   `protobuf:"varint,1,opt,name=voiced,proto3" json:"voiced,omitempty"`
+	SilenceElapsedMs int64                  `protobuf:"varint,2,opt,name=silence_elapsed_ms,json=silenceElapsedMs,proto3" json:"silence_elapsed_ms,omitempty"`
+	SilenceTimeoutMs int64                  `protobuf:"varint,3,opt,name=silence_timeout_ms,json=silenceTimeoutMs,proto3" json:"silence_timeout_ms,omitempty"`
+	TickSeq          uint64                 `protobuf:"varint,4,opt,name=tick_seq,json=tickSeq,proto3" json:"tick_seq,omitempty"`
+	SilenceTimedOut  bool                   `protobuf:"varint,5,opt,name=silence_timed_out,json=silenceTimedOut,proto3" json:"silence_timed_out,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *StreamVadState) Reset() {
+	*x = StreamVadState{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamVadState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamVadState) ProtoMessage() {}
+
+func (x *StreamVadState) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamVadState.ProtoReflect.Descriptor instead.
+func (*StreamVadState) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *StreamVadState) GetVoiced() bool {
+	if x != nil {
+		return x.Voiced
+	}
+	return false
+}
+
+func (x *StreamVadState) GetSilenceElapsedMs() int64 {
+	if x != nil {
+		return x.SilenceElapsedMs
+	}
+	return 0
+}
+
+func (x *StreamVadState) GetSilenceTimeoutMs() int64 {
+	if x != nil {
+		return x.SilenceTimeoutMs
+	}
+	return 0
+}
+
+func (x *StreamVadState) GetTickSeq() uint64 {
+	if x != nil {
+		return x.TickSeq
+	}
+	return 0
+}
+
+func (x *StreamVadState) GetSilenceTimedOut() bool {
+	if x != nil {
+		return x.SilenceTimedOut
+	}
+	return false
+}
+
+type StreamDone struct {
+	state              protoimpl.MessageState    `protogen:"open.v1"`
+	FinalText          string                    `protobuf:"bytes,1,opt,name=final_text,json=finalText,proto3" json:"final_text,omitempty"`
+	ProviderTier       audio_common.ProviderTier `protobuf:"varint,2,opt,name=provider_tier,json=providerTier,proto3,enum=vrooli.web_console.v1.audio_common.ProviderTier" json:"provider_tier,omitempty"`
+	ProviderId         string                    `protobuf:"bytes,3,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	ModelId            string                    `protobuf:"bytes,4,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	LatencyMs          float64                   `protobuf:"fixed64,5,opt,name=latency_ms,json=latencyMs,proto3" json:"latency_ms,omitempty"`
+	FellBackToUnary    bool                      `protobuf:"varint,6,opt,name=fell_back_to_unary,json=fellBackToUnary,proto3" json:"fell_back_to_unary,omitempty"`
+	ProcessedSequence  int64                     `protobuf:"varint,7,opt,name=processed_sequence,json=processedSequence,proto3" json:"processed_sequence,omitempty"`
+	ProcessedEndSample int64                     `protobuf:"varint,8,opt,name=processed_end_sample,json=processedEndSample,proto3" json:"processed_end_sample,omitempty"`
+	TerminalReason     string                    `protobuf:"bytes,9,opt,name=terminal_reason,json=terminalReason,proto3" json:"terminal_reason,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *StreamDone) Reset() {
+	*x = StreamDone{}
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StreamDone) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StreamDone) ProtoMessage() {}
+
+func (x *StreamDone) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StreamDone.ProtoReflect.Descriptor instead.
+func (*StreamDone) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *StreamDone) GetFinalText() string {
+	if x != nil {
+		return x.FinalText
+	}
+	return ""
+}
+
+func (x *StreamDone) GetProviderTier() audio_common.ProviderTier {
+	if x != nil {
+		return x.ProviderTier
+	}
+	return audio_common.ProviderTier(0)
+}
+
+func (x *StreamDone) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *StreamDone) GetModelId() string {
+	if x != nil {
+		return x.ModelId
+	}
+	return ""
+}
+
+func (x *StreamDone) GetLatencyMs() float64 {
+	if x != nil {
+		return x.LatencyMs
+	}
+	return 0
+}
+
+func (x *StreamDone) GetFellBackToUnary() bool {
+	if x != nil {
+		return x.FellBackToUnary
+	}
+	return false
+}
+
+func (x *StreamDone) GetProcessedSequence() int64 {
+	if x != nil {
+		return x.ProcessedSequence
+	}
+	return 0
+}
+
+func (x *StreamDone) GetProcessedEndSample() int64 {
+	if x != nil {
+		return x.ProcessedEndSample
+	}
+	return 0
+}
+
+func (x *StreamDone) GetTerminalReason() string {
+	if x != nil {
+		return x.TerminalReason
+	}
+	return ""
+}
+
 // AdapterMapping pins a canonical voice id to a concrete backend voice
 // for a specific (tier, provider_id) pair.
 type AdapterMapping struct {
@@ -204,7 +1667,7 @@ type AdapterMapping struct {
 
 func (x *AdapterMapping) Reset() {
 	*x = AdapterMapping{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[2]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -216,7 +1679,7 @@ func (x *AdapterMapping) String() string {
 func (*AdapterMapping) ProtoMessage() {}
 
 func (x *AdapterMapping) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[2]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -229,7 +1692,7 @@ func (x *AdapterMapping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdapterMapping.ProtoReflect.Descriptor instead.
 func (*AdapterMapping) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{2}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AdapterMapping) GetTier() audio_common.ProviderTier {
@@ -273,7 +1736,7 @@ type SynthesizeRequest struct {
 
 func (x *SynthesizeRequest) Reset() {
 	*x = SynthesizeRequest{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[3]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -285,7 +1748,7 @@ func (x *SynthesizeRequest) String() string {
 func (*SynthesizeRequest) ProtoMessage() {}
 
 func (x *SynthesizeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[3]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -298,7 +1761,7 @@ func (x *SynthesizeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynthesizeRequest.ProtoReflect.Descriptor instead.
 func (*SynthesizeRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{3}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SynthesizeRequest) GetText() string {
@@ -373,7 +1836,7 @@ type SynthesizeResponse struct {
 
 func (x *SynthesizeResponse) Reset() {
 	*x = SynthesizeResponse{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[4]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -385,7 +1848,7 @@ func (x *SynthesizeResponse) String() string {
 func (*SynthesizeResponse) ProtoMessage() {}
 
 func (x *SynthesizeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[4]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -398,7 +1861,7 @@ func (x *SynthesizeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SynthesizeResponse.ProtoReflect.Descriptor instead.
 func (*SynthesizeResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{4}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SynthesizeResponse) GetAudio() []byte {
@@ -469,7 +1932,7 @@ type Voice struct {
 
 func (x *Voice) Reset() {
 	*x = Voice{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[5]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -481,7 +1944,7 @@ func (x *Voice) String() string {
 func (*Voice) ProtoMessage() {}
 
 func (x *Voice) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[5]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -494,7 +1957,7 @@ func (x *Voice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Voice.ProtoReflect.Descriptor instead.
 func (*Voice) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{5}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *Voice) GetId() string {
@@ -533,7 +1996,7 @@ type ListVoicesRequest struct {
 
 func (x *ListVoicesRequest) Reset() {
 	*x = ListVoicesRequest{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[6]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -545,7 +2008,7 @@ func (x *ListVoicesRequest) String() string {
 func (*ListVoicesRequest) ProtoMessage() {}
 
 func (x *ListVoicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[6]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -558,7 +2021,7 @@ func (x *ListVoicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListVoicesRequest.ProtoReflect.Descriptor instead.
 func (*ListVoicesRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{6}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{21}
 }
 
 type ListVoicesResponse struct {
@@ -570,7 +2033,7 @@ type ListVoicesResponse struct {
 
 func (x *ListVoicesResponse) Reset() {
 	*x = ListVoicesResponse{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[7]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -582,7 +2045,7 @@ func (x *ListVoicesResponse) String() string {
 func (*ListVoicesResponse) ProtoMessage() {}
 
 func (x *ListVoicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[7]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -595,7 +2058,7 @@ func (x *ListVoicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListVoicesResponse.ProtoReflect.Descriptor instead.
 func (*ListVoicesResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{7}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListVoicesResponse) GetVoices() []*Voice {
@@ -622,7 +2085,7 @@ type GetTTSCacheRequest struct {
 
 func (x *GetTTSCacheRequest) Reset() {
 	*x = GetTTSCacheRequest{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[8]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -634,7 +2097,7 @@ func (x *GetTTSCacheRequest) String() string {
 func (*GetTTSCacheRequest) ProtoMessage() {}
 
 func (x *GetTTSCacheRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[8]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -647,7 +2110,7 @@ func (x *GetTTSCacheRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTTSCacheRequest.ProtoReflect.Descriptor instead.
 func (*GetTTSCacheRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{8}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetTTSCacheRequest) GetEventId() string {
@@ -711,7 +2174,7 @@ type GetTTSCacheResponse struct {
 
 func (x *GetTTSCacheResponse) Reset() {
 	*x = GetTTSCacheResponse{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[9]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -723,7 +2186,7 @@ func (x *GetTTSCacheResponse) String() string {
 func (*GetTTSCacheResponse) ProtoMessage() {}
 
 func (x *GetTTSCacheResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[9]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -736,7 +2199,7 @@ func (x *GetTTSCacheResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTTSCacheResponse.ProtoReflect.Descriptor instead.
 func (*GetTTSCacheResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{9}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetTTSCacheResponse) GetAudio() []byte {
@@ -781,7 +2244,7 @@ type PlaybackEvent struct {
 
 func (x *PlaybackEvent) Reset() {
 	*x = PlaybackEvent{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[10]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -793,7 +2256,7 @@ func (x *PlaybackEvent) String() string {
 func (*PlaybackEvent) ProtoMessage() {}
 
 func (x *PlaybackEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[10]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -806,7 +2269,7 @@ func (x *PlaybackEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaybackEvent.ProtoReflect.Descriptor instead.
 func (*PlaybackEvent) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{10}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *PlaybackEvent) GetSource() string {
@@ -860,7 +2323,7 @@ type RecordPlaybackEventRequest struct {
 
 func (x *RecordPlaybackEventRequest) Reset() {
 	*x = RecordPlaybackEventRequest{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[11]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -872,7 +2335,7 @@ func (x *RecordPlaybackEventRequest) String() string {
 func (*RecordPlaybackEventRequest) ProtoMessage() {}
 
 func (x *RecordPlaybackEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[11]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -885,7 +2348,7 @@ func (x *RecordPlaybackEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordPlaybackEventRequest.ProtoReflect.Descriptor instead.
 func (*RecordPlaybackEventRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{11}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RecordPlaybackEventRequest) GetEvent() *PlaybackEvent {
@@ -904,7 +2367,7 @@ type RecordPlaybackEventResponse struct {
 
 func (x *RecordPlaybackEventResponse) Reset() {
 	*x = RecordPlaybackEventResponse{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[12]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +2379,7 @@ func (x *RecordPlaybackEventResponse) String() string {
 func (*RecordPlaybackEventResponse) ProtoMessage() {}
 
 func (x *RecordPlaybackEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[12]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -929,7 +2392,7 @@ func (x *RecordPlaybackEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordPlaybackEventResponse.ProtoReflect.Descriptor instead.
 func (*RecordPlaybackEventResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{12}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RecordPlaybackEventResponse) GetStatus() string {
@@ -951,7 +2414,7 @@ type SummarizeRequest struct {
 
 func (x *SummarizeRequest) Reset() {
 	*x = SummarizeRequest{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[13]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -963,7 +2426,7 @@ func (x *SummarizeRequest) String() string {
 func (*SummarizeRequest) ProtoMessage() {}
 
 func (x *SummarizeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[13]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -976,7 +2439,7 @@ func (x *SummarizeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummarizeRequest.ProtoReflect.Descriptor instead.
 func (*SummarizeRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{13}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SummarizeRequest) GetText() string {
@@ -1022,7 +2485,7 @@ type SummarizeResponse struct {
 
 func (x *SummarizeResponse) Reset() {
 	*x = SummarizeResponse{}
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[14]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +2497,7 @@ func (x *SummarizeResponse) String() string {
 func (*SummarizeResponse) ProtoMessage() {}
 
 func (x *SummarizeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[14]
+	mi := &file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1047,7 +2510,7 @@ func (x *SummarizeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummarizeResponse.ProtoReflect.Descriptor instead.
 func (*SummarizeResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{14}
+	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SummarizeResponse) GetText() string {
@@ -1119,7 +2582,140 @@ const file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"providerId\x12\x19\n" +
 	"\bmodel_id\x18\x06 \x01(\tR\amodelId\x12\x1d\n" +
 	"\n" +
-	"latency_ms\x18\a \x01(\x01R\tlatencyMs\"\xa1\x01\n" +
+	"latency_ms\x18\a \x01(\x01R\tlatencyMs\"\x8c\x02\n" +
+	"\x17TranscribeStreamRequest\x12H\n" +
+	"\x05start\x18\x01 \x01(\v20.vrooli.web_console.v1.audio_runtime.StreamStartH\x00R\x05start\x12X\n" +
+	"\vaudio_chunk\x18\x02 \x01(\v25.vrooli.web_console.v1.audio_runtime.StreamAudioChunkH\x00R\n" +
+	"audioChunk\x12B\n" +
+	"\x03end\x18\x03 \x01(\v2..vrooli.web_console.v1.audio_runtime.StreamEndH\x00R\x03endB\t\n" +
+	"\apayload\"\xad\b\n" +
+	"\fStreamConfig\x12*\n" +
+	"\x11flush_interval_ms\x18\x01 \x01(\x05R\x0fflushIntervalMs\x12&\n" +
+	"\x0fmin_delta_bytes\x18\x02 \x01(\x05R\rminDeltaBytes\x12#\n" +
+	"\roverlap_bytes\x18\x03 \x01(\x05R\foverlapBytes\x12'\n" +
+	"\x0fpersistent_mode\x18\x04 \x01(\bR\x0epersistentMode\x12*\n" +
+	"\x11wake_word_enabled\x18\x05 \x01(\bR\x0fwakeWordEnabled\x12.\n" +
+	"\x13wake_word_threshold\x18\x06 \x01(\x01R\x11wakeWordThreshold\x12,\n" +
+	"\x12segment_silence_ms\x18\a \x01(\x05R\x10segmentSilenceMs\x12X\n" +
+	"\x0estreaming_mode\x18\b \x01(\x0e21.vrooli.web_console.v1.audio_common.StreamingModeR\rstreamingMode\x12g\n" +
+	"\x13strategy_preference\x18\t \x01(\x0e26.vrooli.web_console.v1.audio_common.StrategyPreferenceR\x12strategyPreference\x120\n" +
+	"\x0evad_silence_ms\x18\n" +
+	" \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\xb8\x17(\x00R\fvadSilenceMs\x126\n" +
+	"\x11overlap_window_ms\x18\v \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\x88'(\x00R\x0foverlapWindowMs\x129\n" +
+	"\x13overlap_commit_runs\x18\f \x01(\x05B\t\xbaH\x06\x1a\x04\x18\x04(\x00R\x11overlapCommitRuns\x12@\n" +
+	"\x1challucination_filter_enabled\x18\r \x01(\bR\x1ahallucinationFilterEnabled\x12,\n" +
+	"\x12vad_filter_enabled\x18\x0e \x01(\bR\x10vadFilterEnabled\x12G\n" +
+	"\x13no_speech_threshold\x18\x0f \x01(\x01B\x17\xbaH\x14\x12\x12\x19\x00\x00\x00\x00\x00\x00\xf0?)\x00\x00\x00\x00\x00\x00\x00\x00R\x11noSpeechThreshold\x12D\n" +
+	"\x11logprob_threshold\x18\x10 \x01(\x01B\x17\xbaH\x14\x12\x12\x19\x00\x00\x00\x00\x00\x00\x00\x00)\x00\x00\x00\x00\x00\x00$\xc0R\x10logprobThreshold\x12\x1b\n" +
+	"\tengine_id\x18\x11 \x01(\tR\bengineId\x12'\n" +
+	"\x0fdenoise_enabled\x18\x12 \x01(\bR\x0edenoiseEnabled\x12D\n" +
+	"\x19overlap_max_stall_rejects\x18\x13 \x01(\x05B\t\xbaH\x06\x1a\x04\x18\n" +
+	"(\x00R\x16overlapMaxStallRejects\"\xe9\x03\n" +
+	"\vStreamStart\x12I\n" +
+	"\x06config\x18\x01 \x01(\v21.vrooli.web_console.v1.audio_runtime.StreamConfigR\x06config\x12\x1a\n" +
+	"\blanguage\x18\x02 \x01(\tR\blanguage\x12%\n" +
+	"\x0einitial_prompt\x18\x03 \x01(\tR\rinitialPrompt\x12:\n" +
+	"\x19skip_speaker_verification\x18\x04 \x01(\bR\x17skipSpeakerVerification\x12R\n" +
+	"\finput_format\x18\x05 \x01(\x0e2/.vrooli.web_console.v1.audio_common.AudioFormatR\vinputFormat\x12/\n" +
+	"\x14input_sample_rate_hz\x18\x06 \x01(\x05R\x11inputSampleRateHz\x12)\n" +
+	"\x10protocol_version\x18\a \x01(\x05R\x0fprotocolVersion\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\b \x01(\tR\tsessionId\x12\x1e\n" +
+	"\n" +
+	"generation\x18\t \x01(\x04R\n" +
+	"generation\x12!\n" +
+	"\fresume_token\x18\n" +
+	" \x01(\tR\vresumeToken\"\xa7\x01\n" +
+	"\x10StreamAudioChunk\x12\x1d\n" +
+	"\x05audio\x18\x01 \x01(\fB\a\xbaH\x04z\x02\x10\x01R\x05audio\x12\x1a\n" +
+	"\bsequence\x18\x02 \x01(\x04R\bsequence\x12!\n" +
+	"\fstart_sample\x18\x03 \x01(\x03R\vstartSample\x12\x1d\n" +
+	"\n" +
+	"end_sample\x18\x04 \x01(\x03R\tendSample\x12\x16\n" +
+	"\x06sha256\x18\x05 \x01(\fR\x06sha256\"\v\n" +
+	"\tStreamEnd\"\xb0\x06\n" +
+	"\x15TranscribeStreamEvent\x12N\n" +
+	"\asegment\x18\x01 \x01(\v22.vrooli.web_console.v1.audio_runtime.StreamSegmentH\x00R\asegment\x12N\n" +
+	"\apartial\x18\x02 \x01(\v22.vrooli.web_console.v1.audio_runtime.StreamPartialH\x00R\apartial\x12R\n" +
+	"\twake_word\x18\x03 \x01(\v23.vrooli.web_console.v1.audio_runtime.StreamWakeWordH\x00R\bwakeWord\x12j\n" +
+	"\x11speaker_rejection\x18\x04 \x01(\v2;.vrooli.web_console.v1.audio_runtime.StreamSpeakerRejectionH\x00R\x10speakerRejection\x12H\n" +
+	"\x05error\x18\x05 \x01(\v20.vrooli.web_console.v1.audio_runtime.StreamErrorH\x00R\x05error\x12E\n" +
+	"\x04done\x18\x06 \x01(\v2/.vrooli.web_console.v1.audio_runtime.StreamDoneH\x00R\x04done\x12R\n" +
+	"\tvad_state\x18\a \x01(\v23.vrooli.web_console.v1.audio_runtime.StreamVadStateH\x00R\bvadState\x12f\n" +
+	"\x0facknowledgement\x18\b \x01(\v2:.vrooli.web_console.v1.audio_runtime.StreamAcknowledgementH\x00R\x0facknowledgement\x12a\n" +
+	"\x0esession_status\x18\t \x01(\v28.vrooli.web_console.v1.audio_runtime.StreamSessionStatusH\x00R\rsessionStatusB\a\n" +
+	"\x05event\"\xb6\x02\n" +
+	"\x15StreamAcknowledgement\x12+\n" +
+	"\x11received_sequence\x18\x01 \x01(\x03R\x10receivedSequence\x12-\n" +
+	"\x12processed_sequence\x18\x02 \x01(\x03R\x11processedSequence\x12.\n" +
+	"\x13received_end_sample\x18\x03 \x01(\x03R\x11receivedEndSample\x120\n" +
+	"\x14processed_end_sample\x18\x04 \x01(\x03R\x12processedEndSample\x12_\n" +
+	"\x0edelivery_class\x18\x05 \x01(\x0e28.vrooli.web_console.v1.audio_runtime.StreamDeliveryClassR\rdeliveryClass\"\xed\x01\n" +
+	"\x13StreamSessionStatus\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1e\n" +
+	"\n" +
+	"generation\x18\x02 \x01(\x04R\n" +
+	"generation\x12\x14\n" +
+	"\x05state\x18\x03 \x01(\tR\x05state\x12%\n" +
+	"\x0equeue_position\x18\x04 \x01(\x05R\rqueuePosition\x12-\n" +
+	"\x12capability_outcome\x18\x05 \x01(\tR\x11capabilityOutcome\x12+\n" +
+	"\x11recovery_guidance\x18\x06 \x01(\tR\x10recoveryGuidance\"\xe8\x03\n" +
+	"\rStreamSegment\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\x12\x19\n" +
+	"\bstart_ms\x18\x02 \x01(\x03R\astartMs\x12\x15\n" +
+	"\x06end_ms\x18\x03 \x01(\x03R\x05endMs\x12+\n" +
+	"\x11detected_language\x18\x04 \x01(\tR\x10detectedLanguage\x12U\n" +
+	"\rprovider_tier\x18\x05 \x01(\x0e20.vrooli.web_console.v1.audio_common.ProviderTierR\fproviderTier\x12\x19\n" +
+	"\bmodel_id\x18\x06 \x01(\tR\amodelId\x12\x1d\n" +
+	"\n" +
+	"latency_ms\x18\a \x01(\x01R\tlatencyMs\x12\x1d\n" +
+	"\n" +
+	"segment_id\x18\b \x01(\tR\tsegmentId\x12\x1e\n" +
+	"\n" +
+	"generation\x18\t \x01(\x04R\n" +
+	"generation\x12!\n" +
+	"\fstart_sample\x18\n" +
+	" \x01(\x03R\vstartSample\x12\x1d\n" +
+	"\n" +
+	"end_sample\x18\v \x01(\x03R\tendSample\x12+\n" +
+	"\x11alignment_quality\x18\f \x01(\tR\x10alignmentQuality\x12%\n" +
+	"\x0espeaker_policy\x18\r \x01(\tR\rspeakerPolicy\"#\n" +
+	"\rStreamPartial\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"C\n" +
+	"\x0eStreamWakeWord\x12\x14\n" +
+	"\x05score\x18\x01 \x01(\x01R\x05score\x12\x1b\n" +
+	"\tsample_id\x18\x02 \x01(\tR\bsampleId\"\x89\x01\n" +
+	"\x16StreamSpeakerRejection\x12\x16\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\x12#\n" +
+	"\rfallback_used\x18\x02 \x01(\bR\ffallbackUsed\x12\x14\n" +
+	"\x05score\x18\x03 \x01(\x01R\x05score\x12\x1c\n" +
+	"\tthreshold\x18\x04 \x01(\x01R\tthreshold\";\n" +
+	"\vStreamError\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\xcb\x01\n" +
+	"\x0eStreamVadState\x12\x16\n" +
+	"\x06voiced\x18\x01 \x01(\bR\x06voiced\x12,\n" +
+	"\x12silence_elapsed_ms\x18\x02 \x01(\x03R\x10silenceElapsedMs\x12,\n" +
+	"\x12silence_timeout_ms\x18\x03 \x01(\x03R\x10silenceTimeoutMs\x12\x19\n" +
+	"\btick_seq\x18\x04 \x01(\x04R\atickSeq\x12*\n" +
+	"\x11silence_timed_out\x18\x05 \x01(\bR\x0fsilenceTimedOut\"\x94\x03\n" +
+	"\n" +
+	"StreamDone\x12\x1d\n" +
+	"\n" +
+	"final_text\x18\x01 \x01(\tR\tfinalText\x12U\n" +
+	"\rprovider_tier\x18\x02 \x01(\x0e20.vrooli.web_console.v1.audio_common.ProviderTierR\fproviderTier\x12\x1f\n" +
+	"\vprovider_id\x18\x03 \x01(\tR\n" +
+	"providerId\x12\x19\n" +
+	"\bmodel_id\x18\x04 \x01(\tR\amodelId\x12\x1d\n" +
+	"\n" +
+	"latency_ms\x18\x05 \x01(\x01R\tlatencyMs\x12+\n" +
+	"\x12fell_back_to_unary\x18\x06 \x01(\bR\x0ffellBackToUnary\x12-\n" +
+	"\x12processed_sequence\x18\a \x01(\x03R\x11processedSequence\x120\n" +
+	"\x14processed_end_sample\x18\b \x01(\x03R\x12processedEndSample\x12'\n" +
+	"\x0fterminal_reason\x18\t \x01(\tR\x0eterminalReason\"\xa1\x01\n" +
 	"\x0eAdapterMapping\x12D\n" +
 	"\x04tier\x18\x01 \x01(\x0e20.vrooli.web_console.v1.audio_common.ProviderTierR\x04tier\x12\x1f\n" +
 	"\vprovider_id\x18\x02 \x01(\tR\n" +
@@ -1197,10 +2793,15 @@ const file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc = "" +
 	"providerId\x12\x19\n" +
 	"\bmodel_id\x18\x06 \x01(\tR\amodelId\x12\x1d\n" +
 	"\n" +
-	"latency_ms\x18\a \x01(\x01R\tlatencyMs2\xac\x06\n" +
+	"latency_ms\x18\a \x01(\x01R\tlatencyMs*\x83\x01\n" +
+	"\x13StreamDeliveryClass\x12%\n" +
+	"!STREAM_DELIVERY_CLASS_UNSPECIFIED\x10\x00\x12\"\n" +
+	"\x1eSTREAM_DELIVERY_CLASS_PROGRESS\x10\x01\x12!\n" +
+	"\x1dSTREAM_DELIVERY_CLASS_DURABLE\x10\x022\xbf\a\n" +
 	"\x13AudioRuntimeService\x12}\n" +
 	"\n" +
-	"Transcribe\x126.vrooli.web_console.v1.audio_runtime.TranscribeRequest\x1a7.vrooli.web_console.v1.audio_runtime.TranscribeResponse\x12}\n" +
+	"Transcribe\x126.vrooli.web_console.v1.audio_runtime.TranscribeRequest\x1a7.vrooli.web_console.v1.audio_runtime.TranscribeResponse\x12\x90\x01\n" +
+	"\x10TranscribeStream\x12<.vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest\x1a:.vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent(\x010\x01\x12}\n" +
 	"\n" +
 	"Synthesize\x126.vrooli.web_console.v1.audio_runtime.SynthesizeRequest\x1a7.vrooli.web_console.v1.audio_runtime.SynthesizeResponse\x12}\n" +
 	"\n" +
@@ -1221,58 +2822,98 @@ func file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescGZIP() []byte 
 	return file_web_console_v1_audio_runtime_audio_runtime_proto_rawDescData
 }
 
-var file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_web_console_v1_audio_runtime_audio_runtime_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_web_console_v1_audio_runtime_audio_runtime_proto_goTypes = []any{
-	(*TranscribeRequest)(nil),           // 0: vrooli.web_console.v1.audio_runtime.TranscribeRequest
-	(*TranscribeResponse)(nil),          // 1: vrooli.web_console.v1.audio_runtime.TranscribeResponse
-	(*AdapterMapping)(nil),              // 2: vrooli.web_console.v1.audio_runtime.AdapterMapping
-	(*SynthesizeRequest)(nil),           // 3: vrooli.web_console.v1.audio_runtime.SynthesizeRequest
-	(*SynthesizeResponse)(nil),          // 4: vrooli.web_console.v1.audio_runtime.SynthesizeResponse
-	(*Voice)(nil),                       // 5: vrooli.web_console.v1.audio_runtime.Voice
-	(*ListVoicesRequest)(nil),           // 6: vrooli.web_console.v1.audio_runtime.ListVoicesRequest
-	(*ListVoicesResponse)(nil),          // 7: vrooli.web_console.v1.audio_runtime.ListVoicesResponse
-	(*GetTTSCacheRequest)(nil),          // 8: vrooli.web_console.v1.audio_runtime.GetTTSCacheRequest
-	(*GetTTSCacheResponse)(nil),         // 9: vrooli.web_console.v1.audio_runtime.GetTTSCacheResponse
-	(*PlaybackEvent)(nil),               // 10: vrooli.web_console.v1.audio_runtime.PlaybackEvent
-	(*RecordPlaybackEventRequest)(nil),  // 11: vrooli.web_console.v1.audio_runtime.RecordPlaybackEventRequest
-	(*RecordPlaybackEventResponse)(nil), // 12: vrooli.web_console.v1.audio_runtime.RecordPlaybackEventResponse
-	(*SummarizeRequest)(nil),            // 13: vrooli.web_console.v1.audio_runtime.SummarizeRequest
-	(*SummarizeResponse)(nil),           // 14: vrooli.web_console.v1.audio_runtime.SummarizeResponse
-	(audio_common.AudioFormat)(0),       // 15: vrooli.web_console.v1.audio_common.AudioFormat
-	(audio_common.ProviderTier)(0),      // 16: vrooli.web_console.v1.audio_common.ProviderTier
-	(audio_common.ResponseFormat)(0),    // 17: vrooli.web_console.v1.audio_common.ResponseFormat
-	(audio_common.SummarizeLevel)(0),    // 18: vrooli.web_console.v1.audio_common.SummarizeLevel
+	(StreamDeliveryClass)(0),             // 0: vrooli.web_console.v1.audio_runtime.StreamDeliveryClass
+	(*TranscribeRequest)(nil),            // 1: vrooli.web_console.v1.audio_runtime.TranscribeRequest
+	(*TranscribeResponse)(nil),           // 2: vrooli.web_console.v1.audio_runtime.TranscribeResponse
+	(*TranscribeStreamRequest)(nil),      // 3: vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest
+	(*StreamConfig)(nil),                 // 4: vrooli.web_console.v1.audio_runtime.StreamConfig
+	(*StreamStart)(nil),                  // 5: vrooli.web_console.v1.audio_runtime.StreamStart
+	(*StreamAudioChunk)(nil),             // 6: vrooli.web_console.v1.audio_runtime.StreamAudioChunk
+	(*StreamEnd)(nil),                    // 7: vrooli.web_console.v1.audio_runtime.StreamEnd
+	(*TranscribeStreamEvent)(nil),        // 8: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent
+	(*StreamAcknowledgement)(nil),        // 9: vrooli.web_console.v1.audio_runtime.StreamAcknowledgement
+	(*StreamSessionStatus)(nil),          // 10: vrooli.web_console.v1.audio_runtime.StreamSessionStatus
+	(*StreamSegment)(nil),                // 11: vrooli.web_console.v1.audio_runtime.StreamSegment
+	(*StreamPartial)(nil),                // 12: vrooli.web_console.v1.audio_runtime.StreamPartial
+	(*StreamWakeWord)(nil),               // 13: vrooli.web_console.v1.audio_runtime.StreamWakeWord
+	(*StreamSpeakerRejection)(nil),       // 14: vrooli.web_console.v1.audio_runtime.StreamSpeakerRejection
+	(*StreamError)(nil),                  // 15: vrooli.web_console.v1.audio_runtime.StreamError
+	(*StreamVadState)(nil),               // 16: vrooli.web_console.v1.audio_runtime.StreamVadState
+	(*StreamDone)(nil),                   // 17: vrooli.web_console.v1.audio_runtime.StreamDone
+	(*AdapterMapping)(nil),               // 18: vrooli.web_console.v1.audio_runtime.AdapterMapping
+	(*SynthesizeRequest)(nil),            // 19: vrooli.web_console.v1.audio_runtime.SynthesizeRequest
+	(*SynthesizeResponse)(nil),           // 20: vrooli.web_console.v1.audio_runtime.SynthesizeResponse
+	(*Voice)(nil),                        // 21: vrooli.web_console.v1.audio_runtime.Voice
+	(*ListVoicesRequest)(nil),            // 22: vrooli.web_console.v1.audio_runtime.ListVoicesRequest
+	(*ListVoicesResponse)(nil),           // 23: vrooli.web_console.v1.audio_runtime.ListVoicesResponse
+	(*GetTTSCacheRequest)(nil),           // 24: vrooli.web_console.v1.audio_runtime.GetTTSCacheRequest
+	(*GetTTSCacheResponse)(nil),          // 25: vrooli.web_console.v1.audio_runtime.GetTTSCacheResponse
+	(*PlaybackEvent)(nil),                // 26: vrooli.web_console.v1.audio_runtime.PlaybackEvent
+	(*RecordPlaybackEventRequest)(nil),   // 27: vrooli.web_console.v1.audio_runtime.RecordPlaybackEventRequest
+	(*RecordPlaybackEventResponse)(nil),  // 28: vrooli.web_console.v1.audio_runtime.RecordPlaybackEventResponse
+	(*SummarizeRequest)(nil),             // 29: vrooli.web_console.v1.audio_runtime.SummarizeRequest
+	(*SummarizeResponse)(nil),            // 30: vrooli.web_console.v1.audio_runtime.SummarizeResponse
+	(audio_common.AudioFormat)(0),        // 31: vrooli.web_console.v1.audio_common.AudioFormat
+	(audio_common.ProviderTier)(0),       // 32: vrooli.web_console.v1.audio_common.ProviderTier
+	(audio_common.StreamingMode)(0),      // 33: vrooli.web_console.v1.audio_common.StreamingMode
+	(audio_common.StrategyPreference)(0), // 34: vrooli.web_console.v1.audio_common.StrategyPreference
+	(audio_common.ResponseFormat)(0),     // 35: vrooli.web_console.v1.audio_common.ResponseFormat
+	(audio_common.SummarizeLevel)(0),     // 36: vrooli.web_console.v1.audio_common.SummarizeLevel
 }
 var file_web_console_v1_audio_runtime_audio_runtime_proto_depIdxs = []int32{
-	15, // 0: vrooli.web_console.v1.audio_runtime.TranscribeRequest.format:type_name -> vrooli.web_console.v1.audio_common.AudioFormat
-	16, // 1: vrooli.web_console.v1.audio_runtime.TranscribeResponse.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
-	16, // 2: vrooli.web_console.v1.audio_runtime.AdapterMapping.tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
-	2,  // 3: vrooli.web_console.v1.audio_runtime.SynthesizeRequest.voice_overrides:type_name -> vrooli.web_console.v1.audio_runtime.AdapterMapping
-	17, // 4: vrooli.web_console.v1.audio_runtime.SynthesizeRequest.response_format:type_name -> vrooli.web_console.v1.audio_common.ResponseFormat
-	16, // 5: vrooli.web_console.v1.audio_runtime.SynthesizeResponse.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
-	2,  // 6: vrooli.web_console.v1.audio_runtime.Voice.adapter_mappings:type_name -> vrooli.web_console.v1.audio_runtime.AdapterMapping
-	5,  // 7: vrooli.web_console.v1.audio_runtime.ListVoicesResponse.voices:type_name -> vrooli.web_console.v1.audio_runtime.Voice
-	17, // 8: vrooli.web_console.v1.audio_runtime.GetTTSCacheRequest.response_format:type_name -> vrooli.web_console.v1.audio_common.ResponseFormat
-	10, // 9: vrooli.web_console.v1.audio_runtime.RecordPlaybackEventRequest.event:type_name -> vrooli.web_console.v1.audio_runtime.PlaybackEvent
-	18, // 10: vrooli.web_console.v1.audio_runtime.SummarizeRequest.level:type_name -> vrooli.web_console.v1.audio_common.SummarizeLevel
-	16, // 11: vrooli.web_console.v1.audio_runtime.SummarizeResponse.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
-	0,  // 12: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Transcribe:input_type -> vrooli.web_console.v1.audio_runtime.TranscribeRequest
-	3,  // 13: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Synthesize:input_type -> vrooli.web_console.v1.audio_runtime.SynthesizeRequest
-	6,  // 14: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.ListVoices:input_type -> vrooli.web_console.v1.audio_runtime.ListVoicesRequest
-	8,  // 15: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.GetTTSCache:input_type -> vrooli.web_console.v1.audio_runtime.GetTTSCacheRequest
-	11, // 16: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.RecordPlaybackEvent:input_type -> vrooli.web_console.v1.audio_runtime.RecordPlaybackEventRequest
-	13, // 17: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Summarize:input_type -> vrooli.web_console.v1.audio_runtime.SummarizeRequest
-	1,  // 18: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Transcribe:output_type -> vrooli.web_console.v1.audio_runtime.TranscribeResponse
-	4,  // 19: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Synthesize:output_type -> vrooli.web_console.v1.audio_runtime.SynthesizeResponse
-	7,  // 20: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.ListVoices:output_type -> vrooli.web_console.v1.audio_runtime.ListVoicesResponse
-	9,  // 21: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.GetTTSCache:output_type -> vrooli.web_console.v1.audio_runtime.GetTTSCacheResponse
-	12, // 22: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.RecordPlaybackEvent:output_type -> vrooli.web_console.v1.audio_runtime.RecordPlaybackEventResponse
-	14, // 23: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Summarize:output_type -> vrooli.web_console.v1.audio_runtime.SummarizeResponse
-	18, // [18:24] is the sub-list for method output_type
-	12, // [12:18] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	31, // 0: vrooli.web_console.v1.audio_runtime.TranscribeRequest.format:type_name -> vrooli.web_console.v1.audio_common.AudioFormat
+	32, // 1: vrooli.web_console.v1.audio_runtime.TranscribeResponse.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	5,  // 2: vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest.start:type_name -> vrooli.web_console.v1.audio_runtime.StreamStart
+	6,  // 3: vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest.audio_chunk:type_name -> vrooli.web_console.v1.audio_runtime.StreamAudioChunk
+	7,  // 4: vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest.end:type_name -> vrooli.web_console.v1.audio_runtime.StreamEnd
+	33, // 5: vrooli.web_console.v1.audio_runtime.StreamConfig.streaming_mode:type_name -> vrooli.web_console.v1.audio_common.StreamingMode
+	34, // 6: vrooli.web_console.v1.audio_runtime.StreamConfig.strategy_preference:type_name -> vrooli.web_console.v1.audio_common.StrategyPreference
+	4,  // 7: vrooli.web_console.v1.audio_runtime.StreamStart.config:type_name -> vrooli.web_console.v1.audio_runtime.StreamConfig
+	31, // 8: vrooli.web_console.v1.audio_runtime.StreamStart.input_format:type_name -> vrooli.web_console.v1.audio_common.AudioFormat
+	11, // 9: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.segment:type_name -> vrooli.web_console.v1.audio_runtime.StreamSegment
+	12, // 10: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.partial:type_name -> vrooli.web_console.v1.audio_runtime.StreamPartial
+	13, // 11: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.wake_word:type_name -> vrooli.web_console.v1.audio_runtime.StreamWakeWord
+	14, // 12: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.speaker_rejection:type_name -> vrooli.web_console.v1.audio_runtime.StreamSpeakerRejection
+	15, // 13: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.error:type_name -> vrooli.web_console.v1.audio_runtime.StreamError
+	17, // 14: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.done:type_name -> vrooli.web_console.v1.audio_runtime.StreamDone
+	16, // 15: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.vad_state:type_name -> vrooli.web_console.v1.audio_runtime.StreamVadState
+	9,  // 16: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.acknowledgement:type_name -> vrooli.web_console.v1.audio_runtime.StreamAcknowledgement
+	10, // 17: vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.session_status:type_name -> vrooli.web_console.v1.audio_runtime.StreamSessionStatus
+	0,  // 18: vrooli.web_console.v1.audio_runtime.StreamAcknowledgement.delivery_class:type_name -> vrooli.web_console.v1.audio_runtime.StreamDeliveryClass
+	32, // 19: vrooli.web_console.v1.audio_runtime.StreamSegment.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	32, // 20: vrooli.web_console.v1.audio_runtime.StreamDone.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	32, // 21: vrooli.web_console.v1.audio_runtime.AdapterMapping.tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	18, // 22: vrooli.web_console.v1.audio_runtime.SynthesizeRequest.voice_overrides:type_name -> vrooli.web_console.v1.audio_runtime.AdapterMapping
+	35, // 23: vrooli.web_console.v1.audio_runtime.SynthesizeRequest.response_format:type_name -> vrooli.web_console.v1.audio_common.ResponseFormat
+	32, // 24: vrooli.web_console.v1.audio_runtime.SynthesizeResponse.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	18, // 25: vrooli.web_console.v1.audio_runtime.Voice.adapter_mappings:type_name -> vrooli.web_console.v1.audio_runtime.AdapterMapping
+	21, // 26: vrooli.web_console.v1.audio_runtime.ListVoicesResponse.voices:type_name -> vrooli.web_console.v1.audio_runtime.Voice
+	35, // 27: vrooli.web_console.v1.audio_runtime.GetTTSCacheRequest.response_format:type_name -> vrooli.web_console.v1.audio_common.ResponseFormat
+	26, // 28: vrooli.web_console.v1.audio_runtime.RecordPlaybackEventRequest.event:type_name -> vrooli.web_console.v1.audio_runtime.PlaybackEvent
+	36, // 29: vrooli.web_console.v1.audio_runtime.SummarizeRequest.level:type_name -> vrooli.web_console.v1.audio_common.SummarizeLevel
+	32, // 30: vrooli.web_console.v1.audio_runtime.SummarizeResponse.provider_tier:type_name -> vrooli.web_console.v1.audio_common.ProviderTier
+	1,  // 31: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Transcribe:input_type -> vrooli.web_console.v1.audio_runtime.TranscribeRequest
+	3,  // 32: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.TranscribeStream:input_type -> vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest
+	19, // 33: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Synthesize:input_type -> vrooli.web_console.v1.audio_runtime.SynthesizeRequest
+	22, // 34: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.ListVoices:input_type -> vrooli.web_console.v1.audio_runtime.ListVoicesRequest
+	24, // 35: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.GetTTSCache:input_type -> vrooli.web_console.v1.audio_runtime.GetTTSCacheRequest
+	27, // 36: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.RecordPlaybackEvent:input_type -> vrooli.web_console.v1.audio_runtime.RecordPlaybackEventRequest
+	29, // 37: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Summarize:input_type -> vrooli.web_console.v1.audio_runtime.SummarizeRequest
+	2,  // 38: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Transcribe:output_type -> vrooli.web_console.v1.audio_runtime.TranscribeResponse
+	8,  // 39: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.TranscribeStream:output_type -> vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent
+	20, // 40: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Synthesize:output_type -> vrooli.web_console.v1.audio_runtime.SynthesizeResponse
+	23, // 41: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.ListVoices:output_type -> vrooli.web_console.v1.audio_runtime.ListVoicesResponse
+	25, // 42: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.GetTTSCache:output_type -> vrooli.web_console.v1.audio_runtime.GetTTSCacheResponse
+	28, // 43: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.RecordPlaybackEvent:output_type -> vrooli.web_console.v1.audio_runtime.RecordPlaybackEventResponse
+	30, // 44: vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Summarize:output_type -> vrooli.web_console.v1.audio_runtime.SummarizeResponse
+	38, // [38:45] is the sub-list for method output_type
+	31, // [31:38] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_web_console_v1_audio_runtime_audio_runtime_proto_init() }
@@ -1280,18 +2921,35 @@ func file_web_console_v1_audio_runtime_audio_runtime_proto_init() {
 	if File_web_console_v1_audio_runtime_audio_runtime_proto != nil {
 		return
 	}
+	file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[2].OneofWrappers = []any{
+		(*TranscribeStreamRequest_Start)(nil),
+		(*TranscribeStreamRequest_AudioChunk)(nil),
+		(*TranscribeStreamRequest_End)(nil),
+	}
+	file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes[7].OneofWrappers = []any{
+		(*TranscribeStreamEvent_Segment)(nil),
+		(*TranscribeStreamEvent_Partial)(nil),
+		(*TranscribeStreamEvent_WakeWord)(nil),
+		(*TranscribeStreamEvent_SpeakerRejection)(nil),
+		(*TranscribeStreamEvent_Error)(nil),
+		(*TranscribeStreamEvent_Done)(nil),
+		(*TranscribeStreamEvent_VadState)(nil),
+		(*TranscribeStreamEvent_Acknowledgement)(nil),
+		(*TranscribeStreamEvent_SessionStatus)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc), len(file_web_console_v1_audio_runtime_audio_runtime_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   15,
+			NumEnums:      1,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_web_console_v1_audio_runtime_audio_runtime_proto_goTypes,
 		DependencyIndexes: file_web_console_v1_audio_runtime_audio_runtime_proto_depIdxs,
+		EnumInfos:         file_web_console_v1_audio_runtime_audio_runtime_proto_enumTypes,
 		MessageInfos:      file_web_console_v1_audio_runtime_audio_runtime_proto_msgTypes,
 	}.Build()
 	File_web_console_v1_audio_runtime_audio_runtime_proto = out.File

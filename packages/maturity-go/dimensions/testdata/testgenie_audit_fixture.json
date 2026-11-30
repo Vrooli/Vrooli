@@ -377,6 +377,23 @@
           "stable_id": "afid:0000000000000018"
         }
       ]
+    },
+    {
+      "name": "model-eval",
+      "status": "failed",
+      "findings": [
+        {
+          "scenario": "fixture-scenario",
+          "source": 19,
+          "code": "model_eval.readiness_source_unavailable",
+          "severity": 3,
+          "locations": [
+            "docs/model-eval/evidence.json"
+          ],
+          "message": "independent model-evaluation evidence is unavailable",
+          "stable_id": "afid:0000000000000019"
+        }
+      ]
     }
   ],
   "phaseSummary": {

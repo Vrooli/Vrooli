@@ -13,6 +13,7 @@ import (
 	"github.com/vrooli/vrooli/internal/cliout"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/ensure"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/policy"
+	"github.com/vrooli/vrooli/resources/ollama/cli/internal/variantjobs"
 )
 
 // Handlers owns the runtime dependencies for the `models` subcommand group.
@@ -24,6 +25,12 @@ type Handlers struct {
 	Stderr            io.Writer
 	// Retention holds the seams for retention, evict and reacquire.
 	Retention RetentionDeps
+	// GGUFImport replaces only the owner seams needed by import contract tests.
+	GGUFImport GGUFImportDeps
+	// VariantRunner must check the supported LM7 stage authority before any job work.
+	VariantRunner interface {
+		Run(context.Context, string) (variantjobs.Record, error)
+	}
 }
 
 // Default returns Handlers wired to the real Ollama daemon client (the gateway
@@ -34,9 +41,10 @@ func Default() *Handlers {
 		NewLoopbackDaemon: func() (Daemon, error) {
 			return ensure.NewLoopbackClient()
 		},
-		GetEnv: os.Getenv,
-		Stdout: os.Stdout,
-		Stderr: os.Stderr,
+		GetEnv:        os.Getenv,
+		Stdout:        os.Stdout,
+		Stderr:        os.Stderr,
+		VariantRunner: ownerVariantRunner{getEnv: os.Getenv, stage: variantjobs.UnsupportedStageAuthority{}},
 	}
 }
 
@@ -54,8 +62,20 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 	}
 	return cliapp.SubcommandGroup{
 		Name:        "models",
-		Description: "Probe and validate locally-installed Ollama models (SSOT)",
+		Description: "Inspect, import, validate, and retain managed Ollama models (SSOT)",
 		Subcommands: []cliapp.Command{
+			{
+				Name:        "variant-jobs",
+				Description: "Create and inspect durable, pinned model transformation jobs; run requires the supported LM7 stage authority",
+				Usage:       "resource-ollama models variant-jobs (create --plan-file <json> [--json] | get <job-id> | list | run <job-id>)",
+				Run:         h.VariantJobs,
+			},
+			{
+				Name:        "import-gguf",
+				Description: "Admit and import one exact local GGUF as a new managed Ollama tag",
+				Usage:       "resource-ollama models import-gguf --file <path> --name <repo:tag> --sha256 <digest> [--license <label> --rights-source <url-or-id>] [--json]",
+				Run:         h.ImportGGUFCommand,
+			},
 			{
 				Name:        "list",
 				Description: "List installed models from the live daemon",
@@ -217,7 +237,7 @@ func (h *Handlers) ProbeTools(args []string) error {
 		if err := writeJSON(h.Stdout, res); err != nil {
 			return err
 		}
-		if !res.SupportsTools {
+		if !res.SupportsTools || !res.SupportsMultiTurnTools {
 			return errQuietFail
 		}
 		return nil
@@ -228,7 +248,7 @@ func (h *Handlers) ProbeTools(args []string) error {
 	if _, err := fmt.Fprintf(h.Stdout, "%s supports_tools=%t — %s\n", res.Model, res.SupportsTools, res.Evidence); err != nil {
 		return err
 	}
-	if !res.SupportsTools {
+	if !res.SupportsTools || !res.SupportsMultiTurnTools {
 		return errQuietFail
 	}
 	return nil

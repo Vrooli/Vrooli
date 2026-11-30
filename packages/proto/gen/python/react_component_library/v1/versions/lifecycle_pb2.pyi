@@ -314,14 +314,16 @@ class CleanupVersionsResponse(_message.Message):
     def __init__(self, items: _Optional[_Iterable[_Union[CleanupItem, _Mapping]]] = ..., plan_hash: _Optional[str] = ..., retired_count: _Optional[int] = ..., applied: _Optional[bool] = ...) -> None: ...
 
 class CleanupDraftRequest(_message.Message):
-    __slots__ = ("component_id", "older_than_days", "confirm")
+    __slots__ = ("component_id", "older_than_days", "confirm", "force")
     COMPONENT_ID_FIELD_NUMBER: _ClassVar[int]
     OLDER_THAN_DAYS_FIELD_NUMBER: _ClassVar[int]
     CONFIRM_FIELD_NUMBER: _ClassVar[int]
+    FORCE_FIELD_NUMBER: _ClassVar[int]
     component_id: str
     older_than_days: int
     confirm: bool
-    def __init__(self, component_id: _Optional[str] = ..., older_than_days: _Optional[int] = ..., confirm: _Optional[bool] = ...) -> None: ...
+    force: bool
+    def __init__(self, component_id: _Optional[str] = ..., older_than_days: _Optional[int] = ..., confirm: _Optional[bool] = ..., force: _Optional[bool] = ...) -> None: ...
 
 class CleanupDraftResponse(_message.Message):
     __slots__ = ("item", "applied")

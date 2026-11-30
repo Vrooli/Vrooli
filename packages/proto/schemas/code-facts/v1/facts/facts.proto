@@ -35,6 +35,19 @@ service CodeFactsService {
   // owning scenarios here.
   rpc DescribeFleetImports(DescribeFleetImportsRequest) returns (DescribeFleetImportsResponse) {}
 
+  // DescribeComposition returns source-backed constructor-to-interface
+  // bindings. It is separate from imports because imports do not prove DI.
+  rpc DescribeComposition(DescribeCompositionRequest) returns (CompositionReport) {}
+
+  // SearchComposition returns query-ranked binding evidence for exactly one
+  // scenario. It uses its own response contract so generic Search remains tied
+  // to the persistent index.
+  rpc SearchComposition(SearchCompositionRequest) returns (SearchResponse) {}
+
+  // SearchInvariantCandidates reports lexical source locations only; it does
+  // not attest that a domain invariant is enforced or freshly verified.
+  rpc SearchInvariantCandidates(SearchInvariantCandidatesRequest) returns (SearchInvariantCandidatesResponse) {}
+
   // ListSurfaces returns the surface inventory portion of DescribeCodeFacts.
   rpc ListSurfaces(ListSurfacesRequest) returns (ListSurfacesResponse) {}
 
@@ -340,6 +353,77 @@ message CodeFactsResult {
 
 message DescribeFleetImportsResponse {
   repeated CodeFactsResult results = 1;
+}
+
+message DescribeCompositionRequest {
+  CodeTarget target = 1;
+}
+
+message CompositionBinding {
+  string environment = 1;
+  string consumer = 2;
+  string dependency = 3;
+  string interface_type = 4;
+  string provider = 5;
+  string status = 6;
+  string source_path = 7;
+  int32 line = 8;
+  string source_hash = 9;
+  string provenance = 10;
+  string provider_expression = 11;
+}
+
+message CompositionReport {
+  CodeTarget target = 1;
+  repeated CompositionBinding bindings = 2;
+  string analysis_scope = 3;
+}
+
+message SearchCompositionRequest {
+  string query = 1;
+  string scenario = 2;
+  int32 limit = 3;
+}
+
+message SearchInvariantCandidatesRequest {
+  string query = 1;
+  string scenario = 2;
+  string path = 3;
+  int32 limit = 4;
+}
+
+message InvariantEnforcementLayers {
+  string type = 1;
+  string database = 2;
+  string test = 3;
+  string runtime = 4;
+}
+
+message InvariantCandidate {
+  string id = 1;
+  string title = 2;
+  string text = 3;
+  string scenario = 4;
+  string path = 5;
+  int32 line = 6;
+  string sha256 = 7;
+  string evidence_kind = 8;
+  double score = 9;
+  string attestation = 10;
+  InvariantEnforcementLayers enforcement = 11;
+}
+
+message InvariantCandidateDegradation {
+  string code = 1;
+  string message = 2;
+}
+
+message SearchInvariantCandidatesResponse {
+  string query = 1;
+  string scenario = 2;
+  string scope = 3;
+  repeated InvariantCandidate results = 4;
+  repeated InvariantCandidateDegradation degradations = 5;
 }
 
 message ListSurfacesRequest {

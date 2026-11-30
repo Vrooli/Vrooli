@@ -252,6 +252,47 @@ func (l *GPUCapacityLease) Heartbeat(ctx context.Context) error {
 	return nil
 }
 
+// ReportActivity tells the broker whether the claim's owner is serving work.
+// Idleness is only ever reported by the work-owner; a claim that never reports
+// active reads idle while its job runs. Each report advances the claim
+// generation, so the lease adopts the returned one and later heartbeats stay
+// valid.
+func (l *GPUCapacityLease) ReportActivity(ctx context.Context, active bool) error {
+	if l == nil || l.client == nil {
+		return errors.New("GPU capacity lease is unavailable")
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.released {
+		return errors.New("GPU capacity lease has been released")
+	}
+	state := "idle"
+	if active {
+		state = "active"
+	}
+	args := []string{"capacity", "activity", "--claim-id", l.claimID, "--generation", strconv.FormatInt(l.generation, 10), "--state", state, "--json"}
+	ctx, cancel := l.client.withTimeout(ctx)
+	defer cancel()
+	out, err := l.client.run(ctx, args...)
+	if err != nil {
+		return fmt.Errorf("report %s on GPU capacity claim %s: %w", state, l.claimID, err)
+	}
+	var response struct {
+		ClaimID       string `json:"claim_id"`
+		Generation    int64  `json:"generation"`
+		Status        string `json:"status"`
+		ActivityState string `json:"activity_state"`
+	}
+	if err := json.Unmarshal(out, &response); err != nil {
+		return fmt.Errorf("decode GPU capacity activity report: %w", err)
+	}
+	if response.ClaimID != l.claimID || response.Generation <= l.generation || response.Status != "granted" || response.ActivityState != state {
+		return errors.New("GPU capacity activity report returned a mismatched claim identity, generation, status or state")
+	}
+	l.generation = response.Generation
+	return nil
+}
+
 // Release releases the exact operation claim. A failed release remains visible
 // to the caller and the lease can be retried.
 func (l *GPUCapacityLease) Release(ctx context.Context) error {
@@ -279,6 +320,45 @@ func (c *Client) releaseCapacityClaim(ctx context.Context, claimID string) error
 		return fmt.Errorf("release capacity claim %s: %w", claimID, err)
 	}
 	return nil
+}
+
+// CapacityClaimInfo is the part of a ledger row an owner needs to decide
+// whether the claim is still its own.
+type CapacityClaimInfo struct {
+	ClaimID      string `json:"claim_id"`
+	OwnerID      string `json:"owner_id"`
+	ResourceKind string `json:"resource_kind"`
+	Status       string `json:"status"`
+}
+
+// ListActiveCapacityClaims returns the ledger's live claims (reserved, granted
+// or degraded) whose owner id the filter accepts; a nil filter accepts all.
+func (c *Client) ListActiveCapacityClaims(ctx context.Context, owns func(ownerID string) bool) ([]CapacityClaimInfo, error) {
+	ctx, cancel := c.withTimeout(ctx)
+	defer cancel()
+	out, err := c.run(ctx, "capacity", "list", "--active", "--json")
+	if err != nil {
+		return nil, fmt.Errorf("list capacity claims: %w", err)
+	}
+	var response struct {
+		Claims []CapacityClaimInfo `json:"claims"`
+	}
+	if err := json.Unmarshal(out, &response); err != nil {
+		return nil, fmt.Errorf("decode capacity claims: %w", err)
+	}
+	var claims []CapacityClaimInfo
+	for _, claim := range response.Claims {
+		if owns == nil || owns(claim.OwnerID) {
+			claims = append(claims, claim)
+		}
+	}
+	return claims, nil
+}
+
+// ReleaseCapacityClaim releases one ledger claim by id, for an owner that lost
+// the in-memory lease (a previous process) and found the row by listing.
+func (c *Client) ReleaseCapacityClaim(ctx context.Context, claimID string) error {
+	return c.releaseCapacityClaim(ctx, claimID)
 }
 
 var _ interface {

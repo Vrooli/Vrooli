@@ -21,6 +21,352 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// EmbeddingTelemetryRequest asks for one bounded slice of the retained,
+// metadata-only embedding observer. from is inclusive and to is exclusive.
+type EmbeddingTelemetryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	From          string                 `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`    // RFC3339Nano timestamp, inclusive
+	To            string                 `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`        // RFC3339Nano timestamp, exclusive
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"` // optional row cap; defaults to 1000, maximum 10000
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmbeddingTelemetryRequest) Reset() {
+	*x = EmbeddingTelemetryRequest{}
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbeddingTelemetryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbeddingTelemetryRequest) ProtoMessage() {}
+
+func (x *EmbeddingTelemetryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbeddingTelemetryRequest.ProtoReflect.Descriptor instead.
+func (*EmbeddingTelemetryRequest) Descriptor() ([]byte, []int) {
+	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *EmbeddingTelemetryRequest) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *EmbeddingTelemetryRequest) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *EmbeddingTelemetryRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type EmbeddingTelemetryObservation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Role          string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
+	Model         string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	DurationUs    int64                  `protobuf:"varint,4,opt,name=duration_us,json=durationUs,proto3" json:"duration_us,omitempty"`
+	VectorCount   int32                  `protobuf:"varint,5,opt,name=vector_count,json=vectorCount,proto3" json:"vector_count,omitempty"`
+	Failed        bool                   `protobuf:"varint,6,opt,name=failed,proto3" json:"failed,omitempty"`
+	CreatedAt     string                 `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmbeddingTelemetryObservation) Reset() {
+	*x = EmbeddingTelemetryObservation{}
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbeddingTelemetryObservation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbeddingTelemetryObservation) ProtoMessage() {}
+
+func (x *EmbeddingTelemetryObservation) ProtoReflect() protoreflect.Message {
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbeddingTelemetryObservation.ProtoReflect.Descriptor instead.
+func (*EmbeddingTelemetryObservation) Descriptor() ([]byte, []int) {
+	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *EmbeddingTelemetryObservation) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *EmbeddingTelemetryObservation) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *EmbeddingTelemetryObservation) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *EmbeddingTelemetryObservation) GetDurationUs() int64 {
+	if x != nil {
+		return x.DurationUs
+	}
+	return 0
+}
+
+func (x *EmbeddingTelemetryObservation) GetVectorCount() int32 {
+	if x != nil {
+		return x.VectorCount
+	}
+	return 0
+}
+
+func (x *EmbeddingTelemetryObservation) GetFailed() bool {
+	if x != nil {
+		return x.Failed
+	}
+	return false
+}
+
+func (x *EmbeddingTelemetryObservation) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+type EmbeddingTelemetryResponse struct {
+	state                 protoimpl.MessageState           `protogen:"open.v1"`
+	Observations          []*EmbeddingTelemetryObservation `protobuf:"bytes,1,rep,name=observations,proto3" json:"observations,omitempty"`
+	Truncated             bool                             `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	RetainedFrom          string                           `protobuf:"bytes,3,opt,name=retained_from,json=retainedFrom,proto3" json:"retained_from,omitempty"`                               // empty when no rows are retained
+	RetainedTo            string                           `protobuf:"bytes,4,opt,name=retained_to,json=retainedTo,proto3" json:"retained_to,omitempty"`                                     // empty when no rows are retained
+	ObserverDroppedTotal  uint64                           `protobuf:"varint,5,opt,name=observer_dropped_total,json=observerDroppedTotal,proto3" json:"observer_dropped_total,omitempty"`    // process-local since API start
+	ObserverWriteFailures uint64                           `protobuf:"varint,6,opt,name=observer_write_failures,json=observerWriteFailures,proto3" json:"observer_write_failures,omitempty"` // process-local since API start
+	Profiles              []*EmbeddingTelemetryProfile     `protobuf:"bytes,7,rep,name=profiles,proto3" json:"profiles,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *EmbeddingTelemetryResponse) Reset() {
+	*x = EmbeddingTelemetryResponse{}
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbeddingTelemetryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbeddingTelemetryResponse) ProtoMessage() {}
+
+func (x *EmbeddingTelemetryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbeddingTelemetryResponse.ProtoReflect.Descriptor instead.
+func (*EmbeddingTelemetryResponse) Descriptor() ([]byte, []int) {
+	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *EmbeddingTelemetryResponse) GetObservations() []*EmbeddingTelemetryObservation {
+	if x != nil {
+		return x.Observations
+	}
+	return nil
+}
+
+func (x *EmbeddingTelemetryResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+func (x *EmbeddingTelemetryResponse) GetRetainedFrom() string {
+	if x != nil {
+		return x.RetainedFrom
+	}
+	return ""
+}
+
+func (x *EmbeddingTelemetryResponse) GetRetainedTo() string {
+	if x != nil {
+		return x.RetainedTo
+	}
+	return ""
+}
+
+func (x *EmbeddingTelemetryResponse) GetObserverDroppedTotal() uint64 {
+	if x != nil {
+		return x.ObserverDroppedTotal
+	}
+	return 0
+}
+
+func (x *EmbeddingTelemetryResponse) GetObserverWriteFailures() uint64 {
+	if x != nil {
+		return x.ObserverWriteFailures
+	}
+	return 0
+}
+
+func (x *EmbeddingTelemetryResponse) GetProfiles() []*EmbeddingTelemetryProfile {
+	if x != nil {
+		return x.Profiles
+	}
+	return nil
+}
+
+type EmbeddingTelemetryProfile struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Role          string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
+	Model         string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	SampleCount   int64                  `protobuf:"varint,4,opt,name=sample_count,json=sampleCount,proto3" json:"sample_count,omitempty"`
+	FailedCount   int64                  `protobuf:"varint,5,opt,name=failed_count,json=failedCount,proto3" json:"failed_count,omitempty"`
+	DurationP50Us int64                  `protobuf:"varint,6,opt,name=duration_p50_us,json=durationP50Us,proto3" json:"duration_p50_us,omitempty"`
+	DurationP95Us int64                  `protobuf:"varint,7,opt,name=duration_p95_us,json=durationP95Us,proto3" json:"duration_p95_us,omitempty"`
+	Complete      bool                   `protobuf:"varint,8,opt,name=complete,proto3" json:"complete,omitempty"` // false when the enclosing response was truncated
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *EmbeddingTelemetryProfile) Reset() {
+	*x = EmbeddingTelemetryProfile{}
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *EmbeddingTelemetryProfile) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*EmbeddingTelemetryProfile) ProtoMessage() {}
+
+func (x *EmbeddingTelemetryProfile) ProtoReflect() protoreflect.Message {
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use EmbeddingTelemetryProfile.ProtoReflect.Descriptor instead.
+func (*EmbeddingTelemetryProfile) Descriptor() ([]byte, []int) {
+	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *EmbeddingTelemetryProfile) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *EmbeddingTelemetryProfile) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *EmbeddingTelemetryProfile) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *EmbeddingTelemetryProfile) GetSampleCount() int64 {
+	if x != nil {
+		return x.SampleCount
+	}
+	return 0
+}
+
+func (x *EmbeddingTelemetryProfile) GetFailedCount() int64 {
+	if x != nil {
+		return x.FailedCount
+	}
+	return 0
+}
+
+func (x *EmbeddingTelemetryProfile) GetDurationP50Us() int64 {
+	if x != nil {
+		return x.DurationP50Us
+	}
+	return 0
+}
+
+func (x *EmbeddingTelemetryProfile) GetDurationP95Us() int64 {
+	if x != nil {
+		return x.DurationP95Us
+	}
+	return 0
+}
+
+func (x *EmbeddingTelemetryProfile) GetComplete() bool {
+	if x != nil {
+		return x.Complete
+	}
+	return false
+}
+
 type InsightsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional: restrict aggregates to telemetry recorded in the last N days.
@@ -35,7 +381,7 @@ type InsightsRequest struct {
 
 func (x *InsightsRequest) Reset() {
 	*x = InsightsRequest{}
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[0]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -47,7 +393,7 @@ func (x *InsightsRequest) String() string {
 func (*InsightsRequest) ProtoMessage() {}
 
 func (x *InsightsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[0]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -60,7 +406,7 @@ func (x *InsightsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InsightsRequest.ProtoReflect.Descriptor instead.
 func (*InsightsRequest) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{0}
+	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *InsightsRequest) GetWindowDays() int32 {
@@ -103,7 +449,7 @@ type ProviderUtilization struct {
 
 func (x *ProviderUtilization) Reset() {
 	*x = ProviderUtilization{}
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[1]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -115,7 +461,7 @@ func (x *ProviderUtilization) String() string {
 func (*ProviderUtilization) ProtoMessage() {}
 
 func (x *ProviderUtilization) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[1]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -128,7 +474,7 @@ func (x *ProviderUtilization) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderUtilization.ProtoReflect.Descriptor instead.
 func (*ProviderUtilization) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{1}
+	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ProviderUtilization) GetProviderId() string {
@@ -225,7 +571,7 @@ type ProviderDegradationReason struct {
 
 func (x *ProviderDegradationReason) Reset() {
 	*x = ProviderDegradationReason{}
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[2]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -237,7 +583,7 @@ func (x *ProviderDegradationReason) String() string {
 func (*ProviderDegradationReason) ProtoMessage() {}
 
 func (x *ProviderDegradationReason) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[2]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -250,7 +596,7 @@ func (x *ProviderDegradationReason) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderDegradationReason.ProtoReflect.Descriptor instead.
 func (*ProviderDegradationReason) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{2}
+	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ProviderDegradationReason) GetReason() string {
@@ -279,7 +625,7 @@ type ProviderRetirementCandidate struct {
 
 func (x *ProviderRetirementCandidate) Reset() {
 	*x = ProviderRetirementCandidate{}
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[3]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -291,7 +637,7 @@ func (x *ProviderRetirementCandidate) String() string {
 func (*ProviderRetirementCandidate) ProtoMessage() {}
 
 func (x *ProviderRetirementCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[3]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -304,7 +650,7 @@ func (x *ProviderRetirementCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderRetirementCandidate.ProtoReflect.Descriptor instead.
 func (*ProviderRetirementCandidate) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{3}
+	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ProviderRetirementCandidate) GetProviderId() string {
@@ -347,7 +693,7 @@ type ProviderGroupAdvisory struct {
 
 func (x *ProviderGroupAdvisory) Reset() {
 	*x = ProviderGroupAdvisory{}
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[4]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -359,7 +705,7 @@ func (x *ProviderGroupAdvisory) String() string {
 func (*ProviderGroupAdvisory) ProtoMessage() {}
 
 func (x *ProviderGroupAdvisory) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[4]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -372,7 +718,7 @@ func (x *ProviderGroupAdvisory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderGroupAdvisory.ProtoReflect.Descriptor instead.
 func (*ProviderGroupAdvisory) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{4}
+	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ProviderGroupAdvisory) GetProviderGroup() string {
@@ -449,7 +795,7 @@ type InsightsResponse struct {
 
 func (x *InsightsResponse) Reset() {
 	*x = InsightsResponse{}
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[5]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -461,7 +807,7 @@ func (x *InsightsResponse) String() string {
 func (*InsightsResponse) ProtoMessage() {}
 
 func (x *InsightsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[5]
+	mi := &file_search_hub_v1_metrics_metrics_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -474,7 +820,7 @@ func (x *InsightsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InsightsResponse.ProtoReflect.Descriptor instead.
 func (*InsightsResponse) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{5}
+	return file_search_hub_v1_metrics_metrics_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *InsightsResponse) GetTotalQueries() int64 {
@@ -642,7 +988,39 @@ var File_search_hub_v1_metrics_metrics_proto protoreflect.FileDescriptor
 
 const file_search_hub_v1_metrics_metrics_proto_rawDesc = "" +
 	"\n" +
-	"#search-hub/v1/metrics/metrics.proto\x12\x1cvrooli.search_hub.v1.metrics\"J\n" +
+	"#search-hub/v1/metrics/metrics.proto\x12\x1cvrooli.search_hub.v1.metrics\"U\n" +
+	"\x19EmbeddingTelemetryRequest\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
+	"\x02to\x18\x02 \x01(\tR\x02to\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\xd8\x01\n" +
+	"\x1dEmbeddingTelemetryObservation\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04role\x18\x02 \x01(\tR\x04role\x12\x14\n" +
+	"\x05model\x18\x03 \x01(\tR\x05model\x12\x1f\n" +
+	"\vduration_us\x18\x04 \x01(\x03R\n" +
+	"durationUs\x12!\n" +
+	"\fvector_count\x18\x05 \x01(\x05R\vvectorCount\x12\x16\n" +
+	"\x06failed\x18\x06 \x01(\bR\x06failed\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\a \x01(\tR\tcreatedAt\"\xa4\x03\n" +
+	"\x1aEmbeddingTelemetryResponse\x12_\n" +
+	"\fobservations\x18\x01 \x03(\v2;.vrooli.search_hub.v1.metrics.EmbeddingTelemetryObservationR\fobservations\x12\x1c\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12#\n" +
+	"\rretained_from\x18\x03 \x01(\tR\fretainedFrom\x12\x1f\n" +
+	"\vretained_to\x18\x04 \x01(\tR\n" +
+	"retainedTo\x124\n" +
+	"\x16observer_dropped_total\x18\x05 \x01(\x04R\x14observerDroppedTotal\x126\n" +
+	"\x17observer_write_failures\x18\x06 \x01(\x04R\x15observerWriteFailures\x12S\n" +
+	"\bprofiles\x18\a \x03(\v27.vrooli.search_hub.v1.metrics.EmbeddingTelemetryProfileR\bprofiles\"\x8b\x02\n" +
+	"\x19EmbeddingTelemetryProfile\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04role\x18\x02 \x01(\tR\x04role\x12\x14\n" +
+	"\x05model\x18\x03 \x01(\tR\x05model\x12!\n" +
+	"\fsample_count\x18\x04 \x01(\x03R\vsampleCount\x12!\n" +
+	"\ffailed_count\x18\x05 \x01(\x03R\vfailedCount\x12&\n" +
+	"\x0fduration_p50_us\x18\x06 \x01(\x03R\rdurationP50Us\x12&\n" +
+	"\x0fduration_p95_us\x18\a \x01(\x03R\rdurationP95Us\x12\x1a\n" +
+	"\bcomplete\x18\b \x01(\bR\bcomplete\"J\n" +
 	"\x0fInsightsRequest\x12\x1f\n" +
 	"\vwindow_days\x18\x01 \x01(\x05R\n" +
 	"windowDays\x12\x16\n" +
@@ -703,9 +1081,10 @@ const file_search_hub_v1_metrics_metrics_proto_rawDesc = "" +
 	"\x15recent_latency_p50_ms\x18\x14 \x01(\x03R\x12recentLatencyP50Ms\x121\n" +
 	"\x15recent_latency_p95_ms\x18\x15 \x01(\x03R\x12recentLatencyP95Ms\x12{\n" +
 	"\x1dsubstrate_degradation_reasons\x18\x16 \x03(\v27.vrooli.search_hub.v1.metrics.ProviderDegradationReasonR\x1bsubstrateDegradationReasons\x126\n" +
-	"\x17substrate_degraded_legs\x18\x17 \x01(\x03R\x15substrateDegradedLegs2{\n" +
+	"\x17substrate_degraded_legs\x18\x17 \x01(\x03R\x15substrateDegradedLegs2\x85\x02\n" +
 	"\x0eMetricsService\x12i\n" +
-	"\bInsights\x12-.vrooli.search_hub.v1.metrics.InsightsRequest\x1a..vrooli.search_hub.v1.metrics.InsightsResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/metrics;metrics_v1b\x06proto3"
+	"\bInsights\x12-.vrooli.search_hub.v1.metrics.InsightsRequest\x1a..vrooli.search_hub.v1.metrics.InsightsResponse\x12\x87\x01\n" +
+	"\x12EmbeddingTelemetry\x127.vrooli.search_hub.v1.metrics.EmbeddingTelemetryRequest\x1a8.vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/metrics;metrics_v1b\x06proto3"
 
 var (
 	file_search_hub_v1_metrics_metrics_proto_rawDescOnce sync.Once
@@ -719,28 +1098,36 @@ func file_search_hub_v1_metrics_metrics_proto_rawDescGZIP() []byte {
 	return file_search_hub_v1_metrics_metrics_proto_rawDescData
 }
 
-var file_search_hub_v1_metrics_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_search_hub_v1_metrics_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_search_hub_v1_metrics_metrics_proto_goTypes = []any{
-	(*InsightsRequest)(nil),             // 0: vrooli.search_hub.v1.metrics.InsightsRequest
-	(*ProviderUtilization)(nil),         // 1: vrooli.search_hub.v1.metrics.ProviderUtilization
-	(*ProviderDegradationReason)(nil),   // 2: vrooli.search_hub.v1.metrics.ProviderDegradationReason
-	(*ProviderRetirementCandidate)(nil), // 3: vrooli.search_hub.v1.metrics.ProviderRetirementCandidate
-	(*ProviderGroupAdvisory)(nil),       // 4: vrooli.search_hub.v1.metrics.ProviderGroupAdvisory
-	(*InsightsResponse)(nil),            // 5: vrooli.search_hub.v1.metrics.InsightsResponse
+	(*EmbeddingTelemetryRequest)(nil),     // 0: vrooli.search_hub.v1.metrics.EmbeddingTelemetryRequest
+	(*EmbeddingTelemetryObservation)(nil), // 1: vrooli.search_hub.v1.metrics.EmbeddingTelemetryObservation
+	(*EmbeddingTelemetryResponse)(nil),    // 2: vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse
+	(*EmbeddingTelemetryProfile)(nil),     // 3: vrooli.search_hub.v1.metrics.EmbeddingTelemetryProfile
+	(*InsightsRequest)(nil),               // 4: vrooli.search_hub.v1.metrics.InsightsRequest
+	(*ProviderUtilization)(nil),           // 5: vrooli.search_hub.v1.metrics.ProviderUtilization
+	(*ProviderDegradationReason)(nil),     // 6: vrooli.search_hub.v1.metrics.ProviderDegradationReason
+	(*ProviderRetirementCandidate)(nil),   // 7: vrooli.search_hub.v1.metrics.ProviderRetirementCandidate
+	(*ProviderGroupAdvisory)(nil),         // 8: vrooli.search_hub.v1.metrics.ProviderGroupAdvisory
+	(*InsightsResponse)(nil),              // 9: vrooli.search_hub.v1.metrics.InsightsResponse
 }
 var file_search_hub_v1_metrics_metrics_proto_depIdxs = []int32{
-	2, // 0: vrooli.search_hub.v1.metrics.ProviderUtilization.degradation_reasons:type_name -> vrooli.search_hub.v1.metrics.ProviderDegradationReason
-	1, // 1: vrooli.search_hub.v1.metrics.InsightsResponse.providers:type_name -> vrooli.search_hub.v1.metrics.ProviderUtilization
-	3, // 2: vrooli.search_hub.v1.metrics.InsightsResponse.retirement_candidates:type_name -> vrooli.search_hub.v1.metrics.ProviderRetirementCandidate
-	4, // 3: vrooli.search_hub.v1.metrics.InsightsResponse.group_advisories:type_name -> vrooli.search_hub.v1.metrics.ProviderGroupAdvisory
-	2, // 4: vrooli.search_hub.v1.metrics.InsightsResponse.substrate_degradation_reasons:type_name -> vrooli.search_hub.v1.metrics.ProviderDegradationReason
-	0, // 5: vrooli.search_hub.v1.metrics.MetricsService.Insights:input_type -> vrooli.search_hub.v1.metrics.InsightsRequest
-	5, // 6: vrooli.search_hub.v1.metrics.MetricsService.Insights:output_type -> vrooli.search_hub.v1.metrics.InsightsResponse
-	6, // [6:7] is the sub-list for method output_type
-	5, // [5:6] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	1, // 0: vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse.observations:type_name -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryObservation
+	3, // 1: vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse.profiles:type_name -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryProfile
+	6, // 2: vrooli.search_hub.v1.metrics.ProviderUtilization.degradation_reasons:type_name -> vrooli.search_hub.v1.metrics.ProviderDegradationReason
+	5, // 3: vrooli.search_hub.v1.metrics.InsightsResponse.providers:type_name -> vrooli.search_hub.v1.metrics.ProviderUtilization
+	7, // 4: vrooli.search_hub.v1.metrics.InsightsResponse.retirement_candidates:type_name -> vrooli.search_hub.v1.metrics.ProviderRetirementCandidate
+	8, // 5: vrooli.search_hub.v1.metrics.InsightsResponse.group_advisories:type_name -> vrooli.search_hub.v1.metrics.ProviderGroupAdvisory
+	6, // 6: vrooli.search_hub.v1.metrics.InsightsResponse.substrate_degradation_reasons:type_name -> vrooli.search_hub.v1.metrics.ProviderDegradationReason
+	4, // 7: vrooli.search_hub.v1.metrics.MetricsService.Insights:input_type -> vrooli.search_hub.v1.metrics.InsightsRequest
+	0, // 8: vrooli.search_hub.v1.metrics.MetricsService.EmbeddingTelemetry:input_type -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryRequest
+	9, // 9: vrooli.search_hub.v1.metrics.MetricsService.Insights:output_type -> vrooli.search_hub.v1.metrics.InsightsResponse
+	2, // 10: vrooli.search_hub.v1.metrics.MetricsService.EmbeddingTelemetry:output_type -> vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse
+	9, // [9:11] is the sub-list for method output_type
+	7, // [7:9] is the sub-list for method input_type
+	7, // [7:7] is the sub-list for extension type_name
+	7, // [7:7] is the sub-list for extension extendee
+	0, // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_search_hub_v1_metrics_metrics_proto_init() }
@@ -754,7 +1141,7 @@ func file_search_hub_v1_metrics_metrics_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_search_hub_v1_metrics_metrics_proto_rawDesc), len(file_search_hub_v1_metrics_metrics_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -22,9 +22,10 @@ _runtime_version.ValidateProtobufRuntimeVersion(
 _sym_db = _symbol_database.Default()
 
 
+from source_ledger.v1.shared import degradation_pb2 as source__ledger_dot_v1_dot_shared_dot_degradation__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$vrooli-memory/v1/recall/recall.proto\x12\x1evrooli.vrooli_memory.v1.recall\"\xd0\x03\n\tRecallHit\x12\x19\n\x08\x65ntry_id\x18\x01 \x01(\tR\x07\x65ntryId\x12\x19\n\x08\x66\x61\x63\x65t_id\x18\x02 \x01(\tR\x07\x66\x61\x63\x65tId\x12\x12\n\x04text\x18\x03 \x01(\tR\x04text\x12\x14\n\x05score\x18\x04 \x01(\x01R\x05score\x12\x14\n\x05\x64\x65pth\x18\x05 \x01(\x05R\x05\x64\x65pth\x12\x17\n\x07node_id\x18\x06 \x01(\tR\x06nodeId\x12\x18\n\x07summary\x18\x07 \x01(\x08R\x07summary\x12\x12\n\x04span\x18\x08 \x01(\x05R\x04span\x12\x1c\n\tsupported\x18\t \x01(\x05R\tsupported\x12\"\n\x0c\x63ontradicted\x18\n \x01(\x05R\x0c\x63ontradicted\x12\x1d\n\ncreated_at\x18\x0b \x01(\tR\tcreatedAt\x12\x30\n\x11\x65vidence_reliable\x18\x0c \x01(\x08H\x00R\x10\x65videnceReliable\x88\x01\x01\x12\x1f\n\x0b\x63ontext_key\x18\r \x01(\tR\ncontextKey\x12\x1c\n\toperation\x18\x0e \x01(\tR\toperation\x12\x1e\n\nprovenance\x18\x0f \x01(\tR\nprovenanceB\x14\n\x12_evidence_reliable\"Q\n\rRecallRequest\x12\x14\n\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x14\n\x05scope\x18\x03 \x01(\tR\x05scope\"O\n\x0eRecallResponse\x12=\n\x04hits\x18\x01 \x03(\x0b\x32).vrooli.vrooli_memory.v1.recall.RecallHitR\x04hits\"D\n\x0bWakeRequest\x12\x1f\n\x0bline_budget\x18\x01 \x01(\x05R\nlineBudget\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"i\n\x0cWakeResponse\x12=\n\x04hits\x18\x01 \x03(\x0b\x32).vrooli.vrooli_memory.v1.recall.RecallHitR\x04hits\x12\x1a\n\x08overflow\x18\x02 \x01(\x08R\x08overflow\"<\n\x0bZoomRequest\x12\x17\n\x07node_id\x18\x01 \x01(\tR\x06nodeId\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"]\n\x0cZoomResponse\x12M\n\x0c\x63onstituents\x18\x01 \x03(\x0b\x32).vrooli.vrooli_memory.v1.recall.RecallHitR\x0c\x63onstituents\"K\n\x18ListSiblingEventsRequest\x12\x19\n\x08\x65ntry_id\x18\x01 \x01(\tR\x07\x65ntryId\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"`\n\x19ListSiblingEventsResponse\x12\x43\n\x07\x65ntries\x18\x01 \x03(\x0b\x32).vrooli.vrooli_memory.v1.recall.RecallHitR\x07\x65ntries2\xc9\x03\n\rRecallService\x12g\n\x06Recall\x12-.vrooli.vrooli_memory.v1.recall.RecallRequest\x1a..vrooli.vrooli_memory.v1.recall.RecallResponse\x12\x61\n\x04Wake\x12+.vrooli.vrooli_memory.v1.recall.WakeRequest\x1a,.vrooli.vrooli_memory.v1.recall.WakeResponse\x12\x61\n\x04Zoom\x12+.vrooli.vrooli_memory.v1.recall.ZoomRequest\x1a,.vrooli.vrooli_memory.v1.recall.ZoomResponse\x12\x88\x01\n\x11ListSiblingEvents\x12\x38.vrooli.vrooli_memory.v1.recall.ListSiblingEventsRequest\x1a\x39.vrooli.vrooli_memory.v1.recall.ListSiblingEventsResponseBRZPgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/recall;recall_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$vrooli-memory/v1/recall/recall.proto\x12\x1evrooli.vrooli_memory.v1.recall\x1a)source-ledger/v1/shared/degradation.proto\"\xa1\x05\n\tRecallHit\x12\x19\n\x08\x65ntry_id\x18\x01 \x01(\tR\x07\x65ntryId\x12\x19\n\x08\x66\x61\x63\x65t_id\x18\x02 \x01(\tR\x07\x66\x61\x63\x65tId\x12\x12\n\x04text\x18\x03 \x01(\tR\x04text\x12\x14\n\x05score\x18\x04 \x01(\x01R\x05score\x12\x14\n\x05\x64\x65pth\x18\x05 \x01(\x05R\x05\x64\x65pth\x12\x17\n\x07node_id\x18\x06 \x01(\tR\x06nodeId\x12\x18\n\x07summary\x18\x07 \x01(\x08R\x07summary\x12\x12\n\x04span\x18\x08 \x01(\x05R\x04span\x12\x14\n\x05scope\x18\x10 \x01(\tR\x05scope\x12!\n\x0c\x63\x61tegory_ids\x18\x11 \x03(\tR\x0b\x63\x61tegoryIds\x12\x1a\n\x08\x65vidence\x18\x12 \x01(\tR\x08\x65vidence\x12!\n\x0crouting_hint\x18\x13 \x01(\tR\x0broutingHint\x12\x19\n\x08\x61\x63tor_id\x18\x14 \x01(\tR\x07\x61\x63torId\x12\x15\n\x06run_id\x18\x15 \x01(\tR\x05runId\x12%\n\x0esource_runtime\x18\x16 \x01(\tR\rsourceRuntime\x12\x1c\n\tsupported\x18\t \x01(\x05R\tsupported\x12\"\n\x0c\x63ontradicted\x18\n \x01(\x05R\x0c\x63ontradicted\x12\x1d\n\ncreated_at\x18\x0b \x01(\tR\tcreatedAt\x12\x30\n\x11\x65vidence_reliable\x18\x0c \x01(\x08H\x00R\x10\x65videnceReliable\x88\x01\x01\x12\x1f\n\x0b\x63ontext_key\x18\r \x01(\tR\ncontextKey\x12\x1c\n\toperation\x18\x0e \x01(\tR\toperation\x12\x1e\n\nprovenance\x18\x0f \x01(\tR\nprovenanceB\x14\n\x12_evidence_reliable\"m\n\rRecallRequest\x12\x14\n\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x14\n\x05scope\x18\x03 \x01(\tR\x05scope\x12\x1a\n\x08\x63\x61tegory\x18\x04 \x01(\tR\x08\x63\x61tegory\"\xa0\x01\n\x0eRecallResponse\x12=\n\x04hits\x18\x01 \x03(\x0b\x32).vrooli.vrooli_memory.v1.recall.RecallHitR\x04hits\x12O\n\x0c\x64\x65gradations\x18\x02 \x03(\x0b\x32+.vrooli.source_ledger.v1.shared.DegradationR\x0c\x64\x65gradations\"D\n\x0bWakeRequest\x12\x1f\n\x0bline_budget\x18\x01 \x01(\x05R\nlineBudget\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"i\n\x0cWakeResponse\x12=\n\x04hits\x18\x01 \x03(\x0b\x32).vrooli.vrooli_memory.v1.recall.RecallHitR\x04hits\x12\x1a\n\x08overflow\x18\x02 \x01(\x08R\x08overflow\"<\n\x0bZoomRequest\x12\x17\n\x07node_id\x18\x01 \x01(\tR\x06nodeId\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"]\n\x0cZoomResponse\x12M\n\x0c\x63onstituents\x18\x01 \x03(\x0b\x32).vrooli.vrooli_memory.v1.recall.RecallHitR\x0c\x63onstituents\"K\n\x18ListSiblingEventsRequest\x12\x19\n\x08\x65ntry_id\x18\x01 \x01(\tR\x07\x65ntryId\x12\x14\n\x05scope\x18\x02 \x01(\tR\x05scope\"`\n\x19ListSiblingEventsResponse\x12\x43\n\x07\x65ntries\x18\x01 \x03(\x0b\x32).vrooli.vrooli_memory.v1.recall.RecallHitR\x07\x65ntries2\xc9\x03\n\rRecallService\x12g\n\x06Recall\x12-.vrooli.vrooli_memory.v1.recall.RecallRequest\x1a..vrooli.vrooli_memory.v1.recall.RecallResponse\x12\x61\n\x04Wake\x12+.vrooli.vrooli_memory.v1.recall.WakeRequest\x1a,.vrooli.vrooli_memory.v1.recall.WakeResponse\x12\x61\n\x04Zoom\x12+.vrooli.vrooli_memory.v1.recall.ZoomRequest\x1a,.vrooli.vrooli_memory.v1.recall.ZoomResponse\x12\x88\x01\n\x11ListSiblingEvents\x12\x38.vrooli.vrooli_memory.v1.recall.ListSiblingEventsRequest\x1a\x39.vrooli.vrooli_memory.v1.recall.ListSiblingEventsResponseBRZPgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/recall;recall_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,24 +33,24 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'vrooli_memory.v1.recall.rec
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZPgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/recall;recall_v1'
-  _globals['_RECALLHIT']._serialized_start=73
-  _globals['_RECALLHIT']._serialized_end=537
-  _globals['_RECALLREQUEST']._serialized_start=539
-  _globals['_RECALLREQUEST']._serialized_end=620
-  _globals['_RECALLRESPONSE']._serialized_start=622
-  _globals['_RECALLRESPONSE']._serialized_end=701
-  _globals['_WAKEREQUEST']._serialized_start=703
-  _globals['_WAKEREQUEST']._serialized_end=771
-  _globals['_WAKERESPONSE']._serialized_start=773
-  _globals['_WAKERESPONSE']._serialized_end=878
-  _globals['_ZOOMREQUEST']._serialized_start=880
-  _globals['_ZOOMREQUEST']._serialized_end=940
-  _globals['_ZOOMRESPONSE']._serialized_start=942
-  _globals['_ZOOMRESPONSE']._serialized_end=1035
-  _globals['_LISTSIBLINGEVENTSREQUEST']._serialized_start=1037
-  _globals['_LISTSIBLINGEVENTSREQUEST']._serialized_end=1112
-  _globals['_LISTSIBLINGEVENTSRESPONSE']._serialized_start=1114
-  _globals['_LISTSIBLINGEVENTSRESPONSE']._serialized_end=1210
-  _globals['_RECALLSERVICE']._serialized_start=1213
-  _globals['_RECALLSERVICE']._serialized_end=1670
+  _globals['_RECALLHIT']._serialized_start=116
+  _globals['_RECALLHIT']._serialized_end=789
+  _globals['_RECALLREQUEST']._serialized_start=791
+  _globals['_RECALLREQUEST']._serialized_end=900
+  _globals['_RECALLRESPONSE']._serialized_start=903
+  _globals['_RECALLRESPONSE']._serialized_end=1063
+  _globals['_WAKEREQUEST']._serialized_start=1065
+  _globals['_WAKEREQUEST']._serialized_end=1133
+  _globals['_WAKERESPONSE']._serialized_start=1135
+  _globals['_WAKERESPONSE']._serialized_end=1240
+  _globals['_ZOOMREQUEST']._serialized_start=1242
+  _globals['_ZOOMREQUEST']._serialized_end=1302
+  _globals['_ZOOMRESPONSE']._serialized_start=1304
+  _globals['_ZOOMRESPONSE']._serialized_end=1397
+  _globals['_LISTSIBLINGEVENTSREQUEST']._serialized_start=1399
+  _globals['_LISTSIBLINGEVENTSREQUEST']._serialized_end=1474
+  _globals['_LISTSIBLINGEVENTSRESPONSE']._serialized_start=1476
+  _globals['_LISTSIBLINGEVENTSRESPONSE']._serialized_end=1572
+  _globals['_RECALLSERVICE']._serialized_start=1575
+  _globals['_RECALLSERVICE']._serialized_end=2032
 # @@protoc_insertion_point(module_scope)

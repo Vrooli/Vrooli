@@ -124,6 +124,7 @@ func randomSuite(rng *rand.Rand, providerID string, n int) aisearch.TestSuite {
 			c.ExpectMaxScore = 0.3
 		} else { // a positive
 			c.ExpectIDs = randStrings(rng, "restart", "logs", "start")
+			c.ExpectedIdentityField = pick(rng, "", "run_id", "entity.id")
 			c.ExpectWithinTopK = 1 + rng.Intn(5)
 			if rng.Intn(5) == 0 {
 				c.ExpectMinScore = 0.5

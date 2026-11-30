@@ -19,6 +19,7 @@ service ArtifactsService {
   rpc TransitionDraft(TransitionDraftRequest) returns (TransitionDraftResponse);
   rpc ApproveDraft(ApproveDraftRequest) returns (ApproveDraftResponse);
   rpc GetDraftCurrentRevision(GetDraftCurrentRevisionRequest) returns (GetDraftCurrentRevisionResponse);
+  rpc GetDraftRevision(GetDraftRevisionRequest) returns (GetDraftRevisionResponse);
 }
 
 message Draft {
@@ -32,6 +33,7 @@ message Draft {
   string lane = 8;
   string sku = 9;
   string scenario_name = 10;
+  string project_id = 11;
 }
 
 message ListDraftsRequest {}
@@ -49,6 +51,8 @@ message CreateDraftRequest {
   string lane = 6;
   string sku = 7;
   string scenario_name = 8;
+  string project_id = 9;
+  string idempotency_key = 10;
 }
 
 message CreateDraftResponse {
@@ -167,6 +171,10 @@ message ApproveDraftRequest {
   string id = 1;
   string identity_id = 2;
   string lane = 3;
+  // Approval is admitted only if this exact current source version still
+  // matches inside the same transaction that records the human-only action.
+  string expected_revision_id = 4;
+  string expected_body = 5;
 }
 message ApproveDraftResponse {
   Draft draft = 1;
@@ -200,4 +208,19 @@ message GetDraftCurrentRevisionRequest {
 }
 message GetDraftCurrentRevisionResponse {
   DraftCurrentRevision current_revision = 1;
+}
+message DraftRevisionSnapshot {
+  string draft_id = 1;
+  string revision_id = 2;
+  string body = 3;
+  string actor_kind = 4;
+  string capacity = 5;
+  string created_at = 6;
+}
+message GetDraftRevisionRequest {
+  string draft_id = 1;
+  string revision_id = 2;
+}
+message GetDraftRevisionResponse {
+  DraftRevisionSnapshot revision = 1;
 }

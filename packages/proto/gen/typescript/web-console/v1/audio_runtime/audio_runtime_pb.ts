@@ -2,10 +2,10 @@
 // @generated from file web-console/v1/audio_runtime/audio_runtime.proto (package vrooli.web_console.v1.audio_runtime, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
-import type { AudioFormat, ProviderTier, ResponseFormat, SummarizeLevel } from "../audio_common/audio_common_pb";
+import type { AudioFormat, ProviderTier, ResponseFormat, StrategyPreference, StreamingMode, SummarizeLevel } from "../audio_common/audio_common_pb";
 import { file_web_console_v1_audio_common_audio_common } from "../audio_common/audio_common_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file web-console/v1/audio_runtime/audio_runtime.proto.
  */
 export const file_web_console_v1_audio_runtime_audio_runtime: GenFile = /*@__PURE__*/
-  fileDesc("CjB3ZWItY29uc29sZS92MS9hdWRpb19ydW50aW1lL2F1ZGlvX3J1bnRpbWUucHJvdG8SI3Zyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lIsMBChFUcmFuc2NyaWJlUmVxdWVzdBIWCgVhdWRpbxgBIAEoDEIHukgEegIQARJJCgZmb3JtYXQYAiABKA4yLy52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fY29tbW9uLkF1ZGlvRm9ybWF0Qgi6SAWCAQIgABIQCghsYW5ndWFnZRgDIAEoCRIhChlza2lwX3NwZWFrZXJfdmVyaWZpY2F0aW9uGAQgASgIEhYKDmluaXRpYWxfcHJvbXB0GAUgASgJItsBChJUcmFuc2NyaWJlUmVzcG9uc2USDAoEdGV4dBgBIAEoCRIZChFkZXRlY3RlZF9sYW5ndWFnZRgCIAEoCRIYChBkdXJhdGlvbl9zZWNvbmRzGAMgASgBEkcKDXByb3ZpZGVyX3RpZXIYBCABKA4yMC52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fY29tbW9uLlByb3ZpZGVyVGllchITCgtwcm92aWRlcl9pZBgFIAEoCRIQCghtb2RlbF9pZBgGIAEoCRISCgpsYXRlbmN5X21zGAcgASgBIn8KDkFkYXB0ZXJNYXBwaW5nEj4KBHRpZXIYASABKA4yMC52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fY29tbW9uLlByb3ZpZGVyVGllchITCgtwcm92aWRlcl9pZBgCIAEoCRIYChBiYWNrZW5kX3ZvaWNlX2lkGAMgASgJIqUDChFTeW50aGVzaXplUmVxdWVzdBIVCgR0ZXh0GAEgASgJQge6SARyAhABEg0KBXZvaWNlGAIgASgJEkwKD3ZvaWNlX292ZXJyaWRlcxgDIAMoCzIzLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLkFkYXB0ZXJNYXBwaW5nEpYBCgVzcGVlZBgEIAEoAUKGAbpIggG6AX8KJGF1ZGlvX3J1bnRpbWUuc3ludGhlc2l6ZS5zcGVlZC5yYW5nZRIqc3BlZWQgbXVzdCBiZSAwIChkZWZhdWx0KSBvciBpbiBbMC41LCA0LjBdGit0aGlzID09IDAuMCB8fCAodGhpcyA+PSAwLjUgJiYgdGhpcyA8PSA0LjApEksKD3Jlc3BvbnNlX2Zvcm1hdBgFIAEoDjIyLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19jb21tb24uUmVzcG9uc2VGb3JtYXQSEAoIZXZlbnRfaWQYBiABKAkSDwoHdmVyc2lvbhgHIAEoCRITCgtjaHVua19pbmRleBgIIAEoBSLnAQoSU3ludGhlc2l6ZVJlc3BvbnNlEg0KBWF1ZGlvGAEgASgMEhQKDGNvbnRlbnRfdHlwZRgCIAEoCRIUCgxjb250ZW50X2hhc2gYAyABKAkSRwoNcHJvdmlkZXJfdGllchgEIAEoDjIwLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19jb21tb24uUHJvdmlkZXJUaWVyEhMKC3Byb3ZpZGVyX2lkGAUgASgJEhAKCG1vZGVsX2lkGAYgASgJEhIKCnZvaWNlX3VzZWQYByABKAkSEgoKbGF0ZW5jeV9tcxgIIAEoASKFAQoFVm9pY2USCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRJNChBhZGFwdGVyX21hcHBpbmdzGAQgAygLMjMudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuQWRhcHRlck1hcHBpbmciEwoRTGlzdFZvaWNlc1JlcXVlc3QiUAoSTGlzdFZvaWNlc1Jlc3BvbnNlEjoKBnZvaWNlcxgBIAMoCzIqLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlZvaWNlIs0BChJHZXRUVFNDYWNoZVJlcXVlc3QSEAoIZXZlbnRfaWQYASABKAkSDQoFdm9pY2UYAiABKAkSDQoFc3BlZWQYAyABKAESDwoHdmVyc2lvbhgEIAEoCRIUCgxjb250ZW50X2hhc2gYBSABKAkSSwoPcmVzcG9uc2VfZm9ybWF0GAYgASgOMjIudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX2NvbW1vbi5SZXNwb25zZUZvcm1hdBITCgtjaHVua19pbmRleBgHIAEoBSJdChNHZXRUVFNDYWNoZVJlc3BvbnNlEg0KBWF1ZGlvGAEgASgMEhQKDGNvbnRlbnRfdHlwZRgCIAEoCRIUCgxjb250ZW50X2hhc2gYAyABKAkSCwoDaGl0GAQgASgIInYKDVBsYXliYWNrRXZlbnQSDgoGc291cmNlGAEgASgJEg0KBXN0YWdlGAIgASgJEg8KB2JhY2tlbmQYAyABKAkSEgoKc2Vzc2lvbl9pZBgEIAEoCRIPCgdtZXNzYWdlGAUgASgJEhAKCGV2ZW50X2lkGAYgASgJIl8KGlJlY29yZFBsYXliYWNrRXZlbnRSZXF1ZXN0EkEKBWV2ZW50GAEgASgLMjIudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuUGxheWJhY2tFdmVudCItChtSZWNvcmRQbGF5YmFja0V2ZW50UmVzcG9uc2USDgoGc3RhdHVzGAEgASgJIqABChBTdW1tYXJpemVSZXF1ZXN0EhUKBHRleHQYASABKAlCB7pIBHICEAESQQoFbGV2ZWwYAiABKA4yMi52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fY29tbW9uLlN1bW1hcml6ZUxldmVsEg0KBW1vZGVsGAMgASgJEiMKD3RpbWVvdXRfc2Vjb25kcxgEIAEoBUIKukgHGgUY2AQoACLTAQoRU3VtbWFyaXplUmVzcG9uc2USDAoEdGV4dBgBIAEoCRIVCg1wcm9tcHRfdG9rZW5zGAIgASgFEhUKDW91dHB1dF90b2tlbnMYAyABKAUSRwoNcHJvdmlkZXJfdGllchgEIAEoDjIwLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19jb21tb24uUHJvdmlkZXJUaWVyEhMKC3Byb3ZpZGVyX2lkGAUgASgJEhAKCG1vZGVsX2lkGAYgASgJEhIKCmxhdGVuY3lfbXMYByABKAEyrAYKE0F1ZGlvUnVudGltZVNlcnZpY2USfQoKVHJhbnNjcmliZRI2LnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlRyYW5zY3JpYmVSZXF1ZXN0GjcudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuVHJhbnNjcmliZVJlc3BvbnNlEn0KClN5bnRoZXNpemUSNi52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5TeW50aGVzaXplUmVxdWVzdBo3LnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlN5bnRoZXNpemVSZXNwb25zZRJ9CgpMaXN0Vm9pY2VzEjYudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuTGlzdFZvaWNlc1JlcXVlc3QaNy52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5MaXN0Vm9pY2VzUmVzcG9uc2USgAEKC0dldFRUU0NhY2hlEjcudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuR2V0VFRTQ2FjaGVSZXF1ZXN0GjgudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuR2V0VFRTQ2FjaGVSZXNwb25zZRKYAQoTUmVjb3JkUGxheWJhY2tFdmVudBI/LnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlJlY29yZFBsYXliYWNrRXZlbnRSZXF1ZXN0GkAudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuUmVjb3JkUGxheWJhY2tFdmVudFJlc3BvbnNlEnoKCVN1bW1hcml6ZRI1LnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlN1bW1hcml6ZVJlcXVlc3QaNi52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5TdW1tYXJpemVSZXNwb25zZUJeWlxnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3dlYi1jb25zb2xlL3YxL2F1ZGlvX3J1bnRpbWU7YXVkaW9fcnVudGltZV92MWIGcHJvdG8z", [file_buf_validate_validate, file_web_console_v1_audio_common_audio_common]);
+  fileDesc("CjB3ZWItY29uc29sZS92MS9hdWRpb19ydW50aW1lL2F1ZGlvX3J1bnRpbWUucHJvdG8SI3Zyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lIsMBChFUcmFuc2NyaWJlUmVxdWVzdBIWCgVhdWRpbxgBIAEoDEIHukgEegIQARJJCgZmb3JtYXQYAiABKA4yLy52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fY29tbW9uLkF1ZGlvRm9ybWF0Qgi6SAWCAQIgABIQCghsYW5ndWFnZRgDIAEoCRIhChlza2lwX3NwZWFrZXJfdmVyaWZpY2F0aW9uGAQgASgIEhYKDmluaXRpYWxfcHJvbXB0GAUgASgJItsBChJUcmFuc2NyaWJlUmVzcG9uc2USDAoEdGV4dBgBIAEoCRIZChFkZXRlY3RlZF9sYW5ndWFnZRgCIAEoCRIYChBkdXJhdGlvbl9zZWNvbmRzGAMgASgBEkcKDXByb3ZpZGVyX3RpZXIYBCABKA4yMC52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fY29tbW9uLlByb3ZpZGVyVGllchITCgtwcm92aWRlcl9pZBgFIAEoCRIQCghtb2RlbF9pZBgGIAEoCRISCgpsYXRlbmN5X21zGAcgASgBIvQBChdUcmFuc2NyaWJlU3RyZWFtUmVxdWVzdBJBCgVzdGFydBgBIAEoCzIwLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlN0cmVhbVN0YXJ0SAASTAoLYXVkaW9fY2h1bmsYAiABKAsyNS52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5TdHJlYW1BdWRpb0NodW5rSAASPQoDZW5kGAMgASgLMi4udnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuU3RyZWFtRW5kSABCCQoHcGF5bG9hZCLfBQoMU3RyZWFtQ29uZmlnEhkKEWZsdXNoX2ludGVydmFsX21zGAEgASgFEhcKD21pbl9kZWx0YV9ieXRlcxgCIAEoBRIVCg1vdmVybGFwX2J5dGVzGAMgASgFEhcKD3BlcnNpc3RlbnRfbW9kZRgEIAEoCBIZChF3YWtlX3dvcmRfZW5hYmxlZBgFIAEoCBIbChN3YWtlX3dvcmRfdGhyZXNob2xkGAYgASgBEhoKEnNlZ21lbnRfc2lsZW5jZV9tcxgHIAEoBRJJCg5zdHJlYW1pbmdfbW9kZRgIIAEoDjIxLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19jb21tb24uU3RyZWFtaW5nTW9kZRJTChNzdHJhdGVneV9wcmVmZXJlbmNlGAkgASgOMjYudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX2NvbW1vbi5TdHJhdGVneVByZWZlcmVuY2USIgoOdmFkX3NpbGVuY2VfbXMYCiABKAVCCrpIBxoFGLgXKAASJQoRb3ZlcmxhcF93aW5kb3dfbXMYCyABKAVCCrpIBxoFGIgnKAASJgoTb3ZlcmxhcF9jb21taXRfcnVucxgMIAEoBUIJukgGGgQYBCgAEiQKHGhhbGx1Y2luYXRpb25fZmlsdGVyX2VuYWJsZWQYDSABKAgSGgoSdmFkX2ZpbHRlcl9lbmFibGVkGA4gASgIEjQKE25vX3NwZWVjaF90aHJlc2hvbGQYDyABKAFCF7pIFBISGQAAAAAAAPA/KQAAAAAAAAAAEjIKEWxvZ3Byb2JfdGhyZXNob2xkGBAgASgBQhe6SBQSEhkAAAAAAAAAACkAAAAAAAAkwBIRCgllbmdpbmVfaWQYESABKAkSFwoPZGVub2lzZV9lbmFibGVkGBIgASgIEiwKGW92ZXJsYXBfbWF4X3N0YWxsX3JlamVjdHMYEyABKAVCCbpIBhoEGAooACLaAgoLU3RyZWFtU3RhcnQSQQoGY29uZmlnGAEgASgLMjEudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuU3RyZWFtQ29uZmlnEhAKCGxhbmd1YWdlGAIgASgJEhYKDmluaXRpYWxfcHJvbXB0GAMgASgJEiEKGXNraXBfc3BlYWtlcl92ZXJpZmljYXRpb24YBCABKAgSRQoMaW5wdXRfZm9ybWF0GAUgASgOMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX2NvbW1vbi5BdWRpb0Zvcm1hdBIcChRpbnB1dF9zYW1wbGVfcmF0ZV9oehgGIAEoBRIYChBwcm90b2NvbF92ZXJzaW9uGAcgASgFEhIKCnNlc3Npb25faWQYCCABKAkSEgoKZ2VuZXJhdGlvbhgJIAEoBBIUCgxyZXN1bWVfdG9rZW4YCiABKAkidgoQU3RyZWFtQXVkaW9DaHVuaxIWCgVhdWRpbxgBIAEoDEIHukgEegIQARIQCghzZXF1ZW5jZRgCIAEoBBIUCgxzdGFydF9zYW1wbGUYAyABKAMSEgoKZW5kX3NhbXBsZRgEIAEoAxIOCgZzaGEyNTYYBSABKAwiCwoJU3RyZWFtRW5kIssFChVUcmFuc2NyaWJlU3RyZWFtRXZlbnQSRQoHc2VnbWVudBgBIAEoCzIyLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlN0cmVhbVNlZ21lbnRIABJFCgdwYXJ0aWFsGAIgASgLMjIudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuU3RyZWFtUGFydGlhbEgAEkgKCXdha2Vfd29yZBgDIAEoCzIzLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlN0cmVhbVdha2VXb3JkSAASWAoRc3BlYWtlcl9yZWplY3Rpb24YBCABKAsyOy52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5TdHJlYW1TcGVha2VyUmVqZWN0aW9uSAASQQoFZXJyb3IYBSABKAsyMC52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5TdHJlYW1FcnJvckgAEj8KBGRvbmUYBiABKAsyLy52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5TdHJlYW1Eb25lSAASSAoJdmFkX3N0YXRlGAcgASgLMjMudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuU3RyZWFtVmFkU3RhdGVIABJVCg9hY2tub3dsZWRnZW1lbnQYCCABKAsyOi52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5TdHJlYW1BY2tub3dsZWRnZW1lbnRIABJSCg5zZXNzaW9uX3N0YXR1cxgJIAEoCzI4LnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlN0cmVhbVNlc3Npb25TdGF0dXNIAEIHCgVldmVudCLbAQoVU3RyZWFtQWNrbm93bGVkZ2VtZW50EhkKEXJlY2VpdmVkX3NlcXVlbmNlGAEgASgDEhoKEnByb2Nlc3NlZF9zZXF1ZW5jZRgCIAEoAxIbChNyZWNlaXZlZF9lbmRfc2FtcGxlGAMgASgDEhwKFHByb2Nlc3NlZF9lbmRfc2FtcGxlGAQgASgDElAKDmRlbGl2ZXJ5X2NsYXNzGAUgASgOMjgudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuU3RyZWFtRGVsaXZlcnlDbGFzcyKbAQoTU3RyZWFtU2Vzc2lvblN0YXR1cxISCgpzZXNzaW9uX2lkGAEgASgJEhIKCmdlbmVyYXRpb24YAiABKAQSDQoFc3RhdGUYAyABKAkSFgoOcXVldWVfcG9zaXRpb24YBCABKAUSGgoSY2FwYWJpbGl0eV9vdXRjb21lGAUgASgJEhkKEXJlY292ZXJ5X2d1aWRhbmNlGAYgASgJIs4CCg1TdHJlYW1TZWdtZW50EgwKBHRleHQYASABKAkSEAoIc3RhcnRfbXMYAiABKAMSDgoGZW5kX21zGAMgASgDEhkKEWRldGVjdGVkX2xhbmd1YWdlGAQgASgJEkcKDXByb3ZpZGVyX3RpZXIYBSABKA4yMC52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fY29tbW9uLlByb3ZpZGVyVGllchIQCghtb2RlbF9pZBgGIAEoCRISCgpsYXRlbmN5X21zGAcgASgBEhIKCnNlZ21lbnRfaWQYCCABKAkSEgoKZ2VuZXJhdGlvbhgJIAEoBBIUCgxzdGFydF9zYW1wbGUYCiABKAMSEgoKZW5kX3NhbXBsZRgLIAEoAxIZChFhbGlnbm1lbnRfcXVhbGl0eRgMIAEoCRIWCg5zcGVha2VyX3BvbGljeRgNIAEoCSIdCg1TdHJlYW1QYXJ0aWFsEgwKBHRleHQYASABKAkiMgoOU3RyZWFtV2FrZVdvcmQSDQoFc2NvcmUYASABKAESEQoJc2FtcGxlX2lkGAIgASgJImEKFlN0cmVhbVNwZWFrZXJSZWplY3Rpb24SDgoGcmVhc29uGAEgASgJEhUKDWZhbGxiYWNrX3VzZWQYAiABKAgSDQoFc2NvcmUYAyABKAESEQoJdGhyZXNob2xkGAQgASgBIiwKC1N0cmVhbUVycm9yEgwKBGNvZGUYASABKAkSDwoHbWVzc2FnZRgCIAEoCSKFAQoOU3RyZWFtVmFkU3RhdGUSDgoGdm9pY2VkGAEgASgIEhoKEnNpbGVuY2VfZWxhcHNlZF9tcxgCIAEoAxIaChJzaWxlbmNlX3RpbWVvdXRfbXMYAyABKAMSEAoIdGlja19zZXEYBCABKAQSGQoRc2lsZW5jZV90aW1lZF9vdXQYBSABKAgikwIKClN0cmVhbURvbmUSEgoKZmluYWxfdGV4dBgBIAEoCRJHCg1wcm92aWRlcl90aWVyGAIgASgOMjAudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX2NvbW1vbi5Qcm92aWRlclRpZXISEwoLcHJvdmlkZXJfaWQYAyABKAkSEAoIbW9kZWxfaWQYBCABKAkSEgoKbGF0ZW5jeV9tcxgFIAEoARIaChJmZWxsX2JhY2tfdG9fdW5hcnkYBiABKAgSGgoScHJvY2Vzc2VkX3NlcXVlbmNlGAcgASgDEhwKFHByb2Nlc3NlZF9lbmRfc2FtcGxlGAggASgDEhcKD3Rlcm1pbmFsX3JlYXNvbhgJIAEoCSJ/Cg5BZGFwdGVyTWFwcGluZxI+CgR0aWVyGAEgASgOMjAudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX2NvbW1vbi5Qcm92aWRlclRpZXISEwoLcHJvdmlkZXJfaWQYAiABKAkSGAoQYmFja2VuZF92b2ljZV9pZBgDIAEoCSKlAwoRU3ludGhlc2l6ZVJlcXVlc3QSFQoEdGV4dBgBIAEoCUIHukgEcgIQARINCgV2b2ljZRgCIAEoCRJMCg92b2ljZV9vdmVycmlkZXMYAyADKAsyMy52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5BZGFwdGVyTWFwcGluZxKWAQoFc3BlZWQYBCABKAFChgG6SIIBugF/CiRhdWRpb19ydW50aW1lLnN5bnRoZXNpemUuc3BlZWQucmFuZ2USKnNwZWVkIG11c3QgYmUgMCAoZGVmYXVsdCkgb3IgaW4gWzAuNSwgNC4wXRordGhpcyA9PSAwLjAgfHwgKHRoaXMgPj0gMC41ICYmIHRoaXMgPD0gNC4wKRJLCg9yZXNwb25zZV9mb3JtYXQYBSABKA4yMi52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fY29tbW9uLlJlc3BvbnNlRm9ybWF0EhAKCGV2ZW50X2lkGAYgASgJEg8KB3ZlcnNpb24YByABKAkSEwoLY2h1bmtfaW5kZXgYCCABKAUi5wEKElN5bnRoZXNpemVSZXNwb25zZRINCgVhdWRpbxgBIAEoDBIUCgxjb250ZW50X3R5cGUYAiABKAkSFAoMY29udGVudF9oYXNoGAMgASgJEkcKDXByb3ZpZGVyX3RpZXIYBCABKA4yMC52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fY29tbW9uLlByb3ZpZGVyVGllchITCgtwcm92aWRlcl9pZBgFIAEoCRIQCghtb2RlbF9pZBgGIAEoCRISCgp2b2ljZV91c2VkGAcgASgJEhIKCmxhdGVuY3lfbXMYCCABKAEihQEKBVZvaWNlEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSTQoQYWRhcHRlcl9tYXBwaW5ncxgEIAMoCzIzLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLkFkYXB0ZXJNYXBwaW5nIhMKEUxpc3RWb2ljZXNSZXF1ZXN0IlAKEkxpc3RWb2ljZXNSZXNwb25zZRI6CgZ2b2ljZXMYASADKAsyKi52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5Wb2ljZSLNAQoSR2V0VFRTQ2FjaGVSZXF1ZXN0EhAKCGV2ZW50X2lkGAEgASgJEg0KBXZvaWNlGAIgASgJEg0KBXNwZWVkGAMgASgBEg8KB3ZlcnNpb24YBCABKAkSFAoMY29udGVudF9oYXNoGAUgASgJEksKD3Jlc3BvbnNlX2Zvcm1hdBgGIAEoDjIyLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19jb21tb24uUmVzcG9uc2VGb3JtYXQSEwoLY2h1bmtfaW5kZXgYByABKAUiXQoTR2V0VFRTQ2FjaGVSZXNwb25zZRINCgVhdWRpbxgBIAEoDBIUCgxjb250ZW50X3R5cGUYAiABKAkSFAoMY29udGVudF9oYXNoGAMgASgJEgsKA2hpdBgEIAEoCCJ2Cg1QbGF5YmFja0V2ZW50Eg4KBnNvdXJjZRgBIAEoCRINCgVzdGFnZRgCIAEoCRIPCgdiYWNrZW5kGAMgASgJEhIKCnNlc3Npb25faWQYBCABKAkSDwoHbWVzc2FnZRgFIAEoCRIQCghldmVudF9pZBgGIAEoCSJfChpSZWNvcmRQbGF5YmFja0V2ZW50UmVxdWVzdBJBCgVldmVudBgBIAEoCzIyLnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlBsYXliYWNrRXZlbnQiLQobUmVjb3JkUGxheWJhY2tFdmVudFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCSKgAQoQU3VtbWFyaXplUmVxdWVzdBIVCgR0ZXh0GAEgASgJQge6SARyAhABEkEKBWxldmVsGAIgASgOMjIudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX2NvbW1vbi5TdW1tYXJpemVMZXZlbBINCgVtb2RlbBgDIAEoCRIjCg90aW1lb3V0X3NlY29uZHMYBCABKAVCCrpIBxoFGNgEKAAi0wEKEVN1bW1hcml6ZVJlc3BvbnNlEgwKBHRleHQYASABKAkSFQoNcHJvbXB0X3Rva2VucxgCIAEoBRIVCg1vdXRwdXRfdG9rZW5zGAMgASgFEkcKDXByb3ZpZGVyX3RpZXIYBCABKA4yMC52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fY29tbW9uLlByb3ZpZGVyVGllchITCgtwcm92aWRlcl9pZBgFIAEoCRIQCghtb2RlbF9pZBgGIAEoCRISCgpsYXRlbmN5X21zGAcgASgBKoMBChNTdHJlYW1EZWxpdmVyeUNsYXNzEiUKIVNUUkVBTV9ERUxJVkVSWV9DTEFTU19VTlNQRUNJRklFRBAAEiIKHlNUUkVBTV9ERUxJVkVSWV9DTEFTU19QUk9HUkVTUxABEiEKHVNUUkVBTV9ERUxJVkVSWV9DTEFTU19EVVJBQkxFEAIyvwcKE0F1ZGlvUnVudGltZVNlcnZpY2USfQoKVHJhbnNjcmliZRI2LnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlRyYW5zY3JpYmVSZXF1ZXN0GjcudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuVHJhbnNjcmliZVJlc3BvbnNlEpABChBUcmFuc2NyaWJlU3RyZWFtEjwudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuVHJhbnNjcmliZVN0cmVhbVJlcXVlc3QaOi52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5UcmFuc2NyaWJlU3RyZWFtRXZlbnQoATABEn0KClN5bnRoZXNpemUSNi52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5TeW50aGVzaXplUmVxdWVzdBo3LnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlN5bnRoZXNpemVSZXNwb25zZRJ9CgpMaXN0Vm9pY2VzEjYudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuTGlzdFZvaWNlc1JlcXVlc3QaNy52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5MaXN0Vm9pY2VzUmVzcG9uc2USgAEKC0dldFRUU0NhY2hlEjcudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuR2V0VFRTQ2FjaGVSZXF1ZXN0GjgudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuR2V0VFRTQ2FjaGVSZXNwb25zZRKYAQoTUmVjb3JkUGxheWJhY2tFdmVudBI/LnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlJlY29yZFBsYXliYWNrRXZlbnRSZXF1ZXN0GkAudnJvb2xpLndlYl9jb25zb2xlLnYxLmF1ZGlvX3J1bnRpbWUuUmVjb3JkUGxheWJhY2tFdmVudFJlc3BvbnNlEnoKCVN1bW1hcml6ZRI1LnZyb29saS53ZWJfY29uc29sZS52MS5hdWRpb19ydW50aW1lLlN1bW1hcml6ZVJlcXVlc3QaNi52cm9vbGkud2ViX2NvbnNvbGUudjEuYXVkaW9fcnVudGltZS5TdW1tYXJpemVSZXNwb25zZUJeWlxnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3dlYi1jb25zb2xlL3YxL2F1ZGlvX3J1bnRpbWU7YXVkaW9fcnVudGltZV92MWIGcHJvdG8z", [file_buf_validate_validate, file_web_console_v1_audio_common_audio_common]);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.TranscribeRequest
@@ -100,6 +100,682 @@ export const TranscribeResponseSchema: GenMessage<TranscribeResponse> = /*@__PUR
   messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 1);
 
 /**
+ * TranscribeStreamRequest / Event mirror audio-tools' STT streaming messages
+ * by field number and wire type. The package/type names remain web-console
+ * owned so UI callers do not depend on another scenario's proto package.
+ *
+ * @generated from message vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest
+ */
+export type TranscribeStreamRequest = Message<"vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest"> & {
+  /**
+   * @generated from oneof vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest.payload
+   */
+  payload: {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamStart start = 1;
+     */
+    value: StreamStart;
+    case: "start";
+  } | {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamAudioChunk audio_chunk = 2;
+     */
+    value: StreamAudioChunk;
+    case: "audioChunk";
+  } | {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamEnd end = 3;
+     */
+    value: StreamEnd;
+    case: "end";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.TranscribeStreamRequest.
+ * Use `create(TranscribeStreamRequestSchema)` to create a new message.
+ */
+export const TranscribeStreamRequestSchema: GenMessage<TranscribeStreamRequest> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 2);
+
+/**
+ * StreamConfig mirrors the current audio-tools STT stream tuning shape by
+ * field number and type. It is specific to the transport contract and stays
+ * separate from AudioAdminService's settings projection.
+ *
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamConfig
+ */
+export type StreamConfig = Message<"vrooli.web_console.v1.audio_runtime.StreamConfig"> & {
+  /**
+   * @generated from field: int32 flush_interval_ms = 1;
+   */
+  flushIntervalMs: number;
+
+  /**
+   * @generated from field: int32 min_delta_bytes = 2;
+   */
+  minDeltaBytes: number;
+
+  /**
+   * @generated from field: int32 overlap_bytes = 3;
+   */
+  overlapBytes: number;
+
+  /**
+   * @generated from field: bool persistent_mode = 4;
+   */
+  persistentMode: boolean;
+
+  /**
+   * @generated from field: bool wake_word_enabled = 5;
+   */
+  wakeWordEnabled: boolean;
+
+  /**
+   * @generated from field: double wake_word_threshold = 6;
+   */
+  wakeWordThreshold: number;
+
+  /**
+   * @generated from field: int32 segment_silence_ms = 7;
+   */
+  segmentSilenceMs: number;
+
+  /**
+   * @generated from field: vrooli.web_console.v1.audio_common.StreamingMode streaming_mode = 8;
+   */
+  streamingMode: StreamingMode;
+
+  /**
+   * @generated from field: vrooli.web_console.v1.audio_common.StrategyPreference strategy_preference = 9;
+   */
+  strategyPreference: StrategyPreference;
+
+  /**
+   * @generated from field: int32 vad_silence_ms = 10;
+   */
+  vadSilenceMs: number;
+
+  /**
+   * @generated from field: int32 overlap_window_ms = 11;
+   */
+  overlapWindowMs: number;
+
+  /**
+   * @generated from field: int32 overlap_commit_runs = 12;
+   */
+  overlapCommitRuns: number;
+
+  /**
+   * @generated from field: bool hallucination_filter_enabled = 13;
+   */
+  hallucinationFilterEnabled: boolean;
+
+  /**
+   * @generated from field: bool vad_filter_enabled = 14;
+   */
+  vadFilterEnabled: boolean;
+
+  /**
+   * @generated from field: double no_speech_threshold = 15;
+   */
+  noSpeechThreshold: number;
+
+  /**
+   * @generated from field: double logprob_threshold = 16;
+   */
+  logprobThreshold: number;
+
+  /**
+   * @generated from field: string engine_id = 17;
+   */
+  engineId: string;
+
+  /**
+   * @generated from field: bool denoise_enabled = 18;
+   */
+  denoiseEnabled: boolean;
+
+  /**
+   * @generated from field: int32 overlap_max_stall_rejects = 19;
+   */
+  overlapMaxStallRejects: number;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamConfig.
+ * Use `create(StreamConfigSchema)` to create a new message.
+ */
+export const StreamConfigSchema: GenMessage<StreamConfig> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 3);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamStart
+ */
+export type StreamStart = Message<"vrooli.web_console.v1.audio_runtime.StreamStart"> & {
+  /**
+   * @generated from field: vrooli.web_console.v1.audio_runtime.StreamConfig config = 1;
+   */
+  config?: StreamConfig | undefined;
+
+  /**
+   * @generated from field: string language = 2;
+   */
+  language: string;
+
+  /**
+   * @generated from field: string initial_prompt = 3;
+   */
+  initialPrompt: string;
+
+  /**
+   * @generated from field: bool skip_speaker_verification = 4;
+   */
+  skipSpeakerVerification: boolean;
+
+  /**
+   * @generated from field: vrooli.web_console.v1.audio_common.AudioFormat input_format = 5;
+   */
+  inputFormat: AudioFormat;
+
+  /**
+   * @generated from field: int32 input_sample_rate_hz = 6;
+   */
+  inputSampleRateHz: number;
+
+  /**
+   * @generated from field: int32 protocol_version = 7;
+   */
+  protocolVersion: number;
+
+  /**
+   * @generated from field: string session_id = 8;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: uint64 generation = 9;
+   */
+  generation: bigint;
+
+  /**
+   * @generated from field: string resume_token = 10;
+   */
+  resumeToken: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamStart.
+ * Use `create(StreamStartSchema)` to create a new message.
+ */
+export const StreamStartSchema: GenMessage<StreamStart> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 4);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamAudioChunk
+ */
+export type StreamAudioChunk = Message<"vrooli.web_console.v1.audio_runtime.StreamAudioChunk"> & {
+  /**
+   * @generated from field: bytes audio = 1;
+   */
+  audio: Uint8Array;
+
+  /**
+   * @generated from field: uint64 sequence = 2;
+   */
+  sequence: bigint;
+
+  /**
+   * @generated from field: int64 start_sample = 3;
+   */
+  startSample: bigint;
+
+  /**
+   * @generated from field: int64 end_sample = 4;
+   */
+  endSample: bigint;
+
+  /**
+   * @generated from field: bytes sha256 = 5;
+   */
+  sha256: Uint8Array;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamAudioChunk.
+ * Use `create(StreamAudioChunkSchema)` to create a new message.
+ */
+export const StreamAudioChunkSchema: GenMessage<StreamAudioChunk> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 5);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamEnd
+ */
+export type StreamEnd = Message<"vrooli.web_console.v1.audio_runtime.StreamEnd"> & {
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamEnd.
+ * Use `create(StreamEndSchema)` to create a new message.
+ */
+export const StreamEndSchema: GenMessage<StreamEnd> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 6);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent
+ */
+export type TranscribeStreamEvent = Message<"vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent"> & {
+  /**
+   * @generated from oneof vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.event
+   */
+  event: {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamSegment segment = 1;
+     */
+    value: StreamSegment;
+    case: "segment";
+  } | {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamPartial partial = 2;
+     */
+    value: StreamPartial;
+    case: "partial";
+  } | {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamWakeWord wake_word = 3;
+     */
+    value: StreamWakeWord;
+    case: "wakeWord";
+  } | {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamSpeakerRejection speaker_rejection = 4;
+     */
+    value: StreamSpeakerRejection;
+    case: "speakerRejection";
+  } | {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamError error = 5;
+     */
+    value: StreamError;
+    case: "error";
+  } | {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamDone done = 6;
+     */
+    value: StreamDone;
+    case: "done";
+  } | {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamVadState vad_state = 7;
+     */
+    value: StreamVadState;
+    case: "vadState";
+  } | {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamAcknowledgement acknowledgement = 8;
+     */
+    value: StreamAcknowledgement;
+    case: "acknowledgement";
+  } | {
+    /**
+     * @generated from field: vrooli.web_console.v1.audio_runtime.StreamSessionStatus session_status = 9;
+     */
+    value: StreamSessionStatus;
+    case: "sessionStatus";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.TranscribeStreamEvent.
+ * Use `create(TranscribeStreamEventSchema)` to create a new message.
+ */
+export const TranscribeStreamEventSchema: GenMessage<TranscribeStreamEvent> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 7);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamAcknowledgement
+ */
+export type StreamAcknowledgement = Message<"vrooli.web_console.v1.audio_runtime.StreamAcknowledgement"> & {
+  /**
+   * @generated from field: int64 received_sequence = 1;
+   */
+  receivedSequence: bigint;
+
+  /**
+   * @generated from field: int64 processed_sequence = 2;
+   */
+  processedSequence: bigint;
+
+  /**
+   * @generated from field: int64 received_end_sample = 3;
+   */
+  receivedEndSample: bigint;
+
+  /**
+   * @generated from field: int64 processed_end_sample = 4;
+   */
+  processedEndSample: bigint;
+
+  /**
+   * @generated from field: vrooli.web_console.v1.audio_runtime.StreamDeliveryClass delivery_class = 5;
+   */
+  deliveryClass: StreamDeliveryClass;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamAcknowledgement.
+ * Use `create(StreamAcknowledgementSchema)` to create a new message.
+ */
+export const StreamAcknowledgementSchema: GenMessage<StreamAcknowledgement> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 8);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamSessionStatus
+ */
+export type StreamSessionStatus = Message<"vrooli.web_console.v1.audio_runtime.StreamSessionStatus"> & {
+  /**
+   * @generated from field: string session_id = 1;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: uint64 generation = 2;
+   */
+  generation: bigint;
+
+  /**
+   * @generated from field: string state = 3;
+   */
+  state: string;
+
+  /**
+   * @generated from field: int32 queue_position = 4;
+   */
+  queuePosition: number;
+
+  /**
+   * @generated from field: string capability_outcome = 5;
+   */
+  capabilityOutcome: string;
+
+  /**
+   * @generated from field: string recovery_guidance = 6;
+   */
+  recoveryGuidance: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamSessionStatus.
+ * Use `create(StreamSessionStatusSchema)` to create a new message.
+ */
+export const StreamSessionStatusSchema: GenMessage<StreamSessionStatus> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 9);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamSegment
+ */
+export type StreamSegment = Message<"vrooli.web_console.v1.audio_runtime.StreamSegment"> & {
+  /**
+   * @generated from field: string text = 1;
+   */
+  text: string;
+
+  /**
+   * @generated from field: int64 start_ms = 2;
+   */
+  startMs: bigint;
+
+  /**
+   * @generated from field: int64 end_ms = 3;
+   */
+  endMs: bigint;
+
+  /**
+   * @generated from field: string detected_language = 4;
+   */
+  detectedLanguage: string;
+
+  /**
+   * @generated from field: vrooli.web_console.v1.audio_common.ProviderTier provider_tier = 5;
+   */
+  providerTier: ProviderTier;
+
+  /**
+   * @generated from field: string model_id = 6;
+   */
+  modelId: string;
+
+  /**
+   * @generated from field: double latency_ms = 7;
+   */
+  latencyMs: number;
+
+  /**
+   * @generated from field: string segment_id = 8;
+   */
+  segmentId: string;
+
+  /**
+   * @generated from field: uint64 generation = 9;
+   */
+  generation: bigint;
+
+  /**
+   * @generated from field: int64 start_sample = 10;
+   */
+  startSample: bigint;
+
+  /**
+   * @generated from field: int64 end_sample = 11;
+   */
+  endSample: bigint;
+
+  /**
+   * @generated from field: string alignment_quality = 12;
+   */
+  alignmentQuality: string;
+
+  /**
+   * @generated from field: string speaker_policy = 13;
+   */
+  speakerPolicy: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamSegment.
+ * Use `create(StreamSegmentSchema)` to create a new message.
+ */
+export const StreamSegmentSchema: GenMessage<StreamSegment> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 10);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamPartial
+ */
+export type StreamPartial = Message<"vrooli.web_console.v1.audio_runtime.StreamPartial"> & {
+  /**
+   * @generated from field: string text = 1;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamPartial.
+ * Use `create(StreamPartialSchema)` to create a new message.
+ */
+export const StreamPartialSchema: GenMessage<StreamPartial> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 11);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamWakeWord
+ */
+export type StreamWakeWord = Message<"vrooli.web_console.v1.audio_runtime.StreamWakeWord"> & {
+  /**
+   * @generated from field: double score = 1;
+   */
+  score: number;
+
+  /**
+   * @generated from field: string sample_id = 2;
+   */
+  sampleId: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamWakeWord.
+ * Use `create(StreamWakeWordSchema)` to create a new message.
+ */
+export const StreamWakeWordSchema: GenMessage<StreamWakeWord> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 12);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamSpeakerRejection
+ */
+export type StreamSpeakerRejection = Message<"vrooli.web_console.v1.audio_runtime.StreamSpeakerRejection"> & {
+  /**
+   * @generated from field: string reason = 1;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: bool fallback_used = 2;
+   */
+  fallbackUsed: boolean;
+
+  /**
+   * @generated from field: double score = 3;
+   */
+  score: number;
+
+  /**
+   * @generated from field: double threshold = 4;
+   */
+  threshold: number;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamSpeakerRejection.
+ * Use `create(StreamSpeakerRejectionSchema)` to create a new message.
+ */
+export const StreamSpeakerRejectionSchema: GenMessage<StreamSpeakerRejection> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 13);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamError
+ */
+export type StreamError = Message<"vrooli.web_console.v1.audio_runtime.StreamError"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * @generated from field: string message = 2;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamError.
+ * Use `create(StreamErrorSchema)` to create a new message.
+ */
+export const StreamErrorSchema: GenMessage<StreamError> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 14);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamVadState
+ */
+export type StreamVadState = Message<"vrooli.web_console.v1.audio_runtime.StreamVadState"> & {
+  /**
+   * @generated from field: bool voiced = 1;
+   */
+  voiced: boolean;
+
+  /**
+   * @generated from field: int64 silence_elapsed_ms = 2;
+   */
+  silenceElapsedMs: bigint;
+
+  /**
+   * @generated from field: int64 silence_timeout_ms = 3;
+   */
+  silenceTimeoutMs: bigint;
+
+  /**
+   * @generated from field: uint64 tick_seq = 4;
+   */
+  tickSeq: bigint;
+
+  /**
+   * @generated from field: bool silence_timed_out = 5;
+   */
+  silenceTimedOut: boolean;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamVadState.
+ * Use `create(StreamVadStateSchema)` to create a new message.
+ */
+export const StreamVadStateSchema: GenMessage<StreamVadState> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 15);
+
+/**
+ * @generated from message vrooli.web_console.v1.audio_runtime.StreamDone
+ */
+export type StreamDone = Message<"vrooli.web_console.v1.audio_runtime.StreamDone"> & {
+  /**
+   * @generated from field: string final_text = 1;
+   */
+  finalText: string;
+
+  /**
+   * @generated from field: vrooli.web_console.v1.audio_common.ProviderTier provider_tier = 2;
+   */
+  providerTier: ProviderTier;
+
+  /**
+   * @generated from field: string provider_id = 3;
+   */
+  providerId: string;
+
+  /**
+   * @generated from field: string model_id = 4;
+   */
+  modelId: string;
+
+  /**
+   * @generated from field: double latency_ms = 5;
+   */
+  latencyMs: number;
+
+  /**
+   * @generated from field: bool fell_back_to_unary = 6;
+   */
+  fellBackToUnary: boolean;
+
+  /**
+   * @generated from field: int64 processed_sequence = 7;
+   */
+  processedSequence: bigint;
+
+  /**
+   * @generated from field: int64 processed_end_sample = 8;
+   */
+  processedEndSample: bigint;
+
+  /**
+   * @generated from field: string terminal_reason = 9;
+   */
+  terminalReason: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.audio_runtime.StreamDone.
+ * Use `create(StreamDoneSchema)` to create a new message.
+ */
+export const StreamDoneSchema: GenMessage<StreamDone> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 16);
+
+/**
  * AdapterMapping pins a canonical voice id to a concrete backend voice
  * for a specific (tier, provider_id) pair.
  *
@@ -127,7 +803,7 @@ export type AdapterMapping = Message<"vrooli.web_console.v1.audio_runtime.Adapte
  * Use `create(AdapterMappingSchema)` to create a new message.
  */
 export const AdapterMappingSchema: GenMessage<AdapterMapping> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 2);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 17);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.SynthesizeRequest
@@ -184,7 +860,7 @@ export type SynthesizeRequest = Message<"vrooli.web_console.v1.audio_runtime.Syn
  * Use `create(SynthesizeRequestSchema)` to create a new message.
  */
 export const SynthesizeRequestSchema: GenMessage<SynthesizeRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 3);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 18);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.SynthesizeResponse
@@ -236,7 +912,7 @@ export type SynthesizeResponse = Message<"vrooli.web_console.v1.audio_runtime.Sy
  * Use `create(SynthesizeResponseSchema)` to create a new message.
  */
 export const SynthesizeResponseSchema: GenMessage<SynthesizeResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 4);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 19);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.Voice
@@ -268,7 +944,7 @@ export type Voice = Message<"vrooli.web_console.v1.audio_runtime.Voice"> & {
  * Use `create(VoiceSchema)` to create a new message.
  */
 export const VoiceSchema: GenMessage<Voice> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 5);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 20);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.ListVoicesRequest
@@ -281,7 +957,7 @@ export type ListVoicesRequest = Message<"vrooli.web_console.v1.audio_runtime.Lis
  * Use `create(ListVoicesRequestSchema)` to create a new message.
  */
 export const ListVoicesRequestSchema: GenMessage<ListVoicesRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 6);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 21);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.ListVoicesResponse
@@ -298,7 +974,7 @@ export type ListVoicesResponse = Message<"vrooli.web_console.v1.audio_runtime.Li
  * Use `create(ListVoicesResponseSchema)` to create a new message.
  */
 export const ListVoicesResponseSchema: GenMessage<ListVoicesResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 7);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 22);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.GetTTSCacheRequest
@@ -348,7 +1024,7 @@ export type GetTTSCacheRequest = Message<"vrooli.web_console.v1.audio_runtime.Ge
  * Use `create(GetTTSCacheRequestSchema)` to create a new message.
  */
 export const GetTTSCacheRequestSchema: GenMessage<GetTTSCacheRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 8);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 23);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.GetTTSCacheResponse
@@ -380,7 +1056,7 @@ export type GetTTSCacheResponse = Message<"vrooli.web_console.v1.audio_runtime.G
  * Use `create(GetTTSCacheResponseSchema)` to create a new message.
  */
 export const GetTTSCacheResponseSchema: GenMessage<GetTTSCacheResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 9);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 24);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.PlaybackEvent
@@ -422,7 +1098,7 @@ export type PlaybackEvent = Message<"vrooli.web_console.v1.audio_runtime.Playbac
  * Use `create(PlaybackEventSchema)` to create a new message.
  */
 export const PlaybackEventSchema: GenMessage<PlaybackEvent> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 10);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 25);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.RecordPlaybackEventRequest
@@ -439,7 +1115,7 @@ export type RecordPlaybackEventRequest = Message<"vrooli.web_console.v1.audio_ru
  * Use `create(RecordPlaybackEventRequestSchema)` to create a new message.
  */
 export const RecordPlaybackEventRequestSchema: GenMessage<RecordPlaybackEventRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 11);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 26);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.RecordPlaybackEventResponse
@@ -456,7 +1132,7 @@ export type RecordPlaybackEventResponse = Message<"vrooli.web_console.v1.audio_r
  * Use `create(RecordPlaybackEventResponseSchema)` to create a new message.
  */
 export const RecordPlaybackEventResponseSchema: GenMessage<RecordPlaybackEventResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 12);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 27);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.SummarizeRequest
@@ -488,7 +1164,7 @@ export type SummarizeRequest = Message<"vrooli.web_console.v1.audio_runtime.Summ
  * Use `create(SummarizeRequestSchema)` to create a new message.
  */
 export const SummarizeRequestSchema: GenMessage<SummarizeRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 13);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 28);
 
 /**
  * @generated from message vrooli.web_console.v1.audio_runtime.SummarizeResponse
@@ -535,7 +1211,33 @@ export type SummarizeResponse = Message<"vrooli.web_console.v1.audio_runtime.Sum
  * Use `create(SummarizeResponseSchema)` to create a new message.
  */
 export const SummarizeResponseSchema: GenMessage<SummarizeResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 14);
+  messageDesc(file_web_console_v1_audio_runtime_audio_runtime, 29);
+
+/**
+ * @generated from enum vrooli.web_console.v1.audio_runtime.StreamDeliveryClass
+ */
+export enum StreamDeliveryClass {
+  /**
+   * @generated from enum value: STREAM_DELIVERY_CLASS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: STREAM_DELIVERY_CLASS_PROGRESS = 1;
+   */
+  PROGRESS = 1,
+
+  /**
+   * @generated from enum value: STREAM_DELIVERY_CLASS_DURABLE = 2;
+   */
+  DURABLE = 2,
+}
+
+/**
+ * Describes the enum vrooli.web_console.v1.audio_runtime.StreamDeliveryClass.
+ */
+export const StreamDeliveryClassSchema: GenEnum<StreamDeliveryClass> = /*@__PURE__*/
+  enumDesc(file_web_console_v1_audio_runtime_audio_runtime, 0);
 
 /**
  * @generated from service vrooli.web_console.v1.audio_runtime.AudioRuntimeService
@@ -550,6 +1252,17 @@ export const AudioRuntimeService: GenService<{
     methodKind: "unary";
     input: typeof TranscribeRequestSchema;
     output: typeof TranscribeResponseSchema;
+  },
+  /**
+   * Browser voice transport. This is a web-console-owned mirror of the
+   * audio-tools streaming wire contract; the API forwards it server-side.
+   *
+   * @generated from rpc vrooli.web_console.v1.audio_runtime.AudioRuntimeService.TranscribeStream
+   */
+  transcribeStream: {
+    methodKind: "bidi_streaming";
+    input: typeof TranscribeStreamRequestSchema;
+    output: typeof TranscribeStreamEventSchema;
   },
   /**
    * --- TTS ---

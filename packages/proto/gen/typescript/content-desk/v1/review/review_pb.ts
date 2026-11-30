@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file content-desk/v1/review/review.proto.
  */
 export const file_content_desk_v1_review_review: GenFile = /*@__PURE__*/
-  fileDesc("CiNjb250ZW50LWRlc2svdjEvcmV2aWV3L3Jldmlldy5wcm90bxIddnJvb2xpLmNvbnRlbnRfZGVzay52MS5yZXZpZXciOgoJUmV2aWV3UnVuEgoKAmlkGAEgASgJEhAKCGRyYWZ0X2lkGAIgASgJEg8KB291dGNvbWUYAyABKAkiFwoVTGlzdFJldmlld1J1bnNSZXF1ZXN0IlcKFkxpc3RSZXZpZXdSdW5zUmVzcG9uc2USPQoLcmV2aWV3X3J1bnMYASADKAsyKC52cm9vbGkuY29udGVudF9kZXNrLnYxLnJldmlldy5SZXZpZXdSdW4iSgoHVmVyZGljdBIMCgRtb2RlGAEgASgJEg4KBnBhc3NlZBgCIAEoCBIQCghldmlkZW5jZRgDIAEoCRIPCgdmaW5kaW5nGAQgASgJImQKFlJlY29yZFJldmlld1J1blJlcXVlc3QSEAoIZHJhZnRfaWQYASABKAkSOAoIdmVyZGljdHMYAiADKAsyJi52cm9vbGkuY29udGVudF9kZXNrLnYxLnJldmlldy5WZXJkaWN0IlcKF1JlY29yZFJldmlld1J1blJlc3BvbnNlEjwKCnJldmlld19ydW4YASABKAsyKC52cm9vbGkuY29udGVudF9kZXNrLnYxLnJldmlldy5SZXZpZXdSdW4ykQIKDVJldmlld1NlcnZpY2USfQoOTGlzdFJldmlld1J1bnMSNC52cm9vbGkuY29udGVudF9kZXNrLnYxLnJldmlldy5MaXN0UmV2aWV3UnVuc1JlcXVlc3QaNS52cm9vbGkuY29udGVudF9kZXNrLnYxLnJldmlldy5MaXN0UmV2aWV3UnVuc1Jlc3BvbnNlEoABCg9SZWNvcmRSZXZpZXdSdW4SNS52cm9vbGkuY29udGVudF9kZXNrLnYxLnJldmlldy5SZWNvcmRSZXZpZXdSdW5SZXF1ZXN0GjYudnJvb2xpLmNvbnRlbnRfZGVzay52MS5yZXZpZXcuUmVjb3JkUmV2aWV3UnVuUmVzcG9uc2VCUVpPZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9jb250ZW50LWRlc2svdjEvcmV2aWV3O3Jldmlld192MWIGcHJvdG8z");
+  fileDesc("CiNjb250ZW50LWRlc2svdjEvcmV2aWV3L3Jldmlldy5wcm90bxIddnJvb2xpLmNvbnRlbnRfZGVzay52MS5yZXZpZXciVgoJUmV2aWV3UnVuEgoKAmlkGAEgASgJEhAKCGRyYWZ0X2lkGAIgASgJEg8KB291dGNvbWUYAyABKAkSGgoSc291cmNlX3JldmlzaW9uX2lkGAQgASgJIhcKFUxpc3RSZXZpZXdSdW5zUmVxdWVzdCJXChZMaXN0UmV2aWV3UnVuc1Jlc3BvbnNlEj0KC3Jldmlld19ydW5zGAEgAygLMigudnJvb2xpLmNvbnRlbnRfZGVzay52MS5yZXZpZXcuUmV2aWV3UnVuIkoKB1ZlcmRpY3QSDAoEbW9kZRgBIAEoCRIOCgZwYXNzZWQYAiABKAgSEAoIZXZpZGVuY2UYAyABKAkSDwoHZmluZGluZxgEIAEoCSI2Ch5MaXN0UmVxdWlyZWRSZXZpZXdNb2Rlc1JlcXVlc3QSFAoMcG9zdF90eXBlX2lkGAEgASgJIjAKH0xpc3RSZXF1aXJlZFJldmlld01vZGVzUmVzcG9uc2USDQoFbW9kZXMYASADKAkimQEKFlJlY29yZFJldmlld1J1blJlcXVlc3QSEAoIZHJhZnRfaWQYASABKAkSOAoIdmVyZGljdHMYAiADKAsyJi52cm9vbGkuY29udGVudF9kZXNrLnYxLnJldmlldy5WZXJkaWN0EhwKFGV4cGVjdGVkX3JldmlzaW9uX2lkGAMgASgJEhUKDWV4cGVjdGVkX2JvZHkYBCABKAkiVwoXUmVjb3JkUmV2aWV3UnVuUmVzcG9uc2USPAoKcmV2aWV3X3J1bhgBIAEoCzIoLnZyb29saS5jb250ZW50X2Rlc2sudjEucmV2aWV3LlJldmlld1J1biLBAQoQRWRpdG9yaWFsUGFja2FnZRIKCgJpZBgBIAEoCRIQCghkcmFmdF9pZBgCIAEoCRIaChJzb3VyY2VfcmV2aXNpb25faWQYAyABKAkSDQoFc2NvcGUYBCABKAkSDAoEYm9keRgFIAEoCRITCgtib2R5X3NoYTI1NhgGIAEoCRIWCg5wYWNrYWdlX3NoYTI1NhgHIAEoCRISCgpjcmVhdGVkX2F0GAggASgJEhUKDW1hbmlmZXN0X2pzb24YCSABKAkifwodQ3JlYXRlRWRpdG9yaWFsUGFja2FnZVJlcXVlc3QSEAoIZHJhZnRfaWQYASABKAkSHAoUZXhwZWN0ZWRfcmV2aXNpb25faWQYAiABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAMgASgJEhUKDWV4cGVjdGVkX2JvZHkYBCABKAkibAoeQ3JlYXRlRWRpdG9yaWFsUGFja2FnZVJlc3BvbnNlEkoKEWVkaXRvcmlhbF9wYWNrYWdlGAEgASgLMi8udnJvb2xpLmNvbnRlbnRfZGVzay52MS5yZXZpZXcuRWRpdG9yaWFsUGFja2FnZSIoChpHZXRFZGl0b3JpYWxQYWNrYWdlUmVxdWVzdBIKCgJpZBgBIAEoCSJpChtHZXRFZGl0b3JpYWxQYWNrYWdlUmVzcG9uc2USSgoRZWRpdG9yaWFsX3BhY2thZ2UYASABKAsyLy52cm9vbGkuY29udGVudF9kZXNrLnYxLnJldmlldy5FZGl0b3JpYWxQYWNrYWdlMtMFCg1SZXZpZXdTZXJ2aWNlEn0KDkxpc3RSZXZpZXdSdW5zEjQudnJvb2xpLmNvbnRlbnRfZGVzay52MS5yZXZpZXcuTGlzdFJldmlld1J1bnNSZXF1ZXN0GjUudnJvb2xpLmNvbnRlbnRfZGVzay52MS5yZXZpZXcuTGlzdFJldmlld1J1bnNSZXNwb25zZRKAAQoPUmVjb3JkUmV2aWV3UnVuEjUudnJvb2xpLmNvbnRlbnRfZGVzay52MS5yZXZpZXcuUmVjb3JkUmV2aWV3UnVuUmVxdWVzdBo2LnZyb29saS5jb250ZW50X2Rlc2sudjEucmV2aWV3LlJlY29yZFJldmlld1J1blJlc3BvbnNlEpgBChdMaXN0UmVxdWlyZWRSZXZpZXdNb2RlcxI9LnZyb29saS5jb250ZW50X2Rlc2sudjEucmV2aWV3Lkxpc3RSZXF1aXJlZFJldmlld01vZGVzUmVxdWVzdBo+LnZyb29saS5jb250ZW50X2Rlc2sudjEucmV2aWV3Lkxpc3RSZXF1aXJlZFJldmlld01vZGVzUmVzcG9uc2USlQEKFkNyZWF0ZUVkaXRvcmlhbFBhY2thZ2USPC52cm9vbGkuY29udGVudF9kZXNrLnYxLnJldmlldy5DcmVhdGVFZGl0b3JpYWxQYWNrYWdlUmVxdWVzdBo9LnZyb29saS5jb250ZW50X2Rlc2sudjEucmV2aWV3LkNyZWF0ZUVkaXRvcmlhbFBhY2thZ2VSZXNwb25zZRKMAQoTR2V0RWRpdG9yaWFsUGFja2FnZRI5LnZyb29saS5jb250ZW50X2Rlc2sudjEucmV2aWV3LkdldEVkaXRvcmlhbFBhY2thZ2VSZXF1ZXN0GjoudnJvb2xpLmNvbnRlbnRfZGVzay52MS5yZXZpZXcuR2V0RWRpdG9yaWFsUGFja2FnZVJlc3BvbnNlQlFaT2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vY29udGVudC1kZXNrL3YxL3JldmlldztyZXZpZXdfdjFiBnByb3RvMw");
 
 /**
  * @generated from message vrooli.content_desk.v1.review.ReviewRun
@@ -30,6 +30,11 @@ export type ReviewRun = Message<"vrooli.content_desk.v1.review.ReviewRun"> & {
    * @generated from field: string outcome = 3;
    */
   outcome: string;
+
+  /**
+   * @generated from field: string source_revision_id = 4;
+   */
+  sourceRevisionId: string;
 };
 
 /**
@@ -102,6 +107,40 @@ export const VerdictSchema: GenMessage<Verdict> = /*@__PURE__*/
   messageDesc(file_content_desk_v1_review_review, 3);
 
 /**
+ * @generated from message vrooli.content_desk.v1.review.ListRequiredReviewModesRequest
+ */
+export type ListRequiredReviewModesRequest = Message<"vrooli.content_desk.v1.review.ListRequiredReviewModesRequest"> & {
+  /**
+   * @generated from field: string post_type_id = 1;
+   */
+  postTypeId: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.review.ListRequiredReviewModesRequest.
+ * Use `create(ListRequiredReviewModesRequestSchema)` to create a new message.
+ */
+export const ListRequiredReviewModesRequestSchema: GenMessage<ListRequiredReviewModesRequest> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_review_review, 4);
+
+/**
+ * @generated from message vrooli.content_desk.v1.review.ListRequiredReviewModesResponse
+ */
+export type ListRequiredReviewModesResponse = Message<"vrooli.content_desk.v1.review.ListRequiredReviewModesResponse"> & {
+  /**
+   * @generated from field: repeated string modes = 1;
+   */
+  modes: string[];
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.review.ListRequiredReviewModesResponse.
+ * Use `create(ListRequiredReviewModesResponseSchema)` to create a new message.
+ */
+export const ListRequiredReviewModesResponseSchema: GenMessage<ListRequiredReviewModesResponse> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_review_review, 5);
+
+/**
  * @generated from message vrooli.content_desk.v1.review.RecordReviewRunRequest
  */
 export type RecordReviewRunRequest = Message<"vrooli.content_desk.v1.review.RecordReviewRunRequest"> & {
@@ -114,6 +153,16 @@ export type RecordReviewRunRequest = Message<"vrooli.content_desk.v1.review.Reco
    * @generated from field: repeated vrooli.content_desk.v1.review.Verdict verdicts = 2;
    */
   verdicts: Verdict[];
+
+  /**
+   * @generated from field: string expected_revision_id = 3;
+   */
+  expectedRevisionId: string;
+
+  /**
+   * @generated from field: string expected_body = 4;
+   */
+  expectedBody: string;
 };
 
 /**
@@ -121,7 +170,7 @@ export type RecordReviewRunRequest = Message<"vrooli.content_desk.v1.review.Reco
  * Use `create(RecordReviewRunRequestSchema)` to create a new message.
  */
 export const RecordReviewRunRequestSchema: GenMessage<RecordReviewRunRequest> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_review_review, 4);
+  messageDesc(file_content_desk_v1_review_review, 6);
 
 /**
  * @generated from message vrooli.content_desk.v1.review.RecordReviewRunResponse
@@ -138,7 +187,162 @@ export type RecordReviewRunResponse = Message<"vrooli.content_desk.v1.review.Rec
  * Use `create(RecordReviewRunResponseSchema)` to create a new message.
  */
 export const RecordReviewRunResponseSchema: GenMessage<RecordReviewRunResponse> = /*@__PURE__*/
-  messageDesc(file_content_desk_v1_review_review, 5);
+  messageDesc(file_content_desk_v1_review_review, 7);
+
+/**
+ * EditorialPackage is an immutable, destination-unbound wording snapshot.
+ * It binds a body to a native draft and the source revision (when present).
+ * It is not craft approval, ApproveDraft authority, or release permission.
+ *
+ * @generated from message vrooli.content_desk.v1.review.EditorialPackage
+ */
+export type EditorialPackage = Message<"vrooli.content_desk.v1.review.EditorialPackage"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string draft_id = 2;
+   */
+  draftId: string;
+
+  /**
+   * @generated from field: string source_revision_id = 3;
+   */
+  sourceRevisionId: string;
+
+  /**
+   * @generated from field: string scope = 4;
+   */
+  scope: string;
+
+  /**
+   * @generated from field: string body = 5;
+   */
+  body: string;
+
+  /**
+   * @generated from field: string body_sha256 = 6;
+   */
+  bodySha256: string;
+
+  /**
+   * @generated from field: string package_sha256 = 7;
+   */
+  packageSha256: string;
+
+  /**
+   * @generated from field: string created_at = 8;
+   */
+  createdAt: string;
+
+  /**
+   * Canonical review-context snapshot covered by package_sha256. Media entries
+   * contain Content Desk references only; they do not claim Asset Studio byte verification.
+   *
+   * @generated from field: string manifest_json = 9;
+   */
+  manifestJson: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.review.EditorialPackage.
+ * Use `create(EditorialPackageSchema)` to create a new message.
+ */
+export const EditorialPackageSchema: GenMessage<EditorialPackage> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_review_review, 8);
+
+/**
+ * @generated from message vrooli.content_desk.v1.review.CreateEditorialPackageRequest
+ */
+export type CreateEditorialPackageRequest = Message<"vrooli.content_desk.v1.review.CreateEditorialPackageRequest"> & {
+  /**
+   * @generated from field: string draft_id = 1;
+   */
+  draftId: string;
+
+  /**
+   * The current native revision observed by the caller. Empty is accepted only
+   * while the draft has no stored revision; the server checks it again before
+   * storing the snapshot.
+   *
+   * @generated from field: string expected_revision_id = 2;
+   */
+  expectedRevisionId: string;
+
+  /**
+   * Stable key makes a retried create return the original immutable package.
+   *
+   * @generated from field: string idempotency_key = 3;
+   */
+  idempotencyKey: string;
+
+  /**
+   * Exact body the caller displayed; rejects a queue snapshot changed by a concurrent edit.
+   *
+   * @generated from field: string expected_body = 4;
+   */
+  expectedBody: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.review.CreateEditorialPackageRequest.
+ * Use `create(CreateEditorialPackageRequestSchema)` to create a new message.
+ */
+export const CreateEditorialPackageRequestSchema: GenMessage<CreateEditorialPackageRequest> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_review_review, 9);
+
+/**
+ * @generated from message vrooli.content_desk.v1.review.CreateEditorialPackageResponse
+ */
+export type CreateEditorialPackageResponse = Message<"vrooli.content_desk.v1.review.CreateEditorialPackageResponse"> & {
+  /**
+   * @generated from field: vrooli.content_desk.v1.review.EditorialPackage editorial_package = 1;
+   */
+  editorialPackage?: EditorialPackage | undefined;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.review.CreateEditorialPackageResponse.
+ * Use `create(CreateEditorialPackageResponseSchema)` to create a new message.
+ */
+export const CreateEditorialPackageResponseSchema: GenMessage<CreateEditorialPackageResponse> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_review_review, 10);
+
+/**
+ * @generated from message vrooli.content_desk.v1.review.GetEditorialPackageRequest
+ */
+export type GetEditorialPackageRequest = Message<"vrooli.content_desk.v1.review.GetEditorialPackageRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.review.GetEditorialPackageRequest.
+ * Use `create(GetEditorialPackageRequestSchema)` to create a new message.
+ */
+export const GetEditorialPackageRequestSchema: GenMessage<GetEditorialPackageRequest> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_review_review, 11);
+
+/**
+ * @generated from message vrooli.content_desk.v1.review.GetEditorialPackageResponse
+ */
+export type GetEditorialPackageResponse = Message<"vrooli.content_desk.v1.review.GetEditorialPackageResponse"> & {
+  /**
+   * @generated from field: vrooli.content_desk.v1.review.EditorialPackage editorial_package = 1;
+   */
+  editorialPackage?: EditorialPackage | undefined;
+};
+
+/**
+ * Describes the message vrooli.content_desk.v1.review.GetEditorialPackageResponse.
+ * Use `create(GetEditorialPackageResponseSchema)` to create a new message.
+ */
+export const GetEditorialPackageResponseSchema: GenMessage<GetEditorialPackageResponse> = /*@__PURE__*/
+  messageDesc(file_content_desk_v1_review_review, 12);
 
 /**
  * ReviewService owns re-runnable craft and policy verdicts, not truth checks.
@@ -161,6 +365,30 @@ export const ReviewService: GenService<{
     methodKind: "unary";
     input: typeof RecordReviewRunRequestSchema;
     output: typeof RecordReviewRunResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.content_desk.v1.review.ReviewService.ListRequiredReviewModes
+   */
+  listRequiredReviewModes: {
+    methodKind: "unary";
+    input: typeof ListRequiredReviewModesRequestSchema;
+    output: typeof ListRequiredReviewModesResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.content_desk.v1.review.ReviewService.CreateEditorialPackage
+   */
+  createEditorialPackage: {
+    methodKind: "unary";
+    input: typeof CreateEditorialPackageRequestSchema;
+    output: typeof CreateEditorialPackageResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.content_desk.v1.review.ReviewService.GetEditorialPackage
+   */
+  getEditorialPackage: {
+    methodKind: "unary";
+    input: typeof GetEditorialPackageRequestSchema;
+    output: typeof GetEditorialPackageResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_content_desk_v1_review_review, 0);

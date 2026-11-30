@@ -231,6 +231,7 @@ type OpParams struct {
 	//	*OpParams_Parallax
 	//	*OpParams_Canny
 	//	*OpParams_ScreenshotCleanup
+	//	*OpParams_PrintPrep
 	Op isOpParams_Op `protobuf_oneof:"op"`
 	// Space no colour operation may print into, whichever one is selected above.
 	//
@@ -624,6 +625,15 @@ func (x *OpParams) GetScreenshotCleanup() *ScreenshotCleanupParams {
 	return nil
 }
 
+func (x *OpParams) GetPrintPrep() *PrintPrepParams {
+	if x != nil {
+		if x, ok := x.Op.(*OpParams_PrintPrep); ok {
+			return x.PrintPrep
+		}
+	}
+	return nil
+}
+
 func (x *OpParams) GetKnockout() *Knockout {
 	if x != nil {
 		return x.Knockout
@@ -787,6 +797,10 @@ type OpParams_ScreenshotCleanup struct {
 	ScreenshotCleanup *ScreenshotCleanupParams `protobuf:"bytes,39,opt,name=screenshot_cleanup,json=screenshotCleanup,proto3,oneof"`
 }
 
+type OpParams_PrintPrep struct {
+	PrintPrep *PrintPrepParams `protobuf:"bytes,40,opt,name=print_prep,json=printPrep,proto3,oneof"`
+}
+
 func (*OpParams_Resize) isOpParams_Op() {}
 
 func (*OpParams_Crop) isOpParams_Op() {}
@@ -862,6 +876,8 @@ func (*OpParams_Parallax) isOpParams_Op() {}
 func (*OpParams_Canny) isOpParams_Op() {}
 
 func (*OpParams_ScreenshotCleanup) isOpParams_Op() {}
+
+func (*OpParams_PrintPrep) isOpParams_Op() {}
 
 // Knockout reserves an area of the frame that must come out as paper.
 //
@@ -3577,6 +3593,93 @@ func (x *ScreenshotCleanupParams) GetPaddingPx() int32 {
 	return 0
 }
 
+// PrintPrepParams converts an illustration to a physical-size, DPI-tagged PNG.
+// width_in × height_in and dpi define the exact pixel box; ink_mode is colour
+// or 1bit (black ink on transparent alpha), with threshold in 0..1.
+type PrintPrepParams struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WidthIn       float64                `protobuf:"fixed64,1,opt,name=width_in,json=widthIn,proto3" json:"width_in,omitempty"`
+	HeightIn      float64                `protobuf:"fixed64,2,opt,name=height_in,json=heightIn,proto3" json:"height_in,omitempty"`
+	Dpi           int32                  `protobuf:"varint,3,opt,name=dpi,proto3" json:"dpi,omitempty"`
+	InkMode       string                 `protobuf:"bytes,4,opt,name=ink_mode,json=inkMode,proto3" json:"ink_mode,omitempty"`
+	Threshold     float64                `protobuf:"fixed64,5,opt,name=threshold,proto3" json:"threshold,omitempty"`
+	Gravity       string                 `protobuf:"bytes,6,opt,name=gravity,proto3" json:"gravity,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PrintPrepParams) Reset() {
+	*x = PrintPrepParams{}
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[41]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PrintPrepParams) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PrintPrepParams) ProtoMessage() {}
+
+func (x *PrintPrepParams) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[41]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PrintPrepParams.ProtoReflect.Descriptor instead.
+func (*PrintPrepParams) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{41}
+}
+
+func (x *PrintPrepParams) GetWidthIn() float64 {
+	if x != nil {
+		return x.WidthIn
+	}
+	return 0
+}
+
+func (x *PrintPrepParams) GetHeightIn() float64 {
+	if x != nil {
+		return x.HeightIn
+	}
+	return 0
+}
+
+func (x *PrintPrepParams) GetDpi() int32 {
+	if x != nil {
+		return x.Dpi
+	}
+	return 0
+}
+
+func (x *PrintPrepParams) GetInkMode() string {
+	if x != nil {
+		return x.InkMode
+	}
+	return ""
+}
+
+func (x *PrintPrepParams) GetThreshold() float64 {
+	if x != nil {
+		return x.Threshold
+	}
+	return 0
+}
+
+func (x *PrintPrepParams) GetGravity() string {
+	if x != nil {
+		return x.Gravity
+	}
+	return ""
+}
+
 // RasterizeParams renders an SVG at an exact pixel size. background, when set,
 // flattens the result onto an opaque colour.
 type RasterizeParams struct {
@@ -3590,7 +3693,7 @@ type RasterizeParams struct {
 
 func (x *RasterizeParams) Reset() {
 	*x = RasterizeParams{}
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[41]
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3602,7 +3705,7 @@ func (x *RasterizeParams) String() string {
 func (*RasterizeParams) ProtoMessage() {}
 
 func (x *RasterizeParams) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[41]
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3615,7 +3718,7 @@ func (x *RasterizeParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RasterizeParams.ProtoReflect.Descriptor instead.
 func (*RasterizeParams) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{41}
+	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *RasterizeParams) GetWidth() int32 {
@@ -3660,7 +3763,7 @@ type VectorizeParams struct {
 
 func (x *VectorizeParams) Reset() {
 	*x = VectorizeParams{}
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[42]
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3672,7 +3775,7 @@ func (x *VectorizeParams) String() string {
 func (*VectorizeParams) ProtoMessage() {}
 
 func (x *VectorizeParams) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[42]
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3685,7 +3788,7 @@ func (x *VectorizeParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VectorizeParams.ProtoReflect.Descriptor instead.
 func (*VectorizeParams) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{42}
+	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *VectorizeParams) GetColors() int32 {
@@ -3756,7 +3859,7 @@ type IconContainerParams struct {
 
 func (x *IconContainerParams) Reset() {
 	*x = IconContainerParams{}
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[43]
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3768,7 +3871,7 @@ func (x *IconContainerParams) String() string {
 func (*IconContainerParams) ProtoMessage() {}
 
 func (x *IconContainerParams) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[43]
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3781,7 +3884,7 @@ func (x *IconContainerParams) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IconContainerParams.ProtoReflect.Descriptor instead.
 func (*IconContainerParams) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{43}
+	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *IconContainerParams) GetFormat() string {
@@ -3820,7 +3923,7 @@ type OpResult struct {
 
 func (x *OpResult) Reset() {
 	*x = OpResult{}
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[44]
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3832,7 +3935,7 @@ func (x *OpResult) String() string {
 func (*OpResult) ProtoMessage() {}
 
 func (x *OpResult) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[44]
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3845,7 +3948,7 @@ func (x *OpResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpResult.ProtoReflect.Descriptor instead.
 func (*OpResult) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{44}
+	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *OpResult) GetRef() string {
@@ -3913,7 +4016,7 @@ type RunOpResponse struct {
 
 func (x *RunOpResponse) Reset() {
 	*x = RunOpResponse{}
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[45]
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3925,7 +4028,7 @@ func (x *RunOpResponse) String() string {
 func (*RunOpResponse) ProtoMessage() {}
 
 func (x *RunOpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[45]
+	mi := &file_image_tools_v1_ops_ops_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3938,7 +4041,7 @@ func (x *RunOpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunOpResponse.ProtoReflect.Descriptor instead.
 func (*RunOpResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{45}
+	return file_image_tools_v1_ops_ops_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *RunOpResponse) GetJobId() string {
@@ -3970,7 +4073,7 @@ const file_image_tools_v1_ops_ops_proto_rawDesc = "" +
 	"operations\x18\x01 \x03(\v2(.vrooli.image_tools.v1.ops.OperationInfoR\n" +
 	"operations\x12+\n" +
 	"\x11decodable_formats\x18\x02 \x03(\tR\x10decodableFormats\x12+\n" +
-	"\x11encodable_formats\x18\x03 \x03(\tR\x10encodableFormats\"\xb1\x16\n" +
+	"\x11encodable_formats\x18\x03 \x03(\tR\x10encodableFormats\"\xfe\x16\n" +
 	"\bOpParams\x12A\n" +
 	"\x06resize\x18\x01 \x01(\v2'.vrooli.image_tools.v1.ops.ResizeParamsH\x00R\x06resize\x12;\n" +
 	"\x04crop\x18\x02 \x01(\v2%.vrooli.image_tools.v1.ops.CropParamsH\x00R\x04crop\x12A\n" +
@@ -4015,7 +4118,9 @@ const file_image_tools_v1_ops_ops_proto_rawDesc = "" +
 	"\x0eicon_container\x18$ \x01(\v2..vrooli.image_tools.v1.ops.IconContainerParamsH\x00R\riconContainer\x12G\n" +
 	"\bparallax\x18% \x01(\v2).vrooli.image_tools.v1.ops.ParallaxParamsH\x00R\bparallax\x12>\n" +
 	"\x05canny\x18& \x01(\v2&.vrooli.image_tools.v1.ops.CannyParamsH\x00R\x05canny\x12c\n" +
-	"\x12screenshot_cleanup\x18' \x01(\v22.vrooli.image_tools.v1.ops.ScreenshotCleanupParamsH\x00R\x11screenshotCleanup\x12?\n" +
+	"\x12screenshot_cleanup\x18' \x01(\v22.vrooli.image_tools.v1.ops.ScreenshotCleanupParamsH\x00R\x11screenshotCleanup\x12K\n" +
+	"\n" +
+	"print_prep\x18( \x01(\v2*.vrooli.image_tools.v1.ops.PrintPrepParamsH\x00R\tprintPrep\x12?\n" +
 	"\bknockout\x18! \x01(\v2#.vrooli.image_tools.v1.ops.KnockoutR\bknockoutB\x04\n" +
 	"\x02op\"\x84\x01\n" +
 	"\bKnockout\x12\f\n" +
@@ -4229,7 +4334,14 @@ const file_image_tools_v1_ops_ops_proto_rawDesc = "" +
 	"\ttolerance\x18\x01 \x01(\x01R\ttolerance\x12(\n" +
 	"\x10max_trim_percent\x18\x02 \x01(\x01R\x0emaxTrimPercent\x12\x1d\n" +
 	"\n" +
-	"padding_px\x18\x03 \x01(\x05R\tpaddingPx\"_\n" +
+	"padding_px\x18\x03 \x01(\x05R\tpaddingPx\"\xae\x01\n" +
+	"\x0fPrintPrepParams\x12\x19\n" +
+	"\bwidth_in\x18\x01 \x01(\x01R\awidthIn\x12\x1b\n" +
+	"\theight_in\x18\x02 \x01(\x01R\bheightIn\x12\x10\n" +
+	"\x03dpi\x18\x03 \x01(\x05R\x03dpi\x12\x19\n" +
+	"\bink_mode\x18\x04 \x01(\tR\ainkMode\x12\x1c\n" +
+	"\tthreshold\x18\x05 \x01(\x01R\tthreshold\x12\x18\n" +
+	"\agravity\x18\x06 \x01(\tR\agravity\"_\n" +
 	"\x0fRasterizeParams\x12\x14\n" +
 	"\x05width\x18\x01 \x01(\x05R\x05width\x12\x16\n" +
 	"\x06height\x18\x02 \x01(\x05R\x06height\x12\x1e\n" +
@@ -4280,7 +4392,7 @@ func file_image_tools_v1_ops_ops_proto_rawDescGZIP() []byte {
 	return file_image_tools_v1_ops_ops_proto_rawDescData
 }
 
-var file_image_tools_v1_ops_ops_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
+var file_image_tools_v1_ops_ops_proto_msgTypes = make([]protoimpl.MessageInfo, 48)
 var file_image_tools_v1_ops_ops_proto_goTypes = []any{
 	(*OperationInfo)(nil),           // 0: vrooli.image_tools.v1.ops.OperationInfo
 	(*ListOperationsRequest)(nil),   // 1: vrooli.image_tools.v1.ops.ListOperationsRequest
@@ -4323,12 +4435,13 @@ var file_image_tools_v1_ops_ops_proto_goTypes = []any{
 	(*DisplacementParams)(nil),      // 38: vrooli.image_tools.v1.ops.DisplacementParams
 	(*CannyParams)(nil),             // 39: vrooli.image_tools.v1.ops.CannyParams
 	(*ScreenshotCleanupParams)(nil), // 40: vrooli.image_tools.v1.ops.ScreenshotCleanupParams
-	(*RasterizeParams)(nil),         // 41: vrooli.image_tools.v1.ops.RasterizeParams
-	(*VectorizeParams)(nil),         // 42: vrooli.image_tools.v1.ops.VectorizeParams
-	(*IconContainerParams)(nil),     // 43: vrooli.image_tools.v1.ops.IconContainerParams
-	(*OpResult)(nil),                // 44: vrooli.image_tools.v1.ops.OpResult
-	(*RunOpResponse)(nil),           // 45: vrooli.image_tools.v1.ops.RunOpResponse
-	nil,                             // 46: vrooli.image_tools.v1.ops.OpResult.ResolvedParamsEntry
+	(*PrintPrepParams)(nil),         // 41: vrooli.image_tools.v1.ops.PrintPrepParams
+	(*RasterizeParams)(nil),         // 42: vrooli.image_tools.v1.ops.RasterizeParams
+	(*VectorizeParams)(nil),         // 43: vrooli.image_tools.v1.ops.VectorizeParams
+	(*IconContainerParams)(nil),     // 44: vrooli.image_tools.v1.ops.IconContainerParams
+	(*OpResult)(nil),                // 45: vrooli.image_tools.v1.ops.OpResult
+	(*RunOpResponse)(nil),           // 46: vrooli.image_tools.v1.ops.RunOpResponse
+	nil,                             // 47: vrooli.image_tools.v1.ops.OpResult.ResolvedParamsEntry
 }
 var file_image_tools_v1_ops_ops_proto_depIdxs = []int32{
 	0,  // 0: vrooli.image_tools.v1.ops.ListOperationsResponse.operations:type_name -> vrooli.image_tools.v1.ops.OperationInfo
@@ -4364,27 +4477,28 @@ var file_image_tools_v1_ops_ops_proto_depIdxs = []int32{
 	37, // 30: vrooli.image_tools.v1.ops.OpParams.pixel_sort:type_name -> vrooli.image_tools.v1.ops.PixelSortParams
 	38, // 31: vrooli.image_tools.v1.ops.OpParams.displacement:type_name -> vrooli.image_tools.v1.ops.DisplacementParams
 	5,  // 32: vrooli.image_tools.v1.ops.OpParams.composite:type_name -> vrooli.image_tools.v1.ops.CompositeParams
-	41, // 33: vrooli.image_tools.v1.ops.OpParams.rasterize:type_name -> vrooli.image_tools.v1.ops.RasterizeParams
-	42, // 34: vrooli.image_tools.v1.ops.OpParams.vectorize:type_name -> vrooli.image_tools.v1.ops.VectorizeParams
-	43, // 35: vrooli.image_tools.v1.ops.OpParams.icon_container:type_name -> vrooli.image_tools.v1.ops.IconContainerParams
+	42, // 33: vrooli.image_tools.v1.ops.OpParams.rasterize:type_name -> vrooli.image_tools.v1.ops.RasterizeParams
+	43, // 34: vrooli.image_tools.v1.ops.OpParams.vectorize:type_name -> vrooli.image_tools.v1.ops.VectorizeParams
+	44, // 35: vrooli.image_tools.v1.ops.OpParams.icon_container:type_name -> vrooli.image_tools.v1.ops.IconContainerParams
 	7,  // 36: vrooli.image_tools.v1.ops.OpParams.parallax:type_name -> vrooli.image_tools.v1.ops.ParallaxParams
 	39, // 37: vrooli.image_tools.v1.ops.OpParams.canny:type_name -> vrooli.image_tools.v1.ops.CannyParams
 	40, // 38: vrooli.image_tools.v1.ops.OpParams.screenshot_cleanup:type_name -> vrooli.image_tools.v1.ops.ScreenshotCleanupParams
-	4,  // 39: vrooli.image_tools.v1.ops.OpParams.knockout:type_name -> vrooli.image_tools.v1.ops.Knockout
-	8,  // 40: vrooli.image_tools.v1.ops.CompositeParams.plates:type_name -> vrooli.image_tools.v1.ops.Plate
-	6,  // 41: vrooli.image_tools.v1.ops.CompositeParams.camera:type_name -> vrooli.image_tools.v1.ops.LayeredCamera
-	5,  // 42: vrooli.image_tools.v1.ops.ParallaxParams.scene:type_name -> vrooli.image_tools.v1.ops.CompositeParams
-	6,  // 43: vrooli.image_tools.v1.ops.ParallaxParams.start_camera:type_name -> vrooli.image_tools.v1.ops.LayeredCamera
-	6,  // 44: vrooli.image_tools.v1.ops.ParallaxParams.end_camera:type_name -> vrooli.image_tools.v1.ops.LayeredCamera
-	46, // 45: vrooli.image_tools.v1.ops.OpResult.resolved_params:type_name -> vrooli.image_tools.v1.ops.OpResult.ResolvedParamsEntry
-	44, // 46: vrooli.image_tools.v1.ops.RunOpResponse.result:type_name -> vrooli.image_tools.v1.ops.OpResult
-	1,  // 47: vrooli.image_tools.v1.ops.OpsService.ListOperations:input_type -> vrooli.image_tools.v1.ops.ListOperationsRequest
-	2,  // 48: vrooli.image_tools.v1.ops.OpsService.ListOperations:output_type -> vrooli.image_tools.v1.ops.ListOperationsResponse
-	48, // [48:49] is the sub-list for method output_type
-	47, // [47:48] is the sub-list for method input_type
-	47, // [47:47] is the sub-list for extension type_name
-	47, // [47:47] is the sub-list for extension extendee
-	0,  // [0:47] is the sub-list for field type_name
+	41, // 39: vrooli.image_tools.v1.ops.OpParams.print_prep:type_name -> vrooli.image_tools.v1.ops.PrintPrepParams
+	4,  // 40: vrooli.image_tools.v1.ops.OpParams.knockout:type_name -> vrooli.image_tools.v1.ops.Knockout
+	8,  // 41: vrooli.image_tools.v1.ops.CompositeParams.plates:type_name -> vrooli.image_tools.v1.ops.Plate
+	6,  // 42: vrooli.image_tools.v1.ops.CompositeParams.camera:type_name -> vrooli.image_tools.v1.ops.LayeredCamera
+	5,  // 43: vrooli.image_tools.v1.ops.ParallaxParams.scene:type_name -> vrooli.image_tools.v1.ops.CompositeParams
+	6,  // 44: vrooli.image_tools.v1.ops.ParallaxParams.start_camera:type_name -> vrooli.image_tools.v1.ops.LayeredCamera
+	6,  // 45: vrooli.image_tools.v1.ops.ParallaxParams.end_camera:type_name -> vrooli.image_tools.v1.ops.LayeredCamera
+	47, // 46: vrooli.image_tools.v1.ops.OpResult.resolved_params:type_name -> vrooli.image_tools.v1.ops.OpResult.ResolvedParamsEntry
+	45, // 47: vrooli.image_tools.v1.ops.RunOpResponse.result:type_name -> vrooli.image_tools.v1.ops.OpResult
+	1,  // 48: vrooli.image_tools.v1.ops.OpsService.ListOperations:input_type -> vrooli.image_tools.v1.ops.ListOperationsRequest
+	2,  // 49: vrooli.image_tools.v1.ops.OpsService.ListOperations:output_type -> vrooli.image_tools.v1.ops.ListOperationsResponse
+	49, // [49:50] is the sub-list for method output_type
+	48, // [48:49] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_image_tools_v1_ops_ops_proto_init() }
@@ -4431,6 +4545,7 @@ func file_image_tools_v1_ops_ops_proto_init() {
 		(*OpParams_Parallax)(nil),
 		(*OpParams_Canny)(nil),
 		(*OpParams_ScreenshotCleanup)(nil),
+		(*OpParams_PrintPrep)(nil),
 	}
 	file_image_tools_v1_ops_ops_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
@@ -4439,7 +4554,7 @@ func file_image_tools_v1_ops_ops_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_image_tools_v1_ops_ops_proto_rawDesc), len(file_image_tools_v1_ops_ops_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   47,
+			NumMessages:   48,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

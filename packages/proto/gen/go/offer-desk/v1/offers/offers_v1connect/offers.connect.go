@@ -80,6 +80,14 @@ const (
 	// CatalogServiceGetMeterInventoryProcedure is the fully-qualified name of the CatalogService's
 	// GetMeterInventory RPC.
 	CatalogServiceGetMeterInventoryProcedure = "/vrooli.offer_desk.v1.offers.CatalogService/GetMeterInventory"
+	// CatalogServiceListAuditProcedure is the fully-qualified name of the CatalogService's ListAudit
+	// RPC.
+	CatalogServiceListAuditProcedure = "/vrooli.offer_desk.v1.offers.CatalogService/ListAudit"
+	// GatesServiceListFactsProcedure is the fully-qualified name of the GatesService's ListFacts RPC.
+	GatesServiceListFactsProcedure = "/vrooli.offer_desk.v1.offers.GatesService/ListFacts"
+	// GatesServiceListTriggersProcedure is the fully-qualified name of the GatesService's ListTriggers
+	// RPC.
+	GatesServiceListTriggersProcedure = "/vrooli.offer_desk.v1.offers.GatesService/ListTriggers"
 	// GatesServiceDeclareTriggerProcedure is the fully-qualified name of the GatesService's
 	// DeclareTrigger RPC.
 	GatesServiceDeclareTriggerProcedure = "/vrooli.offer_desk.v1.offers.GatesService/DeclareTrigger"
@@ -123,6 +131,7 @@ type CatalogServiceClient interface {
 	SetReleaseRank(context.Context, *connect.Request[offers.SetReleaseRankRequest]) (*connect.Response[offers.SetReleaseRankResponse], error)
 	SetDeliverableClass(context.Context, *connect.Request[offers.SetDeliverableClassRequest]) (*connect.Response[offers.SetDeliverableClassResponse], error)
 	GetMeterInventory(context.Context, *connect.Request[offers.MeterInventoryRequest]) (*connect.Response[offers.MeterInventoryResponse], error)
+	ListAudit(context.Context, *connect.Request[offers.ListAuditRequest]) (*connect.Response[offers.ListAuditResponse], error)
 }
 
 // NewCatalogServiceClient constructs a client for the vrooli.offer_desk.v1.offers.CatalogService
@@ -214,6 +223,12 @@ func NewCatalogServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(catalogServiceMethods.ByName("GetMeterInventory")),
 			connect.WithClientOptions(opts...),
 		),
+		listAudit: connect.NewClient[offers.ListAuditRequest, offers.ListAuditResponse](
+			httpClient,
+			baseURL+CatalogServiceListAuditProcedure,
+			connect.WithSchema(catalogServiceMethods.ByName("ListAudit")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -232,6 +247,7 @@ type catalogServiceClient struct {
 	setReleaseRank      *connect.Client[offers.SetReleaseRankRequest, offers.SetReleaseRankResponse]
 	setDeliverableClass *connect.Client[offers.SetDeliverableClassRequest, offers.SetDeliverableClassResponse]
 	getMeterInventory   *connect.Client[offers.MeterInventoryRequest, offers.MeterInventoryResponse]
+	listAudit           *connect.Client[offers.ListAuditRequest, offers.ListAuditResponse]
 }
 
 // CreateNode calls vrooli.offer_desk.v1.offers.CatalogService.CreateNode.
@@ -299,6 +315,11 @@ func (c *catalogServiceClient) GetMeterInventory(ctx context.Context, req *conne
 	return c.getMeterInventory.CallUnary(ctx, req)
 }
 
+// ListAudit calls vrooli.offer_desk.v1.offers.CatalogService.ListAudit.
+func (c *catalogServiceClient) ListAudit(ctx context.Context, req *connect.Request[offers.ListAuditRequest]) (*connect.Response[offers.ListAuditResponse], error) {
+	return c.listAudit.CallUnary(ctx, req)
+}
+
 // CatalogServiceHandler is an implementation of the vrooli.offer_desk.v1.offers.CatalogService
 // service.
 type CatalogServiceHandler interface {
@@ -315,6 +336,7 @@ type CatalogServiceHandler interface {
 	SetReleaseRank(context.Context, *connect.Request[offers.SetReleaseRankRequest]) (*connect.Response[offers.SetReleaseRankResponse], error)
 	SetDeliverableClass(context.Context, *connect.Request[offers.SetDeliverableClassRequest]) (*connect.Response[offers.SetDeliverableClassResponse], error)
 	GetMeterInventory(context.Context, *connect.Request[offers.MeterInventoryRequest]) (*connect.Response[offers.MeterInventoryResponse], error)
+	ListAudit(context.Context, *connect.Request[offers.ListAuditRequest]) (*connect.Response[offers.ListAuditResponse], error)
 }
 
 // NewCatalogServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -402,6 +424,12 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 		connect.WithSchema(catalogServiceMethods.ByName("GetMeterInventory")),
 		connect.WithHandlerOptions(opts...),
 	)
+	catalogServiceListAuditHandler := connect.NewUnaryHandler(
+		CatalogServiceListAuditProcedure,
+		svc.ListAudit,
+		connect.WithSchema(catalogServiceMethods.ByName("ListAudit")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.offer_desk.v1.offers.CatalogService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CatalogServiceCreateNodeProcedure:
@@ -430,6 +458,8 @@ func NewCatalogServiceHandler(svc CatalogServiceHandler, opts ...connect.Handler
 			catalogServiceSetDeliverableClassHandler.ServeHTTP(w, r)
 		case CatalogServiceGetMeterInventoryProcedure:
 			catalogServiceGetMeterInventoryHandler.ServeHTTP(w, r)
+		case CatalogServiceListAuditProcedure:
+			catalogServiceListAuditHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -491,8 +521,14 @@ func (UnimplementedCatalogServiceHandler) GetMeterInventory(context.Context, *co
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.offer_desk.v1.offers.CatalogService.GetMeterInventory is not implemented"))
 }
 
+func (UnimplementedCatalogServiceHandler) ListAudit(context.Context, *connect.Request[offers.ListAuditRequest]) (*connect.Response[offers.ListAuditResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.offer_desk.v1.offers.CatalogService.ListAudit is not implemented"))
+}
+
 // GatesServiceClient is a client for the vrooli.offer_desk.v1.offers.GatesService service.
 type GatesServiceClient interface {
+	ListFacts(context.Context, *connect.Request[offers.ListFactsRequest]) (*connect.Response[offers.ListFactsResponse], error)
+	ListTriggers(context.Context, *connect.Request[offers.ListTriggersRequest]) (*connect.Response[offers.ListTriggersResponse], error)
 	DeclareTrigger(context.Context, *connect.Request[offers.DeclareTriggerRequest]) (*connect.Response[offers.DeclareTriggerResponse], error)
 	AddFact(context.Context, *connect.Request[offers.AddFactRequest]) (*connect.Response[offers.AddFactResponse], error)
 	Evaluate(context.Context, *connect.Request[offers.EvaluateRequest]) (*connect.Response[offers.EvaluateResponse], error)
@@ -511,6 +547,18 @@ func NewGatesServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 	baseURL = strings.TrimRight(baseURL, "/")
 	gatesServiceMethods := offers.File_offer_desk_v1_offers_offers_proto.Services().ByName("GatesService").Methods()
 	return &gatesServiceClient{
+		listFacts: connect.NewClient[offers.ListFactsRequest, offers.ListFactsResponse](
+			httpClient,
+			baseURL+GatesServiceListFactsProcedure,
+			connect.WithSchema(gatesServiceMethods.ByName("ListFacts")),
+			connect.WithClientOptions(opts...),
+		),
+		listTriggers: connect.NewClient[offers.ListTriggersRequest, offers.ListTriggersResponse](
+			httpClient,
+			baseURL+GatesServiceListTriggersProcedure,
+			connect.WithSchema(gatesServiceMethods.ByName("ListTriggers")),
+			connect.WithClientOptions(opts...),
+		),
 		declareTrigger: connect.NewClient[offers.DeclareTriggerRequest, offers.DeclareTriggerResponse](
 			httpClient,
 			baseURL+GatesServiceDeclareTriggerProcedure,
@@ -546,11 +594,23 @@ func NewGatesServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // gatesServiceClient implements GatesServiceClient.
 type gatesServiceClient struct {
+	listFacts      *connect.Client[offers.ListFactsRequest, offers.ListFactsResponse]
+	listTriggers   *connect.Client[offers.ListTriggersRequest, offers.ListTriggersResponse]
 	declareTrigger *connect.Client[offers.DeclareTriggerRequest, offers.DeclareTriggerResponse]
 	addFact        *connect.Client[offers.AddFactRequest, offers.AddFactResponse]
 	evaluate       *connect.Client[offers.EvaluateRequest, offers.EvaluateResponse]
 	promote        *connect.Client[offers.PromoteRequest, offers.PromoteResponse]
 	listProposals  *connect.Client[offers.ListProposalsRequest, offers.ListProposalsResponse]
+}
+
+// ListFacts calls vrooli.offer_desk.v1.offers.GatesService.ListFacts.
+func (c *gatesServiceClient) ListFacts(ctx context.Context, req *connect.Request[offers.ListFactsRequest]) (*connect.Response[offers.ListFactsResponse], error) {
+	return c.listFacts.CallUnary(ctx, req)
+}
+
+// ListTriggers calls vrooli.offer_desk.v1.offers.GatesService.ListTriggers.
+func (c *gatesServiceClient) ListTriggers(ctx context.Context, req *connect.Request[offers.ListTriggersRequest]) (*connect.Response[offers.ListTriggersResponse], error) {
+	return c.listTriggers.CallUnary(ctx, req)
 }
 
 // DeclareTrigger calls vrooli.offer_desk.v1.offers.GatesService.DeclareTrigger.
@@ -580,6 +640,8 @@ func (c *gatesServiceClient) ListProposals(ctx context.Context, req *connect.Req
 
 // GatesServiceHandler is an implementation of the vrooli.offer_desk.v1.offers.GatesService service.
 type GatesServiceHandler interface {
+	ListFacts(context.Context, *connect.Request[offers.ListFactsRequest]) (*connect.Response[offers.ListFactsResponse], error)
+	ListTriggers(context.Context, *connect.Request[offers.ListTriggersRequest]) (*connect.Response[offers.ListTriggersResponse], error)
 	DeclareTrigger(context.Context, *connect.Request[offers.DeclareTriggerRequest]) (*connect.Response[offers.DeclareTriggerResponse], error)
 	AddFact(context.Context, *connect.Request[offers.AddFactRequest]) (*connect.Response[offers.AddFactResponse], error)
 	Evaluate(context.Context, *connect.Request[offers.EvaluateRequest]) (*connect.Response[offers.EvaluateResponse], error)
@@ -594,6 +656,18 @@ type GatesServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewGatesServiceHandler(svc GatesServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	gatesServiceMethods := offers.File_offer_desk_v1_offers_offers_proto.Services().ByName("GatesService").Methods()
+	gatesServiceListFactsHandler := connect.NewUnaryHandler(
+		GatesServiceListFactsProcedure,
+		svc.ListFacts,
+		connect.WithSchema(gatesServiceMethods.ByName("ListFacts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	gatesServiceListTriggersHandler := connect.NewUnaryHandler(
+		GatesServiceListTriggersProcedure,
+		svc.ListTriggers,
+		connect.WithSchema(gatesServiceMethods.ByName("ListTriggers")),
+		connect.WithHandlerOptions(opts...),
+	)
 	gatesServiceDeclareTriggerHandler := connect.NewUnaryHandler(
 		GatesServiceDeclareTriggerProcedure,
 		svc.DeclareTrigger,
@@ -626,6 +700,10 @@ func NewGatesServiceHandler(svc GatesServiceHandler, opts ...connect.HandlerOpti
 	)
 	return "/vrooli.offer_desk.v1.offers.GatesService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case GatesServiceListFactsProcedure:
+			gatesServiceListFactsHandler.ServeHTTP(w, r)
+		case GatesServiceListTriggersProcedure:
+			gatesServiceListTriggersHandler.ServeHTTP(w, r)
 		case GatesServiceDeclareTriggerProcedure:
 			gatesServiceDeclareTriggerHandler.ServeHTTP(w, r)
 		case GatesServiceAddFactProcedure:
@@ -644,6 +722,14 @@ func NewGatesServiceHandler(svc GatesServiceHandler, opts ...connect.HandlerOpti
 
 // UnimplementedGatesServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedGatesServiceHandler struct{}
+
+func (UnimplementedGatesServiceHandler) ListFacts(context.Context, *connect.Request[offers.ListFactsRequest]) (*connect.Response[offers.ListFactsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.offer_desk.v1.offers.GatesService.ListFacts is not implemented"))
+}
+
+func (UnimplementedGatesServiceHandler) ListTriggers(context.Context, *connect.Request[offers.ListTriggersRequest]) (*connect.Response[offers.ListTriggersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.offer_desk.v1.offers.GatesService.ListTriggers is not implemented"))
+}
 
 func (UnimplementedGatesServiceHandler) DeclareTrigger(context.Context, *connect.Request[offers.DeclareTriggerRequest]) (*connect.Response[offers.DeclareTriggerResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.offer_desk.v1.offers.GatesService.DeclareTrigger is not implemented"))

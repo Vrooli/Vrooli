@@ -41,6 +41,15 @@ const (
 	// CodeFactsServiceDescribeFleetImportsProcedure is the fully-qualified name of the
 	// CodeFactsService's DescribeFleetImports RPC.
 	CodeFactsServiceDescribeFleetImportsProcedure = "/vrooli.code_facts.v1.facts.CodeFactsService/DescribeFleetImports"
+	// CodeFactsServiceDescribeCompositionProcedure is the fully-qualified name of the
+	// CodeFactsService's DescribeComposition RPC.
+	CodeFactsServiceDescribeCompositionProcedure = "/vrooli.code_facts.v1.facts.CodeFactsService/DescribeComposition"
+	// CodeFactsServiceSearchCompositionProcedure is the fully-qualified name of the CodeFactsService's
+	// SearchComposition RPC.
+	CodeFactsServiceSearchCompositionProcedure = "/vrooli.code_facts.v1.facts.CodeFactsService/SearchComposition"
+	// CodeFactsServiceSearchInvariantCandidatesProcedure is the fully-qualified name of the
+	// CodeFactsService's SearchInvariantCandidates RPC.
+	CodeFactsServiceSearchInvariantCandidatesProcedure = "/vrooli.code_facts.v1.facts.CodeFactsService/SearchInvariantCandidates"
 	// CodeFactsServiceListSurfacesProcedure is the fully-qualified name of the CodeFactsService's
 	// ListSurfaces RPC.
 	CodeFactsServiceListSurfacesProcedure = "/vrooli.code_facts.v1.facts.CodeFactsService/ListSurfaces"
@@ -96,6 +105,16 @@ type CodeFactsServiceClient interface {
 	// It stays language-level: import_path attributes are not resolved to
 	// owning scenarios here.
 	DescribeFleetImports(context.Context, *connect.Request[facts.DescribeFleetImportsRequest]) (*connect.Response[facts.DescribeFleetImportsResponse], error)
+	// DescribeComposition returns source-backed constructor-to-interface
+	// bindings. It is separate from imports because imports do not prove DI.
+	DescribeComposition(context.Context, *connect.Request[facts.DescribeCompositionRequest]) (*connect.Response[facts.CompositionReport], error)
+	// SearchComposition returns query-ranked binding evidence for exactly one
+	// scenario. It uses its own response contract so generic Search remains tied
+	// to the persistent index.
+	SearchComposition(context.Context, *connect.Request[facts.SearchCompositionRequest]) (*connect.Response[facts.SearchResponse], error)
+	// SearchInvariantCandidates reports lexical source locations only; it does
+	// not attest that a domain invariant is enforced or freshly verified.
+	SearchInvariantCandidates(context.Context, *connect.Request[facts.SearchInvariantCandidatesRequest]) (*connect.Response[facts.SearchInvariantCandidatesResponse], error)
 	// ListSurfaces returns the surface inventory portion of DescribeCodeFacts.
 	ListSurfaces(context.Context, *connect.Request[facts.ListSurfacesRequest]) (*connect.Response[facts.ListSurfacesResponse], error)
 	// CheckProtoAdoption returns analyzer-backed proof-family evidence for
@@ -154,6 +173,24 @@ func NewCodeFactsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			httpClient,
 			baseURL+CodeFactsServiceDescribeFleetImportsProcedure,
 			connect.WithSchema(codeFactsServiceMethods.ByName("DescribeFleetImports")),
+			connect.WithClientOptions(opts...),
+		),
+		describeComposition: connect.NewClient[facts.DescribeCompositionRequest, facts.CompositionReport](
+			httpClient,
+			baseURL+CodeFactsServiceDescribeCompositionProcedure,
+			connect.WithSchema(codeFactsServiceMethods.ByName("DescribeComposition")),
+			connect.WithClientOptions(opts...),
+		),
+		searchComposition: connect.NewClient[facts.SearchCompositionRequest, facts.SearchResponse](
+			httpClient,
+			baseURL+CodeFactsServiceSearchCompositionProcedure,
+			connect.WithSchema(codeFactsServiceMethods.ByName("SearchComposition")),
+			connect.WithClientOptions(opts...),
+		),
+		searchInvariantCandidates: connect.NewClient[facts.SearchInvariantCandidatesRequest, facts.SearchInvariantCandidatesResponse](
+			httpClient,
+			baseURL+CodeFactsServiceSearchInvariantCandidatesProcedure,
+			connect.WithSchema(codeFactsServiceMethods.ByName("SearchInvariantCandidates")),
 			connect.WithClientOptions(opts...),
 		),
 		listSurfaces: connect.NewClient[facts.ListSurfacesRequest, facts.ListSurfacesResponse](
@@ -239,22 +276,25 @@ func NewCodeFactsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 
 // codeFactsServiceClient implements CodeFactsServiceClient.
 type codeFactsServiceClient struct {
-	describeCodeFacts       *connect.Client[facts.DescribeCodeFactsRequest, facts.CodeFactsReport]
-	search                  *connect.Client[facts.SearchRequest, facts.SearchResponse]
-	describeFleetImports    *connect.Client[facts.DescribeFleetImportsRequest, facts.DescribeFleetImportsResponse]
-	listSurfaces            *connect.Client[facts.ListSurfacesRequest, facts.ListSurfacesResponse]
-	checkProtoAdoption      *connect.Client[facts.CheckProtoAdoptionRequest, facts.ProofReport]
-	checkEndpointProof      *connect.Client[facts.CheckEndpointProofRequest, facts.ProofReport]
-	getCacheStatus          *connect.Client[facts.GetCacheStatusRequest, facts.CacheStatus]
-	inspectCache            *connect.Client[facts.InspectCacheRequest, facts.CacheStatus]
-	clearCache              *connect.Client[facts.ClearCacheRequest, facts.ClearCacheResponse]
-	getIndexStatus          *connect.Client[facts.GetIndexStatusRequest, facts.IndexStatus]
-	reconcileIndex          *connect.Client[facts.ReconcileIndexRequest, facts.IndexControlResponse]
-	reindex                 *connect.Client[facts.ReindexRequest, facts.IndexControlResponse]
-	cancelIndexJob          *connect.Client[facts.CancelIndexJobRequest, facts.IndexControlResponse]
-	promoteIndexGeneration  *connect.Client[facts.PromoteIndexGenerationRequest, facts.IndexControlResponse]
-	rollbackIndexGeneration *connect.Client[facts.RollbackIndexGenerationRequest, facts.IndexControlResponse]
-	cleanupIndex            *connect.Client[facts.CleanupIndexRequest, facts.IndexControlResponse]
+	describeCodeFacts         *connect.Client[facts.DescribeCodeFactsRequest, facts.CodeFactsReport]
+	search                    *connect.Client[facts.SearchRequest, facts.SearchResponse]
+	describeFleetImports      *connect.Client[facts.DescribeFleetImportsRequest, facts.DescribeFleetImportsResponse]
+	describeComposition       *connect.Client[facts.DescribeCompositionRequest, facts.CompositionReport]
+	searchComposition         *connect.Client[facts.SearchCompositionRequest, facts.SearchResponse]
+	searchInvariantCandidates *connect.Client[facts.SearchInvariantCandidatesRequest, facts.SearchInvariantCandidatesResponse]
+	listSurfaces              *connect.Client[facts.ListSurfacesRequest, facts.ListSurfacesResponse]
+	checkProtoAdoption        *connect.Client[facts.CheckProtoAdoptionRequest, facts.ProofReport]
+	checkEndpointProof        *connect.Client[facts.CheckEndpointProofRequest, facts.ProofReport]
+	getCacheStatus            *connect.Client[facts.GetCacheStatusRequest, facts.CacheStatus]
+	inspectCache              *connect.Client[facts.InspectCacheRequest, facts.CacheStatus]
+	clearCache                *connect.Client[facts.ClearCacheRequest, facts.ClearCacheResponse]
+	getIndexStatus            *connect.Client[facts.GetIndexStatusRequest, facts.IndexStatus]
+	reconcileIndex            *connect.Client[facts.ReconcileIndexRequest, facts.IndexControlResponse]
+	reindex                   *connect.Client[facts.ReindexRequest, facts.IndexControlResponse]
+	cancelIndexJob            *connect.Client[facts.CancelIndexJobRequest, facts.IndexControlResponse]
+	promoteIndexGeneration    *connect.Client[facts.PromoteIndexGenerationRequest, facts.IndexControlResponse]
+	rollbackIndexGeneration   *connect.Client[facts.RollbackIndexGenerationRequest, facts.IndexControlResponse]
+	cleanupIndex              *connect.Client[facts.CleanupIndexRequest, facts.IndexControlResponse]
 }
 
 // DescribeCodeFacts calls vrooli.code_facts.v1.facts.CodeFactsService.DescribeCodeFacts.
@@ -270,6 +310,22 @@ func (c *codeFactsServiceClient) Search(ctx context.Context, req *connect.Reques
 // DescribeFleetImports calls vrooli.code_facts.v1.facts.CodeFactsService.DescribeFleetImports.
 func (c *codeFactsServiceClient) DescribeFleetImports(ctx context.Context, req *connect.Request[facts.DescribeFleetImportsRequest]) (*connect.Response[facts.DescribeFleetImportsResponse], error) {
 	return c.describeFleetImports.CallUnary(ctx, req)
+}
+
+// DescribeComposition calls vrooli.code_facts.v1.facts.CodeFactsService.DescribeComposition.
+func (c *codeFactsServiceClient) DescribeComposition(ctx context.Context, req *connect.Request[facts.DescribeCompositionRequest]) (*connect.Response[facts.CompositionReport], error) {
+	return c.describeComposition.CallUnary(ctx, req)
+}
+
+// SearchComposition calls vrooli.code_facts.v1.facts.CodeFactsService.SearchComposition.
+func (c *codeFactsServiceClient) SearchComposition(ctx context.Context, req *connect.Request[facts.SearchCompositionRequest]) (*connect.Response[facts.SearchResponse], error) {
+	return c.searchComposition.CallUnary(ctx, req)
+}
+
+// SearchInvariantCandidates calls
+// vrooli.code_facts.v1.facts.CodeFactsService.SearchInvariantCandidates.
+func (c *codeFactsServiceClient) SearchInvariantCandidates(ctx context.Context, req *connect.Request[facts.SearchInvariantCandidatesRequest]) (*connect.Response[facts.SearchInvariantCandidatesResponse], error) {
+	return c.searchInvariantCandidates.CallUnary(ctx, req)
 }
 
 // ListSurfaces calls vrooli.code_facts.v1.facts.CodeFactsService.ListSurfaces.
@@ -353,6 +409,16 @@ type CodeFactsServiceHandler interface {
 	// It stays language-level: import_path attributes are not resolved to
 	// owning scenarios here.
 	DescribeFleetImports(context.Context, *connect.Request[facts.DescribeFleetImportsRequest]) (*connect.Response[facts.DescribeFleetImportsResponse], error)
+	// DescribeComposition returns source-backed constructor-to-interface
+	// bindings. It is separate from imports because imports do not prove DI.
+	DescribeComposition(context.Context, *connect.Request[facts.DescribeCompositionRequest]) (*connect.Response[facts.CompositionReport], error)
+	// SearchComposition returns query-ranked binding evidence for exactly one
+	// scenario. It uses its own response contract so generic Search remains tied
+	// to the persistent index.
+	SearchComposition(context.Context, *connect.Request[facts.SearchCompositionRequest]) (*connect.Response[facts.SearchResponse], error)
+	// SearchInvariantCandidates reports lexical source locations only; it does
+	// not attest that a domain invariant is enforced or freshly verified.
+	SearchInvariantCandidates(context.Context, *connect.Request[facts.SearchInvariantCandidatesRequest]) (*connect.Response[facts.SearchInvariantCandidatesResponse], error)
 	// ListSurfaces returns the surface inventory portion of DescribeCodeFacts.
 	ListSurfaces(context.Context, *connect.Request[facts.ListSurfacesRequest]) (*connect.Response[facts.ListSurfacesResponse], error)
 	// CheckProtoAdoption returns analyzer-backed proof-family evidence for
@@ -407,6 +473,24 @@ func NewCodeFactsServiceHandler(svc CodeFactsServiceHandler, opts ...connect.Han
 		CodeFactsServiceDescribeFleetImportsProcedure,
 		svc.DescribeFleetImports,
 		connect.WithSchema(codeFactsServiceMethods.ByName("DescribeFleetImports")),
+		connect.WithHandlerOptions(opts...),
+	)
+	codeFactsServiceDescribeCompositionHandler := connect.NewUnaryHandler(
+		CodeFactsServiceDescribeCompositionProcedure,
+		svc.DescribeComposition,
+		connect.WithSchema(codeFactsServiceMethods.ByName("DescribeComposition")),
+		connect.WithHandlerOptions(opts...),
+	)
+	codeFactsServiceSearchCompositionHandler := connect.NewUnaryHandler(
+		CodeFactsServiceSearchCompositionProcedure,
+		svc.SearchComposition,
+		connect.WithSchema(codeFactsServiceMethods.ByName("SearchComposition")),
+		connect.WithHandlerOptions(opts...),
+	)
+	codeFactsServiceSearchInvariantCandidatesHandler := connect.NewUnaryHandler(
+		CodeFactsServiceSearchInvariantCandidatesProcedure,
+		svc.SearchInvariantCandidates,
+		connect.WithSchema(codeFactsServiceMethods.ByName("SearchInvariantCandidates")),
 		connect.WithHandlerOptions(opts...),
 	)
 	codeFactsServiceListSurfacesHandler := connect.NewUnaryHandler(
@@ -495,6 +579,12 @@ func NewCodeFactsServiceHandler(svc CodeFactsServiceHandler, opts ...connect.Han
 			codeFactsServiceSearchHandler.ServeHTTP(w, r)
 		case CodeFactsServiceDescribeFleetImportsProcedure:
 			codeFactsServiceDescribeFleetImportsHandler.ServeHTTP(w, r)
+		case CodeFactsServiceDescribeCompositionProcedure:
+			codeFactsServiceDescribeCompositionHandler.ServeHTTP(w, r)
+		case CodeFactsServiceSearchCompositionProcedure:
+			codeFactsServiceSearchCompositionHandler.ServeHTTP(w, r)
+		case CodeFactsServiceSearchInvariantCandidatesProcedure:
+			codeFactsServiceSearchInvariantCandidatesHandler.ServeHTTP(w, r)
 		case CodeFactsServiceListSurfacesProcedure:
 			codeFactsServiceListSurfacesHandler.ServeHTTP(w, r)
 		case CodeFactsServiceCheckProtoAdoptionProcedure:
@@ -540,6 +630,18 @@ func (UnimplementedCodeFactsServiceHandler) Search(context.Context, *connect.Req
 
 func (UnimplementedCodeFactsServiceHandler) DescribeFleetImports(context.Context, *connect.Request[facts.DescribeFleetImportsRequest]) (*connect.Response[facts.DescribeFleetImportsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.code_facts.v1.facts.CodeFactsService.DescribeFleetImports is not implemented"))
+}
+
+func (UnimplementedCodeFactsServiceHandler) DescribeComposition(context.Context, *connect.Request[facts.DescribeCompositionRequest]) (*connect.Response[facts.CompositionReport], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.code_facts.v1.facts.CodeFactsService.DescribeComposition is not implemented"))
+}
+
+func (UnimplementedCodeFactsServiceHandler) SearchComposition(context.Context, *connect.Request[facts.SearchCompositionRequest]) (*connect.Response[facts.SearchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.code_facts.v1.facts.CodeFactsService.SearchComposition is not implemented"))
+}
+
+func (UnimplementedCodeFactsServiceHandler) SearchInvariantCandidates(context.Context, *connect.Request[facts.SearchInvariantCandidatesRequest]) (*connect.Response[facts.SearchInvariantCandidatesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.code_facts.v1.facts.CodeFactsService.SearchInvariantCandidates is not implemented"))
 }
 
 func (UnimplementedCodeFactsServiceHandler) ListSurfaces(context.Context, *connect.Request[facts.ListSurfacesRequest]) (*connect.Response[facts.ListSurfacesResponse], error) {

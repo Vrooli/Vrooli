@@ -1999,6 +1999,7 @@ message RolePolicyDefinition {
   string intent = 2;
   string description = 3;
   repeated RolePolicyCandidate candidates = 4;
+  repeated RolePolicyCandidate browser_candidates = 5;
 }
 
 // RolePolicyCatalog is the read-only portable desired-state view. Concrete

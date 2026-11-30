@@ -18,6 +18,10 @@ const (
 	SliceName   = "vrooli-agents"
 	SliceUnit   = SliceName + ".slice"
 	unitRelPath = ".config/systemd/user/" + SliceUnit
+	// Prefix drop-ins also cover sessions launched by an older launcher during
+	// a host upgrade. A slice preference does not cover its child scopes.
+	scopeOOMRelPath = ".config/systemd/user/" + agentscope.Prefix + ".scope.d/50-vrooli-oom.conf"
+	scopeOOMContent = "[Scope]\nManagedOOMPreference=omit\n"
 	// The sibling slice long-running services live in. A service placed
 	// here is not charged to the session that started it, which is what
 	// made the agent ceiling shrink with every session that ran one.
@@ -32,7 +36,11 @@ const (
 	DefaultCPUWeight         = 50
 	DefaultMemoryHighPercent = 50
 	DefaultMemoryMaxPercent  = 60
-	DefaultTasksMax          = 16384
+	// DefaultMemorySwapMaxPercent bounds the swap the agent slice may hold.
+	// Without it a memory ceiling bounds the resident set but not the pages the
+	// tree can push to disk, which is how a contained fleet strands gigabytes.
+	DefaultMemorySwapMaxPercent = 25
+	DefaultTasksMax             = 16384
 	// Occupancy thresholds: a ceiling is a safety property only while there
 	// is room under it, so the safeguard reports how full it is. Warn early
 	// enough that an operator can act before the kernel starts refusing
@@ -54,10 +62,11 @@ const (
 
 // Settings are the slice's ceilings as the operator configured them.
 type Settings struct {
-	CPUWeight         int
-	MemoryHighPercent int
-	MemoryMaxPercent  int
-	TasksMax          int
+	CPUWeight            int
+	MemoryHighPercent    int
+	MemoryMaxPercent     int
+	MemorySwapMaxPercent int
+	TasksMax             int
 	// OccupancyWarnPercent and OccupancyCriticalPercent are the fullness a
 	// ceiling reaches before the safeguard says so.
 	OccupancyWarnPercent     int
@@ -72,7 +81,7 @@ type Settings struct {
 func DefaultSettings() Settings {
 	return Settings{
 		CPUWeight: DefaultCPUWeight, MemoryHighPercent: DefaultMemoryHighPercent,
-		MemoryMaxPercent: DefaultMemoryMaxPercent, TasksMax: DefaultTasksMax,
+		MemoryMaxPercent: DefaultMemoryMaxPercent, MemorySwapMaxPercent: DefaultMemorySwapMaxPercent, TasksMax: DefaultTasksMax,
 		OccupancyWarnPercent: DefaultOccupancyWarnPercent, OccupancyCriticalPercent: DefaultOccupancyCriticalPercent,
 		ServicesCPUWeight: DefaultServicesCPUWeight, ServicesMemoryHighPercent: DefaultServicesMemoryHighPercent,
 		ServicesTasksMax: DefaultServicesTasksMax,
@@ -91,6 +100,9 @@ func ResolveSettings(config map[string]any) Settings {
 	}
 	if v, ok := intFromConfig(config["memory_max_percent"]); ok && v >= 1 && v <= percent {
 		s.MemoryMaxPercent = v
+	}
+	if v, ok := intFromConfig(config["memory_swap_max_percent"]); ok && v >= 1 && v <= percent {
+		s.MemorySwapMaxPercent = v
 	}
 	if s.MemoryHighPercent > s.MemoryMaxPercent {
 		s.MemoryHighPercent = s.MemoryMaxPercent
@@ -137,14 +149,12 @@ func intFromConfig(value any) (int, bool) {
 // Containment is the platform-go ceiling the launcher applies per session.
 func (s Settings) Containment() platformgo.Containment {
 	return platformgo.Containment{
-		CPUWeight:  s.CPUWeight,
-		MemoryHigh: strconv.Itoa(s.MemoryHighPercent) + "%",
-		MemoryMax:  strconv.Itoa(s.MemoryMaxPercent) + "%",
-		TasksMax:   s.TasksMax,
-		Slice:      SliceUnit,
-		// An agent session is worth killing to save the host; that is what
-		// the slice is for.
-		ManagedOOMKill: true,
+		CPUWeight:     s.CPUWeight,
+		MemoryHigh:    strconv.Itoa(s.MemoryHighPercent) + "%",
+		MemoryMax:     strconv.Itoa(s.MemoryMaxPercent) + "%",
+		MemorySwapMax: strconv.Itoa(s.MemorySwapMaxPercent) + "%",
+		TasksMax:      s.TasksMax,
+		Slice:         SliceUnit,
 	}
 }
 
@@ -231,7 +241,8 @@ type live struct {
 	// with every host-level bar green.
 	Occupancy platformgo.Occupancy
 	// Sessions is what the slice holds: one entry per session scope.
-	Sessions []agentscope.Entry
+	Sessions           []agentscope.Entry
+	ScopeOOMMismatches []string
 }
 
 // observeSlice reads the live slice. The error means the probe itself could
@@ -274,6 +285,15 @@ func observeSlice() (live, error) {
 			l.Occupancy = occupancy
 		}
 		l.Sessions, _ = agentscope.NewReader().Census(slice)
+		for _, session := range l.Sessions {
+			path := filepath.Join(dir, session.Name)
+			omitted, err := scopeOOMOmitted(path)
+			if err != nil {
+				l.ScopeOOMMismatches = append(l.ScopeOOMMismatches, fmt.Sprintf("%s oomd exclusion could not be verified: %v", session.Name, err))
+			} else if !omitted {
+				l.ScopeOOMMismatches = append(l.ScopeOOMMismatches, session.Name+" is missing its live oomd exclusion")
+			}
+		}
 	}
 	return l, nil
 }
@@ -345,7 +365,7 @@ func occupancyNotes(l live, s Settings) []string {
 	}
 	memory := l.Occupancy.MemorySaturation()
 	if memory >= float64(s.OccupancyWarnPercent)/percent {
-		out = append(out, fmt.Sprintf("%s holds %d of %d memory bytes (%.0f%%); ManagedOOMMemoryPressure=kill acts inside the slice above the ceiling", SliceUnit, l.Occupancy.MemoryBytes, l.Occupancy.MemoryMaxBytes, memory*percent))
+		out = append(out, fmt.Sprintf("%s holds %d of %d memory bytes (%.0f%%); the kernel can kill processes inside the slice if reclaim cannot enforce its hard memory limit", SliceUnit, l.Occupancy.MemoryBytes, l.Occupancy.MemoryMaxBytes, memory*percent))
 	}
 	if orphans := agentscope.Agentless(l.Sessions); len(orphans) > 0 {
 		held := agentscope.AgentlessTasks(l.Sessions)
@@ -390,7 +410,7 @@ func liveMismatches(l live, s Settings) []string {
 	if l.CgroupMemMax != strconv.FormatInt(l.MemoryMax, 10) {
 		out = append(out, fmt.Sprintf("cgroup memory.max %q differs from the manager's MemoryMax %d", l.CgroupMemMax, l.MemoryMax))
 	}
-	return out
+	return append(out, l.ScopeOOMMismatches...)
 }
 
 type handler struct{ manifest hostreqkit.SafeguardManifest }
@@ -454,6 +474,10 @@ func (h handler) Inspect(host hostreqkit.Host, requirement hostreqspec.ResolvedR
 	}
 	if !hostreqkit.FileContentMatches(unitPath, content) {
 		pending = append(pending, unitPath+" missing or stale")
+	}
+	scopeOOMPath := filepath.Join(home, filepath.FromSlash(scopeOOMRelPath))
+	if !hostreqkit.FileContentMatches(scopeOOMPath, scopeOOMContent) {
+		pending = append(pending, scopeOOMPath+" missing or stale")
 	}
 	servicesArtifact, err := RenderServices(s)
 	if err != nil {
@@ -527,6 +551,7 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 		status.ExecutionState = hostreqkit.ExecutionWouldApply
 		status.Notes = append(status.Notes,
 			fmt.Sprintf("dry-run: would install %s (CPUWeight=%d MemoryHigh=%d%% MemoryMax=%d%% TasksMax=%d) and start it", SliceUnit, s.CPUWeight, s.MemoryHighPercent, s.MemoryMaxPercent, s.TasksMax),
+			"dry-run: would install the agent scope oomd exclusion drop-in",
 			fmt.Sprintf("dry-run: would install %s (CPUWeight=%d MemoryHigh=%d%% TasksMax=%d, no hard ceiling and no managed-OOM kill) and start it", ServicesSliceUnit, s.ServicesCPUWeight, s.ServicesMemoryHighPercent, s.ServicesTasksMax))
 		return status, nil
 	}
@@ -569,6 +594,12 @@ func (h handler) Apply(host hostreqkit.Host, status hostreqkit.ItemStatus, opts 
 	if !hostreqkit.FileContentMatches(servicesPath, servicesContent) {
 		if err := installFileFn(servicesPath, servicesContent, opts); err != nil {
 			return fail("install "+servicesPath, err)
+		}
+	}
+	scopeOOMPath := filepath.Join(home, filepath.FromSlash(scopeOOMRelPath))
+	if !hostreqkit.FileContentMatches(scopeOOMPath, scopeOOMContent) {
+		if err := installFileFn(scopeOOMPath, scopeOOMContent, opts); err != nil {
+			return fail("install "+scopeOOMPath, err)
 		}
 	}
 	if out, err := userSystemctl("daemon-reload"); err != nil {

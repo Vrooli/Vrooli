@@ -40,6 +40,24 @@ const (
 	// ReleasesServiceGetOperationProcedure is the fully-qualified name of the ReleasesService's
 	// GetOperation RPC.
 	ReleasesServiceGetOperationProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/GetOperation"
+	// ReleasesServiceListOperationsByProfileProcedure is the fully-qualified name of the
+	// ReleasesService's ListOperationsByProfile RPC.
+	ReleasesServiceListOperationsByProfileProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/ListOperationsByProfile"
+	// ReleasesServiceResumeCloudOperationProcedure is the fully-qualified name of the ReleasesService's
+	// ResumeCloudOperation RPC.
+	ReleasesServiceResumeCloudOperationProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/ResumeCloudOperation"
+	// ReleasesServiceResumeCloudVerificationProcedure is the fully-qualified name of the
+	// ReleasesService's ResumeCloudVerification RPC.
+	ReleasesServiceResumeCloudVerificationProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/ResumeCloudVerification"
+	// ReleasesServiceRequestCloudTeardownProcedure is the fully-qualified name of the ReleasesService's
+	// RequestCloudTeardown RPC.
+	ReleasesServiceRequestCloudTeardownProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/RequestCloudTeardown"
+	// ReleasesServiceRequestCloudLeaseRenewalProcedure is the fully-qualified name of the
+	// ReleasesService's RequestCloudLeaseRenewal RPC.
+	ReleasesServiceRequestCloudLeaseRenewalProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/RequestCloudLeaseRenewal"
+	// ReleasesServiceReconcileCloudRecoveryOperationProcedure is the fully-qualified name of the
+	// ReleasesService's ReconcileCloudRecoveryOperation RPC.
+	ReleasesServiceReconcileCloudRecoveryOperationProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/ReconcileCloudRecoveryOperation"
 	// ReleasesServiceDossierProcedure is the fully-qualified name of the ReleasesService's Dossier RPC.
 	ReleasesServiceDossierProcedure = "/vrooli.deployment_manager.v1.releases.ReleasesService/Dossier"
 	// ReleasesServiceReverifyProcedure is the fully-qualified name of the ReleasesService's Reverify
@@ -69,6 +87,20 @@ type ReleasesServiceClient interface {
 	List(context.Context, *connect.Request[releases.ListReleasesRequest]) (*connect.Response[releases.ListReleasesResponse], error)
 	Get(context.Context, *connect.Request[releases.GetReleaseRequest]) (*connect.Response[releases.GetReleaseResponse], error)
 	GetOperation(context.Context, *connect.Request[releases.GetReleaseOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// ListOperationsByProfile indexes persisted operation identities only. Each
+	// returned ID is read through GetOperation for the canonical standing.
+	ListOperationsByProfile(context.Context, *connect.Request[releases.ListReleaseOperationsByProfileRequest]) (*connect.Response[releases.ListReleaseOperationsByProfileResponse], error)
+	ResumeCloudOperation(context.Context, *connect.Request[releases.ResumeCloudOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	ResumeCloudVerification(context.Context, *connect.Request[releases.ResumeCloudVerificationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// Records the exact operation-bound teardown decision without implying an
+	// external effect absent typed Compute Manager readback.
+	RequestCloudTeardown(context.Context, *connect.Request[releases.RequestCloudTeardownRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// Persists a lease-renewal standing; unsupported CM renewals remain blocked.
+	RequestCloudLeaseRenewal(context.Context, *connect.Request[releases.RequestCloudLeaseRenewalRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// ReconcileCloudRecoveryOperation reads a human-started S2C rollback by the
+	// DM-owned stable recovery key (or the exact owner operation ID already
+	// attached). It never starts or retries a recovery effect.
+	ReconcileCloudRecoveryOperation(context.Context, *connect.Request[releases.ReconcileCloudRecoveryOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
 	Dossier(context.Context, *connect.Request[releases.GetReleaseDossierRequest]) (*connect.Response[releases.GetReleaseDossierResponse], error)
 	Reverify(context.Context, *connect.Request[releases.ReverifyReleaseRequest]) (*connect.Response[releases.ReverifyReleaseResponse], error)
 	Reconcile(context.Context, *connect.Request[releases.ReconcileReleaseRequest]) (*connect.Response[releases.ReconcileReleaseResponse], error)
@@ -107,6 +139,42 @@ func NewReleasesServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+ReleasesServiceGetOperationProcedure,
 			connect.WithSchema(releasesServiceMethods.ByName("GetOperation")),
+			connect.WithClientOptions(opts...),
+		),
+		listOperationsByProfile: connect.NewClient[releases.ListReleaseOperationsByProfileRequest, releases.ListReleaseOperationsByProfileResponse](
+			httpClient,
+			baseURL+ReleasesServiceListOperationsByProfileProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("ListOperationsByProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		resumeCloudOperation: connect.NewClient[releases.ResumeCloudOperationRequest, releases.GetReleaseOperationResponse](
+			httpClient,
+			baseURL+ReleasesServiceResumeCloudOperationProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("ResumeCloudOperation")),
+			connect.WithClientOptions(opts...),
+		),
+		resumeCloudVerification: connect.NewClient[releases.ResumeCloudVerificationRequest, releases.GetReleaseOperationResponse](
+			httpClient,
+			baseURL+ReleasesServiceResumeCloudVerificationProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("ResumeCloudVerification")),
+			connect.WithClientOptions(opts...),
+		),
+		requestCloudTeardown: connect.NewClient[releases.RequestCloudTeardownRequest, releases.GetReleaseOperationResponse](
+			httpClient,
+			baseURL+ReleasesServiceRequestCloudTeardownProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("RequestCloudTeardown")),
+			connect.WithClientOptions(opts...),
+		),
+		requestCloudLeaseRenewal: connect.NewClient[releases.RequestCloudLeaseRenewalRequest, releases.GetReleaseOperationResponse](
+			httpClient,
+			baseURL+ReleasesServiceRequestCloudLeaseRenewalProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("RequestCloudLeaseRenewal")),
+			connect.WithClientOptions(opts...),
+		),
+		reconcileCloudRecoveryOperation: connect.NewClient[releases.ReconcileCloudRecoveryOperationRequest, releases.GetReleaseOperationResponse](
+			httpClient,
+			baseURL+ReleasesServiceReconcileCloudRecoveryOperationProcedure,
+			connect.WithSchema(releasesServiceMethods.ByName("ReconcileCloudRecoveryOperation")),
 			connect.WithClientOptions(opts...),
 		),
 		dossier: connect.NewClient[releases.GetReleaseDossierRequest, releases.GetReleaseDossierResponse](
@@ -162,17 +230,23 @@ func NewReleasesServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // releasesServiceClient implements ReleasesServiceClient.
 type releasesServiceClient struct {
-	list                        *connect.Client[releases.ListReleasesRequest, releases.ListReleasesResponse]
-	get                         *connect.Client[releases.GetReleaseRequest, releases.GetReleaseResponse]
-	getOperation                *connect.Client[releases.GetReleaseOperationRequest, releases.GetReleaseOperationResponse]
-	dossier                     *connect.Client[releases.GetReleaseDossierRequest, releases.GetReleaseDossierResponse]
-	reverify                    *connect.Client[releases.ReverifyReleaseRequest, releases.ReverifyReleaseResponse]
-	reconcile                   *connect.Client[releases.ReconcileReleaseRequest, releases.ReconcileReleaseResponse]
-	recover                     *connect.Client[releases.RecoverReleaseRequest, releases.RecoverReleaseResponse]
-	start                       *connect.Client[releases.StartReleaseRequest, releases.StartReleaseResponse]
-	registerCandidate           *connect.Client[releases.RegisterCandidateRequest, releases.RegisterCandidateResponse]
-	registerDestinationRevision *connect.Client[releases.RegisterDestinationRevisionRequest, releases.RegisterDestinationRevisionResponse]
-	recordClientUpdateReceipt   *connect.Client[releases.RecordClientUpdateReceiptRequest, releases.RecordClientUpdateReceiptResponse]
+	list                            *connect.Client[releases.ListReleasesRequest, releases.ListReleasesResponse]
+	get                             *connect.Client[releases.GetReleaseRequest, releases.GetReleaseResponse]
+	getOperation                    *connect.Client[releases.GetReleaseOperationRequest, releases.GetReleaseOperationResponse]
+	listOperationsByProfile         *connect.Client[releases.ListReleaseOperationsByProfileRequest, releases.ListReleaseOperationsByProfileResponse]
+	resumeCloudOperation            *connect.Client[releases.ResumeCloudOperationRequest, releases.GetReleaseOperationResponse]
+	resumeCloudVerification         *connect.Client[releases.ResumeCloudVerificationRequest, releases.GetReleaseOperationResponse]
+	requestCloudTeardown            *connect.Client[releases.RequestCloudTeardownRequest, releases.GetReleaseOperationResponse]
+	requestCloudLeaseRenewal        *connect.Client[releases.RequestCloudLeaseRenewalRequest, releases.GetReleaseOperationResponse]
+	reconcileCloudRecoveryOperation *connect.Client[releases.ReconcileCloudRecoveryOperationRequest, releases.GetReleaseOperationResponse]
+	dossier                         *connect.Client[releases.GetReleaseDossierRequest, releases.GetReleaseDossierResponse]
+	reverify                        *connect.Client[releases.ReverifyReleaseRequest, releases.ReverifyReleaseResponse]
+	reconcile                       *connect.Client[releases.ReconcileReleaseRequest, releases.ReconcileReleaseResponse]
+	recover                         *connect.Client[releases.RecoverReleaseRequest, releases.RecoverReleaseResponse]
+	start                           *connect.Client[releases.StartReleaseRequest, releases.StartReleaseResponse]
+	registerCandidate               *connect.Client[releases.RegisterCandidateRequest, releases.RegisterCandidateResponse]
+	registerDestinationRevision     *connect.Client[releases.RegisterDestinationRevisionRequest, releases.RegisterDestinationRevisionResponse]
+	recordClientUpdateReceipt       *connect.Client[releases.RecordClientUpdateReceiptRequest, releases.RecordClientUpdateReceiptResponse]
 }
 
 // List calls vrooli.deployment_manager.v1.releases.ReleasesService.List.
@@ -188,6 +262,42 @@ func (c *releasesServiceClient) Get(ctx context.Context, req *connect.Request[re
 // GetOperation calls vrooli.deployment_manager.v1.releases.ReleasesService.GetOperation.
 func (c *releasesServiceClient) GetOperation(ctx context.Context, req *connect.Request[releases.GetReleaseOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
 	return c.getOperation.CallUnary(ctx, req)
+}
+
+// ListOperationsByProfile calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.ListOperationsByProfile.
+func (c *releasesServiceClient) ListOperationsByProfile(ctx context.Context, req *connect.Request[releases.ListReleaseOperationsByProfileRequest]) (*connect.Response[releases.ListReleaseOperationsByProfileResponse], error) {
+	return c.listOperationsByProfile.CallUnary(ctx, req)
+}
+
+// ResumeCloudOperation calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudOperation.
+func (c *releasesServiceClient) ResumeCloudOperation(ctx context.Context, req *connect.Request[releases.ResumeCloudOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return c.resumeCloudOperation.CallUnary(ctx, req)
+}
+
+// ResumeCloudVerification calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudVerification.
+func (c *releasesServiceClient) ResumeCloudVerification(ctx context.Context, req *connect.Request[releases.ResumeCloudVerificationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return c.resumeCloudVerification.CallUnary(ctx, req)
+}
+
+// RequestCloudTeardown calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudTeardown.
+func (c *releasesServiceClient) RequestCloudTeardown(ctx context.Context, req *connect.Request[releases.RequestCloudTeardownRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return c.requestCloudTeardown.CallUnary(ctx, req)
+}
+
+// RequestCloudLeaseRenewal calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudLeaseRenewal.
+func (c *releasesServiceClient) RequestCloudLeaseRenewal(ctx context.Context, req *connect.Request[releases.RequestCloudLeaseRenewalRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return c.requestCloudLeaseRenewal.CallUnary(ctx, req)
+}
+
+// ReconcileCloudRecoveryOperation calls
+// vrooli.deployment_manager.v1.releases.ReleasesService.ReconcileCloudRecoveryOperation.
+func (c *releasesServiceClient) ReconcileCloudRecoveryOperation(ctx context.Context, req *connect.Request[releases.ReconcileCloudRecoveryOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return c.reconcileCloudRecoveryOperation.CallUnary(ctx, req)
 }
 
 // Dossier calls vrooli.deployment_manager.v1.releases.ReleasesService.Dossier.
@@ -238,6 +348,20 @@ type ReleasesServiceHandler interface {
 	List(context.Context, *connect.Request[releases.ListReleasesRequest]) (*connect.Response[releases.ListReleasesResponse], error)
 	Get(context.Context, *connect.Request[releases.GetReleaseRequest]) (*connect.Response[releases.GetReleaseResponse], error)
 	GetOperation(context.Context, *connect.Request[releases.GetReleaseOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// ListOperationsByProfile indexes persisted operation identities only. Each
+	// returned ID is read through GetOperation for the canonical standing.
+	ListOperationsByProfile(context.Context, *connect.Request[releases.ListReleaseOperationsByProfileRequest]) (*connect.Response[releases.ListReleaseOperationsByProfileResponse], error)
+	ResumeCloudOperation(context.Context, *connect.Request[releases.ResumeCloudOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	ResumeCloudVerification(context.Context, *connect.Request[releases.ResumeCloudVerificationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// Records the exact operation-bound teardown decision without implying an
+	// external effect absent typed Compute Manager readback.
+	RequestCloudTeardown(context.Context, *connect.Request[releases.RequestCloudTeardownRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// Persists a lease-renewal standing; unsupported CM renewals remain blocked.
+	RequestCloudLeaseRenewal(context.Context, *connect.Request[releases.RequestCloudLeaseRenewalRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
+	// ReconcileCloudRecoveryOperation reads a human-started S2C rollback by the
+	// DM-owned stable recovery key (or the exact owner operation ID already
+	// attached). It never starts or retries a recovery effect.
+	ReconcileCloudRecoveryOperation(context.Context, *connect.Request[releases.ReconcileCloudRecoveryOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error)
 	Dossier(context.Context, *connect.Request[releases.GetReleaseDossierRequest]) (*connect.Response[releases.GetReleaseDossierResponse], error)
 	Reverify(context.Context, *connect.Request[releases.ReverifyReleaseRequest]) (*connect.Response[releases.ReverifyReleaseResponse], error)
 	Reconcile(context.Context, *connect.Request[releases.ReconcileReleaseRequest]) (*connect.Response[releases.ReconcileReleaseResponse], error)
@@ -271,6 +395,42 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 		ReleasesServiceGetOperationProcedure,
 		svc.GetOperation,
 		connect.WithSchema(releasesServiceMethods.ByName("GetOperation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceListOperationsByProfileHandler := connect.NewUnaryHandler(
+		ReleasesServiceListOperationsByProfileProcedure,
+		svc.ListOperationsByProfile,
+		connect.WithSchema(releasesServiceMethods.ByName("ListOperationsByProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceResumeCloudOperationHandler := connect.NewUnaryHandler(
+		ReleasesServiceResumeCloudOperationProcedure,
+		svc.ResumeCloudOperation,
+		connect.WithSchema(releasesServiceMethods.ByName("ResumeCloudOperation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceResumeCloudVerificationHandler := connect.NewUnaryHandler(
+		ReleasesServiceResumeCloudVerificationProcedure,
+		svc.ResumeCloudVerification,
+		connect.WithSchema(releasesServiceMethods.ByName("ResumeCloudVerification")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceRequestCloudTeardownHandler := connect.NewUnaryHandler(
+		ReleasesServiceRequestCloudTeardownProcedure,
+		svc.RequestCloudTeardown,
+		connect.WithSchema(releasesServiceMethods.ByName("RequestCloudTeardown")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceRequestCloudLeaseRenewalHandler := connect.NewUnaryHandler(
+		ReleasesServiceRequestCloudLeaseRenewalProcedure,
+		svc.RequestCloudLeaseRenewal,
+		connect.WithSchema(releasesServiceMethods.ByName("RequestCloudLeaseRenewal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	releasesServiceReconcileCloudRecoveryOperationHandler := connect.NewUnaryHandler(
+		ReleasesServiceReconcileCloudRecoveryOperationProcedure,
+		svc.ReconcileCloudRecoveryOperation,
+		connect.WithSchema(releasesServiceMethods.ByName("ReconcileCloudRecoveryOperation")),
 		connect.WithHandlerOptions(opts...),
 	)
 	releasesServiceDossierHandler := connect.NewUnaryHandler(
@@ -329,6 +489,18 @@ func NewReleasesServiceHandler(svc ReleasesServiceHandler, opts ...connect.Handl
 			releasesServiceGetHandler.ServeHTTP(w, r)
 		case ReleasesServiceGetOperationProcedure:
 			releasesServiceGetOperationHandler.ServeHTTP(w, r)
+		case ReleasesServiceListOperationsByProfileProcedure:
+			releasesServiceListOperationsByProfileHandler.ServeHTTP(w, r)
+		case ReleasesServiceResumeCloudOperationProcedure:
+			releasesServiceResumeCloudOperationHandler.ServeHTTP(w, r)
+		case ReleasesServiceResumeCloudVerificationProcedure:
+			releasesServiceResumeCloudVerificationHandler.ServeHTTP(w, r)
+		case ReleasesServiceRequestCloudTeardownProcedure:
+			releasesServiceRequestCloudTeardownHandler.ServeHTTP(w, r)
+		case ReleasesServiceRequestCloudLeaseRenewalProcedure:
+			releasesServiceRequestCloudLeaseRenewalHandler.ServeHTTP(w, r)
+		case ReleasesServiceReconcileCloudRecoveryOperationProcedure:
+			releasesServiceReconcileCloudRecoveryOperationHandler.ServeHTTP(w, r)
 		case ReleasesServiceDossierProcedure:
 			releasesServiceDossierHandler.ServeHTTP(w, r)
 		case ReleasesServiceReverifyProcedure:
@@ -364,6 +536,30 @@ func (UnimplementedReleasesServiceHandler) Get(context.Context, *connect.Request
 
 func (UnimplementedReleasesServiceHandler) GetOperation(context.Context, *connect.Request[releases.GetReleaseOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.GetOperation is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) ListOperationsByProfile(context.Context, *connect.Request[releases.ListReleaseOperationsByProfileRequest]) (*connect.Response[releases.ListReleaseOperationsByProfileResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.ListOperationsByProfile is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) ResumeCloudOperation(context.Context, *connect.Request[releases.ResumeCloudOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudOperation is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) ResumeCloudVerification(context.Context, *connect.Request[releases.ResumeCloudVerificationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.ResumeCloudVerification is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) RequestCloudTeardown(context.Context, *connect.Request[releases.RequestCloudTeardownRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudTeardown is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) RequestCloudLeaseRenewal(context.Context, *connect.Request[releases.RequestCloudLeaseRenewalRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.RequestCloudLeaseRenewal is not implemented"))
+}
+
+func (UnimplementedReleasesServiceHandler) ReconcileCloudRecoveryOperation(context.Context, *connect.Request[releases.ReconcileCloudRecoveryOperationRequest]) (*connect.Response[releases.GetReleaseOperationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.deployment_manager.v1.releases.ReleasesService.ReconcileCloudRecoveryOperation is not implemented"))
 }
 
 func (UnimplementedReleasesServiceHandler) Dossier(context.Context, *connect.Request[releases.GetReleaseDossierRequest]) (*connect.Response[releases.GetReleaseDossierResponse], error) {

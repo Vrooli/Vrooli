@@ -48,12 +48,10 @@ const (
 // STTServiceClient is a client for the vrooli.audio_tools.v1.stt.STTService service.
 type STTServiceClient interface {
 	Transcribe(context.Context, *connect.Request[stt.TranscribeRequest]) (*connect.Response[stt.TranscribeResponse], error)
-	// TranscribeStream is the Connect bidi-stream equivalent of the
-	// /api/v1/voice/stream WebSocket transport. It exists so non-browser
-	// consumers (other scenarios, CLIs) can call streaming STT through the
-	// same Connect-RPC surface as Transcribe. The browser path still uses
-	// the WebSocket transport for ecosystem-tooling reasons (recorded in
-	// SEAMS.md as TransportReason: websocket_transport).
+	// TranscribeStream defines the shared streaming request and event contract.
+	// Compatible clients use Connect bidi; browsers use the binary WebSocket
+	// adapter at /ws/stt/transcribe-stream-v2 because Connect-Web does not
+	// support client-streaming request bodies.
 	TranscribeStream(context.Context) *connect.BidiStreamForClient[stt.TranscribeStreamRequest, stt.TranscribeStreamEvent]
 	// GetSupportedFormats reports the audio-format capability matrix for STT
 	// ingress: the input codecs the API accepts (the audioformat substrate's
@@ -137,12 +135,10 @@ func (c *sTTServiceClient) ListEngines(ctx context.Context, req *connect.Request
 // STTServiceHandler is an implementation of the vrooli.audio_tools.v1.stt.STTService service.
 type STTServiceHandler interface {
 	Transcribe(context.Context, *connect.Request[stt.TranscribeRequest]) (*connect.Response[stt.TranscribeResponse], error)
-	// TranscribeStream is the Connect bidi-stream equivalent of the
-	// /api/v1/voice/stream WebSocket transport. It exists so non-browser
-	// consumers (other scenarios, CLIs) can call streaming STT through the
-	// same Connect-RPC surface as Transcribe. The browser path still uses
-	// the WebSocket transport for ecosystem-tooling reasons (recorded in
-	// SEAMS.md as TransportReason: websocket_transport).
+	// TranscribeStream defines the shared streaming request and event contract.
+	// Compatible clients use Connect bidi; browsers use the binary WebSocket
+	// adapter at /ws/stt/transcribe-stream-v2 because Connect-Web does not
+	// support client-streaming request bodies.
 	TranscribeStream(context.Context, *connect.BidiStream[stt.TranscribeStreamRequest, stt.TranscribeStreamEvent]) error
 	// GetSupportedFormats reports the audio-format capability matrix for STT
 	// ingress: the input codecs the API accepts (the audioformat substrate's

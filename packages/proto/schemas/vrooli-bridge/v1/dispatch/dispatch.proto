@@ -68,6 +68,14 @@ message DispatchJobRequest {
   // Metadata-only mappings for ephemeral credentials. The node validates its
   // local grant and injects the value into this job's child environment.
   repeated CredentialInjection credential_injections = 8;
+
+  // Stable caller-supplied idempotency key. Reusing the same id for an
+  // identical job returns its durable run; conflicting reuse is rejected.
+  string request_id = 9;
+
+  // Optional deployment tier binding. When supplied, dispatch requires the
+  // registered node to have the same tier (for example "local" or "vps").
+  string deployment_tier = 10;
 }
 
 message CredentialInjection {
@@ -95,4 +103,8 @@ message DispatchJobResponse {
   // True when the server accepted the job into the node's durable queue but
   // has not pushed it to the node yet.
   bool queued = 7;
+
+  // True when this response reuses a run created by an earlier request with
+  // the same idempotency key.
+  bool replayed = 8;
 }

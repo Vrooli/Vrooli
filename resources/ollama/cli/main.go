@@ -142,8 +142,8 @@ func activityNetworkRequiredForOllamaCommand(args []string) bool {
 	case "ensure", "capacity":
 		return true
 	case "models":
-		// evict reaches the private daemon; reacquire runs ensure.
-		return len(args) > 1 && (args[1] == "evict" || args[1] == "reacquire")
+		// evict, reacquire, and import reach the private managed daemon.
+		return len(args) > 1 && (args[1] == "evict" || args[1] == "reacquire" || args[1] == "import-gguf")
 	default:
 		return false
 	}

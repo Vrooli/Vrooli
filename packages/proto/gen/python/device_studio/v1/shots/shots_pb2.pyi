@@ -56,6 +56,7 @@ class MotionMode(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     MOTION_MODE_HINGE: _ClassVar[MotionMode]
     MOTION_MODE_PARALLAX: _ClassVar[MotionMode]
     MOTION_MODE_CROP_PUSH: _ClassVar[MotionMode]
+    MOTION_MODE_LAYERED_PARALLAX: _ClassVar[MotionMode]
 
 class ReadabilityVerdict(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -176,6 +177,7 @@ MOTION_MODE_ROTATION: MotionMode
 MOTION_MODE_HINGE: MotionMode
 MOTION_MODE_PARALLAX: MotionMode
 MOTION_MODE_CROP_PUSH: MotionMode
+MOTION_MODE_LAYERED_PARALLAX: MotionMode
 READABILITY_VERDICT_UNSPECIFIED: ReadabilityVerdict
 READABILITY_VERDICT_ACCEPTED: ReadabilityVerdict
 READABILITY_VERDICT_REJECTED: ReadabilityVerdict
@@ -537,7 +539,7 @@ class ScreenPresentation(_message.Message):
     def __init__(self, source_media_id: _Optional[str] = ..., capture_area: _Optional[_Union[CaptureArea, str]] = ..., kind: _Optional[_Union[PresentationKind, str]] = ..., fit_mode: _Optional[_Union[ScreenFitMode, str]] = ..., viewport_width_pixels: _Optional[int] = ..., viewport_height_pixels: _Optional[int] = ..., phone_system_chrome: _Optional[_Union[PhoneSystemChrome, _Mapping]] = ..., browser_desktop_chrome: _Optional[_Union[BrowserDesktopChrome, _Mapping]] = ..., matte: _Optional[_Union[PresentationRGB, _Mapping]] = ...) -> None: ...
 
 class ShotSnapshot(_message.Message):
-    __slots__ = ("scene", "presentation", "motion_mode", "video_timing", "camera_motion", "physical_binding", "readability_proof")
+    __slots__ = ("scene", "presentation", "motion_mode", "video_timing", "camera_motion", "physical_binding", "readability_proof", "layered_parallax")
     SCENE_FIELD_NUMBER: _ClassVar[int]
     PRESENTATION_FIELD_NUMBER: _ClassVar[int]
     MOTION_MODE_FIELD_NUMBER: _ClassVar[int]
@@ -545,6 +547,7 @@ class ShotSnapshot(_message.Message):
     CAMERA_MOTION_FIELD_NUMBER: _ClassVar[int]
     PHYSICAL_BINDING_FIELD_NUMBER: _ClassVar[int]
     READABILITY_PROOF_FIELD_NUMBER: _ClassVar[int]
+    LAYERED_PARALLAX_FIELD_NUMBER: _ClassVar[int]
     scene: PhotographicScene
     presentation: ScreenPresentation
     motion_mode: MotionMode
@@ -552,7 +555,8 @@ class ShotSnapshot(_message.Message):
     camera_motion: PhotographicCameraMotion
     physical_binding: PhysicalShotBinding
     readability_proof: ReadabilityProof
-    def __init__(self, scene: _Optional[_Union[PhotographicScene, _Mapping]] = ..., presentation: _Optional[_Union[ScreenPresentation, _Mapping]] = ..., motion_mode: _Optional[_Union[MotionMode, str]] = ..., video_timing: _Optional[_Union[VideoTiming, _Mapping]] = ..., camera_motion: _Optional[_Union[PhotographicCameraMotion, _Mapping]] = ..., physical_binding: _Optional[_Union[PhysicalShotBinding, _Mapping]] = ..., readability_proof: _Optional[_Union[ReadabilityProof, _Mapping]] = ...) -> None: ...
+    layered_parallax: LayeredParallaxMotion
+    def __init__(self, scene: _Optional[_Union[PhotographicScene, _Mapping]] = ..., presentation: _Optional[_Union[ScreenPresentation, _Mapping]] = ..., motion_mode: _Optional[_Union[MotionMode, str]] = ..., video_timing: _Optional[_Union[VideoTiming, _Mapping]] = ..., camera_motion: _Optional[_Union[PhotographicCameraMotion, _Mapping]] = ..., physical_binding: _Optional[_Union[PhysicalShotBinding, _Mapping]] = ..., readability_proof: _Optional[_Union[ReadabilityProof, _Mapping]] = ..., layered_parallax: _Optional[_Union[LayeredParallaxMotion, _Mapping]] = ...) -> None: ...
 
 class ReadabilityProof(_message.Message):
     __slots__ = ("region_name", "required_content", "criteria", "region_x", "region_y", "region_width", "region_height", "minimum_output_width_pixels", "minimum_output_height_pixels", "minimum_region_width_pixels", "minimum_region_height_pixels", "proof_start_ms", "proof_end_ms")
@@ -794,6 +798,32 @@ class PhotographicCameraMotion(_message.Message):
     scene_rect: PresentationRect
     def __init__(self, profile_id: _Optional[str] = ..., profile_version: _Optional[int] = ..., duration_output_frames: _Optional[int] = ..., matte_rgb: _Optional[_Union[PresentationRGB, _Mapping]] = ..., target_rect: _Optional[_Union[PresentationRect, _Mapping]] = ..., scene_rect: _Optional[_Union[PresentationRect, _Mapping]] = ...) -> None: ...
 
+class LayeredParallaxMotion(_message.Message):
+    __slots__ = ("profile_version", "duration_output_frames", "overscan_pixels", "travel_x_pixels", "travel_y_pixels", "layers")
+    PROFILE_VERSION_FIELD_NUMBER: _ClassVar[int]
+    DURATION_OUTPUT_FRAMES_FIELD_NUMBER: _ClassVar[int]
+    OVERSCAN_PIXELS_FIELD_NUMBER: _ClassVar[int]
+    TRAVEL_X_PIXELS_FIELD_NUMBER: _ClassVar[int]
+    TRAVEL_Y_PIXELS_FIELD_NUMBER: _ClassVar[int]
+    LAYERS_FIELD_NUMBER: _ClassVar[int]
+    profile_version: int
+    duration_output_frames: int
+    overscan_pixels: int
+    travel_x_pixels: int
+    travel_y_pixels: int
+    layers: _containers.RepeatedCompositeFieldContainer[LayeredParallaxLayer]
+    def __init__(self, profile_version: _Optional[int] = ..., duration_output_frames: _Optional[int] = ..., overscan_pixels: _Optional[int] = ..., travel_x_pixels: _Optional[int] = ..., travel_y_pixels: _Optional[int] = ..., layers: _Optional[_Iterable[_Union[LayeredParallaxLayer, _Mapping]]] = ...) -> None: ...
+
+class LayeredParallaxLayer(_message.Message):
+    __slots__ = ("image_media_id", "mask_media_id", "depth_basis")
+    IMAGE_MEDIA_ID_FIELD_NUMBER: _ClassVar[int]
+    MASK_MEDIA_ID_FIELD_NUMBER: _ClassVar[int]
+    DEPTH_BASIS_FIELD_NUMBER: _ClassVar[int]
+    image_media_id: str
+    mask_media_id: str
+    depth_basis: int
+    def __init__(self, image_media_id: _Optional[str] = ..., mask_media_id: _Optional[str] = ..., depth_basis: _Optional[int] = ...) -> None: ...
+
 class VideoTiming(_message.Message):
     __slots__ = ("source_media_id", "source_sha256", "source_size_bytes", "inspection_job_id", "inspection_attempt_id", "inspection_receipt_id", "inspection_receipt_sha256", "clock_artifact_id", "clock_sha256", "clock_size_bytes", "selected_video_stream", "time_base_num", "time_base_den", "stream_start_pts", "source_end_pts", "last_frame_duration_ticks", "trim_start_pts", "trim_end_pts", "playback_rate_num", "playback_rate_den", "output_rate_num", "output_rate_den", "eof_policy", "video_composition_profile_id", "video_composition_profile_version", "sample_binding", "sample_base_recipe_version", "audio_policy")
     SOURCE_MEDIA_ID_FIELD_NUMBER: _ClassVar[int]
@@ -969,7 +999,7 @@ class ShotIssue(_message.Message):
     def __init__(self, code: _Optional[_Union[ShotIssueCode, str]] = ..., field_path: _Optional[str] = ..., summary: _Optional[str] = ..., repair: _Optional[str] = ..., blocks_render: _Optional[bool] = ...) -> None: ...
 
 class ShotRevision(_message.Message):
-    __slots__ = ("shot_id", "revision", "created_at", "name", "snapshot", "recipe_sha256", "scene_sha256", "presentation_sha256", "scene_version", "presentation_version", "compositor_profile", "plate", "active_mask", "hardware_mask", "screen", "render_eligible", "issues")
+    __slots__ = ("shot_id", "revision", "created_at", "name", "snapshot", "recipe_sha256", "scene_sha256", "presentation_sha256", "scene_version", "presentation_version", "compositor_profile", "plate", "active_mask", "hardware_mask", "screen", "render_eligible", "issues", "parallax_layers")
     SHOT_ID_FIELD_NUMBER: _ClassVar[int]
     REVISION_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
@@ -987,6 +1017,7 @@ class ShotRevision(_message.Message):
     SCREEN_FIELD_NUMBER: _ClassVar[int]
     RENDER_ELIGIBLE_FIELD_NUMBER: _ClassVar[int]
     ISSUES_FIELD_NUMBER: _ClassVar[int]
+    PARALLAX_LAYERS_FIELD_NUMBER: _ClassVar[int]
     shot_id: str
     revision: int
     created_at: _timestamp_pb2.Timestamp
@@ -1004,10 +1035,11 @@ class ShotRevision(_message.Message):
     screen: ResolvedSourceMedia
     render_eligible: bool
     issues: _containers.RepeatedCompositeFieldContainer[ShotIssue]
-    def __init__(self, shot_id: _Optional[str] = ..., revision: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., name: _Optional[str] = ..., snapshot: _Optional[_Union[ShotSnapshot, _Mapping]] = ..., recipe_sha256: _Optional[str] = ..., scene_sha256: _Optional[str] = ..., presentation_sha256: _Optional[str] = ..., scene_version: _Optional[str] = ..., presentation_version: _Optional[str] = ..., compositor_profile: _Optional[str] = ..., plate: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., active_mask: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., hardware_mask: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., screen: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., render_eligible: _Optional[bool] = ..., issues: _Optional[_Iterable[_Union[ShotIssue, _Mapping]]] = ...) -> None: ...
+    parallax_layers: _containers.RepeatedCompositeFieldContainer[ResolvedLayeredParallaxLayer]
+    def __init__(self, shot_id: _Optional[str] = ..., revision: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., name: _Optional[str] = ..., snapshot: _Optional[_Union[ShotSnapshot, _Mapping]] = ..., recipe_sha256: _Optional[str] = ..., scene_sha256: _Optional[str] = ..., presentation_sha256: _Optional[str] = ..., scene_version: _Optional[str] = ..., presentation_version: _Optional[str] = ..., compositor_profile: _Optional[str] = ..., plate: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., active_mask: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., hardware_mask: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., screen: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., render_eligible: _Optional[bool] = ..., issues: _Optional[_Iterable[_Union[ShotIssue, _Mapping]]] = ..., parallax_layers: _Optional[_Iterable[_Union[ResolvedLayeredParallaxLayer, _Mapping]]] = ...) -> None: ...
 
 class CompiledShot(_message.Message):
-    __slots__ = ("project_id", "shot_id", "revision", "recipe_sha256", "compositor_profile", "snapshot", "plate", "active_mask", "hardware_mask", "screen", "issues", "render_eligible", "scene_sha256", "presentation_sha256", "scene_version", "presentation_version", "physical_compatibility")
+    __slots__ = ("project_id", "shot_id", "revision", "recipe_sha256", "compositor_profile", "snapshot", "plate", "active_mask", "hardware_mask", "screen", "issues", "render_eligible", "scene_sha256", "presentation_sha256", "scene_version", "presentation_version", "physical_compatibility", "parallax_layers")
     PROJECT_ID_FIELD_NUMBER: _ClassVar[int]
     SHOT_ID_FIELD_NUMBER: _ClassVar[int]
     REVISION_FIELD_NUMBER: _ClassVar[int]
@@ -1025,6 +1057,7 @@ class CompiledShot(_message.Message):
     SCENE_VERSION_FIELD_NUMBER: _ClassVar[int]
     PRESENTATION_VERSION_FIELD_NUMBER: _ClassVar[int]
     PHYSICAL_COMPATIBILITY_FIELD_NUMBER: _ClassVar[int]
+    PARALLAX_LAYERS_FIELD_NUMBER: _ClassVar[int]
     project_id: str
     shot_id: str
     revision: int
@@ -1042,7 +1075,18 @@ class CompiledShot(_message.Message):
     scene_version: str
     presentation_version: str
     physical_compatibility: PhysicalCompatibilityReport
-    def __init__(self, project_id: _Optional[str] = ..., shot_id: _Optional[str] = ..., revision: _Optional[int] = ..., recipe_sha256: _Optional[str] = ..., compositor_profile: _Optional[str] = ..., snapshot: _Optional[_Union[ShotSnapshot, _Mapping]] = ..., plate: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., active_mask: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., hardware_mask: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., screen: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., issues: _Optional[_Iterable[_Union[ShotIssue, _Mapping]]] = ..., render_eligible: _Optional[bool] = ..., scene_sha256: _Optional[str] = ..., presentation_sha256: _Optional[str] = ..., scene_version: _Optional[str] = ..., presentation_version: _Optional[str] = ..., physical_compatibility: _Optional[_Union[PhysicalCompatibilityReport, _Mapping]] = ...) -> None: ...
+    parallax_layers: _containers.RepeatedCompositeFieldContainer[ResolvedLayeredParallaxLayer]
+    def __init__(self, project_id: _Optional[str] = ..., shot_id: _Optional[str] = ..., revision: _Optional[int] = ..., recipe_sha256: _Optional[str] = ..., compositor_profile: _Optional[str] = ..., snapshot: _Optional[_Union[ShotSnapshot, _Mapping]] = ..., plate: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., active_mask: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., hardware_mask: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., screen: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., issues: _Optional[_Iterable[_Union[ShotIssue, _Mapping]]] = ..., render_eligible: _Optional[bool] = ..., scene_sha256: _Optional[str] = ..., presentation_sha256: _Optional[str] = ..., scene_version: _Optional[str] = ..., presentation_version: _Optional[str] = ..., physical_compatibility: _Optional[_Union[PhysicalCompatibilityReport, _Mapping]] = ..., parallax_layers: _Optional[_Iterable[_Union[ResolvedLayeredParallaxLayer, _Mapping]]] = ...) -> None: ...
+
+class ResolvedLayeredParallaxLayer(_message.Message):
+    __slots__ = ("image", "mask", "depth_basis")
+    IMAGE_FIELD_NUMBER: _ClassVar[int]
+    MASK_FIELD_NUMBER: _ClassVar[int]
+    DEPTH_BASIS_FIELD_NUMBER: _ClassVar[int]
+    image: ResolvedSourceMedia
+    mask: ResolvedSourceMedia
+    depth_basis: int
+    def __init__(self, image: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., mask: _Optional[_Union[ResolvedSourceMedia, _Mapping]] = ..., depth_basis: _Optional[int] = ...) -> None: ...
 
 class CreateShotRequest(_message.Message):
     __slots__ = ("project_id", "name", "snapshot")

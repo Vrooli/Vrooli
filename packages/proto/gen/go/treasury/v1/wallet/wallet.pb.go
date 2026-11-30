@@ -864,6 +864,7 @@ type CommitPortableResearchWalletRotationRequest struct {
 	// Canonical api-core SignatureEnvelope JSON. Treasury verifies it against
 	// DBM's public-key ring; this request never includes private signer bytes.
 	DbmAttestationJson string `protobuf:"bytes,20,opt,name=dbm_attestation_json,json=dbmAttestationJson,proto3" json:"dbm_attestation_json,omitempty"`
+	TargetId           string `protobuf:"bytes,21,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -1038,9 +1039,18 @@ func (x *CommitPortableResearchWalletRotationRequest) GetDbmAttestationJson() st
 	return ""
 }
 
+func (x *CommitPortableResearchWalletRotationRequest) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
 type CommitPortableResearchWalletRotationResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Wallet        *shared.Wallet         `protobuf:"bytes,1,opt,name=wallet,proto3" json:"wallet,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Wallet *shared.Wallet         `protobuf:"bytes,1,opt,name=wallet,proto3" json:"wallet,omitempty"`
+	// JSON-encoded Treasury acknowledgement payload and SignatureEnvelope.
+	CommitAckJson string `protobuf:"bytes,2,opt,name=commit_ack_json,json=commitAckJson,proto3" json:"commit_ack_json,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1080,6 +1090,13 @@ func (x *CommitPortableResearchWalletRotationResponse) GetWallet() *shared.Walle
 		return x.Wallet
 	}
 	return nil
+}
+
+func (x *CommitPortableResearchWalletRotationResponse) GetCommitAckJson() string {
+	if x != nil {
+		return x.CommitAckJson
+	}
+	return ""
 }
 
 type ProveResearchWalletRequest struct {
@@ -1588,7 +1605,7 @@ const file_treasury_v1_wallet_wallet_proto_rawDesc = "" +
 	"-PreparePortableResearchWalletRotationResponse\x129\n" +
 	"\x06wallet\x18\x01 \x01(\v2!.vrooli.treasury.v1.shared.WalletR\x06wallet\x12:\n" +
 	"\x19revocation_tombstone_json\x18\x02 \x01(\tR\x17revocationTombstoneJson\x12)\n" +
-	"\x10tombstone_sha256\x18\x03 \x01(\tR\x0ftombstoneSha256\"\xb6\x06\n" +
+	"\x10tombstone_sha256\x18\x03 \x01(\tR\x0ftombstoneSha256\"\xd3\x06\n" +
 	"+CommitPortableResearchWalletRotationRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\x12!\n" +
@@ -1613,9 +1630,11 @@ const file_treasury_v1_wallet_wallet_proto_rawDesc = "" +
 	"\aaddress\x18\x11 \x01(\tR\aaddress\x12%\n" +
 	"\x0ereservation_id\x18\x12 \x01(\tR\rreservationId\x124\n" +
 	"\x16reservation_expires_at\x18\x13 \x01(\tR\x14reservationExpiresAt\x120\n" +
-	"\x14dbm_attestation_json\x18\x14 \x01(\tR\x12dbmAttestationJson\"i\n" +
+	"\x14dbm_attestation_json\x18\x14 \x01(\tR\x12dbmAttestationJson\x12\x1b\n" +
+	"\ttarget_id\x18\x15 \x01(\tR\btargetId\"\x91\x01\n" +
 	",CommitPortableResearchWalletRotationResponse\x129\n" +
-	"\x06wallet\x18\x01 \x01(\v2!.vrooli.treasury.v1.shared.WalletR\x06wallet\"\\\n" +
+	"\x06wallet\x18\x01 \x01(\v2!.vrooli.treasury.v1.shared.WalletR\x06wallet\x12&\n" +
+	"\x0fcommit_ack_json\x18\x02 \x01(\tR\rcommitAckJson\"\\\n" +
 	"\x1aProveResearchWalletRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\anetwork\x18\x02 \x01(\tR\anetwork\x12\x14\n" +

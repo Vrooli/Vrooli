@@ -377,6 +377,196 @@ func (x *GetRunResponse) GetEvents() []*shared.RunEvent {
 	return nil
 }
 
+// GetLocalTargetReceiptRequest reattaches to a durable run by its server-owned
+// id. Only terminal local contract runs with consistent persisted exit events
+// can produce a receipt.
+type GetLocalTargetReceiptRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLocalTargetReceiptRequest) Reset() {
+	*x = GetLocalTargetReceiptRequest{}
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLocalTargetReceiptRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLocalTargetReceiptRequest) ProtoMessage() {}
+
+func (x *GetLocalTargetReceiptRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLocalTargetReceiptRequest.ProtoReflect.Descriptor instead.
+func (*GetLocalTargetReceiptRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetLocalTargetReceiptRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+// GetLocalTargetReceiptResponse is a projection of Bridge's existing durable
+// run/event store. Its provenance and eligibility fields are pinned by the
+// local projector and must not be promoted into real target-lane evidence.
+type GetLocalTargetReceiptResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SchemaVersion int32                  `protobuf:"varint,1,opt,name=schema_version,json=schemaVersion,proto3" json:"schema_version,omitempty"`
+	Lane          string                 `protobuf:"bytes,2,opt,name=lane,proto3" json:"lane,omitempty"`
+	TargetId      string                 `protobuf:"bytes,3,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	TargetClass   string                 `protobuf:"bytes,4,opt,name=target_class,json=targetClass,proto3" json:"target_class,omitempty"`
+	Provenance    string                 `protobuf:"bytes,5,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	RunId         string                 `protobuf:"bytes,6,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Scenario      string                 `protobuf:"bytes,7,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Verb          string                 `protobuf:"bytes,8,opt,name=verb,proto3" json:"verb,omitempty"`
+	Status        string                 `protobuf:"bytes,9,opt,name=status,proto3" json:"status,omitempty"`
+	ExitCode      int32                  `protobuf:"varint,10,opt,name=exit_code,json=exitCode,proto3" json:"exit_code,omitempty"`
+	EvidenceRefs  []string               `protobuf:"bytes,11,rep,name=evidence_refs,json=evidenceRefs,proto3" json:"evidence_refs,omitempty"`
+	CapturedAt    *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
+	LaneEligible  bool                   `protobuf:"varint,13,opt,name=lane_eligible,json=laneEligible,proto3" json:"lane_eligible,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetLocalTargetReceiptResponse) Reset() {
+	*x = GetLocalTargetReceiptResponse{}
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetLocalTargetReceiptResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetLocalTargetReceiptResponse) ProtoMessage() {}
+
+func (x *GetLocalTargetReceiptResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetLocalTargetReceiptResponse.ProtoReflect.Descriptor instead.
+func (*GetLocalTargetReceiptResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetLocalTargetReceiptResponse) GetSchemaVersion() int32 {
+	if x != nil {
+		return x.SchemaVersion
+	}
+	return 0
+}
+
+func (x *GetLocalTargetReceiptResponse) GetLane() string {
+	if x != nil {
+		return x.Lane
+	}
+	return ""
+}
+
+func (x *GetLocalTargetReceiptResponse) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *GetLocalTargetReceiptResponse) GetTargetClass() string {
+	if x != nil {
+		return x.TargetClass
+	}
+	return ""
+}
+
+func (x *GetLocalTargetReceiptResponse) GetProvenance() string {
+	if x != nil {
+		return x.Provenance
+	}
+	return ""
+}
+
+func (x *GetLocalTargetReceiptResponse) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *GetLocalTargetReceiptResponse) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *GetLocalTargetReceiptResponse) GetVerb() string {
+	if x != nil {
+		return x.Verb
+	}
+	return ""
+}
+
+func (x *GetLocalTargetReceiptResponse) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *GetLocalTargetReceiptResponse) GetExitCode() int32 {
+	if x != nil {
+		return x.ExitCode
+	}
+	return 0
+}
+
+func (x *GetLocalTargetReceiptResponse) GetEvidenceRefs() []string {
+	if x != nil {
+		return x.EvidenceRefs
+	}
+	return nil
+}
+
+func (x *GetLocalTargetReceiptResponse) GetCapturedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CapturedAt
+	}
+	return nil
+}
+
+func (x *GetLocalTargetReceiptResponse) GetLaneEligible() bool {
+	if x != nil {
+		return x.LaneEligible
+	}
+	return false
+}
+
 type ListRunsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Optional node filter; empty returns every node's runs.
@@ -389,7 +579,7 @@ type ListRunsRequest struct {
 
 func (x *ListRunsRequest) Reset() {
 	*x = ListRunsRequest{}
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[3]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -401,7 +591,7 @@ func (x *ListRunsRequest) String() string {
 func (*ListRunsRequest) ProtoMessage() {}
 
 func (x *ListRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[3]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -414,7 +604,7 @@ func (x *ListRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListRunsRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{3}
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListRunsRequest) GetNodeId() string {
@@ -441,7 +631,7 @@ type ListRunsResponse struct {
 
 func (x *ListRunsResponse) Reset() {
 	*x = ListRunsResponse{}
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[4]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -453,7 +643,7 @@ func (x *ListRunsResponse) String() string {
 func (*ListRunsResponse) ProtoMessage() {}
 
 func (x *ListRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[4]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -466,7 +656,7 @@ func (x *ListRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListRunsResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{4}
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListRunsResponse) GetRuns() []*Run {
@@ -488,7 +678,7 @@ type WaitRunRequest struct {
 
 func (x *WaitRunRequest) Reset() {
 	*x = WaitRunRequest{}
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[5]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -500,7 +690,7 @@ func (x *WaitRunRequest) String() string {
 func (*WaitRunRequest) ProtoMessage() {}
 
 func (x *WaitRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[5]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -513,7 +703,7 @@ func (x *WaitRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitRunRequest.ProtoReflect.Descriptor instead.
 func (*WaitRunRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{5}
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *WaitRunRequest) GetId() string {
@@ -542,7 +732,7 @@ type WaitRunResponse struct {
 
 func (x *WaitRunResponse) Reset() {
 	*x = WaitRunResponse{}
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[6]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -554,7 +744,7 @@ func (x *WaitRunResponse) String() string {
 func (*WaitRunResponse) ProtoMessage() {}
 
 func (x *WaitRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[6]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -567,7 +757,7 @@ func (x *WaitRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitRunResponse.ProtoReflect.Descriptor instead.
 func (*WaitRunResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{6}
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *WaitRunResponse) GetRun() *Run {
@@ -595,7 +785,7 @@ type AbortRunRequest struct {
 
 func (x *AbortRunRequest) Reset() {
 	*x = AbortRunRequest{}
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[7]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -607,7 +797,7 @@ func (x *AbortRunRequest) String() string {
 func (*AbortRunRequest) ProtoMessage() {}
 
 func (x *AbortRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[7]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -620,7 +810,7 @@ func (x *AbortRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbortRunRequest.ProtoReflect.Descriptor instead.
 func (*AbortRunRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{7}
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AbortRunRequest) GetId() string {
@@ -646,7 +836,7 @@ type AbortRunResponse struct {
 
 func (x *AbortRunResponse) Reset() {
 	*x = AbortRunResponse{}
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -658,7 +848,7 @@ func (x *AbortRunResponse) String() string {
 func (*AbortRunResponse) ProtoMessage() {}
 
 func (x *AbortRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -671,7 +861,7 @@ func (x *AbortRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbortRunResponse.ProtoReflect.Descriptor instead.
 func (*AbortRunResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{8}
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *AbortRunResponse) GetRun() *Run {
@@ -690,7 +880,7 @@ type StreamRunEventsRequest struct {
 
 func (x *StreamRunEventsRequest) Reset() {
 	*x = StreamRunEventsRequest{}
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[9]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -702,7 +892,7 @@ func (x *StreamRunEventsRequest) String() string {
 func (*StreamRunEventsRequest) ProtoMessage() {}
 
 func (x *StreamRunEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[9]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -715,7 +905,7 @@ func (x *StreamRunEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamRunEventsRequest.ProtoReflect.Descriptor instead.
 func (*StreamRunEventsRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{9}
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *StreamRunEventsRequest) GetId() string {
@@ -735,7 +925,7 @@ type RunEventMessage struct {
 
 func (x *RunEventMessage) Reset() {
 	*x = RunEventMessage{}
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[10]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -747,7 +937,7 @@ func (x *RunEventMessage) String() string {
 func (*RunEventMessage) ProtoMessage() {}
 
 func (x *RunEventMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[10]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -760,7 +950,7 @@ func (x *RunEventMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunEventMessage.ProtoReflect.Descriptor instead.
 func (*RunEventMessage) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{10}
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RunEventMessage) GetEvent() *shared.RunEvent {
@@ -779,7 +969,7 @@ type ReportRunEventRequest struct {
 
 func (x *ReportRunEventRequest) Reset() {
 	*x = ReportRunEventRequest{}
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[11]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -791,7 +981,7 @@ func (x *ReportRunEventRequest) String() string {
 func (*ReportRunEventRequest) ProtoMessage() {}
 
 func (x *ReportRunEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[11]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -804,7 +994,7 @@ func (x *ReportRunEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportRunEventRequest.ProtoReflect.Descriptor instead.
 func (*ReportRunEventRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{11}
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ReportRunEventRequest) GetEvent() *shared.RunEvent {
@@ -826,7 +1016,7 @@ type ReportRunEventResponse struct {
 
 func (x *ReportRunEventResponse) Reset() {
 	*x = ReportRunEventResponse{}
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[12]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -838,7 +1028,7 @@ func (x *ReportRunEventResponse) String() string {
 func (*ReportRunEventResponse) ProtoMessage() {}
 
 func (x *ReportRunEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[12]
+	mi := &file_vrooli_bridge_v1_runs_runs_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -851,7 +1041,7 @@ func (x *ReportRunEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportRunEventResponse.ProtoReflect.Descriptor instead.
 func (*ReportRunEventResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{12}
+	return file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ReportRunEventResponse) GetAccepted() bool {
@@ -890,7 +1080,27 @@ const file_vrooli_bridge_v1_runs_runs_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x87\x01\n" +
 	"\x0eGetRunResponse\x123\n" +
 	"\x03run\x18\x01 \x01(\v2!.vrooli.vrooli_bridge.v1.runs.RunR\x03run\x12@\n" +
-	"\x06events\x18\x02 \x03(\v2(.vrooli.vrooli_bridge.v1.shared.RunEventR\x06events\"@\n" +
+	"\x06events\x18\x02 \x03(\v2(.vrooli.vrooli_bridge.v1.shared.RunEventR\x06events\".\n" +
+	"\x1cGetLocalTargetReceiptRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xbd\x03\n" +
+	"\x1dGetLocalTargetReceiptResponse\x12%\n" +
+	"\x0eschema_version\x18\x01 \x01(\x05R\rschemaVersion\x12\x12\n" +
+	"\x04lane\x18\x02 \x01(\tR\x04lane\x12\x1b\n" +
+	"\ttarget_id\x18\x03 \x01(\tR\btargetId\x12!\n" +
+	"\ftarget_class\x18\x04 \x01(\tR\vtargetClass\x12\x1e\n" +
+	"\n" +
+	"provenance\x18\x05 \x01(\tR\n" +
+	"provenance\x12\x15\n" +
+	"\x06run_id\x18\x06 \x01(\tR\x05runId\x12\x1a\n" +
+	"\bscenario\x18\a \x01(\tR\bscenario\x12\x12\n" +
+	"\x04verb\x18\b \x01(\tR\x04verb\x12\x16\n" +
+	"\x06status\x18\t \x01(\tR\x06status\x12\x1b\n" +
+	"\texit_code\x18\n" +
+	" \x01(\x05R\bexitCode\x12#\n" +
+	"\revidence_refs\x18\v \x03(\tR\fevidenceRefs\x12;\n" +
+	"\vcaptured_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"capturedAt\x12#\n" +
+	"\rlane_eligible\x18\r \x01(\bR\flaneEligible\"@\n" +
 	"\x0fListRunsRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\"I\n" +
@@ -927,9 +1137,10 @@ const file_vrooli_bridge_v1_runs_runs_proto_rawDesc = "" +
 	"\x1aRUN_STATUS_FAILED_DELIVERY\x10\b\x12\x1f\n" +
 	"\x1bRUN_STATUS_CANCEL_REQUESTED\x10\t\x12\x18\n" +
 	"\x14RUN_STATUS_UNCERTAIN\x10\n" +
-	"2\xa7\x05\n" +
+	"2\xba\x06\n" +
 	"\vRunsService\x12c\n" +
-	"\x06GetRun\x12+.vrooli.vrooli_bridge.v1.runs.GetRunRequest\x1a,.vrooli.vrooli_bridge.v1.runs.GetRunResponse\x12i\n" +
+	"\x06GetRun\x12+.vrooli.vrooli_bridge.v1.runs.GetRunRequest\x1a,.vrooli.vrooli_bridge.v1.runs.GetRunResponse\x12\x90\x01\n" +
+	"\x15GetLocalTargetReceipt\x12:.vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptRequest\x1a;.vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptResponse\x12i\n" +
 	"\bListRuns\x12-.vrooli.vrooli_bridge.v1.runs.ListRunsRequest\x1a..vrooli.vrooli_bridge.v1.runs.ListRunsResponse\x12f\n" +
 	"\aWaitRun\x12,.vrooli.vrooli_bridge.v1.runs.WaitRunRequest\x1a-.vrooli.vrooli_bridge.v1.runs.WaitRunResponse\x12i\n" +
 	"\bAbortRun\x12-.vrooli.vrooli_bridge.v1.runs.AbortRunRequest\x1a..vrooli.vrooli_bridge.v1.runs.AbortRunResponse\x12x\n" +
@@ -949,54 +1160,59 @@ func file_vrooli_bridge_v1_runs_runs_proto_rawDescGZIP() []byte {
 }
 
 var file_vrooli_bridge_v1_runs_runs_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_vrooli_bridge_v1_runs_runs_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_vrooli_bridge_v1_runs_runs_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_vrooli_bridge_v1_runs_runs_proto_goTypes = []any{
-	(RunStatus)(0),                 // 0: vrooli.vrooli_bridge.v1.runs.RunStatus
-	(*Run)(nil),                    // 1: vrooli.vrooli_bridge.v1.runs.Run
-	(*GetRunRequest)(nil),          // 2: vrooli.vrooli_bridge.v1.runs.GetRunRequest
-	(*GetRunResponse)(nil),         // 3: vrooli.vrooli_bridge.v1.runs.GetRunResponse
-	(*ListRunsRequest)(nil),        // 4: vrooli.vrooli_bridge.v1.runs.ListRunsRequest
-	(*ListRunsResponse)(nil),       // 5: vrooli.vrooli_bridge.v1.runs.ListRunsResponse
-	(*WaitRunRequest)(nil),         // 6: vrooli.vrooli_bridge.v1.runs.WaitRunRequest
-	(*WaitRunResponse)(nil),        // 7: vrooli.vrooli_bridge.v1.runs.WaitRunResponse
-	(*AbortRunRequest)(nil),        // 8: vrooli.vrooli_bridge.v1.runs.AbortRunRequest
-	(*AbortRunResponse)(nil),       // 9: vrooli.vrooli_bridge.v1.runs.AbortRunResponse
-	(*StreamRunEventsRequest)(nil), // 10: vrooli.vrooli_bridge.v1.runs.StreamRunEventsRequest
-	(*RunEventMessage)(nil),        // 11: vrooli.vrooli_bridge.v1.runs.RunEventMessage
-	(*ReportRunEventRequest)(nil),  // 12: vrooli.vrooli_bridge.v1.runs.ReportRunEventRequest
-	(*ReportRunEventResponse)(nil), // 13: vrooli.vrooli_bridge.v1.runs.ReportRunEventResponse
-	(*timestamppb.Timestamp)(nil),  // 14: google.protobuf.Timestamp
-	(*shared.RunEvent)(nil),        // 15: vrooli.vrooli_bridge.v1.shared.RunEvent
+	(RunStatus)(0),                        // 0: vrooli.vrooli_bridge.v1.runs.RunStatus
+	(*Run)(nil),                           // 1: vrooli.vrooli_bridge.v1.runs.Run
+	(*GetRunRequest)(nil),                 // 2: vrooli.vrooli_bridge.v1.runs.GetRunRequest
+	(*GetRunResponse)(nil),                // 3: vrooli.vrooli_bridge.v1.runs.GetRunResponse
+	(*GetLocalTargetReceiptRequest)(nil),  // 4: vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptRequest
+	(*GetLocalTargetReceiptResponse)(nil), // 5: vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptResponse
+	(*ListRunsRequest)(nil),               // 6: vrooli.vrooli_bridge.v1.runs.ListRunsRequest
+	(*ListRunsResponse)(nil),              // 7: vrooli.vrooli_bridge.v1.runs.ListRunsResponse
+	(*WaitRunRequest)(nil),                // 8: vrooli.vrooli_bridge.v1.runs.WaitRunRequest
+	(*WaitRunResponse)(nil),               // 9: vrooli.vrooli_bridge.v1.runs.WaitRunResponse
+	(*AbortRunRequest)(nil),               // 10: vrooli.vrooli_bridge.v1.runs.AbortRunRequest
+	(*AbortRunResponse)(nil),              // 11: vrooli.vrooli_bridge.v1.runs.AbortRunResponse
+	(*StreamRunEventsRequest)(nil),        // 12: vrooli.vrooli_bridge.v1.runs.StreamRunEventsRequest
+	(*RunEventMessage)(nil),               // 13: vrooli.vrooli_bridge.v1.runs.RunEventMessage
+	(*ReportRunEventRequest)(nil),         // 14: vrooli.vrooli_bridge.v1.runs.ReportRunEventRequest
+	(*ReportRunEventResponse)(nil),        // 15: vrooli.vrooli_bridge.v1.runs.ReportRunEventResponse
+	(*timestamppb.Timestamp)(nil),         // 16: google.protobuf.Timestamp
+	(*shared.RunEvent)(nil),               // 17: vrooli.vrooli_bridge.v1.shared.RunEvent
 }
 var file_vrooli_bridge_v1_runs_runs_proto_depIdxs = []int32{
 	0,  // 0: vrooli.vrooli_bridge.v1.runs.Run.status:type_name -> vrooli.vrooli_bridge.v1.runs.RunStatus
-	14, // 1: vrooli.vrooli_bridge.v1.runs.Run.created_at:type_name -> google.protobuf.Timestamp
-	14, // 2: vrooli.vrooli_bridge.v1.runs.Run.started_at:type_name -> google.protobuf.Timestamp
-	14, // 3: vrooli.vrooli_bridge.v1.runs.Run.finished_at:type_name -> google.protobuf.Timestamp
+	16, // 1: vrooli.vrooli_bridge.v1.runs.Run.created_at:type_name -> google.protobuf.Timestamp
+	16, // 2: vrooli.vrooli_bridge.v1.runs.Run.started_at:type_name -> google.protobuf.Timestamp
+	16, // 3: vrooli.vrooli_bridge.v1.runs.Run.finished_at:type_name -> google.protobuf.Timestamp
 	1,  // 4: vrooli.vrooli_bridge.v1.runs.GetRunResponse.run:type_name -> vrooli.vrooli_bridge.v1.runs.Run
-	15, // 5: vrooli.vrooli_bridge.v1.runs.GetRunResponse.events:type_name -> vrooli.vrooli_bridge.v1.shared.RunEvent
-	1,  // 6: vrooli.vrooli_bridge.v1.runs.ListRunsResponse.runs:type_name -> vrooli.vrooli_bridge.v1.runs.Run
-	1,  // 7: vrooli.vrooli_bridge.v1.runs.WaitRunResponse.run:type_name -> vrooli.vrooli_bridge.v1.runs.Run
-	1,  // 8: vrooli.vrooli_bridge.v1.runs.AbortRunResponse.run:type_name -> vrooli.vrooli_bridge.v1.runs.Run
-	15, // 9: vrooli.vrooli_bridge.v1.runs.RunEventMessage.event:type_name -> vrooli.vrooli_bridge.v1.shared.RunEvent
-	15, // 10: vrooli.vrooli_bridge.v1.runs.ReportRunEventRequest.event:type_name -> vrooli.vrooli_bridge.v1.shared.RunEvent
-	2,  // 11: vrooli.vrooli_bridge.v1.runs.RunsService.GetRun:input_type -> vrooli.vrooli_bridge.v1.runs.GetRunRequest
-	4,  // 12: vrooli.vrooli_bridge.v1.runs.RunsService.ListRuns:input_type -> vrooli.vrooli_bridge.v1.runs.ListRunsRequest
-	6,  // 13: vrooli.vrooli_bridge.v1.runs.RunsService.WaitRun:input_type -> vrooli.vrooli_bridge.v1.runs.WaitRunRequest
-	8,  // 14: vrooli.vrooli_bridge.v1.runs.RunsService.AbortRun:input_type -> vrooli.vrooli_bridge.v1.runs.AbortRunRequest
-	10, // 15: vrooli.vrooli_bridge.v1.runs.RunsService.StreamRunEvents:input_type -> vrooli.vrooli_bridge.v1.runs.StreamRunEventsRequest
-	12, // 16: vrooli.vrooli_bridge.v1.runs.RunsService.ReportRunEvent:input_type -> vrooli.vrooli_bridge.v1.runs.ReportRunEventRequest
-	3,  // 17: vrooli.vrooli_bridge.v1.runs.RunsService.GetRun:output_type -> vrooli.vrooli_bridge.v1.runs.GetRunResponse
-	5,  // 18: vrooli.vrooli_bridge.v1.runs.RunsService.ListRuns:output_type -> vrooli.vrooli_bridge.v1.runs.ListRunsResponse
-	7,  // 19: vrooli.vrooli_bridge.v1.runs.RunsService.WaitRun:output_type -> vrooli.vrooli_bridge.v1.runs.WaitRunResponse
-	9,  // 20: vrooli.vrooli_bridge.v1.runs.RunsService.AbortRun:output_type -> vrooli.vrooli_bridge.v1.runs.AbortRunResponse
-	11, // 21: vrooli.vrooli_bridge.v1.runs.RunsService.StreamRunEvents:output_type -> vrooli.vrooli_bridge.v1.runs.RunEventMessage
-	13, // 22: vrooli.vrooli_bridge.v1.runs.RunsService.ReportRunEvent:output_type -> vrooli.vrooli_bridge.v1.runs.ReportRunEventResponse
-	17, // [17:23] is the sub-list for method output_type
-	11, // [11:17] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	17, // 5: vrooli.vrooli_bridge.v1.runs.GetRunResponse.events:type_name -> vrooli.vrooli_bridge.v1.shared.RunEvent
+	16, // 6: vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptResponse.captured_at:type_name -> google.protobuf.Timestamp
+	1,  // 7: vrooli.vrooli_bridge.v1.runs.ListRunsResponse.runs:type_name -> vrooli.vrooli_bridge.v1.runs.Run
+	1,  // 8: vrooli.vrooli_bridge.v1.runs.WaitRunResponse.run:type_name -> vrooli.vrooli_bridge.v1.runs.Run
+	1,  // 9: vrooli.vrooli_bridge.v1.runs.AbortRunResponse.run:type_name -> vrooli.vrooli_bridge.v1.runs.Run
+	17, // 10: vrooli.vrooli_bridge.v1.runs.RunEventMessage.event:type_name -> vrooli.vrooli_bridge.v1.shared.RunEvent
+	17, // 11: vrooli.vrooli_bridge.v1.runs.ReportRunEventRequest.event:type_name -> vrooli.vrooli_bridge.v1.shared.RunEvent
+	2,  // 12: vrooli.vrooli_bridge.v1.runs.RunsService.GetRun:input_type -> vrooli.vrooli_bridge.v1.runs.GetRunRequest
+	4,  // 13: vrooli.vrooli_bridge.v1.runs.RunsService.GetLocalTargetReceipt:input_type -> vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptRequest
+	6,  // 14: vrooli.vrooli_bridge.v1.runs.RunsService.ListRuns:input_type -> vrooli.vrooli_bridge.v1.runs.ListRunsRequest
+	8,  // 15: vrooli.vrooli_bridge.v1.runs.RunsService.WaitRun:input_type -> vrooli.vrooli_bridge.v1.runs.WaitRunRequest
+	10, // 16: vrooli.vrooli_bridge.v1.runs.RunsService.AbortRun:input_type -> vrooli.vrooli_bridge.v1.runs.AbortRunRequest
+	12, // 17: vrooli.vrooli_bridge.v1.runs.RunsService.StreamRunEvents:input_type -> vrooli.vrooli_bridge.v1.runs.StreamRunEventsRequest
+	14, // 18: vrooli.vrooli_bridge.v1.runs.RunsService.ReportRunEvent:input_type -> vrooli.vrooli_bridge.v1.runs.ReportRunEventRequest
+	3,  // 19: vrooli.vrooli_bridge.v1.runs.RunsService.GetRun:output_type -> vrooli.vrooli_bridge.v1.runs.GetRunResponse
+	5,  // 20: vrooli.vrooli_bridge.v1.runs.RunsService.GetLocalTargetReceipt:output_type -> vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptResponse
+	7,  // 21: vrooli.vrooli_bridge.v1.runs.RunsService.ListRuns:output_type -> vrooli.vrooli_bridge.v1.runs.ListRunsResponse
+	9,  // 22: vrooli.vrooli_bridge.v1.runs.RunsService.WaitRun:output_type -> vrooli.vrooli_bridge.v1.runs.WaitRunResponse
+	11, // 23: vrooli.vrooli_bridge.v1.runs.RunsService.AbortRun:output_type -> vrooli.vrooli_bridge.v1.runs.AbortRunResponse
+	13, // 24: vrooli.vrooli_bridge.v1.runs.RunsService.StreamRunEvents:output_type -> vrooli.vrooli_bridge.v1.runs.RunEventMessage
+	15, // 25: vrooli.vrooli_bridge.v1.runs.RunsService.ReportRunEvent:output_type -> vrooli.vrooli_bridge.v1.runs.ReportRunEventResponse
+	19, // [19:26] is the sub-list for method output_type
+	12, // [12:19] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_bridge_v1_runs_runs_proto_init() }
@@ -1010,7 +1226,7 @@ func file_vrooli_bridge_v1_runs_runs_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_bridge_v1_runs_runs_proto_rawDesc), len(file_vrooli_bridge_v1_runs_runs_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   13,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

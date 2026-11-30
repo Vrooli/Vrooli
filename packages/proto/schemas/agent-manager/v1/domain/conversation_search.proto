@@ -40,6 +40,7 @@ enum ConversationSearchSort {
   CONVERSATION_SEARCH_SORT_RELEVANCE = 1;
   CONVERSATION_SEARCH_SORT_NEWEST = 2;
   CONVERSATION_SEARCH_SORT_OLDEST = 3;
+  CONVERSATION_SEARCH_SORT_NATIVE_SEQUENCE = 4;
 }
 
 enum ConversationContentClass {
@@ -199,6 +200,7 @@ message ConversationSearchHit {
   ConversationRunSummary run = 15;
   string deep_link = 16;
   bool weak = 17;
+  int64 native_record_sequence = 18;
 }
 
 message ConversationSearchCoverage {
@@ -331,6 +333,7 @@ message ConversationContextEvent {
   string bounded_content = 5;
   ConversationContentClass content_class = 6;
   bool matched = 7;
+  int64 native_record_sequence = 8;
 }
 
 message GetConversationContextResponse {

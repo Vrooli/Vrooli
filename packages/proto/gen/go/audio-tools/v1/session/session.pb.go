@@ -683,6 +683,8 @@ type SessionEvent struct {
 	//	*SessionEvent_Tool
 	//	*SessionEvent_BargeInCancel
 	//	*SessionEvent_Closed
+	//	*SessionEvent_AudioOutput
+	//	*SessionEvent_ProviderError
 	Payload       isSessionEvent_Payload `protobuf_oneof:"payload"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -818,6 +820,24 @@ func (x *SessionEvent) GetClosed() *SessionClosed {
 	return nil
 }
 
+func (x *SessionEvent) GetAudioOutput() *SessionAudioFrame {
+	if x != nil {
+		if x, ok := x.Payload.(*SessionEvent_AudioOutput); ok {
+			return x.AudioOutput
+		}
+	}
+	return nil
+}
+
+func (x *SessionEvent) GetProviderError() *ProviderError {
+	if x != nil {
+		if x, ok := x.Payload.(*SessionEvent_ProviderError); ok {
+			return x.ProviderError
+		}
+	}
+	return nil
+}
+
 type isSessionEvent_Payload interface {
 	isSessionEvent_Payload()
 }
@@ -854,6 +874,14 @@ type SessionEvent_Closed struct {
 	Closed *SessionClosed `protobuf:"bytes,17,opt,name=closed,proto3,oneof"`
 }
 
+type SessionEvent_AudioOutput struct {
+	AudioOutput *SessionAudioFrame `protobuf:"bytes,18,opt,name=audio_output,json=audioOutput,proto3,oneof"`
+}
+
+type SessionEvent_ProviderError struct {
+	ProviderError *ProviderError `protobuf:"bytes,19,opt,name=provider_error,json=providerError,proto3,oneof"`
+}
+
 func (*SessionEvent_TranscriptDelta) isSessionEvent_Payload() {}
 
 func (*SessionEvent_TranscriptFinal) isSessionEvent_Payload() {}
@@ -869,6 +897,10 @@ func (*SessionEvent_Tool) isSessionEvent_Payload() {}
 func (*SessionEvent_BargeInCancel) isSessionEvent_Payload() {}
 
 func (*SessionEvent_Closed) isSessionEvent_Payload() {}
+
+func (*SessionEvent_AudioOutput) isSessionEvent_Payload() {}
+
+func (*SessionEvent_ProviderError) isSessionEvent_Payload() {}
 
 type TranscriptDelta struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1236,10 +1268,12 @@ func (x *BargeInCancel) GetCanceledEventId() string {
 }
 
 type SessionClosed struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Reason        string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Reason string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Use this cursor to replay the complete retained tail after overflow.
+	ResumeFromEventId string `protobuf:"bytes,2,opt,name=resume_from_event_id,json=resumeFromEventId,proto3" json:"resume_from_event_id,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *SessionClosed) Reset() {
@@ -1279,6 +1313,133 @@ func (x *SessionClosed) GetReason() string {
 	return ""
 }
 
+func (x *SessionClosed) GetResumeFromEventId() string {
+	if x != nil {
+		return x.ResumeFromEventId
+	}
+	return ""
+}
+
+type SessionAudioFrame struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Data          []byte                 `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	Format        string                 `protobuf:"bytes,2,opt,name=format,proto3" json:"format,omitempty"`
+	SampleRate    int32                  `protobuf:"varint,3,opt,name=sample_rate,json=sampleRate,proto3" json:"sample_rate,omitempty"`
+	Sequence      uint64                 `protobuf:"varint,4,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	IsFinal       bool                   `protobuf:"varint,5,opt,name=is_final,json=isFinal,proto3" json:"is_final,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SessionAudioFrame) Reset() {
+	*x = SessionAudioFrame{}
+	mi := &file_audio_tools_v1_session_session_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SessionAudioFrame) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SessionAudioFrame) ProtoMessage() {}
+
+func (x *SessionAudioFrame) ProtoReflect() protoreflect.Message {
+	mi := &file_audio_tools_v1_session_session_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SessionAudioFrame.ProtoReflect.Descriptor instead.
+func (*SessionAudioFrame) Descriptor() ([]byte, []int) {
+	return file_audio_tools_v1_session_session_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SessionAudioFrame) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *SessionAudioFrame) GetFormat() string {
+	if x != nil {
+		return x.Format
+	}
+	return ""
+}
+
+func (x *SessionAudioFrame) GetSampleRate() int32 {
+	if x != nil {
+		return x.SampleRate
+	}
+	return 0
+}
+
+func (x *SessionAudioFrame) GetSequence() uint64 {
+	if x != nil {
+		return x.Sequence
+	}
+	return 0
+}
+
+func (x *SessionAudioFrame) GetIsFinal() bool {
+	if x != nil {
+		return x.IsFinal
+	}
+	return false
+}
+
+type ProviderError struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Message       string                 `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderError) Reset() {
+	*x = ProviderError{}
+	mi := &file_audio_tools_v1_session_session_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderError) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderError) ProtoMessage() {}
+
+func (x *ProviderError) ProtoReflect() protoreflect.Message {
+	mi := &file_audio_tools_v1_session_session_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderError.ProtoReflect.Descriptor instead.
+func (*ProviderError) Descriptor() ([]byte, []int) {
+	return file_audio_tools_v1_session_session_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ProviderError) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
 var File_audio_tools_v1_session_session_proto protoreflect.FileDescriptor
 
 const file_audio_tools_v1_session_session_proto_rawDesc = "" +
@@ -1314,7 +1475,7 @@ const file_audio_tools_v1_session_session_proto_rawDesc = "" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\"\n" +
 	"\rfrom_event_id\x18\x02 \x01(\tR\vfromEventId\"V\n" +
 	"\x11SubscribeResponse\x12A\n" +
-	"\x05event\x18\x01 \x01(\v2+.vrooli.audio_tools.v1.session.SessionEventR\x05event\"\x99\x06\n" +
+	"\x05event\x18\x01 \x01(\v2+.vrooli.audio_tools.v1.session.SessionEventR\x05event\"\xc7\a\n" +
 	"\fSessionEvent\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1d\n" +
 	"\n" +
@@ -1329,7 +1490,9 @@ const file_audio_tools_v1_session_session_proto_rawDesc = "" +
 	"\x03vad\x18\x0e \x01(\v2'.vrooli.audio_tools.v1.session.VadEventH\x00R\x03vad\x12>\n" +
 	"\x04tool\x18\x0f \x01(\v2(.vrooli.audio_tools.v1.session.ToolEventH\x00R\x04tool\x12V\n" +
 	"\x0fbarge_in_cancel\x18\x10 \x01(\v2,.vrooli.audio_tools.v1.session.BargeInCancelH\x00R\rbargeInCancel\x12F\n" +
-	"\x06closed\x18\x11 \x01(\v2,.vrooli.audio_tools.v1.session.SessionClosedH\x00R\x06closedB\t\n" +
+	"\x06closed\x18\x11 \x01(\v2,.vrooli.audio_tools.v1.session.SessionClosedH\x00R\x06closed\x12U\n" +
+	"\faudio_output\x18\x12 \x01(\v20.vrooli.audio_tools.v1.session.SessionAudioFrameH\x00R\vaudioOutput\x12U\n" +
+	"\x0eprovider_error\x18\x13 \x01(\v2,.vrooli.audio_tools.v1.session.ProviderErrorH\x00R\rproviderErrorB\t\n" +
 	"\apayload\"g\n" +
 	"\x0fTranscriptDelta\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12!\n" +
@@ -1352,9 +1515,19 @@ const file_audio_tools_v1_session_session_proto_rawDesc = "" +
 	"\fpayload_json\x18\x02 \x01(\tR\vpayloadJson\"\x81\x01\n" +
 	"\rBargeInCancel\x12D\n" +
 	"\x06reason\x18\x01 \x01(\x0e2,.vrooli.audio_tools.v1.session.BargeInReasonR\x06reason\x12*\n" +
-	"\x11canceled_event_id\x18\x02 \x01(\tR\x0fcanceledEventId\"'\n" +
+	"\x11canceled_event_id\x18\x02 \x01(\tR\x0fcanceledEventId\"X\n" +
 	"\rSessionClosed\x12\x16\n" +
-	"\x06reason\x18\x01 \x01(\tR\x06reason*v\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\x12/\n" +
+	"\x14resume_from_event_id\x18\x02 \x01(\tR\x11resumeFromEventId\"\x97\x01\n" +
+	"\x11SessionAudioFrame\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\x12\x16\n" +
+	"\x06format\x18\x02 \x01(\tR\x06format\x12\x1f\n" +
+	"\vsample_rate\x18\x03 \x01(\x05R\n" +
+	"sampleRate\x12\x1a\n" +
+	"\bsequence\x18\x04 \x01(\x04R\bsequence\x12\x19\n" +
+	"\bis_final\x18\x05 \x01(\bR\aisFinal\")\n" +
+	"\rProviderError\x12\x18\n" +
+	"\amessage\x18\x01 \x01(\tR\amessage*v\n" +
 	"\x10SessionTransport\x12!\n" +
 	"\x1dSESSION_TRANSPORT_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fSESSION_TRANSPORT_BROWSER_VOICE\x10\x01\x12\x1a\n" +
@@ -1388,7 +1561,7 @@ func file_audio_tools_v1_session_session_proto_rawDescGZIP() []byte {
 }
 
 var file_audio_tools_v1_session_session_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_audio_tools_v1_session_session_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_audio_tools_v1_session_session_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_audio_tools_v1_session_session_proto_goTypes = []any{
 	(SessionTransport)(0),         // 0: vrooli.audio_tools.v1.session.SessionTransport
 	(VadState)(0),                 // 1: vrooli.audio_tools.v1.session.VadState
@@ -1412,13 +1585,15 @@ var file_audio_tools_v1_session_session_proto_goTypes = []any{
 	(*ToolEvent)(nil),             // 19: vrooli.audio_tools.v1.session.ToolEvent
 	(*BargeInCancel)(nil),         // 20: vrooli.audio_tools.v1.session.BargeInCancel
 	(*SessionClosed)(nil),         // 21: vrooli.audio_tools.v1.session.SessionClosed
-	(*timestamppb.Timestamp)(nil), // 22: google.protobuf.Timestamp
+	(*SessionAudioFrame)(nil),     // 22: vrooli.audio_tools.v1.session.SessionAudioFrame
+	(*ProviderError)(nil),         // 23: vrooli.audio_tools.v1.session.ProviderError
+	(*timestamppb.Timestamp)(nil), // 24: google.protobuf.Timestamp
 }
 var file_audio_tools_v1_session_session_proto_depIdxs = []int32{
 	0,  // 0: vrooli.audio_tools.v1.session.OpenSessionRequest.transport:type_name -> vrooli.audio_tools.v1.session.SessionTransport
 	0,  // 1: vrooli.audio_tools.v1.session.OpenSessionResponse.transport:type_name -> vrooli.audio_tools.v1.session.SessionTransport
 	13, // 2: vrooli.audio_tools.v1.session.SubscribeResponse.event:type_name -> vrooli.audio_tools.v1.session.SessionEvent
-	22, // 3: vrooli.audio_tools.v1.session.SessionEvent.emitted_at:type_name -> google.protobuf.Timestamp
+	24, // 3: vrooli.audio_tools.v1.session.SessionEvent.emitted_at:type_name -> google.protobuf.Timestamp
 	14, // 4: vrooli.audio_tools.v1.session.SessionEvent.transcript_delta:type_name -> vrooli.audio_tools.v1.session.TranscriptDelta
 	15, // 5: vrooli.audio_tools.v1.session.SessionEvent.transcript_final:type_name -> vrooli.audio_tools.v1.session.TranscriptFinal
 	16, // 6: vrooli.audio_tools.v1.session.SessionEvent.assistant_delta:type_name -> vrooli.audio_tools.v1.session.AssistantDelta
@@ -1427,23 +1602,25 @@ var file_audio_tools_v1_session_session_proto_depIdxs = []int32{
 	19, // 9: vrooli.audio_tools.v1.session.SessionEvent.tool:type_name -> vrooli.audio_tools.v1.session.ToolEvent
 	20, // 10: vrooli.audio_tools.v1.session.SessionEvent.barge_in_cancel:type_name -> vrooli.audio_tools.v1.session.BargeInCancel
 	21, // 11: vrooli.audio_tools.v1.session.SessionEvent.closed:type_name -> vrooli.audio_tools.v1.session.SessionClosed
-	1,  // 12: vrooli.audio_tools.v1.session.VadEvent.state:type_name -> vrooli.audio_tools.v1.session.VadState
-	2,  // 13: vrooli.audio_tools.v1.session.BargeInCancel.reason:type_name -> vrooli.audio_tools.v1.session.BargeInReason
-	3,  // 14: vrooli.audio_tools.v1.session.SessionService.OpenSession:input_type -> vrooli.audio_tools.v1.session.OpenSessionRequest
-	5,  // 15: vrooli.audio_tools.v1.session.SessionService.CloseSession:input_type -> vrooli.audio_tools.v1.session.CloseSessionRequest
-	7,  // 16: vrooli.audio_tools.v1.session.SessionService.SendText:input_type -> vrooli.audio_tools.v1.session.SendTextRequest
-	9,  // 17: vrooli.audio_tools.v1.session.SessionService.SendCancel:input_type -> vrooli.audio_tools.v1.session.SendCancelRequest
-	11, // 18: vrooli.audio_tools.v1.session.SessionService.Subscribe:input_type -> vrooli.audio_tools.v1.session.SubscribeRequest
-	4,  // 19: vrooli.audio_tools.v1.session.SessionService.OpenSession:output_type -> vrooli.audio_tools.v1.session.OpenSessionResponse
-	6,  // 20: vrooli.audio_tools.v1.session.SessionService.CloseSession:output_type -> vrooli.audio_tools.v1.session.CloseSessionResponse
-	8,  // 21: vrooli.audio_tools.v1.session.SessionService.SendText:output_type -> vrooli.audio_tools.v1.session.SendTextResponse
-	10, // 22: vrooli.audio_tools.v1.session.SessionService.SendCancel:output_type -> vrooli.audio_tools.v1.session.SendCancelResponse
-	12, // 23: vrooli.audio_tools.v1.session.SessionService.Subscribe:output_type -> vrooli.audio_tools.v1.session.SubscribeResponse
-	19, // [19:24] is the sub-list for method output_type
-	14, // [14:19] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	22, // 12: vrooli.audio_tools.v1.session.SessionEvent.audio_output:type_name -> vrooli.audio_tools.v1.session.SessionAudioFrame
+	23, // 13: vrooli.audio_tools.v1.session.SessionEvent.provider_error:type_name -> vrooli.audio_tools.v1.session.ProviderError
+	1,  // 14: vrooli.audio_tools.v1.session.VadEvent.state:type_name -> vrooli.audio_tools.v1.session.VadState
+	2,  // 15: vrooli.audio_tools.v1.session.BargeInCancel.reason:type_name -> vrooli.audio_tools.v1.session.BargeInReason
+	3,  // 16: vrooli.audio_tools.v1.session.SessionService.OpenSession:input_type -> vrooli.audio_tools.v1.session.OpenSessionRequest
+	5,  // 17: vrooli.audio_tools.v1.session.SessionService.CloseSession:input_type -> vrooli.audio_tools.v1.session.CloseSessionRequest
+	7,  // 18: vrooli.audio_tools.v1.session.SessionService.SendText:input_type -> vrooli.audio_tools.v1.session.SendTextRequest
+	9,  // 19: vrooli.audio_tools.v1.session.SessionService.SendCancel:input_type -> vrooli.audio_tools.v1.session.SendCancelRequest
+	11, // 20: vrooli.audio_tools.v1.session.SessionService.Subscribe:input_type -> vrooli.audio_tools.v1.session.SubscribeRequest
+	4,  // 21: vrooli.audio_tools.v1.session.SessionService.OpenSession:output_type -> vrooli.audio_tools.v1.session.OpenSessionResponse
+	6,  // 22: vrooli.audio_tools.v1.session.SessionService.CloseSession:output_type -> vrooli.audio_tools.v1.session.CloseSessionResponse
+	8,  // 23: vrooli.audio_tools.v1.session.SessionService.SendText:output_type -> vrooli.audio_tools.v1.session.SendTextResponse
+	10, // 24: vrooli.audio_tools.v1.session.SessionService.SendCancel:output_type -> vrooli.audio_tools.v1.session.SendCancelResponse
+	12, // 25: vrooli.audio_tools.v1.session.SessionService.Subscribe:output_type -> vrooli.audio_tools.v1.session.SubscribeResponse
+	21, // [21:26] is the sub-list for method output_type
+	16, // [16:21] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_audio_tools_v1_session_session_proto_init() }
@@ -1460,6 +1637,8 @@ func file_audio_tools_v1_session_session_proto_init() {
 		(*SessionEvent_Tool)(nil),
 		(*SessionEvent_BargeInCancel)(nil),
 		(*SessionEvent_Closed)(nil),
+		(*SessionEvent_AudioOutput)(nil),
+		(*SessionEvent_ProviderError)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -1467,7 +1646,7 @@ func file_audio_tools_v1_session_session_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_audio_tools_v1_session_session_proto_rawDesc), len(file_audio_tools_v1_session_session_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   19,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

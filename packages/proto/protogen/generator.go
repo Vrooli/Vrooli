@@ -687,9 +687,16 @@ func (g *Generator) seedGeneratedMetadata(stageGen string) error {
 
 const defaultTypeScriptPackage = `{
   "name": "@vrooli/proto-types",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Protocol Buffer generated TypeScript types for Vrooli",
   "type": "module",
+  "files": ["**/*.ts"],
+  "exports": {
+    "./*": {
+      "types": "./*.ts",
+      "import": "./*.ts"
+    }
+  },
   "dependencies": {
     "@bufbuild/protobuf": "^2.10.1"
   },

@@ -146,7 +146,11 @@ type ExtractRequest struct {
 	// Absolute path to a TS project root directory or to a concrete
 	// tsconfig.json file. Directory inputs must contain exactly one
 	// tsconfig.json; explicit file inputs select that project directly.
-	ProjectPath   string `protobuf:"bytes,1,opt,name=project_path,json=projectPath,proto3" json:"project_path,omitempty"`
+	ProjectPath string `protobuf:"bytes,1,opt,name=project_path,json=projectPath,proto3" json:"project_path,omitempty"`
+	// Empty or "full" preserves the complete graph. "imports" emits only the
+	// file/module, import binding, and dependency edge facts needed by
+	// import-only consumers; unsupported values fail.
+	Profile       string `protobuf:"bytes,2,opt,name=profile,proto3" json:"profile,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -188,6 +192,13 @@ func (x *ExtractRequest) GetProjectPath() string {
 	return ""
 }
 
+func (x *ExtractRequest) GetProfile() string {
+	if x != nil {
+		return x.Profile
+	}
+	return ""
+}
+
 type ExtractResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The graph in the shared envelope.
@@ -207,8 +218,10 @@ type ExtractResponse struct {
 	// The sidecar's request_id for this extraction; useful for
 	// correlating client errors with sidecar-side logs.
 	SidecarRequestId string `protobuf:"bytes,5,opt,name=sidecar_request_id,json=sidecarRequestId,proto3" json:"sidecar_request_id,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Effective extraction profile, for consumer cache and omission accounting.
+	ExtractionProfile string `protobuf:"bytes,6,opt,name=extraction_profile,json=extractionProfile,proto3" json:"extraction_profile,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *ExtractResponse) Reset() {
@@ -272,6 +285,13 @@ func (x *ExtractResponse) GetGraphHash() string {
 func (x *ExtractResponse) GetSidecarRequestId() string {
 	if x != nil {
 		return x.SidecarRequestId
+	}
+	return ""
+}
+
+func (x *ExtractResponse) GetExtractionProfile() string {
+	if x != nil {
+		return x.ExtractionProfile
 	}
 	return ""
 }
@@ -788,16 +808,18 @@ var File_typescript_code_graph_v1_graph_graph_proto protoreflect.FileDescriptor
 
 const file_typescript_code_graph_v1_graph_graph_proto_rawDesc = "" +
 	"\n" +
-	"*typescript-code-graph/v1/graph/graph.proto\x12%vrooli.typescript_code_graph.v1.graph\x1a\x1acommon/v1/code_graph.proto\x1a.typescript-code-graph/v1/rewrite/rewrite.proto\"3\n" +
+	"*typescript-code-graph/v1/graph/graph.proto\x12%vrooli.typescript_code_graph.v1.graph\x1a\x1acommon/v1/code_graph.proto\x1a.typescript-code-graph/v1/rewrite/rewrite.proto\"M\n" +
 	"\x0eExtractRequest\x12!\n" +
-	"\fproject_path\x18\x01 \x01(\tR\vprojectPath\"\xe8\x01\n" +
+	"\fproject_path\x18\x01 \x01(\tR\vprojectPath\x12\x18\n" +
+	"\aprofile\x18\x02 \x01(\tR\aprofile\"\x97\x02\n" +
 	"\x0fExtractResponse\x12*\n" +
 	"\x05graph\x18\x01 \x01(\v2\x14.common.v1.CodeGraphR\x05graph\x127\n" +
 	"\bwarnings\x18\x02 \x03(\v2\x1b.common.v1.CodeGraphWarningR\bwarnings\x12#\n" +
 	"\rextraction_ms\x18\x03 \x01(\x03R\fextractionMs\x12\x1d\n" +
 	"\n" +
 	"graph_hash\x18\x04 \x01(\tR\tgraphHash\x12,\n" +
-	"\x12sidecar_request_id\x18\x05 \x01(\tR\x10sidecarRequestId\"\x8b\x01\n" +
+	"\x12sidecar_request_id\x18\x05 \x01(\tR\x10sidecarRequestId\x12-\n" +
+	"\x12extraction_profile\x18\x06 \x01(\tR\x11extractionProfile\"\x8b\x01\n" +
 	"\x12RewritePlanRequest\x12!\n" +
 	"\fproject_path\x18\x01 \x01(\tR\vprojectPath\x12R\n" +
 	"\n" +

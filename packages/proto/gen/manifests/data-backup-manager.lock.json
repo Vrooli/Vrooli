@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "data-backup-manager",
-  "input_digest": "sha256:a4b05662ba5bfa322f939c04434dd6fc83bfedb1cedad1642d075bd213619af5",
+  "input_digest": "sha256:23ae79e0e2b49b97b923d0fee507be6b72f3b9cc74d5d18ea95e4541630a1423",
   "input_files": [
     "schemas/data-backup-manager/v1/audits/audits.proto",
     "schemas/data-backup-manager/v1/coverage/coverage.proto",
@@ -21,7 +21,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -34,7 +34,7 @@
     "gen/go/data-backup-manager/v1/audits/audits_v1connect/audits.connect.go": "sha256:7fee5d354b9c485ba9d7bc3bbf51f193b3b168ead9cb8c1d9862aaf30dcefc70",
     "gen/go/data-backup-manager/v1/coverage/coverage.pb.go": "sha256:72c7585e8733ecaec7f66813e00290fb4fabea216c2f737f28e57b0484121ffe",
     "gen/go/data-backup-manager/v1/coverage/coverage_v1connect/coverage.connect.go": "sha256:9849a47fb218040c054a1046884b72f9346ab0a6a343340aeb34c37bcc385d75",
-    "gen/go/data-backup-manager/v1/destinations/destinations.pb.go": "sha256:8e6ad3583d1c80f222d1b30e2a5523c3f17b95ae03cf33c6aabb8868af4f3c49",
+    "gen/go/data-backup-manager/v1/destinations/destinations.pb.go": "sha256:522ceaa6a39db9ed2fbddd39e3abb7d169006b89192eebc84f909b5a79d086d6",
     "gen/go/data-backup-manager/v1/destinations/destinations_v1connect/destinations.connect.go": "sha256:3ff8a99ee2b8038fbf140efa3dde90d54b606d40526547459abd37a7cd86c7ba",
     "gen/go/data-backup-manager/v1/discovery/discovery.pb.go": "sha256:2af4295710fcf493f55b718d7e0d90678aa0d3cfb98eee27c9d6f0d28c4b2830",
     "gen/go/data-backup-manager/v1/discovery/discovery_v1connect/discovery.connect.go": "sha256:b3bb29d0ca694a148a015f78a98a78d00b037f93fae76258ea2cec13448d625d",
@@ -60,8 +60,8 @@
     "gen/python/data_backup_manager/v1/coverage/coverage_pb2.py": "sha256:fe6acd6c78c6346e3b06114165611be20e1c03d6ac71fae7118dd69a423461dd",
     "gen/python/data_backup_manager/v1/coverage/coverage_pb2.pyi": "sha256:03c2f21d042e76196ce3f110ae19fcabbba65d69d4bf82a3d8e67d89a09da0ac",
     "gen/python/data_backup_manager/v1/coverage/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/data_backup_manager/v1/destinations/destinations_pb2.py": "sha256:2c06eee7fbc732e40b9dabea7cf7d8384034bb25508173b697f76d7d9b59cb90",
-    "gen/python/data_backup_manager/v1/destinations/destinations_pb2.pyi": "sha256:63271baff3588ffba97f94d71231b683b27668538febc1540faadb07b04258d2",
+    "gen/python/data_backup_manager/v1/destinations/destinations_pb2.py": "sha256:8f1784d3b75ce482c5f04da839805d66d201f6182f14bbc27edab9f39a0325b8",
+    "gen/python/data_backup_manager/v1/destinations/destinations_pb2.pyi": "sha256:5afaeb8bc30b2e44be651aa79db7576fdc1c2150f3a3d7358253030b7a11950f",
     "gen/python/data_backup_manager/v1/destinations/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/data_backup_manager/v1/discovery/discovery_pb2.py": "sha256:0988d891677ddc868a5da0b090f18fdd8c1cbdb02be47ffdcfd437e589f1d876",
     "gen/python/data_backup_manager/v1/discovery/discovery_pb2.pyi": "sha256:a0fc41d7c86d7a0c0575481c48ac9b1ee72c4a2da8bc841de42dcc2d76d8e847",
@@ -96,7 +96,7 @@
     "gen/python/data_backup_manager/v1/targets/targets_pb2.pyi": "sha256:0671bcb69ba3cc555b2cc35055f36139df453669dabb147a31e2f9ef3db1abfd",
     "gen/typescript/data-backup-manager/v1/audits/audits_pb.ts": "sha256:4c29c070fb3304863c59ed1f7ae143e32fe0d04c4d2709a741257f04b857f7f0",
     "gen/typescript/data-backup-manager/v1/coverage/coverage_pb.ts": "sha256:c6617d439935a3f79282a70c85d5b5a31ff71a7737daf2bf94c2feb470deb646",
-    "gen/typescript/data-backup-manager/v1/destinations/destinations_pb.ts": "sha256:256b061666e3aa563da0edd3917a7b36908c67366eccac4bdc68bd83077a00dc",
+    "gen/typescript/data-backup-manager/v1/destinations/destinations_pb.ts": "sha256:888dd2ec4426134eeed7eae28fd85e6018a576765346cde7b283bd1daf8b80c2",
     "gen/typescript/data-backup-manager/v1/discovery/discovery_pb.ts": "sha256:692b60770f9f16fb213706e825f550d8622b9aab1bc7e57df0d4603370664b6f",
     "gen/typescript/data-backup-manager/v1/drills/drills_pb.ts": "sha256:7e761c6cf093040226b9d705dcced886fb26cf17690978ecd9275703039ca74f",
     "gen/typescript/data-backup-manager/v1/errors/errors_pb.ts": "sha256:79f85d7f4e516d6707d2d6c71c2905a94fe946e7d228d0d20ef102be73a44508",
@@ -107,6 +107,6 @@
     "gen/typescript/data-backup-manager/v1/safety/safety_pb.ts": "sha256:53b1558d5d82f481d09d7cc7b0835bcadfac504d40c3f516faea3262ada427cb",
     "gen/typescript/data-backup-manager/v1/sources/sources_pb.ts": "sha256:4ab9390616417ea8cab770f7a856332d97c825106534d708a10b3f0de9180007",
     "gen/typescript/data-backup-manager/v1/targets/targets_pb.ts": "sha256:f8459a903e2948fb7f33b960d14880672b117935768c50e43b28184905760569",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6"
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
   }
 }

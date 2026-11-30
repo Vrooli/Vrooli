@@ -7,6 +7,15 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
+class RepositoryTestOutcome(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    REPOSITORY_TEST_OUTCOME_UNSPECIFIED: _ClassVar[RepositoryTestOutcome]
+    REPOSITORY_TEST_OUTCOME_RUNNING: _ClassVar[RepositoryTestOutcome]
+    REPOSITORY_TEST_OUTCOME_PASSED: _ClassVar[RepositoryTestOutcome]
+    REPOSITORY_TEST_OUTCOME_FAILED: _ClassVar[RepositoryTestOutcome]
+    REPOSITORY_TEST_OUTCOME_INFRASTRUCTURE_FAILED: _ClassVar[RepositoryTestOutcome]
+    REPOSITORY_TEST_OUTCOME_INTERRUPTED: _ClassVar[RepositoryTestOutcome]
+
 class ReplayTestOutcome(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     REPLAY_TEST_OUTCOME_UNSPECIFIED: _ClassVar[ReplayTestOutcome]
@@ -22,6 +31,12 @@ class ReplaySealRole(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     REPLAY_SEAL_ROLE_SOURCE: _ClassVar[ReplaySealRole]
     REPLAY_SEAL_ROLE_CANDIDATE: _ClassVar[ReplaySealRole]
     REPLAY_SEAL_ROLE_REFERENCE: _ClassVar[ReplaySealRole]
+REPOSITORY_TEST_OUTCOME_UNSPECIFIED: RepositoryTestOutcome
+REPOSITORY_TEST_OUTCOME_RUNNING: RepositoryTestOutcome
+REPOSITORY_TEST_OUTCOME_PASSED: RepositoryTestOutcome
+REPOSITORY_TEST_OUTCOME_FAILED: RepositoryTestOutcome
+REPOSITORY_TEST_OUTCOME_INFRASTRUCTURE_FAILED: RepositoryTestOutcome
+REPOSITORY_TEST_OUTCOME_INTERRUPTED: RepositoryTestOutcome
 REPLAY_TEST_OUTCOME_UNSPECIFIED: ReplayTestOutcome
 REPLAY_TEST_OUTCOME_RUNNING: ReplayTestOutcome
 REPLAY_TEST_OUTCOME_PASSED: ReplayTestOutcome
@@ -32,6 +47,98 @@ REPLAY_SEAL_ROLE_UNSPECIFIED: ReplaySealRole
 REPLAY_SEAL_ROLE_SOURCE: ReplaySealRole
 REPLAY_SEAL_ROLE_CANDIDATE: ReplaySealRole
 REPLAY_SEAL_ROLE_REFERENCE: ReplaySealRole
+
+class StartRepositoryTestRequest(_message.Message):
+    __slots__ = ("operation_idempotency_key", "case_id", "seal_digest", "base_tree_digest", "suite_id", "suite_digest", "timeout_seconds")
+    OPERATION_IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    CASE_ID_FIELD_NUMBER: _ClassVar[int]
+    SEAL_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    BASE_TREE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SUITE_ID_FIELD_NUMBER: _ClassVar[int]
+    SUITE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    TIMEOUT_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    operation_idempotency_key: str
+    case_id: str
+    seal_digest: str
+    base_tree_digest: str
+    suite_id: str
+    suite_digest: str
+    timeout_seconds: int
+    def __init__(self, operation_idempotency_key: _Optional[str] = ..., case_id: _Optional[str] = ..., seal_digest: _Optional[str] = ..., base_tree_digest: _Optional[str] = ..., suite_id: _Optional[str] = ..., suite_digest: _Optional[str] = ..., timeout_seconds: _Optional[int] = ...) -> None: ...
+
+class StartRepositoryTestResponse(_message.Message):
+    __slots__ = ("success", "operation_id", "case_id", "base_tree_digest", "suite_id", "suite_digest", "outcome", "result_digest", "source_intact_before", "source_intact_after", "cleanup_complete", "cleanup_digest", "detail")
+    SUCCESS_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    CASE_ID_FIELD_NUMBER: _ClassVar[int]
+    BASE_TREE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SUITE_ID_FIELD_NUMBER: _ClassVar[int]
+    SUITE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    RESULT_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_INTACT_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_INTACT_AFTER_FIELD_NUMBER: _ClassVar[int]
+    CLEANUP_COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    CLEANUP_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
+    success: bool
+    operation_id: str
+    case_id: str
+    base_tree_digest: str
+    suite_id: str
+    suite_digest: str
+    outcome: RepositoryTestOutcome
+    result_digest: str
+    source_intact_before: bool
+    source_intact_after: bool
+    cleanup_complete: bool
+    cleanup_digest: str
+    detail: str
+    def __init__(self, success: _Optional[bool] = ..., operation_id: _Optional[str] = ..., case_id: _Optional[str] = ..., base_tree_digest: _Optional[str] = ..., suite_id: _Optional[str] = ..., suite_digest: _Optional[str] = ..., outcome: _Optional[_Union[RepositoryTestOutcome, str]] = ..., result_digest: _Optional[str] = ..., source_intact_before: _Optional[bool] = ..., source_intact_after: _Optional[bool] = ..., cleanup_complete: _Optional[bool] = ..., cleanup_digest: _Optional[str] = ..., detail: _Optional[str] = ...) -> None: ...
+
+class WaitRepositoryTestRequest(_message.Message):
+    __slots__ = ("operation_id", "case_id", "base_tree_digest", "suite_digest", "wait_seconds")
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    CASE_ID_FIELD_NUMBER: _ClassVar[int]
+    BASE_TREE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SUITE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    WAIT_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    case_id: str
+    base_tree_digest: str
+    suite_digest: str
+    wait_seconds: int
+    def __init__(self, operation_id: _Optional[str] = ..., case_id: _Optional[str] = ..., base_tree_digest: _Optional[str] = ..., suite_digest: _Optional[str] = ..., wait_seconds: _Optional[int] = ...) -> None: ...
+
+class WaitRepositoryTestResponse(_message.Message):
+    __slots__ = ("success", "operation_id", "case_id", "base_tree_digest", "suite_id", "suite_digest", "outcome", "result_digest", "source_intact_before", "source_intact_after", "cleanup_complete", "cleanup_digest", "detail")
+    SUCCESS_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    CASE_ID_FIELD_NUMBER: _ClassVar[int]
+    BASE_TREE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SUITE_ID_FIELD_NUMBER: _ClassVar[int]
+    SUITE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    RESULT_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_INTACT_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_INTACT_AFTER_FIELD_NUMBER: _ClassVar[int]
+    CLEANUP_COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    CLEANUP_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
+    success: bool
+    operation_id: str
+    case_id: str
+    base_tree_digest: str
+    suite_id: str
+    suite_digest: str
+    outcome: RepositoryTestOutcome
+    result_digest: str
+    source_intact_before: bool
+    source_intact_after: bool
+    cleanup_complete: bool
+    cleanup_digest: str
+    detail: str
+    def __init__(self, success: _Optional[bool] = ..., operation_id: _Optional[str] = ..., case_id: _Optional[str] = ..., base_tree_digest: _Optional[str] = ..., suite_id: _Optional[str] = ..., suite_digest: _Optional[str] = ..., outcome: _Optional[_Union[RepositoryTestOutcome, str]] = ..., result_digest: _Optional[str] = ..., source_intact_before: _Optional[bool] = ..., source_intact_after: _Optional[bool] = ..., cleanup_complete: _Optional[bool] = ..., cleanup_digest: _Optional[str] = ..., detail: _Optional[str] = ...) -> None: ...
 
 class ReplayTestFile(_message.Message):
     __slots__ = ("relative_path", "content", "sha256")

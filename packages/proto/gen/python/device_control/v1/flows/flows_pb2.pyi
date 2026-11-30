@@ -68,20 +68,26 @@ class RunResult(_message.Message):
     def __init__(self, run_id: _Optional[str] = ..., disposition: _Optional[str] = ..., chapters: _Optional[_Iterable[_Union[Chapter, _Mapping]]] = ..., resolutions: _Optional[_Iterable[_Union[Resolution, _Mapping]]] = ..., evidence: _Optional[_Iterable[_Union[EvidenceReference, _Mapping]]] = ..., incomplete: _Optional[bool] = ..., disconnect_reason: _Optional[str] = ..., disconnect_step: _Optional[str] = ..., binding: _Optional[_Union[RunBinding, _Mapping]] = ...) -> None: ...
 
 class RunBinding(_message.Message):
-    __slots__ = ("device_id", "transport", "lease_id", "lease_epoch", "application_id", "application_revision")
+    __slots__ = ("device_id", "transport", "lease_id", "lease_epoch", "application_id", "application_revision", "saved_flow_id", "saved_flow_version", "context_key")
     DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
     TRANSPORT_FIELD_NUMBER: _ClassVar[int]
     LEASE_ID_FIELD_NUMBER: _ClassVar[int]
     LEASE_EPOCH_FIELD_NUMBER: _ClassVar[int]
     APPLICATION_ID_FIELD_NUMBER: _ClassVar[int]
     APPLICATION_REVISION_FIELD_NUMBER: _ClassVar[int]
+    SAVED_FLOW_ID_FIELD_NUMBER: _ClassVar[int]
+    SAVED_FLOW_VERSION_FIELD_NUMBER: _ClassVar[int]
+    CONTEXT_KEY_FIELD_NUMBER: _ClassVar[int]
     device_id: str
     transport: str
     lease_id: str
     lease_epoch: int
     application_id: str
     application_revision: str
-    def __init__(self, device_id: _Optional[str] = ..., transport: _Optional[str] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ...) -> None: ...
+    saved_flow_id: str
+    saved_flow_version: int
+    context_key: str
+    def __init__(self, device_id: _Optional[str] = ..., transport: _Optional[str] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ..., application_id: _Optional[str] = ..., application_revision: _Optional[str] = ..., saved_flow_id: _Optional[str] = ..., saved_flow_version: _Optional[int] = ..., context_key: _Optional[str] = ...) -> None: ...
 
 class Chapter(_message.Message):
     __slots__ = ("id", "title", "disposition", "message", "evidence_ids", "failure_class", "attempts", "artifact_install")

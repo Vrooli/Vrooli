@@ -7,12 +7,24 @@ import (
 
 func ScenarioRoot(repoRoot, scenario string) string {
 	repoRoot = filepath.Clean(repoRoot)
-	if contract, err := LoadDefault(repoRoot); err == nil {
+	scenarioDir := "scenarios"
+	contract, contractErr := LoadDefault(repoRoot)
+	if contractErr == nil && strings.TrimSpace(contract.doc.Layout.ScenarioDir) != "" {
+		scenarioDir = contract.doc.Layout.ScenarioDir
+	}
+	scenario, identifierErr := cleanIdentifier(scenario)
+	if identifierErr != nil {
+		// This compatibility API cannot return validation errors. Keep invalid
+		// identifiers inside the configured scenario directory; callers that
+		// need an error should use Contract.ScenarioRoot.
+		return filepath.Join(repoRoot, filepath.FromSlash(scenarioDir), "__invalid_scenario_id__")
+	}
+	if contractErr == nil {
 		if resolved, err := contract.ScenarioRoot(repoRoot, scenario); err == nil {
 			return resolved
 		}
 	}
-	return filepath.Join(repoRoot, "scenarios", filepath.Clean(scenario))
+	return filepath.Join(repoRoot, filepath.FromSlash(scenarioDir), scenario)
 }
 
 func ScenarioTemplateRoot(repoRoot string) string {

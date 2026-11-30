@@ -247,6 +247,9 @@ func HasResolvedAgentCredentialPair(req *http.Request) bool {
 // applyAgentIdentity returns true only when it successfully resolved and
 // applied the current baseline+operation pair, including an exact pinned pair.
 func applyAgentIdentity(req *http.Request) (bool, error) {
+	if req != nil && len(req.Header.Values(HeaderWorkspaceTargetCredential)) != 0 {
+		return false, ValidateWorkspaceTargetRequest(req)
+	}
 	if req != nil {
 		if bypass, _ := req.Context().Value(identityInjectionBypassKey{}).(bool); bypass {
 			req.Header.Del(HeaderAgentIdentityToken)
@@ -482,6 +485,16 @@ func (h *HTTPClient) DoWithHeaders(ctx context.Context, method, path string, que
 		return nil, errors.New("http client is nil")
 	}
 	clone := h.cloneWithTimeout(h.Timeout())
+	for name := range headers {
+		if strings.EqualFold(name, HeaderWorkspaceTargetCredential) {
+			transport := *clone.client
+			transport.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+			transport.Jar = nil
+			clone.client = &transport
+			clone.rejectRedirectResponses = true
+			break
+		}
+	}
 	prior := clone.headerSource
 	clone.headerSource = func() map[string]string {
 		merged := make(map[string]string)
@@ -558,6 +571,9 @@ func (h *HTTPClient) DoToWithContext(ctx context.Context, method, path string, q
 
 func (h *HTTPClient) prepareRequest(req *http.Request) (*http.Request, error) {
 	h.ApplyRequestHeaders(req)
+	if len(req.Header.Values(HeaderWorkspaceTargetCredential)) != 0 {
+		return req, ValidateWorkspaceTargetRequest(req)
+	}
 	if h.identityPin == nil {
 		return req, nil
 	}

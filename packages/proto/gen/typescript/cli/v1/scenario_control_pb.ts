@@ -6,7 +6,7 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { ScenarioListResponseSchema } from "./scenario_list_pb";
 import { file_cli_v1_scenario_list } from "./scenario_list_pb";
-import type { ScenarioLifecycleResponseSchema, ScenarioLogsResponseSchema, ScenarioSetupResponseSchema, ScenarioStatusSingleSchema } from "./scenario_status_pb";
+import type { ScenarioLifecycleResponseSchema, ScenarioLogsResponseSchema, ScenarioSetupResponseSchema, ScenarioStatusSingleSchema, ScenarioWaitResponseSchema } from "./scenario_status_pb";
 import { file_cli_v1_scenario_status } from "./scenario_status_pb";
 import type { ScenarioFreshnessResponseSchema } from "./scenario_freshness_pb";
 import { file_cli_v1_scenario_freshness } from "./scenario_freshness_pb";
@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file cli/v1/scenario_control.proto.
  */
 export const file_cli_v1_scenario_control: GenFile = /*@__PURE__*/
-  fileDesc("Ch1jbGkvdjEvc2NlbmFyaW9fY29udHJvbC5wcm90bxINdnJvb2xpLmNsaS52MSItChRMaXN0U2NlbmFyaW9zUmVxdWVzdBIVCg1pbmNsdWRlX3BvcnRzGAEgASgIIigKGEdldFNjZW5hcmlvU3RhdHVzUmVxdWVzdBIMCgRuYW1lGAEgASgJIisKG0dldFNjZW5hcmlvRnJlc2huZXNzUmVxdWVzdBIMCgRuYW1lGAEgASgJIn4KFkdldFNjZW5hcmlvTG9nc1JlcXVlc3QSDAoEbmFtZRgBIAEoCRISCgp0YWlsX2xpbmVzGAIgASgFEgwKBHN0ZXAYAyABKAkSDwoHcnVudGltZRgEIAEoCBIRCglsaWZlY3ljbGUYBSABKAgSEAoIcHJldmlvdXMYBiABKAgi2gEKFFN0YXJ0U2NlbmFyaW9SZXF1ZXN0EgwKBG5hbWUYASABKAkSFwoPdGltZW91dF9zZWNvbmRzGAIgASgFEgwKBHBhdGgYAyABKAkSEwoLYmVzdF9lZmZvcnQYBCABKAgSEwoLY2xlYW5fc3RhbGUYBSABKAgSDQoFZm9yY2UYBiABKAgSHgoWYWNjZXB0X2NyZWRlbnRpYWxfbG9zcxgHIAEoCBIWCg5kZW1hbmRfbWFuYWdlZBgIIAEoCBIcChR2YXJpYW50X2RlcGVuZGVuY2llcxgJIAEoCSIjChNTdG9wU2NlbmFyaW9SZXF1ZXN0EgwKBG5hbWUYASABKAkimAIKFlJlc3RhcnRTY2VuYXJpb1JlcXVlc3QSDAoEbmFtZRgBIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYAiABKAUSDAoEcGF0aBgDIAEoCRITCgtiZXN0X2VmZm9ydBgEIAEoCBITCgtjbGVhbl9zdGFsZRgFIAEoCBINCgVmb3JjZRgGIAEoCBIeChZhY2NlcHRfY3JlZGVudGlhbF9sb3NzGAcgASgIEhYKDmRlbWFuZF9tYW5hZ2VkGAggASgIEhcKD2ZvcmNlX2xpZmVjeWNsZRgJIAEoCBIhChlsaWZlY3ljbGVfb3ZlcnJpZGVfcmVhc29uGAogASgJEhwKFHZhcmlhbnRfZGVwZW5kZW5jaWVzGAsgASgJIjIKFFNldHVwU2NlbmFyaW9SZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEcGF0aBgCIAEoCTKmBgobU2NlbmFyaW9Db250cm9sUGxhbmVTZXJ2aWNlElkKDUxpc3RTY2VuYXJpb3MSIy52cm9vbGkuY2xpLnYxLkxpc3RTY2VuYXJpb3NSZXF1ZXN0GiMudnJvb2xpLmNsaS52MS5TY2VuYXJpb0xpc3RSZXNwb25zZRJhChFHZXRTY2VuYXJpb1N0YXR1cxInLnZyb29saS5jbGkudjEuR2V0U2NlbmFyaW9TdGF0dXNSZXF1ZXN0GiMudnJvb2xpLmNsaS52MS5TY2VuYXJpb1N0YXR1c1NpbmdsZRJsChRHZXRTY2VuYXJpb0ZyZXNobmVzcxIqLnZyb29saS5jbGkudjEuR2V0U2NlbmFyaW9GcmVzaG5lc3NSZXF1ZXN0GigudnJvb2xpLmNsaS52MS5TY2VuYXJpb0ZyZXNobmVzc1Jlc3BvbnNlEl0KD0dldFNjZW5hcmlvTG9ncxIlLnZyb29saS5jbGkudjEuR2V0U2NlbmFyaW9Mb2dzUmVxdWVzdBojLnZyb29saS5jbGkudjEuU2NlbmFyaW9Mb2dzUmVzcG9uc2USXgoNU3RhcnRTY2VuYXJpbxIjLnZyb29saS5jbGkudjEuU3RhcnRTY2VuYXJpb1JlcXVlc3QaKC52cm9vbGkuY2xpLnYxLlNjZW5hcmlvTGlmZWN5Y2xlUmVzcG9uc2USXAoMU3RvcFNjZW5hcmlvEiIudnJvb2xpLmNsaS52MS5TdG9wU2NlbmFyaW9SZXF1ZXN0GigudnJvb2xpLmNsaS52MS5TY2VuYXJpb0xpZmVjeWNsZVJlc3BvbnNlEmIKD1Jlc3RhcnRTY2VuYXJpbxIlLnZyb29saS5jbGkudjEuUmVzdGFydFNjZW5hcmlvUmVxdWVzdBooLnZyb29saS5jbGkudjEuU2NlbmFyaW9MaWZlY3ljbGVSZXNwb25zZRJaCg1TZXR1cFNjZW5hcmlvEiMudnJvb2xpLmNsaS52MS5TZXR1cFNjZW5hcmlvUmVxdWVzdBokLnZyb29saS5jbGkudjEuU2NlbmFyaW9TZXR1cFJlc3BvbnNlQj1aO2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vY2xpL3YxO2NsaXYxYgZwcm90bzM", [file_cli_v1_scenario_list, file_cli_v1_scenario_status, file_cli_v1_scenario_freshness]);
+  fileDesc("Ch1jbGkvdjEvc2NlbmFyaW9fY29udHJvbC5wcm90bxINdnJvb2xpLmNsaS52MSItChRMaXN0U2NlbmFyaW9zUmVxdWVzdBIVCg1pbmNsdWRlX3BvcnRzGAEgASgIIigKGEdldFNjZW5hcmlvU3RhdHVzUmVxdWVzdBIMCgRuYW1lGAEgASgJIjwKE1dhaXRTY2VuYXJpb1JlcXVlc3QSDAoEbmFtZRgBIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYAiABKAUiLgoeR2V0U2NlbmFyaW9EZXBsb3lSZXBvcnRSZXF1ZXN0EgwKBG5hbWUYASABKAkijQIKHFNjZW5hcmlvRGVwbG95UmVwb3J0UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBIQCghzY2VuYXJpbxgCIAEoCRIPCgdjaGFuZ2VkGAMgASgIEhMKC3NvdXJjZV9yb2xlGAQgASgJEj8KCWFydGlmYWN0cxgFIAMoCzIsLnZyb29saS5jbGkudjEuU2NlbmFyaW9EZXBsb3lBcnRpZmFjdFN1bW1hcnkSFQoNY2hhbmdlZF9wYXRocxgGIAMoCRIXCg9idWlsZF9rZXlfbmFtZXMYByADKAkSIAoYZW52aXJvbm1lbnRfc3dpdGNoX25hbWVzGAggAygJEhEKCXRydW5jYXRlZBgJIAEoCCJpCh1TY2VuYXJpb0RlcGxveUFydGlmYWN0U3VtbWFyeRIRCgljb21wb25lbnQYASABKAkSEgoKY2hlY2tfdHlwZRgCIAEoCRIQCghiYXNlbGluZRgDIAEoCRIPCgdydW5uaW5nGAQgASgJIisKG0dldFNjZW5hcmlvRnJlc2huZXNzUmVxdWVzdBIMCgRuYW1lGAEgASgJIn4KFkdldFNjZW5hcmlvTG9nc1JlcXVlc3QSDAoEbmFtZRgBIAEoCRISCgp0YWlsX2xpbmVzGAIgASgFEgwKBHN0ZXAYAyABKAkSDwoHcnVudGltZRgEIAEoCBIRCglsaWZlY3ljbGUYBSABKAgSEAoIcHJldmlvdXMYBiABKAgi2gEKFFN0YXJ0U2NlbmFyaW9SZXF1ZXN0EgwKBG5hbWUYASABKAkSFwoPdGltZW91dF9zZWNvbmRzGAIgASgFEgwKBHBhdGgYAyABKAkSEwoLYmVzdF9lZmZvcnQYBCABKAgSEwoLY2xlYW5fc3RhbGUYBSABKAgSDQoFZm9yY2UYBiABKAgSHgoWYWNjZXB0X2NyZWRlbnRpYWxfbG9zcxgHIAEoCBIWCg5kZW1hbmRfbWFuYWdlZBgIIAEoCBIcChR2YXJpYW50X2RlcGVuZGVuY2llcxgJIAEoCSIjChNTdG9wU2NlbmFyaW9SZXF1ZXN0EgwKBG5hbWUYASABKAkimAIKFlJlc3RhcnRTY2VuYXJpb1JlcXVlc3QSDAoEbmFtZRgBIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYAiABKAUSDAoEcGF0aBgDIAEoCRITCgtiZXN0X2VmZm9ydBgEIAEoCBITCgtjbGVhbl9zdGFsZRgFIAEoCBINCgVmb3JjZRgGIAEoCBIeChZhY2NlcHRfY3JlZGVudGlhbF9sb3NzGAcgASgIEhYKDmRlbWFuZF9tYW5hZ2VkGAggASgIEhcKD2ZvcmNlX2xpZmVjeWNsZRgJIAEoCBIhChlsaWZlY3ljbGVfb3ZlcnJpZGVfcmVhc29uGAogASgJEhwKFHZhcmlhbnRfZGVwZW5kZW5jaWVzGAsgASgJIjIKFFNldHVwU2NlbmFyaW9SZXF1ZXN0EgwKBG5hbWUYASABKAkSDAoEcGF0aBgCIAEoCTL2BwobU2NlbmFyaW9Db250cm9sUGxhbmVTZXJ2aWNlElkKDUxpc3RTY2VuYXJpb3MSIy52cm9vbGkuY2xpLnYxLkxpc3RTY2VuYXJpb3NSZXF1ZXN0GiMudnJvb2xpLmNsaS52MS5TY2VuYXJpb0xpc3RSZXNwb25zZRJhChFHZXRTY2VuYXJpb1N0YXR1cxInLnZyb29saS5jbGkudjEuR2V0U2NlbmFyaW9TdGF0dXNSZXF1ZXN0GiMudnJvb2xpLmNsaS52MS5TY2VuYXJpb1N0YXR1c1NpbmdsZRJXCgxXYWl0U2NlbmFyaW8SIi52cm9vbGkuY2xpLnYxLldhaXRTY2VuYXJpb1JlcXVlc3QaIy52cm9vbGkuY2xpLnYxLlNjZW5hcmlvV2FpdFJlc3BvbnNlEnUKF0dldFNjZW5hcmlvRGVwbG95UmVwb3J0Ei0udnJvb2xpLmNsaS52MS5HZXRTY2VuYXJpb0RlcGxveVJlcG9ydFJlcXVlc3QaKy52cm9vbGkuY2xpLnYxLlNjZW5hcmlvRGVwbG95UmVwb3J0UmVzcG9uc2USbAoUR2V0U2NlbmFyaW9GcmVzaG5lc3MSKi52cm9vbGkuY2xpLnYxLkdldFNjZW5hcmlvRnJlc2huZXNzUmVxdWVzdBooLnZyb29saS5jbGkudjEuU2NlbmFyaW9GcmVzaG5lc3NSZXNwb25zZRJdCg9HZXRTY2VuYXJpb0xvZ3MSJS52cm9vbGkuY2xpLnYxLkdldFNjZW5hcmlvTG9nc1JlcXVlc3QaIy52cm9vbGkuY2xpLnYxLlNjZW5hcmlvTG9nc1Jlc3BvbnNlEl4KDVN0YXJ0U2NlbmFyaW8SIy52cm9vbGkuY2xpLnYxLlN0YXJ0U2NlbmFyaW9SZXF1ZXN0GigudnJvb2xpLmNsaS52MS5TY2VuYXJpb0xpZmVjeWNsZVJlc3BvbnNlElwKDFN0b3BTY2VuYXJpbxIiLnZyb29saS5jbGkudjEuU3RvcFNjZW5hcmlvUmVxdWVzdBooLnZyb29saS5jbGkudjEuU2NlbmFyaW9MaWZlY3ljbGVSZXNwb25zZRJiCg9SZXN0YXJ0U2NlbmFyaW8SJS52cm9vbGkuY2xpLnYxLlJlc3RhcnRTY2VuYXJpb1JlcXVlc3QaKC52cm9vbGkuY2xpLnYxLlNjZW5hcmlvTGlmZWN5Y2xlUmVzcG9uc2USWgoNU2V0dXBTY2VuYXJpbxIjLnZyb29saS5jbGkudjEuU2V0dXBTY2VuYXJpb1JlcXVlc3QaJC52cm9vbGkuY2xpLnYxLlNjZW5hcmlvU2V0dXBSZXNwb25zZUI9WjtnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2NsaS92MTtjbGl2MWIGcHJvdG8z", [file_cli_v1_scenario_list, file_cli_v1_scenario_status, file_cli_v1_scenario_freshness]);
 
 /**
  * Typed control-plane surface consumed by program-runtime. The request
@@ -57,6 +57,139 @@ export const GetScenarioStatusRequestSchema: GenMessage<GetScenarioStatusRequest
   messageDesc(file_cli_v1_scenario_control, 1);
 
 /**
+ * @generated from message vrooli.cli.v1.WaitScenarioRequest
+ */
+export type WaitScenarioRequest = Message<"vrooli.cli.v1.WaitScenarioRequest"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * Positive ceiling in seconds; values above 600 are rejected.
+   *
+   * @generated from field: int32 timeout_seconds = 2;
+   */
+  timeoutSeconds: number;
+};
+
+/**
+ * Describes the message vrooli.cli.v1.WaitScenarioRequest.
+ * Use `create(WaitScenarioRequestSchema)` to create a new message.
+ */
+export const WaitScenarioRequestSchema: GenMessage<WaitScenarioRequest> = /*@__PURE__*/
+  messageDesc(file_cli_v1_scenario_control, 2);
+
+/**
+ * @generated from message vrooli.cli.v1.GetScenarioDeployReportRequest
+ */
+export type GetScenarioDeployReportRequest = Message<"vrooli.cli.v1.GetScenarioDeployReportRequest"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message vrooli.cli.v1.GetScenarioDeployReportRequest.
+ * Use `create(GetScenarioDeployReportRequestSchema)` to create a new message.
+ */
+export const GetScenarioDeployReportRequestSchema: GenMessage<GetScenarioDeployReportRequest> = /*@__PURE__*/
+  messageDesc(file_cli_v1_scenario_control, 3);
+
+/**
+ * Bounded projection of a deploy report. It intentionally carries no source
+ * roots, capture identifiers, build input values, or environment values.
+ *
+ * @generated from message vrooli.cli.v1.ScenarioDeployReportResponse
+ */
+export type ScenarioDeployReportResponse = Message<"vrooli.cli.v1.ScenarioDeployReportResponse"> & {
+  /**
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+
+  /**
+   * @generated from field: string scenario = 2;
+   */
+  scenario: string;
+
+  /**
+   * @generated from field: bool changed = 3;
+   */
+  changed: boolean;
+
+  /**
+   * @generated from field: string source_role = 4;
+   */
+  sourceRole: string;
+
+  /**
+   * @generated from field: repeated vrooli.cli.v1.ScenarioDeployArtifactSummary artifacts = 5;
+   */
+  artifacts: ScenarioDeployArtifactSummary[];
+
+  /**
+   * @generated from field: repeated string changed_paths = 6;
+   */
+  changedPaths: string[];
+
+  /**
+   * @generated from field: repeated string build_key_names = 7;
+   */
+  buildKeyNames: string[];
+
+  /**
+   * @generated from field: repeated string environment_switch_names = 8;
+   */
+  environmentSwitchNames: string[];
+
+  /**
+   * @generated from field: bool truncated = 9;
+   */
+  truncated: boolean;
+};
+
+/**
+ * Describes the message vrooli.cli.v1.ScenarioDeployReportResponse.
+ * Use `create(ScenarioDeployReportResponseSchema)` to create a new message.
+ */
+export const ScenarioDeployReportResponseSchema: GenMessage<ScenarioDeployReportResponse> = /*@__PURE__*/
+  messageDesc(file_cli_v1_scenario_control, 4);
+
+/**
+ * @generated from message vrooli.cli.v1.ScenarioDeployArtifactSummary
+ */
+export type ScenarioDeployArtifactSummary = Message<"vrooli.cli.v1.ScenarioDeployArtifactSummary"> & {
+  /**
+   * @generated from field: string component = 1;
+   */
+  component: string;
+
+  /**
+   * @generated from field: string check_type = 2;
+   */
+  checkType: string;
+
+  /**
+   * @generated from field: string baseline = 3;
+   */
+  baseline: string;
+
+  /**
+   * @generated from field: string running = 4;
+   */
+  running: string;
+};
+
+/**
+ * Describes the message vrooli.cli.v1.ScenarioDeployArtifactSummary.
+ * Use `create(ScenarioDeployArtifactSummarySchema)` to create a new message.
+ */
+export const ScenarioDeployArtifactSummarySchema: GenMessage<ScenarioDeployArtifactSummary> = /*@__PURE__*/
+  messageDesc(file_cli_v1_scenario_control, 5);
+
+/**
  * @generated from message vrooli.cli.v1.GetScenarioFreshnessRequest
  */
 export type GetScenarioFreshnessRequest = Message<"vrooli.cli.v1.GetScenarioFreshnessRequest"> & {
@@ -71,7 +204,7 @@ export type GetScenarioFreshnessRequest = Message<"vrooli.cli.v1.GetScenarioFres
  * Use `create(GetScenarioFreshnessRequestSchema)` to create a new message.
  */
 export const GetScenarioFreshnessRequestSchema: GenMessage<GetScenarioFreshnessRequest> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_control, 2);
+  messageDesc(file_cli_v1_scenario_control, 6);
 
 /**
  * @generated from message vrooli.cli.v1.GetScenarioLogsRequest
@@ -113,7 +246,7 @@ export type GetScenarioLogsRequest = Message<"vrooli.cli.v1.GetScenarioLogsReque
  * Use `create(GetScenarioLogsRequestSchema)` to create a new message.
  */
 export const GetScenarioLogsRequestSchema: GenMessage<GetScenarioLogsRequest> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_control, 3);
+  messageDesc(file_cli_v1_scenario_control, 7);
 
 /**
  * @generated from message vrooli.cli.v1.StartScenarioRequest
@@ -176,7 +309,7 @@ export type StartScenarioRequest = Message<"vrooli.cli.v1.StartScenarioRequest">
  * Use `create(StartScenarioRequestSchema)` to create a new message.
  */
 export const StartScenarioRequestSchema: GenMessage<StartScenarioRequest> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_control, 4);
+  messageDesc(file_cli_v1_scenario_control, 8);
 
 /**
  * @generated from message vrooli.cli.v1.StopScenarioRequest
@@ -193,7 +326,7 @@ export type StopScenarioRequest = Message<"vrooli.cli.v1.StopScenarioRequest"> &
  * Use `create(StopScenarioRequestSchema)` to create a new message.
  */
 export const StopScenarioRequestSchema: GenMessage<StopScenarioRequest> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_control, 5);
+  messageDesc(file_cli_v1_scenario_control, 9);
 
 /**
  * @generated from message vrooli.cli.v1.RestartScenarioRequest
@@ -264,7 +397,7 @@ export type RestartScenarioRequest = Message<"vrooli.cli.v1.RestartScenarioReque
  * Use `create(RestartScenarioRequestSchema)` to create a new message.
  */
 export const RestartScenarioRequestSchema: GenMessage<RestartScenarioRequest> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_control, 6);
+  messageDesc(file_cli_v1_scenario_control, 10);
 
 /**
  * @generated from message vrooli.cli.v1.SetupScenarioRequest
@@ -286,7 +419,7 @@ export type SetupScenarioRequest = Message<"vrooli.cli.v1.SetupScenarioRequest">
  * Use `create(SetupScenarioRequestSchema)` to create a new message.
  */
 export const SetupScenarioRequestSchema: GenMessage<SetupScenarioRequest> = /*@__PURE__*/
-  messageDesc(file_cli_v1_scenario_control, 7);
+  messageDesc(file_cli_v1_scenario_control, 11);
 
 /**
  * @generated from service vrooli.cli.v1.ScenarioControlPlaneService
@@ -307,6 +440,22 @@ export const ScenarioControlPlaneService: GenService<{
     methodKind: "unary";
     input: typeof GetScenarioStatusRequestSchema;
     output: typeof ScenarioStatusSingleSchema;
+  },
+  /**
+   * @generated from rpc vrooli.cli.v1.ScenarioControlPlaneService.WaitScenario
+   */
+  waitScenario: {
+    methodKind: "unary";
+    input: typeof WaitScenarioRequestSchema;
+    output: typeof ScenarioWaitResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.cli.v1.ScenarioControlPlaneService.GetScenarioDeployReport
+   */
+  getScenarioDeployReport: {
+    methodKind: "unary";
+    input: typeof GetScenarioDeployReportRequestSchema;
+    output: typeof ScenarioDeployReportResponseSchema;
   },
   /**
    * @generated from rpc vrooli.cli.v1.ScenarioControlPlaneService.GetScenarioFreshness

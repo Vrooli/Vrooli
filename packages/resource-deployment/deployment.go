@@ -183,6 +183,8 @@ type ManagedService struct {
 	// no Unix-domain sockets at all.
 	ArgumentsByPlatform map[string][]string `json:"arguments_by_platform,omitempty"`
 	Environment         map[string]string   `json:"environment,omitempty"`
+	// WorkingDirectory selects the resource config root for services that resolve files relative to their process.
+	WorkingDirectory string `json:"working_directory,omitempty"`
 	// RunAsUser is the operating-system account used for the managed service
 	// process and bootstrap. It is needed by services such as PostgreSQL that
 	// refuse to initialize or run as root.

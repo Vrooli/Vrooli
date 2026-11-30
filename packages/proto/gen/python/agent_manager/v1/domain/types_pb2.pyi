@@ -363,10 +363,12 @@ class WorkspaceWritePolicy(_message.Message):
     def __init__(self, paths: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class FeatureFlags(_message.Message):
-    __slots__ = ("enable_browser",)
+    __slots__ = ("enable_browser", "browser_capability_json")
     ENABLE_BROWSER_FIELD_NUMBER: _ClassVar[int]
+    BROWSER_CAPABILITY_JSON_FIELD_NUMBER: _ClassVar[int]
     enable_browser: bool
-    def __init__(self, enable_browser: _Optional[bool] = ...) -> None: ...
+    browser_capability_json: str
+    def __init__(self, enable_browser: _Optional[bool] = ..., browser_capability_json: _Optional[str] = ...) -> None: ...
 
 class ExtraFlagList(_message.Message):
     __slots__ = ("flags",)

@@ -16,6 +16,7 @@ service AdvisoryService {
   rpc GetStagedMessageProviderReadiness(StagedMessageProviderReadinessRequest) returns (StagedMessageProviderReadiness);
   rpc StartWorktreeStagedMessage(StartWorktreeStagedMessageRequest) returns (StagedMessageJob);
   rpc QueueWorktreeSelection(QueueWorktreeSelectionRequest) returns (QueuedWorktreeSelection);
+  rpc ExtendQueuedSelection(ExtendQueuedSelectionRequest) returns (QueuedWorktreeSelection);
   rpc FinalizeQueuedSelection(FinalizeQueuedSelectionRequest) returns (QueuedWorktreeSelection);
   rpc StartQueuedSelection(StartQueuedSelectionRequest) returns (StagedMessageJob);
   rpc GetStagedMessageJob(StagedMessageJobRequest) returns (StagedMessageJob);
@@ -27,6 +28,25 @@ service AdvisoryService {
   rpc UpdateWorktreeSuggestionQueueEntry(UpdateWorktreeSuggestionQueueEntryRequest) returns (WorktreeSuggestionQueueMutationResponse);
   rpc RetireWorktreeSuggestionQueueHead(RetireWorktreeSuggestionQueueHeadRequest) returns (WorktreeSuggestionQueueMutationResponse);
   rpc RemoveWorktreeSuggestionQueueEntry(RemoveWorktreeSuggestionQueueEntryRequest) returns (WorktreeSuggestionQueueMutationResponse);
+  rpc GetStagedMessageMetrics(GetStagedMessageMetricsRequest) returns (StagedMessageMetrics);
+}
+
+message GetStagedMessageMetricsRequest {}
+message StagedMessageMetrics {
+  string observed_at = 1;
+  int64 jobs = 2;
+  int64 terminal_jobs = 3;
+  int64 awaiting_provider_jobs = 4;
+  int64 failed_jobs = 5;
+  optional double failure_rate = 6;
+  map<string, int64> failures_by_code = 7;
+  int64 terminal_duration_count = 8;
+  int64 terminal_duration_millis_total = 9;
+  int64 proven_zero_work_refusals = 10;
+  int64 duplicate_retries = 11;
+  int64 stuck_dispatch = 12;
+  int64 stuck_reconciliation = 13;
+  int64 stuck_threshold_seconds = 14;
 }
 
 enum WorktreeSelectionSource {
@@ -45,6 +65,14 @@ message QueueWorktreeSelectionRequest {
   string repository_id = 1;
   string selection_id = 2;
   WorktreeSelectionSource source = 3;
+  repeated string paths = 4;
+}
+// Add files to the one queued selection that has not started an agent yet.
+// The union is re-captured atomically; existing queued groups are untouched.
+message ExtendQueuedSelectionRequest {
+  string repository_id = 1;
+  string selection_id = 2;
+  string expected_snapshot_digest = 3;
   repeated string paths = 4;
 }
 message FinalizeQueuedSelectionRequest {

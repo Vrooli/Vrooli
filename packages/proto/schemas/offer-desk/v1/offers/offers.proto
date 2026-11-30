@@ -29,7 +29,7 @@ message Proposal { string id = 1; string node_id = 2; string actor = 3; Status r
 message Availability { string source = 1; string reason = 2; google.protobuf.Timestamp last_success_at = 3; }
 message BoardEntry { string node_id = 1; string title = 2; string rank_reason = 3; Status status = 4; int64 actual_minor = 5; bool actuals_available = 6; repeated Availability availability = 7; }
 message EvaluationCondition { google.protobuf.Timestamp last_run_at = 1; EvaluationResult last_result = 2; int32 nodes_scored = 3; int64 age_seconds = 4; bool degraded = 5; string reason = 6; }
-message BoardResponse { repeated BoardEntry entries = 1; vrooli.money_ledger.v1.ledger.PositionResponse position = 2; repeated Availability availability = 3; EvaluationCondition evaluation = 4; repeated vrooli.money_ledger.v1.ledger.GoalVerdict goals = 5; string default_alive_gap = 6; string posture_source = 7; int64 posture_age_seconds = 8; }
+message BoardResponse { repeated BoardEntry entries = 1; vrooli.money_ledger.v1.ledger.PositionResponse position = 2; repeated Availability availability = 3; EvaluationCondition evaluation = 4; repeated vrooli.money_ledger.v1.ledger.GoalVerdict goals = 5; string default_alive_gap = 6; string posture_source = 7; int64 posture_age_seconds = 8; google.protobuf.Timestamp observed_at = 9; }
 
 message CreateNodeRequest { NodeKind kind = 1; string name = 2; Status status = 3; string trigger_id = 4; string actual_account_id = 5; DeliverableClass deliverable_class = 6; FinishBar finish_bar = 7; string actor = 8; string reason = 9; }
 message CreateNodeResponse { Node node = 1; }
@@ -56,8 +56,28 @@ message PromoteRequest { string node_id = 1; string actor = 2; string role = 3; 
 message PromoteResponse { Proposal proposal = 1; }
 message ListProposalsRequest { string node_id = 1; Status status = 2; }
 message ListProposalsResponse { repeated Proposal proposals = 1; }
-message ListAuditRequest { string node_id = 1; }
-message ListAuditResponse { repeated string entries = 1; }
+message ListAuditRequest { string node_id = 1; int32 limit = 2; }
+message CatalogAuditEntry {
+  string id = 1;
+  string node_id = 2;
+  string actor = 3;
+  Status prior_status = 4;
+  Status next_status = 5;
+  string reason = 6;
+  google.protobuf.Timestamp created_at = 7;
+  string related_node_id = 8;
+}
+message ListAuditResponse {
+  repeated string entries = 1;
+  repeated CatalogAuditEntry records = 2;
+  bool truncated = 3;
+}
+enum FactFreshness { FACT_FRESHNESS_UNSPECIFIED = 0; FACT_FRESHNESS_FRESH = 1; FACT_FRESHNESS_STALE = 2; FACT_FRESHNESS_UNKNOWN = 3; }
+message FactRead { Fact fact = 1; FactFreshness freshness = 2; }
+message ListFactsRequest {}
+message ListFactsResponse { repeated FactRead facts = 1; google.protobuf.Timestamp evaluated_at = 2; }
+message ListTriggersRequest {}
+message ListTriggersResponse { repeated Trigger triggers = 1; }
 message ListEdgesRequest { string node_id = 1; }
 message ListEdgesResponse { repeated Edge edges = 1; }
 message ProjectionRequest { string projection = 1; }
@@ -158,8 +178,11 @@ service CatalogService {
   rpc SetReleaseRank(SetReleaseRankRequest) returns (SetReleaseRankResponse);
   rpc SetDeliverableClass(SetDeliverableClassRequest) returns (SetDeliverableClassResponse);
   rpc GetMeterInventory(MeterInventoryRequest) returns (MeterInventoryResponse);
+  rpc ListAudit(ListAuditRequest) returns (ListAuditResponse);
 }
 service GatesService {
+  rpc ListFacts(ListFactsRequest) returns (ListFactsResponse);
+  rpc ListTriggers(ListTriggersRequest) returns (ListTriggersResponse);
   rpc DeclareTrigger(DeclareTriggerRequest) returns (DeclareTriggerResponse);
   rpc AddFact(AddFactRequest) returns (AddFactResponse);
   rpc Evaluate(EvaluateRequest) returns (EvaluateResponse);

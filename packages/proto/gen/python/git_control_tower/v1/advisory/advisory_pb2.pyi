@@ -73,6 +73,49 @@ STAGED_MESSAGE_SCOPE_UNSPECIFIED: StagedMessageScope
 STAGED_MESSAGE_SCOPE_WHOLE_SELECTION: StagedMessageScope
 STAGED_MESSAGE_SCOPE_LIMITED: StagedMessageScope
 
+class GetStagedMessageMetricsRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class StagedMessageMetrics(_message.Message):
+    __slots__ = ("observed_at", "jobs", "terminal_jobs", "awaiting_provider_jobs", "failed_jobs", "failure_rate", "failures_by_code", "terminal_duration_count", "terminal_duration_millis_total", "proven_zero_work_refusals", "duplicate_retries", "stuck_dispatch", "stuck_reconciliation", "stuck_threshold_seconds")
+    class FailuresByCodeEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: int
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[int] = ...) -> None: ...
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    JOBS_FIELD_NUMBER: _ClassVar[int]
+    TERMINAL_JOBS_FIELD_NUMBER: _ClassVar[int]
+    AWAITING_PROVIDER_JOBS_FIELD_NUMBER: _ClassVar[int]
+    FAILED_JOBS_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_RATE_FIELD_NUMBER: _ClassVar[int]
+    FAILURES_BY_CODE_FIELD_NUMBER: _ClassVar[int]
+    TERMINAL_DURATION_COUNT_FIELD_NUMBER: _ClassVar[int]
+    TERMINAL_DURATION_MILLIS_TOTAL_FIELD_NUMBER: _ClassVar[int]
+    PROVEN_ZERO_WORK_REFUSALS_FIELD_NUMBER: _ClassVar[int]
+    DUPLICATE_RETRIES_FIELD_NUMBER: _ClassVar[int]
+    STUCK_DISPATCH_FIELD_NUMBER: _ClassVar[int]
+    STUCK_RECONCILIATION_FIELD_NUMBER: _ClassVar[int]
+    STUCK_THRESHOLD_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    observed_at: str
+    jobs: int
+    terminal_jobs: int
+    awaiting_provider_jobs: int
+    failed_jobs: int
+    failure_rate: float
+    failures_by_code: _containers.ScalarMap[str, int]
+    terminal_duration_count: int
+    terminal_duration_millis_total: int
+    proven_zero_work_refusals: int
+    duplicate_retries: int
+    stuck_dispatch: int
+    stuck_reconciliation: int
+    stuck_threshold_seconds: int
+    def __init__(self, observed_at: _Optional[str] = ..., jobs: _Optional[int] = ..., terminal_jobs: _Optional[int] = ..., awaiting_provider_jobs: _Optional[int] = ..., failed_jobs: _Optional[int] = ..., failure_rate: _Optional[float] = ..., failures_by_code: _Optional[_Mapping[str, int]] = ..., terminal_duration_count: _Optional[int] = ..., terminal_duration_millis_total: _Optional[int] = ..., proven_zero_work_refusals: _Optional[int] = ..., duplicate_retries: _Optional[int] = ..., stuck_dispatch: _Optional[int] = ..., stuck_reconciliation: _Optional[int] = ..., stuck_threshold_seconds: _Optional[int] = ...) -> None: ...
+
 class QueueWorktreeSelectionRequest(_message.Message):
     __slots__ = ("repository_id", "selection_id", "source", "paths")
     REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
@@ -84,6 +127,18 @@ class QueueWorktreeSelectionRequest(_message.Message):
     source: WorktreeSelectionSource
     paths: _containers.RepeatedScalarFieldContainer[str]
     def __init__(self, repository_id: _Optional[str] = ..., selection_id: _Optional[str] = ..., source: _Optional[_Union[WorktreeSelectionSource, str]] = ..., paths: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class ExtendQueuedSelectionRequest(_message.Message):
+    __slots__ = ("repository_id", "selection_id", "expected_snapshot_digest", "paths")
+    REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_ID_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_SNAPSHOT_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    PATHS_FIELD_NUMBER: _ClassVar[int]
+    repository_id: str
+    selection_id: str
+    expected_snapshot_digest: str
+    paths: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, repository_id: _Optional[str] = ..., selection_id: _Optional[str] = ..., expected_snapshot_digest: _Optional[str] = ..., paths: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class FinalizeQueuedSelectionRequest(_message.Message):
     __slots__ = ("repository_id", "selection_id", "expected_snapshot_digest")

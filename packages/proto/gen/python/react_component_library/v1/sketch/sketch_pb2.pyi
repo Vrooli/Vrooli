@@ -1,5 +1,4 @@
-from google.protobuf import struct_pb2 as _struct_pb2
-from react_component_library.v1.preview import preview_pb2 as _preview_pb2
+from react_component_library.v1.shared import shared_pb2 as _shared_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -8,167 +7,11 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
-class SketchTarget(_message.Message):
-    __slots__ = ("scenario", "page")
-    SCENARIO_FIELD_NUMBER: _ClassVar[int]
-    PAGE_FIELD_NUMBER: _ClassVar[int]
-    scenario: str
-    page: str
-    def __init__(self, scenario: _Optional[str] = ..., page: _Optional[str] = ...) -> None: ...
-
-class AssetReference(_message.Message):
-    __slots__ = ("asset", "version")
-    ASSET_FIELD_NUMBER: _ClassVar[int]
-    VERSION_FIELD_NUMBER: _ClassVar[int]
-    asset: str
-    version: str
-    def __init__(self, asset: _Optional[str] = ..., version: _Optional[str] = ...) -> None: ...
-
-class Fill(_message.Message):
-    __slots__ = ("asset", "version", "placeholder", "intent")
-    ASSET_FIELD_NUMBER: _ClassVar[int]
-    VERSION_FIELD_NUMBER: _ClassVar[int]
-    PLACEHOLDER_FIELD_NUMBER: _ClassVar[int]
-    INTENT_FIELD_NUMBER: _ClassVar[int]
-    asset: str
-    version: str
-    placeholder: str
-    intent: str
-    def __init__(self, asset: _Optional[str] = ..., version: _Optional[str] = ..., placeholder: _Optional[str] = ..., intent: _Optional[str] = ...) -> None: ...
-
-class Grid(_message.Message):
-    __slots__ = ("x", "y", "w", "h")
-    X_FIELD_NUMBER: _ClassVar[int]
-    Y_FIELD_NUMBER: _ClassVar[int]
-    W_FIELD_NUMBER: _ClassVar[int]
-    H_FIELD_NUMBER: _ClassVar[int]
-    x: int
-    y: int
-    w: int
-    h: int
-    def __init__(self, x: _Optional[int] = ..., y: _Optional[int] = ..., w: _Optional[int] = ..., h: _Optional[int] = ...) -> None: ...
-
-class SketchRegion(_message.Message):
-    __slots__ = ("locked", "origin", "id", "note", "elements", "grid")
-    LOCKED_FIELD_NUMBER: _ClassVar[int]
-    ORIGIN_FIELD_NUMBER: _ClassVar[int]
-    ID_FIELD_NUMBER: _ClassVar[int]
-    NOTE_FIELD_NUMBER: _ClassVar[int]
-    ELEMENTS_FIELD_NUMBER: _ClassVar[int]
-    GRID_FIELD_NUMBER: _ClassVar[int]
-    locked: bool
-    origin: str
-    id: str
-    note: str
-    elements: _containers.RepeatedScalarFieldContainer[str]
-    grid: Grid
-    def __init__(self, locked: _Optional[bool] = ..., origin: _Optional[str] = ..., id: _Optional[str] = ..., note: _Optional[str] = ..., elements: _Optional[_Iterable[str]] = ..., grid: _Optional[_Union[Grid, _Mapping]] = ...) -> None: ...
-
-class Placement(_message.Message):
-    __slots__ = ("region", "fills", "state", "note", "intent")
-    REGION_FIELD_NUMBER: _ClassVar[int]
-    FILLS_FIELD_NUMBER: _ClassVar[int]
-    STATE_FIELD_NUMBER: _ClassVar[int]
-    NOTE_FIELD_NUMBER: _ClassVar[int]
-    INTENT_FIELD_NUMBER: _ClassVar[int]
-    region: str
-    fills: Fill
-    state: str
-    note: str
-    intent: str
-    def __init__(self, region: _Optional[str] = ..., fills: _Optional[_Union[Fill, _Mapping]] = ..., state: _Optional[str] = ..., note: _Optional[str] = ..., intent: _Optional[str] = ...) -> None: ...
-
-class UnplacedItem(_message.Message):
-    __slots__ = ("was", "reason", "region", "placement")
-    WAS_FIELD_NUMBER: _ClassVar[int]
-    REASON_FIELD_NUMBER: _ClassVar[int]
-    REGION_FIELD_NUMBER: _ClassVar[int]
-    PLACEMENT_FIELD_NUMBER: _ClassVar[int]
-    was: str
-    reason: str
-    region: str
-    placement: Placement
-    def __init__(self, was: _Optional[str] = ..., reason: _Optional[str] = ..., region: _Optional[str] = ..., placement: _Optional[_Union[Placement, _Mapping]] = ...) -> None: ...
-
-class SketchNote(_message.Message):
-    __slots__ = ("scope", "text")
-    SCOPE_FIELD_NUMBER: _ClassVar[int]
-    TEXT_FIELD_NUMBER: _ClassVar[int]
-    scope: str
-    text: str
-    def __init__(self, scope: _Optional[str] = ..., text: _Optional[str] = ...) -> None: ...
-
-class RenderRegion(_message.Message):
-    __slots__ = ("parent", "story", "template_region", "id", "export", "slot", "optional")
-    PARENT_FIELD_NUMBER: _ClassVar[int]
-    STORY_FIELD_NUMBER: _ClassVar[int]
-    TEMPLATE_REGION_FIELD_NUMBER: _ClassVar[int]
-    ID_FIELD_NUMBER: _ClassVar[int]
-    EXPORT_FIELD_NUMBER: _ClassVar[int]
-    SLOT_FIELD_NUMBER: _ClassVar[int]
-    OPTIONAL_FIELD_NUMBER: _ClassVar[int]
-    parent: str
-    story: str
-    template_region: str
-    id: str
-    export: str
-    slot: _containers.RepeatedScalarFieldContainer[str]
-    optional: bool
-    def __init__(self, parent: _Optional[str] = ..., story: _Optional[str] = ..., template_region: _Optional[str] = ..., id: _Optional[str] = ..., export: _Optional[str] = ..., slot: _Optional[_Iterable[str]] = ..., optional: _Optional[bool] = ...) -> None: ...
-
-class RenderFixture(_message.Message):
-    __slots__ = ("target", "asset", "version", "state", "field", "prop")
-    TARGET_FIELD_NUMBER: _ClassVar[int]
-    ASSET_FIELD_NUMBER: _ClassVar[int]
-    VERSION_FIELD_NUMBER: _ClassVar[int]
-    STATE_FIELD_NUMBER: _ClassVar[int]
-    FIELD_FIELD_NUMBER: _ClassVar[int]
-    PROP_FIELD_NUMBER: _ClassVar[int]
-    target: str
-    asset: str
-    version: str
-    state: str
-    field: str
-    prop: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, target: _Optional[str] = ..., asset: _Optional[str] = ..., version: _Optional[str] = ..., state: _Optional[str] = ..., field: _Optional[str] = ..., prop: _Optional[_Iterable[str]] = ...) -> None: ...
-
-class RenderSettings(_message.Message):
-    __slots__ = ("template_export", "regions", "bindings", "fixtures")
-    TEMPLATE_EXPORT_FIELD_NUMBER: _ClassVar[int]
-    REGIONS_FIELD_NUMBER: _ClassVar[int]
-    BINDINGS_FIELD_NUMBER: _ClassVar[int]
-    FIXTURES_FIELD_NUMBER: _ClassVar[int]
-    template_export: str
-    regions: _containers.RepeatedCompositeFieldContainer[RenderRegion]
-    bindings: _struct_pb2.Struct
-    fixtures: _containers.RepeatedCompositeFieldContainer[RenderFixture]
-    def __init__(self, template_export: _Optional[str] = ..., regions: _Optional[_Iterable[_Union[RenderRegion, _Mapping]]] = ..., bindings: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., fixtures: _Optional[_Iterable[_Union[RenderFixture, _Mapping]]] = ...) -> None: ...
-
-class Sketch(_message.Message):
-    __slots__ = ("viewport", "template", "placements", "unplaced", "notes", "regions", "render", "intent")
-    VIEWPORT_FIELD_NUMBER: _ClassVar[int]
-    TEMPLATE_FIELD_NUMBER: _ClassVar[int]
-    PLACEMENTS_FIELD_NUMBER: _ClassVar[int]
-    UNPLACED_FIELD_NUMBER: _ClassVar[int]
-    NOTES_FIELD_NUMBER: _ClassVar[int]
-    REGIONS_FIELD_NUMBER: _ClassVar[int]
-    RENDER_FIELD_NUMBER: _ClassVar[int]
-    INTENT_FIELD_NUMBER: _ClassVar[int]
-    viewport: str
-    template: AssetReference
-    placements: _containers.RepeatedCompositeFieldContainer[Placement]
-    unplaced: _containers.RepeatedCompositeFieldContainer[UnplacedItem]
-    notes: _containers.RepeatedCompositeFieldContainer[SketchNote]
-    regions: _containers.RepeatedCompositeFieldContainer[SketchRegion]
-    render: RenderSettings
-    intent: DesignIntent
-    def __init__(self, viewport: _Optional[str] = ..., template: _Optional[_Union[AssetReference, _Mapping]] = ..., placements: _Optional[_Iterable[_Union[Placement, _Mapping]]] = ..., unplaced: _Optional[_Iterable[_Union[UnplacedItem, _Mapping]]] = ..., notes: _Optional[_Iterable[_Union[SketchNote, _Mapping]]] = ..., regions: _Optional[_Iterable[_Union[SketchRegion, _Mapping]]] = ..., render: _Optional[_Union[RenderSettings, _Mapping]] = ..., intent: _Optional[_Union[DesignIntent, _Mapping]] = ...) -> None: ...
-
 class GetSketchRequest(_message.Message):
     __slots__ = ("target",)
     TARGET_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ...) -> None: ...
+    target: _shared_pb2.SketchTarget
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ...) -> None: ...
 
 class GetSketchResponse(_message.Message):
     __slots__ = ("sketch", "document_path", "content_hash", "declared_regions")
@@ -176,21 +19,21 @@ class GetSketchResponse(_message.Message):
     DOCUMENT_PATH_FIELD_NUMBER: _ClassVar[int]
     CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
     DECLARED_REGIONS_FIELD_NUMBER: _ClassVar[int]
-    sketch: Sketch
+    sketch: _shared_pb2.Sketch
     document_path: str
     content_hash: str
-    declared_regions: _containers.RepeatedCompositeFieldContainer[SketchRegion]
-    def __init__(self, sketch: _Optional[_Union[Sketch, _Mapping]] = ..., document_path: _Optional[str] = ..., content_hash: _Optional[str] = ..., declared_regions: _Optional[_Iterable[_Union[SketchRegion, _Mapping]]] = ...) -> None: ...
+    declared_regions: _containers.RepeatedCompositeFieldContainer[_shared_pb2.SketchRegion]
+    def __init__(self, sketch: _Optional[_Union[_shared_pb2.Sketch, _Mapping]] = ..., document_path: _Optional[str] = ..., content_hash: _Optional[str] = ..., declared_regions: _Optional[_Iterable[_Union[_shared_pb2.SketchRegion, _Mapping]]] = ...) -> None: ...
 
 class PutSketchRequest(_message.Message):
     __slots__ = ("target", "sketch", "expected_content_hash")
     TARGET_FIELD_NUMBER: _ClassVar[int]
     SKETCH_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
-    sketch: Sketch
+    target: _shared_pb2.SketchTarget
+    sketch: _shared_pb2.Sketch
     expected_content_hash: str
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ..., sketch: _Optional[_Union[Sketch, _Mapping]] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ..., sketch: _Optional[_Union[_shared_pb2.Sketch, _Mapping]] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
 
 class PutSketchResponse(_message.Message):
     __slots__ = ("sketch", "document_path", "changed", "content_hash")
@@ -198,11 +41,11 @@ class PutSketchResponse(_message.Message):
     DOCUMENT_PATH_FIELD_NUMBER: _ClassVar[int]
     CHANGED_FIELD_NUMBER: _ClassVar[int]
     CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    sketch: Sketch
+    sketch: _shared_pb2.Sketch
     document_path: str
     changed: bool
     content_hash: str
-    def __init__(self, sketch: _Optional[_Union[Sketch, _Mapping]] = ..., document_path: _Optional[str] = ..., changed: _Optional[bool] = ..., content_hash: _Optional[str] = ...) -> None: ...
+    def __init__(self, sketch: _Optional[_Union[_shared_pb2.Sketch, _Mapping]] = ..., document_path: _Optional[str] = ..., changed: _Optional[bool] = ..., content_hash: _Optional[str] = ...) -> None: ...
 
 class Finding(_message.Message):
     __slots__ = ("catalog_id", "scope", "blocking", "owner", "severity_class", "message")
@@ -299,8 +142,8 @@ class Coverage(_message.Message):
 class VerifySketchRequest(_message.Message):
     __slots__ = ("target",)
     TARGET_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ...) -> None: ...
+    target: _shared_pb2.SketchTarget
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ...) -> None: ...
 
 class VerifySketchResponse(_message.Message):
     __slots__ = ("regions", "coverage", "findings", "passes")
@@ -355,10 +198,10 @@ class ImportPageRequest(_message.Message):
     TARGET_FIELD_NUMBER: _ClassVar[int]
     WRITE_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
+    target: _shared_pb2.SketchTarget
     write: bool
     expected_content_hash: str
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ..., write: _Optional[bool] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ..., write: _Optional[bool] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
 
 class ImportPageResponse(_message.Message):
     __slots__ = ("sketch", "items", "templates", "written", "document_path", "content_hash")
@@ -368,13 +211,13 @@ class ImportPageResponse(_message.Message):
     WRITTEN_FIELD_NUMBER: _ClassVar[int]
     DOCUMENT_PATH_FIELD_NUMBER: _ClassVar[int]
     CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    sketch: Sketch
+    sketch: _shared_pb2.Sketch
     items: _containers.RepeatedCompositeFieldContainer[DecompositionItem]
     templates: _containers.RepeatedCompositeFieldContainer[TemplateCandidate]
     written: bool
     document_path: str
     content_hash: str
-    def __init__(self, sketch: _Optional[_Union[Sketch, _Mapping]] = ..., items: _Optional[_Iterable[_Union[DecompositionItem, _Mapping]]] = ..., templates: _Optional[_Iterable[_Union[TemplateCandidate, _Mapping]]] = ..., written: _Optional[bool] = ..., document_path: _Optional[str] = ..., content_hash: _Optional[str] = ...) -> None: ...
+    def __init__(self, sketch: _Optional[_Union[_shared_pb2.Sketch, _Mapping]] = ..., items: _Optional[_Iterable[_Union[DecompositionItem, _Mapping]]] = ..., templates: _Optional[_Iterable[_Union[TemplateCandidate, _Mapping]]] = ..., written: _Optional[bool] = ..., document_path: _Optional[str] = ..., content_hash: _Optional[str] = ...) -> None: ...
 
 class PlaceRequest(_message.Message):
     __slots__ = ("target", "region", "asset", "version", "note", "expected_content_hash")
@@ -384,13 +227,13 @@ class PlaceRequest(_message.Message):
     VERSION_FIELD_NUMBER: _ClassVar[int]
     NOTE_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
+    target: _shared_pb2.SketchTarget
     region: str
     asset: str
     version: str
     note: str
     expected_content_hash: str
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ..., region: _Optional[str] = ..., asset: _Optional[str] = ..., version: _Optional[str] = ..., note: _Optional[str] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ..., region: _Optional[str] = ..., asset: _Optional[str] = ..., version: _Optional[str] = ..., note: _Optional[str] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
 
 class PlaceholderRequest(_message.Message):
     __slots__ = ("target", "region", "placeholder", "intent", "note", "expected_content_hash")
@@ -400,13 +243,13 @@ class PlaceholderRequest(_message.Message):
     INTENT_FIELD_NUMBER: _ClassVar[int]
     NOTE_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
+    target: _shared_pb2.SketchTarget
     region: str
     placeholder: str
     intent: str
     note: str
     expected_content_hash: str
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ..., region: _Optional[str] = ..., placeholder: _Optional[str] = ..., intent: _Optional[str] = ..., note: _Optional[str] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ..., region: _Optional[str] = ..., placeholder: _Optional[str] = ..., intent: _Optional[str] = ..., note: _Optional[str] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
 
 class AddNoteRequest(_message.Message):
     __slots__ = ("target", "scope", "text", "expected_content_hash")
@@ -414,11 +257,11 @@ class AddNoteRequest(_message.Message):
     SCOPE_FIELD_NUMBER: _ClassVar[int]
     TEXT_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
+    target: _shared_pb2.SketchTarget
     scope: str
     text: str
     expected_content_hash: str
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ..., scope: _Optional[str] = ..., text: _Optional[str] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ..., scope: _Optional[str] = ..., text: _Optional[str] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
 
 class UnplaceRequest(_message.Message):
     __slots__ = ("target", "region", "reason", "expected_content_hash")
@@ -426,11 +269,11 @@ class UnplaceRequest(_message.Message):
     REGION_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
+    target: _shared_pb2.SketchTarget
     region: str
     reason: str
     expected_content_hash: str
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ..., region: _Optional[str] = ..., reason: _Optional[str] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ..., region: _Optional[str] = ..., reason: _Optional[str] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
 
 class RegionRemap(_message.Message):
     __slots__ = ("to",)
@@ -448,14 +291,14 @@ class SetTemplateRequest(_message.Message):
     CONFIRM_UNPLACED_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
     PREVIEW_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
+    target: _shared_pb2.SketchTarget
     asset: str
     version: str
     remap: _containers.RepeatedCompositeFieldContainer[RegionRemap]
     confirm_unplaced: bool
     expected_content_hash: str
     preview: bool
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ..., asset: _Optional[str] = ..., version: _Optional[str] = ..., remap: _Optional[_Iterable[_Union[RegionRemap, _Mapping]]] = ..., confirm_unplaced: _Optional[bool] = ..., expected_content_hash: _Optional[str] = ..., preview: _Optional[bool] = ...) -> None: ...
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ..., asset: _Optional[str] = ..., version: _Optional[str] = ..., remap: _Optional[_Iterable[_Union[RegionRemap, _Mapping]]] = ..., confirm_unplaced: _Optional[bool] = ..., expected_content_hash: _Optional[str] = ..., preview: _Optional[bool] = ...) -> None: ...
 
 class SetTemplateResponse(_message.Message):
     __slots__ = ("requires_confirmation", "sketch", "newly_unplaced", "document_path", "changed", "content_hash")
@@ -466,12 +309,12 @@ class SetTemplateResponse(_message.Message):
     CHANGED_FIELD_NUMBER: _ClassVar[int]
     CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
     requires_confirmation: bool
-    sketch: Sketch
-    newly_unplaced: _containers.RepeatedCompositeFieldContainer[UnplacedItem]
+    sketch: _shared_pb2.Sketch
+    newly_unplaced: _containers.RepeatedCompositeFieldContainer[_shared_pb2.UnplacedItem]
     document_path: str
     changed: bool
     content_hash: str
-    def __init__(self, requires_confirmation: _Optional[bool] = ..., sketch: _Optional[_Union[Sketch, _Mapping]] = ..., newly_unplaced: _Optional[_Iterable[_Union[UnplacedItem, _Mapping]]] = ..., document_path: _Optional[str] = ..., changed: _Optional[bool] = ..., content_hash: _Optional[str] = ...) -> None: ...
+    def __init__(self, requires_confirmation: _Optional[bool] = ..., sketch: _Optional[_Union[_shared_pb2.Sketch, _Mapping]] = ..., newly_unplaced: _Optional[_Iterable[_Union[_shared_pb2.UnplacedItem, _Mapping]]] = ..., document_path: _Optional[str] = ..., changed: _Optional[bool] = ..., content_hash: _Optional[str] = ...) -> None: ...
 
 class BriefItem(_message.Message):
     __slots__ = ("order", "tier", "region", "action", "asset", "constraint")
@@ -492,8 +335,8 @@ class BriefItem(_message.Message):
 class BuildBriefRequest(_message.Message):
     __slots__ = ("target",)
     TARGET_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ...) -> None: ...
+    target: _shared_pb2.SketchTarget
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ...) -> None: ...
 
 class BuildBriefResponse(_message.Message):
     __slots__ = ("markdown", "items", "closing_gate")
@@ -516,8 +359,8 @@ class RevisionConflict(_message.Message):
 class GetHistoryRequest(_message.Message):
     __slots__ = ("target",)
     TARGET_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ...) -> None: ...
+    target: _shared_pb2.SketchTarget
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ...) -> None: ...
 
 class SketchRevision(_message.Message):
     __slots__ = ("content_hash", "created_from_hash", "created_at", "sketch", "current", "declared_regions")
@@ -530,10 +373,10 @@ class SketchRevision(_message.Message):
     content_hash: str
     created_from_hash: str
     created_at: str
-    sketch: Sketch
+    sketch: _shared_pb2.Sketch
     current: bool
-    declared_regions: _containers.RepeatedCompositeFieldContainer[SketchRegion]
-    def __init__(self, content_hash: _Optional[str] = ..., created_from_hash: _Optional[str] = ..., created_at: _Optional[str] = ..., sketch: _Optional[_Union[Sketch, _Mapping]] = ..., current: _Optional[bool] = ..., declared_regions: _Optional[_Iterable[_Union[SketchRegion, _Mapping]]] = ...) -> None: ...
+    declared_regions: _containers.RepeatedCompositeFieldContainer[_shared_pb2.SketchRegion]
+    def __init__(self, content_hash: _Optional[str] = ..., created_from_hash: _Optional[str] = ..., created_at: _Optional[str] = ..., sketch: _Optional[_Union[_shared_pb2.Sketch, _Mapping]] = ..., current: _Optional[bool] = ..., declared_regions: _Optional[_Iterable[_Union[_shared_pb2.SketchRegion, _Mapping]]] = ...) -> None: ...
 
 class GetHistoryResponse(_message.Message):
     __slots__ = ("revisions", "current_content_hash")
@@ -547,9 +390,9 @@ class RecoverSketchRequest(_message.Message):
     __slots__ = ("target", "expected_content_hash")
     TARGET_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
+    target: _shared_pb2.SketchTarget
     expected_content_hash: str
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ..., expected_content_hash: _Optional[str] = ...) -> None: ...
 
 class ListDesignPagesRequest(_message.Message):
     __slots__ = ("scenario",)
@@ -608,102 +451,14 @@ class RenderSketchRequest(_message.Message):
     KIT_FIELD_NUMBER: _ClassVar[int]
     THEME_FIELD_NUMBER: _ClassVar[int]
     DIRECTION_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
+    target: _shared_pb2.SketchTarget
     expected_content_hash: str
     missing_label: str
     failed_label: str
     kit: str
     theme: str
     direction: str
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ..., expected_content_hash: _Optional[str] = ..., missing_label: _Optional[str] = ..., failed_label: _Optional[str] = ..., kit: _Optional[str] = ..., theme: _Optional[str] = ..., direction: _Optional[str] = ...) -> None: ...
-
-class DesignConstraints(_message.Message):
-    __slots__ = ("design_source", "design_source_hash", "preserve_routes", "preserve_business_behavior")
-    DESIGN_SOURCE_FIELD_NUMBER: _ClassVar[int]
-    DESIGN_SOURCE_HASH_FIELD_NUMBER: _ClassVar[int]
-    PRESERVE_ROUTES_FIELD_NUMBER: _ClassVar[int]
-    PRESERVE_BUSINESS_BEHAVIOR_FIELD_NUMBER: _ClassVar[int]
-    design_source: str
-    design_source_hash: str
-    preserve_routes: bool
-    preserve_business_behavior: bool
-    def __init__(self, design_source: _Optional[str] = ..., design_source_hash: _Optional[str] = ..., preserve_routes: _Optional[bool] = ..., preserve_business_behavior: _Optional[bool] = ...) -> None: ...
-
-class DesignIntent(_message.Message):
-    __slots__ = ("constraints", "intent", "users", "primary_tasks", "target", "kit", "required_capabilities", "viewports")
-    CONSTRAINTS_FIELD_NUMBER: _ClassVar[int]
-    INTENT_FIELD_NUMBER: _ClassVar[int]
-    USERS_FIELD_NUMBER: _ClassVar[int]
-    PRIMARY_TASKS_FIELD_NUMBER: _ClassVar[int]
-    TARGET_FIELD_NUMBER: _ClassVar[int]
-    KIT_FIELD_NUMBER: _ClassVar[int]
-    REQUIRED_CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
-    VIEWPORTS_FIELD_NUMBER: _ClassVar[int]
-    constraints: DesignConstraints
-    intent: str
-    users: _containers.RepeatedScalarFieldContainer[str]
-    primary_tasks: _containers.RepeatedScalarFieldContainer[str]
-    target: str
-    kit: str
-    required_capabilities: _containers.RepeatedScalarFieldContainer[str]
-    viewports: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, constraints: _Optional[_Union[DesignConstraints, _Mapping]] = ..., intent: _Optional[str] = ..., users: _Optional[_Iterable[str]] = ..., primary_tasks: _Optional[_Iterable[str]] = ..., target: _Optional[str] = ..., kit: _Optional[str] = ..., required_capabilities: _Optional[_Iterable[str]] = ..., viewports: _Optional[_Iterable[str]] = ...) -> None: ...
-
-class ProposeSketchRequest(_message.Message):
-    __slots__ = ("target", "expected_content_hash", "intent", "candidate_limit")
-    TARGET_FIELD_NUMBER: _ClassVar[int]
-    EXPECTED_CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    INTENT_FIELD_NUMBER: _ClassVar[int]
-    CANDIDATE_LIMIT_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
-    expected_content_hash: str
-    intent: DesignIntent
-    candidate_limit: int
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ..., expected_content_hash: _Optional[str] = ..., intent: _Optional[_Union[DesignIntent, _Mapping]] = ..., candidate_limit: _Optional[int] = ...) -> None: ...
-
-class DesignProposal(_message.Message):
-    __slots__ = ("title", "sketch", "obligations")
-    TITLE_FIELD_NUMBER: _ClassVar[int]
-    SKETCH_FIELD_NUMBER: _ClassVar[int]
-    OBLIGATIONS_FIELD_NUMBER: _ClassVar[int]
-    title: str
-    sketch: Sketch
-    obligations: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, title: _Optional[str] = ..., sketch: _Optional[_Union[Sketch, _Mapping]] = ..., obligations: _Optional[_Iterable[str]] = ...) -> None: ...
-
-class DesignSourceSnapshot(_message.Message):
-    __slots__ = ("path", "content_hash", "content")
-    PATH_FIELD_NUMBER: _ClassVar[int]
-    CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    CONTENT_FIELD_NUMBER: _ClassVar[int]
-    path: str
-    content_hash: str
-    content: str
-    def __init__(self, path: _Optional[str] = ..., content_hash: _Optional[str] = ..., content: _Optional[str] = ...) -> None: ...
-
-class ProposeSketchResponse(_message.Message):
-    __slots__ = ("design_source", "content_hash", "candidates", "retrieval_mode", "diagnostics")
-    DESIGN_SOURCE_FIELD_NUMBER: _ClassVar[int]
-    CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    CANDIDATES_FIELD_NUMBER: _ClassVar[int]
-    RETRIEVAL_MODE_FIELD_NUMBER: _ClassVar[int]
-    DIAGNOSTICS_FIELD_NUMBER: _ClassVar[int]
-    design_source: DesignSourceSnapshot
-    content_hash: str
-    candidates: _containers.RepeatedCompositeFieldContainer[DesignProposal]
-    retrieval_mode: str
-    diagnostics: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, design_source: _Optional[_Union[DesignSourceSnapshot, _Mapping]] = ..., content_hash: _Optional[str] = ..., candidates: _Optional[_Iterable[_Union[DesignProposal, _Mapping]]] = ..., retrieval_mode: _Optional[str] = ..., diagnostics: _Optional[_Iterable[str]] = ...) -> None: ...
-
-class CandidateReference(_message.Message):
-    __slots__ = ("scenario", "design_id", "hash")
-    SCENARIO_FIELD_NUMBER: _ClassVar[int]
-    DESIGN_ID_FIELD_NUMBER: _ClassVar[int]
-    HASH_FIELD_NUMBER: _ClassVar[int]
-    scenario: str
-    design_id: str
-    hash: str
-    def __init__(self, scenario: _Optional[str] = ..., design_id: _Optional[str] = ..., hash: _Optional[str] = ...) -> None: ...
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ..., expected_content_hash: _Optional[str] = ..., missing_label: _Optional[str] = ..., failed_label: _Optional[str] = ..., kit: _Optional[str] = ..., theme: _Optional[str] = ..., direction: _Optional[str] = ...) -> None: ...
 
 class SaveCandidateRequest(_message.Message):
     __slots__ = ("target", "design_id", "expected_content_hash", "sketch")
@@ -711,47 +466,11 @@ class SaveCandidateRequest(_message.Message):
     DESIGN_ID_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_CONTENT_HASH_FIELD_NUMBER: _ClassVar[int]
     SKETCH_FIELD_NUMBER: _ClassVar[int]
-    target: SketchTarget
+    target: _shared_pb2.SketchTarget
     design_id: str
     expected_content_hash: str
-    sketch: Sketch
-    def __init__(self, target: _Optional[_Union[SketchTarget, _Mapping]] = ..., design_id: _Optional[str] = ..., expected_content_hash: _Optional[str] = ..., sketch: _Optional[_Union[Sketch, _Mapping]] = ...) -> None: ...
-
-class CandidateResponse(_message.Message):
-    __slots__ = ("refinement", "parent_hash", "candidate", "page", "base_hash", "sketch", "declared_regions")
-    REFINEMENT_FIELD_NUMBER: _ClassVar[int]
-    PARENT_HASH_FIELD_NUMBER: _ClassVar[int]
-    CANDIDATE_FIELD_NUMBER: _ClassVar[int]
-    PAGE_FIELD_NUMBER: _ClassVar[int]
-    BASE_HASH_FIELD_NUMBER: _ClassVar[int]
-    SKETCH_FIELD_NUMBER: _ClassVar[int]
-    DECLARED_REGIONS_FIELD_NUMBER: _ClassVar[int]
-    refinement: CandidateRefinement
-    parent_hash: str
-    candidate: CandidateReference
-    page: str
-    base_hash: str
-    sketch: Sketch
-    declared_regions: _containers.RepeatedCompositeFieldContainer[SketchRegion]
-    def __init__(self, refinement: _Optional[_Union[CandidateRefinement, _Mapping]] = ..., parent_hash: _Optional[str] = ..., candidate: _Optional[_Union[CandidateReference, _Mapping]] = ..., page: _Optional[str] = ..., base_hash: _Optional[str] = ..., sketch: _Optional[_Union[Sketch, _Mapping]] = ..., declared_regions: _Optional[_Iterable[_Union[SketchRegion, _Mapping]]] = ...) -> None: ...
-
-class RenderCandidateRequest(_message.Message):
-    __slots__ = ("candidate", "missing_label", "failed_label", "kit", "theme", "direction", "preview_state")
-    CANDIDATE_FIELD_NUMBER: _ClassVar[int]
-    MISSING_LABEL_FIELD_NUMBER: _ClassVar[int]
-    FAILED_LABEL_FIELD_NUMBER: _ClassVar[int]
-    KIT_FIELD_NUMBER: _ClassVar[int]
-    THEME_FIELD_NUMBER: _ClassVar[int]
-    DIRECTION_FIELD_NUMBER: _ClassVar[int]
-    PREVIEW_STATE_FIELD_NUMBER: _ClassVar[int]
-    candidate: CandidateReference
-    missing_label: str
-    failed_label: str
-    kit: str
-    theme: str
-    direction: str
-    preview_state: str
-    def __init__(self, candidate: _Optional[_Union[CandidateReference, _Mapping]] = ..., missing_label: _Optional[str] = ..., failed_label: _Optional[str] = ..., kit: _Optional[str] = ..., theme: _Optional[str] = ..., direction: _Optional[str] = ..., preview_state: _Optional[str] = ...) -> None: ...
+    sketch: _shared_pb2.Sketch
+    def __init__(self, target: _Optional[_Union[_shared_pb2.SketchTarget, _Mapping]] = ..., design_id: _Optional[str] = ..., expected_content_hash: _Optional[str] = ..., sketch: _Optional[_Union[_shared_pb2.Sketch, _Mapping]] = ...) -> None: ...
 
 class CandidateRegionMapping(_message.Message):
     __slots__ = ("region", "template_region")
@@ -765,9 +484,9 @@ class MapCandidateRegionsRequest(_message.Message):
     __slots__ = ("candidate", "mappings")
     CANDIDATE_FIELD_NUMBER: _ClassVar[int]
     MAPPINGS_FIELD_NUMBER: _ClassVar[int]
-    candidate: CandidateReference
+    candidate: _shared_pb2.CandidateReference
     mappings: _containers.RepeatedCompositeFieldContainer[CandidateRegionMapping]
-    def __init__(self, candidate: _Optional[_Union[CandidateReference, _Mapping]] = ..., mappings: _Optional[_Iterable[_Union[CandidateRegionMapping, _Mapping]]] = ...) -> None: ...
+    def __init__(self, candidate: _Optional[_Union[_shared_pb2.CandidateReference, _Mapping]] = ..., mappings: _Optional[_Iterable[_Union[CandidateRegionMapping, _Mapping]]] = ...) -> None: ...
 
 class PlaceCandidateAssetRequest(_message.Message):
     __slots__ = ("candidate", "region", "asset", "story")
@@ -775,11 +494,11 @@ class PlaceCandidateAssetRequest(_message.Message):
     REGION_FIELD_NUMBER: _ClassVar[int]
     ASSET_FIELD_NUMBER: _ClassVar[int]
     STORY_FIELD_NUMBER: _ClassVar[int]
-    candidate: CandidateReference
+    candidate: _shared_pb2.CandidateReference
     region: str
-    asset: AssetReference
+    asset: _shared_pb2.AssetReference
     story: str
-    def __init__(self, candidate: _Optional[_Union[CandidateReference, _Mapping]] = ..., region: _Optional[str] = ..., asset: _Optional[_Union[AssetReference, _Mapping]] = ..., story: _Optional[str] = ...) -> None: ...
+    def __init__(self, candidate: _Optional[_Union[_shared_pb2.CandidateReference, _Mapping]] = ..., region: _Optional[str] = ..., asset: _Optional[_Union[_shared_pb2.AssetReference, _Mapping]] = ..., story: _Optional[str] = ...) -> None: ...
 
 class CandidateSummary(_message.Message):
     __slots__ = ("candidate", "parent_hash", "base_hash", "template_asset", "template_version")
@@ -788,12 +507,12 @@ class CandidateSummary(_message.Message):
     BASE_HASH_FIELD_NUMBER: _ClassVar[int]
     TEMPLATE_ASSET_FIELD_NUMBER: _ClassVar[int]
     TEMPLATE_VERSION_FIELD_NUMBER: _ClassVar[int]
-    candidate: CandidateReference
+    candidate: _shared_pb2.CandidateReference
     parent_hash: str
     base_hash: str
     template_asset: str
     template_version: str
-    def __init__(self, candidate: _Optional[_Union[CandidateReference, _Mapping]] = ..., parent_hash: _Optional[str] = ..., base_hash: _Optional[str] = ..., template_asset: _Optional[str] = ..., template_version: _Optional[str] = ...) -> None: ...
+    def __init__(self, candidate: _Optional[_Union[_shared_pb2.CandidateReference, _Mapping]] = ..., parent_hash: _Optional[str] = ..., base_hash: _Optional[str] = ..., template_asset: _Optional[str] = ..., template_version: _Optional[str] = ...) -> None: ...
 
 class ListCandidatesResponse(_message.Message):
     __slots__ = ("candidates",)
@@ -808,12 +527,12 @@ class CaptureCandidateRequest(_message.Message):
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     WIDTH_FIELD_NUMBER: _ClassVar[int]
     HEIGHT_FIELD_NUMBER: _ClassVar[int]
-    render: RenderCandidateRequest
+    render: _shared_pb2.RenderCandidateRequest
     expected_render_hash: str
     idempotency_key: str
     width: int
     height: int
-    def __init__(self, render: _Optional[_Union[RenderCandidateRequest, _Mapping]] = ..., expected_render_hash: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., width: _Optional[int] = ..., height: _Optional[int] = ...) -> None: ...
+    def __init__(self, render: _Optional[_Union[_shared_pb2.RenderCandidateRequest, _Mapping]] = ..., expected_render_hash: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., width: _Optional[int] = ..., height: _Optional[int] = ...) -> None: ...
 
 class GetCaptureRequest(_message.Message):
     __slots__ = ("id",)
@@ -873,15 +592,15 @@ class CaptureOperation(_message.Message):
     id: str
     state: str
     producer_id: str
-    candidate: CandidateReference
-    target: _preview_pb2.CompositionRenderTarget
+    candidate: _shared_pb2.CandidateReference
+    target: _shared_pb2.CompositionRenderTarget
     width: int
     height: int
     artifacts: _containers.RepeatedCompositeFieldContainer[CaptureArtifact]
     detail: str
     version: int
     previous_id: str
-    def __init__(self, id: _Optional[str] = ..., state: _Optional[str] = ..., producer_id: _Optional[str] = ..., candidate: _Optional[_Union[CandidateReference, _Mapping]] = ..., target: _Optional[_Union[_preview_pb2.CompositionRenderTarget, _Mapping]] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., artifacts: _Optional[_Iterable[_Union[CaptureArtifact, _Mapping]]] = ..., detail: _Optional[str] = ..., version: _Optional[int] = ..., previous_id: _Optional[str] = ...) -> None: ...
+    def __init__(self, id: _Optional[str] = ..., state: _Optional[str] = ..., producer_id: _Optional[str] = ..., candidate: _Optional[_Union[_shared_pb2.CandidateReference, _Mapping]] = ..., target: _Optional[_Union[_shared_pb2.CompositionRenderTarget, _Mapping]] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., artifacts: _Optional[_Iterable[_Union[CaptureArtifact, _Mapping]]] = ..., detail: _Optional[str] = ..., version: _Optional[int] = ..., previous_id: _Optional[str] = ...) -> None: ...
 
 class GetCaptureScreenshotRequest(_message.Message):
     __slots__ = ("id", "reference")
@@ -1089,22 +808,6 @@ class ListCritiquesResponse(_message.Message):
     next_before_id: str
     def __init__(self, reviews: _Optional[_Iterable[_Union[CritiqueSummary, _Mapping]]] = ..., next_before_id: _Optional[str] = ...) -> None: ...
 
-class CandidateRefinement(_message.Message):
-    __slots__ = ("round", "budget", "reason", "requested_regions", "changed_regions", "broader_change_reason")
-    ROUND_FIELD_NUMBER: _ClassVar[int]
-    BUDGET_FIELD_NUMBER: _ClassVar[int]
-    REASON_FIELD_NUMBER: _ClassVar[int]
-    REQUESTED_REGIONS_FIELD_NUMBER: _ClassVar[int]
-    CHANGED_REGIONS_FIELD_NUMBER: _ClassVar[int]
-    BROADER_CHANGE_REASON_FIELD_NUMBER: _ClassVar[int]
-    round: int
-    budget: int
-    reason: str
-    requested_regions: _containers.RepeatedScalarFieldContainer[str]
-    changed_regions: _containers.RepeatedScalarFieldContainer[str]
-    broader_change_reason: str
-    def __init__(self, round: _Optional[int] = ..., budget: _Optional[int] = ..., reason: _Optional[str] = ..., requested_regions: _Optional[_Iterable[str]] = ..., changed_regions: _Optional[_Iterable[str]] = ..., broader_change_reason: _Optional[str] = ...) -> None: ...
-
 class RefineCandidateRequest(_message.Message):
     __slots__ = ("candidate", "sketch", "requested_regions", "reason", "broader_change_reason", "additional_rounds")
     CANDIDATE_FIELD_NUMBER: _ClassVar[int]
@@ -1113,13 +816,13 @@ class RefineCandidateRequest(_message.Message):
     REASON_FIELD_NUMBER: _ClassVar[int]
     BROADER_CHANGE_REASON_FIELD_NUMBER: _ClassVar[int]
     ADDITIONAL_ROUNDS_FIELD_NUMBER: _ClassVar[int]
-    candidate: CandidateReference
-    sketch: Sketch
+    candidate: _shared_pb2.CandidateReference
+    sketch: _shared_pb2.Sketch
     requested_regions: _containers.RepeatedScalarFieldContainer[str]
     reason: str
     broader_change_reason: str
     additional_rounds: int
-    def __init__(self, candidate: _Optional[_Union[CandidateReference, _Mapping]] = ..., sketch: _Optional[_Union[Sketch, _Mapping]] = ..., requested_regions: _Optional[_Iterable[str]] = ..., reason: _Optional[str] = ..., broader_change_reason: _Optional[str] = ..., additional_rounds: _Optional[int] = ...) -> None: ...
+    def __init__(self, candidate: _Optional[_Union[_shared_pb2.CandidateReference, _Mapping]] = ..., sketch: _Optional[_Union[_shared_pb2.Sketch, _Mapping]] = ..., requested_regions: _Optional[_Iterable[str]] = ..., reason: _Optional[str] = ..., broader_change_reason: _Optional[str] = ..., additional_rounds: _Optional[int] = ...) -> None: ...
 
 class RefineCandidateResponse(_message.Message):
     __slots__ = ("result", "status", "round", "budget")
@@ -1127,19 +830,19 @@ class RefineCandidateResponse(_message.Message):
     STATUS_FIELD_NUMBER: _ClassVar[int]
     ROUND_FIELD_NUMBER: _ClassVar[int]
     BUDGET_FIELD_NUMBER: _ClassVar[int]
-    result: CandidateResponse
+    result: _shared_pb2.CandidateResponse
     status: str
     round: int
     budget: int
-    def __init__(self, result: _Optional[_Union[CandidateResponse, _Mapping]] = ..., status: _Optional[str] = ..., round: _Optional[int] = ..., budget: _Optional[int] = ...) -> None: ...
+    def __init__(self, result: _Optional[_Union[_shared_pb2.CandidateResponse, _Mapping]] = ..., status: _Optional[str] = ..., round: _Optional[int] = ..., budget: _Optional[int] = ...) -> None: ...
 
 class InferSketchRequest(_message.Message):
     __slots__ = ("proposal", "idempotency_key")
     PROPOSAL_FIELD_NUMBER: _ClassVar[int]
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
-    proposal: ProposeSketchRequest
+    proposal: _shared_pb2.ProposeSketchRequest
     idempotency_key: str
-    def __init__(self, proposal: _Optional[_Union[ProposeSketchRequest, _Mapping]] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
+    def __init__(self, proposal: _Optional[_Union[_shared_pb2.ProposeSketchRequest, _Mapping]] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class GetSketchInferenceRequest(_message.Message):
     __slots__ = ("id", "idempotency_key")
@@ -1165,23 +868,23 @@ class SketchInferenceOperation(_message.Message):
     state: str
     request_hash: str
     detail: str
-    proposal: ProposeSketchResponse
+    proposal: _shared_pb2.ProposeSketchResponse
     provider: str
     model: str
     input_tokens: int
     output_tokens: int
     cost_micros: int
-    def __init__(self, id: _Optional[str] = ..., state: _Optional[str] = ..., request_hash: _Optional[str] = ..., detail: _Optional[str] = ..., proposal: _Optional[_Union[ProposeSketchResponse, _Mapping]] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ..., input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ..., cost_micros: _Optional[int] = ...) -> None: ...
+    def __init__(self, id: _Optional[str] = ..., state: _Optional[str] = ..., request_hash: _Optional[str] = ..., detail: _Optional[str] = ..., proposal: _Optional[_Union[_shared_pb2.ProposeSketchResponse, _Mapping]] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ..., input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ..., cost_micros: _Optional[int] = ...) -> None: ...
 
 class CheckCandidateAcceptanceRequest(_message.Message):
     __slots__ = ("render", "expected_render_hash", "critique_ids")
     RENDER_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_RENDER_HASH_FIELD_NUMBER: _ClassVar[int]
     CRITIQUE_IDS_FIELD_NUMBER: _ClassVar[int]
-    render: RenderCandidateRequest
+    render: _shared_pb2.RenderCandidateRequest
     expected_render_hash: str
     critique_ids: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, render: _Optional[_Union[RenderCandidateRequest, _Mapping]] = ..., expected_render_hash: _Optional[str] = ..., critique_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+    def __init__(self, render: _Optional[_Union[_shared_pb2.RenderCandidateRequest, _Mapping]] = ..., expected_render_hash: _Optional[str] = ..., critique_ids: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class AcceptanceRequirement(_message.Message):
     __slots__ = ("code", "status", "detail", "evidence_ids")
@@ -1212,13 +915,13 @@ class CandidateAcceptanceCheck(_message.Message):
     READY_FIELD_NUMBER: _ClassVar[int]
     ACCEPTANCE_ESTABLISHED_FIELD_NUMBER: _ClassVar[int]
     input_hashes: _containers.ScalarMap[str, str]
-    candidate: CandidateReference
+    candidate: _shared_pb2.CandidateReference
     render_hash: str
     policy_version: str
     requirements: _containers.RepeatedCompositeFieldContainer[AcceptanceRequirement]
     ready: bool
     acceptance_established: bool
-    def __init__(self, input_hashes: _Optional[_Mapping[str, str]] = ..., candidate: _Optional[_Union[CandidateReference, _Mapping]] = ..., render_hash: _Optional[str] = ..., policy_version: _Optional[str] = ..., requirements: _Optional[_Iterable[_Union[AcceptanceRequirement, _Mapping]]] = ..., ready: _Optional[bool] = ..., acceptance_established: _Optional[bool] = ...) -> None: ...
+    def __init__(self, input_hashes: _Optional[_Mapping[str, str]] = ..., candidate: _Optional[_Union[_shared_pb2.CandidateReference, _Mapping]] = ..., render_hash: _Optional[str] = ..., policy_version: _Optional[str] = ..., requirements: _Optional[_Iterable[_Union[AcceptanceRequirement, _Mapping]]] = ..., ready: _Optional[bool] = ..., acceptance_established: _Optional[bool] = ...) -> None: ...
 
 class AcceptCandidateRequest(_message.Message):
     __slots__ = ("check", "actor", "idempotency_key")

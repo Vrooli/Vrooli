@@ -94,6 +94,9 @@ const (
 	// Paste STANCE-MESSAGE.txt again and submit it (it becomes one of the
 	// messages Codex keeps at compaction).
 	ControlAction_CONTROL_ACTION_RESEND_STANCE ControlAction = 5
+	// Recover a desk launch that failed at its goal boundary, only when the
+	// exact target thread is proven to have no goal (or already has this kernel).
+	ControlAction_CONTROL_ACTION_RETRY_GOAL ControlAction = 6
 )
 
 // Enum value maps for ControlAction.
@@ -105,6 +108,7 @@ var (
 		3: "CONTROL_ACTION_STOP",
 		4: "CONTROL_ACTION_DISCARD",
 		5: "CONTROL_ACTION_RESEND_STANCE",
+		6: "CONTROL_ACTION_RETRY_GOAL",
 	}
 	ControlAction_value = map[string]int32{
 		"CONTROL_ACTION_UNSPECIFIED":   0,
@@ -113,6 +117,7 @@ var (
 		"CONTROL_ACTION_STOP":          3,
 		"CONTROL_ACTION_DISCARD":       4,
 		"CONTROL_ACTION_RESEND_STANCE": 5,
+		"CONTROL_ACTION_RETRY_GOAL":    6,
 	}
 )
 
@@ -2741,14 +2746,15 @@ const file_research_desk_v1_launch_launch_proto_rawDesc = "" +
 	"Resolution\x12\x1a\n" +
 	"\x16RESOLUTION_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14RESOLUTION_SUPERSEDE\x10\x01\x12\x1c\n" +
-	"\x18RESOLUTION_RUN_ALONGSIDE\x10\x02*\xbb\x01\n" +
+	"\x18RESOLUTION_RUN_ALONGSIDE\x10\x02*\xda\x01\n" +
 	"\rControlAction\x12\x1e\n" +
 	"\x1aCONTROL_ACTION_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14CONTROL_ACTION_PAUSE\x10\x01\x12\x19\n" +
 	"\x15CONTROL_ACTION_RESUME\x10\x02\x12\x17\n" +
 	"\x13CONTROL_ACTION_STOP\x10\x03\x12\x1a\n" +
 	"\x16CONTROL_ACTION_DISCARD\x10\x04\x12 \n" +
-	"\x1cCONTROL_ACTION_RESEND_STANCE\x10\x052\xad\b\n" +
+	"\x1cCONTROL_ACTION_RESEND_STANCE\x10\x05\x12\x1d\n" +
+	"\x19CONTROL_ACTION_RETRY_GOAL\x10\x062\xad\b\n" +
 	"\rLaunchService\x12\x85\x01\n" +
 	"\x10GetLaunchOptions\x127.vrooli.research_desk.v1.launch.GetLaunchOptionsRequest\x1a8.vrooli.research_desk.v1.launch.GetLaunchOptionsResponse\x12p\n" +
 	"\tPreflight\x120.vrooli.research_desk.v1.launch.PreflightRequest\x1a1.vrooli.research_desk.v1.launch.PreflightResponse\x12d\n" +

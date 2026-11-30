@@ -370,6 +370,518 @@ func (x *WorkflowSearchResult) GetGuardrails() []string {
 	return nil
 }
 
+type SearchTestSetupRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Scenario      string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Query         string                 `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchTestSetupRequest) Reset() {
+	*x = SearchTestSetupRequest{}
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchTestSetupRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchTestSetupRequest) ProtoMessage() {}
+
+func (x *SearchTestSetupRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchTestSetupRequest.ProtoReflect.Descriptor instead.
+func (*SearchTestSetupRequest) Descriptor() ([]byte, []int) {
+	return file_workflow_health_v1_workflows_workflows_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SearchTestSetupRequest) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *SearchTestSetupRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchTestSetupRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type TestSetupEvidence struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Sha256        string                 `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	Role          string                 `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	Relationship  string                 `protobuf:"bytes,4,opt,name=relationship,proto3" json:"relationship,omitempty"`
+	Basis         string                 `protobuf:"bytes,5,opt,name=basis,proto3" json:"basis,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestSetupEvidence) Reset() {
+	*x = TestSetupEvidence{}
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestSetupEvidence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestSetupEvidence) ProtoMessage() {}
+
+func (x *TestSetupEvidence) ProtoReflect() protoreflect.Message {
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestSetupEvidence.ProtoReflect.Descriptor instead.
+func (*TestSetupEvidence) Descriptor() ([]byte, []int) {
+	return file_workflow_health_v1_workflows_workflows_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *TestSetupEvidence) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *TestSetupEvidence) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *TestSetupEvidence) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *TestSetupEvidence) GetRelationship() string {
+	if x != nil {
+		return x.Relationship
+	}
+	return ""
+}
+
+func (x *TestSetupEvidence) GetBasis() string {
+	if x != nil {
+		return x.Basis
+	}
+	return ""
+}
+
+type TestSetupInventoryStatus struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Category      string                 `protobuf:"bytes,1,opt,name=category,proto3" json:"category,omitempty"`
+	Status        string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	Count         int32                  `protobuf:"varint,3,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestSetupInventoryStatus) Reset() {
+	*x = TestSetupInventoryStatus{}
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestSetupInventoryStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestSetupInventoryStatus) ProtoMessage() {}
+
+func (x *TestSetupInventoryStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestSetupInventoryStatus.ProtoReflect.Descriptor instead.
+func (*TestSetupInventoryStatus) Descriptor() ([]byte, []int) {
+	return file_workflow_health_v1_workflows_workflows_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *TestSetupInventoryStatus) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *TestSetupInventoryStatus) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *TestSetupInventoryStatus) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type TestSetupCandidate struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Scenario          string                 `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Title             string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Summary           string                 `protobuf:"bytes,4,opt,name=summary,proto3" json:"summary,omitempty"`
+	Path              string                 `protobuf:"bytes,5,opt,name=path,proto3" json:"path,omitempty"`
+	Order             string                 `protobuf:"bytes,6,opt,name=order,proto3" json:"order,omitempty"`
+	Phase             string                 `protobuf:"bytes,7,opt,name=phase,proto3" json:"phase,omitempty"`
+	ExecutionMode     string                 `protobuf:"bytes,8,opt,name=execution_mode,json=executionMode,proto3" json:"execution_mode,omitempty"`
+	Reset_            string                 `protobuf:"bytes,9,opt,name=reset,proto3" json:"reset,omitempty"`
+	FixtureRefs       []string               `protobuf:"bytes,10,rep,name=fixture_refs,json=fixtureRefs,proto3" json:"fixture_refs,omitempty"`
+	SetupDependencies []string               `protobuf:"bytes,11,rep,name=setup_dependencies,json=setupDependencies,proto3" json:"setup_dependencies,omitempty"`
+	Evidence          []*TestSetupEvidence   `protobuf:"bytes,12,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	Score             float64                `protobuf:"fixed64,13,opt,name=score,proto3" json:"score,omitempty"`
+	Attestation       string                 `protobuf:"bytes,14,opt,name=attestation,proto3" json:"attestation,omitempty"`
+	TestHealth        string                 `protobuf:"bytes,15,opt,name=test_health,json=testHealth,proto3" json:"test_health,omitempty"`
+	RuntimeObserved   string                 `protobuf:"bytes,16,opt,name=runtime_observed,json=runtimeObserved,proto3" json:"runtime_observed,omitempty"`
+	MockFakeStatus    string                 `protobuf:"bytes,17,opt,name=mock_fake_status,json=mockFakeStatus,proto3" json:"mock_fake_status,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *TestSetupCandidate) Reset() {
+	*x = TestSetupCandidate{}
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestSetupCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestSetupCandidate) ProtoMessage() {}
+
+func (x *TestSetupCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestSetupCandidate.ProtoReflect.Descriptor instead.
+func (*TestSetupCandidate) Descriptor() ([]byte, []int) {
+	return file_workflow_health_v1_workflows_workflows_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *TestSetupCandidate) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetOrder() string {
+	if x != nil {
+		return x.Order
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetPhase() string {
+	if x != nil {
+		return x.Phase
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetExecutionMode() string {
+	if x != nil {
+		return x.ExecutionMode
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetReset_() string {
+	if x != nil {
+		return x.Reset_
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetFixtureRefs() []string {
+	if x != nil {
+		return x.FixtureRefs
+	}
+	return nil
+}
+
+func (x *TestSetupCandidate) GetSetupDependencies() []string {
+	if x != nil {
+		return x.SetupDependencies
+	}
+	return nil
+}
+
+func (x *TestSetupCandidate) GetEvidence() []*TestSetupEvidence {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+func (x *TestSetupCandidate) GetScore() float64 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *TestSetupCandidate) GetAttestation() string {
+	if x != nil {
+		return x.Attestation
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetTestHealth() string {
+	if x != nil {
+		return x.TestHealth
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetRuntimeObserved() string {
+	if x != nil {
+		return x.RuntimeObserved
+	}
+	return ""
+}
+
+func (x *TestSetupCandidate) GetMockFakeStatus() string {
+	if x != nil {
+		return x.MockFakeStatus
+	}
+	return ""
+}
+
+type TestSetupDegradation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestSetupDegradation) Reset() {
+	*x = TestSetupDegradation{}
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestSetupDegradation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestSetupDegradation) ProtoMessage() {}
+
+func (x *TestSetupDegradation) ProtoReflect() protoreflect.Message {
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestSetupDegradation.ProtoReflect.Descriptor instead.
+func (*TestSetupDegradation) Descriptor() ([]byte, []int) {
+	return file_workflow_health_v1_workflows_workflows_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *TestSetupDegradation) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *TestSetupDegradation) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type SearchTestSetupResponse struct {
+	state           protoimpl.MessageState      `protogen:"open.v1"`
+	Scenario        string                      `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Query           string                      `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	Scope           string                      `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	Results         []*TestSetupCandidate       `protobuf:"bytes,4,rep,name=results,proto3" json:"results,omitempty"`
+	Inventory       []*TestSetupEvidence        `protobuf:"bytes,5,rep,name=inventory,proto3" json:"inventory,omitempty"`
+	InventoryStatus []*TestSetupInventoryStatus `protobuf:"bytes,6,rep,name=inventory_status,json=inventoryStatus,proto3" json:"inventory_status,omitempty"`
+	Degradations    []*TestSetupDegradation     `protobuf:"bytes,7,rep,name=degradations,proto3" json:"degradations,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *SearchTestSetupResponse) Reset() {
+	*x = SearchTestSetupResponse{}
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchTestSetupResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchTestSetupResponse) ProtoMessage() {}
+
+func (x *SearchTestSetupResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workflow_health_v1_workflows_workflows_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchTestSetupResponse.ProtoReflect.Descriptor instead.
+func (*SearchTestSetupResponse) Descriptor() ([]byte, []int) {
+	return file_workflow_health_v1_workflows_workflows_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SearchTestSetupResponse) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *SearchTestSetupResponse) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchTestSetupResponse) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *SearchTestSetupResponse) GetResults() []*TestSetupCandidate {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+func (x *SearchTestSetupResponse) GetInventory() []*TestSetupEvidence {
+	if x != nil {
+		return x.Inventory
+	}
+	return nil
+}
+
+func (x *SearchTestSetupResponse) GetInventoryStatus() []*TestSetupInventoryStatus {
+	if x != nil {
+		return x.InventoryStatus
+	}
+	return nil
+}
+
+func (x *SearchTestSetupResponse) GetDegradations() []*TestSetupDegradation {
+	if x != nil {
+		return x.Degradations
+	}
+	return nil
+}
+
 var File_workflow_health_v1_workflows_workflows_proto protoreflect.FileDescriptor
 
 const file_workflow_health_v1_workflows_workflows_proto_rawDesc = "" +
@@ -410,9 +922,55 @@ const file_workflow_health_v1_workflows_workflows_proto_rawDesc = "" +
 	"\x10dependency_paths\x18\x12 \x03(\tR\x0fdependencyPaths\x12\x1e\n" +
 	"\n" +
 	"guardrails\x18\x13 \x03(\tR\n" +
-	"guardrails2\xa6\x01\n" +
+	"guardrails\"`\n" +
+	"\x16SearchTestSetupRequest\x12\x1a\n" +
+	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\x8d\x01\n" +
+	"\x11TestSetupEvidence\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
+	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x12\n" +
+	"\x04role\x18\x03 \x01(\tR\x04role\x12\"\n" +
+	"\frelationship\x18\x04 \x01(\tR\frelationship\x12\x14\n" +
+	"\x05basis\x18\x05 \x01(\tR\x05basis\"d\n" +
+	"\x18TestSetupInventoryStatus\x12\x1a\n" +
+	"\bcategory\x18\x01 \x01(\tR\bcategory\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12\x14\n" +
+	"\x05count\x18\x03 \x01(\x05R\x05count\"\xc1\x04\n" +
+	"\x12TestSetupCandidate\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
+	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x18\n" +
+	"\asummary\x18\x04 \x01(\tR\asummary\x12\x12\n" +
+	"\x04path\x18\x05 \x01(\tR\x04path\x12\x14\n" +
+	"\x05order\x18\x06 \x01(\tR\x05order\x12\x14\n" +
+	"\x05phase\x18\a \x01(\tR\x05phase\x12%\n" +
+	"\x0eexecution_mode\x18\b \x01(\tR\rexecutionMode\x12\x14\n" +
+	"\x05reset\x18\t \x01(\tR\x05reset\x12!\n" +
+	"\ffixture_refs\x18\n" +
+	" \x03(\tR\vfixtureRefs\x12-\n" +
+	"\x12setup_dependencies\x18\v \x03(\tR\x11setupDependencies\x12R\n" +
+	"\bevidence\x18\f \x03(\v26.vrooli.workflow_health.v1.workflows.TestSetupEvidenceR\bevidence\x12\x14\n" +
+	"\x05score\x18\r \x01(\x01R\x05score\x12 \n" +
+	"\vattestation\x18\x0e \x01(\tR\vattestation\x12\x1f\n" +
+	"\vtest_health\x18\x0f \x01(\tR\n" +
+	"testHealth\x12)\n" +
+	"\x10runtime_observed\x18\x10 \x01(\tR\x0fruntimeObserved\x12(\n" +
+	"\x10mock_fake_status\x18\x11 \x01(\tR\x0emockFakeStatus\"D\n" +
+	"\x14TestSetupDegradation\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\xd3\x03\n" +
+	"\x17SearchTestSetupResponse\x12\x1a\n" +
+	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\x12\x14\n" +
+	"\x05scope\x18\x03 \x01(\tR\x05scope\x12Q\n" +
+	"\aresults\x18\x04 \x03(\v27.vrooli.workflow_health.v1.workflows.TestSetupCandidateR\aresults\x12T\n" +
+	"\tinventory\x18\x05 \x03(\v26.vrooli.workflow_health.v1.workflows.TestSetupEvidenceR\tinventory\x12h\n" +
+	"\x10inventory_status\x18\x06 \x03(\v2=.vrooli.workflow_health.v1.workflows.TestSetupInventoryStatusR\x0finventoryStatus\x12]\n" +
+	"\fdegradations\x18\a \x03(\v29.vrooli.workflow_health.v1.workflows.TestSetupDegradationR\fdegradations2\xb5\x02\n" +
 	"\x15WorkflowSearchService\x12\x8c\x01\n" +
-	"\x0fSearchWorkflows\x12;.vrooli.workflow_health.v1.workflows.SearchWorkflowsRequest\x1a<.vrooli.workflow_health.v1.workflows.SearchWorkflowsResponseBZZXgithub.com/vrooli/vrooli/packages/proto/gen/go/workflow-health/v1/workflows;workflows_v1b\x06proto3"
+	"\x0fSearchWorkflows\x12;.vrooli.workflow_health.v1.workflows.SearchWorkflowsRequest\x1a<.vrooli.workflow_health.v1.workflows.SearchWorkflowsResponse\x12\x8c\x01\n" +
+	"\x0fSearchTestSetup\x12;.vrooli.workflow_health.v1.workflows.SearchTestSetupRequest\x1a<.vrooli.workflow_health.v1.workflows.SearchTestSetupResponseBZZXgithub.com/vrooli/vrooli/packages/proto/gen/go/workflow-health/v1/workflows;workflows_v1b\x06proto3"
 
 var (
 	file_workflow_health_v1_workflows_workflows_proto_rawDescOnce sync.Once
@@ -426,21 +984,34 @@ func file_workflow_health_v1_workflows_workflows_proto_rawDescGZIP() []byte {
 	return file_workflow_health_v1_workflows_workflows_proto_rawDescData
 }
 
-var file_workflow_health_v1_workflows_workflows_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_workflow_health_v1_workflows_workflows_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_workflow_health_v1_workflows_workflows_proto_goTypes = []any{
-	(*SearchWorkflowsRequest)(nil),  // 0: vrooli.workflow_health.v1.workflows.SearchWorkflowsRequest
-	(*SearchWorkflowsResponse)(nil), // 1: vrooli.workflow_health.v1.workflows.SearchWorkflowsResponse
-	(*WorkflowSearchResult)(nil),    // 2: vrooli.workflow_health.v1.workflows.WorkflowSearchResult
+	(*SearchWorkflowsRequest)(nil),   // 0: vrooli.workflow_health.v1.workflows.SearchWorkflowsRequest
+	(*SearchWorkflowsResponse)(nil),  // 1: vrooli.workflow_health.v1.workflows.SearchWorkflowsResponse
+	(*WorkflowSearchResult)(nil),     // 2: vrooli.workflow_health.v1.workflows.WorkflowSearchResult
+	(*SearchTestSetupRequest)(nil),   // 3: vrooli.workflow_health.v1.workflows.SearchTestSetupRequest
+	(*TestSetupEvidence)(nil),        // 4: vrooli.workflow_health.v1.workflows.TestSetupEvidence
+	(*TestSetupInventoryStatus)(nil), // 5: vrooli.workflow_health.v1.workflows.TestSetupInventoryStatus
+	(*TestSetupCandidate)(nil),       // 6: vrooli.workflow_health.v1.workflows.TestSetupCandidate
+	(*TestSetupDegradation)(nil),     // 7: vrooli.workflow_health.v1.workflows.TestSetupDegradation
+	(*SearchTestSetupResponse)(nil),  // 8: vrooli.workflow_health.v1.workflows.SearchTestSetupResponse
 }
 var file_workflow_health_v1_workflows_workflows_proto_depIdxs = []int32{
 	2, // 0: vrooli.workflow_health.v1.workflows.SearchWorkflowsResponse.results:type_name -> vrooli.workflow_health.v1.workflows.WorkflowSearchResult
-	0, // 1: vrooli.workflow_health.v1.workflows.WorkflowSearchService.SearchWorkflows:input_type -> vrooli.workflow_health.v1.workflows.SearchWorkflowsRequest
-	1, // 2: vrooli.workflow_health.v1.workflows.WorkflowSearchService.SearchWorkflows:output_type -> vrooli.workflow_health.v1.workflows.SearchWorkflowsResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	4, // 1: vrooli.workflow_health.v1.workflows.TestSetupCandidate.evidence:type_name -> vrooli.workflow_health.v1.workflows.TestSetupEvidence
+	6, // 2: vrooli.workflow_health.v1.workflows.SearchTestSetupResponse.results:type_name -> vrooli.workflow_health.v1.workflows.TestSetupCandidate
+	4, // 3: vrooli.workflow_health.v1.workflows.SearchTestSetupResponse.inventory:type_name -> vrooli.workflow_health.v1.workflows.TestSetupEvidence
+	5, // 4: vrooli.workflow_health.v1.workflows.SearchTestSetupResponse.inventory_status:type_name -> vrooli.workflow_health.v1.workflows.TestSetupInventoryStatus
+	7, // 5: vrooli.workflow_health.v1.workflows.SearchTestSetupResponse.degradations:type_name -> vrooli.workflow_health.v1.workflows.TestSetupDegradation
+	0, // 6: vrooli.workflow_health.v1.workflows.WorkflowSearchService.SearchWorkflows:input_type -> vrooli.workflow_health.v1.workflows.SearchWorkflowsRequest
+	3, // 7: vrooli.workflow_health.v1.workflows.WorkflowSearchService.SearchTestSetup:input_type -> vrooli.workflow_health.v1.workflows.SearchTestSetupRequest
+	1, // 8: vrooli.workflow_health.v1.workflows.WorkflowSearchService.SearchWorkflows:output_type -> vrooli.workflow_health.v1.workflows.SearchWorkflowsResponse
+	8, // 9: vrooli.workflow_health.v1.workflows.WorkflowSearchService.SearchTestSetup:output_type -> vrooli.workflow_health.v1.workflows.SearchTestSetupResponse
+	8, // [8:10] is the sub-list for method output_type
+	6, // [6:8] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_workflow_health_v1_workflows_workflows_proto_init() }
@@ -454,7 +1025,7 @@ func file_workflow_health_v1_workflows_workflows_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workflow_health_v1_workflows_workflows_proto_rawDesc), len(file_workflow_health_v1_workflows_workflows_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

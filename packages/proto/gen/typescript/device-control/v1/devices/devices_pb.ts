@@ -12,7 +12,126 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file device-control/v1/devices/devices.proto.
  */
 export const file_device_control_v1_devices_devices: GenFile = /*@__PURE__*/
-  fileDesc("CidkZXZpY2UtY29udHJvbC92MS9kZXZpY2VzL2RldmljZXMucHJvdG8SIHZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzIjwKFEluc3BlY3REZXZpY2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRIRCgl0cmFuc3BvcnQYAiABKAkirQUKFUluc3BlY3REZXZpY2VSZXNwb25zZRIRCglkZXZpY2VfaWQYASABKAkSLwoLb2JzZXJ2ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGFiaXMYAyADKAkSHwoSbWVtb3J5X3RvdGFsX2J5dGVzGAQgASgESACIAQESHQoQZGF0YV90b3RhbF9ieXRlcxgFIAEoBEgBiAEBEiEKFGRhdGFfYXZhaWxhYmxlX2J5dGVzGAYgASgESAKIAQESFwoPd2Vidmlld19wYWNrYWdlGAcgASgJEhcKD3dlYnZpZXdfdmVyc2lvbhgIIAEoCRIWCg5ob21lX2NvbXBvbmVudBgJIAEoCRIUCgdsb3dfcmFtGAogASgISAOIAQESXQoLdW5hdmFpbGFibGUYCyADKAsySC52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5JbnNwZWN0RGV2aWNlUmVzcG9uc2UuVW5hdmFpbGFibGVFbnRyeRIRCgl0cmFuc3BvcnQYDCABKAkSQAoFdm9pY2UYDSABKAsyMS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5Wb2ljZUluc3BlY3Rpb24SRgoOdmlkZW9fZW5jb2RlcnMYDiADKAsyLi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5WaWRlb0VuY29kZXIaMgoQVW5hdmFpbGFibGVFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQhUKE19tZW1vcnlfdG90YWxfYnl0ZXNCEwoRX2RhdGFfdG90YWxfYnl0ZXNCFwoVX2RhdGFfYXZhaWxhYmxlX2J5dGVzQgoKCF9sb3dfcmFtIpkBCgxWaWRlb0VuY29kZXISEQoJbWltZV90eXBlGAEgASgJEgwKBG5hbWUYAiABKAkSGgoNc29mdHdhcmVfb25seRgDIAEoCEgAiAEBEiEKFGhhcmR3YXJlX2FjY2VsZXJhdGVkGAQgASgISAGIAQFCEAoOX3NvZnR3YXJlX29ubHlCFwoVX2hhcmR3YXJlX2FjY2VsZXJhdGVkIroDCg9Wb2ljZUluc3BlY3Rpb24SHwoSbWljcm9waG9uZV9mZWF0dXJlGAEgASgISACIAQESHgoWYXNzaXN0YW50X3JvbGVfaG9sZGVycxgCIAMoCRIgChNhc3Npc3RhbnRfY29tcG9uZW50GAMgASgJSAGIAQESKAobdm9pY2VfaW50ZXJhY3Rpb25fY29tcG9uZW50GAQgASgJSAKIAQESIgoadm9pY2VfaW50ZXJhY3Rpb25fc2VydmljZXMYBSADKAkSGgoScG9saWN5X2lucHV0X3R5cGVzGAYgAygJElcKC3VuYXZhaWxhYmxlGAcgAygLMkIudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuVm9pY2VJbnNwZWN0aW9uLlVuYXZhaWxhYmxlRW50cnkaMgoQVW5hdmFpbGFibGVFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQhUKE19taWNyb3Bob25lX2ZlYXR1cmVCFgoUX2Fzc2lzdGFudF9jb21wb25lbnRCHgocX3ZvaWNlX2ludGVyYWN0aW9uX2NvbXBvbmVudCIUChJMaXN0RGV2aWNlc1JlcXVlc3QiUAoTTGlzdERldmljZXNSZXNwb25zZRI5CgdkZXZpY2VzGAEgAygLMigudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuRGV2aWNlIiQKFENvbm5lY3REZXZpY2VSZXF1ZXN0EgwKBGtpbmQYASABKAkicwoVQ29ubmVjdERldmljZVJlc3BvbnNlEj8KBXJ1bmdzGAEgAygLMjAudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuT25ib2FyZGluZ1J1bmcSGQoRZmlyc3RfbmV4dF9hY3Rpb24YAiABKAkiKwoWUmVjb25uZWN0RGV2aWNlUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkiUwoXUmVjb25uZWN0RGV2aWNlUmVzcG9uc2USOAoGZGV2aWNlGAEgASgLMigudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuRGV2aWNlIroBChRFeGVjdXRlVm9sdW1lUmVxdWVzdBIOCgZkZXZpY2UYASABKAkSDQoFYWN0b3IYAiABKAkSDAoEZ29hbBgDIAEoCRIRCglvcGVyYXRpb24YBCABKAkSEgoFdmFsdWUYBSABKAFIAIgBARIRCglkaXJlY3Rpb24YBiABKAkSGwoTdmVyaWZpY2F0aW9uX3BvbGljeRgHIAEoCRIUCgxvcGVyYXRpb25faWQYCCABKAlCCAoGX3ZhbHVlIrsCChVFeGVjdXRlVm9sdW1lUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJEhQKDG9wZXJhdGlvbl9pZBgCIAEoCRIRCglkZXZpY2VfaWQYAyABKAkSEwoLZGV2aWNlX25hbWUYBCABKAkSJQoEcGxhbhgFIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJwoGYmVmb3JlGAYgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBImCgVhZnRlchgHIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSGgoSdmVyaWZpY2F0aW9uX2NsYXNzGAggASgJEhAKCGV2aWRlbmNlGAkgAygJEhkKEXJlY292ZXJ5X2F0dGVtcHRzGAogASgFEhMKC25leHRfYWN0aW9uGAsgASgJIoEBChRDYXB0dXJlRGV2aWNlUmVxdWVzdBIOCgZkZXZpY2UYASABKAkSDQoFYWN0b3IYAiABKAkSDAoEa2luZBgDIAEoCRIPCgdzZWNvbmRzGAQgASgFEg8KB3BhY2thZ2UYBSABKAkSDAoEd2FrZRgGIAEoCBIMCgRob21lGAcgASgIIpIBChVDYXB0dXJlRGV2aWNlUmVzcG9uc2USEwoLZGlzcG9zaXRpb24YASABKAkSEQoJZGV2aWNlX2lkGAIgASgJEhQKDGV2aWRlbmNlX2lkcxgDIAMoCRIPCgdtZXNzYWdlGAQgASgJEhUKDWZhaWx1cmVfY2xhc3MYBSABKAkSEwoLbmV4dF9hY3Rpb24YBiABKAkiTAoQTGF1bmNoQXBwUmVxdWVzdBIOCgZkZXZpY2UYASABKAkSDQoFYWN0b3IYAiABKAkSCwoDYXBwGAMgASgJEgwKBHdha2UYBCABKAgiiAEKEUxhdW5jaEFwcFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCRIRCglkZXZpY2VfaWQYAiABKAkSDwoHcGFja2FnZRgDIAEoCRIaChJmb3JlZ3JvdW5kX3BhY2thZ2UYBCABKAkSDgoGZGV0YWlsGAUgASgJEhMKC25leHRfYWN0aW9uGAYgASgJImEKEUluc3RhbGxBcHBSZXF1ZXN0Eg4KBmRldmljZRgBIAEoCRINCgVhY3RvchgCIAEoCRILCgNhcGsYAyABKAkSDAoEb3BlbhgEIAEoCBISCgpzY3JlZW5zaG90GAUgASgIIuIBChJJbnN0YWxsQXBwUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJEhEKCWRldmljZV9pZBgCIAEoCRIPCgdwYWNrYWdlGAMgASgJEhQKDHZlcnNpb25fbmFtZRgEIAEoCRIUCgx2ZXJzaW9uX2NvZGUYBSABKAMSDgoGZGV0YWlsGAYgASgJEhUKDWxhdW5jaF9zdGF0dXMYByABKAkSGgoSZm9yZWdyb3VuZF9wYWNrYWdlGAggASgJEhMKC25leHRfYWN0aW9uGAkgASgJEhQKDGV2aWRlbmNlX2lkcxgKIAMoCSL5AwoGRGV2aWNlEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEa2luZBgDIAEoCRITCgtzdHJhdGVneV9pZBgEIAEoCRIOCgZzdGF0dXMYBSABKAkSFQoNaGVhbHRoX3JlYXNvbhgGIAEoCRIUCgxob3N0X25vZGVfaWQYByABKAkSSgoMY2FwYWJpbGl0aWVzGAggAygLMjQudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuQ2FwYWJpbGl0eVNuYXBzaG90Ei8KC29ic2VydmVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZzZXJpYWwYCiABKAkSDQoFbW9kZWwYCyABKAkSEgoKb3NfdmVyc2lvbhgMIAEoCRIRCgl0cmFuc3BvcnQYDSABKAkSDgoGaGVhbHRoGA4gASgJEhUKDWZpcnN0X3NlZW5fYXQYDyABKAkSFAoMbGFzdF9zZWVuX2F0GBAgASgJEkYKCnRyYW5zcG9ydHMYESADKAsyMi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5UcmFuc3BvcnRQcm9maWxlEhQKDGlkZW50aXR5X2tleRgSIAEoCRIXCg9pZGVudGl0eV9yZWFzb24YEyABKAkiXQoSQ2FwYWJpbGl0eVNuYXBzaG90EgwKBG5hbWUYASABKAkSDgoGc3RhdHVzGAIgASgJEhQKDHByZXJlcXVpc2l0ZRgDIAEoCRITCgtuZXh0X2FjdGlvbhgEIAEoCSLvAQoQVHJhbnNwb3J0UHJvZmlsZRITCgtzdHJhdGVneV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBHJvbGUYAyABKAkSEAoIZW5kcG9pbnQYBCABKAkSDgoGaGVhbHRoGAUgASgJEhUKDWhlYWx0aF9yZWFzb24YBiABKAkSSgoMY2FwYWJpbGl0aWVzGAcgAygLMjQudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuQ2FwYWJpbGl0eVNuYXBzaG90EhIKCm9wZXJhdGlvbnMYCCADKAkSEQoJZW5kcG9pbnRzGAkgAygJImYKDk9uYm9hcmRpbmdSdW5nEgoKAmlkGAEgASgJEhQKDHByZXJlcXVpc2l0ZRgCIAEoCRINCgVvd25lchgDIAEoCRIOCgZzdGF0dXMYBCABKAkSEwoLbmV4dF9hY3Rpb24YBSABKAkyjwgKDURldmljZVNlcnZpY2USegoLTGlzdERldmljZXMSNC52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5MaXN0RGV2aWNlc1JlcXVlc3QaNS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5MaXN0RGV2aWNlc1Jlc3BvbnNlEoABCg1Db25uZWN0RGV2aWNlEjYudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuQ29ubmVjdERldmljZVJlcXVlc3QaNy52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5Db25uZWN0RGV2aWNlUmVzcG9uc2UShgEKD1JlY29ubmVjdERldmljZRI4LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzLlJlY29ubmVjdERldmljZVJlcXVlc3QaOS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5SZWNvbm5lY3REZXZpY2VSZXNwb25zZRKAAQoNRXhlY3V0ZVZvbHVtZRI2LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzLkV4ZWN1dGVWb2x1bWVSZXF1ZXN0GjcudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuRXhlY3V0ZVZvbHVtZVJlc3BvbnNlEoABCg1DYXB0dXJlRGV2aWNlEjYudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuQ2FwdHVyZURldmljZVJlcXVlc3QaNy52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5DYXB0dXJlRGV2aWNlUmVzcG9uc2USdAoJTGF1bmNoQXBwEjIudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuTGF1bmNoQXBwUmVxdWVzdBozLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzLkxhdW5jaEFwcFJlc3BvbnNlEncKCkluc3RhbGxBcHASMy52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5JbnN0YWxsQXBwUmVxdWVzdBo0LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzLkluc3RhbGxBcHBSZXNwb25zZRKAAQoNSW5zcGVjdERldmljZRI2LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzLkluc3BlY3REZXZpY2VSZXF1ZXN0GjcudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuSW5zcGVjdERldmljZVJlc3BvbnNlQlVaU2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vZGV2aWNlLWNvbnRyb2wvdjEvZGV2aWNlcztkZXZpY2VzX3YxYgZwcm90bzM", [file_google_protobuf_timestamp, file_google_protobuf_struct]);
+  fileDesc("CidkZXZpY2UtY29udHJvbC92MS9kZXZpY2VzL2RldmljZXMucHJvdG8SIHZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzImkKHUluc3BlY3RTeXN0ZW1JbnZlbnRvcnlSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRINCgVhY3RvchgCIAEoCRITCgtsZWFzZV90b2tlbhgDIAEoCRIRCgl0cmFuc3BvcnQYBCABKAkiwgUKHkluc3BlY3RTeXN0ZW1JbnZlbnRvcnlSZXNwb25zZRIRCglkZXZpY2VfaWQYASABKAkSEQoJdHJhbnNwb3J0GAIgASgJEi8KC29ic2VydmVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIZChFjcHVfbG9naWNhbF9jb3JlcxgEIAEoDRITCgZsb2FkXzEYBSABKAFIAIgBARITCgZsb2FkXzUYBiABKAFIAYgBARIUCgdsb2FkXzE1GAcgASgBSAKIAQESHwoSbWVtb3J5X3RvdGFsX2J5dGVzGAggASgESAOIAQESIwoWbWVtb3J5X2F2YWlsYWJsZV9ieXRlcxgJIAEoBEgEiAEBEh0KEGRhdGFfdG90YWxfYnl0ZXMYCiABKARIBYgBARIhChRkYXRhX2F2YWlsYWJsZV9ieXRlcxgLIAEoBEgGiAEBEhoKEmluc3RhbGxlZF9wYWNrYWdlcxgMIAMoCRIaChJwYWNrYWdlc190cnVuY2F0ZWQYDSABKAgSZgoLdW5hdmFpbGFibGUYDiADKAsyUS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5JbnNwZWN0U3lzdGVtSW52ZW50b3J5UmVzcG9uc2UuVW5hdmFpbGFibGVFbnRyeRIQCghhdWRpdF9pZBgPIAEoCRoyChBVbmF2YWlsYWJsZUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAFCCQoHX2xvYWRfMUIJCgdfbG9hZF81QgoKCF9sb2FkXzE1QhUKE19tZW1vcnlfdG90YWxfYnl0ZXNCGQoXX21lbW9yeV9hdmFpbGFibGVfYnl0ZXNCEwoRX2RhdGFfdG90YWxfYnl0ZXNCFwoVX2RhdGFfYXZhaWxhYmxlX2J5dGVzIjwKFEluc3BlY3REZXZpY2VSZXF1ZXN0EhEKCWRldmljZV9pZBgBIAEoCRIRCgl0cmFuc3BvcnQYAiABKAkirQUKFUluc3BlY3REZXZpY2VSZXNwb25zZRIRCglkZXZpY2VfaWQYASABKAkSLwoLb2JzZXJ2ZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGFiaXMYAyADKAkSHwoSbWVtb3J5X3RvdGFsX2J5dGVzGAQgASgESACIAQESHQoQZGF0YV90b3RhbF9ieXRlcxgFIAEoBEgBiAEBEiEKFGRhdGFfYXZhaWxhYmxlX2J5dGVzGAYgASgESAKIAQESFwoPd2Vidmlld19wYWNrYWdlGAcgASgJEhcKD3dlYnZpZXdfdmVyc2lvbhgIIAEoCRIWCg5ob21lX2NvbXBvbmVudBgJIAEoCRIUCgdsb3dfcmFtGAogASgISAOIAQESXQoLdW5hdmFpbGFibGUYCyADKAsySC52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5JbnNwZWN0RGV2aWNlUmVzcG9uc2UuVW5hdmFpbGFibGVFbnRyeRIRCgl0cmFuc3BvcnQYDCABKAkSQAoFdm9pY2UYDSABKAsyMS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5Wb2ljZUluc3BlY3Rpb24SRgoOdmlkZW9fZW5jb2RlcnMYDiADKAsyLi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5WaWRlb0VuY29kZXIaMgoQVW5hdmFpbGFibGVFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQhUKE19tZW1vcnlfdG90YWxfYnl0ZXNCEwoRX2RhdGFfdG90YWxfYnl0ZXNCFwoVX2RhdGFfYXZhaWxhYmxlX2J5dGVzQgoKCF9sb3dfcmFtIpkBCgxWaWRlb0VuY29kZXISEQoJbWltZV90eXBlGAEgASgJEgwKBG5hbWUYAiABKAkSGgoNc29mdHdhcmVfb25seRgDIAEoCEgAiAEBEiEKFGhhcmR3YXJlX2FjY2VsZXJhdGVkGAQgASgISAGIAQFCEAoOX3NvZnR3YXJlX29ubHlCFwoVX2hhcmR3YXJlX2FjY2VsZXJhdGVkIroDCg9Wb2ljZUluc3BlY3Rpb24SHwoSbWljcm9waG9uZV9mZWF0dXJlGAEgASgISACIAQESHgoWYXNzaXN0YW50X3JvbGVfaG9sZGVycxgCIAMoCRIgChNhc3Npc3RhbnRfY29tcG9uZW50GAMgASgJSAGIAQESKAobdm9pY2VfaW50ZXJhY3Rpb25fY29tcG9uZW50GAQgASgJSAKIAQESIgoadm9pY2VfaW50ZXJhY3Rpb25fc2VydmljZXMYBSADKAkSGgoScG9saWN5X2lucHV0X3R5cGVzGAYgAygJElcKC3VuYXZhaWxhYmxlGAcgAygLMkIudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuVm9pY2VJbnNwZWN0aW9uLlVuYXZhaWxhYmxlRW50cnkaMgoQVW5hdmFpbGFibGVFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBQhUKE19taWNyb3Bob25lX2ZlYXR1cmVCFgoUX2Fzc2lzdGFudF9jb21wb25lbnRCHgocX3ZvaWNlX2ludGVyYWN0aW9uX2NvbXBvbmVudCIUChJMaXN0RGV2aWNlc1JlcXVlc3QiUAoTTGlzdERldmljZXNSZXNwb25zZRI5CgdkZXZpY2VzGAEgAygLMigudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuRGV2aWNlIiQKFENvbm5lY3REZXZpY2VSZXF1ZXN0EgwKBGtpbmQYASABKAkicwoVQ29ubmVjdERldmljZVJlc3BvbnNlEj8KBXJ1bmdzGAEgAygLMjAudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuT25ib2FyZGluZ1J1bmcSGQoRZmlyc3RfbmV4dF9hY3Rpb24YAiABKAkiKwoWUmVjb25uZWN0RGV2aWNlUmVxdWVzdBIRCglkZXZpY2VfaWQYASABKAkiUwoXUmVjb25uZWN0RGV2aWNlUmVzcG9uc2USOAoGZGV2aWNlGAEgASgLMigudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuRGV2aWNlIroBChRFeGVjdXRlVm9sdW1lUmVxdWVzdBIOCgZkZXZpY2UYASABKAkSDQoFYWN0b3IYAiABKAkSDAoEZ29hbBgDIAEoCRIRCglvcGVyYXRpb24YBCABKAkSEgoFdmFsdWUYBSABKAFIAIgBARIRCglkaXJlY3Rpb24YBiABKAkSGwoTdmVyaWZpY2F0aW9uX3BvbGljeRgHIAEoCRIUCgxvcGVyYXRpb25faWQYCCABKAlCCAoGX3ZhbHVlIrsCChVFeGVjdXRlVm9sdW1lUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJEhQKDG9wZXJhdGlvbl9pZBgCIAEoCRIRCglkZXZpY2VfaWQYAyABKAkSEwoLZGV2aWNlX25hbWUYBCABKAkSJQoEcGxhbhgFIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSJwoGYmVmb3JlGAYgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBImCgVhZnRlchgHIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSGgoSdmVyaWZpY2F0aW9uX2NsYXNzGAggASgJEhAKCGV2aWRlbmNlGAkgAygJEhkKEXJlY292ZXJ5X2F0dGVtcHRzGAogASgFEhMKC25leHRfYWN0aW9uGAsgASgJIoEBChRDYXB0dXJlRGV2aWNlUmVxdWVzdBIOCgZkZXZpY2UYASABKAkSDQoFYWN0b3IYAiABKAkSDAoEa2luZBgDIAEoCRIPCgdzZWNvbmRzGAQgASgFEg8KB3BhY2thZ2UYBSABKAkSDAoEd2FrZRgGIAEoCBIMCgRob21lGAcgASgIIpIBChVDYXB0dXJlRGV2aWNlUmVzcG9uc2USEwoLZGlzcG9zaXRpb24YASABKAkSEQoJZGV2aWNlX2lkGAIgASgJEhQKDGV2aWRlbmNlX2lkcxgDIAMoCRIPCgdtZXNzYWdlGAQgASgJEhUKDWZhaWx1cmVfY2xhc3MYBSABKAkSEwoLbmV4dF9hY3Rpb24YBiABKAkiTAoQTGF1bmNoQXBwUmVxdWVzdBIOCgZkZXZpY2UYASABKAkSDQoFYWN0b3IYAiABKAkSCwoDYXBwGAMgASgJEgwKBHdha2UYBCABKAgiiAEKEUxhdW5jaEFwcFJlc3BvbnNlEg4KBnN0YXR1cxgBIAEoCRIRCglkZXZpY2VfaWQYAiABKAkSDwoHcGFja2FnZRgDIAEoCRIaChJmb3JlZ3JvdW5kX3BhY2thZ2UYBCABKAkSDgoGZGV0YWlsGAUgASgJEhMKC25leHRfYWN0aW9uGAYgASgJImEKEUluc3RhbGxBcHBSZXF1ZXN0Eg4KBmRldmljZRgBIAEoCRINCgVhY3RvchgCIAEoCRILCgNhcGsYAyABKAkSDAoEb3BlbhgEIAEoCBISCgpzY3JlZW5zaG90GAUgASgIIuIBChJJbnN0YWxsQXBwUmVzcG9uc2USDgoGc3RhdHVzGAEgASgJEhEKCWRldmljZV9pZBgCIAEoCRIPCgdwYWNrYWdlGAMgASgJEhQKDHZlcnNpb25fbmFtZRgEIAEoCRIUCgx2ZXJzaW9uX2NvZGUYBSABKAMSDgoGZGV0YWlsGAYgASgJEhUKDWxhdW5jaF9zdGF0dXMYByABKAkSGgoSZm9yZWdyb3VuZF9wYWNrYWdlGAggASgJEhMKC25leHRfYWN0aW9uGAkgASgJEhQKDGV2aWRlbmNlX2lkcxgKIAMoCSL5AwoGRGV2aWNlEgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEa2luZBgDIAEoCRITCgtzdHJhdGVneV9pZBgEIAEoCRIOCgZzdGF0dXMYBSABKAkSFQoNaGVhbHRoX3JlYXNvbhgGIAEoCRIUCgxob3N0X25vZGVfaWQYByABKAkSSgoMY2FwYWJpbGl0aWVzGAggAygLMjQudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuQ2FwYWJpbGl0eVNuYXBzaG90Ei8KC29ic2VydmVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZzZXJpYWwYCiABKAkSDQoFbW9kZWwYCyABKAkSEgoKb3NfdmVyc2lvbhgMIAEoCRIRCgl0cmFuc3BvcnQYDSABKAkSDgoGaGVhbHRoGA4gASgJEhUKDWZpcnN0X3NlZW5fYXQYDyABKAkSFAoMbGFzdF9zZWVuX2F0GBAgASgJEkYKCnRyYW5zcG9ydHMYESADKAsyMi52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5UcmFuc3BvcnRQcm9maWxlEhQKDGlkZW50aXR5X2tleRgSIAEoCRIXCg9pZGVudGl0eV9yZWFzb24YEyABKAkiXQoSQ2FwYWJpbGl0eVNuYXBzaG90EgwKBG5hbWUYASABKAkSDgoGc3RhdHVzGAIgASgJEhQKDHByZXJlcXVpc2l0ZRgDIAEoCRITCgtuZXh0X2FjdGlvbhgEIAEoCSLvAQoQVHJhbnNwb3J0UHJvZmlsZRITCgtzdHJhdGVneV9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEgwKBHJvbGUYAyABKAkSEAoIZW5kcG9pbnQYBCABKAkSDgoGaGVhbHRoGAUgASgJEhUKDWhlYWx0aF9yZWFzb24YBiABKAkSSgoMY2FwYWJpbGl0aWVzGAcgAygLMjQudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuQ2FwYWJpbGl0eVNuYXBzaG90EhIKCm9wZXJhdGlvbnMYCCADKAkSEQoJZW5kcG9pbnRzGAkgAygJImYKDk9uYm9hcmRpbmdSdW5nEgoKAmlkGAEgASgJEhQKDHByZXJlcXVpc2l0ZRgCIAEoCRINCgVvd25lchgDIAEoCRIOCgZzdGF0dXMYBCABKAkSEwoLbmV4dF9hY3Rpb24YBSABKAkyrQkKDURldmljZVNlcnZpY2USegoLTGlzdERldmljZXMSNC52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5MaXN0RGV2aWNlc1JlcXVlc3QaNS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5MaXN0RGV2aWNlc1Jlc3BvbnNlEoABCg1Db25uZWN0RGV2aWNlEjYudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuQ29ubmVjdERldmljZVJlcXVlc3QaNy52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5Db25uZWN0RGV2aWNlUmVzcG9uc2UShgEKD1JlY29ubmVjdERldmljZRI4LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzLlJlY29ubmVjdERldmljZVJlcXVlc3QaOS52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5SZWNvbm5lY3REZXZpY2VSZXNwb25zZRKAAQoNRXhlY3V0ZVZvbHVtZRI2LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzLkV4ZWN1dGVWb2x1bWVSZXF1ZXN0GjcudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuRXhlY3V0ZVZvbHVtZVJlc3BvbnNlEoABCg1DYXB0dXJlRGV2aWNlEjYudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuQ2FwdHVyZURldmljZVJlcXVlc3QaNy52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5DYXB0dXJlRGV2aWNlUmVzcG9uc2USdAoJTGF1bmNoQXBwEjIudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuTGF1bmNoQXBwUmVxdWVzdBozLnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzLkxhdW5jaEFwcFJlc3BvbnNlEncKCkluc3RhbGxBcHASMy52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5JbnN0YWxsQXBwUmVxdWVzdBo0LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzLkluc3RhbGxBcHBSZXNwb25zZRKAAQoNSW5zcGVjdERldmljZRI2LnZyb29saS5kZXZpY2VfY29udHJvbC52MS5kZXZpY2VzLkluc3BlY3REZXZpY2VSZXF1ZXN0GjcudnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuSW5zcGVjdERldmljZVJlc3BvbnNlEpsBChZJbnNwZWN0U3lzdGVtSW52ZW50b3J5Ej8udnJvb2xpLmRldmljZV9jb250cm9sLnYxLmRldmljZXMuSW5zcGVjdFN5c3RlbUludmVudG9yeVJlcXVlc3QaQC52cm9vbGkuZGV2aWNlX2NvbnRyb2wudjEuZGV2aWNlcy5JbnNwZWN0U3lzdGVtSW52ZW50b3J5UmVzcG9uc2VCVVpTZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9kZXZpY2UtY29udHJvbC92MS9kZXZpY2VzO2RldmljZXNfdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_google_protobuf_struct]);
+
+/**
+ * @generated from message vrooli.device_control.v1.devices.InspectSystemInventoryRequest
+ */
+export type InspectSystemInventoryRequest = Message<"vrooli.device_control.v1.devices.InspectSystemInventoryRequest"> & {
+  /**
+   * @generated from field: string device_id = 1;
+   */
+  deviceId: string;
+
+  /**
+   * @generated from field: string actor = 2;
+   */
+  actor: string;
+
+  /**
+   * @generated from field: string lease_token = 3;
+   */
+  leaseToken: string;
+
+  /**
+   * @generated from field: string transport = 4;
+   */
+  transport: string;
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.devices.InspectSystemInventoryRequest.
+ * Use `create(InspectSystemInventoryRequestSchema)` to create a new message.
+ */
+export const InspectSystemInventoryRequestSchema: GenMessage<InspectSystemInventoryRequest> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_devices_devices, 0);
+
+/**
+ * @generated from message vrooli.device_control.v1.devices.InspectSystemInventoryResponse
+ */
+export type InspectSystemInventoryResponse = Message<"vrooli.device_control.v1.devices.InspectSystemInventoryResponse"> & {
+  /**
+   * @generated from field: string device_id = 1;
+   */
+  deviceId: string;
+
+  /**
+   * @generated from field: string transport = 2;
+   */
+  transport: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp observed_at = 3;
+   */
+  observedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: uint32 cpu_logical_cores = 4;
+   */
+  cpuLogicalCores: number;
+
+  /**
+   * @generated from field: optional double load_1 = 5;
+   */
+  load1?: number | undefined;
+
+  /**
+   * @generated from field: optional double load_5 = 6;
+   */
+  load5?: number | undefined;
+
+  /**
+   * @generated from field: optional double load_15 = 7;
+   */
+  load15?: number | undefined;
+
+  /**
+   * @generated from field: optional uint64 memory_total_bytes = 8;
+   */
+  memoryTotalBytes?: bigint | undefined;
+
+  /**
+   * @generated from field: optional uint64 memory_available_bytes = 9;
+   */
+  memoryAvailableBytes?: bigint | undefined;
+
+  /**
+   * @generated from field: optional uint64 data_total_bytes = 10;
+   */
+  dataTotalBytes?: bigint | undefined;
+
+  /**
+   * @generated from field: optional uint64 data_available_bytes = 11;
+   */
+  dataAvailableBytes?: bigint | undefined;
+
+  /**
+   * @generated from field: repeated string installed_packages = 12;
+   */
+  installedPackages: string[];
+
+  /**
+   * @generated from field: bool packages_truncated = 13;
+   */
+  packagesTruncated: boolean;
+
+  /**
+   * @generated from field: map<string, string> unavailable = 14;
+   */
+  unavailable: { [key: string]: string };
+
+  /**
+   * @generated from field: string audit_id = 15;
+   */
+  auditId: string;
+};
+
+/**
+ * Describes the message vrooli.device_control.v1.devices.InspectSystemInventoryResponse.
+ * Use `create(InspectSystemInventoryResponseSchema)` to create a new message.
+ */
+export const InspectSystemInventoryResponseSchema: GenMessage<InspectSystemInventoryResponse> = /*@__PURE__*/
+  messageDesc(file_device_control_v1_devices_devices, 1);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.InspectDeviceRequest
@@ -34,7 +153,7 @@ export type InspectDeviceRequest = Message<"vrooli.device_control.v1.devices.Ins
  * Use `create(InspectDeviceRequestSchema)` to create a new message.
  */
 export const InspectDeviceRequestSchema: GenMessage<InspectDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 0);
+  messageDesc(file_device_control_v1_devices_devices, 2);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.InspectDeviceResponse
@@ -119,7 +238,7 @@ export type InspectDeviceResponse = Message<"vrooli.device_control.v1.devices.In
  * Use `create(InspectDeviceResponseSchema)` to create a new message.
  */
 export const InspectDeviceResponseSchema: GenMessage<InspectDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 1);
+  messageDesc(file_device_control_v1_devices_devices, 3);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.VideoEncoder
@@ -151,7 +270,7 @@ export type VideoEncoder = Message<"vrooli.device_control.v1.devices.VideoEncode
  * Use `create(VideoEncoderSchema)` to create a new message.
  */
 export const VideoEncoderSchema: GenMessage<VideoEncoder> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 2);
+  messageDesc(file_device_control_v1_devices_devices, 4);
 
 /**
  * Reported configuration only: no audio capture or claim of app microphone access.
@@ -202,7 +321,7 @@ export type VoiceInspection = Message<"vrooli.device_control.v1.devices.VoiceIns
  * Use `create(VoiceInspectionSchema)` to create a new message.
  */
 export const VoiceInspectionSchema: GenMessage<VoiceInspection> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 3);
+  messageDesc(file_device_control_v1_devices_devices, 5);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.ListDevicesRequest
@@ -215,7 +334,7 @@ export type ListDevicesRequest = Message<"vrooli.device_control.v1.devices.ListD
  * Use `create(ListDevicesRequestSchema)` to create a new message.
  */
 export const ListDevicesRequestSchema: GenMessage<ListDevicesRequest> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 4);
+  messageDesc(file_device_control_v1_devices_devices, 6);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.ListDevicesResponse
@@ -232,7 +351,7 @@ export type ListDevicesResponse = Message<"vrooli.device_control.v1.devices.List
  * Use `create(ListDevicesResponseSchema)` to create a new message.
  */
 export const ListDevicesResponseSchema: GenMessage<ListDevicesResponse> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 5);
+  messageDesc(file_device_control_v1_devices_devices, 7);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.ConnectDeviceRequest
@@ -249,7 +368,7 @@ export type ConnectDeviceRequest = Message<"vrooli.device_control.v1.devices.Con
  * Use `create(ConnectDeviceRequestSchema)` to create a new message.
  */
 export const ConnectDeviceRequestSchema: GenMessage<ConnectDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 6);
+  messageDesc(file_device_control_v1_devices_devices, 8);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.ConnectDeviceResponse
@@ -271,7 +390,7 @@ export type ConnectDeviceResponse = Message<"vrooli.device_control.v1.devices.Co
  * Use `create(ConnectDeviceResponseSchema)` to create a new message.
  */
 export const ConnectDeviceResponseSchema: GenMessage<ConnectDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 7);
+  messageDesc(file_device_control_v1_devices_devices, 9);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.ReconnectDeviceRequest
@@ -288,7 +407,7 @@ export type ReconnectDeviceRequest = Message<"vrooli.device_control.v1.devices.R
  * Use `create(ReconnectDeviceRequestSchema)` to create a new message.
  */
 export const ReconnectDeviceRequestSchema: GenMessage<ReconnectDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 8);
+  messageDesc(file_device_control_v1_devices_devices, 10);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.ReconnectDeviceResponse
@@ -305,7 +424,7 @@ export type ReconnectDeviceResponse = Message<"vrooli.device_control.v1.devices.
  * Use `create(ReconnectDeviceResponseSchema)` to create a new message.
  */
 export const ReconnectDeviceResponseSchema: GenMessage<ReconnectDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 9);
+  messageDesc(file_device_control_v1_devices_devices, 11);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.ExecuteVolumeRequest
@@ -357,7 +476,7 @@ export type ExecuteVolumeRequest = Message<"vrooli.device_control.v1.devices.Exe
  * Use `create(ExecuteVolumeRequestSchema)` to create a new message.
  */
 export const ExecuteVolumeRequestSchema: GenMessage<ExecuteVolumeRequest> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 10);
+  messageDesc(file_device_control_v1_devices_devices, 12);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.ExecuteVolumeResponse
@@ -424,7 +543,7 @@ export type ExecuteVolumeResponse = Message<"vrooli.device_control.v1.devices.Ex
  * Use `create(ExecuteVolumeResponseSchema)` to create a new message.
  */
 export const ExecuteVolumeResponseSchema: GenMessage<ExecuteVolumeResponse> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 11);
+  messageDesc(file_device_control_v1_devices_devices, 13);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.CaptureDeviceRequest
@@ -473,7 +592,7 @@ export type CaptureDeviceRequest = Message<"vrooli.device_control.v1.devices.Cap
  * Use `create(CaptureDeviceRequestSchema)` to create a new message.
  */
 export const CaptureDeviceRequestSchema: GenMessage<CaptureDeviceRequest> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 12);
+  messageDesc(file_device_control_v1_devices_devices, 14);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.CaptureDeviceResponse
@@ -522,7 +641,7 @@ export type CaptureDeviceResponse = Message<"vrooli.device_control.v1.devices.Ca
  * Use `create(CaptureDeviceResponseSchema)` to create a new message.
  */
 export const CaptureDeviceResponseSchema: GenMessage<CaptureDeviceResponse> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 13);
+  messageDesc(file_device_control_v1_devices_devices, 15);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.LaunchAppRequest
@@ -556,7 +675,7 @@ export type LaunchAppRequest = Message<"vrooli.device_control.v1.devices.LaunchA
  * Use `create(LaunchAppRequestSchema)` to create a new message.
  */
 export const LaunchAppRequestSchema: GenMessage<LaunchAppRequest> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 14);
+  messageDesc(file_device_control_v1_devices_devices, 16);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.LaunchAppResponse
@@ -602,7 +721,7 @@ export type LaunchAppResponse = Message<"vrooli.device_control.v1.devices.Launch
  * Use `create(LaunchAppResponseSchema)` to create a new message.
  */
 export const LaunchAppResponseSchema: GenMessage<LaunchAppResponse> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 15);
+  messageDesc(file_device_control_v1_devices_devices, 17);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.InstallAppRequest
@@ -645,7 +764,7 @@ export type InstallAppRequest = Message<"vrooli.device_control.v1.devices.Instal
  * Use `create(InstallAppRequestSchema)` to create a new message.
  */
 export const InstallAppRequestSchema: GenMessage<InstallAppRequest> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 16);
+  messageDesc(file_device_control_v1_devices_devices, 18);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.InstallAppResponse
@@ -715,7 +834,7 @@ export type InstallAppResponse = Message<"vrooli.device_control.v1.devices.Insta
  * Use `create(InstallAppResponseSchema)` to create a new message.
  */
 export const InstallAppResponseSchema: GenMessage<InstallAppResponse> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 17);
+  messageDesc(file_device_control_v1_devices_devices, 19);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.Device
@@ -822,7 +941,7 @@ export type Device = Message<"vrooli.device_control.v1.devices.Device"> & {
  * Use `create(DeviceSchema)` to create a new message.
  */
 export const DeviceSchema: GenMessage<Device> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 18);
+  messageDesc(file_device_control_v1_devices_devices, 20);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.CapabilitySnapshot
@@ -854,7 +973,7 @@ export type CapabilitySnapshot = Message<"vrooli.device_control.v1.devices.Capab
  * Use `create(CapabilitySnapshotSchema)` to create a new message.
  */
 export const CapabilitySnapshotSchema: GenMessage<CapabilitySnapshot> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 19);
+  messageDesc(file_device_control_v1_devices_devices, 21);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.TransportProfile
@@ -911,7 +1030,7 @@ export type TransportProfile = Message<"vrooli.device_control.v1.devices.Transpo
  * Use `create(TransportProfileSchema)` to create a new message.
  */
 export const TransportProfileSchema: GenMessage<TransportProfile> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 20);
+  messageDesc(file_device_control_v1_devices_devices, 22);
 
 /**
  * @generated from message vrooli.device_control.v1.devices.OnboardingRung
@@ -948,7 +1067,7 @@ export type OnboardingRung = Message<"vrooli.device_control.v1.devices.Onboardin
  * Use `create(OnboardingRungSchema)` to create a new message.
  */
 export const OnboardingRungSchema: GenMessage<OnboardingRung> = /*@__PURE__*/
-  messageDesc(file_device_control_v1_devices_devices, 21);
+  messageDesc(file_device_control_v1_devices_devices, 23);
 
 /**
  * @generated from service vrooli.device_control.v1.devices.DeviceService
@@ -1027,6 +1146,16 @@ export const DeviceService: GenService<{
     methodKind: "unary";
     input: typeof InspectDeviceRequestSchema;
     output: typeof InspectDeviceResponseSchema;
+  },
+  /**
+   * Lease-bound bounded system inventory. Returns facts only, never raw command output.
+   *
+   * @generated from rpc vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory
+   */
+  inspectSystemInventory: {
+    methodKind: "unary";
+    input: typeof InspectSystemInventoryRequestSchema;
+    output: typeof InspectSystemInventoryResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_device_control_v1_devices_devices, 0);

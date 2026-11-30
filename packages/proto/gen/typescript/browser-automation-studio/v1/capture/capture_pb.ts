@@ -13,7 +13,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file browser-automation-studio/v1/capture/capture.proto.
  */
 export const file_browser_automation_studio_v1_capture_capture: GenFile = /*@__PURE__*/
-  fileDesc("CjJicm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL2NhcHR1cmUvY2FwdHVyZS5wcm90bxIkYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5jYXB0dXJlIv0BCgpEaW1lbnNpb25zEkYKBnByZXNldBgBIAEoDjI2LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5EaW1lbnNpb25zUHJlc2V0Eh4KBXdpZHRoGAIgASgFQgq6SAcaBRigHyhkSACIAQESHwoGaGVpZ2h0GAMgASgFQgq6SAcaBRigHyhkSAGIAQESOQoTZGV2aWNlX3NjYWxlX2ZhY3RvchgEIAEoAUIXukgUEhIZAAAAAAAAEEApAAAAAAAA4D9IAogBAUIICgZfd2lkdGhCCQoHX2hlaWdodEIWChRfZGV2aWNlX3NjYWxlX2ZhY3RvciJSCgdXYWl0Rm9yEhIKCHNlbGVjdG9yGAEgASgJSAASFQoLbmV0d29ya2lkbGUYAiABKAhIABIUCgp0aW1lb3V0X21zGAMgASgFSABCBgoEc3BlYyKpBAoOQ2FwdHVyZVJlcXVlc3QSFAoDdXJsGAEgASgJQge6SARyAhABEkMKCGNhcHR1cmVzGAIgAygOMjEuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5jYXB0dXJlLkNhcHR1cmVUeXBlEkQKCmRpbWVuc2lvbnMYAyABKAsyMC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmNhcHR1cmUuRGltZW5zaW9ucxI/Cgh3YWl0X2ZvchgEIAEoCzItLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5XYWl0Rm9yEg8KB291dF9kaXIYBSABKAkSDQoFbGFiZWwYBiABKAkSHQoVaW50ZXJhY3Rpb25fZmxvd19qc29uGAggASgJEhwKFGlubGluZV9hY2Nlc3NpYmlsaXR5GAkgASgIEh0KFWlubGluZV9jb21wdXRlZF9zdHlsZRgKIAEoCBJFCg9icm93c2VyX3Byb2ZpbGUYCyABKAsyLC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLkJyb3dzZXJQcm9maWxlEhkKEWludGVyYWN0aW9uX3N0YXRlGAwgASgJEhsKE3NjcmVlbnNob3Rfc2VsZWN0b3IYDSABKAkSEQoJZGlyZWN0aW9uGA8gASgJSgQIBxAISgQIDhAPUgppbmxpbmVfZG9tUg9pbmxpbmVfZG9tX3RyZWUioAIKD0NhcHR1cmVBcnRpZmFjdBI/CgR0eXBlGAEgASgOMjEuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5jYXB0dXJlLkNhcHR1cmVUeXBlEgwKBHBhdGgYAiABKAkSEgoKc2l6ZV9ieXRlcxgDIAEoAxJVCghtZXRhZGF0YRgEIAMoCzJDLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5DYXB0dXJlQXJ0aWZhY3QuTWV0YWRhdGFFbnRyeRIPCgdwcmltYXJ5GAUgASgIEhEKCXJlZmVyZW5jZRgGIAEoCRovCg1NZXRhZGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEivwIKD0NhcHR1cmVSZXNwb25zZRIUCgxleGVjdXRpb25faWQYASABKAkSDwoHb3V0X2RpchgCIAEoCRJICglhcnRpZmFjdHMYAyADKAsyNS5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmNhcHR1cmUuQ2FwdHVyZUFydGlmYWN0EhMKC2R1cmF0aW9uX21zGAQgASgDEg8KB2RyeV9ydW4YBSABKAgSGgoSYWNjZXNzaWJpbGl0eV9qc29uGAcgASgJElQKCXJlYWRpbmVzcxgIIAEoCzJBLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5DYXB0dXJlUmVhZGluZXNzRGlhZ25vc3RpY3NKBAgGEAdKBAgJEApSCGRvbV9odG1sUg1kb21fdHJlZV9qc29uIp0CChtDYXB0dXJlUmVhZGluZXNzRGlhZ25vc3RpY3MSGgoScmVxdWVzdGVkX3N0cmF0ZWd5GAEgASgJEhkKEXNlbGVjdGVkX3N0cmF0ZWd5GAIgASgJEg8KB291dGNvbWUYAyABKAkSEwoLZHVyYXRpb25fbXMYBCABKAMSFwoPZmFsbGJhY2tfcmVhc29uGAUgASgJEhcKD3Byb2ZpbGVfdmVyc2lvbhgGIAEoCRINCgVyb3V0ZRgHIAEoCRIcChRyZXF1aXJlZF9zdXJmYWNlX2lkcxgIIAMoCRIeChZuYXZpZ2F0aW9uX2R1cmF0aW9uX21zGAkgASgDEiIKGnJlYWRpbmVzc193YWl0X2R1cmF0aW9uX21zGAogASgDKowCCgtDYXB0dXJlVHlwZRIcChhDQVBUVVJFX1RZUEVfVU5TUEVDSUZJRUQQABIbChdDQVBUVVJFX1RZUEVfU0NSRUVOU0hPVBABEh0KGUNBUFRVUkVfVFlQRV9DT05TT0xFX0xPR1MQAhIYChRDQVBUVVJFX1RZUEVfTkVUV09SSxADEhYKEkNBUFRVUkVfVFlQRV9WSURFTxAEEhwKGENBUFRVUkVfVFlQRV9QRVJGT1JNQU5DRRAGEh4KGkNBUFRVUkVfVFlQRV9BQ0NFU1NJQklMSVRZEAciBAgFEAUiBAgIEAgqEENBUFRVUkVfVFlQRV9ET00qFUNBUFRVUkVfVFlQRV9ET01fVFJFRSqQAQoQRGltZW5zaW9uc1ByZXNldBIhCh1ESU1FTlNJT05TX1BSRVNFVF9VTlNQRUNJRklFRBAAEhwKGERJTUVOU0lPTlNfUFJFU0VUX01PQklMRRABEhwKGERJTUVOU0lPTlNfUFJFU0VUX1RBQkxFVBACEh0KGURJTUVOU0lPTlNfUFJFU0VUX0RFU0tUT1AQAzKIAQoOQ2FwdHVyZVNlcnZpY2USdgoHQ2FwdHVyZRI0LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5DYXB0dXJlUmVxdWVzdBo1LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5DYXB0dXJlUmVzcG9uc2VCXVpbZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9icm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL2NhcHR1cmU7Y2FwdHVyZWIGcHJvdG8z", [file_browser_automation_studio_v1_base_browser_profile, file_buf_validate_validate]);
+  fileDesc("CjJicm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL2NhcHR1cmUvY2FwdHVyZS5wcm90bxIkYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5jYXB0dXJlIv0BCgpEaW1lbnNpb25zEkYKBnByZXNldBgBIAEoDjI2LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5EaW1lbnNpb25zUHJlc2V0Eh4KBXdpZHRoGAIgASgFQgq6SAcaBRigHyhkSACIAQESHwoGaGVpZ2h0GAMgASgFQgq6SAcaBRigHyhkSAGIAQESOQoTZGV2aWNlX3NjYWxlX2ZhY3RvchgEIAEoAUIXukgUEhIZAAAAAAAAEEApAAAAAAAA4D9IAogBAUIICgZfd2lkdGhCCQoHX2hlaWdodEIWChRfZGV2aWNlX3NjYWxlX2ZhY3RvciJSCgdXYWl0Rm9yEhIKCHNlbGVjdG9yGAEgASgJSAASFQoLbmV0d29ya2lkbGUYAiABKAhIABIUCgp0aW1lb3V0X21zGAMgASgFSABCBgoEc3BlYyLyBAoOQ2FwdHVyZVJlcXVlc3QSFAoDdXJsGAEgASgJQge6SARyAhABEkMKCGNhcHR1cmVzGAIgAygOMjEuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5jYXB0dXJlLkNhcHR1cmVUeXBlEkQKCmRpbWVuc2lvbnMYAyABKAsyMC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmNhcHR1cmUuRGltZW5zaW9ucxI/Cgh3YWl0X2ZvchgEIAEoCzItLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5XYWl0Rm9yEg8KB291dF9kaXIYBSABKAkSDQoFbGFiZWwYBiABKAkSHQoVaW50ZXJhY3Rpb25fZmxvd19qc29uGAggASgJEhwKFGlubGluZV9hY2Nlc3NpYmlsaXR5GAkgASgIEh0KFWlubGluZV9jb21wdXRlZF9zdHlsZRgKIAEoCBJFCg9icm93c2VyX3Byb2ZpbGUYCyABKAsyLC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLkJyb3dzZXJQcm9maWxlEhkKEWludGVyYWN0aW9uX3N0YXRlGAwgASgJEhsKE3NjcmVlbnNob3Rfc2VsZWN0b3IYDSABKAkSEQoJZGlyZWN0aW9uGA8gASgJEkcKDXJlcXVlc3RfdG9rZW4YECABKAlCMLpILdgBAXIoKIABMiNeW0EtWmEtejAtOV1bQS1aYS16MC05Ll86LV17MCwxMjd9JEoECAcQCEoECA4QD1IKaW5saW5lX2RvbVIPaW5saW5lX2RvbV90cmVlImkKH0dldENhcHR1cmVCeVJlcXVlc3RUb2tlblJlcXVlc3QSRgoNcmVxdWVzdF90b2tlbhgBIAEoCUIvukgscioQASiAATIjXltBLVphLXowLTldW0EtWmEtejAtOS5fOi1dezAsMTI3fSQiygIKIEdldENhcHR1cmVCeVJlcXVlc3RUb2tlblJlc3BvbnNlElsKBXN0YXRlGAEgASgOMkwuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5jYXB0dXJlLkdldENhcHR1cmVCeVJlcXVlc3RUb2tlblJlc3BvbnNlLlN0YXRlEhQKDGV4ZWN1dGlvbl9pZBgCIAEoCRJGCgdjYXB0dXJlGAMgASgLMjUuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5jYXB0dXJlLkNhcHR1cmVSZXNwb25zZRINCgVlcnJvchgEIAEoCSJcCgVTdGF0ZRIVChFTVEFURV9VTlNQRUNJRklFRBAAEhUKEVNUQVRFX0lOX1BST0dSRVNTEAESEwoPU1RBVEVfQ09NUExFVEVEEAISEAoMU1RBVEVfRkFJTEVEEAMioAIKD0NhcHR1cmVBcnRpZmFjdBI/CgR0eXBlGAEgASgOMjEuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5jYXB0dXJlLkNhcHR1cmVUeXBlEgwKBHBhdGgYAiABKAkSEgoKc2l6ZV9ieXRlcxgDIAEoAxJVCghtZXRhZGF0YRgEIAMoCzJDLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5DYXB0dXJlQXJ0aWZhY3QuTWV0YWRhdGFFbnRyeRIPCgdwcmltYXJ5GAUgASgIEhEKCXJlZmVyZW5jZRgGIAEoCRovCg1NZXRhZGF0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEivwIKD0NhcHR1cmVSZXNwb25zZRIUCgxleGVjdXRpb25faWQYASABKAkSDwoHb3V0X2RpchgCIAEoCRJICglhcnRpZmFjdHMYAyADKAsyNS5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmNhcHR1cmUuQ2FwdHVyZUFydGlmYWN0EhMKC2R1cmF0aW9uX21zGAQgASgDEg8KB2RyeV9ydW4YBSABKAgSGgoSYWNjZXNzaWJpbGl0eV9qc29uGAcgASgJElQKCXJlYWRpbmVzcxgIIAEoCzJBLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5DYXB0dXJlUmVhZGluZXNzRGlhZ25vc3RpY3NKBAgGEAdKBAgJEApSCGRvbV9odG1sUg1kb21fdHJlZV9qc29uIp0CChtDYXB0dXJlUmVhZGluZXNzRGlhZ25vc3RpY3MSGgoScmVxdWVzdGVkX3N0cmF0ZWd5GAEgASgJEhkKEXNlbGVjdGVkX3N0cmF0ZWd5GAIgASgJEg8KB291dGNvbWUYAyABKAkSEwoLZHVyYXRpb25fbXMYBCABKAMSFwoPZmFsbGJhY2tfcmVhc29uGAUgASgJEhcKD3Byb2ZpbGVfdmVyc2lvbhgGIAEoCRINCgVyb3V0ZRgHIAEoCRIcChRyZXF1aXJlZF9zdXJmYWNlX2lkcxgIIAMoCRIeChZuYXZpZ2F0aW9uX2R1cmF0aW9uX21zGAkgASgDEiIKGnJlYWRpbmVzc193YWl0X2R1cmF0aW9uX21zGAogASgDKowCCgtDYXB0dXJlVHlwZRIcChhDQVBUVVJFX1RZUEVfVU5TUEVDSUZJRUQQABIbChdDQVBUVVJFX1RZUEVfU0NSRUVOU0hPVBABEh0KGUNBUFRVUkVfVFlQRV9DT05TT0xFX0xPR1MQAhIYChRDQVBUVVJFX1RZUEVfTkVUV09SSxADEhYKEkNBUFRVUkVfVFlQRV9WSURFTxAEEhwKGENBUFRVUkVfVFlQRV9QRVJGT1JNQU5DRRAGEh4KGkNBUFRVUkVfVFlQRV9BQ0NFU1NJQklMSVRZEAciBAgFEAUiBAgIEAgqEENBUFRVUkVfVFlQRV9ET00qFUNBUFRVUkVfVFlQRV9ET01fVFJFRSqQAQoQRGltZW5zaW9uc1ByZXNldBIhCh1ESU1FTlNJT05TX1BSRVNFVF9VTlNQRUNJRklFRBAAEhwKGERJTUVOU0lPTlNfUFJFU0VUX01PQklMRRABEhwKGERJTUVOU0lPTlNfUFJFU0VUX1RBQkxFVBACEh0KGURJTUVOU0lPTlNfUFJFU0VUX0RFU0tUT1AQAzK0AgoOQ2FwdHVyZVNlcnZpY2USdgoHQ2FwdHVyZRI0LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5DYXB0dXJlUmVxdWVzdBo1LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5DYXB0dXJlUmVzcG9uc2USqQEKGEdldENhcHR1cmVCeVJlcXVlc3RUb2tlbhJFLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuY2FwdHVyZS5HZXRDYXB0dXJlQnlSZXF1ZXN0VG9rZW5SZXF1ZXN0GkYuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5jYXB0dXJlLkdldENhcHR1cmVCeVJlcXVlc3RUb2tlblJlc3BvbnNlQl1aW2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vYnJvd3Nlci1hdXRvbWF0aW9uLXN0dWRpby92MS9jYXB0dXJlO2NhcHR1cmViBnByb3RvMw", [file_browser_automation_studio_v1_base_browser_profile, file_buf_validate_validate]);
 
 /**
  * Dimensions specifies the browser viewport. A caller picks a preset OR
@@ -214,6 +214,15 @@ export type CaptureRequest = Message<"browser_automation_studio.v1.capture.Captu
    * @generated from field: string direction = 15;
    */
   direction: string;
+
+  /**
+   * Optional caller-owned idempotency token. When present, BAS durably binds
+   * the normalized token to the exact request and returns the original result
+   * on retries. Reusing a token with changed capture input is rejected.
+   *
+   * @generated from field: string request_token = 16;
+   */
+  requestToken: string;
 };
 
 /**
@@ -222,6 +231,92 @@ export type CaptureRequest = Message<"browser_automation_studio.v1.capture.Captu
  */
 export const CaptureRequestSchema: GenMessage<CaptureRequest> = /*@__PURE__*/
   messageDesc(file_browser_automation_studio_v1_capture_capture, 2);
+
+/**
+ * @generated from message browser_automation_studio.v1.capture.GetCaptureByRequestTokenRequest
+ */
+export type GetCaptureByRequestTokenRequest = Message<"browser_automation_studio.v1.capture.GetCaptureByRequestTokenRequest"> & {
+  /**
+   * @generated from field: string request_token = 1;
+   */
+  requestToken: string;
+};
+
+/**
+ * Describes the message browser_automation_studio.v1.capture.GetCaptureByRequestTokenRequest.
+ * Use `create(GetCaptureByRequestTokenRequestSchema)` to create a new message.
+ */
+export const GetCaptureByRequestTokenRequestSchema: GenMessage<GetCaptureByRequestTokenRequest> = /*@__PURE__*/
+  messageDesc(file_browser_automation_studio_v1_capture_capture, 3);
+
+/**
+ * @generated from message browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse
+ */
+export type GetCaptureByRequestTokenResponse = Message<"browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse"> & {
+  /**
+   * @generated from field: browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse.State state = 1;
+   */
+  state: GetCaptureByRequestTokenResponse_State;
+
+  /**
+   * Stable BAS execution identity when the workflow was admitted.
+   *
+   * @generated from field: string execution_id = 2;
+   */
+  executionId: string;
+
+  /**
+   * Present only after successful capture artifact materialization.
+   *
+   * @generated from field: browser_automation_studio.v1.capture.CaptureResponse capture = 3;
+   */
+  capture?: CaptureResponse | undefined;
+
+  /**
+   * Bounded, non-sensitive terminal failure detail when state is FAILED.
+   *
+   * @generated from field: string error = 4;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse.
+ * Use `create(GetCaptureByRequestTokenResponseSchema)` to create a new message.
+ */
+export const GetCaptureByRequestTokenResponseSchema: GenMessage<GetCaptureByRequestTokenResponse> = /*@__PURE__*/
+  messageDesc(file_browser_automation_studio_v1_capture_capture, 4);
+
+/**
+ * @generated from enum browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse.State
+ */
+export enum GetCaptureByRequestTokenResponse_State {
+  /**
+   * @generated from enum value: STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: STATE_IN_PROGRESS = 1;
+   */
+  IN_PROGRESS = 1,
+
+  /**
+   * @generated from enum value: STATE_COMPLETED = 2;
+   */
+  COMPLETED = 2,
+
+  /**
+   * @generated from enum value: STATE_FAILED = 3;
+   */
+  FAILED = 3,
+}
+
+/**
+ * Describes the enum browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse.State.
+ */
+export const GetCaptureByRequestTokenResponse_StateSchema: GenEnum<GetCaptureByRequestTokenResponse_State> = /*@__PURE__*/
+  enumDesc(file_browser_automation_studio_v1_capture_capture, 4, 0);
 
 /**
  * @generated from message browser_automation_studio.v1.capture.CaptureArtifact
@@ -276,7 +371,7 @@ export type CaptureArtifact = Message<"browser_automation_studio.v1.capture.Capt
  * Use `create(CaptureArtifactSchema)` to create a new message.
  */
 export const CaptureArtifactSchema: GenMessage<CaptureArtifact> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_capture_capture, 3);
+  messageDesc(file_browser_automation_studio_v1_capture_capture, 5);
 
 /**
  * @generated from message browser_automation_studio.v1.capture.CaptureResponse
@@ -343,7 +438,7 @@ export type CaptureResponse = Message<"browser_automation_studio.v1.capture.Capt
  * Use `create(CaptureResponseSchema)` to create a new message.
  */
 export const CaptureResponseSchema: GenMessage<CaptureResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_capture_capture, 4);
+  messageDesc(file_browser_automation_studio_v1_capture_capture, 6);
 
 /**
  * @generated from message browser_automation_studio.v1.capture.CaptureReadinessDiagnostics
@@ -412,7 +507,7 @@ export type CaptureReadinessDiagnostics = Message<"browser_automation_studio.v1.
  * Use `create(CaptureReadinessDiagnosticsSchema)` to create a new message.
  */
 export const CaptureReadinessDiagnosticsSchema: GenMessage<CaptureReadinessDiagnostics> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_capture_capture, 5);
+  messageDesc(file_browser_automation_studio_v1_capture_capture, 7);
 
 /**
  * CaptureType selects which artifacts the session emits. UNSPECIFIED is
@@ -530,6 +625,18 @@ export const CaptureService: GenService<{
     methodKind: "unary";
     input: typeof CaptureRequestSchema;
     output: typeof CaptureResponseSchema;
+  },
+  /**
+   * Look up an idempotent capture submission by its caller-owned token.
+   * The same token may be replayed with the original request; changed input
+   * for an existing token is rejected by Capture.
+   *
+   * @generated from rpc browser_automation_studio.v1.capture.CaptureService.GetCaptureByRequestToken
+   */
+  getCaptureByRequestToken: {
+    methodKind: "unary";
+    input: typeof GetCaptureByRequestTokenRequestSchema;
+    output: typeof GetCaptureByRequestTokenResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_browser_automation_studio_v1_capture_capture, 0);

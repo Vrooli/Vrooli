@@ -230,6 +230,9 @@ message BindDestinationRecoveryIdentityRequest {
   // Stable identity and intended mount root. The server re-observes UUID or
   // serial through read-only host inventory; supplied device_path is ignored.
   DestinationDeviceIdentity identity = 2 [(buf.validate.field).required = true];
+  // Optional path to a pre-copied filesystem bundle. The existing catalog
+  // entry, repository identity, credentials, and snapshot history are retained.
+  string location = 3;
 }
 
 message BindDestinationRecoveryIdentityResponse {

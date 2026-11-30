@@ -110,6 +110,11 @@ message NSFWResult {
   double threshold = 4;
   // Categories are the full per-label scores.
   repeated NSFWCategory categories = 5;
+  // RecallScore is the high-recall classifier's score when the profile runs
+  // more than one classifier; 0 when the precise classifier decided alone.
+  double recall_score = 6;
+  // ReasonCode is the machine-readable why ("clean" / "sexual_adult").
+  string reason_code = 7;
 }
 
 // DominantColor is one extracted palette swatch.

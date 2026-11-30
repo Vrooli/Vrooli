@@ -72,6 +72,10 @@ type Command struct {
 	// declaration that matches the observed evidence as verified rather than
 	// self-certified. Read it via PrimitiveEvidence(); see ClassifyPrimitiveEvidence.
 	primitiveEvidence PrimitiveClass
+	// unavailable is the manifest binding key a declared command has no handler
+	// for; the command then fails with UnavailableCommandError when used. Set
+	// only by the manifest loader.
+	unavailable string
 }
 
 // UsageError marks an invalid command invocation without confusing it with a
@@ -175,6 +179,10 @@ func (c Command) globalDryRunError() error {
 // WithLegacyPrimitive, or LoadFromManifestPrimitives.
 func (c Command) PrimitiveEvidence() PrimitiveClass { return c.primitiveEvidence }
 
+// Unavailable returns the manifest binding key the command is declared with but
+// has no handler for, or "" for a command that can run.
+func (c Command) Unavailable() string { return c.unavailable }
+
 // WithPrimitive wires a PrimitiveHandler onto the command: it sets RunCtx to the
 // handler closure and records the primitive class as observed implementation
 // evidence. Use it for non-manifest RunCtx commands so the evidence travels with
@@ -204,6 +212,11 @@ type SubcommandGroup struct {
 	Description string
 	// Subcommands within this group (e.g., "run", "status")
 	Subcommands []Command
+	// OrphanBindings lists handler keys registered for the group that no
+	// manifest command binds, sorted. Such a handler can never run; it is
+	// reported at test time (cliapptest.RequireAllHandlers) and in the
+	// primitive evidence.
+	OrphanBindings []string
 	// NeedsAPI applies to all subcommands unless overridden
 	NeedsAPI bool
 	// DefaultSubcommand, when non-empty, names the subcommand to invoke when

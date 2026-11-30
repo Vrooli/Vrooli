@@ -294,9 +294,16 @@ func (b ManifestBinding) BindingKey() string {
 // Errors on:
 //   - manifest parse / structural validation failure
 //   - groupName not present in the manifest
-//   - a command's binding has no handler in `bindings`
-//   - `bindings` contains a key not referenced by any command in the group
-//     (catches dead handlers / typos)
+//
+// A command whose binding has no handler, and a handler no command binds, are
+// not startup errors: one verb in flight must not take down the whole CLI
+// (a manifest entry can land before its handler, or the reverse, and the
+// installed binary cannot rebuild itself once it fails at startup). The
+// command registers as unavailable (Command.Unavailable) and fails with an
+// UnavailableCommandError only when used; an orphan handler is listed on
+// SubcommandGroup.OrphanBindings. Both are rejected at test time by
+// cliapptest.RequireAllHandlers, which RequirePrimitiveEvidence calls, and are
+// recorded in the committed primitive evidence.
 //
 // Schema validation against cli-manifest.schema.json is a test-time concern
 // (see RequireProtoServiceCoverage); broken manifests still fail loudly at
@@ -372,8 +379,10 @@ func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHan
 			return SubcommandGroup{}, fmt.Errorf("cli manifest %q: command %s/%s has unsupported binding kind %q", m.Name, group.Name, c.Name, c.Binding.Kind)
 		}
 		handler, ok := bindings[key]
+		unavailable := ""
 		if !ok {
-			return SubcommandGroup{}, fmt.Errorf("cli manifest %q: command %s/%s binding %s has no registered handler", m.Name, group.Name, c.Name, key)
+			unavailable = key
+			handler = boundHandler{run: unavailableHandler(&UnavailableCommandError{Group: group.Name, Command: c.Name, Binding: key})}
 		}
 		used[key] = struct{}{}
 
@@ -387,20 +396,28 @@ func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHan
 			return SubcommandGroup{}, fmt.Errorf("cli manifest %q: command %s/%s: %w", m.Name, group.Name, c.Name, err)
 		}
 		commandNeedsAPI := needsAPI
+		needsAPIOverride := c.NeedsAPI
 		if c.NeedsAPI != nil {
 			commandNeedsAPI = *c.NeedsAPI
+		}
+		if unavailable != "" {
+			// There is nothing to call, so do not start the API for it.
+			commandNeedsAPI = false
+			noAPI := false
+			needsAPIOverride = &noAPI
 		}
 		subs = append(subs, Command{
 			Name:              c.Name,
 			Aliases:           append([]string(nil), c.Aliases...),
 			Description:       c.Description,
 			NeedsAPI:          commandNeedsAPI,
-			NeedsAPIOverride:  c.NeedsAPI,
+			NeedsAPIOverride:  needsAPIOverride,
 			LatencyBound:      c.LatencyBound,
 			Args:              args,
 			RunCtx:            handler.run,
 			Architecture:      declared,
 			primitiveEvidence: handler.evidence,
+			unavailable:       unavailable,
 		})
 	}
 	var unused []string
@@ -409,16 +426,14 @@ func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHan
 			unused = append(unused, k)
 		}
 	}
-	if len(unused) > 0 {
-		sort.Strings(unused)
-		return SubcommandGroup{}, fmt.Errorf("cli manifest %q: group %q has registered handlers with no matching command binding: %s", m.Name, group.Name, strings.Join(unused, ", "))
-	}
+	sort.Strings(unused)
 
 	return SubcommandGroup{
-		Name:        group.Name,
-		Description: group.Description,
-		NeedsAPI:    needsAPI,
-		Subcommands: subs,
+		Name:           group.Name,
+		Description:    group.Description,
+		NeedsAPI:       needsAPI,
+		Subcommands:    subs,
+		OrphanBindings: unused,
 	}, nil
 }
 
@@ -480,4 +495,23 @@ func checkManifestCommandNames(group *ManifestGroup) error {
 		}
 	}
 	return nil
+}
+
+// UnavailableCommandError is what a manifest command with no registered
+// handler returns when it is used. The rest of the CLI is unaffected.
+type UnavailableCommandError struct {
+	Group   string
+	Command string
+	// Binding is the manifest binding key with no handler ("Service.Method",
+	// or the local handler name).
+	Binding string
+}
+
+func (e *UnavailableCommandError) Error() string {
+	path := strings.TrimSpace(e.Group + " " + e.Command)
+	return fmt.Sprintf("command %q is declared in the manifest but this binary has no handler for %s; rebuild the CLI", path, e.Binding)
+}
+
+func unavailableHandler(err *UnavailableCommandError) func(RunContext) error {
+	return func(RunContext) error { return err }
 }

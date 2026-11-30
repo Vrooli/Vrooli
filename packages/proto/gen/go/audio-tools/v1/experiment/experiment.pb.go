@@ -7,6 +7,7 @@
 package experiment_v1
 
 import (
+	common "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	eval "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/eval"
 	stt "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -82,6 +83,57 @@ func (ExperimentStatus) EnumDescriptor() ([]byte, []int) {
 	return file_audio_tools_v1_experiment_experiment_proto_rawDescGZIP(), []int{0}
 }
 
+type ReportRetentionMode int32
+
+const (
+	ReportRetentionMode_REPORT_RETENTION_MODE_UNSPECIFIED ReportRetentionMode = 0
+	// Persist the full report, including transcript and diagnostic text.
+	ReportRetentionMode_REPORT_RETENTION_MODE_PRESERVE_TRANSCRIPTS ReportRetentionMode = 1
+	// Persist metrics, route identity, and timing-review provenance only.
+	ReportRetentionMode_REPORT_RETENTION_MODE_METRICS_ONLY ReportRetentionMode = 2
+)
+
+// Enum value maps for ReportRetentionMode.
+var (
+	ReportRetentionMode_name = map[int32]string{
+		0: "REPORT_RETENTION_MODE_UNSPECIFIED",
+		1: "REPORT_RETENTION_MODE_PRESERVE_TRANSCRIPTS",
+		2: "REPORT_RETENTION_MODE_METRICS_ONLY",
+	}
+	ReportRetentionMode_value = map[string]int32{
+		"REPORT_RETENTION_MODE_UNSPECIFIED":          0,
+		"REPORT_RETENTION_MODE_PRESERVE_TRANSCRIPTS": 1,
+		"REPORT_RETENTION_MODE_METRICS_ONLY":         2,
+	}
+)
+
+func (x ReportRetentionMode) Enum() *ReportRetentionMode {
+	p := new(ReportRetentionMode)
+	*p = x
+	return p
+}
+
+func (x ReportRetentionMode) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReportRetentionMode) Descriptor() protoreflect.EnumDescriptor {
+	return file_audio_tools_v1_experiment_experiment_proto_enumTypes[1].Descriptor()
+}
+
+func (ReportRetentionMode) Type() protoreflect.EnumType {
+	return &file_audio_tools_v1_experiment_experiment_proto_enumTypes[1]
+}
+
+func (x ReportRetentionMode) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReportRetentionMode.Descriptor instead.
+func (ReportRetentionMode) EnumDescriptor() ([]byte, []int) {
+	return file_audio_tools_v1_experiment_experiment_proto_rawDescGZIP(), []int{1}
+}
+
 type ReplayLane int32
 
 const (
@@ -118,11 +170,11 @@ func (x ReplayLane) String() string {
 }
 
 func (ReplayLane) Descriptor() protoreflect.EnumDescriptor {
-	return file_audio_tools_v1_experiment_experiment_proto_enumTypes[1].Descriptor()
+	return file_audio_tools_v1_experiment_experiment_proto_enumTypes[2].Descriptor()
 }
 
 func (ReplayLane) Type() protoreflect.EnumType {
-	return &file_audio_tools_v1_experiment_experiment_proto_enumTypes[1]
+	return &file_audio_tools_v1_experiment_experiment_proto_enumTypes[2]
 }
 
 func (x ReplayLane) Number() protoreflect.EnumNumber {
@@ -131,7 +183,7 @@ func (x ReplayLane) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReplayLane.Descriptor instead.
 func (ReplayLane) EnumDescriptor() ([]byte, []int) {
-	return file_audio_tools_v1_experiment_experiment_proto_rawDescGZIP(), []int{1}
+	return file_audio_tools_v1_experiment_experiment_proto_rawDescGZIP(), []int{2}
 }
 
 // QualificationEvidence is the metadata-only, provider-cell-scoped proof for
@@ -149,6 +201,8 @@ const (
 	QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_BROWSER_PRODUCT_PATH QualificationEvidenceKind = 4
 	QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_DEVICE               QualificationEvidenceKind = 5
 	QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY       QualificationEvidenceKind = 6
+	QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE QualificationEvidenceKind = 7
+	QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_MODEL_MEMORY         QualificationEvidenceKind = 8
 )
 
 // Enum value maps for QualificationEvidenceKind.
@@ -161,6 +215,8 @@ var (
 		4: "QUALIFICATION_EVIDENCE_KIND_BROWSER_PRODUCT_PATH",
 		5: "QUALIFICATION_EVIDENCE_KIND_DEVICE",
 		6: "QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY",
+		7: "QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE",
+		8: "QUALIFICATION_EVIDENCE_KIND_MODEL_MEMORY",
 	}
 	QualificationEvidenceKind_value = map[string]int32{
 		"QUALIFICATION_EVIDENCE_KIND_UNSPECIFIED":          0,
@@ -170,6 +226,8 @@ var (
 		"QUALIFICATION_EVIDENCE_KIND_BROWSER_PRODUCT_PATH": 4,
 		"QUALIFICATION_EVIDENCE_KIND_DEVICE":               5,
 		"QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY":       6,
+		"QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE": 7,
+		"QUALIFICATION_EVIDENCE_KIND_MODEL_MEMORY":         8,
 	}
 )
 
@@ -184,11 +242,11 @@ func (x QualificationEvidenceKind) String() string {
 }
 
 func (QualificationEvidenceKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_audio_tools_v1_experiment_experiment_proto_enumTypes[2].Descriptor()
+	return file_audio_tools_v1_experiment_experiment_proto_enumTypes[3].Descriptor()
 }
 
 func (QualificationEvidenceKind) Type() protoreflect.EnumType {
-	return &file_audio_tools_v1_experiment_experiment_proto_enumTypes[2]
+	return &file_audio_tools_v1_experiment_experiment_proto_enumTypes[3]
 }
 
 func (x QualificationEvidenceKind) Number() protoreflect.EnumNumber {
@@ -197,7 +255,7 @@ func (x QualificationEvidenceKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use QualificationEvidenceKind.Descriptor instead.
 func (QualificationEvidenceKind) EnumDescriptor() ([]byte, []int) {
-	return file_audio_tools_v1_experiment_experiment_proto_rawDescGZIP(), []int{2}
+	return file_audio_tools_v1_experiment_experiment_proto_rawDescGZIP(), []int{3}
 }
 
 type ExperimentRecipe struct {
@@ -222,9 +280,12 @@ type ExperimentRecipe struct {
 	// cells supersedes strategy-only execution for new experiments. Legacy
 	// strategies remain readable so historic Whisper reports are explicitly
 	// legacy data rather than a parallel runner.
-	Cells         []*EvaluationCell `protobuf:"bytes,16,rep,name=cells,proto3" json:"cells,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Cells []*EvaluationCell `protobuf:"bytes,16,rep,name=cells,proto3" json:"cells,omitempty"`
+	// Controls transcript-bearing fields in the persisted report artifact.
+	// UNSPECIFIED preserves the historical full-report behavior for old recipes.
+	ReportRetentionMode ReportRetentionMode `protobuf:"varint,17,opt,name=report_retention_mode,json=reportRetentionMode,proto3,enum=vrooli.audio_tools.v1.experiment.ReportRetentionMode" json:"report_retention_mode,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ExperimentRecipe) Reset() {
@@ -367,6 +428,13 @@ func (x *ExperimentRecipe) GetCells() []*EvaluationCell {
 		return x.Cells
 	}
 	return nil
+}
+
+func (x *ExperimentRecipe) GetReportRetentionMode() ReportRetentionMode {
+	if x != nil {
+		return x.ReportRetentionMode
+	}
+	return ReportRetentionMode_REPORT_RETENTION_MODE_UNSPECIFIED
 }
 
 // EvaluationCell is one reproducible provider/strategy/policy/fault unit.
@@ -1196,7 +1264,10 @@ type QualificationEvidence struct {
 	ObservedAt    *timestamppb.Timestamp    `protobuf:"bytes,11,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
 	// Exact engine model qualified by the artifact. Required for promotion so a
 	// same-host model upgrade cannot inherit evidence from the prior model.
-	ModelId       string `protobuf:"bytes,12,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	ModelId string `protobuf:"bytes,12,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	// Independently observed provider route tier for the execution that
+	// produced this evidence. Unspecified means the route was not observed.
+	ProviderTier  common.ProviderTier `protobuf:"varint,13,opt,name=provider_tier,json=providerTier,proto3,enum=vrooli.audio_tools.v1.common.ProviderTier" json:"provider_tier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1313,6 +1384,13 @@ func (x *QualificationEvidence) GetModelId() string {
 		return x.ModelId
 	}
 	return ""
+}
+
+func (x *QualificationEvidence) GetProviderTier() common.ProviderTier {
+	if x != nil {
+		return x.ProviderTier
+	}
+	return common.ProviderTier(0)
 }
 
 type StartExperimentRequest struct {
@@ -2429,7 +2507,7 @@ var File_audio_tools_v1_experiment_experiment_proto protoreflect.FileDescriptor
 
 const file_audio_tools_v1_experiment_experiment_proto_rawDesc = "" +
 	"\n" +
-	"*audio-tools/v1/experiment/experiment.proto\x12 vrooli.audio_tools.v1.experiment\x1a\x1eaudio-tools/v1/eval/eval.proto\x1a\x1caudio-tools/v1/stt/stt.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8f\b\n" +
+	"*audio-tools/v1/experiment/experiment.proto\x12 vrooli.audio_tools.v1.experiment\x1a\x1eaudio-tools/v1/eval/eval.proto\x1a\"audio-tools/v1/common/common.proto\x1a\x1caudio-tools/v1/stt/stt.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfa\b\n" +
 	"\x10ExperimentRecipe\x12\x19\n" +
 	"\bclip_ids\x18\x01 \x03(\tR\aclipIds\x12H\n" +
 	"\n" +
@@ -2449,7 +2527,8 @@ const file_audio_tools_v1_experiment_experiment_proto_rawDesc = "" +
 	"\x1brealized_speaker_conditions\x18\r \x03(\v22.vrooli.audio_tools.v1.experiment.SpeakerConditionR\x19realizedSpeakerConditions\x12?\n" +
 	"\x1cdropped_span_threshold_words\x18\x0e \x01(\x05R\x19droppedSpanThresholdWords\x120\n" +
 	"\x14latency_tail_seconds\x18\x0f \x01(\x05R\x12latencyTailSeconds\x12F\n" +
-	"\x05cells\x18\x10 \x03(\v20.vrooli.audio_tools.v1.experiment.EvaluationCellR\x05cells\"\xbc\x02\n" +
+	"\x05cells\x18\x10 \x03(\v20.vrooli.audio_tools.v1.experiment.EvaluationCellR\x05cells\x12i\n" +
+	"\x15report_retention_mode\x18\x11 \x01(\x0e25.vrooli.audio_tools.v1.experiment.ReportRetentionModeR\x13reportRetentionMode\"\xbc\x02\n" +
 	"\x0eEvaluationCell\x12\x1b\n" +
 	"\tengine_id\x18\x01 \x01(\tR\bengineId\x12\x1a\n" +
 	"\bstrategy\x18\x02 \x01(\tR\bstrategy\x12%\n" +
@@ -2530,7 +2609,7 @@ const file_audio_tools_v1_experiment_experiment_proto_rawDesc = "" +
 	"\x06status\x18\x02 \x01(\x0e22.vrooli.audio_tools.v1.experiment.ExperimentStatusR\x06status\x12\x1a\n" +
 	"\bprogress\x18\x03 \x01(\x05R\bprogress\x12\x18\n" +
 	"\amessage\x18\x04 \x01(\tR\amessage\x12*\n" +
-	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xc9\x03\n" +
+	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\x9a\x04\n" +
 	"\x15QualificationEvidence\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tengine_id\x18\x02 \x01(\tR\bengineId\x12\x1a\n" +
@@ -2545,7 +2624,8 @@ const file_audio_tools_v1_experiment_experiment_proto_rawDesc = "" +
 	" \x01(\tR\vmachineJson\x12;\n" +
 	"\vobserved_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"observedAt\x12\x19\n" +
-	"\bmodel_id\x18\f \x01(\tR\amodelId\"\xbe\x01\n" +
+	"\bmodel_id\x18\f \x01(\tR\amodelId\x12O\n" +
+	"\rprovider_tier\x18\r \x01(\x0e2*.vrooli.audio_tools.v1.common.ProviderTierR\fproviderTier\"\xbe\x01\n" +
 	"\x16StartExperimentRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12J\n" +
 	"\x06recipe\x18\x02 \x01(\v22.vrooli.audio_tools.v1.experiment.ExperimentRecipeR\x06recipe\x12+\n" +
@@ -2625,13 +2705,17 @@ const file_audio_tools_v1_experiment_experiment_proto_rawDesc = "" +
 	"\x19EXPERIMENT_STATUS_RUNNING\x10\x02\x12\x1f\n" +
 	"\x1bEXPERIMENT_STATUS_SUCCEEDED\x10\x03\x12\x1c\n" +
 	"\x18EXPERIMENT_STATUS_FAILED\x10\x04\x12\x1e\n" +
-	"\x1aEXPERIMENT_STATUS_CANCELED\x10\x05*\x80\x01\n" +
+	"\x1aEXPERIMENT_STATUS_CANCELED\x10\x05*\x94\x01\n" +
+	"\x13ReportRetentionMode\x12%\n" +
+	"!REPORT_RETENTION_MODE_UNSPECIFIED\x10\x00\x12.\n" +
+	"*REPORT_RETENTION_MODE_PRESERVE_TRANSCRIPTS\x10\x01\x12&\n" +
+	"\"REPORT_RETENTION_MODE_METRICS_ONLY\x10\x02*\x80\x01\n" +
 	"\n" +
 	"ReplayLane\x12\x1b\n" +
 	"\x17REPLAY_LANE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19REPLAY_LANE_DETERMINISTIC\x10\x01\x12\x18\n" +
 	"\x14REPLAY_LANE_REALTIME\x10\x02\x12\x1c\n" +
-	"\x18REPLAY_LANE_PRODUCT_PATH\x10\x03*\xe4\x02\n" +
+	"\x18REPLAY_LANE_PRODUCT_PATH\x10\x03*\xc8\x03\n" +
 	"\x19QualificationEvidenceKind\x12+\n" +
 	"'QUALIFICATION_EVIDENCE_KIND_UNSPECIFIED\x10\x00\x123\n" +
 	"/QUALIFICATION_EVIDENCE_KIND_INTERVAL_ACCOUNTING\x10\x01\x120\n" +
@@ -2639,7 +2723,9 @@ const file_audio_tools_v1_experiment_experiment_proto_rawDesc = "" +
 	"!QUALIFICATION_EVIDENCE_KIND_FAULT\x10\x03\x124\n" +
 	"0QUALIFICATION_EVIDENCE_KIND_BROWSER_PRODUCT_PATH\x10\x04\x12&\n" +
 	"\"QUALIFICATION_EVIDENCE_KIND_DEVICE\x10\x05\x12.\n" +
-	"*QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY\x10\x062\xd2\f\n" +
+	"*QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY\x10\x06\x124\n" +
+	"0QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE\x10\a\x12,\n" +
+	"(QUALIFICATION_EVIDENCE_KIND_MODEL_MEMORY\x10\b2\xd2\f\n" +
 	"\x11ExperimentService\x12\x86\x01\n" +
 	"\x0fStartExperiment\x128.vrooli.audio_tools.v1.experiment.StartExperimentRequest\x1a9.vrooli.audio_tools.v1.experiment.StartExperimentResponse\x12\x80\x01\n" +
 	"\rGetExperiment\x126.vrooli.audio_tools.v1.experiment.GetExperimentRequest\x1a7.vrooli.audio_tools.v1.experiment.GetExperimentResponse\x12\x83\x01\n" +
@@ -2665,118 +2751,122 @@ func file_audio_tools_v1_experiment_experiment_proto_rawDescGZIP() []byte {
 	return file_audio_tools_v1_experiment_experiment_proto_rawDescData
 }
 
-var file_audio_tools_v1_experiment_experiment_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_audio_tools_v1_experiment_experiment_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
 var file_audio_tools_v1_experiment_experiment_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
 var file_audio_tools_v1_experiment_experiment_proto_goTypes = []any{
 	(ExperimentStatus)(0),                       // 0: vrooli.audio_tools.v1.experiment.ExperimentStatus
-	(ReplayLane)(0),                             // 1: vrooli.audio_tools.v1.experiment.ReplayLane
-	(QualificationEvidenceKind)(0),              // 2: vrooli.audio_tools.v1.experiment.QualificationEvidenceKind
-	(*ExperimentRecipe)(nil),                    // 3: vrooli.audio_tools.v1.experiment.ExperimentRecipe
-	(*EvaluationCell)(nil),                      // 4: vrooli.audio_tools.v1.experiment.EvaluationCell
-	(*LongFormRecipe)(nil),                      // 5: vrooli.audio_tools.v1.experiment.LongFormRecipe
-	(*AugmentationRecipe)(nil),                  // 6: vrooli.audio_tools.v1.experiment.AugmentationRecipe
-	(*AugmentationCondition)(nil),               // 7: vrooli.audio_tools.v1.experiment.AugmentationCondition
-	(*SpeakerExperimentRecipe)(nil),             // 8: vrooli.audio_tools.v1.experiment.SpeakerExperimentRecipe
-	(*SpeakerCondition)(nil),                    // 9: vrooli.audio_tools.v1.experiment.SpeakerCondition
-	(*Experiment)(nil),                          // 10: vrooli.audio_tools.v1.experiment.Experiment
-	(*ExperimentRun)(nil),                       // 11: vrooli.audio_tools.v1.experiment.ExperimentRun
-	(*ExperimentEvent)(nil),                     // 12: vrooli.audio_tools.v1.experiment.ExperimentEvent
-	(*QualificationEvidence)(nil),               // 13: vrooli.audio_tools.v1.experiment.QualificationEvidence
-	(*StartExperimentRequest)(nil),              // 14: vrooli.audio_tools.v1.experiment.StartExperimentRequest
-	(*StartExperimentResponse)(nil),             // 15: vrooli.audio_tools.v1.experiment.StartExperimentResponse
-	(*GetExperimentRequest)(nil),                // 16: vrooli.audio_tools.v1.experiment.GetExperimentRequest
-	(*GetExperimentResponse)(nil),               // 17: vrooli.audio_tools.v1.experiment.GetExperimentResponse
-	(*WaitExperimentRequest)(nil),               // 18: vrooli.audio_tools.v1.experiment.WaitExperimentRequest
-	(*WaitExperimentResponse)(nil),              // 19: vrooli.audio_tools.v1.experiment.WaitExperimentResponse
-	(*ListExperimentsRequest)(nil),              // 20: vrooli.audio_tools.v1.experiment.ListExperimentsRequest
-	(*ListExperimentsResponse)(nil),             // 21: vrooli.audio_tools.v1.experiment.ListExperimentsResponse
-	(*CancelExperimentRequest)(nil),             // 22: vrooli.audio_tools.v1.experiment.CancelExperimentRequest
-	(*CancelExperimentResponse)(nil),            // 23: vrooli.audio_tools.v1.experiment.CancelExperimentResponse
-	(*DeleteExperimentRequest)(nil),             // 24: vrooli.audio_tools.v1.experiment.DeleteExperimentRequest
-	(*DeleteExperimentResponse)(nil),            // 25: vrooli.audio_tools.v1.experiment.DeleteExperimentResponse
-	(*StreamExperimentEventsRequest)(nil),       // 26: vrooli.audio_tools.v1.experiment.StreamExperimentEventsRequest
-	(*GetExperimentReportRequest)(nil),          // 27: vrooli.audio_tools.v1.experiment.GetExperimentReportRequest
-	(*GetExperimentReportResponse)(nil),         // 28: vrooli.audio_tools.v1.experiment.GetExperimentReportResponse
-	(*CompareExperimentsRequest)(nil),           // 29: vrooli.audio_tools.v1.experiment.CompareExperimentsRequest
-	(*ComparedExperiment)(nil),                  // 30: vrooli.audio_tools.v1.experiment.ComparedExperiment
-	(*CompareExperimentsResponse)(nil),          // 31: vrooli.audio_tools.v1.experiment.CompareExperimentsResponse
-	(*RecordQualificationEvidenceRequest)(nil),  // 32: vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceRequest
-	(*RecordQualificationEvidenceResponse)(nil), // 33: vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceResponse
-	(*ListQualificationEvidenceRequest)(nil),    // 34: vrooli.audio_tools.v1.experiment.ListQualificationEvidenceRequest
-	(*ListQualificationEvidenceResponse)(nil),   // 35: vrooli.audio_tools.v1.experiment.ListQualificationEvidenceResponse
-	(*eval.EvalStrategy)(nil),                   // 36: vrooli.audio_tools.v1.eval.EvalStrategy
-	(stt.SpeakerMode)(0),                        // 37: vrooli.audio_tools.v1.stt.SpeakerMode
-	(*timestamppb.Timestamp)(nil),               // 38: google.protobuf.Timestamp
-	(*eval.EvalReport)(nil),                     // 39: vrooli.audio_tools.v1.eval.EvalReport
+	(ReportRetentionMode)(0),                    // 1: vrooli.audio_tools.v1.experiment.ReportRetentionMode
+	(ReplayLane)(0),                             // 2: vrooli.audio_tools.v1.experiment.ReplayLane
+	(QualificationEvidenceKind)(0),              // 3: vrooli.audio_tools.v1.experiment.QualificationEvidenceKind
+	(*ExperimentRecipe)(nil),                    // 4: vrooli.audio_tools.v1.experiment.ExperimentRecipe
+	(*EvaluationCell)(nil),                      // 5: vrooli.audio_tools.v1.experiment.EvaluationCell
+	(*LongFormRecipe)(nil),                      // 6: vrooli.audio_tools.v1.experiment.LongFormRecipe
+	(*AugmentationRecipe)(nil),                  // 7: vrooli.audio_tools.v1.experiment.AugmentationRecipe
+	(*AugmentationCondition)(nil),               // 8: vrooli.audio_tools.v1.experiment.AugmentationCondition
+	(*SpeakerExperimentRecipe)(nil),             // 9: vrooli.audio_tools.v1.experiment.SpeakerExperimentRecipe
+	(*SpeakerCondition)(nil),                    // 10: vrooli.audio_tools.v1.experiment.SpeakerCondition
+	(*Experiment)(nil),                          // 11: vrooli.audio_tools.v1.experiment.Experiment
+	(*ExperimentRun)(nil),                       // 12: vrooli.audio_tools.v1.experiment.ExperimentRun
+	(*ExperimentEvent)(nil),                     // 13: vrooli.audio_tools.v1.experiment.ExperimentEvent
+	(*QualificationEvidence)(nil),               // 14: vrooli.audio_tools.v1.experiment.QualificationEvidence
+	(*StartExperimentRequest)(nil),              // 15: vrooli.audio_tools.v1.experiment.StartExperimentRequest
+	(*StartExperimentResponse)(nil),             // 16: vrooli.audio_tools.v1.experiment.StartExperimentResponse
+	(*GetExperimentRequest)(nil),                // 17: vrooli.audio_tools.v1.experiment.GetExperimentRequest
+	(*GetExperimentResponse)(nil),               // 18: vrooli.audio_tools.v1.experiment.GetExperimentResponse
+	(*WaitExperimentRequest)(nil),               // 19: vrooli.audio_tools.v1.experiment.WaitExperimentRequest
+	(*WaitExperimentResponse)(nil),              // 20: vrooli.audio_tools.v1.experiment.WaitExperimentResponse
+	(*ListExperimentsRequest)(nil),              // 21: vrooli.audio_tools.v1.experiment.ListExperimentsRequest
+	(*ListExperimentsResponse)(nil),             // 22: vrooli.audio_tools.v1.experiment.ListExperimentsResponse
+	(*CancelExperimentRequest)(nil),             // 23: vrooli.audio_tools.v1.experiment.CancelExperimentRequest
+	(*CancelExperimentResponse)(nil),            // 24: vrooli.audio_tools.v1.experiment.CancelExperimentResponse
+	(*DeleteExperimentRequest)(nil),             // 25: vrooli.audio_tools.v1.experiment.DeleteExperimentRequest
+	(*DeleteExperimentResponse)(nil),            // 26: vrooli.audio_tools.v1.experiment.DeleteExperimentResponse
+	(*StreamExperimentEventsRequest)(nil),       // 27: vrooli.audio_tools.v1.experiment.StreamExperimentEventsRequest
+	(*GetExperimentReportRequest)(nil),          // 28: vrooli.audio_tools.v1.experiment.GetExperimentReportRequest
+	(*GetExperimentReportResponse)(nil),         // 29: vrooli.audio_tools.v1.experiment.GetExperimentReportResponse
+	(*CompareExperimentsRequest)(nil),           // 30: vrooli.audio_tools.v1.experiment.CompareExperimentsRequest
+	(*ComparedExperiment)(nil),                  // 31: vrooli.audio_tools.v1.experiment.ComparedExperiment
+	(*CompareExperimentsResponse)(nil),          // 32: vrooli.audio_tools.v1.experiment.CompareExperimentsResponse
+	(*RecordQualificationEvidenceRequest)(nil),  // 33: vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceRequest
+	(*RecordQualificationEvidenceResponse)(nil), // 34: vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceResponse
+	(*ListQualificationEvidenceRequest)(nil),    // 35: vrooli.audio_tools.v1.experiment.ListQualificationEvidenceRequest
+	(*ListQualificationEvidenceResponse)(nil),   // 36: vrooli.audio_tools.v1.experiment.ListQualificationEvidenceResponse
+	(*eval.EvalStrategy)(nil),                   // 37: vrooli.audio_tools.v1.eval.EvalStrategy
+	(stt.SpeakerMode)(0),                        // 38: vrooli.audio_tools.v1.stt.SpeakerMode
+	(*timestamppb.Timestamp)(nil),               // 39: google.protobuf.Timestamp
+	(common.ProviderTier)(0),                    // 40: vrooli.audio_tools.v1.common.ProviderTier
+	(*eval.EvalReport)(nil),                     // 41: vrooli.audio_tools.v1.eval.EvalReport
 }
 var file_audio_tools_v1_experiment_experiment_proto_depIdxs = []int32{
-	36, // 0: vrooli.audio_tools.v1.experiment.ExperimentRecipe.strategies:type_name -> vrooli.audio_tools.v1.eval.EvalStrategy
-	5,  // 1: vrooli.audio_tools.v1.experiment.ExperimentRecipe.long_form:type_name -> vrooli.audio_tools.v1.experiment.LongFormRecipe
-	6,  // 2: vrooli.audio_tools.v1.experiment.ExperimentRecipe.augmentation:type_name -> vrooli.audio_tools.v1.experiment.AugmentationRecipe
-	7,  // 3: vrooli.audio_tools.v1.experiment.ExperimentRecipe.realized_augmentation_conditions:type_name -> vrooli.audio_tools.v1.experiment.AugmentationCondition
-	8,  // 4: vrooli.audio_tools.v1.experiment.ExperimentRecipe.speaker:type_name -> vrooli.audio_tools.v1.experiment.SpeakerExperimentRecipe
-	9,  // 5: vrooli.audio_tools.v1.experiment.ExperimentRecipe.realized_speaker_conditions:type_name -> vrooli.audio_tools.v1.experiment.SpeakerCondition
-	4,  // 6: vrooli.audio_tools.v1.experiment.ExperimentRecipe.cells:type_name -> vrooli.audio_tools.v1.experiment.EvaluationCell
-	1,  // 7: vrooli.audio_tools.v1.experiment.EvaluationCell.replay_lane:type_name -> vrooli.audio_tools.v1.experiment.ReplayLane
-	37, // 8: vrooli.audio_tools.v1.experiment.SpeakerExperimentRecipe.verification_mode:type_name -> vrooli.audio_tools.v1.stt.SpeakerMode
-	37, // 9: vrooli.audio_tools.v1.experiment.SpeakerCondition.verification_mode:type_name -> vrooli.audio_tools.v1.stt.SpeakerMode
-	0,  // 10: vrooli.audio_tools.v1.experiment.Experiment.status:type_name -> vrooli.audio_tools.v1.experiment.ExperimentStatus
-	3,  // 11: vrooli.audio_tools.v1.experiment.Experiment.recipe:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRecipe
-	38, // 12: vrooli.audio_tools.v1.experiment.Experiment.created_at:type_name -> google.protobuf.Timestamp
-	38, // 13: vrooli.audio_tools.v1.experiment.Experiment.started_at:type_name -> google.protobuf.Timestamp
-	38, // 14: vrooli.audio_tools.v1.experiment.Experiment.finished_at:type_name -> google.protobuf.Timestamp
-	38, // 15: vrooli.audio_tools.v1.experiment.ExperimentRun.created_at:type_name -> google.protobuf.Timestamp
-	1,  // 16: vrooli.audio_tools.v1.experiment.ExperimentRun.replay_lane:type_name -> vrooli.audio_tools.v1.experiment.ReplayLane
-	0,  // 17: vrooli.audio_tools.v1.experiment.ExperimentEvent.status:type_name -> vrooli.audio_tools.v1.experiment.ExperimentStatus
-	38, // 18: vrooli.audio_tools.v1.experiment.ExperimentEvent.at:type_name -> google.protobuf.Timestamp
-	2,  // 19: vrooli.audio_tools.v1.experiment.QualificationEvidence.kind:type_name -> vrooli.audio_tools.v1.experiment.QualificationEvidenceKind
-	38, // 20: vrooli.audio_tools.v1.experiment.QualificationEvidence.observed_at:type_name -> google.protobuf.Timestamp
-	3,  // 21: vrooli.audio_tools.v1.experiment.StartExperimentRequest.recipe:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRecipe
-	10, // 22: vrooli.audio_tools.v1.experiment.StartExperimentResponse.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
-	10, // 23: vrooli.audio_tools.v1.experiment.GetExperimentResponse.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
-	11, // 24: vrooli.audio_tools.v1.experiment.GetExperimentResponse.runs:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRun
-	10, // 25: vrooli.audio_tools.v1.experiment.WaitExperimentResponse.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
-	11, // 26: vrooli.audio_tools.v1.experiment.WaitExperimentResponse.runs:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRun
-	0,  // 27: vrooli.audio_tools.v1.experiment.ListExperimentsRequest.status:type_name -> vrooli.audio_tools.v1.experiment.ExperimentStatus
-	10, // 28: vrooli.audio_tools.v1.experiment.ListExperimentsResponse.experiments:type_name -> vrooli.audio_tools.v1.experiment.Experiment
-	10, // 29: vrooli.audio_tools.v1.experiment.CancelExperimentResponse.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
-	10, // 30: vrooli.audio_tools.v1.experiment.GetExperimentReportResponse.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
-	39, // 31: vrooli.audio_tools.v1.experiment.GetExperimentReportResponse.report:type_name -> vrooli.audio_tools.v1.eval.EvalReport
-	11, // 32: vrooli.audio_tools.v1.experiment.GetExperimentReportResponse.runs:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRun
-	10, // 33: vrooli.audio_tools.v1.experiment.ComparedExperiment.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
-	39, // 34: vrooli.audio_tools.v1.experiment.ComparedExperiment.report:type_name -> vrooli.audio_tools.v1.eval.EvalReport
-	11, // 35: vrooli.audio_tools.v1.experiment.ComparedExperiment.runs:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRun
-	30, // 36: vrooli.audio_tools.v1.experiment.CompareExperimentsResponse.experiments:type_name -> vrooli.audio_tools.v1.experiment.ComparedExperiment
-	13, // 37: vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceRequest.evidence:type_name -> vrooli.audio_tools.v1.experiment.QualificationEvidence
-	13, // 38: vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceResponse.evidence:type_name -> vrooli.audio_tools.v1.experiment.QualificationEvidence
-	13, // 39: vrooli.audio_tools.v1.experiment.ListQualificationEvidenceResponse.evidence:type_name -> vrooli.audio_tools.v1.experiment.QualificationEvidence
-	14, // 40: vrooli.audio_tools.v1.experiment.ExperimentService.StartExperiment:input_type -> vrooli.audio_tools.v1.experiment.StartExperimentRequest
-	16, // 41: vrooli.audio_tools.v1.experiment.ExperimentService.GetExperiment:input_type -> vrooli.audio_tools.v1.experiment.GetExperimentRequest
-	18, // 42: vrooli.audio_tools.v1.experiment.ExperimentService.WaitExperiment:input_type -> vrooli.audio_tools.v1.experiment.WaitExperimentRequest
-	20, // 43: vrooli.audio_tools.v1.experiment.ExperimentService.ListExperiments:input_type -> vrooli.audio_tools.v1.experiment.ListExperimentsRequest
-	22, // 44: vrooli.audio_tools.v1.experiment.ExperimentService.CancelExperiment:input_type -> vrooli.audio_tools.v1.experiment.CancelExperimentRequest
-	24, // 45: vrooli.audio_tools.v1.experiment.ExperimentService.DeleteExperiment:input_type -> vrooli.audio_tools.v1.experiment.DeleteExperimentRequest
-	26, // 46: vrooli.audio_tools.v1.experiment.ExperimentService.StreamExperimentEvents:input_type -> vrooli.audio_tools.v1.experiment.StreamExperimentEventsRequest
-	27, // 47: vrooli.audio_tools.v1.experiment.ExperimentService.GetExperimentReport:input_type -> vrooli.audio_tools.v1.experiment.GetExperimentReportRequest
-	29, // 48: vrooli.audio_tools.v1.experiment.ExperimentService.CompareExperiments:input_type -> vrooli.audio_tools.v1.experiment.CompareExperimentsRequest
-	32, // 49: vrooli.audio_tools.v1.experiment.ExperimentService.RecordQualificationEvidence:input_type -> vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceRequest
-	34, // 50: vrooli.audio_tools.v1.experiment.ExperimentService.ListQualificationEvidence:input_type -> vrooli.audio_tools.v1.experiment.ListQualificationEvidenceRequest
-	15, // 51: vrooli.audio_tools.v1.experiment.ExperimentService.StartExperiment:output_type -> vrooli.audio_tools.v1.experiment.StartExperimentResponse
-	17, // 52: vrooli.audio_tools.v1.experiment.ExperimentService.GetExperiment:output_type -> vrooli.audio_tools.v1.experiment.GetExperimentResponse
-	19, // 53: vrooli.audio_tools.v1.experiment.ExperimentService.WaitExperiment:output_type -> vrooli.audio_tools.v1.experiment.WaitExperimentResponse
-	21, // 54: vrooli.audio_tools.v1.experiment.ExperimentService.ListExperiments:output_type -> vrooli.audio_tools.v1.experiment.ListExperimentsResponse
-	23, // 55: vrooli.audio_tools.v1.experiment.ExperimentService.CancelExperiment:output_type -> vrooli.audio_tools.v1.experiment.CancelExperimentResponse
-	25, // 56: vrooli.audio_tools.v1.experiment.ExperimentService.DeleteExperiment:output_type -> vrooli.audio_tools.v1.experiment.DeleteExperimentResponse
-	12, // 57: vrooli.audio_tools.v1.experiment.ExperimentService.StreamExperimentEvents:output_type -> vrooli.audio_tools.v1.experiment.ExperimentEvent
-	28, // 58: vrooli.audio_tools.v1.experiment.ExperimentService.GetExperimentReport:output_type -> vrooli.audio_tools.v1.experiment.GetExperimentReportResponse
-	31, // 59: vrooli.audio_tools.v1.experiment.ExperimentService.CompareExperiments:output_type -> vrooli.audio_tools.v1.experiment.CompareExperimentsResponse
-	33, // 60: vrooli.audio_tools.v1.experiment.ExperimentService.RecordQualificationEvidence:output_type -> vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceResponse
-	35, // 61: vrooli.audio_tools.v1.experiment.ExperimentService.ListQualificationEvidence:output_type -> vrooli.audio_tools.v1.experiment.ListQualificationEvidenceResponse
-	51, // [51:62] is the sub-list for method output_type
-	40, // [40:51] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	37, // 0: vrooli.audio_tools.v1.experiment.ExperimentRecipe.strategies:type_name -> vrooli.audio_tools.v1.eval.EvalStrategy
+	6,  // 1: vrooli.audio_tools.v1.experiment.ExperimentRecipe.long_form:type_name -> vrooli.audio_tools.v1.experiment.LongFormRecipe
+	7,  // 2: vrooli.audio_tools.v1.experiment.ExperimentRecipe.augmentation:type_name -> vrooli.audio_tools.v1.experiment.AugmentationRecipe
+	8,  // 3: vrooli.audio_tools.v1.experiment.ExperimentRecipe.realized_augmentation_conditions:type_name -> vrooli.audio_tools.v1.experiment.AugmentationCondition
+	9,  // 4: vrooli.audio_tools.v1.experiment.ExperimentRecipe.speaker:type_name -> vrooli.audio_tools.v1.experiment.SpeakerExperimentRecipe
+	10, // 5: vrooli.audio_tools.v1.experiment.ExperimentRecipe.realized_speaker_conditions:type_name -> vrooli.audio_tools.v1.experiment.SpeakerCondition
+	5,  // 6: vrooli.audio_tools.v1.experiment.ExperimentRecipe.cells:type_name -> vrooli.audio_tools.v1.experiment.EvaluationCell
+	1,  // 7: vrooli.audio_tools.v1.experiment.ExperimentRecipe.report_retention_mode:type_name -> vrooli.audio_tools.v1.experiment.ReportRetentionMode
+	2,  // 8: vrooli.audio_tools.v1.experiment.EvaluationCell.replay_lane:type_name -> vrooli.audio_tools.v1.experiment.ReplayLane
+	38, // 9: vrooli.audio_tools.v1.experiment.SpeakerExperimentRecipe.verification_mode:type_name -> vrooli.audio_tools.v1.stt.SpeakerMode
+	38, // 10: vrooli.audio_tools.v1.experiment.SpeakerCondition.verification_mode:type_name -> vrooli.audio_tools.v1.stt.SpeakerMode
+	0,  // 11: vrooli.audio_tools.v1.experiment.Experiment.status:type_name -> vrooli.audio_tools.v1.experiment.ExperimentStatus
+	4,  // 12: vrooli.audio_tools.v1.experiment.Experiment.recipe:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRecipe
+	39, // 13: vrooli.audio_tools.v1.experiment.Experiment.created_at:type_name -> google.protobuf.Timestamp
+	39, // 14: vrooli.audio_tools.v1.experiment.Experiment.started_at:type_name -> google.protobuf.Timestamp
+	39, // 15: vrooli.audio_tools.v1.experiment.Experiment.finished_at:type_name -> google.protobuf.Timestamp
+	39, // 16: vrooli.audio_tools.v1.experiment.ExperimentRun.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 17: vrooli.audio_tools.v1.experiment.ExperimentRun.replay_lane:type_name -> vrooli.audio_tools.v1.experiment.ReplayLane
+	0,  // 18: vrooli.audio_tools.v1.experiment.ExperimentEvent.status:type_name -> vrooli.audio_tools.v1.experiment.ExperimentStatus
+	39, // 19: vrooli.audio_tools.v1.experiment.ExperimentEvent.at:type_name -> google.protobuf.Timestamp
+	3,  // 20: vrooli.audio_tools.v1.experiment.QualificationEvidence.kind:type_name -> vrooli.audio_tools.v1.experiment.QualificationEvidenceKind
+	39, // 21: vrooli.audio_tools.v1.experiment.QualificationEvidence.observed_at:type_name -> google.protobuf.Timestamp
+	40, // 22: vrooli.audio_tools.v1.experiment.QualificationEvidence.provider_tier:type_name -> vrooli.audio_tools.v1.common.ProviderTier
+	4,  // 23: vrooli.audio_tools.v1.experiment.StartExperimentRequest.recipe:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRecipe
+	11, // 24: vrooli.audio_tools.v1.experiment.StartExperimentResponse.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
+	11, // 25: vrooli.audio_tools.v1.experiment.GetExperimentResponse.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
+	12, // 26: vrooli.audio_tools.v1.experiment.GetExperimentResponse.runs:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRun
+	11, // 27: vrooli.audio_tools.v1.experiment.WaitExperimentResponse.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
+	12, // 28: vrooli.audio_tools.v1.experiment.WaitExperimentResponse.runs:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRun
+	0,  // 29: vrooli.audio_tools.v1.experiment.ListExperimentsRequest.status:type_name -> vrooli.audio_tools.v1.experiment.ExperimentStatus
+	11, // 30: vrooli.audio_tools.v1.experiment.ListExperimentsResponse.experiments:type_name -> vrooli.audio_tools.v1.experiment.Experiment
+	11, // 31: vrooli.audio_tools.v1.experiment.CancelExperimentResponse.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
+	11, // 32: vrooli.audio_tools.v1.experiment.GetExperimentReportResponse.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
+	41, // 33: vrooli.audio_tools.v1.experiment.GetExperimentReportResponse.report:type_name -> vrooli.audio_tools.v1.eval.EvalReport
+	12, // 34: vrooli.audio_tools.v1.experiment.GetExperimentReportResponse.runs:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRun
+	11, // 35: vrooli.audio_tools.v1.experiment.ComparedExperiment.experiment:type_name -> vrooli.audio_tools.v1.experiment.Experiment
+	41, // 36: vrooli.audio_tools.v1.experiment.ComparedExperiment.report:type_name -> vrooli.audio_tools.v1.eval.EvalReport
+	12, // 37: vrooli.audio_tools.v1.experiment.ComparedExperiment.runs:type_name -> vrooli.audio_tools.v1.experiment.ExperimentRun
+	31, // 38: vrooli.audio_tools.v1.experiment.CompareExperimentsResponse.experiments:type_name -> vrooli.audio_tools.v1.experiment.ComparedExperiment
+	14, // 39: vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceRequest.evidence:type_name -> vrooli.audio_tools.v1.experiment.QualificationEvidence
+	14, // 40: vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceResponse.evidence:type_name -> vrooli.audio_tools.v1.experiment.QualificationEvidence
+	14, // 41: vrooli.audio_tools.v1.experiment.ListQualificationEvidenceResponse.evidence:type_name -> vrooli.audio_tools.v1.experiment.QualificationEvidence
+	15, // 42: vrooli.audio_tools.v1.experiment.ExperimentService.StartExperiment:input_type -> vrooli.audio_tools.v1.experiment.StartExperimentRequest
+	17, // 43: vrooli.audio_tools.v1.experiment.ExperimentService.GetExperiment:input_type -> vrooli.audio_tools.v1.experiment.GetExperimentRequest
+	19, // 44: vrooli.audio_tools.v1.experiment.ExperimentService.WaitExperiment:input_type -> vrooli.audio_tools.v1.experiment.WaitExperimentRequest
+	21, // 45: vrooli.audio_tools.v1.experiment.ExperimentService.ListExperiments:input_type -> vrooli.audio_tools.v1.experiment.ListExperimentsRequest
+	23, // 46: vrooli.audio_tools.v1.experiment.ExperimentService.CancelExperiment:input_type -> vrooli.audio_tools.v1.experiment.CancelExperimentRequest
+	25, // 47: vrooli.audio_tools.v1.experiment.ExperimentService.DeleteExperiment:input_type -> vrooli.audio_tools.v1.experiment.DeleteExperimentRequest
+	27, // 48: vrooli.audio_tools.v1.experiment.ExperimentService.StreamExperimentEvents:input_type -> vrooli.audio_tools.v1.experiment.StreamExperimentEventsRequest
+	28, // 49: vrooli.audio_tools.v1.experiment.ExperimentService.GetExperimentReport:input_type -> vrooli.audio_tools.v1.experiment.GetExperimentReportRequest
+	30, // 50: vrooli.audio_tools.v1.experiment.ExperimentService.CompareExperiments:input_type -> vrooli.audio_tools.v1.experiment.CompareExperimentsRequest
+	33, // 51: vrooli.audio_tools.v1.experiment.ExperimentService.RecordQualificationEvidence:input_type -> vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceRequest
+	35, // 52: vrooli.audio_tools.v1.experiment.ExperimentService.ListQualificationEvidence:input_type -> vrooli.audio_tools.v1.experiment.ListQualificationEvidenceRequest
+	16, // 53: vrooli.audio_tools.v1.experiment.ExperimentService.StartExperiment:output_type -> vrooli.audio_tools.v1.experiment.StartExperimentResponse
+	18, // 54: vrooli.audio_tools.v1.experiment.ExperimentService.GetExperiment:output_type -> vrooli.audio_tools.v1.experiment.GetExperimentResponse
+	20, // 55: vrooli.audio_tools.v1.experiment.ExperimentService.WaitExperiment:output_type -> vrooli.audio_tools.v1.experiment.WaitExperimentResponse
+	22, // 56: vrooli.audio_tools.v1.experiment.ExperimentService.ListExperiments:output_type -> vrooli.audio_tools.v1.experiment.ListExperimentsResponse
+	24, // 57: vrooli.audio_tools.v1.experiment.ExperimentService.CancelExperiment:output_type -> vrooli.audio_tools.v1.experiment.CancelExperimentResponse
+	26, // 58: vrooli.audio_tools.v1.experiment.ExperimentService.DeleteExperiment:output_type -> vrooli.audio_tools.v1.experiment.DeleteExperimentResponse
+	13, // 59: vrooli.audio_tools.v1.experiment.ExperimentService.StreamExperimentEvents:output_type -> vrooli.audio_tools.v1.experiment.ExperimentEvent
+	29, // 60: vrooli.audio_tools.v1.experiment.ExperimentService.GetExperimentReport:output_type -> vrooli.audio_tools.v1.experiment.GetExperimentReportResponse
+	32, // 61: vrooli.audio_tools.v1.experiment.ExperimentService.CompareExperiments:output_type -> vrooli.audio_tools.v1.experiment.CompareExperimentsResponse
+	34, // 62: vrooli.audio_tools.v1.experiment.ExperimentService.RecordQualificationEvidence:output_type -> vrooli.audio_tools.v1.experiment.RecordQualificationEvidenceResponse
+	36, // 63: vrooli.audio_tools.v1.experiment.ExperimentService.ListQualificationEvidence:output_type -> vrooli.audio_tools.v1.experiment.ListQualificationEvidenceResponse
+	53, // [53:64] is the sub-list for method output_type
+	42, // [42:53] is the sub-list for method input_type
+	42, // [42:42] is the sub-list for extension type_name
+	42, // [42:42] is the sub-list for extension extendee
+	0,  // [0:42] is the sub-list for field type_name
 }
 
 func init() { file_audio_tools_v1_experiment_experiment_proto_init() }
@@ -2789,7 +2879,7 @@ func file_audio_tools_v1_experiment_experiment_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_audio_tools_v1_experiment_experiment_proto_rawDesc), len(file_audio_tools_v1_experiment_experiment_proto_rawDesc)),
-			NumEnums:      3,
+			NumEnums:      4,
 			NumMessages:   33,
 			NumExtensions: 0,
 			NumServices:   1,

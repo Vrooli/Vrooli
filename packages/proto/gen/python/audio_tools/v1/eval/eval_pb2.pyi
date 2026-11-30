@@ -25,7 +25,7 @@ class EvalStrategy(_message.Message):
     def __init__(self, kind: _Optional[str] = ..., label: _Optional[str] = ..., overlap_max_stall_rejects: _Optional[int] = ..., overlap_window_ms: _Optional[int] = ..., overlap_commit_runs: _Optional[int] = ..., vad_silence_ms: _Optional[int] = ..., overlap_max_window_ms: _Optional[int] = ...) -> None: ...
 
 class EvalReport(_message.Message):
-    __slots__ = ("per_strategy", "quality_measured", "latency_measured", "summary", "warnings", "normalization_policy", "latency_honesty", "promotion_verdicts")
+    __slots__ = ("per_strategy", "quality_measured", "latency_measured", "summary", "warnings", "normalization_policy", "latency_honesty", "promotion_verdicts", "retention_mode")
     PER_STRATEGY_FIELD_NUMBER: _ClassVar[int]
     QUALITY_MEASURED_FIELD_NUMBER: _ClassVar[int]
     LATENCY_MEASURED_FIELD_NUMBER: _ClassVar[int]
@@ -34,6 +34,7 @@ class EvalReport(_message.Message):
     NORMALIZATION_POLICY_FIELD_NUMBER: _ClassVar[int]
     LATENCY_HONESTY_FIELD_NUMBER: _ClassVar[int]
     PROMOTION_VERDICTS_FIELD_NUMBER: _ClassVar[int]
+    RETENTION_MODE_FIELD_NUMBER: _ClassVar[int]
     per_strategy: _containers.RepeatedCompositeFieldContainer[StrategyReport]
     quality_measured: bool
     latency_measured: bool
@@ -42,7 +43,8 @@ class EvalReport(_message.Message):
     normalization_policy: NormalizationPolicy
     latency_honesty: str
     promotion_verdicts: _containers.RepeatedCompositeFieldContainer[PromotionVerdict]
-    def __init__(self, per_strategy: _Optional[_Iterable[_Union[StrategyReport, _Mapping]]] = ..., quality_measured: _Optional[bool] = ..., latency_measured: _Optional[bool] = ..., summary: _Optional[_Union[EvalReportSummary, _Mapping]] = ..., warnings: _Optional[_Iterable[_Union[ReportWarning, _Mapping]]] = ..., normalization_policy: _Optional[_Union[NormalizationPolicy, _Mapping]] = ..., latency_honesty: _Optional[str] = ..., promotion_verdicts: _Optional[_Iterable[_Union[PromotionVerdict, _Mapping]]] = ...) -> None: ...
+    retention_mode: str
+    def __init__(self, per_strategy: _Optional[_Iterable[_Union[StrategyReport, _Mapping]]] = ..., quality_measured: _Optional[bool] = ..., latency_measured: _Optional[bool] = ..., summary: _Optional[_Union[EvalReportSummary, _Mapping]] = ..., warnings: _Optional[_Iterable[_Union[ReportWarning, _Mapping]]] = ..., normalization_policy: _Optional[_Union[NormalizationPolicy, _Mapping]] = ..., latency_honesty: _Optional[str] = ..., promotion_verdicts: _Optional[_Iterable[_Union[PromotionVerdict, _Mapping]]] = ..., retention_mode: _Optional[str] = ...) -> None: ...
 
 class PromotionVerdict(_message.Message):
     __slots__ = ("engine_id", "stable", "reasons", "strategy", "policy_profile", "model_id")
@@ -127,7 +129,7 @@ class StrategyReport(_message.Message):
     def __init__(self, strategy: _Optional[str] = ..., label: _Optional[str] = ..., wer: _Optional[float] = ..., substitutions: _Optional[int] = ..., insertions: _Optional[int] = ..., deletions: _Optional[int] = ..., ref_words: _Optional[int] = ..., whisper_calls: _Optional[int] = ..., whisper_audio_seconds: _Optional[float] = ..., rtf: _Optional[float] = ..., finalization_latency_p50_ms: _Optional[float] = ..., finalization_latency_p95_ms: _Optional[float] = ..., partial_revisions: _Optional[int] = ..., per_clip: _Optional[_Iterable[_Union[ClipReport, _Mapping]]] = ..., wer_delta_vs_winner: _Optional[float] = ..., p95_delta_ms_vs_winner: _Optional[float] = ..., call_multiplier_vs_winner: _Optional[float] = ..., verdict: _Optional[str] = ..., reasons: _Optional[_Iterable[str]] = ..., warnings: _Optional[_Iterable[_Union[ReportWarning, _Mapping]]] = ..., safety: _Optional[_Union[SafetyGateReport, _Mapping]] = ..., stage_attribution: _Optional[_Union[StageAttribution, _Mapping]] = ..., length_curves: _Optional[_Iterable[_Union[LengthBucketCurve, _Mapping]]] = ..., commit_count: _Optional[int] = ..., speaker_rejection_count: _Optional[int] = ..., scaling: _Optional[_Union[ScalingAnalysis, _Mapping]] = ..., engine_id: _Optional[str] = ..., policy_profile: _Optional[str] = ..., replay_lane: _Optional[str] = ..., fault_profile: _Optional[str] = ..., model_id: _Optional[str] = ...) -> None: ...
 
 class ClipReport(_message.Message):
-    __slots__ = ("clip_id", "reference", "hypothesis", "wer", "whisper_calls", "whisper_audio_seconds", "rtf", "segment_count", "partial_revisions", "finalization_latency_p50_ms", "finalization_latency_p95_ms", "error", "substitutions", "insertions", "deletions", "ref_words", "hyp_words", "normalized_reference", "normalized_hypothesis", "edit_operations", "commit_timeline", "time_to_first_commit_ms", "commit_count", "speaker_rejection_count", "audio_duration_ms", "safety")
+    __slots__ = ("clip_id", "reference", "hypothesis", "wer", "whisper_calls", "whisper_audio_seconds", "rtf", "segment_count", "partial_revisions", "finalization_latency_p50_ms", "finalization_latency_p95_ms", "error", "substitutions", "insertions", "deletions", "ref_words", "hyp_words", "normalized_reference", "normalized_hypothesis", "edit_operations", "commit_timeline", "time_to_first_commit_ms", "commit_count", "speaker_rejection_count", "audio_duration_ms", "safety", "timestamp_drift", "timestamp_drift_skip_reason", "timestamp_reference")
     CLIP_ID_FIELD_NUMBER: _ClassVar[int]
     REFERENCE_FIELD_NUMBER: _ClassVar[int]
     HYPOTHESIS_FIELD_NUMBER: _ClassVar[int]
@@ -154,6 +156,9 @@ class ClipReport(_message.Message):
     SPEAKER_REJECTION_COUNT_FIELD_NUMBER: _ClassVar[int]
     AUDIO_DURATION_MS_FIELD_NUMBER: _ClassVar[int]
     SAFETY_FIELD_NUMBER: _ClassVar[int]
+    TIMESTAMP_DRIFT_FIELD_NUMBER: _ClassVar[int]
+    TIMESTAMP_DRIFT_SKIP_REASON_FIELD_NUMBER: _ClassVar[int]
+    TIMESTAMP_REFERENCE_FIELD_NUMBER: _ClassVar[int]
     clip_id: str
     reference: str
     hypothesis: str
@@ -180,7 +185,60 @@ class ClipReport(_message.Message):
     speaker_rejection_count: int
     audio_duration_ms: int
     safety: SafetyGateReport
-    def __init__(self, clip_id: _Optional[str] = ..., reference: _Optional[str] = ..., hypothesis: _Optional[str] = ..., wer: _Optional[float] = ..., whisper_calls: _Optional[int] = ..., whisper_audio_seconds: _Optional[float] = ..., rtf: _Optional[float] = ..., segment_count: _Optional[int] = ..., partial_revisions: _Optional[int] = ..., finalization_latency_p50_ms: _Optional[float] = ..., finalization_latency_p95_ms: _Optional[float] = ..., error: _Optional[str] = ..., substitutions: _Optional[int] = ..., insertions: _Optional[int] = ..., deletions: _Optional[int] = ..., ref_words: _Optional[int] = ..., hyp_words: _Optional[int] = ..., normalized_reference: _Optional[str] = ..., normalized_hypothesis: _Optional[str] = ..., edit_operations: _Optional[_Iterable[_Union[EditOperation, _Mapping]]] = ..., commit_timeline: _Optional[_Iterable[_Union[CommitState, _Mapping]]] = ..., time_to_first_commit_ms: _Optional[float] = ..., commit_count: _Optional[int] = ..., speaker_rejection_count: _Optional[int] = ..., audio_duration_ms: _Optional[int] = ..., safety: _Optional[_Union[SafetyGateReport, _Mapping]] = ...) -> None: ...
+    timestamp_drift: TimestampDrift
+    timestamp_drift_skip_reason: str
+    timestamp_reference: TimingReferenceProvenance
+    def __init__(self, clip_id: _Optional[str] = ..., reference: _Optional[str] = ..., hypothesis: _Optional[str] = ..., wer: _Optional[float] = ..., whisper_calls: _Optional[int] = ..., whisper_audio_seconds: _Optional[float] = ..., rtf: _Optional[float] = ..., segment_count: _Optional[int] = ..., partial_revisions: _Optional[int] = ..., finalization_latency_p50_ms: _Optional[float] = ..., finalization_latency_p95_ms: _Optional[float] = ..., error: _Optional[str] = ..., substitutions: _Optional[int] = ..., insertions: _Optional[int] = ..., deletions: _Optional[int] = ..., ref_words: _Optional[int] = ..., hyp_words: _Optional[int] = ..., normalized_reference: _Optional[str] = ..., normalized_hypothesis: _Optional[str] = ..., edit_operations: _Optional[_Iterable[_Union[EditOperation, _Mapping]]] = ..., commit_timeline: _Optional[_Iterable[_Union[CommitState, _Mapping]]] = ..., time_to_first_commit_ms: _Optional[float] = ..., commit_count: _Optional[int] = ..., speaker_rejection_count: _Optional[int] = ..., audio_duration_ms: _Optional[int] = ..., safety: _Optional[_Union[SafetyGateReport, _Mapping]] = ..., timestamp_drift: _Optional[_Union[TimestampDrift, _Mapping]] = ..., timestamp_drift_skip_reason: _Optional[str] = ..., timestamp_reference: _Optional[_Union[TimingReferenceProvenance, _Mapping]] = ...) -> None: ...
+
+class TimestampDrift(_message.Message):
+    __slots__ = ("reference_words", "matched_words", "coverage", "start_abs_p50_ms", "start_abs_p95_ms", "end_abs_p50_ms", "end_abs_p95_ms", "start_bias_ms", "end_bias_ms", "max_start_abs_ms", "max_end_abs_ms", "drift_rate_observed", "start_drift_ms_per_hour", "end_drift_ms_per_hour")
+    REFERENCE_WORDS_FIELD_NUMBER: _ClassVar[int]
+    MATCHED_WORDS_FIELD_NUMBER: _ClassVar[int]
+    COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    START_ABS_P50_MS_FIELD_NUMBER: _ClassVar[int]
+    START_ABS_P95_MS_FIELD_NUMBER: _ClassVar[int]
+    END_ABS_P50_MS_FIELD_NUMBER: _ClassVar[int]
+    END_ABS_P95_MS_FIELD_NUMBER: _ClassVar[int]
+    START_BIAS_MS_FIELD_NUMBER: _ClassVar[int]
+    END_BIAS_MS_FIELD_NUMBER: _ClassVar[int]
+    MAX_START_ABS_MS_FIELD_NUMBER: _ClassVar[int]
+    MAX_END_ABS_MS_FIELD_NUMBER: _ClassVar[int]
+    DRIFT_RATE_OBSERVED_FIELD_NUMBER: _ClassVar[int]
+    START_DRIFT_MS_PER_HOUR_FIELD_NUMBER: _ClassVar[int]
+    END_DRIFT_MS_PER_HOUR_FIELD_NUMBER: _ClassVar[int]
+    reference_words: int
+    matched_words: int
+    coverage: float
+    start_abs_p50_ms: float
+    start_abs_p95_ms: float
+    end_abs_p50_ms: float
+    end_abs_p95_ms: float
+    start_bias_ms: float
+    end_bias_ms: float
+    max_start_abs_ms: float
+    max_end_abs_ms: float
+    drift_rate_observed: bool
+    start_drift_ms_per_hour: float
+    end_drift_ms_per_hour: float
+    def __init__(self, reference_words: _Optional[int] = ..., matched_words: _Optional[int] = ..., coverage: _Optional[float] = ..., start_abs_p50_ms: _Optional[float] = ..., start_abs_p95_ms: _Optional[float] = ..., end_abs_p50_ms: _Optional[float] = ..., end_abs_p95_ms: _Optional[float] = ..., start_bias_ms: _Optional[float] = ..., end_bias_ms: _Optional[float] = ..., max_start_abs_ms: _Optional[float] = ..., max_end_abs_ms: _Optional[float] = ..., drift_rate_observed: _Optional[bool] = ..., start_drift_ms_per_hour: _Optional[float] = ..., end_drift_ms_per_hour: _Optional[float] = ...) -> None: ...
+
+class TimingReferenceProvenance(_message.Message):
+    __slots__ = ("status", "source_reference", "alignment_tool", "alignment_model", "reviewer", "review_method", "reviewed_at")
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_REFERENCE_FIELD_NUMBER: _ClassVar[int]
+    ALIGNMENT_TOOL_FIELD_NUMBER: _ClassVar[int]
+    ALIGNMENT_MODEL_FIELD_NUMBER: _ClassVar[int]
+    REVIEWER_FIELD_NUMBER: _ClassVar[int]
+    REVIEW_METHOD_FIELD_NUMBER: _ClassVar[int]
+    REVIEWED_AT_FIELD_NUMBER: _ClassVar[int]
+    status: str
+    source_reference: str
+    alignment_tool: str
+    alignment_model: str
+    reviewer: str
+    review_method: str
+    reviewed_at: str
+    def __init__(self, status: _Optional[str] = ..., source_reference: _Optional[str] = ..., alignment_tool: _Optional[str] = ..., alignment_model: _Optional[str] = ..., reviewer: _Optional[str] = ..., review_method: _Optional[str] = ..., reviewed_at: _Optional[str] = ...) -> None: ...
 
 class EvalReportSummary(_message.Message):
     __slots__ = ("winner_strategy", "winner_label", "recommendation", "confidence", "reasons", "confidence_notes")

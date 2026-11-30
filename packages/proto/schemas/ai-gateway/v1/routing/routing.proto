@@ -127,6 +127,99 @@ message RouteEvidence {
   string task_role = 38;
   // selected_resource_role is the selected provider resource's resolved role.
   string selected_resource_role = 39;
+  // Runtime-independent gateway stage timings. Zero means the stage was not
+  // observed, not zero cost. These are service-side wall durations beginning
+  // when RoutingService.Execute enters the gateway; they exclude Connect/HTTP
+  // time before service dispatch and do not claim provider-internal queue or
+  // first-token timing. Attempt-stage values sum sequential attempts, including
+  // failed candidates and fallbacks, for the complete route operation.
+  int64 preparation_duration_ns = 40;
+  int64 route_plan_duration_ns = 41;
+  int64 role_resolution_duration_ns = 42;
+  int64 eligibility_duration_ns = 43;
+  int64 capacity_admission_duration_ns = 44;
+  int64 provider_execution_duration_ns = 45;
+  // Provider-reported timings from inside the resource command, summed over
+  // dispatched attempts. provider_runtime_duration_ns is the provider call
+  // itself (for Ollama, the /api/embed or generate request);
+  // provider_admission_wait_ns is the time the resource waited for its host
+  // admission slot before calling the provider. Zero means the resource did
+  // not report the value.
+  int64 provider_runtime_duration_ns = 46;
+  int64 provider_admission_wait_ns = 47;
+  // total_duration_ns is the service-side wall duration of the route
+  // operation up to recording its evidence (latency_ms at nanosecond
+  // precision).
+  int64 total_duration_ns = 48;
+  // overhead_duration_ns is the part of total_duration_ns that was neither
+  // provider work nor waiting for provider admission: gateway preparation,
+  // planning, resolution and eligibility, plus the resource command's own
+  // start-up and verification. When the resource reported its provider
+  // runtime it is total - provider_runtime - provider_admission_wait;
+  // otherwise the whole resource command counts as provider time and it is
+  // total - provider_execution_duration_ns.
+  int64 overhead_duration_ns = 49;
+  // caller is the process that sent the request, observed by the gateway from
+  // the loopback connection rather than declared by the caller: its Vrooli
+  // scope and executable, for example
+  // "scenario:agent-manager-start-api/agent-manager-api" or
+  // "agent:codex/ai-gateway". "unknown" means the peer was not on loopback or
+  // had gone before it was identified. scenario stays what the caller
+  // declared; for typed inference, which declares none, it is the scenario
+  // this caller's scope belongs to.
+  string caller = 50;
+  // resource_attempts retains each resource-reported provider attempt in
+  // order. Failed candidates and fallback attempts remain separate records;
+  // values are never collapsed into a partial aggregate.
+  repeated ResourceAttemptTelemetry resource_attempts = 51;
+}
+
+// ResourceAttemptTelemetry is the typed, privacy-safe subset of a resource's
+// versioned request telemetry that the Gateway may retain with route evidence.
+// Zero numeric values remain ambiguous unless their status/availability says
+// otherwise, matching the resource contract.
+message ResourceAttemptTelemetry {
+  int32 attempt = 1;
+  string provider = 2;
+  string resource_role = 3;
+  string operation = 4;
+  string role = 5;
+  string model = 6;
+  int32 runtime_profile_version = 7;
+  int32 context_window_tokens = 8;
+  int32 requested_max_tokens = 9;
+  int64 admission_wait_ns = 10;
+  int64 provider_duration_ns = 11;
+  int64 load_duration_ns = 12;
+  int32 prompt_eval_count = 13;
+  int64 prompt_eval_duration_ns = 14;
+  int32 eval_count = 15;
+  int64 eval_duration_ns = 16;
+  int64 total_duration_ns = 17;
+  bool ttft_available = 18;
+  string ttft_status = 19;
+  string gateway_queue_status = 20;
+  string route_total_status = 21;
+  string vram_status = 22;
+  ResourceHostPressureTelemetry host_pressure_before = 23;
+  ResourceHostPressureTelemetry host_pressure_after = 24;
+  string contract_version = 25;
+  int64 ttft_duration_ns = 26;
+}
+
+// Optional scalar metrics distinguish an absent platform signal from a real
+// measured zero. Timestamps are RFC3339 UTC values from the resource.
+message ResourceHostPressureTelemetry {
+  string observed_at = 1;
+  optional int64 mem_total_bytes = 2;
+  optional int64 mem_available_bytes = 3;
+  optional int64 swap_total_bytes = 4;
+  optional int64 swap_free_bytes = 5;
+  optional double cpu_some_avg10 = 6;
+  optional double memory_some_avg10 = 7;
+  optional double memory_full_avg10 = 8;
+  optional double io_some_avg10 = 9;
+  optional double io_full_avg10 = 10;
 }
 
 // AttachmentDimension is the metadata retained for evidence. It deliberately

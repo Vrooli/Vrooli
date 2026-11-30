@@ -183,8 +183,11 @@ type SupervisionSetResponse struct {
 	// Each value is a list of required scenario names outside the trusted base.
 	// ListValue preserves the canonical report's JSON map-of-arrays shape.
 	TrustedBaseViolations map[string]*structpb.ListValue `protobuf:"bytes,9,rep,name=trusted_base_violations,json=trustedBaseViolations,proto3" json:"trusted_base_violations,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Digest of the supervision closure the report was computed from, so a
+	// consumer can tell two otherwise identical sets apart.
+	ClosureDigest string `protobuf:"bytes,10,opt,name=closure_digest,json=closureDigest,proto3" json:"closure_digest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SupervisionSetResponse) Reset() {
@@ -280,6 +283,13 @@ func (x *SupervisionSetResponse) GetTrustedBaseViolations() map[string]*structpb
 	return nil
 }
 
+func (x *SupervisionSetResponse) GetClosureDigest() string {
+	if x != nil {
+		return x.ClosureDigest
+	}
+	return ""
+}
+
 var File_cli_v1_supervision_proto protoreflect.FileDescriptor
 
 const file_cli_v1_supervision_proto_rawDesc = "" +
@@ -296,7 +306,7 @@ const file_cli_v1_supervision_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04kind\x18\x02 \x01(\tR\x04kind\x12-\n" +
 	"\x12supervision_intent\x18\x03 \x01(\tR\x11supervisionIntent\x12V\n" +
-	"\x11attribution_chain\x18\x04 \x03(\v2).vrooli.cli.v1.SupervisionAttributionStepR\x10attributionChain\"\xfe\x05\n" +
+	"\x11attribution_chain\x18\x04 \x03(\v2).vrooli.cli.v1.SupervisionAttributionStepR\x10attributionChain\"\xa5\x06\n" +
 	"\x16SupervisionSetResponse\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x19\n" +
 	"\bcore_set\x18\x02 \x03(\tR\acoreSet\x12\x12\n" +
@@ -307,7 +317,9 @@ const file_cli_v1_supervision_proto_rawDesc = "" +
 	"\rmember_counts\x18\a \x03(\v27.vrooli.cli.v1.SupervisionSetResponse.MemberCountsEntryR\fmemberCounts\x12V\n" +
 	"\vload_errors\x18\b \x03(\v25.vrooli.cli.v1.SupervisionSetResponse.LoadErrorsEntryR\n" +
 	"loadErrors\x12x\n" +
-	"\x17trusted_base_violations\x18\t \x03(\v2@.vrooli.cli.v1.SupervisionSetResponse.TrustedBaseViolationsEntryR\x15trustedBaseViolations\x1a?\n" +
+	"\x17trusted_base_violations\x18\t \x03(\v2@.vrooli.cli.v1.SupervisionSetResponse.TrustedBaseViolationsEntryR\x15trustedBaseViolations\x12%\n" +
+	"\x0eclosure_digest\x18\n" +
+	" \x01(\tR\rclosureDigest\x1a?\n" +
 	"\x11MemberCountsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\x1a=\n" +

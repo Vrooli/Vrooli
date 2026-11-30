@@ -78,6 +78,61 @@ func (ConversationSearchMode) EnumDescriptor() ([]byte, []int) {
 	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{0}
 }
 
+// ConversationProjection chooses which rows a read returns.
+type ConversationProjection int32
+
+const (
+	// Every stored row, in full (legacy; export, archive, CLI).
+	ConversationProjection_CONVERSATION_PROJECTION_ALL ConversationProjection = 0
+	// The Messages view: one thread's conversation rows (kind message,
+	// attachment, notice) interleaved with "work" rows summarising the hidden
+	// rows between them. limit counts conversation rows only.
+	ConversationProjection_CONVERSATION_PROJECTION_MESSAGES ConversationProjection = 1
+	// One thread's hidden work rows with preview text.
+	ConversationProjection_CONVERSATION_PROJECTION_WORK ConversationProjection = 2
+)
+
+// Enum value maps for ConversationProjection.
+var (
+	ConversationProjection_name = map[int32]string{
+		0: "CONVERSATION_PROJECTION_ALL",
+		1: "CONVERSATION_PROJECTION_MESSAGES",
+		2: "CONVERSATION_PROJECTION_WORK",
+	}
+	ConversationProjection_value = map[string]int32{
+		"CONVERSATION_PROJECTION_ALL":      0,
+		"CONVERSATION_PROJECTION_MESSAGES": 1,
+		"CONVERSATION_PROJECTION_WORK":     2,
+	}
+)
+
+func (x ConversationProjection) Enum() *ConversationProjection {
+	p := new(ConversationProjection)
+	*p = x
+	return p
+}
+
+func (x ConversationProjection) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ConversationProjection) Descriptor() protoreflect.EnumDescriptor {
+	return file_web_console_v1_conversation_conversation_proto_enumTypes[1].Descriptor()
+}
+
+func (ConversationProjection) Type() protoreflect.EnumType {
+	return &file_web_console_v1_conversation_conversation_proto_enumTypes[1]
+}
+
+func (x ConversationProjection) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ConversationProjection.Descriptor instead.
+func (ConversationProjection) EnumDescriptor() ([]byte, []int) {
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{1}
+}
+
 // MessageCaptureState says whether Web Console can record this session's
 // messages at all. It is deliberately separate from the event list: callers
 // render CAPTURING with zero events as "nothing said yet", and UNAVAILABLE
@@ -127,11 +182,11 @@ func (x MessageCaptureState) String() string {
 }
 
 func (MessageCaptureState) Descriptor() protoreflect.EnumDescriptor {
-	return file_web_console_v1_conversation_conversation_proto_enumTypes[1].Descriptor()
+	return file_web_console_v1_conversation_conversation_proto_enumTypes[2].Descriptor()
 }
 
 func (MessageCaptureState) Type() protoreflect.EnumType {
-	return &file_web_console_v1_conversation_conversation_proto_enumTypes[1]
+	return &file_web_console_v1_conversation_conversation_proto_enumTypes[2]
 }
 
 func (x MessageCaptureState) Number() protoreflect.EnumNumber {
@@ -140,7 +195,7 @@ func (x MessageCaptureState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MessageCaptureState.Descriptor instead.
 func (MessageCaptureState) EnumDescriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{1}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{2}
 }
 
 // TextRange is a highlighted span of an excerpt, in UTF-16 code units (what a
@@ -209,6 +264,10 @@ type SearchRequest struct {
 	WholeWord     bool                   `protobuf:"varint,7,opt,name=whole_word,json=wholeWord,proto3" json:"whole_word,omitempty"`
 	// Continue a session search after this event sequence.
 	AfterSequence int64 `protobuf:"varint,8,opt,name=after_sequence,json=afterSequence,proto3" json:"after_sequence,omitempty"`
+	// Row kinds to search (ConversationEvent.kind). Empty searches every kind;
+	// the Messages view sends the conversation kinds by default and drops the
+	// filter when the reader asks to search tool calls and context too.
+	Kinds         []string `protobuf:"bytes,9,rep,name=kinds,proto3" json:"kinds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -299,6 +358,13 @@ func (x *SearchRequest) GetAfterSequence() int64 {
 	return 0
 }
 
+func (x *SearchRequest) GetKinds() []string {
+	if x != nil {
+		return x.Kinds
+	}
+	return nil
+}
+
 type SearchMatch struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	EventId  string                 `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
@@ -308,8 +374,13 @@ type SearchMatch struct {
 	Ranges []*TextRange `protobuf:"bytes,4,rep,name=ranges,proto3" json:"ranges,omitempty"`
 	// Who wrote it and when (RFC 3339), so a hit outside the loaded window can
 	// still be listed honestly.
-	Role          string `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"`
-	CreatedAt     string `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Role       string `protobuf:"bytes,5,opt,name=role,proto3" json:"role,omitempty"`
+	CreatedAt  string `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	OccurredAt string `protobuf:"bytes,7,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	// What the hit is and which agent thread it belongs to ("" = main), so a
+	// hit inside collapsed work or a subagent thread can be opened there.
+	Kind          string `protobuf:"bytes,8,opt,name=kind,proto3" json:"kind,omitempty"`
+	ThreadId      string `protobuf:"bytes,9,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -382,6 +453,27 @@ func (x *SearchMatch) GetRole() string {
 func (x *SearchMatch) GetCreatedAt() string {
 	if x != nil {
 		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *SearchMatch) GetOccurredAt() string {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return ""
+}
+
+func (x *SearchMatch) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *SearchMatch) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
 	}
 	return ""
 }
@@ -581,6 +673,7 @@ type ArchivedSearchMatch struct {
 	CreatedAt     string                 `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	Excerpt       string                 `protobuf:"bytes,6,opt,name=excerpt,proto3" json:"excerpt,omitempty"`
 	Ranges        []*TextRange           `protobuf:"bytes,7,rep,name=ranges,proto3" json:"ranges,omitempty"`
+	OccurredAt    string                 `protobuf:"bytes,8,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -664,6 +757,13 @@ func (x *ArchivedSearchMatch) GetRanges() []*TextRange {
 	return nil
 }
 
+func (x *ArchivedSearchMatch) GetOccurredAt() string {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return ""
+}
+
 type SearchArchivedResponse struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Matches          []*ArchivedSearchMatch `protobuf:"bytes,1,rep,name=matches,proto3" json:"matches,omitempty"`
@@ -740,18 +840,608 @@ func (x *SearchArchivedResponse) GetError() string {
 	return ""
 }
 
-type GetRangeRequest struct {
+// SearchSemanticRequest queries Web Console's own archive first and requests
+// an optional Agent Manager semantic leg. The local result is authoritative
+// and remains available when Agent Manager is absent.
+type SearchSemanticRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	FromSequence  int64                  `protobuf:"varint,2,opt,name=from_sequence,json=fromSequence,proto3" json:"from_sequence,omitempty"`
-	ToSequence    int64                  `protobuf:"varint,3,opt,name=to_sequence,json=toSequence,proto3" json:"to_sequence,omitempty"`
+	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Harnesses     []string               `protobuf:"bytes,2,rep,name=harnesses,proto3" json:"harnesses,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchSemanticRequest) Reset() {
+	*x = SearchSemanticRequest{}
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchSemanticRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchSemanticRequest) ProtoMessage() {}
+
+func (x *SearchSemanticRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchSemanticRequest.ProtoReflect.Descriptor instead.
+func (*SearchSemanticRequest) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SearchSemanticRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchSemanticRequest) GetHarnesses() []string {
+	if x != nil {
+		return x.Harnesses
+	}
+	return nil
+}
+
+func (x *SearchSemanticRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type SemanticSearchHit struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	StableHitId     string                 `protobuf:"bytes,1,opt,name=stable_hit_id,json=stableHitId,proto3" json:"stable_hit_id,omitempty"`
+	RunId           string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	EventId         string                 `protobuf:"bytes,3,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	Role            string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	OccurredAt      string                 `protobuf:"bytes,5,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	Snippet         string                 `protobuf:"bytes,6,opt,name=snippet,proto3" json:"snippet,omitempty"`
+	Harness         string                 `protobuf:"bytes,7,opt,name=harness,proto3" json:"harness,omitempty"`
+	SourceSessionId string                 `protobuf:"bytes,8,opt,name=source_session_id,json=sourceSessionId,proto3" json:"source_session_id,omitempty"`
+	Weak            bool                   `protobuf:"varint,9,opt,name=weak,proto3" json:"weak,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *SemanticSearchHit) Reset() {
+	*x = SemanticSearchHit{}
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SemanticSearchHit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SemanticSearchHit) ProtoMessage() {}
+
+func (x *SemanticSearchHit) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SemanticSearchHit.ProtoReflect.Descriptor instead.
+func (*SemanticSearchHit) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SemanticSearchHit) GetStableHitId() string {
+	if x != nil {
+		return x.StableHitId
+	}
+	return ""
+}
+
+func (x *SemanticSearchHit) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *SemanticSearchHit) GetEventId() string {
+	if x != nil {
+		return x.EventId
+	}
+	return ""
+}
+
+func (x *SemanticSearchHit) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *SemanticSearchHit) GetOccurredAt() string {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return ""
+}
+
+func (x *SemanticSearchHit) GetSnippet() string {
+	if x != nil {
+		return x.Snippet
+	}
+	return ""
+}
+
+func (x *SemanticSearchHit) GetHarness() string {
+	if x != nil {
+		return x.Harness
+	}
+	return ""
+}
+
+func (x *SemanticSearchHit) GetSourceSessionId() string {
+	if x != nil {
+		return x.SourceSessionId
+	}
+	return ""
+}
+
+func (x *SemanticSearchHit) GetWeak() bool {
+	if x != nil {
+		return x.Weak
+	}
+	return false
+}
+
+type SemanticSearchCoverage struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	CanonicalVisibleMessages uint64                 `protobuf:"varint,1,opt,name=canonical_visible_messages,json=canonicalVisibleMessages,proto3" json:"canonical_visible_messages,omitempty"`
+	CatalogDocuments         uint64                 `protobuf:"varint,2,opt,name=catalog_documents,json=catalogDocuments,proto3" json:"catalog_documents,omitempty"`
+	LexicalDocuments         uint64                 `protobuf:"varint,3,opt,name=lexical_documents,json=lexicalDocuments,proto3" json:"lexical_documents,omitempty"`
+	SemanticDocuments        uint64                 `protobuf:"varint,4,opt,name=semantic_documents,json=semanticDocuments,proto3" json:"semantic_documents,omitempty"`
+	PendingDocuments         uint64                 `protobuf:"varint,5,opt,name=pending_documents,json=pendingDocuments,proto3" json:"pending_documents,omitempty"`
+	DeletedDocuments         uint64                 `protobuf:"varint,6,opt,name=deleted_documents,json=deletedDocuments,proto3" json:"deleted_documents,omitempty"`
+	LexicalRatio             float64                `protobuf:"fixed64,7,opt,name=lexical_ratio,json=lexicalRatio,proto3" json:"lexical_ratio,omitempty"`
+	SemanticRatio            float64                `protobuf:"fixed64,8,opt,name=semantic_ratio,json=semanticRatio,proto3" json:"semantic_ratio,omitempty"`
+	FreshnessLagMs           uint64                 `protobuf:"varint,9,opt,name=freshness_lag_ms,json=freshnessLagMs,proto3" json:"freshness_lag_ms,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *SemanticSearchCoverage) Reset() {
+	*x = SemanticSearchCoverage{}
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SemanticSearchCoverage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SemanticSearchCoverage) ProtoMessage() {}
+
+func (x *SemanticSearchCoverage) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SemanticSearchCoverage.ProtoReflect.Descriptor instead.
+func (*SemanticSearchCoverage) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SemanticSearchCoverage) GetCanonicalVisibleMessages() uint64 {
+	if x != nil {
+		return x.CanonicalVisibleMessages
+	}
+	return 0
+}
+
+func (x *SemanticSearchCoverage) GetCatalogDocuments() uint64 {
+	if x != nil {
+		return x.CatalogDocuments
+	}
+	return 0
+}
+
+func (x *SemanticSearchCoverage) GetLexicalDocuments() uint64 {
+	if x != nil {
+		return x.LexicalDocuments
+	}
+	return 0
+}
+
+func (x *SemanticSearchCoverage) GetSemanticDocuments() uint64 {
+	if x != nil {
+		return x.SemanticDocuments
+	}
+	return 0
+}
+
+func (x *SemanticSearchCoverage) GetPendingDocuments() uint64 {
+	if x != nil {
+		return x.PendingDocuments
+	}
+	return 0
+}
+
+func (x *SemanticSearchCoverage) GetDeletedDocuments() uint64 {
+	if x != nil {
+		return x.DeletedDocuments
+	}
+	return 0
+}
+
+func (x *SemanticSearchCoverage) GetLexicalRatio() float64 {
+	if x != nil {
+		return x.LexicalRatio
+	}
+	return 0
+}
+
+func (x *SemanticSearchCoverage) GetSemanticRatio() float64 {
+	if x != nil {
+		return x.SemanticRatio
+	}
+	return 0
+}
+
+func (x *SemanticSearchCoverage) GetFreshnessLagMs() uint64 {
+	if x != nil {
+		return x.FreshnessLagMs
+	}
+	return 0
+}
+
+type SemanticSearchDegradation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reason        string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	Leg           string                 `protobuf:"bytes,2,opt,name=leg,proto3" json:"leg,omitempty"`
+	Detail        string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	Retryable     bool                   `protobuf:"varint,4,opt,name=retryable,proto3" json:"retryable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SemanticSearchDegradation) Reset() {
+	*x = SemanticSearchDegradation{}
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SemanticSearchDegradation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SemanticSearchDegradation) ProtoMessage() {}
+
+func (x *SemanticSearchDegradation) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SemanticSearchDegradation.ProtoReflect.Descriptor instead.
+func (*SemanticSearchDegradation) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *SemanticSearchDegradation) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *SemanticSearchDegradation) GetLeg() string {
+	if x != nil {
+		return x.Leg
+	}
+	return ""
+}
+
+func (x *SemanticSearchDegradation) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *SemanticSearchDegradation) GetRetryable() bool {
+	if x != nil {
+		return x.Retryable
+	}
+	return false
+}
+
+type SearchSemanticResponse struct {
+	state             protoimpl.MessageState       `protogen:"open.v1"`
+	Local             *SearchArchivedResponse      `protobuf:"bytes,1,opt,name=local,proto3" json:"local,omitempty"`
+	SemanticHits      []*SemanticSearchHit         `protobuf:"bytes,2,rep,name=semantic_hits,json=semanticHits,proto3" json:"semantic_hits,omitempty"`
+	Coverage          *SemanticSearchCoverage      `protobuf:"bytes,3,opt,name=coverage,proto3" json:"coverage,omitempty"`
+	Degradations      []*SemanticSearchDegradation `protobuf:"bytes,4,rep,name=degradations,proto3" json:"degradations,omitempty"`
+	SemanticTookMs    uint64                       `protobuf:"varint,5,opt,name=semantic_took_ms,json=semanticTookMs,proto3" json:"semantic_took_ms,omitempty"`
+	SemanticAvailable bool                         `protobuf:"varint,6,opt,name=semantic_available,json=semanticAvailable,proto3" json:"semantic_available,omitempty"`
+	SemanticError     string                       `protobuf:"bytes,7,opt,name=semantic_error,json=semanticError,proto3" json:"semantic_error,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *SearchSemanticResponse) Reset() {
+	*x = SearchSemanticResponse{}
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchSemanticResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchSemanticResponse) ProtoMessage() {}
+
+func (x *SearchSemanticResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchSemanticResponse.ProtoReflect.Descriptor instead.
+func (*SearchSemanticResponse) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SearchSemanticResponse) GetLocal() *SearchArchivedResponse {
+	if x != nil {
+		return x.Local
+	}
+	return nil
+}
+
+func (x *SearchSemanticResponse) GetSemanticHits() []*SemanticSearchHit {
+	if x != nil {
+		return x.SemanticHits
+	}
+	return nil
+}
+
+func (x *SearchSemanticResponse) GetCoverage() *SemanticSearchCoverage {
+	if x != nil {
+		return x.Coverage
+	}
+	return nil
+}
+
+func (x *SearchSemanticResponse) GetDegradations() []*SemanticSearchDegradation {
+	if x != nil {
+		return x.Degradations
+	}
+	return nil
+}
+
+func (x *SearchSemanticResponse) GetSemanticTookMs() uint64 {
+	if x != nil {
+		return x.SemanticTookMs
+	}
+	return 0
+}
+
+func (x *SearchSemanticResponse) GetSemanticAvailable() bool {
+	if x != nil {
+		return x.SemanticAvailable
+	}
+	return false
+}
+
+func (x *SearchSemanticResponse) GetSemanticError() string {
+	if x != nil {
+		return x.SemanticError
+	}
+	return ""
+}
+
+// SearchNodeArchiveRequest sends only a query to one explicitly selected
+// fleet node over Bridge's authorized, target-aware Connect path.
+type SearchNodeArchiveRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Query         string                 `protobuf:"bytes,2,opt,name=query,proto3" json:"query,omitempty"`
+	Harness       string                 `protobuf:"bytes,3,opt,name=harness,proto3" json:"harness,omitempty"`
+	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	Limit         int32                  `protobuf:"varint,5,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchNodeArchiveRequest) Reset() {
+	*x = SearchNodeArchiveRequest{}
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchNodeArchiveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchNodeArchiveRequest) ProtoMessage() {}
+
+func (x *SearchNodeArchiveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchNodeArchiveRequest.ProtoReflect.Descriptor instead.
+func (*SearchNodeArchiveRequest) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SearchNodeArchiveRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *SearchNodeArchiveRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchNodeArchiveRequest) GetHarness() string {
+	if x != nil {
+		return x.Harness
+	}
+	return ""
+}
+
+func (x *SearchNodeArchiveRequest) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+func (x *SearchNodeArchiveRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type SearchNodeArchiveResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	NodeId        string                  `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Available     bool                    `protobuf:"varint,2,opt,name=available,proto3" json:"available,omitempty"`
+	Search        *SearchArchivedResponse `protobuf:"bytes,3,opt,name=search,proto3" json:"search,omitempty"`
+	Degradation   string                  `protobuf:"bytes,4,opt,name=degradation,proto3" json:"degradation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchNodeArchiveResponse) Reset() {
+	*x = SearchNodeArchiveResponse{}
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchNodeArchiveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchNodeArchiveResponse) ProtoMessage() {}
+
+func (x *SearchNodeArchiveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchNodeArchiveResponse.ProtoReflect.Descriptor instead.
+func (*SearchNodeArchiveResponse) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *SearchNodeArchiveResponse) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *SearchNodeArchiveResponse) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *SearchNodeArchiveResponse) GetSearch() *SearchArchivedResponse {
+	if x != nil {
+		return x.Search
+	}
+	return nil
+}
+
+func (x *SearchNodeArchiveResponse) GetDegradation() string {
+	if x != nil {
+		return x.Degradation
+	}
+	return ""
+}
+
+type GetRangeRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	SessionId    string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	FromSequence int64                  `protobuf:"varint,2,opt,name=from_sequence,json=fromSequence,proto3" json:"from_sequence,omitempty"`
+	ToSequence   int64                  `protobuf:"varint,3,opt,name=to_sequence,json=toSequence,proto3" json:"to_sequence,omitempty"`
+	// WORK returns only thread_id's work rows in the range, text cut to a
+	// preview (ConversationEvent.text_truncated), to expand one collapsed span.
+	// ALL (the default) keeps the full-row legacy response.
+	Projection    ConversationProjection `protobuf:"varint,4,opt,name=projection,proto3,enum=vrooli.web_console.v1.conversation.ConversationProjection" json:"projection,omitempty"`
+	ThreadId      string                 `protobuf:"bytes,5,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetRangeRequest) Reset() {
 	*x = GetRangeRequest{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[7]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -763,7 +1453,7 @@ func (x *GetRangeRequest) String() string {
 func (*GetRangeRequest) ProtoMessage() {}
 
 func (x *GetRangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[7]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -776,7 +1466,7 @@ func (x *GetRangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRangeRequest.ProtoReflect.Descriptor instead.
 func (*GetRangeRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{7}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetRangeRequest) GetSessionId() string {
@@ -800,6 +1490,250 @@ func (x *GetRangeRequest) GetToSequence() int64 {
 	return 0
 }
 
+func (x *GetRangeRequest) GetProjection() ConversationProjection {
+	if x != nil {
+		return x.Projection
+	}
+	return ConversationProjection_CONVERSATION_PROJECTION_ALL
+}
+
+func (x *GetRangeRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+// ConversationWorkSpan summarises one thread's rows hidden between two
+// conversation rows. from_sequence..to_sequence covers every sequence in the
+// gap (other threads' rows included) so paging stays contiguous; the counts
+// and times are this thread's own.
+type ConversationWorkSpan struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FromSequence  int64                  `protobuf:"varint,1,opt,name=from_sequence,json=fromSequence,proto3" json:"from_sequence,omitempty"`
+	ToSequence    int64                  `protobuf:"varint,2,opt,name=to_sequence,json=toSequence,proto3" json:"to_sequence,omitempty"`
+	ToolCalls     int32                  `protobuf:"varint,3,opt,name=tool_calls,json=toolCalls,proto3" json:"tool_calls,omitempty"`
+	ToolResults   int32                  `protobuf:"varint,4,opt,name=tool_results,json=toolResults,proto3" json:"tool_results,omitempty"`
+	Reasoning     int32                  `protobuf:"varint,5,opt,name=reasoning,proto3" json:"reasoning,omitempty"`
+	Context       int32                  `protobuf:"varint,6,opt,name=context,proto3" json:"context,omitempty"`
+	StartedAt     string                 `protobuf:"bytes,7,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"` // RFC3339; empty when no row carried a time
+	EndedAt       string                 `protobuf:"bytes,8,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConversationWorkSpan) Reset() {
+	*x = ConversationWorkSpan{}
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConversationWorkSpan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConversationWorkSpan) ProtoMessage() {}
+
+func (x *ConversationWorkSpan) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConversationWorkSpan.ProtoReflect.Descriptor instead.
+func (*ConversationWorkSpan) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ConversationWorkSpan) GetFromSequence() int64 {
+	if x != nil {
+		return x.FromSequence
+	}
+	return 0
+}
+
+func (x *ConversationWorkSpan) GetToSequence() int64 {
+	if x != nil {
+		return x.ToSequence
+	}
+	return 0
+}
+
+func (x *ConversationWorkSpan) GetToolCalls() int32 {
+	if x != nil {
+		return x.ToolCalls
+	}
+	return 0
+}
+
+func (x *ConversationWorkSpan) GetToolResults() int32 {
+	if x != nil {
+		return x.ToolResults
+	}
+	return 0
+}
+
+func (x *ConversationWorkSpan) GetReasoning() int32 {
+	if x != nil {
+		return x.Reasoning
+	}
+	return 0
+}
+
+func (x *ConversationWorkSpan) GetContext() int32 {
+	if x != nil {
+		return x.Context
+	}
+	return 0
+}
+
+func (x *ConversationWorkSpan) GetStartedAt() string {
+	if x != nil {
+		return x.StartedAt
+	}
+	return ""
+}
+
+func (x *ConversationWorkSpan) GetEndedAt() string {
+	if x != nil {
+		return x.EndedAt
+	}
+	return ""
+}
+
+// ConversationThread is an agent thread inside a session (a subagent, a
+// teammate, or the approval reviewer) with what its rows add up to.
+type ConversationThread struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	ThreadId       string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	Kind           string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`               // "subagent" | "teammate" | "review"
+	Label          string                 `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`             // the agent's name
+	Description    string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"` // what it was asked to do, or its agent path
+	ParentThreadId string                 `protobuf:"bytes,5,opt,name=parent_thread_id,json=parentThreadId,proto3" json:"parent_thread_id,omitempty"`
+	FirstSequence  int64                  `protobuf:"varint,6,opt,name=first_sequence,json=firstSequence,proto3" json:"first_sequence,omitempty"`
+	LastSequence   int64                  `protobuf:"varint,7,opt,name=last_sequence,json=lastSequence,proto3" json:"last_sequence,omitempty"`
+	MessageCount   int32                  `protobuf:"varint,8,opt,name=message_count,json=messageCount,proto3" json:"message_count,omitempty"`
+	WorkCount      int32                  `protobuf:"varint,9,opt,name=work_count,json=workCount,proto3" json:"work_count,omitempty"`
+	StartedAt      string                 `protobuf:"bytes,10,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	EndedAt        string                 `protobuf:"bytes,11,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *ConversationThread) Reset() {
+	*x = ConversationThread{}
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConversationThread) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConversationThread) ProtoMessage() {}
+
+func (x *ConversationThread) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConversationThread.ProtoReflect.Descriptor instead.
+func (*ConversationThread) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ConversationThread) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *ConversationThread) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ConversationThread) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ConversationThread) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *ConversationThread) GetParentThreadId() string {
+	if x != nil {
+		return x.ParentThreadId
+	}
+	return ""
+}
+
+func (x *ConversationThread) GetFirstSequence() int64 {
+	if x != nil {
+		return x.FirstSequence
+	}
+	return 0
+}
+
+func (x *ConversationThread) GetLastSequence() int64 {
+	if x != nil {
+		return x.LastSequence
+	}
+	return 0
+}
+
+func (x *ConversationThread) GetMessageCount() int32 {
+	if x != nil {
+		return x.MessageCount
+	}
+	return 0
+}
+
+func (x *ConversationThread) GetWorkCount() int32 {
+	if x != nil {
+		return x.WorkCount
+	}
+	return 0
+}
+
+func (x *ConversationThread) GetStartedAt() string {
+	if x != nil {
+		return x.StartedAt
+	}
+	return ""
+}
+
+func (x *ConversationThread) GetEndedAt() string {
+	if x != nil {
+		return x.EndedAt
+	}
+	return ""
+}
+
 // ResolveEvents returns complete authoritative records for stable event IDs.
 // Missing IDs are reported explicitly so callers never mistake a partial
 // selection for a complete one.
@@ -813,7 +1747,7 @@ type ResolveEventsRequest struct {
 
 func (x *ResolveEventsRequest) Reset() {
 	*x = ResolveEventsRequest{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[8]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -825,7 +1759,7 @@ func (x *ResolveEventsRequest) String() string {
 func (*ResolveEventsRequest) ProtoMessage() {}
 
 func (x *ResolveEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[8]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -838,7 +1772,7 @@ func (x *ResolveEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveEventsRequest.ProtoReflect.Descriptor instead.
 func (*ResolveEventsRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{8}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ResolveEventsRequest) GetSessionId() string {
@@ -865,7 +1799,7 @@ type ResolveEventsResponse struct {
 
 func (x *ResolveEventsResponse) Reset() {
 	*x = ResolveEventsResponse{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[9]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -877,7 +1811,7 @@ func (x *ResolveEventsResponse) String() string {
 func (*ResolveEventsResponse) ProtoMessage() {}
 
 func (x *ResolveEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[9]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -890,7 +1824,7 @@ func (x *ResolveEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveEventsResponse.ProtoReflect.Descriptor instead.
 func (*ResolveEventsResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{9}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ResolveEventsResponse) GetEvents() []*ConversationEvent {
@@ -928,13 +1862,32 @@ type ConversationEvent struct {
 	// remain authoritative for rendering; control operations require these
 	// fields and must refuse display-only events.
 	NativeProvenance *NativeProvenance `protobuf:"bytes,14,opt,name=native_provenance,json=nativeProvenance,proto3" json:"native_provenance,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Source-native message time. Empty when the transcript format does not
+	// provide an occurrence timestamp; created_at remains local ingest time.
+	OccurredAt string `protobuf:"bytes,15,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	// What the row is: "message" | "attachment" | "notice" | "context" |
+	// "tool_call" | "tool_result" | "reasoning", or "work" for a projection row
+	// summarising hidden rows (work is then set).
+	Kind string `protobuf:"bytes,16,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Who wrote the text: "human" | "agent" | "harness" | "automation" |
+	// "peer" (another agent). Role is only the channel it arrived on.
+	Author string `protobuf:"bytes,17,opt,name=author,proto3" json:"author,omitempty"`
+	// The author's name when it is not the human or this agent.
+	AuthorName string `protobuf:"bytes,18,opt,name=author_name,json=authorName,proto3" json:"author_name,omitempty"`
+	// The tool name for tool rows; the recogniser's reason for injected rows.
+	Label string `protobuf:"bytes,19,opt,name=label,proto3" json:"label,omitempty"`
+	// The agent thread the row belongs to; empty is the session's own thread.
+	ThreadId string                `protobuf:"bytes,20,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	Work     *ConversationWorkSpan `protobuf:"bytes,21,opt,name=work,proto3" json:"work,omitempty"`
+	// Set on WORK projection rows whose text is a preview.
+	TextTruncated bool `protobuf:"varint,22,opt,name=text_truncated,json=textTruncated,proto3" json:"text_truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ConversationEvent) Reset() {
 	*x = ConversationEvent{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[10]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +1899,7 @@ func (x *ConversationEvent) String() string {
 func (*ConversationEvent) ProtoMessage() {}
 
 func (x *ConversationEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[10]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +1912,7 @@ func (x *ConversationEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationEvent.ProtoReflect.Descriptor instead.
 func (*ConversationEvent) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{10}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ConversationEvent) GetId() string {
@@ -1060,6 +2013,62 @@ func (x *ConversationEvent) GetNativeProvenance() *NativeProvenance {
 	return nil
 }
 
+func (x *ConversationEvent) GetOccurredAt() string {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return ""
+}
+
+func (x *ConversationEvent) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ConversationEvent) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *ConversationEvent) GetAuthorName() string {
+	if x != nil {
+		return x.AuthorName
+	}
+	return ""
+}
+
+func (x *ConversationEvent) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ConversationEvent) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
+func (x *ConversationEvent) GetWork() *ConversationWorkSpan {
+	if x != nil {
+		return x.Work
+	}
+	return nil
+}
+
+func (x *ConversationEvent) GetTextTruncated() bool {
+	if x != nil {
+		return x.TextTruncated
+	}
+	return false
+}
+
 type NativeProvenance struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	Provider          string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
@@ -1074,7 +2083,7 @@ type NativeProvenance struct {
 
 func (x *NativeProvenance) Reset() {
 	*x = NativeProvenance{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[11]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1086,7 +2095,7 @@ func (x *NativeProvenance) String() string {
 func (*NativeProvenance) ProtoMessage() {}
 
 func (x *NativeProvenance) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[11]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1099,7 +2108,7 @@ func (x *NativeProvenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NativeProvenance.ProtoReflect.Descriptor instead.
 func (*NativeProvenance) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{11}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *NativeProvenance) GetProvider() string {
@@ -1154,7 +2163,7 @@ type ConversationCursor struct {
 
 func (x *ConversationCursor) Reset() {
 	*x = ConversationCursor{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[12]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1166,7 +2175,7 @@ func (x *ConversationCursor) String() string {
 func (*ConversationCursor) ProtoMessage() {}
 
 func (x *ConversationCursor) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[12]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1179,7 +2188,7 @@ func (x *ConversationCursor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConversationCursor.ProtoReflect.Descriptor instead.
 func (*ConversationCursor) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{12}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ConversationCursor) GetLastSeenSequence() int64 {
@@ -1207,13 +2216,17 @@ type GetRequest struct {
 	Limit int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Zero starts at the newest event; otherwise only earlier events are returned.
 	BeforeSequence int64 `protobuf:"varint,4,opt,name=before_sequence,json=beforeSequence,proto3" json:"before_sequence,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// MESSAGES reads the Messages projection of thread_id ("" = the session's
+	// main thread); ALL (the default) keeps the legacy every-row response.
+	Projection    ConversationProjection `protobuf:"varint,5,opt,name=projection,proto3,enum=vrooli.web_console.v1.conversation.ConversationProjection" json:"projection,omitempty"`
+	ThreadId      string                 `protobuf:"bytes,6,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetRequest) Reset() {
 	*x = GetRequest{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[13]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1225,7 +2238,7 @@ func (x *GetRequest) String() string {
 func (*GetRequest) ProtoMessage() {}
 
 func (x *GetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[13]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1238,7 +2251,7 @@ func (x *GetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRequest.ProtoReflect.Descriptor instead.
 func (*GetRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{13}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetRequest) GetSessionId() string {
@@ -1269,6 +2282,20 @@ func (x *GetRequest) GetBeforeSequence() int64 {
 	return 0
 }
 
+func (x *GetRequest) GetProjection() ConversationProjection {
+	if x != nil {
+		return x.Projection
+	}
+	return ConversationProjection_CONVERSATION_PROJECTION_ALL
+}
+
+func (x *GetRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
+}
+
 type GetResponse struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	SessionId      string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -1282,14 +2309,17 @@ type GetResponse struct {
 	// its own — a brand-new session and a session whose transcript can never be
 	// read produce the same zero events — so every Get carries the explanation
 	// alongside the data.
-	Capture       *MessageCaptureStatus `protobuf:"bytes,8,opt,name=capture,proto3" json:"capture,omitempty"`
+	Capture *MessageCaptureStatus `protobuf:"bytes,8,opt,name=capture,proto3" json:"capture,omitempty"`
+	// MESSAGES projection of the main thread's newest page only: the session's
+	// agent threads, placed in the timeline at first_sequence.
+	Threads       []*ConversationThread `protobuf:"bytes,9,rep,name=threads,proto3" json:"threads,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetResponse) Reset() {
 	*x = GetResponse{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[14]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1301,7 +2331,7 @@ func (x *GetResponse) String() string {
 func (*GetResponse) ProtoMessage() {}
 
 func (x *GetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[14]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1314,7 +2344,7 @@ func (x *GetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetResponse.ProtoReflect.Descriptor instead.
 func (*GetResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{14}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetResponse) GetSessionId() string {
@@ -1373,6 +2403,13 @@ func (x *GetResponse) GetCapture() *MessageCaptureStatus {
 	return nil
 }
 
+func (x *GetResponse) GetThreads() []*ConversationThread {
+	if x != nil {
+		return x.Threads
+	}
+	return nil
+}
+
 // MessageCaptureStatus is the per-session diagnosis behind the event list.
 // It replaces a class of silent failure: before it existed, a session whose
 // transcript was never discovered was indistinguishable from an empty one.
@@ -1399,7 +2436,7 @@ type MessageCaptureStatus struct {
 
 func (x *MessageCaptureStatus) Reset() {
 	*x = MessageCaptureStatus{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[15]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1411,7 +2448,7 @@ func (x *MessageCaptureStatus) String() string {
 func (*MessageCaptureStatus) ProtoMessage() {}
 
 func (x *MessageCaptureStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[15]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1424,7 +2461,7 @@ func (x *MessageCaptureStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MessageCaptureStatus.ProtoReflect.Descriptor instead.
 func (*MessageCaptureStatus) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{15}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *MessageCaptureStatus) GetState() MessageCaptureState {
@@ -1491,7 +2528,7 @@ type UpdateCursorRequest struct {
 
 func (x *UpdateCursorRequest) Reset() {
 	*x = UpdateCursorRequest{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[16]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1503,7 +2540,7 @@ func (x *UpdateCursorRequest) String() string {
 func (*UpdateCursorRequest) ProtoMessage() {}
 
 func (x *UpdateCursorRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[16]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1516,7 +2553,7 @@ func (x *UpdateCursorRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCursorRequest.ProtoReflect.Descriptor instead.
 func (*UpdateCursorRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{16}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *UpdateCursorRequest) GetSessionId() string {
@@ -1563,7 +2600,7 @@ type UpdateCursorResponse struct {
 
 func (x *UpdateCursorResponse) Reset() {
 	*x = UpdateCursorResponse{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[17]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1575,7 +2612,7 @@ func (x *UpdateCursorResponse) String() string {
 func (*UpdateCursorResponse) ProtoMessage() {}
 
 func (x *UpdateCursorResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[17]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1588,7 +2625,7 @@ func (x *UpdateCursorResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateCursorResponse.ProtoReflect.Descriptor instead.
 func (*UpdateCursorResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{17}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *UpdateCursorResponse) GetCursor() *ConversationCursor {
@@ -1610,7 +2647,7 @@ type SummarizeEventRequest struct {
 
 func (x *SummarizeEventRequest) Reset() {
 	*x = SummarizeEventRequest{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[18]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1622,7 +2659,7 @@ func (x *SummarizeEventRequest) String() string {
 func (*SummarizeEventRequest) ProtoMessage() {}
 
 func (x *SummarizeEventRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[18]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1635,7 +2672,7 @@ func (x *SummarizeEventRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummarizeEventRequest.ProtoReflect.Descriptor instead.
 func (*SummarizeEventRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{18}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SummarizeEventRequest) GetSessionId() string {
@@ -1667,7 +2704,7 @@ type SummarizeEventResponse struct {
 
 func (x *SummarizeEventResponse) Reset() {
 	*x = SummarizeEventResponse{}
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[19]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1679,7 +2716,7 @@ func (x *SummarizeEventResponse) String() string {
 func (*SummarizeEventResponse) ProtoMessage() {}
 
 func (x *SummarizeEventResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[19]
+	mi := &file_web_console_v1_conversation_conversation_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1692,7 +2729,7 @@ func (x *SummarizeEventResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummarizeEventResponse.ProtoReflect.Descriptor instead.
 func (*SummarizeEventResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{19}
+	return file_web_console_v1_conversation_conversation_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SummarizeEventResponse) GetSummarized() bool {
@@ -1723,7 +2760,7 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	".web-console/v1/conversation/conversation.proto\x12\"vrooli.web_console.v1.conversation\"3\n" +
 	"\tTextRange\x12\x14\n" +
 	"\x05start\x18\x01 \x01(\x05R\x05start\x12\x10\n" +
-	"\x03end\x18\x02 \x01(\x05R\x03end\"\xb8\x02\n" +
+	"\x03end\x18\x02 \x01(\x05R\x03end\"\xce\x02\n" +
 	"\rSearchRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x14\n" +
@@ -1735,7 +2772,8 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x0ecase_sensitive\x18\x06 \x01(\bR\rcaseSensitive\x12\x1d\n" +
 	"\n" +
 	"whole_word\x18\a \x01(\bR\twholeWord\x12%\n" +
-	"\x0eafter_sequence\x18\b \x01(\x03R\rafterSequence\"\xd8\x01\n" +
+	"\x0eafter_sequence\x18\b \x01(\x03R\rafterSequence\x12\x14\n" +
+	"\x05kinds\x18\t \x03(\tR\x05kinds\"\xaa\x02\n" +
 	"\vSearchMatch\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1a\n" +
 	"\bsequence\x18\x02 \x01(\x03R\bsequence\x12\x18\n" +
@@ -1743,7 +2781,11 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x06ranges\x18\x04 \x03(\v2-.vrooli.web_console.v1.conversation.TextRangeR\x06ranges\x12\x12\n" +
 	"\x04role\x18\x05 \x01(\tR\x04role\x12\x1d\n" +
 	"\n" +
-	"created_at\x18\x06 \x01(\tR\tcreatedAt\"\xff\x01\n" +
+	"created_at\x18\x06 \x01(\tR\tcreatedAt\x12\x1f\n" +
+	"\voccurred_at\x18\a \x01(\tR\n" +
+	"occurredAt\x12\x12\n" +
+	"\x04kind\x18\b \x01(\tR\x04kind\x12\x1b\n" +
+	"\tthread_id\x18\t \x01(\tR\bthreadId\"\xff\x01\n" +
 	"\x0eSearchResponse\x12I\n" +
 	"\amatches\x18\x01 \x03(\v2/.vrooli.web_console.v1.conversation.SearchMatchR\amatches\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12#\n" +
@@ -1761,7 +2803,7 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x04mode\x18\x06 \x01(\x0e2:.vrooli.web_console.v1.conversation.ConversationSearchModeR\x04mode\x12%\n" +
 	"\x0ecase_sensitive\x18\a \x01(\bR\rcaseSensitive\x12\x1d\n" +
 	"\n" +
-	"whole_word\x18\b \x01(\bR\twholeWord\"\xff\x01\n" +
+	"whole_word\x18\b \x01(\bR\twholeWord\"\xa0\x02\n" +
 	"\x13ArchivedSearchMatch\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1d\n" +
 	"\n" +
@@ -1771,26 +2813,108 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x05 \x01(\tR\tcreatedAt\x12\x18\n" +
 	"\aexcerpt\x18\x06 \x01(\tR\aexcerpt\x12E\n" +
-	"\x06ranges\x18\a \x03(\v2-.vrooli.web_console.v1.conversation.TextRangeR\x06ranges\"\xf1\x01\n" +
+	"\x06ranges\x18\a \x03(\v2-.vrooli.web_console.v1.conversation.TextRangeR\x06ranges\x12\x1f\n" +
+	"\voccurred_at\x18\b \x01(\tR\n" +
+	"occurredAt\"\xf1\x01\n" +
 	"\x16SearchArchivedResponse\x12Q\n" +
 	"\amatches\x18\x01 \x03(\v27.vrooli.web_console.v1.conversation.ArchivedSearchMatchR\amatches\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12#\n" +
 	"\rtotal_matches\x18\x03 \x01(\x03R\ftotalMatches\x12+\n" +
 	"\x11distinct_sessions\x18\x04 \x01(\x03R\x10distinctSessions\x12\x14\n" +
-	"\x05error\x18\x05 \x01(\tR\x05error\"v\n" +
+	"\x05error\x18\x05 \x01(\tR\x05error\"a\n" +
+	"\x15SearchSemanticRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x1c\n" +
+	"\tharnesses\x18\x02 \x03(\tR\tharnesses\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\x92\x02\n" +
+	"\x11SemanticSearchHit\x12\"\n" +
+	"\rstable_hit_id\x18\x01 \x01(\tR\vstableHitId\x12\x15\n" +
+	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x19\n" +
+	"\bevent_id\x18\x03 \x01(\tR\aeventId\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\x12\x1f\n" +
+	"\voccurred_at\x18\x05 \x01(\tR\n" +
+	"occurredAt\x12\x18\n" +
+	"\asnippet\x18\x06 \x01(\tR\asnippet\x12\x18\n" +
+	"\aharness\x18\a \x01(\tR\aharness\x12*\n" +
+	"\x11source_session_id\x18\b \x01(\tR\x0fsourceSessionId\x12\x12\n" +
+	"\x04weak\x18\t \x01(\bR\x04weak\"\xaf\x03\n" +
+	"\x16SemanticSearchCoverage\x12<\n" +
+	"\x1acanonical_visible_messages\x18\x01 \x01(\x04R\x18canonicalVisibleMessages\x12+\n" +
+	"\x11catalog_documents\x18\x02 \x01(\x04R\x10catalogDocuments\x12+\n" +
+	"\x11lexical_documents\x18\x03 \x01(\x04R\x10lexicalDocuments\x12-\n" +
+	"\x12semantic_documents\x18\x04 \x01(\x04R\x11semanticDocuments\x12+\n" +
+	"\x11pending_documents\x18\x05 \x01(\x04R\x10pendingDocuments\x12+\n" +
+	"\x11deleted_documents\x18\x06 \x01(\x04R\x10deletedDocuments\x12#\n" +
+	"\rlexical_ratio\x18\a \x01(\x01R\flexicalRatio\x12%\n" +
+	"\x0esemantic_ratio\x18\b \x01(\x01R\rsemanticRatio\x12(\n" +
+	"\x10freshness_lag_ms\x18\t \x01(\x04R\x0efreshnessLagMs\"{\n" +
+	"\x19SemanticSearchDegradation\x12\x16\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x10\n" +
+	"\x03leg\x18\x02 \x01(\tR\x03leg\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\x12\x1c\n" +
+	"\tretryable\x18\x04 \x01(\bR\tretryable\"\x81\x04\n" +
+	"\x16SearchSemanticResponse\x12P\n" +
+	"\x05local\x18\x01 \x01(\v2:.vrooli.web_console.v1.conversation.SearchArchivedResponseR\x05local\x12Z\n" +
+	"\rsemantic_hits\x18\x02 \x03(\v25.vrooli.web_console.v1.conversation.SemanticSearchHitR\fsemanticHits\x12V\n" +
+	"\bcoverage\x18\x03 \x01(\v2:.vrooli.web_console.v1.conversation.SemanticSearchCoverageR\bcoverage\x12a\n" +
+	"\fdegradations\x18\x04 \x03(\v2=.vrooli.web_console.v1.conversation.SemanticSearchDegradationR\fdegradations\x12(\n" +
+	"\x10semantic_took_ms\x18\x05 \x01(\x04R\x0esemanticTookMs\x12-\n" +
+	"\x12semantic_available\x18\x06 \x01(\bR\x11semanticAvailable\x12%\n" +
+	"\x0esemantic_error\x18\a \x01(\tR\rsemanticError\"\x8d\x01\n" +
+	"\x18SearchNodeArchiveRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x14\n" +
+	"\x05query\x18\x02 \x01(\tR\x05query\x12\x18\n" +
+	"\aharness\x18\x03 \x01(\tR\aharness\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\x12\x14\n" +
+	"\x05limit\x18\x05 \x01(\x05R\x05limit\"\xc8\x01\n" +
+	"\x19SearchNodeArchiveResponse\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1c\n" +
+	"\tavailable\x18\x02 \x01(\bR\tavailable\x12R\n" +
+	"\x06search\x18\x03 \x01(\v2:.vrooli.web_console.v1.conversation.SearchArchivedResponseR\x06search\x12 \n" +
+	"\vdegradation\x18\x04 \x01(\tR\vdegradation\"\xef\x01\n" +
 	"\x0fGetRangeRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12#\n" +
 	"\rfrom_sequence\x18\x02 \x01(\x03R\ffromSequence\x12\x1f\n" +
 	"\vto_sequence\x18\x03 \x01(\x03R\n" +
-	"toSequence\"R\n" +
+	"toSequence\x12Z\n" +
+	"\n" +
+	"projection\x18\x04 \x01(\x0e2:.vrooli.web_console.v1.conversation.ConversationProjectionR\n" +
+	"projection\x12\x1b\n" +
+	"\tthread_id\x18\x05 \x01(\tR\bthreadId\"\x90\x02\n" +
+	"\x14ConversationWorkSpan\x12#\n" +
+	"\rfrom_sequence\x18\x01 \x01(\x03R\ffromSequence\x12\x1f\n" +
+	"\vto_sequence\x18\x02 \x01(\x03R\n" +
+	"toSequence\x12\x1d\n" +
+	"\n" +
+	"tool_calls\x18\x03 \x01(\x05R\ttoolCalls\x12!\n" +
+	"\ftool_results\x18\x04 \x01(\x05R\vtoolResults\x12\x1c\n" +
+	"\treasoning\x18\x05 \x01(\x05R\treasoning\x12\x18\n" +
+	"\acontext\x18\x06 \x01(\x05R\acontext\x12\x1d\n" +
+	"\n" +
+	"started_at\x18\a \x01(\tR\tstartedAt\x12\x19\n" +
+	"\bended_at\x18\b \x01(\tR\aendedAt\"\xf1\x02\n" +
+	"\x12ConversationThread\x12\x1b\n" +
+	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x14\n" +
+	"\x05label\x18\x03 \x01(\tR\x05label\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12(\n" +
+	"\x10parent_thread_id\x18\x05 \x01(\tR\x0eparentThreadId\x12%\n" +
+	"\x0efirst_sequence\x18\x06 \x01(\x03R\rfirstSequence\x12#\n" +
+	"\rlast_sequence\x18\a \x01(\x03R\flastSequence\x12#\n" +
+	"\rmessage_count\x18\b \x01(\x05R\fmessageCount\x12\x1d\n" +
+	"\n" +
+	"work_count\x18\t \x01(\x05R\tworkCount\x12\x1d\n" +
+	"\n" +
+	"started_at\x18\n" +
+	" \x01(\tR\tstartedAt\x12\x19\n" +
+	"\bended_at\x18\v \x01(\tR\aendedAt\"R\n" +
 	"\x14ResolveEventsRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1b\n" +
 	"\tevent_ids\x18\x02 \x03(\tR\beventIds\"\x92\x01\n" +
 	"\x15ResolveEventsResponse\x12M\n" +
 	"\x06events\x18\x01 \x03(\v25.vrooli.web_console.v1.conversation.ConversationEventR\x06events\x12*\n" +
-	"\x11missing_event_ids\x18\x02 \x03(\tR\x0fmissingEventIds\"\x9c\x04\n" +
+	"\x11missing_event_ids\x18\x02 \x03(\tR\x0fmissingEventIds\"\xb2\x06\n" +
 	"\x11ConversationEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -1810,7 +2934,17 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x0edelivery_state\x18\v \x01(\tR\rdeliveryState\x12\x1b\n" +
 	"\ttts_state\x18\f \x01(\tR\bttsState\x12+\n" +
 	"\x11consumption_state\x18\r \x01(\tR\x10consumptionState\x12a\n" +
-	"\x11native_provenance\x18\x0e \x01(\v24.vrooli.web_console.v1.conversation.NativeProvenanceR\x10nativeProvenance\"\xd5\x01\n" +
+	"\x11native_provenance\x18\x0e \x01(\v24.vrooli.web_console.v1.conversation.NativeProvenanceR\x10nativeProvenance\x12\x1f\n" +
+	"\voccurred_at\x18\x0f \x01(\tR\n" +
+	"occurredAt\x12\x12\n" +
+	"\x04kind\x18\x10 \x01(\tR\x04kind\x12\x16\n" +
+	"\x06author\x18\x11 \x01(\tR\x06author\x12\x1f\n" +
+	"\vauthor_name\x18\x12 \x01(\tR\n" +
+	"authorName\x12\x14\n" +
+	"\x05label\x18\x13 \x01(\tR\x05label\x12\x1b\n" +
+	"\tthread_id\x18\x14 \x01(\tR\bthreadId\x12L\n" +
+	"\x04work\x18\x15 \x01(\v28.vrooli.web_console.v1.conversation.ConversationWorkSpanR\x04work\x12%\n" +
+	"\x0etext_truncated\x18\x16 \x01(\bR\rtextTruncated\"\xd5\x01\n" +
 	"\x10NativeProvenance\x12\x1a\n" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\x1d\n" +
 	"\n" +
@@ -1823,14 +2957,18 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x12compaction_lineage\x18\x06 \x01(\tR\x11compactionLineage\"x\n" +
 	"\x12ConversationCursor\x12,\n" +
 	"\x12last_seen_sequence\x18\x01 \x01(\x03R\x10lastSeenSequence\x124\n" +
-	"\x16last_listened_sequence\x18\x02 \x01(\x03R\x14lastListenedSequence\"\x91\x01\n" +
+	"\x16last_listened_sequence\x18\x02 \x01(\x03R\x14lastListenedSequence\"\x8a\x02\n" +
 	"\n" +
 	"GetRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12%\n" +
 	"\x0esince_sequence\x18\x02 \x01(\x03R\rsinceSequence\x12\x14\n" +
 	"\x05limit\x18\x03 \x01(\x05R\x05limit\x12'\n" +
-	"\x0fbefore_sequence\x18\x04 \x01(\x03R\x0ebeforeSequence\"\xad\x03\n" +
+	"\x0fbefore_sequence\x18\x04 \x01(\x03R\x0ebeforeSequence\x12Z\n" +
+	"\n" +
+	"projection\x18\x05 \x01(\x0e2:.vrooli.web_console.v1.conversation.ConversationProjectionR\n" +
+	"projection\x12\x1b\n" +
+	"\tthread_id\x18\x06 \x01(\tR\bthreadId\"\xff\x03\n" +
 	"\vGetResponse\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12M\n" +
@@ -1841,7 +2979,8 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x0fnewest_sequence\x18\x06 \x01(\x03R\x0enewestSequence\x12\x1f\n" +
 	"\vtotal_count\x18\a \x01(\x03R\n" +
 	"totalCount\x12R\n" +
-	"\acapture\x18\b \x01(\v28.vrooli.web_console.v1.conversation.MessageCaptureStatusR\acapture\"\xad\x02\n" +
+	"\acapture\x18\b \x01(\v28.vrooli.web_console.v1.conversation.MessageCaptureStatusR\acapture\x12P\n" +
+	"\athreads\x18\t \x03(\v26.vrooli.web_console.v1.conversation.ConversationThreadR\athreads\"\xad\x02\n" +
 	"\x14MessageCaptureStatus\x12M\n" +
 	"\x05state\x18\x01 \x01(\x0e27.vrooli.web_console.v1.conversation.MessageCaptureStateR\x05state\x12\x1f\n" +
 	"\vreason_code\x18\x02 \x01(\tR\n" +
@@ -1873,17 +3012,23 @@ const file_web_console_v1_conversation_conversation_proto_rawDesc = "" +
 	"\x16ConversationSearchMode\x12!\n" +
 	"\x1dCONVERSATION_SEARCH_MODE_TEXT\x10\x00\x12\"\n" +
 	"\x1eCONVERSATION_SEARCH_MODE_REGEX\x10\x01\x12\"\n" +
-	"\x1eCONVERSATION_SEARCH_MODE_FUZZY\x10\x02*\xd5\x01\n" +
+	"\x1eCONVERSATION_SEARCH_MODE_FUZZY\x10\x02*\x81\x01\n" +
+	"\x16ConversationProjection\x12\x1f\n" +
+	"\x1bCONVERSATION_PROJECTION_ALL\x10\x00\x12$\n" +
+	" CONVERSATION_PROJECTION_MESSAGES\x10\x01\x12 \n" +
+	"\x1cCONVERSATION_PROJECTION_WORK\x10\x02*\xd5\x01\n" +
 	"\x13MessageCaptureState\x12%\n" +
 	"!MESSAGE_CAPTURE_STATE_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fMESSAGE_CAPTURE_STATE_CAPTURING\x10\x01\x12(\n" +
 	"$MESSAGE_CAPTURE_STATE_NOT_APPLICABLE\x10\x02\x12!\n" +
 	"\x1dMESSAGE_CAPTURE_STATE_PENDING\x10\x03\x12%\n" +
-	"!MESSAGE_CAPTURE_STATE_UNAVAILABLE\x10\x042\xff\x06\n" +
+	"!MESSAGE_CAPTURE_STATE_UNAVAILABLE\x10\x042\x9c\t\n" +
 	"\x13ConversationService\x12f\n" +
 	"\x03Get\x12..vrooli.web_console.v1.conversation.GetRequest\x1a/.vrooli.web_console.v1.conversation.GetResponse\x12o\n" +
 	"\x06Search\x121.vrooli.web_console.v1.conversation.SearchRequest\x1a2.vrooli.web_console.v1.conversation.SearchResponse\x12\x87\x01\n" +
-	"\x0eSearchArchived\x129.vrooli.web_console.v1.conversation.SearchArchivedRequest\x1a:.vrooli.web_console.v1.conversation.SearchArchivedResponse\x12p\n" +
+	"\x0eSearchArchived\x129.vrooli.web_console.v1.conversation.SearchArchivedRequest\x1a:.vrooli.web_console.v1.conversation.SearchArchivedResponse\x12\x87\x01\n" +
+	"\x0eSearchSemantic\x129.vrooli.web_console.v1.conversation.SearchSemanticRequest\x1a:.vrooli.web_console.v1.conversation.SearchSemanticResponse\x12\x90\x01\n" +
+	"\x11SearchNodeArchive\x12<.vrooli.web_console.v1.conversation.SearchNodeArchiveRequest\x1a=.vrooli.web_console.v1.conversation.SearchNodeArchiveResponse\x12p\n" +
 	"\bGetRange\x123.vrooli.web_console.v1.conversation.GetRangeRequest\x1a/.vrooli.web_console.v1.conversation.GetResponse\x12\x84\x01\n" +
 	"\rResolveEvents\x128.vrooli.web_console.v1.conversation.ResolveEventsRequest\x1a9.vrooli.web_console.v1.conversation.ResolveEventsResponse\x12\x81\x01\n" +
 	"\fUpdateCursor\x127.vrooli.web_console.v1.conversation.UpdateCursorRequest\x1a8.vrooli.web_console.v1.conversation.UpdateCursorResponse\x12\x87\x01\n" +
@@ -1901,65 +3046,88 @@ func file_web_console_v1_conversation_conversation_proto_rawDescGZIP() []byte {
 	return file_web_console_v1_conversation_conversation_proto_rawDescData
 }
 
-var file_web_console_v1_conversation_conversation_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_web_console_v1_conversation_conversation_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_web_console_v1_conversation_conversation_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_web_console_v1_conversation_conversation_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_web_console_v1_conversation_conversation_proto_goTypes = []any{
-	(ConversationSearchMode)(0),    // 0: vrooli.web_console.v1.conversation.ConversationSearchMode
-	(MessageCaptureState)(0),       // 1: vrooli.web_console.v1.conversation.MessageCaptureState
-	(*TextRange)(nil),              // 2: vrooli.web_console.v1.conversation.TextRange
-	(*SearchRequest)(nil),          // 3: vrooli.web_console.v1.conversation.SearchRequest
-	(*SearchMatch)(nil),            // 4: vrooli.web_console.v1.conversation.SearchMatch
-	(*SearchResponse)(nil),         // 5: vrooli.web_console.v1.conversation.SearchResponse
-	(*SearchArchivedRequest)(nil),  // 6: vrooli.web_console.v1.conversation.SearchArchivedRequest
-	(*ArchivedSearchMatch)(nil),    // 7: vrooli.web_console.v1.conversation.ArchivedSearchMatch
-	(*SearchArchivedResponse)(nil), // 8: vrooli.web_console.v1.conversation.SearchArchivedResponse
-	(*GetRangeRequest)(nil),        // 9: vrooli.web_console.v1.conversation.GetRangeRequest
-	(*ResolveEventsRequest)(nil),   // 10: vrooli.web_console.v1.conversation.ResolveEventsRequest
-	(*ResolveEventsResponse)(nil),  // 11: vrooli.web_console.v1.conversation.ResolveEventsResponse
-	(*ConversationEvent)(nil),      // 12: vrooli.web_console.v1.conversation.ConversationEvent
-	(*NativeProvenance)(nil),       // 13: vrooli.web_console.v1.conversation.NativeProvenance
-	(*ConversationCursor)(nil),     // 14: vrooli.web_console.v1.conversation.ConversationCursor
-	(*GetRequest)(nil),             // 15: vrooli.web_console.v1.conversation.GetRequest
-	(*GetResponse)(nil),            // 16: vrooli.web_console.v1.conversation.GetResponse
-	(*MessageCaptureStatus)(nil),   // 17: vrooli.web_console.v1.conversation.MessageCaptureStatus
-	(*UpdateCursorRequest)(nil),    // 18: vrooli.web_console.v1.conversation.UpdateCursorRequest
-	(*UpdateCursorResponse)(nil),   // 19: vrooli.web_console.v1.conversation.UpdateCursorResponse
-	(*SummarizeEventRequest)(nil),  // 20: vrooli.web_console.v1.conversation.SummarizeEventRequest
-	(*SummarizeEventResponse)(nil), // 21: vrooli.web_console.v1.conversation.SummarizeEventResponse
+	(ConversationSearchMode)(0),       // 0: vrooli.web_console.v1.conversation.ConversationSearchMode
+	(ConversationProjection)(0),       // 1: vrooli.web_console.v1.conversation.ConversationProjection
+	(MessageCaptureState)(0),          // 2: vrooli.web_console.v1.conversation.MessageCaptureState
+	(*TextRange)(nil),                 // 3: vrooli.web_console.v1.conversation.TextRange
+	(*SearchRequest)(nil),             // 4: vrooli.web_console.v1.conversation.SearchRequest
+	(*SearchMatch)(nil),               // 5: vrooli.web_console.v1.conversation.SearchMatch
+	(*SearchResponse)(nil),            // 6: vrooli.web_console.v1.conversation.SearchResponse
+	(*SearchArchivedRequest)(nil),     // 7: vrooli.web_console.v1.conversation.SearchArchivedRequest
+	(*ArchivedSearchMatch)(nil),       // 8: vrooli.web_console.v1.conversation.ArchivedSearchMatch
+	(*SearchArchivedResponse)(nil),    // 9: vrooli.web_console.v1.conversation.SearchArchivedResponse
+	(*SearchSemanticRequest)(nil),     // 10: vrooli.web_console.v1.conversation.SearchSemanticRequest
+	(*SemanticSearchHit)(nil),         // 11: vrooli.web_console.v1.conversation.SemanticSearchHit
+	(*SemanticSearchCoverage)(nil),    // 12: vrooli.web_console.v1.conversation.SemanticSearchCoverage
+	(*SemanticSearchDegradation)(nil), // 13: vrooli.web_console.v1.conversation.SemanticSearchDegradation
+	(*SearchSemanticResponse)(nil),    // 14: vrooli.web_console.v1.conversation.SearchSemanticResponse
+	(*SearchNodeArchiveRequest)(nil),  // 15: vrooli.web_console.v1.conversation.SearchNodeArchiveRequest
+	(*SearchNodeArchiveResponse)(nil), // 16: vrooli.web_console.v1.conversation.SearchNodeArchiveResponse
+	(*GetRangeRequest)(nil),           // 17: vrooli.web_console.v1.conversation.GetRangeRequest
+	(*ConversationWorkSpan)(nil),      // 18: vrooli.web_console.v1.conversation.ConversationWorkSpan
+	(*ConversationThread)(nil),        // 19: vrooli.web_console.v1.conversation.ConversationThread
+	(*ResolveEventsRequest)(nil),      // 20: vrooli.web_console.v1.conversation.ResolveEventsRequest
+	(*ResolveEventsResponse)(nil),     // 21: vrooli.web_console.v1.conversation.ResolveEventsResponse
+	(*ConversationEvent)(nil),         // 22: vrooli.web_console.v1.conversation.ConversationEvent
+	(*NativeProvenance)(nil),          // 23: vrooli.web_console.v1.conversation.NativeProvenance
+	(*ConversationCursor)(nil),        // 24: vrooli.web_console.v1.conversation.ConversationCursor
+	(*GetRequest)(nil),                // 25: vrooli.web_console.v1.conversation.GetRequest
+	(*GetResponse)(nil),               // 26: vrooli.web_console.v1.conversation.GetResponse
+	(*MessageCaptureStatus)(nil),      // 27: vrooli.web_console.v1.conversation.MessageCaptureStatus
+	(*UpdateCursorRequest)(nil),       // 28: vrooli.web_console.v1.conversation.UpdateCursorRequest
+	(*UpdateCursorResponse)(nil),      // 29: vrooli.web_console.v1.conversation.UpdateCursorResponse
+	(*SummarizeEventRequest)(nil),     // 30: vrooli.web_console.v1.conversation.SummarizeEventRequest
+	(*SummarizeEventResponse)(nil),    // 31: vrooli.web_console.v1.conversation.SummarizeEventResponse
 }
 var file_web_console_v1_conversation_conversation_proto_depIdxs = []int32{
 	0,  // 0: vrooli.web_console.v1.conversation.SearchRequest.mode:type_name -> vrooli.web_console.v1.conversation.ConversationSearchMode
-	2,  // 1: vrooli.web_console.v1.conversation.SearchMatch.ranges:type_name -> vrooli.web_console.v1.conversation.TextRange
-	4,  // 2: vrooli.web_console.v1.conversation.SearchResponse.matches:type_name -> vrooli.web_console.v1.conversation.SearchMatch
+	3,  // 1: vrooli.web_console.v1.conversation.SearchMatch.ranges:type_name -> vrooli.web_console.v1.conversation.TextRange
+	5,  // 2: vrooli.web_console.v1.conversation.SearchResponse.matches:type_name -> vrooli.web_console.v1.conversation.SearchMatch
 	0,  // 3: vrooli.web_console.v1.conversation.SearchArchivedRequest.mode:type_name -> vrooli.web_console.v1.conversation.ConversationSearchMode
-	2,  // 4: vrooli.web_console.v1.conversation.ArchivedSearchMatch.ranges:type_name -> vrooli.web_console.v1.conversation.TextRange
-	7,  // 5: vrooli.web_console.v1.conversation.SearchArchivedResponse.matches:type_name -> vrooli.web_console.v1.conversation.ArchivedSearchMatch
-	12, // 6: vrooli.web_console.v1.conversation.ResolveEventsResponse.events:type_name -> vrooli.web_console.v1.conversation.ConversationEvent
-	13, // 7: vrooli.web_console.v1.conversation.ConversationEvent.native_provenance:type_name -> vrooli.web_console.v1.conversation.NativeProvenance
-	12, // 8: vrooli.web_console.v1.conversation.GetResponse.events:type_name -> vrooli.web_console.v1.conversation.ConversationEvent
-	14, // 9: vrooli.web_console.v1.conversation.GetResponse.cursor:type_name -> vrooli.web_console.v1.conversation.ConversationCursor
-	17, // 10: vrooli.web_console.v1.conversation.GetResponse.capture:type_name -> vrooli.web_console.v1.conversation.MessageCaptureStatus
-	1,  // 11: vrooli.web_console.v1.conversation.MessageCaptureStatus.state:type_name -> vrooli.web_console.v1.conversation.MessageCaptureState
-	14, // 12: vrooli.web_console.v1.conversation.UpdateCursorResponse.cursor:type_name -> vrooli.web_console.v1.conversation.ConversationCursor
-	15, // 13: vrooli.web_console.v1.conversation.ConversationService.Get:input_type -> vrooli.web_console.v1.conversation.GetRequest
-	3,  // 14: vrooli.web_console.v1.conversation.ConversationService.Search:input_type -> vrooli.web_console.v1.conversation.SearchRequest
-	6,  // 15: vrooli.web_console.v1.conversation.ConversationService.SearchArchived:input_type -> vrooli.web_console.v1.conversation.SearchArchivedRequest
-	9,  // 16: vrooli.web_console.v1.conversation.ConversationService.GetRange:input_type -> vrooli.web_console.v1.conversation.GetRangeRequest
-	10, // 17: vrooli.web_console.v1.conversation.ConversationService.ResolveEvents:input_type -> vrooli.web_console.v1.conversation.ResolveEventsRequest
-	18, // 18: vrooli.web_console.v1.conversation.ConversationService.UpdateCursor:input_type -> vrooli.web_console.v1.conversation.UpdateCursorRequest
-	20, // 19: vrooli.web_console.v1.conversation.ConversationService.SummarizeEvent:input_type -> vrooli.web_console.v1.conversation.SummarizeEventRequest
-	16, // 20: vrooli.web_console.v1.conversation.ConversationService.Get:output_type -> vrooli.web_console.v1.conversation.GetResponse
-	5,  // 21: vrooli.web_console.v1.conversation.ConversationService.Search:output_type -> vrooli.web_console.v1.conversation.SearchResponse
-	8,  // 22: vrooli.web_console.v1.conversation.ConversationService.SearchArchived:output_type -> vrooli.web_console.v1.conversation.SearchArchivedResponse
-	16, // 23: vrooli.web_console.v1.conversation.ConversationService.GetRange:output_type -> vrooli.web_console.v1.conversation.GetResponse
-	11, // 24: vrooli.web_console.v1.conversation.ConversationService.ResolveEvents:output_type -> vrooli.web_console.v1.conversation.ResolveEventsResponse
-	19, // 25: vrooli.web_console.v1.conversation.ConversationService.UpdateCursor:output_type -> vrooli.web_console.v1.conversation.UpdateCursorResponse
-	21, // 26: vrooli.web_console.v1.conversation.ConversationService.SummarizeEvent:output_type -> vrooli.web_console.v1.conversation.SummarizeEventResponse
-	20, // [20:27] is the sub-list for method output_type
-	13, // [13:20] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	3,  // 4: vrooli.web_console.v1.conversation.ArchivedSearchMatch.ranges:type_name -> vrooli.web_console.v1.conversation.TextRange
+	8,  // 5: vrooli.web_console.v1.conversation.SearchArchivedResponse.matches:type_name -> vrooli.web_console.v1.conversation.ArchivedSearchMatch
+	9,  // 6: vrooli.web_console.v1.conversation.SearchSemanticResponse.local:type_name -> vrooli.web_console.v1.conversation.SearchArchivedResponse
+	11, // 7: vrooli.web_console.v1.conversation.SearchSemanticResponse.semantic_hits:type_name -> vrooli.web_console.v1.conversation.SemanticSearchHit
+	12, // 8: vrooli.web_console.v1.conversation.SearchSemanticResponse.coverage:type_name -> vrooli.web_console.v1.conversation.SemanticSearchCoverage
+	13, // 9: vrooli.web_console.v1.conversation.SearchSemanticResponse.degradations:type_name -> vrooli.web_console.v1.conversation.SemanticSearchDegradation
+	9,  // 10: vrooli.web_console.v1.conversation.SearchNodeArchiveResponse.search:type_name -> vrooli.web_console.v1.conversation.SearchArchivedResponse
+	1,  // 11: vrooli.web_console.v1.conversation.GetRangeRequest.projection:type_name -> vrooli.web_console.v1.conversation.ConversationProjection
+	22, // 12: vrooli.web_console.v1.conversation.ResolveEventsResponse.events:type_name -> vrooli.web_console.v1.conversation.ConversationEvent
+	23, // 13: vrooli.web_console.v1.conversation.ConversationEvent.native_provenance:type_name -> vrooli.web_console.v1.conversation.NativeProvenance
+	18, // 14: vrooli.web_console.v1.conversation.ConversationEvent.work:type_name -> vrooli.web_console.v1.conversation.ConversationWorkSpan
+	1,  // 15: vrooli.web_console.v1.conversation.GetRequest.projection:type_name -> vrooli.web_console.v1.conversation.ConversationProjection
+	22, // 16: vrooli.web_console.v1.conversation.GetResponse.events:type_name -> vrooli.web_console.v1.conversation.ConversationEvent
+	24, // 17: vrooli.web_console.v1.conversation.GetResponse.cursor:type_name -> vrooli.web_console.v1.conversation.ConversationCursor
+	27, // 18: vrooli.web_console.v1.conversation.GetResponse.capture:type_name -> vrooli.web_console.v1.conversation.MessageCaptureStatus
+	19, // 19: vrooli.web_console.v1.conversation.GetResponse.threads:type_name -> vrooli.web_console.v1.conversation.ConversationThread
+	2,  // 20: vrooli.web_console.v1.conversation.MessageCaptureStatus.state:type_name -> vrooli.web_console.v1.conversation.MessageCaptureState
+	24, // 21: vrooli.web_console.v1.conversation.UpdateCursorResponse.cursor:type_name -> vrooli.web_console.v1.conversation.ConversationCursor
+	25, // 22: vrooli.web_console.v1.conversation.ConversationService.Get:input_type -> vrooli.web_console.v1.conversation.GetRequest
+	4,  // 23: vrooli.web_console.v1.conversation.ConversationService.Search:input_type -> vrooli.web_console.v1.conversation.SearchRequest
+	7,  // 24: vrooli.web_console.v1.conversation.ConversationService.SearchArchived:input_type -> vrooli.web_console.v1.conversation.SearchArchivedRequest
+	10, // 25: vrooli.web_console.v1.conversation.ConversationService.SearchSemantic:input_type -> vrooli.web_console.v1.conversation.SearchSemanticRequest
+	15, // 26: vrooli.web_console.v1.conversation.ConversationService.SearchNodeArchive:input_type -> vrooli.web_console.v1.conversation.SearchNodeArchiveRequest
+	17, // 27: vrooli.web_console.v1.conversation.ConversationService.GetRange:input_type -> vrooli.web_console.v1.conversation.GetRangeRequest
+	20, // 28: vrooli.web_console.v1.conversation.ConversationService.ResolveEvents:input_type -> vrooli.web_console.v1.conversation.ResolveEventsRequest
+	28, // 29: vrooli.web_console.v1.conversation.ConversationService.UpdateCursor:input_type -> vrooli.web_console.v1.conversation.UpdateCursorRequest
+	30, // 30: vrooli.web_console.v1.conversation.ConversationService.SummarizeEvent:input_type -> vrooli.web_console.v1.conversation.SummarizeEventRequest
+	26, // 31: vrooli.web_console.v1.conversation.ConversationService.Get:output_type -> vrooli.web_console.v1.conversation.GetResponse
+	6,  // 32: vrooli.web_console.v1.conversation.ConversationService.Search:output_type -> vrooli.web_console.v1.conversation.SearchResponse
+	9,  // 33: vrooli.web_console.v1.conversation.ConversationService.SearchArchived:output_type -> vrooli.web_console.v1.conversation.SearchArchivedResponse
+	14, // 34: vrooli.web_console.v1.conversation.ConversationService.SearchSemantic:output_type -> vrooli.web_console.v1.conversation.SearchSemanticResponse
+	16, // 35: vrooli.web_console.v1.conversation.ConversationService.SearchNodeArchive:output_type -> vrooli.web_console.v1.conversation.SearchNodeArchiveResponse
+	26, // 36: vrooli.web_console.v1.conversation.ConversationService.GetRange:output_type -> vrooli.web_console.v1.conversation.GetResponse
+	21, // 37: vrooli.web_console.v1.conversation.ConversationService.ResolveEvents:output_type -> vrooli.web_console.v1.conversation.ResolveEventsResponse
+	29, // 38: vrooli.web_console.v1.conversation.ConversationService.UpdateCursor:output_type -> vrooli.web_console.v1.conversation.UpdateCursorResponse
+	31, // 39: vrooli.web_console.v1.conversation.ConversationService.SummarizeEvent:output_type -> vrooli.web_console.v1.conversation.SummarizeEventResponse
+	31, // [31:40] is the sub-list for method output_type
+	22, // [22:31] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_web_console_v1_conversation_conversation_proto_init() }
@@ -1972,8 +3140,8 @@ func file_web_console_v1_conversation_conversation_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_console_v1_conversation_conversation_proto_rawDesc), len(file_web_console_v1_conversation_conversation_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   20,
+			NumEnums:      3,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

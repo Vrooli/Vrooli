@@ -77,8 +77,12 @@ type GetAudioToolsEndpointResponse struct {
 	//
 	// Empty when available=true.
 	UnavailableReason string `protobuf:"bytes,4,opt,name=unavailable_reason,json=unavailableReason,proto3" json:"unavailable_reason,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Independent audio-tools feature states (available, unavailable, unknown).
+	// These must not be inferred from scenario-level endpoint availability.
+	FeatureStatus map[string]string `protobuf:"bytes,5,rep,name=feature_status,json=featureStatus,proto3" json:"feature_status,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	FeatureReason map[string]string `protobuf:"bytes,6,rep,name=feature_reason,json=featureReason,proto3" json:"feature_reason,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetAudioToolsEndpointResponse) Reset() {
@@ -139,17 +143,39 @@ func (x *GetAudioToolsEndpointResponse) GetUnavailableReason() string {
 	return ""
 }
 
+func (x *GetAudioToolsEndpointResponse) GetFeatureStatus() map[string]string {
+	if x != nil {
+		return x.FeatureStatus
+	}
+	return nil
+}
+
+func (x *GetAudioToolsEndpointResponse) GetFeatureReason() map[string]string {
+	if x != nil {
+		return x.FeatureReason
+	}
+	return nil
+}
+
 var File_swarm_manager_v1_discovery_discovery_proto protoreflect.FileDescriptor
 
 const file_swarm_manager_v1_discovery_discovery_proto_rawDesc = "" +
 	"\n" +
 	"*swarm-manager/v1/discovery/discovery.proto\x12!vrooli.swarm_manager.v1.discovery\"\x1e\n" +
-	"\x1cGetAudioToolsEndpointRequest\"\xa7\x01\n" +
+	"\x1cGetAudioToolsEndpointRequest\"\xa3\x04\n" +
 	"\x1dGetAudioToolsEndpointResponse\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x19\n" +
 	"\bbase_url\x18\x02 \x01(\tR\abaseUrl\x12\x1e\n" +
 	"\vws_base_url\x18\x03 \x01(\tR\twsBaseUrl\x12-\n" +
-	"\x12unavailable_reason\x18\x04 \x01(\tR\x11unavailableReason2\xaf\x01\n" +
+	"\x12unavailable_reason\x18\x04 \x01(\tR\x11unavailableReason\x12z\n" +
+	"\x0efeature_status\x18\x05 \x03(\v2S.vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse.FeatureStatusEntryR\rfeatureStatus\x12z\n" +
+	"\x0efeature_reason\x18\x06 \x03(\v2S.vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse.FeatureReasonEntryR\rfeatureReason\x1a@\n" +
+	"\x12FeatureStatusEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a@\n" +
+	"\x12FeatureReasonEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x012\xaf\x01\n" +
 	"\x10DiscoveryService\x12\x9a\x01\n" +
 	"\x15GetAudioToolsEndpoint\x12?.vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointRequest\x1a@.vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponseBXZVgithub.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/discovery;discovery_v1b\x06proto3"
 
@@ -165,19 +191,23 @@ func file_swarm_manager_v1_discovery_discovery_proto_rawDescGZIP() []byte {
 	return file_swarm_manager_v1_discovery_discovery_proto_rawDescData
 }
 
-var file_swarm_manager_v1_discovery_discovery_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_swarm_manager_v1_discovery_discovery_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_swarm_manager_v1_discovery_discovery_proto_goTypes = []any{
 	(*GetAudioToolsEndpointRequest)(nil),  // 0: vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointRequest
 	(*GetAudioToolsEndpointResponse)(nil), // 1: vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse
+	nil,                                   // 2: vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse.FeatureStatusEntry
+	nil,                                   // 3: vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse.FeatureReasonEntry
 }
 var file_swarm_manager_v1_discovery_discovery_proto_depIdxs = []int32{
-	0, // 0: vrooli.swarm_manager.v1.discovery.DiscoveryService.GetAudioToolsEndpoint:input_type -> vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointRequest
-	1, // 1: vrooli.swarm_manager.v1.discovery.DiscoveryService.GetAudioToolsEndpoint:output_type -> vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse
-	1, // [1:2] is the sub-list for method output_type
-	0, // [0:1] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2, // 0: vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse.feature_status:type_name -> vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse.FeatureStatusEntry
+	3, // 1: vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse.feature_reason:type_name -> vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse.FeatureReasonEntry
+	0, // 2: vrooli.swarm_manager.v1.discovery.DiscoveryService.GetAudioToolsEndpoint:input_type -> vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointRequest
+	1, // 3: vrooli.swarm_manager.v1.discovery.DiscoveryService.GetAudioToolsEndpoint:output_type -> vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse
+	3, // [3:4] is the sub-list for method output_type
+	2, // [2:3] is the sub-list for method input_type
+	2, // [2:2] is the sub-list for extension type_name
+	2, // [2:2] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_swarm_manager_v1_discovery_discovery_proto_init() }
@@ -191,7 +221,7 @@ func file_swarm_manager_v1_discovery_discovery_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_swarm_manager_v1_discovery_discovery_proto_rawDesc), len(file_swarm_manager_v1_discovery_discovery_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

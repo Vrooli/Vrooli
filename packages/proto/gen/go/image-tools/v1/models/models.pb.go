@@ -74,6 +74,75 @@ func (CommercialUse) EnumDescriptor() ([]byte, []int) {
 	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{0}
 }
 
+// VerdictGrade is the evidence-derived judgement of a model for an operation.
+// It is derived on read (api/internal/verdicts), never stored.
+type VerdictGrade int32
+
+const (
+	VerdictGrade_VERDICT_GRADE_UNSPECIFIED VerdictGrade = 0
+	// Evidence says this is the best choice for the operation.
+	VerdictGrade_VERDICT_GRADE_RECOMMENDED VerdictGrade = 1
+	// Produces acceptable results; a better choice may exist.
+	VerdictGrade_VERDICT_GRADE_WORKS VerdictGrade = 2
+	// It ran, but the evidence is thin or mixed.
+	VerdictGrade_VERDICT_GRADE_EXPERIMENTAL VerdictGrade = 3
+	// No evidence yet: the state of every new model.
+	VerdictGrade_VERDICT_GRADE_UNTESTED VerdictGrade = 4
+	// It runs but lost comparisons or rates poorly; avoid it.
+	VerdictGrade_VERDICT_GRADE_NOT_RECOMMENDED VerdictGrade = 5
+	// It does not run, or fails the task it claims.
+	VerdictGrade_VERDICT_GRADE_BROKEN VerdictGrade = 6
+)
+
+// Enum value maps for VerdictGrade.
+var (
+	VerdictGrade_name = map[int32]string{
+		0: "VERDICT_GRADE_UNSPECIFIED",
+		1: "VERDICT_GRADE_RECOMMENDED",
+		2: "VERDICT_GRADE_WORKS",
+		3: "VERDICT_GRADE_EXPERIMENTAL",
+		4: "VERDICT_GRADE_UNTESTED",
+		5: "VERDICT_GRADE_NOT_RECOMMENDED",
+		6: "VERDICT_GRADE_BROKEN",
+	}
+	VerdictGrade_value = map[string]int32{
+		"VERDICT_GRADE_UNSPECIFIED":     0,
+		"VERDICT_GRADE_RECOMMENDED":     1,
+		"VERDICT_GRADE_WORKS":           2,
+		"VERDICT_GRADE_EXPERIMENTAL":    3,
+		"VERDICT_GRADE_UNTESTED":        4,
+		"VERDICT_GRADE_NOT_RECOMMENDED": 5,
+		"VERDICT_GRADE_BROKEN":          6,
+	}
+)
+
+func (x VerdictGrade) Enum() *VerdictGrade {
+	p := new(VerdictGrade)
+	*p = x
+	return p
+}
+
+func (x VerdictGrade) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (VerdictGrade) Descriptor() protoreflect.EnumDescriptor {
+	return file_image_tools_v1_models_models_proto_enumTypes[1].Descriptor()
+}
+
+func (VerdictGrade) Type() protoreflect.EnumType {
+	return &file_image_tools_v1_models_models_proto_enumTypes[1]
+}
+
+func (x VerdictGrade) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use VerdictGrade.Descriptor instead.
+func (VerdictGrade) EnumDescriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{1}
+}
+
 // ModelLayout classifies an import source's on-disk shape, which determines how
 // it installs (single-file → direct asset; diffusers-repo → pinned snapshot).
 type ModelLayout int32
@@ -113,11 +182,11 @@ func (x ModelLayout) String() string {
 }
 
 func (ModelLayout) Descriptor() protoreflect.EnumDescriptor {
-	return file_image_tools_v1_models_models_proto_enumTypes[1].Descriptor()
+	return file_image_tools_v1_models_models_proto_enumTypes[2].Descriptor()
 }
 
 func (ModelLayout) Type() protoreflect.EnumType {
-	return &file_image_tools_v1_models_models_proto_enumTypes[1]
+	return &file_image_tools_v1_models_models_proto_enumTypes[2]
 }
 
 func (x ModelLayout) Number() protoreflect.EnumNumber {
@@ -126,7 +195,7 @@ func (x ModelLayout) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ModelLayout.Descriptor instead.
 func (ModelLayout) EnumDescriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{1}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{2}
 }
 
 // CatalogFindingSeverity classifies a catalog doctor finding.
@@ -136,6 +205,9 @@ const (
 	CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_UNSPECIFIED CatalogFindingSeverity = 0
 	CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_ERROR       CatalogFindingSeverity = 1
 	CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_WARNING     CatalogFindingSeverity = 2
+	// Needs no action for normal use (for example, which uses a license keeps
+	// refused).
+	CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_INFO CatalogFindingSeverity = 3
 )
 
 // Enum value maps for CatalogFindingSeverity.
@@ -144,11 +216,13 @@ var (
 		0: "CATALOG_FINDING_SEVERITY_UNSPECIFIED",
 		1: "CATALOG_FINDING_SEVERITY_ERROR",
 		2: "CATALOG_FINDING_SEVERITY_WARNING",
+		3: "CATALOG_FINDING_SEVERITY_INFO",
 	}
 	CatalogFindingSeverity_value = map[string]int32{
 		"CATALOG_FINDING_SEVERITY_UNSPECIFIED": 0,
 		"CATALOG_FINDING_SEVERITY_ERROR":       1,
 		"CATALOG_FINDING_SEVERITY_WARNING":     2,
+		"CATALOG_FINDING_SEVERITY_INFO":        3,
 	}
 )
 
@@ -163,11 +237,11 @@ func (x CatalogFindingSeverity) String() string {
 }
 
 func (CatalogFindingSeverity) Descriptor() protoreflect.EnumDescriptor {
-	return file_image_tools_v1_models_models_proto_enumTypes[2].Descriptor()
+	return file_image_tools_v1_models_models_proto_enumTypes[3].Descriptor()
 }
 
 func (CatalogFindingSeverity) Type() protoreflect.EnumType {
-	return &file_image_tools_v1_models_models_proto_enumTypes[2]
+	return &file_image_tools_v1_models_models_proto_enumTypes[3]
 }
 
 func (x CatalogFindingSeverity) Number() protoreflect.EnumNumber {
@@ -176,7 +250,7 @@ func (x CatalogFindingSeverity) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CatalogFindingSeverity.Descriptor instead.
 func (CatalogFindingSeverity) EnumDescriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{2}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{3}
 }
 
 type ModelLifecycleState int32
@@ -230,11 +304,11 @@ func (x ModelLifecycleState) String() string {
 }
 
 func (ModelLifecycleState) Descriptor() protoreflect.EnumDescriptor {
-	return file_image_tools_v1_models_models_proto_enumTypes[3].Descriptor()
+	return file_image_tools_v1_models_models_proto_enumTypes[4].Descriptor()
 }
 
 func (ModelLifecycleState) Type() protoreflect.EnumType {
-	return &file_image_tools_v1_models_models_proto_enumTypes[3]
+	return &file_image_tools_v1_models_models_proto_enumTypes[4]
 }
 
 func (x ModelLifecycleState) Number() protoreflect.EnumNumber {
@@ -243,7 +317,7 @@ func (x ModelLifecycleState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ModelLifecycleState.Descriptor instead.
 func (ModelLifecycleState) EnumDescriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{3}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{4}
 }
 
 // Hardware captures a model's host requirements.
@@ -447,7 +521,15 @@ type Model struct {
 	// The canvas this model draws well, derived from its declared native
 	// resolution and its architecture's latent stride. Callers size a generation
 	// from this instead of hardcoding one model family's constants.
-	Geometry      *Geometry `protobuf:"bytes,16,opt,name=geometry,proto3" json:"geometry,omitempty"`
+	Geometry *Geometry `protobuf:"bytes,16,opt,name=geometry,proto3" json:"geometry,omitempty"`
+	// The explicit override behind `enabled`, with its provenance. Absent when the
+	// model follows the seed.
+	Override *StateOverride `protobuf:"bytes,17,opt,name=override,proto3" json:"override,omitempty"`
+	// Roll-up verdict across every operation the model serves (the best grade
+	// among operations with evidence; untested when there is none).
+	Verdict *Verdict `protobuf:"bytes,18,opt,name=verdict,proto3" json:"verdict,omitempty"`
+	// One verdict per operation the model serves, in `operations` order.
+	Verdicts      []*Verdict `protobuf:"bytes,19,rep,name=verdicts,proto3" json:"verdicts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -594,6 +676,282 @@ func (x *Model) GetGeometry() *Geometry {
 	return nil
 }
 
+func (x *Model) GetOverride() *StateOverride {
+	if x != nil {
+		return x.Override
+	}
+	return nil
+}
+
+func (x *Model) GetVerdict() *Verdict {
+	if x != nil {
+		return x.Verdict
+	}
+	return nil
+}
+
+func (x *Model) GetVerdicts() []*Verdict {
+	if x != nil {
+		return x.Verdicts
+	}
+	return nil
+}
+
+// VerdictEvidence is one pointer behind a verdict.
+type VerdictEvidence struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// qualification | judged_comparison | live_run | provider_evidence |
+	// operator_assessment (curated, from the evidence seed) or job_history |
+	// operator_rating (live signals).
+	Kind    string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Summary string `protobuf:"bytes,2,opt,name=summary,proto3" json:"summary,omitempty"`
+	// A path (a "research:" prefix is the Image Tools research topic), a job id, or
+	// the command that lists the live data.
+	Ref string `protobuf:"bytes,3,opt,name=ref,proto3" json:"ref,omitempty"`
+	// YYYY-MM-DD for curated evidence; empty for live signals.
+	Date          string `protobuf:"bytes,4,opt,name=date,proto3" json:"date,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VerdictEvidence) Reset() {
+	*x = VerdictEvidence{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VerdictEvidence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VerdictEvidence) ProtoMessage() {}
+
+func (x *VerdictEvidence) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VerdictEvidence.ProtoReflect.Descriptor instead.
+func (*VerdictEvidence) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *VerdictEvidence) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *VerdictEvidence) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *VerdictEvidence) GetRef() string {
+	if x != nil {
+		return x.Ref
+	}
+	return ""
+}
+
+func (x *VerdictEvidence) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+// Verdict answers "does this model work for this operation, should I use it?".
+type Verdict struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The operation the verdict is for; empty on a model's roll-up.
+	Operation string       `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	Grade     VerdictGrade `protobuf:"varint,2,opt,name=grade,proto3,enum=vrooli.image_tools.v1.models.VerdictGrade" json:"grade,omitempty"`
+	// One line saying why, naming the evidence that decided the grade.
+	Reason        string             `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	Evidence      []*VerdictEvidence `protobuf:"bytes,4,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Verdict) Reset() {
+	*x = Verdict{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Verdict) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Verdict) ProtoMessage() {}
+
+func (x *Verdict) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Verdict.ProtoReflect.Descriptor instead.
+func (*Verdict) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Verdict) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *Verdict) GetGrade() VerdictGrade {
+	if x != nil {
+		return x.Grade
+	}
+	return VerdictGrade_VERDICT_GRADE_UNSPECIFIED
+}
+
+func (x *Verdict) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *Verdict) GetEvidence() []*VerdictEvidence {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+// StateOverride is a stored enabled-state override with its provenance.
+type StateOverride struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Enabled bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// Who set it: a declared actor (an agent or the operator), not an
+	// authenticated identity. "unknown (before provenance)" for old rows.
+	SetBy string `protobuf:"bytes,2,opt,name=set_by,json=setBy,proto3" json:"set_by,omitempty"`
+	// RFC3339; empty for rows written before provenance existed.
+	SetAt  string `protobuf:"bytes,3,opt,name=set_at,json=setAt,proto3" json:"set_at,omitempty"`
+	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// A pinned override always wins over a later seed change.
+	Pinned bool `protobuf:"varint,5,opt,name=pinned,proto3" json:"pinned,omitempty"`
+	// The seed's enabled flag now.
+	SeedEnabled bool `protobuf:"varint,6,opt,name=seed_enabled,json=seedEnabled,proto3" json:"seed_enabled,omitempty"`
+	// agrees (same as the seed), contradicts_seed (applied, and differs from the
+	// seed), or superseded (a later seed change replaced it; not applied).
+	Relation string `protobuf:"bytes,7,opt,name=relation,proto3" json:"relation,omitempty"`
+	// Explains a contradiction or a supersession; empty when the override agrees.
+	Note          string `protobuf:"bytes,8,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StateOverride) Reset() {
+	*x = StateOverride{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StateOverride) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StateOverride) ProtoMessage() {}
+
+func (x *StateOverride) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StateOverride.ProtoReflect.Descriptor instead.
+func (*StateOverride) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *StateOverride) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+func (x *StateOverride) GetSetBy() string {
+	if x != nil {
+		return x.SetBy
+	}
+	return ""
+}
+
+func (x *StateOverride) GetSetAt() string {
+	if x != nil {
+		return x.SetAt
+	}
+	return ""
+}
+
+func (x *StateOverride) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *StateOverride) GetPinned() bool {
+	if x != nil {
+		return x.Pinned
+	}
+	return false
+}
+
+func (x *StateOverride) GetSeedEnabled() bool {
+	if x != nil {
+		return x.SeedEnabled
+	}
+	return false
+}
+
+func (x *StateOverride) GetRelation() string {
+	if x != nil {
+		return x.Relation
+	}
+	return ""
+}
+
+func (x *StateOverride) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
 // Geometry is the canvas a model can actually draw well — a property of the
 // weights, answered by the scenario that owns the model registry.
 //
@@ -620,7 +978,7 @@ type Geometry struct {
 
 func (x *Geometry) Reset() {
 	*x = Geometry{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[3]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -632,7 +990,7 @@ func (x *Geometry) String() string {
 func (*Geometry) ProtoMessage() {}
 
 func (x *Geometry) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[3]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -645,7 +1003,7 @@ func (x *Geometry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Geometry.ProtoReflect.Descriptor instead.
 func (*Geometry) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{3}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Geometry) GetNativeWidth() int32 {
@@ -694,7 +1052,7 @@ type InstallState struct {
 
 func (x *InstallState) Reset() {
 	*x = InstallState{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[4]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -706,7 +1064,7 @@ func (x *InstallState) String() string {
 func (*InstallState) ProtoMessage() {}
 
 func (x *InstallState) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[4]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -719,7 +1077,7 @@ func (x *InstallState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallState.ProtoReflect.Descriptor instead.
 func (*InstallState) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{4}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *InstallState) GetInstalled() bool {
@@ -757,7 +1115,7 @@ func (x *InstallState) GetInstalledAt() string {
 	return ""
 }
 
-// BlocklistEntry records a license-encumbered model excluded from the catalog.
+// BlocklistEntry records a restricted model: a license gate or an exclusion.
 type BlocklistEntry struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -767,13 +1125,20 @@ type BlocklistEntry struct {
 	// Whether exporting to ONNX/GGUF would (falsely) appear to remove the
 	// restriction — always documented so the trap is explicit.
 	ExportingOnnxRemovesRestriction bool `protobuf:"varint,5,opt,name=exporting_onnx_removes_restriction,json=exportingOnnxRemovesRestriction,proto3" json:"exporting_onnx_removes_restriction,omitempty"`
-	unknownFields                   protoimpl.UnknownFields
-	sizeCache                       protoimpl.SizeCache
+	// "license" (gates only the uses in gated_uses) or "exclusion" (never seeded).
+	Gate string `protobuf:"bytes,6,opt,name=gate,proto3" json:"gate,omitempty"`
+	// Rights uses a license gate refuses (monetized_use, hosted_inference,
+	// redistribute_weights, ...). Never local_inference.
+	GatedUses []string `protobuf:"bytes,7,rep,name=gated_uses,json=gatedUses,proto3" json:"gated_uses,omitempty"`
+	// Why an exclusion holds: safety, technical or hardware_fit.
+	ExclusionKind string `protobuf:"bytes,8,opt,name=exclusion_kind,json=exclusionKind,proto3" json:"exclusion_kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BlocklistEntry) Reset() {
 	*x = BlocklistEntry{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[5]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -785,7 +1150,7 @@ func (x *BlocklistEntry) String() string {
 func (*BlocklistEntry) ProtoMessage() {}
 
 func (x *BlocklistEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[5]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -798,7 +1163,7 @@ func (x *BlocklistEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BlocklistEntry.ProtoReflect.Descriptor instead.
 func (*BlocklistEntry) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{5}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *BlocklistEntry) GetId() string {
@@ -836,6 +1201,27 @@ func (x *BlocklistEntry) GetExportingOnnxRemovesRestriction() bool {
 	return false
 }
 
+func (x *BlocklistEntry) GetGate() string {
+	if x != nil {
+		return x.Gate
+	}
+	return ""
+}
+
+func (x *BlocklistEntry) GetGatedUses() []string {
+	if x != nil {
+		return x.GatedUses
+	}
+	return nil
+}
+
+func (x *BlocklistEntry) GetExclusionKind() string {
+	if x != nil {
+		return x.ExclusionKind
+	}
+	return ""
+}
+
 type ListModelsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// When set, return only models that serve this operation. Empty returns all.
@@ -846,7 +1232,7 @@ type ListModelsRequest struct {
 
 func (x *ListModelsRequest) Reset() {
 	*x = ListModelsRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[6]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -858,7 +1244,7 @@ func (x *ListModelsRequest) String() string {
 func (*ListModelsRequest) ProtoMessage() {}
 
 func (x *ListModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[6]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -871,7 +1257,7 @@ func (x *ListModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModelsRequest.ProtoReflect.Descriptor instead.
 func (*ListModelsRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{6}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListModelsRequest) GetOperation() string {
@@ -890,7 +1276,7 @@ type ListModelsResponse struct {
 
 func (x *ListModelsResponse) Reset() {
 	*x = ListModelsResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[7]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -902,7 +1288,7 @@ func (x *ListModelsResponse) String() string {
 func (*ListModelsResponse) ProtoMessage() {}
 
 func (x *ListModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[7]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -915,7 +1301,7 @@ func (x *ListModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModelsResponse.ProtoReflect.Descriptor instead.
 func (*ListModelsResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{7}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListModelsResponse) GetModels() []*Model {
@@ -934,7 +1320,7 @@ type GetModelRequest struct {
 
 func (x *GetModelRequest) Reset() {
 	*x = GetModelRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[8]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +1332,7 @@ func (x *GetModelRequest) String() string {
 func (*GetModelRequest) ProtoMessage() {}
 
 func (x *GetModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[8]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +1345,7 @@ func (x *GetModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetModelRequest.ProtoReflect.Descriptor instead.
 func (*GetModelRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{8}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetModelRequest) GetId() string {
@@ -978,7 +1364,7 @@ type GetModelResponse struct {
 
 func (x *GetModelResponse) Reset() {
 	*x = GetModelResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[9]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -990,7 +1376,7 @@ func (x *GetModelResponse) String() string {
 func (*GetModelResponse) ProtoMessage() {}
 
 func (x *GetModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[9]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1003,7 +1389,7 @@ func (x *GetModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetModelResponse.ProtoReflect.Descriptor instead.
 func (*GetModelResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{9}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetModelResponse) GetModel() *Model {
@@ -1021,7 +1407,7 @@ type ListOperationsRequest struct {
 
 func (x *ListOperationsRequest) Reset() {
 	*x = ListOperationsRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[10]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1033,7 +1419,7 @@ func (x *ListOperationsRequest) String() string {
 func (*ListOperationsRequest) ProtoMessage() {}
 
 func (x *ListOperationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[10]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1046,7 +1432,7 @@ func (x *ListOperationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOperationsRequest.ProtoReflect.Descriptor instead.
 func (*ListOperationsRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{10}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{13}
 }
 
 type ListOperationsResponse struct {
@@ -1058,7 +1444,7 @@ type ListOperationsResponse struct {
 
 func (x *ListOperationsResponse) Reset() {
 	*x = ListOperationsResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[11]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1070,7 +1456,7 @@ func (x *ListOperationsResponse) String() string {
 func (*ListOperationsResponse) ProtoMessage() {}
 
 func (x *ListOperationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[11]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1083,7 +1469,7 @@ func (x *ListOperationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOperationsResponse.ProtoReflect.Descriptor instead.
 func (*ListOperationsResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{11}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListOperationsResponse) GetOperations() []string {
@@ -1115,7 +1501,7 @@ type SelectModelRequest struct {
 
 func (x *SelectModelRequest) Reset() {
 	*x = SelectModelRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[12]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1127,7 +1513,7 @@ func (x *SelectModelRequest) String() string {
 func (*SelectModelRequest) ProtoMessage() {}
 
 func (x *SelectModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[12]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1140,7 +1526,7 @@ func (x *SelectModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectModelRequest.ProtoReflect.Descriptor instead.
 func (*SelectModelRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{12}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SelectModelRequest) GetOperation() string {
@@ -1187,14 +1573,16 @@ type SelectModelResponse struct {
 	// Short, user-facing explanation of why this model was chosen.
 	Reason string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	// Non-fatal cautions (CPU time warning, unknown-VRAM fallback, …).
-	Warnings      []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	Warnings []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
+	// The chosen model's verdict for the requested operation.
+	Verdict       *Verdict `protobuf:"bytes,5,opt,name=verdict,proto3" json:"verdict,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SelectModelResponse) Reset() {
 	*x = SelectModelResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[13]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1206,7 +1594,7 @@ func (x *SelectModelResponse) String() string {
 func (*SelectModelResponse) ProtoMessage() {}
 
 func (x *SelectModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[13]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1219,7 +1607,7 @@ func (x *SelectModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectModelResponse.ProtoReflect.Descriptor instead.
 func (*SelectModelResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{13}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SelectModelResponse) GetModel() *Model {
@@ -1250,17 +1638,31 @@ func (x *SelectModelResponse) GetWarnings() []string {
 	return nil
 }
 
+func (x *SelectModelResponse) GetVerdict() *Verdict {
+	if x != nil {
+		return x.Verdict
+	}
+	return nil
+}
+
 type SetModelEnabledRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Enabled       bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Enabled bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// Who is setting it (an agent id or "operator"); recorded as provenance.
+	// Declared by the caller, not authenticated. Empty is recorded as "api".
+	Actor string `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
+	// Why; recorded as provenance. Strongly encouraged for a disable.
+	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// Pin the override so a later seed change never supersedes it.
+	Pinned        bool `protobuf:"varint,5,opt,name=pinned,proto3" json:"pinned,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SetModelEnabledRequest) Reset() {
 	*x = SetModelEnabledRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[14]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1272,7 +1674,7 @@ func (x *SetModelEnabledRequest) String() string {
 func (*SetModelEnabledRequest) ProtoMessage() {}
 
 func (x *SetModelEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[14]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1285,7 +1687,7 @@ func (x *SetModelEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetModelEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{14}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SetModelEnabledRequest) GetId() string {
@@ -1302,6 +1704,115 @@ func (x *SetModelEnabledRequest) GetEnabled() bool {
 	return false
 }
 
+func (x *SetModelEnabledRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *SetModelEnabledRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *SetModelEnabledRequest) GetPinned() bool {
+	if x != nil {
+		return x.Pinned
+	}
+	return false
+}
+
+type ClearModelOverrideRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClearModelOverrideRequest) Reset() {
+	*x = ClearModelOverrideRequest{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClearModelOverrideRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClearModelOverrideRequest) ProtoMessage() {}
+
+func (x *ClearModelOverrideRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClearModelOverrideRequest.ProtoReflect.Descriptor instead.
+func (*ClearModelOverrideRequest) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *ClearModelOverrideRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ClearModelOverrideResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Model         *Model                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClearModelOverrideResponse) Reset() {
+	*x = ClearModelOverrideResponse{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClearModelOverrideResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClearModelOverrideResponse) ProtoMessage() {}
+
+func (x *ClearModelOverrideResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClearModelOverrideResponse.ProtoReflect.Descriptor instead.
+func (*ClearModelOverrideResponse) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ClearModelOverrideResponse) GetModel() *Model {
+	if x != nil {
+		return x.Model
+	}
+	return nil
+}
+
 type SetModelEnabledResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Model         *Model                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
@@ -1311,7 +1822,7 @@ type SetModelEnabledResponse struct {
 
 func (x *SetModelEnabledResponse) Reset() {
 	*x = SetModelEnabledResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[15]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1323,7 +1834,7 @@ func (x *SetModelEnabledResponse) String() string {
 func (*SetModelEnabledResponse) ProtoMessage() {}
 
 func (x *SetModelEnabledResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[15]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1336,7 +1847,7 @@ func (x *SetModelEnabledResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetModelEnabledResponse.ProtoReflect.Descriptor instead.
 func (*SetModelEnabledResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{15}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SetModelEnabledResponse) GetModel() *Model {
@@ -1354,7 +1865,7 @@ type ListBlocklistRequest struct {
 
 func (x *ListBlocklistRequest) Reset() {
 	*x = ListBlocklistRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[16]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1366,7 +1877,7 @@ func (x *ListBlocklistRequest) String() string {
 func (*ListBlocklistRequest) ProtoMessage() {}
 
 func (x *ListBlocklistRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[16]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1379,7 +1890,7 @@ func (x *ListBlocklistRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlocklistRequest.ProtoReflect.Descriptor instead.
 func (*ListBlocklistRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{16}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{21}
 }
 
 type ListBlocklistResponse struct {
@@ -1391,7 +1902,7 @@ type ListBlocklistResponse struct {
 
 func (x *ListBlocklistResponse) Reset() {
 	*x = ListBlocklistResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[17]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1403,7 +1914,7 @@ func (x *ListBlocklistResponse) String() string {
 func (*ListBlocklistResponse) ProtoMessage() {}
 
 func (x *ListBlocklistResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[17]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1416,7 +1927,7 @@ func (x *ListBlocklistResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBlocklistResponse.ProtoReflect.Descriptor instead.
 func (*ListBlocklistResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{17}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListBlocklistResponse) GetEntries() []*BlocklistEntry {
@@ -1435,7 +1946,7 @@ type InstallModelRequest struct {
 
 func (x *InstallModelRequest) Reset() {
 	*x = InstallModelRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[18]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1447,7 +1958,7 @@ func (x *InstallModelRequest) String() string {
 func (*InstallModelRequest) ProtoMessage() {}
 
 func (x *InstallModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[18]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1460,7 +1971,7 @@ func (x *InstallModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallModelRequest.ProtoReflect.Descriptor instead.
 func (*InstallModelRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{18}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *InstallModelRequest) GetId() string {
@@ -1486,7 +1997,7 @@ type InstallModelResponse struct {
 
 func (x *InstallModelResponse) Reset() {
 	*x = InstallModelResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[19]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1498,7 +2009,7 @@ func (x *InstallModelResponse) String() string {
 func (*InstallModelResponse) ProtoMessage() {}
 
 func (x *InstallModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[19]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1511,7 +2022,7 @@ func (x *InstallModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallModelResponse.ProtoReflect.Descriptor instead.
 func (*InstallModelResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{19}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *InstallModelResponse) GetJobId() string {
@@ -1551,7 +2062,7 @@ type RemoveModelRequest struct {
 
 func (x *RemoveModelRequest) Reset() {
 	*x = RemoveModelRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[20]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1563,7 +2074,7 @@ func (x *RemoveModelRequest) String() string {
 func (*RemoveModelRequest) ProtoMessage() {}
 
 func (x *RemoveModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[20]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1576,7 +2087,7 @@ func (x *RemoveModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveModelRequest.ProtoReflect.Descriptor instead.
 func (*RemoveModelRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{20}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RemoveModelRequest) GetId() string {
@@ -1595,7 +2106,7 @@ type RemoveModelResponse struct {
 
 func (x *RemoveModelResponse) Reset() {
 	*x = RemoveModelResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[21]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1607,7 +2118,7 @@ func (x *RemoveModelResponse) String() string {
 func (*RemoveModelResponse) ProtoMessage() {}
 
 func (x *RemoveModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[21]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1620,12 +2131,983 @@ func (x *RemoveModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveModelResponse.ProtoReflect.Descriptor instead.
 func (*RemoveModelResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{21}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RemoveModelResponse) GetRemoved() bool {
 	if x != nil {
 		return x.Removed
+	}
+	return false
+}
+
+// ModelStoragePolicy is the effective adaptive offload configuration.
+type ModelStoragePolicy struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// floor_bytes is the shared host disk floor every Image Tools disk admission
+	// requests; headroom is free bytes minus this floor.
+	FloorBytes uint64 `protobuf:"varint,1,opt,name=floor_bytes,json=floorBytes,proto3" json:"floor_bytes,omitempty"`
+	// reserve_bytes is the headroom the policy restores when it falls short.
+	ReserveBytes uint64 `protobuf:"varint,2,opt,name=reserve_bytes,json=reserveBytes,proto3" json:"reserve_bytes,omitempty"`
+	// ample_bytes is the headroom at or above which nothing idles out.
+	AmpleBytes uint64 `protobuf:"varint,3,opt,name=ample_bytes,json=ampleBytes,proto3" json:"ample_bytes,omitempty"`
+	// min_idle_seconds is the idle threshold at (or below) the reserve.
+	MinIdleSeconds int64 `protobuf:"varint,4,opt,name=min_idle_seconds,json=minIdleSeconds,proto3" json:"min_idle_seconds,omitempty"`
+	// max_idle_seconds is the idle threshold just below ample headroom.
+	MaxIdleSeconds int64 `protobuf:"varint,5,opt,name=max_idle_seconds,json=maxIdleSeconds,proto3" json:"max_idle_seconds,omitempty"`
+	// recent_install_grace_seconds protects freshly installed weights.
+	RecentInstallGraceSeconds int64 `protobuf:"varint,6,opt,name=recent_install_grace_seconds,json=recentInstallGraceSeconds,proto3" json:"recent_install_grace_seconds,omitempty"`
+	// auto_acquire: jobs acquire missing governed weights on demand.
+	AutoAcquire bool `protobuf:"varint,7,opt,name=auto_acquire,json=autoAcquire,proto3" json:"auto_acquire,omitempty"`
+	// auto_offload: periodic and pre-acquisition passes may remove weights.
+	AutoOffload bool `protobuf:"varint,8,opt,name=auto_offload,json=autoOffload,proto3" json:"auto_offload,omitempty"`
+	// interval_seconds between periodic passes.
+	IntervalSeconds int64 `protobuf:"varint,9,opt,name=interval_seconds,json=intervalSeconds,proto3" json:"interval_seconds,omitempty"`
+	// staging_grace_seconds is how long an unowned acquisition staging directory
+	// must go without a write before it is reclaimed as abandoned.
+	StagingGraceSeconds int64 `protobuf:"varint,10,opt,name=staging_grace_seconds,json=stagingGraceSeconds,proto3" json:"staging_grace_seconds,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
+}
+
+func (x *ModelStoragePolicy) Reset() {
+	*x = ModelStoragePolicy{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelStoragePolicy) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelStoragePolicy) ProtoMessage() {}
+
+func (x *ModelStoragePolicy) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelStoragePolicy.ProtoReflect.Descriptor instead.
+func (*ModelStoragePolicy) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ModelStoragePolicy) GetFloorBytes() uint64 {
+	if x != nil {
+		return x.FloorBytes
+	}
+	return 0
+}
+
+func (x *ModelStoragePolicy) GetReserveBytes() uint64 {
+	if x != nil {
+		return x.ReserveBytes
+	}
+	return 0
+}
+
+func (x *ModelStoragePolicy) GetAmpleBytes() uint64 {
+	if x != nil {
+		return x.AmpleBytes
+	}
+	return 0
+}
+
+func (x *ModelStoragePolicy) GetMinIdleSeconds() int64 {
+	if x != nil {
+		return x.MinIdleSeconds
+	}
+	return 0
+}
+
+func (x *ModelStoragePolicy) GetMaxIdleSeconds() int64 {
+	if x != nil {
+		return x.MaxIdleSeconds
+	}
+	return 0
+}
+
+func (x *ModelStoragePolicy) GetRecentInstallGraceSeconds() int64 {
+	if x != nil {
+		return x.RecentInstallGraceSeconds
+	}
+	return 0
+}
+
+func (x *ModelStoragePolicy) GetAutoAcquire() bool {
+	if x != nil {
+		return x.AutoAcquire
+	}
+	return false
+}
+
+func (x *ModelStoragePolicy) GetAutoOffload() bool {
+	if x != nil {
+		return x.AutoOffload
+	}
+	return false
+}
+
+func (x *ModelStoragePolicy) GetIntervalSeconds() int64 {
+	if x != nil {
+		return x.IntervalSeconds
+	}
+	return 0
+}
+
+func (x *ModelStoragePolicy) GetStagingGraceSeconds() int64 {
+	if x != nil {
+		return x.StagingGraceSeconds
+	}
+	return 0
+}
+
+// ModelStorageCandidate is one installed, weight-backed model as the offload
+// policy sees it.
+type ModelStorageCandidate struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	ModelId string                 `protobuf:"bytes,1,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	// bytes the weights occupy (allocated blocks, inodes counted once).
+	Bytes uint64 `protobuf:"varint,2,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// bytes_basis: "allocated", "install_receipt" (measurement failed) or
+	// "external_reference" (custom local path; never deleted).
+	BytesBasis string `protobuf:"bytes,3,opt,name=bytes_basis,json=bytesBasis,proto3" json:"bytes_basis,omitempty"`
+	// RFC3339 install receipt time ("" when unknown).
+	InstalledAt string `protobuf:"bytes,4,opt,name=installed_at,json=installedAt,proto3" json:"installed_at,omitempty"`
+	// RFC3339 latest successful durable job using the model ("" when none).
+	LastSuccessfulUse string `protobuf:"bytes,5,opt,name=last_successful_use,json=lastSuccessfulUse,proto3" json:"last_successful_use,omitempty"`
+	// last_use is the later of last_successful_use and installed_at.
+	LastUse string `protobuf:"bytes,6,opt,name=last_use,json=lastUse,proto3" json:"last_use,omitempty"`
+	// last_use_basis: "successful_job", "install_receipt" or "unknown".
+	LastUseBasis string `protobuf:"bytes,7,opt,name=last_use_basis,json=lastUseBasis,proto3" json:"last_use_basis,omitempty"`
+	IdleSeconds  int64  `protobuf:"varint,8,opt,name=idle_seconds,json=idleSeconds,proto3" json:"idle_seconds,omitempty"`
+	// reacquire_seconds estimates the time to acquire the weights again.
+	ReacquireSeconds float64 `protobuf:"fixed64,9,opt,name=reacquire_seconds,json=reacquireSeconds,proto3" json:"reacquire_seconds,omitempty"`
+	// priority ranks offload value (higher is offloaded first).
+	Priority float64 `protobuf:"fixed64,10,opt,name=priority,proto3" json:"priority,omitempty"`
+	// protected lists every protection that prevents offload: in_use,
+	// held_by_active_job, kept_by_operator, installed_within_grace,
+	// not_auto_reacquirable, locally_built_export, use_unknown.
+	Protected []string `protobuf:"bytes,11,rep,name=protected,proto3" json:"protected,omitempty"`
+	// selected: this pass would offload the model.
+	Selected bool `protobuf:"varint,12,opt,name=selected,proto3" json:"selected,omitempty"`
+	// selection_reason: idle_beyond_threshold, reserve_deficit or
+	// operator_requested.
+	SelectionReason string `protobuf:"bytes,13,opt,name=selection_reason,json=selectionReason,proto3" json:"selection_reason,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ModelStorageCandidate) Reset() {
+	*x = ModelStorageCandidate{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelStorageCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelStorageCandidate) ProtoMessage() {}
+
+func (x *ModelStorageCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelStorageCandidate.ProtoReflect.Descriptor instead.
+func (*ModelStorageCandidate) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ModelStorageCandidate) GetModelId() string {
+	if x != nil {
+		return x.ModelId
+	}
+	return ""
+}
+
+func (x *ModelStorageCandidate) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *ModelStorageCandidate) GetBytesBasis() string {
+	if x != nil {
+		return x.BytesBasis
+	}
+	return ""
+}
+
+func (x *ModelStorageCandidate) GetInstalledAt() string {
+	if x != nil {
+		return x.InstalledAt
+	}
+	return ""
+}
+
+func (x *ModelStorageCandidate) GetLastSuccessfulUse() string {
+	if x != nil {
+		return x.LastSuccessfulUse
+	}
+	return ""
+}
+
+func (x *ModelStorageCandidate) GetLastUse() string {
+	if x != nil {
+		return x.LastUse
+	}
+	return ""
+}
+
+func (x *ModelStorageCandidate) GetLastUseBasis() string {
+	if x != nil {
+		return x.LastUseBasis
+	}
+	return ""
+}
+
+func (x *ModelStorageCandidate) GetIdleSeconds() int64 {
+	if x != nil {
+		return x.IdleSeconds
+	}
+	return 0
+}
+
+func (x *ModelStorageCandidate) GetReacquireSeconds() float64 {
+	if x != nil {
+		return x.ReacquireSeconds
+	}
+	return 0
+}
+
+func (x *ModelStorageCandidate) GetPriority() float64 {
+	if x != nil {
+		return x.Priority
+	}
+	return 0
+}
+
+func (x *ModelStorageCandidate) GetProtected() []string {
+	if x != nil {
+		return x.Protected
+	}
+	return nil
+}
+
+func (x *ModelStorageCandidate) GetSelected() bool {
+	if x != nil {
+		return x.Selected
+	}
+	return false
+}
+
+func (x *ModelStorageCandidate) GetSelectionReason() string {
+	if x != nil {
+		return x.SelectionReason
+	}
+	return ""
+}
+
+// ModelOffloadReceipt is the durable record of one offload attempt.
+type ModelOffloadReceipt struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ModelId string                 `protobuf:"bytes,2,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	// trigger: periodic, pre_acquire:<model> or operator.
+	Trigger string `protobuf:"bytes,3,opt,name=trigger,proto3" json:"trigger,omitempty"`
+	Reason  string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// outcome: removed, skipped or failed.
+	Outcome      string `protobuf:"bytes,5,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	Error        string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	Bytes        uint64 `protobuf:"varint,7,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	Checksum     string `protobuf:"bytes,8,opt,name=checksum,proto3" json:"checksum,omitempty"`
+	LastUseAt    string `protobuf:"bytes,9,opt,name=last_use_at,json=lastUseAt,proto3" json:"last_use_at,omitempty"`
+	LastUseBasis string `protobuf:"bytes,10,opt,name=last_use_basis,json=lastUseBasis,proto3" json:"last_use_basis,omitempty"`
+	IdleSeconds  int64  `protobuf:"varint,11,opt,name=idle_seconds,json=idleSeconds,proto3" json:"idle_seconds,omitempty"`
+	// idle_threshold_seconds is -1 when headroom was ample.
+	IdleThresholdSeconds int64  `protobuf:"varint,12,opt,name=idle_threshold_seconds,json=idleThresholdSeconds,proto3" json:"idle_threshold_seconds,omitempty"`
+	Mode                 string `protobuf:"bytes,13,opt,name=mode,proto3" json:"mode,omitempty"`
+	FreeBeforeBytes      uint64 `protobuf:"varint,14,opt,name=free_before_bytes,json=freeBeforeBytes,proto3" json:"free_before_bytes,omitempty"`
+	FreeAfterBytes       uint64 `protobuf:"varint,15,opt,name=free_after_bytes,json=freeAfterBytes,proto3" json:"free_after_bytes,omitempty"`
+	CreatedAt            string `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *ModelOffloadReceipt) Reset() {
+	*x = ModelOffloadReceipt{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelOffloadReceipt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelOffloadReceipt) ProtoMessage() {}
+
+func (x *ModelOffloadReceipt) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelOffloadReceipt.ProtoReflect.Descriptor instead.
+func (*ModelOffloadReceipt) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ModelOffloadReceipt) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ModelOffloadReceipt) GetModelId() string {
+	if x != nil {
+		return x.ModelId
+	}
+	return ""
+}
+
+func (x *ModelOffloadReceipt) GetTrigger() string {
+	if x != nil {
+		return x.Trigger
+	}
+	return ""
+}
+
+func (x *ModelOffloadReceipt) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *ModelOffloadReceipt) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *ModelOffloadReceipt) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *ModelOffloadReceipt) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *ModelOffloadReceipt) GetChecksum() string {
+	if x != nil {
+		return x.Checksum
+	}
+	return ""
+}
+
+func (x *ModelOffloadReceipt) GetLastUseAt() string {
+	if x != nil {
+		return x.LastUseAt
+	}
+	return ""
+}
+
+func (x *ModelOffloadReceipt) GetLastUseBasis() string {
+	if x != nil {
+		return x.LastUseBasis
+	}
+	return ""
+}
+
+func (x *ModelOffloadReceipt) GetIdleSeconds() int64 {
+	if x != nil {
+		return x.IdleSeconds
+	}
+	return 0
+}
+
+func (x *ModelOffloadReceipt) GetIdleThresholdSeconds() int64 {
+	if x != nil {
+		return x.IdleThresholdSeconds
+	}
+	return 0
+}
+
+func (x *ModelOffloadReceipt) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *ModelOffloadReceipt) GetFreeBeforeBytes() uint64 {
+	if x != nil {
+		return x.FreeBeforeBytes
+	}
+	return 0
+}
+
+func (x *ModelOffloadReceipt) GetFreeAfterBytes() uint64 {
+	if x != nil {
+		return x.FreeAfterBytes
+	}
+	return 0
+}
+
+func (x *ModelOffloadReceipt) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+// ModelStorageReport is one evaluation of the offload policy.
+type ModelStorageReport struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ObservedAt string                 `protobuf:"bytes,1,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	Trigger    string                 `protobuf:"bytes,2,opt,name=trigger,proto3" json:"trigger,omitempty"`
+	Policy     *ModelStoragePolicy    `protobuf:"bytes,3,opt,name=policy,proto3" json:"policy,omitempty"`
+	FreeBytes  uint64                 `protobuf:"varint,4,opt,name=free_bytes,json=freeBytes,proto3" json:"free_bytes,omitempty"`
+	// headroom_bytes is free_bytes minus the floor (negative below the floor).
+	HeadroomBytes int64 `protobuf:"varint,5,opt,name=headroom_bytes,json=headroomBytes,proto3" json:"headroom_bytes,omitempty"`
+	// mode: ample, adaptive or reserve_deficit.
+	Mode string `protobuf:"bytes,6,opt,name=mode,proto3" json:"mode,omitempty"`
+	// idle_threshold_seconds is -1 when headroom is ample (nothing idles out).
+	IdleThresholdSeconds int64 `protobuf:"varint,7,opt,name=idle_threshold_seconds,json=idleThresholdSeconds,proto3" json:"idle_threshold_seconds,omitempty"`
+	// need_bytes is extra headroom a pending acquisition requires.
+	NeedBytes              uint64 `protobuf:"varint,8,opt,name=need_bytes,json=needBytes,proto3" json:"need_bytes,omitempty"`
+	TargetHeadroomBytes    int64  `protobuf:"varint,9,opt,name=target_headroom_bytes,json=targetHeadroomBytes,proto3" json:"target_headroom_bytes,omitempty"`
+	SelectedBytes          uint64 `protobuf:"varint,10,opt,name=selected_bytes,json=selectedBytes,proto3" json:"selected_bytes,omitempty"`
+	ProjectedHeadroomBytes int64  `protobuf:"varint,11,opt,name=projected_headroom_bytes,json=projectedHeadroomBytes,proto3" json:"projected_headroom_bytes,omitempty"`
+	ShortfallBytes         uint64 `protobuf:"varint,12,opt,name=shortfall_bytes,json=shortfallBytes,proto3" json:"shortfall_bytes,omitempty"`
+	InstalledBytes         uint64 `protobuf:"varint,13,opt,name=installed_bytes,json=installedBytes,proto3" json:"installed_bytes,omitempty"`
+	// candidates in offload-priority order (eligible first).
+	Candidates []*ModelStorageCandidate `protobuf:"bytes,14,rep,name=candidates,proto3" json:"candidates,omitempty"`
+	// staging_bytes is the disk held by every acquisition staging directory,
+	// in progress or left behind by an interrupted install.
+	StagingBytes uint64 `protobuf:"varint,15,opt,name=staging_bytes,json=stagingBytes,proto3" json:"staging_bytes,omitempty"`
+	// abandoned_staging_bytes is the part of staging_bytes with no owner and no
+	// write within the grace period; the periodic pass reclaims it.
+	AbandonedStagingBytes uint64 `protobuf:"varint,16,opt,name=abandoned_staging_bytes,json=abandonedStagingBytes,proto3" json:"abandoned_staging_bytes,omitempty"`
+	AbandonedStagingCount int32  `protobuf:"varint,17,opt,name=abandoned_staging_count,json=abandonedStagingCount,proto3" json:"abandoned_staging_count,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
+}
+
+func (x *ModelStorageReport) Reset() {
+	*x = ModelStorageReport{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelStorageReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelStorageReport) ProtoMessage() {}
+
+func (x *ModelStorageReport) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelStorageReport.ProtoReflect.Descriptor instead.
+func (*ModelStorageReport) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{30}
+}
+
+func (x *ModelStorageReport) GetObservedAt() string {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return ""
+}
+
+func (x *ModelStorageReport) GetTrigger() string {
+	if x != nil {
+		return x.Trigger
+	}
+	return ""
+}
+
+func (x *ModelStorageReport) GetPolicy() *ModelStoragePolicy {
+	if x != nil {
+		return x.Policy
+	}
+	return nil
+}
+
+func (x *ModelStorageReport) GetFreeBytes() uint64 {
+	if x != nil {
+		return x.FreeBytes
+	}
+	return 0
+}
+
+func (x *ModelStorageReport) GetHeadroomBytes() int64 {
+	if x != nil {
+		return x.HeadroomBytes
+	}
+	return 0
+}
+
+func (x *ModelStorageReport) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *ModelStorageReport) GetIdleThresholdSeconds() int64 {
+	if x != nil {
+		return x.IdleThresholdSeconds
+	}
+	return 0
+}
+
+func (x *ModelStorageReport) GetNeedBytes() uint64 {
+	if x != nil {
+		return x.NeedBytes
+	}
+	return 0
+}
+
+func (x *ModelStorageReport) GetTargetHeadroomBytes() int64 {
+	if x != nil {
+		return x.TargetHeadroomBytes
+	}
+	return 0
+}
+
+func (x *ModelStorageReport) GetSelectedBytes() uint64 {
+	if x != nil {
+		return x.SelectedBytes
+	}
+	return 0
+}
+
+func (x *ModelStorageReport) GetProjectedHeadroomBytes() int64 {
+	if x != nil {
+		return x.ProjectedHeadroomBytes
+	}
+	return 0
+}
+
+func (x *ModelStorageReport) GetShortfallBytes() uint64 {
+	if x != nil {
+		return x.ShortfallBytes
+	}
+	return 0
+}
+
+func (x *ModelStorageReport) GetInstalledBytes() uint64 {
+	if x != nil {
+		return x.InstalledBytes
+	}
+	return 0
+}
+
+func (x *ModelStorageReport) GetCandidates() []*ModelStorageCandidate {
+	if x != nil {
+		return x.Candidates
+	}
+	return nil
+}
+
+func (x *ModelStorageReport) GetStagingBytes() uint64 {
+	if x != nil {
+		return x.StagingBytes
+	}
+	return 0
+}
+
+func (x *ModelStorageReport) GetAbandonedStagingBytes() uint64 {
+	if x != nil {
+		return x.AbandonedStagingBytes
+	}
+	return 0
+}
+
+func (x *ModelStorageReport) GetAbandonedStagingCount() int32 {
+	if x != nil {
+		return x.AbandonedStagingCount
+	}
+	return 0
+}
+
+type GetModelStorageRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// receipt_limit bounds returned receipts (default 20, max 500).
+	ReceiptLimit  int32 `protobuf:"varint,1,opt,name=receipt_limit,json=receiptLimit,proto3" json:"receipt_limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetModelStorageRequest) Reset() {
+	*x = GetModelStorageRequest{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetModelStorageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetModelStorageRequest) ProtoMessage() {}
+
+func (x *GetModelStorageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetModelStorageRequest.ProtoReflect.Descriptor instead.
+func (*GetModelStorageRequest) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *GetModelStorageRequest) GetReceiptLimit() int32 {
+	if x != nil {
+		return x.ReceiptLimit
+	}
+	return 0
+}
+
+type GetModelStorageResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Report        *ModelStorageReport    `protobuf:"bytes,1,opt,name=report,proto3" json:"report,omitempty"`
+	Receipts      []*ModelOffloadReceipt `protobuf:"bytes,2,rep,name=receipts,proto3" json:"receipts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetModelStorageResponse) Reset() {
+	*x = GetModelStorageResponse{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetModelStorageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetModelStorageResponse) ProtoMessage() {}
+
+func (x *GetModelStorageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetModelStorageResponse.ProtoReflect.Descriptor instead.
+func (*GetModelStorageResponse) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *GetModelStorageResponse) GetReport() *ModelStorageReport {
+	if x != nil {
+		return x.Report
+	}
+	return nil
+}
+
+func (x *GetModelStorageResponse) GetReceipts() []*ModelOffloadReceipt {
+	if x != nil {
+		return x.Receipts
+	}
+	return nil
+}
+
+type OffloadModelsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// apply executes the plan; false (the default) is a dry-run.
+	Apply bool `protobuf:"varint,1,opt,name=apply,proto3" json:"apply,omitempty"`
+	// model_ids restricts the pass to these models.
+	ModelIds []string `protobuf:"bytes,2,rep,name=model_ids,json=modelIds,proto3" json:"model_ids,omitempty"`
+	// need_bytes previews making room for an acquisition of this size.
+	NeedBytes     uint64 `protobuf:"varint,3,opt,name=need_bytes,json=needBytes,proto3" json:"need_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OffloadModelsRequest) Reset() {
+	*x = OffloadModelsRequest{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OffloadModelsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OffloadModelsRequest) ProtoMessage() {}
+
+func (x *OffloadModelsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OffloadModelsRequest.ProtoReflect.Descriptor instead.
+func (*OffloadModelsRequest) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *OffloadModelsRequest) GetApply() bool {
+	if x != nil {
+		return x.Apply
+	}
+	return false
+}
+
+func (x *OffloadModelsRequest) GetModelIds() []string {
+	if x != nil {
+		return x.ModelIds
+	}
+	return nil
+}
+
+func (x *OffloadModelsRequest) GetNeedBytes() uint64 {
+	if x != nil {
+		return x.NeedBytes
+	}
+	return 0
+}
+
+type OffloadModelsResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Report *ModelStorageReport    `protobuf:"bytes,1,opt,name=report,proto3" json:"report,omitempty"`
+	// receipts written by this call (empty for a dry-run).
+	Receipts      []*ModelOffloadReceipt `protobuf:"bytes,2,rep,name=receipts,proto3" json:"receipts,omitempty"`
+	Applied       bool                   `protobuf:"varint,3,opt,name=applied,proto3" json:"applied,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OffloadModelsResponse) Reset() {
+	*x = OffloadModelsResponse{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OffloadModelsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OffloadModelsResponse) ProtoMessage() {}
+
+func (x *OffloadModelsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OffloadModelsResponse.ProtoReflect.Descriptor instead.
+func (*OffloadModelsResponse) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *OffloadModelsResponse) GetReport() *ModelStorageReport {
+	if x != nil {
+		return x.Report
+	}
+	return nil
+}
+
+func (x *OffloadModelsResponse) GetReceipts() []*ModelOffloadReceipt {
+	if x != nil {
+		return x.Receipts
+	}
+	return nil
+}
+
+func (x *OffloadModelsResponse) GetApplied() bool {
+	if x != nil {
+		return x.Applied
+	}
+	return false
+}
+
+type SetModelKeepRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// keep pins the model; false removes the pin.
+	Keep bool `protobuf:"varint,2,opt,name=keep,proto3" json:"keep,omitempty"`
+	// reason is recorded with the pin.
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetModelKeepRequest) Reset() {
+	*x = SetModelKeepRequest{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetModelKeepRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetModelKeepRequest) ProtoMessage() {}
+
+func (x *SetModelKeepRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetModelKeepRequest.ProtoReflect.Descriptor instead.
+func (*SetModelKeepRequest) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *SetModelKeepRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetModelKeepRequest) GetKeep() bool {
+	if x != nil {
+		return x.Keep
+	}
+	return false
+}
+
+func (x *SetModelKeepRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type SetModelKeepResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kept          bool                   `protobuf:"varint,2,opt,name=kept,proto3" json:"kept,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetModelKeepResponse) Reset() {
+	*x = SetModelKeepResponse{}
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetModelKeepResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetModelKeepResponse) ProtoMessage() {}
+
+func (x *SetModelKeepResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetModelKeepResponse.ProtoReflect.Descriptor instead.
+func (*SetModelKeepResponse) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *SetModelKeepResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetModelKeepResponse) GetKept() bool {
+	if x != nil {
+		return x.Kept
 	}
 	return false
 }
@@ -1647,7 +3129,7 @@ type AddCustomModelRequest struct {
 
 func (x *AddCustomModelRequest) Reset() {
 	*x = AddCustomModelRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[22]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1659,7 +3141,7 @@ func (x *AddCustomModelRequest) String() string {
 func (*AddCustomModelRequest) ProtoMessage() {}
 
 func (x *AddCustomModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[22]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1672,7 +3154,7 @@ func (x *AddCustomModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddCustomModelRequest.ProtoReflect.Descriptor instead.
 func (*AddCustomModelRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{22}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *AddCustomModelRequest) GetModel() *Model {
@@ -1705,7 +3187,7 @@ type AddCustomModelResponse struct {
 
 func (x *AddCustomModelResponse) Reset() {
 	*x = AddCustomModelResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[23]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1717,7 +3199,7 @@ func (x *AddCustomModelResponse) String() string {
 func (*AddCustomModelResponse) ProtoMessage() {}
 
 func (x *AddCustomModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[23]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1730,7 +3212,7 @@ func (x *AddCustomModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddCustomModelResponse.ProtoReflect.Descriptor instead.
 func (*AddCustomModelResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{23}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *AddCustomModelResponse) GetModel() *Model {
@@ -1756,7 +3238,7 @@ type ArchitectureInference struct {
 
 func (x *ArchitectureInference) Reset() {
 	*x = ArchitectureInference{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[24]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1768,7 +3250,7 @@ func (x *ArchitectureInference) String() string {
 func (*ArchitectureInference) ProtoMessage() {}
 
 func (x *ArchitectureInference) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[24]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1781,7 +3263,7 @@ func (x *ArchitectureInference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ArchitectureInference.ProtoReflect.Descriptor instead.
 func (*ArchitectureInference) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{24}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ArchitectureInference) GetArchitecture() string {
@@ -1815,7 +3297,7 @@ type InspectModelSourceRequest struct {
 
 func (x *InspectModelSourceRequest) Reset() {
 	*x = InspectModelSourceRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[25]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1827,7 +3309,7 @@ func (x *InspectModelSourceRequest) String() string {
 func (*InspectModelSourceRequest) ProtoMessage() {}
 
 func (x *InspectModelSourceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[25]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1840,7 +3322,7 @@ func (x *InspectModelSourceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectModelSourceRequest.ProtoReflect.Descriptor instead.
 func (*InspectModelSourceRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{25}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *InspectModelSourceRequest) GetSource() string {
@@ -1859,8 +3341,9 @@ type InspectModelSourceResponse struct {
 	Layout       ModelLayout            `protobuf:"varint,4,opt,name=layout,proto3,enum=vrooli.image_tools.v1.models.ModelLayout" json:"layout,omitempty"`
 	Architecture *ArchitectureInference `protobuf:"bytes,5,opt,name=architecture,proto3" json:"architecture,omitempty"`
 	// Declared license ("unverified" when the source declares none) + NSFW flag.
-	License   string `protobuf:"bytes,6,opt,name=license,proto3" json:"license,omitempty"`
-	Nsfw      bool   `protobuf:"varint,7,opt,name=nsfw,proto3" json:"nsfw,omitempty"`
+	License string `protobuf:"bytes,6,opt,name=license,proto3" json:"license,omitempty"`
+	Nsfw    bool   `protobuf:"varint,7,opt,name=nsfw,proto3" json:"nsfw,omitempty"`
+	// What the import would download (the planned file set for a diffusers repo).
 	SizeBytes uint64 `protobuf:"varint,8,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
 	// diffusers _class_name when the source is a diffusers repo (else "").
 	PipelineClass string `protobuf:"bytes,9,opt,name=pipeline_class,json=pipelineClass,proto3" json:"pipeline_class,omitempty"`
@@ -1868,14 +3351,21 @@ type InspectModelSourceResponse struct {
 	OfferedOperations []string `protobuf:"bytes,10,rep,name=offered_operations,json=offeredOperations,proto3" json:"offered_operations,omitempty"`
 	// The registry entry that WOULD be added (pre-confirmation); the client shows
 	// it for confirmation and may override id/name/architecture/operations.
-	Proposed      *Model `protobuf:"bytes,11,opt,name=proposed,proto3" json:"proposed,omitempty"`
+	Proposed *Model `protobuf:"bytes,11,opt,name=proposed,proto3" json:"proposed,omitempty"`
+	// The diffusers adapter family resolved from pipeline_class ("" when the source
+	// is not a diffusers repo or no adapter is registered for its class).
+	RuntimeFamily string `protobuf:"bytes,12,opt,name=runtime_family,json=runtimeFamily,proto3" json:"runtime_family,omitempty"`
+	// What still stands between this source and a model that runs, in plain words
+	// (a missing adapter and where it goes, an architecture to confirm, an adapter
+	// not yet proven). Empty means it is selectable as soon as it installs.
+	Needs         []string `protobuf:"bytes,13,rep,name=needs,proto3" json:"needs,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InspectModelSourceResponse) Reset() {
 	*x = InspectModelSourceResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[26]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1887,7 +3377,7 @@ func (x *InspectModelSourceResponse) String() string {
 func (*InspectModelSourceResponse) ProtoMessage() {}
 
 func (x *InspectModelSourceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[26]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1900,7 +3390,7 @@ func (x *InspectModelSourceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectModelSourceResponse.ProtoReflect.Descriptor instead.
 func (*InspectModelSourceResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{26}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *InspectModelSourceResponse) GetSource() string {
@@ -1980,6 +3470,20 @@ func (x *InspectModelSourceResponse) GetProposed() *Model {
 	return nil
 }
 
+func (x *InspectModelSourceResponse) GetRuntimeFamily() string {
+	if x != nil {
+		return x.RuntimeFamily
+	}
+	return ""
+}
+
+func (x *InspectModelSourceResponse) GetNeeds() []string {
+	if x != nil {
+		return x.Needs
+	}
+	return nil
+}
+
 type ImportModelRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The import source (same forms as InspectModelSource).
@@ -1993,8 +3497,9 @@ type ImportModelRequest struct {
 	Architecture string `protobuf:"bytes,4,opt,name=architecture,proto3" json:"architecture,omitempty"`
 	// Operator-confirmed operations (defaults to the architecture's base ops).
 	Operations []string `protobuf:"bytes,5,rep,name=operations,proto3" json:"operations,omitempty"`
-	// Attest commercial rights to allow public/BYOK serving (decision D4). Local
-	// serving never requires this.
+	// Optionally attest commercial rights to allow public/BYOK serving (decision
+	// D4). Local serving never requires this; an unattested import carries a
+	// conditional commercial label that keeps hosted/monetized use refused.
 	AttestCommercialRights bool `protobuf:"varint,6,opt,name=attest_commercial_rights,json=attestCommercialRights,proto3" json:"attest_commercial_rights,omitempty"`
 	unknownFields          protoimpl.UnknownFields
 	sizeCache              protoimpl.SizeCache
@@ -2002,7 +3507,7 @@ type ImportModelRequest struct {
 
 func (x *ImportModelRequest) Reset() {
 	*x = ImportModelRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[27]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2014,7 +3519,7 @@ func (x *ImportModelRequest) String() string {
 func (*ImportModelRequest) ProtoMessage() {}
 
 func (x *ImportModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[27]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2027,7 +3532,7 @@ func (x *ImportModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportModelRequest.ProtoReflect.Descriptor instead.
 func (*ImportModelRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{27}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ImportModelRequest) GetSource() string {
@@ -2087,7 +3592,7 @@ type ImportModelResponse struct {
 
 func (x *ImportModelResponse) Reset() {
 	*x = ImportModelResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[28]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2099,7 +3604,7 @@ func (x *ImportModelResponse) String() string {
 func (*ImportModelResponse) ProtoMessage() {}
 
 func (x *ImportModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[28]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2112,7 +3617,7 @@ func (x *ImportModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportModelResponse.ProtoReflect.Descriptor instead.
 func (*ImportModelResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{28}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ImportModelResponse) GetModel() *Model {
@@ -2155,7 +3660,7 @@ type SetDefaultModelRequest struct {
 
 func (x *SetDefaultModelRequest) Reset() {
 	*x = SetDefaultModelRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[29]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2167,7 +3672,7 @@ func (x *SetDefaultModelRequest) String() string {
 func (*SetDefaultModelRequest) ProtoMessage() {}
 
 func (x *SetDefaultModelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[29]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2180,7 +3685,7 @@ func (x *SetDefaultModelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDefaultModelRequest.ProtoReflect.Descriptor instead.
 func (*SetDefaultModelRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{29}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *SetDefaultModelRequest) GetOperation() string {
@@ -2207,7 +3712,7 @@ type SetDefaultModelResponse struct {
 
 func (x *SetDefaultModelResponse) Reset() {
 	*x = SetDefaultModelResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[30]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2219,7 +3724,7 @@ func (x *SetDefaultModelResponse) String() string {
 func (*SetDefaultModelResponse) ProtoMessage() {}
 
 func (x *SetDefaultModelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[30]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2232,7 +3737,7 @@ func (x *SetDefaultModelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDefaultModelResponse.ProtoReflect.Descriptor instead.
 func (*SetDefaultModelResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{30}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *SetDefaultModelResponse) GetOperation() string {
@@ -2262,7 +3767,7 @@ type OpDefault struct {
 
 func (x *OpDefault) Reset() {
 	*x = OpDefault{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[31]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2274,7 +3779,7 @@ func (x *OpDefault) String() string {
 func (*OpDefault) ProtoMessage() {}
 
 func (x *OpDefault) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[31]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2287,7 +3792,7 @@ func (x *OpDefault) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpDefault.ProtoReflect.Descriptor instead.
 func (*OpDefault) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{31}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *OpDefault) GetOperation() string {
@@ -2319,7 +3824,7 @@ type ListDefaultsRequest struct {
 
 func (x *ListDefaultsRequest) Reset() {
 	*x = ListDefaultsRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[32]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2331,7 +3836,7 @@ func (x *ListDefaultsRequest) String() string {
 func (*ListDefaultsRequest) ProtoMessage() {}
 
 func (x *ListDefaultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[32]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2344,7 +3849,7 @@ func (x *ListDefaultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDefaultsRequest.ProtoReflect.Descriptor instead.
 func (*ListDefaultsRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{32}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{47}
 }
 
 type ListDefaultsResponse struct {
@@ -2356,7 +3861,7 @@ type ListDefaultsResponse struct {
 
 func (x *ListDefaultsResponse) Reset() {
 	*x = ListDefaultsResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[33]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2368,7 +3873,7 @@ func (x *ListDefaultsResponse) String() string {
 func (*ListDefaultsResponse) ProtoMessage() {}
 
 func (x *ListDefaultsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[33]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2381,7 +3886,7 @@ func (x *ListDefaultsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDefaultsResponse.ProtoReflect.Descriptor instead.
 func (*ListDefaultsResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{33}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ListDefaultsResponse) GetDefaults() []*OpDefault {
@@ -2405,7 +3910,7 @@ type CatalogFinding struct {
 
 func (x *CatalogFinding) Reset() {
 	*x = CatalogFinding{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[34]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2417,7 +3922,7 @@ func (x *CatalogFinding) String() string {
 func (*CatalogFinding) ProtoMessage() {}
 
 func (x *CatalogFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[34]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2430,7 +3935,7 @@ func (x *CatalogFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogFinding.ProtoReflect.Descriptor instead.
 func (*CatalogFinding) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{34}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *CatalogFinding) GetSeverity() CatalogFindingSeverity {
@@ -2476,7 +3981,7 @@ type DoctorCatalogRequest struct {
 
 func (x *DoctorCatalogRequest) Reset() {
 	*x = DoctorCatalogRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[35]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2488,7 +3993,7 @@ func (x *DoctorCatalogRequest) String() string {
 func (*DoctorCatalogRequest) ProtoMessage() {}
 
 func (x *DoctorCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[35]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2501,7 +4006,7 @@ func (x *DoctorCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DoctorCatalogRequest.ProtoReflect.Descriptor instead.
 func (*DoctorCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{35}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{50}
 }
 
 type DoctorCatalogResponse struct {
@@ -2515,7 +4020,7 @@ type DoctorCatalogResponse struct {
 
 func (x *DoctorCatalogResponse) Reset() {
 	*x = DoctorCatalogResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[36]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2527,7 +4032,7 @@ func (x *DoctorCatalogResponse) String() string {
 func (*DoctorCatalogResponse) ProtoMessage() {}
 
 func (x *DoctorCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[36]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2540,7 +4045,7 @@ func (x *DoctorCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DoctorCatalogResponse.ProtoReflect.Descriptor instead.
 func (*DoctorCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{36}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *DoctorCatalogResponse) GetOk() bool {
@@ -2579,7 +4084,7 @@ type ModelLifecycle struct {
 
 func (x *ModelLifecycle) Reset() {
 	*x = ModelLifecycle{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[37]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2591,7 +4096,7 @@ func (x *ModelLifecycle) String() string {
 func (*ModelLifecycle) ProtoMessage() {}
 
 func (x *ModelLifecycle) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[37]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2604,7 +4109,7 @@ func (x *ModelLifecycle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelLifecycle.ProtoReflect.Descriptor instead.
 func (*ModelLifecycle) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{37}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ModelLifecycle) GetModelId() string {
@@ -2665,7 +4170,7 @@ type ProvisionModelsRequest struct {
 
 func (x *ProvisionModelsRequest) Reset() {
 	*x = ProvisionModelsRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[38]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2677,7 +4182,7 @@ func (x *ProvisionModelsRequest) String() string {
 func (*ProvisionModelsRequest) ProtoMessage() {}
 
 func (x *ProvisionModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[38]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2690,7 +4195,7 @@ func (x *ProvisionModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProvisionModelsRequest.ProtoReflect.Descriptor instead.
 func (*ProvisionModelsRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{38}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ProvisionModelsRequest) GetModelIds() []string {
@@ -2710,7 +4215,7 @@ type ProvisionModelsResponse struct {
 
 func (x *ProvisionModelsResponse) Reset() {
 	*x = ProvisionModelsResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[39]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2722,7 +4227,7 @@ func (x *ProvisionModelsResponse) String() string {
 func (*ProvisionModelsResponse) ProtoMessage() {}
 
 func (x *ProvisionModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[39]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2735,7 +4240,7 @@ func (x *ProvisionModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProvisionModelsResponse.ProtoReflect.Descriptor instead.
 func (*ProvisionModelsResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{39}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ProvisionModelsResponse) GetJobId() string {
@@ -2776,7 +4281,7 @@ type BackendStatus struct {
 
 func (x *BackendStatus) Reset() {
 	*x = BackendStatus{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[40]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2788,7 +4293,7 @@ func (x *BackendStatus) String() string {
 func (*BackendStatus) ProtoMessage() {}
 
 func (x *BackendStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[40]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2801,7 +4306,7 @@ func (x *BackendStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackendStatus.ProtoReflect.Descriptor instead.
 func (*BackendStatus) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{40}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *BackendStatus) GetName() string {
@@ -2889,7 +4394,7 @@ type DoctorBackendsRequest struct {
 
 func (x *DoctorBackendsRequest) Reset() {
 	*x = DoctorBackendsRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[41]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2901,7 +4406,7 @@ func (x *DoctorBackendsRequest) String() string {
 func (*DoctorBackendsRequest) ProtoMessage() {}
 
 func (x *DoctorBackendsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[41]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2914,7 +4419,7 @@ func (x *DoctorBackendsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DoctorBackendsRequest.ProtoReflect.Descriptor instead.
 func (*DoctorBackendsRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{41}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{56}
 }
 
 type DoctorBackendsResponse struct {
@@ -2927,7 +4432,7 @@ type DoctorBackendsResponse struct {
 
 func (x *DoctorBackendsResponse) Reset() {
 	*x = DoctorBackendsResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[42]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2939,7 +4444,7 @@ func (x *DoctorBackendsResponse) String() string {
 func (*DoctorBackendsResponse) ProtoMessage() {}
 
 func (x *DoctorBackendsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[42]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2952,7 +4457,7 @@ func (x *DoctorBackendsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DoctorBackendsResponse.ProtoReflect.Descriptor instead.
 func (*DoctorBackendsResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{42}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *DoctorBackendsResponse) GetOk() bool {
@@ -2985,7 +4490,7 @@ type EnsureBackendRequest struct {
 
 func (x *EnsureBackendRequest) Reset() {
 	*x = EnsureBackendRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[43]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2997,7 +4502,7 @@ func (x *EnsureBackendRequest) String() string {
 func (*EnsureBackendRequest) ProtoMessage() {}
 
 func (x *EnsureBackendRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[43]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3010,7 +4515,7 @@ func (x *EnsureBackendRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureBackendRequest.ProtoReflect.Descriptor instead.
 func (*EnsureBackendRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{43}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *EnsureBackendRequest) GetTool() string {
@@ -3058,7 +4563,7 @@ type EnsureBackendResponse struct {
 
 func (x *EnsureBackendResponse) Reset() {
 	*x = EnsureBackendResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[44]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3070,7 +4575,7 @@ func (x *EnsureBackendResponse) String() string {
 func (*EnsureBackendResponse) ProtoMessage() {}
 
 func (x *EnsureBackendResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[44]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3083,7 +4588,7 @@ func (x *EnsureBackendResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnsureBackendResponse.ProtoReflect.Descriptor instead.
 func (*EnsureBackendResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{44}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *EnsureBackendResponse) GetTool() string {
@@ -3143,7 +4648,7 @@ type GetHostSummaryRequest struct {
 
 func (x *GetHostSummaryRequest) Reset() {
 	*x = GetHostSummaryRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[45]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3155,7 +4660,7 @@ func (x *GetHostSummaryRequest) String() string {
 func (*GetHostSummaryRequest) ProtoMessage() {}
 
 func (x *GetHostSummaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[45]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3168,7 +4673,7 @@ func (x *GetHostSummaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHostSummaryRequest.ProtoReflect.Descriptor instead.
 func (*GetHostSummaryRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{45}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{60}
 }
 
 type GetHostSummaryResponse struct {
@@ -3180,7 +4685,7 @@ type GetHostSummaryResponse struct {
 
 func (x *GetHostSummaryResponse) Reset() {
 	*x = GetHostSummaryResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[46]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3192,7 +4697,7 @@ func (x *GetHostSummaryResponse) String() string {
 func (*GetHostSummaryResponse) ProtoMessage() {}
 
 func (x *GetHostSummaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[46]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3205,7 +4710,7 @@ func (x *GetHostSummaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHostSummaryResponse.ProtoReflect.Descriptor instead.
 func (*GetHostSummaryResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{46}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *GetHostSummaryResponse) GetHost() *HostSummary {
@@ -3227,7 +4732,7 @@ type ListOperationModelsRequest struct {
 
 func (x *ListOperationModelsRequest) Reset() {
 	*x = ListOperationModelsRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[47]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3239,7 +4744,7 @@ func (x *ListOperationModelsRequest) String() string {
 func (*ListOperationModelsRequest) ProtoMessage() {}
 
 func (x *ListOperationModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[47]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3252,7 +4757,7 @@ func (x *ListOperationModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOperationModelsRequest.ProtoReflect.Descriptor instead.
 func (*ListOperationModelsRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{47}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ListOperationModelsRequest) GetOperation() string {
@@ -3305,14 +4810,28 @@ type Resolution struct {
 	// the request asked for, in canonical application order. Empty for an
 	// unconditioned op. weight (field 8) is ELEVATED to max(op, adapters...) when
 	// present (decision C4).
-	Adapters      []*ResolvedAdapter `protobuf:"bytes,12,rep,name=adapters,proto3" json:"adapters,omitempty"`
+	Adapters []*ResolvedAdapter `protobuf:"bytes,12,rep,name=adapters,proto3" json:"adapters,omitempty"`
+	// verdict is the chosen model's verdict for the resolved operation.
+	Verdict *Verdict `protobuf:"bytes,13,opt,name=verdict,proto3" json:"verdict,omitempty"`
+	// consent_required is true when a request resolved this way must carry
+	// consent_affirmed: either the deployment tier asks for it on every
+	// high-weight op, or the resolved route leaves this machine (a cloud
+	// provider) and the operation is high-weight. Local runs of a local-tier
+	// deployment are never asked. The UI shows its consent checkbox exactly when
+	// this is true.
+	ConsentRequired bool `protobuf:"varint,14,opt,name=consent_required,json=consentRequired,proto3" json:"consent_required,omitempty"`
+	// consent_basis names the rule that asks: "tier" (deployment tier) or "route"
+	// (the route leaves this machine). Empty when consent is not required.
+	ConsentBasis string `protobuf:"bytes,15,opt,name=consent_basis,json=consentBasis,proto3" json:"consent_basis,omitempty"`
+	// consent_reason is a plain-language sentence for the person being asked.
+	ConsentReason string `protobuf:"bytes,16,opt,name=consent_reason,json=consentReason,proto3" json:"consent_reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Resolution) Reset() {
 	*x = Resolution{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[48]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3324,7 +4843,7 @@ func (x *Resolution) String() string {
 func (*Resolution) ProtoMessage() {}
 
 func (x *Resolution) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[48]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3337,7 +4856,7 @@ func (x *Resolution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Resolution.ProtoReflect.Descriptor instead.
 func (*Resolution) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{48}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *Resolution) GetOperation() string {
@@ -3424,6 +4943,34 @@ func (x *Resolution) GetAdapters() []*ResolvedAdapter {
 	return nil
 }
 
+func (x *Resolution) GetVerdict() *Verdict {
+	if x != nil {
+		return x.Verdict
+	}
+	return nil
+}
+
+func (x *Resolution) GetConsentRequired() bool {
+	if x != nil {
+		return x.ConsentRequired
+	}
+	return false
+}
+
+func (x *Resolution) GetConsentBasis() string {
+	if x != nil {
+		return x.ConsentBasis
+	}
+	return ""
+}
+
+func (x *Resolution) GetConsentReason() string {
+	if x != nil {
+		return x.ConsentReason
+	}
+	return ""
+}
+
 // AdapterRef is one requested conditioning modifier on an --explain dry-run
 // (mirrors ai.AdapterRef; duplicated here so the models explain surface is
 // self-contained).
@@ -3440,7 +4987,7 @@ type AdapterRef struct {
 
 func (x *AdapterRef) Reset() {
 	*x = AdapterRef{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[49]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3452,7 +4999,7 @@ func (x *AdapterRef) String() string {
 func (*AdapterRef) ProtoMessage() {}
 
 func (x *AdapterRef) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[49]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3465,7 +5012,7 @@ func (x *AdapterRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdapterRef.ProtoReflect.Descriptor instead.
 func (*AdapterRef) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{49}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *AdapterRef) GetAdapterId() string {
@@ -3526,7 +5073,7 @@ type ResolvedAdapter struct {
 
 func (x *ResolvedAdapter) Reset() {
 	*x = ResolvedAdapter{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[50]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3538,7 +5085,7 @@ func (x *ResolvedAdapter) String() string {
 func (*ResolvedAdapter) ProtoMessage() {}
 
 func (x *ResolvedAdapter) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[50]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3551,7 +5098,7 @@ func (x *ResolvedAdapter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvedAdapter.ProtoReflect.Descriptor instead.
 func (*ResolvedAdapter) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{50}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *ResolvedAdapter) GetId() string {
@@ -3657,7 +5204,7 @@ type ExplainResolutionRequest struct {
 
 func (x *ExplainResolutionRequest) Reset() {
 	*x = ExplainResolutionRequest{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[51]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3669,7 +5216,7 @@ func (x *ExplainResolutionRequest) String() string {
 func (*ExplainResolutionRequest) ProtoMessage() {}
 
 func (x *ExplainResolutionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[51]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3682,7 +5229,7 @@ func (x *ExplainResolutionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExplainResolutionRequest.ProtoReflect.Descriptor instead.
 func (*ExplainResolutionRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{51}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *ExplainResolutionRequest) GetOperation() string {
@@ -3750,7 +5297,7 @@ type ExplainResolutionResponse struct {
 
 func (x *ExplainResolutionResponse) Reset() {
 	*x = ExplainResolutionResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[52]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3762,7 +5309,7 @@ func (x *ExplainResolutionResponse) String() string {
 func (*ExplainResolutionResponse) ProtoMessage() {}
 
 func (x *ExplainResolutionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[52]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3775,7 +5322,7 @@ func (x *ExplainResolutionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExplainResolutionResponse.ProtoReflect.Descriptor instead.
 func (*ExplainResolutionResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{52}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *ExplainResolutionResponse) GetResolution() *Resolution {
@@ -3812,7 +5359,7 @@ type HostSummary struct {
 
 func (x *HostSummary) Reset() {
 	*x = HostSummary{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[53]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3824,7 +5371,7 @@ func (x *HostSummary) String() string {
 func (*HostSummary) ProtoMessage() {}
 
 func (x *HostSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[53]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3837,7 +5384,7 @@ func (x *HostSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HostSummary.ProtoReflect.Descriptor instead.
 func (*HostSummary) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{53}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *HostSummary) GetHasGpu() bool {
@@ -3937,7 +5484,7 @@ type ModelFit struct {
 
 func (x *ModelFit) Reset() {
 	*x = ModelFit{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[54]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3949,7 +5496,7 @@ func (x *ModelFit) String() string {
 func (*ModelFit) ProtoMessage() {}
 
 func (x *ModelFit) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[54]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3962,7 +5509,7 @@ func (x *ModelFit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ModelFit.ProtoReflect.Descriptor instead.
 func (*ModelFit) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{54}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ModelFit) GetRunnable() bool {
@@ -4030,7 +5577,7 @@ type BackendReadiness struct {
 
 func (x *BackendReadiness) Reset() {
 	*x = BackendReadiness{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[55]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4042,7 +5589,7 @@ func (x *BackendReadiness) String() string {
 func (*BackendReadiness) ProtoMessage() {}
 
 func (x *BackendReadiness) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[55]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4055,7 +5602,7 @@ func (x *BackendReadiness) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackendReadiness.ProtoReflect.Descriptor instead.
 func (*BackendReadiness) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{55}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *BackendReadiness) GetBackend() string {
@@ -4138,14 +5685,17 @@ type CandidateModel struct {
 	Technique string `protobuf:"bytes,7,opt,name=technique,proto3" json:"technique,omitempty"`
 	// caveat is the derived-op quality note ("" for native ops). The picker shows
 	// it as a "via workflow" warning chip / banner.
-	Caveat        string `protobuf:"bytes,8,opt,name=caveat,proto3" json:"caveat,omitempty"`
+	Caveat string `protobuf:"bytes,8,opt,name=caveat,proto3" json:"caveat,omitempty"`
+	// verdict is this model's verdict for the REQUESTED operation. The picker
+	// shows it beside the name so a person sees what works before choosing.
+	Verdict       *Verdict `protobuf:"bytes,9,opt,name=verdict,proto3" json:"verdict,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CandidateModel) Reset() {
 	*x = CandidateModel{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[56]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4157,7 +5707,7 @@ func (x *CandidateModel) String() string {
 func (*CandidateModel) ProtoMessage() {}
 
 func (x *CandidateModel) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[56]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4170,7 +5720,7 @@ func (x *CandidateModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CandidateModel.ProtoReflect.Descriptor instead.
 func (*CandidateModel) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{56}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *CandidateModel) GetModel() *Model {
@@ -4229,6 +5779,13 @@ func (x *CandidateModel) GetCaveat() string {
 	return ""
 }
 
+func (x *CandidateModel) GetVerdict() *Verdict {
+	if x != nil {
+		return x.Verdict
+	}
+	return nil
+}
+
 type ListOperationModelsResponse struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Operation string                 `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
@@ -4247,7 +5804,7 @@ type ListOperationModelsResponse struct {
 
 func (x *ListOperationModelsResponse) Reset() {
 	*x = ListOperationModelsResponse{}
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[57]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4259,7 +5816,7 @@ func (x *ListOperationModelsResponse) String() string {
 func (*ListOperationModelsResponse) ProtoMessage() {}
 
 func (x *ListOperationModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_models_models_proto_msgTypes[57]
+	mi := &file_image_tools_v1_models_models_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4272,7 +5829,7 @@ func (x *ListOperationModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOperationModelsResponse.ProtoReflect.Descriptor instead.
 func (*ListOperationModelsResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{57}
+	return file_image_tools_v1_models_models_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ListOperationModelsResponse) GetOperation() string {
@@ -4332,7 +5889,7 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\x14commercial_use_notes\x18\x04 \x01(\tR\x12commercialUseNotes\x12,\n" +
 	"\x12base_model_lineage\x18\x05 \x01(\tR\x10baseModelLineage\x12\x1f\n" +
 	"\vknown_risks\x18\x06 \x01(\tR\n" +
-	"knownRisks\"\x92\x05\n" +
+	"knownRisks\"\xdf\x06\n" +
 	"\x05Model\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1e\n" +
@@ -4353,7 +5910,29 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\aenabled\x18\r \x01(\bR\aenabled\x12D\n" +
 	"\ainstall\x18\x0e \x01(\v2*.vrooli.image_tools.v1.models.InstallStateR\ainstall\x12\x16\n" +
 	"\x06custom\x18\x0f \x01(\bR\x06custom\x12B\n" +
-	"\bgeometry\x18\x10 \x01(\v2&.vrooli.image_tools.v1.models.GeometryR\bgeometry\"\x90\x01\n" +
+	"\bgeometry\x18\x10 \x01(\v2&.vrooli.image_tools.v1.models.GeometryR\bgeometry\x12G\n" +
+	"\boverride\x18\x11 \x01(\v2+.vrooli.image_tools.v1.models.StateOverrideR\boverride\x12?\n" +
+	"\averdict\x18\x12 \x01(\v2%.vrooli.image_tools.v1.models.VerdictR\averdict\x12A\n" +
+	"\bverdicts\x18\x13 \x03(\v2%.vrooli.image_tools.v1.models.VerdictR\bverdicts\"e\n" +
+	"\x0fVerdictEvidence\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x18\n" +
+	"\asummary\x18\x02 \x01(\tR\asummary\x12\x10\n" +
+	"\x03ref\x18\x03 \x01(\tR\x03ref\x12\x12\n" +
+	"\x04date\x18\x04 \x01(\tR\x04date\"\xcc\x01\n" +
+	"\aVerdict\x12\x1c\n" +
+	"\toperation\x18\x01 \x01(\tR\toperation\x12@\n" +
+	"\x05grade\x18\x02 \x01(\x0e2*.vrooli.image_tools.v1.models.VerdictGradeR\x05grade\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12I\n" +
+	"\bevidence\x18\x04 \x03(\v2-.vrooli.image_tools.v1.models.VerdictEvidenceR\bevidence\"\xda\x01\n" +
+	"\rStateOverride\x12\x18\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x15\n" +
+	"\x06set_by\x18\x02 \x01(\tR\x05setBy\x12\x15\n" +
+	"\x06set_at\x18\x03 \x01(\tR\x05setAt\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06pinned\x18\x05 \x01(\bR\x06pinned\x12!\n" +
+	"\fseed_enabled\x18\x06 \x01(\bR\vseedEnabled\x12\x1a\n" +
+	"\brelation\x18\a \x01(\tR\brelation\x12\x12\n" +
+	"\x04note\x18\b \x01(\tR\x04note\"\x90\x01\n" +
 	"\bGeometry\x12!\n" +
 	"\fnative_width\x18\x01 \x01(\x05R\vnativeWidth\x12#\n" +
 	"\rnative_height\x18\x02 \x01(\x05R\fnativeHeight\x12!\n" +
@@ -4365,7 +5944,7 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\bchecksum\x18\x03 \x01(\tR\bchecksum\x12\x1d\n" +
 	"\n" +
 	"size_bytes\x18\x04 \x01(\x04R\tsizeBytes\x12!\n" +
-	"\finstalled_at\x18\x05 \x01(\tR\vinstalledAt\"\xbf\x01\n" +
+	"\finstalled_at\x18\x05 \x01(\tR\vinstalledAt\"\x99\x02\n" +
 	"\x0eBlocklistEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1e\n" +
 	"\n" +
@@ -4373,7 +5952,11 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"operations\x12\x18\n" +
 	"\alicense\x18\x03 \x01(\tR\alicense\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x12K\n" +
-	"\"exporting_onnx_removes_restriction\x18\x05 \x01(\bR\x1fexportingOnnxRemovesRestriction\"1\n" +
+	"\"exporting_onnx_removes_restriction\x18\x05 \x01(\bR\x1fexportingOnnxRemovesRestriction\x12\x12\n" +
+	"\x04gate\x18\x06 \x01(\tR\x04gate\x12\x1d\n" +
+	"\n" +
+	"gated_uses\x18\a \x03(\tR\tgatedUses\x12%\n" +
+	"\x0eexclusion_kind\x18\b \x01(\tR\rexclusionKind\"1\n" +
 	"\x11ListModelsRequest\x12\x1c\n" +
 	"\toperation\x18\x01 \x01(\tR\toperation\"Q\n" +
 	"\x12ListModelsResponse\x12;\n" +
@@ -4394,16 +5977,24 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\x0equality_policy\x18\x03 \x01(\tR\rqualityPolicy\x12\x1d\n" +
 	"\n" +
 	"allow_byok\x18\x04 \x01(\bR\tallowByok\x12\x1b\n" +
-	"\tforce_cpu\x18\x05 \x01(\bR\bforceCpu\"\xa3\x01\n" +
+	"\tforce_cpu\x18\x05 \x01(\bR\bforceCpu\"\xe4\x01\n" +
 	"\x13SelectModelResponse\x129\n" +
 	"\x05model\x18\x01 \x01(\v2#.vrooli.image_tools.v1.models.ModelR\x05model\x12\x1d\n" +
 	"\n" +
 	"gpu_viable\x18\x02 \x01(\bR\tgpuViable\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x1a\n" +
-	"\bwarnings\x18\x04 \x03(\tR\bwarnings\"B\n" +
+	"\bwarnings\x18\x04 \x03(\tR\bwarnings\x12?\n" +
+	"\averdict\x18\x05 \x01(\v2%.vrooli.image_tools.v1.models.VerdictR\averdict\"\x88\x01\n" +
 	"\x16SetModelEnabledRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
-	"\aenabled\x18\x02 \x01(\bR\aenabled\"T\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\x12\x14\n" +
+	"\x05actor\x18\x03 \x01(\tR\x05actor\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x16\n" +
+	"\x06pinned\x18\x05 \x01(\bR\x06pinned\"+\n" +
+	"\x19ClearModelOverrideRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"W\n" +
+	"\x1aClearModelOverrideResponse\x129\n" +
+	"\x05model\x18\x01 \x01(\v2#.vrooli.image_tools.v1.models.ModelR\x05model\"T\n" +
 	"\x17SetModelEnabledResponse\x129\n" +
 	"\x05model\x18\x01 \x01(\v2#.vrooli.image_tools.v1.models.ModelR\x05model\"\x16\n" +
 	"\x14ListBlocklistRequest\"_\n" +
@@ -4420,7 +6011,101 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\x12RemoveModelRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"/\n" +
 	"\x13RemoveModelResponse\x12\x18\n" +
-	"\aremoved\x18\x01 \x01(\bR\aremoved\"\x94\x01\n" +
+	"\aremoved\x18\x01 \x01(\bR\aremoved\"\xb5\x03\n" +
+	"\x12ModelStoragePolicy\x12\x1f\n" +
+	"\vfloor_bytes\x18\x01 \x01(\x04R\n" +
+	"floorBytes\x12#\n" +
+	"\rreserve_bytes\x18\x02 \x01(\x04R\freserveBytes\x12\x1f\n" +
+	"\vample_bytes\x18\x03 \x01(\x04R\n" +
+	"ampleBytes\x12(\n" +
+	"\x10min_idle_seconds\x18\x04 \x01(\x03R\x0eminIdleSeconds\x12(\n" +
+	"\x10max_idle_seconds\x18\x05 \x01(\x03R\x0emaxIdleSeconds\x12?\n" +
+	"\x1crecent_install_grace_seconds\x18\x06 \x01(\x03R\x19recentInstallGraceSeconds\x12!\n" +
+	"\fauto_acquire\x18\a \x01(\bR\vautoAcquire\x12!\n" +
+	"\fauto_offload\x18\b \x01(\bR\vautoOffload\x12)\n" +
+	"\x10interval_seconds\x18\t \x01(\x03R\x0fintervalSeconds\x122\n" +
+	"\x15staging_grace_seconds\x18\n" +
+	" \x01(\x03R\x13stagingGraceSeconds\"\xce\x03\n" +
+	"\x15ModelStorageCandidate\x12\x19\n" +
+	"\bmodel_id\x18\x01 \x01(\tR\amodelId\x12\x14\n" +
+	"\x05bytes\x18\x02 \x01(\x04R\x05bytes\x12\x1f\n" +
+	"\vbytes_basis\x18\x03 \x01(\tR\n" +
+	"bytesBasis\x12!\n" +
+	"\finstalled_at\x18\x04 \x01(\tR\vinstalledAt\x12.\n" +
+	"\x13last_successful_use\x18\x05 \x01(\tR\x11lastSuccessfulUse\x12\x19\n" +
+	"\blast_use\x18\x06 \x01(\tR\alastUse\x12$\n" +
+	"\x0elast_use_basis\x18\a \x01(\tR\flastUseBasis\x12!\n" +
+	"\fidle_seconds\x18\b \x01(\x03R\vidleSeconds\x12+\n" +
+	"\x11reacquire_seconds\x18\t \x01(\x01R\x10reacquireSeconds\x12\x1a\n" +
+	"\bpriority\x18\n" +
+	" \x01(\x01R\bpriority\x12\x1c\n" +
+	"\tprotected\x18\v \x03(\tR\tprotected\x12\x1a\n" +
+	"\bselected\x18\f \x01(\bR\bselected\x12)\n" +
+	"\x10selection_reason\x18\r \x01(\tR\x0fselectionReason\"\xfc\x03\n" +
+	"\x13ModelOffloadReceipt\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\bmodel_id\x18\x02 \x01(\tR\amodelId\x12\x18\n" +
+	"\atrigger\x18\x03 \x01(\tR\atrigger\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x18\n" +
+	"\aoutcome\x18\x05 \x01(\tR\aoutcome\x12\x14\n" +
+	"\x05error\x18\x06 \x01(\tR\x05error\x12\x14\n" +
+	"\x05bytes\x18\a \x01(\x04R\x05bytes\x12\x1a\n" +
+	"\bchecksum\x18\b \x01(\tR\bchecksum\x12\x1e\n" +
+	"\vlast_use_at\x18\t \x01(\tR\tlastUseAt\x12$\n" +
+	"\x0elast_use_basis\x18\n" +
+	" \x01(\tR\flastUseBasis\x12!\n" +
+	"\fidle_seconds\x18\v \x01(\x03R\vidleSeconds\x124\n" +
+	"\x16idle_threshold_seconds\x18\f \x01(\x03R\x14idleThresholdSeconds\x12\x12\n" +
+	"\x04mode\x18\r \x01(\tR\x04mode\x12*\n" +
+	"\x11free_before_bytes\x18\x0e \x01(\x04R\x0ffreeBeforeBytes\x12(\n" +
+	"\x10free_after_bytes\x18\x0f \x01(\x04R\x0efreeAfterBytes\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x10 \x01(\tR\tcreatedAt\"\x99\x06\n" +
+	"\x12ModelStorageReport\x12\x1f\n" +
+	"\vobserved_at\x18\x01 \x01(\tR\n" +
+	"observedAt\x12\x18\n" +
+	"\atrigger\x18\x02 \x01(\tR\atrigger\x12H\n" +
+	"\x06policy\x18\x03 \x01(\v20.vrooli.image_tools.v1.models.ModelStoragePolicyR\x06policy\x12\x1d\n" +
+	"\n" +
+	"free_bytes\x18\x04 \x01(\x04R\tfreeBytes\x12%\n" +
+	"\x0eheadroom_bytes\x18\x05 \x01(\x03R\rheadroomBytes\x12\x12\n" +
+	"\x04mode\x18\x06 \x01(\tR\x04mode\x124\n" +
+	"\x16idle_threshold_seconds\x18\a \x01(\x03R\x14idleThresholdSeconds\x12\x1d\n" +
+	"\n" +
+	"need_bytes\x18\b \x01(\x04R\tneedBytes\x122\n" +
+	"\x15target_headroom_bytes\x18\t \x01(\x03R\x13targetHeadroomBytes\x12%\n" +
+	"\x0eselected_bytes\x18\n" +
+	" \x01(\x04R\rselectedBytes\x128\n" +
+	"\x18projected_headroom_bytes\x18\v \x01(\x03R\x16projectedHeadroomBytes\x12'\n" +
+	"\x0fshortfall_bytes\x18\f \x01(\x04R\x0eshortfallBytes\x12'\n" +
+	"\x0finstalled_bytes\x18\r \x01(\x04R\x0einstalledBytes\x12S\n" +
+	"\n" +
+	"candidates\x18\x0e \x03(\v23.vrooli.image_tools.v1.models.ModelStorageCandidateR\n" +
+	"candidates\x12#\n" +
+	"\rstaging_bytes\x18\x0f \x01(\x04R\fstagingBytes\x126\n" +
+	"\x17abandoned_staging_bytes\x18\x10 \x01(\x04R\x15abandonedStagingBytes\x126\n" +
+	"\x17abandoned_staging_count\x18\x11 \x01(\x05R\x15abandonedStagingCount\"=\n" +
+	"\x16GetModelStorageRequest\x12#\n" +
+	"\rreceipt_limit\x18\x01 \x01(\x05R\freceiptLimit\"\xb2\x01\n" +
+	"\x17GetModelStorageResponse\x12H\n" +
+	"\x06report\x18\x01 \x01(\v20.vrooli.image_tools.v1.models.ModelStorageReportR\x06report\x12M\n" +
+	"\breceipts\x18\x02 \x03(\v21.vrooli.image_tools.v1.models.ModelOffloadReceiptR\breceipts\"h\n" +
+	"\x14OffloadModelsRequest\x12\x14\n" +
+	"\x05apply\x18\x01 \x01(\bR\x05apply\x12\x1b\n" +
+	"\tmodel_ids\x18\x02 \x03(\tR\bmodelIds\x12\x1d\n" +
+	"\n" +
+	"need_bytes\x18\x03 \x01(\x04R\tneedBytes\"\xca\x01\n" +
+	"\x15OffloadModelsResponse\x12H\n" +
+	"\x06report\x18\x01 \x01(\v20.vrooli.image_tools.v1.models.ModelStorageReportR\x06report\x12M\n" +
+	"\breceipts\x18\x02 \x03(\v21.vrooli.image_tools.v1.models.ModelOffloadReceiptR\breceipts\x12\x18\n" +
+	"\aapplied\x18\x03 \x01(\bR\aapplied\"Q\n" +
+	"\x13SetModelKeepRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04keep\x18\x02 \x01(\bR\x04keep\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\":\n" +
+	"\x14SetModelKeepResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04kept\x18\x02 \x01(\bR\x04kept\"\x94\x01\n" +
 	"\x15AddCustomModelRequest\x129\n" +
 	"\x05model\x18\x01 \x01(\v2#.vrooli.image_tools.v1.models.ModelR\x05model\x12\x1d\n" +
 	"\n" +
@@ -4435,7 +6120,7 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"confidence\x12\x1a\n" +
 	"\bevidence\x18\x03 \x01(\tR\bevidence\"3\n" +
 	"\x19InspectModelSourceRequest\x12\x16\n" +
-	"\x06source\x18\x01 \x01(\tR\x06source\"\xe9\x03\n" +
+	"\x06source\x18\x01 \x01(\tR\x06source\"\xa6\x04\n" +
 	"\x1aInspectModelSourceResponse\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x17\n" +
 	"\arepo_id\x18\x02 \x01(\tR\x06repoId\x12\x1a\n" +
@@ -4449,7 +6134,9 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\x0epipeline_class\x18\t \x01(\tR\rpipelineClass\x12-\n" +
 	"\x12offered_operations\x18\n" +
 	" \x03(\tR\x11offeredOperations\x12?\n" +
-	"\bproposed\x18\v \x01(\v2#.vrooli.image_tools.v1.models.ModelR\bproposed\"\xce\x01\n" +
+	"\bproposed\x18\v \x01(\v2#.vrooli.image_tools.v1.models.ModelR\bproposed\x12%\n" +
+	"\x0eruntime_family\x18\f \x01(\tR\rruntimeFamily\x12\x14\n" +
+	"\x05needs\x18\r \x03(\tR\x05needs\"\xce\x01\n" +
 	"\x12ImportModelRequest\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x12\n" +
@@ -4543,7 +6230,7 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\x04host\x18\x01 \x01(\v2).vrooli.image_tools.v1.models.HostSummaryR\x04host\"W\n" +
 	"\x1aListOperationModelsRequest\x12\x1c\n" +
 	"\toperation\x18\x01 \x01(\tR\toperation\x12\x1b\n" +
-	"\tforce_cpu\x18\x02 \x01(\bR\bforceCpu\"\x8d\x03\n" +
+	"\tforce_cpu\x18\x02 \x01(\bR\bforceCpu\"\xc5\x04\n" +
 	"\n" +
 	"Resolution\x12\x1c\n" +
 	"\toperation\x18\x01 \x01(\tR\toperation\x12\x19\n" +
@@ -4560,7 +6247,11 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"gpu_viable\x18\n" +
 	" \x01(\bR\tgpuViable\x12\x1a\n" +
 	"\bwarnings\x18\v \x03(\tR\bwarnings\x12I\n" +
-	"\badapters\x18\f \x03(\v2-.vrooli.image_tools.v1.models.ResolvedAdapterR\badapters\"\xe2\x01\n" +
+	"\badapters\x18\f \x03(\v2-.vrooli.image_tools.v1.models.ResolvedAdapterR\badapters\x12?\n" +
+	"\averdict\x18\r \x01(\v2%.vrooli.image_tools.v1.models.VerdictR\averdict\x12)\n" +
+	"\x10consent_required\x18\x0e \x01(\bR\x0fconsentRequired\x12#\n" +
+	"\rconsent_basis\x18\x0f \x01(\tR\fconsentBasis\x12%\n" +
+	"\x0econsent_reason\x18\x10 \x01(\tR\rconsentReason\"\xe2\x01\n" +
 	"\n" +
 	"AdapterRef\x12\x1d\n" +
 	"\n" +
@@ -4624,7 +6315,7 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\vremediation\x18\x05 \x01(\tR\vremediation\x12\x1f\n" +
 	"\vmanual_hint\x18\x06 \x01(\tR\n" +
 	"manualHint\x12\x16\n" +
-	"\x06detail\x18\a \x01(\tR\x06detail\"\xdc\x02\n" +
+	"\x06detail\x18\a \x01(\tR\x06detail\"\x9d\x03\n" +
 	"\x0eCandidateModel\x129\n" +
 	"\x05model\x18\x01 \x01(\v2#.vrooli.image_tools.v1.models.ModelR\x05model\x128\n" +
 	"\x03fit\x18\x02 \x01(\v2&.vrooli.image_tools.v1.models.ModelFitR\x03fit\x12H\n" +
@@ -4634,7 +6325,8 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\bselected\x18\x05 \x01(\bR\bselected\x12\x18\n" +
 	"\asupport\x18\x06 \x01(\tR\asupport\x12\x1c\n" +
 	"\ttechnique\x18\a \x01(\tR\ttechnique\x12\x16\n" +
-	"\x06caveat\x18\b \x01(\tR\x06caveat\"\x92\x02\n" +
+	"\x06caveat\x18\b \x01(\tR\x06caveat\x12?\n" +
+	"\averdict\x18\t \x01(\v2%.vrooli.image_tools.v1.models.VerdictR\averdict\"\x92\x02\n" +
 	"\x1bListOperationModelsResponse\x12\x1c\n" +
 	"\toperation\x18\x01 \x01(\tR\toperation\x12=\n" +
 	"\x04host\x18\x02 \x01(\v2).vrooli.image_tools.v1.models.HostSummaryR\x04host\x12L\n" +
@@ -4648,15 +6340,24 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\x1aCOMMERCIAL_USE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12COMMERCIAL_USE_YES\x10\x01\x12\x15\n" +
 	"\x11COMMERCIAL_USE_NO\x10\x02\x12\x1e\n" +
-	"\x1aCOMMERCIAL_USE_CONDITIONAL\x10\x03*j\n" +
+	"\x1aCOMMERCIAL_USE_CONDITIONAL\x10\x03*\xde\x01\n" +
+	"\fVerdictGrade\x12\x1d\n" +
+	"\x19VERDICT_GRADE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19VERDICT_GRADE_RECOMMENDED\x10\x01\x12\x17\n" +
+	"\x13VERDICT_GRADE_WORKS\x10\x02\x12\x1e\n" +
+	"\x1aVERDICT_GRADE_EXPERIMENTAL\x10\x03\x12\x1a\n" +
+	"\x16VERDICT_GRADE_UNTESTED\x10\x04\x12!\n" +
+	"\x1dVERDICT_GRADE_NOT_RECOMMENDED\x10\x05\x12\x18\n" +
+	"\x14VERDICT_GRADE_BROKEN\x10\x06*j\n" +
 	"\vModelLayout\x12\x1c\n" +
 	"\x18MODEL_LAYOUT_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18MODEL_LAYOUT_SINGLE_FILE\x10\x01\x12\x1f\n" +
-	"\x1bMODEL_LAYOUT_DIFFUSERS_REPO\x10\x02*\x8c\x01\n" +
+	"\x1bMODEL_LAYOUT_DIFFUSERS_REPO\x10\x02*\xaf\x01\n" +
 	"\x16CatalogFindingSeverity\x12(\n" +
 	"$CATALOG_FINDING_SEVERITY_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCATALOG_FINDING_SEVERITY_ERROR\x10\x01\x12$\n" +
-	" CATALOG_FINDING_SEVERITY_WARNING\x10\x02*\xd4\x02\n" +
+	" CATALOG_FINDING_SEVERITY_WARNING\x10\x02\x12!\n" +
+	"\x1dCATALOG_FINDING_SEVERITY_INFO\x10\x03*\xd4\x02\n" +
 	"\x13ModelLifecycleState\x12%\n" +
 	"!MODEL_LIFECYCLE_STATE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cMODEL_LIFECYCLE_STATE_ABSENT\x10\x01\x12$\n" +
@@ -4666,18 +6367,22 @@ const file_image_tools_v1_models_models_proto_rawDesc = "" +
 	"\x1dMODEL_LIFECYCLE_STATE_SMOKING\x10\x05\x12\x1f\n" +
 	"\x1bMODEL_LIFECYCLE_STATE_READY\x10\x06\x12\x1f\n" +
 	"\x1bMODEL_LIFECYCLE_STATE_STALE\x10\a\x12 \n" +
-	"\x1cMODEL_LIFECYCLE_STATE_FAILED\x10\b2\xb5\x13\n" +
+	"\x1cMODEL_LIFECYCLE_STATE_FAILED\x10\b2\xb0\x17\n" +
 	"\rModelsService\x12o\n" +
 	"\n" +
 	"ListModels\x12/.vrooli.image_tools.v1.models.ListModelsRequest\x1a0.vrooli.image_tools.v1.models.ListModelsResponse\x12i\n" +
 	"\bGetModel\x12-.vrooli.image_tools.v1.models.GetModelRequest\x1a..vrooli.image_tools.v1.models.GetModelResponse\x12{\n" +
 	"\x0eListOperations\x123.vrooli.image_tools.v1.models.ListOperationsRequest\x1a4.vrooli.image_tools.v1.models.ListOperationsResponse\x12r\n" +
 	"\vSelectModel\x120.vrooli.image_tools.v1.models.SelectModelRequest\x1a1.vrooli.image_tools.v1.models.SelectModelResponse\x12~\n" +
-	"\x0fSetModelEnabled\x124.vrooli.image_tools.v1.models.SetModelEnabledRequest\x1a5.vrooli.image_tools.v1.models.SetModelEnabledResponse\x12x\n" +
+	"\x0fSetModelEnabled\x124.vrooli.image_tools.v1.models.SetModelEnabledRequest\x1a5.vrooli.image_tools.v1.models.SetModelEnabledResponse\x12\x87\x01\n" +
+	"\x12ClearModelOverride\x127.vrooli.image_tools.v1.models.ClearModelOverrideRequest\x1a8.vrooli.image_tools.v1.models.ClearModelOverrideResponse\x12x\n" +
 	"\rListBlocklist\x122.vrooli.image_tools.v1.models.ListBlocklistRequest\x1a3.vrooli.image_tools.v1.models.ListBlocklistResponse\x12u\n" +
 	"\fInstallModel\x121.vrooli.image_tools.v1.models.InstallModelRequest\x1a2.vrooli.image_tools.v1.models.InstallModelResponse\x12~\n" +
 	"\x0fProvisionModels\x124.vrooli.image_tools.v1.models.ProvisionModelsRequest\x1a5.vrooli.image_tools.v1.models.ProvisionModelsResponse\x12r\n" +
-	"\vRemoveModel\x120.vrooli.image_tools.v1.models.RemoveModelRequest\x1a1.vrooli.image_tools.v1.models.RemoveModelResponse\x12{\n" +
+	"\vRemoveModel\x120.vrooli.image_tools.v1.models.RemoveModelRequest\x1a1.vrooli.image_tools.v1.models.RemoveModelResponse\x12~\n" +
+	"\x0fGetModelStorage\x124.vrooli.image_tools.v1.models.GetModelStorageRequest\x1a5.vrooli.image_tools.v1.models.GetModelStorageResponse\x12x\n" +
+	"\rOffloadModels\x122.vrooli.image_tools.v1.models.OffloadModelsRequest\x1a3.vrooli.image_tools.v1.models.OffloadModelsResponse\x12u\n" +
+	"\fSetModelKeep\x121.vrooli.image_tools.v1.models.SetModelKeepRequest\x1a2.vrooli.image_tools.v1.models.SetModelKeepResponse\x12{\n" +
 	"\x0eAddCustomModel\x123.vrooli.image_tools.v1.models.AddCustomModelRequest\x1a4.vrooli.image_tools.v1.models.AddCustomModelResponse\x12\x87\x01\n" +
 	"\x12InspectModelSource\x127.vrooli.image_tools.v1.models.InspectModelSourceRequest\x1a8.vrooli.image_tools.v1.models.InspectModelSourceResponse\x12r\n" +
 	"\vImportModel\x120.vrooli.image_tools.v1.models.ImportModelRequest\x1a1.vrooli.image_tools.v1.models.ImportModelResponse\x12~\n" +
@@ -4702,149 +6407,188 @@ func file_image_tools_v1_models_models_proto_rawDescGZIP() []byte {
 	return file_image_tools_v1_models_models_proto_rawDescData
 }
 
-var file_image_tools_v1_models_models_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_image_tools_v1_models_models_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
+var file_image_tools_v1_models_models_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_image_tools_v1_models_models_proto_msgTypes = make([]protoimpl.MessageInfo, 73)
 var file_image_tools_v1_models_models_proto_goTypes = []any{
 	(CommercialUse)(0),                  // 0: vrooli.image_tools.v1.models.CommercialUse
-	(ModelLayout)(0),                    // 1: vrooli.image_tools.v1.models.ModelLayout
-	(CatalogFindingSeverity)(0),         // 2: vrooli.image_tools.v1.models.CatalogFindingSeverity
-	(ModelLifecycleState)(0),            // 3: vrooli.image_tools.v1.models.ModelLifecycleState
-	(*Hardware)(nil),                    // 4: vrooli.image_tools.v1.models.Hardware
-	(*CapabilityLabels)(nil),            // 5: vrooli.image_tools.v1.models.CapabilityLabels
-	(*Model)(nil),                       // 6: vrooli.image_tools.v1.models.Model
-	(*Geometry)(nil),                    // 7: vrooli.image_tools.v1.models.Geometry
-	(*InstallState)(nil),                // 8: vrooli.image_tools.v1.models.InstallState
-	(*BlocklistEntry)(nil),              // 9: vrooli.image_tools.v1.models.BlocklistEntry
-	(*ListModelsRequest)(nil),           // 10: vrooli.image_tools.v1.models.ListModelsRequest
-	(*ListModelsResponse)(nil),          // 11: vrooli.image_tools.v1.models.ListModelsResponse
-	(*GetModelRequest)(nil),             // 12: vrooli.image_tools.v1.models.GetModelRequest
-	(*GetModelResponse)(nil),            // 13: vrooli.image_tools.v1.models.GetModelResponse
-	(*ListOperationsRequest)(nil),       // 14: vrooli.image_tools.v1.models.ListOperationsRequest
-	(*ListOperationsResponse)(nil),      // 15: vrooli.image_tools.v1.models.ListOperationsResponse
-	(*SelectModelRequest)(nil),          // 16: vrooli.image_tools.v1.models.SelectModelRequest
-	(*SelectModelResponse)(nil),         // 17: vrooli.image_tools.v1.models.SelectModelResponse
-	(*SetModelEnabledRequest)(nil),      // 18: vrooli.image_tools.v1.models.SetModelEnabledRequest
-	(*SetModelEnabledResponse)(nil),     // 19: vrooli.image_tools.v1.models.SetModelEnabledResponse
-	(*ListBlocklistRequest)(nil),        // 20: vrooli.image_tools.v1.models.ListBlocklistRequest
-	(*ListBlocklistResponse)(nil),       // 21: vrooli.image_tools.v1.models.ListBlocklistResponse
-	(*InstallModelRequest)(nil),         // 22: vrooli.image_tools.v1.models.InstallModelRequest
-	(*InstallModelResponse)(nil),        // 23: vrooli.image_tools.v1.models.InstallModelResponse
-	(*RemoveModelRequest)(nil),          // 24: vrooli.image_tools.v1.models.RemoveModelRequest
-	(*RemoveModelResponse)(nil),         // 25: vrooli.image_tools.v1.models.RemoveModelResponse
-	(*AddCustomModelRequest)(nil),       // 26: vrooli.image_tools.v1.models.AddCustomModelRequest
-	(*AddCustomModelResponse)(nil),      // 27: vrooli.image_tools.v1.models.AddCustomModelResponse
-	(*ArchitectureInference)(nil),       // 28: vrooli.image_tools.v1.models.ArchitectureInference
-	(*InspectModelSourceRequest)(nil),   // 29: vrooli.image_tools.v1.models.InspectModelSourceRequest
-	(*InspectModelSourceResponse)(nil),  // 30: vrooli.image_tools.v1.models.InspectModelSourceResponse
-	(*ImportModelRequest)(nil),          // 31: vrooli.image_tools.v1.models.ImportModelRequest
-	(*ImportModelResponse)(nil),         // 32: vrooli.image_tools.v1.models.ImportModelResponse
-	(*SetDefaultModelRequest)(nil),      // 33: vrooli.image_tools.v1.models.SetDefaultModelRequest
-	(*SetDefaultModelResponse)(nil),     // 34: vrooli.image_tools.v1.models.SetDefaultModelResponse
-	(*OpDefault)(nil),                   // 35: vrooli.image_tools.v1.models.OpDefault
-	(*ListDefaultsRequest)(nil),         // 36: vrooli.image_tools.v1.models.ListDefaultsRequest
-	(*ListDefaultsResponse)(nil),        // 37: vrooli.image_tools.v1.models.ListDefaultsResponse
-	(*CatalogFinding)(nil),              // 38: vrooli.image_tools.v1.models.CatalogFinding
-	(*DoctorCatalogRequest)(nil),        // 39: vrooli.image_tools.v1.models.DoctorCatalogRequest
-	(*DoctorCatalogResponse)(nil),       // 40: vrooli.image_tools.v1.models.DoctorCatalogResponse
-	(*ModelLifecycle)(nil),              // 41: vrooli.image_tools.v1.models.ModelLifecycle
-	(*ProvisionModelsRequest)(nil),      // 42: vrooli.image_tools.v1.models.ProvisionModelsRequest
-	(*ProvisionModelsResponse)(nil),     // 43: vrooli.image_tools.v1.models.ProvisionModelsResponse
-	(*BackendStatus)(nil),               // 44: vrooli.image_tools.v1.models.BackendStatus
-	(*DoctorBackendsRequest)(nil),       // 45: vrooli.image_tools.v1.models.DoctorBackendsRequest
-	(*DoctorBackendsResponse)(nil),      // 46: vrooli.image_tools.v1.models.DoctorBackendsResponse
-	(*EnsureBackendRequest)(nil),        // 47: vrooli.image_tools.v1.models.EnsureBackendRequest
-	(*EnsureBackendResponse)(nil),       // 48: vrooli.image_tools.v1.models.EnsureBackendResponse
-	(*GetHostSummaryRequest)(nil),       // 49: vrooli.image_tools.v1.models.GetHostSummaryRequest
-	(*GetHostSummaryResponse)(nil),      // 50: vrooli.image_tools.v1.models.GetHostSummaryResponse
-	(*ListOperationModelsRequest)(nil),  // 51: vrooli.image_tools.v1.models.ListOperationModelsRequest
-	(*Resolution)(nil),                  // 52: vrooli.image_tools.v1.models.Resolution
-	(*AdapterRef)(nil),                  // 53: vrooli.image_tools.v1.models.AdapterRef
-	(*ResolvedAdapter)(nil),             // 54: vrooli.image_tools.v1.models.ResolvedAdapter
-	(*ExplainResolutionRequest)(nil),    // 55: vrooli.image_tools.v1.models.ExplainResolutionRequest
-	(*ExplainResolutionResponse)(nil),   // 56: vrooli.image_tools.v1.models.ExplainResolutionResponse
-	(*HostSummary)(nil),                 // 57: vrooli.image_tools.v1.models.HostSummary
-	(*ModelFit)(nil),                    // 58: vrooli.image_tools.v1.models.ModelFit
-	(*BackendReadiness)(nil),            // 59: vrooli.image_tools.v1.models.BackendReadiness
-	(*CandidateModel)(nil),              // 60: vrooli.image_tools.v1.models.CandidateModel
-	(*ListOperationModelsResponse)(nil), // 61: vrooli.image_tools.v1.models.ListOperationModelsResponse
+	(VerdictGrade)(0),                   // 1: vrooli.image_tools.v1.models.VerdictGrade
+	(ModelLayout)(0),                    // 2: vrooli.image_tools.v1.models.ModelLayout
+	(CatalogFindingSeverity)(0),         // 3: vrooli.image_tools.v1.models.CatalogFindingSeverity
+	(ModelLifecycleState)(0),            // 4: vrooli.image_tools.v1.models.ModelLifecycleState
+	(*Hardware)(nil),                    // 5: vrooli.image_tools.v1.models.Hardware
+	(*CapabilityLabels)(nil),            // 6: vrooli.image_tools.v1.models.CapabilityLabels
+	(*Model)(nil),                       // 7: vrooli.image_tools.v1.models.Model
+	(*VerdictEvidence)(nil),             // 8: vrooli.image_tools.v1.models.VerdictEvidence
+	(*Verdict)(nil),                     // 9: vrooli.image_tools.v1.models.Verdict
+	(*StateOverride)(nil),               // 10: vrooli.image_tools.v1.models.StateOverride
+	(*Geometry)(nil),                    // 11: vrooli.image_tools.v1.models.Geometry
+	(*InstallState)(nil),                // 12: vrooli.image_tools.v1.models.InstallState
+	(*BlocklistEntry)(nil),              // 13: vrooli.image_tools.v1.models.BlocklistEntry
+	(*ListModelsRequest)(nil),           // 14: vrooli.image_tools.v1.models.ListModelsRequest
+	(*ListModelsResponse)(nil),          // 15: vrooli.image_tools.v1.models.ListModelsResponse
+	(*GetModelRequest)(nil),             // 16: vrooli.image_tools.v1.models.GetModelRequest
+	(*GetModelResponse)(nil),            // 17: vrooli.image_tools.v1.models.GetModelResponse
+	(*ListOperationsRequest)(nil),       // 18: vrooli.image_tools.v1.models.ListOperationsRequest
+	(*ListOperationsResponse)(nil),      // 19: vrooli.image_tools.v1.models.ListOperationsResponse
+	(*SelectModelRequest)(nil),          // 20: vrooli.image_tools.v1.models.SelectModelRequest
+	(*SelectModelResponse)(nil),         // 21: vrooli.image_tools.v1.models.SelectModelResponse
+	(*SetModelEnabledRequest)(nil),      // 22: vrooli.image_tools.v1.models.SetModelEnabledRequest
+	(*ClearModelOverrideRequest)(nil),   // 23: vrooli.image_tools.v1.models.ClearModelOverrideRequest
+	(*ClearModelOverrideResponse)(nil),  // 24: vrooli.image_tools.v1.models.ClearModelOverrideResponse
+	(*SetModelEnabledResponse)(nil),     // 25: vrooli.image_tools.v1.models.SetModelEnabledResponse
+	(*ListBlocklistRequest)(nil),        // 26: vrooli.image_tools.v1.models.ListBlocklistRequest
+	(*ListBlocklistResponse)(nil),       // 27: vrooli.image_tools.v1.models.ListBlocklistResponse
+	(*InstallModelRequest)(nil),         // 28: vrooli.image_tools.v1.models.InstallModelRequest
+	(*InstallModelResponse)(nil),        // 29: vrooli.image_tools.v1.models.InstallModelResponse
+	(*RemoveModelRequest)(nil),          // 30: vrooli.image_tools.v1.models.RemoveModelRequest
+	(*RemoveModelResponse)(nil),         // 31: vrooli.image_tools.v1.models.RemoveModelResponse
+	(*ModelStoragePolicy)(nil),          // 32: vrooli.image_tools.v1.models.ModelStoragePolicy
+	(*ModelStorageCandidate)(nil),       // 33: vrooli.image_tools.v1.models.ModelStorageCandidate
+	(*ModelOffloadReceipt)(nil),         // 34: vrooli.image_tools.v1.models.ModelOffloadReceipt
+	(*ModelStorageReport)(nil),          // 35: vrooli.image_tools.v1.models.ModelStorageReport
+	(*GetModelStorageRequest)(nil),      // 36: vrooli.image_tools.v1.models.GetModelStorageRequest
+	(*GetModelStorageResponse)(nil),     // 37: vrooli.image_tools.v1.models.GetModelStorageResponse
+	(*OffloadModelsRequest)(nil),        // 38: vrooli.image_tools.v1.models.OffloadModelsRequest
+	(*OffloadModelsResponse)(nil),       // 39: vrooli.image_tools.v1.models.OffloadModelsResponse
+	(*SetModelKeepRequest)(nil),         // 40: vrooli.image_tools.v1.models.SetModelKeepRequest
+	(*SetModelKeepResponse)(nil),        // 41: vrooli.image_tools.v1.models.SetModelKeepResponse
+	(*AddCustomModelRequest)(nil),       // 42: vrooli.image_tools.v1.models.AddCustomModelRequest
+	(*AddCustomModelResponse)(nil),      // 43: vrooli.image_tools.v1.models.AddCustomModelResponse
+	(*ArchitectureInference)(nil),       // 44: vrooli.image_tools.v1.models.ArchitectureInference
+	(*InspectModelSourceRequest)(nil),   // 45: vrooli.image_tools.v1.models.InspectModelSourceRequest
+	(*InspectModelSourceResponse)(nil),  // 46: vrooli.image_tools.v1.models.InspectModelSourceResponse
+	(*ImportModelRequest)(nil),          // 47: vrooli.image_tools.v1.models.ImportModelRequest
+	(*ImportModelResponse)(nil),         // 48: vrooli.image_tools.v1.models.ImportModelResponse
+	(*SetDefaultModelRequest)(nil),      // 49: vrooli.image_tools.v1.models.SetDefaultModelRequest
+	(*SetDefaultModelResponse)(nil),     // 50: vrooli.image_tools.v1.models.SetDefaultModelResponse
+	(*OpDefault)(nil),                   // 51: vrooli.image_tools.v1.models.OpDefault
+	(*ListDefaultsRequest)(nil),         // 52: vrooli.image_tools.v1.models.ListDefaultsRequest
+	(*ListDefaultsResponse)(nil),        // 53: vrooli.image_tools.v1.models.ListDefaultsResponse
+	(*CatalogFinding)(nil),              // 54: vrooli.image_tools.v1.models.CatalogFinding
+	(*DoctorCatalogRequest)(nil),        // 55: vrooli.image_tools.v1.models.DoctorCatalogRequest
+	(*DoctorCatalogResponse)(nil),       // 56: vrooli.image_tools.v1.models.DoctorCatalogResponse
+	(*ModelLifecycle)(nil),              // 57: vrooli.image_tools.v1.models.ModelLifecycle
+	(*ProvisionModelsRequest)(nil),      // 58: vrooli.image_tools.v1.models.ProvisionModelsRequest
+	(*ProvisionModelsResponse)(nil),     // 59: vrooli.image_tools.v1.models.ProvisionModelsResponse
+	(*BackendStatus)(nil),               // 60: vrooli.image_tools.v1.models.BackendStatus
+	(*DoctorBackendsRequest)(nil),       // 61: vrooli.image_tools.v1.models.DoctorBackendsRequest
+	(*DoctorBackendsResponse)(nil),      // 62: vrooli.image_tools.v1.models.DoctorBackendsResponse
+	(*EnsureBackendRequest)(nil),        // 63: vrooli.image_tools.v1.models.EnsureBackendRequest
+	(*EnsureBackendResponse)(nil),       // 64: vrooli.image_tools.v1.models.EnsureBackendResponse
+	(*GetHostSummaryRequest)(nil),       // 65: vrooli.image_tools.v1.models.GetHostSummaryRequest
+	(*GetHostSummaryResponse)(nil),      // 66: vrooli.image_tools.v1.models.GetHostSummaryResponse
+	(*ListOperationModelsRequest)(nil),  // 67: vrooli.image_tools.v1.models.ListOperationModelsRequest
+	(*Resolution)(nil),                  // 68: vrooli.image_tools.v1.models.Resolution
+	(*AdapterRef)(nil),                  // 69: vrooli.image_tools.v1.models.AdapterRef
+	(*ResolvedAdapter)(nil),             // 70: vrooli.image_tools.v1.models.ResolvedAdapter
+	(*ExplainResolutionRequest)(nil),    // 71: vrooli.image_tools.v1.models.ExplainResolutionRequest
+	(*ExplainResolutionResponse)(nil),   // 72: vrooli.image_tools.v1.models.ExplainResolutionResponse
+	(*HostSummary)(nil),                 // 73: vrooli.image_tools.v1.models.HostSummary
+	(*ModelFit)(nil),                    // 74: vrooli.image_tools.v1.models.ModelFit
+	(*BackendReadiness)(nil),            // 75: vrooli.image_tools.v1.models.BackendReadiness
+	(*CandidateModel)(nil),              // 76: vrooli.image_tools.v1.models.CandidateModel
+	(*ListOperationModelsResponse)(nil), // 77: vrooli.image_tools.v1.models.ListOperationModelsResponse
 }
 var file_image_tools_v1_models_models_proto_depIdxs = []int32{
 	0,  // 0: vrooli.image_tools.v1.models.CapabilityLabels.commercial_use:type_name -> vrooli.image_tools.v1.models.CommercialUse
-	4,  // 1: vrooli.image_tools.v1.models.Model.hardware:type_name -> vrooli.image_tools.v1.models.Hardware
-	5,  // 2: vrooli.image_tools.v1.models.Model.capability_labels:type_name -> vrooli.image_tools.v1.models.CapabilityLabels
-	8,  // 3: vrooli.image_tools.v1.models.Model.install:type_name -> vrooli.image_tools.v1.models.InstallState
-	7,  // 4: vrooli.image_tools.v1.models.Model.geometry:type_name -> vrooli.image_tools.v1.models.Geometry
-	6,  // 5: vrooli.image_tools.v1.models.ListModelsResponse.models:type_name -> vrooli.image_tools.v1.models.Model
-	6,  // 6: vrooli.image_tools.v1.models.GetModelResponse.model:type_name -> vrooli.image_tools.v1.models.Model
-	6,  // 7: vrooli.image_tools.v1.models.SelectModelResponse.model:type_name -> vrooli.image_tools.v1.models.Model
-	6,  // 8: vrooli.image_tools.v1.models.SetModelEnabledResponse.model:type_name -> vrooli.image_tools.v1.models.Model
-	9,  // 9: vrooli.image_tools.v1.models.ListBlocklistResponse.entries:type_name -> vrooli.image_tools.v1.models.BlocklistEntry
-	6,  // 10: vrooli.image_tools.v1.models.AddCustomModelRequest.model:type_name -> vrooli.image_tools.v1.models.Model
-	6,  // 11: vrooli.image_tools.v1.models.AddCustomModelResponse.model:type_name -> vrooli.image_tools.v1.models.Model
-	1,  // 12: vrooli.image_tools.v1.models.InspectModelSourceResponse.layout:type_name -> vrooli.image_tools.v1.models.ModelLayout
-	28, // 13: vrooli.image_tools.v1.models.InspectModelSourceResponse.architecture:type_name -> vrooli.image_tools.v1.models.ArchitectureInference
-	6,  // 14: vrooli.image_tools.v1.models.InspectModelSourceResponse.proposed:type_name -> vrooli.image_tools.v1.models.Model
-	6,  // 15: vrooli.image_tools.v1.models.ImportModelResponse.model:type_name -> vrooli.image_tools.v1.models.Model
-	35, // 16: vrooli.image_tools.v1.models.ListDefaultsResponse.defaults:type_name -> vrooli.image_tools.v1.models.OpDefault
-	2,  // 17: vrooli.image_tools.v1.models.CatalogFinding.severity:type_name -> vrooli.image_tools.v1.models.CatalogFindingSeverity
-	38, // 18: vrooli.image_tools.v1.models.DoctorCatalogResponse.findings:type_name -> vrooli.image_tools.v1.models.CatalogFinding
-	41, // 19: vrooli.image_tools.v1.models.DoctorCatalogResponse.models:type_name -> vrooli.image_tools.v1.models.ModelLifecycle
-	3,  // 20: vrooli.image_tools.v1.models.ModelLifecycle.state:type_name -> vrooli.image_tools.v1.models.ModelLifecycleState
-	44, // 21: vrooli.image_tools.v1.models.DoctorBackendsResponse.backends:type_name -> vrooli.image_tools.v1.models.BackendStatus
-	57, // 22: vrooli.image_tools.v1.models.GetHostSummaryResponse.host:type_name -> vrooli.image_tools.v1.models.HostSummary
-	54, // 23: vrooli.image_tools.v1.models.Resolution.adapters:type_name -> vrooli.image_tools.v1.models.ResolvedAdapter
-	53, // 24: vrooli.image_tools.v1.models.ExplainResolutionRequest.adapters:type_name -> vrooli.image_tools.v1.models.AdapterRef
-	52, // 25: vrooli.image_tools.v1.models.ExplainResolutionResponse.resolution:type_name -> vrooli.image_tools.v1.models.Resolution
-	6,  // 26: vrooli.image_tools.v1.models.CandidateModel.model:type_name -> vrooli.image_tools.v1.models.Model
-	58, // 27: vrooli.image_tools.v1.models.CandidateModel.fit:type_name -> vrooli.image_tools.v1.models.ModelFit
-	59, // 28: vrooli.image_tools.v1.models.CandidateModel.backend:type_name -> vrooli.image_tools.v1.models.BackendReadiness
-	57, // 29: vrooli.image_tools.v1.models.ListOperationModelsResponse.host:type_name -> vrooli.image_tools.v1.models.HostSummary
-	60, // 30: vrooli.image_tools.v1.models.ListOperationModelsResponse.candidates:type_name -> vrooli.image_tools.v1.models.CandidateModel
-	10, // 31: vrooli.image_tools.v1.models.ModelsService.ListModels:input_type -> vrooli.image_tools.v1.models.ListModelsRequest
-	12, // 32: vrooli.image_tools.v1.models.ModelsService.GetModel:input_type -> vrooli.image_tools.v1.models.GetModelRequest
-	14, // 33: vrooli.image_tools.v1.models.ModelsService.ListOperations:input_type -> vrooli.image_tools.v1.models.ListOperationsRequest
-	16, // 34: vrooli.image_tools.v1.models.ModelsService.SelectModel:input_type -> vrooli.image_tools.v1.models.SelectModelRequest
-	18, // 35: vrooli.image_tools.v1.models.ModelsService.SetModelEnabled:input_type -> vrooli.image_tools.v1.models.SetModelEnabledRequest
-	20, // 36: vrooli.image_tools.v1.models.ModelsService.ListBlocklist:input_type -> vrooli.image_tools.v1.models.ListBlocklistRequest
-	22, // 37: vrooli.image_tools.v1.models.ModelsService.InstallModel:input_type -> vrooli.image_tools.v1.models.InstallModelRequest
-	42, // 38: vrooli.image_tools.v1.models.ModelsService.ProvisionModels:input_type -> vrooli.image_tools.v1.models.ProvisionModelsRequest
-	24, // 39: vrooli.image_tools.v1.models.ModelsService.RemoveModel:input_type -> vrooli.image_tools.v1.models.RemoveModelRequest
-	26, // 40: vrooli.image_tools.v1.models.ModelsService.AddCustomModel:input_type -> vrooli.image_tools.v1.models.AddCustomModelRequest
-	29, // 41: vrooli.image_tools.v1.models.ModelsService.InspectModelSource:input_type -> vrooli.image_tools.v1.models.InspectModelSourceRequest
-	31, // 42: vrooli.image_tools.v1.models.ModelsService.ImportModel:input_type -> vrooli.image_tools.v1.models.ImportModelRequest
-	33, // 43: vrooli.image_tools.v1.models.ModelsService.SetDefaultModel:input_type -> vrooli.image_tools.v1.models.SetDefaultModelRequest
-	36, // 44: vrooli.image_tools.v1.models.ModelsService.ListDefaults:input_type -> vrooli.image_tools.v1.models.ListDefaultsRequest
-	39, // 45: vrooli.image_tools.v1.models.ModelsService.DoctorCatalog:input_type -> vrooli.image_tools.v1.models.DoctorCatalogRequest
-	45, // 46: vrooli.image_tools.v1.models.ModelsService.DoctorBackends:input_type -> vrooli.image_tools.v1.models.DoctorBackendsRequest
-	47, // 47: vrooli.image_tools.v1.models.ModelsService.EnsureBackend:input_type -> vrooli.image_tools.v1.models.EnsureBackendRequest
-	49, // 48: vrooli.image_tools.v1.models.ModelsService.GetHostSummary:input_type -> vrooli.image_tools.v1.models.GetHostSummaryRequest
-	51, // 49: vrooli.image_tools.v1.models.ModelsService.ListOperationModels:input_type -> vrooli.image_tools.v1.models.ListOperationModelsRequest
-	55, // 50: vrooli.image_tools.v1.models.ModelsService.ExplainResolution:input_type -> vrooli.image_tools.v1.models.ExplainResolutionRequest
-	11, // 51: vrooli.image_tools.v1.models.ModelsService.ListModels:output_type -> vrooli.image_tools.v1.models.ListModelsResponse
-	13, // 52: vrooli.image_tools.v1.models.ModelsService.GetModel:output_type -> vrooli.image_tools.v1.models.GetModelResponse
-	15, // 53: vrooli.image_tools.v1.models.ModelsService.ListOperations:output_type -> vrooli.image_tools.v1.models.ListOperationsResponse
-	17, // 54: vrooli.image_tools.v1.models.ModelsService.SelectModel:output_type -> vrooli.image_tools.v1.models.SelectModelResponse
-	19, // 55: vrooli.image_tools.v1.models.ModelsService.SetModelEnabled:output_type -> vrooli.image_tools.v1.models.SetModelEnabledResponse
-	21, // 56: vrooli.image_tools.v1.models.ModelsService.ListBlocklist:output_type -> vrooli.image_tools.v1.models.ListBlocklistResponse
-	23, // 57: vrooli.image_tools.v1.models.ModelsService.InstallModel:output_type -> vrooli.image_tools.v1.models.InstallModelResponse
-	43, // 58: vrooli.image_tools.v1.models.ModelsService.ProvisionModels:output_type -> vrooli.image_tools.v1.models.ProvisionModelsResponse
-	25, // 59: vrooli.image_tools.v1.models.ModelsService.RemoveModel:output_type -> vrooli.image_tools.v1.models.RemoveModelResponse
-	27, // 60: vrooli.image_tools.v1.models.ModelsService.AddCustomModel:output_type -> vrooli.image_tools.v1.models.AddCustomModelResponse
-	30, // 61: vrooli.image_tools.v1.models.ModelsService.InspectModelSource:output_type -> vrooli.image_tools.v1.models.InspectModelSourceResponse
-	32, // 62: vrooli.image_tools.v1.models.ModelsService.ImportModel:output_type -> vrooli.image_tools.v1.models.ImportModelResponse
-	34, // 63: vrooli.image_tools.v1.models.ModelsService.SetDefaultModel:output_type -> vrooli.image_tools.v1.models.SetDefaultModelResponse
-	37, // 64: vrooli.image_tools.v1.models.ModelsService.ListDefaults:output_type -> vrooli.image_tools.v1.models.ListDefaultsResponse
-	40, // 65: vrooli.image_tools.v1.models.ModelsService.DoctorCatalog:output_type -> vrooli.image_tools.v1.models.DoctorCatalogResponse
-	46, // 66: vrooli.image_tools.v1.models.ModelsService.DoctorBackends:output_type -> vrooli.image_tools.v1.models.DoctorBackendsResponse
-	48, // 67: vrooli.image_tools.v1.models.ModelsService.EnsureBackend:output_type -> vrooli.image_tools.v1.models.EnsureBackendResponse
-	50, // 68: vrooli.image_tools.v1.models.ModelsService.GetHostSummary:output_type -> vrooli.image_tools.v1.models.GetHostSummaryResponse
-	61, // 69: vrooli.image_tools.v1.models.ModelsService.ListOperationModels:output_type -> vrooli.image_tools.v1.models.ListOperationModelsResponse
-	56, // 70: vrooli.image_tools.v1.models.ModelsService.ExplainResolution:output_type -> vrooli.image_tools.v1.models.ExplainResolutionResponse
-	51, // [51:71] is the sub-list for method output_type
-	31, // [31:51] is the sub-list for method input_type
-	31, // [31:31] is the sub-list for extension type_name
-	31, // [31:31] is the sub-list for extension extendee
-	0,  // [0:31] is the sub-list for field type_name
+	5,  // 1: vrooli.image_tools.v1.models.Model.hardware:type_name -> vrooli.image_tools.v1.models.Hardware
+	6,  // 2: vrooli.image_tools.v1.models.Model.capability_labels:type_name -> vrooli.image_tools.v1.models.CapabilityLabels
+	12, // 3: vrooli.image_tools.v1.models.Model.install:type_name -> vrooli.image_tools.v1.models.InstallState
+	11, // 4: vrooli.image_tools.v1.models.Model.geometry:type_name -> vrooli.image_tools.v1.models.Geometry
+	10, // 5: vrooli.image_tools.v1.models.Model.override:type_name -> vrooli.image_tools.v1.models.StateOverride
+	9,  // 6: vrooli.image_tools.v1.models.Model.verdict:type_name -> vrooli.image_tools.v1.models.Verdict
+	9,  // 7: vrooli.image_tools.v1.models.Model.verdicts:type_name -> vrooli.image_tools.v1.models.Verdict
+	1,  // 8: vrooli.image_tools.v1.models.Verdict.grade:type_name -> vrooli.image_tools.v1.models.VerdictGrade
+	8,  // 9: vrooli.image_tools.v1.models.Verdict.evidence:type_name -> vrooli.image_tools.v1.models.VerdictEvidence
+	7,  // 10: vrooli.image_tools.v1.models.ListModelsResponse.models:type_name -> vrooli.image_tools.v1.models.Model
+	7,  // 11: vrooli.image_tools.v1.models.GetModelResponse.model:type_name -> vrooli.image_tools.v1.models.Model
+	7,  // 12: vrooli.image_tools.v1.models.SelectModelResponse.model:type_name -> vrooli.image_tools.v1.models.Model
+	9,  // 13: vrooli.image_tools.v1.models.SelectModelResponse.verdict:type_name -> vrooli.image_tools.v1.models.Verdict
+	7,  // 14: vrooli.image_tools.v1.models.ClearModelOverrideResponse.model:type_name -> vrooli.image_tools.v1.models.Model
+	7,  // 15: vrooli.image_tools.v1.models.SetModelEnabledResponse.model:type_name -> vrooli.image_tools.v1.models.Model
+	13, // 16: vrooli.image_tools.v1.models.ListBlocklistResponse.entries:type_name -> vrooli.image_tools.v1.models.BlocklistEntry
+	32, // 17: vrooli.image_tools.v1.models.ModelStorageReport.policy:type_name -> vrooli.image_tools.v1.models.ModelStoragePolicy
+	33, // 18: vrooli.image_tools.v1.models.ModelStorageReport.candidates:type_name -> vrooli.image_tools.v1.models.ModelStorageCandidate
+	35, // 19: vrooli.image_tools.v1.models.GetModelStorageResponse.report:type_name -> vrooli.image_tools.v1.models.ModelStorageReport
+	34, // 20: vrooli.image_tools.v1.models.GetModelStorageResponse.receipts:type_name -> vrooli.image_tools.v1.models.ModelOffloadReceipt
+	35, // 21: vrooli.image_tools.v1.models.OffloadModelsResponse.report:type_name -> vrooli.image_tools.v1.models.ModelStorageReport
+	34, // 22: vrooli.image_tools.v1.models.OffloadModelsResponse.receipts:type_name -> vrooli.image_tools.v1.models.ModelOffloadReceipt
+	7,  // 23: vrooli.image_tools.v1.models.AddCustomModelRequest.model:type_name -> vrooli.image_tools.v1.models.Model
+	7,  // 24: vrooli.image_tools.v1.models.AddCustomModelResponse.model:type_name -> vrooli.image_tools.v1.models.Model
+	2,  // 25: vrooli.image_tools.v1.models.InspectModelSourceResponse.layout:type_name -> vrooli.image_tools.v1.models.ModelLayout
+	44, // 26: vrooli.image_tools.v1.models.InspectModelSourceResponse.architecture:type_name -> vrooli.image_tools.v1.models.ArchitectureInference
+	7,  // 27: vrooli.image_tools.v1.models.InspectModelSourceResponse.proposed:type_name -> vrooli.image_tools.v1.models.Model
+	7,  // 28: vrooli.image_tools.v1.models.ImportModelResponse.model:type_name -> vrooli.image_tools.v1.models.Model
+	51, // 29: vrooli.image_tools.v1.models.ListDefaultsResponse.defaults:type_name -> vrooli.image_tools.v1.models.OpDefault
+	3,  // 30: vrooli.image_tools.v1.models.CatalogFinding.severity:type_name -> vrooli.image_tools.v1.models.CatalogFindingSeverity
+	54, // 31: vrooli.image_tools.v1.models.DoctorCatalogResponse.findings:type_name -> vrooli.image_tools.v1.models.CatalogFinding
+	57, // 32: vrooli.image_tools.v1.models.DoctorCatalogResponse.models:type_name -> vrooli.image_tools.v1.models.ModelLifecycle
+	4,  // 33: vrooli.image_tools.v1.models.ModelLifecycle.state:type_name -> vrooli.image_tools.v1.models.ModelLifecycleState
+	60, // 34: vrooli.image_tools.v1.models.DoctorBackendsResponse.backends:type_name -> vrooli.image_tools.v1.models.BackendStatus
+	73, // 35: vrooli.image_tools.v1.models.GetHostSummaryResponse.host:type_name -> vrooli.image_tools.v1.models.HostSummary
+	70, // 36: vrooli.image_tools.v1.models.Resolution.adapters:type_name -> vrooli.image_tools.v1.models.ResolvedAdapter
+	9,  // 37: vrooli.image_tools.v1.models.Resolution.verdict:type_name -> vrooli.image_tools.v1.models.Verdict
+	69, // 38: vrooli.image_tools.v1.models.ExplainResolutionRequest.adapters:type_name -> vrooli.image_tools.v1.models.AdapterRef
+	68, // 39: vrooli.image_tools.v1.models.ExplainResolutionResponse.resolution:type_name -> vrooli.image_tools.v1.models.Resolution
+	7,  // 40: vrooli.image_tools.v1.models.CandidateModel.model:type_name -> vrooli.image_tools.v1.models.Model
+	74, // 41: vrooli.image_tools.v1.models.CandidateModel.fit:type_name -> vrooli.image_tools.v1.models.ModelFit
+	75, // 42: vrooli.image_tools.v1.models.CandidateModel.backend:type_name -> vrooli.image_tools.v1.models.BackendReadiness
+	9,  // 43: vrooli.image_tools.v1.models.CandidateModel.verdict:type_name -> vrooli.image_tools.v1.models.Verdict
+	73, // 44: vrooli.image_tools.v1.models.ListOperationModelsResponse.host:type_name -> vrooli.image_tools.v1.models.HostSummary
+	76, // 45: vrooli.image_tools.v1.models.ListOperationModelsResponse.candidates:type_name -> vrooli.image_tools.v1.models.CandidateModel
+	14, // 46: vrooli.image_tools.v1.models.ModelsService.ListModels:input_type -> vrooli.image_tools.v1.models.ListModelsRequest
+	16, // 47: vrooli.image_tools.v1.models.ModelsService.GetModel:input_type -> vrooli.image_tools.v1.models.GetModelRequest
+	18, // 48: vrooli.image_tools.v1.models.ModelsService.ListOperations:input_type -> vrooli.image_tools.v1.models.ListOperationsRequest
+	20, // 49: vrooli.image_tools.v1.models.ModelsService.SelectModel:input_type -> vrooli.image_tools.v1.models.SelectModelRequest
+	22, // 50: vrooli.image_tools.v1.models.ModelsService.SetModelEnabled:input_type -> vrooli.image_tools.v1.models.SetModelEnabledRequest
+	23, // 51: vrooli.image_tools.v1.models.ModelsService.ClearModelOverride:input_type -> vrooli.image_tools.v1.models.ClearModelOverrideRequest
+	26, // 52: vrooli.image_tools.v1.models.ModelsService.ListBlocklist:input_type -> vrooli.image_tools.v1.models.ListBlocklistRequest
+	28, // 53: vrooli.image_tools.v1.models.ModelsService.InstallModel:input_type -> vrooli.image_tools.v1.models.InstallModelRequest
+	58, // 54: vrooli.image_tools.v1.models.ModelsService.ProvisionModels:input_type -> vrooli.image_tools.v1.models.ProvisionModelsRequest
+	30, // 55: vrooli.image_tools.v1.models.ModelsService.RemoveModel:input_type -> vrooli.image_tools.v1.models.RemoveModelRequest
+	36, // 56: vrooli.image_tools.v1.models.ModelsService.GetModelStorage:input_type -> vrooli.image_tools.v1.models.GetModelStorageRequest
+	38, // 57: vrooli.image_tools.v1.models.ModelsService.OffloadModels:input_type -> vrooli.image_tools.v1.models.OffloadModelsRequest
+	40, // 58: vrooli.image_tools.v1.models.ModelsService.SetModelKeep:input_type -> vrooli.image_tools.v1.models.SetModelKeepRequest
+	42, // 59: vrooli.image_tools.v1.models.ModelsService.AddCustomModel:input_type -> vrooli.image_tools.v1.models.AddCustomModelRequest
+	45, // 60: vrooli.image_tools.v1.models.ModelsService.InspectModelSource:input_type -> vrooli.image_tools.v1.models.InspectModelSourceRequest
+	47, // 61: vrooli.image_tools.v1.models.ModelsService.ImportModel:input_type -> vrooli.image_tools.v1.models.ImportModelRequest
+	49, // 62: vrooli.image_tools.v1.models.ModelsService.SetDefaultModel:input_type -> vrooli.image_tools.v1.models.SetDefaultModelRequest
+	52, // 63: vrooli.image_tools.v1.models.ModelsService.ListDefaults:input_type -> vrooli.image_tools.v1.models.ListDefaultsRequest
+	55, // 64: vrooli.image_tools.v1.models.ModelsService.DoctorCatalog:input_type -> vrooli.image_tools.v1.models.DoctorCatalogRequest
+	61, // 65: vrooli.image_tools.v1.models.ModelsService.DoctorBackends:input_type -> vrooli.image_tools.v1.models.DoctorBackendsRequest
+	63, // 66: vrooli.image_tools.v1.models.ModelsService.EnsureBackend:input_type -> vrooli.image_tools.v1.models.EnsureBackendRequest
+	65, // 67: vrooli.image_tools.v1.models.ModelsService.GetHostSummary:input_type -> vrooli.image_tools.v1.models.GetHostSummaryRequest
+	67, // 68: vrooli.image_tools.v1.models.ModelsService.ListOperationModels:input_type -> vrooli.image_tools.v1.models.ListOperationModelsRequest
+	71, // 69: vrooli.image_tools.v1.models.ModelsService.ExplainResolution:input_type -> vrooli.image_tools.v1.models.ExplainResolutionRequest
+	15, // 70: vrooli.image_tools.v1.models.ModelsService.ListModels:output_type -> vrooli.image_tools.v1.models.ListModelsResponse
+	17, // 71: vrooli.image_tools.v1.models.ModelsService.GetModel:output_type -> vrooli.image_tools.v1.models.GetModelResponse
+	19, // 72: vrooli.image_tools.v1.models.ModelsService.ListOperations:output_type -> vrooli.image_tools.v1.models.ListOperationsResponse
+	21, // 73: vrooli.image_tools.v1.models.ModelsService.SelectModel:output_type -> vrooli.image_tools.v1.models.SelectModelResponse
+	25, // 74: vrooli.image_tools.v1.models.ModelsService.SetModelEnabled:output_type -> vrooli.image_tools.v1.models.SetModelEnabledResponse
+	24, // 75: vrooli.image_tools.v1.models.ModelsService.ClearModelOverride:output_type -> vrooli.image_tools.v1.models.ClearModelOverrideResponse
+	27, // 76: vrooli.image_tools.v1.models.ModelsService.ListBlocklist:output_type -> vrooli.image_tools.v1.models.ListBlocklistResponse
+	29, // 77: vrooli.image_tools.v1.models.ModelsService.InstallModel:output_type -> vrooli.image_tools.v1.models.InstallModelResponse
+	59, // 78: vrooli.image_tools.v1.models.ModelsService.ProvisionModels:output_type -> vrooli.image_tools.v1.models.ProvisionModelsResponse
+	31, // 79: vrooli.image_tools.v1.models.ModelsService.RemoveModel:output_type -> vrooli.image_tools.v1.models.RemoveModelResponse
+	37, // 80: vrooli.image_tools.v1.models.ModelsService.GetModelStorage:output_type -> vrooli.image_tools.v1.models.GetModelStorageResponse
+	39, // 81: vrooli.image_tools.v1.models.ModelsService.OffloadModels:output_type -> vrooli.image_tools.v1.models.OffloadModelsResponse
+	41, // 82: vrooli.image_tools.v1.models.ModelsService.SetModelKeep:output_type -> vrooli.image_tools.v1.models.SetModelKeepResponse
+	43, // 83: vrooli.image_tools.v1.models.ModelsService.AddCustomModel:output_type -> vrooli.image_tools.v1.models.AddCustomModelResponse
+	46, // 84: vrooli.image_tools.v1.models.ModelsService.InspectModelSource:output_type -> vrooli.image_tools.v1.models.InspectModelSourceResponse
+	48, // 85: vrooli.image_tools.v1.models.ModelsService.ImportModel:output_type -> vrooli.image_tools.v1.models.ImportModelResponse
+	50, // 86: vrooli.image_tools.v1.models.ModelsService.SetDefaultModel:output_type -> vrooli.image_tools.v1.models.SetDefaultModelResponse
+	53, // 87: vrooli.image_tools.v1.models.ModelsService.ListDefaults:output_type -> vrooli.image_tools.v1.models.ListDefaultsResponse
+	56, // 88: vrooli.image_tools.v1.models.ModelsService.DoctorCatalog:output_type -> vrooli.image_tools.v1.models.DoctorCatalogResponse
+	62, // 89: vrooli.image_tools.v1.models.ModelsService.DoctorBackends:output_type -> vrooli.image_tools.v1.models.DoctorBackendsResponse
+	64, // 90: vrooli.image_tools.v1.models.ModelsService.EnsureBackend:output_type -> vrooli.image_tools.v1.models.EnsureBackendResponse
+	66, // 91: vrooli.image_tools.v1.models.ModelsService.GetHostSummary:output_type -> vrooli.image_tools.v1.models.GetHostSummaryResponse
+	77, // 92: vrooli.image_tools.v1.models.ModelsService.ListOperationModels:output_type -> vrooli.image_tools.v1.models.ListOperationModelsResponse
+	72, // 93: vrooli.image_tools.v1.models.ModelsService.ExplainResolution:output_type -> vrooli.image_tools.v1.models.ExplainResolutionResponse
+	70, // [70:94] is the sub-list for method output_type
+	46, // [46:70] is the sub-list for method input_type
+	46, // [46:46] is the sub-list for extension type_name
+	46, // [46:46] is the sub-list for extension extendee
+	0,  // [0:46] is the sub-list for field type_name
 }
 
 func init() { file_image_tools_v1_models_models_proto_init() }
@@ -4857,8 +6601,8 @@ func file_image_tools_v1_models_models_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_image_tools_v1_models_models_proto_rawDesc), len(file_image_tools_v1_models_models_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   58,
+			NumEnums:      5,
+			NumMessages:   73,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

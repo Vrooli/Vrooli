@@ -28,9 +28,10 @@ type Target struct {
 	NodeId               string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	EnrollmentGeneration uint64                 `protobuf:"varint,3,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
 	// "bridge" | "ssh"
-	Transport     string `protobuf:"bytes,4,opt,name=transport,proto3" json:"transport,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Transport                string `protobuf:"bytes,4,opt,name=transport,proto3" json:"transport,omitempty"`
+	ComputeManagerInstanceId string `protobuf:"bytes,5,opt,name=compute_manager_instance_id,json=computeManagerInstanceId,proto3" json:"compute_manager_instance_id,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *Target) Reset() {
@@ -87,6 +88,13 @@ func (x *Target) GetEnrollmentGeneration() uint64 {
 func (x *Target) GetTransport() string {
 	if x != nil {
 		return x.Transport
+	}
+	return ""
+}
+
+func (x *Target) GetComputeManagerInstanceId() string {
+	if x != nil {
+		return x.ComputeManagerInstanceId
 	}
 	return ""
 }
@@ -1393,13 +1401,14 @@ var File_scenario_to_cloud_v1_plans_plans_proto protoreflect.FileDescriptor
 
 const file_scenario_to_cloud_v1_plans_plans_proto_rawDesc = "" +
 	"\n" +
-	"&scenario-to-cloud/v1/plans/plans.proto\x12!vrooli.scenario_to_cloud.v1.plans\"\x93\x01\n" +
+	"&scenario-to-cloud/v1/plans/plans.proto\x12!vrooli.scenario_to_cloud.v1.plans\"\xd2\x01\n" +
 	"\x06Target\x12\x1d\n" +
 	"\n" +
 	"machine_id\x18\x01 \x01(\tR\tmachineId\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x123\n" +
 	"\x15enrollment_generation\x18\x03 \x01(\x04R\x14enrollmentGeneration\x12\x1c\n" +
-	"\ttransport\x18\x04 \x01(\tR\ttransport\"8\n" +
+	"\ttransport\x18\x04 \x01(\tR\ttransport\x12=\n" +
+	"\x1bcompute_manager_instance_id\x18\x05 \x01(\tR\x18computeManagerInstanceId\"8\n" +
 	"\fPrecondition\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\"M\n" +

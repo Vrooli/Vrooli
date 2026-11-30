@@ -542,13 +542,7 @@ func (h Harness) linkManagedCopy(ctx context.Context, before HarnessReport, deps
 		if revertErr := change.revert(ctx); revertErr != nil {
 			cause = fmt.Errorf("%w; undoing it also failed: %v", cause, revertErr)
 		}
-		var restoreErr error
-		if link.Kind == linkStandalone {
-			// Rename alone replaces whatever is there: the command never goes missing.
-			restoreErr = os.Rename(preserved, path)
-		} else {
-			restoreErr = publishLinkWithDeps(link.Target, path, deps.platform)
-		}
+		restoreErr := restoreLauncherState(link, preserved, h, path, deps.platform)
 		if restoreErr != nil {
 			return "", preserved, fmt.Errorf("%w; restoring %s also failed: %v", cause, path, restoreErr)
 		}
@@ -582,6 +576,34 @@ func (h Harness) linkManagedCopy(ctx context.Context, before HarnessReport, deps
 		message += " The previous file is at " + preserved + "."
 	}
 	return message, preserved, nil
+}
+
+// restoreLauncherState returns the launch path to the exact shape observed
+// before linking. An absent launcher is distinct from a symlink whose target
+// happens to be empty; only this action's managed symlink may be removed.
+func restoreLauncherState(previous linkState, preserved string, h Harness, path string, platform platformDeps) error {
+	switch previous.Kind {
+	case linkAbsent:
+		current, err := h.readLink()
+		if err != nil {
+			return err
+		}
+		if current.Kind == linkAbsent {
+			return nil
+		}
+		if current.Kind != linkManaged {
+			return fmt.Errorf("refuse to remove unexpected launcher %s", path)
+		}
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	case linkStandalone:
+		// Rename alone replaces whatever is there: the command never goes missing.
+		return os.Rename(preserved, path)
+	default:
+		return publishLinkWithDeps(previous.Target, path, platform)
+	}
 }
 
 // rollback relinks to the previous version directory. It reinstalls nothing, so

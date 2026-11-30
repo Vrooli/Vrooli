@@ -21,6 +21,120 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type RouteKind int32
+
+const (
+	RouteKind_ROUTE_KIND_UNSPECIFIED    RouteKind = 0
+	RouteKind_ROUTE_KIND_LOCAL          RouteKind = 1
+	RouteKind_ROUTE_KIND_OWN_KEY        RouteKind = 2
+	RouteKind_ROUTE_KIND_VROOLI_CREDITS RouteKind = 3
+	RouteKind_ROUTE_KIND_HOSTED         RouteKind = 4
+)
+
+// Enum value maps for RouteKind.
+var (
+	RouteKind_name = map[int32]string{
+		0: "ROUTE_KIND_UNSPECIFIED",
+		1: "ROUTE_KIND_LOCAL",
+		2: "ROUTE_KIND_OWN_KEY",
+		3: "ROUTE_KIND_VROOLI_CREDITS",
+		4: "ROUTE_KIND_HOSTED",
+	}
+	RouteKind_value = map[string]int32{
+		"ROUTE_KIND_UNSPECIFIED":    0,
+		"ROUTE_KIND_LOCAL":          1,
+		"ROUTE_KIND_OWN_KEY":        2,
+		"ROUTE_KIND_VROOLI_CREDITS": 3,
+		"ROUTE_KIND_HOSTED":         4,
+	}
+)
+
+func (x RouteKind) Enum() *RouteKind {
+	p := new(RouteKind)
+	*p = x
+	return p
+}
+
+func (x RouteKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RouteKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_web_console_v1_modelselection_model_selection_proto_enumTypes[0].Descriptor()
+}
+
+func (RouteKind) Type() protoreflect.EnumType {
+	return &file_web_console_v1_modelselection_model_selection_proto_enumTypes[0]
+}
+
+func (x RouteKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RouteKind.Descriptor instead.
+func (RouteKind) EnumDescriptor() ([]byte, []int) {
+	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{0}
+}
+
+type LimitKind int32
+
+const (
+	LimitKind_LIMIT_KIND_UNSPECIFIED LimitKind = 0
+	// This route does not make a per-use monetary charge.
+	LimitKind_LIMIT_KIND_NO_MONETARY_SPEND LimitKind = 1
+	// The operator selects a hard credits ceiling from owner-provided options.
+	LimitKind_LIMIT_KIND_SELECTABLE_CREDITS_CAP LimitKind = 2
+	// The source owner has not provided a hard per-run spend limit.
+	LimitKind_LIMIT_KIND_NOT_REPORTED LimitKind = 3
+	// The owner enforces the displayed maximum in the declared unit.
+	LimitKind_LIMIT_KIND_OWNER_ENFORCED_VALUE LimitKind = 4
+)
+
+// Enum value maps for LimitKind.
+var (
+	LimitKind_name = map[int32]string{
+		0: "LIMIT_KIND_UNSPECIFIED",
+		1: "LIMIT_KIND_NO_MONETARY_SPEND",
+		2: "LIMIT_KIND_SELECTABLE_CREDITS_CAP",
+		3: "LIMIT_KIND_NOT_REPORTED",
+		4: "LIMIT_KIND_OWNER_ENFORCED_VALUE",
+	}
+	LimitKind_value = map[string]int32{
+		"LIMIT_KIND_UNSPECIFIED":            0,
+		"LIMIT_KIND_NO_MONETARY_SPEND":      1,
+		"LIMIT_KIND_SELECTABLE_CREDITS_CAP": 2,
+		"LIMIT_KIND_NOT_REPORTED":           3,
+		"LIMIT_KIND_OWNER_ENFORCED_VALUE":   4,
+	}
+)
+
+func (x LimitKind) Enum() *LimitKind {
+	p := new(LimitKind)
+	*p = x
+	return p
+}
+
+func (x LimitKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LimitKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_web_console_v1_modelselection_model_selection_proto_enumTypes[1].Descriptor()
+}
+
+func (LimitKind) Type() protoreflect.EnumType {
+	return &file_web_console_v1_modelselection_model_selection_proto_enumTypes[1]
+}
+
+func (x LimitKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LimitKind.Descriptor instead.
+func (LimitKind) EnumDescriptor() ([]byte, []int) {
+	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{1}
+}
+
 type GetRoleModelChoicesRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	AgentId  string                 `protobuf:"bytes,1,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
@@ -93,6 +207,90 @@ func (x *GetRoleModelChoicesRequest) GetBusinessAccountId() string {
 	return ""
 }
 
+type ApplicableLimit struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          LimitKind              `protobuf:"varint,1,opt,name=kind,proto3,enum=vrooli.web_console.v1.modelselection.LimitKind" json:"kind,omitempty"`
+	MaxValue      int64                  `protobuf:"varint,2,opt,name=max_value,json=maxValue,proto3" json:"max_value,omitempty"`
+	Unit          string                 `protobuf:"bytes,3,opt,name=unit,proto3" json:"unit,omitempty"`
+	Provenance    string                 `protobuf:"bytes,4,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	Options       []int64                `protobuf:"varint,5,rep,packed,name=options,proto3" json:"options,omitempty"`
+	DefaultValue  int64                  `protobuf:"varint,6,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplicableLimit) Reset() {
+	*x = ApplicableLimit{}
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplicableLimit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplicableLimit) ProtoMessage() {}
+
+func (x *ApplicableLimit) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplicableLimit.ProtoReflect.Descriptor instead.
+func (*ApplicableLimit) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ApplicableLimit) GetKind() LimitKind {
+	if x != nil {
+		return x.Kind
+	}
+	return LimitKind_LIMIT_KIND_UNSPECIFIED
+}
+
+func (x *ApplicableLimit) GetMaxValue() int64 {
+	if x != nil {
+		return x.MaxValue
+	}
+	return 0
+}
+
+func (x *ApplicableLimit) GetUnit() string {
+	if x != nil {
+		return x.Unit
+	}
+	return ""
+}
+
+func (x *ApplicableLimit) GetProvenance() string {
+	if x != nil {
+		return x.Provenance
+	}
+	return ""
+}
+
+func (x *ApplicableLimit) GetOptions() []int64 {
+	if x != nil {
+		return x.Options
+	}
+	return nil
+}
+
+func (x *ApplicableLimit) GetDefaultValue() int64 {
+	if x != nil {
+		return x.DefaultValue
+	}
+	return 0
+}
+
 type RoleModelChoice struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Model       string                 `protobuf:"bytes,1,opt,name=model,proto3" json:"model,omitempty"`
@@ -112,13 +310,20 @@ type RoleModelChoice struct {
 	DisplayName string `protobuf:"bytes,11,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
 	// Eligibility was checked with the billing authority for this response.
 	PolicyCurrent bool `protobuf:"varint,12,opt,name=policy_current,json=policyCurrent,proto3" json:"policy_current,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Provenance for context_window_tokens, from the selected harness's verified reader.
+	// Empty means the window is unknown or its source has not been established.
+	ContextWindowSource string `protobuf:"bytes,13,opt,name=context_window_source,json=contextWindowSource,proto3" json:"context_window_source,omitempty"`
+	// Derived only from the owner-declared source contract; UNSPECIFIED stays unknown.
+	RouteKind RouteKind `protobuf:"varint,14,opt,name=route_kind,json=routeKind,proto3,enum=vrooli.web_console.v1.modelselection.RouteKind" json:"route_kind,omitempty"`
+	// Funding ceiling or explicit absence of an owner-reported hard limit.
+	ApplicableLimit *ApplicableLimit `protobuf:"bytes,15,opt,name=applicable_limit,json=applicableLimit,proto3" json:"applicable_limit,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *RoleModelChoice) Reset() {
 	*x = RoleModelChoice{}
-	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[1]
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -130,7 +335,7 @@ func (x *RoleModelChoice) String() string {
 func (*RoleModelChoice) ProtoMessage() {}
 
 func (x *RoleModelChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[1]
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -143,7 +348,7 @@ func (x *RoleModelChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoleModelChoice.ProtoReflect.Descriptor instead.
 func (*RoleModelChoice) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{1}
+	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *RoleModelChoice) GetModel() string {
@@ -230,6 +435,27 @@ func (x *RoleModelChoice) GetPolicyCurrent() bool {
 	return false
 }
 
+func (x *RoleModelChoice) GetContextWindowSource() string {
+	if x != nil {
+		return x.ContextWindowSource
+	}
+	return ""
+}
+
+func (x *RoleModelChoice) GetRouteKind() RouteKind {
+	if x != nil {
+		return x.RouteKind
+	}
+	return RouteKind_ROUTE_KIND_UNSPECIFIED
+}
+
+func (x *RoleModelChoice) GetApplicableLimit() *ApplicableLimit {
+	if x != nil {
+		return x.ApplicableLimit
+	}
+	return nil
+}
+
 type GetRoleModelChoicesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// ready, stale, unknown, or unsupported.
@@ -260,7 +486,7 @@ type GetRoleModelChoicesResponse struct {
 
 func (x *GetRoleModelChoicesResponse) Reset() {
 	*x = GetRoleModelChoicesResponse{}
-	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[2]
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -272,7 +498,7 @@ func (x *GetRoleModelChoicesResponse) String() string {
 func (*GetRoleModelChoicesResponse) ProtoMessage() {}
 
 func (x *GetRoleModelChoicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[2]
+	mi := &file_web_console_v1_modelselection_model_selection_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -285,7 +511,7 @@ func (x *GetRoleModelChoicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRoleModelChoicesResponse.ProtoReflect.Descriptor instead.
 func (*GetRoleModelChoicesResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{2}
+	return file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetRoleModelChoicesResponse) GetPolicyStatus() string {
@@ -395,7 +621,16 @@ const file_web_console_v1_modelselection_model_selection_proto_rawDesc = "" +
 	"\bagent_id\x18\x01 \x01(\tR\aagentId\x12\x1b\n" +
 	"\ttarget_id\x18\x02 \x01(\tR\btargetId\x12%\n" +
 	"\x0elaunch_command\x18\x03 \x01(\tR\rlaunchCommand\x12.\n" +
-	"\x13business_account_id\x18\x04 \x01(\tR\x11businessAccountId\"\xa2\x03\n" +
+	"\x13business_account_id\x18\x04 \x01(\tR\x11businessAccountId\"\xe6\x01\n" +
+	"\x0fApplicableLimit\x12C\n" +
+	"\x04kind\x18\x01 \x01(\x0e2/.vrooli.web_console.v1.modelselection.LimitKindR\x04kind\x12\x1b\n" +
+	"\tmax_value\x18\x02 \x01(\x03R\bmaxValue\x12\x12\n" +
+	"\x04unit\x18\x03 \x01(\tR\x04unit\x12\x1e\n" +
+	"\n" +
+	"provenance\x18\x04 \x01(\tR\n" +
+	"provenance\x12\x18\n" +
+	"\aoptions\x18\x05 \x03(\x03R\aoptions\x12#\n" +
+	"\rdefault_value\x18\x06 \x01(\x03R\fdefaultValue\"\x88\x05\n" +
 	"\x0fRoleModelChoice\x12\x14\n" +
 	"\x05model\x18\x01 \x01(\tR\x05model\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x1a\n" +
@@ -410,7 +645,11 @@ const file_web_console_v1_modelselection_model_selection_proto_rawDesc = "" +
 	"\ametered\x18\n" +
 	" \x01(\bR\ametered\x12!\n" +
 	"\fdisplay_name\x18\v \x01(\tR\vdisplayName\x12%\n" +
-	"\x0epolicy_current\x18\f \x01(\bR\rpolicyCurrent\"\xbf\x04\n" +
+	"\x0epolicy_current\x18\f \x01(\bR\rpolicyCurrent\x122\n" +
+	"\x15context_window_source\x18\r \x01(\tR\x13contextWindowSource\x12N\n" +
+	"\n" +
+	"route_kind\x18\x0e \x01(\x0e2/.vrooli.web_console.v1.modelselection.RouteKindR\trouteKind\x12`\n" +
+	"\x10applicable_limit\x18\x0f \x01(\v25.vrooli.web_console.v1.modelselection.ApplicableLimitR\x0fapplicableLimit\"\xbf\x04\n" +
 	"\x1bGetRoleModelChoicesResponse\x12#\n" +
 	"\rpolicy_status\x18\x01 \x01(\tR\fpolicyStatus\x12\"\n" +
 	"\favailability\x18\x02 \x01(\tR\favailability\x12\x16\n" +
@@ -430,7 +669,19 @@ const file_web_console_v1_modelselection_model_selection_proto_rawDesc = "" +
 	"\rcatalog_stale\x18\v \x01(\bR\fcatalogStale\x12)\n" +
 	"\x10operator_command\x18\f \x01(\tR\x0foperatorCommand\x12'\n" +
 	"\x0fcommand_literal\x18\r \x01(\bR\x0ecommandLiteral\x12D\n" +
-	"\x1esource_configuration_supported\x18\x0e \x01(\bR\x1csourceConfigurationSupported2\xb4\x01\n" +
+	"\x1esource_configuration_supported\x18\x0e \x01(\bR\x1csourceConfigurationSupported*\x8b\x01\n" +
+	"\tRouteKind\x12\x1a\n" +
+	"\x16ROUTE_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10ROUTE_KIND_LOCAL\x10\x01\x12\x16\n" +
+	"\x12ROUTE_KIND_OWN_KEY\x10\x02\x12\x1d\n" +
+	"\x19ROUTE_KIND_VROOLI_CREDITS\x10\x03\x12\x15\n" +
+	"\x11ROUTE_KIND_HOSTED\x10\x04*\xb2\x01\n" +
+	"\tLimitKind\x12\x1a\n" +
+	"\x16LIMIT_KIND_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cLIMIT_KIND_NO_MONETARY_SPEND\x10\x01\x12%\n" +
+	"!LIMIT_KIND_SELECTABLE_CREDITS_CAP\x10\x02\x12\x1b\n" +
+	"\x17LIMIT_KIND_NOT_REPORTED\x10\x03\x12#\n" +
+	"\x1fLIMIT_KIND_OWNER_ENFORCED_VALUE\x10\x042\xb4\x01\n" +
 	"\x15ModelSelectionService\x12\x9a\x01\n" +
 	"\x13GetRoleModelChoices\x12@.vrooli.web_console.v1.modelselection.GetRoleModelChoicesRequest\x1aA.vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponseB`Z^github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/modelselection;modelselection_v1b\x06proto3"
 
@@ -446,21 +697,28 @@ func file_web_console_v1_modelselection_model_selection_proto_rawDescGZIP() []by
 	return file_web_console_v1_modelselection_model_selection_proto_rawDescData
 }
 
-var file_web_console_v1_modelselection_model_selection_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_web_console_v1_modelselection_model_selection_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_web_console_v1_modelselection_model_selection_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_web_console_v1_modelselection_model_selection_proto_goTypes = []any{
-	(*GetRoleModelChoicesRequest)(nil),  // 0: vrooli.web_console.v1.modelselection.GetRoleModelChoicesRequest
-	(*RoleModelChoice)(nil),             // 1: vrooli.web_console.v1.modelselection.RoleModelChoice
-	(*GetRoleModelChoicesResponse)(nil), // 2: vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse
+	(RouteKind)(0),                      // 0: vrooli.web_console.v1.modelselection.RouteKind
+	(LimitKind)(0),                      // 1: vrooli.web_console.v1.modelselection.LimitKind
+	(*GetRoleModelChoicesRequest)(nil),  // 2: vrooli.web_console.v1.modelselection.GetRoleModelChoicesRequest
+	(*ApplicableLimit)(nil),             // 3: vrooli.web_console.v1.modelselection.ApplicableLimit
+	(*RoleModelChoice)(nil),             // 4: vrooli.web_console.v1.modelselection.RoleModelChoice
+	(*GetRoleModelChoicesResponse)(nil), // 5: vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse
 }
 var file_web_console_v1_modelselection_model_selection_proto_depIdxs = []int32{
-	1, // 0: vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse.choices:type_name -> vrooli.web_console.v1.modelselection.RoleModelChoice
-	0, // 1: vrooli.web_console.v1.modelselection.ModelSelectionService.GetRoleModelChoices:input_type -> vrooli.web_console.v1.modelselection.GetRoleModelChoicesRequest
-	2, // 2: vrooli.web_console.v1.modelselection.ModelSelectionService.GetRoleModelChoices:output_type -> vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	1, // 0: vrooli.web_console.v1.modelselection.ApplicableLimit.kind:type_name -> vrooli.web_console.v1.modelselection.LimitKind
+	0, // 1: vrooli.web_console.v1.modelselection.RoleModelChoice.route_kind:type_name -> vrooli.web_console.v1.modelselection.RouteKind
+	3, // 2: vrooli.web_console.v1.modelselection.RoleModelChoice.applicable_limit:type_name -> vrooli.web_console.v1.modelselection.ApplicableLimit
+	4, // 3: vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse.choices:type_name -> vrooli.web_console.v1.modelselection.RoleModelChoice
+	2, // 4: vrooli.web_console.v1.modelselection.ModelSelectionService.GetRoleModelChoices:input_type -> vrooli.web_console.v1.modelselection.GetRoleModelChoicesRequest
+	5, // 5: vrooli.web_console.v1.modelselection.ModelSelectionService.GetRoleModelChoices:output_type -> vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse
+	5, // [5:6] is the sub-list for method output_type
+	4, // [4:5] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_web_console_v1_modelselection_model_selection_proto_init() }
@@ -473,13 +731,14 @@ func file_web_console_v1_modelselection_model_selection_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_console_v1_modelselection_model_selection_proto_rawDesc), len(file_web_console_v1_modelselection_model_selection_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   3,
+			NumEnums:      2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_web_console_v1_modelselection_model_selection_proto_goTypes,
 		DependencyIndexes: file_web_console_v1_modelselection_model_selection_proto_depIdxs,
+		EnumInfos:         file_web_console_v1_modelselection_model_selection_proto_enumTypes,
 		MessageInfos:      file_web_console_v1_modelselection_model_selection_proto_msgTypes,
 	}.Build()
 	File_web_console_v1_modelselection_model_selection_proto = out.File

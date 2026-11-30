@@ -2,6 +2,7 @@
 """Qualify native voice direction against a pinned, locally staged Qwen checkpoint."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -21,9 +22,13 @@ def render(recipe, checkpoint, output, device, threads, decoder_device=None):
             or any(not re.fullmatch("[a-z][a-z0-9-]*", name) for name in [take_id, *ids])
             or any(not item["text"].strip() or not item["direction"].strip() for item in lines)):
         raise ValueError("Use unique slugs and supply transcript and native direction for every line")
+    speakers = [item.get("speaker", recipe.get("speaker")) for item in lines]
+    if any(not isinstance(speaker, str) or not speaker.strip() for speaker in speakers):
+        raise ValueError("Supply a stock speaker for each line or a default speaker for the recipe")
 
     torch.set_num_threads(threads)
-    torch.manual_seed(recipe.get("seed", 11))
+    seed = recipe.get("seed", 11)
+    torch.manual_seed(seed)
     started = time.monotonic()
     model = Qwen3TTSModel.from_pretrained(str(checkpoint), device_map=device,
                                           dtype=torch.bfloat16, attn_implementation="sdpa")
@@ -37,11 +42,11 @@ def render(recipe, checkpoint, output, device, threads, decoder_device=None):
     tracks = []
     rate = None
     cursor = 0
-    for item in lines:
+    for item, speaker in zip(lines, speakers, strict=True):
         name, text, direction = item["id"], item["text"], item["direction"]
         started = time.monotonic()
         wavs, sample_rate = model.generate_custom_voice(
-            text=text, language="English", speaker=recipe["speaker"], instruct=direction,
+            text=text, language="English", speaker=speaker, instruct=direction,
             max_new_tokens=400, top_p=.9, temperature=.75)
         if rate is not None and sample_rate != rate:
             raise ValueError("Model changed sample rate between lines")
@@ -54,16 +59,19 @@ def render(recipe, checkpoint, output, device, threads, decoder_device=None):
             wave = wave[max(0, active[0] - rate // 16):active[-1] + rate // 10]
         tracks.append(wave)
         provider = dict(provider_id="qwen3-customvoice-local-trial", model_id=checkpoint.name,
-                        voice_used=recipe["speaker"], latency_ms=round((time.monotonic()-started)*1000))
+                        voice_used=speaker, latency_ms=round((time.monotonic()-started)*1000))
         end = cursor + len(wave)
+        line_file = output / f"{name}.wav"
+        sf.write(line_file, wave, rate, subtype="PCM_16")
         segments.append(dict(line=name, start=cursor/rate, end=end/rate, text=text,
-                             direction=direction, provider=provider))
+                             direction=direction, provider=provider, file=line_file.name,
+                             sha256=hashlib.sha256(line_file.read_bytes()).hexdigest()))
         cursor = end
-        sf.write(output / f"{name}.wav", wave, rate, subtype="PCM_16")
         print(f"{name}: {len(wave)/rate:.2f}s in {provider['latency_ms']/1000:.1f}s", flush=True)
     filename = f"{take_id}.wav"
     sf.write(output / filename, np.concatenate(tracks), rate, subtype="PCM_16")
-    (output / "takes.json").write_text(json.dumps([dict(file=filename, segments=segments)], indent=2)+"\n")
+    (output / "takes.json").write_text(json.dumps(
+        [dict(file=filename, seed=seed, sample_rate=rate, segments=segments)], indent=2)+"\n")
 
 
 if __name__ == "__main__":

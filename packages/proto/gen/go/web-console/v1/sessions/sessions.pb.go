@@ -821,8 +821,10 @@ func (x *SetNativeGoalResponse) GetObjective() string {
 }
 
 // ExpirationPolicy controls when a session ends. mode is one of
-// "never" | "preset" | "custom"; duration is Go-style "1h30m" only when
-// mode is "custom".
+// "never" | "preset" | "custom" | "idle". duration is a preset key ("1h",
+// "8h", "24h") for "preset", a Go duration ("1h30m") for "custom", and for
+// "idle" the Go duration the agent must go without work (and with no goal or
+// turn running) before the session is archived.
 type ExpirationPolicy struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Mode          string                 `protobuf:"bytes,1,opt,name=mode,proto3" json:"mode,omitempty"`
@@ -2090,8 +2092,12 @@ type ArchivedSession struct {
 	RestoreStateReason string                 `protobuf:"bytes,12,opt,name=restore_state_reason,json=restoreStateReason,proto3" json:"restore_state_reason,omitempty"`
 	// True when this entry is a crash orphan awaiting an explicit recovery decision.
 	AwaitingRecovery bool `protobuf:"varint,13,opt,name=awaiting_recovery,json=awaitingRecovery,proto3" json:"awaiting_recovery,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Why a policy archived the session (idle or expired) and what it left:
+	// goal state, a prompt it was waiting on, memory held. Empty when the
+	// operator archived it by hand.
+	ArchiveNote   string `protobuf:"bytes,14,opt,name=archive_note,json=archiveNote,proto3" json:"archive_note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ArchivedSession) Reset() {
@@ -2213,6 +2219,13 @@ func (x *ArchivedSession) GetAwaitingRecovery() bool {
 		return x.AwaitingRecovery
 	}
 	return false
+}
+
+func (x *ArchivedSession) GetArchiveNote() string {
+	if x != nil {
+		return x.ArchiveNote
+	}
+	return ""
 }
 
 type ListArchivedRequest struct {
@@ -3432,7 +3445,7 @@ func (x *PruneArchiveRequest) GetApply() bool {
 type ArchivePruneAction struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	SessionId string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
-	// "agent_home" or "transcript".
+	// "agent_home", "transcript" or "agent_daemon" (bytes are then memory freed, not disk).
 	Kind          string `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
 	Bytes         int64  `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`
 	Applied       bool   `protobuf:"varint,4,opt,name=applied,proto3" json:"applied,omitempty"`
@@ -4456,7 +4469,7 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	"\bsessions\x18\x01 \x03(\v2'.vrooli.web_console.v1.sessions.SessionR\bsessions\x12E\n" +
 	"\x1fsupports_stable_create_identity\x18\x03 \x01(\bR\x1csupportsStableCreateIdentity\x12.\n" +
 	"\x13stable_create_owner\x18\x04 \x01(\tR\x11stableCreateOwner\x12J\n" +
-	"\brecovery\x18\x02 \x01(\v2..vrooli.web_console.v1.sessions.RecoveryStatusR\brecovery\"\xf9\x03\n" +
+	"\brecovery\x18\x02 \x01(\v2..vrooli.web_console.v1.sessions.RecoveryStatusR\brecovery\"\x9c\x04\n" +
 	"\x0fArchivedSession\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\varchived_at\x18\x02 \x01(\tR\n" +
@@ -4475,7 +4488,8 @@ const file_web_console_v1_sessions_sessions_proto_rawDesc = "" +
 	" \x01(\x03R\fmessageCount\x12X\n" +
 	"\rrestore_state\x18\v \x01(\x0e23.vrooli.web_console.v1.sessions.ArchiveRestoreStateR\frestoreState\x120\n" +
 	"\x14restore_state_reason\x18\f \x01(\tR\x12restoreStateReason\x12+\n" +
-	"\x11awaiting_recovery\x18\r \x01(\bR\x10awaitingRecovery\"\x15\n" +
+	"\x11awaiting_recovery\x18\r \x01(\bR\x10awaitingRecovery\x12!\n" +
+	"\farchive_note\x18\x0e \x01(\tR\varchiveNote\"\x15\n" +
 	"\x13ListArchivedRequest\"y\n" +
 	"\x14ListArchivedResponse\x12K\n" +
 	"\bsessions\x18\x01 \x03(\v2/.vrooli.web_console.v1.sessions.ArchivedSessionR\bsessions\x12\x14\n" +

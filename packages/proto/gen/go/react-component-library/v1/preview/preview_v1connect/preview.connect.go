@@ -9,6 +9,7 @@ import (
 	context "context"
 	errors "errors"
 	preview "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/preview"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/shared"
 	http "net/http"
 	strings "strings"
 )
@@ -47,8 +48,8 @@ const (
 // PreviewServiceClient is a client for the vrooli.react_component_library.v1.preview.PreviewService
 // service.
 type PreviewServiceClient interface {
-	RenderComposition(context.Context, *connect.Request[preview.RenderCompositionRequest]) (*connect.Response[preview.RenderCompositionResponse], error)
-	GetCompositionBundle(context.Context, *connect.Request[preview.GetCompositionBundleRequest]) (*connect.Response[preview.GetCompositionBundleResponse], error)
+	RenderComposition(context.Context, *connect.Request[preview.RenderCompositionRequest]) (*connect.Response[shared.RenderCompositionResponse], error)
+	GetCompositionBundle(context.Context, *connect.Request[preview.GetCompositionBundleRequest]) (*connect.Response[shared.GetCompositionBundleResponse], error)
 	// GetPreviewBundle transpiles the component's source file into an
 	// ES module and returns the JS text. The handler is read-only with
 	// respect to the registry — it does NOT mutate component rows.
@@ -67,13 +68,13 @@ func NewPreviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 	baseURL = strings.TrimRight(baseURL, "/")
 	previewServiceMethods := preview.File_react_component_library_v1_preview_preview_proto.Services().ByName("PreviewService").Methods()
 	return &previewServiceClient{
-		renderComposition: connect.NewClient[preview.RenderCompositionRequest, preview.RenderCompositionResponse](
+		renderComposition: connect.NewClient[preview.RenderCompositionRequest, shared.RenderCompositionResponse](
 			httpClient,
 			baseURL+PreviewServiceRenderCompositionProcedure,
 			connect.WithSchema(previewServiceMethods.ByName("RenderComposition")),
 			connect.WithClientOptions(opts...),
 		),
-		getCompositionBundle: connect.NewClient[preview.GetCompositionBundleRequest, preview.GetCompositionBundleResponse](
+		getCompositionBundle: connect.NewClient[preview.GetCompositionBundleRequest, shared.GetCompositionBundleResponse](
 			httpClient,
 			baseURL+PreviewServiceGetCompositionBundleProcedure,
 			connect.WithSchema(previewServiceMethods.ByName("GetCompositionBundle")),
@@ -90,20 +91,20 @@ func NewPreviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // previewServiceClient implements PreviewServiceClient.
 type previewServiceClient struct {
-	renderComposition    *connect.Client[preview.RenderCompositionRequest, preview.RenderCompositionResponse]
-	getCompositionBundle *connect.Client[preview.GetCompositionBundleRequest, preview.GetCompositionBundleResponse]
+	renderComposition    *connect.Client[preview.RenderCompositionRequest, shared.RenderCompositionResponse]
+	getCompositionBundle *connect.Client[preview.GetCompositionBundleRequest, shared.GetCompositionBundleResponse]
 	getPreviewBundle     *connect.Client[preview.GetPreviewBundleRequest, preview.GetPreviewBundleResponse]
 }
 
 // RenderComposition calls
 // vrooli.react_component_library.v1.preview.PreviewService.RenderComposition.
-func (c *previewServiceClient) RenderComposition(ctx context.Context, req *connect.Request[preview.RenderCompositionRequest]) (*connect.Response[preview.RenderCompositionResponse], error) {
+func (c *previewServiceClient) RenderComposition(ctx context.Context, req *connect.Request[preview.RenderCompositionRequest]) (*connect.Response[shared.RenderCompositionResponse], error) {
 	return c.renderComposition.CallUnary(ctx, req)
 }
 
 // GetCompositionBundle calls
 // vrooli.react_component_library.v1.preview.PreviewService.GetCompositionBundle.
-func (c *previewServiceClient) GetCompositionBundle(ctx context.Context, req *connect.Request[preview.GetCompositionBundleRequest]) (*connect.Response[preview.GetCompositionBundleResponse], error) {
+func (c *previewServiceClient) GetCompositionBundle(ctx context.Context, req *connect.Request[preview.GetCompositionBundleRequest]) (*connect.Response[shared.GetCompositionBundleResponse], error) {
 	return c.getCompositionBundle.CallUnary(ctx, req)
 }
 
@@ -115,8 +116,8 @@ func (c *previewServiceClient) GetPreviewBundle(ctx context.Context, req *connec
 // PreviewServiceHandler is an implementation of the
 // vrooli.react_component_library.v1.preview.PreviewService service.
 type PreviewServiceHandler interface {
-	RenderComposition(context.Context, *connect.Request[preview.RenderCompositionRequest]) (*connect.Response[preview.RenderCompositionResponse], error)
-	GetCompositionBundle(context.Context, *connect.Request[preview.GetCompositionBundleRequest]) (*connect.Response[preview.GetCompositionBundleResponse], error)
+	RenderComposition(context.Context, *connect.Request[preview.RenderCompositionRequest]) (*connect.Response[shared.RenderCompositionResponse], error)
+	GetCompositionBundle(context.Context, *connect.Request[preview.GetCompositionBundleRequest]) (*connect.Response[shared.GetCompositionBundleResponse], error)
 	// GetPreviewBundle transpiles the component's source file into an
 	// ES module and returns the JS text. The handler is read-only with
 	// respect to the registry — it does NOT mutate component rows.
@@ -165,11 +166,11 @@ func NewPreviewServiceHandler(svc PreviewServiceHandler, opts ...connect.Handler
 // UnimplementedPreviewServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedPreviewServiceHandler struct{}
 
-func (UnimplementedPreviewServiceHandler) RenderComposition(context.Context, *connect.Request[preview.RenderCompositionRequest]) (*connect.Response[preview.RenderCompositionResponse], error) {
+func (UnimplementedPreviewServiceHandler) RenderComposition(context.Context, *connect.Request[preview.RenderCompositionRequest]) (*connect.Response[shared.RenderCompositionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.preview.PreviewService.RenderComposition is not implemented"))
 }
 
-func (UnimplementedPreviewServiceHandler) GetCompositionBundle(context.Context, *connect.Request[preview.GetCompositionBundleRequest]) (*connect.Response[preview.GetCompositionBundleResponse], error) {
+func (UnimplementedPreviewServiceHandler) GetCompositionBundle(context.Context, *connect.Request[preview.GetCompositionBundleRequest]) (*connect.Response[shared.GetCompositionBundleResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.preview.PreviewService.GetCompositionBundle is not implemented"))
 }
 

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "treasury",
-  "input_digest": "sha256:7a5997614ed9d566180782b812a35a5046237efac5fd37e593c2adbdf4313bfa",
+  "input_digest": "sha256:b04555d9495e65eb12745b97a80383c9749fb4936953bcfeab1f74bea3e5efb9",
   "input_files": [
     "schemas/money-ledger/v1/ingest/ingest.proto",
     "schemas/money-ledger/v1/shared/ledger_types.proto",
@@ -27,7 +27,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -59,7 +59,7 @@
     "gen/go/treasury/v1/shared/errors.pb.go": "sha256:ce0ec7af3190ecd7e38adcc47ce6597298c0720afb945c30bb0192abe93b4f30",
     "gen/go/treasury/v1/shared/health.pb.go": "sha256:46635aaa3348abaac25a01b5b0da23f9f9db59c2038cd9e113656e29eaeb8ff3",
     "gen/go/treasury/v1/shared/transfer_observation.pb.go": "sha256:c766798cca77bf02deae352a4cb6d294cc30563938083f6b482d02487f6175ff",
-    "gen/go/treasury/v1/wallet/wallet.pb.go": "sha256:304a428f4b39d73f3d31d031db163e24d2ec3a4f6c7ff9257566a0cf47870511",
+    "gen/go/treasury/v1/wallet/wallet.pb.go": "sha256:75613feedbca80b49eff6529be118fa2fa19dd6a5c514a832673a703b921792e",
     "gen/go/treasury/v1/wallet/wallet_v1connect/wallet.connect.go": "sha256:816edf2a771e977277a312bcb8394ee095065dc51b29971b256fb97789653d68",
     "gen/python/treasury/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/treasury/v1/authorization/authorization_pb2.py": "sha256:6c9d2b981ec83ac14c52c347e58943d74782a24b110a9a468fcfecce667f823f",
@@ -108,9 +108,9 @@
     "gen/python/treasury/v1/shared/transfer_observation_pb2.py": "sha256:18ca853ceccc84b120af8b6bcff4fd433e64d348936bbe9b8d073e425383ce67",
     "gen/python/treasury/v1/shared/transfer_observation_pb2.pyi": "sha256:716f4a46874decc63c3f9453f9ac5981ecb662943d0a2ff969ba672bca186805",
     "gen/python/treasury/v1/wallet/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/treasury/v1/wallet/wallet_pb2.py": "sha256:239a2ab259d624e0912de045c667024320ea5660a5deea9fbfb92d759556147e",
-    "gen/python/treasury/v1/wallet/wallet_pb2.pyi": "sha256:af3b4b7643cc8cbdee86a110e0b95dd19ff3b4738ce124e20bbaba0c7c324359",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6",
+    "gen/python/treasury/v1/wallet/wallet_pb2.py": "sha256:2be05029adf957f7d3a1cfd91101611f4a44c391aeec8fbbe9a83af6282c3289",
+    "gen/python/treasury/v1/wallet/wallet_pb2.pyi": "sha256:402284fe298472ff0a4670bce3bf99f76f715f465f1576ae653686a0fba5c45f",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
     "gen/typescript/treasury/v1/authorization/authorization_pb.ts": "sha256:5c4aa6c8f0fc15abe7aca469ac80ade813a5ed52496bc90d9704dcf9e0e87ac2",
     "gen/typescript/treasury/v1/book/book_pb.ts": "sha256:3815d5b49e5e78e8f36846dd98e8832e1b1e5588fc3d38fd39741b120a231f96",
     "gen/typescript/treasury/v1/budget/budget_pb.ts": "sha256:3b847f1690c527b9ab2a15f83a1599a47cdeb6f833b54d56547c448ede683ee0",
@@ -127,6 +127,6 @@
     "gen/typescript/treasury/v1/shared/errors_pb.ts": "sha256:8f71b28a70a5fec4cb9183287ace495d811c44cf55bc2f2b128441524c09e9a9",
     "gen/typescript/treasury/v1/shared/health_pb.ts": "sha256:de10faff32cc8e6a9314b7703c64e827461ad3b072e657ff838cc867f131458e",
     "gen/typescript/treasury/v1/shared/transfer_observation_pb.ts": "sha256:8bb2eb4489f556c3d3e0d86fd9493d913cecd8d0a0876835d5c49deecbb8fecb",
-    "gen/typescript/treasury/v1/wallet/wallet_pb.ts": "sha256:61011f0b944e4f05f5f8e78328015a9d18ad4d71c3812414140e8f2390901d23"
+    "gen/typescript/treasury/v1/wallet/wallet_pb.ts": "sha256:4c00929219b66ab7210f81563007c9184cffbf0b4f503bba651b6030e4feab61"
   }
 }

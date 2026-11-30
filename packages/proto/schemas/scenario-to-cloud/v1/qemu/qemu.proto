@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package vrooli.scenario_to_cloud.v1.qemu;
+
+import "scenario-to-cloud/v1/identity/identity.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/qemu;qemuv1";
+
+// QEMUService is Scenario-to-Cloud's consumer boundary for disposable QEMU
+// targets. All acquisition, lifecycle and host data remain owned by Compute
+// Manager; callers receive only its stable instance ID and a typed target.
+service QEMUService {
+  // Acquire requests a disposable target through Compute Manager.
+  rpc Acquire(AcquireRequest) returns (InstanceReference);
+  // Get resolves a durable Compute Manager instance ID to its current target.
+  rpc Get(GetRequest) returns (InstanceReference);
+  // Release destroys only the referenced manager-owned disposable instance.
+  rpc Release(ReleaseRequest) returns (ReleaseResponse);
+}
+
+message AcquireRequest {
+  string idempotency_key = 1;
+  string region = 2;
+  string size = 3;
+  string image = 4;
+  int64 lifetime_seconds = 5;
+  string memory = 6;
+  int32 cpus = 7;
+  string ssh_user = 8;
+  int32 ssh_port = 9;
+  string profile = 10;
+}
+message GetRequest { string instance_id = 1; }
+message ReleaseRequest { string instance_id = 1; }
+message ReleaseResponse {
+  string instance_id = 1;
+  string status = 2;
+}
+message InstanceReference {
+  string manager_instance_id = 1;
+  string provider = 2;
+  string region = 3;
+  string size = 4;
+  string image = 5;
+  identity.TargetRef target = 6;
+  google.protobuf.Timestamp expires_at = 7;
+}

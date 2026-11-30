@@ -48,6 +48,9 @@ message Attempt {
   optional bool reused_workflow = 20;
   optional string parent_attempt_id = 21;
   optional string step_name = 22;
+  // Evaluator-observed acceptance checks; absence is unknown, never zero.
+  optional int32 assertions_required = 23;
+  optional int32 assertions_completed = 24;
 }
 message RecordAttemptRequest { string scope = 1; Attempt attempt = 2; }
 message RecordAttemptResponse { string entry_id = 1; bool existing = 2; }
@@ -117,6 +120,16 @@ message Cohort {
 	// Tag 35 is taken by recall_not_requested; both were added locally in the
 	// same uncommitted change and collided.
 	string provenance = 38;
+	// Acceptance assertions preserve missing measurements as missing. A cohort
+	// with mixed required counts has no single pinned assertion requirement.
+	optional double median_assertions_required = 39;
+	optional double median_assertions_completed = 40;
+	int32 assertions_required_samples = 41;
+	int32 assertions_completed_samples = 42;
+	int32 assertions_incomplete_attempts = 43;
+	int32 assertions_unmeasured_attempts = 44;
+	optional int32 min_assertions_required = 45;
+	optional int32 max_assertions_required = 46;
 }
 message MeasureLearningResponse {
   string scope = 1;

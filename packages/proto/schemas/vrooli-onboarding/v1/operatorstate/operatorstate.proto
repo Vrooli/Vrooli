@@ -4,6 +4,7 @@ package vrooli.vrooli_onboarding.v1.operatorstate;
 
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-onboarding/v1/operatorstate;operatorstatev1";
 
@@ -24,10 +25,33 @@ message PatchOperatorStateRequest {
   // The revision observed by the caller. An empty value is accepted only by
   // legacy non-concurrent callers; mutation clients should always provide it.
   string expected_revision = 4;
+  // Stable across retries of one logical update. Legacy clients may omit it;
+  // the server derives an actor- and payload-bound request id for them.
+  string request_id = 5;
 }
 
 message GetOperatorStateResponse { OperatorState state = 1; }
-message PatchOperatorStateResponse { OperatorState state = 1; }
+message PatchOperatorStateResponse {
+  OperatorState state = 1;
+  OperatorStateMutationReceipt receipt = 2;
+}
+
+// The durable, secret-free result of one operator-state mutation.
+message OperatorStateMutationReceipt {
+  string id = 1;
+  string owner = 2;
+  string permission_id = 3;
+  string actor_id = 4;
+  string target = 5;
+  string subject = 6;
+  string request_id = 7;
+  string expected_revision = 8;
+  string result_revision = 9;
+  string request_digest = 10;
+  string decision_ref = 11;
+  string outcome = 12;
+  google.protobuf.Timestamp created_at = 13;
+}
 
 // OperatorState mirrors every top-level property in
 // .vrooli/schemas/operator-state.schema.json. Maps contain operator choices

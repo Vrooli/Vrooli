@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n*swarm-manager/v1/discovery/discovery.proto\x12!vrooli.swarm_manager.v1.discovery\"\x1e\n\x1cGetAudioToolsEndpointRequest\"\xa7\x01\n\x1dGetAudioToolsEndpointResponse\x12\x1c\n\tavailable\x18\x01 \x01(\x08R\tavailable\x12\x19\n\x08\x62\x61se_url\x18\x02 \x01(\tR\x07\x62\x61seUrl\x12\x1e\n\x0bws_base_url\x18\x03 \x01(\tR\twsBaseUrl\x12-\n\x12unavailable_reason\x18\x04 \x01(\tR\x11unavailableReason2\xaf\x01\n\x10\x44iscoveryService\x12\x9a\x01\n\x15GetAudioToolsEndpoint\x12?.vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointRequest\x1a@.vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponseBXZVgithub.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/discovery;discovery_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n*swarm-manager/v1/discovery/discovery.proto\x12!vrooli.swarm_manager.v1.discovery\"\x1e\n\x1cGetAudioToolsEndpointRequest\"\xa3\x04\n\x1dGetAudioToolsEndpointResponse\x12\x1c\n\tavailable\x18\x01 \x01(\x08R\tavailable\x12\x19\n\x08\x62\x61se_url\x18\x02 \x01(\tR\x07\x62\x61seUrl\x12\x1e\n\x0bws_base_url\x18\x03 \x01(\tR\twsBaseUrl\x12-\n\x12unavailable_reason\x18\x04 \x01(\tR\x11unavailableReason\x12z\n\x0e\x66\x65\x61ture_status\x18\x05 \x03(\x0b\x32S.vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse.FeatureStatusEntryR\rfeatureStatus\x12z\n\x0e\x66\x65\x61ture_reason\x18\x06 \x03(\x0b\x32S.vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponse.FeatureReasonEntryR\rfeatureReason\x1a@\n\x12\x46\x65\x61tureStatusEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\x1a@\n\x12\x46\x65\x61tureReasonEntry\x12\x10\n\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n\x05value\x18\x02 \x01(\tR\x05value:\x02\x38\x01\x32\xaf\x01\n\x10\x44iscoveryService\x12\x9a\x01\n\x15GetAudioToolsEndpoint\x12?.vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointRequest\x1a@.vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointResponseBXZVgithub.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/discovery;discovery_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,10 +32,18 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'swarm_manager.v1.discovery.
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZVgithub.com/vrooli/vrooli/packages/proto/gen/go/swarm-manager/v1/discovery;discovery_v1'
+  _globals['_GETAUDIOTOOLSENDPOINTRESPONSE_FEATURESTATUSENTRY']._loaded_options = None
+  _globals['_GETAUDIOTOOLSENDPOINTRESPONSE_FEATURESTATUSENTRY']._serialized_options = b'8\001'
+  _globals['_GETAUDIOTOOLSENDPOINTRESPONSE_FEATUREREASONENTRY']._loaded_options = None
+  _globals['_GETAUDIOTOOLSENDPOINTRESPONSE_FEATUREREASONENTRY']._serialized_options = b'8\001'
   _globals['_GETAUDIOTOOLSENDPOINTREQUEST']._serialized_start=81
   _globals['_GETAUDIOTOOLSENDPOINTREQUEST']._serialized_end=111
   _globals['_GETAUDIOTOOLSENDPOINTRESPONSE']._serialized_start=114
-  _globals['_GETAUDIOTOOLSENDPOINTRESPONSE']._serialized_end=281
-  _globals['_DISCOVERYSERVICE']._serialized_start=284
-  _globals['_DISCOVERYSERVICE']._serialized_end=459
+  _globals['_GETAUDIOTOOLSENDPOINTRESPONSE']._serialized_end=661
+  _globals['_GETAUDIOTOOLSENDPOINTRESPONSE_FEATURESTATUSENTRY']._serialized_start=531
+  _globals['_GETAUDIOTOOLSENDPOINTRESPONSE_FEATURESTATUSENTRY']._serialized_end=595
+  _globals['_GETAUDIOTOOLSENDPOINTRESPONSE_FEATUREREASONENTRY']._serialized_start=597
+  _globals['_GETAUDIOTOOLSENDPOINTRESPONSE_FEATUREREASONENTRY']._serialized_end=661
+  _globals['_DISCOVERYSERVICE']._serialized_start=664
+  _globals['_DISCOVERYSERVICE']._serialized_end=839
 # @@protoc_insertion_point(module_scope)

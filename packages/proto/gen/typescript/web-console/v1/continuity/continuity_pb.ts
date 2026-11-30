@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file web-console/v1/continuity/continuity.proto.
  */
 export const file_web_console_v1_continuity_continuity: GenFile = /*@__PURE__*/
-  fileDesc("Cip3ZWItY29uc29sZS92MS9jb250aW51aXR5L2NvbnRpbnVpdHkucHJvdG8SIHZyb29saS53ZWJfY29uc29sZS52MS5jb250aW51aXR5IhIKEEludGVncml0eVJlcXVlc3QivAIKEUludGVncml0eVJlc3BvbnNlEhAKCHNlc3Npb25zGAEgASgDEh0KFWNvbnZlcnNhdGlvbl9zZXNzaW9ucxgCIAEoAxIbChNjb252ZXJzYXRpb25fZXZlbnRzGAMgASgDEhMKC2NoZWNrcG9pbnRzGAQgASgDEhcKD3dvcmtzcGFjZV9wYW5lcxgFIAEoAxIcChRvcnBoYW5fY29udmVyc2F0aW9ucxgGIAEoAxIaChJvcnBoYW5fY2hlY2twb2ludHMYByABKAMSHgoWb3JwaGFuX3dvcmtzcGFjZV9wYW5lcxgIIAEoAxISCgpnZW5lcmF0aW9uGAkgASgJEhoKEmV2ZW50X2NvbnRlbnRfaGFzaBgKIAEoCRIhChl1bmNhdGFsb2dlZF9jb252ZXJzYXRpb25zGAsgASgDIoYBChBSZWNvbmNpbGVSZXF1ZXN0Eg0KBWFwcGx5GAEgASgIEhIKCmdlbmVyYXRpb24YAiABKAkSFAoMb3BlcmF0aW9uX2lkGAMgASgJEhUKDW1hbmlmZXN0X2hhc2gYBCABKAkSDgoGb2Zmc2V0GAUgASgFEhIKCmJhdGNoX3NpemUYBiABKAUieAoNUmVjb25jaWxlSXRlbRIOCgZhY3Rpb24YASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIOCgZyZWFzb24YAyABKAkSFwoPbGlmZWN5Y2xlX3N0YXRlGAQgASgJEhoKEnNvdXJjZV9maW5nZXJwcmludBgFIAEoCSL3AQoRUmVjb25jaWxlUmVzcG9uc2USDwoHYXBwbGllZBgBIAEoCBIUCgxvYnNlcnZhdGlvbnMYAiABKAUSEQoJbXV0YXRpb25zGAMgASgFEj4KBWl0ZW1zGAQgAygLMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuUmVjb25jaWxlSXRlbRISCgpyZWNlaXB0X2lkGAUgASgJEhYKDnJlY2VpcHRfc3RhdHVzGAYgASgJEhUKDW1hbmlmZXN0X2hhc2gYByABKAkSEwoLbmV4dF9vZmZzZXQYCCABKAUSEAoIY29tcGxldGUYCSABKAgiPAoSTGlzdENhdGFsb2dSZXF1ZXN0EhcKD2xpZmVjeWNsZV9zdGF0ZRgBIAEoCRINCgVsaW1pdBgCIAEoBSIrCgxDYXRhbG9nQWxpYXMSDAoEa2luZBgBIAEoCRINCgV2YWx1ZRgCIAEoCSKGAwoNQ2F0YWxvZ1JlY29yZBISCgpzZXNzaW9uX2lkGAEgASgJEhcKD2xpZmVjeWNsZV9zdGF0ZRgCIAEoCRIPCgdiYWNrZW5kGAMgASgJEhIKCmFnZW50X3R5cGUYBCABKAkSGAoQYWdlbnRfc2Vzc2lvbl9pZBgFIAEoCRIWCg5hZ2VudF9ob21lX3JlZhgGIAEoCRITCgtyb2xsb3V0X3JlZhgHIAEoCRIWCg5vcmlnaW5hbF90aXRsZRgIIAEoCRIVCg1jdXJyZW50X3RpdGxlGAkgASgJEhUKDXRvcGljX3N1bW1hcnkYCiABKAkSCwoDY3dkGAsgASgJEhIKCmNyZWF0ZWRfYXQYDCABKAkSGAoQbGFzdF9hY3Rpdml0eV9hdBgNIAEoCRIaChJzb3VyY2VfZmluZ2VycHJpbnQYDiABKAkSPwoHYWxpYXNlcxgPIAMoCzIuLnZyb29saS53ZWJfY29uc29sZS52MS5jb250aW51aXR5LkNhdGFsb2dBbGlhcyJqChNMaXN0Q2F0YWxvZ1Jlc3BvbnNlEkAKB3JlY29yZHMYASADKAsyLy52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5DYXRhbG9nUmVjb3JkEhEKCXRydW5jYXRlZBgCIAEoCCLSAQoNU2VhcmNoUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIVCg1jcmVhdGVkX2FmdGVyGAIgASgJEhIKCmFnZW50X3R5cGUYAyABKAkSFwoPbGlmZWN5Y2xlX3N0YXRlGAQgASgJEg0KBWxpbWl0GAUgASgFEgsKA2N3ZBgGIAEoCRISCgpzZXNzaW9uX2lkGAcgASgJEhgKEGFnZW50X3Nlc3Npb25faWQYCCABKAkSDQoFdGl0bGUYCSABKAkSFQoNdG9waWNfc3VtbWFyeRgKIAEoCSKRAQoLU2VhcmNoTWF0Y2gSEAoIZXZlbnRfaWQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIQCghzZXF1ZW5jZRgDIAEoAxIMCgRyb2xlGAQgASgJEhIKCmNyZWF0ZWRfYXQYBSABKAkSDwoHZXhjZXJwdBgGIAEoCRIXCg9saWZlY3ljbGVfc3RhdGUYByABKAkilQEKDlNlYXJjaFJlc3BvbnNlEj4KB21hdGNoZXMYASADKAsyLS52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5TZWFyY2hNYXRjaBIRCgl0cnVuY2F0ZWQYAiABKAgSFQoNdG90YWxfbWF0Y2hlcxgDIAEoAxIZChFkaXN0aW5jdF9zZXNzaW9ucxgEIAEoAyIpChFHZXRSZWNlaXB0UmVxdWVzdBIUCgxvcGVyYXRpb25faWQYASABKAkiwwEKEkdldFJlY2VpcHRSZXNwb25zZRIUCgxvcGVyYXRpb25faWQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIPCgdjb21tYW5kGAMgASgJEhIKCmZyb21fc3RhdGUYBCABKAkSEAoIdG9fc3RhdGUYBSABKAkSDgoGc3RhdHVzGAYgASgJEhIKCmVycm9yX2NvZGUYByABKAkSEgoKY3JlYXRlZF9hdBgIIAEoCRIUCgxjb21wbGV0ZWRfYXQYCSABKAkiPgoPUm9sbGJhY2tSZXF1ZXN0EhUKDW1hbmlmZXN0X2hhc2gYASABKAkSFAoMb3BlcmF0aW9uX2lkGAIgASgJIlUKEFJvbGxiYWNrUmVzcG9uc2USFQoNbWFuaWZlc3RfaGFzaBgBIAEoCRISCgpyZWNlaXB0X2lkGAIgASgJEhYKDnJlY2VpcHRfc3RhdHVzGAMgASgJIh8KDlB1Ymxpc2hSZXF1ZXN0Eg0KBWxpbWl0GAEgASgFIlUKD1B1Ymxpc2hSZXNwb25zZRIRCglhdHRlbXB0ZWQYASABKAUSEQoJcHVibGlzaGVkGAIgASgFEg4KBmZhaWxlZBgDIAEoBRIMCgRuZXh0GAQgASgFMsQGChFDb250aW51aXR5U2VydmljZRJ0CglJbnRlZ3JpdHkSMi52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5JbnRlZ3JpdHlSZXF1ZXN0GjMudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuSW50ZWdyaXR5UmVzcG9uc2USdAoJUmVjb25jaWxlEjIudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuUmVjb25jaWxlUmVxdWVzdBozLnZyb29saS53ZWJfY29uc29sZS52MS5jb250aW51aXR5LlJlY29uY2lsZVJlc3BvbnNlEnoKC0xpc3RDYXRhbG9nEjQudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuTGlzdENhdGFsb2dSZXF1ZXN0GjUudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuTGlzdENhdGFsb2dSZXNwb25zZRJrCgZTZWFyY2gSLy52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5TZWFyY2hSZXF1ZXN0GjAudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuU2VhcmNoUmVzcG9uc2USdwoKR2V0UmVjZWlwdBIzLnZyb29saS53ZWJfY29uc29sZS52MS5jb250aW51aXR5LkdldFJlY2VpcHRSZXF1ZXN0GjQudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuR2V0UmVjZWlwdFJlc3BvbnNlEnEKCFJvbGxiYWNrEjEudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuUm9sbGJhY2tSZXF1ZXN0GjIudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuUm9sbGJhY2tSZXNwb25zZRJuCgdQdWJsaXNoEjAudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuUHVibGlzaFJlcXVlc3QaMS52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5QdWJsaXNoUmVzcG9uc2VCWFpWZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby93ZWItY29uc29sZS92MS9jb250aW51aXR5O2NvbnRpbnVpdHlfdjFiBnByb3RvMw");
+  fileDesc("Cip3ZWItY29uc29sZS92MS9jb250aW51aXR5L2NvbnRpbnVpdHkucHJvdG8SIHZyb29saS53ZWJfY29uc29sZS52MS5jb250aW51aXR5IhIKEEludGVncml0eVJlcXVlc3QivAIKEUludGVncml0eVJlc3BvbnNlEhAKCHNlc3Npb25zGAEgASgDEh0KFWNvbnZlcnNhdGlvbl9zZXNzaW9ucxgCIAEoAxIbChNjb252ZXJzYXRpb25fZXZlbnRzGAMgASgDEhMKC2NoZWNrcG9pbnRzGAQgASgDEhcKD3dvcmtzcGFjZV9wYW5lcxgFIAEoAxIcChRvcnBoYW5fY29udmVyc2F0aW9ucxgGIAEoAxIaChJvcnBoYW5fY2hlY2twb2ludHMYByABKAMSHgoWb3JwaGFuX3dvcmtzcGFjZV9wYW5lcxgIIAEoAxISCgpnZW5lcmF0aW9uGAkgASgJEhoKEmV2ZW50X2NvbnRlbnRfaGFzaBgKIAEoCRIhChl1bmNhdGFsb2dlZF9jb252ZXJzYXRpb25zGAsgASgDIg8KDUhlYWx0aFJlcXVlc3QijQEKDkhlYWx0aFJlc3BvbnNlEhwKFG9ycGhhbl9jb252ZXJzYXRpb25zGAEgASgDEhoKEm9ycGhhbl9jaGVja3BvaW50cxgCIAEoAxIeChZvcnBoYW5fd29ya3NwYWNlX3BhbmVzGAMgASgDEiEKGXVuY2F0YWxvZ2VkX2NvbnZlcnNhdGlvbnMYBCABKAMihgEKEFJlY29uY2lsZVJlcXVlc3QSDQoFYXBwbHkYASABKAgSEgoKZ2VuZXJhdGlvbhgCIAEoCRIUCgxvcGVyYXRpb25faWQYAyABKAkSFQoNbWFuaWZlc3RfaGFzaBgEIAEoCRIOCgZvZmZzZXQYBSABKAUSEgoKYmF0Y2hfc2l6ZRgGIAEoBSJ4Cg1SZWNvbmNpbGVJdGVtEg4KBmFjdGlvbhgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEg4KBnJlYXNvbhgDIAEoCRIXCg9saWZlY3ljbGVfc3RhdGUYBCABKAkSGgoSc291cmNlX2ZpbmdlcnByaW50GAUgASgJIosCChFSZWNvbmNpbGVSZXNwb25zZRIPCgdhcHBsaWVkGAEgASgIEhQKDG9ic2VydmF0aW9ucxgCIAEoBRIRCgltdXRhdGlvbnMYAyABKAUSPgoFaXRlbXMYBCADKAsyLy52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5SZWNvbmNpbGVJdGVtEhIKCnJlY2VpcHRfaWQYBSABKAkSFgoOcmVjZWlwdF9zdGF0dXMYBiABKAkSFQoNbWFuaWZlc3RfaGFzaBgHIAEoCRITCgtuZXh0X29mZnNldBgIIAEoBRIQCghjb21wbGV0ZRgJIAEoCBISCgpnZW5lcmF0aW9uGAogASgJIjwKEkxpc3RDYXRhbG9nUmVxdWVzdBIXCg9saWZlY3ljbGVfc3RhdGUYASABKAkSDQoFbGltaXQYAiABKAUiKwoMQ2F0YWxvZ0FsaWFzEgwKBGtpbmQYASABKAkSDQoFdmFsdWUYAiABKAkihgMKDUNhdGFsb2dSZWNvcmQSEgoKc2Vzc2lvbl9pZBgBIAEoCRIXCg9saWZlY3ljbGVfc3RhdGUYAiABKAkSDwoHYmFja2VuZBgDIAEoCRISCgphZ2VudF90eXBlGAQgASgJEhgKEGFnZW50X3Nlc3Npb25faWQYBSABKAkSFgoOYWdlbnRfaG9tZV9yZWYYBiABKAkSEwoLcm9sbG91dF9yZWYYByABKAkSFgoOb3JpZ2luYWxfdGl0bGUYCCABKAkSFQoNY3VycmVudF90aXRsZRgJIAEoCRIVCg10b3BpY19zdW1tYXJ5GAogASgJEgsKA2N3ZBgLIAEoCRISCgpjcmVhdGVkX2F0GAwgASgJEhgKEGxhc3RfYWN0aXZpdHlfYXQYDSABKAkSGgoSc291cmNlX2ZpbmdlcnByaW50GA4gASgJEj8KB2FsaWFzZXMYDyADKAsyLi52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5DYXRhbG9nQWxpYXMiagoTTGlzdENhdGFsb2dSZXNwb25zZRJACgdyZWNvcmRzGAEgAygLMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuQ2F0YWxvZ1JlY29yZBIRCgl0cnVuY2F0ZWQYAiABKAgi0gEKDVNlYXJjaFJlcXVlc3QSDQoFcXVlcnkYASABKAkSFQoNY3JlYXRlZF9hZnRlchgCIAEoCRISCgphZ2VudF90eXBlGAMgASgJEhcKD2xpZmVjeWNsZV9zdGF0ZRgEIAEoCRINCgVsaW1pdBgFIAEoBRILCgNjd2QYBiABKAkSEgoKc2Vzc2lvbl9pZBgHIAEoCRIYChBhZ2VudF9zZXNzaW9uX2lkGAggASgJEg0KBXRpdGxlGAkgASgJEhUKDXRvcGljX3N1bW1hcnkYCiABKAkipgEKC1NlYXJjaE1hdGNoEhAKCGV2ZW50X2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSEAoIc2VxdWVuY2UYAyABKAMSDAoEcm9sZRgEIAEoCRISCgpjcmVhdGVkX2F0GAUgASgJEg8KB2V4Y2VycHQYBiABKAkSFwoPbGlmZWN5Y2xlX3N0YXRlGAcgASgJEhMKC29jY3VycmVkX2F0GAggASgJIpUBCg5TZWFyY2hSZXNwb25zZRI+CgdtYXRjaGVzGAEgAygLMi0udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuU2VhcmNoTWF0Y2gSEQoJdHJ1bmNhdGVkGAIgASgIEhUKDXRvdGFsX21hdGNoZXMYAyABKAMSGQoRZGlzdGluY3Rfc2Vzc2lvbnMYBCABKAMiKQoRR2V0UmVjZWlwdFJlcXVlc3QSFAoMb3BlcmF0aW9uX2lkGAEgASgJIsMBChJHZXRSZWNlaXB0UmVzcG9uc2USFAoMb3BlcmF0aW9uX2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSDwoHY29tbWFuZBgDIAEoCRISCgpmcm9tX3N0YXRlGAQgASgJEhAKCHRvX3N0YXRlGAUgASgJEg4KBnN0YXR1cxgGIAEoCRISCgplcnJvcl9jb2RlGAcgASgJEhIKCmNyZWF0ZWRfYXQYCCABKAkSFAoMY29tcGxldGVkX2F0GAkgASgJIj4KD1JvbGxiYWNrUmVxdWVzdBIVCg1tYW5pZmVzdF9oYXNoGAEgASgJEhQKDG9wZXJhdGlvbl9pZBgCIAEoCSJVChBSb2xsYmFja1Jlc3BvbnNlEhUKDW1hbmlmZXN0X2hhc2gYASABKAkSEgoKcmVjZWlwdF9pZBgCIAEoCRIWCg5yZWNlaXB0X3N0YXR1cxgDIAEoCSIfCg5QdWJsaXNoUmVxdWVzdBINCgVsaW1pdBgBIAEoBSJVCg9QdWJsaXNoUmVzcG9uc2USEQoJYXR0ZW1wdGVkGAEgASgFEhEKCXB1Ymxpc2hlZBgCIAEoBRIOCgZmYWlsZWQYAyABKAUSDAoEbmV4dBgEIAEoBTKxBwoRQ29udGludWl0eVNlcnZpY2USdAoJSW50ZWdyaXR5EjIudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuSW50ZWdyaXR5UmVxdWVzdBozLnZyb29saS53ZWJfY29uc29sZS52MS5jb250aW51aXR5LkludGVncml0eVJlc3BvbnNlEmsKBkhlYWx0aBIvLnZyb29saS53ZWJfY29uc29sZS52MS5jb250aW51aXR5LkhlYWx0aFJlcXVlc3QaMC52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5IZWFsdGhSZXNwb25zZRJ0CglSZWNvbmNpbGUSMi52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5SZWNvbmNpbGVSZXF1ZXN0GjMudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuUmVjb25jaWxlUmVzcG9uc2USegoLTGlzdENhdGFsb2cSNC52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5MaXN0Q2F0YWxvZ1JlcXVlc3QaNS52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5MaXN0Q2F0YWxvZ1Jlc3BvbnNlEmsKBlNlYXJjaBIvLnZyb29saS53ZWJfY29uc29sZS52MS5jb250aW51aXR5LlNlYXJjaFJlcXVlc3QaMC52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5TZWFyY2hSZXNwb25zZRJ3CgpHZXRSZWNlaXB0EjMudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnRpbnVpdHkuR2V0UmVjZWlwdFJlcXVlc3QaNC52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5HZXRSZWNlaXB0UmVzcG9uc2UScQoIUm9sbGJhY2sSMS52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5Sb2xsYmFja1JlcXVlc3QaMi52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5Sb2xsYmFja1Jlc3BvbnNlEm4KB1B1Ymxpc2gSMC52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udGludWl0eS5QdWJsaXNoUmVxdWVzdBoxLnZyb29saS53ZWJfY29uc29sZS52MS5jb250aW51aXR5LlB1Ymxpc2hSZXNwb25zZUJYWlZnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3dlYi1jb25zb2xlL3YxL2NvbnRpbnVpdHk7Y29udGludWl0eV92MWIGcHJvdG8z");
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.IntegrityRequest
@@ -93,6 +93,51 @@ export const IntegrityResponseSchema: GenMessage<IntegrityResponse> = /*@__PURE_
   messageDesc(file_web_console_v1_continuity_continuity, 1);
 
 /**
+ * @generated from message vrooli.web_console.v1.continuity.HealthRequest
+ */
+export type HealthRequest = Message<"vrooli.web_console.v1.continuity.HealthRequest"> & {
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.continuity.HealthRequest.
+ * Use `create(HealthRequestSchema)` to create a new message.
+ */
+export const HealthRequestSchema: GenMessage<HealthRequest> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_continuity_continuity, 2);
+
+/**
+ * @generated from message vrooli.web_console.v1.continuity.HealthResponse
+ */
+export type HealthResponse = Message<"vrooli.web_console.v1.continuity.HealthResponse"> & {
+  /**
+   * @generated from field: int64 orphan_conversations = 1;
+   */
+  orphanConversations: bigint;
+
+  /**
+   * @generated from field: int64 orphan_checkpoints = 2;
+   */
+  orphanCheckpoints: bigint;
+
+  /**
+   * @generated from field: int64 orphan_workspace_panes = 3;
+   */
+  orphanWorkspacePanes: bigint;
+
+  /**
+   * @generated from field: int64 uncataloged_conversations = 4;
+   */
+  uncatalogedConversations: bigint;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.continuity.HealthResponse.
+ * Use `create(HealthResponseSchema)` to create a new message.
+ */
+export const HealthResponseSchema: GenMessage<HealthResponse> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_continuity_continuity, 3);
+
+/**
  * @generated from message vrooli.web_console.v1.continuity.ReconcileRequest
  */
 export type ReconcileRequest = Message<"vrooli.web_console.v1.continuity.ReconcileRequest"> & {
@@ -132,7 +177,7 @@ export type ReconcileRequest = Message<"vrooli.web_console.v1.continuity.Reconci
  * Use `create(ReconcileRequestSchema)` to create a new message.
  */
 export const ReconcileRequestSchema: GenMessage<ReconcileRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 2);
+  messageDesc(file_web_console_v1_continuity_continuity, 4);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.ReconcileItem
@@ -169,7 +214,7 @@ export type ReconcileItem = Message<"vrooli.web_console.v1.continuity.ReconcileI
  * Use `create(ReconcileItemSchema)` to create a new message.
  */
 export const ReconcileItemSchema: GenMessage<ReconcileItem> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 3);
+  messageDesc(file_web_console_v1_continuity_continuity, 5);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.ReconcileResponse
@@ -219,6 +264,14 @@ export type ReconcileResponse = Message<"vrooli.web_console.v1.continuity.Reconc
    * @generated from field: bool complete = 9;
    */
   complete: boolean;
+
+  /**
+   * The inventory generation the manifest is bound to. A preview sent without
+   * a generation observes one; an apply presents it with manifest_hash.
+   *
+   * @generated from field: string generation = 10;
+   */
+  generation: string;
 };
 
 /**
@@ -226,7 +279,7 @@ export type ReconcileResponse = Message<"vrooli.web_console.v1.continuity.Reconc
  * Use `create(ReconcileResponseSchema)` to create a new message.
  */
 export const ReconcileResponseSchema: GenMessage<ReconcileResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 4);
+  messageDesc(file_web_console_v1_continuity_continuity, 6);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.ListCatalogRequest
@@ -248,7 +301,7 @@ export type ListCatalogRequest = Message<"vrooli.web_console.v1.continuity.ListC
  * Use `create(ListCatalogRequestSchema)` to create a new message.
  */
 export const ListCatalogRequestSchema: GenMessage<ListCatalogRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 5);
+  messageDesc(file_web_console_v1_continuity_continuity, 7);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.CatalogAlias
@@ -270,7 +323,7 @@ export type CatalogAlias = Message<"vrooli.web_console.v1.continuity.CatalogAlia
  * Use `create(CatalogAliasSchema)` to create a new message.
  */
 export const CatalogAliasSchema: GenMessage<CatalogAlias> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 6);
+  messageDesc(file_web_console_v1_continuity_continuity, 8);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.CatalogRecord
@@ -357,7 +410,7 @@ export type CatalogRecord = Message<"vrooli.web_console.v1.continuity.CatalogRec
  * Use `create(CatalogRecordSchema)` to create a new message.
  */
 export const CatalogRecordSchema: GenMessage<CatalogRecord> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 7);
+  messageDesc(file_web_console_v1_continuity_continuity, 9);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.ListCatalogResponse
@@ -379,7 +432,7 @@ export type ListCatalogResponse = Message<"vrooli.web_console.v1.continuity.List
  * Use `create(ListCatalogResponseSchema)` to create a new message.
  */
 export const ListCatalogResponseSchema: GenMessage<ListCatalogResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 8);
+  messageDesc(file_web_console_v1_continuity_continuity, 10);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.SearchRequest
@@ -441,7 +494,7 @@ export type SearchRequest = Message<"vrooli.web_console.v1.continuity.SearchRequ
  * Use `create(SearchRequestSchema)` to create a new message.
  */
 export const SearchRequestSchema: GenMessage<SearchRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 9);
+  messageDesc(file_web_console_v1_continuity_continuity, 11);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.SearchMatch
@@ -481,6 +534,11 @@ export type SearchMatch = Message<"vrooli.web_console.v1.continuity.SearchMatch"
    * @generated from field: string lifecycle_state = 7;
    */
   lifecycleState: string;
+
+  /**
+   * @generated from field: string occurred_at = 8;
+   */
+  occurredAt: string;
 };
 
 /**
@@ -488,7 +546,7 @@ export type SearchMatch = Message<"vrooli.web_console.v1.continuity.SearchMatch"
  * Use `create(SearchMatchSchema)` to create a new message.
  */
 export const SearchMatchSchema: GenMessage<SearchMatch> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 10);
+  messageDesc(file_web_console_v1_continuity_continuity, 12);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.SearchResponse
@@ -520,7 +578,7 @@ export type SearchResponse = Message<"vrooli.web_console.v1.continuity.SearchRes
  * Use `create(SearchResponseSchema)` to create a new message.
  */
 export const SearchResponseSchema: GenMessage<SearchResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 11);
+  messageDesc(file_web_console_v1_continuity_continuity, 13);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.GetReceiptRequest
@@ -537,7 +595,7 @@ export type GetReceiptRequest = Message<"vrooli.web_console.v1.continuity.GetRec
  * Use `create(GetReceiptRequestSchema)` to create a new message.
  */
 export const GetReceiptRequestSchema: GenMessage<GetReceiptRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 12);
+  messageDesc(file_web_console_v1_continuity_continuity, 14);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.GetReceiptResponse
@@ -594,7 +652,7 @@ export type GetReceiptResponse = Message<"vrooli.web_console.v1.continuity.GetRe
  * Use `create(GetReceiptResponseSchema)` to create a new message.
  */
 export const GetReceiptResponseSchema: GenMessage<GetReceiptResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 13);
+  messageDesc(file_web_console_v1_continuity_continuity, 15);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.RollbackRequest
@@ -616,7 +674,7 @@ export type RollbackRequest = Message<"vrooli.web_console.v1.continuity.Rollback
  * Use `create(RollbackRequestSchema)` to create a new message.
  */
 export const RollbackRequestSchema: GenMessage<RollbackRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 14);
+  messageDesc(file_web_console_v1_continuity_continuity, 16);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.RollbackResponse
@@ -643,7 +701,7 @@ export type RollbackResponse = Message<"vrooli.web_console.v1.continuity.Rollbac
  * Use `create(RollbackResponseSchema)` to create a new message.
  */
 export const RollbackResponseSchema: GenMessage<RollbackResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 15);
+  messageDesc(file_web_console_v1_continuity_continuity, 17);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.PublishRequest
@@ -660,7 +718,7 @@ export type PublishRequest = Message<"vrooli.web_console.v1.continuity.PublishRe
  * Use `create(PublishRequestSchema)` to create a new message.
  */
 export const PublishRequestSchema: GenMessage<PublishRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 16);
+  messageDesc(file_web_console_v1_continuity_continuity, 18);
 
 /**
  * @generated from message vrooli.web_console.v1.continuity.PublishResponse
@@ -692,7 +750,7 @@ export type PublishResponse = Message<"vrooli.web_console.v1.continuity.PublishR
  * Use `create(PublishResponseSchema)` to create a new message.
  */
 export const PublishResponseSchema: GenMessage<PublishResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_continuity_continuity, 17);
+  messageDesc(file_web_console_v1_continuity_continuity, 19);
 
 /**
  * ContinuityService owns local conversation integrity evidence and the
@@ -703,12 +761,27 @@ export const PublishResponseSchema: GenMessage<PublishResponse> = /*@__PURE__*/
  */
 export const ContinuityService: GenService<{
   /**
+   * Integrity is the explicit conservation audit. Its event_content_hash
+   * reads every retained message body; the server caches it until the event
+   * inventory changes, but a first audit on a large archive takes minutes.
+   *
    * @generated from rpc vrooli.web_console.v1.continuity.ContinuityService.Integrity
    */
   integrity: {
     methodKind: "unary";
     input: typeof IntegrityRequestSchema;
     output: typeof IntegrityResponseSchema;
+  },
+  /**
+   * Health reports catalog-link drift from indexes alone, in milliseconds.
+   * Use it for probes and UI warnings; it is not a conservation receipt.
+   *
+   * @generated from rpc vrooli.web_console.v1.continuity.ContinuityService.Health
+   */
+  health: {
+    methodKind: "unary";
+    input: typeof HealthRequestSchema;
+    output: typeof HealthResponseSchema;
   },
   /**
    * @generated from rpc vrooli.web_console.v1.continuity.ContinuityService.Reconcile

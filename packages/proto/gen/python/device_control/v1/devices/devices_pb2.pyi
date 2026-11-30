@@ -10,6 +10,59 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
+class InspectSystemInventoryRequest(_message.Message):
+    __slots__ = ("device_id", "actor", "lease_token", "transport")
+    DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_FIELD_NUMBER: _ClassVar[int]
+    LEASE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    TRANSPORT_FIELD_NUMBER: _ClassVar[int]
+    device_id: str
+    actor: str
+    lease_token: str
+    transport: str
+    def __init__(self, device_id: _Optional[str] = ..., actor: _Optional[str] = ..., lease_token: _Optional[str] = ..., transport: _Optional[str] = ...) -> None: ...
+
+class InspectSystemInventoryResponse(_message.Message):
+    __slots__ = ("device_id", "transport", "observed_at", "cpu_logical_cores", "load_1", "load_5", "load_15", "memory_total_bytes", "memory_available_bytes", "data_total_bytes", "data_available_bytes", "installed_packages", "packages_truncated", "unavailable", "audit_id")
+    class UnavailableEntry(_message.Message):
+        __slots__ = ("key", "value")
+        KEY_FIELD_NUMBER: _ClassVar[int]
+        VALUE_FIELD_NUMBER: _ClassVar[int]
+        key: str
+        value: str
+        def __init__(self, key: _Optional[str] = ..., value: _Optional[str] = ...) -> None: ...
+    DEVICE_ID_FIELD_NUMBER: _ClassVar[int]
+    TRANSPORT_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    CPU_LOGICAL_CORES_FIELD_NUMBER: _ClassVar[int]
+    LOAD_1_FIELD_NUMBER: _ClassVar[int]
+    LOAD_5_FIELD_NUMBER: _ClassVar[int]
+    LOAD_15_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_TOTAL_BYTES_FIELD_NUMBER: _ClassVar[int]
+    MEMORY_AVAILABLE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    DATA_TOTAL_BYTES_FIELD_NUMBER: _ClassVar[int]
+    DATA_AVAILABLE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    INSTALLED_PACKAGES_FIELD_NUMBER: _ClassVar[int]
+    PACKAGES_TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    UNAVAILABLE_FIELD_NUMBER: _ClassVar[int]
+    AUDIT_ID_FIELD_NUMBER: _ClassVar[int]
+    device_id: str
+    transport: str
+    observed_at: _timestamp_pb2.Timestamp
+    cpu_logical_cores: int
+    load_1: float
+    load_5: float
+    load_15: float
+    memory_total_bytes: int
+    memory_available_bytes: int
+    data_total_bytes: int
+    data_available_bytes: int
+    installed_packages: _containers.RepeatedScalarFieldContainer[str]
+    packages_truncated: bool
+    unavailable: _containers.ScalarMap[str, str]
+    audit_id: str
+    def __init__(self, device_id: _Optional[str] = ..., transport: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., cpu_logical_cores: _Optional[int] = ..., load_1: _Optional[float] = ..., load_5: _Optional[float] = ..., load_15: _Optional[float] = ..., memory_total_bytes: _Optional[int] = ..., memory_available_bytes: _Optional[int] = ..., data_total_bytes: _Optional[int] = ..., data_available_bytes: _Optional[int] = ..., installed_packages: _Optional[_Iterable[str]] = ..., packages_truncated: _Optional[bool] = ..., unavailable: _Optional[_Mapping[str, str]] = ..., audit_id: _Optional[str] = ...) -> None: ...
+
 class InspectDeviceRequest(_message.Message):
     __slots__ = ("device_id", "transport")
     DEVICE_ID_FIELD_NUMBER: _ClassVar[int]

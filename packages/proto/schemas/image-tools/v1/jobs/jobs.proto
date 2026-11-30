@@ -56,6 +56,18 @@ service JobsService {
   // state. The latest known event is replayed first so a late subscriber is
   // never blind. Backs SSE-style live progress in the UI.
   rpc WatchJob(WatchJobRequest) returns (stream ProgressEvent);
+
+  // RateJob records the operator's 1-5 rating (and optional note) for a
+  // succeeded job's output, replacing an earlier rating. Ratings feed the model
+  // verdicts (api/internal/verdicts).
+  rpc RateJob(RateJobRequest) returns (RateJobResponse);
+
+  // ClearJobRating removes a job's rating.
+  rpc ClearJobRating(ClearJobRatingRequest) returns (ClearJobRatingResponse);
+
+  // ListJobRatings returns ratings newest first, optionally narrowed to a model
+  // and/or operation. It is the evidence behind a verdict's "operator rating".
+  rpc ListJobRatings(ListJobRatingsRequest) returns (ListJobRatingsResponse);
 }
 
 // JobState is a job's lifecycle state. Mirrors api/internal/jobs.State.
@@ -171,6 +183,55 @@ message Job {
   // Platform-capacity priority: interactive, service, or batch. Queue aging
   // prevents lower-priority requests from starving indefinitely.
   string priority = 17;
+  // The operator's rating of this job's output; unset until rated.
+  JobRating rating = 18;
+}
+
+// JobRating is the operator's judgement of one job's output.
+message JobRating {
+  string job_id = 1;
+  // 1 (poor) to 5 (excellent).
+  int32 score = 2;
+  string note = 3;
+  // Who rated: a declared actor ("operator" from the UI), not authenticated.
+  string rated_by = 4;
+  google.protobuf.Timestamp rated_at = 5;
+  // The model and operation the rating counts toward, copied from the job's
+  // trace when it was written. Empty model: the job ran no model, so the rating
+  // feeds no verdict.
+  string model_id = 6;
+  string operation = 7;
+}
+
+message RateJobRequest {
+  string job_id = 1;
+  // 1 to 5.
+  int32 score = 2;
+  // Optional remark, at most 1000 characters.
+  string note = 3;
+  // Who is rating; recorded as provenance. Empty is recorded as "api".
+  string actor = 4;
+}
+
+message RateJobResponse {
+  JobRating rating = 1;
+}
+
+message ClearJobRatingRequest {
+  string job_id = 1;
+}
+
+message ClearJobRatingResponse {}
+
+message ListJobRatingsRequest {
+  string model_id = 1;
+  string operation = 2;
+  // Defaults to 50.
+  int32 limit = 3;
+}
+
+message ListJobRatingsResponse {
+  repeated JobRating ratings = 1;
 }
 
 // JobRequest is the typed echo of the submitted request.

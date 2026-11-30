@@ -36,6 +36,9 @@ const (
 	// ContinuityServiceIntegrityProcedure is the fully-qualified name of the ContinuityService's
 	// Integrity RPC.
 	ContinuityServiceIntegrityProcedure = "/vrooli.web_console.v1.continuity.ContinuityService/Integrity"
+	// ContinuityServiceHealthProcedure is the fully-qualified name of the ContinuityService's Health
+	// RPC.
+	ContinuityServiceHealthProcedure = "/vrooli.web_console.v1.continuity.ContinuityService/Health"
 	// ContinuityServiceReconcileProcedure is the fully-qualified name of the ContinuityService's
 	// Reconcile RPC.
 	ContinuityServiceReconcileProcedure = "/vrooli.web_console.v1.continuity.ContinuityService/Reconcile"
@@ -59,7 +62,13 @@ const (
 // ContinuityServiceClient is a client for the vrooli.web_console.v1.continuity.ContinuityService
 // service.
 type ContinuityServiceClient interface {
+	// Integrity is the explicit conservation audit. Its event_content_hash
+	// reads every retained message body; the server caches it until the event
+	// inventory changes, but a first audit on a large archive takes minutes.
 	Integrity(context.Context, *connect.Request[continuity.IntegrityRequest]) (*connect.Response[continuity.IntegrityResponse], error)
+	// Health reports catalog-link drift from indexes alone, in milliseconds.
+	// Use it for probes and UI warnings; it is not a conservation receipt.
+	Health(context.Context, *connect.Request[continuity.HealthRequest]) (*connect.Response[continuity.HealthResponse], error)
 	Reconcile(context.Context, *connect.Request[continuity.ReconcileRequest]) (*connect.Response[continuity.ReconcileResponse], error)
 	ListCatalog(context.Context, *connect.Request[continuity.ListCatalogRequest]) (*connect.Response[continuity.ListCatalogResponse], error)
 	Search(context.Context, *connect.Request[continuity.SearchRequest]) (*connect.Response[continuity.SearchResponse], error)
@@ -84,6 +93,12 @@ func NewContinuityServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			httpClient,
 			baseURL+ContinuityServiceIntegrityProcedure,
 			connect.WithSchema(continuityServiceMethods.ByName("Integrity")),
+			connect.WithClientOptions(opts...),
+		),
+		health: connect.NewClient[continuity.HealthRequest, continuity.HealthResponse](
+			httpClient,
+			baseURL+ContinuityServiceHealthProcedure,
+			connect.WithSchema(continuityServiceMethods.ByName("Health")),
 			connect.WithClientOptions(opts...),
 		),
 		reconcile: connect.NewClient[continuity.ReconcileRequest, continuity.ReconcileResponse](
@@ -128,6 +143,7 @@ func NewContinuityServiceClient(httpClient connect.HTTPClient, baseURL string, o
 // continuityServiceClient implements ContinuityServiceClient.
 type continuityServiceClient struct {
 	integrity   *connect.Client[continuity.IntegrityRequest, continuity.IntegrityResponse]
+	health      *connect.Client[continuity.HealthRequest, continuity.HealthResponse]
 	reconcile   *connect.Client[continuity.ReconcileRequest, continuity.ReconcileResponse]
 	listCatalog *connect.Client[continuity.ListCatalogRequest, continuity.ListCatalogResponse]
 	search      *connect.Client[continuity.SearchRequest, continuity.SearchResponse]
@@ -139,6 +155,11 @@ type continuityServiceClient struct {
 // Integrity calls vrooli.web_console.v1.continuity.ContinuityService.Integrity.
 func (c *continuityServiceClient) Integrity(ctx context.Context, req *connect.Request[continuity.IntegrityRequest]) (*connect.Response[continuity.IntegrityResponse], error) {
 	return c.integrity.CallUnary(ctx, req)
+}
+
+// Health calls vrooli.web_console.v1.continuity.ContinuityService.Health.
+func (c *continuityServiceClient) Health(ctx context.Context, req *connect.Request[continuity.HealthRequest]) (*connect.Response[continuity.HealthResponse], error) {
+	return c.health.CallUnary(ctx, req)
 }
 
 // Reconcile calls vrooli.web_console.v1.continuity.ContinuityService.Reconcile.
@@ -174,7 +195,13 @@ func (c *continuityServiceClient) Publish(ctx context.Context, req *connect.Requ
 // ContinuityServiceHandler is an implementation of the
 // vrooli.web_console.v1.continuity.ContinuityService service.
 type ContinuityServiceHandler interface {
+	// Integrity is the explicit conservation audit. Its event_content_hash
+	// reads every retained message body; the server caches it until the event
+	// inventory changes, but a first audit on a large archive takes minutes.
 	Integrity(context.Context, *connect.Request[continuity.IntegrityRequest]) (*connect.Response[continuity.IntegrityResponse], error)
+	// Health reports catalog-link drift from indexes alone, in milliseconds.
+	// Use it for probes and UI warnings; it is not a conservation receipt.
+	Health(context.Context, *connect.Request[continuity.HealthRequest]) (*connect.Response[continuity.HealthResponse], error)
 	Reconcile(context.Context, *connect.Request[continuity.ReconcileRequest]) (*connect.Response[continuity.ReconcileResponse], error)
 	ListCatalog(context.Context, *connect.Request[continuity.ListCatalogRequest]) (*connect.Response[continuity.ListCatalogResponse], error)
 	Search(context.Context, *connect.Request[continuity.SearchRequest]) (*connect.Response[continuity.SearchResponse], error)
@@ -194,6 +221,12 @@ func NewContinuityServiceHandler(svc ContinuityServiceHandler, opts ...connect.H
 		ContinuityServiceIntegrityProcedure,
 		svc.Integrity,
 		connect.WithSchema(continuityServiceMethods.ByName("Integrity")),
+		connect.WithHandlerOptions(opts...),
+	)
+	continuityServiceHealthHandler := connect.NewUnaryHandler(
+		ContinuityServiceHealthProcedure,
+		svc.Health,
+		connect.WithSchema(continuityServiceMethods.ByName("Health")),
 		connect.WithHandlerOptions(opts...),
 	)
 	continuityServiceReconcileHandler := connect.NewUnaryHandler(
@@ -236,6 +269,8 @@ func NewContinuityServiceHandler(svc ContinuityServiceHandler, opts ...connect.H
 		switch r.URL.Path {
 		case ContinuityServiceIntegrityProcedure:
 			continuityServiceIntegrityHandler.ServeHTTP(w, r)
+		case ContinuityServiceHealthProcedure:
+			continuityServiceHealthHandler.ServeHTTP(w, r)
 		case ContinuityServiceReconcileProcedure:
 			continuityServiceReconcileHandler.ServeHTTP(w, r)
 		case ContinuityServiceListCatalogProcedure:
@@ -259,6 +294,10 @@ type UnimplementedContinuityServiceHandler struct{}
 
 func (UnimplementedContinuityServiceHandler) Integrity(context.Context, *connect.Request[continuity.IntegrityRequest]) (*connect.Response[continuity.IntegrityResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.continuity.ContinuityService.Integrity is not implemented"))
+}
+
+func (UnimplementedContinuityServiceHandler) Health(context.Context, *connect.Request[continuity.HealthRequest]) (*connect.Response[continuity.HealthResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.continuity.ContinuityService.Health is not implemented"))
 }
 
 func (UnimplementedContinuityServiceHandler) Reconcile(context.Context, *connect.Request[continuity.ReconcileRequest]) (*connect.Response[continuity.ReconcileResponse], error) {

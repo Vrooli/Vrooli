@@ -73,6 +73,13 @@ class TriggerComposition(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     TRIGGER_COMPOSITION_UNSPECIFIED: _ClassVar[TriggerComposition]
     ALL: _ClassVar[TriggerComposition]
     ANY: _ClassVar[TriggerComposition]
+
+class FactFreshness(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    FACT_FRESHNESS_UNSPECIFIED: _ClassVar[FactFreshness]
+    FACT_FRESHNESS_FRESH: _ClassVar[FactFreshness]
+    FACT_FRESHNESS_STALE: _ClassVar[FactFreshness]
+    FACT_FRESHNESS_UNKNOWN: _ClassVar[FactFreshness]
 NODE_KIND_UNSPECIFIED: NodeKind
 OFFER: NodeKind
 VARIANT: NodeKind
@@ -111,6 +118,10 @@ INTERNAL: FinishBar
 TRIGGER_COMPOSITION_UNSPECIFIED: TriggerComposition
 ALL: TriggerComposition
 ANY: TriggerComposition
+FACT_FRESHNESS_UNSPECIFIED: FactFreshness
+FACT_FRESHNESS_FRESH: FactFreshness
+FACT_FRESHNESS_STALE: FactFreshness
+FACT_FRESHNESS_UNKNOWN: FactFreshness
 
 class Node(_message.Message):
     __slots__ = ("id", "kind", "name", "status", "trigger_id", "created_at", "actual_account_id", "release_rank", "deliverable_class", "finish_bar")
@@ -293,7 +304,7 @@ class EvaluationCondition(_message.Message):
     def __init__(self, last_run_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., last_result: _Optional[_Union[EvaluationResult, str]] = ..., nodes_scored: _Optional[int] = ..., age_seconds: _Optional[int] = ..., degraded: _Optional[bool] = ..., reason: _Optional[str] = ...) -> None: ...
 
 class BoardResponse(_message.Message):
-    __slots__ = ("entries", "position", "availability", "evaluation", "goals", "default_alive_gap", "posture_source", "posture_age_seconds")
+    __slots__ = ("entries", "position", "availability", "evaluation", "goals", "default_alive_gap", "posture_source", "posture_age_seconds", "observed_at")
     ENTRIES_FIELD_NUMBER: _ClassVar[int]
     POSITION_FIELD_NUMBER: _ClassVar[int]
     AVAILABILITY_FIELD_NUMBER: _ClassVar[int]
@@ -302,6 +313,7 @@ class BoardResponse(_message.Message):
     DEFAULT_ALIVE_GAP_FIELD_NUMBER: _ClassVar[int]
     POSTURE_SOURCE_FIELD_NUMBER: _ClassVar[int]
     POSTURE_AGE_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     entries: _containers.RepeatedCompositeFieldContainer[BoardEntry]
     position: _ledger_pb2.PositionResponse
     availability: _containers.RepeatedCompositeFieldContainer[Availability]
@@ -310,7 +322,8 @@ class BoardResponse(_message.Message):
     default_alive_gap: str
     posture_source: str
     posture_age_seconds: int
-    def __init__(self, entries: _Optional[_Iterable[_Union[BoardEntry, _Mapping]]] = ..., position: _Optional[_Union[_ledger_pb2.PositionResponse, _Mapping]] = ..., availability: _Optional[_Iterable[_Union[Availability, _Mapping]]] = ..., evaluation: _Optional[_Union[EvaluationCondition, _Mapping]] = ..., goals: _Optional[_Iterable[_Union[_ledger_pb2.GoalVerdict, _Mapping]]] = ..., default_alive_gap: _Optional[str] = ..., posture_source: _Optional[str] = ..., posture_age_seconds: _Optional[int] = ...) -> None: ...
+    observed_at: _timestamp_pb2.Timestamp
+    def __init__(self, entries: _Optional[_Iterable[_Union[BoardEntry, _Mapping]]] = ..., position: _Optional[_Union[_ledger_pb2.PositionResponse, _Mapping]] = ..., availability: _Optional[_Iterable[_Union[Availability, _Mapping]]] = ..., evaluation: _Optional[_Union[EvaluationCondition, _Mapping]] = ..., goals: _Optional[_Iterable[_Union[_ledger_pb2.GoalVerdict, _Mapping]]] = ..., default_alive_gap: _Optional[str] = ..., posture_source: _Optional[str] = ..., posture_age_seconds: _Optional[int] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class CreateNodeRequest(_message.Message):
     __slots__ = ("kind", "name", "status", "trigger_id", "actual_account_id", "deliverable_class", "finish_bar", "actor", "reason")
@@ -469,16 +482,72 @@ class ListProposalsResponse(_message.Message):
     def __init__(self, proposals: _Optional[_Iterable[_Union[Proposal, _Mapping]]] = ...) -> None: ...
 
 class ListAuditRequest(_message.Message):
-    __slots__ = ("node_id",)
+    __slots__ = ("node_id", "limit")
     NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
     node_id: str
-    def __init__(self, node_id: _Optional[str] = ...) -> None: ...
+    limit: int
+    def __init__(self, node_id: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class CatalogAuditEntry(_message.Message):
+    __slots__ = ("id", "node_id", "actor", "prior_status", "next_status", "reason", "created_at", "related_node_id")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_FIELD_NUMBER: _ClassVar[int]
+    PRIOR_STATUS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    RELATED_NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    node_id: str
+    actor: str
+    prior_status: Status
+    next_status: Status
+    reason: str
+    created_at: _timestamp_pb2.Timestamp
+    related_node_id: str
+    def __init__(self, id: _Optional[str] = ..., node_id: _Optional[str] = ..., actor: _Optional[str] = ..., prior_status: _Optional[_Union[Status, str]] = ..., next_status: _Optional[_Union[Status, str]] = ..., reason: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., related_node_id: _Optional[str] = ...) -> None: ...
 
 class ListAuditResponse(_message.Message):
-    __slots__ = ("entries",)
+    __slots__ = ("entries", "records", "truncated")
     ENTRIES_FIELD_NUMBER: _ClassVar[int]
+    RECORDS_FIELD_NUMBER: _ClassVar[int]
+    TRUNCATED_FIELD_NUMBER: _ClassVar[int]
     entries: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, entries: _Optional[_Iterable[str]] = ...) -> None: ...
+    records: _containers.RepeatedCompositeFieldContainer[CatalogAuditEntry]
+    truncated: bool
+    def __init__(self, entries: _Optional[_Iterable[str]] = ..., records: _Optional[_Iterable[_Union[CatalogAuditEntry, _Mapping]]] = ..., truncated: _Optional[bool] = ...) -> None: ...
+
+class FactRead(_message.Message):
+    __slots__ = ("fact", "freshness")
+    FACT_FIELD_NUMBER: _ClassVar[int]
+    FRESHNESS_FIELD_NUMBER: _ClassVar[int]
+    fact: Fact
+    freshness: FactFreshness
+    def __init__(self, fact: _Optional[_Union[Fact, _Mapping]] = ..., freshness: _Optional[_Union[FactFreshness, str]] = ...) -> None: ...
+
+class ListFactsRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ListFactsResponse(_message.Message):
+    __slots__ = ("facts", "evaluated_at")
+    FACTS_FIELD_NUMBER: _ClassVar[int]
+    EVALUATED_AT_FIELD_NUMBER: _ClassVar[int]
+    facts: _containers.RepeatedCompositeFieldContainer[FactRead]
+    evaluated_at: _timestamp_pb2.Timestamp
+    def __init__(self, facts: _Optional[_Iterable[_Union[FactRead, _Mapping]]] = ..., evaluated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
+class ListTriggersRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ListTriggersResponse(_message.Message):
+    __slots__ = ("triggers",)
+    TRIGGERS_FIELD_NUMBER: _ClassVar[int]
+    triggers: _containers.RepeatedCompositeFieldContainer[Trigger]
+    def __init__(self, triggers: _Optional[_Iterable[_Union[Trigger, _Mapping]]] = ...) -> None: ...
 
 class ListEdgesRequest(_message.Message):
     __slots__ = ("node_id",)

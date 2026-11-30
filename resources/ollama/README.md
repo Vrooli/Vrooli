@@ -318,8 +318,32 @@ request whose estimated prompt plus `--max-tokens` exceeds `n` tokens. It is an
 admission limit only: it never changes the runner, and it may not exceed the
 runner context the profile declares. The JSON response includes Ollama's
 `total_duration_ns`, `load_duration_ns`, `prompt_eval_*`, and
-`eval_duration_ns` fields so a benchmark can distinguish model-load cost from
-token-generation cost.
+`eval_duration_ns` fields so a benchmark can distinguish model-load, prompt
+evaluation, and token-generation durations. Generation, chat, and embedding
+JSON also report the gateway semaphore's `admission_wait_ns` and the resource
+client's `provider_duration_ns`; embedding includes prompt-evaluation duration
+when Ollama reports it. The buffered generate/chat calls explicitly emit
+`ttft_available:false`, because their upstream requests use `stream:false` and
+do not observe a first-token boundary.
+
+The additive `request_telemetry` object is the versioned handoff envelope
+(`ollama.resource.gateway.v1`). It carries operation, policy role, resolved
+model, runtime-profile version, effective context window, output budget, queue
+wait, resource HTTP duration, Ollama load/prompt/decode/total timings, token
+counts, and the same host snapshots. Consumers should group by role and model
+from this object rather than infer role from a model tag. Its status fields
+make the resource boundary explicit: `ttft_status` is buffered/unavailable
+(embedding is not applicable), `gateway_queue_status` and `route_total_status`
+are outside this resource's scope, and `vram_status` is not collected here.
+The legacy flat fields remain for existing callers.
+
+When JSON output is requested, calls include `host_pressure_before` and
+`host_pressure_after` samples with timestamps, total and available memory,
+total and free swap, and Linux CPU, memory, and I/O PSI `avg10` values when
+present. Missing kernel signals remain omitted; sampling failure does not fail
+or change the inference request. These are aggregate host context samples, not
+per-process attribution or GPU memory measurements. PSI `avg10` describes the
+preceding rolling 10-second interval, not pressure caused by this request alone.
 
 For an isolated local inference, add `--one-shot --timeout 90s`. Loopback is
 verified by default. The command refuses a model already resident, sends

@@ -63,6 +63,12 @@ const (
 	// ConversationsServiceListAsksProcedure is the fully-qualified name of the ConversationsService's
 	// ListAsks RPC.
 	ConversationsServiceListAsksProcedure = "/vrooli.notification_hub.v1.conversations.ConversationsService/ListAsks"
+	// ConversationsServiceListPendingDecisionReferencesProcedure is the fully-qualified name of the
+	// ConversationsService's ListPendingDecisionReferences RPC.
+	ConversationsServiceListPendingDecisionReferencesProcedure = "/vrooli.notification_hub.v1.conversations.ConversationsService/ListPendingDecisionReferences"
+	// ConversationsServiceReadPendingDecisionReferenceProcedure is the fully-qualified name of the
+	// ConversationsService's ReadPendingDecisionReference RPC.
+	ConversationsServiceReadPendingDecisionReferenceProcedure = "/vrooli.notification_hub.v1.conversations.ConversationsService/ReadPendingDecisionReference"
 	// ConversationsServiceListNativeConsentsProcedure is the fully-qualified name of the
 	// ConversationsService's ListNativeConsents RPC.
 	ConversationsServiceListNativeConsentsProcedure = "/vrooli.notification_hub.v1.conversations.ConversationsService/ListNativeConsents"
@@ -101,6 +107,11 @@ type ConversationsServiceClient interface {
 	// filtered by state, urgency, sender and text; open_only limits it to asks
 	// that still wait for an answer.
 	ListAsks(context.Context, *connect.Request[conversations.ListAsksRequest]) (*connect.Response[conversations.ListAsksResponse], error)
+	// These owner-only reads expose a strict metadata projection of pending
+	// event-sourced decisions. They never expose answer/private ask content or
+	// mutate/resolve a decision.
+	ListPendingDecisionReferences(context.Context, *connect.Request[conversations.ListPendingDecisionReferencesRequest]) (*connect.Response[conversations.ListPendingDecisionReferencesResponse], error)
+	ReadPendingDecisionReference(context.Context, *connect.Request[conversations.ReadPendingDecisionReferenceRequest]) (*connect.Response[conversations.ReadPendingDecisionReferenceResponse], error)
 	// Read-only projection of native human consent. It never creates a Hub ask.
 	ListNativeConsents(context.Context, *connect.Request[conversations.ListNativeConsentsRequest]) (*connect.Response[conversations.ListNativeConsentsResponse], error)
 	// RequestContext records the recipient's question about an open ask. The ask
@@ -189,6 +200,18 @@ func NewConversationsServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(conversationsServiceMethods.ByName("ListAsks")),
 			connect.WithClientOptions(opts...),
 		),
+		listPendingDecisionReferences: connect.NewClient[conversations.ListPendingDecisionReferencesRequest, conversations.ListPendingDecisionReferencesResponse](
+			httpClient,
+			baseURL+ConversationsServiceListPendingDecisionReferencesProcedure,
+			connect.WithSchema(conversationsServiceMethods.ByName("ListPendingDecisionReferences")),
+			connect.WithClientOptions(opts...),
+		),
+		readPendingDecisionReference: connect.NewClient[conversations.ReadPendingDecisionReferenceRequest, conversations.ReadPendingDecisionReferenceResponse](
+			httpClient,
+			baseURL+ConversationsServiceReadPendingDecisionReferenceProcedure,
+			connect.WithSchema(conversationsServiceMethods.ByName("ReadPendingDecisionReference")),
+			connect.WithClientOptions(opts...),
+		),
 		listNativeConsents: connect.NewClient[conversations.ListNativeConsentsRequest, conversations.ListNativeConsentsResponse](
 			httpClient,
 			baseURL+ConversationsServiceListNativeConsentsProcedure,
@@ -218,20 +241,22 @@ func NewConversationsServiceClient(httpClient connect.HTTPClient, baseURL string
 
 // conversationsServiceClient implements ConversationsServiceClient.
 type conversationsServiceClient struct {
-	ask                    *connect.Client[conversations.AskRequest, conversations.AskResponse]
-	checkAsk               *connect.Client[conversations.CheckAskRequest, conversations.CheckAskResponse]
-	answer                 *connect.Client[conversations.AnswerRequest, conversations.AnswerResponse]
-	answerRootWithPassword *connect.Client[conversations.AnswerRootWithPasswordRequest, conversations.AnswerRootWithPasswordResponse]
-	markRead               *connect.Client[conversations.MarkReadRequest, conversations.MarkReadResponse]
-	wait                   *connect.Client[conversations.WaitRequest, conversations.WaitResponse]
-	dismiss                *connect.Client[conversations.DismissRequest, conversations.DismissResponse]
-	withdraw               *connect.Client[conversations.WithdrawRequest, conversations.WithdrawResponse]
-	getAsk                 *connect.Client[conversations.GetAskRequest, conversations.GetAskResponse]
-	listAsks               *connect.Client[conversations.ListAsksRequest, conversations.ListAsksResponse]
-	listNativeConsents     *connect.Client[conversations.ListNativeConsentsRequest, conversations.ListNativeConsentsResponse]
-	requestContext         *connect.Client[conversations.RequestContextRequest, conversations.RequestContextResponse]
-	statAttachmentBlobs    *connect.Client[conversations.StatAttachmentBlobsRequest, conversations.StatAttachmentBlobsResponse]
-	putAttachmentBlob      *connect.Client[conversations.PutAttachmentBlobRequest, conversations.PutAttachmentBlobResponse]
+	ask                           *connect.Client[conversations.AskRequest, conversations.AskResponse]
+	checkAsk                      *connect.Client[conversations.CheckAskRequest, conversations.CheckAskResponse]
+	answer                        *connect.Client[conversations.AnswerRequest, conversations.AnswerResponse]
+	answerRootWithPassword        *connect.Client[conversations.AnswerRootWithPasswordRequest, conversations.AnswerRootWithPasswordResponse]
+	markRead                      *connect.Client[conversations.MarkReadRequest, conversations.MarkReadResponse]
+	wait                          *connect.Client[conversations.WaitRequest, conversations.WaitResponse]
+	dismiss                       *connect.Client[conversations.DismissRequest, conversations.DismissResponse]
+	withdraw                      *connect.Client[conversations.WithdrawRequest, conversations.WithdrawResponse]
+	getAsk                        *connect.Client[conversations.GetAskRequest, conversations.GetAskResponse]
+	listAsks                      *connect.Client[conversations.ListAsksRequest, conversations.ListAsksResponse]
+	listPendingDecisionReferences *connect.Client[conversations.ListPendingDecisionReferencesRequest, conversations.ListPendingDecisionReferencesResponse]
+	readPendingDecisionReference  *connect.Client[conversations.ReadPendingDecisionReferenceRequest, conversations.ReadPendingDecisionReferenceResponse]
+	listNativeConsents            *connect.Client[conversations.ListNativeConsentsRequest, conversations.ListNativeConsentsResponse]
+	requestContext                *connect.Client[conversations.RequestContextRequest, conversations.RequestContextResponse]
+	statAttachmentBlobs           *connect.Client[conversations.StatAttachmentBlobsRequest, conversations.StatAttachmentBlobsResponse]
+	putAttachmentBlob             *connect.Client[conversations.PutAttachmentBlobRequest, conversations.PutAttachmentBlobResponse]
 }
 
 // Ask calls vrooli.notification_hub.v1.conversations.ConversationsService.Ask.
@@ -285,6 +310,18 @@ func (c *conversationsServiceClient) ListAsks(ctx context.Context, req *connect.
 	return c.listAsks.CallUnary(ctx, req)
 }
 
+// ListPendingDecisionReferences calls
+// vrooli.notification_hub.v1.conversations.ConversationsService.ListPendingDecisionReferences.
+func (c *conversationsServiceClient) ListPendingDecisionReferences(ctx context.Context, req *connect.Request[conversations.ListPendingDecisionReferencesRequest]) (*connect.Response[conversations.ListPendingDecisionReferencesResponse], error) {
+	return c.listPendingDecisionReferences.CallUnary(ctx, req)
+}
+
+// ReadPendingDecisionReference calls
+// vrooli.notification_hub.v1.conversations.ConversationsService.ReadPendingDecisionReference.
+func (c *conversationsServiceClient) ReadPendingDecisionReference(ctx context.Context, req *connect.Request[conversations.ReadPendingDecisionReferenceRequest]) (*connect.Response[conversations.ReadPendingDecisionReferenceResponse], error) {
+	return c.readPendingDecisionReference.CallUnary(ctx, req)
+}
+
 // ListNativeConsents calls
 // vrooli.notification_hub.v1.conversations.ConversationsService.ListNativeConsents.
 func (c *conversationsServiceClient) ListNativeConsents(ctx context.Context, req *connect.Request[conversations.ListNativeConsentsRequest]) (*connect.Response[conversations.ListNativeConsentsResponse], error) {
@@ -333,6 +370,11 @@ type ConversationsServiceHandler interface {
 	// filtered by state, urgency, sender and text; open_only limits it to asks
 	// that still wait for an answer.
 	ListAsks(context.Context, *connect.Request[conversations.ListAsksRequest]) (*connect.Response[conversations.ListAsksResponse], error)
+	// These owner-only reads expose a strict metadata projection of pending
+	// event-sourced decisions. They never expose answer/private ask content or
+	// mutate/resolve a decision.
+	ListPendingDecisionReferences(context.Context, *connect.Request[conversations.ListPendingDecisionReferencesRequest]) (*connect.Response[conversations.ListPendingDecisionReferencesResponse], error)
+	ReadPendingDecisionReference(context.Context, *connect.Request[conversations.ReadPendingDecisionReferenceRequest]) (*connect.Response[conversations.ReadPendingDecisionReferenceResponse], error)
 	// Read-only projection of native human consent. It never creates a Hub ask.
 	ListNativeConsents(context.Context, *connect.Request[conversations.ListNativeConsentsRequest]) (*connect.Response[conversations.ListNativeConsentsResponse], error)
 	// RequestContext records the recipient's question about an open ask. The ask
@@ -416,6 +458,18 @@ func NewConversationsServiceHandler(svc ConversationsServiceHandler, opts ...con
 		connect.WithSchema(conversationsServiceMethods.ByName("ListAsks")),
 		connect.WithHandlerOptions(opts...),
 	)
+	conversationsServiceListPendingDecisionReferencesHandler := connect.NewUnaryHandler(
+		ConversationsServiceListPendingDecisionReferencesProcedure,
+		svc.ListPendingDecisionReferences,
+		connect.WithSchema(conversationsServiceMethods.ByName("ListPendingDecisionReferences")),
+		connect.WithHandlerOptions(opts...),
+	)
+	conversationsServiceReadPendingDecisionReferenceHandler := connect.NewUnaryHandler(
+		ConversationsServiceReadPendingDecisionReferenceProcedure,
+		svc.ReadPendingDecisionReference,
+		connect.WithSchema(conversationsServiceMethods.ByName("ReadPendingDecisionReference")),
+		connect.WithHandlerOptions(opts...),
+	)
 	conversationsServiceListNativeConsentsHandler := connect.NewUnaryHandler(
 		ConversationsServiceListNativeConsentsProcedure,
 		svc.ListNativeConsents,
@@ -462,6 +516,10 @@ func NewConversationsServiceHandler(svc ConversationsServiceHandler, opts ...con
 			conversationsServiceGetAskHandler.ServeHTTP(w, r)
 		case ConversationsServiceListAsksProcedure:
 			conversationsServiceListAsksHandler.ServeHTTP(w, r)
+		case ConversationsServiceListPendingDecisionReferencesProcedure:
+			conversationsServiceListPendingDecisionReferencesHandler.ServeHTTP(w, r)
+		case ConversationsServiceReadPendingDecisionReferenceProcedure:
+			conversationsServiceReadPendingDecisionReferenceHandler.ServeHTTP(w, r)
 		case ConversationsServiceListNativeConsentsProcedure:
 			conversationsServiceListNativeConsentsHandler.ServeHTTP(w, r)
 		case ConversationsServiceRequestContextProcedure:
@@ -517,6 +575,14 @@ func (UnimplementedConversationsServiceHandler) GetAsk(context.Context, *connect
 
 func (UnimplementedConversationsServiceHandler) ListAsks(context.Context, *connect.Request[conversations.ListAsksRequest]) (*connect.Response[conversations.ListAsksResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.notification_hub.v1.conversations.ConversationsService.ListAsks is not implemented"))
+}
+
+func (UnimplementedConversationsServiceHandler) ListPendingDecisionReferences(context.Context, *connect.Request[conversations.ListPendingDecisionReferencesRequest]) (*connect.Response[conversations.ListPendingDecisionReferencesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.notification_hub.v1.conversations.ConversationsService.ListPendingDecisionReferences is not implemented"))
+}
+
+func (UnimplementedConversationsServiceHandler) ReadPendingDecisionReference(context.Context, *connect.Request[conversations.ReadPendingDecisionReferenceRequest]) (*connect.Response[conversations.ReadPendingDecisionReferenceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.notification_hub.v1.conversations.ConversationsService.ReadPendingDecisionReference is not implemented"))
 }
 
 func (UnimplementedConversationsServiceHandler) ListNativeConsents(context.Context, *connect.Request[conversations.ListNativeConsentsRequest]) (*connect.Response[conversations.ListNativeConsentsResponse], error) {

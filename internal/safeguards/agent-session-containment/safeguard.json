@@ -3,7 +3,7 @@
   "name": "agent_session_containment",
   "storage": {
     "entries": {},
-    "rationale": "The safeguard writes one systemd user slice unit inside the invoking user's home and starts it; it needs no privilege and creates no host-wide state."
+    "rationale": "The safeguard writes systemd user slices and an agent scope drop-in inside the invoking user's home. It needs no privilege and creates no host-wide state."
   },
   "description": "Write and verify vrooli-agents.slice under the invoking user's systemd manager so every coding-agent session is born inside a CPU, memory and task ceiling that a build storm cannot escape",
   "handler": "agent_session_containment",
@@ -33,6 +33,13 @@
         "default": 60,
         "description": "MemoryMax= as a percentage of physical memory: the kernel reclaims and kills inside the slice above it, before the host swaps. Must not be below memory_high_percent."
       },
+      "memory_swap_max_percent": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 25,
+        "description": "MemorySwapMax= as a percentage of physical memory: the most swap the agent slice may hold. A resident ceiling alone lets a contained fleet strand gigabytes of swap; this bounds it, and the resident budget (memory_max_percent) is where the pages stay instead."
+      },
       "tasks_max": {
         "type": "integer",
         "minimum": 16,
@@ -57,7 +64,8 @@
   },
   "verificationCheck": {
     "files": [
-      "$USER_HOME/.config/systemd/user/vrooli-agents.slice"
+      "$USER_HOME/.config/systemd/user/vrooli-agents.slice",
+      "$USER_HOME/.config/systemd/user/vrooli-agent-.scope.d/50-vrooli-oom.conf"
     ]
   },
   "privilege": "user",

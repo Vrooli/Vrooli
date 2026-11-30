@@ -6,6 +6,8 @@ import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2"
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { SurfaceRef } from "../../../common/v1/surface_pb";
+import { file_common_v1_surface } from "../../../common/v1/surface_pb";
 import type { ArtifactReceipt, CompatibilityStatus, DeliveryAck, Heartbeat, RelayResponse, RunEvent, ScenarioResponse, SessionFrame } from "../shared/shared_pb";
 import { file_vrooli_bridge_v1_shared_shared } from "../shared/shared_pb";
 import type { CompanionCommand, CompanionResponse } from "../companion/companion_pb";
@@ -18,7 +20,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-bridge/v1/channel/channel.proto.
  */
 export const file_vrooli_bridge_v1_channel_channel: GenFile = /*@__PURE__*/
-  fileDesc("CiZ2cm9vbGktYnJpZGdlL3YxL2NoYW5uZWwvY2hhbm5lbC5wcm90bxIfdnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbCLKAQoJSGFuZHNoYWtlEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SDwoHbm9kZV9pZBgCIAEoCRIVCg1hZ2VudF92ZXJzaW9uGAMgASgJEgoKAm9zGAQgASgJEgwKBGFyY2gYBSABKAkSFAoMY2FwYWJpbGl0aWVzGAYgAygJEhoKEnN1cHBvcnRzX3dlYnNvY2tldBgHIAEoCBIUCgxtYWNoaW5lX2FyY2gYCCABKAkSEwoLYmluYXJ5X2FyY2gYCSABKAlKBAgKEBAiuAEKDEhhbmRzaGFrZUFjaxIQCghhY2NlcHRlZBgBIAEoCBJKCg1jb21wYXRpYmlsaXR5GAIgASgOMjMudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLkNvbXBhdGliaWxpdHlTdGF0dXMSJgoeY29udHJvbF9wbGFuZV9wcm90b2NvbF92ZXJzaW9uGAMgASgNEhIKCnNlc3Npb25faWQYBCABKAkSDgoGcmVhc29uGAUgASgJIv0BCgdKb2JQdXNoEg4KBnJ1bl9pZBgBIAEoCRIQCghzY2VuYXJpbxgCIAEoCRIMCgR2ZXJiGAMgASgJEgwKBGFyZ3MYBCADKAkSFwoPdGltZW91dF9zZWNvbmRzGAUgASgDEkAKB291dHB1dHMYBiADKAsyLy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkFydGlmYWN0T3V0cHV0ElMKFWNyZWRlbnRpYWxfaW5qZWN0aW9ucxgHIAMoCzI0LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ3JlZGVudGlhbEluamVjdGlvbkoECAgQECKtAQoQQXJ0aWZhY3REZWxpdmVyeRIXCg9kaXN0cmlidXRpb25faWQYASABKAkSDwoHaXRlbV9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEhgKEGRlc3RpbmF0aW9uX3BhdGgYBCABKAkSFwoPZGV2aWNlX3N5bmNfdXJsGAUgASgJEhIKCmV4ZWN1dGFibGUYBiABKAgSGgoSY29tcGFuaW9uX2FydGlmYWN0GAcgASgIIkoKE0NyZWRlbnRpYWxJbmplY3Rpb24SEgoKbG9naWNhbF9pZBgBIAEoCRINCgVmaWVsZBgCIAEoCRIQCghlbnZfbmFtZRgDIAEoCSK2AgoOQ2xlYW51cENvbW1hbmQSRwoJb3BlcmF0aW9uGAEgASgOMjQudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5Qcml2aWxlZ2VkT3BlcmF0aW9uEg0KBW9wX2lkGAIgASgJEhIKCm1hY2hpbmVfaWQYAyABKAkSDwoHbm9kZV9pZBgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSDQoFc2NvcGUYBiABKAkSDwoHcGxhbl9pZBgHIAEoCRIRCglwbGFuX2hhc2gYCCABKAkSGQoRc2VhbGVkX3Bhc3NwaHJhc2UYCSABKAwSEgoKY2FwYWJpbGl0eRgKIAEoDBIaChJvcGVyYXRvcl9jb25maXJtZWQYCyABKAgSEwoLb3BlcmF0b3JfaWQYDCABKAlKBAgNECAirwEKDkNyZWRlbnRpYWxQdXNoEhAKCGdyYW50X2lkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSEgoKbG9naWNhbF9pZBgDIAEoCRINCgVmaWVsZBgEIAEoCRISCgpnZW5lcmF0aW9uGAUgASgDEhEKCXJldGVudGlvbhgGIAEoCRIUCgxzZWFsZWRfdmFsdWUYByABKAwSCwoDYWFkGAggASgMEg0KBWNsYXNzGAkgASgJIlsKD0NyZWRlbnRpYWxQdXJnZRIPCgdub2RlX2lkGAEgASgJEhEKCWFkZHJlc3NlcxgCIAMoCRIQCghncmFudF9pZBgDIAEoCRISCgpnZW5lcmF0aW9uGAQgASgDIp4BCg9DcmVkZW50aWFsR3JhbnQSEAoIZ3JhbnRfaWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRISCgpsb2dpY2FsX2lkGAMgASgJEg0KBWZpZWxkGAQgASgJEg0KBWNsYXNzGAUgASgJEhEKCXJldGVudGlvbhgGIAEoCRISCgpnZW5lcmF0aW9uGAcgASgDEg8KB3Jldm9rZWQYCCABKAgiogEKEUNyZWRlbnRpYWxSZWNlaXB0EhAKCGdyYW50X2lkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSEgoKbG9naWNhbF9pZBgDIAEoCRINCgVmaWVsZBgEIAEoCRISCgpnZW5lcmF0aW9uGAUgASgDEhAKCGFjY2VwdGVkGAYgASgIEg4KBnJlYXNvbhgHIAEoCRIRCglvcGVyYXRpb24YCCABKAki0AEKD1NjZW5hcmlvUmVxdWVzdBIWCg5jb3JyZWxhdGlvbl9pZBgBIAEoCRIQCghzY2VuYXJpbxgCIAEoCRIPCgdzZXJ2aWNlGAMgASgJEg4KBm1ldGhvZBgEIAEoCRIPCgdyZXF1ZXN0GAUgASgMEhcKD3RpbWVvdXRfc2Vjb25kcxgGIAEoAxIaChJtYXhfcmVzcG9uc2VfYnl0ZXMYByABKAQSEwoLaHR0cF9tZXRob2QYCCABKAkSEQoJaHR0cF9wYXRoGAkgASgJSgQIChAQIloKDkFydGlmYWN0T3V0cHV0EgwKBG5hbWUYASABKAkSEgoKbWVkaWFfdHlwZRgCIAEoCRITCgtvdXRwdXRfZmxhZxgDIAEoCRIRCgltYXhfYnl0ZXMYBCABKAMiWwoQUHJvdmlzaW9uQ29tbWFuZBINCgVvcF9pZBgBIAEoCRIXCg90YXJnZXRfcmV2aXNpb24YAiABKAkSGQoRcm9sbGJhY2tfcmV2aXNpb24YAyABKAlKBAgEEBAiOgoLQ29udHJvbFBpbmcSKwoHc2VudF9hdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiMAoIQWJvcnRKb2ISDgoGcnVuX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCUoECAMQECKSAQoMUmVsYXlSZXF1ZXN0EhYKDmNvcnJlbGF0aW9uX2lkGAEgASgJEhAKCHNjZW5hcmlvGAIgASgJEg8KB2NvbW1hbmQYAyABKAkSDAoEYXJncxgEIAMoCRIXCg90aW1lb3V0X3NlY29uZHMYBSABKAMSGgoSbWF4X3Jlc3BvbnNlX2J5dGVzGAYgASgESgQIBxAQIjsKC1JlbGF5Q2FuY2VsEhYKDmNvcnJlbGF0aW9uX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCUoECAMQECL/AQoRSW50ZXJhY3RpdmVTaWduYWwSEgoKY2hhbm5lbF9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhMKC2xlYXNlX2Vwb2NoGAMgASgEEgwKBGtpbmQYBCABKA0SEgoKZ2VuZXJhdGlvbhgFIAEoCRIPCgdwYXlsb2FkGAYgASgMEhIKCnJlcXVlc3RfaWQYByABKAkSEgoKc2Vzc2lvbl9pZBgIIAEoCRIQCghsZWFzZV9pZBgJIAEoCRJDCgZyb3V0ZXMYCiADKAsyMy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5pbnRlcmFjdGl2ZS5Sb3V0ZUNhbmRpZGF0ZSLDAQoZSW50ZXJhY3RpdmVTaWduYWxSZXNwb25zZRISCgpjaGFubmVsX2lkGAEgASgJEhMKC2xlYXNlX2Vwb2NoGAIgASgEEgwKBGtpbmQYAyABKA0SEgoKZ2VuZXJhdGlvbhgEIAEoCRIPCgdwYXlsb2FkGAUgASgMEhAKCGFjY2VwdGVkGAYgASgIEhMKC3JlYXNvbl9jb2RlGAcgASgJEhIKCnJlcXVlc3RfaWQYCCABKAkSDwoHbm9kZV9pZBgKIAEoCSKDAQoRSW50ZXJhY3RpdmVSZXZva2USEgoKY2hhbm5lbF9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhIKCnNlc3Npb25faWQYAyABKAkSEAoIbGVhc2VfaWQYBCABKAkSEwoLbGVhc2VfZXBvY2gYBSABKAQSDgoGcmVhc29uGAYgASgJIuoJCgtTZXJ2ZXJGcmFtZRIQCghmcmFtZV9pZBgGIAEoCRI8CgNhY2sYASABKAsyLS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkhhbmRzaGFrZUFja0gAEjcKA2pvYhgCIAEoCzIoLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuSm9iUHVzaEgAEkYKCXByb3Zpc2lvbhgDIAEoCzIxLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuUHJvdmlzaW9uQ29tbWFuZEgAEjwKBHBpbmcYBCABKAsyLC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNvbnRyb2xQaW5nSAASOgoFYWJvcnQYBSABKAsyKS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkFib3J0Sm9iSAASPwoHc2Vzc2lvbhgHIAEoCzIsLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZC5TZXNzaW9uRnJhbWVIABI+CgVyZWxheRgIIAEoCzItLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuUmVsYXlSZXF1ZXN0SAASRAoMcmVsYXlfY2FuY2VsGAkgASgLMiwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5SZWxheUNhbmNlbEgAEkIKB2NsZWFudXAYCiABKAsyLy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNsZWFudXBDb21tYW5kSAASSgoPY3JlZGVudGlhbF9wdXNoGAsgASgLMi8udnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5DcmVkZW50aWFsUHVzaEgAEkwKEGNyZWRlbnRpYWxfcHVyZ2UYDCABKAsyMC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNyZWRlbnRpYWxQdXJnZUgAEkwKEGNyZWRlbnRpYWxfZ3JhbnQYDSABKAsyMC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNyZWRlbnRpYWxHcmFudEgAEkwKEHNjZW5hcmlvX3JlcXVlc3QYDiABKAsyMC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLlNjZW5hcmlvUmVxdWVzdEgAEk4KEWFydGlmYWN0X2RlbGl2ZXJ5GA8gASgLMjEudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5BcnRpZmFjdERlbGl2ZXJ5SAASUAoSaW50ZXJhY3RpdmVfc2lnbmFsGBAgASgLMjIudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5JbnRlcmFjdGl2ZVNpZ25hbEgAElAKEWNvbXBhbmlvbl9jb21tYW5kGBEgASgLMjMudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY29tcGFuaW9uLkNvbXBhbmlvbkNvbW1hbmRIABJQChJpbnRlcmFjdGl2ZV9yZXZva2UYEiABKAsyMi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkludGVyYWN0aXZlUmV2b2tlSABCCQoHcGF5bG9hZCI1ChFTaWduZWRTZXJ2ZXJGcmFtZRINCgVmcmFtZRgBIAEoDBIRCglzaWduYXR1cmUYAiABKAwiygYKCU5vZGVGcmFtZRI/CgloYW5kc2hha2UYASABKAsyKi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkhhbmRzaGFrZUgAEj4KCWhlYXJ0YmVhdBgCIAEoCzIpLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZC5IZWFydGJlYXRIABI9CglydW5fZXZlbnQYAyABKAsyKC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuUnVuRXZlbnRIABJDCgxkZWxpdmVyeV9hY2sYBCABKAsyKy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuRGVsaXZlcnlBY2tIABI/CgdzZXNzaW9uGAUgASgLMiwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLlNlc3Npb25GcmFtZUgAEkcKDnJlbGF5X3Jlc3BvbnNlGAYgASgLMi0udnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLlJlbGF5UmVzcG9uc2VIABJQChJjcmVkZW50aWFsX3JlY2VpcHQYByABKAsyMi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNyZWRlbnRpYWxSZWNlaXB0SAASTQoRc2NlbmFyaW9fcmVzcG9uc2UYCCABKAsyMC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuU2NlbmFyaW9SZXNwb25zZUgAEksKEGFydGlmYWN0X3JlY2VpcHQYCSABKAsyLy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuQXJ0aWZhY3RSZWNlaXB0SAASYQobaW50ZXJhY3RpdmVfc2lnbmFsX3Jlc3BvbnNlGAogASgLMjoudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5JbnRlcmFjdGl2ZVNpZ25hbFJlc3BvbnNlSAASUgoSY29tcGFuaW9uX3Jlc3BvbnNlGAsgASgLMjQudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY29tcGFuaW9uLkNvbXBhbmlvblJlc3BvbnNlSABCCQoHcGF5bG9hZCrJAwoTUHJpdmlsZWdlZE9wZXJhdGlvbhIkCiBQUklWSUxFR0VEX09QRVJBVElPTl9VTlNQRUNJRklFRBAAEiIKHlBSSVZJTEVHRURfT1BFUkFUSU9OX1BST1ZJU0lPThABEi8KK1BSSVZJTEVHRURfT1BFUkFUSU9OX0lOVkVOVE9SWV9JTlNUQUxMQVRJT04QAhInCiNQUklWSUxFR0VEX09QRVJBVElPTl9QTEFOX1VOSU5TVEFMTBADEi4KKlBSSVZJTEVHRURfT1BFUkFUSU9OX1BST1ZJU0lPTl9CUkVBS19HTEFTUxAEEjEKLVBSSVZJTEVHRURfT1BFUkFUSU9OX0lTU1VFX0NMRUFOVVBfQ0FQQUJJTElUWRAFEioKJlBSSVZJTEVHRURfT1BFUkFUSU9OX0FQUExZX0ZST1pFTl9QTEFOEAYSJgoiUFJJVklMRUdFRF9PUEVSQVRJT05fVkVSSUZZX1JFU1VMVBAHEisKJ1BSSVZJTEVHRURfT1BFUkFUSU9OX1JPVEFURV9CUkVBS19HTEFTUxAIEioKJlBSSVZJTEVHRURfT1BFUkFUSU9OX1JFU0VUX0JSRUFLX0dMQVNTEAlCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktYnJpZGdlL3YxL2NoYW5uZWw7Y2hhbm5lbF92MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_vrooli_bridge_v1_shared_shared, file_vrooli_bridge_v1_companion_companion, file_vrooli_bridge_v1_interactive_interactive]);
+  fileDesc("CiZ2cm9vbGktYnJpZGdlL3YxL2NoYW5uZWwvY2hhbm5lbC5wcm90bxIfdnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbCLKAQoJSGFuZHNoYWtlEhgKEHByb3RvY29sX3ZlcnNpb24YASABKA0SDwoHbm9kZV9pZBgCIAEoCRIVCg1hZ2VudF92ZXJzaW9uGAMgASgJEgoKAm9zGAQgASgJEgwKBGFyY2gYBSABKAkSFAoMY2FwYWJpbGl0aWVzGAYgAygJEhoKEnN1cHBvcnRzX3dlYnNvY2tldBgHIAEoCBIUCgxtYWNoaW5lX2FyY2gYCCABKAkSEwoLYmluYXJ5X2FyY2gYCSABKAlKBAgKEBAiuAEKDEhhbmRzaGFrZUFjaxIQCghhY2NlcHRlZBgBIAEoCBJKCg1jb21wYXRpYmlsaXR5GAIgASgOMjMudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLkNvbXBhdGliaWxpdHlTdGF0dXMSJgoeY29udHJvbF9wbGFuZV9wcm90b2NvbF92ZXJzaW9uGAMgASgNEhIKCnNlc3Npb25faWQYBCABKAkSDgoGcmVhc29uGAUgASgJIv0BCgdKb2JQdXNoEg4KBnJ1bl9pZBgBIAEoCRIQCghzY2VuYXJpbxgCIAEoCRIMCgR2ZXJiGAMgASgJEgwKBGFyZ3MYBCADKAkSFwoPdGltZW91dF9zZWNvbmRzGAUgASgDEkAKB291dHB1dHMYBiADKAsyLy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkFydGlmYWN0T3V0cHV0ElMKFWNyZWRlbnRpYWxfaW5qZWN0aW9ucxgHIAMoCzI0LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ3JlZGVudGlhbEluamVjdGlvbkoECAgQECKtAQoQQXJ0aWZhY3REZWxpdmVyeRIXCg9kaXN0cmlidXRpb25faWQYASABKAkSDwoHaXRlbV9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEhgKEGRlc3RpbmF0aW9uX3BhdGgYBCABKAkSFwoPZGV2aWNlX3N5bmNfdXJsGAUgASgJEhIKCmV4ZWN1dGFibGUYBiABKAgSGgoSY29tcGFuaW9uX2FydGlmYWN0GAcgASgIIjAKEkNsb3N1cmVDb21wb25lbnRJRBIMCgRraW5kGAEgASgJEgwKBG5hbWUYAiABKAki7AEKDUNsb3N1cmVSZWFzb24SQQoEZnJvbRgBIAEoCzIzLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ2xvc3VyZUNvbXBvbmVudElEEj8KAnRvGAIgASgLMjMudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5DbG9zdXJlQ29tcG9uZW50SUQSEAoIcmVsYXRpb24YAyABKAkSEwoLZGVjbGFyZWRfYnkYBCABKAkSDgoGZGV0YWlsGAUgASgJEhAKCHJlcXVpcmVkGAYgASgIEg4KBnBvbGljeRgHIAEoCSKrAgoNQ2xvc3VyZU1lbWJlchJGCgljb21wb25lbnQYASABKAsyMy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNsb3N1cmVDb21wb25lbnRJRBIQCghzZWxlY3RlZBgCIAEoCBJBCgRyb290GAMgASgLMjMudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5DbG9zdXJlQ29tcG9uZW50SUQSPAoEcGF0aBgEIAMoCzIuLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ2xvc3VyZVJlYXNvbhI/CgdyZWFzb25zGAUgAygLMi4udnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5DbG9zdXJlUmVhc29uInwKEURlcGVuZGVuY3lDbG9zdXJlEhYKDnNjaGVtYV92ZXJzaW9uGAEgASgFEj8KB21lbWJlcnMYAiADKAsyLi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNsb3N1cmVNZW1iZXISDgoGZGlnZXN0GAMgASgJIk0KC0Nsb3N1cmVGaWxlEgwKBHBhdGgYASABKAkSDgoGc2hhMjU2GAIgASgJEgwKBG1vZGUYAyABKA0SEgoKc2l6ZV9ieXRlcxgEIAEoBCL6AwoWQ2xvc3VyZVNoaXBtZW50UmVxdWVzdBITCgtzaGlwbWVudF9pZBgBIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYAiABKAkSEQoJdGFyZ2V0X2lkGAMgASgJEhIKCnNvdXJjZV9yZWYYBCABKAkSEwoLZGVzdGluYXRpb24YBSABKAkSQwoHY2xvc3VyZRgGIAEoCzIyLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuRGVwZW5kZW5jeUNsb3N1cmUSGAoQaW52ZW50b3J5X2RpZ2VzdBgHIAEoCRIWCg5wcmlvcl9yZXZpc2lvbhgIIAEoCRIUCgxuZXdfcmV2aXNpb24YCSABKAkSOwoFZmlsZXMYCiADKAsyLC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNsb3N1cmVGaWxlEh0KFXNlbGVjdGlvbl9yZWNlaXB0X3JlZhgLIAEoCRIYChBzZWxlY3Rpb25fZGlnZXN0GAwgASgJEhUKDWRlcGxveW1lbnRfaWQYDSABKAkSEgoKbWFjaGluZV9pZBgOIAEoCRIPCgdub2RlX2lkGA8gASgJEh0KFWVucm9sbG1lbnRfZ2VuZXJhdGlvbhgQIAEoBBIYChBkZXNpcmVkX3JldmlzaW9uGBEgASgEIoYFChZDbG9zdXJlU2hpcG1lbnRDb21tYW5kEkYKBmFjdGlvbhgBIAEoDjI2LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ2xvc3VyZVNoaXBtZW50QWN0aW9uEkgKB3JlcXVlc3QYAiABKAsyNy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNsb3N1cmVTaGlwbWVudFJlcXVlc3QSEgoKZmlsZV9pbmRleBgDIAEoDRIUCgxvZmZzZXRfYnl0ZXMYBCABKAQSDwoHY29udGVudBgFIAEoDBIUCgxjaHVua19zaGEyNTYYBiABKAkSEQoJc3RhZ2VfcmVmGAcgASgJEhMKC3NoaXBtZW50X2lkGAggASgJEhcKD2lkZW1wb3RlbmN5X2tleRgJIAEoCRIRCgl0YXJnZXRfaWQYCiABKAkSEgoKc291cmNlX3JlZhgLIAEoCRITCgtkZXN0aW5hdGlvbhgMIAEoCRIWCg5jbG9zdXJlX2RpZ2VzdBgNIAEoCRIYChBpbnZlbnRvcnlfZGlnZXN0GA4gASgJEhYKDnByaW9yX3JldmlzaW9uGA8gASgJEhQKDG5ld19yZXZpc2lvbhgQIAEoCRIdChVzZWxlY3Rpb25fcmVjZWlwdF9yZWYYESABKAkSGAoQc2VsZWN0aW9uX2RpZ2VzdBgSIAEoCRIVCg1kZXBsb3ltZW50X2lkGBMgASgJEhIKCm1hY2hpbmVfaWQYFCABKAkSDwoHbm9kZV9pZBgVIAEoCRIdChVlbnJvbGxtZW50X2dlbmVyYXRpb24YFiABKAQSGAoQZGVzaXJlZF9yZXZpc2lvbhgXIAEoBCKNBQoWQ2xvc3VyZVNoaXBtZW50UmVjZWlwdBITCgtzaGlwbWVudF9pZBgBIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYAiABKAkSEQoJdGFyZ2V0X2lkGAMgASgJEhIKCnNvdXJjZV9yZWYYBCABKAkSEwoLZGVzdGluYXRpb24YBSABKAkSFgoOY2xvc3VyZV9kaWdlc3QYBiABKAkSGAoQaW52ZW50b3J5X2RpZ2VzdBgHIAEoCRIfChdhY3R1YWxfaW52ZW50b3J5X2RpZ2VzdBgIIAEoCRIWCg5wcmlvcl9yZXZpc2lvbhgJIAEoCRIUCgxuZXdfcmV2aXNpb24YCiABKAkSFwoPYWN0aXZlX3JldmlzaW9uGAsgASgJEhEKCXN0YWdlX3JlZhgMIAEoCRJLCgVzdGF0ZRgNIAEoDjI8LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ2xvc3VyZVNoaXBtZW50UmVjZWlwdFN0YXRlEg4KBnJlc3VsdBgOIAEoCRINCgVlcnJvchgPIAEoCRJCCgxhY3R1YWxfZmlsZXMYECADKAsyLC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNsb3N1cmVGaWxlEh0KFXNlbGVjdGlvbl9yZWNlaXB0X3JlZhgRIAEoCRIYChBzZWxlY3Rpb25fZGlnZXN0GBIgASgJEhUKDWRlcGxveW1lbnRfaWQYEyABKAkSEgoKbWFjaGluZV9pZBgUIAEoCRIPCgdub2RlX2lkGBUgASgJEh0KFWVucm9sbG1lbnRfZ2VuZXJhdGlvbhgWIAEoBBIYChBkZXNpcmVkX3JldmlzaW9uGBcgASgEIkoKE0NyZWRlbnRpYWxJbmplY3Rpb24SEgoKbG9naWNhbF9pZBgBIAEoCRINCgVmaWVsZBgCIAEoCRIQCghlbnZfbmFtZRgDIAEoCSK2AgoOQ2xlYW51cENvbW1hbmQSRwoJb3BlcmF0aW9uGAEgASgOMjQudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5Qcml2aWxlZ2VkT3BlcmF0aW9uEg0KBW9wX2lkGAIgASgJEhIKCm1hY2hpbmVfaWQYAyABKAkSDwoHbm9kZV9pZBgEIAEoCRIOCgZ0YXJnZXQYBSABKAkSDQoFc2NvcGUYBiABKAkSDwoHcGxhbl9pZBgHIAEoCRIRCglwbGFuX2hhc2gYCCABKAkSGQoRc2VhbGVkX3Bhc3NwaHJhc2UYCSABKAwSEgoKY2FwYWJpbGl0eRgKIAEoDBIaChJvcGVyYXRvcl9jb25maXJtZWQYCyABKAgSEwoLb3BlcmF0b3JfaWQYDCABKAlKBAgNECAirwEKDkNyZWRlbnRpYWxQdXNoEhAKCGdyYW50X2lkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSEgoKbG9naWNhbF9pZBgDIAEoCRINCgVmaWVsZBgEIAEoCRISCgpnZW5lcmF0aW9uGAUgASgDEhEKCXJldGVudGlvbhgGIAEoCRIUCgxzZWFsZWRfdmFsdWUYByABKAwSCwoDYWFkGAggASgMEg0KBWNsYXNzGAkgASgJIlsKD0NyZWRlbnRpYWxQdXJnZRIPCgdub2RlX2lkGAEgASgJEhEKCWFkZHJlc3NlcxgCIAMoCRIQCghncmFudF9pZBgDIAEoCRISCgpnZW5lcmF0aW9uGAQgASgDIp4BCg9DcmVkZW50aWFsR3JhbnQSEAoIZ3JhbnRfaWQYASABKAkSDwoHbm9kZV9pZBgCIAEoCRISCgpsb2dpY2FsX2lkGAMgASgJEg0KBWZpZWxkGAQgASgJEg0KBWNsYXNzGAUgASgJEhEKCXJldGVudGlvbhgGIAEoCRISCgpnZW5lcmF0aW9uGAcgASgDEg8KB3Jldm9rZWQYCCABKAgiogEKEUNyZWRlbnRpYWxSZWNlaXB0EhAKCGdyYW50X2lkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSEgoKbG9naWNhbF9pZBgDIAEoCRINCgVmaWVsZBgEIAEoCRISCgpnZW5lcmF0aW9uGAUgASgDEhAKCGFjY2VwdGVkGAYgASgIEg4KBnJlYXNvbhgHIAEoCRIRCglvcGVyYXRpb24YCCABKAki0AEKD1NjZW5hcmlvUmVxdWVzdBIWCg5jb3JyZWxhdGlvbl9pZBgBIAEoCRIQCghzY2VuYXJpbxgCIAEoCRIPCgdzZXJ2aWNlGAMgASgJEg4KBm1ldGhvZBgEIAEoCRIPCgdyZXF1ZXN0GAUgASgMEhcKD3RpbWVvdXRfc2Vjb25kcxgGIAEoAxIaChJtYXhfcmVzcG9uc2VfYnl0ZXMYByABKAQSEwoLaHR0cF9tZXRob2QYCCABKAkSEQoJaHR0cF9wYXRoGAkgASgJSgQIChAQIloKDkFydGlmYWN0T3V0cHV0EgwKBG5hbWUYASABKAkSEgoKbWVkaWFfdHlwZRgCIAEoCRITCgtvdXRwdXRfZmxhZxgDIAEoCRIRCgltYXhfYnl0ZXMYBCABKAMiWwoQUHJvdmlzaW9uQ29tbWFuZBINCgVvcF9pZBgBIAEoCRIXCg90YXJnZXRfcmV2aXNpb24YAiABKAkSGQoRcm9sbGJhY2tfcmV2aXNpb24YAyABKAlKBAgEEBAiOgoLQ29udHJvbFBpbmcSKwoHc2VudF9hdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiMAoIQWJvcnRKb2ISDgoGcnVuX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCUoECAMQECKSAQoMUmVsYXlSZXF1ZXN0EhYKDmNvcnJlbGF0aW9uX2lkGAEgASgJEhAKCHNjZW5hcmlvGAIgASgJEg8KB2NvbW1hbmQYAyABKAkSDAoEYXJncxgEIAMoCRIXCg90aW1lb3V0X3NlY29uZHMYBSABKAMSGgoSbWF4X3Jlc3BvbnNlX2J5dGVzGAYgASgESgQIBxAQIjsKC1JlbGF5Q2FuY2VsEhYKDmNvcnJlbGF0aW9uX2lkGAEgASgJEg4KBnJlYXNvbhgCIAEoCUoECAMQECL/AQoRSW50ZXJhY3RpdmVTaWduYWwSEgoKY2hhbm5lbF9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhMKC2xlYXNlX2Vwb2NoGAMgASgEEgwKBGtpbmQYBCABKA0SEgoKZ2VuZXJhdGlvbhgFIAEoCRIPCgdwYXlsb2FkGAYgASgMEhIKCnJlcXVlc3RfaWQYByABKAkSEgoKc2Vzc2lvbl9pZBgIIAEoCRIQCghsZWFzZV9pZBgJIAEoCRJDCgZyb3V0ZXMYCiADKAsyMy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5pbnRlcmFjdGl2ZS5Sb3V0ZUNhbmRpZGF0ZSLDAQoZSW50ZXJhY3RpdmVTaWduYWxSZXNwb25zZRISCgpjaGFubmVsX2lkGAEgASgJEhMKC2xlYXNlX2Vwb2NoGAIgASgEEgwKBGtpbmQYAyABKA0SEgoKZ2VuZXJhdGlvbhgEIAEoCRIPCgdwYXlsb2FkGAUgASgMEhAKCGFjY2VwdGVkGAYgASgIEhMKC3JlYXNvbl9jb2RlGAcgASgJEhIKCnJlcXVlc3RfaWQYCCABKAkSDwoHbm9kZV9pZBgKIAEoCSKrAQoRSW50ZXJhY3RpdmVSZXZva2USEgoKY2hhbm5lbF9pZBgBIAEoCRIPCgdub2RlX2lkGAIgASgJEhIKCnNlc3Npb25faWQYAyABKAkSEAoIbGVhc2VfaWQYBCABKAkSEwoLbGVhc2VfZXBvY2gYBSABKAQSDgoGcmVhc29uGAYgASgJEiYKB3N1cmZhY2UYByABKAsyFS5jb21tb24udjEuU3VyZmFjZVJlZiK/CgoLU2VydmVyRnJhbWUSEAoIZnJhbWVfaWQYBiABKAkSPAoDYWNrGAEgASgLMi0udnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5IYW5kc2hha2VBY2tIABI3CgNqb2IYAiABKAsyKC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkpvYlB1c2hIABJGCglwcm92aXNpb24YAyABKAsyMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLlByb3Zpc2lvbkNvbW1hbmRIABI8CgRwaW5nGAQgASgLMiwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5Db250cm9sUGluZ0gAEjoKBWFib3J0GAUgASgLMikudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5BYm9ydEpvYkgAEj8KB3Nlc3Npb24YByABKAsyLC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuU2Vzc2lvbkZyYW1lSAASPgoFcmVsYXkYCCABKAsyLS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLlJlbGF5UmVxdWVzdEgAEkQKDHJlbGF5X2NhbmNlbBgJIAEoCzIsLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuUmVsYXlDYW5jZWxIABJCCgdjbGVhbnVwGAogASgLMi8udnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5DbGVhbnVwQ29tbWFuZEgAEkoKD2NyZWRlbnRpYWxfcHVzaBgLIAEoCzIvLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ3JlZGVudGlhbFB1c2hIABJMChBjcmVkZW50aWFsX3B1cmdlGAwgASgLMjAudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5DcmVkZW50aWFsUHVyZ2VIABJMChBjcmVkZW50aWFsX2dyYW50GA0gASgLMjAudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5DcmVkZW50aWFsR3JhbnRIABJMChBzY2VuYXJpb19yZXF1ZXN0GA4gASgLMjAudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5TY2VuYXJpb1JlcXVlc3RIABJOChFhcnRpZmFjdF9kZWxpdmVyeRgPIAEoCzIxLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQXJ0aWZhY3REZWxpdmVyeUgAElAKEmludGVyYWN0aXZlX3NpZ25hbBgQIAEoCzIyLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuSW50ZXJhY3RpdmVTaWduYWxIABJQChFjb21wYW5pb25fY29tbWFuZBgRIAEoCzIzLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNvbXBhbmlvbi5Db21wYW5pb25Db21tYW5kSAASUAoSaW50ZXJhY3RpdmVfcmV2b2tlGBIgASgLMjIudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5JbnRlcmFjdGl2ZVJldm9rZUgAElMKEGNsb3N1cmVfc2hpcG1lbnQYEyABKAsyNy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNsb3N1cmVTaGlwbWVudENvbW1hbmRIAEIJCgdwYXlsb2FkIjUKEVNpZ25lZFNlcnZlckZyYW1lEg0KBWZyYW1lGAEgASgMEhEKCXNpZ25hdHVyZRgCIAEoDCKnBwoJTm9kZUZyYW1lEj8KCWhhbmRzaGFrZRgBIAEoCzIqLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuSGFuZHNoYWtlSAASPgoJaGVhcnRiZWF0GAIgASgLMikudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLkhlYXJ0YmVhdEgAEj0KCXJ1bl9ldmVudBgDIAEoCzIoLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZC5SdW5FdmVudEgAEkMKDGRlbGl2ZXJ5X2FjaxgEIAEoCzIrLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZC5EZWxpdmVyeUFja0gAEj8KB3Nlc3Npb24YBSABKAsyLC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuU2Vzc2lvbkZyYW1lSAASRwoOcmVsYXlfcmVzcG9uc2UYBiABKAsyLS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuUmVsYXlSZXNwb25zZUgAElAKEmNyZWRlbnRpYWxfcmVjZWlwdBgHIAEoCzIyLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ3JlZGVudGlhbFJlY2VpcHRIABJNChFzY2VuYXJpb19yZXNwb25zZRgIIAEoCzIwLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZC5TY2VuYXJpb1Jlc3BvbnNlSAASSwoQYXJ0aWZhY3RfcmVjZWlwdBgJIAEoCzIvLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZC5BcnRpZmFjdFJlY2VpcHRIABJhChtpbnRlcmFjdGl2ZV9zaWduYWxfcmVzcG9uc2UYCiABKAsyOi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkludGVyYWN0aXZlU2lnbmFsUmVzcG9uc2VIABJSChJjb21wYW5pb25fcmVzcG9uc2UYCyABKAsyNC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jb21wYW5pb24uQ29tcGFuaW9uUmVzcG9uc2VIABJbChhjbG9zdXJlX3NoaXBtZW50X3JlY2VpcHQYDCABKAsyNy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5jaGFubmVsLkNsb3N1cmVTaGlwbWVudFJlY2VpcHRIAEIJCgdwYXlsb2FkKp8CChVDbG9zdXJlU2hpcG1lbnRBY3Rpb24SJwojQ0xPU1VSRV9TSElQTUVOVF9BQ1RJT05fVU5TUEVDSUZJRUQQABIhCh1DTE9TVVJFX1NISVBNRU5UX0FDVElPTl9CRUdJThABEiYKIkNMT1NVUkVfU0hJUE1FTlRfQUNUSU9OX0ZJTEVfQ0hVTksQAhIiCh5DTE9TVVJFX1NISVBNRU5UX0FDVElPTl9WRVJJRlkQAxIkCiBDTE9TVVJFX1NISVBNRU5UX0FDVElPTl9BQ1RJVkFURRAEEiQKIENMT1NVUkVfU0hJUE1FTlRfQUNUSU9OX1JPTExCQUNLEAUSIgoeQ0xPU1VSRV9TSElQTUVOVF9BQ1RJT05fUkVTVU1FEAYq3gIKG0Nsb3N1cmVTaGlwbWVudFJlY2VpcHRTdGF0ZRIuCipDTE9TVVJFX1NISVBNRU5UX1JFQ0VJUFRfU1RBVEVfVU5TUEVDSUZJRUQQABIpCiVDTE9TVVJFX1NISVBNRU5UX1JFQ0VJUFRfU1RBVEVfU1RBR0VEEAESKwonQ0xPU1VSRV9TSElQTUVOVF9SRUNFSVBUX1NUQVRFX1ZFUklGSUVEEAISLAooQ0xPU1VSRV9TSElQTUVOVF9SRUNFSVBUX1NUQVRFX0FDVElWQVRFRBADEi4KKkNMT1NVUkVfU0hJUE1FTlRfUkVDRUlQVF9TVEFURV9ST0xMRURfQkFDSxAEEisKJ0NMT1NVUkVfU0hJUE1FTlRfUkVDRUlQVF9TVEFURV9SRUpFQ1RFRBAFEiwKKENMT1NVUkVfU0hJUE1FTlRfUkVDRUlQVF9TVEFURV9VTkNFUlRBSU4QBirJAwoTUHJpdmlsZWdlZE9wZXJhdGlvbhIkCiBQUklWSUxFR0VEX09QRVJBVElPTl9VTlNQRUNJRklFRBAAEiIKHlBSSVZJTEVHRURfT1BFUkFUSU9OX1BST1ZJU0lPThABEi8KK1BSSVZJTEVHRURfT1BFUkFUSU9OX0lOVkVOVE9SWV9JTlNUQUxMQVRJT04QAhInCiNQUklWSUxFR0VEX09QRVJBVElPTl9QTEFOX1VOSU5TVEFMTBADEi4KKlBSSVZJTEVHRURfT1BFUkFUSU9OX1BST1ZJU0lPTl9CUkVBS19HTEFTUxAEEjEKLVBSSVZJTEVHRURfT1BFUkFUSU9OX0lTU1VFX0NMRUFOVVBfQ0FQQUJJTElUWRAFEioKJlBSSVZJTEVHRURfT1BFUkFUSU9OX0FQUExZX0ZST1pFTl9QTEFOEAYSJgoiUFJJVklMRUdFRF9PUEVSQVRJT05fVkVSSUZZX1JFU1VMVBAHEisKJ1BSSVZJTEVHRURfT1BFUkFUSU9OX1JPVEFURV9CUkVBS19HTEFTUxAIEioKJlBSSVZJTEVHRURfT1BFUkFUSU9OX1JFU0VUX0JSRUFLX0dMQVNTEAlCVFpSZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktYnJpZGdlL3YxL2NoYW5uZWw7Y2hhbm5lbF92MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_common_v1_surface, file_vrooli_bridge_v1_shared_shared, file_vrooli_bridge_v1_companion_companion, file_vrooli_bridge_v1_interactive_interactive]);
 
 /**
  * Handshake is the first frame a node sends when it opens the channel. It
@@ -305,6 +307,545 @@ export const ArtifactDeliverySchema: GenMessage<ArtifactDelivery> = /*@__PURE__*
   messageDesc(file_vrooli_bridge_v1_channel_channel, 3);
 
 /**
+ * ComponentID mirrors api-core/coreset.ComponentID. The node receives the
+ * canonical closure object so it can independently verify the BR1 digest.
+ *
+ * @generated from message vrooli.vrooli_bridge.v1.channel.ClosureComponentID
+ */
+export type ClosureComponentID = Message<"vrooli.vrooli_bridge.v1.channel.ClosureComponentID"> & {
+  /**
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.channel.ClosureComponentID.
+ * Use `create(ClosureComponentIDSchema)` to create a new message.
+ */
+export const ClosureComponentIDSchema: GenMessage<ClosureComponentID> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 4);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.channel.ClosureReason
+ */
+export type ClosureReason = Message<"vrooli.vrooli_bridge.v1.channel.ClosureReason"> & {
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.channel.ClosureComponentID from = 1;
+   */
+  from?: ClosureComponentID | undefined;
+
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.channel.ClosureComponentID to = 2;
+   */
+  to?: ClosureComponentID | undefined;
+
+  /**
+   * @generated from field: string relation = 3;
+   */
+  relation: string;
+
+  /**
+   * @generated from field: string declared_by = 4;
+   */
+  declaredBy: string;
+
+  /**
+   * @generated from field: string detail = 5;
+   */
+  detail: string;
+
+  /**
+   * @generated from field: bool required = 6;
+   */
+  required: boolean;
+
+  /**
+   * @generated from field: string policy = 7;
+   */
+  policy: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.channel.ClosureReason.
+ * Use `create(ClosureReasonSchema)` to create a new message.
+ */
+export const ClosureReasonSchema: GenMessage<ClosureReason> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 5);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.channel.ClosureMember
+ */
+export type ClosureMember = Message<"vrooli.vrooli_bridge.v1.channel.ClosureMember"> & {
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.channel.ClosureComponentID component = 1;
+   */
+  component?: ClosureComponentID | undefined;
+
+  /**
+   * @generated from field: bool selected = 2;
+   */
+  selected: boolean;
+
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.channel.ClosureComponentID root = 3;
+   */
+  root?: ClosureComponentID | undefined;
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_bridge.v1.channel.ClosureReason path = 4;
+   */
+  path: ClosureReason[];
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_bridge.v1.channel.ClosureReason reasons = 5;
+   */
+  reasons: ClosureReason[];
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.channel.ClosureMember.
+ * Use `create(ClosureMemberSchema)` to create a new message.
+ */
+export const ClosureMemberSchema: GenMessage<ClosureMember> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 6);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.channel.DependencyClosure
+ */
+export type DependencyClosure = Message<"vrooli.vrooli_bridge.v1.channel.DependencyClosure"> & {
+  /**
+   * @generated from field: int32 schema_version = 1;
+   */
+  schemaVersion: number;
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_bridge.v1.channel.ClosureMember members = 2;
+   */
+  members: ClosureMember[];
+
+  /**
+   * @generated from field: string digest = 3;
+   */
+  digest: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.channel.DependencyClosure.
+ * Use `create(DependencyClosureSchema)` to create a new message.
+ */
+export const DependencyClosureSchema: GenMessage<DependencyClosure> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 7);
+
+/**
+ * ClosureFile is the exact source inventory entry. Content travels in bounded
+ * ClosureFileChunk frames; mode and size are verified with the digest before
+ * activation.
+ *
+ * @generated from message vrooli.vrooli_bridge.v1.channel.ClosureFile
+ */
+export type ClosureFile = Message<"vrooli.vrooli_bridge.v1.channel.ClosureFile"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * @generated from field: string sha256 = 2;
+   */
+  sha256: string;
+
+  /**
+   * @generated from field: uint32 mode = 3;
+   */
+  mode: number;
+
+  /**
+   * @generated from field: uint64 size_bytes = 4;
+   */
+  sizeBytes: bigint;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.channel.ClosureFile.
+ * Use `create(ClosureFileSchema)` to create a new message.
+ */
+export const ClosureFileSchema: GenMessage<ClosureFile> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 8);
+
+/**
+ * ClosureShipmentRequest is the immutable owner-authorized shipment identity
+ * and precondition. The target independently verifies the closure object,
+ * file inventory, target id, and prior revision before activation.
+ *
+ * @generated from message vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest
+ */
+export type ClosureShipmentRequest = Message<"vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest"> & {
+  /**
+   * @generated from field: string shipment_id = 1;
+   */
+  shipmentId: string;
+
+  /**
+   * @generated from field: string idempotency_key = 2;
+   */
+  idempotencyKey: string;
+
+  /**
+   * @generated from field: string target_id = 3;
+   */
+  targetId: string;
+
+  /**
+   * @generated from field: string source_ref = 4;
+   */
+  sourceRef: string;
+
+  /**
+   * @generated from field: string destination = 5;
+   */
+  destination: string;
+
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.channel.DependencyClosure closure = 6;
+   */
+  closure?: DependencyClosure | undefined;
+
+  /**
+   * @generated from field: string inventory_digest = 7;
+   */
+  inventoryDigest: string;
+
+  /**
+   * @generated from field: string prior_revision = 8;
+   */
+  priorRevision: string;
+
+  /**
+   * @generated from field: string new_revision = 9;
+   */
+  newRevision: string;
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_bridge.v1.channel.ClosureFile files = 10;
+   */
+  files: ClosureFile[];
+
+  /**
+   * @generated from field: string selection_receipt_ref = 11;
+   */
+  selectionReceiptRef: string;
+
+  /**
+   * @generated from field: string selection_digest = 12;
+   */
+  selectionDigest: string;
+
+  /**
+   * @generated from field: string deployment_id = 13;
+   */
+  deploymentId: string;
+
+  /**
+   * @generated from field: string machine_id = 14;
+   */
+  machineId: string;
+
+  /**
+   * @generated from field: string node_id = 15;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: uint64 enrollment_generation = 16;
+   */
+  enrollmentGeneration: bigint;
+
+  /**
+   * @generated from field: uint64 desired_revision = 17;
+   */
+  desiredRevision: bigint;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest.
+ * Use `create(ClosureShipmentRequestSchema)` to create a new message.
+ */
+export const ClosureShipmentRequestSchema: GenMessage<ClosureShipmentRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 9);
+
+/**
+ * ClosureShipmentCommand is sent only inside SignedServerFrame. The signed
+ * request binds all commands to the same target, closure, inventory and CAS
+ * revisions. Chunks are indexed and offset-addressed for safe replay.
+ *
+ * @generated from message vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand
+ */
+export type ClosureShipmentCommand = Message<"vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand"> & {
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.channel.ClosureShipmentAction action = 1;
+   */
+  action: ClosureShipmentAction;
+
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.channel.ClosureShipmentRequest request = 2;
+   */
+  request?: ClosureShipmentRequest | undefined;
+
+  /**
+   * @generated from field: uint32 file_index = 3;
+   */
+  fileIndex: number;
+
+  /**
+   * @generated from field: uint64 offset_bytes = 4;
+   */
+  offsetBytes: bigint;
+
+  /**
+   * @generated from field: bytes content = 5;
+   */
+  content: Uint8Array;
+
+  /**
+   * @generated from field: string chunk_sha256 = 6;
+   */
+  chunkSha256: string;
+
+  /**
+   * @generated from field: string stage_ref = 7;
+   */
+  stageRef: string;
+
+  /**
+   * Every non-BEGIN frame repeats the immutable binding so a node refuses a
+   * command whose target, idempotency identity, digest or CAS differs from
+   * the durable request it staged.
+   *
+   * @generated from field: string shipment_id = 8;
+   */
+  shipmentId: string;
+
+  /**
+   * @generated from field: string idempotency_key = 9;
+   */
+  idempotencyKey: string;
+
+  /**
+   * @generated from field: string target_id = 10;
+   */
+  targetId: string;
+
+  /**
+   * @generated from field: string source_ref = 11;
+   */
+  sourceRef: string;
+
+  /**
+   * @generated from field: string destination = 12;
+   */
+  destination: string;
+
+  /**
+   * @generated from field: string closure_digest = 13;
+   */
+  closureDigest: string;
+
+  /**
+   * @generated from field: string inventory_digest = 14;
+   */
+  inventoryDigest: string;
+
+  /**
+   * @generated from field: string prior_revision = 15;
+   */
+  priorRevision: string;
+
+  /**
+   * @generated from field: string new_revision = 16;
+   */
+  newRevision: string;
+
+  /**
+   * @generated from field: string selection_receipt_ref = 17;
+   */
+  selectionReceiptRef: string;
+
+  /**
+   * @generated from field: string selection_digest = 18;
+   */
+  selectionDigest: string;
+
+  /**
+   * @generated from field: string deployment_id = 19;
+   */
+  deploymentId: string;
+
+  /**
+   * @generated from field: string machine_id = 20;
+   */
+  machineId: string;
+
+  /**
+   * @generated from field: string node_id = 21;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: uint64 enrollment_generation = 22;
+   */
+  enrollmentGeneration: bigint;
+
+  /**
+   * @generated from field: uint64 desired_revision = 23;
+   */
+  desiredRevision: bigint;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand.
+ * Use `create(ClosureShipmentCommandSchema)` to create a new message.
+ */
+export const ClosureShipmentCommandSchema: GenMessage<ClosureShipmentCommand> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 10);
+
+/**
+ * ClosureShipmentReceipt is node-originated evidence, delivered over the
+ * authenticated node channel. It reports observed inventory and revision so
+ * Bridge can durably resume or reject ambiguous outcomes without guessing.
+ *
+ * @generated from message vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt
+ */
+export type ClosureShipmentReceipt = Message<"vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt"> & {
+  /**
+   * @generated from field: string shipment_id = 1;
+   */
+  shipmentId: string;
+
+  /**
+   * @generated from field: string idempotency_key = 2;
+   */
+  idempotencyKey: string;
+
+  /**
+   * @generated from field: string target_id = 3;
+   */
+  targetId: string;
+
+  /**
+   * @generated from field: string source_ref = 4;
+   */
+  sourceRef: string;
+
+  /**
+   * @generated from field: string destination = 5;
+   */
+  destination: string;
+
+  /**
+   * @generated from field: string closure_digest = 6;
+   */
+  closureDigest: string;
+
+  /**
+   * @generated from field: string inventory_digest = 7;
+   */
+  inventoryDigest: string;
+
+  /**
+   * @generated from field: string actual_inventory_digest = 8;
+   */
+  actualInventoryDigest: string;
+
+  /**
+   * @generated from field: string prior_revision = 9;
+   */
+  priorRevision: string;
+
+  /**
+   * @generated from field: string new_revision = 10;
+   */
+  newRevision: string;
+
+  /**
+   * @generated from field: string active_revision = 11;
+   */
+  activeRevision: string;
+
+  /**
+   * @generated from field: string stage_ref = 12;
+   */
+  stageRef: string;
+
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceiptState state = 13;
+   */
+  state: ClosureShipmentReceiptState;
+
+  /**
+   * @generated from field: string result = 14;
+   */
+  result: string;
+
+  /**
+   * @generated from field: string error = 15;
+   */
+  error: string;
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_bridge.v1.channel.ClosureFile actual_files = 16;
+   */
+  actualFiles: ClosureFile[];
+
+  /**
+   * @generated from field: string selection_receipt_ref = 17;
+   */
+  selectionReceiptRef: string;
+
+  /**
+   * @generated from field: string selection_digest = 18;
+   */
+  selectionDigest: string;
+
+  /**
+   * @generated from field: string deployment_id = 19;
+   */
+  deploymentId: string;
+
+  /**
+   * @generated from field: string machine_id = 20;
+   */
+  machineId: string;
+
+  /**
+   * @generated from field: string node_id = 21;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: uint64 enrollment_generation = 22;
+   */
+  enrollmentGeneration: bigint;
+
+  /**
+   * @generated from field: uint64 desired_revision = 23;
+   */
+  desiredRevision: bigint;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt.
+ * Use `create(ClosureShipmentReceiptSchema)` to create a new message.
+ */
+export const ClosureShipmentReceiptSchema: GenMessage<ClosureShipmentReceipt> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 11);
+
+/**
  * @generated from message vrooli.vrooli_bridge.v1.channel.CredentialInjection
  */
 export type CredentialInjection = Message<"vrooli.vrooli_bridge.v1.channel.CredentialInjection"> & {
@@ -329,7 +870,7 @@ export type CredentialInjection = Message<"vrooli.vrooli_bridge.v1.channel.Crede
  * Use `create(CredentialInjectionSchema)` to create a new message.
  */
 export const CredentialInjectionSchema: GenMessage<CredentialInjection> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 4);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 12);
 
 /**
  * CleanupCommand carries one typed request to the privileged helper.  The
@@ -406,7 +947,7 @@ export type CleanupCommand = Message<"vrooli.vrooli_bridge.v1.channel.CleanupCom
  * Use `create(CleanupCommandSchema)` to create a new message.
  */
 export const CleanupCommandSchema: GenMessage<CleanupCommand> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 5);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 13);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.channel.CredentialPush
@@ -466,7 +1007,7 @@ export type CredentialPush = Message<"vrooli.vrooli_bridge.v1.channel.Credential
  * Use `create(CredentialPushSchema)` to create a new message.
  */
 export const CredentialPushSchema: GenMessage<CredentialPush> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 6);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 14);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.channel.CredentialPurge
@@ -498,7 +1039,7 @@ export type CredentialPurge = Message<"vrooli.vrooli_bridge.v1.channel.Credentia
  * Use `create(CredentialPurgeSchema)` to create a new message.
  */
 export const CredentialPurgeSchema: GenMessage<CredentialPurge> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 7);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 15);
 
 /**
  * CredentialGrant carries metadata-only local consent to a node. It never
@@ -554,7 +1095,7 @@ export type CredentialGrant = Message<"vrooli.vrooli_bridge.v1.channel.Credentia
  * Use `create(CredentialGrantSchema)` to create a new message.
  */
 export const CredentialGrantSchema: GenMessage<CredentialGrant> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 8);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 16);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.channel.CredentialReceipt
@@ -606,7 +1147,7 @@ export type CredentialReceipt = Message<"vrooli.vrooli_bridge.v1.channel.Credent
  * Use `create(CredentialReceiptSchema)` to create a new message.
  */
 export const CredentialReceiptSchema: GenMessage<CredentialReceipt> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 9);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 17);
 
 /**
  * ScenarioRequest is a bounded unary RPC request proxied from the control
@@ -671,7 +1212,7 @@ export type ScenarioRequest = Message<"vrooli.vrooli_bridge.v1.channel.ScenarioR
  * Use `create(ScenarioRequestSchema)` to create a new message.
  */
 export const ScenarioRequestSchema: GenMessage<ScenarioRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 10);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 18);
 
 /**
  * ArtifactOutput describes one bounded file a typed job is allowed to produce.
@@ -707,7 +1248,7 @@ export type ArtifactOutput = Message<"vrooli.vrooli_bridge.v1.channel.ArtifactOu
  * Use `create(ArtifactOutputSchema)` to create a new message.
  */
 export const ArtifactOutputSchema: GenMessage<ArtifactOutput> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 11);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 19);
 
 /**
  * ProvisionCommand is the privileged-tier push that brings a node to a target
@@ -747,7 +1288,7 @@ export type ProvisionCommand = Message<"vrooli.vrooli_bridge.v1.channel.Provisio
  * Use `create(ProvisionCommandSchema)` to create a new message.
  */
 export const ProvisionCommandSchema: GenMessage<ProvisionCommand> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 12);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 20);
 
 /**
  * ControlPing is a control-plane → node keepalive so the SSE stream stays warm
@@ -767,7 +1308,7 @@ export type ControlPing = Message<"vrooli.vrooli_bridge.v1.channel.ControlPing">
  * Use `create(ControlPingSchema)` to create a new message.
  */
 export const ControlPingSchema: GenMessage<ControlPing> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 13);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 21);
 
 /**
  * AbortJob is the control-plane → node push that cancels an in-flight run
@@ -801,7 +1342,7 @@ export type AbortJob = Message<"vrooli.vrooli_bridge.v1.channel.AbortJob"> & {
  * Use `create(AbortJobSchema)` to create a new message.
  */
 export const AbortJobSchema: GenMessage<AbortJob> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 14);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 22);
 
 /**
  * RelayRequest is a short-lived, typed request carried over the node's already
@@ -859,7 +1400,7 @@ export type RelayRequest = Message<"vrooli.vrooli_bridge.v1.channel.RelayRequest
  * Use `create(RelayRequestSchema)` to create a new message.
  */
 export const RelayRequestSchema: GenMessage<RelayRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 15);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 23);
 
 /**
  * RelayCancel terminates an in-flight relay request. It is separate from
@@ -884,7 +1425,7 @@ export type RelayCancel = Message<"vrooli.vrooli_bridge.v1.channel.RelayCancel">
  * Use `create(RelayCancelSchema)` to create a new message.
  */
 export const RelayCancelSchema: GenMessage<RelayCancel> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 16);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 24);
 
 /**
  * InteractiveSignal carries one bounded browser/companion WebRTC signal over
@@ -950,7 +1491,7 @@ export type InteractiveSignal = Message<"vrooli.vrooli_bridge.v1.channel.Interac
  * Use `create(InteractiveSignalSchema)` to create a new message.
  */
 export const InteractiveSignalSchema: GenMessage<InteractiveSignal> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 17);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 25);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.channel.InteractiveSignalResponse
@@ -1007,7 +1548,7 @@ export type InteractiveSignalResponse = Message<"vrooli.vrooli_bridge.v1.channel
  * Use `create(InteractiveSignalResponseSchema)` to create a new message.
  */
 export const InteractiveSignalResponseSchema: GenMessage<InteractiveSignalResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 18);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 26);
 
 /**
  * InteractiveRevoke is a signed control-plane kill signal for the
@@ -1046,6 +1587,11 @@ export type InteractiveRevoke = Message<"vrooli.vrooli_bridge.v1.channel.Interac
    * @generated from field: string reason = 6;
    */
   reason: string;
+
+  /**
+   * @generated from field: common.v1.SurfaceRef surface = 7;
+   */
+  surface?: SurfaceRef | undefined;
 };
 
 /**
@@ -1053,7 +1599,7 @@ export type InteractiveRevoke = Message<"vrooli.vrooli_bridge.v1.channel.Interac
  * Use `create(InteractiveRevokeSchema)` to create a new message.
  */
 export const InteractiveRevokeSchema: GenMessage<InteractiveRevoke> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 19);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 27);
 
 /**
  * RunEvent streams a durable run's progress back to the control plane (node →
@@ -1179,6 +1725,12 @@ export type ServerFrame = Message<"vrooli.vrooli_bridge.v1.channel.ServerFrame">
      */
     value: InteractiveRevoke;
     case: "interactiveRevoke";
+  } | {
+    /**
+     * @generated from field: vrooli.vrooli_bridge.v1.channel.ClosureShipmentCommand closure_shipment = 19;
+     */
+    value: ClosureShipmentCommand;
+    case: "closureShipment";
   } | { case: undefined; value?: undefined };
 };
 
@@ -1187,7 +1739,7 @@ export type ServerFrame = Message<"vrooli.vrooli_bridge.v1.channel.ServerFrame">
  * Use `create(ServerFrameSchema)` to create a new message.
  */
 export const ServerFrameSchema: GenMessage<ServerFrame> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 20);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 28);
 
 /**
  * SignedServerFrame is the mutual-auth envelope EVERY control-plane → node push
@@ -1229,7 +1781,7 @@ export type SignedServerFrame = Message<"vrooli.vrooli_bridge.v1.channel.SignedS
  * Use `create(SignedServerFrameSchema)` to create a new message.
  */
 export const SignedServerFrameSchema: GenMessage<SignedServerFrame> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 21);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 29);
 
 /**
  * NodeFrame documents the union of node → control-plane actions. In production
@@ -1309,6 +1861,12 @@ export type NodeFrame = Message<"vrooli.vrooli_bridge.v1.channel.NodeFrame"> & {
      */
     value: CompanionResponse;
     case: "companionResponse";
+  } | {
+    /**
+     * @generated from field: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt closure_shipment_receipt = 12;
+     */
+    value: ClosureShipmentReceipt;
+    case: "closureShipmentReceipt";
   } | { case: undefined; value?: undefined };
 };
 
@@ -1317,7 +1875,99 @@ export type NodeFrame = Message<"vrooli.vrooli_bridge.v1.channel.NodeFrame"> & {
  * Use `create(NodeFrameSchema)` to create a new message.
  */
 export const NodeFrameSchema: GenMessage<NodeFrame> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_channel_channel, 22);
+  messageDesc(file_vrooli_bridge_v1_channel_channel, 30);
+
+/**
+ * @generated from enum vrooli.vrooli_bridge.v1.channel.ClosureShipmentAction
+ */
+export enum ClosureShipmentAction {
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_ACTION_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_ACTION_BEGIN = 1;
+   */
+  BEGIN = 1,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_ACTION_FILE_CHUNK = 2;
+   */
+  FILE_CHUNK = 2,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_ACTION_VERIFY = 3;
+   */
+  VERIFY = 3,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_ACTION_ACTIVATE = 4;
+   */
+  ACTIVATE = 4,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_ACTION_ROLLBACK = 5;
+   */
+  ROLLBACK = 5,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_ACTION_RESUME = 6;
+   */
+  RESUME = 6,
+}
+
+/**
+ * Describes the enum vrooli.vrooli_bridge.v1.channel.ClosureShipmentAction.
+ */
+export const ClosureShipmentActionSchema: GenEnum<ClosureShipmentAction> = /*@__PURE__*/
+  enumDesc(file_vrooli_bridge_v1_channel_channel, 0);
+
+/**
+ * @generated from enum vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceiptState
+ */
+export enum ClosureShipmentReceiptState {
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_RECEIPT_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_RECEIPT_STATE_STAGED = 1;
+   */
+  STAGED = 1,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_RECEIPT_STATE_VERIFIED = 2;
+   */
+  VERIFIED = 2,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_RECEIPT_STATE_ACTIVATED = 3;
+   */
+  ACTIVATED = 3,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_RECEIPT_STATE_ROLLED_BACK = 4;
+   */
+  ROLLED_BACK = 4,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_RECEIPT_STATE_REJECTED = 5;
+   */
+  REJECTED = 5,
+
+  /**
+   * @generated from enum value: CLOSURE_SHIPMENT_RECEIPT_STATE_UNCERTAIN = 6;
+   */
+  UNCERTAIN = 6,
+}
+
+/**
+ * Describes the enum vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceiptState.
+ */
+export const ClosureShipmentReceiptStateSchema: GenEnum<ClosureShipmentReceiptState> = /*@__PURE__*/
+  enumDesc(file_vrooli_bridge_v1_channel_channel, 1);
 
 /**
  * PrivilegedOperation is the closed vocabulary accepted by the separate
@@ -1383,5 +2033,5 @@ export enum PrivilegedOperation {
  * Describes the enum vrooli.vrooli_bridge.v1.channel.PrivilegedOperation.
  */
 export const PrivilegedOperationSchema: GenEnum<PrivilegedOperation> = /*@__PURE__*/
-  enumDesc(file_vrooli_bridge_v1_channel_channel, 0);
+  enumDesc(file_vrooli_bridge_v1_channel_channel, 2);
 

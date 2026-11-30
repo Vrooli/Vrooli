@@ -6,16 +6,17 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
-	repocontract "github.com/vrooli/repo-contract-go"
-	testkit "github.com/vrooli/repo-contract-go/repocontracttest"
-	"github.com/vrooli/vrooli/internal/buildinfo"
-	"github.com/vrooli/vrooli/internal/coreactivation"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
 	"testing"
+
+	repocontract "github.com/vrooli/repo-contract-go"
+	testkit "github.com/vrooli/repo-contract-go/repocontracttest"
+	"github.com/vrooli/vrooli/internal/buildinfo"
+	"github.com/vrooli/vrooli/internal/coreactivation"
 
 	platformgo "github.com/vrooli/platform-go"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
@@ -395,7 +396,7 @@ func TestRetainedSupervisorDefinitionGuardUnderInstallLock(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(executable, data, 0700); err != nil {
+			if err := os.WriteFile(executable, data, 0o700); err != nil {
 				t.Fatal(err)
 			}
 			executableFn = func(string, string) (string, bool, error) { return executable, true, nil }
@@ -404,10 +405,10 @@ func TestRetainedSupervisorDefinitionGuardUnderInstallLock(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.MkdirAll(filepath.Dir(prior.Path), 0700); err != nil {
+			if err := os.MkdirAll(filepath.Dir(prior.Path), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(prior.Path, []byte("own candidate definition"), 0644); err != nil {
+			if err := os.WriteFile(prior.Path, []byte("own candidate definition"), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			current, _ := boundedDefinitionDigest(prior.Path)
@@ -421,7 +422,7 @@ func TestRetainedSupervisorDefinitionGuardUnderInstallLock(t *testing.T) {
 			// waits for the install lock. The expected-current check must occur later.
 			acquireInstallLockFn = func(context.Context, string) (func(), error) {
 				if foreign {
-					if err := os.WriteFile(prior.Path, []byte("foreign definition"), 0644); err != nil {
+					if err := os.WriteFile(prior.Path, []byte("foreign definition"), 0o644); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -431,7 +432,7 @@ func TestRetainedSupervisorDefinitionGuardUnderInstallLock(t *testing.T) {
 			t.Cleanup(func() { restoreDefinitionFn = oldRestore })
 			restoreDefinitionFn = func(path, content string) error {
 				fake.installs = map[string]string{path: content}
-				return os.WriteFile(path, []byte(content), 0644)
+				return os.WriteFile(path, []byte(content), 0o644)
 			}
 			_, err = Converge(context.Background(), ConvergeOptions{OS: "linux", Home: home, Root: filepath.Join(home, "absent-source"), Restart: true, ExpectedExecutableSHA: exe, ExpectedCurrentDefinitionSHA: current, RetainedDefinitionSHA: target})
 			if foreign {
@@ -474,14 +475,14 @@ func TestConvergenceFencesIncompleteRebaseline(t *testing.T) {
 			fake := &fakeHost{show: activeShow()}
 			seams(t, home, fake)
 			path := filepath.Join(home, ".vrooli", "state", "root-rebaseline", "progress.json")
-			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				t.Fatal(err)
 			}
 			data := []byte(`{"version":1,"candidate_sha256":"` + strings.Repeat("a", 64) + `","watchdog_sha256":"` + strings.Repeat("b", 64) + `","complete":` + strconv.FormatBool(state == "complete") + `}`)
 			if state == "invalid" {
 				data = []byte("broken")
 			}
-			if err := os.WriteFile(path, data, 0600); err != nil {
+			if err := os.WriteFile(path, data, 0o600); err != nil {
 				t.Fatal(err)
 			}
 			opts := ConvergeOptions{OS: "linux", Home: home, Root: filepath.Join(home, "source"), Restart: true}

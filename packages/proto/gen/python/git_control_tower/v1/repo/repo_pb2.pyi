@@ -441,14 +441,18 @@ class RemoveRepositoryResponse(_message.Message):
     def __init__(self, removed: _Optional[bool] = ..., timestamp: _Optional[str] = ...) -> None: ...
 
 class GetRepoStatusRequest(_message.Message):
-    __slots__ = ("repository_id", "repo_path", "include_hotspots")
+    __slots__ = ("repository_id", "repo_path", "include_hotspots", "page_size", "page_token")
     REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
     REPO_PATH_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_HOTSPOTS_FIELD_NUMBER: _ClassVar[int]
+    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
     repository_id: str
     repo_path: str
     include_hotspots: bool
-    def __init__(self, repository_id: _Optional[str] = ..., repo_path: _Optional[str] = ..., include_hotspots: _Optional[bool] = ...) -> None: ...
+    page_size: int
+    page_token: str
+    def __init__(self, repository_id: _Optional[str] = ..., repo_path: _Optional[str] = ..., include_hotspots: _Optional[bool] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
 
 class WorktreeIdentity(_message.Message):
     __slots__ = ("is_linked_worktree", "common_repo_root", "worktree_name", "worktree_head", "linked_worktree_count")
@@ -465,7 +469,7 @@ class WorktreeIdentity(_message.Message):
     def __init__(self, is_linked_worktree: _Optional[bool] = ..., common_repo_root: _Optional[str] = ..., worktree_name: _Optional[str] = ..., worktree_head: _Optional[str] = ..., linked_worktree_count: _Optional[int] = ...) -> None: ...
 
 class GetRepoStatusResponse(_message.Message):
-    __slots__ = ("branch", "detached", "worktree", "branch_status", "files", "file_stats", "file_hotspots", "scopes", "summary", "author", "repo_dir", "timestamp")
+    __slots__ = ("branch", "detached", "worktree", "branch_status", "files", "file_stats", "file_hotspots", "scopes", "summary", "author", "repo_dir", "timestamp", "page")
     class FileHotspotsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -492,6 +496,7 @@ class GetRepoStatusResponse(_message.Message):
     AUTHOR_FIELD_NUMBER: _ClassVar[int]
     REPO_DIR_FIELD_NUMBER: _ClassVar[int]
     TIMESTAMP_FIELD_NUMBER: _ClassVar[int]
+    PAGE_FIELD_NUMBER: _ClassVar[int]
     branch: str
     detached: bool
     worktree: WorktreeIdentity
@@ -504,7 +509,40 @@ class GetRepoStatusResponse(_message.Message):
     author: AuthorStatus
     repo_dir: str
     timestamp: str
-    def __init__(self, branch: _Optional[str] = ..., detached: _Optional[bool] = ..., worktree: _Optional[_Union[WorktreeIdentity, _Mapping]] = ..., branch_status: _Optional[_Union[BranchStatus, _Mapping]] = ..., files: _Optional[_Union[FilesStatus, _Mapping]] = ..., file_stats: _Optional[_Union[FileStats, _Mapping]] = ..., file_hotspots: _Optional[_Mapping[str, int]] = ..., scopes: _Optional[_Mapping[str, StringList]] = ..., summary: _Optional[_Union[StatusSummary, _Mapping]] = ..., author: _Optional[_Union[AuthorStatus, _Mapping]] = ..., repo_dir: _Optional[str] = ..., timestamp: _Optional[str] = ...) -> None: ...
+    page: RepoStatusPage
+    def __init__(self, branch: _Optional[str] = ..., detached: _Optional[bool] = ..., worktree: _Optional[_Union[WorktreeIdentity, _Mapping]] = ..., branch_status: _Optional[_Union[BranchStatus, _Mapping]] = ..., files: _Optional[_Union[FilesStatus, _Mapping]] = ..., file_stats: _Optional[_Union[FileStats, _Mapping]] = ..., file_hotspots: _Optional[_Mapping[str, int]] = ..., scopes: _Optional[_Mapping[str, StringList]] = ..., summary: _Optional[_Union[StatusSummary, _Mapping]] = ..., author: _Optional[_Union[AuthorStatus, _Mapping]] = ..., repo_dir: _Optional[str] = ..., timestamp: _Optional[str] = ..., page: _Optional[_Union[RepoStatusPage, _Mapping]] = ...) -> None: ...
+
+class GetRepoChangeMetricsRequest(_message.Message):
+    __slots__ = ("repository_id", "status_snapshot_id")
+    REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
+    STATUS_SNAPSHOT_ID_FIELD_NUMBER: _ClassVar[int]
+    repository_id: str
+    status_snapshot_id: str
+    def __init__(self, repository_id: _Optional[str] = ..., status_snapshot_id: _Optional[str] = ...) -> None: ...
+
+class GetRepoChangeMetricsResponse(_message.Message):
+    __slots__ = ("status_snapshot_id", "file_stats")
+    STATUS_SNAPSHOT_ID_FIELD_NUMBER: _ClassVar[int]
+    FILE_STATS_FIELD_NUMBER: _ClassVar[int]
+    status_snapshot_id: str
+    file_stats: FileStats
+    def __init__(self, status_snapshot_id: _Optional[str] = ..., file_stats: _Optional[_Union[FileStats, _Mapping]] = ...) -> None: ...
+
+class RepoStatusPage(_message.Message):
+    __slots__ = ("returned_entries", "total_entries", "snapshot_id", "next_page_token", "complete", "response_bytes")
+    RETURNED_ENTRIES_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_ENTRIES_FIELD_NUMBER: _ClassVar[int]
+    SNAPSHOT_ID_FIELD_NUMBER: _ClassVar[int]
+    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    RESPONSE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    returned_entries: int
+    total_entries: int
+    snapshot_id: str
+    next_page_token: str
+    complete: bool
+    response_bytes: int
+    def __init__(self, returned_entries: _Optional[int] = ..., total_entries: _Optional[int] = ..., snapshot_id: _Optional[str] = ..., next_page_token: _Optional[str] = ..., complete: _Optional[bool] = ..., response_bytes: _Optional[int] = ...) -> None: ...
 
 class BranchStatus(_message.Message):
     __slots__ = ("head", "upstream", "ahead", "behind", "oid")
@@ -734,12 +772,14 @@ class AnnotatedLine(_message.Message):
     def __init__(self, number: _Optional[int] = ..., content: _Optional[str] = ..., change: _Optional[str] = ..., old_number: _Optional[int] = ...) -> None: ...
 
 class GetRepoGroupsRequest(_message.Message):
-    __slots__ = ("repository_id", "repo_path")
+    __slots__ = ("repository_id", "repo_path", "status_snapshot_id")
     REPOSITORY_ID_FIELD_NUMBER: _ClassVar[int]
     REPO_PATH_FIELD_NUMBER: _ClassVar[int]
+    STATUS_SNAPSHOT_ID_FIELD_NUMBER: _ClassVar[int]
     repository_id: str
     repo_path: str
-    def __init__(self, repository_id: _Optional[str] = ..., repo_path: _Optional[str] = ...) -> None: ...
+    status_snapshot_id: str
+    def __init__(self, repository_id: _Optional[str] = ..., repo_path: _Optional[str] = ..., status_snapshot_id: _Optional[str] = ...) -> None: ...
 
 class GetRepoGroupsResponse(_message.Message):
     __slots__ = ("groups",)

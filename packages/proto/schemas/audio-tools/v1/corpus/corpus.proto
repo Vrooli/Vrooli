@@ -33,6 +33,17 @@ service CorpusService {
   rpc GetClipAudio(GetClipAudioRequest) returns (GetClipAudioResponse);
   // DeleteClip removes the metadata row and its blob.
   rpc DeleteClip(DeleteClipRequest) returns (DeleteClipResponse);
+  // ReviewReference updates a transcript and binds explicit review provenance
+  // to the exact saved text, conditional on the currently displayed digest.
+  rpc ReviewReference(ReviewReferenceRequest) returns (ReviewReferenceResponse);
+  // ReviewReferenceGroup applies one corrected transcript to an explicit set
+  // of clips. Every member must have been reviewed directly and is guarded by
+  // its own digest from the reviewer's displayed version.
+  rpc ReviewReferenceGroup(ReviewReferenceGroupRequest) returns (ReviewReferenceGroupResponse);
+  // BackfillSourceLineage applies curator metadata only to clips whose exact
+  // manifest identity still matches; dry_run reports eligible rows without
+  // writing them.
+  rpc BackfillSourceLineage(BackfillSourceLineageRequest) returns (BackfillSourceLineageResponse);
 }
 
 // ClipSource records how a clip was captured.
@@ -73,6 +84,51 @@ message Clip {
   NoiseCondition noise_condition = 14;
   double snr_db = 15;
   string content_sha256 = 16;
+  TimedReference timed_reference = 17;
+  ReferenceReview reference_review = 18;
+  // Stable source-family identifier used to find related recordings for
+  // direct, per-clip review. It does not imply transcript equivalence.
+  string source_id = 19;
+  // Accent or variety label supplied by the corpus curator (for example,
+  // "en-US" or "en-GB").
+  string accent_group = 20;
+  string manifest_transcript_sha256 = 21;
+  string lineage_manifest_sha256 = 22;
+}
+
+// Human review of the transcript itself, distinct from word timing review.
+// The server binds this record to the exact reference text digest.
+message ReferenceReview {
+  string reviewer = 1;
+  string protocol = 2;
+  string reviewed_at = 3;
+  string reference_sha256 = 4;
+  string review_group_id = 5;
+}
+
+// Reviewed word timings and the provenance required to use them as evidence.
+// Human review is asserted by the importer; ingestion validates required fields
+// but does not independently certify that review took place.
+message TimedReference {
+  repeated TimedWord words = 1;
+  TimingProvenance provenance = 2;
+}
+
+message TimedWord {
+  string word = 1;
+  double start_seconds = 2;
+  double end_seconds = 3;
+}
+
+message TimingProvenance {
+  string status = 1; // draft, aligner_only, human_reviewed
+  string source_reference = 2;
+  string alignment_tool = 3;
+  string alignment_model = 4;
+  string reviewer = 5;
+  string review_method = 6;
+  string reviewed_at = 7;
+  string notes = 8;
 }
 
 message CreateClipRequest {
@@ -89,6 +145,8 @@ message CreateClipRequest {
   CorpusSplit split = 11;
   NoiseCondition noise_condition = 12;
   double snr_db = 13;
+  TimedReference timed_reference = 14;
+  ReferenceReview reference_review = 15;
 }
 
 message CreateClipResponse {
@@ -127,3 +185,58 @@ message DeleteClipRequest {
 }
 
 message DeleteClipResponse {}
+
+message ReviewReferenceRequest {
+  string id = 1;
+  string expected_reference_sha256 = 2;
+  string reference_text = 3;
+  string reviewer = 4;
+  string protocol = 5;
+}
+
+message ReviewReferenceResponse { Clip clip = 1; }
+
+// One explicitly reviewed clip and the digest of the reference shown to the
+// reviewer. The server rejects the whole request if any member is stale.
+message ReviewReferenceGroupMember {
+  string id = 1;
+  string expected_reference_sha256 = 2;
+}
+
+message ReviewReferenceGroupRequest {
+  repeated ReviewReferenceGroupMember members = 1;
+  string reference_text = 2;
+  string reviewer = 3;
+  string protocol = 4;
+}
+
+message ReviewReferenceGroupResponse {
+  repeated Clip clips = 1;
+  int32 affected_count = 2;
+}
+
+// One clip entry from a trusted source manifest. The server requires exact
+// matches for clip_id, corpus_revision, content_sha256, and
+// manifest_transcript_sha256 before changing any metadata.
+message SourceLineageBackfillEntry {
+  string clip_id = 1;
+  string corpus_revision = 2;
+  string content_sha256 = 3;
+  string manifest_transcript_sha256 = 4;
+  string source_id = 5;
+  string speaker_pseudonym = 6;
+  string accent_group = 7;
+  CorpusSplit split = 8;
+  string license_reference = 9;
+  string manifest_sha256 = 10;
+}
+
+message BackfillSourceLineageRequest {
+  repeated SourceLineageBackfillEntry entries = 1;
+  bool dry_run = 2;
+}
+
+message BackfillSourceLineageResponse {
+  int32 would_update_count = 1;
+  int32 updated_count = 2;
+}

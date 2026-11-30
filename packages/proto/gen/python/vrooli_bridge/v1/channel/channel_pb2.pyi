@@ -1,6 +1,7 @@
 import datetime
 
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
+from common.v1 import surface_pb2 as _surface_pb2
 from vrooli_bridge.v1.shared import shared_pb2 as _shared_pb2
 from vrooli_bridge.v1.companion import companion_pb2 as _companion_pb2
 from vrooli_bridge.v1.interactive import interactive_pb2 as _interactive_pb2
@@ -12,6 +13,26 @@ from collections.abc import Iterable as _Iterable, Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
+
+class ClosureShipmentAction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CLOSURE_SHIPMENT_ACTION_UNSPECIFIED: _ClassVar[ClosureShipmentAction]
+    CLOSURE_SHIPMENT_ACTION_BEGIN: _ClassVar[ClosureShipmentAction]
+    CLOSURE_SHIPMENT_ACTION_FILE_CHUNK: _ClassVar[ClosureShipmentAction]
+    CLOSURE_SHIPMENT_ACTION_VERIFY: _ClassVar[ClosureShipmentAction]
+    CLOSURE_SHIPMENT_ACTION_ACTIVATE: _ClassVar[ClosureShipmentAction]
+    CLOSURE_SHIPMENT_ACTION_ROLLBACK: _ClassVar[ClosureShipmentAction]
+    CLOSURE_SHIPMENT_ACTION_RESUME: _ClassVar[ClosureShipmentAction]
+
+class ClosureShipmentReceiptState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CLOSURE_SHIPMENT_RECEIPT_STATE_UNSPECIFIED: _ClassVar[ClosureShipmentReceiptState]
+    CLOSURE_SHIPMENT_RECEIPT_STATE_STAGED: _ClassVar[ClosureShipmentReceiptState]
+    CLOSURE_SHIPMENT_RECEIPT_STATE_VERIFIED: _ClassVar[ClosureShipmentReceiptState]
+    CLOSURE_SHIPMENT_RECEIPT_STATE_ACTIVATED: _ClassVar[ClosureShipmentReceiptState]
+    CLOSURE_SHIPMENT_RECEIPT_STATE_ROLLED_BACK: _ClassVar[ClosureShipmentReceiptState]
+    CLOSURE_SHIPMENT_RECEIPT_STATE_REJECTED: _ClassVar[ClosureShipmentReceiptState]
+    CLOSURE_SHIPMENT_RECEIPT_STATE_UNCERTAIN: _ClassVar[ClosureShipmentReceiptState]
 
 class PrivilegedOperation(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -25,6 +46,20 @@ class PrivilegedOperation(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     PRIVILEGED_OPERATION_VERIFY_RESULT: _ClassVar[PrivilegedOperation]
     PRIVILEGED_OPERATION_ROTATE_BREAK_GLASS: _ClassVar[PrivilegedOperation]
     PRIVILEGED_OPERATION_RESET_BREAK_GLASS: _ClassVar[PrivilegedOperation]
+CLOSURE_SHIPMENT_ACTION_UNSPECIFIED: ClosureShipmentAction
+CLOSURE_SHIPMENT_ACTION_BEGIN: ClosureShipmentAction
+CLOSURE_SHIPMENT_ACTION_FILE_CHUNK: ClosureShipmentAction
+CLOSURE_SHIPMENT_ACTION_VERIFY: ClosureShipmentAction
+CLOSURE_SHIPMENT_ACTION_ACTIVATE: ClosureShipmentAction
+CLOSURE_SHIPMENT_ACTION_ROLLBACK: ClosureShipmentAction
+CLOSURE_SHIPMENT_ACTION_RESUME: ClosureShipmentAction
+CLOSURE_SHIPMENT_RECEIPT_STATE_UNSPECIFIED: ClosureShipmentReceiptState
+CLOSURE_SHIPMENT_RECEIPT_STATE_STAGED: ClosureShipmentReceiptState
+CLOSURE_SHIPMENT_RECEIPT_STATE_VERIFIED: ClosureShipmentReceiptState
+CLOSURE_SHIPMENT_RECEIPT_STATE_ACTIVATED: ClosureShipmentReceiptState
+CLOSURE_SHIPMENT_RECEIPT_STATE_ROLLED_BACK: ClosureShipmentReceiptState
+CLOSURE_SHIPMENT_RECEIPT_STATE_REJECTED: ClosureShipmentReceiptState
+CLOSURE_SHIPMENT_RECEIPT_STATE_UNCERTAIN: ClosureShipmentReceiptState
 PRIVILEGED_OPERATION_UNSPECIFIED: PrivilegedOperation
 PRIVILEGED_OPERATION_PROVISION: PrivilegedOperation
 PRIVILEGED_OPERATION_INVENTORY_INSTALLATION: PrivilegedOperation
@@ -107,6 +142,205 @@ class ArtifactDelivery(_message.Message):
     executable: bool
     companion_artifact: bool
     def __init__(self, distribution_id: _Optional[str] = ..., item_id: _Optional[str] = ..., name: _Optional[str] = ..., destination_path: _Optional[str] = ..., device_sync_url: _Optional[str] = ..., executable: _Optional[bool] = ..., companion_artifact: _Optional[bool] = ...) -> None: ...
+
+class ClosureComponentID(_message.Message):
+    __slots__ = ("kind", "name")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    kind: str
+    name: str
+    def __init__(self, kind: _Optional[str] = ..., name: _Optional[str] = ...) -> None: ...
+
+class ClosureReason(_message.Message):
+    __slots__ = ("to", "relation", "declared_by", "detail", "required", "policy")
+    FROM_FIELD_NUMBER: _ClassVar[int]
+    TO_FIELD_NUMBER: _ClassVar[int]
+    RELATION_FIELD_NUMBER: _ClassVar[int]
+    DECLARED_BY_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
+    REQUIRED_FIELD_NUMBER: _ClassVar[int]
+    POLICY_FIELD_NUMBER: _ClassVar[int]
+    to: ClosureComponentID
+    relation: str
+    declared_by: str
+    detail: str
+    required: bool
+    policy: str
+    def __init__(self, to: _Optional[_Union[ClosureComponentID, _Mapping]] = ..., relation: _Optional[str] = ..., declared_by: _Optional[str] = ..., detail: _Optional[str] = ..., required: _Optional[bool] = ..., policy: _Optional[str] = ..., **kwargs) -> None: ...
+
+class ClosureMember(_message.Message):
+    __slots__ = ("component", "selected", "root", "path", "reasons")
+    COMPONENT_FIELD_NUMBER: _ClassVar[int]
+    SELECTED_FIELD_NUMBER: _ClassVar[int]
+    ROOT_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    REASONS_FIELD_NUMBER: _ClassVar[int]
+    component: ClosureComponentID
+    selected: bool
+    root: ClosureComponentID
+    path: _containers.RepeatedCompositeFieldContainer[ClosureReason]
+    reasons: _containers.RepeatedCompositeFieldContainer[ClosureReason]
+    def __init__(self, component: _Optional[_Union[ClosureComponentID, _Mapping]] = ..., selected: _Optional[bool] = ..., root: _Optional[_Union[ClosureComponentID, _Mapping]] = ..., path: _Optional[_Iterable[_Union[ClosureReason, _Mapping]]] = ..., reasons: _Optional[_Iterable[_Union[ClosureReason, _Mapping]]] = ...) -> None: ...
+
+class DependencyClosure(_message.Message):
+    __slots__ = ("schema_version", "members", "digest")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    MEMBERS_FIELD_NUMBER: _ClassVar[int]
+    DIGEST_FIELD_NUMBER: _ClassVar[int]
+    schema_version: int
+    members: _containers.RepeatedCompositeFieldContainer[ClosureMember]
+    digest: str
+    def __init__(self, schema_version: _Optional[int] = ..., members: _Optional[_Iterable[_Union[ClosureMember, _Mapping]]] = ..., digest: _Optional[str] = ...) -> None: ...
+
+class ClosureFile(_message.Message):
+    __slots__ = ("path", "sha256", "mode", "size_bytes")
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    MODE_FIELD_NUMBER: _ClassVar[int]
+    SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    path: str
+    sha256: str
+    mode: int
+    size_bytes: int
+    def __init__(self, path: _Optional[str] = ..., sha256: _Optional[str] = ..., mode: _Optional[int] = ..., size_bytes: _Optional[int] = ...) -> None: ...
+
+class ClosureShipmentRequest(_message.Message):
+    __slots__ = ("shipment_id", "idempotency_key", "target_id", "source_ref", "destination", "closure", "inventory_digest", "prior_revision", "new_revision", "files", "selection_receipt_ref", "selection_digest", "deployment_id", "machine_id", "node_id", "enrollment_generation", "desired_revision")
+    SHIPMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_REF_FIELD_NUMBER: _ClassVar[int]
+    DESTINATION_FIELD_NUMBER: _ClassVar[int]
+    CLOSURE_FIELD_NUMBER: _ClassVar[int]
+    INVENTORY_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    PRIOR_REVISION_FIELD_NUMBER: _ClassVar[int]
+    NEW_REVISION_FIELD_NUMBER: _ClassVar[int]
+    FILES_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_RECEIPT_REF_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    MACHINE_ID_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    ENROLLMENT_GENERATION_FIELD_NUMBER: _ClassVar[int]
+    DESIRED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    shipment_id: str
+    idempotency_key: str
+    target_id: str
+    source_ref: str
+    destination: str
+    closure: DependencyClosure
+    inventory_digest: str
+    prior_revision: str
+    new_revision: str
+    files: _containers.RepeatedCompositeFieldContainer[ClosureFile]
+    selection_receipt_ref: str
+    selection_digest: str
+    deployment_id: str
+    machine_id: str
+    node_id: str
+    enrollment_generation: int
+    desired_revision: int
+    def __init__(self, shipment_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., target_id: _Optional[str] = ..., source_ref: _Optional[str] = ..., destination: _Optional[str] = ..., closure: _Optional[_Union[DependencyClosure, _Mapping]] = ..., inventory_digest: _Optional[str] = ..., prior_revision: _Optional[str] = ..., new_revision: _Optional[str] = ..., files: _Optional[_Iterable[_Union[ClosureFile, _Mapping]]] = ..., selection_receipt_ref: _Optional[str] = ..., selection_digest: _Optional[str] = ..., deployment_id: _Optional[str] = ..., machine_id: _Optional[str] = ..., node_id: _Optional[str] = ..., enrollment_generation: _Optional[int] = ..., desired_revision: _Optional[int] = ...) -> None: ...
+
+class ClosureShipmentCommand(_message.Message):
+    __slots__ = ("action", "request", "file_index", "offset_bytes", "content", "chunk_sha256", "stage_ref", "shipment_id", "idempotency_key", "target_id", "source_ref", "destination", "closure_digest", "inventory_digest", "prior_revision", "new_revision", "selection_receipt_ref", "selection_digest", "deployment_id", "machine_id", "node_id", "enrollment_generation", "desired_revision")
+    ACTION_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_FIELD_NUMBER: _ClassVar[int]
+    FILE_INDEX_FIELD_NUMBER: _ClassVar[int]
+    OFFSET_BYTES_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_FIELD_NUMBER: _ClassVar[int]
+    CHUNK_SHA256_FIELD_NUMBER: _ClassVar[int]
+    STAGE_REF_FIELD_NUMBER: _ClassVar[int]
+    SHIPMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_REF_FIELD_NUMBER: _ClassVar[int]
+    DESTINATION_FIELD_NUMBER: _ClassVar[int]
+    CLOSURE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    INVENTORY_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    PRIOR_REVISION_FIELD_NUMBER: _ClassVar[int]
+    NEW_REVISION_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_RECEIPT_REF_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    MACHINE_ID_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    ENROLLMENT_GENERATION_FIELD_NUMBER: _ClassVar[int]
+    DESIRED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    action: ClosureShipmentAction
+    request: ClosureShipmentRequest
+    file_index: int
+    offset_bytes: int
+    content: bytes
+    chunk_sha256: str
+    stage_ref: str
+    shipment_id: str
+    idempotency_key: str
+    target_id: str
+    source_ref: str
+    destination: str
+    closure_digest: str
+    inventory_digest: str
+    prior_revision: str
+    new_revision: str
+    selection_receipt_ref: str
+    selection_digest: str
+    deployment_id: str
+    machine_id: str
+    node_id: str
+    enrollment_generation: int
+    desired_revision: int
+    def __init__(self, action: _Optional[_Union[ClosureShipmentAction, str]] = ..., request: _Optional[_Union[ClosureShipmentRequest, _Mapping]] = ..., file_index: _Optional[int] = ..., offset_bytes: _Optional[int] = ..., content: _Optional[bytes] = ..., chunk_sha256: _Optional[str] = ..., stage_ref: _Optional[str] = ..., shipment_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., target_id: _Optional[str] = ..., source_ref: _Optional[str] = ..., destination: _Optional[str] = ..., closure_digest: _Optional[str] = ..., inventory_digest: _Optional[str] = ..., prior_revision: _Optional[str] = ..., new_revision: _Optional[str] = ..., selection_receipt_ref: _Optional[str] = ..., selection_digest: _Optional[str] = ..., deployment_id: _Optional[str] = ..., machine_id: _Optional[str] = ..., node_id: _Optional[str] = ..., enrollment_generation: _Optional[int] = ..., desired_revision: _Optional[int] = ...) -> None: ...
+
+class ClosureShipmentReceipt(_message.Message):
+    __slots__ = ("shipment_id", "idempotency_key", "target_id", "source_ref", "destination", "closure_digest", "inventory_digest", "actual_inventory_digest", "prior_revision", "new_revision", "active_revision", "stage_ref", "state", "result", "error", "actual_files", "selection_receipt_ref", "selection_digest", "deployment_id", "machine_id", "node_id", "enrollment_generation", "desired_revision")
+    SHIPMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_REF_FIELD_NUMBER: _ClassVar[int]
+    DESTINATION_FIELD_NUMBER: _ClassVar[int]
+    CLOSURE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    INVENTORY_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    ACTUAL_INVENTORY_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    PRIOR_REVISION_FIELD_NUMBER: _ClassVar[int]
+    NEW_REVISION_FIELD_NUMBER: _ClassVar[int]
+    ACTIVE_REVISION_FIELD_NUMBER: _ClassVar[int]
+    STAGE_REF_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    RESULT_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    ACTUAL_FILES_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_RECEIPT_REF_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    MACHINE_ID_FIELD_NUMBER: _ClassVar[int]
+    NODE_ID_FIELD_NUMBER: _ClassVar[int]
+    ENROLLMENT_GENERATION_FIELD_NUMBER: _ClassVar[int]
+    DESIRED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    shipment_id: str
+    idempotency_key: str
+    target_id: str
+    source_ref: str
+    destination: str
+    closure_digest: str
+    inventory_digest: str
+    actual_inventory_digest: str
+    prior_revision: str
+    new_revision: str
+    active_revision: str
+    stage_ref: str
+    state: ClosureShipmentReceiptState
+    result: str
+    error: str
+    actual_files: _containers.RepeatedCompositeFieldContainer[ClosureFile]
+    selection_receipt_ref: str
+    selection_digest: str
+    deployment_id: str
+    machine_id: str
+    node_id: str
+    enrollment_generation: int
+    desired_revision: int
+    def __init__(self, shipment_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., target_id: _Optional[str] = ..., source_ref: _Optional[str] = ..., destination: _Optional[str] = ..., closure_digest: _Optional[str] = ..., inventory_digest: _Optional[str] = ..., actual_inventory_digest: _Optional[str] = ..., prior_revision: _Optional[str] = ..., new_revision: _Optional[str] = ..., active_revision: _Optional[str] = ..., stage_ref: _Optional[str] = ..., state: _Optional[_Union[ClosureShipmentReceiptState, str]] = ..., result: _Optional[str] = ..., error: _Optional[str] = ..., actual_files: _Optional[_Iterable[_Union[ClosureFile, _Mapping]]] = ..., selection_receipt_ref: _Optional[str] = ..., selection_digest: _Optional[str] = ..., deployment_id: _Optional[str] = ..., machine_id: _Optional[str] = ..., node_id: _Optional[str] = ..., enrollment_generation: _Optional[int] = ..., desired_revision: _Optional[int] = ...) -> None: ...
 
 class CredentialInjection(_message.Message):
     __slots__ = ("logical_id", "field", "env_name")
@@ -347,23 +581,25 @@ class InteractiveSignalResponse(_message.Message):
     def __init__(self, channel_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ..., kind: _Optional[int] = ..., generation: _Optional[str] = ..., payload: _Optional[bytes] = ..., accepted: _Optional[bool] = ..., reason_code: _Optional[str] = ..., request_id: _Optional[str] = ..., node_id: _Optional[str] = ...) -> None: ...
 
 class InteractiveRevoke(_message.Message):
-    __slots__ = ("channel_id", "node_id", "session_id", "lease_id", "lease_epoch", "reason")
+    __slots__ = ("channel_id", "node_id", "session_id", "lease_id", "lease_epoch", "reason", "surface")
     CHANNEL_ID_FIELD_NUMBER: _ClassVar[int]
     NODE_ID_FIELD_NUMBER: _ClassVar[int]
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     LEASE_ID_FIELD_NUMBER: _ClassVar[int]
     LEASE_EPOCH_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
+    SURFACE_FIELD_NUMBER: _ClassVar[int]
     channel_id: str
     node_id: str
     session_id: str
     lease_id: str
     lease_epoch: int
     reason: str
-    def __init__(self, channel_id: _Optional[str] = ..., node_id: _Optional[str] = ..., session_id: _Optional[str] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ..., reason: _Optional[str] = ...) -> None: ...
+    surface: _surface_pb2.SurfaceRef
+    def __init__(self, channel_id: _Optional[str] = ..., node_id: _Optional[str] = ..., session_id: _Optional[str] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ..., reason: _Optional[str] = ..., surface: _Optional[_Union[_surface_pb2.SurfaceRef, _Mapping]] = ...) -> None: ...
 
 class ServerFrame(_message.Message):
-    __slots__ = ("frame_id", "ack", "job", "provision", "ping", "abort", "session", "relay", "relay_cancel", "cleanup", "credential_push", "credential_purge", "credential_grant", "scenario_request", "artifact_delivery", "interactive_signal", "companion_command", "interactive_revoke")
+    __slots__ = ("frame_id", "ack", "job", "provision", "ping", "abort", "session", "relay", "relay_cancel", "cleanup", "credential_push", "credential_purge", "credential_grant", "scenario_request", "artifact_delivery", "interactive_signal", "companion_command", "interactive_revoke", "closure_shipment")
     FRAME_ID_FIELD_NUMBER: _ClassVar[int]
     ACK_FIELD_NUMBER: _ClassVar[int]
     JOB_FIELD_NUMBER: _ClassVar[int]
@@ -382,6 +618,7 @@ class ServerFrame(_message.Message):
     INTERACTIVE_SIGNAL_FIELD_NUMBER: _ClassVar[int]
     COMPANION_COMMAND_FIELD_NUMBER: _ClassVar[int]
     INTERACTIVE_REVOKE_FIELD_NUMBER: _ClassVar[int]
+    CLOSURE_SHIPMENT_FIELD_NUMBER: _ClassVar[int]
     frame_id: str
     ack: HandshakeAck
     job: JobPush
@@ -400,7 +637,8 @@ class ServerFrame(_message.Message):
     interactive_signal: InteractiveSignal
     companion_command: _companion_pb2.CompanionCommand
     interactive_revoke: InteractiveRevoke
-    def __init__(self, frame_id: _Optional[str] = ..., ack: _Optional[_Union[HandshakeAck, _Mapping]] = ..., job: _Optional[_Union[JobPush, _Mapping]] = ..., provision: _Optional[_Union[ProvisionCommand, _Mapping]] = ..., ping: _Optional[_Union[ControlPing, _Mapping]] = ..., abort: _Optional[_Union[AbortJob, _Mapping]] = ..., session: _Optional[_Union[_shared_pb2.SessionFrame, _Mapping]] = ..., relay: _Optional[_Union[RelayRequest, _Mapping]] = ..., relay_cancel: _Optional[_Union[RelayCancel, _Mapping]] = ..., cleanup: _Optional[_Union[CleanupCommand, _Mapping]] = ..., credential_push: _Optional[_Union[CredentialPush, _Mapping]] = ..., credential_purge: _Optional[_Union[CredentialPurge, _Mapping]] = ..., credential_grant: _Optional[_Union[CredentialGrant, _Mapping]] = ..., scenario_request: _Optional[_Union[ScenarioRequest, _Mapping]] = ..., artifact_delivery: _Optional[_Union[ArtifactDelivery, _Mapping]] = ..., interactive_signal: _Optional[_Union[InteractiveSignal, _Mapping]] = ..., companion_command: _Optional[_Union[_companion_pb2.CompanionCommand, _Mapping]] = ..., interactive_revoke: _Optional[_Union[InteractiveRevoke, _Mapping]] = ...) -> None: ...
+    closure_shipment: ClosureShipmentCommand
+    def __init__(self, frame_id: _Optional[str] = ..., ack: _Optional[_Union[HandshakeAck, _Mapping]] = ..., job: _Optional[_Union[JobPush, _Mapping]] = ..., provision: _Optional[_Union[ProvisionCommand, _Mapping]] = ..., ping: _Optional[_Union[ControlPing, _Mapping]] = ..., abort: _Optional[_Union[AbortJob, _Mapping]] = ..., session: _Optional[_Union[_shared_pb2.SessionFrame, _Mapping]] = ..., relay: _Optional[_Union[RelayRequest, _Mapping]] = ..., relay_cancel: _Optional[_Union[RelayCancel, _Mapping]] = ..., cleanup: _Optional[_Union[CleanupCommand, _Mapping]] = ..., credential_push: _Optional[_Union[CredentialPush, _Mapping]] = ..., credential_purge: _Optional[_Union[CredentialPurge, _Mapping]] = ..., credential_grant: _Optional[_Union[CredentialGrant, _Mapping]] = ..., scenario_request: _Optional[_Union[ScenarioRequest, _Mapping]] = ..., artifact_delivery: _Optional[_Union[ArtifactDelivery, _Mapping]] = ..., interactive_signal: _Optional[_Union[InteractiveSignal, _Mapping]] = ..., companion_command: _Optional[_Union[_companion_pb2.CompanionCommand, _Mapping]] = ..., interactive_revoke: _Optional[_Union[InteractiveRevoke, _Mapping]] = ..., closure_shipment: _Optional[_Union[ClosureShipmentCommand, _Mapping]] = ...) -> None: ...
 
 class SignedServerFrame(_message.Message):
     __slots__ = ("frame", "signature")
@@ -411,7 +649,7 @@ class SignedServerFrame(_message.Message):
     def __init__(self, frame: _Optional[bytes] = ..., signature: _Optional[bytes] = ...) -> None: ...
 
 class NodeFrame(_message.Message):
-    __slots__ = ("handshake", "heartbeat", "run_event", "delivery_ack", "session", "relay_response", "credential_receipt", "scenario_response", "artifact_receipt", "interactive_signal_response", "companion_response")
+    __slots__ = ("handshake", "heartbeat", "run_event", "delivery_ack", "session", "relay_response", "credential_receipt", "scenario_response", "artifact_receipt", "interactive_signal_response", "companion_response", "closure_shipment_receipt")
     HANDSHAKE_FIELD_NUMBER: _ClassVar[int]
     HEARTBEAT_FIELD_NUMBER: _ClassVar[int]
     RUN_EVENT_FIELD_NUMBER: _ClassVar[int]
@@ -423,6 +661,7 @@ class NodeFrame(_message.Message):
     ARTIFACT_RECEIPT_FIELD_NUMBER: _ClassVar[int]
     INTERACTIVE_SIGNAL_RESPONSE_FIELD_NUMBER: _ClassVar[int]
     COMPANION_RESPONSE_FIELD_NUMBER: _ClassVar[int]
+    CLOSURE_SHIPMENT_RECEIPT_FIELD_NUMBER: _ClassVar[int]
     handshake: Handshake
     heartbeat: _shared_pb2.Heartbeat
     run_event: _shared_pb2.RunEvent
@@ -434,4 +673,5 @@ class NodeFrame(_message.Message):
     artifact_receipt: _shared_pb2.ArtifactReceipt
     interactive_signal_response: InteractiveSignalResponse
     companion_response: _companion_pb2.CompanionResponse
-    def __init__(self, handshake: _Optional[_Union[Handshake, _Mapping]] = ..., heartbeat: _Optional[_Union[_shared_pb2.Heartbeat, _Mapping]] = ..., run_event: _Optional[_Union[_shared_pb2.RunEvent, _Mapping]] = ..., delivery_ack: _Optional[_Union[_shared_pb2.DeliveryAck, _Mapping]] = ..., session: _Optional[_Union[_shared_pb2.SessionFrame, _Mapping]] = ..., relay_response: _Optional[_Union[_shared_pb2.RelayResponse, _Mapping]] = ..., credential_receipt: _Optional[_Union[CredentialReceipt, _Mapping]] = ..., scenario_response: _Optional[_Union[_shared_pb2.ScenarioResponse, _Mapping]] = ..., artifact_receipt: _Optional[_Union[_shared_pb2.ArtifactReceipt, _Mapping]] = ..., interactive_signal_response: _Optional[_Union[InteractiveSignalResponse, _Mapping]] = ..., companion_response: _Optional[_Union[_companion_pb2.CompanionResponse, _Mapping]] = ...) -> None: ...
+    closure_shipment_receipt: ClosureShipmentReceipt
+    def __init__(self, handshake: _Optional[_Union[Handshake, _Mapping]] = ..., heartbeat: _Optional[_Union[_shared_pb2.Heartbeat, _Mapping]] = ..., run_event: _Optional[_Union[_shared_pb2.RunEvent, _Mapping]] = ..., delivery_ack: _Optional[_Union[_shared_pb2.DeliveryAck, _Mapping]] = ..., session: _Optional[_Union[_shared_pb2.SessionFrame, _Mapping]] = ..., relay_response: _Optional[_Union[_shared_pb2.RelayResponse, _Mapping]] = ..., credential_receipt: _Optional[_Union[CredentialReceipt, _Mapping]] = ..., scenario_response: _Optional[_Union[_shared_pb2.ScenarioResponse, _Mapping]] = ..., artifact_receipt: _Optional[_Union[_shared_pb2.ArtifactReceipt, _Mapping]] = ..., interactive_signal_response: _Optional[_Union[InteractiveSignalResponse, _Mapping]] = ..., companion_response: _Optional[_Union[_companion_pb2.CompanionResponse, _Mapping]] = ..., closure_shipment_receipt: _Optional[_Union[ClosureShipmentReceipt, _Mapping]] = ...) -> None: ...

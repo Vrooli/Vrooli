@@ -3,6 +3,7 @@ syntax = "proto3";
 package vrooli.vrooli_bridge.v1.artifacts;
 
 import "google/protobuf/timestamp.proto";
+import "vrooli-bridge/v1/channel/channel.proto";
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/artifacts;artifacts_v1";
 
@@ -106,6 +107,57 @@ service ArtifactsService {
 
   // GetRunArtifact returns one bounded produced artifact for an owner-gated run.
   rpc GetRunArtifact(GetRunArtifactRequest) returns (GetRunArtifactResponse);
+
+  // StartClosureShipment ships one owner-selected BR1 closure over the
+  // authenticated Bridge channel. It verifies the source inventory before
+  // queuing effects and persists an idempotent shipment intent/receipt.
+  rpc StartClosureShipment(StartClosureShipmentRequest) returns (StartClosureShipmentResponse);
+  // GetClosureShipment returns one durable target receipt by shipment id or
+  // idempotency key. Owner-gated; no target is contacted.
+  rpc GetClosureShipment(GetClosureShipmentRequest) returns (GetClosureShipmentResponse);
+  // ReconcileClosureShipment asks the bound target to re-report its durable
+  // stage state after a lost receipt. The caller reads GetClosureShipment for
+  // the resulting owner-persisted state.
+  rpc ReconcileClosureShipment(GetClosureShipmentRequest) returns (ClosureShipmentControlResponse);
+  // RollbackClosureShipment requests target-side compare-and-swap restoration
+  // of the shipment's prior revision. The caller reads GetClosureShipment for
+  // the authenticated rollback receipt.
+  rpc RollbackClosureShipment(GetClosureShipmentRequest) returns (ClosureShipmentControlResponse);
+}
+
+message StartClosureShipmentRequest {
+  string idempotency_key = 1;
+  string target_id = 2;
+  string source_ref = 3;
+  string destination = 4;
+  vrooli.vrooli_bridge.v1.channel.DependencyClosure closure = 5;
+  string inventory_digest = 6;
+  string prior_revision = 7;
+  string new_revision = 8;
+  repeated vrooli.vrooli_bridge.v1.channel.ClosureFile files = 9;
+  string selection_receipt_ref = 10;
+  string selection_digest = 11;
+  string deployment_id = 12;
+  string machine_id = 13;
+  string node_id = 14;
+  uint64 enrollment_generation = 15;
+  uint64 desired_revision = 16;
+}
+
+message StartClosureShipmentResponse {
+  string shipment_id = 1;
+  string state = 2;
+  string closure_digest = 3;
+  string inventory_digest = 4;
+}
+
+message GetClosureShipmentRequest { string id = 1; }
+message GetClosureShipmentResponse { vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt receipt = 1; }
+message ClosureShipmentControlResponse {
+  string shipment_id = 1;
+  string action = 2;
+  bool queued = 3;
+  string observed_state = 4;
 }
 
 message DistributeArtifactRequest {

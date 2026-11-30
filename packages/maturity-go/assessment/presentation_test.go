@@ -56,6 +56,39 @@ func TestPhasePresentationIsDeterministicAndRollsUpRepeatedCodes(t *testing.T) {
 	}
 }
 
+func TestPhasePresentationRollupIsStableForRepeatedCodeMetadata(t *testing.T) {
+	first := Finding{
+		Code: "measures.uncovered-domain", Severity: "WARNING", Location: "service/a.go", Title: "Coverage gap A",
+		Message: "The first domain is uncovered.", Remediation: "Add domain A coverage.",
+	}
+	second := Finding{
+		Code: "measures.uncovered-domain", Severity: "ERROR", Location: "service/b.go", Title: "Coverage gap B",
+		Message: "The second domain is uncovered.", Remediation: "Add domain B coverage.", AutofixAvailable: true,
+	}
+	forward, err := BuildProtoAssessment(BuildInput{
+		Scenario: "demo", Spec: validSpec(), Findings: []Finding{first, second},
+	})
+	if err != nil {
+		t.Fatalf("BuildProtoAssessment forward: %v", err)
+	}
+	reversed, err := BuildProtoAssessment(BuildInput{
+		Scenario: "demo", Spec: validSpec(), Findings: []Finding{second, first},
+	})
+	if err != nil {
+		t.Fatalf("BuildProtoAssessment reversed: %v", err)
+	}
+	if !proto.Equal(forward.GetPresentation(), reversed.GetPresentation()) {
+		t.Fatalf("presentation depends on which repeated-code occurrence came first:\nforward=%+v\nreversed=%+v", forward.GetPresentation(), reversed.GetPresentation())
+	}
+	rolledUp := forward.GetPresentation().GetCapabilities()[0].GetFindings()[0]
+	if rolledUp.GetSeverity() != "FINDING_SEVERITY_ERROR" || rolledUp.GetTitle() != second.Title {
+		t.Fatalf("rollup metadata = (%q, %q), want the highest-severity occurrence (%q, %q)", rolledUp.GetSeverity(), rolledUp.GetTitle(), "FINDING_SEVERITY_ERROR", second.Title)
+	}
+	if rolledUp.GetFixAffordance() != commonv1.FixAffordance_FIX_AFFORDANCE_MANUAL {
+		t.Fatalf("mixed fix affordance = %s, want conservative manual", rolledUp.GetFixAffordance())
+	}
+}
+
 func TestValidatePhasePresentationRejectsMissingOrModifiedProjection(t *testing.T) {
 	assessment, err := BuildProtoAssessment(BuildInput{Scenario: "demo", Spec: validSpec()})
 	if err != nil {

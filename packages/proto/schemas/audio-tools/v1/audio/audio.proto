@@ -69,6 +69,7 @@ message TranscodeRequest {
 message TranscodeResponse {
   bytes audio = 1;
   string content_type = 2;
+  // Best-effort duration of the produced audio; 0 means unknown/unavailable.
   double duration_seconds = 3;
 }
 
@@ -84,6 +85,7 @@ message TrimRequest {
 message TrimResponse {
   bytes audio = 1;
   string content_type = 2;
+  // Best-effort duration of the produced audio; 0 means unknown/unavailable.
   double duration_seconds = 3;
 }
 
@@ -103,6 +105,7 @@ message MergeRequest {
 message MergeResponse {
   bytes audio = 1;
   string content_type = 2;
+  // Best-effort duration of the produced audio; 0 means unknown/unavailable.
   double duration_seconds = 3;
 }
 
@@ -121,6 +124,7 @@ message SplitChunk {
   bytes audio = 1;
   string content_type = 2;
   double start_seconds = 3;
+  // Duration of the produced chunk; 0 means unknown/unavailable.
   double duration_seconds = 4;
 }
 
@@ -171,6 +175,7 @@ message NormalizeRequest {
 message NormalizeResponse {
   bytes audio = 1;
   string content_type = 2;
+  // Measured integrated loudness of the output; 0 means unknown/unavailable.
   double measured_lufs = 3;
 }
 

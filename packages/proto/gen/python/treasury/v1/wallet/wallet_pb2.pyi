@@ -161,7 +161,7 @@ class PreparePortableResearchWalletRotationResponse(_message.Message):
     def __init__(self, wallet: _Optional[_Union[_transfer_observation_pb2.Wallet, _Mapping]] = ..., revocation_tombstone_json: _Optional[str] = ..., tombstone_sha256: _Optional[str] = ...) -> None: ...
 
 class CommitPortableResearchWalletRotationRequest(_message.Message):
-    __slots__ = ("id", "network", "successor_id", "destination_id", "destination_backend", "plan_id", "run_id", "target_name", "snapshot_id", "latest_snapshot_id", "tombstone_sha256", "restored_revocation_sha256", "bundle_present", "dbm_verify_passed", "restored_tombstone_matches", "verified_at", "address", "reservation_id", "reservation_expires_at", "dbm_attestation_json")
+    __slots__ = ("id", "network", "successor_id", "destination_id", "destination_backend", "plan_id", "run_id", "target_name", "snapshot_id", "latest_snapshot_id", "tombstone_sha256", "restored_revocation_sha256", "bundle_present", "dbm_verify_passed", "restored_tombstone_matches", "verified_at", "address", "reservation_id", "reservation_expires_at", "dbm_attestation_json", "target_id")
     ID_FIELD_NUMBER: _ClassVar[int]
     NETWORK_FIELD_NUMBER: _ClassVar[int]
     SUCCESSOR_ID_FIELD_NUMBER: _ClassVar[int]
@@ -182,6 +182,7 @@ class CommitPortableResearchWalletRotationRequest(_message.Message):
     RESERVATION_ID_FIELD_NUMBER: _ClassVar[int]
     RESERVATION_EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
     DBM_ATTESTATION_JSON_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
     id: str
     network: str
     successor_id: str
@@ -202,13 +203,16 @@ class CommitPortableResearchWalletRotationRequest(_message.Message):
     reservation_id: str
     reservation_expires_at: str
     dbm_attestation_json: str
-    def __init__(self, id: _Optional[str] = ..., network: _Optional[str] = ..., successor_id: _Optional[str] = ..., destination_id: _Optional[str] = ..., destination_backend: _Optional[str] = ..., plan_id: _Optional[str] = ..., run_id: _Optional[str] = ..., target_name: _Optional[str] = ..., snapshot_id: _Optional[str] = ..., latest_snapshot_id: _Optional[str] = ..., tombstone_sha256: _Optional[str] = ..., restored_revocation_sha256: _Optional[str] = ..., bundle_present: _Optional[bool] = ..., dbm_verify_passed: _Optional[bool] = ..., restored_tombstone_matches: _Optional[bool] = ..., verified_at: _Optional[str] = ..., address: _Optional[str] = ..., reservation_id: _Optional[str] = ..., reservation_expires_at: _Optional[str] = ..., dbm_attestation_json: _Optional[str] = ...) -> None: ...
+    target_id: str
+    def __init__(self, id: _Optional[str] = ..., network: _Optional[str] = ..., successor_id: _Optional[str] = ..., destination_id: _Optional[str] = ..., destination_backend: _Optional[str] = ..., plan_id: _Optional[str] = ..., run_id: _Optional[str] = ..., target_name: _Optional[str] = ..., snapshot_id: _Optional[str] = ..., latest_snapshot_id: _Optional[str] = ..., tombstone_sha256: _Optional[str] = ..., restored_revocation_sha256: _Optional[str] = ..., bundle_present: _Optional[bool] = ..., dbm_verify_passed: _Optional[bool] = ..., restored_tombstone_matches: _Optional[bool] = ..., verified_at: _Optional[str] = ..., address: _Optional[str] = ..., reservation_id: _Optional[str] = ..., reservation_expires_at: _Optional[str] = ..., dbm_attestation_json: _Optional[str] = ..., target_id: _Optional[str] = ...) -> None: ...
 
 class CommitPortableResearchWalletRotationResponse(_message.Message):
-    __slots__ = ("wallet",)
+    __slots__ = ("wallet", "commit_ack_json")
     WALLET_FIELD_NUMBER: _ClassVar[int]
+    COMMIT_ACK_JSON_FIELD_NUMBER: _ClassVar[int]
     wallet: _transfer_observation_pb2.Wallet
-    def __init__(self, wallet: _Optional[_Union[_transfer_observation_pb2.Wallet, _Mapping]] = ...) -> None: ...
+    commit_ack_json: str
+    def __init__(self, wallet: _Optional[_Union[_transfer_observation_pb2.Wallet, _Mapping]] = ..., commit_ack_json: _Optional[str] = ...) -> None: ...
 
 class ProveResearchWalletRequest(_message.Message):
     __slots__ = ("id", "network", "nonce")

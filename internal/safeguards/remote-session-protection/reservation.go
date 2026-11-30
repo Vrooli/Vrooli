@@ -20,12 +20,14 @@ const (
 
 var reservationLstat = os.Lstat
 
-type reservation struct{ min, low uint64 }
-type reservationTarget struct {
-	unit, path, cgroup, content    string
-	want, managed, before, manager reservation
-	write                          bool
-}
+type (
+	reservation       struct{ min, low uint64 }
+	reservationTarget struct {
+		unit, path, cgroup, content    string
+		want, managed, before, manager reservation
+		write                          bool
+	}
+)
 
 func ancestorSliceContent(minMB, lowMB int) string {
 	return fmt.Sprintf("[Slice]\n# Vrooli Remote Session Protection (ancestor reservation)\nMemoryMin=%dM\nMemoryLow=%dM\n", minMB, lowMB)
@@ -143,7 +145,6 @@ func inspectDesktopReservation(alloc memoryAllocation) []string {
 	var pending []string
 	for _, t := range targets {
 		if t.write {
-
 			pending = append(pending, t.path)
 		}
 		if !reservationSufficient(t.before, t.want) || !reservationSufficient(t.manager, t.want) {

@@ -90,7 +90,8 @@ export type SynthesizeRequest = Message<"vrooli.audio_tools.v1.tts.SynthesizeReq
 
   /**
    * Optional cache control. When event_id is set, the server stores the
-   * synthesized audio under a content-addressable + event index.
+   * synthesized audio under the event/version/runtime/voice/speed/format/chunk
+   * key. Reuse event/version only for an immutable content snapshot.
    *
    * @generated from field: string event_id = 6;
    */
@@ -311,8 +312,10 @@ export const ListVoicesResponseSchema: GenMessage<ListVoicesResponse> = /*@__PUR
  */
 export type GetCacheRequest = Message<"vrooli.audio_tools.v1.tts.GetCacheRequest"> & {
   /**
-   * Either event_id + version (web-console glue path) OR content_hash
-   * (direct hit) are accepted. Voice + speed + format disambiguate event_id.
+   * Lookup identity is event_id + version + runtime + voice + speed + format
+   * + chunk_index. Runtime identity is selected server-side to match the
+   * configured synthesis route; an omitted format defaults to MP3. A
+   * content-hash-only lookup is not implemented.
    *
    * @generated from field: string event_id = 1;
    */
@@ -336,7 +339,7 @@ export type GetCacheRequest = Message<"vrooli.audio_tools.v1.tts.GetCacheRequest
   version: string;
 
   /**
-   * direct content-addressable lookup
+   * legacy correlation field; not a lookup selector
    *
    * @generated from field: string content_hash = 5;
    */

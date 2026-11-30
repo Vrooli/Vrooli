@@ -18,23 +18,7 @@ service CatalogService {
 	rpc GetHealthOverview(GetHealthOverviewRequest) returns (GetHealthOverviewResponse);
 	rpc GetReadiness(GetReadinessRequest) returns (GetReadinessResponse);
 	rpc CaptureEvidence(CaptureEvidenceRequest) returns (CaptureEvidenceResponse);
-	rpc SearchAssets(SearchAssetsRequest) returns (SearchAssetsResponse);
-	rpc SearchStatus(SearchStatusRequest) returns (SearchStatusResponse);
-	rpc ReindexSearch(ReindexSearchRequest) returns (ReindexSearchResponse);
 }
-
-message SearchAssetsRequest { string query = 1; int32 limit = 2; string kind = 3; string domain = 4; string accepts = 5; }
-message SearchAssetResult {
-	string catalog_id = 1; string name = 2; string description = 3; string declaration_path = 4;
-	double score = 5; int32 layer = 6; bool implemented = 7; string kind = 8; string domain = 9;
- string availability_state = 10; string availability_reason_code = 11; string availability_reason = 12;
- string version = 13; string build_hash = 14; string source_hash = 15; int32 dependency_count = 16; repeated string regions = 17;
-}
-message SearchAssetsResponse { repeated SearchAssetResult results = 1; int32 total = 2; }
-message SearchStatusRequest {}
-message SearchStatusResponse { int32 indexed_count = 1; string indexed_at = 2; bool available = 3; bool stale = 4; string last_error = 5; }
-message ReindexSearchRequest {}
-message ReindexSearchResponse { int32 indexed_count = 1; string indexed_at = 2; }
 
 message AssetNode {
 	string asset_id = 1;
@@ -157,6 +141,7 @@ message MaturitySummary {
 	int32 unmeasured_evidence = 16;
 	int32 kind_mismatch_count = 17;
 	int32 instrument_moved_count = 18;
+	int32 quality_gate_opt_out_count = 19;
 }
 
 message ScoreBreakdown {

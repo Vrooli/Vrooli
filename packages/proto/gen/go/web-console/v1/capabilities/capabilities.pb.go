@@ -860,8 +860,12 @@ type RunAgentUpdateActionRequest struct {
 	Action string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
 	// Required for uninstall: exact identity returned by preview_cleanup.
 	CleanupPlanId string `protobuf:"bytes,4,opt,name=cleanup_plan_id,json=cleanupPlanId,proto3" json:"cleanup_plan_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Stable across transport retries for one user intent. Remote lifecycle
+	// actions pass this to Bridge as command_id so its durable receipt prevents
+	// duplicate effects after a lost response or Web Console restart.
+	IdempotencyKey string `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RunAgentUpdateActionRequest) Reset() {
@@ -918,6 +922,13 @@ func (x *RunAgentUpdateActionRequest) GetAction() string {
 func (x *RunAgentUpdateActionRequest) GetCleanupPlanId() string {
 	if x != nil {
 		return x.CleanupPlanId
+	}
+	return ""
+}
+
+func (x *RunAgentUpdateActionRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
 	}
 	return ""
 }
@@ -1782,12 +1793,13 @@ const file_web_console_v1_capabilities_capabilities_proto_rawDesc = "" +
 	"\x10AgentUpdateCheck\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06passed\x18\x02 \x01(\bR\x06passed\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"\x95\x01\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"\xbe\x01\n" +
 	"\x1bRunAgentUpdateActionRequest\x12\x1b\n" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\x12\x19\n" +
 	"\bagent_id\x18\x02 \x01(\tR\aagentId\x12\x16\n" +
 	"\x06action\x18\x03 \x01(\tR\x06action\x12&\n" +
-	"\x0fcleanup_plan_id\x18\x04 \x01(\tR\rcleanupPlanId\"\xa1\x02\n" +
+	"\x0fcleanup_plan_id\x18\x04 \x01(\tR\rcleanupPlanId\x12'\n" +
+	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\"\xa1\x02\n" +
 	"\x1cRunAgentUpdateActionResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12O\n" +

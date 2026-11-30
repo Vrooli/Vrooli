@@ -296,10 +296,26 @@ service DesktopSessionService {
  rpc OpenSession(OpenSessionRequest) returns (DesktopSession);
  rpc AttachViewer(AttachViewerRequest) returns (DesktopSession);
  rpc TakeControl(TakeControlRequest) returns (DesktopSession);
+ rpc ReleaseControl(ReleaseControlRequest) returns (DesktopSession);
  rpc Signal(DesktopSignalRequest) returns (DesktopSignalResponse);
+ // Bounded same-origin frame transport for clients without a WebRTC path.
+ rpc ReadFrame(ReadFrameRequest) returns (ReadFrameResponse);
  rpc Input(InputRequest) returns (InputReceipt);
   rpc Clipboard(ClipboardRequest) returns (ClipboardReceipt);
   rpc CloseSession(CloseSessionRequest) returns (CloseSessionResponse);
+  rpc RevokeSession(RevokeSessionRequest) returns (CloseSessionResponse);
+  rpc SetPreviewPrivacy(SetPreviewPrivacyRequest) returns (SetPreviewPrivacyResponse);
+}
+
+message ReadFrameRequest {
+  common.v1.SessionRef session = 1;
+  string lease_id = 2;
+  uint64 lease_epoch = 3;
+}
+
+message ReadFrameResponse {
+  bytes jpeg = 1;
+  google.protobuf.Timestamp captured_at = 2;
 }
 
 enum DesktopSignalKind {
@@ -398,6 +414,9 @@ message DesktopReadiness {
   google.protobuf.Timestamp observed_at = 13;
   google.protobuf.Timestamp expires_at = 14;
   string geometry_revision = 15;
+  bool https_frames_allowed = 16;
+  bool preview_privacy_allowed = 17;
+  bool preview_paused = 18;
 }
 
 message GetReadinessRequest { common.v1.SurfaceRef surface = 1; string display_id = 2; }
@@ -415,6 +434,7 @@ message DesktopSession {
   google.protobuf.Timestamp expires_at = 10;
   string geometry_revision = 11;
   DesktopTransportStats transport_stats = 12;
+  bool preview_paused = 13;
 }
 
 message OpenSessionRequest {
@@ -428,6 +448,11 @@ message OpenSessionRequest {
 
 message AttachViewerRequest { common.v1.SessionRef session = 1; string request_id = 2; }
 message TakeControlRequest { common.v1.SessionRef session = 1; bool takeover = 2; }
+message ReleaseControlRequest {
+  common.v1.SessionRef session = 1;
+  string lease_id = 2;
+  uint64 lease_epoch = 3;
+}
 
 message InputRequest {
   common.v1.SessionRef session = 1;
@@ -467,4 +492,20 @@ message ClipboardReceipt {
 }
 
 message CloseSessionRequest { common.v1.SessionRef session = 1; string reason = 2; }
+// A channel owner revokes only the exact native session and lease it binds.
+message RevokeSessionRequest {
+  common.v1.SessionRef session = 1;
+  string reason = 2;
+  string lease_id = 3;
+  uint64 lease_epoch = 4;
+}
 message CloseSessionResponse { bool closed = 1; }
+
+// The current controller can pause native capture for every viewer of its display.
+message SetPreviewPrivacyRequest {
+  common.v1.SessionRef session = 1;
+  string lease_id = 2;
+  uint64 lease_epoch = 3;
+  optional bool paused = 4;
+}
+message SetPreviewPrivacyResponse { optional bool paused = 1; }

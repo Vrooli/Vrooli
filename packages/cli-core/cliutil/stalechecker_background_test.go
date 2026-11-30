@@ -61,7 +61,12 @@ func newRefreshFixture(t *testing.T, scriptBody string) *refreshFixture {
 	return f
 }
 
-const waitForRelease = `while [ ! -e "$RELEASE" ]; do sleep 0.02; done`
+func waitForRelease() string {
+	// The refresh process is deliberately detached. If the test binary is
+	// interrupted before t.Cleanup can write RELEASE, the helper must still
+	// exit instead of polling forever in the agent's systemd scope.
+	return fmt.Sprintf(`while [ ! -e "$RELEASE" ] && kill -0 %d 2>/dev/null; do sleep 0.02; done`, os.Getpid())
+}
 
 func (f *refreshFixture) launches() int {
 	data, _ := os.ReadFile(f.count)
@@ -84,7 +89,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 }
 
 func TestLatencyBoundCheckReturnsWhileRefreshIsStillRunning(t *testing.T) {
-	f := newRefreshFixture(t, waitForRelease)
+	f := newRefreshFixture(t, waitForRelease())
 
 	start := time.Now()
 	f.checker.CheckLatencyBound()
@@ -103,7 +108,7 @@ func TestLatencyBoundCheckReturnsWhileRefreshIsStillRunning(t *testing.T) {
 }
 
 func TestLatencyBoundCheckStartsAtMostOneRefreshWhileOneRuns(t *testing.T) {
-	f := newRefreshFixture(t, waitForRelease)
+	f := newRefreshFixture(t, waitForRelease())
 	// Cooldown is irrelevant here: only the lock may dedupe these callers.
 	f.checker.RefreshCooldown = time.Nanosecond
 
@@ -149,7 +154,7 @@ func TestLatencyBoundCheckHonoursRefreshCooldown(t *testing.T) {
 }
 
 func TestLatencyBoundCheckLeavesFreshCLIAlone(t *testing.T) {
-	f := newRefreshFixture(t, waitForRelease)
+	f := newRefreshFixture(t, waitForRelease())
 	f.checker.FingerprintFunc = func(FreshnessSpec) (string, error) { return "installed", nil }
 
 	f.checker.CheckLatencyBound()
@@ -160,7 +165,7 @@ func TestLatencyBoundCheckLeavesFreshCLIAlone(t *testing.T) {
 }
 
 func TestLatencyBoundCheckNeverFailsTheCommand(t *testing.T) {
-	f := newRefreshFixture(t, waitForRelease)
+	f := newRefreshFixture(t, waitForRelease())
 	f.checker.LookPathFunc = func(string) (string, error) { return "", errors.New("no go toolchain") }
 
 	// A stale CLI without a usable refresh path still runs: the interactive
@@ -172,7 +177,7 @@ func TestLatencyBoundCheckNeverFailsTheCommand(t *testing.T) {
 }
 
 func TestLatencyBoundEnvironmentSignalAppliesToTheGenericCheck(t *testing.T) {
-	f := newRefreshFixture(t, waitForRelease)
+	f := newRefreshFixture(t, waitForRelease())
 	t.Setenv(LatencyBoundEnvVar, "1")
 
 	restarted, err := f.checker.CheckAndMaybeRebuild()
@@ -183,7 +188,7 @@ func TestLatencyBoundEnvironmentSignalAppliesToTheGenericCheck(t *testing.T) {
 }
 
 func TestInteractiveCheckStillRebuildsSynchronously(t *testing.T) {
-	f := newRefreshFixture(t, waitForRelease)
+	f := newRefreshFixture(t, waitForRelease())
 	ran, restarted := false, false
 	f.checker.CommandRunner = func(*exec.Cmd) error { ran = true; return nil }
 	f.checker.Reexec = func(string, []string) error { restarted = true; return nil }

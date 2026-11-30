@@ -40,6 +40,9 @@ message NodeLineage {
   google.protobuf.Timestamp linked_at = 3;
   google.protobuf.Timestamp superseded_at = 4;
   string correlation_id = 5;
+  // Bridge-assigned monotonic enrollment identity for this node lineage.
+  // Zero denotes a legacy unbound lineage and is not valid for lifecycle use.
+  int64 enrollment_generation = 6;
 }
 
 message Machine {
@@ -59,6 +62,8 @@ message Machine {
   google.protobuf.Timestamp applied_at = 14;
   string desired_selection_json = 15;
   string applied_selection_json = 16;
+  // Current Bridge-owned enrollment generation; never accepted from callers.
+  int64 enrollment_generation = 17;
 }
 
 message CreateMachineRequest {
@@ -93,6 +98,7 @@ message CurrentNodeProjection {
   string name = 2;
   repeated string capabilities = 3;
   bool online = 4;
+  int64 enrollment_generation = 5;
 }
 message MachineAuditEvent {
   string id = 1;

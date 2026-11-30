@@ -37,6 +37,9 @@ const (
 	RoutingServiceQueryProcedure = "/vrooli.search_hub.v1.routing.RoutingService/Query"
 	// RoutingServiceStatusProcedure is the fully-qualified name of the RoutingService's Status RPC.
 	RoutingServiceStatusProcedure = "/vrooli.search_hub.v1.routing.RoutingService/Status"
+	// RoutingServiceProviderStatusProcedure is the fully-qualified name of the RoutingService's
+	// ProviderStatus RPC.
+	RoutingServiceProviderStatusProcedure = "/vrooli.search_hub.v1.routing.RoutingService/ProviderStatus"
 	// RoutingServiceRepromoteProcedure is the fully-qualified name of the RoutingService's Repromote
 	// RPC.
 	RoutingServiceRepromoteProcedure = "/vrooli.search_hub.v1.routing.RoutingService/Repromote"
@@ -46,6 +49,9 @@ const (
 type RoutingServiceClient interface {
 	Query(context.Context, *connect.Request[routing.QueryRequest]) (*connect.Response[routing.QueryResponse], error)
 	Status(context.Context, *connect.Request[routing.StatusRequest]) (*connect.Response[routing.StatusResponse], error)
+	// Inspects only the exact active provider selected by the caller. Unlike
+	// Status, this operation never performs a federation-wide health sweep.
+	ProviderStatus(context.Context, *connect.Request[routing.ProviderStatusRequest]) (*connect.Response[routing.ProviderStatusResponse], error)
 	Repromote(context.Context, *connect.Request[routing.RepromoteRequest]) (*connect.Response[routing.RepromoteResponse], error)
 }
 
@@ -72,6 +78,12 @@ func NewRoutingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(routingServiceMethods.ByName("Status")),
 			connect.WithClientOptions(opts...),
 		),
+		providerStatus: connect.NewClient[routing.ProviderStatusRequest, routing.ProviderStatusResponse](
+			httpClient,
+			baseURL+RoutingServiceProviderStatusProcedure,
+			connect.WithSchema(routingServiceMethods.ByName("ProviderStatus")),
+			connect.WithClientOptions(opts...),
+		),
 		repromote: connect.NewClient[routing.RepromoteRequest, routing.RepromoteResponse](
 			httpClient,
 			baseURL+RoutingServiceRepromoteProcedure,
@@ -83,9 +95,10 @@ func NewRoutingServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // routingServiceClient implements RoutingServiceClient.
 type routingServiceClient struct {
-	query     *connect.Client[routing.QueryRequest, routing.QueryResponse]
-	status    *connect.Client[routing.StatusRequest, routing.StatusResponse]
-	repromote *connect.Client[routing.RepromoteRequest, routing.RepromoteResponse]
+	query          *connect.Client[routing.QueryRequest, routing.QueryResponse]
+	status         *connect.Client[routing.StatusRequest, routing.StatusResponse]
+	providerStatus *connect.Client[routing.ProviderStatusRequest, routing.ProviderStatusResponse]
+	repromote      *connect.Client[routing.RepromoteRequest, routing.RepromoteResponse]
 }
 
 // Query calls vrooli.search_hub.v1.routing.RoutingService.Query.
@@ -98,6 +111,11 @@ func (c *routingServiceClient) Status(ctx context.Context, req *connect.Request[
 	return c.status.CallUnary(ctx, req)
 }
 
+// ProviderStatus calls vrooli.search_hub.v1.routing.RoutingService.ProviderStatus.
+func (c *routingServiceClient) ProviderStatus(ctx context.Context, req *connect.Request[routing.ProviderStatusRequest]) (*connect.Response[routing.ProviderStatusResponse], error) {
+	return c.providerStatus.CallUnary(ctx, req)
+}
+
 // Repromote calls vrooli.search_hub.v1.routing.RoutingService.Repromote.
 func (c *routingServiceClient) Repromote(ctx context.Context, req *connect.Request[routing.RepromoteRequest]) (*connect.Response[routing.RepromoteResponse], error) {
 	return c.repromote.CallUnary(ctx, req)
@@ -108,6 +126,9 @@ func (c *routingServiceClient) Repromote(ctx context.Context, req *connect.Reque
 type RoutingServiceHandler interface {
 	Query(context.Context, *connect.Request[routing.QueryRequest]) (*connect.Response[routing.QueryResponse], error)
 	Status(context.Context, *connect.Request[routing.StatusRequest]) (*connect.Response[routing.StatusResponse], error)
+	// Inspects only the exact active provider selected by the caller. Unlike
+	// Status, this operation never performs a federation-wide health sweep.
+	ProviderStatus(context.Context, *connect.Request[routing.ProviderStatusRequest]) (*connect.Response[routing.ProviderStatusResponse], error)
 	Repromote(context.Context, *connect.Request[routing.RepromoteRequest]) (*connect.Response[routing.RepromoteResponse], error)
 }
 
@@ -130,6 +151,12 @@ func NewRoutingServiceHandler(svc RoutingServiceHandler, opts ...connect.Handler
 		connect.WithSchema(routingServiceMethods.ByName("Status")),
 		connect.WithHandlerOptions(opts...),
 	)
+	routingServiceProviderStatusHandler := connect.NewUnaryHandler(
+		RoutingServiceProviderStatusProcedure,
+		svc.ProviderStatus,
+		connect.WithSchema(routingServiceMethods.ByName("ProviderStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	routingServiceRepromoteHandler := connect.NewUnaryHandler(
 		RoutingServiceRepromoteProcedure,
 		svc.Repromote,
@@ -142,6 +169,8 @@ func NewRoutingServiceHandler(svc RoutingServiceHandler, opts ...connect.Handler
 			routingServiceQueryHandler.ServeHTTP(w, r)
 		case RoutingServiceStatusProcedure:
 			routingServiceStatusHandler.ServeHTTP(w, r)
+		case RoutingServiceProviderStatusProcedure:
+			routingServiceProviderStatusHandler.ServeHTTP(w, r)
 		case RoutingServiceRepromoteProcedure:
 			routingServiceRepromoteHandler.ServeHTTP(w, r)
 		default:
@@ -159,6 +188,10 @@ func (UnimplementedRoutingServiceHandler) Query(context.Context, *connect.Reques
 
 func (UnimplementedRoutingServiceHandler) Status(context.Context, *connect.Request[routing.StatusRequest]) (*connect.Response[routing.StatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.search_hub.v1.routing.RoutingService.Status is not implemented"))
+}
+
+func (UnimplementedRoutingServiceHandler) ProviderStatus(context.Context, *connect.Request[routing.ProviderStatusRequest]) (*connect.Response[routing.ProviderStatusResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.search_hub.v1.routing.RoutingService.ProviderStatus is not implemented"))
 }
 
 func (UnimplementedRoutingServiceHandler) Repromote(context.Context, *connect.Request[routing.RepromoteRequest]) (*connect.Response[routing.RepromoteResponse], error) {

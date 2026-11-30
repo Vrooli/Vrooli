@@ -26,7 +26,7 @@ from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__
 from vrooli_bridge.v1.shared import shared_pb2 as vrooli__bridge_dot_v1_dot_shared_dot_shared__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n vrooli-bridge/v1/runs/runs.proto\x12\x1cvrooli.vrooli_bridge.v1.runs\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$vrooli-bridge/v1/shared/shared.proto\"\xd8\x04\n\x03Run\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n\x07node_id\x18\x02 \x01(\tR\x06nodeId\x12\x1a\n\x08scenario\x18\x03 \x01(\tR\x08scenario\x12\x12\n\x04verb\x18\x04 \x01(\tR\x04verb\x12\x12\n\x04\x61rgs\x18\x05 \x03(\tR\x04\x61rgs\x12?\n\x06status\x18\x06 \x01(\x0e\x32\'.vrooli.vrooli_bridge.v1.runs.RunStatusR\x06status\x12\x1b\n\texit_code\x18\x07 \x01(\x05R\x08\x65xitCode\x12\'\n\x0ftimeout_seconds\x18\x08 \x01(\x03R\x0etimeoutSeconds\x12\x39\n\ncreated_at\x18\t \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x39\n\nstarted_at\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tstartedAt\x12;\n\x0b\x66inished_at\x18\x0b \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nfinishedAt\x12#\n\rartifact_refs\x18\x0c \x03(\tR\x0c\x61rtifactRefs\x12)\n\x10\x63\x61ncel_requested\x18\r \x01(\x08R\x0f\x63\x61ncelRequested\x12\x35\n\x16\x63\x61ncellation_confirmed\x18\x0e \x01(\x08R\x15\x63\x61ncellationConfirmed\x12#\n\rstatus_reason\x18\x0f \x01(\tR\x0cstatusReason\"\x1f\n\rGetRunRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"\x87\x01\n\x0eGetRunResponse\x12\x33\n\x03run\x18\x01 \x01(\x0b\x32!.vrooli.vrooli_bridge.v1.runs.RunR\x03run\x12@\n\x06\x65vents\x18\x02 \x03(\x0b\x32(.vrooli.vrooli_bridge.v1.shared.RunEventR\x06\x65vents\"@\n\x0fListRunsRequest\x12\x17\n\x07node_id\x18\x01 \x01(\tR\x06nodeId\x12\x14\n\x05limit\x18\x02 \x01(\x05R\x05limit\"I\n\x10ListRunsResponse\x12\x35\n\x04runs\x18\x01 \x03(\x0b\x32!.vrooli.vrooli_bridge.v1.runs.RunR\x04runs\"I\n\x0eWaitRunRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\'\n\x0ftimeout_seconds\x18\x02 \x01(\x03R\x0etimeoutSeconds\"c\n\x0fWaitRunResponse\x12\x33\n\x03run\x18\x01 \x01(\x0b\x32!.vrooli.vrooli_bridge.v1.runs.RunR\x03run\x12\x1b\n\ttimed_out\x18\x02 \x01(\x08R\x08timedOut\"9\n\x0f\x41\x62ortRunRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n\x06reason\x18\x02 \x01(\tR\x06reason\"G\n\x10\x41\x62ortRunResponse\x12\x33\n\x03run\x18\x01 \x01(\x0b\x32!.vrooli.vrooli_bridge.v1.runs.RunR\x03run\"(\n\x16StreamRunEventsRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"Q\n\x0fRunEventMessage\x12>\n\x05\x65vent\x18\x01 \x01(\x0b\x32(.vrooli.vrooli_bridge.v1.shared.RunEventR\x05\x65vent\"W\n\x15ReportRunEventRequest\x12>\n\x05\x65vent\x18\x01 \x01(\x0b\x32(.vrooli.vrooli_bridge.v1.shared.RunEventR\x05\x65vent\"4\n\x16ReportRunEventResponse\x12\x1a\n\x08\x61\x63\x63\x65pted\x18\x01 \x01(\x08R\x08\x61\x63\x63\x65pted*\xa4\x02\n\tRunStatus\x12\x1a\n\x16RUN_STATUS_UNSPECIFIED\x10\x00\x12\x15\n\x11RUN_STATUS_QUEUED\x10\x01\x12\x16\n\x12RUN_STATUS_RUNNING\x10\x02\x12\x15\n\x11RUN_STATUS_PASSED\x10\x03\x12\x15\n\x11RUN_STATUS_FAILED\x10\x04\x12\x16\n\x12RUN_STATUS_ABORTED\x10\x05\x12\x15\n\x11RUN_STATUS_PUSHED\x10\x06\x12\x14\n\x10RUN_STATUS_ACKED\x10\x07\x12\x1e\n\x1aRUN_STATUS_FAILED_DELIVERY\x10\x08\x12\x1f\n\x1bRUN_STATUS_CANCEL_REQUESTED\x10\t\x12\x18\n\x14RUN_STATUS_UNCERTAIN\x10\n2\xa7\x05\n\x0bRunsService\x12\x63\n\x06GetRun\x12+.vrooli.vrooli_bridge.v1.runs.GetRunRequest\x1a,.vrooli.vrooli_bridge.v1.runs.GetRunResponse\x12i\n\x08ListRuns\x12-.vrooli.vrooli_bridge.v1.runs.ListRunsRequest\x1a..vrooli.vrooli_bridge.v1.runs.ListRunsResponse\x12\x66\n\x07WaitRun\x12,.vrooli.vrooli_bridge.v1.runs.WaitRunRequest\x1a-.vrooli.vrooli_bridge.v1.runs.WaitRunResponse\x12i\n\x08\x41\x62ortRun\x12-.vrooli.vrooli_bridge.v1.runs.AbortRunRequest\x1a..vrooli.vrooli_bridge.v1.runs.AbortRunResponse\x12x\n\x0fStreamRunEvents\x12\x34.vrooli.vrooli_bridge.v1.runs.StreamRunEventsRequest\x1a-.vrooli.vrooli_bridge.v1.runs.RunEventMessage0\x01\x12{\n\x0eReportRunEvent\x12\x33.vrooli.vrooli_bridge.v1.runs.ReportRunEventRequest\x1a\x34.vrooli.vrooli_bridge.v1.runs.ReportRunEventResponseBNZLgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/runs;runs_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n vrooli-bridge/v1/runs/runs.proto\x12\x1cvrooli.vrooli_bridge.v1.runs\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$vrooli-bridge/v1/shared/shared.proto\"\xd8\x04\n\x03Run\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n\x07node_id\x18\x02 \x01(\tR\x06nodeId\x12\x1a\n\x08scenario\x18\x03 \x01(\tR\x08scenario\x12\x12\n\x04verb\x18\x04 \x01(\tR\x04verb\x12\x12\n\x04\x61rgs\x18\x05 \x03(\tR\x04\x61rgs\x12?\n\x06status\x18\x06 \x01(\x0e\x32\'.vrooli.vrooli_bridge.v1.runs.RunStatusR\x06status\x12\x1b\n\texit_code\x18\x07 \x01(\x05R\x08\x65xitCode\x12\'\n\x0ftimeout_seconds\x18\x08 \x01(\x03R\x0etimeoutSeconds\x12\x39\n\ncreated_at\x18\t \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x39\n\nstarted_at\x18\n \x01(\x0b\x32\x1a.google.protobuf.TimestampR\tstartedAt\x12;\n\x0b\x66inished_at\x18\x0b \x01(\x0b\x32\x1a.google.protobuf.TimestampR\nfinishedAt\x12#\n\rartifact_refs\x18\x0c \x03(\tR\x0c\x61rtifactRefs\x12)\n\x10\x63\x61ncel_requested\x18\r \x01(\x08R\x0f\x63\x61ncelRequested\x12\x35\n\x16\x63\x61ncellation_confirmed\x18\x0e \x01(\x08R\x15\x63\x61ncellationConfirmed\x12#\n\rstatus_reason\x18\x0f \x01(\tR\x0cstatusReason\"\x1f\n\rGetRunRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"\x87\x01\n\x0eGetRunResponse\x12\x33\n\x03run\x18\x01 \x01(\x0b\x32!.vrooli.vrooli_bridge.v1.runs.RunR\x03run\x12@\n\x06\x65vents\x18\x02 \x03(\x0b\x32(.vrooli.vrooli_bridge.v1.shared.RunEventR\x06\x65vents\".\n\x1cGetLocalTargetReceiptRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"\xbd\x03\n\x1dGetLocalTargetReceiptResponse\x12%\n\x0eschema_version\x18\x01 \x01(\x05R\rschemaVersion\x12\x12\n\x04lane\x18\x02 \x01(\tR\x04lane\x12\x1b\n\ttarget_id\x18\x03 \x01(\tR\x08targetId\x12!\n\x0ctarget_class\x18\x04 \x01(\tR\x0btargetClass\x12\x1e\n\nprovenance\x18\x05 \x01(\tR\nprovenance\x12\x15\n\x06run_id\x18\x06 \x01(\tR\x05runId\x12\x1a\n\x08scenario\x18\x07 \x01(\tR\x08scenario\x12\x12\n\x04verb\x18\x08 \x01(\tR\x04verb\x12\x16\n\x06status\x18\t \x01(\tR\x06status\x12\x1b\n\texit_code\x18\n \x01(\x05R\x08\x65xitCode\x12#\n\revidence_refs\x18\x0b \x03(\tR\x0c\x65videnceRefs\x12;\n\x0b\x63\x61ptured_at\x18\x0c \x01(\x0b\x32\x1a.google.protobuf.TimestampR\ncapturedAt\x12#\n\rlane_eligible\x18\r \x01(\x08R\x0claneEligible\"@\n\x0fListRunsRequest\x12\x17\n\x07node_id\x18\x01 \x01(\tR\x06nodeId\x12\x14\n\x05limit\x18\x02 \x01(\x05R\x05limit\"I\n\x10ListRunsResponse\x12\x35\n\x04runs\x18\x01 \x03(\x0b\x32!.vrooli.vrooli_bridge.v1.runs.RunR\x04runs\"I\n\x0eWaitRunRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\'\n\x0ftimeout_seconds\x18\x02 \x01(\x03R\x0etimeoutSeconds\"c\n\x0fWaitRunResponse\x12\x33\n\x03run\x18\x01 \x01(\x0b\x32!.vrooli.vrooli_bridge.v1.runs.RunR\x03run\x12\x1b\n\ttimed_out\x18\x02 \x01(\x08R\x08timedOut\"9\n\x0f\x41\x62ortRunRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n\x06reason\x18\x02 \x01(\tR\x06reason\"G\n\x10\x41\x62ortRunResponse\x12\x33\n\x03run\x18\x01 \x01(\x0b\x32!.vrooli.vrooli_bridge.v1.runs.RunR\x03run\"(\n\x16StreamRunEventsRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"Q\n\x0fRunEventMessage\x12>\n\x05\x65vent\x18\x01 \x01(\x0b\x32(.vrooli.vrooli_bridge.v1.shared.RunEventR\x05\x65vent\"W\n\x15ReportRunEventRequest\x12>\n\x05\x65vent\x18\x01 \x01(\x0b\x32(.vrooli.vrooli_bridge.v1.shared.RunEventR\x05\x65vent\"4\n\x16ReportRunEventResponse\x12\x1a\n\x08\x61\x63\x63\x65pted\x18\x01 \x01(\x08R\x08\x61\x63\x63\x65pted*\xa4\x02\n\tRunStatus\x12\x1a\n\x16RUN_STATUS_UNSPECIFIED\x10\x00\x12\x15\n\x11RUN_STATUS_QUEUED\x10\x01\x12\x16\n\x12RUN_STATUS_RUNNING\x10\x02\x12\x15\n\x11RUN_STATUS_PASSED\x10\x03\x12\x15\n\x11RUN_STATUS_FAILED\x10\x04\x12\x16\n\x12RUN_STATUS_ABORTED\x10\x05\x12\x15\n\x11RUN_STATUS_PUSHED\x10\x06\x12\x14\n\x10RUN_STATUS_ACKED\x10\x07\x12\x1e\n\x1aRUN_STATUS_FAILED_DELIVERY\x10\x08\x12\x1f\n\x1bRUN_STATUS_CANCEL_REQUESTED\x10\t\x12\x18\n\x14RUN_STATUS_UNCERTAIN\x10\n2\xba\x06\n\x0bRunsService\x12\x63\n\x06GetRun\x12+.vrooli.vrooli_bridge.v1.runs.GetRunRequest\x1a,.vrooli.vrooli_bridge.v1.runs.GetRunResponse\x12\x90\x01\n\x15GetLocalTargetReceipt\x12:.vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptRequest\x1a;.vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptResponse\x12i\n\x08ListRuns\x12-.vrooli.vrooli_bridge.v1.runs.ListRunsRequest\x1a..vrooli.vrooli_bridge.v1.runs.ListRunsResponse\x12\x66\n\x07WaitRun\x12,.vrooli.vrooli_bridge.v1.runs.WaitRunRequest\x1a-.vrooli.vrooli_bridge.v1.runs.WaitRunResponse\x12i\n\x08\x41\x62ortRun\x12-.vrooli.vrooli_bridge.v1.runs.AbortRunRequest\x1a..vrooli.vrooli_bridge.v1.runs.AbortRunResponse\x12x\n\x0fStreamRunEvents\x12\x34.vrooli.vrooli_bridge.v1.runs.StreamRunEventsRequest\x1a-.vrooli.vrooli_bridge.v1.runs.RunEventMessage0\x01\x12{\n\x0eReportRunEvent\x12\x33.vrooli.vrooli_bridge.v1.runs.ReportRunEventRequest\x1a\x34.vrooli.vrooli_bridge.v1.runs.ReportRunEventResponseBNZLgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/runs;runs_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -34,34 +34,38 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'vrooli_bridge.v1.runs.runs_
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZLgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/runs;runs_v1'
-  _globals['_RUNSTATUS']._serialized_start=1629
-  _globals['_RUNSTATUS']._serialized_end=1921
+  _globals['_RUNSTATUS']._serialized_start=2125
+  _globals['_RUNSTATUS']._serialized_end=2417
   _globals['_RUN']._serialized_start=138
   _globals['_RUN']._serialized_end=738
   _globals['_GETRUNREQUEST']._serialized_start=740
   _globals['_GETRUNREQUEST']._serialized_end=771
   _globals['_GETRUNRESPONSE']._serialized_start=774
   _globals['_GETRUNRESPONSE']._serialized_end=909
-  _globals['_LISTRUNSREQUEST']._serialized_start=911
-  _globals['_LISTRUNSREQUEST']._serialized_end=975
-  _globals['_LISTRUNSRESPONSE']._serialized_start=977
-  _globals['_LISTRUNSRESPONSE']._serialized_end=1050
-  _globals['_WAITRUNREQUEST']._serialized_start=1052
-  _globals['_WAITRUNREQUEST']._serialized_end=1125
-  _globals['_WAITRUNRESPONSE']._serialized_start=1127
-  _globals['_WAITRUNRESPONSE']._serialized_end=1226
-  _globals['_ABORTRUNREQUEST']._serialized_start=1228
-  _globals['_ABORTRUNREQUEST']._serialized_end=1285
-  _globals['_ABORTRUNRESPONSE']._serialized_start=1287
-  _globals['_ABORTRUNRESPONSE']._serialized_end=1358
-  _globals['_STREAMRUNEVENTSREQUEST']._serialized_start=1360
-  _globals['_STREAMRUNEVENTSREQUEST']._serialized_end=1400
-  _globals['_RUNEVENTMESSAGE']._serialized_start=1402
-  _globals['_RUNEVENTMESSAGE']._serialized_end=1483
-  _globals['_REPORTRUNEVENTREQUEST']._serialized_start=1485
-  _globals['_REPORTRUNEVENTREQUEST']._serialized_end=1572
-  _globals['_REPORTRUNEVENTRESPONSE']._serialized_start=1574
-  _globals['_REPORTRUNEVENTRESPONSE']._serialized_end=1626
-  _globals['_RUNSSERVICE']._serialized_start=1924
-  _globals['_RUNSSERVICE']._serialized_end=2603
+  _globals['_GETLOCALTARGETRECEIPTREQUEST']._serialized_start=911
+  _globals['_GETLOCALTARGETRECEIPTREQUEST']._serialized_end=957
+  _globals['_GETLOCALTARGETRECEIPTRESPONSE']._serialized_start=960
+  _globals['_GETLOCALTARGETRECEIPTRESPONSE']._serialized_end=1405
+  _globals['_LISTRUNSREQUEST']._serialized_start=1407
+  _globals['_LISTRUNSREQUEST']._serialized_end=1471
+  _globals['_LISTRUNSRESPONSE']._serialized_start=1473
+  _globals['_LISTRUNSRESPONSE']._serialized_end=1546
+  _globals['_WAITRUNREQUEST']._serialized_start=1548
+  _globals['_WAITRUNREQUEST']._serialized_end=1621
+  _globals['_WAITRUNRESPONSE']._serialized_start=1623
+  _globals['_WAITRUNRESPONSE']._serialized_end=1722
+  _globals['_ABORTRUNREQUEST']._serialized_start=1724
+  _globals['_ABORTRUNREQUEST']._serialized_end=1781
+  _globals['_ABORTRUNRESPONSE']._serialized_start=1783
+  _globals['_ABORTRUNRESPONSE']._serialized_end=1854
+  _globals['_STREAMRUNEVENTSREQUEST']._serialized_start=1856
+  _globals['_STREAMRUNEVENTSREQUEST']._serialized_end=1896
+  _globals['_RUNEVENTMESSAGE']._serialized_start=1898
+  _globals['_RUNEVENTMESSAGE']._serialized_end=1979
+  _globals['_REPORTRUNEVENTREQUEST']._serialized_start=1981
+  _globals['_REPORTRUNEVENTREQUEST']._serialized_end=2068
+  _globals['_REPORTRUNEVENTRESPONSE']._serialized_start=2070
+  _globals['_REPORTRUNEVENTRESPONSE']._serialized_end=2122
+  _globals['_RUNSSERVICE']._serialized_start=2420
+  _globals['_RUNSSERVICE']._serialized_end=3246
 # @@protoc_insertion_point(module_scope)

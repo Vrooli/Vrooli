@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file performance-health/v1/audit/audit.proto.
  */
 export const file_performance_health_v1_audit_audit: GenFile = /*@__PURE__*/
-  fileDesc("CidwZXJmb3JtYW5jZS1oZWFsdGgvdjEvYXVkaXQvYXVkaXQucHJvdG8SInZyb29saS5wZXJmb3JtYW5jZV9oZWFsdGgudjEuYXVkaXQiQwoPUnVuQXVkaXRSZXF1ZXN0EhAKCHNjZW5hcmlvGAEgASgJEgwKBHBhdGgYAiABKAkSEAoId29ya2Zsb3cYAyABKAkinQIKEFJ1bkF1ZGl0UmVzcG9uc2USEAoIc2NlbmFyaW8YASABKAkSQQoHb3V0Y29tZRgCIAEoDjIwLnZyb29saS5wZXJmb3JtYW5jZV9oZWFsdGgudjEuYXVkaXQuQXVkaXRPdXRjb21lEkEKBHRpZXIYAyABKA4yMy52cm9vbGkucGVyZm9ybWFuY2VfaGVhbHRoLnYxLnJlYWRpbmVzcy5DYXB0dXJlVGllchIWCg50cmFjZV9hcnRpZmFjdBgEIAEoCRIbChN3ZWJfdml0YWxzX2FydGlmYWN0GAUgASgJEg4KBnJlYXNvbhgGIAEoCRIsCgdtZXRyaWNzGAcgASgLMhsuY29tbW9uLnYxLkV4ZWN1dGlvbk1ldHJpY3MqnQEKDEF1ZGl0T3V0Y29tZRIdChlBVURJVF9PVVRDT01FX1VOU1BFQ0lGSUVEEAASGgoWQVVESVRfT1VUQ09NRV9DQVBUVVJFRBABEhkKFUFVRElUX09VVENPTUVfU0tJUFBFRBACEhgKFEFVRElUX09VVENPTUVfRkFJTEVEEAMSHQoZQVVESVRfT1VUQ09NRV9VTkFWQUlMQUJMRRAEMoUBCgxBdWRpdFNlcnZpY2USdQoIUnVuQXVkaXQSMy52cm9vbGkucGVyZm9ybWFuY2VfaGVhbHRoLnYxLmF1ZGl0LlJ1bkF1ZGl0UmVxdWVzdBo0LnZyb29saS5wZXJmb3JtYW5jZV9oZWFsdGgudjEuYXVkaXQuUnVuQXVkaXRSZXNwb25zZUJVWlNnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3BlcmZvcm1hbmNlLWhlYWx0aC92MS9hdWRpdDthdWRpdF92MWIGcHJvdG8z", [file_common_v1_metrics, file_performance_health_v1_readiness_readiness]);
+  fileDesc("CidwZXJmb3JtYW5jZS1oZWFsdGgvdjEvYXVkaXQvYXVkaXQucHJvdG8SInZyb29saS5wZXJmb3JtYW5jZV9oZWFsdGgudjEuYXVkaXQikQEKD1J1bkF1ZGl0UmVxdWVzdBIQCghzY2VuYXJpbxgBIAEoCRIMCgRwYXRoGAIgASgJEhAKCHdvcmtmbG93GAMgASgJEkwKEGxheW91dF9jYWNoZV9hcm0YBCABKA4yMi52cm9vbGkucGVyZm9ybWFuY2VfaGVhbHRoLnYxLmF1ZGl0LkxheW91dENhY2hlQXJtIu4DChBSdW5BdWRpdFJlc3BvbnNlEhAKCHNjZW5hcmlvGAEgASgJEkEKB291dGNvbWUYAiABKA4yMC52cm9vbGkucGVyZm9ybWFuY2VfaGVhbHRoLnYxLmF1ZGl0LkF1ZGl0T3V0Y29tZRJBCgR0aWVyGAMgASgOMjMudnJvb2xpLnBlcmZvcm1hbmNlX2hlYWx0aC52MS5yZWFkaW5lc3MuQ2FwdHVyZVRpZXISFgoOdHJhY2VfYXJ0aWZhY3QYBCABKAkSGwoTd2ViX3ZpdGFsc19hcnRpZmFjdBgFIAEoCRIOCgZyZWFzb24YBiABKAkSLAoHbWV0cmljcxgHIAEoCzIbLmNvbW1vbi52MS5FeGVjdXRpb25NZXRyaWNzEkwKEGxheW91dF9jYWNoZV9hcm0YCCABKA4yMi52cm9vbGkucGVyZm9ybWFuY2VfaGVhbHRoLnYxLmF1ZGl0LkxheW91dENhY2hlQXJtEh0KFXByb2Nlc3NfdHJlZV9hcnRpZmFjdBgJIAEoCRIeChZwcm9jZXNzX3RyZWVfcmVmZXJlbmNlGAogASgJEh8KF3Byb2Nlc3NfdHJlZV9zZXNzaW9uX2lkGAsgASgJEiEKGXByb2Nlc3NfdHJlZV9sZWFzZV9zaGEyNTYYDCABKAkqbwoOTGF5b3V0Q2FjaGVBcm0SIAocTEFZT1VUX0NBQ0hFX0FSTV9VTlNQRUNJRklFRBAAEhwKGExBWU9VVF9DQUNIRV9BUk1fRU5BQkxFRBABEh0KGUxBWU9VVF9DQUNIRV9BUk1fRElTQUJMRUQQAiqdAQoMQXVkaXRPdXRjb21lEh0KGUFVRElUX09VVENPTUVfVU5TUEVDSUZJRUQQABIaChZBVURJVF9PVVRDT01FX0NBUFRVUkVEEAESGQoVQVVESVRfT1VUQ09NRV9TS0lQUEVEEAISGAoUQVVESVRfT1VUQ09NRV9GQUlMRUQQAxIdChlBVURJVF9PVVRDT01FX1VOQVZBSUxBQkxFEAQyhQEKDEF1ZGl0U2VydmljZRJ1CghSdW5BdWRpdBIzLnZyb29saS5wZXJmb3JtYW5jZV9oZWFsdGgudjEuYXVkaXQuUnVuQXVkaXRSZXF1ZXN0GjQudnJvb2xpLnBlcmZvcm1hbmNlX2hlYWx0aC52MS5hdWRpdC5SdW5BdWRpdFJlc3BvbnNlQlVaU2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vcGVyZm9ybWFuY2UtaGVhbHRoL3YxL2F1ZGl0O2F1ZGl0X3YxYgZwcm90bzM", [file_common_v1_metrics, file_performance_health_v1_readiness_readiness]);
 
 /**
  * @generated from message vrooli.performance_health.v1.audit.RunAuditRequest
@@ -37,6 +37,14 @@ export type RunAuditRequest = Message<"vrooli.performance_health.v1.audit.RunAud
    * @generated from field: string workflow = 3;
    */
   workflow: string;
+
+  /**
+   * Optional cache arm for the preregistered Swarm Manager graph task only.
+   * Unspecified preserves the normal cache-enabled build behavior.
+   *
+   * @generated from field: vrooli.performance_health.v1.audit.LayoutCacheArm layout_cache_arm = 4;
+   */
+  layoutCacheArm: LayoutCacheArm;
 };
 
 /**
@@ -92,6 +100,35 @@ export type RunAuditResponse = Message<"vrooli.performance_health.v1.audit.RunAu
    * @generated from field: common.v1.ExecutionMetrics metrics = 7;
    */
   metrics?: ExecutionMetrics | undefined;
+
+  /**
+   * Selected arm for the supported graph task. Unspecified for ordinary audits.
+   *
+   * @generated from field: vrooli.performance_health.v1.audit.LayoutCacheArm layout_cache_arm = 8;
+   */
+  layoutCacheArm: LayoutCacheArm;
+
+  /**
+   * Capture-bound process-tree evidence, when BAS provides it.
+   *
+   * @generated from field: string process_tree_artifact = 9;
+   */
+  processTreeArtifact: string;
+
+  /**
+   * @generated from field: string process_tree_reference = 10;
+   */
+  processTreeReference: string;
+
+  /**
+   * @generated from field: string process_tree_session_id = 11;
+   */
+  processTreeSessionId: string;
+
+  /**
+   * @generated from field: string process_tree_lease_sha256 = 12;
+   */
+  processTreeLeaseSha256: string;
 };
 
 /**
@@ -100,6 +137,32 @@ export type RunAuditResponse = Message<"vrooli.performance_health.v1.audit.RunAu
  */
 export const RunAuditResponseSchema: GenMessage<RunAuditResponse> = /*@__PURE__*/
   messageDesc(file_performance_health_v1_audit_audit, 1);
+
+/**
+ * @generated from enum vrooli.performance_health.v1.audit.LayoutCacheArm
+ */
+export enum LayoutCacheArm {
+  /**
+   * @generated from enum value: LAYOUT_CACHE_ARM_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: LAYOUT_CACHE_ARM_ENABLED = 1;
+   */
+  ENABLED = 1,
+
+  /**
+   * @generated from enum value: LAYOUT_CACHE_ARM_DISABLED = 2;
+   */
+  DISABLED = 2,
+}
+
+/**
+ * Describes the enum vrooli.performance_health.v1.audit.LayoutCacheArm.
+ */
+export const LayoutCacheArmSchema: GenEnum<LayoutCacheArm> = /*@__PURE__*/
+  enumDesc(file_performance_health_v1_audit_audit, 0);
 
 /**
  * AuditOutcome describes whether the capture ran, was cleanly skipped, was
@@ -146,7 +209,7 @@ export enum AuditOutcome {
  * Describes the enum vrooli.performance_health.v1.audit.AuditOutcome.
  */
 export const AuditOutcomeSchema: GenEnum<AuditOutcome> = /*@__PURE__*/
-  enumDesc(file_performance_health_v1_audit_audit, 0);
+  enumDesc(file_performance_health_v1_audit_audit, 1);
 
 /**
  * @generated from service vrooli.performance_health.v1.audit.AuditService

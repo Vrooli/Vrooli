@@ -4,154 +4,26 @@ package vrooli.react_component_library.v1.sketch;
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/sketch;sketch_v1";
 
-import "google/protobuf/struct.proto";
-import "react-component-library/v1/preview/preview.proto";
+import "react-component-library/v1/shared/shared.proto";
 
-service SketchService {
- rpc AcceptCandidate(AcceptCandidateRequest) returns (AcceptanceDecision);
- rpc GetAcceptance(GetAcceptanceRequest) returns (AcceptanceDecision);
- rpc CheckCandidateAcceptance(CheckCandidateAcceptanceRequest) returns (CandidateAcceptanceCheck);
- rpc InferSketch(InferSketchRequest) returns (SketchInferenceOperation);
- rpc GetSketchInference(GetSketchInferenceRequest) returns (SketchInferenceOperation);
- rpc ListCritiques(ListCritiquesRequest) returns (ListCritiquesResponse);
- rpc GetCritiqueRubric(GetCritiqueRubricRequest) returns (CritiqueRubric);
- rpc RecordCritique(RecordCritiqueRequest) returns (CritiqueRecord);
- rpc GetCritique(GetCritiqueRequest) returns (CritiqueRecord);
- rpc GetCaptureScreenshot(GetCaptureScreenshotRequest) returns (CaptureScreenshot);
- rpc RetryCapture(RetryCaptureRequest) returns (CaptureOperation);
- rpc CancelCapture(GetCaptureRequest) returns (CaptureOperation);
- rpc AttachCapture(GetCaptureRequest) returns (CaptureOperation);
- rpc CaptureCandidate(CaptureCandidateRequest) returns (CaptureOperation);
- rpc GetCapture(GetCaptureRequest) returns (CaptureOperation);
- rpc ListCandidates(SketchTarget) returns (ListCandidatesResponse);
- rpc PlaceCandidateAsset(PlaceCandidateAssetRequest) returns (CandidateResponse);
- rpc MapCandidateRegions(MapCandidateRegionsRequest) returns (CandidateResponse);
- rpc SaveCandidate(SaveCandidateRequest) returns (CandidateResponse);
- rpc RefineCandidate(RefineCandidateRequest) returns (RefineCandidateResponse);
- rpc GetCandidate(CandidateReference) returns (CandidateResponse);
- rpc RenderCandidate(RenderCandidateRequest) returns (vrooli.react_component_library.v1.preview.RenderCompositionResponse);
- rpc ProposeSketch(ProposeSketchRequest) returns (ProposeSketchResponse);
- rpc RenderSketch(RenderSketchRequest) returns (vrooli.react_component_library.v1.preview.RenderCompositionResponse);
-  rpc ListDesignPages(ListDesignPagesRequest) returns (ListDesignPagesResponse);
-  rpc GetHistory(GetHistoryRequest) returns (GetHistoryResponse);
-  rpc RecoverSketch(RecoverSketchRequest) returns (PutSketchResponse);
-  rpc GetSketch(GetSketchRequest) returns (GetSketchResponse);
-  rpc PutSketch(PutSketchRequest) returns (PutSketchResponse);
-  rpc VerifySketch(VerifySketchRequest) returns (VerifySketchResponse);
-  rpc ImportPage(ImportPageRequest) returns (ImportPageResponse);
-  rpc Place(PlaceRequest) returns (PutSketchResponse);
-  rpc Placeholder(PlaceholderRequest) returns (PutSketchResponse);
-  rpc AddNote(AddNoteRequest) returns (PutSketchResponse);
-  rpc Unplace(UnplaceRequest) returns (PutSketchResponse);
-  rpc SetTemplate(SetTemplateRequest) returns (SetTemplateResponse);
-  rpc BuildBrief(BuildBriefRequest) returns (BuildBriefResponse);
-}
 
-message SketchTarget {
-  string scenario = 1;
-  string page = 2;
-}
-
-message AssetReference {
-  string asset = 1;
-  string version = 2;
-}
-
-message Fill {
-  string asset = 1;
-  string version = 2;
-  string placeholder = 3;
-  string intent = 4;
-}
-
-message Grid {
-  int32 x = 1;
-  int32 y = 2;
-  int32 w = 3;
-  int32 h = 4;
-}
-
-message SketchRegion {
-  bool locked = 6;
-  string origin = 5;
-  string id = 1;
-  string note = 2;
-  repeated string elements = 3;
-  Grid grid = 4;
-}
-
-message Placement {
-  string region = 1;
-  Fill fills = 2;
-  string state = 3;
-  string note = 4;
-  string intent = 5;
-}
-
-message UnplacedItem {
-  string was = 1;
-  string reason = 2;
-  string region = 3;
-  Placement placement = 4;
-}
-
-message SketchNote {
-  string scope = 1;
-  string text = 2;
-}
-
-message RenderRegion {
- // Optional containing region. Slot is relative to that asset's props;
- // absent means the page template. Parents must form an acyclic graph.
- string parent = 7;
- string story = 6;
- string template_region = 5;
- string id = 1;
- string export = 2;
- repeated string slot = 3;
- bool optional = 4;
-}
-message RenderFixture {
- string target = 1;
- string asset = 2;
- string version = 3;
- string state = 4;
- string field = 5;
- repeated string prop = 6;
-}
-message RenderSettings {
- string template_export = 1;
- repeated RenderRegion regions = 2;
- google.protobuf.Struct bindings = 3;
- repeated RenderFixture fixtures = 4;
-}
-message Sketch {
-  string viewport = 1;
-  AssetReference template = 2;
-  repeated Placement placements = 3;
-  repeated UnplacedItem unplaced = 4;
-  repeated SketchNote notes = 5;
-  repeated SketchRegion regions = 6;
-  RenderSettings render = 7;
- DesignIntent intent = 8;
-}
 
 message GetSketchRequest {
-  SketchTarget target = 1;
+  shared.SketchTarget target = 1;
 }
 message GetSketchResponse {
-  Sketch sketch = 1;
+  shared.Sketch sketch = 1;
   string document_path = 2;
   string content_hash = 3;
-  repeated SketchRegion declared_regions = 4;
+  repeated shared.SketchRegion declared_regions = 4;
 }
 message PutSketchRequest {
-  SketchTarget target = 1;
-  Sketch sketch = 2;
+  shared.SketchTarget target = 1;
+  shared.Sketch sketch = 2;
   string expected_content_hash = 3;
 }
 message PutSketchResponse {
-  Sketch sketch = 1;
+  shared.Sketch sketch = 1;
   string document_path = 2;
   bool changed = 3;
   string content_hash = 4;
@@ -211,7 +83,7 @@ message Coverage {
 }
 
 message VerifySketchRequest {
-  SketchTarget target = 1;
+  shared.SketchTarget target = 1;
 }
 message VerifySketchResponse {
   repeated RegionVerdict regions = 1;
@@ -242,12 +114,12 @@ message TemplateCandidate {
 }
 
 message ImportPageRequest {
-  SketchTarget target = 1;
+  shared.SketchTarget target = 1;
   bool write = 2;
   string expected_content_hash = 3;
 }
 message ImportPageResponse {
-  Sketch sketch = 1;
+  shared.Sketch sketch = 1;
   repeated DecompositionItem items = 2;
   repeated TemplateCandidate templates = 3;
   bool written = 4;
@@ -256,7 +128,7 @@ message ImportPageResponse {
 }
 
 message PlaceRequest {
-  SketchTarget target = 1;
+  shared.SketchTarget target = 1;
   string region = 2;
   string asset = 3;
   string version = 4;
@@ -265,7 +137,7 @@ message PlaceRequest {
 }
 
 message PlaceholderRequest {
-  SketchTarget target = 1;
+  shared.SketchTarget target = 1;
   string region = 2;
   string placeholder = 3;
   string intent = 4;
@@ -274,13 +146,13 @@ message PlaceholderRequest {
 }
 
 message AddNoteRequest {
-  SketchTarget target = 1;
+  shared.SketchTarget target = 1;
   string scope = 2;
   string text = 3;
   string expected_content_hash = 4;
 }
 message UnplaceRequest {
-  SketchTarget target = 1;
+  shared.SketchTarget target = 1;
   string region = 2;
   string reason = 3;
   string expected_content_hash = 4;
@@ -290,7 +162,7 @@ message RegionRemap {
   string to = 2;
 }
 message SetTemplateRequest {
-  SketchTarget target = 1;
+  shared.SketchTarget target = 1;
   string asset = 2;
   string version = 3;
   repeated RegionRemap remap = 4;
@@ -300,8 +172,8 @@ message SetTemplateRequest {
 }
 message SetTemplateResponse {
   bool requires_confirmation = 6;
-  Sketch sketch = 1;
-  repeated UnplacedItem newly_unplaced = 2;
+  shared.Sketch sketch = 1;
+  repeated shared.UnplacedItem newly_unplaced = 2;
   string document_path = 3;
   bool changed = 4;
   string content_hash = 5;
@@ -316,7 +188,7 @@ message BriefItem {
   string constraint = 6;
 }
 message BuildBriefRequest {
-  SketchTarget target = 1;
+  shared.SketchTarget target = 1;
 }
 message BuildBriefResponse {
   string markdown = 1;
@@ -330,21 +202,21 @@ message RevisionConflict {
  string current_content_hash = 2;
 }
 
-message GetHistoryRequest { SketchTarget target = 1; }
+message GetHistoryRequest { shared.SketchTarget target = 1; }
 message SketchRevision {
  string content_hash = 1;
  string created_from_hash = 2;
  string created_at = 3;
- Sketch sketch = 4;
+ shared.Sketch sketch = 4;
  bool current = 5;
- repeated SketchRegion declared_regions = 6;
+ repeated shared.SketchRegion declared_regions = 6;
 }
 message GetHistoryResponse {
  repeated SketchRevision revisions = 1;
  string current_content_hash = 2;
 }
 message RecoverSketchRequest {
- SketchTarget target = 1;
+ shared.SketchTarget target = 1;
  string expected_content_hash = 2;
 }
 
@@ -369,7 +241,7 @@ message ListDesignPagesResponse {
 }
 
 message RenderSketchRequest {
- SketchTarget target = 1;
+ shared.SketchTarget target = 1;
  string expected_content_hash = 2;
  string missing_label = 3;
  string failed_label = 4;
@@ -378,76 +250,11 @@ message RenderSketchRequest {
  string direction = 7;
 }
 
-message DesignConstraints {
- string design_source = 1;
- // Exact source bytes consulted when proposing; not a conformance receipt.
- string design_source_hash = 4;
- optional bool preserve_routes = 2;
- optional bool preserve_business_behavior = 3;
-}
-message DesignIntent {
- DesignConstraints constraints = 8;
- string intent = 1;
- repeated string users = 2;
- repeated string primary_tasks = 3;
- string target = 4;
- string kit = 5;
- repeated string required_capabilities = 6;
- repeated string viewports = 7;
-}
-message ProposeSketchRequest {
- SketchTarget target = 1;
- string expected_content_hash = 2;
- DesignIntent intent = 3;
- int32 candidate_limit = 4;
-}
-message DesignProposal {
- string title = 1;
- Sketch sketch = 2;
- repeated string obligations = 3;
-}
-message DesignSourceSnapshot {
- string path = 1;
- string content_hash = 2;
- string content = 3;
-}
-message ProposeSketchResponse {
- DesignSourceSnapshot design_source = 5;
- string content_hash = 1;
- repeated DesignProposal candidates = 2;
- string retrieval_mode = 3;
- repeated string diagnostics = 4;
-}
-
-message CandidateReference {
- string scenario = 1;
- string design_id = 2;
- string hash = 3;
-}
 message SaveCandidateRequest {
- SketchTarget target = 1;
+ shared.SketchTarget target = 1;
  string design_id = 2;
  string expected_content_hash = 3;
- Sketch sketch = 4;
-}
-message CandidateResponse {
- CandidateRefinement refinement = 7;
- string parent_hash = 6;
- CandidateReference candidate = 1;
- string page = 2;
- string base_hash = 3;
- Sketch sketch = 4;
- repeated SketchRegion declared_regions = 5;
-}
-message RenderCandidateRequest {
- CandidateReference candidate = 1;
- string missing_label = 2;
- string failed_label = 3;
- string kit = 4;
- string theme = 5;
- string direction = 6;
- // Optional declared $preview state; participates in the render identity.
- string preview_state = 7;
+ shared.Sketch sketch = 4;
 }
 
 message CandidateRegionMapping {
@@ -455,19 +262,19 @@ message CandidateRegionMapping {
  string template_region = 2;
 }
 message MapCandidateRegionsRequest {
- CandidateReference candidate = 1;
+ shared.CandidateReference candidate = 1;
  repeated CandidateRegionMapping mappings = 2;
 }
 
 message PlaceCandidateAssetRequest {
- CandidateReference candidate = 1;
+ shared.CandidateReference candidate = 1;
  string region = 2;
- AssetReference asset = 3;
+ shared.AssetReference asset = 3;
  string story = 4;
 }
 
 message CandidateSummary {
- CandidateReference candidate = 1;
+ shared.CandidateReference candidate = 1;
  string parent_hash = 2;
  string base_hash = 3;
  string template_asset = 4;
@@ -476,7 +283,7 @@ message CandidateSummary {
 message ListCandidatesResponse { repeated CandidateSummary candidates = 1; }
 
 message CaptureCandidateRequest {
- RenderCandidateRequest render = 1;
+ shared.RenderCandidateRequest render = 1;
  string expected_render_hash = 2;
  string idempotency_key = 3;
  int32 width = 4;
@@ -490,8 +297,8 @@ message CaptureOperation {
  string id = 1;
  string state = 2;
  string producer_id = 3;
- CandidateReference candidate = 4;
- vrooli.react_component_library.v1.preview.CompositionRenderTarget target = 5;
+ shared.CandidateReference candidate = 4;
+ shared.CompositionRenderTarget target = 5;
  int32 width = 6;
  int32 height = 7;
  repeated CaptureArtifact artifacts = 8;
@@ -532,24 +339,16 @@ message ListCritiquesRequest { CritiqueTarget target = 1; string before_id = 2; 
 message CritiqueSummary { string id = 1; string hash = 2; CriticIdentity critic = 3; CritiqueAssessment assessment = 4; string recorded_at = 5; }
 message ListCritiquesResponse { repeated CritiqueSummary reviews = 1; string next_before_id = 2; }
 
-message CandidateRefinement {
- int32 round = 1;
- int32 budget = 2;
- string reason = 3;
- repeated string requested_regions = 4;
- repeated string changed_regions = 5;
- string broader_change_reason = 6;
-}
 message RefineCandidateRequest {
- CandidateReference candidate = 1;
- Sketch sketch = 2;
+ shared.CandidateReference candidate = 1;
+ shared.Sketch sketch = 2;
  repeated string requested_regions = 3;
  string reason = 4;
  string broader_change_reason = 5;
  int32 additional_rounds = 6;
 }
 message RefineCandidateResponse {
- CandidateResponse result = 1;
+ shared.CandidateResponse result = 1;
  // refined, unchanged, or budget_exhausted. Exhaustion never means acceptance.
  string status = 2;
  int32 round = 3;
@@ -557,7 +356,7 @@ message RefineCandidateResponse {
 }
 
 message InferSketchRequest {
- ProposeSketchRequest proposal = 1;
+ shared.ProposeSketchRequest proposal = 1;
  string idempotency_key = 2;
 }
 message GetSketchInferenceRequest {
@@ -570,7 +369,7 @@ message SketchInferenceOperation {
  string state = 2;
  string request_hash = 3;
  string detail = 4;
- ProposeSketchResponse proposal = 5;
+ shared.ProposeSketchResponse proposal = 5;
  string provider = 6;
  string model = 7;
  int64 input_tokens = 8;
@@ -580,7 +379,7 @@ message SketchInferenceOperation {
 
 // Read-only preflight. A passing check is not an acceptance receipt.
 message CheckCandidateAcceptanceRequest {
- RenderCandidateRequest render = 1;
+ shared.RenderCandidateRequest render = 1;
  string expected_render_hash = 2;
  repeated string critique_ids = 3;
 }
@@ -592,7 +391,7 @@ message AcceptanceRequirement {
 }
 message CandidateAcceptanceCheck {
  map<string, string> input_hashes = 7;
- CandidateReference candidate = 1;
+ shared.CandidateReference candidate = 1;
  string render_hash = 2;
  string policy_version = 3;
  repeated AcceptanceRequirement requirements = 4;

@@ -1192,11 +1192,13 @@ func (x *ListProgramsResponse) GetPrograms() []*Program {
 }
 
 type PortfolioStatsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	WindowDays    int32                  `protobuf:"varint,1,opt,name=window_days,json=windowDays,proto3" json:"window_days,omitempty"`
-	Scenario      string                 `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	Provenance    string                 `protobuf:"bytes,3,opt,name=provenance,proto3" json:"provenance,omitempty"`
-	IncludeAdHoc  bool                   `protobuf:"varint,4,opt,name=include_ad_hoc,json=includeAdHoc,proto3" json:"include_ad_hoc,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	WindowDays   int32                  `protobuf:"varint,1,opt,name=window_days,json=windowDays,proto3" json:"window_days,omitempty"`
+	Scenario     string                 `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Provenance   string                 `protobuf:"bytes,3,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	IncludeAdHoc bool                   `protobuf:"varint,4,opt,name=include_ad_hoc,json=includeAdHoc,proto3" json:"include_ad_hoc,omitempty"`
+	// Restrict both grouped rows and adoption partitions to one exact contract.
+	ProgramName   string `protobuf:"bytes,5,opt,name=program_name,json=programName,proto3" json:"program_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1257,6 +1259,13 @@ func (x *PortfolioStatsRequest) GetIncludeAdHoc() bool {
 		return x.IncludeAdHoc
 	}
 	return false
+}
+
+func (x *PortfolioStatsRequest) GetProgramName() string {
+	if x != nil {
+		return x.ProgramName
+	}
+	return ""
 }
 
 type ProgramPortfolioRow struct {
@@ -1474,8 +1483,21 @@ type PortfolioStatsResponse struct {
 	WindowStart           string                 `protobuf:"bytes,7,opt,name=window_start,json=windowStart,proto3" json:"window_start,omitempty"`
 	WindowEnd             string                 `protobuf:"bytes,8,opt,name=window_end,json=windowEnd,proto3" json:"window_end,omitempty"`
 	ContractIndexReason   string                 `protobuf:"bytes,9,opt,name=contract_index_reason,json=contractIndexReason,proto3" json:"contract_index_reason,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Adoption counters cover invocation records in the full time window and optional scenario scope,
+	// independent of provenance and include_ad_hoc filters. Eligible runs are
+	// named agent or operator invocations. Agent rows without verified caller
+	// identity remain in the denominator and do not enter the numerator.
+	EligibleRunDenominator             int64                            `protobuf:"varint,10,opt,name=eligible_run_denominator,json=eligibleRunDenominator,proto3" json:"eligible_run_denominator,omitempty"`
+	VerifiedAgentRuns                  int64                            `protobuf:"varint,11,opt,name=verified_agent_runs,json=verifiedAgentRuns,proto3" json:"verified_agent_runs,omitempty"`
+	AgentIdentityAbsentRuns            int64                            `protobuf:"varint,12,opt,name=agent_identity_absent_runs,json=agentIdentityAbsentRuns,proto3" json:"agent_identity_absent_runs,omitempty"`
+	AgentIdentityPresentUnverifiedRuns int64                            `protobuf:"varint,13,opt,name=agent_identity_present_unverified_runs,json=agentIdentityPresentUnverifiedRuns,proto3" json:"agent_identity_present_unverified_runs,omitempty"`
+	AgentIdentityVerifiedRuns          int64                            `protobuf:"varint,14,opt,name=agent_identity_verified_runs,json=agentIdentityVerifiedRuns,proto3" json:"agent_identity_verified_runs,omitempty"`
+	AgentIdentityInconsistentRuns      int64                            `protobuf:"varint,15,opt,name=agent_identity_inconsistent_runs,json=agentIdentityInconsistentRuns,proto3" json:"agent_identity_inconsistent_runs,omitempty"`
+	PortfolioRunCount                  int64                            `protobuf:"varint,16,opt,name=portfolio_run_count,json=portfolioRunCount,proto3" json:"portfolio_run_count,omitempty"`
+	EligibilityExclusions              []*PortfolioEligibilityExclusion `protobuf:"bytes,17,rep,name=eligibility_exclusions,json=eligibilityExclusions,proto3" json:"eligibility_exclusions,omitempty"`
+	EligibilityScope                   string                           `protobuf:"bytes,18,opt,name=eligibility_scope,json=eligibilityScope,proto3" json:"eligibility_scope,omitempty"`
+	unknownFields                      protoimpl.UnknownFields
+	sizeCache                          protoimpl.SizeCache
 }
 
 func (x *PortfolioStatsResponse) Reset() {
@@ -1571,6 +1593,122 @@ func (x *PortfolioStatsResponse) GetContractIndexReason() string {
 	return ""
 }
 
+func (x *PortfolioStatsResponse) GetEligibleRunDenominator() int64 {
+	if x != nil {
+		return x.EligibleRunDenominator
+	}
+	return 0
+}
+
+func (x *PortfolioStatsResponse) GetVerifiedAgentRuns() int64 {
+	if x != nil {
+		return x.VerifiedAgentRuns
+	}
+	return 0
+}
+
+func (x *PortfolioStatsResponse) GetAgentIdentityAbsentRuns() int64 {
+	if x != nil {
+		return x.AgentIdentityAbsentRuns
+	}
+	return 0
+}
+
+func (x *PortfolioStatsResponse) GetAgentIdentityPresentUnverifiedRuns() int64 {
+	if x != nil {
+		return x.AgentIdentityPresentUnverifiedRuns
+	}
+	return 0
+}
+
+func (x *PortfolioStatsResponse) GetAgentIdentityVerifiedRuns() int64 {
+	if x != nil {
+		return x.AgentIdentityVerifiedRuns
+	}
+	return 0
+}
+
+func (x *PortfolioStatsResponse) GetAgentIdentityInconsistentRuns() int64 {
+	if x != nil {
+		return x.AgentIdentityInconsistentRuns
+	}
+	return 0
+}
+
+func (x *PortfolioStatsResponse) GetPortfolioRunCount() int64 {
+	if x != nil {
+		return x.PortfolioRunCount
+	}
+	return 0
+}
+
+func (x *PortfolioStatsResponse) GetEligibilityExclusions() []*PortfolioEligibilityExclusion {
+	if x != nil {
+		return x.EligibilityExclusions
+	}
+	return nil
+}
+
+func (x *PortfolioStatsResponse) GetEligibilityScope() string {
+	if x != nil {
+		return x.EligibilityScope
+	}
+	return ""
+}
+
+type PortfolioEligibilityExclusion struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Mutually exclusive: ad_hoc, test, replay, or unknown_provenance.
+	Reason        string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	Runs          int64  `protobuf:"varint,2,opt,name=runs,proto3" json:"runs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PortfolioEligibilityExclusion) Reset() {
+	*x = PortfolioEligibilityExclusion{}
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PortfolioEligibilityExclusion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PortfolioEligibilityExclusion) ProtoMessage() {}
+
+func (x *PortfolioEligibilityExclusion) ProtoReflect() protoreflect.Message {
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PortfolioEligibilityExclusion.ProtoReflect.Descriptor instead.
+func (*PortfolioEligibilityExclusion) Descriptor() ([]byte, []int) {
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PortfolioEligibilityExclusion) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *PortfolioEligibilityExclusion) GetRuns() int64 {
+	if x != nil {
+		return x.Runs
+	}
+	return 0
+}
+
 type MineFailuresRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	IncludeOperator bool                   `protobuf:"varint,1,opt,name=include_operator,json=includeOperator,proto3" json:"include_operator,omitempty"`
@@ -1580,7 +1718,7 @@ type MineFailuresRequest struct {
 
 func (x *MineFailuresRequest) Reset() {
 	*x = MineFailuresRequest{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[14]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1592,7 +1730,7 @@ func (x *MineFailuresRequest) String() string {
 func (*MineFailuresRequest) ProtoMessage() {}
 
 func (x *MineFailuresRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[14]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1605,7 +1743,7 @@ func (x *MineFailuresRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MineFailuresRequest.ProtoReflect.Descriptor instead.
 func (*MineFailuresRequest) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{14}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MineFailuresRequest) GetIncludeOperator() bool {
@@ -1628,7 +1766,7 @@ type FailureShape struct {
 
 func (x *FailureShape) Reset() {
 	*x = FailureShape{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[15]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1640,7 +1778,7 @@ func (x *FailureShape) String() string {
 func (*FailureShape) ProtoMessage() {}
 
 func (x *FailureShape) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[15]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1653,7 +1791,7 @@ func (x *FailureShape) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailureShape.ProtoReflect.Descriptor instead.
 func (*FailureShape) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{15}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *FailureShape) GetShape() string {
@@ -1701,7 +1839,7 @@ type MineFailuresResponse struct {
 
 func (x *MineFailuresResponse) Reset() {
 	*x = MineFailuresResponse{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[16]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1713,7 +1851,7 @@ func (x *MineFailuresResponse) String() string {
 func (*MineFailuresResponse) ProtoMessage() {}
 
 func (x *MineFailuresResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[16]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1726,7 +1864,7 @@ func (x *MineFailuresResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MineFailuresResponse.ProtoReflect.Descriptor instead.
 func (*MineFailuresResponse) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{16}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *MineFailuresResponse) GetShapes() []*FailureShape {
@@ -1752,7 +1890,7 @@ type MineRefusalsRequest struct {
 
 func (x *MineRefusalsRequest) Reset() {
 	*x = MineRefusalsRequest{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[17]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1764,7 +1902,7 @@ func (x *MineRefusalsRequest) String() string {
 func (*MineRefusalsRequest) ProtoMessage() {}
 
 func (x *MineRefusalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[17]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1777,7 +1915,7 @@ func (x *MineRefusalsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MineRefusalsRequest.ProtoReflect.Descriptor instead.
 func (*MineRefusalsRequest) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{17}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *MineRefusalsRequest) GetIncludeOperator() bool {
@@ -1799,7 +1937,7 @@ type RefusalShape struct {
 
 func (x *RefusalShape) Reset() {
 	*x = RefusalShape{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[18]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1811,7 +1949,7 @@ func (x *RefusalShape) String() string {
 func (*RefusalShape) ProtoMessage() {}
 
 func (x *RefusalShape) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[18]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1824,7 +1962,7 @@ func (x *RefusalShape) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefusalShape.ProtoReflect.Descriptor instead.
 func (*RefusalShape) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{18}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RefusalShape) GetBindingId() string {
@@ -1865,7 +2003,7 @@ type MineRefusalsResponse struct {
 
 func (x *MineRefusalsResponse) Reset() {
 	*x = MineRefusalsResponse{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[19]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1877,7 +2015,7 @@ func (x *MineRefusalsResponse) String() string {
 func (*MineRefusalsResponse) ProtoMessage() {}
 
 func (x *MineRefusalsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[19]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1890,7 +2028,7 @@ func (x *MineRefusalsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MineRefusalsResponse.ProtoReflect.Descriptor instead.
 func (*MineRefusalsResponse) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{19}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *MineRefusalsResponse) GetShapes() []*RefusalShape {
@@ -1916,7 +2054,7 @@ type MineUnresolvedBindingsRequest struct {
 
 func (x *MineUnresolvedBindingsRequest) Reset() {
 	*x = MineUnresolvedBindingsRequest{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[20]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1928,7 +2066,7 @@ func (x *MineUnresolvedBindingsRequest) String() string {
 func (*MineUnresolvedBindingsRequest) ProtoMessage() {}
 
 func (x *MineUnresolvedBindingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[20]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1941,7 +2079,7 @@ func (x *MineUnresolvedBindingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MineUnresolvedBindingsRequest.ProtoReflect.Descriptor instead.
 func (*MineUnresolvedBindingsRequest) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{20}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *MineUnresolvedBindingsRequest) GetIncludeOperator() bool {
@@ -1962,7 +2100,7 @@ type UnresolvedBindingShape struct {
 
 func (x *UnresolvedBindingShape) Reset() {
 	*x = UnresolvedBindingShape{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[21]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1974,7 +2112,7 @@ func (x *UnresolvedBindingShape) String() string {
 func (*UnresolvedBindingShape) ProtoMessage() {}
 
 func (x *UnresolvedBindingShape) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[21]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1987,7 +2125,7 @@ func (x *UnresolvedBindingShape) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnresolvedBindingShape.ProtoReflect.Descriptor instead.
 func (*UnresolvedBindingShape) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{21}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *UnresolvedBindingShape) GetAttemptedName() string {
@@ -2021,7 +2159,7 @@ type MineUnresolvedBindingsResponse struct {
 
 func (x *MineUnresolvedBindingsResponse) Reset() {
 	*x = MineUnresolvedBindingsResponse{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[22]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2033,7 +2171,7 @@ func (x *MineUnresolvedBindingsResponse) String() string {
 func (*MineUnresolvedBindingsResponse) ProtoMessage() {}
 
 func (x *MineUnresolvedBindingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[22]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2046,7 +2184,7 @@ func (x *MineUnresolvedBindingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MineUnresolvedBindingsResponse.ProtoReflect.Descriptor instead.
 func (*MineUnresolvedBindingsResponse) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{22}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *MineUnresolvedBindingsResponse) GetShapes() []*UnresolvedBindingShape {
@@ -2073,7 +2211,7 @@ type GovernanceShareRequest struct {
 
 func (x *GovernanceShareRequest) Reset() {
 	*x = GovernanceShareRequest{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[23]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2085,7 +2223,7 @@ func (x *GovernanceShareRequest) String() string {
 func (*GovernanceShareRequest) ProtoMessage() {}
 
 func (x *GovernanceShareRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[23]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2098,7 +2236,7 @@ func (x *GovernanceShareRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GovernanceShareRequest.ProtoReflect.Descriptor instead.
 func (*GovernanceShareRequest) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{23}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GovernanceShareRequest) GetWindowSeconds() int64 {
@@ -2126,7 +2264,7 @@ type ObservedCommand struct {
 
 func (x *ObservedCommand) Reset() {
 	*x = ObservedCommand{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[24]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2138,7 +2276,7 @@ func (x *ObservedCommand) String() string {
 func (*ObservedCommand) ProtoMessage() {}
 
 func (x *ObservedCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[24]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2151,7 +2289,7 @@ func (x *ObservedCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ObservedCommand.ProtoReflect.Descriptor instead.
 func (*ObservedCommand) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{24}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ObservedCommand) GetAttemptedName() string {
@@ -2190,7 +2328,7 @@ type GovernanceShareResponse struct {
 
 func (x *GovernanceShareResponse) Reset() {
 	*x = GovernanceShareResponse{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[25]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2202,7 +2340,7 @@ func (x *GovernanceShareResponse) String() string {
 func (*GovernanceShareResponse) ProtoMessage() {}
 
 func (x *GovernanceShareResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[25]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2215,7 +2353,7 @@ func (x *GovernanceShareResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GovernanceShareResponse.ProtoReflect.Descriptor instead.
 func (*GovernanceShareResponse) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{25}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GovernanceShareResponse) GetGovernedCalls() int64 {
@@ -2278,7 +2416,7 @@ type RunAuthoringEvalRequest struct {
 
 func (x *RunAuthoringEvalRequest) Reset() {
 	*x = RunAuthoringEvalRequest{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[26]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2290,7 +2428,7 @@ func (x *RunAuthoringEvalRequest) String() string {
 func (*RunAuthoringEvalRequest) ProtoMessage() {}
 
 func (x *RunAuthoringEvalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[26]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2303,7 +2441,7 @@ func (x *RunAuthoringEvalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunAuthoringEvalRequest.ProtoReflect.Descriptor instead.
 func (*RunAuthoringEvalRequest) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{26}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RunAuthoringEvalRequest) GetSuite() string {
@@ -2360,7 +2498,7 @@ type AuthoringCaseResult struct {
 
 func (x *AuthoringCaseResult) Reset() {
 	*x = AuthoringCaseResult{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[27]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2372,7 +2510,7 @@ func (x *AuthoringCaseResult) String() string {
 func (*AuthoringCaseResult) ProtoMessage() {}
 
 func (x *AuthoringCaseResult) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[27]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2385,7 +2523,7 @@ func (x *AuthoringCaseResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthoringCaseResult.ProtoReflect.Descriptor instead.
 func (*AuthoringCaseResult) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{27}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *AuthoringCaseResult) GetCaseId() string {
@@ -2538,7 +2676,7 @@ type AuthoringRuleMiss struct {
 
 func (x *AuthoringRuleMiss) Reset() {
 	*x = AuthoringRuleMiss{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[28]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2550,7 +2688,7 @@ func (x *AuthoringRuleMiss) String() string {
 func (*AuthoringRuleMiss) ProtoMessage() {}
 
 func (x *AuthoringRuleMiss) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[28]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2563,7 +2701,7 @@ func (x *AuthoringRuleMiss) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthoringRuleMiss.ProtoReflect.Descriptor instead.
 func (*AuthoringRuleMiss) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{28}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *AuthoringRuleMiss) GetRuleId() string {
@@ -2621,7 +2759,7 @@ type RunAuthoringEvalResponse struct {
 
 func (x *RunAuthoringEvalResponse) Reset() {
 	*x = RunAuthoringEvalResponse{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[29]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2633,7 +2771,7 @@ func (x *RunAuthoringEvalResponse) String() string {
 func (*RunAuthoringEvalResponse) ProtoMessage() {}
 
 func (x *RunAuthoringEvalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[29]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2646,7 +2784,7 @@ func (x *RunAuthoringEvalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunAuthoringEvalResponse.ProtoReflect.Descriptor instead.
 func (*RunAuthoringEvalResponse) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{29}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RunAuthoringEvalResponse) GetSuite() string {
@@ -2836,7 +2974,7 @@ type RunDiscoveryEvalRequest struct {
 
 func (x *RunDiscoveryEvalRequest) Reset() {
 	*x = RunDiscoveryEvalRequest{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[30]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2848,7 +2986,7 @@ func (x *RunDiscoveryEvalRequest) String() string {
 func (*RunDiscoveryEvalRequest) ProtoMessage() {}
 
 func (x *RunDiscoveryEvalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[30]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2861,7 +2999,7 @@ func (x *RunDiscoveryEvalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunDiscoveryEvalRequest.ProtoReflect.Descriptor instead.
 func (*RunDiscoveryEvalRequest) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{30}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RunDiscoveryEvalRequest) GetSuite() string {
@@ -2908,7 +3046,7 @@ type DiscoveryCaseResult struct {
 
 func (x *DiscoveryCaseResult) Reset() {
 	*x = DiscoveryCaseResult{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[31]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2920,7 +3058,7 @@ func (x *DiscoveryCaseResult) String() string {
 func (*DiscoveryCaseResult) ProtoMessage() {}
 
 func (x *DiscoveryCaseResult) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[31]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2933,7 +3071,7 @@ func (x *DiscoveryCaseResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscoveryCaseResult.ProtoReflect.Descriptor instead.
 func (*DiscoveryCaseResult) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{31}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *DiscoveryCaseResult) GetCaseId() string {
@@ -3012,7 +3150,7 @@ type RunDiscoveryEvalResponse struct {
 
 func (x *RunDiscoveryEvalResponse) Reset() {
 	*x = RunDiscoveryEvalResponse{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[32]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3024,7 +3162,7 @@ func (x *RunDiscoveryEvalResponse) String() string {
 func (*RunDiscoveryEvalResponse) ProtoMessage() {}
 
 func (x *RunDiscoveryEvalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[32]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3037,7 +3175,7 @@ func (x *RunDiscoveryEvalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunDiscoveryEvalResponse.ProtoReflect.Descriptor instead.
 func (*RunDiscoveryEvalResponse) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{32}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RunDiscoveryEvalResponse) GetSuite() string {
@@ -3141,7 +3279,7 @@ type LearningFinding struct {
 
 func (x *LearningFinding) Reset() {
 	*x = LearningFinding{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[33]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3153,7 +3291,7 @@ func (x *LearningFinding) String() string {
 func (*LearningFinding) ProtoMessage() {}
 
 func (x *LearningFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[33]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3166,7 +3304,7 @@ func (x *LearningFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LearningFinding.ProtoReflect.Descriptor instead.
 func (*LearningFinding) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{33}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *LearningFinding) GetFindingId() string {
@@ -3228,7 +3366,7 @@ type ListLearningFindingsRequest struct {
 
 func (x *ListLearningFindingsRequest) Reset() {
 	*x = ListLearningFindingsRequest{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[34]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3240,7 +3378,7 @@ func (x *ListLearningFindingsRequest) String() string {
 func (*ListLearningFindingsRequest) ProtoMessage() {}
 
 func (x *ListLearningFindingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[34]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3253,7 +3391,7 @@ func (x *ListLearningFindingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLearningFindingsRequest.ProtoReflect.Descriptor instead.
 func (*ListLearningFindingsRequest) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{34}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ListLearningFindingsRequest) GetOwner() string {
@@ -3280,7 +3418,7 @@ type ListLearningFindingsResponse struct {
 
 func (x *ListLearningFindingsResponse) Reset() {
 	*x = ListLearningFindingsResponse{}
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[35]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3292,7 +3430,7 @@ func (x *ListLearningFindingsResponse) String() string {
 func (*ListLearningFindingsResponse) ProtoMessage() {}
 
 func (x *ListLearningFindingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[35]
+	mi := &file_program_runtime_v1_programs_programs_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3305,7 +3443,7 @@ func (x *ListLearningFindingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListLearningFindingsResponse.ProtoReflect.Descriptor instead.
 func (*ListLearningFindingsResponse) Descriptor() ([]byte, []int) {
-	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{35}
+	return file_program_runtime_v1_programs_programs_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ListLearningFindingsResponse) GetFindings() []*LearningFinding {
@@ -3417,7 +3555,7 @@ const file_program_runtime_v1_programs_programs_proto_rawDesc = "" +
 	"\fprogram_name\x18\a \x01(\tR\vprogramName\x12%\n" +
 	"\x0eprogram_digest\x18\b \x01(\tR\rprogramDigest\"_\n" +
 	"\x14ListProgramsResponse\x12G\n" +
-	"\bprograms\x18\x01 \x03(\v2+.vrooli.program_runtime.v1.programs.ProgramR\bprograms\"\x9a\x01\n" +
+	"\bprograms\x18\x01 \x03(\v2+.vrooli.program_runtime.v1.programs.ProgramR\bprograms\"\xbd\x01\n" +
 	"\x15PortfolioStatsRequest\x12\x1f\n" +
 	"\vwindow_days\x18\x01 \x01(\x05R\n" +
 	"windowDays\x12\x1a\n" +
@@ -3425,7 +3563,8 @@ const file_program_runtime_v1_programs_programs_proto_rawDesc = "" +
 	"\n" +
 	"provenance\x18\x03 \x01(\tR\n" +
 	"provenance\x12$\n" +
-	"\x0einclude_ad_hoc\x18\x04 \x01(\bR\fincludeAdHoc\"\xe0\x05\n" +
+	"\x0einclude_ad_hoc\x18\x04 \x01(\bR\fincludeAdHoc\x12!\n" +
+	"\fprogram_name\x18\x05 \x01(\tR\vprogramName\"\xe0\x05\n" +
 	"\x13ProgramPortfolioRow\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x12\n" +
@@ -3452,7 +3591,7 @@ const file_program_runtime_v1_programs_programs_proto_rawDesc = "" +
 	"\x11top_failure_cause\x18\x12 \x01(\tR\x0ftopFailureCause\x12,\n" +
 	"\x12called_by_programs\x18\x13 \x01(\x03R\x10calledByPrograms\x12%\n" +
 	"\x0ecurrent_digest\x18\x14 \x01(\tR\rcurrentDigest\x12%\n" +
-	"\x0edigest_drifted\x18\x15 \x01(\bR\rdigestDrifted\"\xc8\x03\n" +
+	"\x0edigest_drifted\x18\x15 \x01(\bR\rdigestDrifted\"\xa4\b\n" +
 	"\x16PortfolioStatsResponse\x12K\n" +
 	"\x04rows\x18\x01 \x03(\v27.vrooli.program_runtime.v1.programs.ProgramPortfolioRowR\x04rows\x12+\n" +
 	"\x11programs_declared\x18\x02 \x01(\x03R\x10programsDeclared\x12+\n" +
@@ -3463,7 +3602,20 @@ const file_program_runtime_v1_programs_programs_proto_rawDesc = "" +
 	"\fwindow_start\x18\a \x01(\tR\vwindowStart\x12\x1d\n" +
 	"\n" +
 	"window_end\x18\b \x01(\tR\twindowEnd\x122\n" +
-	"\x15contract_index_reason\x18\t \x01(\tR\x13contractIndexReason\"@\n" +
+	"\x15contract_index_reason\x18\t \x01(\tR\x13contractIndexReason\x128\n" +
+	"\x18eligible_run_denominator\x18\n" +
+	" \x01(\x03R\x16eligibleRunDenominator\x12.\n" +
+	"\x13verified_agent_runs\x18\v \x01(\x03R\x11verifiedAgentRuns\x12;\n" +
+	"\x1aagent_identity_absent_runs\x18\f \x01(\x03R\x17agentIdentityAbsentRuns\x12R\n" +
+	"&agent_identity_present_unverified_runs\x18\r \x01(\x03R\"agentIdentityPresentUnverifiedRuns\x12?\n" +
+	"\x1cagent_identity_verified_runs\x18\x0e \x01(\x03R\x19agentIdentityVerifiedRuns\x12G\n" +
+	" agent_identity_inconsistent_runs\x18\x0f \x01(\x03R\x1dagentIdentityInconsistentRuns\x12.\n" +
+	"\x13portfolio_run_count\x18\x10 \x01(\x03R\x11portfolioRunCount\x12x\n" +
+	"\x16eligibility_exclusions\x18\x11 \x03(\v2A.vrooli.program_runtime.v1.programs.PortfolioEligibilityExclusionR\x15eligibilityExclusions\x12+\n" +
+	"\x11eligibility_scope\x18\x12 \x01(\tR\x10eligibilityScope\"K\n" +
+	"\x1dPortfolioEligibilityExclusion\x12\x16\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x12\n" +
+	"\x04runs\x18\x02 \x01(\x03R\x04runs\"@\n" +
 	"\x13MineFailuresRequest\x12)\n" +
 	"\x10include_operator\x18\x01 \x01(\bR\x0fincludeOperator\"\xa2\x01\n" +
 	"\fFailureShape\x12\x14\n" +
@@ -3690,7 +3842,7 @@ func file_program_runtime_v1_programs_programs_proto_rawDescGZIP() []byte {
 }
 
 var file_program_runtime_v1_programs_programs_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_program_runtime_v1_programs_programs_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_program_runtime_v1_programs_programs_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_program_runtime_v1_programs_programs_proto_goTypes = []any{
 	(Provenance)(0),                        // 0: vrooli.program_runtime.v1.programs.Provenance
 	(ProgramStatus)(0),                     // 1: vrooli.program_runtime.v1.programs.ProgramStatus
@@ -3709,29 +3861,30 @@ var file_program_runtime_v1_programs_programs_proto_goTypes = []any{
 	(*PortfolioStatsRequest)(nil),          // 14: vrooli.program_runtime.v1.programs.PortfolioStatsRequest
 	(*ProgramPortfolioRow)(nil),            // 15: vrooli.program_runtime.v1.programs.ProgramPortfolioRow
 	(*PortfolioStatsResponse)(nil),         // 16: vrooli.program_runtime.v1.programs.PortfolioStatsResponse
-	(*MineFailuresRequest)(nil),            // 17: vrooli.program_runtime.v1.programs.MineFailuresRequest
-	(*FailureShape)(nil),                   // 18: vrooli.program_runtime.v1.programs.FailureShape
-	(*MineFailuresResponse)(nil),           // 19: vrooli.program_runtime.v1.programs.MineFailuresResponse
-	(*MineRefusalsRequest)(nil),            // 20: vrooli.program_runtime.v1.programs.MineRefusalsRequest
-	(*RefusalShape)(nil),                   // 21: vrooli.program_runtime.v1.programs.RefusalShape
-	(*MineRefusalsResponse)(nil),           // 22: vrooli.program_runtime.v1.programs.MineRefusalsResponse
-	(*MineUnresolvedBindingsRequest)(nil),  // 23: vrooli.program_runtime.v1.programs.MineUnresolvedBindingsRequest
-	(*UnresolvedBindingShape)(nil),         // 24: vrooli.program_runtime.v1.programs.UnresolvedBindingShape
-	(*MineUnresolvedBindingsResponse)(nil), // 25: vrooli.program_runtime.v1.programs.MineUnresolvedBindingsResponse
-	(*GovernanceShareRequest)(nil),         // 26: vrooli.program_runtime.v1.programs.GovernanceShareRequest
-	(*ObservedCommand)(nil),                // 27: vrooli.program_runtime.v1.programs.ObservedCommand
-	(*GovernanceShareResponse)(nil),        // 28: vrooli.program_runtime.v1.programs.GovernanceShareResponse
-	(*RunAuthoringEvalRequest)(nil),        // 29: vrooli.program_runtime.v1.programs.RunAuthoringEvalRequest
-	(*AuthoringCaseResult)(nil),            // 30: vrooli.program_runtime.v1.programs.AuthoringCaseResult
-	(*AuthoringRuleMiss)(nil),              // 31: vrooli.program_runtime.v1.programs.AuthoringRuleMiss
-	(*RunAuthoringEvalResponse)(nil),       // 32: vrooli.program_runtime.v1.programs.RunAuthoringEvalResponse
-	(*RunDiscoveryEvalRequest)(nil),        // 33: vrooli.program_runtime.v1.programs.RunDiscoveryEvalRequest
-	(*DiscoveryCaseResult)(nil),            // 34: vrooli.program_runtime.v1.programs.DiscoveryCaseResult
-	(*RunDiscoveryEvalResponse)(nil),       // 35: vrooli.program_runtime.v1.programs.RunDiscoveryEvalResponse
-	(*LearningFinding)(nil),                // 36: vrooli.program_runtime.v1.programs.LearningFinding
-	(*ListLearningFindingsRequest)(nil),    // 37: vrooli.program_runtime.v1.programs.ListLearningFindingsRequest
-	(*ListLearningFindingsResponse)(nil),   // 38: vrooli.program_runtime.v1.programs.ListLearningFindingsResponse
-	nil,                                    // 39: vrooli.program_runtime.v1.programs.AuthoringCaseResult.FixtureCallsEntry
+	(*PortfolioEligibilityExclusion)(nil),  // 17: vrooli.program_runtime.v1.programs.PortfolioEligibilityExclusion
+	(*MineFailuresRequest)(nil),            // 18: vrooli.program_runtime.v1.programs.MineFailuresRequest
+	(*FailureShape)(nil),                   // 19: vrooli.program_runtime.v1.programs.FailureShape
+	(*MineFailuresResponse)(nil),           // 20: vrooli.program_runtime.v1.programs.MineFailuresResponse
+	(*MineRefusalsRequest)(nil),            // 21: vrooli.program_runtime.v1.programs.MineRefusalsRequest
+	(*RefusalShape)(nil),                   // 22: vrooli.program_runtime.v1.programs.RefusalShape
+	(*MineRefusalsResponse)(nil),           // 23: vrooli.program_runtime.v1.programs.MineRefusalsResponse
+	(*MineUnresolvedBindingsRequest)(nil),  // 24: vrooli.program_runtime.v1.programs.MineUnresolvedBindingsRequest
+	(*UnresolvedBindingShape)(nil),         // 25: vrooli.program_runtime.v1.programs.UnresolvedBindingShape
+	(*MineUnresolvedBindingsResponse)(nil), // 26: vrooli.program_runtime.v1.programs.MineUnresolvedBindingsResponse
+	(*GovernanceShareRequest)(nil),         // 27: vrooli.program_runtime.v1.programs.GovernanceShareRequest
+	(*ObservedCommand)(nil),                // 28: vrooli.program_runtime.v1.programs.ObservedCommand
+	(*GovernanceShareResponse)(nil),        // 29: vrooli.program_runtime.v1.programs.GovernanceShareResponse
+	(*RunAuthoringEvalRequest)(nil),        // 30: vrooli.program_runtime.v1.programs.RunAuthoringEvalRequest
+	(*AuthoringCaseResult)(nil),            // 31: vrooli.program_runtime.v1.programs.AuthoringCaseResult
+	(*AuthoringRuleMiss)(nil),              // 32: vrooli.program_runtime.v1.programs.AuthoringRuleMiss
+	(*RunAuthoringEvalResponse)(nil),       // 33: vrooli.program_runtime.v1.programs.RunAuthoringEvalResponse
+	(*RunDiscoveryEvalRequest)(nil),        // 34: vrooli.program_runtime.v1.programs.RunDiscoveryEvalRequest
+	(*DiscoveryCaseResult)(nil),            // 35: vrooli.program_runtime.v1.programs.DiscoveryCaseResult
+	(*RunDiscoveryEvalResponse)(nil),       // 36: vrooli.program_runtime.v1.programs.RunDiscoveryEvalResponse
+	(*LearningFinding)(nil),                // 37: vrooli.program_runtime.v1.programs.LearningFinding
+	(*ListLearningFindingsRequest)(nil),    // 38: vrooli.program_runtime.v1.programs.ListLearningFindingsRequest
+	(*ListLearningFindingsResponse)(nil),   // 39: vrooli.program_runtime.v1.programs.ListLearningFindingsResponse
+	nil,                                    // 40: vrooli.program_runtime.v1.programs.AuthoringCaseResult.FixtureCallsEntry
 }
 var file_program_runtime_v1_programs_programs_proto_depIdxs = []int32{
 	0,  // 0: vrooli.program_runtime.v1.programs.Program.provenance:type_name -> vrooli.program_runtime.v1.programs.Provenance
@@ -3745,44 +3898,45 @@ var file_program_runtime_v1_programs_programs_proto_depIdxs = []int32{
 	4,  // 8: vrooli.program_runtime.v1.programs.WaitForProgramResponse.program:type_name -> vrooli.program_runtime.v1.programs.Program
 	4,  // 9: vrooli.program_runtime.v1.programs.ListProgramsResponse.programs:type_name -> vrooli.program_runtime.v1.programs.Program
 	15, // 10: vrooli.program_runtime.v1.programs.PortfolioStatsResponse.rows:type_name -> vrooli.program_runtime.v1.programs.ProgramPortfolioRow
-	18, // 11: vrooli.program_runtime.v1.programs.MineFailuresResponse.shapes:type_name -> vrooli.program_runtime.v1.programs.FailureShape
-	21, // 12: vrooli.program_runtime.v1.programs.MineRefusalsResponse.shapes:type_name -> vrooli.program_runtime.v1.programs.RefusalShape
-	24, // 13: vrooli.program_runtime.v1.programs.MineUnresolvedBindingsResponse.shapes:type_name -> vrooli.program_runtime.v1.programs.UnresolvedBindingShape
-	27, // 14: vrooli.program_runtime.v1.programs.GovernanceShareResponse.observed_commands:type_name -> vrooli.program_runtime.v1.programs.ObservedCommand
-	39, // 15: vrooli.program_runtime.v1.programs.AuthoringCaseResult.fixture_calls:type_name -> vrooli.program_runtime.v1.programs.AuthoringCaseResult.FixtureCallsEntry
-	30, // 16: vrooli.program_runtime.v1.programs.RunAuthoringEvalResponse.results:type_name -> vrooli.program_runtime.v1.programs.AuthoringCaseResult
-	31, // 17: vrooli.program_runtime.v1.programs.RunAuthoringEvalResponse.rule_misses:type_name -> vrooli.program_runtime.v1.programs.AuthoringRuleMiss
-	34, // 18: vrooli.program_runtime.v1.programs.RunDiscoveryEvalResponse.results:type_name -> vrooli.program_runtime.v1.programs.DiscoveryCaseResult
-	36, // 19: vrooli.program_runtime.v1.programs.ListLearningFindingsResponse.findings:type_name -> vrooli.program_runtime.v1.programs.LearningFinding
-	6,  // 20: vrooli.program_runtime.v1.programs.ProgramService.SubmitProgram:input_type -> vrooli.program_runtime.v1.programs.SubmitProgramRequest
-	8,  // 21: vrooli.program_runtime.v1.programs.ProgramService.GetProgram:input_type -> vrooli.program_runtime.v1.programs.GetProgramRequest
-	10, // 22: vrooli.program_runtime.v1.programs.ProgramService.WaitForProgram:input_type -> vrooli.program_runtime.v1.programs.WaitForProgramRequest
-	12, // 23: vrooli.program_runtime.v1.programs.ProgramService.ListPrograms:input_type -> vrooli.program_runtime.v1.programs.ListProgramsRequest
-	14, // 24: vrooli.program_runtime.v1.programs.ProgramService.PortfolioStats:input_type -> vrooli.program_runtime.v1.programs.PortfolioStatsRequest
-	17, // 25: vrooli.program_runtime.v1.programs.ProgramService.MineFailures:input_type -> vrooli.program_runtime.v1.programs.MineFailuresRequest
-	20, // 26: vrooli.program_runtime.v1.programs.ProgramService.MineRefusals:input_type -> vrooli.program_runtime.v1.programs.MineRefusalsRequest
-	23, // 27: vrooli.program_runtime.v1.programs.ProgramService.MineUnresolvedBindings:input_type -> vrooli.program_runtime.v1.programs.MineUnresolvedBindingsRequest
-	26, // 28: vrooli.program_runtime.v1.programs.ProgramService.GovernanceShare:input_type -> vrooli.program_runtime.v1.programs.GovernanceShareRequest
-	29, // 29: vrooli.program_runtime.v1.programs.ProgramService.RunAuthoringEval:input_type -> vrooli.program_runtime.v1.programs.RunAuthoringEvalRequest
-	33, // 30: vrooli.program_runtime.v1.programs.ProgramService.RunDiscoveryEval:input_type -> vrooli.program_runtime.v1.programs.RunDiscoveryEvalRequest
-	37, // 31: vrooli.program_runtime.v1.programs.ProgramService.ListLearningFindings:input_type -> vrooli.program_runtime.v1.programs.ListLearningFindingsRequest
-	7,  // 32: vrooli.program_runtime.v1.programs.ProgramService.SubmitProgram:output_type -> vrooli.program_runtime.v1.programs.SubmitProgramResponse
-	9,  // 33: vrooli.program_runtime.v1.programs.ProgramService.GetProgram:output_type -> vrooli.program_runtime.v1.programs.GetProgramResponse
-	11, // 34: vrooli.program_runtime.v1.programs.ProgramService.WaitForProgram:output_type -> vrooli.program_runtime.v1.programs.WaitForProgramResponse
-	13, // 35: vrooli.program_runtime.v1.programs.ProgramService.ListPrograms:output_type -> vrooli.program_runtime.v1.programs.ListProgramsResponse
-	16, // 36: vrooli.program_runtime.v1.programs.ProgramService.PortfolioStats:output_type -> vrooli.program_runtime.v1.programs.PortfolioStatsResponse
-	19, // 37: vrooli.program_runtime.v1.programs.ProgramService.MineFailures:output_type -> vrooli.program_runtime.v1.programs.MineFailuresResponse
-	22, // 38: vrooli.program_runtime.v1.programs.ProgramService.MineRefusals:output_type -> vrooli.program_runtime.v1.programs.MineRefusalsResponse
-	25, // 39: vrooli.program_runtime.v1.programs.ProgramService.MineUnresolvedBindings:output_type -> vrooli.program_runtime.v1.programs.MineUnresolvedBindingsResponse
-	28, // 40: vrooli.program_runtime.v1.programs.ProgramService.GovernanceShare:output_type -> vrooli.program_runtime.v1.programs.GovernanceShareResponse
-	32, // 41: vrooli.program_runtime.v1.programs.ProgramService.RunAuthoringEval:output_type -> vrooli.program_runtime.v1.programs.RunAuthoringEvalResponse
-	35, // 42: vrooli.program_runtime.v1.programs.ProgramService.RunDiscoveryEval:output_type -> vrooli.program_runtime.v1.programs.RunDiscoveryEvalResponse
-	38, // 43: vrooli.program_runtime.v1.programs.ProgramService.ListLearningFindings:output_type -> vrooli.program_runtime.v1.programs.ListLearningFindingsResponse
-	32, // [32:44] is the sub-list for method output_type
-	20, // [20:32] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	17, // 11: vrooli.program_runtime.v1.programs.PortfolioStatsResponse.eligibility_exclusions:type_name -> vrooli.program_runtime.v1.programs.PortfolioEligibilityExclusion
+	19, // 12: vrooli.program_runtime.v1.programs.MineFailuresResponse.shapes:type_name -> vrooli.program_runtime.v1.programs.FailureShape
+	22, // 13: vrooli.program_runtime.v1.programs.MineRefusalsResponse.shapes:type_name -> vrooli.program_runtime.v1.programs.RefusalShape
+	25, // 14: vrooli.program_runtime.v1.programs.MineUnresolvedBindingsResponse.shapes:type_name -> vrooli.program_runtime.v1.programs.UnresolvedBindingShape
+	28, // 15: vrooli.program_runtime.v1.programs.GovernanceShareResponse.observed_commands:type_name -> vrooli.program_runtime.v1.programs.ObservedCommand
+	40, // 16: vrooli.program_runtime.v1.programs.AuthoringCaseResult.fixture_calls:type_name -> vrooli.program_runtime.v1.programs.AuthoringCaseResult.FixtureCallsEntry
+	31, // 17: vrooli.program_runtime.v1.programs.RunAuthoringEvalResponse.results:type_name -> vrooli.program_runtime.v1.programs.AuthoringCaseResult
+	32, // 18: vrooli.program_runtime.v1.programs.RunAuthoringEvalResponse.rule_misses:type_name -> vrooli.program_runtime.v1.programs.AuthoringRuleMiss
+	35, // 19: vrooli.program_runtime.v1.programs.RunDiscoveryEvalResponse.results:type_name -> vrooli.program_runtime.v1.programs.DiscoveryCaseResult
+	37, // 20: vrooli.program_runtime.v1.programs.ListLearningFindingsResponse.findings:type_name -> vrooli.program_runtime.v1.programs.LearningFinding
+	6,  // 21: vrooli.program_runtime.v1.programs.ProgramService.SubmitProgram:input_type -> vrooli.program_runtime.v1.programs.SubmitProgramRequest
+	8,  // 22: vrooli.program_runtime.v1.programs.ProgramService.GetProgram:input_type -> vrooli.program_runtime.v1.programs.GetProgramRequest
+	10, // 23: vrooli.program_runtime.v1.programs.ProgramService.WaitForProgram:input_type -> vrooli.program_runtime.v1.programs.WaitForProgramRequest
+	12, // 24: vrooli.program_runtime.v1.programs.ProgramService.ListPrograms:input_type -> vrooli.program_runtime.v1.programs.ListProgramsRequest
+	14, // 25: vrooli.program_runtime.v1.programs.ProgramService.PortfolioStats:input_type -> vrooli.program_runtime.v1.programs.PortfolioStatsRequest
+	18, // 26: vrooli.program_runtime.v1.programs.ProgramService.MineFailures:input_type -> vrooli.program_runtime.v1.programs.MineFailuresRequest
+	21, // 27: vrooli.program_runtime.v1.programs.ProgramService.MineRefusals:input_type -> vrooli.program_runtime.v1.programs.MineRefusalsRequest
+	24, // 28: vrooli.program_runtime.v1.programs.ProgramService.MineUnresolvedBindings:input_type -> vrooli.program_runtime.v1.programs.MineUnresolvedBindingsRequest
+	27, // 29: vrooli.program_runtime.v1.programs.ProgramService.GovernanceShare:input_type -> vrooli.program_runtime.v1.programs.GovernanceShareRequest
+	30, // 30: vrooli.program_runtime.v1.programs.ProgramService.RunAuthoringEval:input_type -> vrooli.program_runtime.v1.programs.RunAuthoringEvalRequest
+	34, // 31: vrooli.program_runtime.v1.programs.ProgramService.RunDiscoveryEval:input_type -> vrooli.program_runtime.v1.programs.RunDiscoveryEvalRequest
+	38, // 32: vrooli.program_runtime.v1.programs.ProgramService.ListLearningFindings:input_type -> vrooli.program_runtime.v1.programs.ListLearningFindingsRequest
+	7,  // 33: vrooli.program_runtime.v1.programs.ProgramService.SubmitProgram:output_type -> vrooli.program_runtime.v1.programs.SubmitProgramResponse
+	9,  // 34: vrooli.program_runtime.v1.programs.ProgramService.GetProgram:output_type -> vrooli.program_runtime.v1.programs.GetProgramResponse
+	11, // 35: vrooli.program_runtime.v1.programs.ProgramService.WaitForProgram:output_type -> vrooli.program_runtime.v1.programs.WaitForProgramResponse
+	13, // 36: vrooli.program_runtime.v1.programs.ProgramService.ListPrograms:output_type -> vrooli.program_runtime.v1.programs.ListProgramsResponse
+	16, // 37: vrooli.program_runtime.v1.programs.ProgramService.PortfolioStats:output_type -> vrooli.program_runtime.v1.programs.PortfolioStatsResponse
+	20, // 38: vrooli.program_runtime.v1.programs.ProgramService.MineFailures:output_type -> vrooli.program_runtime.v1.programs.MineFailuresResponse
+	23, // 39: vrooli.program_runtime.v1.programs.ProgramService.MineRefusals:output_type -> vrooli.program_runtime.v1.programs.MineRefusalsResponse
+	26, // 40: vrooli.program_runtime.v1.programs.ProgramService.MineUnresolvedBindings:output_type -> vrooli.program_runtime.v1.programs.MineUnresolvedBindingsResponse
+	29, // 41: vrooli.program_runtime.v1.programs.ProgramService.GovernanceShare:output_type -> vrooli.program_runtime.v1.programs.GovernanceShareResponse
+	33, // 42: vrooli.program_runtime.v1.programs.ProgramService.RunAuthoringEval:output_type -> vrooli.program_runtime.v1.programs.RunAuthoringEvalResponse
+	36, // 43: vrooli.program_runtime.v1.programs.ProgramService.RunDiscoveryEval:output_type -> vrooli.program_runtime.v1.programs.RunDiscoveryEvalResponse
+	39, // 44: vrooli.program_runtime.v1.programs.ProgramService.ListLearningFindings:output_type -> vrooli.program_runtime.v1.programs.ListLearningFindingsResponse
+	33, // [33:45] is the sub-list for method output_type
+	21, // [21:33] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_program_runtime_v1_programs_programs_proto_init() }
@@ -3790,14 +3944,14 @@ func file_program_runtime_v1_programs_programs_proto_init() {
 	if File_program_runtime_v1_programs_programs_proto != nil {
 		return
 	}
-	file_program_runtime_v1_programs_programs_proto_msgTypes[27].OneofWrappers = []any{}
+	file_program_runtime_v1_programs_programs_proto_msgTypes[28].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_program_runtime_v1_programs_programs_proto_rawDesc), len(file_program_runtime_v1_programs_programs_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   37,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

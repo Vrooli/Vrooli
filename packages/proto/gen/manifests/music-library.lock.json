@@ -15,7 +15,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -57,6 +57,6 @@
     "gen/typescript/music-library/v1/shared/errors_pb.ts": "sha256:5189b203062fcc42573c38873f2f3aff17bda540aac33c537cbd9150facacc7d",
     "gen/typescript/music-library/v1/shared/health_pb.ts": "sha256:e2daf09a51c85b04989ee6c27dc82c0948f765318170d297200dbaf22407cee4",
     "gen/typescript/music-library/v1/taste/taste_pb.ts": "sha256:d891617129eb3c13d6235e3cef6f5a724f3b1a8b61ea3e6e8c14abbac8300509",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6"
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
   }
 }

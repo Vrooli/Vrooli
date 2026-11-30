@@ -32,6 +32,67 @@ service WorkspaceSandboxService {
   // shell command; Workspace Sandbox owns containment and execution identity.
   rpc StartReplayTest(StartReplayTestRequest) returns (StartReplayTestResponse);
   rpc WaitReplayTest(WaitReplayTestRequest) returns (WaitReplayTestResponse);
+
+  // Start/Wait execute one owner-allowlisted objective repository suite against
+  // an immutable source seal. The caller pins both source tree and suite.
+  rpc StartRepositoryTest(StartRepositoryTestRequest) returns (StartRepositoryTestResponse);
+  rpc WaitRepositoryTest(WaitRepositoryTestRequest) returns (WaitRepositoryTestResponse);
+}
+
+enum RepositoryTestOutcome {
+  REPOSITORY_TEST_OUTCOME_UNSPECIFIED = 0;
+  REPOSITORY_TEST_OUTCOME_RUNNING = 1;
+  REPOSITORY_TEST_OUTCOME_PASSED = 2;
+  REPOSITORY_TEST_OUTCOME_FAILED = 3;
+  REPOSITORY_TEST_OUTCOME_INFRASTRUCTURE_FAILED = 4;
+  REPOSITORY_TEST_OUTCOME_INTERRUPTED = 5;
+}
+
+message StartRepositoryTestRequest {
+  string operation_idempotency_key = 1;
+  string case_id = 2;
+  string seal_digest = 3;
+  string base_tree_digest = 4;
+  string suite_id = 5;
+  string suite_digest = 6;
+  uint32 timeout_seconds = 7;
+}
+message StartRepositoryTestResponse {
+  bool success = 1;
+  string operation_id = 2;
+  string case_id = 3;
+  string base_tree_digest = 4;
+  string suite_id = 5;
+  string suite_digest = 6;
+  RepositoryTestOutcome outcome = 7;
+  string result_digest = 8;
+  bool source_intact_before = 9;
+  bool source_intact_after = 10;
+  bool cleanup_complete = 11;
+  string cleanup_digest = 12;
+  string detail = 13;
+}
+message WaitRepositoryTestRequest {
+  string operation_id = 1;
+  string case_id = 2;
+  string base_tree_digest = 3;
+  string suite_digest = 4;
+  uint32 wait_seconds = 5;
+}
+message WaitRepositoryTestResponse {
+  bool success = 1;
+  string operation_id = 2;
+  string case_id = 3;
+  string base_tree_digest = 4;
+  string suite_id = 5;
+  string suite_digest = 6;
+  RepositoryTestOutcome outcome = 7;
+  string result_digest = 8;
+  bool source_intact_before = 9;
+  bool source_intact_after = 10;
+  bool cleanup_complete = 11;
+  string cleanup_digest = 12;
+  string detail = 13;
 }
 
 enum ReplayTestOutcome {

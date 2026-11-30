@@ -21,6 +21,152 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// DecisionLimits are the hard bounds a decision model declares in its
+// resource's policy. Callers size state digests and question batches from
+// them instead of finding the bound by refusal. A zero field means the model
+// declares no bound of that kind.
+type DecisionLimits struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// context_tokens is the model's context window: the state, the question text
+	// and the options together must fit, or the decision is refused rather than
+	// made on a truncated state.
+	ContextTokens int32 `protobuf:"varint,1,opt,name=context_tokens,json=contextTokens,proto3" json:"context_tokens,omitempty"`
+	// max_options is the most options one choice question may carry. A model
+	// that budgets tokens for options may refuse fewer when labels and
+	// descriptions are long; the gateway then continues to the next candidate.
+	MaxOptions int32 `protobuf:"varint,2,opt,name=max_options,json=maxOptions,proto3" json:"max_options,omitempty"`
+	// score_levels is set only for a model that serves exactly that many score
+	// levels; zero means the usual 2 to 10.
+	ScoreLevels int32 `protobuf:"varint,3,opt,name=score_levels,json=scoreLevels,proto3" json:"score_levels,omitempty"`
+	// max_questions is set only when the model bounds one request's questions
+	// below the gateway's own cap.
+	MaxQuestions  int32 `protobuf:"varint,4,opt,name=max_questions,json=maxQuestions,proto3" json:"max_questions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DecisionLimits) Reset() {
+	*x = DecisionLimits{}
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DecisionLimits) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DecisionLimits) ProtoMessage() {}
+
+func (x *DecisionLimits) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DecisionLimits.ProtoReflect.Descriptor instead.
+func (*DecisionLimits) Descriptor() ([]byte, []int) {
+	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *DecisionLimits) GetContextTokens() int32 {
+	if x != nil {
+		return x.ContextTokens
+	}
+	return 0
+}
+
+func (x *DecisionLimits) GetMaxOptions() int32 {
+	if x != nil {
+		return x.MaxOptions
+	}
+	return 0
+}
+
+func (x *DecisionLimits) GetScoreLevels() int32 {
+	if x != nil {
+		return x.ScoreLevels
+	}
+	return 0
+}
+
+func (x *DecisionLimits) GetMaxQuestions() int32 {
+	if x != nil {
+		return x.MaxQuestions
+	}
+	return 0
+}
+
+// ModelPlacement is where a local model runs and what it holds there.
+type ModelPlacement struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// device is "gpu" (accelerator only), "cpu" (host memory only) or "any".
+	Device string `protobuf:"bytes,1,opt,name=device,proto3" json:"device,omitempty"`
+	// @unit bytes
+	VramBytes int64 `protobuf:"varint,2,opt,name=vram_bytes,json=vramBytes,proto3" json:"vram_bytes,omitempty"`
+	// @unit bytes
+	RamBytes      int64 `protobuf:"varint,3,opt,name=ram_bytes,json=ramBytes,proto3" json:"ram_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ModelPlacement) Reset() {
+	*x = ModelPlacement{}
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ModelPlacement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ModelPlacement) ProtoMessage() {}
+
+func (x *ModelPlacement) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ModelPlacement.ProtoReflect.Descriptor instead.
+func (*ModelPlacement) Descriptor() ([]byte, []int) {
+	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ModelPlacement) GetDevice() string {
+	if x != nil {
+		return x.Device
+	}
+	return ""
+}
+
+func (x *ModelPlacement) GetVramBytes() int64 {
+	if x != nil {
+		return x.VramBytes
+	}
+	return 0
+}
+
+func (x *ModelPlacement) GetRamBytes() int64 {
+	if x != nil {
+		return x.RamBytes
+	}
+	return 0
+}
+
 type ProviderRole struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	Provider            string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
@@ -29,13 +175,18 @@ type ProviderRole struct {
 	Locality            string                 `protobuf:"bytes,4,opt,name=locality,proto3" json:"locality,omitempty"`
 	Status              string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
 	PolicySchemaVersion string                 `protobuf:"bytes,6,opt,name=policy_schema_version,json=policySchemaVersion,proto3" json:"policy_schema_version,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// model is the resource's model identity the role serves.
+	Model string `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
+	// limits and placement are present for local decision roles.
+	Limits        *DecisionLimits `protobuf:"bytes,8,opt,name=limits,proto3" json:"limits,omitempty"`
+	Placement     *ModelPlacement `protobuf:"bytes,9,opt,name=placement,proto3" json:"placement,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ProviderRole) Reset() {
 	*x = ProviderRole{}
-	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[0]
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -47,7 +198,7 @@ func (x *ProviderRole) String() string {
 func (*ProviderRole) ProtoMessage() {}
 
 func (x *ProviderRole) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[0]
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -60,7 +211,7 @@ func (x *ProviderRole) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderRole.ProtoReflect.Descriptor instead.
 func (*ProviderRole) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{0}
+	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *ProviderRole) GetProvider() string {
@@ -105,6 +256,27 @@ func (x *ProviderRole) GetPolicySchemaVersion() string {
 	return ""
 }
 
+func (x *ProviderRole) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *ProviderRole) GetLimits() *DecisionLimits {
+	if x != nil {
+		return x.Limits
+	}
+	return nil
+}
+
+func (x *ProviderRole) GetPlacement() *ModelPlacement {
+	if x != nil {
+		return x.Placement
+	}
+	return nil
+}
+
 type ListProviderRolesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Provider      string                 `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
@@ -114,7 +286,7 @@ type ListProviderRolesRequest struct {
 
 func (x *ListProviderRolesRequest) Reset() {
 	*x = ListProviderRolesRequest{}
-	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[1]
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -126,7 +298,7 @@ func (x *ListProviderRolesRequest) String() string {
 func (*ListProviderRolesRequest) ProtoMessage() {}
 
 func (x *ListProviderRolesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[1]
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -139,7 +311,7 @@ func (x *ListProviderRolesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProviderRolesRequest.ProtoReflect.Descriptor instead.
 func (*ListProviderRolesRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{1}
+	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListProviderRolesRequest) GetProvider() string {
@@ -159,7 +331,7 @@ type ListProviderRolesResponse struct {
 
 func (x *ListProviderRolesResponse) Reset() {
 	*x = ListProviderRolesResponse{}
-	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[2]
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -171,7 +343,7 @@ func (x *ListProviderRolesResponse) String() string {
 func (*ListProviderRolesResponse) ProtoMessage() {}
 
 func (x *ListProviderRolesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[2]
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -184,7 +356,7 @@ func (x *ListProviderRolesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListProviderRolesResponse.ProtoReflect.Descriptor instead.
 func (*ListProviderRolesResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{2}
+	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListProviderRolesResponse) GetRoles() []*ProviderRole {
@@ -210,7 +382,7 @@ type SmokeProviderRequest struct {
 
 func (x *SmokeProviderRequest) Reset() {
 	*x = SmokeProviderRequest{}
-	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[3]
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -222,7 +394,7 @@ func (x *SmokeProviderRequest) String() string {
 func (*SmokeProviderRequest) ProtoMessage() {}
 
 func (x *SmokeProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[3]
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -235,7 +407,7 @@ func (x *SmokeProviderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SmokeProviderRequest.ProtoReflect.Descriptor instead.
 func (*SmokeProviderRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{3}
+	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *SmokeProviderRequest) GetProvider() string {
@@ -259,7 +431,7 @@ type SmokeProviderResponse struct {
 
 func (x *SmokeProviderResponse) Reset() {
 	*x = SmokeProviderResponse{}
-	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[4]
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -271,7 +443,7 @@ func (x *SmokeProviderResponse) String() string {
 func (*SmokeProviderResponse) ProtoMessage() {}
 
 func (x *SmokeProviderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[4]
+	mi := &file_ai_gateway_v1_inventory_inventory_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -284,7 +456,7 @@ func (x *SmokeProviderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SmokeProviderResponse.ProtoReflect.Descriptor instead.
 func (*SmokeProviderResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{4}
+	return file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SmokeProviderResponse) GetProvider() string {
@@ -333,14 +505,28 @@ var File_ai_gateway_v1_inventory_inventory_proto protoreflect.FileDescriptor
 
 const file_ai_gateway_v1_inventory_inventory_proto_rawDesc = "" +
 	"\n" +
-	"'ai-gateway/v1/inventory/inventory.proto\x12\x1evrooli.ai_gateway.v1.inventory\"\xca\x01\n" +
+	"'ai-gateway/v1/inventory/inventory.proto\x12\x1evrooli.ai_gateway.v1.inventory\"\xa0\x01\n" +
+	"\x0eDecisionLimits\x12%\n" +
+	"\x0econtext_tokens\x18\x01 \x01(\x05R\rcontextTokens\x12\x1f\n" +
+	"\vmax_options\x18\x02 \x01(\x05R\n" +
+	"maxOptions\x12!\n" +
+	"\fscore_levels\x18\x03 \x01(\x05R\vscoreLevels\x12#\n" +
+	"\rmax_questions\x18\x04 \x01(\x05R\fmaxQuestions\"d\n" +
+	"\x0eModelPlacement\x12\x16\n" +
+	"\x06device\x18\x01 \x01(\tR\x06device\x12\x1d\n" +
+	"\n" +
+	"vram_bytes\x18\x02 \x01(\x03R\tvramBytes\x12\x1b\n" +
+	"\tram_bytes\x18\x03 \x01(\x03R\bramBytes\"\xf6\x02\n" +
 	"\fProviderRole\x12\x1a\n" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12\"\n" +
 	"\fcapabilities\x18\x03 \x03(\tR\fcapabilities\x12\x1a\n" +
 	"\blocality\x18\x04 \x01(\tR\blocality\x12\x16\n" +
 	"\x06status\x18\x05 \x01(\tR\x06status\x122\n" +
-	"\x15policy_schema_version\x18\x06 \x01(\tR\x13policySchemaVersion\"6\n" +
+	"\x15policy_schema_version\x18\x06 \x01(\tR\x13policySchemaVersion\x12\x14\n" +
+	"\x05model\x18\a \x01(\tR\x05model\x12F\n" +
+	"\x06limits\x18\b \x01(\v2..vrooli.ai_gateway.v1.inventory.DecisionLimitsR\x06limits\x12L\n" +
+	"\tplacement\x18\t \x01(\v2..vrooli.ai_gateway.v1.inventory.ModelPlacementR\tplacement\"6\n" +
 	"\x18ListProviderRolesRequest\x12\x1a\n" +
 	"\bprovider\x18\x01 \x01(\tR\bprovider\"{\n" +
 	"\x19ListProviderRolesResponse\x12B\n" +
@@ -371,25 +557,29 @@ func file_ai_gateway_v1_inventory_inventory_proto_rawDescGZIP() []byte {
 	return file_ai_gateway_v1_inventory_inventory_proto_rawDescData
 }
 
-var file_ai_gateway_v1_inventory_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_ai_gateway_v1_inventory_inventory_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_ai_gateway_v1_inventory_inventory_proto_goTypes = []any{
-	(*ProviderRole)(nil),              // 0: vrooli.ai_gateway.v1.inventory.ProviderRole
-	(*ListProviderRolesRequest)(nil),  // 1: vrooli.ai_gateway.v1.inventory.ListProviderRolesRequest
-	(*ListProviderRolesResponse)(nil), // 2: vrooli.ai_gateway.v1.inventory.ListProviderRolesResponse
-	(*SmokeProviderRequest)(nil),      // 3: vrooli.ai_gateway.v1.inventory.SmokeProviderRequest
-	(*SmokeProviderResponse)(nil),     // 4: vrooli.ai_gateway.v1.inventory.SmokeProviderResponse
+	(*DecisionLimits)(nil),            // 0: vrooli.ai_gateway.v1.inventory.DecisionLimits
+	(*ModelPlacement)(nil),            // 1: vrooli.ai_gateway.v1.inventory.ModelPlacement
+	(*ProviderRole)(nil),              // 2: vrooli.ai_gateway.v1.inventory.ProviderRole
+	(*ListProviderRolesRequest)(nil),  // 3: vrooli.ai_gateway.v1.inventory.ListProviderRolesRequest
+	(*ListProviderRolesResponse)(nil), // 4: vrooli.ai_gateway.v1.inventory.ListProviderRolesResponse
+	(*SmokeProviderRequest)(nil),      // 5: vrooli.ai_gateway.v1.inventory.SmokeProviderRequest
+	(*SmokeProviderResponse)(nil),     // 6: vrooli.ai_gateway.v1.inventory.SmokeProviderResponse
 }
 var file_ai_gateway_v1_inventory_inventory_proto_depIdxs = []int32{
-	0, // 0: vrooli.ai_gateway.v1.inventory.ListProviderRolesResponse.roles:type_name -> vrooli.ai_gateway.v1.inventory.ProviderRole
-	1, // 1: vrooli.ai_gateway.v1.inventory.InventoryService.ListProviderRoles:input_type -> vrooli.ai_gateway.v1.inventory.ListProviderRolesRequest
-	3, // 2: vrooli.ai_gateway.v1.inventory.InventoryService.SmokeProvider:input_type -> vrooli.ai_gateway.v1.inventory.SmokeProviderRequest
-	2, // 3: vrooli.ai_gateway.v1.inventory.InventoryService.ListProviderRoles:output_type -> vrooli.ai_gateway.v1.inventory.ListProviderRolesResponse
-	4, // 4: vrooli.ai_gateway.v1.inventory.InventoryService.SmokeProvider:output_type -> vrooli.ai_gateway.v1.inventory.SmokeProviderResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	0, // 0: vrooli.ai_gateway.v1.inventory.ProviderRole.limits:type_name -> vrooli.ai_gateway.v1.inventory.DecisionLimits
+	1, // 1: vrooli.ai_gateway.v1.inventory.ProviderRole.placement:type_name -> vrooli.ai_gateway.v1.inventory.ModelPlacement
+	2, // 2: vrooli.ai_gateway.v1.inventory.ListProviderRolesResponse.roles:type_name -> vrooli.ai_gateway.v1.inventory.ProviderRole
+	3, // 3: vrooli.ai_gateway.v1.inventory.InventoryService.ListProviderRoles:input_type -> vrooli.ai_gateway.v1.inventory.ListProviderRolesRequest
+	5, // 4: vrooli.ai_gateway.v1.inventory.InventoryService.SmokeProvider:input_type -> vrooli.ai_gateway.v1.inventory.SmokeProviderRequest
+	4, // 5: vrooli.ai_gateway.v1.inventory.InventoryService.ListProviderRoles:output_type -> vrooli.ai_gateway.v1.inventory.ListProviderRolesResponse
+	6, // 6: vrooli.ai_gateway.v1.inventory.InventoryService.SmokeProvider:output_type -> vrooli.ai_gateway.v1.inventory.SmokeProviderResponse
+	5, // [5:7] is the sub-list for method output_type
+	3, // [3:5] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_ai_gateway_v1_inventory_inventory_proto_init() }
@@ -403,7 +593,7 @@ func file_ai_gateway_v1_inventory_inventory_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ai_gateway_v1_inventory_inventory_proto_rawDesc), len(file_ai_gateway_v1_inventory_inventory_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

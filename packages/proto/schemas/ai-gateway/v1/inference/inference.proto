@@ -54,6 +54,11 @@ enum InferenceErrorCode {
   // but the Gateway cannot safely return its output. Reuse root_operation_id
   // to resolve the accounting-only recovery receipt; do not start a new run.
   INFERENCE_ERROR_CODE_OUTCOME_UNCERTAIN = 8;
+  // NO_ELIGIBLE_ROUTE means no candidate survived source, profile, privacy,
+  // rights, capacity, or breaker policy before any provider dispatch. It is a
+  // routing refusal, not a provider failure, and never authorizes a fallback
+  // through a different funding source.
+  INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE = 9;
 }
 
 // InferenceError is a typed failure returned inside a response. It is kept
@@ -125,6 +130,20 @@ message RecoveryReceipt {
   optional int64 charged_credits = 4;
 }
 
+// BrowserSessionBinding carries the authenticated run, BAS session and grant
+// receipt that a browser-scoped role requires before dispatch. The values are
+// correlation and consent evidence; they do not mint authority, funding, or a
+// new session.
+message BrowserSessionBinding {
+  string run_id = 1;
+  string session_id = 2;
+  string grant_receipt = 3;
+  // reservation_id binds metered accounting to the owner-issued reservation.
+  // Empty means the caller supplied no reservation; the gateway does not mint
+  // one here.
+  string reservation_id = 4;
+}
+
 message RunRequest {
   string source = 1;
   string schema_json = 2;
@@ -172,6 +191,10 @@ message RunRequest {
   // same-candidate schema-repair attempt fail. It does not authorize a remote
   // provider or change profile, privacy_class, rights, or spend limits.
   bool allow_semantic_escalation = 15;
+  // browser_session is required for browser.* roles. The gateway checks its
+  // shape but does not itself authenticate the run, session, or grant; those
+  // remain owned by their existing authorities.
+  BrowserSessionBinding browser_session = 16;
 }
 
 message RunResponse {
@@ -193,6 +216,9 @@ message RunResponse {
   SpendAuthorization spend_authorization = 9;
   // Accounting-only result when the original hosted output cannot be returned.
   RecoveryReceipt recovery = 10;
+  // billing_operation_id is the owner-reported operation identity used for
+  // metered accounting reconciliation. It is not an authorization token.
+  string billing_operation_id = 11;
 }
 
 message RunBatchItem {
@@ -225,11 +251,14 @@ message EmbedRequest {
   string role = 2;
   // Embeddings are deterministic. Presence is rejected as an invalid request.
   vrooli.ai_gateway.v1.shared.SamplingControls sampling = 3;
-  // Embeddings currently require LOCAL_ONLY. An omitted legacy profile is
-  // interpreted as LOCAL_ONLY by the gateway; callers should send it explicitly.
+  // Required: embeddings run only on local models, so profile must be
+  // PROFILE_LOCAL_ONLY. An omitted or other profile is rejected with
+  // INVALID_REQUEST naming the field; the gateway never infers a locality the
+  // caller did not state.
   vrooli.ai_gateway.v1.shared.Profile profile = 4;
-  // privacy_class and privacy_provenance attribute the caller's input. They
-  // never permit a remote embedding route or relax the local-only boundary.
+  // Required: privacy_class and privacy_provenance attribute the caller's
+  // input, and a request missing either is rejected the same way. They never
+  // permit a remote embedding route or relax the local-only boundary.
   vrooli.ai_gateway.v1.shared.PrivacyClass privacy_class = 5;
   string privacy_provenance = 6;
 }
@@ -241,6 +270,10 @@ message EmbedResponse {
   int32 dimension = 4;
   Usage usage = 5;
   InferenceError error = 6;
+  // normalization is the scale the role declares for every vector in this
+  // response: "l2" means unit Euclidean length, so a dot product equals cosine
+  // similarity. Read it instead of assuming the scale.
+  string normalization = 7;
 }
 
 message EmbeddingVector {
@@ -305,6 +338,14 @@ message DecideRequest {
   // caller's privacy classification. It never changes privacy_class or
   // relaxes the locality contract.
   string privacy_provenance = 7;
+  // pin_resource_role restricts the walk to exactly one of the role's declared
+  // candidates, by its resource_role (for example decide.local.accurate). It
+  // exists so a bake-off can measure one model. A pinned request is answered by
+  // that candidate or refused with its typed reason: it never falls back, and
+  // locality, privacy and rights rules still apply. A value that is not a
+  // declared candidate of the role is an invalid request. Empty means the
+  // normal ordered walk.
+  string pin_resource_role = 8;
 }
 
 message DecisionProbability {
@@ -365,8 +406,11 @@ message DecisionCandidate {
   DecisionCandidateStatus status = 4;
   // reason is a stable code: unconfigured, unreachable, missing_binary,
   // locality_forbidden, unsupported_question_types, invalid_answers,
-  // context_overflow, rate_limited, provider_overloaded, timeout or
-  // provider_failed. Empty for ANSWERED and NOT_ATTEMPTED rows.
+  // context_overflow, limits_exceeded (the request is outside the model's
+  // declared bounds), insufficient_vram or insufficient_memory (the model
+  // cannot be loaded now and nothing was loaded), rate_limited,
+  // provider_overloaded, timeout or provider_failed. Empty for ANSWERED and
+  // NOT_ATTEMPTED rows.
   string reason = 5;
   string detail = 6;
   // @unit milliseconds
@@ -410,6 +454,9 @@ message DecideBatchRequest {
   // caller's privacy classification. It never changes privacy_class or
   // relaxes the locality contract.
   string privacy_provenance = 6;
+  // pin_resource_role has the same meaning as DecideRequest.pin_resource_role
+  // and applies to every item of the batch.
+  string pin_resource_role = 7;
 }
 
 message DecideBatchResponse {

@@ -217,9 +217,15 @@ func TestEvictRefusesWhenPolicyMakesTheModelRequiredBeforeDeletion(t *testing.T)
 
 func TestEvictRecordsTheReacquireReceiptThenDeletes(t *testing.T) {
 	h := newRetentionHarness(t)
-	got := h.evict(t, "llama3.1:8b")
-	if !got.Evicted || got.Refused != "" || got.FreedBytes != fallbackSize {
-		t.Fatalf("result = %+v", got)
+	ctx := context.Background()
+	req := evictRequest{Name: "llama3.1:8b", Digest: fallbackDigest, Size: fallbackSize, OperationID: "approved-operation", InstalledAt: h.store.tags[0].ModifiedAt}
+	got, err := evictModel(ctx, h.deps, req)
+	if err != nil || !got.Evicted || got.Refused != "" || got.FreedBytes != fallbackSize {
+		t.Fatalf("result = %+v, %v", got, err)
+	}
+	replayed, err := evictModel(ctx, h.deps, req)
+	if err != nil || !replayed.Evicted || replayed.FreedBytes != got.FreedBytes {
+		t.Fatalf("replay: %+v %v", replayed, err)
 	}
 	if strings.Join(h.store.methods, ",") != http.MethodDelete || strings.Join(h.store.deletes, ",") != "llama3.1:8b" {
 		t.Fatalf("delete calls: methods %v models %v", h.store.methods, h.store.deletes)
@@ -238,7 +244,8 @@ func TestEvictRecordsTheReacquireReceiptThenDeletes(t *testing.T) {
 	if first.Status != modelretention.ReceiptEvicting || last.Status != modelretention.ReceiptEvicted {
 		t.Fatalf("receipt order = %s, %s", first.Status, last.Status)
 	}
-	if strings.Join(first.Reacquire, " ") != "resource-ollama models reacquire llama3.1:8b" || first.Bytes != fallbackSize || first.Digest != fallbackDigest {
+	if strings.Join(first.Reacquire, " ") != "resource-ollama models reacquire llama3.1:8b" || first.Bytes != fallbackSize ||
+		first.Digest != fallbackDigest || first.OperationID != req.OperationID || !first.InstalledAt.Equal(req.InstalledAt) {
 		t.Fatalf("receipt = %+v", first)
 	}
 }

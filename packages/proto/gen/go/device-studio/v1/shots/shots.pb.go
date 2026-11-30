@@ -323,12 +323,13 @@ func (PresentationAppearance) EnumDescriptor() ([]byte, []int) {
 type MotionMode int32
 
 const (
-	MotionMode_MOTION_MODE_UNSPECIFIED MotionMode = 0
-	MotionMode_MOTION_MODE_FIXED       MotionMode = 1
-	MotionMode_MOTION_MODE_ROTATION    MotionMode = 2
-	MotionMode_MOTION_MODE_HINGE       MotionMode = 3
-	MotionMode_MOTION_MODE_PARALLAX    MotionMode = 4
-	MotionMode_MOTION_MODE_CROP_PUSH   MotionMode = 5
+	MotionMode_MOTION_MODE_UNSPECIFIED      MotionMode = 0
+	MotionMode_MOTION_MODE_FIXED            MotionMode = 1
+	MotionMode_MOTION_MODE_ROTATION         MotionMode = 2
+	MotionMode_MOTION_MODE_HINGE            MotionMode = 3
+	MotionMode_MOTION_MODE_PARALLAX         MotionMode = 4
+	MotionMode_MOTION_MODE_CROP_PUSH        MotionMode = 5
+	MotionMode_MOTION_MODE_LAYERED_PARALLAX MotionMode = 6
 )
 
 // Enum value maps for MotionMode.
@@ -340,14 +341,16 @@ var (
 		3: "MOTION_MODE_HINGE",
 		4: "MOTION_MODE_PARALLAX",
 		5: "MOTION_MODE_CROP_PUSH",
+		6: "MOTION_MODE_LAYERED_PARALLAX",
 	}
 	MotionMode_value = map[string]int32{
-		"MOTION_MODE_UNSPECIFIED": 0,
-		"MOTION_MODE_FIXED":       1,
-		"MOTION_MODE_ROTATION":    2,
-		"MOTION_MODE_HINGE":       3,
-		"MOTION_MODE_PARALLAX":    4,
-		"MOTION_MODE_CROP_PUSH":   5,
+		"MOTION_MODE_UNSPECIFIED":      0,
+		"MOTION_MODE_FIXED":            1,
+		"MOTION_MODE_ROTATION":         2,
+		"MOTION_MODE_HINGE":            3,
+		"MOTION_MODE_PARALLAX":         4,
+		"MOTION_MODE_CROP_PUSH":        5,
+		"MOTION_MODE_LAYERED_PARALLAX": 6,
 	}
 )
 
@@ -2725,8 +2728,11 @@ type ShotSnapshot struct {
 	// Readability is declared before rendering and belongs to this immutable
 	// revision. It does not make a render successful or accepted by itself.
 	ReadabilityProof *ReadabilityProof `protobuf:"bytes,7,opt,name=readability_proof,json=readabilityProof,proto3" json:"readability_proof,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Optional locally-authored 2D layers for bounded parallax video. This is
+	// an image-plane effect and makes no claim about object geometry.
+	LayeredParallax *LayeredParallaxMotion `protobuf:"bytes,8,opt,name=layered_parallax,json=layeredParallax,proto3" json:"layered_parallax,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ShotSnapshot) Reset() {
@@ -2804,6 +2810,13 @@ func (x *ShotSnapshot) GetPhysicalBinding() *PhysicalShotBinding {
 func (x *ShotSnapshot) GetReadabilityProof() *ReadabilityProof {
 	if x != nil {
 		return x.ReadabilityProof
+	}
+	return nil
+}
+
+func (x *ShotSnapshot) GetLayeredParallax() *LayeredParallaxMotion {
+	if x != nil {
+		return x.LayeredParallax
 	}
 	return nil
 }
@@ -4056,6 +4069,158 @@ func (x *PhotographicCameraMotion) GetSceneRect() *PresentationRect {
 	return nil
 }
 
+// LayeredParallaxMotion offsets full-canvas authored cutouts at different
+// depths. The plate remains the background. Layers and masks are exact project
+// media references and are resolved to immutable digests on each shot revision.
+type LayeredParallaxMotion struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	ProfileVersion       uint32                 `protobuf:"varint,1,opt,name=profile_version,json=profileVersion,proto3" json:"profile_version,omitempty"`
+	DurationOutputFrames uint32                 `protobuf:"varint,2,opt,name=duration_output_frames,json=durationOutputFrames,proto3" json:"duration_output_frames,omitempty"`
+	// Maximum camera travel radius in plate pixels. The owner bounds it against
+	// the plate, and translated layer pixels are clipped at the plate edges.
+	OverscanPixels uint32 `protobuf:"varint,3,opt,name=overscan_pixels,json=overscanPixels,proto3" json:"overscan_pixels,omitempty"`
+	// Signed endpoint camera travel, in plate pixels, at output frame N-1.
+	TravelXPixels int32                   `protobuf:"zigzag32,4,opt,name=travel_x_pixels,json=travelXPixels,proto3" json:"travel_x_pixels,omitempty"`
+	TravelYPixels int32                   `protobuf:"zigzag32,5,opt,name=travel_y_pixels,json=travelYPixels,proto3" json:"travel_y_pixels,omitempty"`
+	Layers        []*LayeredParallaxLayer `protobuf:"bytes,6,rep,name=layers,proto3" json:"layers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LayeredParallaxMotion) Reset() {
+	*x = LayeredParallaxMotion{}
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LayeredParallaxMotion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LayeredParallaxMotion) ProtoMessage() {}
+
+func (x *LayeredParallaxMotion) ProtoReflect() protoreflect.Message {
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LayeredParallaxMotion.ProtoReflect.Descriptor instead.
+func (*LayeredParallaxMotion) Descriptor() ([]byte, []int) {
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *LayeredParallaxMotion) GetProfileVersion() uint32 {
+	if x != nil {
+		return x.ProfileVersion
+	}
+	return 0
+}
+
+func (x *LayeredParallaxMotion) GetDurationOutputFrames() uint32 {
+	if x != nil {
+		return x.DurationOutputFrames
+	}
+	return 0
+}
+
+func (x *LayeredParallaxMotion) GetOverscanPixels() uint32 {
+	if x != nil {
+		return x.OverscanPixels
+	}
+	return 0
+}
+
+func (x *LayeredParallaxMotion) GetTravelXPixels() int32 {
+	if x != nil {
+		return x.TravelXPixels
+	}
+	return 0
+}
+
+func (x *LayeredParallaxMotion) GetTravelYPixels() int32 {
+	if x != nil {
+		return x.TravelYPixels
+	}
+	return 0
+}
+
+func (x *LayeredParallaxMotion) GetLayers() []*LayeredParallaxLayer {
+	if x != nil {
+		return x.Layers
+	}
+	return nil
+}
+
+type LayeredParallaxLayer struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	ImageMediaId string                 `protobuf:"bytes,1,opt,name=image_media_id,json=imageMediaId,proto3" json:"image_media_id,omitempty"`
+	MaskMediaId  string                 `protobuf:"bytes,2,opt,name=mask_media_id,json=maskMediaId,proto3" json:"mask_media_id,omitempty"`
+	// Relative image-plane depth in [0,1000]. Zero is stationary; higher values
+	// move farther in response to the same camera travel.
+	DepthBasis    uint32 `protobuf:"varint,3,opt,name=depth_basis,json=depthBasis,proto3" json:"depth_basis,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LayeredParallaxLayer) Reset() {
+	*x = LayeredParallaxLayer{}
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LayeredParallaxLayer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LayeredParallaxLayer) ProtoMessage() {}
+
+func (x *LayeredParallaxLayer) ProtoReflect() protoreflect.Message {
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LayeredParallaxLayer.ProtoReflect.Descriptor instead.
+func (*LayeredParallaxLayer) Descriptor() ([]byte, []int) {
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *LayeredParallaxLayer) GetImageMediaId() string {
+	if x != nil {
+		return x.ImageMediaId
+	}
+	return ""
+}
+
+func (x *LayeredParallaxLayer) GetMaskMediaId() string {
+	if x != nil {
+		return x.MaskMediaId
+	}
+	return ""
+}
+
+func (x *LayeredParallaxLayer) GetDepthBasis() uint32 {
+	if x != nil {
+		return x.DepthBasis
+	}
+	return 0
+}
+
 // VideoTiming contains editable rational timing and server-canonicalized
 // immutable source/inspection bindings. PTS values are ticks, never seconds.
 type VideoTiming struct {
@@ -4095,7 +4260,7 @@ type VideoTiming struct {
 
 func (x *VideoTiming) Reset() {
 	*x = VideoTiming{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[37]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4107,7 +4272,7 @@ func (x *VideoTiming) String() string {
 func (*VideoTiming) ProtoMessage() {}
 
 func (x *VideoTiming) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[37]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4120,7 +4285,7 @@ func (x *VideoTiming) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VideoTiming.ProtoReflect.Descriptor instead.
 func (*VideoTiming) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{37}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *VideoTiming) GetSourceMediaId() string {
@@ -4369,7 +4534,7 @@ type VideoSampleBinding struct {
 
 func (x *VideoSampleBinding) Reset() {
 	*x = VideoSampleBinding{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[38]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4381,7 +4546,7 @@ func (x *VideoSampleBinding) String() string {
 func (*VideoSampleBinding) ProtoMessage() {}
 
 func (x *VideoSampleBinding) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[38]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4394,7 +4559,7 @@ func (x *VideoSampleBinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VideoSampleBinding.ProtoReflect.Descriptor instead.
 func (*VideoSampleBinding) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{38}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *VideoSampleBinding) GetJobId() string {
@@ -4691,7 +4856,7 @@ type ResolvedSourceMedia struct {
 
 func (x *ResolvedSourceMedia) Reset() {
 	*x = ResolvedSourceMedia{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[39]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4703,7 +4868,7 @@ func (x *ResolvedSourceMedia) String() string {
 func (*ResolvedSourceMedia) ProtoMessage() {}
 
 func (x *ResolvedSourceMedia) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[39]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4716,7 +4881,7 @@ func (x *ResolvedSourceMedia) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvedSourceMedia.ProtoReflect.Descriptor instead.
 func (*ResolvedSourceMedia) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{39}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ResolvedSourceMedia) GetId() string {
@@ -4774,7 +4939,7 @@ type ShotIssue struct {
 
 func (x *ShotIssue) Reset() {
 	*x = ShotIssue{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[40]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4786,7 +4951,7 @@ func (x *ShotIssue) String() string {
 func (*ShotIssue) ProtoMessage() {}
 
 func (x *ShotIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[40]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4799,7 +4964,7 @@ func (x *ShotIssue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShotIssue.ProtoReflect.Descriptor instead.
 func (*ShotIssue) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{40}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ShotIssue) GetCode() ShotIssueCode {
@@ -4838,31 +5003,32 @@ func (x *ShotIssue) GetBlocksRender() bool {
 }
 
 type ShotRevision struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	ShotId              string                 `protobuf:"bytes,1,opt,name=shot_id,json=shotId,proto3" json:"shot_id,omitempty"`
-	Revision            int64                  `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
-	CreatedAt           *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	Name                string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
-	Snapshot            *ShotSnapshot          `protobuf:"bytes,5,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
-	RecipeSha256        string                 `protobuf:"bytes,6,opt,name=recipe_sha256,json=recipeSha256,proto3" json:"recipe_sha256,omitempty"`
-	SceneSha256         string                 `protobuf:"bytes,7,opt,name=scene_sha256,json=sceneSha256,proto3" json:"scene_sha256,omitempty"`
-	PresentationSha256  string                 `protobuf:"bytes,8,opt,name=presentation_sha256,json=presentationSha256,proto3" json:"presentation_sha256,omitempty"`
-	SceneVersion        string                 `protobuf:"bytes,9,opt,name=scene_version,json=sceneVersion,proto3" json:"scene_version,omitempty"`
-	PresentationVersion string                 `protobuf:"bytes,10,opt,name=presentation_version,json=presentationVersion,proto3" json:"presentation_version,omitempty"`
-	CompositorProfile   string                 `protobuf:"bytes,11,opt,name=compositor_profile,json=compositorProfile,proto3" json:"compositor_profile,omitempty"`
-	Plate               *ResolvedSourceMedia   `protobuf:"bytes,12,opt,name=plate,proto3" json:"plate,omitempty"`
-	ActiveMask          *ResolvedSourceMedia   `protobuf:"bytes,13,opt,name=active_mask,json=activeMask,proto3" json:"active_mask,omitempty"`
-	HardwareMask        *ResolvedSourceMedia   `protobuf:"bytes,14,opt,name=hardware_mask,json=hardwareMask,proto3" json:"hardware_mask,omitempty"`
-	Screen              *ResolvedSourceMedia   `protobuf:"bytes,15,opt,name=screen,proto3" json:"screen,omitempty"`
-	RenderEligible      bool                   `protobuf:"varint,16,opt,name=render_eligible,json=renderEligible,proto3" json:"render_eligible,omitempty"`
-	Issues              []*ShotIssue           `protobuf:"bytes,17,rep,name=issues,proto3" json:"issues,omitempty"`
+	state               protoimpl.MessageState          `protogen:"open.v1"`
+	ShotId              string                          `protobuf:"bytes,1,opt,name=shot_id,json=shotId,proto3" json:"shot_id,omitempty"`
+	Revision            int64                           `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	CreatedAt           *timestamppb.Timestamp          `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Name                string                          `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	Snapshot            *ShotSnapshot                   `protobuf:"bytes,5,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	RecipeSha256        string                          `protobuf:"bytes,6,opt,name=recipe_sha256,json=recipeSha256,proto3" json:"recipe_sha256,omitempty"`
+	SceneSha256         string                          `protobuf:"bytes,7,opt,name=scene_sha256,json=sceneSha256,proto3" json:"scene_sha256,omitempty"`
+	PresentationSha256  string                          `protobuf:"bytes,8,opt,name=presentation_sha256,json=presentationSha256,proto3" json:"presentation_sha256,omitempty"`
+	SceneVersion        string                          `protobuf:"bytes,9,opt,name=scene_version,json=sceneVersion,proto3" json:"scene_version,omitempty"`
+	PresentationVersion string                          `protobuf:"bytes,10,opt,name=presentation_version,json=presentationVersion,proto3" json:"presentation_version,omitempty"`
+	CompositorProfile   string                          `protobuf:"bytes,11,opt,name=compositor_profile,json=compositorProfile,proto3" json:"compositor_profile,omitempty"`
+	Plate               *ResolvedSourceMedia            `protobuf:"bytes,12,opt,name=plate,proto3" json:"plate,omitempty"`
+	ActiveMask          *ResolvedSourceMedia            `protobuf:"bytes,13,opt,name=active_mask,json=activeMask,proto3" json:"active_mask,omitempty"`
+	HardwareMask        *ResolvedSourceMedia            `protobuf:"bytes,14,opt,name=hardware_mask,json=hardwareMask,proto3" json:"hardware_mask,omitempty"`
+	Screen              *ResolvedSourceMedia            `protobuf:"bytes,15,opt,name=screen,proto3" json:"screen,omitempty"`
+	RenderEligible      bool                            `protobuf:"varint,16,opt,name=render_eligible,json=renderEligible,proto3" json:"render_eligible,omitempty"`
+	Issues              []*ShotIssue                    `protobuf:"bytes,17,rep,name=issues,proto3" json:"issues,omitempty"`
+	ParallaxLayers      []*ResolvedLayeredParallaxLayer `protobuf:"bytes,18,rep,name=parallax_layers,json=parallaxLayers,proto3" json:"parallax_layers,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ShotRevision) Reset() {
 	*x = ShotRevision{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[41]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4874,7 +5040,7 @@ func (x *ShotRevision) String() string {
 func (*ShotRevision) ProtoMessage() {}
 
 func (x *ShotRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[41]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4887,7 +5053,7 @@ func (x *ShotRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShotRevision.ProtoReflect.Descriptor instead.
 func (*ShotRevision) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{41}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ShotRevision) GetShotId() string {
@@ -5009,32 +5175,40 @@ func (x *ShotRevision) GetIssues() []*ShotIssue {
 	return nil
 }
 
+func (x *ShotRevision) GetParallaxLayers() []*ResolvedLayeredParallaxLayer {
+	if x != nil {
+		return x.ParallaxLayers
+	}
+	return nil
+}
+
 type CompiledShot struct {
-	state                 protoimpl.MessageState       `protogen:"open.v1"`
-	ProjectId             string                       `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	ShotId                string                       `protobuf:"bytes,2,opt,name=shot_id,json=shotId,proto3" json:"shot_id,omitempty"`
-	Revision              int64                        `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
-	RecipeSha256          string                       `protobuf:"bytes,4,opt,name=recipe_sha256,json=recipeSha256,proto3" json:"recipe_sha256,omitempty"`
-	CompositorProfile     string                       `protobuf:"bytes,5,opt,name=compositor_profile,json=compositorProfile,proto3" json:"compositor_profile,omitempty"`
-	Snapshot              *ShotSnapshot                `protobuf:"bytes,6,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
-	Plate                 *ResolvedSourceMedia         `protobuf:"bytes,7,opt,name=plate,proto3" json:"plate,omitempty"`
-	ActiveMask            *ResolvedSourceMedia         `protobuf:"bytes,8,opt,name=active_mask,json=activeMask,proto3" json:"active_mask,omitempty"`
-	HardwareMask          *ResolvedSourceMedia         `protobuf:"bytes,9,opt,name=hardware_mask,json=hardwareMask,proto3" json:"hardware_mask,omitempty"`
-	Screen                *ResolvedSourceMedia         `protobuf:"bytes,10,opt,name=screen,proto3" json:"screen,omitempty"`
-	Issues                []*ShotIssue                 `protobuf:"bytes,11,rep,name=issues,proto3" json:"issues,omitempty"`
-	RenderEligible        bool                         `protobuf:"varint,12,opt,name=render_eligible,json=renderEligible,proto3" json:"render_eligible,omitempty"`
-	SceneSha256           string                       `protobuf:"bytes,13,opt,name=scene_sha256,json=sceneSha256,proto3" json:"scene_sha256,omitempty"`
-	PresentationSha256    string                       `protobuf:"bytes,14,opt,name=presentation_sha256,json=presentationSha256,proto3" json:"presentation_sha256,omitempty"`
-	SceneVersion          string                       `protobuf:"bytes,15,opt,name=scene_version,json=sceneVersion,proto3" json:"scene_version,omitempty"`
-	PresentationVersion   string                       `protobuf:"bytes,16,opt,name=presentation_version,json=presentationVersion,proto3" json:"presentation_version,omitempty"`
-	PhysicalCompatibility *PhysicalCompatibilityReport `protobuf:"bytes,17,opt,name=physical_compatibility,json=physicalCompatibility,proto3" json:"physical_compatibility,omitempty"`
+	state                 protoimpl.MessageState          `protogen:"open.v1"`
+	ProjectId             string                          `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	ShotId                string                          `protobuf:"bytes,2,opt,name=shot_id,json=shotId,proto3" json:"shot_id,omitempty"`
+	Revision              int64                           `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	RecipeSha256          string                          `protobuf:"bytes,4,opt,name=recipe_sha256,json=recipeSha256,proto3" json:"recipe_sha256,omitempty"`
+	CompositorProfile     string                          `protobuf:"bytes,5,opt,name=compositor_profile,json=compositorProfile,proto3" json:"compositor_profile,omitempty"`
+	Snapshot              *ShotSnapshot                   `protobuf:"bytes,6,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
+	Plate                 *ResolvedSourceMedia            `protobuf:"bytes,7,opt,name=plate,proto3" json:"plate,omitempty"`
+	ActiveMask            *ResolvedSourceMedia            `protobuf:"bytes,8,opt,name=active_mask,json=activeMask,proto3" json:"active_mask,omitempty"`
+	HardwareMask          *ResolvedSourceMedia            `protobuf:"bytes,9,opt,name=hardware_mask,json=hardwareMask,proto3" json:"hardware_mask,omitempty"`
+	Screen                *ResolvedSourceMedia            `protobuf:"bytes,10,opt,name=screen,proto3" json:"screen,omitempty"`
+	Issues                []*ShotIssue                    `protobuf:"bytes,11,rep,name=issues,proto3" json:"issues,omitempty"`
+	RenderEligible        bool                            `protobuf:"varint,12,opt,name=render_eligible,json=renderEligible,proto3" json:"render_eligible,omitempty"`
+	SceneSha256           string                          `protobuf:"bytes,13,opt,name=scene_sha256,json=sceneSha256,proto3" json:"scene_sha256,omitempty"`
+	PresentationSha256    string                          `protobuf:"bytes,14,opt,name=presentation_sha256,json=presentationSha256,proto3" json:"presentation_sha256,omitempty"`
+	SceneVersion          string                          `protobuf:"bytes,15,opt,name=scene_version,json=sceneVersion,proto3" json:"scene_version,omitempty"`
+	PresentationVersion   string                          `protobuf:"bytes,16,opt,name=presentation_version,json=presentationVersion,proto3" json:"presentation_version,omitempty"`
+	PhysicalCompatibility *PhysicalCompatibilityReport    `protobuf:"bytes,17,opt,name=physical_compatibility,json=physicalCompatibility,proto3" json:"physical_compatibility,omitempty"`
+	ParallaxLayers        []*ResolvedLayeredParallaxLayer `protobuf:"bytes,18,rep,name=parallax_layers,json=parallaxLayers,proto3" json:"parallax_layers,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
 
 func (x *CompiledShot) Reset() {
 	*x = CompiledShot{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[42]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5046,7 +5220,7 @@ func (x *CompiledShot) String() string {
 func (*CompiledShot) ProtoMessage() {}
 
 func (x *CompiledShot) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[42]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5059,7 +5233,7 @@ func (x *CompiledShot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompiledShot.ProtoReflect.Descriptor instead.
 func (*CompiledShot) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{42}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CompiledShot) GetProjectId() string {
@@ -5181,6 +5355,73 @@ func (x *CompiledShot) GetPhysicalCompatibility() *PhysicalCompatibilityReport {
 	return nil
 }
 
+func (x *CompiledShot) GetParallaxLayers() []*ResolvedLayeredParallaxLayer {
+	if x != nil {
+		return x.ParallaxLayers
+	}
+	return nil
+}
+
+type ResolvedLayeredParallaxLayer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Image         *ResolvedSourceMedia   `protobuf:"bytes,1,opt,name=image,proto3" json:"image,omitempty"`
+	Mask          *ResolvedSourceMedia   `protobuf:"bytes,2,opt,name=mask,proto3" json:"mask,omitempty"`
+	DepthBasis    uint32                 `protobuf:"varint,3,opt,name=depth_basis,json=depthBasis,proto3" json:"depth_basis,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResolvedLayeredParallaxLayer) Reset() {
+	*x = ResolvedLayeredParallaxLayer{}
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[45]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResolvedLayeredParallaxLayer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResolvedLayeredParallaxLayer) ProtoMessage() {}
+
+func (x *ResolvedLayeredParallaxLayer) ProtoReflect() protoreflect.Message {
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[45]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResolvedLayeredParallaxLayer.ProtoReflect.Descriptor instead.
+func (*ResolvedLayeredParallaxLayer) Descriptor() ([]byte, []int) {
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{45}
+}
+
+func (x *ResolvedLayeredParallaxLayer) GetImage() *ResolvedSourceMedia {
+	if x != nil {
+		return x.Image
+	}
+	return nil
+}
+
+func (x *ResolvedLayeredParallaxLayer) GetMask() *ResolvedSourceMedia {
+	if x != nil {
+		return x.Mask
+	}
+	return nil
+}
+
+func (x *ResolvedLayeredParallaxLayer) GetDepthBasis() uint32 {
+	if x != nil {
+		return x.DepthBasis
+	}
+	return 0
+}
+
 type CreateShotRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -5192,7 +5433,7 @@ type CreateShotRequest struct {
 
 func (x *CreateShotRequest) Reset() {
 	*x = CreateShotRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[43]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5204,7 +5445,7 @@ func (x *CreateShotRequest) String() string {
 func (*CreateShotRequest) ProtoMessage() {}
 
 func (x *CreateShotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[43]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5217,7 +5458,7 @@ func (x *CreateShotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateShotRequest.ProtoReflect.Descriptor instead.
 func (*CreateShotRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{43}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CreateShotRequest) GetProjectId() string {
@@ -5251,7 +5492,7 @@ type CreateShotResponse struct {
 
 func (x *CreateShotResponse) Reset() {
 	*x = CreateShotResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[44]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5263,7 +5504,7 @@ func (x *CreateShotResponse) String() string {
 func (*CreateShotResponse) ProtoMessage() {}
 
 func (x *CreateShotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[44]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5276,7 +5517,7 @@ func (x *CreateShotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateShotResponse.ProtoReflect.Descriptor instead.
 func (*CreateShotResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{44}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CreateShotResponse) GetShot() *Shot {
@@ -5305,7 +5546,7 @@ type SaveShotRequest struct {
 
 func (x *SaveShotRequest) Reset() {
 	*x = SaveShotRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[45]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5317,7 +5558,7 @@ func (x *SaveShotRequest) String() string {
 func (*SaveShotRequest) ProtoMessage() {}
 
 func (x *SaveShotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[45]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5330,7 +5571,7 @@ func (x *SaveShotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveShotRequest.ProtoReflect.Descriptor instead.
 func (*SaveShotRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{45}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *SaveShotRequest) GetShotId() string {
@@ -5371,7 +5612,7 @@ type SaveShotResponse struct {
 
 func (x *SaveShotResponse) Reset() {
 	*x = SaveShotResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[46]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5383,7 +5624,7 @@ func (x *SaveShotResponse) String() string {
 func (*SaveShotResponse) ProtoMessage() {}
 
 func (x *SaveShotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[46]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5396,7 +5637,7 @@ func (x *SaveShotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveShotResponse.ProtoReflect.Descriptor instead.
 func (*SaveShotResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{46}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *SaveShotResponse) GetShot() *Shot {
@@ -5424,7 +5665,7 @@ type ListShotsRequest struct {
 
 func (x *ListShotsRequest) Reset() {
 	*x = ListShotsRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[47]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5436,7 +5677,7 @@ func (x *ListShotsRequest) String() string {
 func (*ListShotsRequest) ProtoMessage() {}
 
 func (x *ListShotsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[47]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5449,7 +5690,7 @@ func (x *ListShotsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListShotsRequest.ProtoReflect.Descriptor instead.
 func (*ListShotsRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{47}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ListShotsRequest) GetProjectId() string {
@@ -5483,7 +5724,7 @@ type ListShotsResponse struct {
 
 func (x *ListShotsResponse) Reset() {
 	*x = ListShotsResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[48]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5495,7 +5736,7 @@ func (x *ListShotsResponse) String() string {
 func (*ListShotsResponse) ProtoMessage() {}
 
 func (x *ListShotsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[48]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5508,7 +5749,7 @@ func (x *ListShotsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListShotsResponse.ProtoReflect.Descriptor instead.
 func (*ListShotsResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{48}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ListShotsResponse) GetShots() []*Shot {
@@ -5534,7 +5775,7 @@ type GetShotRequest struct {
 
 func (x *GetShotRequest) Reset() {
 	*x = GetShotRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[49]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5546,7 +5787,7 @@ func (x *GetShotRequest) String() string {
 func (*GetShotRequest) ProtoMessage() {}
 
 func (x *GetShotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[49]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5559,7 +5800,7 @@ func (x *GetShotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetShotRequest.ProtoReflect.Descriptor instead.
 func (*GetShotRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{49}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetShotRequest) GetId() string {
@@ -5579,7 +5820,7 @@ type GetShotResponse struct {
 
 func (x *GetShotResponse) Reset() {
 	*x = GetShotResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[50]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5591,7 +5832,7 @@ func (x *GetShotResponse) String() string {
 func (*GetShotResponse) ProtoMessage() {}
 
 func (x *GetShotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[50]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5604,7 +5845,7 @@ func (x *GetShotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetShotResponse.ProtoReflect.Descriptor instead.
 func (*GetShotResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{50}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *GetShotResponse) GetShot() *Shot {
@@ -5631,7 +5872,7 @@ type GetShotRevisionRequest struct {
 
 func (x *GetShotRevisionRequest) Reset() {
 	*x = GetShotRevisionRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[51]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5643,7 +5884,7 @@ func (x *GetShotRevisionRequest) String() string {
 func (*GetShotRevisionRequest) ProtoMessage() {}
 
 func (x *GetShotRevisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[51]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5656,7 +5897,7 @@ func (x *GetShotRevisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetShotRevisionRequest.ProtoReflect.Descriptor instead.
 func (*GetShotRevisionRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{51}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *GetShotRevisionRequest) GetShotId() string {
@@ -5682,7 +5923,7 @@ type GetShotRevisionResponse struct {
 
 func (x *GetShotRevisionResponse) Reset() {
 	*x = GetShotRevisionResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[52]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5694,7 +5935,7 @@ func (x *GetShotRevisionResponse) String() string {
 func (*GetShotRevisionResponse) ProtoMessage() {}
 
 func (x *GetShotRevisionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[52]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5707,7 +5948,7 @@ func (x *GetShotRevisionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetShotRevisionResponse.ProtoReflect.Descriptor instead.
 func (*GetShotRevisionResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{52}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *GetShotRevisionResponse) GetRevision() *ShotRevision {
@@ -5728,7 +5969,7 @@ type ListShotRevisionsRequest struct {
 
 func (x *ListShotRevisionsRequest) Reset() {
 	*x = ListShotRevisionsRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[53]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5740,7 +5981,7 @@ func (x *ListShotRevisionsRequest) String() string {
 func (*ListShotRevisionsRequest) ProtoMessage() {}
 
 func (x *ListShotRevisionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[53]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5753,7 +5994,7 @@ func (x *ListShotRevisionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListShotRevisionsRequest.ProtoReflect.Descriptor instead.
 func (*ListShotRevisionsRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{53}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ListShotRevisionsRequest) GetShotId() string {
@@ -5787,7 +6028,7 @@ type ListShotRevisionsResponse struct {
 
 func (x *ListShotRevisionsResponse) Reset() {
 	*x = ListShotRevisionsResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[54]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5799,7 +6040,7 @@ func (x *ListShotRevisionsResponse) String() string {
 func (*ListShotRevisionsResponse) ProtoMessage() {}
 
 func (x *ListShotRevisionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[54]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5812,7 +6053,7 @@ func (x *ListShotRevisionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListShotRevisionsResponse.ProtoReflect.Descriptor instead.
 func (*ListShotRevisionsResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{54}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ListShotRevisionsResponse) GetRevisions() []*ShotRevision {
@@ -5839,7 +6080,7 @@ type CompileShotRequest struct {
 
 func (x *CompileShotRequest) Reset() {
 	*x = CompileShotRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[55]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5851,7 +6092,7 @@ func (x *CompileShotRequest) String() string {
 func (*CompileShotRequest) ProtoMessage() {}
 
 func (x *CompileShotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[55]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5864,7 +6105,7 @@ func (x *CompileShotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompileShotRequest.ProtoReflect.Descriptor instead.
 func (*CompileShotRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{55}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *CompileShotRequest) GetShotId() string {
@@ -5890,7 +6131,7 @@ type CompileShotResponse struct {
 
 func (x *CompileShotResponse) Reset() {
 	*x = CompileShotResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[56]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5902,7 +6143,7 @@ func (x *CompileShotResponse) String() string {
 func (*CompileShotResponse) ProtoMessage() {}
 
 func (x *CompileShotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[56]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5915,7 +6156,7 @@ func (x *CompileShotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompileShotResponse.ProtoReflect.Descriptor instead.
 func (*CompileShotResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{56}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *CompileShotResponse) GetCompiled() *CompiledShot {
@@ -5935,7 +6176,7 @@ type ValidateShotRequest struct {
 
 func (x *ValidateShotRequest) Reset() {
 	*x = ValidateShotRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[57]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5947,7 +6188,7 @@ func (x *ValidateShotRequest) String() string {
 func (*ValidateShotRequest) ProtoMessage() {}
 
 func (x *ValidateShotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[57]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5960,7 +6201,7 @@ func (x *ValidateShotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateShotRequest.ProtoReflect.Descriptor instead.
 func (*ValidateShotRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{57}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ValidateShotRequest) GetProjectId() string {
@@ -5988,7 +6229,7 @@ type ValidateShotResponse struct {
 
 func (x *ValidateShotResponse) Reset() {
 	*x = ValidateShotResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[58]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6000,7 +6241,7 @@ func (x *ValidateShotResponse) String() string {
 func (*ValidateShotResponse) ProtoMessage() {}
 
 func (x *ValidateShotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[58]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6013,7 +6254,7 @@ func (x *ValidateShotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateShotResponse.ProtoReflect.Descriptor instead.
 func (*ValidateShotResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{58}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ValidateShotResponse) GetRenderEligible() bool {
@@ -6048,7 +6289,7 @@ type ShotConflict struct {
 
 func (x *ShotConflict) Reset() {
 	*x = ShotConflict{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[59]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6060,7 +6301,7 @@ func (x *ShotConflict) String() string {
 func (*ShotConflict) ProtoMessage() {}
 
 func (x *ShotConflict) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[59]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6073,7 +6314,7 @@ func (x *ShotConflict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShotConflict.ProtoReflect.Descriptor instead.
 func (*ShotConflict) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{59}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ShotConflict) GetShotId() string {
@@ -6107,7 +6348,7 @@ type RenderJobIssue struct {
 
 func (x *RenderJobIssue) Reset() {
 	*x = RenderJobIssue{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[60]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6119,7 +6360,7 @@ func (x *RenderJobIssue) String() string {
 func (*RenderJobIssue) ProtoMessage() {}
 
 func (x *RenderJobIssue) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[60]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6132,7 +6373,7 @@ func (x *RenderJobIssue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderJobIssue.ProtoReflect.Descriptor instead.
 func (*RenderJobIssue) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{60}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *RenderJobIssue) GetCode() RenderJobIssueCode {
@@ -6164,7 +6405,7 @@ type RenderOutput struct {
 
 func (x *RenderOutput) Reset() {
 	*x = RenderOutput{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[61]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6176,7 +6417,7 @@ func (x *RenderOutput) String() string {
 func (*RenderOutput) ProtoMessage() {}
 
 func (x *RenderOutput) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[61]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6189,7 +6430,7 @@ func (x *RenderOutput) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderOutput.ProtoReflect.Descriptor instead.
 func (*RenderOutput) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{61}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *RenderOutput) GetMediaType() string {
@@ -6255,7 +6496,7 @@ type RenderJob struct {
 
 func (x *RenderJob) Reset() {
 	*x = RenderJob{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[62]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6267,7 +6508,7 @@ func (x *RenderJob) String() string {
 func (*RenderJob) ProtoMessage() {}
 
 func (x *RenderJob) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[62]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6280,7 +6521,7 @@ func (x *RenderJob) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderJob.ProtoReflect.Descriptor instead.
 func (*RenderJob) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{62}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *RenderJob) GetId() string {
@@ -6393,7 +6634,7 @@ type SubmitRenderRequest struct {
 
 func (x *SubmitRenderRequest) Reset() {
 	*x = SubmitRenderRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[63]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6405,7 +6646,7 @@ func (x *SubmitRenderRequest) String() string {
 func (*SubmitRenderRequest) ProtoMessage() {}
 
 func (x *SubmitRenderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[63]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6418,7 +6659,7 @@ func (x *SubmitRenderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitRenderRequest.ProtoReflect.Descriptor instead.
 func (*SubmitRenderRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{63}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *SubmitRenderRequest) GetProjectId() string {
@@ -6488,7 +6729,7 @@ type SubmitRenderResponse struct {
 
 func (x *SubmitRenderResponse) Reset() {
 	*x = SubmitRenderResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[64]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6500,7 +6741,7 @@ func (x *SubmitRenderResponse) String() string {
 func (*SubmitRenderResponse) ProtoMessage() {}
 
 func (x *SubmitRenderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[64]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6513,7 +6754,7 @@ func (x *SubmitRenderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitRenderResponse.ProtoReflect.Descriptor instead.
 func (*SubmitRenderResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{64}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *SubmitRenderResponse) GetJob() *RenderJob {
@@ -6549,7 +6790,7 @@ type CachedRenderReuse struct {
 
 func (x *CachedRenderReuse) Reset() {
 	*x = CachedRenderReuse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[65]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6561,7 +6802,7 @@ func (x *CachedRenderReuse) String() string {
 func (*CachedRenderReuse) ProtoMessage() {}
 
 func (x *CachedRenderReuse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[65]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6574,7 +6815,7 @@ func (x *CachedRenderReuse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CachedRenderReuse.ProtoReflect.Descriptor instead.
 func (*CachedRenderReuse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{65}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *CachedRenderReuse) GetSourceRenderId() string {
@@ -6615,7 +6856,7 @@ type GetRenderRequest struct {
 
 func (x *GetRenderRequest) Reset() {
 	*x = GetRenderRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[66]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6627,7 +6868,7 @@ func (x *GetRenderRequest) String() string {
 func (*GetRenderRequest) ProtoMessage() {}
 
 func (x *GetRenderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[66]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6640,7 +6881,7 @@ func (x *GetRenderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRenderRequest.ProtoReflect.Descriptor instead.
 func (*GetRenderRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{66}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *GetRenderRequest) GetProjectId() string {
@@ -6666,7 +6907,7 @@ type GetRenderResponse struct {
 
 func (x *GetRenderResponse) Reset() {
 	*x = GetRenderResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[67]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6678,7 +6919,7 @@ func (x *GetRenderResponse) String() string {
 func (*GetRenderResponse) ProtoMessage() {}
 
 func (x *GetRenderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[67]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6691,7 +6932,7 @@ func (x *GetRenderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRenderResponse.ProtoReflect.Descriptor instead.
 func (*GetRenderResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{67}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *GetRenderResponse) GetJob() *RenderJob {
@@ -6712,7 +6953,7 @@ type ListRendersRequest struct {
 
 func (x *ListRendersRequest) Reset() {
 	*x = ListRendersRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[68]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6724,7 +6965,7 @@ func (x *ListRendersRequest) String() string {
 func (*ListRendersRequest) ProtoMessage() {}
 
 func (x *ListRendersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[68]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6737,7 +6978,7 @@ func (x *ListRendersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRendersRequest.ProtoReflect.Descriptor instead.
 func (*ListRendersRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{68}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ListRendersRequest) GetProjectId() string {
@@ -6771,7 +7012,7 @@ type ListRendersResponse struct {
 
 func (x *ListRendersResponse) Reset() {
 	*x = ListRendersResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[69]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6783,7 +7024,7 @@ func (x *ListRendersResponse) String() string {
 func (*ListRendersResponse) ProtoMessage() {}
 
 func (x *ListRendersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[69]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6796,7 +7037,7 @@ func (x *ListRendersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRendersResponse.ProtoReflect.Descriptor instead.
 func (*ListRendersResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{69}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ListRendersResponse) GetJobs() []*RenderJob {
@@ -6824,7 +7065,7 @@ type CancelRenderRequest struct {
 
 func (x *CancelRenderRequest) Reset() {
 	*x = CancelRenderRequest{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[70]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6836,7 +7077,7 @@ func (x *CancelRenderRequest) String() string {
 func (*CancelRenderRequest) ProtoMessage() {}
 
 func (x *CancelRenderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[70]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6849,7 +7090,7 @@ func (x *CancelRenderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRenderRequest.ProtoReflect.Descriptor instead.
 func (*CancelRenderRequest) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{70}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *CancelRenderRequest) GetProjectId() string {
@@ -6882,7 +7123,7 @@ type CancelRenderResponse struct {
 
 func (x *CancelRenderResponse) Reset() {
 	*x = CancelRenderResponse{}
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[71]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6894,7 +7135,7 @@ func (x *CancelRenderResponse) String() string {
 func (*CancelRenderResponse) ProtoMessage() {}
 
 func (x *CancelRenderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[71]
+	mi := &file_device_studio_v1_shots_shots_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6907,7 +7148,7 @@ func (x *CancelRenderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRenderResponse.ProtoReflect.Descriptor instead.
 func (*CancelRenderResponse) Descriptor() ([]byte, []int) {
-	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{71}
+	return file_device_studio_v1_shots_shots_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *CancelRenderResponse) GetJob() *RenderJob {
@@ -7078,7 +7319,7 @@ const file_device_studio_v1_shots_shots_proto_rawDesc = "" +
 	"\x16viewport_height_pixels\x18\x06 \x01(\rR\x14viewportHeightPixels\x12`\n" +
 	"\x13phone_system_chrome\x18\a \x01(\v20.vrooli.device_studio.v1.shots.PhoneSystemChromeR\x11phoneSystemChrome\x12i\n" +
 	"\x16browser_desktop_chrome\x18\b \x01(\v23.vrooli.device_studio.v1.shots.BrowserDesktopChromeR\x14browserDesktopChrome\x12D\n" +
-	"\x05matte\x18\t \x01(\v2..vrooli.device_studio.v1.shots.PresentationRGBR\x05matte\"\xe3\x04\n" +
+	"\x05matte\x18\t \x01(\v2..vrooli.device_studio.v1.shots.PresentationRGBR\x05matte\"\xc4\x05\n" +
 	"\fShotSnapshot\x12F\n" +
 	"\x05scene\x18\x01 \x01(\v20.vrooli.device_studio.v1.shots.PhotographicSceneR\x05scene\x12U\n" +
 	"\fpresentation\x18\x02 \x01(\v21.vrooli.device_studio.v1.shots.ScreenPresentationR\fpresentation\x12J\n" +
@@ -7087,7 +7328,8 @@ const file_device_studio_v1_shots_shots_proto_rawDesc = "" +
 	"\fvideo_timing\x18\x04 \x01(\v2*.vrooli.device_studio.v1.shots.VideoTimingR\vvideoTiming\x12\\\n" +
 	"\rcamera_motion\x18\x05 \x01(\v27.vrooli.device_studio.v1.shots.PhotographicCameraMotionR\fcameraMotion\x12]\n" +
 	"\x10physical_binding\x18\x06 \x01(\v22.vrooli.device_studio.v1.shots.PhysicalShotBindingR\x0fphysicalBinding\x12\\\n" +
-	"\x11readability_proof\x18\a \x01(\v2/.vrooli.device_studio.v1.shots.ReadabilityProofR\x10readabilityProof\"\xc0\x04\n" +
+	"\x11readability_proof\x18\a \x01(\v2/.vrooli.device_studio.v1.shots.ReadabilityProofR\x10readabilityProof\x12_\n" +
+	"\x10layered_parallax\x18\b \x01(\v24.vrooli.device_studio.v1.shots.LayeredParallaxMotionR\x0flayeredParallax\"\xc0\x04\n" +
 	"\x10ReadabilityProof\x12\x1f\n" +
 	"\vregion_name\x18\x01 \x01(\tR\n" +
 	"regionName\x12)\n" +
@@ -7213,7 +7455,19 @@ const file_device_studio_v1_shots_shots_proto_rawDesc = "" +
 	"\vtarget_rect\x18\x05 \x01(\v2/.vrooli.device_studio.v1.shots.PresentationRectR\n" +
 	"targetRect\x12N\n" +
 	"\n" +
-	"scene_rect\x18\x06 \x01(\v2/.vrooli.device_studio.v1.shots.PresentationRectR\tsceneRect\"\xa5\v\n" +
+	"scene_rect\x18\x06 \x01(\v2/.vrooli.device_studio.v1.shots.PresentationRectR\tsceneRect\"\xbc\x02\n" +
+	"\x15LayeredParallaxMotion\x12'\n" +
+	"\x0fprofile_version\x18\x01 \x01(\rR\x0eprofileVersion\x124\n" +
+	"\x16duration_output_frames\x18\x02 \x01(\rR\x14durationOutputFrames\x12'\n" +
+	"\x0foverscan_pixels\x18\x03 \x01(\rR\x0eoverscanPixels\x12&\n" +
+	"\x0ftravel_x_pixels\x18\x04 \x01(\x11R\rtravelXPixels\x12&\n" +
+	"\x0ftravel_y_pixels\x18\x05 \x01(\x11R\rtravelYPixels\x12K\n" +
+	"\x06layers\x18\x06 \x03(\v23.vrooli.device_studio.v1.shots.LayeredParallaxLayerR\x06layers\"\x81\x01\n" +
+	"\x14LayeredParallaxLayer\x12$\n" +
+	"\x0eimage_media_id\x18\x01 \x01(\tR\fimageMediaId\x12\"\n" +
+	"\rmask_media_id\x18\x02 \x01(\tR\vmaskMediaId\x12\x1f\n" +
+	"\vdepth_basis\x18\x03 \x01(\rR\n" +
+	"depthBasis\"\xa5\v\n" +
 	"\vVideoTiming\x12&\n" +
 	"\x0fsource_media_id\x18\x01 \x01(\tR\rsourceMediaId\x12#\n" +
 	"\rsource_sha256\x18\x02 \x01(\tR\fsourceSha256\x12*\n" +
@@ -7308,7 +7562,7 @@ const file_device_studio_v1_shots_shots_proto_rawDesc = "" +
 	"field_path\x18\x02 \x01(\tR\tfieldPath\x12\x18\n" +
 	"\asummary\x18\x03 \x01(\tR\asummary\x12\x16\n" +
 	"\x06repair\x18\x04 \x01(\tR\x06repair\x12#\n" +
-	"\rblocks_render\x18\x05 \x01(\bR\fblocksRender\"\x8a\a\n" +
+	"\rblocks_render\x18\x05 \x01(\bR\fblocksRender\"\xf0\a\n" +
 	"\fShotRevision\x12\x17\n" +
 	"\ashot_id\x18\x01 \x01(\tR\x06shotId\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\x03R\brevision\x129\n" +
@@ -7329,7 +7583,8 @@ const file_device_studio_v1_shots_shots_proto_rawDesc = "" +
 	"\rhardware_mask\x18\x0e \x01(\v22.vrooli.device_studio.v1.shots.ResolvedSourceMediaR\fhardwareMask\x12J\n" +
 	"\x06screen\x18\x0f \x01(\v22.vrooli.device_studio.v1.shots.ResolvedSourceMediaR\x06screen\x12'\n" +
 	"\x0frender_eligible\x18\x10 \x01(\bR\x0erenderEligible\x12@\n" +
-	"\x06issues\x18\x11 \x03(\v2(.vrooli.device_studio.v1.shots.ShotIssueR\x06issues\"\xcd\a\n" +
+	"\x06issues\x18\x11 \x03(\v2(.vrooli.device_studio.v1.shots.ShotIssueR\x06issues\x12d\n" +
+	"\x0fparallax_layers\x18\x12 \x03(\v2;.vrooli.device_studio.v1.shots.ResolvedLayeredParallaxLayerR\x0eparallaxLayers\"\xb3\b\n" +
 	"\fCompiledShot\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x17\n" +
@@ -7350,7 +7605,13 @@ const file_device_studio_v1_shots_shots_proto_rawDesc = "" +
 	"\x13presentation_sha256\x18\x0e \x01(\tR\x12presentationSha256\x12#\n" +
 	"\rscene_version\x18\x0f \x01(\tR\fsceneVersion\x121\n" +
 	"\x14presentation_version\x18\x10 \x01(\tR\x13presentationVersion\x12q\n" +
-	"\x16physical_compatibility\x18\x11 \x01(\v2:.vrooli.device_studio.v1.shots.PhysicalCompatibilityReportR\x15physicalCompatibility\"\x8f\x01\n" +
+	"\x16physical_compatibility\x18\x11 \x01(\v2:.vrooli.device_studio.v1.shots.PhysicalCompatibilityReportR\x15physicalCompatibility\x12d\n" +
+	"\x0fparallax_layers\x18\x12 \x03(\v2;.vrooli.device_studio.v1.shots.ResolvedLayeredParallaxLayerR\x0eparallaxLayers\"\xd1\x01\n" +
+	"\x1cResolvedLayeredParallaxLayer\x12H\n" +
+	"\x05image\x18\x01 \x01(\v22.vrooli.device_studio.v1.shots.ResolvedSourceMediaR\x05image\x12F\n" +
+	"\x04mask\x18\x02 \x01(\v22.vrooli.device_studio.v1.shots.ResolvedSourceMediaR\x04mask\x12\x1f\n" +
+	"\vdepth_basis\x18\x03 \x01(\rR\n" +
+	"depthBasis\"\x8f\x01\n" +
 	"\x11CreateShotRequest\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
@@ -7511,7 +7772,7 @@ const file_device_studio_v1_shots_shots_proto_rawDesc = "" +
 	"#PRESENTATION_APPEARANCE_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dPRESENTATION_APPEARANCE_LIGHT\x10\x01\x12 \n" +
 	"\x1cPRESENTATION_APPEARANCE_DARK\x10\x02\x12 \n" +
-	"\x1cPRESENTATION_APPEARANCE_AUTO\x10\x03*\xa6\x01\n" +
+	"\x1cPRESENTATION_APPEARANCE_AUTO\x10\x03*\xc8\x01\n" +
 	"\n" +
 	"MotionMode\x12\x1b\n" +
 	"\x17MOTION_MODE_UNSPECIFIED\x10\x00\x12\x15\n" +
@@ -7519,7 +7780,8 @@ const file_device_studio_v1_shots_shots_proto_rawDesc = "" +
 	"\x14MOTION_MODE_ROTATION\x10\x02\x12\x15\n" +
 	"\x11MOTION_MODE_HINGE\x10\x03\x12\x18\n" +
 	"\x14MOTION_MODE_PARALLAX\x10\x04\x12\x19\n" +
-	"\x15MOTION_MODE_CROP_PUSH\x10\x05*}\n" +
+	"\x15MOTION_MODE_CROP_PUSH\x10\x05\x12 \n" +
+	"\x1cMOTION_MODE_LAYERED_PARALLAX\x10\x06*}\n" +
 	"\x12ReadabilityVerdict\x12#\n" +
 	"\x1fREADABILITY_VERDICT_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cREADABILITY_VERDICT_ACCEPTED\x10\x01\x12 \n" +
@@ -7630,7 +7892,7 @@ func file_device_studio_v1_shots_shots_proto_rawDescGZIP() []byte {
 }
 
 var file_device_studio_v1_shots_shots_proto_enumTypes = make([]protoimpl.EnumInfo, 19)
-var file_device_studio_v1_shots_shots_proto_msgTypes = make([]protoimpl.MessageInfo, 72)
+var file_device_studio_v1_shots_shots_proto_msgTypes = make([]protoimpl.MessageInfo, 75)
 var file_device_studio_v1_shots_shots_proto_goTypes = []any{
 	(PhysicalMotionOutputProfile)(0),                // 0: vrooli.device_studio.v1.shots.PhysicalMotionOutputProfile
 	(CoordinateConvention)(0),                       // 1: vrooli.device_studio.v1.shots.CoordinateConvention
@@ -7688,65 +7950,68 @@ var file_device_studio_v1_shots_shots_proto_goTypes = []any{
 	(*PhysicalMotionOutputBinding)(nil),             // 53: vrooli.device_studio.v1.shots.PhysicalMotionOutputBinding
 	(*RationalTime)(nil),                            // 54: vrooli.device_studio.v1.shots.RationalTime
 	(*PhotographicCameraMotion)(nil),                // 55: vrooli.device_studio.v1.shots.PhotographicCameraMotion
-	(*VideoTiming)(nil),                             // 56: vrooli.device_studio.v1.shots.VideoTiming
-	(*VideoSampleBinding)(nil),                      // 57: vrooli.device_studio.v1.shots.VideoSampleBinding
-	(*ResolvedSourceMedia)(nil),                     // 58: vrooli.device_studio.v1.shots.ResolvedSourceMedia
-	(*ShotIssue)(nil),                               // 59: vrooli.device_studio.v1.shots.ShotIssue
-	(*ShotRevision)(nil),                            // 60: vrooli.device_studio.v1.shots.ShotRevision
-	(*CompiledShot)(nil),                            // 61: vrooli.device_studio.v1.shots.CompiledShot
-	(*CreateShotRequest)(nil),                       // 62: vrooli.device_studio.v1.shots.CreateShotRequest
-	(*CreateShotResponse)(nil),                      // 63: vrooli.device_studio.v1.shots.CreateShotResponse
-	(*SaveShotRequest)(nil),                         // 64: vrooli.device_studio.v1.shots.SaveShotRequest
-	(*SaveShotResponse)(nil),                        // 65: vrooli.device_studio.v1.shots.SaveShotResponse
-	(*ListShotsRequest)(nil),                        // 66: vrooli.device_studio.v1.shots.ListShotsRequest
-	(*ListShotsResponse)(nil),                       // 67: vrooli.device_studio.v1.shots.ListShotsResponse
-	(*GetShotRequest)(nil),                          // 68: vrooli.device_studio.v1.shots.GetShotRequest
-	(*GetShotResponse)(nil),                         // 69: vrooli.device_studio.v1.shots.GetShotResponse
-	(*GetShotRevisionRequest)(nil),                  // 70: vrooli.device_studio.v1.shots.GetShotRevisionRequest
-	(*GetShotRevisionResponse)(nil),                 // 71: vrooli.device_studio.v1.shots.GetShotRevisionResponse
-	(*ListShotRevisionsRequest)(nil),                // 72: vrooli.device_studio.v1.shots.ListShotRevisionsRequest
-	(*ListShotRevisionsResponse)(nil),               // 73: vrooli.device_studio.v1.shots.ListShotRevisionsResponse
-	(*CompileShotRequest)(nil),                      // 74: vrooli.device_studio.v1.shots.CompileShotRequest
-	(*CompileShotResponse)(nil),                     // 75: vrooli.device_studio.v1.shots.CompileShotResponse
-	(*ValidateShotRequest)(nil),                     // 76: vrooli.device_studio.v1.shots.ValidateShotRequest
-	(*ValidateShotResponse)(nil),                    // 77: vrooli.device_studio.v1.shots.ValidateShotResponse
-	(*ShotConflict)(nil),                            // 78: vrooli.device_studio.v1.shots.ShotConflict
-	(*RenderJobIssue)(nil),                          // 79: vrooli.device_studio.v1.shots.RenderJobIssue
-	(*RenderOutput)(nil),                            // 80: vrooli.device_studio.v1.shots.RenderOutput
-	(*RenderJob)(nil),                               // 81: vrooli.device_studio.v1.shots.RenderJob
-	(*SubmitRenderRequest)(nil),                     // 82: vrooli.device_studio.v1.shots.SubmitRenderRequest
-	(*SubmitRenderResponse)(nil),                    // 83: vrooli.device_studio.v1.shots.SubmitRenderResponse
-	(*CachedRenderReuse)(nil),                       // 84: vrooli.device_studio.v1.shots.CachedRenderReuse
-	(*GetRenderRequest)(nil),                        // 85: vrooli.device_studio.v1.shots.GetRenderRequest
-	(*GetRenderResponse)(nil),                       // 86: vrooli.device_studio.v1.shots.GetRenderResponse
-	(*ListRendersRequest)(nil),                      // 87: vrooli.device_studio.v1.shots.ListRendersRequest
-	(*ListRendersResponse)(nil),                     // 88: vrooli.device_studio.v1.shots.ListRendersResponse
-	(*CancelRenderRequest)(nil),                     // 89: vrooli.device_studio.v1.shots.CancelRenderRequest
-	(*CancelRenderResponse)(nil),                    // 90: vrooli.device_studio.v1.shots.CancelRenderResponse
-	(*physical.TRS)(nil),                            // 91: vrooli.device_studio.v1.physical.TRS
-	(*physical.Vec3)(nil),                           // 92: vrooli.device_studio.v1.physical.Vec3
-	(*timestamppb.Timestamp)(nil),                   // 93: google.protobuf.Timestamp
+	(*LayeredParallaxMotion)(nil),                   // 56: vrooli.device_studio.v1.shots.LayeredParallaxMotion
+	(*LayeredParallaxLayer)(nil),                    // 57: vrooli.device_studio.v1.shots.LayeredParallaxLayer
+	(*VideoTiming)(nil),                             // 58: vrooli.device_studio.v1.shots.VideoTiming
+	(*VideoSampleBinding)(nil),                      // 59: vrooli.device_studio.v1.shots.VideoSampleBinding
+	(*ResolvedSourceMedia)(nil),                     // 60: vrooli.device_studio.v1.shots.ResolvedSourceMedia
+	(*ShotIssue)(nil),                               // 61: vrooli.device_studio.v1.shots.ShotIssue
+	(*ShotRevision)(nil),                            // 62: vrooli.device_studio.v1.shots.ShotRevision
+	(*CompiledShot)(nil),                            // 63: vrooli.device_studio.v1.shots.CompiledShot
+	(*ResolvedLayeredParallaxLayer)(nil),            // 64: vrooli.device_studio.v1.shots.ResolvedLayeredParallaxLayer
+	(*CreateShotRequest)(nil),                       // 65: vrooli.device_studio.v1.shots.CreateShotRequest
+	(*CreateShotResponse)(nil),                      // 66: vrooli.device_studio.v1.shots.CreateShotResponse
+	(*SaveShotRequest)(nil),                         // 67: vrooli.device_studio.v1.shots.SaveShotRequest
+	(*SaveShotResponse)(nil),                        // 68: vrooli.device_studio.v1.shots.SaveShotResponse
+	(*ListShotsRequest)(nil),                        // 69: vrooli.device_studio.v1.shots.ListShotsRequest
+	(*ListShotsResponse)(nil),                       // 70: vrooli.device_studio.v1.shots.ListShotsResponse
+	(*GetShotRequest)(nil),                          // 71: vrooli.device_studio.v1.shots.GetShotRequest
+	(*GetShotResponse)(nil),                         // 72: vrooli.device_studio.v1.shots.GetShotResponse
+	(*GetShotRevisionRequest)(nil),                  // 73: vrooli.device_studio.v1.shots.GetShotRevisionRequest
+	(*GetShotRevisionResponse)(nil),                 // 74: vrooli.device_studio.v1.shots.GetShotRevisionResponse
+	(*ListShotRevisionsRequest)(nil),                // 75: vrooli.device_studio.v1.shots.ListShotRevisionsRequest
+	(*ListShotRevisionsResponse)(nil),               // 76: vrooli.device_studio.v1.shots.ListShotRevisionsResponse
+	(*CompileShotRequest)(nil),                      // 77: vrooli.device_studio.v1.shots.CompileShotRequest
+	(*CompileShotResponse)(nil),                     // 78: vrooli.device_studio.v1.shots.CompileShotResponse
+	(*ValidateShotRequest)(nil),                     // 79: vrooli.device_studio.v1.shots.ValidateShotRequest
+	(*ValidateShotResponse)(nil),                    // 80: vrooli.device_studio.v1.shots.ValidateShotResponse
+	(*ShotConflict)(nil),                            // 81: vrooli.device_studio.v1.shots.ShotConflict
+	(*RenderJobIssue)(nil),                          // 82: vrooli.device_studio.v1.shots.RenderJobIssue
+	(*RenderOutput)(nil),                            // 83: vrooli.device_studio.v1.shots.RenderOutput
+	(*RenderJob)(nil),                               // 84: vrooli.device_studio.v1.shots.RenderJob
+	(*SubmitRenderRequest)(nil),                     // 85: vrooli.device_studio.v1.shots.SubmitRenderRequest
+	(*SubmitRenderResponse)(nil),                    // 86: vrooli.device_studio.v1.shots.SubmitRenderResponse
+	(*CachedRenderReuse)(nil),                       // 87: vrooli.device_studio.v1.shots.CachedRenderReuse
+	(*GetRenderRequest)(nil),                        // 88: vrooli.device_studio.v1.shots.GetRenderRequest
+	(*GetRenderResponse)(nil),                       // 89: vrooli.device_studio.v1.shots.GetRenderResponse
+	(*ListRendersRequest)(nil),                      // 90: vrooli.device_studio.v1.shots.ListRendersRequest
+	(*ListRendersResponse)(nil),                     // 91: vrooli.device_studio.v1.shots.ListRendersResponse
+	(*CancelRenderRequest)(nil),                     // 92: vrooli.device_studio.v1.shots.CancelRenderRequest
+	(*CancelRenderResponse)(nil),                    // 93: vrooli.device_studio.v1.shots.CancelRenderResponse
+	(*physical.TRS)(nil),                            // 94: vrooli.device_studio.v1.physical.TRS
+	(*physical.Vec3)(nil),                           // 95: vrooli.device_studio.v1.physical.Vec3
+	(*timestamppb.Timestamp)(nil),                   // 96: google.protobuf.Timestamp
 }
 var file_device_studio_v1_shots_shots_proto_depIdxs = []int32{
 	49,  // 0: vrooli.device_studio.v1.shots.PhysicalShotSetup.device:type_name -> vrooli.device_studio.v1.shots.ComponentRevisionRef
 	49,  // 1: vrooli.device_studio.v1.shots.PhysicalShotSetup.scene:type_name -> vrooli.device_studio.v1.shots.ComponentRevisionRef
 	49,  // 2: vrooli.device_studio.v1.shots.PhysicalShotSetup.motion:type_name -> vrooli.device_studio.v1.shots.ComponentRevisionRef
-	91,  // 3: vrooli.device_studio.v1.shots.PhysicalShotSetup.scene_support_world:type_name -> vrooli.device_studio.v1.physical.TRS
-	92,  // 4: vrooli.device_studio.v1.shots.PhysicalShotSetup.support_pivot_m:type_name -> vrooli.device_studio.v1.physical.Vec3
-	91,  // 5: vrooli.device_studio.v1.shots.PhysicalShotSetup.device_root_rest:type_name -> vrooli.device_studio.v1.physical.TRS
+	94,  // 3: vrooli.device_studio.v1.shots.PhysicalShotSetup.scene_support_world:type_name -> vrooli.device_studio.v1.physical.TRS
+	95,  // 4: vrooli.device_studio.v1.shots.PhysicalShotSetup.support_pivot_m:type_name -> vrooli.device_studio.v1.physical.Vec3
+	94,  // 5: vrooli.device_studio.v1.shots.PhysicalShotSetup.device_root_rest:type_name -> vrooli.device_studio.v1.physical.TRS
 	11,  // 6: vrooli.device_studio.v1.shots.PhysicalShotSetup.still_profiles:type_name -> vrooli.device_studio.v1.shots.PhysicalStillOutputProfile
 	0,   // 7: vrooli.device_studio.v1.shots.PhysicalShotSetup.motion_profiles:type_name -> vrooli.device_studio.v1.shots.PhysicalMotionOutputProfile
 	19,  // 8: vrooli.device_studio.v1.shots.PhysicalShotPresetRevision.setup:type_name -> vrooli.device_studio.v1.shots.PhysicalShotSetup
-	93,  // 9: vrooli.device_studio.v1.shots.PhysicalShotPresetRevision.created_at:type_name -> google.protobuf.Timestamp
+	96,  // 9: vrooli.device_studio.v1.shots.PhysicalShotPresetRevision.created_at:type_name -> google.protobuf.Timestamp
 	19,  // 10: vrooli.device_studio.v1.shots.SavePhysicalShotPresetRequest.setup:type_name -> vrooli.device_studio.v1.shots.PhysicalShotSetup
 	20,  // 11: vrooli.device_studio.v1.shots.SavePhysicalShotPresetResponse.revision:type_name -> vrooli.device_studio.v1.shots.PhysicalShotPresetRevision
 	20,  // 12: vrooli.device_studio.v1.shots.GetPhysicalShotPresetResponse.revision:type_name -> vrooli.device_studio.v1.shots.PhysicalShotPresetRevision
 	20,  // 13: vrooli.device_studio.v1.shots.GetPhysicalShotPresetHeadResponse.revision:type_name -> vrooli.device_studio.v1.shots.PhysicalShotPresetRevision
 	20,  // 14: vrooli.device_studio.v1.shots.ListPhysicalShotPresetsResponse.presets:type_name -> vrooli.device_studio.v1.shots.PhysicalShotPresetRevision
 	20,  // 15: vrooli.device_studio.v1.shots.ListPhysicalShotPresetRevisionsResponse.revisions:type_name -> vrooli.device_studio.v1.shots.PhysicalShotPresetRevision
-	57,  // 16: vrooli.device_studio.v1.shots.GetVideoSampleBindingResponse.binding:type_name -> vrooli.device_studio.v1.shots.VideoSampleBinding
-	93,  // 17: vrooli.device_studio.v1.shots.Shot.created_at:type_name -> google.protobuf.Timestamp
-	93,  // 18: vrooli.device_studio.v1.shots.Shot.updated_at:type_name -> google.protobuf.Timestamp
+	59,  // 16: vrooli.device_studio.v1.shots.GetVideoSampleBindingResponse.binding:type_name -> vrooli.device_studio.v1.shots.VideoSampleBinding
+	96,  // 17: vrooli.device_studio.v1.shots.Shot.created_at:type_name -> google.protobuf.Timestamp
+	96,  // 18: vrooli.device_studio.v1.shots.Shot.updated_at:type_name -> google.protobuf.Timestamp
 	34,  // 19: vrooli.device_studio.v1.shots.PlateQuad.top_left:type_name -> vrooli.device_studio.v1.shots.ShotPoint
 	34,  // 20: vrooli.device_studio.v1.shots.PlateQuad.top_right:type_name -> vrooli.device_studio.v1.shots.ShotPoint
 	34,  // 21: vrooli.device_studio.v1.shots.PlateQuad.bottom_right:type_name -> vrooli.device_studio.v1.shots.ShotPoint
@@ -7772,124 +8037,130 @@ var file_device_studio_v1_shots_shots_proto_depIdxs = []int32{
 	36,  // 41: vrooli.device_studio.v1.shots.ShotSnapshot.scene:type_name -> vrooli.device_studio.v1.shots.PhotographicScene
 	41,  // 42: vrooli.device_studio.v1.shots.ShotSnapshot.presentation:type_name -> vrooli.device_studio.v1.shots.ScreenPresentation
 	6,   // 43: vrooli.device_studio.v1.shots.ShotSnapshot.motion_mode:type_name -> vrooli.device_studio.v1.shots.MotionMode
-	56,  // 44: vrooli.device_studio.v1.shots.ShotSnapshot.video_timing:type_name -> vrooli.device_studio.v1.shots.VideoTiming
+	58,  // 44: vrooli.device_studio.v1.shots.ShotSnapshot.video_timing:type_name -> vrooli.device_studio.v1.shots.VideoTiming
 	55,  // 45: vrooli.device_studio.v1.shots.ShotSnapshot.camera_motion:type_name -> vrooli.device_studio.v1.shots.PhotographicCameraMotion
 	50,  // 46: vrooli.device_studio.v1.shots.ShotSnapshot.physical_binding:type_name -> vrooli.device_studio.v1.shots.PhysicalShotBinding
 	43,  // 47: vrooli.device_studio.v1.shots.ShotSnapshot.readability_proof:type_name -> vrooli.device_studio.v1.shots.ReadabilityProof
-	7,   // 48: vrooli.device_studio.v1.shots.OutputReadabilityReview.verdict:type_name -> vrooli.device_studio.v1.shots.ReadabilityVerdict
-	93,  // 49: vrooli.device_studio.v1.shots.OutputReadabilityReview.reviewed_at:type_name -> google.protobuf.Timestamp
-	7,   // 50: vrooli.device_studio.v1.shots.ReviewOutputReadabilityRequest.verdict:type_name -> vrooli.device_studio.v1.shots.ReadabilityVerdict
-	44,  // 51: vrooli.device_studio.v1.shots.ReviewOutputReadabilityResponse.review:type_name -> vrooli.device_studio.v1.shots.OutputReadabilityReview
-	44,  // 52: vrooli.device_studio.v1.shots.GetOutputReadabilityReviewResponse.review:type_name -> vrooli.device_studio.v1.shots.OutputReadabilityReview
-	49,  // 53: vrooli.device_studio.v1.shots.PhysicalShotBinding.device:type_name -> vrooli.device_studio.v1.shots.ComponentRevisionRef
-	49,  // 54: vrooli.device_studio.v1.shots.PhysicalShotBinding.scene:type_name -> vrooli.device_studio.v1.shots.ComponentRevisionRef
-	49,  // 55: vrooli.device_studio.v1.shots.PhysicalShotBinding.motion:type_name -> vrooli.device_studio.v1.shots.ComponentRevisionRef
-	91,  // 56: vrooli.device_studio.v1.shots.PhysicalShotBinding.scene_support_world:type_name -> vrooli.device_studio.v1.physical.TRS
-	92,  // 57: vrooli.device_studio.v1.shots.PhysicalShotBinding.support_pivot_m:type_name -> vrooli.device_studio.v1.physical.Vec3
-	91,  // 58: vrooli.device_studio.v1.shots.PhysicalShotBinding.device_root_rest:type_name -> vrooli.device_studio.v1.physical.TRS
-	11,  // 59: vrooli.device_studio.v1.shots.PhysicalShotBinding.output_profile:type_name -> vrooli.device_studio.v1.shots.PhysicalStillOutputProfile
-	54,  // 60: vrooli.device_studio.v1.shots.PhysicalShotBinding.motion_sample_tick:type_name -> vrooli.device_studio.v1.shots.RationalTime
-	10,  // 61: vrooli.device_studio.v1.shots.PhysicalShotBinding.backend:type_name -> vrooli.device_studio.v1.shots.PhysicalRenderBackend
-	53,  // 62: vrooli.device_studio.v1.shots.PhysicalShotBinding.motion_output:type_name -> vrooli.device_studio.v1.shots.PhysicalMotionOutputBinding
-	51,  // 63: vrooli.device_studio.v1.shots.PhysicalShotBinding.camera_endpoint:type_name -> vrooli.device_studio.v1.shots.PhysicalCameraEndpoint
-	8,   // 64: vrooli.device_studio.v1.shots.PhysicalCameraEndpoint.target_kind:type_name -> vrooli.device_studio.v1.shots.PhysicalCameraEndpointTargetKind
-	9,   // 65: vrooli.device_studio.v1.shots.PhysicalCompatibilityReport.status:type_name -> vrooli.device_studio.v1.shots.PhysicalCompatibilityStatus
-	37,  // 66: vrooli.device_studio.v1.shots.PhotographicCameraMotion.matte_rgb:type_name -> vrooli.device_studio.v1.shots.PresentationRGB
-	38,  // 67: vrooli.device_studio.v1.shots.PhotographicCameraMotion.target_rect:type_name -> vrooli.device_studio.v1.shots.PresentationRect
-	38,  // 68: vrooli.device_studio.v1.shots.PhotographicCameraMotion.scene_rect:type_name -> vrooli.device_studio.v1.shots.PresentationRect
-	12,  // 69: vrooli.device_studio.v1.shots.VideoTiming.eof_policy:type_name -> vrooli.device_studio.v1.shots.VideoEOFPolicy
-	57,  // 70: vrooli.device_studio.v1.shots.VideoTiming.sample_binding:type_name -> vrooli.device_studio.v1.shots.VideoSampleBinding
-	13,  // 71: vrooli.device_studio.v1.shots.VideoTiming.audio_policy:type_name -> vrooli.device_studio.v1.shots.VideoAudioPolicy
-	14,  // 72: vrooli.device_studio.v1.shots.ShotIssue.code:type_name -> vrooli.device_studio.v1.shots.ShotIssueCode
-	93,  // 73: vrooli.device_studio.v1.shots.ShotRevision.created_at:type_name -> google.protobuf.Timestamp
-	42,  // 74: vrooli.device_studio.v1.shots.ShotRevision.snapshot:type_name -> vrooli.device_studio.v1.shots.ShotSnapshot
-	58,  // 75: vrooli.device_studio.v1.shots.ShotRevision.plate:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
-	58,  // 76: vrooli.device_studio.v1.shots.ShotRevision.active_mask:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
-	58,  // 77: vrooli.device_studio.v1.shots.ShotRevision.hardware_mask:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
-	58,  // 78: vrooli.device_studio.v1.shots.ShotRevision.screen:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
-	59,  // 79: vrooli.device_studio.v1.shots.ShotRevision.issues:type_name -> vrooli.device_studio.v1.shots.ShotIssue
-	42,  // 80: vrooli.device_studio.v1.shots.CompiledShot.snapshot:type_name -> vrooli.device_studio.v1.shots.ShotSnapshot
-	58,  // 81: vrooli.device_studio.v1.shots.CompiledShot.plate:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
-	58,  // 82: vrooli.device_studio.v1.shots.CompiledShot.active_mask:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
-	58,  // 83: vrooli.device_studio.v1.shots.CompiledShot.hardware_mask:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
-	58,  // 84: vrooli.device_studio.v1.shots.CompiledShot.screen:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
-	59,  // 85: vrooli.device_studio.v1.shots.CompiledShot.issues:type_name -> vrooli.device_studio.v1.shots.ShotIssue
-	52,  // 86: vrooli.device_studio.v1.shots.CompiledShot.physical_compatibility:type_name -> vrooli.device_studio.v1.shots.PhysicalCompatibilityReport
-	42,  // 87: vrooli.device_studio.v1.shots.CreateShotRequest.snapshot:type_name -> vrooli.device_studio.v1.shots.ShotSnapshot
-	33,  // 88: vrooli.device_studio.v1.shots.CreateShotResponse.shot:type_name -> vrooli.device_studio.v1.shots.Shot
-	60,  // 89: vrooli.device_studio.v1.shots.CreateShotResponse.revision:type_name -> vrooli.device_studio.v1.shots.ShotRevision
-	42,  // 90: vrooli.device_studio.v1.shots.SaveShotRequest.snapshot:type_name -> vrooli.device_studio.v1.shots.ShotSnapshot
-	33,  // 91: vrooli.device_studio.v1.shots.SaveShotResponse.shot:type_name -> vrooli.device_studio.v1.shots.Shot
-	60,  // 92: vrooli.device_studio.v1.shots.SaveShotResponse.revision:type_name -> vrooli.device_studio.v1.shots.ShotRevision
-	33,  // 93: vrooli.device_studio.v1.shots.ListShotsResponse.shots:type_name -> vrooli.device_studio.v1.shots.Shot
-	33,  // 94: vrooli.device_studio.v1.shots.GetShotResponse.shot:type_name -> vrooli.device_studio.v1.shots.Shot
-	60,  // 95: vrooli.device_studio.v1.shots.GetShotResponse.head:type_name -> vrooli.device_studio.v1.shots.ShotRevision
-	60,  // 96: vrooli.device_studio.v1.shots.GetShotRevisionResponse.revision:type_name -> vrooli.device_studio.v1.shots.ShotRevision
-	60,  // 97: vrooli.device_studio.v1.shots.ListShotRevisionsResponse.revisions:type_name -> vrooli.device_studio.v1.shots.ShotRevision
-	61,  // 98: vrooli.device_studio.v1.shots.CompileShotResponse.compiled:type_name -> vrooli.device_studio.v1.shots.CompiledShot
-	42,  // 99: vrooli.device_studio.v1.shots.ValidateShotRequest.snapshot:type_name -> vrooli.device_studio.v1.shots.ShotSnapshot
-	59,  // 100: vrooli.device_studio.v1.shots.ValidateShotResponse.issues:type_name -> vrooli.device_studio.v1.shots.ShotIssue
-	61,  // 101: vrooli.device_studio.v1.shots.ValidateShotResponse.compiled:type_name -> vrooli.device_studio.v1.shots.CompiledShot
-	18,  // 102: vrooli.device_studio.v1.shots.RenderJobIssue.code:type_name -> vrooli.device_studio.v1.shots.RenderJobIssueCode
-	17,  // 103: vrooli.device_studio.v1.shots.RenderJob.status:type_name -> vrooli.device_studio.v1.shots.RenderJobStatus
-	93,  // 104: vrooli.device_studio.v1.shots.RenderJob.created_at:type_name -> google.protobuf.Timestamp
-	93,  // 105: vrooli.device_studio.v1.shots.RenderJob.updated_at:type_name -> google.protobuf.Timestamp
-	79,  // 106: vrooli.device_studio.v1.shots.RenderJob.issue:type_name -> vrooli.device_studio.v1.shots.RenderJobIssue
-	80,  // 107: vrooli.device_studio.v1.shots.RenderJob.output:type_name -> vrooli.device_studio.v1.shots.RenderOutput
-	16,  // 108: vrooli.device_studio.v1.shots.RenderJob.render_mode:type_name -> vrooli.device_studio.v1.shots.RenderMode
-	15,  // 109: vrooli.device_studio.v1.shots.RenderJob.output_profile:type_name -> vrooli.device_studio.v1.shots.RenderOutputProfile
-	15,  // 110: vrooli.device_studio.v1.shots.SubmitRenderRequest.output_profile:type_name -> vrooli.device_studio.v1.shots.RenderOutputProfile
-	16,  // 111: vrooli.device_studio.v1.shots.SubmitRenderRequest.render_mode:type_name -> vrooli.device_studio.v1.shots.RenderMode
-	81,  // 112: vrooli.device_studio.v1.shots.SubmitRenderResponse.job:type_name -> vrooli.device_studio.v1.shots.RenderJob
-	84,  // 113: vrooli.device_studio.v1.shots.SubmitRenderResponse.cache_reuse:type_name -> vrooli.device_studio.v1.shots.CachedRenderReuse
-	81,  // 114: vrooli.device_studio.v1.shots.GetRenderResponse.job:type_name -> vrooli.device_studio.v1.shots.RenderJob
-	81,  // 115: vrooli.device_studio.v1.shots.ListRendersResponse.jobs:type_name -> vrooli.device_studio.v1.shots.RenderJob
-	81,  // 116: vrooli.device_studio.v1.shots.CancelRenderResponse.job:type_name -> vrooli.device_studio.v1.shots.RenderJob
-	62,  // 117: vrooli.device_studio.v1.shots.ShotsService.CreateShot:input_type -> vrooli.device_studio.v1.shots.CreateShotRequest
-	64,  // 118: vrooli.device_studio.v1.shots.ShotsService.SaveShot:input_type -> vrooli.device_studio.v1.shots.SaveShotRequest
-	66,  // 119: vrooli.device_studio.v1.shots.ShotsService.ListShots:input_type -> vrooli.device_studio.v1.shots.ListShotsRequest
-	68,  // 120: vrooli.device_studio.v1.shots.ShotsService.GetShot:input_type -> vrooli.device_studio.v1.shots.GetShotRequest
-	70,  // 121: vrooli.device_studio.v1.shots.ShotsService.GetShotRevision:input_type -> vrooli.device_studio.v1.shots.GetShotRevisionRequest
-	72,  // 122: vrooli.device_studio.v1.shots.ShotsService.ListShotRevisions:input_type -> vrooli.device_studio.v1.shots.ListShotRevisionsRequest
-	74,  // 123: vrooli.device_studio.v1.shots.ShotsService.CompileShot:input_type -> vrooli.device_studio.v1.shots.CompileShotRequest
-	76,  // 124: vrooli.device_studio.v1.shots.ShotsService.ValidateShot:input_type -> vrooli.device_studio.v1.shots.ValidateShotRequest
-	45,  // 125: vrooli.device_studio.v1.shots.ShotsService.ReviewOutputReadability:input_type -> vrooli.device_studio.v1.shots.ReviewOutputReadabilityRequest
-	47,  // 126: vrooli.device_studio.v1.shots.ShotsService.GetOutputReadabilityReview:input_type -> vrooli.device_studio.v1.shots.GetOutputReadabilityReviewRequest
-	21,  // 127: vrooli.device_studio.v1.shots.ShotsService.SavePhysicalShotPreset:input_type -> vrooli.device_studio.v1.shots.SavePhysicalShotPresetRequest
-	23,  // 128: vrooli.device_studio.v1.shots.ShotsService.GetPhysicalShotPreset:input_type -> vrooli.device_studio.v1.shots.GetPhysicalShotPresetRequest
-	25,  // 129: vrooli.device_studio.v1.shots.ShotsService.GetPhysicalShotPresetHead:input_type -> vrooli.device_studio.v1.shots.GetPhysicalShotPresetHeadRequest
-	27,  // 130: vrooli.device_studio.v1.shots.ShotsService.ListPhysicalShotPresets:input_type -> vrooli.device_studio.v1.shots.ListPhysicalShotPresetsRequest
-	29,  // 131: vrooli.device_studio.v1.shots.ShotsService.ListPhysicalShotPresetRevisions:input_type -> vrooli.device_studio.v1.shots.ListPhysicalShotPresetRevisionsRequest
-	82,  // 132: vrooli.device_studio.v1.shots.RenderJobsService.SubmitRender:input_type -> vrooli.device_studio.v1.shots.SubmitRenderRequest
-	31,  // 133: vrooli.device_studio.v1.shots.RenderJobsService.GetVideoSampleBinding:input_type -> vrooli.device_studio.v1.shots.GetVideoSampleBindingRequest
-	85,  // 134: vrooli.device_studio.v1.shots.RenderJobsService.GetRender:input_type -> vrooli.device_studio.v1.shots.GetRenderRequest
-	87,  // 135: vrooli.device_studio.v1.shots.RenderJobsService.ListRenders:input_type -> vrooli.device_studio.v1.shots.ListRendersRequest
-	89,  // 136: vrooli.device_studio.v1.shots.RenderJobsService.CancelRender:input_type -> vrooli.device_studio.v1.shots.CancelRenderRequest
-	63,  // 137: vrooli.device_studio.v1.shots.ShotsService.CreateShot:output_type -> vrooli.device_studio.v1.shots.CreateShotResponse
-	65,  // 138: vrooli.device_studio.v1.shots.ShotsService.SaveShot:output_type -> vrooli.device_studio.v1.shots.SaveShotResponse
-	67,  // 139: vrooli.device_studio.v1.shots.ShotsService.ListShots:output_type -> vrooli.device_studio.v1.shots.ListShotsResponse
-	69,  // 140: vrooli.device_studio.v1.shots.ShotsService.GetShot:output_type -> vrooli.device_studio.v1.shots.GetShotResponse
-	71,  // 141: vrooli.device_studio.v1.shots.ShotsService.GetShotRevision:output_type -> vrooli.device_studio.v1.shots.GetShotRevisionResponse
-	73,  // 142: vrooli.device_studio.v1.shots.ShotsService.ListShotRevisions:output_type -> vrooli.device_studio.v1.shots.ListShotRevisionsResponse
-	75,  // 143: vrooli.device_studio.v1.shots.ShotsService.CompileShot:output_type -> vrooli.device_studio.v1.shots.CompileShotResponse
-	77,  // 144: vrooli.device_studio.v1.shots.ShotsService.ValidateShot:output_type -> vrooli.device_studio.v1.shots.ValidateShotResponse
-	46,  // 145: vrooli.device_studio.v1.shots.ShotsService.ReviewOutputReadability:output_type -> vrooli.device_studio.v1.shots.ReviewOutputReadabilityResponse
-	48,  // 146: vrooli.device_studio.v1.shots.ShotsService.GetOutputReadabilityReview:output_type -> vrooli.device_studio.v1.shots.GetOutputReadabilityReviewResponse
-	22,  // 147: vrooli.device_studio.v1.shots.ShotsService.SavePhysicalShotPreset:output_type -> vrooli.device_studio.v1.shots.SavePhysicalShotPresetResponse
-	24,  // 148: vrooli.device_studio.v1.shots.ShotsService.GetPhysicalShotPreset:output_type -> vrooli.device_studio.v1.shots.GetPhysicalShotPresetResponse
-	26,  // 149: vrooli.device_studio.v1.shots.ShotsService.GetPhysicalShotPresetHead:output_type -> vrooli.device_studio.v1.shots.GetPhysicalShotPresetHeadResponse
-	28,  // 150: vrooli.device_studio.v1.shots.ShotsService.ListPhysicalShotPresets:output_type -> vrooli.device_studio.v1.shots.ListPhysicalShotPresetsResponse
-	30,  // 151: vrooli.device_studio.v1.shots.ShotsService.ListPhysicalShotPresetRevisions:output_type -> vrooli.device_studio.v1.shots.ListPhysicalShotPresetRevisionsResponse
-	83,  // 152: vrooli.device_studio.v1.shots.RenderJobsService.SubmitRender:output_type -> vrooli.device_studio.v1.shots.SubmitRenderResponse
-	32,  // 153: vrooli.device_studio.v1.shots.RenderJobsService.GetVideoSampleBinding:output_type -> vrooli.device_studio.v1.shots.GetVideoSampleBindingResponse
-	86,  // 154: vrooli.device_studio.v1.shots.RenderJobsService.GetRender:output_type -> vrooli.device_studio.v1.shots.GetRenderResponse
-	88,  // 155: vrooli.device_studio.v1.shots.RenderJobsService.ListRenders:output_type -> vrooli.device_studio.v1.shots.ListRendersResponse
-	90,  // 156: vrooli.device_studio.v1.shots.RenderJobsService.CancelRender:output_type -> vrooli.device_studio.v1.shots.CancelRenderResponse
-	137, // [137:157] is the sub-list for method output_type
-	117, // [117:137] is the sub-list for method input_type
-	117, // [117:117] is the sub-list for extension type_name
-	117, // [117:117] is the sub-list for extension extendee
-	0,   // [0:117] is the sub-list for field type_name
+	56,  // 48: vrooli.device_studio.v1.shots.ShotSnapshot.layered_parallax:type_name -> vrooli.device_studio.v1.shots.LayeredParallaxMotion
+	7,   // 49: vrooli.device_studio.v1.shots.OutputReadabilityReview.verdict:type_name -> vrooli.device_studio.v1.shots.ReadabilityVerdict
+	96,  // 50: vrooli.device_studio.v1.shots.OutputReadabilityReview.reviewed_at:type_name -> google.protobuf.Timestamp
+	7,   // 51: vrooli.device_studio.v1.shots.ReviewOutputReadabilityRequest.verdict:type_name -> vrooli.device_studio.v1.shots.ReadabilityVerdict
+	44,  // 52: vrooli.device_studio.v1.shots.ReviewOutputReadabilityResponse.review:type_name -> vrooli.device_studio.v1.shots.OutputReadabilityReview
+	44,  // 53: vrooli.device_studio.v1.shots.GetOutputReadabilityReviewResponse.review:type_name -> vrooli.device_studio.v1.shots.OutputReadabilityReview
+	49,  // 54: vrooli.device_studio.v1.shots.PhysicalShotBinding.device:type_name -> vrooli.device_studio.v1.shots.ComponentRevisionRef
+	49,  // 55: vrooli.device_studio.v1.shots.PhysicalShotBinding.scene:type_name -> vrooli.device_studio.v1.shots.ComponentRevisionRef
+	49,  // 56: vrooli.device_studio.v1.shots.PhysicalShotBinding.motion:type_name -> vrooli.device_studio.v1.shots.ComponentRevisionRef
+	94,  // 57: vrooli.device_studio.v1.shots.PhysicalShotBinding.scene_support_world:type_name -> vrooli.device_studio.v1.physical.TRS
+	95,  // 58: vrooli.device_studio.v1.shots.PhysicalShotBinding.support_pivot_m:type_name -> vrooli.device_studio.v1.physical.Vec3
+	94,  // 59: vrooli.device_studio.v1.shots.PhysicalShotBinding.device_root_rest:type_name -> vrooli.device_studio.v1.physical.TRS
+	11,  // 60: vrooli.device_studio.v1.shots.PhysicalShotBinding.output_profile:type_name -> vrooli.device_studio.v1.shots.PhysicalStillOutputProfile
+	54,  // 61: vrooli.device_studio.v1.shots.PhysicalShotBinding.motion_sample_tick:type_name -> vrooli.device_studio.v1.shots.RationalTime
+	10,  // 62: vrooli.device_studio.v1.shots.PhysicalShotBinding.backend:type_name -> vrooli.device_studio.v1.shots.PhysicalRenderBackend
+	53,  // 63: vrooli.device_studio.v1.shots.PhysicalShotBinding.motion_output:type_name -> vrooli.device_studio.v1.shots.PhysicalMotionOutputBinding
+	51,  // 64: vrooli.device_studio.v1.shots.PhysicalShotBinding.camera_endpoint:type_name -> vrooli.device_studio.v1.shots.PhysicalCameraEndpoint
+	8,   // 65: vrooli.device_studio.v1.shots.PhysicalCameraEndpoint.target_kind:type_name -> vrooli.device_studio.v1.shots.PhysicalCameraEndpointTargetKind
+	9,   // 66: vrooli.device_studio.v1.shots.PhysicalCompatibilityReport.status:type_name -> vrooli.device_studio.v1.shots.PhysicalCompatibilityStatus
+	37,  // 67: vrooli.device_studio.v1.shots.PhotographicCameraMotion.matte_rgb:type_name -> vrooli.device_studio.v1.shots.PresentationRGB
+	38,  // 68: vrooli.device_studio.v1.shots.PhotographicCameraMotion.target_rect:type_name -> vrooli.device_studio.v1.shots.PresentationRect
+	38,  // 69: vrooli.device_studio.v1.shots.PhotographicCameraMotion.scene_rect:type_name -> vrooli.device_studio.v1.shots.PresentationRect
+	57,  // 70: vrooli.device_studio.v1.shots.LayeredParallaxMotion.layers:type_name -> vrooli.device_studio.v1.shots.LayeredParallaxLayer
+	12,  // 71: vrooli.device_studio.v1.shots.VideoTiming.eof_policy:type_name -> vrooli.device_studio.v1.shots.VideoEOFPolicy
+	59,  // 72: vrooli.device_studio.v1.shots.VideoTiming.sample_binding:type_name -> vrooli.device_studio.v1.shots.VideoSampleBinding
+	13,  // 73: vrooli.device_studio.v1.shots.VideoTiming.audio_policy:type_name -> vrooli.device_studio.v1.shots.VideoAudioPolicy
+	14,  // 74: vrooli.device_studio.v1.shots.ShotIssue.code:type_name -> vrooli.device_studio.v1.shots.ShotIssueCode
+	96,  // 75: vrooli.device_studio.v1.shots.ShotRevision.created_at:type_name -> google.protobuf.Timestamp
+	42,  // 76: vrooli.device_studio.v1.shots.ShotRevision.snapshot:type_name -> vrooli.device_studio.v1.shots.ShotSnapshot
+	60,  // 77: vrooli.device_studio.v1.shots.ShotRevision.plate:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
+	60,  // 78: vrooli.device_studio.v1.shots.ShotRevision.active_mask:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
+	60,  // 79: vrooli.device_studio.v1.shots.ShotRevision.hardware_mask:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
+	60,  // 80: vrooli.device_studio.v1.shots.ShotRevision.screen:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
+	61,  // 81: vrooli.device_studio.v1.shots.ShotRevision.issues:type_name -> vrooli.device_studio.v1.shots.ShotIssue
+	64,  // 82: vrooli.device_studio.v1.shots.ShotRevision.parallax_layers:type_name -> vrooli.device_studio.v1.shots.ResolvedLayeredParallaxLayer
+	42,  // 83: vrooli.device_studio.v1.shots.CompiledShot.snapshot:type_name -> vrooli.device_studio.v1.shots.ShotSnapshot
+	60,  // 84: vrooli.device_studio.v1.shots.CompiledShot.plate:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
+	60,  // 85: vrooli.device_studio.v1.shots.CompiledShot.active_mask:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
+	60,  // 86: vrooli.device_studio.v1.shots.CompiledShot.hardware_mask:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
+	60,  // 87: vrooli.device_studio.v1.shots.CompiledShot.screen:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
+	61,  // 88: vrooli.device_studio.v1.shots.CompiledShot.issues:type_name -> vrooli.device_studio.v1.shots.ShotIssue
+	52,  // 89: vrooli.device_studio.v1.shots.CompiledShot.physical_compatibility:type_name -> vrooli.device_studio.v1.shots.PhysicalCompatibilityReport
+	64,  // 90: vrooli.device_studio.v1.shots.CompiledShot.parallax_layers:type_name -> vrooli.device_studio.v1.shots.ResolvedLayeredParallaxLayer
+	60,  // 91: vrooli.device_studio.v1.shots.ResolvedLayeredParallaxLayer.image:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
+	60,  // 92: vrooli.device_studio.v1.shots.ResolvedLayeredParallaxLayer.mask:type_name -> vrooli.device_studio.v1.shots.ResolvedSourceMedia
+	42,  // 93: vrooli.device_studio.v1.shots.CreateShotRequest.snapshot:type_name -> vrooli.device_studio.v1.shots.ShotSnapshot
+	33,  // 94: vrooli.device_studio.v1.shots.CreateShotResponse.shot:type_name -> vrooli.device_studio.v1.shots.Shot
+	62,  // 95: vrooli.device_studio.v1.shots.CreateShotResponse.revision:type_name -> vrooli.device_studio.v1.shots.ShotRevision
+	42,  // 96: vrooli.device_studio.v1.shots.SaveShotRequest.snapshot:type_name -> vrooli.device_studio.v1.shots.ShotSnapshot
+	33,  // 97: vrooli.device_studio.v1.shots.SaveShotResponse.shot:type_name -> vrooli.device_studio.v1.shots.Shot
+	62,  // 98: vrooli.device_studio.v1.shots.SaveShotResponse.revision:type_name -> vrooli.device_studio.v1.shots.ShotRevision
+	33,  // 99: vrooli.device_studio.v1.shots.ListShotsResponse.shots:type_name -> vrooli.device_studio.v1.shots.Shot
+	33,  // 100: vrooli.device_studio.v1.shots.GetShotResponse.shot:type_name -> vrooli.device_studio.v1.shots.Shot
+	62,  // 101: vrooli.device_studio.v1.shots.GetShotResponse.head:type_name -> vrooli.device_studio.v1.shots.ShotRevision
+	62,  // 102: vrooli.device_studio.v1.shots.GetShotRevisionResponse.revision:type_name -> vrooli.device_studio.v1.shots.ShotRevision
+	62,  // 103: vrooli.device_studio.v1.shots.ListShotRevisionsResponse.revisions:type_name -> vrooli.device_studio.v1.shots.ShotRevision
+	63,  // 104: vrooli.device_studio.v1.shots.CompileShotResponse.compiled:type_name -> vrooli.device_studio.v1.shots.CompiledShot
+	42,  // 105: vrooli.device_studio.v1.shots.ValidateShotRequest.snapshot:type_name -> vrooli.device_studio.v1.shots.ShotSnapshot
+	61,  // 106: vrooli.device_studio.v1.shots.ValidateShotResponse.issues:type_name -> vrooli.device_studio.v1.shots.ShotIssue
+	63,  // 107: vrooli.device_studio.v1.shots.ValidateShotResponse.compiled:type_name -> vrooli.device_studio.v1.shots.CompiledShot
+	18,  // 108: vrooli.device_studio.v1.shots.RenderJobIssue.code:type_name -> vrooli.device_studio.v1.shots.RenderJobIssueCode
+	17,  // 109: vrooli.device_studio.v1.shots.RenderJob.status:type_name -> vrooli.device_studio.v1.shots.RenderJobStatus
+	96,  // 110: vrooli.device_studio.v1.shots.RenderJob.created_at:type_name -> google.protobuf.Timestamp
+	96,  // 111: vrooli.device_studio.v1.shots.RenderJob.updated_at:type_name -> google.protobuf.Timestamp
+	82,  // 112: vrooli.device_studio.v1.shots.RenderJob.issue:type_name -> vrooli.device_studio.v1.shots.RenderJobIssue
+	83,  // 113: vrooli.device_studio.v1.shots.RenderJob.output:type_name -> vrooli.device_studio.v1.shots.RenderOutput
+	16,  // 114: vrooli.device_studio.v1.shots.RenderJob.render_mode:type_name -> vrooli.device_studio.v1.shots.RenderMode
+	15,  // 115: vrooli.device_studio.v1.shots.RenderJob.output_profile:type_name -> vrooli.device_studio.v1.shots.RenderOutputProfile
+	15,  // 116: vrooli.device_studio.v1.shots.SubmitRenderRequest.output_profile:type_name -> vrooli.device_studio.v1.shots.RenderOutputProfile
+	16,  // 117: vrooli.device_studio.v1.shots.SubmitRenderRequest.render_mode:type_name -> vrooli.device_studio.v1.shots.RenderMode
+	84,  // 118: vrooli.device_studio.v1.shots.SubmitRenderResponse.job:type_name -> vrooli.device_studio.v1.shots.RenderJob
+	87,  // 119: vrooli.device_studio.v1.shots.SubmitRenderResponse.cache_reuse:type_name -> vrooli.device_studio.v1.shots.CachedRenderReuse
+	84,  // 120: vrooli.device_studio.v1.shots.GetRenderResponse.job:type_name -> vrooli.device_studio.v1.shots.RenderJob
+	84,  // 121: vrooli.device_studio.v1.shots.ListRendersResponse.jobs:type_name -> vrooli.device_studio.v1.shots.RenderJob
+	84,  // 122: vrooli.device_studio.v1.shots.CancelRenderResponse.job:type_name -> vrooli.device_studio.v1.shots.RenderJob
+	65,  // 123: vrooli.device_studio.v1.shots.ShotsService.CreateShot:input_type -> vrooli.device_studio.v1.shots.CreateShotRequest
+	67,  // 124: vrooli.device_studio.v1.shots.ShotsService.SaveShot:input_type -> vrooli.device_studio.v1.shots.SaveShotRequest
+	69,  // 125: vrooli.device_studio.v1.shots.ShotsService.ListShots:input_type -> vrooli.device_studio.v1.shots.ListShotsRequest
+	71,  // 126: vrooli.device_studio.v1.shots.ShotsService.GetShot:input_type -> vrooli.device_studio.v1.shots.GetShotRequest
+	73,  // 127: vrooli.device_studio.v1.shots.ShotsService.GetShotRevision:input_type -> vrooli.device_studio.v1.shots.GetShotRevisionRequest
+	75,  // 128: vrooli.device_studio.v1.shots.ShotsService.ListShotRevisions:input_type -> vrooli.device_studio.v1.shots.ListShotRevisionsRequest
+	77,  // 129: vrooli.device_studio.v1.shots.ShotsService.CompileShot:input_type -> vrooli.device_studio.v1.shots.CompileShotRequest
+	79,  // 130: vrooli.device_studio.v1.shots.ShotsService.ValidateShot:input_type -> vrooli.device_studio.v1.shots.ValidateShotRequest
+	45,  // 131: vrooli.device_studio.v1.shots.ShotsService.ReviewOutputReadability:input_type -> vrooli.device_studio.v1.shots.ReviewOutputReadabilityRequest
+	47,  // 132: vrooli.device_studio.v1.shots.ShotsService.GetOutputReadabilityReview:input_type -> vrooli.device_studio.v1.shots.GetOutputReadabilityReviewRequest
+	21,  // 133: vrooli.device_studio.v1.shots.ShotsService.SavePhysicalShotPreset:input_type -> vrooli.device_studio.v1.shots.SavePhysicalShotPresetRequest
+	23,  // 134: vrooli.device_studio.v1.shots.ShotsService.GetPhysicalShotPreset:input_type -> vrooli.device_studio.v1.shots.GetPhysicalShotPresetRequest
+	25,  // 135: vrooli.device_studio.v1.shots.ShotsService.GetPhysicalShotPresetHead:input_type -> vrooli.device_studio.v1.shots.GetPhysicalShotPresetHeadRequest
+	27,  // 136: vrooli.device_studio.v1.shots.ShotsService.ListPhysicalShotPresets:input_type -> vrooli.device_studio.v1.shots.ListPhysicalShotPresetsRequest
+	29,  // 137: vrooli.device_studio.v1.shots.ShotsService.ListPhysicalShotPresetRevisions:input_type -> vrooli.device_studio.v1.shots.ListPhysicalShotPresetRevisionsRequest
+	85,  // 138: vrooli.device_studio.v1.shots.RenderJobsService.SubmitRender:input_type -> vrooli.device_studio.v1.shots.SubmitRenderRequest
+	31,  // 139: vrooli.device_studio.v1.shots.RenderJobsService.GetVideoSampleBinding:input_type -> vrooli.device_studio.v1.shots.GetVideoSampleBindingRequest
+	88,  // 140: vrooli.device_studio.v1.shots.RenderJobsService.GetRender:input_type -> vrooli.device_studio.v1.shots.GetRenderRequest
+	90,  // 141: vrooli.device_studio.v1.shots.RenderJobsService.ListRenders:input_type -> vrooli.device_studio.v1.shots.ListRendersRequest
+	92,  // 142: vrooli.device_studio.v1.shots.RenderJobsService.CancelRender:input_type -> vrooli.device_studio.v1.shots.CancelRenderRequest
+	66,  // 143: vrooli.device_studio.v1.shots.ShotsService.CreateShot:output_type -> vrooli.device_studio.v1.shots.CreateShotResponse
+	68,  // 144: vrooli.device_studio.v1.shots.ShotsService.SaveShot:output_type -> vrooli.device_studio.v1.shots.SaveShotResponse
+	70,  // 145: vrooli.device_studio.v1.shots.ShotsService.ListShots:output_type -> vrooli.device_studio.v1.shots.ListShotsResponse
+	72,  // 146: vrooli.device_studio.v1.shots.ShotsService.GetShot:output_type -> vrooli.device_studio.v1.shots.GetShotResponse
+	74,  // 147: vrooli.device_studio.v1.shots.ShotsService.GetShotRevision:output_type -> vrooli.device_studio.v1.shots.GetShotRevisionResponse
+	76,  // 148: vrooli.device_studio.v1.shots.ShotsService.ListShotRevisions:output_type -> vrooli.device_studio.v1.shots.ListShotRevisionsResponse
+	78,  // 149: vrooli.device_studio.v1.shots.ShotsService.CompileShot:output_type -> vrooli.device_studio.v1.shots.CompileShotResponse
+	80,  // 150: vrooli.device_studio.v1.shots.ShotsService.ValidateShot:output_type -> vrooli.device_studio.v1.shots.ValidateShotResponse
+	46,  // 151: vrooli.device_studio.v1.shots.ShotsService.ReviewOutputReadability:output_type -> vrooli.device_studio.v1.shots.ReviewOutputReadabilityResponse
+	48,  // 152: vrooli.device_studio.v1.shots.ShotsService.GetOutputReadabilityReview:output_type -> vrooli.device_studio.v1.shots.GetOutputReadabilityReviewResponse
+	22,  // 153: vrooli.device_studio.v1.shots.ShotsService.SavePhysicalShotPreset:output_type -> vrooli.device_studio.v1.shots.SavePhysicalShotPresetResponse
+	24,  // 154: vrooli.device_studio.v1.shots.ShotsService.GetPhysicalShotPreset:output_type -> vrooli.device_studio.v1.shots.GetPhysicalShotPresetResponse
+	26,  // 155: vrooli.device_studio.v1.shots.ShotsService.GetPhysicalShotPresetHead:output_type -> vrooli.device_studio.v1.shots.GetPhysicalShotPresetHeadResponse
+	28,  // 156: vrooli.device_studio.v1.shots.ShotsService.ListPhysicalShotPresets:output_type -> vrooli.device_studio.v1.shots.ListPhysicalShotPresetsResponse
+	30,  // 157: vrooli.device_studio.v1.shots.ShotsService.ListPhysicalShotPresetRevisions:output_type -> vrooli.device_studio.v1.shots.ListPhysicalShotPresetRevisionsResponse
+	86,  // 158: vrooli.device_studio.v1.shots.RenderJobsService.SubmitRender:output_type -> vrooli.device_studio.v1.shots.SubmitRenderResponse
+	32,  // 159: vrooli.device_studio.v1.shots.RenderJobsService.GetVideoSampleBinding:output_type -> vrooli.device_studio.v1.shots.GetVideoSampleBindingResponse
+	89,  // 160: vrooli.device_studio.v1.shots.RenderJobsService.GetRender:output_type -> vrooli.device_studio.v1.shots.GetRenderResponse
+	91,  // 161: vrooli.device_studio.v1.shots.RenderJobsService.ListRenders:output_type -> vrooli.device_studio.v1.shots.ListRendersResponse
+	93,  // 162: vrooli.device_studio.v1.shots.RenderJobsService.CancelRender:output_type -> vrooli.device_studio.v1.shots.CancelRenderResponse
+	143, // [143:163] is the sub-list for method output_type
+	123, // [123:143] is the sub-list for method input_type
+	123, // [123:123] is the sub-list for extension type_name
+	123, // [123:123] is the sub-list for extension extendee
+	0,   // [0:123] is the sub-list for field type_name
 }
 
 func init() { file_device_studio_v1_shots_shots_proto_init() }
@@ -7899,14 +8170,14 @@ func file_device_studio_v1_shots_shots_proto_init() {
 	}
 	file_device_studio_v1_shots_shots_proto_msgTypes[20].OneofWrappers = []any{}
 	file_device_studio_v1_shots_shots_proto_msgTypes[21].OneofWrappers = []any{}
-	file_device_studio_v1_shots_shots_proto_msgTypes[37].OneofWrappers = []any{}
+	file_device_studio_v1_shots_shots_proto_msgTypes[39].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_device_studio_v1_shots_shots_proto_rawDesc), len(file_device_studio_v1_shots_shots_proto_rawDesc)),
 			NumEnums:      19,
-			NumMessages:   72,
+			NumMessages:   75,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

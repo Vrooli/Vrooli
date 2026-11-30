@@ -23,15 +23,24 @@ const (
 )
 
 type RecallHit struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	EntryId       string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
-	FacetId       string                 `protobuf:"bytes,2,opt,name=facet_id,json=facetId,proto3" json:"facet_id,omitempty"`
-	Text          string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
-	Score         float64                `protobuf:"fixed64,4,opt,name=score,proto3" json:"score,omitempty"`
-	Depth         int32                  `protobuf:"varint,5,opt,name=depth,proto3" json:"depth,omitempty"`
-	NodeId        string                 `protobuf:"bytes,6,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	Summary       bool                   `protobuf:"varint,7,opt,name=summary,proto3" json:"summary,omitempty"`
-	Span          int32                  `protobuf:"varint,8,opt,name=span,proto3" json:"span,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	EntryId     string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
+	FacetId     string                 `protobuf:"bytes,2,opt,name=facet_id,json=facetId,proto3" json:"facet_id,omitempty"`
+	Text        string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Score       float64                `protobuf:"fixed64,4,opt,name=score,proto3" json:"score,omitempty"`
+	Depth       int32                  `protobuf:"varint,5,opt,name=depth,proto3" json:"depth,omitempty"`
+	NodeId      string                 `protobuf:"bytes,6,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Summary     bool                   `protobuf:"varint,7,opt,name=summary,proto3" json:"summary,omitempty"`
+	Span        int32                  `protobuf:"varint,8,opt,name=span,proto3" json:"span,omitempty"`
+	CreatedAt   string                 `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Scope       string                 `protobuf:"bytes,16,opt,name=scope,proto3" json:"scope,omitempty"`
+	CategoryIds []string               `protobuf:"bytes,17,rep,name=category_ids,json=categoryIds,proto3" json:"category_ids,omitempty"`
+	// Original evidence and routing hint are exposed when zooming a leaf.
+	Evidence      string `protobuf:"bytes,18,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	RoutingHint   string `protobuf:"bytes,19,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
+	ActorId       string `protobuf:"bytes,20,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	RunId         string `protobuf:"bytes,21,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	SourceRuntime string `protobuf:"bytes,22,opt,name=source_runtime,json=sourceRuntime,proto3" json:"source_runtime,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -122,11 +131,69 @@ func (x *RecallHit) GetSpan() int32 {
 	return 0
 }
 
+func (x *RecallHit) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *RecallHit) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *RecallHit) GetCategoryIds() []string {
+	if x != nil {
+		return x.CategoryIds
+	}
+	return nil
+}
+
+func (x *RecallHit) GetEvidence() string {
+	if x != nil {
+		return x.Evidence
+	}
+	return ""
+}
+
+func (x *RecallHit) GetRoutingHint() string {
+	if x != nil {
+		return x.RoutingHint
+	}
+	return ""
+}
+
+func (x *RecallHit) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *RecallHit) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *RecallHit) GetSourceRuntime() string {
+	if x != nil {
+		return x.SourceRuntime
+	}
+	return ""
+}
+
 type RecallRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
-	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
-	Scope         string                 `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Query string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Limit int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	Scope string                 `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	// Limits recall to a category by stable ID, name, or alias.
+	Category      string `protobuf:"bytes,4,opt,name=category,proto3" json:"category,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -178,6 +245,13 @@ func (x *RecallRequest) GetLimit() int32 {
 func (x *RecallRequest) GetScope() string {
 	if x != nil {
 		return x.Scope
+	}
+	return ""
+}
+
+func (x *RecallRequest) GetCategory() string {
+	if x != nil {
+		return x.Category
 	}
 	return ""
 }
@@ -576,7 +650,7 @@ var File_source_ledger_v1_recall_recall_proto protoreflect.FileDescriptor
 
 const file_source_ledger_v1_recall_recall_proto_rawDesc = "" +
 	"\n" +
-	"$source-ledger/v1/recall/recall.proto\x12\x1evrooli.source_ledger.v1.recall\x1a)source-ledger/v1/shared/degradation.proto\"\xc8\x01\n" +
+	"$source-ledger/v1/recall/recall.proto\x12\x1evrooli.source_ledger.v1.recall\x1a)source-ledger/v1/shared/degradation.proto\"\xb8\x03\n" +
 	"\tRecallHit\x12\x19\n" +
 	"\bentry_id\x18\x01 \x01(\tR\aentryId\x12\x19\n" +
 	"\bfacet_id\x18\x02 \x01(\tR\afacetId\x12\x12\n" +
@@ -585,11 +659,21 @@ const file_source_ledger_v1_recall_recall_proto_rawDesc = "" +
 	"\x05depth\x18\x05 \x01(\x05R\x05depth\x12\x17\n" +
 	"\anode_id\x18\x06 \x01(\tR\x06nodeId\x12\x18\n" +
 	"\asummary\x18\a \x01(\bR\asummary\x12\x12\n" +
-	"\x04span\x18\b \x01(\x05R\x04span\"Q\n" +
+	"\x04span\x18\b \x01(\x05R\x04span\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\v \x01(\tR\tcreatedAt\x12\x14\n" +
+	"\x05scope\x18\x10 \x01(\tR\x05scope\x12!\n" +
+	"\fcategory_ids\x18\x11 \x03(\tR\vcategoryIds\x12\x1a\n" +
+	"\bevidence\x18\x12 \x01(\tR\bevidence\x12!\n" +
+	"\frouting_hint\x18\x13 \x01(\tR\vroutingHint\x12\x19\n" +
+	"\bactor_id\x18\x14 \x01(\tR\aactorId\x12\x15\n" +
+	"\x06run_id\x18\x15 \x01(\tR\x05runId\x12%\n" +
+	"\x0esource_runtime\x18\x16 \x01(\tR\rsourceRuntime\"m\n" +
 	"\rRecallRequest\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\x12\x14\n" +
-	"\x05scope\x18\x03 \x01(\tR\x05scope\"\xa0\x01\n" +
+	"\x05scope\x18\x03 \x01(\tR\x05scope\x12\x1a\n" +
+	"\bcategory\x18\x04 \x01(\tR\bcategory\"\xa0\x01\n" +
 	"\x0eRecallResponse\x12=\n" +
 	"\x04hits\x18\x01 \x03(\v2).vrooli.source_ledger.v1.recall.RecallHitR\x04hits\x12O\n" +
 	"\fdegradations\x18\x02 \x03(\v2+.vrooli.source_ledger.v1.shared.DegradationR\fdegradations\"D\n" +

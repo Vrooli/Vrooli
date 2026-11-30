@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-bridge/v1/registry/registry.proto.
  */
 export const file_vrooli_bridge_v1_registry_registry: GenFile = /*@__PURE__*/
-  fileDesc("Cih2cm9vbGktYnJpZGdlL3YxL3JlZ2lzdHJ5L3JlZ2lzdHJ5LnByb3RvEiB2cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeSK3BwoETm9kZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgoKAm9zGAMgASgJEgwKBGFyY2gYBCABKAkSEAoIcmV2aXNpb24YBSABKAkSEAoIZW5kcG9pbnQYBiABKAkSFAoMY2FwYWJpbGl0aWVzGAcgAygJEg4KBnNjb3BlcxgIIAMoCRI8CgZzdGF0dXMYCSABKA4yLC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlU3RhdHVzEg4KBm9ubGluZRgKIAEoCBIuCgpjcmVhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3NlZW5fYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnJldm9rZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEh8KF3JlZ2lzdHJ5X3JlY29yZF9wcmVzZW50GA8gASgIEhcKD2hlYXJ0YmVhdF9mcmVzaBgQIAEoCBIdChVoZWFydGJlYXRfYWdlX3NlY29uZHMYESABKAMSFAoMY2hhbm5lbF9oZWxkGBIgASgIEhsKE3Byb3RvY29sX2NvbXBhdGlibGUYEyABKAgSFAoMZGlzcGF0Y2hhYmxlGBQgASgIEjgKBGtpbmQYFSABKA4yKi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlS2luZBIUCgxtYWNoaW5lX2FyY2gYFiABKAkSEwoLYmluYXJ5X2FyY2gYFyABKAkSUwoUY2FwYWJpbGl0eV9pbnZlbnRvcnkYGCADKAsyNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuQ2FwYWJpbGl0eU9ic2VydmF0aW9uEjgKFGNhcGFiaWxpdHlfcHJvYmVkX2F0GBkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIbChNjb25maWd1cmF0aW9uX29wX2lkGBogASgJEhsKE2NvbmZpZ3VyYXRpb25fc3RhdGUYGyABKAkSNAoQY29uZmlndXJhdGlvbl9hdBgcIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGwoTY29uZmlndXJhdGlvbl91bm1ldBgdIAMoCSLaAQoTUmVnaXN0ZXJOb2RlUmVxdWVzdBIMCgRuYW1lGAEgASgJEgoKAm9zGAIgASgJEgwKBGFyY2gYAyABKAkSEAoIZW5kcG9pbnQYBCABKAkSFAoMY2FwYWJpbGl0aWVzGAUgAygJEg4KBnNjb3BlcxgGIAMoCRI4CgRraW5kGAcgASgOMioudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuTm9kZUtpbmQSFAoMbWFjaGluZV9hcmNoGAggASgJEhMKC2JpbmFyeV9hcmNoGAkgASgJIkwKFFJlZ2lzdGVyTm9kZVJlc3BvbnNlEjQKBG5vZGUYASABKAsyJi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlIhIKEExpc3ROb2Rlc1JlcXVlc3QiSgoRTGlzdE5vZGVzUmVzcG9uc2USNQoFbm9kZXMYASADKAsyJi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlIhwKDkdldE5vZGVSZXF1ZXN0EgoKAmlkGAEgASgJIkcKD0dldE5vZGVSZXNwb25zZRI0CgRub2RlGAEgASgLMiYudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuTm9kZSKxAQoRVXBkYXRlTm9kZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghlbmRwb2ludBgDIAEoCRIUCgxjYXBhYmlsaXRpZXMYBCADKAkSDgoGc2NvcGVzGAUgAygJEhAKCHJldmlzaW9uGAYgASgJEjgKBGtpbmQYByABKA4yKi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlS2luZCJKChJVcGRhdGVOb2RlUmVzcG9uc2USNAoEbm9kZRgBIAEoCzImLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJlZ2lzdHJ5Lk5vZGUiHwoRUmV2b2tlTm9kZVJlcXVlc3QSCgoCaWQYASABKAkiSgoSUmV2b2tlTm9kZVJlc3BvbnNlEjQKBG5vZGUYASABKAsyJi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlIh8KEVJlbW92ZU5vZGVSZXF1ZXN0EgoKAmlkGAEgASgJIi0KElJlbW92ZU5vZGVSZXNwb25zZRIXCg9yZW1vdmVkX25vZGVfaWQYASABKAkiUAoYR2V0Tm9kZVJlYWRpbmVzc1Jlc3BvbnNlEjQKBG5vZGUYASABKAsyJi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlKoIBCghOb2RlS2luZBIZChVOT0RFX0tJTkRfVU5TUEVDSUZJRUQQABITCg9OT0RFX0tJTkRfQUdFTlQQARIRCg1OT0RFX0tJTkRfU1NIEAISFgoSTk9ERV9LSU5EX0FUVEFDSEVEEAMSGwoXTk9ERV9LSU5EX0NPTlRST0xfUExBTkUQBCqRAQoKTm9kZVN0YXR1cxIbChdOT0RFX1NUQVRVU19VTlNQRUNJRklFRBAAEhcKE05PREVfU1RBVFVTX09GRkxJTkUQARIWChJOT0RFX1NUQVRVU19PTkxJTkUQAhIcChhOT0RFX1NUQVRVU19ORUVEU19VUERBVEUQAxIXChNOT0RFX1NUQVRVU19SRVZPS0VEEAQy6AYKE05vZGVSZWdpc3RyeVNlcnZpY2USfQoMUmVnaXN0ZXJOb2RlEjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuUmVnaXN0ZXJOb2RlUmVxdWVzdBo2LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJlZ2lzdHJ5LlJlZ2lzdGVyTm9kZVJlc3BvbnNlEnQKCUxpc3ROb2RlcxIyLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJlZ2lzdHJ5Lkxpc3ROb2Rlc1JlcXVlc3QaMy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5MaXN0Tm9kZXNSZXNwb25zZRJuCgdHZXROb2RlEjAudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuR2V0Tm9kZVJlcXVlc3QaMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5HZXROb2RlUmVzcG9uc2USdwoKVXBkYXRlTm9kZRIzLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJlZ2lzdHJ5LlVwZGF0ZU5vZGVSZXF1ZXN0GjQudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuVXBkYXRlTm9kZVJlc3BvbnNlEncKClJldm9rZU5vZGUSMy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5SZXZva2VOb2RlUmVxdWVzdBo0LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJlZ2lzdHJ5LlJldm9rZU5vZGVSZXNwb25zZRJ3CgpSZW1vdmVOb2RlEjMudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuUmVtb3ZlTm9kZVJlcXVlc3QaNC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5SZW1vdmVOb2RlUmVzcG9uc2USgAEKEEdldE5vZGVSZWFkaW5lc3MSMC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5HZXROb2RlUmVxdWVzdBo6LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJlZ2lzdHJ5LkdldE5vZGVSZWFkaW5lc3NSZXNwb25zZUJWWlRnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1icmlkZ2UvdjEvcmVnaXN0cnk7cmVnaXN0cnlfdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_vrooli_bridge_v1_shared_shared]);
+  fileDesc("Cih2cm9vbGktYnJpZGdlL3YxL3JlZ2lzdHJ5L3JlZ2lzdHJ5LnByb3RvEiB2cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeSKHCAoETm9kZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEgoKAm9zGAMgASgJEgwKBGFyY2gYBCABKAkSEAoIcmV2aXNpb24YBSABKAkSEAoIZW5kcG9pbnQYBiABKAkSFAoMY2FwYWJpbGl0aWVzGAcgAygJEg4KBnNjb3BlcxgIIAMoCRI8CgZzdGF0dXMYCSABKA4yLC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlU3RhdHVzEg4KBm9ubGluZRgKIAEoCBIuCgpjcmVhdGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxsYXN0X3NlZW5fYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnJldm9rZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEh8KF3JlZ2lzdHJ5X3JlY29yZF9wcmVzZW50GA8gASgIEhcKD2hlYXJ0YmVhdF9mcmVzaBgQIAEoCBIdChVoZWFydGJlYXRfYWdlX3NlY29uZHMYESABKAMSFAoMY2hhbm5lbF9oZWxkGBIgASgIEhsKE3Byb3RvY29sX2NvbXBhdGlibGUYEyABKAgSFAoMZGlzcGF0Y2hhYmxlGBQgASgIEjgKBGtpbmQYFSABKA4yKi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlS2luZBIUCgxtYWNoaW5lX2FyY2gYFiABKAkSEwoLYmluYXJ5X2FyY2gYFyABKAkSUwoUY2FwYWJpbGl0eV9pbnZlbnRvcnkYGCADKAsyNS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuQ2FwYWJpbGl0eU9ic2VydmF0aW9uEjgKFGNhcGFiaWxpdHlfcHJvYmVkX2F0GBkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIbChNjb25maWd1cmF0aW9uX29wX2lkGBogASgJEhsKE2NvbmZpZ3VyYXRpb25fc3RhdGUYGyABKAkSNAoQY29uZmlndXJhdGlvbl9hdBgcIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGwoTY29uZmlndXJhdGlvbl91bm1ldBgdIAMoCRIXCg9kZXBsb3ltZW50X3RpZXIYHiABKAkSHQoVZW5yb2xsbWVudF9nZW5lcmF0aW9uGB8gASgDEhYKDm93bmVyX3JldmlzaW9uGCAgASgDIvMBChNSZWdpc3Rlck5vZGVSZXF1ZXN0EgwKBG5hbWUYASABKAkSCgoCb3MYAiABKAkSDAoEYXJjaBgDIAEoCRIQCghlbmRwb2ludBgEIAEoCRIUCgxjYXBhYmlsaXRpZXMYBSADKAkSDgoGc2NvcGVzGAYgAygJEjgKBGtpbmQYByABKA4yKi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlS2luZBIUCgxtYWNoaW5lX2FyY2gYCCABKAkSEwoLYmluYXJ5X2FyY2gYCSABKAkSFwoPZGVwbG95bWVudF90aWVyGAogASgJIkwKFFJlZ2lzdGVyTm9kZVJlc3BvbnNlEjQKBG5vZGUYASABKAsyJi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlIhIKEExpc3ROb2Rlc1JlcXVlc3QiSgoRTGlzdE5vZGVzUmVzcG9uc2USNQoFbm9kZXMYASADKAsyJi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlIhwKDkdldE5vZGVSZXF1ZXN0EgoKAmlkGAEgASgJIkcKD0dldE5vZGVSZXNwb25zZRI0CgRub2RlGAEgASgLMiYudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuTm9kZSKUAgoRVXBkYXRlTm9kZVJlcXVlc3QSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghlbmRwb2ludBgDIAEoCRIUCgxjYXBhYmlsaXRpZXMYBCADKAkSDgoGc2NvcGVzGAUgAygJEhAKCHJldmlzaW9uGAYgASgJEjgKBGtpbmQYByABKA4yKi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlS2luZBIXCg9kZXBsb3ltZW50X3RpZXIYCCABKAkSHgoRZXhwZWN0ZWRfcmV2aXNpb24YCSABKANIAIgBARISCgpyZXF1ZXN0X2lkGAogASgJQhQKEl9leHBlY3RlZF9yZXZpc2lvbiLWAQoRTm9kZVVwZGF0ZVJlY2VpcHQSEgoKcmVxdWVzdF9pZBgBIAEoCRIQCghhY3Rvcl9pZBgCIAEoCRIRCgl0YXJnZXRfaWQYAyABKAkSDwoHc3ViamVjdBgEIAEoCRIZChFleHBlY3RlZF9yZXZpc2lvbhgFIAEoAxIUCgxuZXdfcmV2aXNpb24YBiABKAMSFgoOcGF5bG9hZF9kaWdlc3QYByABKAkSLgoKY3JlYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAikAEKElVwZGF0ZU5vZGVSZXNwb25zZRI0CgRub2RlGAEgASgLMiYudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuTm9kZRJECgdyZWNlaXB0GAIgASgLMjMudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuTm9kZVVwZGF0ZVJlY2VpcHQiHwoRUmV2b2tlTm9kZVJlcXVlc3QSCgoCaWQYASABKAkiSgoSUmV2b2tlTm9kZVJlc3BvbnNlEjQKBG5vZGUYASABKAsyJi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlIh8KEVJlbW92ZU5vZGVSZXF1ZXN0EgoKAmlkGAEgASgJIi0KElJlbW92ZU5vZGVSZXNwb25zZRIXCg9yZW1vdmVkX25vZGVfaWQYASABKAkiUAoYR2V0Tm9kZVJlYWRpbmVzc1Jlc3BvbnNlEjQKBG5vZGUYASABKAsyJi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5Ob2RlKoIBCghOb2RlS2luZBIZChVOT0RFX0tJTkRfVU5TUEVDSUZJRUQQABITCg9OT0RFX0tJTkRfQUdFTlQQARIRCg1OT0RFX0tJTkRfU1NIEAISFgoSTk9ERV9LSU5EX0FUVEFDSEVEEAMSGwoXTk9ERV9LSU5EX0NPTlRST0xfUExBTkUQBCqRAQoKTm9kZVN0YXR1cxIbChdOT0RFX1NUQVRVU19VTlNQRUNJRklFRBAAEhcKE05PREVfU1RBVFVTX09GRkxJTkUQARIWChJOT0RFX1NUQVRVU19PTkxJTkUQAhIcChhOT0RFX1NUQVRVU19ORUVEU19VUERBVEUQAxIXChNOT0RFX1NUQVRVU19SRVZPS0VEEAQy6AYKE05vZGVSZWdpc3RyeVNlcnZpY2USfQoMUmVnaXN0ZXJOb2RlEjUudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuUmVnaXN0ZXJOb2RlUmVxdWVzdBo2LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJlZ2lzdHJ5LlJlZ2lzdGVyTm9kZVJlc3BvbnNlEnQKCUxpc3ROb2RlcxIyLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJlZ2lzdHJ5Lkxpc3ROb2Rlc1JlcXVlc3QaMy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5MaXN0Tm9kZXNSZXNwb25zZRJuCgdHZXROb2RlEjAudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuR2V0Tm9kZVJlcXVlc3QaMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5HZXROb2RlUmVzcG9uc2USdwoKVXBkYXRlTm9kZRIzLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJlZ2lzdHJ5LlVwZGF0ZU5vZGVSZXF1ZXN0GjQudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuVXBkYXRlTm9kZVJlc3BvbnNlEncKClJldm9rZU5vZGUSMy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5SZXZva2VOb2RlUmVxdWVzdBo0LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJlZ2lzdHJ5LlJldm9rZU5vZGVSZXNwb25zZRJ3CgpSZW1vdmVOb2RlEjMudnJvb2xpLnZyb29saV9icmlkZ2UudjEucmVnaXN0cnkuUmVtb3ZlTm9kZVJlcXVlc3QaNC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5SZW1vdmVOb2RlUmVzcG9uc2USgAEKEEdldE5vZGVSZWFkaW5lc3MSMC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5yZWdpc3RyeS5HZXROb2RlUmVxdWVzdBo6LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJlZ2lzdHJ5LkdldE5vZGVSZWFkaW5lc3NSZXNwb25zZUJWWlRnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3Zyb29saS1icmlkZ2UvdjEvcmVnaXN0cnk7cmVnaXN0cnlfdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_vrooli_bridge_v1_shared_shared]);
 
 /**
  * Node is the canonical wire shape for one trusted node. Durable fields are
@@ -210,6 +210,29 @@ export type Node = Message<"vrooli.vrooli_bridge.v1.registry.Node"> & {
    * @generated from field: repeated string configuration_unmet = 29;
    */
   configurationUnmet: string[];
+
+  /**
+   * Owner-managed deployment classification used for Bridge policy routing.
+   * This is registry metadata and is not physical node attestation.
+   *
+   * @generated from field: string deployment_tier = 30;
+   */
+  deploymentTier: string;
+
+  /**
+   * Bridge-assigned enrollment generation for the current machine lineage.
+   * Zero denotes an unbound/legacy node and must fail lifecycle binding.
+   *
+   * @generated from field: int64 enrollment_generation = 31;
+   */
+  enrollmentGeneration: bigint;
+
+  /**
+   * Monotonic Bridge owner-state revision used by UpdateNode compare-and-set.
+   *
+   * @generated from field: int64 owner_revision = 32;
+   */
+  ownerRevision: bigint;
 };
 
 /**
@@ -269,6 +292,13 @@ export type RegisterNodeRequest = Message<"vrooli.vrooli_bridge.v1.registry.Regi
    * @generated from field: string binary_arch = 9;
    */
   binaryArch: string;
+
+  /**
+   * Owner-managed deployment classification; not physical node attestation.
+   *
+   * @generated from field: string deployment_tier = 10;
+   */
+  deploymentTier: string;
 };
 
 /**
@@ -362,9 +392,9 @@ export const GetNodeResponseSchema: GenMessage<GetNodeResponse> = /*@__PURE__*/
   messageDesc(file_vrooli_bridge_v1_registry_registry, 6);
 
 /**
- * UpdateNodeRequest mutates owner-editable fields. Only the fields the owner
- * intends to change need be set meaningfully; the service treats the message
- * as the desired post-state of the editable surface.
+ * UpdateNodeRequest mutates owner-editable fields with an explicit revision
+ * compare-and-set. request_id is an idempotency identity, not authority; the
+ * Bridge derives actor identity from the authenticated owner context.
  *
  * @generated from message vrooli.vrooli_bridge.v1.registry.UpdateNodeRequest
  */
@@ -403,6 +433,28 @@ export type UpdateNodeRequest = Message<"vrooli.vrooli_bridge.v1.registry.Update
    * @generated from field: vrooli.vrooli_bridge.v1.registry.NodeKind kind = 7;
    */
   kind: NodeKind;
+
+  /**
+   * Owner-managed deployment classification; omitted/empty preserves the
+   * current registry value. This is not physical node attestation.
+   *
+   * @generated from field: string deployment_tier = 8;
+   */
+  deploymentTier: string;
+
+  /**
+   * Must be present and match Node.owner_revision at the storage boundary.
+   *
+   * @generated from field: optional int64 expected_revision = 9;
+   */
+  expectedRevision?: bigint | undefined;
+
+  /**
+   * Stable idempotency identity for retrying this exact actor/target/payload.
+   *
+   * @generated from field: string request_id = 10;
+   */
+  requestId: string;
 };
 
 /**
@@ -413,6 +465,62 @@ export const UpdateNodeRequestSchema: GenMessage<UpdateNodeRequest> = /*@__PURE_
   messageDesc(file_vrooli_bridge_v1_registry_registry, 7);
 
 /**
+ * NodeUpdateReceipt is secret-free durable evidence of an accepted owner
+ * mutation. The actor, target, subject, request identity, payload digest and
+ * revision transition are all Bridge-derived or storage-verified.
+ *
+ * @generated from message vrooli.vrooli_bridge.v1.registry.NodeUpdateReceipt
+ */
+export type NodeUpdateReceipt = Message<"vrooli.vrooli_bridge.v1.registry.NodeUpdateReceipt"> & {
+  /**
+   * @generated from field: string request_id = 1;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: string actor_id = 2;
+   */
+  actorId: string;
+
+  /**
+   * @generated from field: string target_id = 3;
+   */
+  targetId: string;
+
+  /**
+   * @generated from field: string subject = 4;
+   */
+  subject: string;
+
+  /**
+   * @generated from field: int64 expected_revision = 5;
+   */
+  expectedRevision: bigint;
+
+  /**
+   * @generated from field: int64 new_revision = 6;
+   */
+  newRevision: bigint;
+
+  /**
+   * @generated from field: string payload_digest = 7;
+   */
+  payloadDigest: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 8;
+   */
+  createdAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.registry.NodeUpdateReceipt.
+ * Use `create(NodeUpdateReceiptSchema)` to create a new message.
+ */
+export const NodeUpdateReceiptSchema: GenMessage<NodeUpdateReceipt> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_registry_registry, 8);
+
+/**
  * @generated from message vrooli.vrooli_bridge.v1.registry.UpdateNodeResponse
  */
 export type UpdateNodeResponse = Message<"vrooli.vrooli_bridge.v1.registry.UpdateNodeResponse"> & {
@@ -420,6 +528,11 @@ export type UpdateNodeResponse = Message<"vrooli.vrooli_bridge.v1.registry.Updat
    * @generated from field: vrooli.vrooli_bridge.v1.registry.Node node = 1;
    */
   node?: Node | undefined;
+
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.registry.NodeUpdateReceipt receipt = 2;
+   */
+  receipt?: NodeUpdateReceipt | undefined;
 };
 
 /**
@@ -427,7 +540,7 @@ export type UpdateNodeResponse = Message<"vrooli.vrooli_bridge.v1.registry.Updat
  * Use `create(UpdateNodeResponseSchema)` to create a new message.
  */
 export const UpdateNodeResponseSchema: GenMessage<UpdateNodeResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_registry_registry, 8);
+  messageDesc(file_vrooli_bridge_v1_registry_registry, 9);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.registry.RevokeNodeRequest
@@ -444,7 +557,7 @@ export type RevokeNodeRequest = Message<"vrooli.vrooli_bridge.v1.registry.Revoke
  * Use `create(RevokeNodeRequestSchema)` to create a new message.
  */
 export const RevokeNodeRequestSchema: GenMessage<RevokeNodeRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_registry_registry, 9);
+  messageDesc(file_vrooli_bridge_v1_registry_registry, 10);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.registry.RevokeNodeResponse
@@ -461,7 +574,7 @@ export type RevokeNodeResponse = Message<"vrooli.vrooli_bridge.v1.registry.Revok
  * Use `create(RevokeNodeResponseSchema)` to create a new message.
  */
 export const RevokeNodeResponseSchema: GenMessage<RevokeNodeResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_registry_registry, 10);
+  messageDesc(file_vrooli_bridge_v1_registry_registry, 11);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.registry.RemoveNodeRequest
@@ -478,7 +591,7 @@ export type RemoveNodeRequest = Message<"vrooli.vrooli_bridge.v1.registry.Remove
  * Use `create(RemoveNodeRequestSchema)` to create a new message.
  */
 export const RemoveNodeRequestSchema: GenMessage<RemoveNodeRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_registry_registry, 11);
+  messageDesc(file_vrooli_bridge_v1_registry_registry, 12);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.registry.RemoveNodeResponse
@@ -495,7 +608,7 @@ export type RemoveNodeResponse = Message<"vrooli.vrooli_bridge.v1.registry.Remov
  * Use `create(RemoveNodeResponseSchema)` to create a new message.
  */
 export const RemoveNodeResponseSchema: GenMessage<RemoveNodeResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_registry_registry, 12);
+  messageDesc(file_vrooli_bridge_v1_registry_registry, 13);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.registry.GetNodeReadinessResponse
@@ -512,7 +625,7 @@ export type GetNodeReadinessResponse = Message<"vrooli.vrooli_bridge.v1.registry
  * Use `create(GetNodeReadinessResponseSchema)` to create a new message.
  */
 export const GetNodeReadinessResponseSchema: GenMessage<GetNodeReadinessResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_registry_registry, 13);
+  messageDesc(file_vrooli_bridge_v1_registry_registry, 14);
 
 /**
  * NodeKind describes which Bridge capabilities the node can provide. It is

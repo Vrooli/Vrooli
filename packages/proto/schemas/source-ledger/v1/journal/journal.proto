@@ -13,6 +13,22 @@ service JournalService {
   rpc ProcessClassificationRetries(ProcessClassificationRetriesRequest) returns (ProcessClassificationRetriesResponse);
   rpc ProcessEmbeddingRetries(ProcessEmbeddingRetriesRequest) returns (ProcessEmbeddingRetriesResponse);
   rpc CountEntries(CountEntriesRequest) returns (CountEntriesResponse);
+  rpc ListClassificationNotices(ListClassificationNoticesRequest) returns (ListClassificationNoticesResponse);
+}
+message ListClassificationNoticesRequest {
+  string scope = 1;
+  string category_id = 2;
+  int64 after_sequence = 3;
+  int32 limit = 4;
+}
+message ClassificationNotice {
+  int64 sequence = 1;
+  string observation_id = 2;
+  string category_id = 3;
+  string scope = 4;
+}
+message ListClassificationNoticesResponse {
+  repeated ClassificationNotice notices = 1;
 }
 message CountEntriesRequest { vrooli.measures.v1.TimeWindow window = 1; string scope = 2; }
 message CountEntriesResponse { int64 count = 1; }
@@ -50,6 +66,8 @@ message Entry {
   google.protobuf.Timestamp created_at = 8;
   google.protobuf.Timestamp superseded_at = 9;
   string kind = 10;
+  string evidence = 11;
+  string routing_hint = 12;
 }
 message AppendEntryRequest {
   string body = 1;
@@ -67,6 +85,7 @@ message AppendEntryRequest {
   // Present empty string requires no predecessor. Request-key retries return the original receipt.
   optional string expected_latest_id = 12;
   string request_key = 13;
+  string routing_hint = 14;
 }
 message AppendEntryResponse {
   Entry entry = 1;

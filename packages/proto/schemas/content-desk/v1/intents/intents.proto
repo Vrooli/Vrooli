@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package vrooli.content_desk.v1.intents;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/intents;intents_v1";
+
+// PublicationIntentService stores desired editorial timing only. It does not
+// reserve Personal Planner time or schedule work in Channel Manager.
+service PublicationIntentService {
+  rpc ListPublicationIntents(ListPublicationIntentsRequest) returns (ListPublicationIntentsResponse);
+  rpc SetPublicationIntent(SetPublicationIntentRequest) returns (SetPublicationIntentResponse);
+}
+
+message PublicationIntent {
+  string id = 1;
+  string draft_id = 2;
+  int64 version = 3;
+  string source_revision_id = 4;
+  string body_sha256 = 5;
+  string destination = 6;
+  string desired_local_date = 7;
+  string time_zone = 8;
+  string daypart = 9;
+  string status = 10;
+  string created_at = 11;
+}
+message ListPublicationIntentsRequest {
+  string draft_id = 1;
+  string destination = 2;
+}
+message ListPublicationIntentsResponse { repeated PublicationIntent intents = 1; }
+message SetPublicationIntentRequest {
+  string draft_id = 1;
+  string destination = 2;
+  string desired_local_date = 3;
+  string time_zone = 4;
+  // Empty means a civil-date-only intention. Otherwise morning, afternoon, or evening.
+  string daypart = 5;
+  string expected_revision_id = 6;
+  // Exact body displayed when the caller prepared this intention; it is hashed, not retained.
+  string expected_body = 7;
+  int64 expected_intent_version = 8;
+  string idempotency_key = 9;
+}
+message SetPublicationIntentResponse { PublicationIntent intent = 1; }

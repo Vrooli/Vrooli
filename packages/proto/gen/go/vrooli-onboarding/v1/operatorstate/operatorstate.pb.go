@@ -11,6 +11,7 @@ import (
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 	structpb "google.golang.org/protobuf/types/known/structpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -75,8 +76,11 @@ type PatchOperatorStateRequest struct {
 	// The revision observed by the caller. An empty value is accepted only by
 	// legacy non-concurrent callers; mutation clients should always provide it.
 	ExpectedRevision string `protobuf:"bytes,4,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Stable across retries of one logical update. Legacy clients may omit it;
+	// the server derives an actor- and payload-bound request id for them.
+	RequestId     string `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PatchOperatorStateRequest) Reset() {
@@ -137,6 +141,13 @@ func (x *PatchOperatorStateRequest) GetExpectedRevision() string {
 	return ""
 }
 
+func (x *PatchOperatorStateRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
 type GetOperatorStateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	State         *OperatorState         `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
@@ -182,8 +193,9 @@ func (x *GetOperatorStateResponse) GetState() *OperatorState {
 }
 
 type PatchOperatorStateResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	State         *OperatorState         `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	state         protoimpl.MessageState        `protogen:"open.v1"`
+	State         *OperatorState                `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	Receipt       *OperatorStateMutationReceipt `protobuf:"bytes,2,opt,name=receipt,proto3" json:"receipt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -225,6 +237,154 @@ func (x *PatchOperatorStateResponse) GetState() *OperatorState {
 	return nil
 }
 
+func (x *PatchOperatorStateResponse) GetReceipt() *OperatorStateMutationReceipt {
+	if x != nil {
+		return x.Receipt
+	}
+	return nil
+}
+
+// The durable, secret-free result of one operator-state mutation.
+type OperatorStateMutationReceipt struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Owner            string                 `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
+	PermissionId     string                 `protobuf:"bytes,3,opt,name=permission_id,json=permissionId,proto3" json:"permission_id,omitempty"`
+	ActorId          string                 `protobuf:"bytes,4,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	Target           string                 `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
+	Subject          string                 `protobuf:"bytes,6,opt,name=subject,proto3" json:"subject,omitempty"`
+	RequestId        string                 `protobuf:"bytes,7,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ExpectedRevision string                 `protobuf:"bytes,8,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	ResultRevision   string                 `protobuf:"bytes,9,opt,name=result_revision,json=resultRevision,proto3" json:"result_revision,omitempty"`
+	RequestDigest    string                 `protobuf:"bytes,10,opt,name=request_digest,json=requestDigest,proto3" json:"request_digest,omitempty"`
+	DecisionRef      string                 `protobuf:"bytes,11,opt,name=decision_ref,json=decisionRef,proto3" json:"decision_ref,omitempty"`
+	Outcome          string                 `protobuf:"bytes,12,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	CreatedAt        *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *OperatorStateMutationReceipt) Reset() {
+	*x = OperatorStateMutationReceipt{}
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OperatorStateMutationReceipt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OperatorStateMutationReceipt) ProtoMessage() {}
+
+func (x *OperatorStateMutationReceipt) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OperatorStateMutationReceipt.ProtoReflect.Descriptor instead.
+func (*OperatorStateMutationReceipt) Descriptor() ([]byte, []int) {
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *OperatorStateMutationReceipt) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetPermissionId() string {
+	if x != nil {
+		return x.PermissionId
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetTarget() string {
+	if x != nil {
+		return x.Target
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetExpectedRevision() string {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetResultRevision() string {
+	if x != nil {
+		return x.ResultRevision
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetRequestDigest() string {
+	if x != nil {
+		return x.RequestDigest
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetDecisionRef() string {
+	if x != nil {
+		return x.DecisionRef
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *OperatorStateMutationReceipt) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
 // OperatorState mirrors every top-level property in
 // .vrooli/schemas/operator-state.schema.json. Maps contain operator choices
 // keyed by manifest name; safeguard configuration remains a typed map of
@@ -260,7 +420,7 @@ type OperatorState struct {
 
 func (x *OperatorState) Reset() {
 	*x = OperatorState{}
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[4]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -272,7 +432,7 @@ func (x *OperatorState) String() string {
 func (*OperatorState) ProtoMessage() {}
 
 func (x *OperatorState) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[4]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -285,7 +445,7 @@ func (x *OperatorState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OperatorState.ProtoReflect.Descriptor instead.
 func (*OperatorState) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{4}
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *OperatorState) GetSchema() string {
@@ -459,7 +619,7 @@ type CoreSet struct {
 
 func (x *CoreSet) Reset() {
 	*x = CoreSet{}
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[5]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -471,7 +631,7 @@ func (x *CoreSet) String() string {
 func (*CoreSet) ProtoMessage() {}
 
 func (x *CoreSet) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[5]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -484,7 +644,7 @@ func (x *CoreSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CoreSet.ProtoReflect.Descriptor instead.
 func (*CoreSet) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{5}
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CoreSet) GetSeed() []string {
@@ -511,7 +671,7 @@ type ScenarioChoice struct {
 
 func (x *ScenarioChoice) Reset() {
 	*x = ScenarioChoice{}
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[6]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -523,7 +683,7 @@ func (x *ScenarioChoice) String() string {
 func (*ScenarioChoice) ProtoMessage() {}
 
 func (x *ScenarioChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[6]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -536,7 +696,7 @@ func (x *ScenarioChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScenarioChoice.ProtoReflect.Descriptor instead.
 func (*ScenarioChoice) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{6}
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ScenarioChoice) GetEnabled() bool {
@@ -563,7 +723,7 @@ type EnabledChoice struct {
 
 func (x *EnabledChoice) Reset() {
 	*x = EnabledChoice{}
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[7]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -575,7 +735,7 @@ func (x *EnabledChoice) String() string {
 func (*EnabledChoice) ProtoMessage() {}
 
 func (x *EnabledChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[7]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -588,7 +748,7 @@ func (x *EnabledChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnabledChoice.ProtoReflect.Descriptor instead.
 func (*EnabledChoice) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{7}
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *EnabledChoice) GetEnabled() bool {
@@ -619,7 +779,7 @@ type CapacityChoice struct {
 
 func (x *CapacityChoice) Reset() {
 	*x = CapacityChoice{}
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[8]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -631,7 +791,7 @@ func (x *CapacityChoice) String() string {
 func (*CapacityChoice) ProtoMessage() {}
 
 func (x *CapacityChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[8]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -644,7 +804,7 @@ func (x *CapacityChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapacityChoice.ProtoReflect.Descriptor instead.
 func (*CapacityChoice) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{8}
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CapacityChoice) GetRung() string {
@@ -698,7 +858,7 @@ type CapacitySettings struct {
 
 func (x *CapacitySettings) Reset() {
 	*x = CapacitySettings{}
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[9]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -710,7 +870,7 @@ func (x *CapacitySettings) String() string {
 func (*CapacitySettings) ProtoMessage() {}
 
 func (x *CapacitySettings) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[9]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -723,7 +883,7 @@ func (x *CapacitySettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapacitySettings.ProtoReflect.Descriptor instead.
 func (*CapacitySettings) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{9}
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CapacitySettings) GetTransientHeadroomReserveBytes() int64 {
@@ -743,7 +903,7 @@ type OptInChoice struct {
 
 func (x *OptInChoice) Reset() {
 	*x = OptInChoice{}
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[10]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -755,7 +915,7 @@ func (x *OptInChoice) String() string {
 func (*OptInChoice) ProtoMessage() {}
 
 func (x *OptInChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[10]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -768,7 +928,7 @@ func (x *OptInChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OptInChoice.ProtoReflect.Descriptor instead.
 func (*OptInChoice) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{10}
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *OptInChoice) GetOptedIn() bool {
@@ -796,7 +956,7 @@ type Completion struct {
 
 func (x *Completion) Reset() {
 	*x = Completion{}
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[11]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -808,7 +968,7 @@ func (x *Completion) String() string {
 func (*Completion) ProtoMessage() {}
 
 func (x *Completion) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[11]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -821,7 +981,7 @@ func (x *Completion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Completion.ProtoReflect.Descriptor instead.
 func (*Completion) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{11}
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Completion) GetSelectionDigest() string {
@@ -855,7 +1015,7 @@ type DegradedAcknowledgement struct {
 
 func (x *DegradedAcknowledgement) Reset() {
 	*x = DegradedAcknowledgement{}
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[12]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -867,7 +1027,7 @@ func (x *DegradedAcknowledgement) String() string {
 func (*DegradedAcknowledgement) ProtoMessage() {}
 
 func (x *DegradedAcknowledgement) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[12]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -880,7 +1040,7 @@ func (x *DegradedAcknowledgement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DegradedAcknowledgement.ProtoReflect.Descriptor instead.
 func (*DegradedAcknowledgement) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{12}
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DegradedAcknowledgement) GetReadinessDigest() string {
@@ -907,7 +1067,7 @@ type Session struct {
 
 func (x *Session) Reset() {
 	*x = Session{}
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[13]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -919,7 +1079,7 @@ func (x *Session) String() string {
 func (*Session) ProtoMessage() {}
 
 func (x *Session) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[13]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -932,7 +1092,7 @@ func (x *Session) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Session.ProtoReflect.Descriptor instead.
 func (*Session) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{13}
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Session) GetStep() int32 {
@@ -958,7 +1118,7 @@ type Notifications struct {
 
 func (x *Notifications) Reset() {
 	*x = Notifications{}
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[14]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -970,7 +1130,7 @@ func (x *Notifications) String() string {
 func (*Notifications) ProtoMessage() {}
 
 func (x *Notifications) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[14]
+	mi := &file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -983,7 +1143,7 @@ func (x *Notifications) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Notifications.ProtoReflect.Descriptor instead.
 func (*Notifications) Descriptor() ([]byte, []int) {
-	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{14}
+	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Notifications) GetRecipient() string {
@@ -997,19 +1157,39 @@ var File_vrooli_onboarding_v1_operatorstate_operatorstate_proto protoreflect.Fil
 
 const file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDesc = "" +
 	"\n" +
-	"6vrooli-onboarding/v1/operatorstate/operatorstate.proto\x12)vrooli.vrooli_onboarding.v1.operatorstate\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\"1\n" +
+	"6vrooli-onboarding/v1/operatorstate/operatorstate.proto\x12)vrooli.vrooli_onboarding.v1.operatorstate\x1a google/protobuf/field_mask.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"1\n" +
 	"\x17GetOperatorStateRequest\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\"\xed\x01\n" +
+	"\x06target\x18\x01 \x01(\tR\x06target\"\x8c\x02\n" +
 	"\x19PatchOperatorStateRequest\x12\x16\n" +
 	"\x06target\x18\x01 \x01(\tR\x06target\x12N\n" +
 	"\x05state\x18\x02 \x01(\v28.vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateR\x05state\x12;\n" +
 	"\vupdate_mask\x18\x03 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
 	"updateMask\x12+\n" +
-	"\x11expected_revision\x18\x04 \x01(\tR\x10expectedRevision\"j\n" +
+	"\x11expected_revision\x18\x04 \x01(\tR\x10expectedRevision\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x05 \x01(\tR\trequestId\"j\n" +
 	"\x18GetOperatorStateResponse\x12N\n" +
-	"\x05state\x18\x01 \x01(\v28.vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateR\x05state\"l\n" +
+	"\x05state\x18\x01 \x01(\v28.vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateR\x05state\"\xcf\x01\n" +
 	"\x1aPatchOperatorStateResponse\x12N\n" +
-	"\x05state\x18\x01 \x01(\v28.vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateR\x05state\"\xa0\x11\n" +
+	"\x05state\x18\x01 \x01(\v28.vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateR\x05state\x12a\n" +
+	"\areceipt\x18\x02 \x01(\v2G.vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateMutationReceiptR\areceipt\"\xca\x03\n" +
+	"\x1cOperatorStateMutationReceipt\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05owner\x18\x02 \x01(\tR\x05owner\x12#\n" +
+	"\rpermission_id\x18\x03 \x01(\tR\fpermissionId\x12\x19\n" +
+	"\bactor_id\x18\x04 \x01(\tR\aactorId\x12\x16\n" +
+	"\x06target\x18\x05 \x01(\tR\x06target\x12\x18\n" +
+	"\asubject\x18\x06 \x01(\tR\asubject\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\a \x01(\tR\trequestId\x12+\n" +
+	"\x11expected_revision\x18\b \x01(\tR\x10expectedRevision\x12'\n" +
+	"\x0fresult_revision\x18\t \x01(\tR\x0eresultRevision\x12%\n" +
+	"\x0erequest_digest\x18\n" +
+	" \x01(\tR\rrequestDigest\x12!\n" +
+	"\fdecision_ref\x18\v \x01(\tR\vdecisionRef\x12\x18\n" +
+	"\aoutcome\x18\f \x01(\tR\aoutcome\x129\n" +
+	"\n" +
+	"created_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\xa0\x11\n" +
 	"\rOperatorState\x12\x1c\n" +
 	"\x06schema\x18\x01 \x01(\tH\x00R\a$schema\x88\x01\x01\x12\x1d\n" +
 	"\aversion\x18\x02 \x01(\tH\x01R\aversion\x88\x01\x01\x12\"\n" +
@@ -1144,65 +1324,69 @@ func file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescGZIP() [
 	return file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDescData
 }
 
-var file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_goTypes = []any{
-	(*GetOperatorStateRequest)(nil),    // 0: vrooli.vrooli_onboarding.v1.operatorstate.GetOperatorStateRequest
-	(*PatchOperatorStateRequest)(nil),  // 1: vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateRequest
-	(*GetOperatorStateResponse)(nil),   // 2: vrooli.vrooli_onboarding.v1.operatorstate.GetOperatorStateResponse
-	(*PatchOperatorStateResponse)(nil), // 3: vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateResponse
-	(*OperatorState)(nil),              // 4: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState
-	(*CoreSet)(nil),                    // 5: vrooli.vrooli_onboarding.v1.operatorstate.CoreSet
-	(*ScenarioChoice)(nil),             // 6: vrooli.vrooli_onboarding.v1.operatorstate.ScenarioChoice
-	(*EnabledChoice)(nil),              // 7: vrooli.vrooli_onboarding.v1.operatorstate.EnabledChoice
-	(*CapacityChoice)(nil),             // 8: vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice
-	(*CapacitySettings)(nil),           // 9: vrooli.vrooli_onboarding.v1.operatorstate.CapacitySettings
-	(*OptInChoice)(nil),                // 10: vrooli.vrooli_onboarding.v1.operatorstate.OptInChoice
-	(*Completion)(nil),                 // 11: vrooli.vrooli_onboarding.v1.operatorstate.Completion
-	(*DegradedAcknowledgement)(nil),    // 12: vrooli.vrooli_onboarding.v1.operatorstate.DegradedAcknowledgement
-	(*Session)(nil),                    // 13: vrooli.vrooli_onboarding.v1.operatorstate.Session
-	(*Notifications)(nil),              // 14: vrooli.vrooli_onboarding.v1.operatorstate.Notifications
-	nil,                                // 15: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ScenariosEntry
-	nil,                                // 16: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ResourcesEntry
-	nil,                                // 17: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostToolsEntry
-	nil,                                // 18: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostSafeguardsEntry
-	nil,                                // 19: vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice.TunablesEntry
-	(*fieldmaskpb.FieldMask)(nil),      // 20: google.protobuf.FieldMask
-	(*structpb.Value)(nil),             // 21: google.protobuf.Value
-	(*structpb.Struct)(nil),            // 22: google.protobuf.Struct
+	(*GetOperatorStateRequest)(nil),      // 0: vrooli.vrooli_onboarding.v1.operatorstate.GetOperatorStateRequest
+	(*PatchOperatorStateRequest)(nil),    // 1: vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateRequest
+	(*GetOperatorStateResponse)(nil),     // 2: vrooli.vrooli_onboarding.v1.operatorstate.GetOperatorStateResponse
+	(*PatchOperatorStateResponse)(nil),   // 3: vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateResponse
+	(*OperatorStateMutationReceipt)(nil), // 4: vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateMutationReceipt
+	(*OperatorState)(nil),                // 5: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState
+	(*CoreSet)(nil),                      // 6: vrooli.vrooli_onboarding.v1.operatorstate.CoreSet
+	(*ScenarioChoice)(nil),               // 7: vrooli.vrooli_onboarding.v1.operatorstate.ScenarioChoice
+	(*EnabledChoice)(nil),                // 8: vrooli.vrooli_onboarding.v1.operatorstate.EnabledChoice
+	(*CapacityChoice)(nil),               // 9: vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice
+	(*CapacitySettings)(nil),             // 10: vrooli.vrooli_onboarding.v1.operatorstate.CapacitySettings
+	(*OptInChoice)(nil),                  // 11: vrooli.vrooli_onboarding.v1.operatorstate.OptInChoice
+	(*Completion)(nil),                   // 12: vrooli.vrooli_onboarding.v1.operatorstate.Completion
+	(*DegradedAcknowledgement)(nil),      // 13: vrooli.vrooli_onboarding.v1.operatorstate.DegradedAcknowledgement
+	(*Session)(nil),                      // 14: vrooli.vrooli_onboarding.v1.operatorstate.Session
+	(*Notifications)(nil),                // 15: vrooli.vrooli_onboarding.v1.operatorstate.Notifications
+	nil,                                  // 16: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ScenariosEntry
+	nil,                                  // 17: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ResourcesEntry
+	nil,                                  // 18: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostToolsEntry
+	nil,                                  // 19: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostSafeguardsEntry
+	nil,                                  // 20: vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice.TunablesEntry
+	(*fieldmaskpb.FieldMask)(nil),        // 21: google.protobuf.FieldMask
+	(*timestamppb.Timestamp)(nil),        // 22: google.protobuf.Timestamp
+	(*structpb.Value)(nil),               // 23: google.protobuf.Value
+	(*structpb.Struct)(nil),              // 24: google.protobuf.Struct
 }
 var file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_depIdxs = []int32{
-	4,  // 0: vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateRequest.state:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState
-	20, // 1: vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateRequest.update_mask:type_name -> google.protobuf.FieldMask
-	4,  // 2: vrooli.vrooli_onboarding.v1.operatorstate.GetOperatorStateResponse.state:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState
-	4,  // 3: vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateResponse.state:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState
-	5,  // 4: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.core:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.CoreSet
-	21, // 5: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.active_profile:type_name -> google.protobuf.Value
-	9,  // 6: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.capacity:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.CapacitySettings
-	15, // 7: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.scenarios:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ScenariosEntry
-	16, // 8: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.resources:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ResourcesEntry
-	17, // 9: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.host_tools:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostToolsEntry
-	18, // 10: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.host_safeguards:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostSafeguardsEntry
-	11, // 11: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.completion:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.Completion
-	13, // 12: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.session:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.Session
-	14, // 13: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.notifications:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.Notifications
-	8,  // 14: vrooli.vrooli_onboarding.v1.operatorstate.EnabledChoice.capacity:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice
-	19, // 15: vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice.tunables:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice.TunablesEntry
-	22, // 16: vrooli.vrooli_onboarding.v1.operatorstate.OptInChoice.config:type_name -> google.protobuf.Struct
-	12, // 17: vrooli.vrooli_onboarding.v1.operatorstate.Completion.degraded_acknowledgement:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.DegradedAcknowledgement
-	6,  // 18: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ScenariosEntry.value:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.ScenarioChoice
-	7,  // 19: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ResourcesEntry.value:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.EnabledChoice
-	10, // 20: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostToolsEntry.value:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OptInChoice
-	10, // 21: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostSafeguardsEntry.value:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OptInChoice
-	21, // 22: vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice.TunablesEntry.value:type_name -> google.protobuf.Value
-	0,  // 23: vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateService.GetOperatorState:input_type -> vrooli.vrooli_onboarding.v1.operatorstate.GetOperatorStateRequest
-	1,  // 24: vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateService.PatchOperatorState:input_type -> vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateRequest
-	2,  // 25: vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateService.GetOperatorState:output_type -> vrooli.vrooli_onboarding.v1.operatorstate.GetOperatorStateResponse
-	3,  // 26: vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateService.PatchOperatorState:output_type -> vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateResponse
-	25, // [25:27] is the sub-list for method output_type
-	23, // [23:25] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	5,  // 0: vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateRequest.state:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState
+	21, // 1: vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateRequest.update_mask:type_name -> google.protobuf.FieldMask
+	5,  // 2: vrooli.vrooli_onboarding.v1.operatorstate.GetOperatorStateResponse.state:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState
+	5,  // 3: vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateResponse.state:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState
+	4,  // 4: vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateResponse.receipt:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateMutationReceipt
+	22, // 5: vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateMutationReceipt.created_at:type_name -> google.protobuf.Timestamp
+	6,  // 6: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.core:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.CoreSet
+	23, // 7: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.active_profile:type_name -> google.protobuf.Value
+	10, // 8: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.capacity:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.CapacitySettings
+	16, // 9: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.scenarios:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ScenariosEntry
+	17, // 10: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.resources:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ResourcesEntry
+	18, // 11: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.host_tools:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostToolsEntry
+	19, // 12: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.host_safeguards:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostSafeguardsEntry
+	12, // 13: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.completion:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.Completion
+	14, // 14: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.session:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.Session
+	15, // 15: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.notifications:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.Notifications
+	9,  // 16: vrooli.vrooli_onboarding.v1.operatorstate.EnabledChoice.capacity:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice
+	20, // 17: vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice.tunables:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice.TunablesEntry
+	24, // 18: vrooli.vrooli_onboarding.v1.operatorstate.OptInChoice.config:type_name -> google.protobuf.Struct
+	13, // 19: vrooli.vrooli_onboarding.v1.operatorstate.Completion.degraded_acknowledgement:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.DegradedAcknowledgement
+	7,  // 20: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ScenariosEntry.value:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.ScenarioChoice
+	8,  // 21: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.ResourcesEntry.value:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.EnabledChoice
+	11, // 22: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostToolsEntry.value:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OptInChoice
+	11, // 23: vrooli.vrooli_onboarding.v1.operatorstate.OperatorState.HostSafeguardsEntry.value:type_name -> vrooli.vrooli_onboarding.v1.operatorstate.OptInChoice
+	23, // 24: vrooli.vrooli_onboarding.v1.operatorstate.CapacityChoice.TunablesEntry.value:type_name -> google.protobuf.Value
+	0,  // 25: vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateService.GetOperatorState:input_type -> vrooli.vrooli_onboarding.v1.operatorstate.GetOperatorStateRequest
+	1,  // 26: vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateService.PatchOperatorState:input_type -> vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateRequest
+	2,  // 27: vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateService.GetOperatorState:output_type -> vrooli.vrooli_onboarding.v1.operatorstate.GetOperatorStateResponse
+	3,  // 28: vrooli.vrooli_onboarding.v1.operatorstate.OperatorStateService.PatchOperatorState:output_type -> vrooli.vrooli_onboarding.v1.operatorstate.PatchOperatorStateResponse
+	27, // [27:29] is the sub-list for method output_type
+	25, // [25:27] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_init() }
@@ -1210,8 +1394,7 @@ func file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_init() {
 	if File_vrooli_onboarding_v1_operatorstate_operatorstate_proto != nil {
 		return
 	}
-	file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[4].OneofWrappers = []any{}
-	file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[6].OneofWrappers = []any{}
+	file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[5].OneofWrappers = []any{}
 	file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[7].OneofWrappers = []any{}
 	file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[8].OneofWrappers = []any{}
 	file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[9].OneofWrappers = []any{}
@@ -1220,13 +1403,14 @@ func file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_init() {
 	file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[12].OneofWrappers = []any{}
 	file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[13].OneofWrappers = []any{}
 	file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[14].OneofWrappers = []any{}
+	file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDesc), len(file_vrooli_onboarding_v1_operatorstate_operatorstate_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   20,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

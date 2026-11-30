@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "notification-hub",
-  "input_digest": "sha256:8b5afb177917fb5ca4b612c3ca53c709c0c9be7ed2c5e2ae81549ed13fbc1251",
+  "input_digest": "sha256:736e230c438b568e9d51631b96a97a960bf41a417aff1b08057a8a153d01956d",
   "input_files": [
     "schemas/notification-hub/v1/appdelivery/appdelivery.proto",
     "schemas/notification-hub/v1/conversations/conversations.proto",
@@ -17,7 +17,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -28,15 +28,15 @@
   "outputs": {
     "gen/go/notification-hub/v1/appdelivery/appdelivery.pb.go": "sha256:5273631383d0385f878d177c221ae3df544f3256dabe30f08033983738b21afb",
     "gen/go/notification-hub/v1/appdelivery/appdelivery_v1connect/appdelivery.connect.go": "sha256:23b704dce36121fdc24de7cc7489700e6ab63f394ad54b966a4f0594ad5a9ae3",
-    "gen/go/notification-hub/v1/conversations/conversations.pb.go": "sha256:c610b05f5dd2b7e4f1d70ef9811c8e9bb39ac16ebe5ea3d9d61c25a781f8c550",
-    "gen/go/notification-hub/v1/conversations/conversations_v1connect/conversations.connect.go": "sha256:70c2dd5178810bfcf8737163c592444ffbcdfd983780bfa4f4381ee8c9ca123b",
+    "gen/go/notification-hub/v1/conversations/conversations.pb.go": "sha256:b8082fe8db5a1c4198b17af838addbb087b8a24bb87a8b680f7a031457b00c8d",
+    "gen/go/notification-hub/v1/conversations/conversations_v1connect/conversations.connect.go": "sha256:4d4e59038da517b4d329497b502527f68cef8187ff323421264b2eacb71c79da",
     "gen/go/notification-hub/v1/delivery/delivery.pb.go": "sha256:8aabe842f720dc8d2a2f7020409f3fd45ed0c46a2818699eaca235f85b239569",
     "gen/go/notification-hub/v1/delivery/delivery_v1connect/delivery.connect.go": "sha256:16182a82e29027360862e7e7376d36d31433f24706a8290cb4ca96b65a4fc584",
     "gen/go/notification-hub/v1/identity/identity.pb.go": "sha256:5ff10cee732595de2c829f24578387e1a115e3907f94c71abcbc11cb912a96ba",
     "gen/go/notification-hub/v1/identity/identity_v1connect/identity.connect.go": "sha256:07b974820296b42a66e3052e4eeb3267e02fd1bb9f2828a5b1f4f30af0daf030",
     "gen/go/notification-hub/v1/notifications/notifications.pb.go": "sha256:65888b0e7079b34b0ca3676c22f4fed8671991bd9f62e8e1055c114d7efe3577",
     "gen/go/notification-hub/v1/notifications/notifications_v1connect/notifications.connect.go": "sha256:bbfa98b996e6bc2ce0a74597ec95e6c678e30e89b9043449491a5a2bbd596427",
-    "gen/go/notification-hub/v1/recipients/recipients.pb.go": "sha256:25f4f2f9c3196d061f4c94be59fc7297241a738add97150a1db84a84b29e3b15",
+    "gen/go/notification-hub/v1/recipients/recipients.pb.go": "sha256:3a717bc7fbbaa7785b7ae62152025c42d194d20e3c9d0392208931fc368ed788",
     "gen/go/notification-hub/v1/recipients/recipients_v1connect/recipients.connect.go": "sha256:225e8521b758d8ed93c6cf5999e7f3660cb64824d54b13014b12e7bb4a4a2f5d",
     "gen/go/notification-hub/v1/routing/routing.pb.go": "sha256:c7e2cc289810646e7368e98bb7d6109abc7fd160f8dfaabce797bade5d9d480d",
     "gen/go/notification-hub/v1/routing/routing_v1connect/routing.connect.go": "sha256:92c0704c4f47fc0be15787a1f293473352ef82b7e3478f8523b47821535ff13a",
@@ -47,8 +47,8 @@
     "gen/python/notification_hub/v1/appdelivery/appdelivery_pb2.py": "sha256:57e3317fca134695654ce90f7a65702b587aaeed89a8fad94a94c78015487b39",
     "gen/python/notification_hub/v1/appdelivery/appdelivery_pb2.pyi": "sha256:9d1ead2ae883ea68402a465abf49d973dba63cc2ed8135cebbaa341b7edfe0dd",
     "gen/python/notification_hub/v1/appdelivery/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/notification_hub/v1/conversations/conversations_pb2.py": "sha256:e57fabbef595480170cb3bd29c82839c1c26fedebbaed919e5403c66918d755d",
-    "gen/python/notification_hub/v1/conversations/conversations_pb2.pyi": "sha256:ca17f307196e289e07667f74d131e185a564274d8a94658cbd02818b2527da48",
+    "gen/python/notification_hub/v1/conversations/conversations_pb2.py": "sha256:67e78049848df9a8e035968f12943e02ae3b84ee9a5cd35c9b583a532a364515",
+    "gen/python/notification_hub/v1/conversations/conversations_pb2.pyi": "sha256:4ae51283e1e2ab6f1958d213073b0ed44bd45ccb4cb7a9314eda106be6cb5db8",
     "gen/python/notification_hub/v1/conversations/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/notification_hub/v1/delivery/delivery_pb2.py": "sha256:03d77f4a9f64124badc49e4e5dd2a49f4a9d66cbaa226dbdbc620dffa4e24f41",
     "gen/python/notification_hub/v1/delivery/delivery_pb2.pyi": "sha256:e525df276e6f329fcde81cb24d9385cba147d04350b7ce31429bb1e6d6304a87",
@@ -61,8 +61,8 @@
     "gen/python/notification_hub/v1/notifications/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/notification_hub/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/notification_hub/v1/recipients/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/notification_hub/v1/recipients/recipients_pb2.py": "sha256:fed7eb44ac1fff95f55e19651b127235075ce0b4ae6b2463b234a8080af6493d",
-    "gen/python/notification_hub/v1/recipients/recipients_pb2.pyi": "sha256:48893856abe65b2be0e3c6f84849511b098f122bb8d7d8811f8dc37fcc7db8cb",
+    "gen/python/notification_hub/v1/recipients/recipients_pb2.py": "sha256:66b77d09e2bdfc183eb1525a6f36f9ea17f299878b384c42dfa951b28f3f23cb",
+    "gen/python/notification_hub/v1/recipients/recipients_pb2.pyi": "sha256:eb8d315ce4efbd794fb7fbe9227f903069cead7dc1511edf0849c963560988ae",
     "gen/python/notification_hub/v1/routing/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/notification_hub/v1/routing/routing_pb2.py": "sha256:f0119c147ced632572aaacd7bdb034c7c3f424a98f87591d62d2f570689edefd",
     "gen/python/notification_hub/v1/routing/routing_pb2.pyi": "sha256:eecd5269d6d23ddfe8659f5f81bfb2f3898ee6d19ce18ed53a78182622b79c0a",
@@ -74,15 +74,15 @@
     "gen/python/notification_hub/v1/shared/types_pb2.py": "sha256:68c7f7ea73c487a281e532abb39478e8f8ba495d9ad8fe0856390e58bd243b09",
     "gen/python/notification_hub/v1/shared/types_pb2.pyi": "sha256:e7350e7cab9a06a2c8c8960c96cecc4b6e3f7019b97328512edbccf7bbdc397d",
     "gen/typescript/notification-hub/v1/appdelivery/appdelivery_pb.ts": "sha256:7a14b9d502bad6e7734964d01801182894dea8cd5ef423b6a68f065ac312e75f",
-    "gen/typescript/notification-hub/v1/conversations/conversations_pb.ts": "sha256:9a996e3597ec91b92e70d9a98ceee58dadfb93dbb25e7e4e3825fbdbb3f9e07f",
+    "gen/typescript/notification-hub/v1/conversations/conversations_pb.ts": "sha256:20e72b3c073e5aba48f4ab38a13a833b3f11b0ea26f5a86f8a0730e639b4ca10",
     "gen/typescript/notification-hub/v1/delivery/delivery_pb.ts": "sha256:d2f6157b800452a9730591b61e829037c18f845282c81269c62ac57af6a014e4",
     "gen/typescript/notification-hub/v1/identity/identity_pb.ts": "sha256:1a315e0dd249a7f6a801e563cb38fd62cded5aca8d37b1aa17bdb05b934e456b",
     "gen/typescript/notification-hub/v1/notifications/notifications_pb.ts": "sha256:64b3f44aa5a1617be185e74230986b0957400218a30ab044a470637cbe62f6f8",
-    "gen/typescript/notification-hub/v1/recipients/recipients_pb.ts": "sha256:64f1c83da1462f64188816fab3c108c0727fde7d5bbaf8b2fd228c39835e9645",
+    "gen/typescript/notification-hub/v1/recipients/recipients_pb.ts": "sha256:e2ba725cb496151ee578f0826222e187fecf7618b522cfa8b489c3845572f1e3",
     "gen/typescript/notification-hub/v1/routing/routing_pb.ts": "sha256:cdce8d02cd9a413cfd90bf068f80cd2c81a386aad890e87ce8a22168a576dd12",
     "gen/typescript/notification-hub/v1/shared/errors_pb.ts": "sha256:43cf51abf563c4a285d7a73ec3d657945b13a99e457f75ed1a58c049e4b172a1",
     "gen/typescript/notification-hub/v1/shared/health_pb.ts": "sha256:f54347c375e616769be3665767e6734cb981b7cbfd85df216702aca8e68511b0",
     "gen/typescript/notification-hub/v1/shared/types_pb.ts": "sha256:ec653d0f341fc0722f333ab5a9f1ebcf9234f15119490ebf85576b6db4ee60f3",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6"
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
   }
 }

@@ -50,6 +50,9 @@ const (
 	// JournalServiceCountEntriesProcedure is the fully-qualified name of the JournalService's
 	// CountEntries RPC.
 	JournalServiceCountEntriesProcedure = "/vrooli.source_ledger.v1.journal.JournalService/CountEntries"
+	// JournalServiceListClassificationNoticesProcedure is the fully-qualified name of the
+	// JournalService's ListClassificationNotices RPC.
+	JournalServiceListClassificationNoticesProcedure = "/vrooli.source_ledger.v1.journal.JournalService/ListClassificationNotices"
 )
 
 // JournalServiceClient is a client for the vrooli.source_ledger.v1.journal.JournalService service.
@@ -60,6 +63,7 @@ type JournalServiceClient interface {
 	ProcessClassificationRetries(context.Context, *connect.Request[journal.ProcessClassificationRetriesRequest]) (*connect.Response[journal.ProcessClassificationRetriesResponse], error)
 	ProcessEmbeddingRetries(context.Context, *connect.Request[journal.ProcessEmbeddingRetriesRequest]) (*connect.Response[journal.ProcessEmbeddingRetriesResponse], error)
 	CountEntries(context.Context, *connect.Request[journal.CountEntriesRequest]) (*connect.Response[journal.CountEntriesResponse], error)
+	ListClassificationNotices(context.Context, *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error)
 }
 
 // NewJournalServiceClient constructs a client for the
@@ -110,6 +114,12 @@ func NewJournalServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(journalServiceMethods.ByName("CountEntries")),
 			connect.WithClientOptions(opts...),
 		),
+		listClassificationNotices: connect.NewClient[journal.ListClassificationNoticesRequest, journal.ListClassificationNoticesResponse](
+			httpClient,
+			baseURL+JournalServiceListClassificationNoticesProcedure,
+			connect.WithSchema(journalServiceMethods.ByName("ListClassificationNotices")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -121,6 +131,7 @@ type journalServiceClient struct {
 	processClassificationRetries *connect.Client[journal.ProcessClassificationRetriesRequest, journal.ProcessClassificationRetriesResponse]
 	processEmbeddingRetries      *connect.Client[journal.ProcessEmbeddingRetriesRequest, journal.ProcessEmbeddingRetriesResponse]
 	countEntries                 *connect.Client[journal.CountEntriesRequest, journal.CountEntriesResponse]
+	listClassificationNotices    *connect.Client[journal.ListClassificationNoticesRequest, journal.ListClassificationNoticesResponse]
 }
 
 // AppendEntry calls vrooli.source_ledger.v1.journal.JournalService.AppendEntry.
@@ -155,6 +166,12 @@ func (c *journalServiceClient) CountEntries(ctx context.Context, req *connect.Re
 	return c.countEntries.CallUnary(ctx, req)
 }
 
+// ListClassificationNotices calls
+// vrooli.source_ledger.v1.journal.JournalService.ListClassificationNotices.
+func (c *journalServiceClient) ListClassificationNotices(ctx context.Context, req *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error) {
+	return c.listClassificationNotices.CallUnary(ctx, req)
+}
+
 // JournalServiceHandler is an implementation of the vrooli.source_ledger.v1.journal.JournalService
 // service.
 type JournalServiceHandler interface {
@@ -164,6 +181,7 @@ type JournalServiceHandler interface {
 	ProcessClassificationRetries(context.Context, *connect.Request[journal.ProcessClassificationRetriesRequest]) (*connect.Response[journal.ProcessClassificationRetriesResponse], error)
 	ProcessEmbeddingRetries(context.Context, *connect.Request[journal.ProcessEmbeddingRetriesRequest]) (*connect.Response[journal.ProcessEmbeddingRetriesResponse], error)
 	CountEntries(context.Context, *connect.Request[journal.CountEntriesRequest]) (*connect.Response[journal.CountEntriesResponse], error)
+	ListClassificationNotices(context.Context, *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error)
 }
 
 // NewJournalServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -209,6 +227,12 @@ func NewJournalServiceHandler(svc JournalServiceHandler, opts ...connect.Handler
 		connect.WithSchema(journalServiceMethods.ByName("CountEntries")),
 		connect.WithHandlerOptions(opts...),
 	)
+	journalServiceListClassificationNoticesHandler := connect.NewUnaryHandler(
+		JournalServiceListClassificationNoticesProcedure,
+		svc.ListClassificationNotices,
+		connect.WithSchema(journalServiceMethods.ByName("ListClassificationNotices")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.source_ledger.v1.journal.JournalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case JournalServiceAppendEntryProcedure:
@@ -223,6 +247,8 @@ func NewJournalServiceHandler(svc JournalServiceHandler, opts ...connect.Handler
 			journalServiceProcessEmbeddingRetriesHandler.ServeHTTP(w, r)
 		case JournalServiceCountEntriesProcedure:
 			journalServiceCountEntriesHandler.ServeHTTP(w, r)
+		case JournalServiceListClassificationNoticesProcedure:
+			journalServiceListClassificationNoticesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -254,4 +280,8 @@ func (UnimplementedJournalServiceHandler) ProcessEmbeddingRetries(context.Contex
 
 func (UnimplementedJournalServiceHandler) CountEntries(context.Context, *connect.Request[journal.CountEntriesRequest]) (*connect.Response[journal.CountEntriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.source_ledger.v1.journal.JournalService.CountEntries is not implemented"))
+}
+
+func (UnimplementedJournalServiceHandler) ListClassificationNotices(context.Context, *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.source_ledger.v1.journal.JournalService.ListClassificationNotices is not implemented"))
 }

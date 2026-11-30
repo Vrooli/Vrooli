@@ -17,6 +17,15 @@ service ApplicationCatalogService {
  rpc ListApplications(ListApplicationsRequest) returns (ListApplicationsResponse);
  rpc ResolveApplication(ResolveApplicationRequest) returns (ResolveApplicationResponse);
 }
+service ApplicationPinService {
+ rpc ListPinnedApplications(ListPinnedApplicationsRequest) returns (ListPinnedApplicationsResponse);
+ rpc SetPinnedApplication(SetPinnedApplicationRequest) returns (SetPinnedApplicationResponse);
+}
+message ListPinnedApplicationsRequest {}
+message PinnedApplication { string scenario = 1; }
+message ListPinnedApplicationsResponse { repeated PinnedApplication applications = 1; }
+message SetPinnedApplicationRequest { string scenario = 1; bool pinned = 2; }
+message SetPinnedApplicationResponse { repeated PinnedApplication applications = 1; }
 message ListApplicationsRequest {}
 message Application {
  string scenario = 1;
@@ -32,8 +41,16 @@ message ResolveApplicationRequest {
  string scenario = 1;
  // Resolve through Portal's same-origin browser gateway instead of sibling ports.
  bool use_gateway = 2;
+ // Explicitly selects the owner UI instance. Supported values are auto, live, shadow.
+ string instance_variant = 3;
 }
-message ResolveApplicationResponse { Application application = 1; string url = 2; google.protobuf.Timestamp observed_at = 3; }
+message ResolveApplicationResponse {
+ Application application = 1;
+ string url = 2;
+ google.protobuf.Timestamp observed_at = 3;
+ string instance_variant = 4;
+ bool shadow_available = 5;
+}
 
 // Explicit operator-authorized lifecycle actions. Catalogue reads never start an app.
 service ApplicationLifecycleService {

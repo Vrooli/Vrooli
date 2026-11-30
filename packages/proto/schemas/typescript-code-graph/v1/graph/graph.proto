@@ -118,6 +118,10 @@ message ExtractRequest {
   // tsconfig.json file. Directory inputs must contain exactly one
   // tsconfig.json; explicit file inputs select that project directly.
   string project_path = 1;
+  // Empty or "full" preserves the complete graph. "imports" emits only the
+  // file/module, import binding, and dependency edge facts needed by
+  // import-only consumers; unsupported values fail.
+  string profile = 2;
 }
 
 message ExtractResponse {
@@ -138,6 +142,8 @@ message ExtractResponse {
   // The sidecar's request_id for this extraction; useful for
   // correlating client errors with sidecar-side logs.
   string sidecar_request_id = 5;
+  // Effective extraction profile, for consumer cache and omission accounting.
+  string extraction_profile = 6;
 }
 
 // -----------------------------------------------------------------------------

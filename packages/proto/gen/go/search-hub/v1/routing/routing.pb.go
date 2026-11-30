@@ -26,10 +26,213 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type SearchHitReference_RetrievalSource int32
+
+const (
+	SearchHitReference_RETRIEVAL_SOURCE_UNSPECIFIED     SearchHitReference_RetrievalSource = 0
+	SearchHitReference_RETRIEVAL_SOURCE_USER_QUERY      SearchHitReference_RetrievalSource = 1
+	SearchHitReference_RETRIEVAL_SOURCE_DERIVED_SEGMENT SearchHitReference_RetrievalSource = 2
+)
+
+// Enum value maps for SearchHitReference_RetrievalSource.
+var (
+	SearchHitReference_RetrievalSource_name = map[int32]string{
+		0: "RETRIEVAL_SOURCE_UNSPECIFIED",
+		1: "RETRIEVAL_SOURCE_USER_QUERY",
+		2: "RETRIEVAL_SOURCE_DERIVED_SEGMENT",
+	}
+	SearchHitReference_RetrievalSource_value = map[string]int32{
+		"RETRIEVAL_SOURCE_UNSPECIFIED":     0,
+		"RETRIEVAL_SOURCE_USER_QUERY":      1,
+		"RETRIEVAL_SOURCE_DERIVED_SEGMENT": 2,
+	}
+)
+
+func (x SearchHitReference_RetrievalSource) Enum() *SearchHitReference_RetrievalSource {
+	p := new(SearchHitReference_RetrievalSource)
+	*p = x
+	return p
+}
+
+func (x SearchHitReference_RetrievalSource) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SearchHitReference_RetrievalSource) Descriptor() protoreflect.EnumDescriptor {
+	return file_search_hub_v1_routing_routing_proto_enumTypes[0].Descriptor()
+}
+
+func (SearchHitReference_RetrievalSource) Type() protoreflect.EnumType {
+	return &file_search_hub_v1_routing_routing_proto_enumTypes[0]
+}
+
+func (x SearchHitReference_RetrievalSource) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SearchHitReference_RetrievalSource.Descriptor instead.
+func (SearchHitReference_RetrievalSource) EnumDescriptor() ([]byte, []int) {
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{9, 0}
+}
+
+type QueryPartEvidence_Source int32
+
+const (
+	QueryPartEvidence_SOURCE_UNSPECIFIED     QueryPartEvidence_Source = 0
+	QueryPartEvidence_SOURCE_USER_QUERY      QueryPartEvidence_Source = 1
+	QueryPartEvidence_SOURCE_DERIVED_SEGMENT QueryPartEvidence_Source = 2
+)
+
+// Enum value maps for QueryPartEvidence_Source.
+var (
+	QueryPartEvidence_Source_name = map[int32]string{
+		0: "SOURCE_UNSPECIFIED",
+		1: "SOURCE_USER_QUERY",
+		2: "SOURCE_DERIVED_SEGMENT",
+	}
+	QueryPartEvidence_Source_value = map[string]int32{
+		"SOURCE_UNSPECIFIED":     0,
+		"SOURCE_USER_QUERY":      1,
+		"SOURCE_DERIVED_SEGMENT": 2,
+	}
+)
+
+func (x QueryPartEvidence_Source) Enum() *QueryPartEvidence_Source {
+	p := new(QueryPartEvidence_Source)
+	*p = x
+	return p
+}
+
+func (x QueryPartEvidence_Source) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (QueryPartEvidence_Source) Descriptor() protoreflect.EnumDescriptor {
+	return file_search_hub_v1_routing_routing_proto_enumTypes[1].Descriptor()
+}
+
+func (QueryPartEvidence_Source) Type() protoreflect.EnumType {
+	return &file_search_hub_v1_routing_routing_proto_enumTypes[1]
+}
+
+func (x QueryPartEvidence_Source) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use QueryPartEvidence_Source.Descriptor instead.
+func (QueryPartEvidence_Source) EnumDescriptor() ([]byte, []int) {
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{10, 0}
+}
+
+type QueryPartEvidence_Status int32
+
+const (
+	QueryPartEvidence_STATUS_UNSPECIFIED         QueryPartEvidence_Status = 0
+	QueryPartEvidence_STATUS_CANDIDATES_RETURNED QueryPartEvidence_Status = 1
+	QueryPartEvidence_STATUS_SEARCHED_EMPTY      QueryPartEvidence_Status = 2
+	QueryPartEvidence_STATUS_PROVIDER_DEGRADED   QueryPartEvidence_Status = 3
+	QueryPartEvidence_STATUS_NOT_ROUTED          QueryPartEvidence_Status = 4
+)
+
+// Enum value maps for QueryPartEvidence_Status.
+var (
+	QueryPartEvidence_Status_name = map[int32]string{
+		0: "STATUS_UNSPECIFIED",
+		1: "STATUS_CANDIDATES_RETURNED",
+		2: "STATUS_SEARCHED_EMPTY",
+		3: "STATUS_PROVIDER_DEGRADED",
+		4: "STATUS_NOT_ROUTED",
+	}
+	QueryPartEvidence_Status_value = map[string]int32{
+		"STATUS_UNSPECIFIED":         0,
+		"STATUS_CANDIDATES_RETURNED": 1,
+		"STATUS_SEARCHED_EMPTY":      2,
+		"STATUS_PROVIDER_DEGRADED":   3,
+		"STATUS_NOT_ROUTED":          4,
+	}
+)
+
+func (x QueryPartEvidence_Status) Enum() *QueryPartEvidence_Status {
+	p := new(QueryPartEvidence_Status)
+	*p = x
+	return p
+}
+
+func (x QueryPartEvidence_Status) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (QueryPartEvidence_Status) Descriptor() protoreflect.EnumDescriptor {
+	return file_search_hub_v1_routing_routing_proto_enumTypes[2].Descriptor()
+}
+
+func (QueryPartEvidence_Status) Type() protoreflect.EnumType {
+	return &file_search_hub_v1_routing_routing_proto_enumTypes[2]
+}
+
+func (x QueryPartEvidence_Status) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use QueryPartEvidence_Status.Descriptor instead.
+func (QueryPartEvidence_Status) EnumDescriptor() ([]byte, []int) {
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{10, 1}
+}
+
+type CorrectionCandidate_StrengthBand int32
+
+const (
+	CorrectionCandidate_STRENGTH_BAND_UNSPECIFIED CorrectionCandidate_StrengthBand = 0
+	CorrectionCandidate_STRENGTH_BAND_POSSIBLE    CorrectionCandidate_StrengthBand = 1
+	CorrectionCandidate_STRENGTH_BAND_STRONG      CorrectionCandidate_StrengthBand = 2
+)
+
+// Enum value maps for CorrectionCandidate_StrengthBand.
+var (
+	CorrectionCandidate_StrengthBand_name = map[int32]string{
+		0: "STRENGTH_BAND_UNSPECIFIED",
+		1: "STRENGTH_BAND_POSSIBLE",
+		2: "STRENGTH_BAND_STRONG",
+	}
+	CorrectionCandidate_StrengthBand_value = map[string]int32{
+		"STRENGTH_BAND_UNSPECIFIED": 0,
+		"STRENGTH_BAND_POSSIBLE":    1,
+		"STRENGTH_BAND_STRONG":      2,
+	}
+)
+
+func (x CorrectionCandidate_StrengthBand) Enum() *CorrectionCandidate_StrengthBand {
+	p := new(CorrectionCandidate_StrengthBand)
+	*p = x
+	return p
+}
+
+func (x CorrectionCandidate_StrengthBand) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CorrectionCandidate_StrengthBand) Descriptor() protoreflect.EnumDescriptor {
+	return file_search_hub_v1_routing_routing_proto_enumTypes[3].Descriptor()
+}
+
+func (CorrectionCandidate_StrengthBand) Type() protoreflect.EnumType {
+	return &file_search_hub_v1_routing_routing_proto_enumTypes[3]
+}
+
+func (x CorrectionCandidate_StrengthBand) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CorrectionCandidate_StrengthBand.Descriptor instead.
+func (CorrectionCandidate_StrengthBand) EnumDescriptor() ([]byte, []int) {
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{11, 0}
+}
+
 type QueryRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Query string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
-	// Explicit --type tokens; empty + all=false => the classifier routes.
+	// Explicit --type tokens; empty + all=false uses automatic routing:
+	// the active strategy selects eligible providers.
 	Types []string `protobuf:"bytes,2,rep,name=types,proto3" json:"types,omitempty"`
 	// --all: fan out to every active provider.
 	All bool `protobuf:"varint,3,opt,name=all,proto3" json:"all,omitempty"`
@@ -991,9 +1194,19 @@ type QueryResponse struct {
 	SelectorLeg string `protobuf:"bytes,13,opt,name=selector_leg,json=selectorLeg,proto3" json:"selector_leg,omitempty"`
 	// Populated for federated routing evaluation; ordinary interactive queries
 	// omit this diagnostic payload.
-	RoutingTrace  *shared.RoutingTrace `protobuf:"bytes,14,opt,name=routing_trace,json=routingTrace,proto3" json:"routing_trace,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RoutingTrace *shared.RoutingTrace `protobuf:"bytes,14,opt,name=routing_trace,json=routingTrace,proto3" json:"routing_trace,omitempty"`
+	// Retrieval-level degradation details. These distinguish provider failures,
+	// selector/ranker fallback and query-budget partial results; `degraded`
+	// remains the compatibility summary.
+	Degradations []*SearchDegradation `protobuf:"bytes,15,rep,name=degradations,proto3" json:"degradations,omitempty"`
+	// Per-request-part retrieval coverage. A query part and its returned hit
+	// candidates do not assert that the text was independently judged relevant.
+	QueryParts []*QueryPartEvidence `protobuf:"bytes,16,rep,name=query_parts,json=queryParts,proto3" json:"query_parts,omitempty"`
+	// Suggested identifiers are separate from the user's original wording and
+	// require concrete hit evidence. Multiple candidates preserve ambiguity.
+	CorrectionCandidates []*CorrectionCandidate `protobuf:"bytes,17,rep,name=correction_candidates,json=correctionCandidates,proto3" json:"correction_candidates,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *QueryResponse) Reset() {
@@ -1124,6 +1337,409 @@ func (x *QueryResponse) GetRoutingTrace() *shared.RoutingTrace {
 	return nil
 }
 
+func (x *QueryResponse) GetDegradations() []*SearchDegradation {
+	if x != nil {
+		return x.Degradations
+	}
+	return nil
+}
+
+func (x *QueryResponse) GetQueryParts() []*QueryPartEvidence {
+	if x != nil {
+		return x.QueryParts
+	}
+	return nil
+}
+
+func (x *QueryResponse) GetCorrectionCandidates() []*CorrectionCandidate {
+	if x != nil {
+		return x.CorrectionCandidates
+	}
+	return nil
+}
+
+type SearchHitReference struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	// One of ranked_index or (group_index, hit_index) identifies the hit in this
+	// response. hit_id/type/path provide stable identity for consumers.
+	RankedIndex      *int32                               `protobuf:"varint,2,opt,name=ranked_index,json=rankedIndex,proto3,oneof" json:"ranked_index,omitempty"`
+	GroupIndex       *int32                               `protobuf:"varint,3,opt,name=group_index,json=groupIndex,proto3,oneof" json:"group_index,omitempty"`
+	HitIndex         *int32                               `protobuf:"varint,4,opt,name=hit_index,json=hitIndex,proto3,oneof" json:"hit_index,omitempty"`
+	HitId            string                               `protobuf:"bytes,5,opt,name=hit_id,json=hitId,proto3" json:"hit_id,omitempty"`
+	Type             string                               `protobuf:"bytes,6,opt,name=type,proto3" json:"type,omitempty"`
+	Path             string                               `protobuf:"bytes,7,opt,name=path,proto3" json:"path,omitempty"`
+	RetrievalSources []SearchHitReference_RetrievalSource `protobuf:"varint,8,rep,packed,name=retrieval_sources,json=retrievalSources,proto3,enum=vrooli.search_hub.v1.routing.SearchHitReference_RetrievalSource" json:"retrieval_sources,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SearchHitReference) Reset() {
+	*x = SearchHitReference{}
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchHitReference) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchHitReference) ProtoMessage() {}
+
+func (x *SearchHitReference) ProtoReflect() protoreflect.Message {
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchHitReference.ProtoReflect.Descriptor instead.
+func (*SearchHitReference) Descriptor() ([]byte, []int) {
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SearchHitReference) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *SearchHitReference) GetRankedIndex() int32 {
+	if x != nil && x.RankedIndex != nil {
+		return *x.RankedIndex
+	}
+	return 0
+}
+
+func (x *SearchHitReference) GetGroupIndex() int32 {
+	if x != nil && x.GroupIndex != nil {
+		return *x.GroupIndex
+	}
+	return 0
+}
+
+func (x *SearchHitReference) GetHitIndex() int32 {
+	if x != nil && x.HitIndex != nil {
+		return *x.HitIndex
+	}
+	return 0
+}
+
+func (x *SearchHitReference) GetHitId() string {
+	if x != nil {
+		return x.HitId
+	}
+	return ""
+}
+
+func (x *SearchHitReference) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *SearchHitReference) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *SearchHitReference) GetRetrievalSources() []SearchHitReference_RetrievalSource {
+	if x != nil {
+		return x.RetrievalSources
+	}
+	return nil
+}
+
+type QueryPartEvidence struct {
+	state               protoimpl.MessageState   `protogen:"open.v1"`
+	PartId              string                   `protobuf:"bytes,1,opt,name=part_id,json=partId,proto3" json:"part_id,omitempty"`
+	Label               string                   `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	Source              QueryPartEvidence_Source `protobuf:"varint,3,opt,name=source,proto3,enum=vrooli.search_hub.v1.routing.QueryPartEvidence_Source" json:"source,omitempty"`
+	SearchedProviderIds []string                 `protobuf:"bytes,4,rep,name=searched_provider_ids,json=searchedProviderIds,proto3" json:"searched_provider_ids,omitempty"`
+	Evidence            []*SearchHitReference    `protobuf:"bytes,5,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	Status              QueryPartEvidence_Status `protobuf:"varint,6,opt,name=status,proto3,enum=vrooli.search_hub.v1.routing.QueryPartEvidence_Status" json:"status,omitempty"`
+	Reason              string                   `protobuf:"bytes,7,opt,name=reason,proto3" json:"reason,omitempty"`
+	// A provider can fail after other providers return candidates; the status
+	// remains candidate-bearing while these flags retain incomplete coverage.
+	Degraded      bool `protobuf:"varint,8,opt,name=degraded,proto3" json:"degraded,omitempty"`
+	Partial       bool `protobuf:"varint,9,opt,name=partial,proto3" json:"partial,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *QueryPartEvidence) Reset() {
+	*x = QueryPartEvidence{}
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *QueryPartEvidence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*QueryPartEvidence) ProtoMessage() {}
+
+func (x *QueryPartEvidence) ProtoReflect() protoreflect.Message {
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use QueryPartEvidence.ProtoReflect.Descriptor instead.
+func (*QueryPartEvidence) Descriptor() ([]byte, []int) {
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *QueryPartEvidence) GetPartId() string {
+	if x != nil {
+		return x.PartId
+	}
+	return ""
+}
+
+func (x *QueryPartEvidence) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *QueryPartEvidence) GetSource() QueryPartEvidence_Source {
+	if x != nil {
+		return x.Source
+	}
+	return QueryPartEvidence_SOURCE_UNSPECIFIED
+}
+
+func (x *QueryPartEvidence) GetSearchedProviderIds() []string {
+	if x != nil {
+		return x.SearchedProviderIds
+	}
+	return nil
+}
+
+func (x *QueryPartEvidence) GetEvidence() []*SearchHitReference {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+func (x *QueryPartEvidence) GetStatus() QueryPartEvidence_Status {
+	if x != nil {
+		return x.Status
+	}
+	return QueryPartEvidence_STATUS_UNSPECIFIED
+}
+
+func (x *QueryPartEvidence) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *QueryPartEvidence) GetDegraded() bool {
+	if x != nil {
+		return x.Degraded
+	}
+	return false
+}
+
+func (x *QueryPartEvidence) GetPartial() bool {
+	if x != nil {
+		return x.Partial
+	}
+	return false
+}
+
+type CorrectionCandidate struct {
+	state          protoimpl.MessageState           `protogen:"open.v1"`
+	SubmittedValue string                           `protobuf:"bytes,1,opt,name=submitted_value,json=submittedValue,proto3" json:"submitted_value,omitempty"`
+	CandidateValue string                           `protobuf:"bytes,2,opt,name=candidate_value,json=candidateValue,proto3" json:"candidate_value,omitempty"`
+	ProviderId     string                           `protobuf:"bytes,3,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	Strength       CorrectionCandidate_StrengthBand `protobuf:"varint,4,opt,name=strength,proto3,enum=vrooli.search_hub.v1.routing.CorrectionCandidate_StrengthBand" json:"strength,omitempty"`
+	Evidence       *SearchHitReference              `protobuf:"bytes,5,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *CorrectionCandidate) Reset() {
+	*x = CorrectionCandidate{}
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CorrectionCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CorrectionCandidate) ProtoMessage() {}
+
+func (x *CorrectionCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CorrectionCandidate.ProtoReflect.Descriptor instead.
+func (*CorrectionCandidate) Descriptor() ([]byte, []int) {
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CorrectionCandidate) GetSubmittedValue() string {
+	if x != nil {
+		return x.SubmittedValue
+	}
+	return ""
+}
+
+func (x *CorrectionCandidate) GetCandidateValue() string {
+	if x != nil {
+		return x.CandidateValue
+	}
+	return ""
+}
+
+func (x *CorrectionCandidate) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *CorrectionCandidate) GetStrength() CorrectionCandidate_StrengthBand {
+	if x != nil {
+		return x.Strength
+	}
+	return CorrectionCandidate_STRENGTH_BAND_UNSPECIFIED
+}
+
+func (x *CorrectionCandidate) GetEvidence() *SearchHitReference {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+type SearchDegradation struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable component values include provider, selector, reranker, and query.
+	Component string `protobuf:"bytes,1,opt,name=component,proto3" json:"component,omitempty"`
+	// Stable reason code (for example routing_index_unavailable or timeout).
+	Reason         string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
+	ProviderId     string `protobuf:"bytes,3,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	Leg            string `protobuf:"bytes,4,opt,name=leg,proto3" json:"leg,omitempty"`
+	Detail         string `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
+	Retryable      bool   `protobuf:"varint,6,opt,name=retryable,proto3" json:"retryable,omitempty"`
+	FallbackActive bool   `protobuf:"varint,7,opt,name=fallback_active,json=fallbackActive,proto3" json:"fallback_active,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *SearchDegradation) Reset() {
+	*x = SearchDegradation{}
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchDegradation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchDegradation) ProtoMessage() {}
+
+func (x *SearchDegradation) ProtoReflect() protoreflect.Message {
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchDegradation.ProtoReflect.Descriptor instead.
+func (*SearchDegradation) Descriptor() ([]byte, []int) {
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *SearchDegradation) GetComponent() string {
+	if x != nil {
+		return x.Component
+	}
+	return ""
+}
+
+func (x *SearchDegradation) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *SearchDegradation) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *SearchDegradation) GetLeg() string {
+	if x != nil {
+		return x.Leg
+	}
+	return ""
+}
+
+func (x *SearchDegradation) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+func (x *SearchDegradation) GetRetryable() bool {
+	if x != nil {
+		return x.Retryable
+	}
+	return false
+}
+
+func (x *SearchDegradation) GetFallbackActive() bool {
+	if x != nil {
+		return x.FallbackActive
+	}
+	return false
+}
+
 type StatusRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1132,7 +1748,7 @@ type StatusRequest struct {
 
 func (x *StatusRequest) Reset() {
 	*x = StatusRequest{}
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[9]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1144,7 +1760,7 @@ func (x *StatusRequest) String() string {
 func (*StatusRequest) ProtoMessage() {}
 
 func (x *StatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[9]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1157,7 +1773,52 @@ func (x *StatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusRequest.ProtoReflect.Descriptor instead.
 func (*StatusRequest) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{9}
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{13}
+}
+
+type ProviderStatusRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Exact registered provider ID selected for the pending action.
+	ProviderId    string `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderStatusRequest) Reset() {
+	*x = ProviderStatusRequest{}
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderStatusRequest) ProtoMessage() {}
+
+func (x *ProviderStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderStatusRequest.ProtoReflect.Descriptor instead.
+func (*ProviderStatusRequest) Descriptor() ([]byte, []int) {
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ProviderStatusRequest) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
 }
 
 type RepromoteRequest struct {
@@ -1169,7 +1830,7 @@ type RepromoteRequest struct {
 
 func (x *RepromoteRequest) Reset() {
 	*x = RepromoteRequest{}
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[10]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1181,7 +1842,7 @@ func (x *RepromoteRequest) String() string {
 func (*RepromoteRequest) ProtoMessage() {}
 
 func (x *RepromoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[10]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1194,7 +1855,7 @@ func (x *RepromoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepromoteRequest.ProtoReflect.Descriptor instead.
 func (*RepromoteRequest) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{10}
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RepromoteRequest) GetProviderId() string {
@@ -1215,7 +1876,7 @@ type RepromoteResponse struct {
 
 func (x *RepromoteResponse) Reset() {
 	*x = RepromoteResponse{}
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[11]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1227,7 +1888,7 @@ func (x *RepromoteResponse) String() string {
 func (*RepromoteResponse) ProtoMessage() {}
 
 func (x *RepromoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[11]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1240,7 +1901,7 @@ func (x *RepromoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepromoteResponse.ProtoReflect.Descriptor instead.
 func (*RepromoteResponse) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{11}
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RepromoteResponse) GetProviderId() string {
@@ -1284,7 +1945,7 @@ type ProviderHealth struct {
 	// unreported reason. These prefixes distinguish a provider that does not
 	// expose corpus-age telemetry from one whose telemetry could not be read.
 	IndexAge string `protobuf:"bytes,11,opt,name=index_age,json=indexAge,proto3" json:"index_age,omitempty"`
-	// Whether automatic classifier routing may select this leaf.
+	// Whether the active provider-selection strategy may select this leaf.
 	AutomaticEligible bool `protobuf:"varint,12,opt,name=automatic_eligible,json=automaticEligible,proto3" json:"automatic_eligible,omitempty"`
 	// For a non-production lifecycle, explains why explicit selection is needed.
 	AutomaticExclusionReason string `protobuf:"bytes,13,opt,name=automatic_exclusion_reason,json=automaticExclusionReason,proto3" json:"automatic_exclusion_reason,omitempty"`
@@ -1331,7 +1992,7 @@ type ProviderHealth struct {
 
 func (x *ProviderHealth) Reset() {
 	*x = ProviderHealth{}
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[12]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1343,7 +2004,7 @@ func (x *ProviderHealth) String() string {
 func (*ProviderHealth) ProtoMessage() {}
 
 func (x *ProviderHealth) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[12]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1356,7 +2017,7 @@ func (x *ProviderHealth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProviderHealth.ProtoReflect.Descriptor instead.
 func (*ProviderHealth) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{12}
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ProviderHealth) GetProviderId() string {
@@ -1588,8 +2249,10 @@ type StatusResponse struct {
 	Providers []*ProviderHealth      `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"`
 	// Durable breaker/accounting rows with no current registry descriptor. They
 	// remain visible for audit without being presented as active providers.
-	AuditProviders      []*ProviderHealth `protobuf:"bytes,11,rep,name=audit_providers,json=auditProviders,proto3" json:"audit_providers,omitempty"`
-	ClassifierAvailable bool              `protobuf:"varint,2,opt,name=classifier_available,json=classifierAvailable,proto3" json:"classifier_available,omitempty"`
+	AuditProviders []*ProviderHealth `protobuf:"bytes,11,rep,name=audit_providers,json=auditProviders,proto3" json:"audit_providers,omitempty"`
+	// Retained for older clients. The interactive classifier is retired and
+	// production status reports false; use active_strategy for serving behavior.
+	ClassifierAvailable bool `protobuf:"varint,2,opt,name=classifier_available,json=classifierAvailable,proto3" json:"classifier_available,omitempty"`
 	// false => degraded ranking mode (by-provider grouping only).
 	RerankerAvailable  bool                           `protobuf:"varint,3,opt,name=reranker_available,json=rerankerAvailable,proto3" json:"reranker_available,omitempty"`
 	CircuitOpenShare   float64                        `protobuf:"fixed64,4,opt,name=circuit_open_share,json=circuitOpenShare,proto3" json:"circuit_open_share,omitempty"`
@@ -1607,7 +2270,7 @@ type StatusResponse struct {
 
 func (x *StatusResponse) Reset() {
 	*x = StatusResponse{}
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[13]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1619,7 +2282,7 @@ func (x *StatusResponse) String() string {
 func (*StatusResponse) ProtoMessage() {}
 
 func (x *StatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[13]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1632,7 +2295,7 @@ func (x *StatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusResponse.ProtoReflect.Descriptor instead.
 func (*StatusResponse) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{13}
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *StatusResponse) GetProviders() []*ProviderHealth {
@@ -1712,6 +2375,68 @@ func (x *StatusResponse) GetStrategies() []*RetrievalStrategyInfo {
 	return nil
 }
 
+type ProviderStatusResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Exact active provider inspected by this request.
+	ProviderId string          `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	Health     *ProviderHealth `protobuf:"bytes,2,opt,name=health,proto3" json:"health,omitempty"`
+	// Time when Search Hub performed the selected-provider health read.
+	ObservedAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderStatusResponse) Reset() {
+	*x = ProviderStatusResponse{}
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderStatusResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderStatusResponse) ProtoMessage() {}
+
+func (x *ProviderStatusResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderStatusResponse.ProtoReflect.Descriptor instead.
+func (*ProviderStatusResponse) Descriptor() ([]byte, []int) {
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ProviderStatusResponse) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *ProviderStatusResponse) GetHealth() *ProviderHealth {
+	if x != nil {
+		return x.Health
+	}
+	return nil
+}
+
+func (x *ProviderStatusResponse) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
 type RetrievalStrategyInfo struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -1723,7 +2448,7 @@ type RetrievalStrategyInfo struct {
 
 func (x *RetrievalStrategyInfo) Reset() {
 	*x = RetrievalStrategyInfo{}
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[14]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1735,7 +2460,7 @@ func (x *RetrievalStrategyInfo) String() string {
 func (*RetrievalStrategyInfo) ProtoMessage() {}
 
 func (x *RetrievalStrategyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[14]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1748,7 +2473,7 @@ func (x *RetrievalStrategyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetrievalStrategyInfo.ProtoReflect.Descriptor instead.
 func (*RetrievalStrategyInfo) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{14}
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RetrievalStrategyInfo) GetName() string {
@@ -1783,7 +2508,7 @@ type RetrievalStageInfo struct {
 
 func (x *RetrievalStageInfo) Reset() {
 	*x = RetrievalStageInfo{}
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[15]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1795,7 +2520,7 @@ func (x *RetrievalStageInfo) String() string {
 func (*RetrievalStageInfo) ProtoMessage() {}
 
 func (x *RetrievalStageInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[15]
+	mi := &file_search_hub_v1_routing_routing_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1808,7 +2533,7 @@ func (x *RetrievalStageInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetrievalStageInfo.ProtoReflect.Descriptor instead.
 func (*RetrievalStageInfo) Descriptor() ([]byte, []int) {
-	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{15}
+	return file_search_hub_v1_routing_routing_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RetrievalStageInfo) GetKind() string {
@@ -1928,7 +2653,7 @@ const file_search_hub_v1_routing_routing_proto_rawDesc = "" +
 	"\bcoverage\x18\a \x01(\v2..vrooli.search_hub.v1.routing.ProviderCoverageR\bcoverage\x12U\n" +
 	"\fdegradations\x18\b \x03(\v21.vrooli.search_hub.v1.routing.ProviderDegradationR\fdegradations\x12\x1f\n" +
 	"\vnext_cursor\x18\t \x01(\tR\n" +
-	"nextCursor\"\x80\x05\n" +
+	"nextCursor\"\x8f\a\n" +
 	"\rQueryResponse\x12?\n" +
 	"\x06ranked\x18\x01 \x03(\v2'.vrooli.search_hub.v1.routing.SearchHitR\x06ranked\x12I\n" +
 	"\x06groups\x18\x02 \x03(\v21.vrooli.search_hub.v1.routing.ProviderResultGroupR\x06groups\x12)\n" +
@@ -1946,8 +2671,74 @@ const file_search_hub_v1_routing_routing_proto_rawDesc = "" +
 	"\n" +
 	"ordered_by\x18\f \x01(\tR\torderedBy\x12!\n" +
 	"\fselector_leg\x18\r \x01(\tR\vselectorLeg\x12N\n" +
-	"\rrouting_trace\x18\x0e \x01(\v2).vrooli.search_hub.v1.shared.RoutingTraceR\froutingTrace\"\x0f\n" +
-	"\rStatusRequest\"3\n" +
+	"\rrouting_trace\x18\x0e \x01(\v2).vrooli.search_hub.v1.shared.RoutingTraceR\froutingTrace\x12S\n" +
+	"\fdegradations\x18\x0f \x03(\v2/.vrooli.search_hub.v1.routing.SearchDegradationR\fdegradations\x12P\n" +
+	"\vquery_parts\x18\x10 \x03(\v2/.vrooli.search_hub.v1.routing.QueryPartEvidenceR\n" +
+	"queryParts\x12f\n" +
+	"\x15correction_candidates\x18\x11 \x03(\v21.vrooli.search_hub.v1.routing.CorrectionCandidateR\x14correctionCandidates\"\xfe\x03\n" +
+	"\x12SearchHitReference\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12&\n" +
+	"\franked_index\x18\x02 \x01(\x05H\x00R\vrankedIndex\x88\x01\x01\x12$\n" +
+	"\vgroup_index\x18\x03 \x01(\x05H\x01R\n" +
+	"groupIndex\x88\x01\x01\x12 \n" +
+	"\thit_index\x18\x04 \x01(\x05H\x02R\bhitIndex\x88\x01\x01\x12\x15\n" +
+	"\x06hit_id\x18\x05 \x01(\tR\x05hitId\x12\x12\n" +
+	"\x04type\x18\x06 \x01(\tR\x04type\x12\x12\n" +
+	"\x04path\x18\a \x01(\tR\x04path\x12m\n" +
+	"\x11retrieval_sources\x18\b \x03(\x0e2@.vrooli.search_hub.v1.routing.SearchHitReference.RetrievalSourceR\x10retrievalSources\"z\n" +
+	"\x0fRetrievalSource\x12 \n" +
+	"\x1cRETRIEVAL_SOURCE_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bRETRIEVAL_SOURCE_USER_QUERY\x10\x01\x12$\n" +
+	" RETRIEVAL_SOURCE_DERIVED_SEGMENT\x10\x02B\x0f\n" +
+	"\r_ranked_indexB\x0e\n" +
+	"\f_group_indexB\f\n" +
+	"\n" +
+	"_hit_index\"\x9a\x05\n" +
+	"\x11QueryPartEvidence\x12\x17\n" +
+	"\apart_id\x18\x01 \x01(\tR\x06partId\x12\x14\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\x12N\n" +
+	"\x06source\x18\x03 \x01(\x0e26.vrooli.search_hub.v1.routing.QueryPartEvidence.SourceR\x06source\x122\n" +
+	"\x15searched_provider_ids\x18\x04 \x03(\tR\x13searchedProviderIds\x12L\n" +
+	"\bevidence\x18\x05 \x03(\v20.vrooli.search_hub.v1.routing.SearchHitReferenceR\bevidence\x12N\n" +
+	"\x06status\x18\x06 \x01(\x0e26.vrooli.search_hub.v1.routing.QueryPartEvidence.StatusR\x06status\x12\x16\n" +
+	"\x06reason\x18\a \x01(\tR\x06reason\x12\x1a\n" +
+	"\bdegraded\x18\b \x01(\bR\bdegraded\x12\x18\n" +
+	"\apartial\x18\t \x01(\bR\apartial\"S\n" +
+	"\x06Source\x12\x16\n" +
+	"\x12SOURCE_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11SOURCE_USER_QUERY\x10\x01\x12\x1a\n" +
+	"\x16SOURCE_DERIVED_SEGMENT\x10\x02\"\x90\x01\n" +
+	"\x06Status\x12\x16\n" +
+	"\x12STATUS_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aSTATUS_CANDIDATES_RETURNED\x10\x01\x12\x19\n" +
+	"\x15STATUS_SEARCHED_EMPTY\x10\x02\x12\x1c\n" +
+	"\x18STATUS_PROVIDER_DEGRADED\x10\x03\x12\x15\n" +
+	"\x11STATUS_NOT_ROUTED\x10\x04\"\x97\x03\n" +
+	"\x13CorrectionCandidate\x12'\n" +
+	"\x0fsubmitted_value\x18\x01 \x01(\tR\x0esubmittedValue\x12'\n" +
+	"\x0fcandidate_value\x18\x02 \x01(\tR\x0ecandidateValue\x12\x1f\n" +
+	"\vprovider_id\x18\x03 \x01(\tR\n" +
+	"providerId\x12Z\n" +
+	"\bstrength\x18\x04 \x01(\x0e2>.vrooli.search_hub.v1.routing.CorrectionCandidate.StrengthBandR\bstrength\x12L\n" +
+	"\bevidence\x18\x05 \x01(\v20.vrooli.search_hub.v1.routing.SearchHitReferenceR\bevidence\"c\n" +
+	"\fStrengthBand\x12\x1d\n" +
+	"\x19STRENGTH_BAND_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16STRENGTH_BAND_POSSIBLE\x10\x01\x12\x18\n" +
+	"\x14STRENGTH_BAND_STRONG\x10\x02\"\xdb\x01\n" +
+	"\x11SearchDegradation\x12\x1c\n" +
+	"\tcomponent\x18\x01 \x01(\tR\tcomponent\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x1f\n" +
+	"\vprovider_id\x18\x03 \x01(\tR\n" +
+	"providerId\x12\x10\n" +
+	"\x03leg\x18\x04 \x01(\tR\x03leg\x12\x16\n" +
+	"\x06detail\x18\x05 \x01(\tR\x06detail\x12\x1c\n" +
+	"\tretryable\x18\x06 \x01(\bR\tretryable\x12'\n" +
+	"\x0ffallback_active\x18\a \x01(\bR\x0efallbackActive\"\x0f\n" +
+	"\rStatusRequest\"8\n" +
+	"\x15ProviderStatusRequest\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\"3\n" +
 	"\x10RepromoteRequest\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\"d\n" +
@@ -2014,7 +2805,13 @@ const file_search_hub_v1_routing_routing_proto_rawDesc = "" +
 	"\n" +
 	"strategies\x18\n" +
 	" \x03(\v23.vrooli.search_hub.v1.routing.RetrievalStrategyInfoR\n" +
-	"strategies\"\x97\x01\n" +
+	"strategies\"\xbc\x01\n" +
+	"\x16ProviderStatusResponse\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12D\n" +
+	"\x06health\x18\x02 \x01(\v2,.vrooli.search_hub.v1.routing.ProviderHealthR\x06health\x12;\n" +
+	"\vobserved_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\"\x97\x01\n" +
 	"\x15RetrievalStrategyInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12H\n" +
@@ -2022,10 +2819,11 @@ const file_search_hub_v1_routing_routing_proto_rawDesc = "" +
 	"\x12RetrievalStageInfo\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1f\n" +
 	"\vparams_json\x18\x02 \x01(\tR\n" +
-	"paramsJson2\xc5\x02\n" +
+	"paramsJson2\xc2\x03\n" +
 	"\x0eRoutingService\x12`\n" +
 	"\x05Query\x12*.vrooli.search_hub.v1.routing.QueryRequest\x1a+.vrooli.search_hub.v1.routing.QueryResponse\x12c\n" +
-	"\x06Status\x12+.vrooli.search_hub.v1.routing.StatusRequest\x1a,.vrooli.search_hub.v1.routing.StatusResponse\x12l\n" +
+	"\x06Status\x12+.vrooli.search_hub.v1.routing.StatusRequest\x1a,.vrooli.search_hub.v1.routing.StatusResponse\x12{\n" +
+	"\x0eProviderStatus\x123.vrooli.search_hub.v1.routing.ProviderStatusRequest\x1a4.vrooli.search_hub.v1.routing.ProviderStatusResponse\x12l\n" +
 	"\tRepromote\x12..vrooli.search_hub.v1.routing.RepromoteRequest\x1a/.vrooli.search_hub.v1.routing.RepromoteResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/routing;routing_v1b\x06proto3"
 
 var (
@@ -2040,64 +2838,88 @@ func file_search_hub_v1_routing_routing_proto_rawDescGZIP() []byte {
 	return file_search_hub_v1_routing_routing_proto_rawDescData
 }
 
-var file_search_hub_v1_routing_routing_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_search_hub_v1_routing_routing_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_search_hub_v1_routing_routing_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_search_hub_v1_routing_routing_proto_goTypes = []any{
-	(*QueryRequest)(nil),                // 0: vrooli.search_hub.v1.routing.QueryRequest
-	(*SearchOverrides)(nil),             // 1: vrooli.search_hub.v1.routing.SearchOverrides
-	(*SearchHit)(nil),                   // 2: vrooli.search_hub.v1.routing.SearchHit
-	(*ProviderRankEvidence)(nil),        // 3: vrooli.search_hub.v1.routing.ProviderRankEvidence
-	(*ProviderCoverage)(nil),            // 4: vrooli.search_hub.v1.routing.ProviderCoverage
-	(*ProviderDegradation)(nil),         // 5: vrooli.search_hub.v1.routing.ProviderDegradation
-	(*MeasureHit)(nil),                  // 6: vrooli.search_hub.v1.routing.MeasureHit
-	(*ProviderResultGroup)(nil),         // 7: vrooli.search_hub.v1.routing.ProviderResultGroup
-	(*QueryResponse)(nil),               // 8: vrooli.search_hub.v1.routing.QueryResponse
-	(*StatusRequest)(nil),               // 9: vrooli.search_hub.v1.routing.StatusRequest
-	(*RepromoteRequest)(nil),            // 10: vrooli.search_hub.v1.routing.RepromoteRequest
-	(*RepromoteResponse)(nil),           // 11: vrooli.search_hub.v1.routing.RepromoteResponse
-	(*ProviderHealth)(nil),              // 12: vrooli.search_hub.v1.routing.ProviderHealth
-	(*StatusResponse)(nil),              // 13: vrooli.search_hub.v1.routing.StatusResponse
-	(*RetrievalStrategyInfo)(nil),       // 14: vrooli.search_hub.v1.routing.RetrievalStrategyInfo
-	(*RetrievalStageInfo)(nil),          // 15: vrooli.search_hub.v1.routing.RetrievalStageInfo
-	nil,                                 // 16: vrooli.search_hub.v1.routing.MeasureHit.ParamsEntry
-	(*v1.AttestedAnswer)(nil),           // 17: common.v1.AttestedAnswer
-	(*v1.Confidence)(nil),               // 18: common.v1.Confidence
-	(*structpb.Struct)(nil),             // 19: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),       // 20: google.protobuf.Timestamp
-	(*shared.RoutingTrace)(nil),         // 21: vrooli.search_hub.v1.shared.RoutingTrace
-	(*registry.IncubatingProvider)(nil), // 22: vrooli.search_hub.v1.registry.IncubatingProvider
+	(SearchHitReference_RetrievalSource)(0), // 0: vrooli.search_hub.v1.routing.SearchHitReference.RetrievalSource
+	(QueryPartEvidence_Source)(0),           // 1: vrooli.search_hub.v1.routing.QueryPartEvidence.Source
+	(QueryPartEvidence_Status)(0),           // 2: vrooli.search_hub.v1.routing.QueryPartEvidence.Status
+	(CorrectionCandidate_StrengthBand)(0),   // 3: vrooli.search_hub.v1.routing.CorrectionCandidate.StrengthBand
+	(*QueryRequest)(nil),                    // 4: vrooli.search_hub.v1.routing.QueryRequest
+	(*SearchOverrides)(nil),                 // 5: vrooli.search_hub.v1.routing.SearchOverrides
+	(*SearchHit)(nil),                       // 6: vrooli.search_hub.v1.routing.SearchHit
+	(*ProviderRankEvidence)(nil),            // 7: vrooli.search_hub.v1.routing.ProviderRankEvidence
+	(*ProviderCoverage)(nil),                // 8: vrooli.search_hub.v1.routing.ProviderCoverage
+	(*ProviderDegradation)(nil),             // 9: vrooli.search_hub.v1.routing.ProviderDegradation
+	(*MeasureHit)(nil),                      // 10: vrooli.search_hub.v1.routing.MeasureHit
+	(*ProviderResultGroup)(nil),             // 11: vrooli.search_hub.v1.routing.ProviderResultGroup
+	(*QueryResponse)(nil),                   // 12: vrooli.search_hub.v1.routing.QueryResponse
+	(*SearchHitReference)(nil),              // 13: vrooli.search_hub.v1.routing.SearchHitReference
+	(*QueryPartEvidence)(nil),               // 14: vrooli.search_hub.v1.routing.QueryPartEvidence
+	(*CorrectionCandidate)(nil),             // 15: vrooli.search_hub.v1.routing.CorrectionCandidate
+	(*SearchDegradation)(nil),               // 16: vrooli.search_hub.v1.routing.SearchDegradation
+	(*StatusRequest)(nil),                   // 17: vrooli.search_hub.v1.routing.StatusRequest
+	(*ProviderStatusRequest)(nil),           // 18: vrooli.search_hub.v1.routing.ProviderStatusRequest
+	(*RepromoteRequest)(nil),                // 19: vrooli.search_hub.v1.routing.RepromoteRequest
+	(*RepromoteResponse)(nil),               // 20: vrooli.search_hub.v1.routing.RepromoteResponse
+	(*ProviderHealth)(nil),                  // 21: vrooli.search_hub.v1.routing.ProviderHealth
+	(*StatusResponse)(nil),                  // 22: vrooli.search_hub.v1.routing.StatusResponse
+	(*ProviderStatusResponse)(nil),          // 23: vrooli.search_hub.v1.routing.ProviderStatusResponse
+	(*RetrievalStrategyInfo)(nil),           // 24: vrooli.search_hub.v1.routing.RetrievalStrategyInfo
+	(*RetrievalStageInfo)(nil),              // 25: vrooli.search_hub.v1.routing.RetrievalStageInfo
+	nil,                                     // 26: vrooli.search_hub.v1.routing.MeasureHit.ParamsEntry
+	(*v1.AttestedAnswer)(nil),               // 27: common.v1.AttestedAnswer
+	(*v1.Confidence)(nil),                   // 28: common.v1.Confidence
+	(*structpb.Struct)(nil),                 // 29: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),           // 30: google.protobuf.Timestamp
+	(*shared.RoutingTrace)(nil),             // 31: vrooli.search_hub.v1.shared.RoutingTrace
+	(*registry.IncubatingProvider)(nil),     // 32: vrooli.search_hub.v1.registry.IncubatingProvider
 }
 var file_search_hub_v1_routing_routing_proto_depIdxs = []int32{
-	1,  // 0: vrooli.search_hub.v1.routing.QueryRequest.overrides:type_name -> vrooli.search_hub.v1.routing.SearchOverrides
-	6,  // 1: vrooli.search_hub.v1.routing.SearchHit.measure:type_name -> vrooli.search_hub.v1.routing.MeasureHit
-	17, // 2: vrooli.search_hub.v1.routing.SearchHit.attestation:type_name -> common.v1.AttestedAnswer
-	18, // 3: vrooli.search_hub.v1.routing.SearchHit.confidence:type_name -> common.v1.Confidence
-	19, // 4: vrooli.search_hub.v1.routing.SearchHit.metadata:type_name -> google.protobuf.Struct
-	3,  // 5: vrooli.search_hub.v1.routing.SearchHit.rank_evidence:type_name -> vrooli.search_hub.v1.routing.ProviderRankEvidence
-	20, // 6: vrooli.search_hub.v1.routing.ProviderCoverage.last_reconciled_at:type_name -> google.protobuf.Timestamp
-	16, // 7: vrooli.search_hub.v1.routing.MeasureHit.params:type_name -> vrooli.search_hub.v1.routing.MeasureHit.ParamsEntry
-	2,  // 8: vrooli.search_hub.v1.routing.ProviderResultGroup.hits:type_name -> vrooli.search_hub.v1.routing.SearchHit
-	4,  // 9: vrooli.search_hub.v1.routing.ProviderResultGroup.coverage:type_name -> vrooli.search_hub.v1.routing.ProviderCoverage
-	5,  // 10: vrooli.search_hub.v1.routing.ProviderResultGroup.degradations:type_name -> vrooli.search_hub.v1.routing.ProviderDegradation
-	2,  // 11: vrooli.search_hub.v1.routing.QueryResponse.ranked:type_name -> vrooli.search_hub.v1.routing.SearchHit
-	7,  // 12: vrooli.search_hub.v1.routing.QueryResponse.groups:type_name -> vrooli.search_hub.v1.routing.ProviderResultGroup
-	21, // 13: vrooli.search_hub.v1.routing.QueryResponse.routing_trace:type_name -> vrooli.search_hub.v1.shared.RoutingTrace
-	20, // 14: vrooli.search_hub.v1.routing.ProviderHealth.last_indexed_at:type_name -> google.protobuf.Timestamp
-	12, // 15: vrooli.search_hub.v1.routing.StatusResponse.providers:type_name -> vrooli.search_hub.v1.routing.ProviderHealth
-	12, // 16: vrooli.search_hub.v1.routing.StatusResponse.audit_providers:type_name -> vrooli.search_hub.v1.routing.ProviderHealth
-	22, // 17: vrooli.search_hub.v1.routing.StatusResponse.incubating:type_name -> vrooli.search_hub.v1.registry.IncubatingProvider
-	14, // 18: vrooli.search_hub.v1.routing.StatusResponse.strategies:type_name -> vrooli.search_hub.v1.routing.RetrievalStrategyInfo
-	15, // 19: vrooli.search_hub.v1.routing.RetrievalStrategyInfo.stages:type_name -> vrooli.search_hub.v1.routing.RetrievalStageInfo
-	0,  // 20: vrooli.search_hub.v1.routing.RoutingService.Query:input_type -> vrooli.search_hub.v1.routing.QueryRequest
-	9,  // 21: vrooli.search_hub.v1.routing.RoutingService.Status:input_type -> vrooli.search_hub.v1.routing.StatusRequest
-	10, // 22: vrooli.search_hub.v1.routing.RoutingService.Repromote:input_type -> vrooli.search_hub.v1.routing.RepromoteRequest
-	8,  // 23: vrooli.search_hub.v1.routing.RoutingService.Query:output_type -> vrooli.search_hub.v1.routing.QueryResponse
-	13, // 24: vrooli.search_hub.v1.routing.RoutingService.Status:output_type -> vrooli.search_hub.v1.routing.StatusResponse
-	11, // 25: vrooli.search_hub.v1.routing.RoutingService.Repromote:output_type -> vrooli.search_hub.v1.routing.RepromoteResponse
-	23, // [23:26] is the sub-list for method output_type
-	20, // [20:23] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	5,  // 0: vrooli.search_hub.v1.routing.QueryRequest.overrides:type_name -> vrooli.search_hub.v1.routing.SearchOverrides
+	10, // 1: vrooli.search_hub.v1.routing.SearchHit.measure:type_name -> vrooli.search_hub.v1.routing.MeasureHit
+	27, // 2: vrooli.search_hub.v1.routing.SearchHit.attestation:type_name -> common.v1.AttestedAnswer
+	28, // 3: vrooli.search_hub.v1.routing.SearchHit.confidence:type_name -> common.v1.Confidence
+	29, // 4: vrooli.search_hub.v1.routing.SearchHit.metadata:type_name -> google.protobuf.Struct
+	7,  // 5: vrooli.search_hub.v1.routing.SearchHit.rank_evidence:type_name -> vrooli.search_hub.v1.routing.ProviderRankEvidence
+	30, // 6: vrooli.search_hub.v1.routing.ProviderCoverage.last_reconciled_at:type_name -> google.protobuf.Timestamp
+	26, // 7: vrooli.search_hub.v1.routing.MeasureHit.params:type_name -> vrooli.search_hub.v1.routing.MeasureHit.ParamsEntry
+	6,  // 8: vrooli.search_hub.v1.routing.ProviderResultGroup.hits:type_name -> vrooli.search_hub.v1.routing.SearchHit
+	8,  // 9: vrooli.search_hub.v1.routing.ProviderResultGroup.coverage:type_name -> vrooli.search_hub.v1.routing.ProviderCoverage
+	9,  // 10: vrooli.search_hub.v1.routing.ProviderResultGroup.degradations:type_name -> vrooli.search_hub.v1.routing.ProviderDegradation
+	6,  // 11: vrooli.search_hub.v1.routing.QueryResponse.ranked:type_name -> vrooli.search_hub.v1.routing.SearchHit
+	11, // 12: vrooli.search_hub.v1.routing.QueryResponse.groups:type_name -> vrooli.search_hub.v1.routing.ProviderResultGroup
+	31, // 13: vrooli.search_hub.v1.routing.QueryResponse.routing_trace:type_name -> vrooli.search_hub.v1.shared.RoutingTrace
+	16, // 14: vrooli.search_hub.v1.routing.QueryResponse.degradations:type_name -> vrooli.search_hub.v1.routing.SearchDegradation
+	14, // 15: vrooli.search_hub.v1.routing.QueryResponse.query_parts:type_name -> vrooli.search_hub.v1.routing.QueryPartEvidence
+	15, // 16: vrooli.search_hub.v1.routing.QueryResponse.correction_candidates:type_name -> vrooli.search_hub.v1.routing.CorrectionCandidate
+	0,  // 17: vrooli.search_hub.v1.routing.SearchHitReference.retrieval_sources:type_name -> vrooli.search_hub.v1.routing.SearchHitReference.RetrievalSource
+	1,  // 18: vrooli.search_hub.v1.routing.QueryPartEvidence.source:type_name -> vrooli.search_hub.v1.routing.QueryPartEvidence.Source
+	13, // 19: vrooli.search_hub.v1.routing.QueryPartEvidence.evidence:type_name -> vrooli.search_hub.v1.routing.SearchHitReference
+	2,  // 20: vrooli.search_hub.v1.routing.QueryPartEvidence.status:type_name -> vrooli.search_hub.v1.routing.QueryPartEvidence.Status
+	3,  // 21: vrooli.search_hub.v1.routing.CorrectionCandidate.strength:type_name -> vrooli.search_hub.v1.routing.CorrectionCandidate.StrengthBand
+	13, // 22: vrooli.search_hub.v1.routing.CorrectionCandidate.evidence:type_name -> vrooli.search_hub.v1.routing.SearchHitReference
+	30, // 23: vrooli.search_hub.v1.routing.ProviderHealth.last_indexed_at:type_name -> google.protobuf.Timestamp
+	21, // 24: vrooli.search_hub.v1.routing.StatusResponse.providers:type_name -> vrooli.search_hub.v1.routing.ProviderHealth
+	21, // 25: vrooli.search_hub.v1.routing.StatusResponse.audit_providers:type_name -> vrooli.search_hub.v1.routing.ProviderHealth
+	32, // 26: vrooli.search_hub.v1.routing.StatusResponse.incubating:type_name -> vrooli.search_hub.v1.registry.IncubatingProvider
+	24, // 27: vrooli.search_hub.v1.routing.StatusResponse.strategies:type_name -> vrooli.search_hub.v1.routing.RetrievalStrategyInfo
+	21, // 28: vrooli.search_hub.v1.routing.ProviderStatusResponse.health:type_name -> vrooli.search_hub.v1.routing.ProviderHealth
+	30, // 29: vrooli.search_hub.v1.routing.ProviderStatusResponse.observed_at:type_name -> google.protobuf.Timestamp
+	25, // 30: vrooli.search_hub.v1.routing.RetrievalStrategyInfo.stages:type_name -> vrooli.search_hub.v1.routing.RetrievalStageInfo
+	4,  // 31: vrooli.search_hub.v1.routing.RoutingService.Query:input_type -> vrooli.search_hub.v1.routing.QueryRequest
+	17, // 32: vrooli.search_hub.v1.routing.RoutingService.Status:input_type -> vrooli.search_hub.v1.routing.StatusRequest
+	18, // 33: vrooli.search_hub.v1.routing.RoutingService.ProviderStatus:input_type -> vrooli.search_hub.v1.routing.ProviderStatusRequest
+	19, // 34: vrooli.search_hub.v1.routing.RoutingService.Repromote:input_type -> vrooli.search_hub.v1.routing.RepromoteRequest
+	12, // 35: vrooli.search_hub.v1.routing.RoutingService.Query:output_type -> vrooli.search_hub.v1.routing.QueryResponse
+	22, // 36: vrooli.search_hub.v1.routing.RoutingService.Status:output_type -> vrooli.search_hub.v1.routing.StatusResponse
+	23, // 37: vrooli.search_hub.v1.routing.RoutingService.ProviderStatus:output_type -> vrooli.search_hub.v1.routing.ProviderStatusResponse
+	20, // 38: vrooli.search_hub.v1.routing.RoutingService.Repromote:output_type -> vrooli.search_hub.v1.routing.RepromoteResponse
+	35, // [35:39] is the sub-list for method output_type
+	31, // [31:35] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_search_hub_v1_routing_routing_proto_init() }
@@ -2106,19 +2928,21 @@ func file_search_hub_v1_routing_routing_proto_init() {
 		return
 	}
 	file_search_hub_v1_routing_routing_proto_msgTypes[1].OneofWrappers = []any{}
-	file_search_hub_v1_routing_routing_proto_msgTypes[12].OneofWrappers = []any{}
+	file_search_hub_v1_routing_routing_proto_msgTypes[9].OneofWrappers = []any{}
+	file_search_hub_v1_routing_routing_proto_msgTypes[17].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_search_hub_v1_routing_routing_proto_rawDesc), len(file_search_hub_v1_routing_routing_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   17,
+			NumEnums:      4,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_search_hub_v1_routing_routing_proto_goTypes,
 		DependencyIndexes: file_search_hub_v1_routing_routing_proto_depIdxs,
+		EnumInfos:         file_search_hub_v1_routing_routing_proto_enumTypes,
 		MessageInfos:      file_search_hub_v1_routing_routing_proto_msgTypes,
 	}.Build()
 	File_search_hub_v1_routing_routing_proto = out.File

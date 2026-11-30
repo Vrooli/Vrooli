@@ -44,7 +44,7 @@ func remoteSessionStubAll(t *testing.T) func() {
 		for _, destination := range []string{ancestorSlicePath, desktopSlicePath} {
 			for dir := filepath.Dir(destination); ; dir = filepath.Dir(dir) {
 				if path == dir {
-					return reservationTestFileInfo{mode: os.ModeDir | 0755}, nil
+					return reservationTestFileInfo{mode: os.ModeDir | 0o755}, nil
 				}
 				if filepath.Dir(dir) == dir {
 					break

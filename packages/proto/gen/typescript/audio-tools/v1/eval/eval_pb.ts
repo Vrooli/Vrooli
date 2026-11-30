@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file audio-tools/v1/eval/eval.proto.
  */
 export const file_audio_tools_v1_eval_eval: GenFile = /*@__PURE__*/
-  fileDesc("Ch5hdWRpby10b29scy92MS9ldmFsL2V2YWwucHJvdG8SGnZyb29saS5hdWRpb190b29scy52MS5ldmFsIr0BCgxFdmFsU3RyYXRlZ3kSDAoEa2luZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIhChlvdmVybGFwX21heF9zdGFsbF9yZWplY3RzGAMgASgFEhkKEW92ZXJsYXBfd2luZG93X21zGAQgASgFEhsKE292ZXJsYXBfY29tbWl0X3J1bnMYBSABKAUSFgoOdmFkX3NpbGVuY2VfbXMYBiABKAUSHQoVb3ZlcmxhcF9tYXhfd2luZG93X21zGAcgASgFIrEDCgpFdmFsUmVwb3J0EkAKDHBlcl9zdHJhdGVneRgBIAMoCzIqLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLlN0cmF0ZWd5UmVwb3J0EhgKEHF1YWxpdHlfbWVhc3VyZWQYAiABKAgSGAoQbGF0ZW5jeV9tZWFzdXJlZBgDIAEoCBI+CgdzdW1tYXJ5GAQgASgLMi0udnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuRXZhbFJlcG9ydFN1bW1hcnkSOwoId2FybmluZ3MYBSADKAsyKS52cm9vbGkuYXVkaW9fdG9vbHMudjEuZXZhbC5SZXBvcnRXYXJuaW5nEk0KFG5vcm1hbGl6YXRpb25fcG9saWN5GAYgASgLMi8udnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuTm9ybWFsaXphdGlvblBvbGljeRIXCg9sYXRlbmN5X2hvbmVzdHkYByABKAkSSAoScHJvbW90aW9uX3ZlcmRpY3RzGAggAygLMiwudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuUHJvbW90aW9uVmVyZGljdCKCAQoQUHJvbW90aW9uVmVyZGljdBIRCgllbmdpbmVfaWQYASABKAkSDgoGc3RhYmxlGAIgASgIEg8KB3JlYXNvbnMYAyADKAkSEAoIc3RyYXRlZ3kYBCABKAkSFgoOcG9saWN5X3Byb2ZpbGUYBSABKAkSEAoIbW9kZWxfaWQYBiABKAki2wcKDlN0cmF0ZWd5UmVwb3J0EhAKCHN0cmF0ZWd5GAEgASgJEg0KBWxhYmVsGAIgASgJEgsKA3dlchgDIAEoARIVCg1zdWJzdGl0dXRpb25zGAQgASgFEhIKCmluc2VydGlvbnMYBSABKAUSEQoJZGVsZXRpb25zGAYgASgFEhEKCXJlZl93b3JkcxgHIAEoBRIVCg13aGlzcGVyX2NhbGxzGAggASgFEh0KFXdoaXNwZXJfYXVkaW9fc2Vjb25kcxgJIAEoARILCgNydGYYCiABKAESIwobZmluYWxpemF0aW9uX2xhdGVuY3lfcDUwX21zGAsgASgBEiMKG2ZpbmFsaXphdGlvbl9sYXRlbmN5X3A5NV9tcxgMIAEoARIZChFwYXJ0aWFsX3JldmlzaW9ucxgNIAEoBRI4CghwZXJfY2xpcBgOIAMoCzImLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLkNsaXBSZXBvcnQSGwoTd2VyX2RlbHRhX3ZzX3dpbm5lchgPIAEoARIeChZwOTVfZGVsdGFfbXNfdnNfd2lubmVyGBAgASgBEiEKGWNhbGxfbXVsdGlwbGllcl92c193aW5uZXIYESABKAESDwoHdmVyZGljdBgSIAEoCRIPCgdyZWFzb25zGBMgAygJEjsKCHdhcm5pbmdzGBQgAygLMikudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuUmVwb3J0V2FybmluZxI8CgZzYWZldHkYFSABKAsyLC52cm9vbGkuYXVkaW9fdG9vbHMudjEuZXZhbC5TYWZldHlHYXRlUmVwb3J0EkcKEXN0YWdlX2F0dHJpYnV0aW9uGBYgASgLMiwudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuU3RhZ2VBdHRyaWJ1dGlvbhJECg1sZW5ndGhfY3VydmVzGBcgAygLMi0udnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuTGVuZ3RoQnVja2V0Q3VydmUSFAoMY29tbWl0X2NvdW50GBggASgFEh8KF3NwZWFrZXJfcmVqZWN0aW9uX2NvdW50GBkgASgFEjwKB3NjYWxpbmcYGiABKAsyKy52cm9vbGkuYXVkaW9fdG9vbHMudjEuZXZhbC5TY2FsaW5nQW5hbHlzaXMSEQoJZW5naW5lX2lkGBsgASgJEhYKDnBvbGljeV9wcm9maWxlGBwgASgJEhMKC3JlcGxheV9sYW5lGB0gASgJEhUKDWZhdWx0X3Byb2ZpbGUYHiABKAkSEAoIbW9kZWxfaWQYHyABKAki9wUKCkNsaXBSZXBvcnQSDwoHY2xpcF9pZBgBIAEoCRIRCglyZWZlcmVuY2UYAiABKAkSEgoKaHlwb3RoZXNpcxgDIAEoCRILCgN3ZXIYBCABKAESFQoNd2hpc3Blcl9jYWxscxgFIAEoBRIdChV3aGlzcGVyX2F1ZGlvX3NlY29uZHMYBiABKAESCwoDcnRmGAcgASgBEhUKDXNlZ21lbnRfY291bnQYCCABKAUSGQoRcGFydGlhbF9yZXZpc2lvbnMYCSABKAUSIwobZmluYWxpemF0aW9uX2xhdGVuY3lfcDUwX21zGAogASgBEiMKG2ZpbmFsaXphdGlvbl9sYXRlbmN5X3A5NV9tcxgLIAEoARINCgVlcnJvchgMIAEoCRIVCg1zdWJzdGl0dXRpb25zGA0gASgFEhIKCmluc2VydGlvbnMYDiABKAUSEQoJZGVsZXRpb25zGA8gASgFEhEKCXJlZl93b3JkcxgQIAEoBRIRCgloeXBfd29yZHMYESABKAUSHAoUbm9ybWFsaXplZF9yZWZlcmVuY2UYEiABKAkSHQoVbm9ybWFsaXplZF9oeXBvdGhlc2lzGBMgASgJEkIKD2VkaXRfb3BlcmF0aW9ucxgUIAMoCzIpLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLkVkaXRPcGVyYXRpb24SQAoPY29tbWl0X3RpbWVsaW5lGBUgAygLMicudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuQ29tbWl0U3RhdGUSHwoXdGltZV90b19maXJzdF9jb21taXRfbXMYFiABKAESFAoMY29tbWl0X2NvdW50GBcgASgFEh8KF3NwZWFrZXJfcmVqZWN0aW9uX2NvdW50GBggASgFEhkKEWF1ZGlvX2R1cmF0aW9uX21zGBkgASgDEjwKBnNhZmV0eRgaIAEoCzIsLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLlNhZmV0eUdhdGVSZXBvcnQimQEKEUV2YWxSZXBvcnRTdW1tYXJ5EhcKD3dpbm5lcl9zdHJhdGVneRgBIAEoCRIUCgx3aW5uZXJfbGFiZWwYAiABKAkSFgoOcmVjb21tZW5kYXRpb24YAyABKAkSEgoKY29uZmlkZW5jZRgEIAEoCRIPCgdyZWFzb25zGAUgAygJEhgKEGNvbmZpZGVuY2Vfbm90ZXMYBiADKAkiQAoNUmVwb3J0V2FybmluZxIMCgRjb2RlGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSEAoIc2V2ZXJpdHkYAyABKAkiSwoTTm9ybWFsaXphdGlvblBvbGljeRISCgp3ZXJfcG9saWN5GAEgASgJEiAKGG92ZXJsYXBfYWdyZWVtZW50X3BvbGljeRgCIAEoCSKDAQoNRWRpdE9wZXJhdGlvbhIMCgRraW5kGAEgASgJEhcKD3JlZmVyZW5jZV90b2tlbhgCIAEoCRIYChBoeXBvdGhlc2lzX3Rva2VuGAMgASgJEhcKD3JlZmVyZW5jZV9pbmRleBgEIAEoBRIYChBoeXBvdGhlc2lzX2luZGV4GAUgASgFIkAKC0NvbW1pdFN0YXRlEgwKBHRleHQYASABKAkSDQoFYXRfbXMYAiABKAMSFAoMYXVkaW9fZW5kX21zGAMgASgDIk0KD1JldHJhY3Rpb25FdmVudBIVCg1wcmV2aW91c190ZXh0GAEgASgJEhQKDGN1cnJlbnRfdGV4dBgCIAEoCRINCgVhdF9tcxgDIAEoAyL1AQoQU2FmZXR5R2F0ZVJlcG9ydBIOCgZwYXNzZWQYASABKAgSFwoPcmV0cmFjdGlvbl9mcmVlGAIgASgIEhkKEWRyb3BwZWRfc3Bhbl9mcmVlGAMgASgIEkYKEXJldHJhY3Rpb25fZXZlbnRzGAQgAygLMisudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuUmV0cmFjdGlvbkV2ZW50Eh4KFm1heF9kcm9wcGVkX3NwYW5fd29yZHMYBSABKAUSJAocZHJvcHBlZF9zcGFuX3RocmVzaG9sZF93b3JkcxgGIAEoBRIPCgdyZWFzb25zGAcgAygJIpMBChBTdGFnZUF0dHJpYnV0aW9uEhoKEmluZ3Jlc3NfbG9zdF93b3JkcxgBIAEoBRIbChNzdHJhdGVneV9sb3N0X3dvcmRzGAIgASgFEhkKEWVncmVzc19sb3N0X3dvcmRzGAMgASgFEhwKFGVncmVzc19yZWplY3RfZXZlbnRzGAQgASgFEg0KBW5vdGVzGAUgAygJIuEBChFMZW5ndGhCdWNrZXRDdXJ2ZRIOCgZidWNrZXQYASABKAkSFwoPbWluX2R1cmF0aW9uX21zGAIgASgDEhcKD21heF9kdXJhdGlvbl9tcxgDIAEoAxISCgpjbGlwX2NvdW50GAQgASgFEgsKA3dlchgFIAEoARIjChtmaW5hbGl6YXRpb25fbGF0ZW5jeV9wOTVfbXMYBiABKAESJAocbWVhbl90aW1lX3RvX2ZpcnN0X2NvbW1pdF9tcxgHIAEoARIeChZtYXhfZHJvcHBlZF9zcGFuX3dvcmRzGAggASgFIq0DCgxTY2FsaW5nUG9pbnQSDwoHY2xpcF9pZBgBIAEoCRIaChJ0YXJnZXRfZHVyYXRpb25fbXMYAiABKAMSHAoUcmVhbGl6ZWRfZHVyYXRpb25fbXMYAyABKAMSCwoDd2VyGAQgASgBEiMKG2ZpbmFsaXphdGlvbl9sYXRlbmN5X3A1MF9tcxgFIAEoARIjChtmaW5hbGl6YXRpb25fbGF0ZW5jeV9wOTVfbXMYBiABKAESKQohZmluYWxpemF0aW9uX2xhdGVuY3lfc2FtcGxlX2NvdW50GAcgASgFEh8KF3RpbWVfdG9fZmlyc3RfY29tbWl0X21zGAggASgBEhQKDGNvbW1pdF9jb3VudBgJIAEoBRIZChFwYXJ0aWFsX3JldmlzaW9ucxgKIAEoBRIeChZtYXhfZHJvcHBlZF9zcGFuX3dvcmRzGAsgASgFEhUKDXdoaXNwZXJfY2FsbHMYDCABKAUSHQoVd2hpc3Blcl9hdWRpb19zZWNvbmRzGA0gASgBEhsKE3Byb3ZpZGVyX2xhdGVuY3lfbXMYDiABKAESCwoDcnRmGA8gASgBItIBCg9TY2FsaW5nTW9kZWxGaXQSDgoGbWV0cmljGAEgASgJEg0KBW1vZGVsGAIgASgJEhgKEHNsb3BlX3Blcl9zZWNvbmQYAyABKAESEQoJaW50ZXJjZXB0GAQgASgBEhEKCXJfc3F1YXJlZBgFIAEoARIUCgxzYW1wbGVfY291bnQYBiABKAUSDgoGcmVhc29uGAcgASgJEhAKCGV4cG9uZW50GAggASgBEhoKEmV4cG9uZW50X3Jfc3F1YXJlZBgJIAEoARIMCgR1bml0GAogASgJIrMDCg9TY2FsaW5nQW5hbHlzaXMSOAoGcG9pbnRzGAEgAygLMigudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuU2NhbGluZ1BvaW50Eh4KFmxhdGVuY3lfY2xhc3NpZmljYXRpb24YAiABKAkSHgoWY29tcHV0ZV9jbGFzc2lmaWNhdGlvbhgDIAEoCRISCgpjb25maWRlbmNlGAQgASgJEg8KB3JlYXNvbnMYBSADKAkSOwoId2FybmluZ3MYBiADKAsyKS52cm9vbGkuYXVkaW9fdG9vbHMudjEuZXZhbC5SZXBvcnRXYXJuaW5nEkAKC2xhdGVuY3lfZml0GAcgASgLMisudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuU2NhbGluZ01vZGVsRml0EkAKC2NvbXB1dGVfZml0GAggASgLMisudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuU2NhbGluZ01vZGVsRml0EkAKC21ldHJpY19maXRzGAkgAygLMisudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuU2NhbGluZ01vZGVsRml0QkxaSmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vYXVkaW8tdG9vbHMvdjEvZXZhbDtldmFsX3YxYgZwcm90bzM");
+  fileDesc("Ch5hdWRpby10b29scy92MS9ldmFsL2V2YWwucHJvdG8SGnZyb29saS5hdWRpb190b29scy52MS5ldmFsIr0BCgxFdmFsU3RyYXRlZ3kSDAoEa2luZBgBIAEoCRINCgVsYWJlbBgCIAEoCRIhChlvdmVybGFwX21heF9zdGFsbF9yZWplY3RzGAMgASgFEhkKEW92ZXJsYXBfd2luZG93X21zGAQgASgFEhsKE292ZXJsYXBfY29tbWl0X3J1bnMYBSABKAUSFgoOdmFkX3NpbGVuY2VfbXMYBiABKAUSHQoVb3ZlcmxhcF9tYXhfd2luZG93X21zGAcgASgFIskDCgpFdmFsUmVwb3J0EkAKDHBlcl9zdHJhdGVneRgBIAMoCzIqLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLlN0cmF0ZWd5UmVwb3J0EhgKEHF1YWxpdHlfbWVhc3VyZWQYAiABKAgSGAoQbGF0ZW5jeV9tZWFzdXJlZBgDIAEoCBI+CgdzdW1tYXJ5GAQgASgLMi0udnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuRXZhbFJlcG9ydFN1bW1hcnkSOwoId2FybmluZ3MYBSADKAsyKS52cm9vbGkuYXVkaW9fdG9vbHMudjEuZXZhbC5SZXBvcnRXYXJuaW5nEk0KFG5vcm1hbGl6YXRpb25fcG9saWN5GAYgASgLMi8udnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuTm9ybWFsaXphdGlvblBvbGljeRIXCg9sYXRlbmN5X2hvbmVzdHkYByABKAkSSAoScHJvbW90aW9uX3ZlcmRpY3RzGAggAygLMiwudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuUHJvbW90aW9uVmVyZGljdBIWCg5yZXRlbnRpb25fbW9kZRgJIAEoCSKCAQoQUHJvbW90aW9uVmVyZGljdBIRCgllbmdpbmVfaWQYASABKAkSDgoGc3RhYmxlGAIgASgIEg8KB3JlYXNvbnMYAyADKAkSEAoIc3RyYXRlZ3kYBCABKAkSFgoOcG9saWN5X3Byb2ZpbGUYBSABKAkSEAoIbW9kZWxfaWQYBiABKAki2wcKDlN0cmF0ZWd5UmVwb3J0EhAKCHN0cmF0ZWd5GAEgASgJEg0KBWxhYmVsGAIgASgJEgsKA3dlchgDIAEoARIVCg1zdWJzdGl0dXRpb25zGAQgASgFEhIKCmluc2VydGlvbnMYBSABKAUSEQoJZGVsZXRpb25zGAYgASgFEhEKCXJlZl93b3JkcxgHIAEoBRIVCg13aGlzcGVyX2NhbGxzGAggASgFEh0KFXdoaXNwZXJfYXVkaW9fc2Vjb25kcxgJIAEoARILCgNydGYYCiABKAESIwobZmluYWxpemF0aW9uX2xhdGVuY3lfcDUwX21zGAsgASgBEiMKG2ZpbmFsaXphdGlvbl9sYXRlbmN5X3A5NV9tcxgMIAEoARIZChFwYXJ0aWFsX3JldmlzaW9ucxgNIAEoBRI4CghwZXJfY2xpcBgOIAMoCzImLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLkNsaXBSZXBvcnQSGwoTd2VyX2RlbHRhX3ZzX3dpbm5lchgPIAEoARIeChZwOTVfZGVsdGFfbXNfdnNfd2lubmVyGBAgASgBEiEKGWNhbGxfbXVsdGlwbGllcl92c193aW5uZXIYESABKAESDwoHdmVyZGljdBgSIAEoCRIPCgdyZWFzb25zGBMgAygJEjsKCHdhcm5pbmdzGBQgAygLMikudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuUmVwb3J0V2FybmluZxI8CgZzYWZldHkYFSABKAsyLC52cm9vbGkuYXVkaW9fdG9vbHMudjEuZXZhbC5TYWZldHlHYXRlUmVwb3J0EkcKEXN0YWdlX2F0dHJpYnV0aW9uGBYgASgLMiwudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuU3RhZ2VBdHRyaWJ1dGlvbhJECg1sZW5ndGhfY3VydmVzGBcgAygLMi0udnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuTGVuZ3RoQnVja2V0Q3VydmUSFAoMY29tbWl0X2NvdW50GBggASgFEh8KF3NwZWFrZXJfcmVqZWN0aW9uX2NvdW50GBkgASgFEjwKB3NjYWxpbmcYGiABKAsyKy52cm9vbGkuYXVkaW9fdG9vbHMudjEuZXZhbC5TY2FsaW5nQW5hbHlzaXMSEQoJZW5naW5lX2lkGBsgASgJEhYKDnBvbGljeV9wcm9maWxlGBwgASgJEhMKC3JlcGxheV9sYW5lGB0gASgJEhUKDWZhdWx0X3Byb2ZpbGUYHiABKAkSEAoIbW9kZWxfaWQYHyABKAkitQcKCkNsaXBSZXBvcnQSDwoHY2xpcF9pZBgBIAEoCRIRCglyZWZlcmVuY2UYAiABKAkSEgoKaHlwb3RoZXNpcxgDIAEoCRILCgN3ZXIYBCABKAESFQoNd2hpc3Blcl9jYWxscxgFIAEoBRIdChV3aGlzcGVyX2F1ZGlvX3NlY29uZHMYBiABKAESCwoDcnRmGAcgASgBEhUKDXNlZ21lbnRfY291bnQYCCABKAUSGQoRcGFydGlhbF9yZXZpc2lvbnMYCSABKAUSIwobZmluYWxpemF0aW9uX2xhdGVuY3lfcDUwX21zGAogASgBEiMKG2ZpbmFsaXphdGlvbl9sYXRlbmN5X3A5NV9tcxgLIAEoARINCgVlcnJvchgMIAEoCRIVCg1zdWJzdGl0dXRpb25zGA0gASgFEhIKCmluc2VydGlvbnMYDiABKAUSEQoJZGVsZXRpb25zGA8gASgFEhEKCXJlZl93b3JkcxgQIAEoBRIRCgloeXBfd29yZHMYESABKAUSHAoUbm9ybWFsaXplZF9yZWZlcmVuY2UYEiABKAkSHQoVbm9ybWFsaXplZF9oeXBvdGhlc2lzGBMgASgJEkIKD2VkaXRfb3BlcmF0aW9ucxgUIAMoCzIpLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLkVkaXRPcGVyYXRpb24SQAoPY29tbWl0X3RpbWVsaW5lGBUgAygLMicudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuQ29tbWl0U3RhdGUSHwoXdGltZV90b19maXJzdF9jb21taXRfbXMYFiABKAESFAoMY29tbWl0X2NvdW50GBcgASgFEh8KF3NwZWFrZXJfcmVqZWN0aW9uX2NvdW50GBggASgFEhkKEWF1ZGlvX2R1cmF0aW9uX21zGBkgASgDEjwKBnNhZmV0eRgaIAEoCzIsLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLlNhZmV0eUdhdGVSZXBvcnQSQwoPdGltZXN0YW1wX2RyaWZ0GBsgASgLMioudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuVGltZXN0YW1wRHJpZnQSIwobdGltZXN0YW1wX2RyaWZ0X3NraXBfcmVhc29uGBwgASgJElIKE3RpbWVzdGFtcF9yZWZlcmVuY2UYHSABKAsyNS52cm9vbGkuYXVkaW9fdG9vbHMudjEuZXZhbC5UaW1pbmdSZWZlcmVuY2VQcm92ZW5hbmNlIvECCg5UaW1lc3RhbXBEcmlmdBIXCg9yZWZlcmVuY2Vfd29yZHMYASABKAUSFQoNbWF0Y2hlZF93b3JkcxgCIAEoBRIQCghjb3ZlcmFnZRgDIAEoARIYChBzdGFydF9hYnNfcDUwX21zGAQgASgBEhgKEHN0YXJ0X2Fic19wOTVfbXMYBSABKAESFgoOZW5kX2Fic19wNTBfbXMYBiABKAESFgoOZW5kX2Fic19wOTVfbXMYByABKAESFQoNc3RhcnRfYmlhc19tcxgIIAEoARITCgtlbmRfYmlhc19tcxgJIAEoARIYChBtYXhfc3RhcnRfYWJzX21zGAogASgBEhYKDm1heF9lbmRfYWJzX21zGAsgASgBEhsKE2RyaWZ0X3JhdGVfb2JzZXJ2ZWQYDCABKAgSHwoXc3RhcnRfZHJpZnRfbXNfcGVyX2hvdXIYDSABKAESHQoVZW5kX2RyaWZ0X21zX3Blcl9ob3VyGA4gASgBIrQBChlUaW1pbmdSZWZlcmVuY2VQcm92ZW5hbmNlEg4KBnN0YXR1cxgBIAEoCRIYChBzb3VyY2VfcmVmZXJlbmNlGAIgASgJEhYKDmFsaWdubWVudF90b29sGAMgASgJEhcKD2FsaWdubWVudF9tb2RlbBgEIAEoCRIQCghyZXZpZXdlchgFIAEoCRIVCg1yZXZpZXdfbWV0aG9kGAYgASgJEhMKC3Jldmlld2VkX2F0GAcgASgJIpkBChFFdmFsUmVwb3J0U3VtbWFyeRIXCg93aW5uZXJfc3RyYXRlZ3kYASABKAkSFAoMd2lubmVyX2xhYmVsGAIgASgJEhYKDnJlY29tbWVuZGF0aW9uGAMgASgJEhIKCmNvbmZpZGVuY2UYBCABKAkSDwoHcmVhc29ucxgFIAMoCRIYChBjb25maWRlbmNlX25vdGVzGAYgAygJIkAKDVJlcG9ydFdhcm5pbmcSDAoEY29kZRgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEhAKCHNldmVyaXR5GAMgASgJIksKE05vcm1hbGl6YXRpb25Qb2xpY3kSEgoKd2VyX3BvbGljeRgBIAEoCRIgChhvdmVybGFwX2FncmVlbWVudF9wb2xpY3kYAiABKAkigwEKDUVkaXRPcGVyYXRpb24SDAoEa2luZBgBIAEoCRIXCg9yZWZlcmVuY2VfdG9rZW4YAiABKAkSGAoQaHlwb3RoZXNpc190b2tlbhgDIAEoCRIXCg9yZWZlcmVuY2VfaW5kZXgYBCABKAUSGAoQaHlwb3RoZXNpc19pbmRleBgFIAEoBSJACgtDb21taXRTdGF0ZRIMCgR0ZXh0GAEgASgJEg0KBWF0X21zGAIgASgDEhQKDGF1ZGlvX2VuZF9tcxgDIAEoAyJNCg9SZXRyYWN0aW9uRXZlbnQSFQoNcHJldmlvdXNfdGV4dBgBIAEoCRIUCgxjdXJyZW50X3RleHQYAiABKAkSDQoFYXRfbXMYAyABKAMi9QEKEFNhZmV0eUdhdGVSZXBvcnQSDgoGcGFzc2VkGAEgASgIEhcKD3JldHJhY3Rpb25fZnJlZRgCIAEoCBIZChFkcm9wcGVkX3NwYW5fZnJlZRgDIAEoCBJGChFyZXRyYWN0aW9uX2V2ZW50cxgEIAMoCzIrLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLlJldHJhY3Rpb25FdmVudBIeChZtYXhfZHJvcHBlZF9zcGFuX3dvcmRzGAUgASgFEiQKHGRyb3BwZWRfc3Bhbl90aHJlc2hvbGRfd29yZHMYBiABKAUSDwoHcmVhc29ucxgHIAMoCSKTAQoQU3RhZ2VBdHRyaWJ1dGlvbhIaChJpbmdyZXNzX2xvc3Rfd29yZHMYASABKAUSGwoTc3RyYXRlZ3lfbG9zdF93b3JkcxgCIAEoBRIZChFlZ3Jlc3NfbG9zdF93b3JkcxgDIAEoBRIcChRlZ3Jlc3NfcmVqZWN0X2V2ZW50cxgEIAEoBRINCgVub3RlcxgFIAMoCSLhAQoRTGVuZ3RoQnVja2V0Q3VydmUSDgoGYnVja2V0GAEgASgJEhcKD21pbl9kdXJhdGlvbl9tcxgCIAEoAxIXCg9tYXhfZHVyYXRpb25fbXMYAyABKAMSEgoKY2xpcF9jb3VudBgEIAEoBRILCgN3ZXIYBSABKAESIwobZmluYWxpemF0aW9uX2xhdGVuY3lfcDk1X21zGAYgASgBEiQKHG1lYW5fdGltZV90b19maXJzdF9jb21taXRfbXMYByABKAESHgoWbWF4X2Ryb3BwZWRfc3Bhbl93b3JkcxgIIAEoBSKtAwoMU2NhbGluZ1BvaW50Eg8KB2NsaXBfaWQYASABKAkSGgoSdGFyZ2V0X2R1cmF0aW9uX21zGAIgASgDEhwKFHJlYWxpemVkX2R1cmF0aW9uX21zGAMgASgDEgsKA3dlchgEIAEoARIjChtmaW5hbGl6YXRpb25fbGF0ZW5jeV9wNTBfbXMYBSABKAESIwobZmluYWxpemF0aW9uX2xhdGVuY3lfcDk1X21zGAYgASgBEikKIWZpbmFsaXphdGlvbl9sYXRlbmN5X3NhbXBsZV9jb3VudBgHIAEoBRIfChd0aW1lX3RvX2ZpcnN0X2NvbW1pdF9tcxgIIAEoARIUCgxjb21taXRfY291bnQYCSABKAUSGQoRcGFydGlhbF9yZXZpc2lvbnMYCiABKAUSHgoWbWF4X2Ryb3BwZWRfc3Bhbl93b3JkcxgLIAEoBRIVCg13aGlzcGVyX2NhbGxzGAwgASgFEh0KFXdoaXNwZXJfYXVkaW9fc2Vjb25kcxgNIAEoARIbChNwcm92aWRlcl9sYXRlbmN5X21zGA4gASgBEgsKA3J0ZhgPIAEoASLSAQoPU2NhbGluZ01vZGVsRml0Eg4KBm1ldHJpYxgBIAEoCRINCgVtb2RlbBgCIAEoCRIYChBzbG9wZV9wZXJfc2Vjb25kGAMgASgBEhEKCWludGVyY2VwdBgEIAEoARIRCglyX3NxdWFyZWQYBSABKAESFAoMc2FtcGxlX2NvdW50GAYgASgFEg4KBnJlYXNvbhgHIAEoCRIQCghleHBvbmVudBgIIAEoARIaChJleHBvbmVudF9yX3NxdWFyZWQYCSABKAESDAoEdW5pdBgKIAEoCSKzAwoPU2NhbGluZ0FuYWx5c2lzEjgKBnBvaW50cxgBIAMoCzIoLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLlNjYWxpbmdQb2ludBIeChZsYXRlbmN5X2NsYXNzaWZpY2F0aW9uGAIgASgJEh4KFmNvbXB1dGVfY2xhc3NpZmljYXRpb24YAyABKAkSEgoKY29uZmlkZW5jZRgEIAEoCRIPCgdyZWFzb25zGAUgAygJEjsKCHdhcm5pbmdzGAYgAygLMikudnJvb2xpLmF1ZGlvX3Rvb2xzLnYxLmV2YWwuUmVwb3J0V2FybmluZxJACgtsYXRlbmN5X2ZpdBgHIAEoCzIrLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLlNjYWxpbmdNb2RlbEZpdBJACgtjb21wdXRlX2ZpdBgIIAEoCzIrLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLlNjYWxpbmdNb2RlbEZpdBJACgttZXRyaWNfZml0cxgJIAMoCzIrLnZyb29saS5hdWRpb190b29scy52MS5ldmFsLlNjYWxpbmdNb2RlbEZpdEJMWkpnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2F1ZGlvLXRvb2xzL3YxL2V2YWw7ZXZhbF92MWIGcHJvdG8z");
 
 /**
  * EvalStrategy selects one strategy row + its config overrides. Unset
@@ -120,6 +120,14 @@ export type EvalReport = Message<"vrooli.audio_tools.v1.eval.EvalReport"> & {
    * @generated from field: repeated vrooli.audio_tools.v1.eval.PromotionVerdict promotion_verdicts = 8;
    */
   promotionVerdicts: PromotionVerdict[];
+
+  /**
+   * Empty for historic/full reports; metrics_only marks the transcript-free
+   * persistence view selected by ExperimentRecipe.report_retention_mode.
+   *
+   * @generated from field: string retention_mode = 9;
+   */
+  retentionMode: string;
 };
 
 /**
@@ -486,6 +494,26 @@ export type ClipReport = Message<"vrooli.audio_tools.v1.eval.ClipReport"> & {
    * @generated from field: vrooli.audio_tools.v1.eval.SafetyGateReport safety = 26;
    */
   safety?: SafetyGateReport | undefined;
+
+  /**
+   * Timing measurements are present only when a human-reviewed reference and
+   * provider-reported intervals supported scoring. A missing metric must be
+   * distinguished from a measured zero; timestamp_drift_skip_reason explains
+   * why scoring was unavailable.
+   *
+   * @generated from field: vrooli.audio_tools.v1.eval.TimestampDrift timestamp_drift = 27;
+   */
+  timestampDrift?: TimestampDrift | undefined;
+
+  /**
+   * @generated from field: string timestamp_drift_skip_reason = 28;
+   */
+  timestampDriftSkipReason: string;
+
+  /**
+   * @generated from field: vrooli.audio_tools.v1.eval.TimingReferenceProvenance timestamp_reference = 29;
+   */
+  timestampReference?: TimingReferenceProvenance | undefined;
 };
 
 /**
@@ -494,6 +522,140 @@ export type ClipReport = Message<"vrooli.audio_tools.v1.eval.ClipReport"> & {
  */
 export const ClipReportSchema: GenMessage<ClipReport> = /*@__PURE__*/
   messageDesc(file_audio_tools_v1_eval_eval, 4);
+
+/**
+ * TimestampDrift summarizes boundary error for exact lexical matches. It is
+ * descriptive evidence, not a model qualification verdict.
+ *
+ * @generated from message vrooli.audio_tools.v1.eval.TimestampDrift
+ */
+export type TimestampDrift = Message<"vrooli.audio_tools.v1.eval.TimestampDrift"> & {
+  /**
+   * @generated from field: int32 reference_words = 1;
+   */
+  referenceWords: number;
+
+  /**
+   * @generated from field: int32 matched_words = 2;
+   */
+  matchedWords: number;
+
+  /**
+   * @generated from field: double coverage = 3;
+   */
+  coverage: number;
+
+  /**
+   * @generated from field: double start_abs_p50_ms = 4;
+   */
+  startAbsP50Ms: number;
+
+  /**
+   * @generated from field: double start_abs_p95_ms = 5;
+   */
+  startAbsP95Ms: number;
+
+  /**
+   * @generated from field: double end_abs_p50_ms = 6;
+   */
+  endAbsP50Ms: number;
+
+  /**
+   * @generated from field: double end_abs_p95_ms = 7;
+   */
+  endAbsP95Ms: number;
+
+  /**
+   * @generated from field: double start_bias_ms = 8;
+   */
+  startBiasMs: number;
+
+  /**
+   * @generated from field: double end_bias_ms = 9;
+   */
+  endBiasMs: number;
+
+  /**
+   * @generated from field: double max_start_abs_ms = 10;
+   */
+  maxStartAbsMs: number;
+
+  /**
+   * @generated from field: double max_end_abs_ms = 11;
+   */
+  maxEndAbsMs: number;
+
+  /**
+   * @generated from field: bool drift_rate_observed = 12;
+   */
+  driftRateObserved: boolean;
+
+  /**
+   * @generated from field: double start_drift_ms_per_hour = 13;
+   */
+  startDriftMsPerHour: number;
+
+  /**
+   * @generated from field: double end_drift_ms_per_hour = 14;
+   */
+  endDriftMsPerHour: number;
+};
+
+/**
+ * Describes the message vrooli.audio_tools.v1.eval.TimestampDrift.
+ * Use `create(TimestampDriftSchema)` to create a new message.
+ */
+export const TimestampDriftSchema: GenMessage<TimestampDrift> = /*@__PURE__*/
+  messageDesc(file_audio_tools_v1_eval_eval, 5);
+
+/**
+ * TimingReferenceProvenance records why reference intervals were admissible.
+ *
+ * @generated from message vrooli.audio_tools.v1.eval.TimingReferenceProvenance
+ */
+export type TimingReferenceProvenance = Message<"vrooli.audio_tools.v1.eval.TimingReferenceProvenance"> & {
+  /**
+   * @generated from field: string status = 1;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string source_reference = 2;
+   */
+  sourceReference: string;
+
+  /**
+   * @generated from field: string alignment_tool = 3;
+   */
+  alignmentTool: string;
+
+  /**
+   * @generated from field: string alignment_model = 4;
+   */
+  alignmentModel: string;
+
+  /**
+   * @generated from field: string reviewer = 5;
+   */
+  reviewer: string;
+
+  /**
+   * @generated from field: string review_method = 6;
+   */
+  reviewMethod: string;
+
+  /**
+   * @generated from field: string reviewed_at = 7;
+   */
+  reviewedAt: string;
+};
+
+/**
+ * Describes the message vrooli.audio_tools.v1.eval.TimingReferenceProvenance.
+ * Use `create(TimingReferenceProvenanceSchema)` to create a new message.
+ */
+export const TimingReferenceProvenanceSchema: GenMessage<TimingReferenceProvenance> = /*@__PURE__*/
+  messageDesc(file_audio_tools_v1_eval_eval, 6);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.EvalReportSummary
@@ -537,7 +699,7 @@ export type EvalReportSummary = Message<"vrooli.audio_tools.v1.eval.EvalReportSu
  * Use `create(EvalReportSummarySchema)` to create a new message.
  */
 export const EvalReportSummarySchema: GenMessage<EvalReportSummary> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 5);
+  messageDesc(file_audio_tools_v1_eval_eval, 7);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.ReportWarning
@@ -566,7 +728,7 @@ export type ReportWarning = Message<"vrooli.audio_tools.v1.eval.ReportWarning"> 
  * Use `create(ReportWarningSchema)` to create a new message.
  */
 export const ReportWarningSchema: GenMessage<ReportWarning> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 6);
+  messageDesc(file_audio_tools_v1_eval_eval, 8);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.NormalizationPolicy
@@ -588,7 +750,7 @@ export type NormalizationPolicy = Message<"vrooli.audio_tools.v1.eval.Normalizat
  * Use `create(NormalizationPolicySchema)` to create a new message.
  */
 export const NormalizationPolicySchema: GenMessage<NormalizationPolicy> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 7);
+  messageDesc(file_audio_tools_v1_eval_eval, 9);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.EditOperation
@@ -627,7 +789,7 @@ export type EditOperation = Message<"vrooli.audio_tools.v1.eval.EditOperation"> 
  * Use `create(EditOperationSchema)` to create a new message.
  */
 export const EditOperationSchema: GenMessage<EditOperation> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 8);
+  messageDesc(file_audio_tools_v1_eval_eval, 10);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.CommitState
@@ -654,7 +816,7 @@ export type CommitState = Message<"vrooli.audio_tools.v1.eval.CommitState"> & {
  * Use `create(CommitStateSchema)` to create a new message.
  */
 export const CommitStateSchema: GenMessage<CommitState> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 9);
+  messageDesc(file_audio_tools_v1_eval_eval, 11);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.RetractionEvent
@@ -681,7 +843,7 @@ export type RetractionEvent = Message<"vrooli.audio_tools.v1.eval.RetractionEven
  * Use `create(RetractionEventSchema)` to create a new message.
  */
 export const RetractionEventSchema: GenMessage<RetractionEvent> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 10);
+  messageDesc(file_audio_tools_v1_eval_eval, 12);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.SafetyGateReport
@@ -728,7 +890,7 @@ export type SafetyGateReport = Message<"vrooli.audio_tools.v1.eval.SafetyGateRep
  * Use `create(SafetyGateReportSchema)` to create a new message.
  */
 export const SafetyGateReportSchema: GenMessage<SafetyGateReport> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 11);
+  messageDesc(file_audio_tools_v1_eval_eval, 13);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.StageAttribution
@@ -765,7 +927,7 @@ export type StageAttribution = Message<"vrooli.audio_tools.v1.eval.StageAttribut
  * Use `create(StageAttributionSchema)` to create a new message.
  */
 export const StageAttributionSchema: GenMessage<StageAttribution> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 12);
+  messageDesc(file_audio_tools_v1_eval_eval, 14);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.LengthBucketCurve
@@ -817,7 +979,7 @@ export type LengthBucketCurve = Message<"vrooli.audio_tools.v1.eval.LengthBucket
  * Use `create(LengthBucketCurveSchema)` to create a new message.
  */
 export const LengthBucketCurveSchema: GenMessage<LengthBucketCurve> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 13);
+  messageDesc(file_audio_tools_v1_eval_eval, 15);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.ScalingPoint
@@ -904,7 +1066,7 @@ export type ScalingPoint = Message<"vrooli.audio_tools.v1.eval.ScalingPoint"> & 
  * Use `create(ScalingPointSchema)` to create a new message.
  */
 export const ScalingPointSchema: GenMessage<ScalingPoint> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 14);
+  messageDesc(file_audio_tools_v1_eval_eval, 16);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.ScalingModelFit
@@ -968,7 +1130,7 @@ export type ScalingModelFit = Message<"vrooli.audio_tools.v1.eval.ScalingModelFi
  * Use `create(ScalingModelFitSchema)` to create a new message.
  */
 export const ScalingModelFitSchema: GenMessage<ScalingModelFit> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 15);
+  messageDesc(file_audio_tools_v1_eval_eval, 17);
 
 /**
  * @generated from message vrooli.audio_tools.v1.eval.ScalingAnalysis
@@ -1031,5 +1193,5 @@ export type ScalingAnalysis = Message<"vrooli.audio_tools.v1.eval.ScalingAnalysi
  * Use `create(ScalingAnalysisSchema)` to create a new message.
  */
 export const ScalingAnalysisSchema: GenMessage<ScalingAnalysis> = /*@__PURE__*/
-  messageDesc(file_audio_tools_v1_eval_eval, 16);
+  messageDesc(file_audio_tools_v1_eval_eval, 18);
 

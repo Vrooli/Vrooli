@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file ai-gateway/v1/inference/inference.proto.
  */
 export const file_ai_gateway_v1_inference_inference: GenFile = /*@__PURE__*/
-  fileDesc("CidhaS1nYXRld2F5L3YxL2luZmVyZW5jZS9pbmZlcmVuY2UucHJvdG8SHnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZSKFAwoFVXNhZ2USFAoMaW5wdXRfdG9rZW5zGAEgASgDEhUKDW91dHB1dF90b2tlbnMYAiABKAMSEwoLY29zdF9taWNyb3MYAyABKAMSUAoXaW5wdXRfdG9rZW5zX3Byb3ZlbmFuY2UYBCABKA4yLy52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuVXNhZ2VQcm92ZW5hbmNlElEKGG91dHB1dF90b2tlbnNfcHJvdmVuYW5jZRgFIAEoDjIvLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5Vc2FnZVByb3ZlbmFuY2USSAoPY29zdF9wcm92ZW5hbmNlGAYgASgOMi8udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlVzYWdlUHJvdmVuYW5jZRIcCg9jcmVkaXRzX2NoYXJnZWQYByABKANIAIgBARIZChFhY2NvdW50aW5nX3N0YXR1cxgIIAEoCUISChBfY3JlZGl0c19jaGFyZ2VkInYKDkluZmVyZW5jZUVycm9yEkAKBGNvZGUYASABKA4yMi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuSW5mZXJlbmNlRXJyb3JDb2RlEg8KB21lc3NhZ2UYAiABKAkSEQoJY29uc3RydWN0GAMgASgJImAKBFR1cm4SDAoEcm9sZRgBIAEoCRIMCgR0ZXh0GAIgASgJEjwKC2F0dGFjaG1lbnRzGAMgAygLMicudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLkF0dGFjaG1lbnQinAEKClNwZW5kTGltaXQSFwoPbWF4X2Nvc3RfbWljcm9zGAEgASgDEhQKDG9wZXJhdGlvbl9pZBgCIAEoCRIZChFpbnB1dF9maW5nZXJwcmludBgDIAEoCRIYChByZWZlcmVuY2Vfc2hhMjU2GAQgAygJEhMKC2ltYWdlX2NvdW50GAUgASgFEhUKDWZ1bmRpbmdfcm91dGUYBiABKAkiiQMKElNwZW5kQXV0aG9yaXphdGlvbhIYChBhdXRob3JpemF0aW9uX2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIXCg9tYXhfY29zdF9taWNyb3MYAyABKAMSGgoSaW5wdXRfdG9rZW5zX2JvdW5kGAQgASgFEhsKE291dHB1dF90b2tlbnNfYm91bmQYBSABKAUSEwoLaW1hZ2VfY291bnQYBiABKAUSFgoOY29udGV4dF9zb3VyY2UYByABKAkSFAoMb3BlcmF0aW9uX2lkGAggASgJEhkKEWlucHV0X2ZpbmdlcnByaW50GAkgASgJEhgKEHJlZmVyZW5jZV9zaGEyNTYYCiADKAkSFQoNZnVuZGluZ19yb3V0ZRgLIAEoCRIYChBhY2NvdW50X2lkZW50aXR5GAwgASgJEg0KBW1vZGVsGA0gASgJEiAKGHByb3ZpZGVyX2NvbnRyb2xzX3NoYTI1NhgOIAEoCRIdChVjb250ZXh0X3dpbmRvd190b2tlbnMYDyABKAUivgEKD1JlY292ZXJ5UmVjZWlwdBIZChFhdHRlbXB0X3JlZmVyZW5jZRgBIAEoCRJDCgVzdGF0ZRgCIAEoDjI0LnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5SZWNvdmVyeVJlY2VpcHRTdGF0ZRIZChFhY2NvdW50aW5nX3N0YXR1cxgDIAEoCRIcCg9jaGFyZ2VkX2NyZWRpdHMYBCABKANIAIgBAUISChBfY2hhcmdlZF9jcmVkaXRzItMECgpSdW5SZXF1ZXN0Eg4KBnNvdXJjZRgBIAEoCRITCgtzY2hlbWFfanNvbhgCIAEoCRITCgtpbnN0cnVjdGlvbhgDIAEoCRIMCgRyb2xlGAQgASgJEjMKBXR1cm5zGAUgAygLMiQudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlR1cm4SPAoLYXR0YWNobWVudHMYBiADKAsyJy52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuQXR0YWNobWVudBI1Cgdwcm9maWxlGAcgASgOMiQudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlByb2ZpbGUSPwoIc2FtcGxpbmcYCCABKAsyLS52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuU2FtcGxpbmdDb250cm9scxIZChFtYXhfb3V0cHV0X3Rva2VucxgJIAEoBRIaChJtYXhfcHJvdmlkZXJfY2FsbHMYCiABKAUSPwoLc3BlbmRfbGltaXQYCyABKAsyKi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuU3BlbmRMaW1pdBIZChFyb290X29wZXJhdGlvbl9pZBgMIAEoCRJACg1wcml2YWN5X2NsYXNzGA0gASgOMikudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlByaXZhY3lDbGFzcxIaChJwcml2YWN5X3Byb3ZlbmFuY2UYDiABKAkSIQoZYWxsb3dfc2VtYW50aWNfZXNjYWxhdGlvbhgPIAEoCCK6AwoLUnVuUmVzcG9uc2USEgoKdmFsdWVfanNvbhgBIAEoCRIQCghwcm92aWRlchgCIAEoCRINCgVtb2RlbBgDIAEoCRIRCgl2YWxpZGF0ZWQYBCABKAgSNAoFdXNhZ2UYBSABKAsyJS52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuVXNhZ2USPQoFZXJyb3IYBiABKAsyLi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuSW5mZXJlbmNlRXJyb3ISPQoHYXBwbGllZBgHIAEoCzIsLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5BcHBsaWVkU2V0dGluZ3MSGwoTcHJvdmlkZXJfY2FsbHNfbWFkZRgIIAEoBRJPChNzcGVuZF9hdXRob3JpemF0aW9uGAkgASgLMjIudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlNwZW5kQXV0aG9yaXphdGlvbhJBCghyZWNvdmVyeRgKIAEoCzIvLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5SZWNvdmVyeVJlY2VpcHQiHgoMUnVuQmF0Y2hJdGVtEg4KBnNvdXJjZRgBIAEoCSKbAgoPUnVuQmF0Y2hSZXF1ZXN0EjsKBWl0ZW1zGAEgAygLMiwudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlJ1bkJhdGNoSXRlbRITCgtzY2hlbWFfanNvbhgCIAEoCRITCgtpbnN0cnVjdGlvbhgDIAEoCRIMCgRyb2xlGAQgASgJEjUKB3Byb2ZpbGUYBSABKA4yJC52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuUHJvZmlsZRJACg1wcml2YWN5X2NsYXNzGAYgASgOMikudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlByaXZhY3lDbGFzcxIaChJwcml2YWN5X3Byb3ZlbmFuY2UYByABKAkihgEKEFJ1bkJhdGNoUmVzcG9uc2USPAoHcmVzdWx0cxgBIAMoCzIrLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5SdW5SZXNwb25zZRI0CgV1c2FnZRgCIAEoCzIlLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5Vc2FnZSKBAgoMRW1iZWRSZXF1ZXN0Eg0KBXRleHRzGAEgAygJEgwKBHJvbGUYAiABKAkSPwoIc2FtcGxpbmcYAyABKAsyLS52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuU2FtcGxpbmdDb250cm9scxI1Cgdwcm9maWxlGAQgASgOMiQudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlByb2ZpbGUSQAoNcHJpdmFjeV9jbGFzcxgFIAEoDjIpLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5Qcml2YWN5Q2xhc3MSGgoScHJpdmFjeV9wcm92ZW5hbmNlGAYgASgJIvoBCg1FbWJlZFJlc3BvbnNlEkAKB3ZlY3RvcnMYASADKAsyLy52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRW1iZWRkaW5nVmVjdG9yEhAKCHByb3ZpZGVyGAIgASgJEg0KBW1vZGVsGAMgASgJEhEKCWRpbWVuc2lvbhgEIAEoBRI0CgV1c2FnZRgFIAEoCzIlLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5Vc2FnZRI9CgVlcnJvchgGIAEoCzIuLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5JbmZlcmVuY2VFcnJvciIhCg9FbWJlZGRpbmdWZWN0b3ISDgoGdmFsdWVzGAEgAygBIjQKDkRlY2lzaW9uT3B0aW9uEg0KBWxhYmVsGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJIv4BChBEZWNpc2lvblF1ZXN0aW9uEgoKAmlkGAEgASgJEkIKBHR5cGUYAiABKA4yNC52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaXNpb25RdWVzdGlvblR5cGUSFAoMaW5zdHJ1Y3Rpb25zGAMgASgJEj8KB29wdGlvbnMYBCADKAsyLi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaXNpb25PcHRpb24SDgoGbGV2ZWxzGAUgAygJEhgKEHRydWVfZGVzY3JpcHRpb24YBiABKAkSGQoRZmFsc2VfZGVzY3JpcHRpb24YByABKAkimgIKDURlY2lkZVJlcXVlc3QSDAoEcm9sZRgBIAEoCRINCgVzdGF0ZRgCIAEoCRISCgpzdGF0ZV9qc29uGAMgASgJEkMKCXF1ZXN0aW9ucxgEIAMoCzIwLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5EZWNpc2lvblF1ZXN0aW9uEjUKB3Byb2ZpbGUYBSABKA4yJC52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuUHJvZmlsZRJACg1wcml2YWN5X2NsYXNzGAYgASgOMikudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlByaXZhY3lDbGFzcxIaChJwcml2YWN5X3Byb3ZlbmFuY2UYByABKAkiOgoTRGVjaXNpb25Qcm9iYWJpbGl0eRIOCgZvcHRpb24YASABKAkSEwoLcHJvYmFiaWxpdHkYAiABKAEipwIKDkRlY2lzaW9uQW5zd2VyEhMKC3F1ZXN0aW9uX2lkGAEgASgJEkIKBHR5cGUYAiABKA4yNC52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaXNpb25RdWVzdGlvblR5cGUSDgoGY2hvaWNlGAMgASgJEhIKBXNjb3JlGAQgASgBSACIAQESEQoEbm91bBgFIAEoAUgBiAEBEhcKCmNvbmZpZGVuY2UYBiABKAFIAogBARJKCg1wcm9iYWJpbGl0aWVzGAcgAygLMjMudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lzaW9uUHJvYmFiaWxpdHlCCAoGX3Njb3JlQgcKBV9ub3VsQg0KC19jb25maWRlbmNlIssBChFEZWNpc2lvbkNhbmRpZGF0ZRIQCghwcm92aWRlchgBIAEoCRIVCg1yZXNvdXJjZV9yb2xlGAIgASgJEhAKCGxvY2FsaXR5GAMgASgJEkcKBnN0YXR1cxgEIAEoDjI3LnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5EZWNpc2lvbkNhbmRpZGF0ZVN0YXR1cxIOCgZyZWFzb24YBSABKAkSDgoGZGV0YWlsGAYgASgJEhIKCmxhdGVuY3lfbXMYByABKAMiqwMKDkRlY2lkZVJlc3BvbnNlEj8KB2Fuc3dlcnMYASADKAsyLi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaXNpb25BbnN3ZXISEAoIcHJvdmlkZXIYAiABKAkSDQoFbW9kZWwYAyABKAkSPgoGbWV0aG9kGAQgASgOMi4udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lzaW9uTWV0aG9kEjQKBXVzYWdlGAUgASgLMiUudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlVzYWdlEj0KBWVycm9yGAYgASgLMi4udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkluZmVyZW5jZUVycm9yEhIKCmxhdGVuY3lfbXMYByABKAMSRQoKY2FuZGlkYXRlcxgIIAMoCzIxLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5EZWNpc2lvbkNhbmRpZGF0ZRIVCg1yZXNvdXJjZV9yb2xlGAkgASgJEhAKCGxvY2FsaXR5GAogASgJIjQKD0RlY2lkZUJhdGNoSXRlbRINCgVzdGF0ZRgBIAEoCRISCgpzdGF0ZV9qc29uGAIgASgJIrwCChJEZWNpZGVCYXRjaFJlcXVlc3QSDAoEcm9sZRgBIAEoCRJDCglxdWVzdGlvbnMYAiADKAsyMC52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaXNpb25RdWVzdGlvbhI+CgVpdGVtcxgDIAMoCzIvLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5EZWNpZGVCYXRjaEl0ZW0SNQoHcHJvZmlsZRgEIAEoDjIkLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5Qcm9maWxlEkAKDXByaXZhY3lfY2xhc3MYBSABKA4yKS52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuUHJpdmFjeUNsYXNzEhoKEnByaXZhY3lfcHJvdmVuYW5jZRgGIAEoCSKMAQoTRGVjaWRlQmF0Y2hSZXNwb25zZRI/CgdyZXN1bHRzGAEgAygLMi4udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lkZVJlc3BvbnNlEjQKBXVzYWdlGAIgASgLMiUudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlVzYWdlKrwBCg9Vc2FnZVByb3ZlbmFuY2USIAocVVNBR0VfUFJPVkVOQU5DRV9VTlNQRUNJRklFRBAAEhwKGFVTQUdFX1BST1ZFTkFOQ0VfVU5LTk9XThABEiYKIlVTQUdFX1BST1ZFTkFOQ0VfUFJPVklERVJfUkVQT1JURUQQAhIlCiFVU0FHRV9QUk9WRU5BTkNFX0dBVEVXQVlfRVNUSU1BVEUQAxIaChZVU0FHRV9QUk9WRU5BTkNFX01JWEVEEAQqkwMKEkluZmVyZW5jZUVycm9yQ29kZRIkCiBJTkZFUkVOQ0VfRVJST1JfQ09ERV9VTlNQRUNJRklFRBAAEiQKIElORkVSRU5DRV9FUlJPUl9DT0RFX1VOQVZBSUxBQkxFEAESKAokSU5GRVJFTkNFX0VSUk9SX0NPREVfSU5WQUxJRF9SRVFVRVNUEAISKwonSU5GRVJFTkNFX0VSUk9SX0NPREVfVU5TVVBQT1JURURfU0NIRU1BEAMSKgomSU5GRVJFTkNFX0VSUk9SX0NPREVfVkFMSURBVElPTl9GQUlMRUQQBBIoCiRJTkZFUkVOQ0VfRVJST1JfQ09ERV9QUk9WSURFUl9GQUlMRUQQBRItCilJTkZFUkVOQ0VfRVJST1JfQ09ERV9VTlNVUFBPUlRFRF9TQU1QTElORxAGEikKJUlORkVSRU5DRV9FUlJPUl9DT0RFX0NPTlRFWFRfT1ZFUkZMT1cQBxIqCiZJTkZFUkVOQ0VfRVJST1JfQ09ERV9PVVRDT01FX1VOQ0VSVEFJThAIKoACChRSZWNvdmVyeVJlY2VpcHRTdGF0ZRImCiJSRUNPVkVSWV9SRUNFSVBUX1NUQVRFX1VOU1BFQ0lGSUVEEAASJAogUkVDT1ZFUllfUkVDRUlQVF9TVEFURV9VTkNFUlRBSU4QARIiCh5SRUNPVkVSWV9SRUNFSVBUX1NUQVRFX1BFTkRJTkcQAhIiCh5SRUNPVkVSWV9SRUNFSVBUX1NUQVRFX1NFVFRMRUQQAxIjCh9SRUNPVkVSWV9SRUNFSVBUX1NUQVRFX1JFTEVBU0VEEAQSLQopUkVDT1ZFUllfUkVDRUlQVF9TVEFURV9PVVRQVVRfVU5BVkFJTEFCTEUQBSqkAQoURGVjaXNpb25RdWVzdGlvblR5cGUSJgoiREVDSVNJT05fUVVFU1RJT05fVFlQRV9VTlNQRUNJRklFRBAAEiEKHURFQ0lTSU9OX1FVRVNUSU9OX1RZUEVfQ0hPSUNFEAESIAocREVDSVNJT05fUVVFU1RJT05fVFlQRV9TQ09SRRACEh8KG0RFQ0lTSU9OX1FVRVNUSU9OX1RZUEVfTk9VTBADKnMKDkRlY2lzaW9uTWV0aG9kEh8KG0RFQ0lTSU9OX01FVEhPRF9VTlNQRUNJRklFRBAAEiIKHkRFQ0lTSU9OX01FVEhPRF9ERUNJU0lPTl9NT0RFTBABEhwKGERFQ0lTSU9OX01FVEhPRF9MTE1fRU5VTRACKuYBChdEZWNpc2lvbkNhbmRpZGF0ZVN0YXR1cxIpCiVERUNJU0lPTl9DQU5ESURBVEVfU1RBVFVTX1VOU1BFQ0lGSUVEEAASJgoiREVDSVNJT05fQ0FORElEQVRFX1NUQVRVU19BTlNXRVJFRBABEiUKIURFQ0lTSU9OX0NBTkRJREFURV9TVEFUVVNfU0tJUFBFRBACEiQKIERFQ0lTSU9OX0NBTkRJREFURV9TVEFUVVNfRkFJTEVEEAMSKwonREVDSVNJT05fQ0FORElEQVRFX1NUQVRVU19OT1RfQVRURU1QVEVEEAQyqAQKEEluZmVyZW5jZVNlcnZpY2USXgoDUnVuEioudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlJ1blJlcXVlc3QaKy52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuUnVuUmVzcG9uc2USbQoIUnVuQmF0Y2gSLy52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuUnVuQmF0Y2hSZXF1ZXN0GjAudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlJ1bkJhdGNoUmVzcG9uc2USZAoFRW1iZWQSLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRW1iZWRSZXF1ZXN0Gi0udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkVtYmVkUmVzcG9uc2USZwoGRGVjaWRlEi0udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lkZVJlcXVlc3QaLi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaWRlUmVzcG9uc2USdgoLRGVjaWRlQmF0Y2gSMi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaWRlQmF0Y2hSZXF1ZXN0GjMudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lkZUJhdGNoUmVzcG9uc2VCVVpTZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9haS1nYXRld2F5L3YxL2luZmVyZW5jZTtpbmZlcmVuY2VfdjFiBnByb3RvMw", [file_ai_gateway_v1_shared_gateway]);
+  fileDesc("CidhaS1nYXRld2F5L3YxL2luZmVyZW5jZS9pbmZlcmVuY2UucHJvdG8SHnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZSKFAwoFVXNhZ2USFAoMaW5wdXRfdG9rZW5zGAEgASgDEhUKDW91dHB1dF90b2tlbnMYAiABKAMSEwoLY29zdF9taWNyb3MYAyABKAMSUAoXaW5wdXRfdG9rZW5zX3Byb3ZlbmFuY2UYBCABKA4yLy52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuVXNhZ2VQcm92ZW5hbmNlElEKGG91dHB1dF90b2tlbnNfcHJvdmVuYW5jZRgFIAEoDjIvLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5Vc2FnZVByb3ZlbmFuY2USSAoPY29zdF9wcm92ZW5hbmNlGAYgASgOMi8udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlVzYWdlUHJvdmVuYW5jZRIcCg9jcmVkaXRzX2NoYXJnZWQYByABKANIAIgBARIZChFhY2NvdW50aW5nX3N0YXR1cxgIIAEoCUISChBfY3JlZGl0c19jaGFyZ2VkInYKDkluZmVyZW5jZUVycm9yEkAKBGNvZGUYASABKA4yMi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuSW5mZXJlbmNlRXJyb3JDb2RlEg8KB21lc3NhZ2UYAiABKAkSEQoJY29uc3RydWN0GAMgASgJImAKBFR1cm4SDAoEcm9sZRgBIAEoCRIMCgR0ZXh0GAIgASgJEjwKC2F0dGFjaG1lbnRzGAMgAygLMicudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLkF0dGFjaG1lbnQinAEKClNwZW5kTGltaXQSFwoPbWF4X2Nvc3RfbWljcm9zGAEgASgDEhQKDG9wZXJhdGlvbl9pZBgCIAEoCRIZChFpbnB1dF9maW5nZXJwcmludBgDIAEoCRIYChByZWZlcmVuY2Vfc2hhMjU2GAQgAygJEhMKC2ltYWdlX2NvdW50GAUgASgFEhUKDWZ1bmRpbmdfcm91dGUYBiABKAkiiQMKElNwZW5kQXV0aG9yaXphdGlvbhIYChBhdXRob3JpemF0aW9uX2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIXCg9tYXhfY29zdF9taWNyb3MYAyABKAMSGgoSaW5wdXRfdG9rZW5zX2JvdW5kGAQgASgFEhsKE291dHB1dF90b2tlbnNfYm91bmQYBSABKAUSEwoLaW1hZ2VfY291bnQYBiABKAUSFgoOY29udGV4dF9zb3VyY2UYByABKAkSFAoMb3BlcmF0aW9uX2lkGAggASgJEhkKEWlucHV0X2ZpbmdlcnByaW50GAkgASgJEhgKEHJlZmVyZW5jZV9zaGEyNTYYCiADKAkSFQoNZnVuZGluZ19yb3V0ZRgLIAEoCRIYChBhY2NvdW50X2lkZW50aXR5GAwgASgJEg0KBW1vZGVsGA0gASgJEiAKGHByb3ZpZGVyX2NvbnRyb2xzX3NoYTI1NhgOIAEoCRIdChVjb250ZXh0X3dpbmRvd190b2tlbnMYDyABKAUivgEKD1JlY292ZXJ5UmVjZWlwdBIZChFhdHRlbXB0X3JlZmVyZW5jZRgBIAEoCRJDCgVzdGF0ZRgCIAEoDjI0LnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5SZWNvdmVyeVJlY2VpcHRTdGF0ZRIZChFhY2NvdW50aW5nX3N0YXR1cxgDIAEoCRIcCg9jaGFyZ2VkX2NyZWRpdHMYBCABKANIAIgBAUISChBfY2hhcmdlZF9jcmVkaXRzImoKFUJyb3dzZXJTZXNzaW9uQmluZGluZxIOCgZydW5faWQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIVCg1ncmFudF9yZWNlaXB0GAMgASgJEhYKDnJlc2VydmF0aW9uX2lkGAQgASgJIqMFCgpSdW5SZXF1ZXN0Eg4KBnNvdXJjZRgBIAEoCRITCgtzY2hlbWFfanNvbhgCIAEoCRITCgtpbnN0cnVjdGlvbhgDIAEoCRIMCgRyb2xlGAQgASgJEjMKBXR1cm5zGAUgAygLMiQudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlR1cm4SPAoLYXR0YWNobWVudHMYBiADKAsyJy52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuQXR0YWNobWVudBI1Cgdwcm9maWxlGAcgASgOMiQudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlByb2ZpbGUSPwoIc2FtcGxpbmcYCCABKAsyLS52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuU2FtcGxpbmdDb250cm9scxIZChFtYXhfb3V0cHV0X3Rva2VucxgJIAEoBRIaChJtYXhfcHJvdmlkZXJfY2FsbHMYCiABKAUSPwoLc3BlbmRfbGltaXQYCyABKAsyKi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuU3BlbmRMaW1pdBIZChFyb290X29wZXJhdGlvbl9pZBgMIAEoCRJACg1wcml2YWN5X2NsYXNzGA0gASgOMikudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlByaXZhY3lDbGFzcxIaChJwcml2YWN5X3Byb3ZlbmFuY2UYDiABKAkSIQoZYWxsb3dfc2VtYW50aWNfZXNjYWxhdGlvbhgPIAEoCBJOCg9icm93c2VyX3Nlc3Npb24YECABKAsyNS52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuQnJvd3NlclNlc3Npb25CaW5kaW5nItgDCgtSdW5SZXNwb25zZRISCgp2YWx1ZV9qc29uGAEgASgJEhAKCHByb3ZpZGVyGAIgASgJEg0KBW1vZGVsGAMgASgJEhEKCXZhbGlkYXRlZBgEIAEoCBI0CgV1c2FnZRgFIAEoCzIlLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5Vc2FnZRI9CgVlcnJvchgGIAEoCzIuLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5JbmZlcmVuY2VFcnJvchI9CgdhcHBsaWVkGAcgASgLMiwudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLkFwcGxpZWRTZXR0aW5ncxIbChNwcm92aWRlcl9jYWxsc19tYWRlGAggASgFEk8KE3NwZW5kX2F1dGhvcml6YXRpb24YCSABKAsyMi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuU3BlbmRBdXRob3JpemF0aW9uEkEKCHJlY292ZXJ5GAogASgLMi8udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlJlY292ZXJ5UmVjZWlwdBIcChRiaWxsaW5nX29wZXJhdGlvbl9pZBgLIAEoCSIeCgxSdW5CYXRjaEl0ZW0SDgoGc291cmNlGAEgASgJIpsCCg9SdW5CYXRjaFJlcXVlc3QSOwoFaXRlbXMYASADKAsyLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuUnVuQmF0Y2hJdGVtEhMKC3NjaGVtYV9qc29uGAIgASgJEhMKC2luc3RydWN0aW9uGAMgASgJEgwKBHJvbGUYBCABKAkSNQoHcHJvZmlsZRgFIAEoDjIkLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5Qcm9maWxlEkAKDXByaXZhY3lfY2xhc3MYBiABKA4yKS52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuUHJpdmFjeUNsYXNzEhoKEnByaXZhY3lfcHJvdmVuYW5jZRgHIAEoCSKGAQoQUnVuQmF0Y2hSZXNwb25zZRI8CgdyZXN1bHRzGAEgAygLMisudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlJ1blJlc3BvbnNlEjQKBXVzYWdlGAIgASgLMiUudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlVzYWdlIoECCgxFbWJlZFJlcXVlc3QSDQoFdGV4dHMYASADKAkSDAoEcm9sZRgCIAEoCRI/CghzYW1wbGluZxgDIAEoCzItLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5TYW1wbGluZ0NvbnRyb2xzEjUKB3Byb2ZpbGUYBCABKA4yJC52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuUHJvZmlsZRJACg1wcml2YWN5X2NsYXNzGAUgASgOMikudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlByaXZhY3lDbGFzcxIaChJwcml2YWN5X3Byb3ZlbmFuY2UYBiABKAkikQIKDUVtYmVkUmVzcG9uc2USQAoHdmVjdG9ycxgBIAMoCzIvLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5FbWJlZGRpbmdWZWN0b3ISEAoIcHJvdmlkZXIYAiABKAkSDQoFbW9kZWwYAyABKAkSEQoJZGltZW5zaW9uGAQgASgFEjQKBXVzYWdlGAUgASgLMiUudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlVzYWdlEj0KBWVycm9yGAYgASgLMi4udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkluZmVyZW5jZUVycm9yEhUKDW5vcm1hbGl6YXRpb24YByABKAkiIQoPRW1iZWRkaW5nVmVjdG9yEg4KBnZhbHVlcxgBIAMoASI0Cg5EZWNpc2lvbk9wdGlvbhINCgVsYWJlbBgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCSL+AQoQRGVjaXNpb25RdWVzdGlvbhIKCgJpZBgBIAEoCRJCCgR0eXBlGAIgASgOMjQudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lzaW9uUXVlc3Rpb25UeXBlEhQKDGluc3RydWN0aW9ucxgDIAEoCRI/CgdvcHRpb25zGAQgAygLMi4udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lzaW9uT3B0aW9uEg4KBmxldmVscxgFIAMoCRIYChB0cnVlX2Rlc2NyaXB0aW9uGAYgASgJEhkKEWZhbHNlX2Rlc2NyaXB0aW9uGAcgASgJIrUCCg1EZWNpZGVSZXF1ZXN0EgwKBHJvbGUYASABKAkSDQoFc3RhdGUYAiABKAkSEgoKc3RhdGVfanNvbhgDIAEoCRJDCglxdWVzdGlvbnMYBCADKAsyMC52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaXNpb25RdWVzdGlvbhI1Cgdwcm9maWxlGAUgASgOMiQudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlByb2ZpbGUSQAoNcHJpdmFjeV9jbGFzcxgGIAEoDjIpLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5Qcml2YWN5Q2xhc3MSGgoScHJpdmFjeV9wcm92ZW5hbmNlGAcgASgJEhkKEXBpbl9yZXNvdXJjZV9yb2xlGAggASgJIjoKE0RlY2lzaW9uUHJvYmFiaWxpdHkSDgoGb3B0aW9uGAEgASgJEhMKC3Byb2JhYmlsaXR5GAIgASgBIqcCCg5EZWNpc2lvbkFuc3dlchITCgtxdWVzdGlvbl9pZBgBIAEoCRJCCgR0eXBlGAIgASgOMjQudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lzaW9uUXVlc3Rpb25UeXBlEg4KBmNob2ljZRgDIAEoCRISCgVzY29yZRgEIAEoAUgAiAEBEhEKBG5vdWwYBSABKAFIAYgBARIXCgpjb25maWRlbmNlGAYgASgBSAKIAQESSgoNcHJvYmFiaWxpdGllcxgHIAMoCzIzLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5EZWNpc2lvblByb2JhYmlsaXR5QggKBl9zY29yZUIHCgVfbm91bEINCgtfY29uZmlkZW5jZSLLAQoRRGVjaXNpb25DYW5kaWRhdGUSEAoIcHJvdmlkZXIYASABKAkSFQoNcmVzb3VyY2Vfcm9sZRgCIAEoCRIQCghsb2NhbGl0eRgDIAEoCRJHCgZzdGF0dXMYBCABKA4yNy52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaXNpb25DYW5kaWRhdGVTdGF0dXMSDgoGcmVhc29uGAUgASgJEg4KBmRldGFpbBgGIAEoCRISCgpsYXRlbmN5X21zGAcgASgDIqsDCg5EZWNpZGVSZXNwb25zZRI/CgdhbnN3ZXJzGAEgAygLMi4udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lzaW9uQW5zd2VyEhAKCHByb3ZpZGVyGAIgASgJEg0KBW1vZGVsGAMgASgJEj4KBm1ldGhvZBgEIAEoDjIuLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5EZWNpc2lvbk1ldGhvZBI0CgV1c2FnZRgFIAEoCzIlLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5Vc2FnZRI9CgVlcnJvchgGIAEoCzIuLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5JbmZlcmVuY2VFcnJvchISCgpsYXRlbmN5X21zGAcgASgDEkUKCmNhbmRpZGF0ZXMYCCADKAsyMS52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaXNpb25DYW5kaWRhdGUSFQoNcmVzb3VyY2Vfcm9sZRgJIAEoCRIQCghsb2NhbGl0eRgKIAEoCSI0Cg9EZWNpZGVCYXRjaEl0ZW0SDQoFc3RhdGUYASABKAkSEgoKc3RhdGVfanNvbhgCIAEoCSLXAgoSRGVjaWRlQmF0Y2hSZXF1ZXN0EgwKBHJvbGUYASABKAkSQwoJcXVlc3Rpb25zGAIgAygLMjAudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lzaW9uUXVlc3Rpb24SPgoFaXRlbXMYAyADKAsyLy52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaWRlQmF0Y2hJdGVtEjUKB3Byb2ZpbGUYBCABKA4yJC52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuUHJvZmlsZRJACg1wcml2YWN5X2NsYXNzGAUgASgOMikudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlByaXZhY3lDbGFzcxIaChJwcml2YWN5X3Byb3ZlbmFuY2UYBiABKAkSGQoRcGluX3Jlc291cmNlX3JvbGUYByABKAkijAEKE0RlY2lkZUJhdGNoUmVzcG9uc2USPwoHcmVzdWx0cxgBIAMoCzIuLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5EZWNpZGVSZXNwb25zZRI0CgV1c2FnZRgCIAEoCzIlLnZyb29saS5haV9nYXRld2F5LnYxLmluZmVyZW5jZS5Vc2FnZSq8AQoPVXNhZ2VQcm92ZW5hbmNlEiAKHFVTQUdFX1BST1ZFTkFOQ0VfVU5TUEVDSUZJRUQQABIcChhVU0FHRV9QUk9WRU5BTkNFX1VOS05PV04QARImCiJVU0FHRV9QUk9WRU5BTkNFX1BST1ZJREVSX1JFUE9SVEVEEAISJQohVVNBR0VfUFJPVkVOQU5DRV9HQVRFV0FZX0VTVElNQVRFEAMSGgoWVVNBR0VfUFJPVkVOQU5DRV9NSVhFRBAEKr8DChJJbmZlcmVuY2VFcnJvckNvZGUSJAogSU5GRVJFTkNFX0VSUk9SX0NPREVfVU5TUEVDSUZJRUQQABIkCiBJTkZFUkVOQ0VfRVJST1JfQ09ERV9VTkFWQUlMQUJMRRABEigKJElORkVSRU5DRV9FUlJPUl9DT0RFX0lOVkFMSURfUkVRVUVTVBACEisKJ0lORkVSRU5DRV9FUlJPUl9DT0RFX1VOU1VQUE9SVEVEX1NDSEVNQRADEioKJklORkVSRU5DRV9FUlJPUl9DT0RFX1ZBTElEQVRJT05fRkFJTEVEEAQSKAokSU5GRVJFTkNFX0VSUk9SX0NPREVfUFJPVklERVJfRkFJTEVEEAUSLQopSU5GRVJFTkNFX0VSUk9SX0NPREVfVU5TVVBQT1JURURfU0FNUExJTkcQBhIpCiVJTkZFUkVOQ0VfRVJST1JfQ09ERV9DT05URVhUX09WRVJGTE9XEAcSKgomSU5GRVJFTkNFX0VSUk9SX0NPREVfT1VUQ09NRV9VTkNFUlRBSU4QCBIqCiZJTkZFUkVOQ0VfRVJST1JfQ09ERV9OT19FTElHSUJMRV9ST1VURRAJKoACChRSZWNvdmVyeVJlY2VpcHRTdGF0ZRImCiJSRUNPVkVSWV9SRUNFSVBUX1NUQVRFX1VOU1BFQ0lGSUVEEAASJAogUkVDT1ZFUllfUkVDRUlQVF9TVEFURV9VTkNFUlRBSU4QARIiCh5SRUNPVkVSWV9SRUNFSVBUX1NUQVRFX1BFTkRJTkcQAhIiCh5SRUNPVkVSWV9SRUNFSVBUX1NUQVRFX1NFVFRMRUQQAxIjCh9SRUNPVkVSWV9SRUNFSVBUX1NUQVRFX1JFTEVBU0VEEAQSLQopUkVDT1ZFUllfUkVDRUlQVF9TVEFURV9PVVRQVVRfVU5BVkFJTEFCTEUQBSqkAQoURGVjaXNpb25RdWVzdGlvblR5cGUSJgoiREVDSVNJT05fUVVFU1RJT05fVFlQRV9VTlNQRUNJRklFRBAAEiEKHURFQ0lTSU9OX1FVRVNUSU9OX1RZUEVfQ0hPSUNFEAESIAocREVDSVNJT05fUVVFU1RJT05fVFlQRV9TQ09SRRACEh8KG0RFQ0lTSU9OX1FVRVNUSU9OX1RZUEVfTk9VTBADKnMKDkRlY2lzaW9uTWV0aG9kEh8KG0RFQ0lTSU9OX01FVEhPRF9VTlNQRUNJRklFRBAAEiIKHkRFQ0lTSU9OX01FVEhPRF9ERUNJU0lPTl9NT0RFTBABEhwKGERFQ0lTSU9OX01FVEhPRF9MTE1fRU5VTRACKuYBChdEZWNpc2lvbkNhbmRpZGF0ZVN0YXR1cxIpCiVERUNJU0lPTl9DQU5ESURBVEVfU1RBVFVTX1VOU1BFQ0lGSUVEEAASJgoiREVDSVNJT05fQ0FORElEQVRFX1NUQVRVU19BTlNXRVJFRBABEiUKIURFQ0lTSU9OX0NBTkRJREFURV9TVEFUVVNfU0tJUFBFRBACEiQKIERFQ0lTSU9OX0NBTkRJREFURV9TVEFUVVNfRkFJTEVEEAMSKwonREVDSVNJT05fQ0FORElEQVRFX1NUQVRVU19OT1RfQVRURU1QVEVEEAQyqAQKEEluZmVyZW5jZVNlcnZpY2USXgoDUnVuEioudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlJ1blJlcXVlc3QaKy52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuUnVuUmVzcG9uc2USbQoIUnVuQmF0Y2gSLy52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuUnVuQmF0Y2hSZXF1ZXN0GjAudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLlJ1bkJhdGNoUmVzcG9uc2USZAoFRW1iZWQSLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRW1iZWRSZXF1ZXN0Gi0udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkVtYmVkUmVzcG9uc2USZwoGRGVjaWRlEi0udnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lkZVJlcXVlc3QaLi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaWRlUmVzcG9uc2USdgoLRGVjaWRlQmF0Y2gSMi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbmZlcmVuY2UuRGVjaWRlQmF0Y2hSZXF1ZXN0GjMudnJvb2xpLmFpX2dhdGV3YXkudjEuaW5mZXJlbmNlLkRlY2lkZUJhdGNoUmVzcG9uc2VCVVpTZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9haS1nYXRld2F5L3YxL2luZmVyZW5jZTtpbmZlcmVuY2VfdjFiBnByb3RvMw", [file_ai_gateway_v1_shared_gateway]);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.Usage
@@ -307,6 +307,47 @@ export const RecoveryReceiptSchema: GenMessage<RecoveryReceipt> = /*@__PURE__*/
   messageDesc(file_ai_gateway_v1_inference_inference, 5);
 
 /**
+ * BrowserSessionBinding carries the authenticated run, BAS session and grant
+ * receipt that a browser-scoped role requires before dispatch. The values are
+ * correlation and consent evidence; they do not mint authority, funding, or a
+ * new session.
+ *
+ * @generated from message vrooli.ai_gateway.v1.inference.BrowserSessionBinding
+ */
+export type BrowserSessionBinding = Message<"vrooli.ai_gateway.v1.inference.BrowserSessionBinding"> & {
+  /**
+   * @generated from field: string run_id = 1;
+   */
+  runId: string;
+
+  /**
+   * @generated from field: string session_id = 2;
+   */
+  sessionId: string;
+
+  /**
+   * @generated from field: string grant_receipt = 3;
+   */
+  grantReceipt: string;
+
+  /**
+   * reservation_id binds metered accounting to the owner-issued reservation.
+   * Empty means the caller supplied no reservation; the gateway does not mint
+   * one here.
+   *
+   * @generated from field: string reservation_id = 4;
+   */
+  reservationId: string;
+};
+
+/**
+ * Describes the message vrooli.ai_gateway.v1.inference.BrowserSessionBinding.
+ * Use `create(BrowserSessionBindingSchema)` to create a new message.
+ */
+export const BrowserSessionBindingSchema: GenMessage<BrowserSessionBinding> = /*@__PURE__*/
+  messageDesc(file_ai_gateway_v1_inference_inference, 6);
+
+/**
  * @generated from message vrooli.ai_gateway.v1.inference.RunRequest
  */
 export type RunRequest = Message<"vrooli.ai_gateway.v1.inference.RunRequest"> & {
@@ -424,6 +465,15 @@ export type RunRequest = Message<"vrooli.ai_gateway.v1.inference.RunRequest"> & 
    * @generated from field: bool allow_semantic_escalation = 15;
    */
   allowSemanticEscalation: boolean;
+
+  /**
+   * browser_session is required for browser.* roles. The gateway checks its
+   * shape but does not itself authenticate the run, session, or grant; those
+   * remain owned by their existing authorities.
+   *
+   * @generated from field: vrooli.ai_gateway.v1.inference.BrowserSessionBinding browser_session = 16;
+   */
+  browserSession?: BrowserSessionBinding | undefined;
 };
 
 /**
@@ -431,7 +481,7 @@ export type RunRequest = Message<"vrooli.ai_gateway.v1.inference.RunRequest"> & 
  * Use `create(RunRequestSchema)` to create a new message.
  */
 export const RunRequestSchema: GenMessage<RunRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 6);
+  messageDesc(file_ai_gateway_v1_inference_inference, 7);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.RunResponse
@@ -497,6 +547,14 @@ export type RunResponse = Message<"vrooli.ai_gateway.v1.inference.RunResponse"> 
    * @generated from field: vrooli.ai_gateway.v1.inference.RecoveryReceipt recovery = 10;
    */
   recovery?: RecoveryReceipt | undefined;
+
+  /**
+   * billing_operation_id is the owner-reported operation identity used for
+   * metered accounting reconciliation. It is not an authorization token.
+   *
+   * @generated from field: string billing_operation_id = 11;
+   */
+  billingOperationId: string;
 };
 
 /**
@@ -504,7 +562,7 @@ export type RunResponse = Message<"vrooli.ai_gateway.v1.inference.RunResponse"> 
  * Use `create(RunResponseSchema)` to create a new message.
  */
 export const RunResponseSchema: GenMessage<RunResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 7);
+  messageDesc(file_ai_gateway_v1_inference_inference, 8);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.RunBatchItem
@@ -521,7 +579,7 @@ export type RunBatchItem = Message<"vrooli.ai_gateway.v1.inference.RunBatchItem"
  * Use `create(RunBatchItemSchema)` to create a new message.
  */
 export const RunBatchItemSchema: GenMessage<RunBatchItem> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 8);
+  messageDesc(file_ai_gateway_v1_inference_inference, 9);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.RunBatchRequest
@@ -574,7 +632,7 @@ export type RunBatchRequest = Message<"vrooli.ai_gateway.v1.inference.RunBatchRe
  * Use `create(RunBatchRequestSchema)` to create a new message.
  */
 export const RunBatchRequestSchema: GenMessage<RunBatchRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 9);
+  messageDesc(file_ai_gateway_v1_inference_inference, 10);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.RunBatchResponse
@@ -599,7 +657,7 @@ export type RunBatchResponse = Message<"vrooli.ai_gateway.v1.inference.RunBatchR
  * Use `create(RunBatchResponseSchema)` to create a new message.
  */
 export const RunBatchResponseSchema: GenMessage<RunBatchResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 10);
+  messageDesc(file_ai_gateway_v1_inference_inference, 11);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.EmbedRequest
@@ -623,16 +681,19 @@ export type EmbedRequest = Message<"vrooli.ai_gateway.v1.inference.EmbedRequest"
   sampling?: SamplingControls | undefined;
 
   /**
-   * Embeddings currently require LOCAL_ONLY. An omitted legacy profile is
-   * interpreted as LOCAL_ONLY by the gateway; callers should send it explicitly.
+   * Required: embeddings run only on local models, so profile must be
+   * PROFILE_LOCAL_ONLY. An omitted or other profile is rejected with
+   * INVALID_REQUEST naming the field; the gateway never infers a locality the
+   * caller did not state.
    *
    * @generated from field: vrooli.ai_gateway.v1.shared.Profile profile = 4;
    */
   profile: Profile;
 
   /**
-   * privacy_class and privacy_provenance attribute the caller's input. They
-   * never permit a remote embedding route or relax the local-only boundary.
+   * Required: privacy_class and privacy_provenance attribute the caller's
+   * input, and a request missing either is rejected the same way. They never
+   * permit a remote embedding route or relax the local-only boundary.
    *
    * @generated from field: vrooli.ai_gateway.v1.shared.PrivacyClass privacy_class = 5;
    */
@@ -649,7 +710,7 @@ export type EmbedRequest = Message<"vrooli.ai_gateway.v1.inference.EmbedRequest"
  * Use `create(EmbedRequestSchema)` to create a new message.
  */
 export const EmbedRequestSchema: GenMessage<EmbedRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 11);
+  messageDesc(file_ai_gateway_v1_inference_inference, 12);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.EmbedResponse
@@ -684,6 +745,15 @@ export type EmbedResponse = Message<"vrooli.ai_gateway.v1.inference.EmbedRespons
    * @generated from field: vrooli.ai_gateway.v1.inference.InferenceError error = 6;
    */
   error?: InferenceError | undefined;
+
+  /**
+   * normalization is the scale the role declares for every vector in this
+   * response: "l2" means unit Euclidean length, so a dot product equals cosine
+   * similarity. Read it instead of assuming the scale.
+   *
+   * @generated from field: string normalization = 7;
+   */
+  normalization: string;
 };
 
 /**
@@ -691,7 +761,7 @@ export type EmbedResponse = Message<"vrooli.ai_gateway.v1.inference.EmbedRespons
  * Use `create(EmbedResponseSchema)` to create a new message.
  */
 export const EmbedResponseSchema: GenMessage<EmbedResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 12);
+  messageDesc(file_ai_gateway_v1_inference_inference, 13);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.EmbeddingVector
@@ -708,7 +778,7 @@ export type EmbeddingVector = Message<"vrooli.ai_gateway.v1.inference.EmbeddingV
  * Use `create(EmbeddingVectorSchema)` to create a new message.
  */
 export const EmbeddingVectorSchema: GenMessage<EmbeddingVector> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 13);
+  messageDesc(file_ai_gateway_v1_inference_inference, 14);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.DecisionOption
@@ -734,7 +804,7 @@ export type DecisionOption = Message<"vrooli.ai_gateway.v1.inference.DecisionOpt
  * Use `create(DecisionOptionSchema)` to create a new message.
  */
 export const DecisionOptionSchema: GenMessage<DecisionOption> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 14);
+  messageDesc(file_ai_gateway_v1_inference_inference, 15);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.DecisionQuestion
@@ -792,7 +862,7 @@ export type DecisionQuestion = Message<"vrooli.ai_gateway.v1.inference.DecisionQ
  * Use `create(DecisionQuestionSchema)` to create a new message.
  */
 export const DecisionQuestionSchema: GenMessage<DecisionQuestion> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 15);
+  messageDesc(file_ai_gateway_v1_inference_inference, 16);
 
 /**
  * DecideRequest asks typed questions about one state. The gateway owns the
@@ -854,6 +924,19 @@ export type DecideRequest = Message<"vrooli.ai_gateway.v1.inference.DecideReques
    * @generated from field: string privacy_provenance = 7;
    */
   privacyProvenance: string;
+
+  /**
+   * pin_resource_role restricts the walk to exactly one of the role's declared
+   * candidates, by its resource_role (for example decide.local.accurate). It
+   * exists so a bake-off can measure one model. A pinned request is answered by
+   * that candidate or refused with its typed reason: it never falls back, and
+   * locality, privacy and rights rules still apply. A value that is not a
+   * declared candidate of the role is an invalid request. Empty means the
+   * normal ordered walk.
+   *
+   * @generated from field: string pin_resource_role = 8;
+   */
+  pinResourceRole: string;
 };
 
 /**
@@ -861,7 +944,7 @@ export type DecideRequest = Message<"vrooli.ai_gateway.v1.inference.DecideReques
  * Use `create(DecideRequestSchema)` to create a new message.
  */
 export const DecideRequestSchema: GenMessage<DecideRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 16);
+  messageDesc(file_ai_gateway_v1_inference_inference, 17);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.DecisionProbability
@@ -885,7 +968,7 @@ export type DecisionProbability = Message<"vrooli.ai_gateway.v1.inference.Decisi
  * Use `create(DecisionProbabilitySchema)` to create a new message.
  */
 export const DecisionProbabilitySchema: GenMessage<DecisionProbability> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 17);
+  messageDesc(file_ai_gateway_v1_inference_inference, 18);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.DecisionAnswer
@@ -946,7 +1029,7 @@ export type DecisionAnswer = Message<"vrooli.ai_gateway.v1.inference.DecisionAns
  * Use `create(DecisionAnswerSchema)` to create a new message.
  */
 export const DecisionAnswerSchema: GenMessage<DecisionAnswer> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 18);
+  messageDesc(file_ai_gateway_v1_inference_inference, 19);
 
 /**
  * DecisionCandidate is one row of the walk the gateway performed, in catalog
@@ -978,8 +1061,11 @@ export type DecisionCandidate = Message<"vrooli.ai_gateway.v1.inference.Decision
   /**
    * reason is a stable code: unconfigured, unreachable, missing_binary,
    * locality_forbidden, unsupported_question_types, invalid_answers,
-   * context_overflow, rate_limited, provider_overloaded, timeout or
-   * provider_failed. Empty for ANSWERED and NOT_ATTEMPTED rows.
+   * context_overflow, limits_exceeded (the request is outside the model's
+   * declared bounds), insufficient_vram or insufficient_memory (the model
+   * cannot be loaded now and nothing was loaded), rate_limited,
+   * provider_overloaded, timeout or provider_failed. Empty for ANSWERED and
+   * NOT_ATTEMPTED rows.
    *
    * @generated from field: string reason = 5;
    */
@@ -1003,7 +1089,7 @@ export type DecisionCandidate = Message<"vrooli.ai_gateway.v1.inference.Decision
  * Use `create(DecisionCandidateSchema)` to create a new message.
  */
 export const DecisionCandidateSchema: GenMessage<DecisionCandidate> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 19);
+  messageDesc(file_ai_gateway_v1_inference_inference, 20);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.DecideResponse
@@ -1077,7 +1163,7 @@ export type DecideResponse = Message<"vrooli.ai_gateway.v1.inference.DecideRespo
  * Use `create(DecideResponseSchema)` to create a new message.
  */
 export const DecideResponseSchema: GenMessage<DecideResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 20);
+  messageDesc(file_ai_gateway_v1_inference_inference, 21);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.DecideBatchItem
@@ -1099,7 +1185,7 @@ export type DecideBatchItem = Message<"vrooli.ai_gateway.v1.inference.DecideBatc
  * Use `create(DecideBatchItemSchema)` to create a new message.
  */
 export const DecideBatchItemSchema: GenMessage<DecideBatchItem> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 21);
+  messageDesc(file_ai_gateway_v1_inference_inference, 22);
 
 /**
  * DecideBatchRequest asks the same questions about up to 256 states.
@@ -1140,6 +1226,14 @@ export type DecideBatchRequest = Message<"vrooli.ai_gateway.v1.inference.DecideB
    * @generated from field: string privacy_provenance = 6;
    */
   privacyProvenance: string;
+
+  /**
+   * pin_resource_role has the same meaning as DecideRequest.pin_resource_role
+   * and applies to every item of the batch.
+   *
+   * @generated from field: string pin_resource_role = 7;
+   */
+  pinResourceRole: string;
 };
 
 /**
@@ -1147,7 +1241,7 @@ export type DecideBatchRequest = Message<"vrooli.ai_gateway.v1.inference.DecideB
  * Use `create(DecideBatchRequestSchema)` to create a new message.
  */
 export const DecideBatchRequestSchema: GenMessage<DecideBatchRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 22);
+  messageDesc(file_ai_gateway_v1_inference_inference, 23);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inference.DecideBatchResponse
@@ -1172,7 +1266,7 @@ export type DecideBatchResponse = Message<"vrooli.ai_gateway.v1.inference.Decide
  * Use `create(DecideBatchResponseSchema)` to create a new message.
  */
 export const DecideBatchResponseSchema: GenMessage<DecideBatchResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inference_inference, 23);
+  messageDesc(file_ai_gateway_v1_inference_inference, 24);
 
 /**
  * Usage preserves legacy numeric accounting and states where each value came
@@ -1278,6 +1372,16 @@ export enum InferenceErrorCode {
    * @generated from enum value: INFERENCE_ERROR_CODE_OUTCOME_UNCERTAIN = 8;
    */
   OUTCOME_UNCERTAIN = 8,
+
+  /**
+   * NO_ELIGIBLE_ROUTE means no candidate survived source, profile, privacy,
+   * rights, capacity, or breaker policy before any provider dispatch. It is a
+   * routing refusal, not a provider failure, and never authorizes a fallback
+   * through a different funding source.
+   *
+   * @generated from enum value: INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE = 9;
+   */
+  NO_ELIGIBLE_ROUTE = 9,
 }
 
 /**

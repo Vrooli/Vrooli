@@ -1766,6 +1766,9 @@ type CleanupDraftRequest struct {
 	ComponentId   string                 `protobuf:"bytes,1,opt,name=component_id,json=componentId,proto3" json:"component_id,omitempty"`
 	OlderThanDays int32                  `protobuf:"varint,2,opt,name=older_than_days,json=olderThanDays,proto3" json:"older_than_days,omitempty"`
 	Confirm       bool                   `protobuf:"varint,3,opt,name=confirm,proto3" json:"confirm,omitempty"`
+	// A draft that differs from its release beyond the version stamp carries
+	// work and is refused unless force is set.
+	Force         bool `protobuf:"varint,4,opt,name=force,proto3" json:"force,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1817,6 +1820,13 @@ func (x *CleanupDraftRequest) GetOlderThanDays() int32 {
 func (x *CleanupDraftRequest) GetConfirm() bool {
 	if x != nil {
 		return x.Confirm
+	}
+	return false
+}
+
+func (x *CleanupDraftRequest) GetForce() bool {
+	if x != nil {
+		return x.Force
 	}
 	return false
 }
@@ -2027,11 +2037,12 @@ const file_react_component_library_v1_versions_lifecycle_proto_rawDesc = "" +
 	"\x05items\x18\x01 \x03(\v27.vrooli.react_component_library.v1.versions.CleanupItemR\x05items\x12\x1b\n" +
 	"\tplan_hash\x18\x02 \x01(\tR\bplanHash\x12#\n" +
 	"\rretired_count\x18\x03 \x01(\x05R\fretiredCount\x12\x18\n" +
-	"\aapplied\x18\x04 \x01(\bR\aapplied\"z\n" +
+	"\aapplied\x18\x04 \x01(\bR\aapplied\"\x90\x01\n" +
 	"\x13CleanupDraftRequest\x12!\n" +
 	"\fcomponent_id\x18\x01 \x01(\tR\vcomponentId\x12&\n" +
 	"\x0folder_than_days\x18\x02 \x01(\x05R\rolderThanDays\x12\x18\n" +
-	"\aconfirm\x18\x03 \x01(\bR\aconfirm\"}\n" +
+	"\aconfirm\x18\x03 \x01(\bR\aconfirm\x12\x14\n" +
+	"\x05force\x18\x04 \x01(\bR\x05force\"}\n" +
 	"\x14CleanupDraftResponse\x12K\n" +
 	"\x04item\x18\x01 \x01(\v27.vrooli.react_component_library.v1.versions.CleanupItemR\x04item\x12\x18\n" +
 	"\aapplied\x18\x02 \x01(\bR\aapplied2\x82\x11\n" +

@@ -47,6 +47,9 @@ message TargetRef {
   // Transport selected for this target: "bridge" or "ssh".
   string transport = 4;
   TargetLocator locator = 5;
+  // Compute Manager-owned SSH-only instance identity. This is separate from
+  // Bridge MachineID and from the mutable host/port locator.
+  string compute_manager_instance_id = 6;
 }
 
 // TargetLocator is mutable reachability metadata. It is never identity.

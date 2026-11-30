@@ -20,21 +20,23 @@ class ConnectionLocator(_message.Message):
     def __init__(self, kind: _Optional[str] = ..., value: _Optional[str] = ..., ordinal: _Optional[int] = ...) -> None: ...
 
 class NodeLineage(_message.Message):
-    __slots__ = ("node_id", "current", "linked_at", "superseded_at", "correlation_id")
+    __slots__ = ("node_id", "current", "linked_at", "superseded_at", "correlation_id", "enrollment_generation")
     NODE_ID_FIELD_NUMBER: _ClassVar[int]
     CURRENT_FIELD_NUMBER: _ClassVar[int]
     LINKED_AT_FIELD_NUMBER: _ClassVar[int]
     SUPERSEDED_AT_FIELD_NUMBER: _ClassVar[int]
     CORRELATION_ID_FIELD_NUMBER: _ClassVar[int]
+    ENROLLMENT_GENERATION_FIELD_NUMBER: _ClassVar[int]
     node_id: str
     current: bool
     linked_at: _timestamp_pb2.Timestamp
     superseded_at: _timestamp_pb2.Timestamp
     correlation_id: str
-    def __init__(self, node_id: _Optional[str] = ..., current: _Optional[bool] = ..., linked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., superseded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., correlation_id: _Optional[str] = ...) -> None: ...
+    enrollment_generation: int
+    def __init__(self, node_id: _Optional[str] = ..., current: _Optional[bool] = ..., linked_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., superseded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., correlation_id: _Optional[str] = ..., enrollment_generation: _Optional[int] = ...) -> None: ...
 
 class Machine(_message.Message):
-    __slots__ = ("id", "lifecycle", "version", "desired_profile_id", "desired_profile_version", "locators", "node_lineage", "created_at", "updated_at", "archived_at", "removed_at", "applied_profile_id", "applied_profile_version", "applied_at", "desired_selection_json", "applied_selection_json")
+    __slots__ = ("id", "lifecycle", "version", "desired_profile_id", "desired_profile_version", "locators", "node_lineage", "created_at", "updated_at", "archived_at", "removed_at", "applied_profile_id", "applied_profile_version", "applied_at", "desired_selection_json", "applied_selection_json", "enrollment_generation")
     ID_FIELD_NUMBER: _ClassVar[int]
     LIFECYCLE_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
@@ -51,6 +53,7 @@ class Machine(_message.Message):
     APPLIED_AT_FIELD_NUMBER: _ClassVar[int]
     DESIRED_SELECTION_JSON_FIELD_NUMBER: _ClassVar[int]
     APPLIED_SELECTION_JSON_FIELD_NUMBER: _ClassVar[int]
+    ENROLLMENT_GENERATION_FIELD_NUMBER: _ClassVar[int]
     id: str
     lifecycle: str
     version: int
@@ -67,7 +70,8 @@ class Machine(_message.Message):
     applied_at: _timestamp_pb2.Timestamp
     desired_selection_json: str
     applied_selection_json: str
-    def __init__(self, id: _Optional[str] = ..., lifecycle: _Optional[str] = ..., version: _Optional[int] = ..., desired_profile_id: _Optional[str] = ..., desired_profile_version: _Optional[str] = ..., locators: _Optional[_Iterable[_Union[ConnectionLocator, _Mapping]]] = ..., node_lineage: _Optional[_Iterable[_Union[NodeLineage, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., archived_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., removed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., applied_profile_id: _Optional[str] = ..., applied_profile_version: _Optional[str] = ..., applied_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., desired_selection_json: _Optional[str] = ..., applied_selection_json: _Optional[str] = ...) -> None: ...
+    enrollment_generation: int
+    def __init__(self, id: _Optional[str] = ..., lifecycle: _Optional[str] = ..., version: _Optional[int] = ..., desired_profile_id: _Optional[str] = ..., desired_profile_version: _Optional[str] = ..., locators: _Optional[_Iterable[_Union[ConnectionLocator, _Mapping]]] = ..., node_lineage: _Optional[_Iterable[_Union[NodeLineage, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., archived_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., removed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., applied_profile_id: _Optional[str] = ..., applied_profile_version: _Optional[str] = ..., applied_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., desired_selection_json: _Optional[str] = ..., applied_selection_json: _Optional[str] = ..., enrollment_generation: _Optional[int] = ...) -> None: ...
 
 class CreateMachineRequest(_message.Message):
     __slots__ = ("locators", "desired_profile_id", "desired_profile_version")
@@ -112,16 +116,18 @@ class EnrollmentAttempt(_message.Message):
     def __init__(self, id: _Optional[str] = ..., retry_of_attempt_id: _Optional[str] = ..., correlation_id: _Optional[str] = ..., state: _Optional[str] = ..., terminal_result: _Optional[str] = ..., diagnostics: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., terminal_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class CurrentNodeProjection(_message.Message):
-    __slots__ = ("node_id", "name", "capabilities", "online")
+    __slots__ = ("node_id", "name", "capabilities", "online", "enrollment_generation")
     NODE_ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
     ONLINE_FIELD_NUMBER: _ClassVar[int]
+    ENROLLMENT_GENERATION_FIELD_NUMBER: _ClassVar[int]
     node_id: str
     name: str
     capabilities: _containers.RepeatedScalarFieldContainer[str]
     online: bool
-    def __init__(self, node_id: _Optional[str] = ..., name: _Optional[str] = ..., capabilities: _Optional[_Iterable[str]] = ..., online: _Optional[bool] = ...) -> None: ...
+    enrollment_generation: int
+    def __init__(self, node_id: _Optional[str] = ..., name: _Optional[str] = ..., capabilities: _Optional[_Iterable[str]] = ..., online: _Optional[bool] = ..., enrollment_generation: _Optional[int] = ...) -> None: ...
 
 class MachineAuditEvent(_message.Message):
     __slots__ = ("id", "action", "actor", "detail", "created_at")

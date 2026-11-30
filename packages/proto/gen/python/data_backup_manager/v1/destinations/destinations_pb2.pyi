@@ -223,12 +223,14 @@ class UpdateDestinationResponse(_message.Message):
     def __init__(self, destination: _Optional[_Union[Destination, _Mapping]] = ...) -> None: ...
 
 class BindDestinationRecoveryIdentityRequest(_message.Message):
-    __slots__ = ("id", "identity")
+    __slots__ = ("id", "identity", "location")
     ID_FIELD_NUMBER: _ClassVar[int]
     IDENTITY_FIELD_NUMBER: _ClassVar[int]
+    LOCATION_FIELD_NUMBER: _ClassVar[int]
     id: str
     identity: DestinationDeviceIdentity
-    def __init__(self, id: _Optional[str] = ..., identity: _Optional[_Union[DestinationDeviceIdentity, _Mapping]] = ...) -> None: ...
+    location: str
+    def __init__(self, id: _Optional[str] = ..., identity: _Optional[_Union[DestinationDeviceIdentity, _Mapping]] = ..., location: _Optional[str] = ...) -> None: ...
 
 class BindDestinationRecoveryIdentityResponse(_message.Message):
     __slots__ = ("destination",)

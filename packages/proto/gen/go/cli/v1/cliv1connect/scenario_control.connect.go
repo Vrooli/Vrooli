@@ -40,6 +40,12 @@ const (
 	// ScenarioControlPlaneServiceGetScenarioStatusProcedure is the fully-qualified name of the
 	// ScenarioControlPlaneService's GetScenarioStatus RPC.
 	ScenarioControlPlaneServiceGetScenarioStatusProcedure = "/vrooli.cli.v1.ScenarioControlPlaneService/GetScenarioStatus"
+	// ScenarioControlPlaneServiceWaitScenarioProcedure is the fully-qualified name of the
+	// ScenarioControlPlaneService's WaitScenario RPC.
+	ScenarioControlPlaneServiceWaitScenarioProcedure = "/vrooli.cli.v1.ScenarioControlPlaneService/WaitScenario"
+	// ScenarioControlPlaneServiceGetScenarioDeployReportProcedure is the fully-qualified name of the
+	// ScenarioControlPlaneService's GetScenarioDeployReport RPC.
+	ScenarioControlPlaneServiceGetScenarioDeployReportProcedure = "/vrooli.cli.v1.ScenarioControlPlaneService/GetScenarioDeployReport"
 	// ScenarioControlPlaneServiceGetScenarioFreshnessProcedure is the fully-qualified name of the
 	// ScenarioControlPlaneService's GetScenarioFreshness RPC.
 	ScenarioControlPlaneServiceGetScenarioFreshnessProcedure = "/vrooli.cli.v1.ScenarioControlPlaneService/GetScenarioFreshness"
@@ -65,6 +71,8 @@ const (
 type ScenarioControlPlaneServiceClient interface {
 	ListScenarios(context.Context, *connect.Request[v1.ListScenariosRequest]) (*connect.Response[v1.ScenarioListResponse], error)
 	GetScenarioStatus(context.Context, *connect.Request[v1.GetScenarioStatusRequest]) (*connect.Response[v1.ScenarioStatusSingle], error)
+	WaitScenario(context.Context, *connect.Request[v1.WaitScenarioRequest]) (*connect.Response[v1.ScenarioWaitResponse], error)
+	GetScenarioDeployReport(context.Context, *connect.Request[v1.GetScenarioDeployReportRequest]) (*connect.Response[v1.ScenarioDeployReportResponse], error)
 	GetScenarioFreshness(context.Context, *connect.Request[v1.GetScenarioFreshnessRequest]) (*connect.Response[v1.ScenarioFreshnessResponse], error)
 	GetScenarioLogs(context.Context, *connect.Request[v1.GetScenarioLogsRequest]) (*connect.Response[v1.ScenarioLogsResponse], error)
 	StartScenario(context.Context, *connect.Request[v1.StartScenarioRequest]) (*connect.Response[v1.ScenarioLifecycleResponse], error)
@@ -94,6 +102,18 @@ func NewScenarioControlPlaneServiceClient(httpClient connect.HTTPClient, baseURL
 			httpClient,
 			baseURL+ScenarioControlPlaneServiceGetScenarioStatusProcedure,
 			connect.WithSchema(scenarioControlPlaneServiceMethods.ByName("GetScenarioStatus")),
+			connect.WithClientOptions(opts...),
+		),
+		waitScenario: connect.NewClient[v1.WaitScenarioRequest, v1.ScenarioWaitResponse](
+			httpClient,
+			baseURL+ScenarioControlPlaneServiceWaitScenarioProcedure,
+			connect.WithSchema(scenarioControlPlaneServiceMethods.ByName("WaitScenario")),
+			connect.WithClientOptions(opts...),
+		),
+		getScenarioDeployReport: connect.NewClient[v1.GetScenarioDeployReportRequest, v1.ScenarioDeployReportResponse](
+			httpClient,
+			baseURL+ScenarioControlPlaneServiceGetScenarioDeployReportProcedure,
+			connect.WithSchema(scenarioControlPlaneServiceMethods.ByName("GetScenarioDeployReport")),
 			connect.WithClientOptions(opts...),
 		),
 		getScenarioFreshness: connect.NewClient[v1.GetScenarioFreshnessRequest, v1.ScenarioFreshnessResponse](
@@ -137,14 +157,16 @@ func NewScenarioControlPlaneServiceClient(httpClient connect.HTTPClient, baseURL
 
 // scenarioControlPlaneServiceClient implements ScenarioControlPlaneServiceClient.
 type scenarioControlPlaneServiceClient struct {
-	listScenarios        *connect.Client[v1.ListScenariosRequest, v1.ScenarioListResponse]
-	getScenarioStatus    *connect.Client[v1.GetScenarioStatusRequest, v1.ScenarioStatusSingle]
-	getScenarioFreshness *connect.Client[v1.GetScenarioFreshnessRequest, v1.ScenarioFreshnessResponse]
-	getScenarioLogs      *connect.Client[v1.GetScenarioLogsRequest, v1.ScenarioLogsResponse]
-	startScenario        *connect.Client[v1.StartScenarioRequest, v1.ScenarioLifecycleResponse]
-	stopScenario         *connect.Client[v1.StopScenarioRequest, v1.ScenarioLifecycleResponse]
-	restartScenario      *connect.Client[v1.RestartScenarioRequest, v1.ScenarioLifecycleResponse]
-	setupScenario        *connect.Client[v1.SetupScenarioRequest, v1.ScenarioSetupResponse]
+	listScenarios           *connect.Client[v1.ListScenariosRequest, v1.ScenarioListResponse]
+	getScenarioStatus       *connect.Client[v1.GetScenarioStatusRequest, v1.ScenarioStatusSingle]
+	waitScenario            *connect.Client[v1.WaitScenarioRequest, v1.ScenarioWaitResponse]
+	getScenarioDeployReport *connect.Client[v1.GetScenarioDeployReportRequest, v1.ScenarioDeployReportResponse]
+	getScenarioFreshness    *connect.Client[v1.GetScenarioFreshnessRequest, v1.ScenarioFreshnessResponse]
+	getScenarioLogs         *connect.Client[v1.GetScenarioLogsRequest, v1.ScenarioLogsResponse]
+	startScenario           *connect.Client[v1.StartScenarioRequest, v1.ScenarioLifecycleResponse]
+	stopScenario            *connect.Client[v1.StopScenarioRequest, v1.ScenarioLifecycleResponse]
+	restartScenario         *connect.Client[v1.RestartScenarioRequest, v1.ScenarioLifecycleResponse]
+	setupScenario           *connect.Client[v1.SetupScenarioRequest, v1.ScenarioSetupResponse]
 }
 
 // ListScenarios calls vrooli.cli.v1.ScenarioControlPlaneService.ListScenarios.
@@ -155,6 +177,16 @@ func (c *scenarioControlPlaneServiceClient) ListScenarios(ctx context.Context, r
 // GetScenarioStatus calls vrooli.cli.v1.ScenarioControlPlaneService.GetScenarioStatus.
 func (c *scenarioControlPlaneServiceClient) GetScenarioStatus(ctx context.Context, req *connect.Request[v1.GetScenarioStatusRequest]) (*connect.Response[v1.ScenarioStatusSingle], error) {
 	return c.getScenarioStatus.CallUnary(ctx, req)
+}
+
+// WaitScenario calls vrooli.cli.v1.ScenarioControlPlaneService.WaitScenario.
+func (c *scenarioControlPlaneServiceClient) WaitScenario(ctx context.Context, req *connect.Request[v1.WaitScenarioRequest]) (*connect.Response[v1.ScenarioWaitResponse], error) {
+	return c.waitScenario.CallUnary(ctx, req)
+}
+
+// GetScenarioDeployReport calls vrooli.cli.v1.ScenarioControlPlaneService.GetScenarioDeployReport.
+func (c *scenarioControlPlaneServiceClient) GetScenarioDeployReport(ctx context.Context, req *connect.Request[v1.GetScenarioDeployReportRequest]) (*connect.Response[v1.ScenarioDeployReportResponse], error) {
+	return c.getScenarioDeployReport.CallUnary(ctx, req)
 }
 
 // GetScenarioFreshness calls vrooli.cli.v1.ScenarioControlPlaneService.GetScenarioFreshness.
@@ -192,6 +224,8 @@ func (c *scenarioControlPlaneServiceClient) SetupScenario(ctx context.Context, r
 type ScenarioControlPlaneServiceHandler interface {
 	ListScenarios(context.Context, *connect.Request[v1.ListScenariosRequest]) (*connect.Response[v1.ScenarioListResponse], error)
 	GetScenarioStatus(context.Context, *connect.Request[v1.GetScenarioStatusRequest]) (*connect.Response[v1.ScenarioStatusSingle], error)
+	WaitScenario(context.Context, *connect.Request[v1.WaitScenarioRequest]) (*connect.Response[v1.ScenarioWaitResponse], error)
+	GetScenarioDeployReport(context.Context, *connect.Request[v1.GetScenarioDeployReportRequest]) (*connect.Response[v1.ScenarioDeployReportResponse], error)
 	GetScenarioFreshness(context.Context, *connect.Request[v1.GetScenarioFreshnessRequest]) (*connect.Response[v1.ScenarioFreshnessResponse], error)
 	GetScenarioLogs(context.Context, *connect.Request[v1.GetScenarioLogsRequest]) (*connect.Response[v1.ScenarioLogsResponse], error)
 	StartScenario(context.Context, *connect.Request[v1.StartScenarioRequest]) (*connect.Response[v1.ScenarioLifecycleResponse], error)
@@ -217,6 +251,18 @@ func NewScenarioControlPlaneServiceHandler(svc ScenarioControlPlaneServiceHandle
 		ScenarioControlPlaneServiceGetScenarioStatusProcedure,
 		svc.GetScenarioStatus,
 		connect.WithSchema(scenarioControlPlaneServiceMethods.ByName("GetScenarioStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scenarioControlPlaneServiceWaitScenarioHandler := connect.NewUnaryHandler(
+		ScenarioControlPlaneServiceWaitScenarioProcedure,
+		svc.WaitScenario,
+		connect.WithSchema(scenarioControlPlaneServiceMethods.ByName("WaitScenario")),
+		connect.WithHandlerOptions(opts...),
+	)
+	scenarioControlPlaneServiceGetScenarioDeployReportHandler := connect.NewUnaryHandler(
+		ScenarioControlPlaneServiceGetScenarioDeployReportProcedure,
+		svc.GetScenarioDeployReport,
+		connect.WithSchema(scenarioControlPlaneServiceMethods.ByName("GetScenarioDeployReport")),
 		connect.WithHandlerOptions(opts...),
 	)
 	scenarioControlPlaneServiceGetScenarioFreshnessHandler := connect.NewUnaryHandler(
@@ -261,6 +307,10 @@ func NewScenarioControlPlaneServiceHandler(svc ScenarioControlPlaneServiceHandle
 			scenarioControlPlaneServiceListScenariosHandler.ServeHTTP(w, r)
 		case ScenarioControlPlaneServiceGetScenarioStatusProcedure:
 			scenarioControlPlaneServiceGetScenarioStatusHandler.ServeHTTP(w, r)
+		case ScenarioControlPlaneServiceWaitScenarioProcedure:
+			scenarioControlPlaneServiceWaitScenarioHandler.ServeHTTP(w, r)
+		case ScenarioControlPlaneServiceGetScenarioDeployReportProcedure:
+			scenarioControlPlaneServiceGetScenarioDeployReportHandler.ServeHTTP(w, r)
 		case ScenarioControlPlaneServiceGetScenarioFreshnessProcedure:
 			scenarioControlPlaneServiceGetScenarioFreshnessHandler.ServeHTTP(w, r)
 		case ScenarioControlPlaneServiceGetScenarioLogsProcedure:
@@ -288,6 +338,14 @@ func (UnimplementedScenarioControlPlaneServiceHandler) ListScenarios(context.Con
 
 func (UnimplementedScenarioControlPlaneServiceHandler) GetScenarioStatus(context.Context, *connect.Request[v1.GetScenarioStatusRequest]) (*connect.Response[v1.ScenarioStatusSingle], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.cli.v1.ScenarioControlPlaneService.GetScenarioStatus is not implemented"))
+}
+
+func (UnimplementedScenarioControlPlaneServiceHandler) WaitScenario(context.Context, *connect.Request[v1.WaitScenarioRequest]) (*connect.Response[v1.ScenarioWaitResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.cli.v1.ScenarioControlPlaneService.WaitScenario is not implemented"))
+}
+
+func (UnimplementedScenarioControlPlaneServiceHandler) GetScenarioDeployReport(context.Context, *connect.Request[v1.GetScenarioDeployReportRequest]) (*connect.Response[v1.ScenarioDeployReportResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.cli.v1.ScenarioControlPlaneService.GetScenarioDeployReport is not implemented"))
 }
 
 func (UnimplementedScenarioControlPlaneServiceHandler) GetScenarioFreshness(context.Context, *connect.Request[v1.GetScenarioFreshnessRequest]) (*connect.Response[v1.ScenarioFreshnessResponse], error) {

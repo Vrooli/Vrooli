@@ -155,6 +155,10 @@ message RunAgentUpdateActionRequest {
   string action = 3;
   // Required for uninstall: exact identity returned by preview_cleanup.
   string cleanup_plan_id = 4;
+  // Stable across transport retries for one user intent. Remote lifecycle
+  // actions pass this to Bridge as command_id so its durable receipt prevents
+  // duplicate effects after a lost response or Web Console restart.
+  string idempotency_key = 5;
 }
 
 message RunAgentUpdateActionResponse {

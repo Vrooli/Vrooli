@@ -40,8 +40,12 @@ const (
 	CommissionState_COMMISSION_STATE_LIVE CommissionState = 5
 	// Supervisor window open, goal paused.
 	CommissionState_COMMISSION_STATE_PAUSED CommissionState = 6
-	// Supervisor window open, goal usage-limited, budget-limited or blocked.
+	// Supervisor window open, goal usage-limited or budget-limited, or blocked
+	// for a reason other than a turn error.
 	CommissionState_COMMISSION_STATE_LIMITED CommissionState = 7
+	// Supervisor window open, goal blocked because its last turn ended on an
+	// error (CommissionSummary.halt says which and what recovery does).
+	CommissionState_COMMISSION_STATE_HALTED CommissionState = 8
 )
 
 // Enum value maps for CommissionState.
@@ -55,6 +59,7 @@ var (
 		5: "COMMISSION_STATE_LIVE",
 		6: "COMMISSION_STATE_PAUSED",
 		7: "COMMISSION_STATE_LIMITED",
+		8: "COMMISSION_STATE_HALTED",
 	}
 	CommissionState_value = map[string]int32{
 		"COMMISSION_STATE_UNSPECIFIED": 0,
@@ -65,6 +70,7 @@ var (
 		"COMMISSION_STATE_LIVE":        5,
 		"COMMISSION_STATE_PAUSED":      6,
 		"COMMISSION_STATE_LIMITED":     7,
+		"COMMISSION_STATE_HALTED":      8,
 	}
 )
 
@@ -579,8 +585,15 @@ type CommissionSummary struct {
 	EntryReading *shared.EntryReading `protobuf:"bytes,19,opt,name=entry_reading,json=entryReading,proto3" json:"entry_reading,omitempty"`
 	// Evidence-backed historical disposition; it does not change live worker state.
 	HistoricalSettlement *HistoricalSettlement `protobuf:"bytes,20,opt,name=historical_settlement,json=historicalSettlement,proto3" json:"historical_settlement,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Where a running window's own record disagrees with what the desk observes:
+	// no STATE.md an hour into the window, or a STATE.md `Goal:` line that says
+	// active while the goal is not. Empty when the window's record is honest.
+	// Each is one plain sentence; the steward reads them from here.
+	Flags []string `protobuf:"bytes,21,rep,name=flags,proto3" json:"flags,omitempty"`
+	// Why a halted commission's goal stopped; unset in every other state.
+	Halt          *TurnHalt `protobuf:"bytes,22,opt,name=halt,proto3" json:"halt,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CommissionSummary) Reset() {
@@ -753,6 +766,198 @@ func (x *CommissionSummary) GetHistoricalSettlement() *HistoricalSettlement {
 	return nil
 }
 
+func (x *CommissionSummary) GetFlags() []string {
+	if x != nil {
+		return x.Flags
+	}
+	return nil
+}
+
+func (x *CommissionSummary) GetHalt() *TurnHalt {
+	if x != nil {
+		return x.Halt
+	}
+	return nil
+}
+
+// TurnHalt is a goal Codex blocked because a goal turn ended on an error:
+// the error, its class in packages/codex-rollout/turn_errors.json, and what
+// the desk's recovery pass does about it (SYSTEM.md §6).
+type TurnHalt struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// When the turn ended on the error, and the rollout it was read from.
+	At     *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=at,proto3" json:"at,omitempty"`
+	TurnId string                 `protobuf:"bytes,2,opt,name=turn_id,json=turnId,proto3" json:"turn_id,omitempty"`
+	Source string                 `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	// Codex's error message verbatim, and its codex_error_info normalised to
+	// one key ("other", "server_overloaded", "http_connection_failed").
+	Message        string `protobuf:"bytes,4,opt,name=message,proto3" json:"message,omitempty"`
+	CodexErrorInfo string `protobuf:"bytes,5,opt,name=codex_error_info,json=codexErrorInfo,proto3" json:"codex_error_info,omitempty"`
+	HttpStatus     int32  `protobuf:"varint,6,opt,name=http_status,json=httpStatus,proto3" json:"http_status,omitempty"`
+	// The class ("transient", "capacity", ...), what it means, and the
+	// matching rule's id (empty when no rule matched).
+	ErrorClass string `protobuf:"bytes,7,opt,name=error_class,json=errorClass,proto3" json:"error_class,omitempty"`
+	Meaning    string `protobuf:"bytes,8,opt,name=meaning,proto3" json:"meaning,omitempty"`
+	Rule       string `protobuf:"bytes,9,opt,name=rule,proto3" json:"rule,omitempty"`
+	// "resume" while an automatic resume is due, else "escalate".
+	RecoveryAction string `protobuf:"bytes,10,opt,name=recovery_action,json=recoveryAction,proto3" json:"recovery_action,omitempty"`
+	// Automatic resumes counted within the class's window, and the cap.
+	Attempts    int32 `protobuf:"varint,11,opt,name=attempts,proto3" json:"attempts,omitempty"`
+	MaxAttempts int32 `protobuf:"varint,12,opt,name=max_attempts,json=maxAttempts,proto3" json:"max_attempts,omitempty"`
+	// When the next automatic resume may be made; unset when escalating.
+	NextAttemptAt *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=next_attempt_at,json=nextAttemptAt,proto3" json:"next_attempt_at,omitempty"`
+	// Why the halt is not resumed automatically; empty while it will be.
+	Escalation string `protobuf:"bytes,14,opt,name=escalation,proto3" json:"escalation,omitempty"`
+	// LAUNCH.json records the escalation of this halt.
+	Escalated bool `protobuf:"varint,15,opt,name=escalated,proto3" json:"escalated,omitempty"`
+	// The newest recovery entry for this halt: its outcome, empty when none.
+	LastOutcome   string `protobuf:"bytes,16,opt,name=last_outcome,json=lastOutcome,proto3" json:"last_outcome,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TurnHalt) Reset() {
+	*x = TurnHalt{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TurnHalt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TurnHalt) ProtoMessage() {}
+
+func (x *TurnHalt) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TurnHalt.ProtoReflect.Descriptor instead.
+func (*TurnHalt) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *TurnHalt) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+func (x *TurnHalt) GetTurnId() string {
+	if x != nil {
+		return x.TurnId
+	}
+	return ""
+}
+
+func (x *TurnHalt) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *TurnHalt) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *TurnHalt) GetCodexErrorInfo() string {
+	if x != nil {
+		return x.CodexErrorInfo
+	}
+	return ""
+}
+
+func (x *TurnHalt) GetHttpStatus() int32 {
+	if x != nil {
+		return x.HttpStatus
+	}
+	return 0
+}
+
+func (x *TurnHalt) GetErrorClass() string {
+	if x != nil {
+		return x.ErrorClass
+	}
+	return ""
+}
+
+func (x *TurnHalt) GetMeaning() string {
+	if x != nil {
+		return x.Meaning
+	}
+	return ""
+}
+
+func (x *TurnHalt) GetRule() string {
+	if x != nil {
+		return x.Rule
+	}
+	return ""
+}
+
+func (x *TurnHalt) GetRecoveryAction() string {
+	if x != nil {
+		return x.RecoveryAction
+	}
+	return ""
+}
+
+func (x *TurnHalt) GetAttempts() int32 {
+	if x != nil {
+		return x.Attempts
+	}
+	return 0
+}
+
+func (x *TurnHalt) GetMaxAttempts() int32 {
+	if x != nil {
+		return x.MaxAttempts
+	}
+	return 0
+}
+
+func (x *TurnHalt) GetNextAttemptAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NextAttemptAt
+	}
+	return nil
+}
+
+func (x *TurnHalt) GetEscalation() string {
+	if x != nil {
+		return x.Escalation
+	}
+	return ""
+}
+
+func (x *TurnHalt) GetEscalated() bool {
+	if x != nil {
+		return x.Escalated
+	}
+	return false
+}
+
+func (x *TurnHalt) GetLastOutcome() string {
+	if x != nil {
+		return x.LastOutcome
+	}
+	return ""
+}
+
 type HistoricalSettlement struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Status     string                 `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
@@ -770,7 +975,7 @@ type HistoricalSettlement struct {
 
 func (x *HistoricalSettlement) Reset() {
 	*x = HistoricalSettlement{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[3]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -782,7 +987,7 @@ func (x *HistoricalSettlement) String() string {
 func (*HistoricalSettlement) ProtoMessage() {}
 
 func (x *HistoricalSettlement) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[3]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -795,7 +1000,7 @@ func (x *HistoricalSettlement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoricalSettlement.ProtoReflect.Descriptor instead.
 func (*HistoricalSettlement) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{3}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *HistoricalSettlement) GetStatus() string {
@@ -871,7 +1076,7 @@ type RunFolder struct {
 
 func (x *RunFolder) Reset() {
 	*x = RunFolder{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[4]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -883,7 +1088,7 @@ func (x *RunFolder) String() string {
 func (*RunFolder) ProtoMessage() {}
 
 func (x *RunFolder) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[4]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -896,7 +1101,7 @@ func (x *RunFolder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunFolder.ProtoReflect.Descriptor instead.
 func (*RunFolder) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{4}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *RunFolder) GetTopic() string {
@@ -939,7 +1144,7 @@ type Overlap struct {
 
 func (x *Overlap) Reset() {
 	*x = Overlap{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[5]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -951,7 +1156,7 @@ func (x *Overlap) String() string {
 func (*Overlap) ProtoMessage() {}
 
 func (x *Overlap) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[5]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -964,7 +1169,7 @@ func (x *Overlap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Overlap.ProtoReflect.Descriptor instead.
 func (*Overlap) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{5}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Overlap) GetTopic() string {
@@ -997,7 +1202,7 @@ type Lens struct {
 
 func (x *Lens) Reset() {
 	*x = Lens{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[6]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1009,7 +1214,7 @@ func (x *Lens) String() string {
 func (*Lens) ProtoMessage() {}
 
 func (x *Lens) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[6]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1022,7 +1227,7 @@ func (x *Lens) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Lens.ProtoReflect.Descriptor instead.
 func (*Lens) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{6}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Lens) GetName() string {
@@ -1064,7 +1269,7 @@ type StateCount struct {
 
 func (x *StateCount) Reset() {
 	*x = StateCount{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[7]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1076,7 +1281,7 @@ func (x *StateCount) String() string {
 func (*StateCount) ProtoMessage() {}
 
 func (x *StateCount) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[7]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1089,7 +1294,7 @@ func (x *StateCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StateCount.ProtoReflect.Descriptor instead.
 func (*StateCount) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{7}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *StateCount) GetState() CommissionState {
@@ -1125,7 +1330,7 @@ type MissionCheck struct {
 
 func (x *MissionCheck) Reset() {
 	*x = MissionCheck{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[8]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1137,7 +1342,7 @@ func (x *MissionCheck) String() string {
 func (*MissionCheck) ProtoMessage() {}
 
 func (x *MissionCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[8]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1150,7 +1355,7 @@ func (x *MissionCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MissionCheck.ProtoReflect.Descriptor instead.
 func (*MissionCheck) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{8}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *MissionCheck) GetMode() string {
@@ -1234,7 +1439,7 @@ type ResearchWrite struct {
 
 func (x *ResearchWrite) Reset() {
 	*x = ResearchWrite{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[9]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1246,7 +1451,7 @@ func (x *ResearchWrite) String() string {
 func (*ResearchWrite) ProtoMessage() {}
 
 func (x *ResearchWrite) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[9]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1259,7 +1464,7 @@ func (x *ResearchWrite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResearchWrite.ProtoReflect.Descriptor instead.
 func (*ResearchWrite) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{9}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ResearchWrite) GetAt() *shared.DerivedTime {
@@ -1308,7 +1513,7 @@ type ReviewTouch struct {
 
 func (x *ReviewTouch) Reset() {
 	*x = ReviewTouch{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[10]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1320,7 +1525,7 @@ func (x *ReviewTouch) String() string {
 func (*ReviewTouch) ProtoMessage() {}
 
 func (x *ReviewTouch) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[10]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1333,7 +1538,7 @@ func (x *ReviewTouch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewTouch.ProtoReflect.Descriptor instead.
 func (*ReviewTouch) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{10}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReviewTouch) GetReviewId() string {
@@ -1363,6 +1568,7 @@ type TopicSummary struct {
 	LiveCommissionIds    []string `protobuf:"bytes,8,rep,name=live_commission_ids,json=liveCommissionIds,proto3" json:"live_commission_ids,omitempty"`
 	PausedCommissionIds  []string `protobuf:"bytes,9,rep,name=paused_commission_ids,json=pausedCommissionIds,proto3" json:"paused_commission_ids,omitempty"`
 	LimitedCommissionIds []string `protobuf:"bytes,10,rep,name=limited_commission_ids,json=limitedCommissionIds,proto3" json:"limited_commission_ids,omitempty"`
+	HaltedCommissionIds  []string `protobuf:"bytes,17,rep,name=halted_commission_ids,json=haltedCommissionIds,proto3" json:"halted_commission_ids,omitempty"`
 	// Other names under topics/ that link to this topic's folder; a link
 	// through one names this topic.
 	Aliases []string `protobuf:"bytes,11,rep,name=aliases,proto3" json:"aliases,omitempty"`
@@ -1374,13 +1580,18 @@ type TopicSummary struct {
 	// Optional current view, tool inventory and feedback record links. The
 	// research files remain authoritative; these are bounded navigation facts.
 	WorkspaceFiles *TopicWorkspaceFiles `protobuf:"bytes,14,opt,name=workspace_files,json=workspaceFiles,proto3" json:"workspace_files,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Workstreams whose status cell says `landed <date>` within the last 10 days,
+	// and the newest such date (YYYY-MM-DD, empty when none): the same numbers as
+	// the research README's "Landed (10 d)" column, both from mission_check.py.
+	Landed_10D    int32  `protobuf:"varint,15,opt,name=landed_10d,json=landed10d,proto3" json:"landed_10d,omitempty"`
+	LastLandedAt  string `protobuf:"bytes,16,opt,name=last_landed_at,json=lastLandedAt,proto3" json:"last_landed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TopicSummary) Reset() {
 	*x = TopicSummary{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[11]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1392,7 +1603,7 @@ func (x *TopicSummary) String() string {
 func (*TopicSummary) ProtoMessage() {}
 
 func (x *TopicSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[11]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1405,7 +1616,7 @@ func (x *TopicSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopicSummary.ProtoReflect.Descriptor instead.
 func (*TopicSummary) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{11}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *TopicSummary) GetTopic() string {
@@ -1464,6 +1675,13 @@ func (x *TopicSummary) GetLimitedCommissionIds() []string {
 	return nil
 }
 
+func (x *TopicSummary) GetHaltedCommissionIds() []string {
+	if x != nil {
+		return x.HaltedCommissionIds
+	}
+	return nil
+}
+
 func (x *TopicSummary) GetAliases() []string {
 	if x != nil {
 		return x.Aliases
@@ -1492,6 +1710,20 @@ func (x *TopicSummary) GetWorkspaceFiles() *TopicWorkspaceFiles {
 	return nil
 }
 
+func (x *TopicSummary) GetLanded_10D() int32 {
+	if x != nil {
+		return x.Landed_10D
+	}
+	return 0
+}
+
+func (x *TopicSummary) GetLastLandedAt() string {
+	if x != nil {
+		return x.LastLandedAt
+	}
+	return ""
+}
+
 type TopicOptionalFile struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Absent when the optional file is not present or could not be read; consult
@@ -1504,7 +1736,7 @@ type TopicOptionalFile struct {
 
 func (x *TopicOptionalFile) Reset() {
 	*x = TopicOptionalFile{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[12]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1516,7 +1748,7 @@ func (x *TopicOptionalFile) String() string {
 func (*TopicOptionalFile) ProtoMessage() {}
 
 func (x *TopicOptionalFile) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[12]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1529,7 +1761,7 @@ func (x *TopicOptionalFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopicOptionalFile.ProtoReflect.Descriptor instead.
 func (*TopicOptionalFile) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{12}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *TopicOptionalFile) GetFile() *shared.FileFact {
@@ -1562,7 +1794,7 @@ type TopicWorkspaceFiles struct {
 
 func (x *TopicWorkspaceFiles) Reset() {
 	*x = TopicWorkspaceFiles{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[13]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1574,7 +1806,7 @@ func (x *TopicWorkspaceFiles) String() string {
 func (*TopicWorkspaceFiles) ProtoMessage() {}
 
 func (x *TopicWorkspaceFiles) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[13]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1587,7 +1819,7 @@ func (x *TopicWorkspaceFiles) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TopicWorkspaceFiles.ProtoReflect.Descriptor instead.
 func (*TopicWorkspaceFiles) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{13}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *TopicWorkspaceFiles) GetCurrentView() *TopicOptionalFile {
@@ -1654,7 +1886,7 @@ type ResearchCapability struct {
 
 func (x *ResearchCapability) Reset() {
 	*x = ResearchCapability{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[14]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1666,7 +1898,7 @@ func (x *ResearchCapability) String() string {
 func (*ResearchCapability) ProtoMessage() {}
 
 func (x *ResearchCapability) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[14]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1679,7 +1911,7 @@ func (x *ResearchCapability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResearchCapability.ProtoReflect.Descriptor instead.
 func (*ResearchCapability) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{14}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ResearchCapability) GetId() string {
@@ -1718,7 +1950,7 @@ type GetOverviewRequest struct {
 
 func (x *GetOverviewRequest) Reset() {
 	*x = GetOverviewRequest{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[15]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1730,7 +1962,7 @@ func (x *GetOverviewRequest) String() string {
 func (*GetOverviewRequest) ProtoMessage() {}
 
 func (x *GetOverviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[15]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1743,7 +1975,7 @@ func (x *GetOverviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOverviewRequest.ProtoReflect.Descriptor instead.
 func (*GetOverviewRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{15}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{16}
 }
 
 type GetOverviewResponse struct {
@@ -1771,14 +2003,18 @@ type GetOverviewResponse struct {
 	WebConsoleAccess     string           `protobuf:"bytes,11,opt,name=web_console_access,json=webConsoleAccess,proto3" json:"web_console_access,omitempty"`
 	// Pairs of commissions that both have a supervisor window open now (live,
 	// paused or limited) and share a topic: what overlaps today.
-	OpenOverlaps  []*Overlap `protobuf:"bytes,12,rep,name=open_overlaps,json=openOverlaps,proto3" json:"open_overlaps,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	OpenOverlaps []*Overlap `protobuf:"bytes,12,rep,name=open_overlaps,json=openOverlaps,proto3" json:"open_overlaps,omitempty"`
+	// Operator answers still in a level's INBOX.md, oldest first: each is an
+	// approved decision whose executor has not been started (`needs_you.py
+	// spawn <item_id>` prints the message that starts it).
+	AnswersWaiting []*AnswerWaiting `protobuf:"bytes,13,rep,name=answers_waiting,json=answersWaiting,proto3" json:"answers_waiting,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetOverviewResponse) Reset() {
 	*x = GetOverviewResponse{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[16]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1790,7 +2026,7 @@ func (x *GetOverviewResponse) String() string {
 func (*GetOverviewResponse) ProtoMessage() {}
 
 func (x *GetOverviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[16]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1803,7 +2039,7 @@ func (x *GetOverviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOverviewResponse.ProtoReflect.Descriptor instead.
 func (*GetOverviewResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{16}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetOverviewResponse) GetGeneratedAt() *timestamppb.Timestamp {
@@ -1883,6 +2119,104 @@ func (x *GetOverviewResponse) GetOpenOverlaps() []*Overlap {
 	return nil
 }
 
+func (x *GetOverviewResponse) GetAnswersWaiting() []*AnswerWaiting {
+	if x != nil {
+		return x.AnswersWaiting
+	}
+	return nil
+}
+
+// AnswerWaiting is one operator answer that has landed in a level's inbox and
+// has not been drained: nothing has acted on it yet.
+type AnswerWaiting struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "topic:<slug>" or "supervisor" (the research home's own level).
+	Owner  string `protobuf:"bytes,1,opt,name=owner,proto3" json:"owner,omitempty"`
+	ItemId string `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	// The chosen option key; empty when the entry does not parse.
+	Answer     string                 `protobuf:"bytes,3,opt,name=answer,proto3" json:"answer,omitempty"`
+	AnsweredAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=answered_at,json=answeredAt,proto3" json:"answered_at,omitempty"`
+	// The INBOX.md holding the entry.
+	Inbox string `protobuf:"bytes,5,opt,name=inbox,proto3" json:"inbox,omitempty"`
+	// True while a manager window is live on the topic: it drains the inbox at
+	// its next review. False means no window reads it.
+	LiveWindowReads bool `protobuf:"varint,6,opt,name=live_window_reads,json=liveWindowReads,proto3" json:"live_window_reads,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *AnswerWaiting) Reset() {
+	*x = AnswerWaiting{}
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnswerWaiting) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnswerWaiting) ProtoMessage() {}
+
+func (x *AnswerWaiting) ProtoReflect() protoreflect.Message {
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnswerWaiting.ProtoReflect.Descriptor instead.
+func (*AnswerWaiting) Descriptor() ([]byte, []int) {
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *AnswerWaiting) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *AnswerWaiting) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *AnswerWaiting) GetAnswer() string {
+	if x != nil {
+		return x.Answer
+	}
+	return ""
+}
+
+func (x *AnswerWaiting) GetAnsweredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AnsweredAt
+	}
+	return nil
+}
+
+func (x *AnswerWaiting) GetInbox() string {
+	if x != nil {
+		return x.Inbox
+	}
+	return ""
+}
+
+func (x *AnswerWaiting) GetLiveWindowReads() bool {
+	if x != nil {
+		return x.LiveWindowReads
+	}
+	return false
+}
+
 type ListCommissionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Empty: every state.
@@ -1893,7 +2227,7 @@ type ListCommissionsRequest struct {
 
 func (x *ListCommissionsRequest) Reset() {
 	*x = ListCommissionsRequest{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[17]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1905,7 +2239,7 @@ func (x *ListCommissionsRequest) String() string {
 func (*ListCommissionsRequest) ProtoMessage() {}
 
 func (x *ListCommissionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[17]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1918,7 +2252,7 @@ func (x *ListCommissionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommissionsRequest.ProtoReflect.Descriptor instead.
 func (*ListCommissionsRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{17}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListCommissionsRequest) GetStates() []CommissionState {
@@ -1937,7 +2271,7 @@ type ListCommissionsResponse struct {
 
 func (x *ListCommissionsResponse) Reset() {
 	*x = ListCommissionsResponse{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[18]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1949,7 +2283,7 @@ func (x *ListCommissionsResponse) String() string {
 func (*ListCommissionsResponse) ProtoMessage() {}
 
 func (x *ListCommissionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[18]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1962,7 +2296,7 @@ func (x *ListCommissionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCommissionsResponse.ProtoReflect.Descriptor instead.
 func (*ListCommissionsResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{18}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListCommissionsResponse) GetCommissions() []*CommissionSummary {
@@ -1981,7 +2315,7 @@ type GetCommissionRequest struct {
 
 func (x *GetCommissionRequest) Reset() {
 	*x = GetCommissionRequest{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[19]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1993,7 +2327,7 @@ func (x *GetCommissionRequest) String() string {
 func (*GetCommissionRequest) ProtoMessage() {}
 
 func (x *GetCommissionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[19]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2006,7 +2340,7 @@ func (x *GetCommissionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommissionRequest.ProtoReflect.Descriptor instead.
 func (*GetCommissionRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{19}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetCommissionRequest) GetId() string {
@@ -2057,7 +2391,7 @@ type GetCommissionResponse struct {
 
 func (x *GetCommissionResponse) Reset() {
 	*x = GetCommissionResponse{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[20]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2069,7 +2403,7 @@ func (x *GetCommissionResponse) String() string {
 func (*GetCommissionResponse) ProtoMessage() {}
 
 func (x *GetCommissionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[20]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2082,7 +2416,7 @@ func (x *GetCommissionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCommissionResponse.ProtoReflect.Descriptor instead.
 func (*GetCommissionResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{20}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetCommissionResponse) GetCommission() *CommissionSummary {
@@ -2184,7 +2518,7 @@ type ListTopicsRequest struct {
 
 func (x *ListTopicsRequest) Reset() {
 	*x = ListTopicsRequest{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[21]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2196,7 +2530,7 @@ func (x *ListTopicsRequest) String() string {
 func (*ListTopicsRequest) ProtoMessage() {}
 
 func (x *ListTopicsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[21]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2209,7 +2543,7 @@ func (x *ListTopicsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopicsRequest.ProtoReflect.Descriptor instead.
 func (*ListTopicsRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{21}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{23}
 }
 
 type ListTopicsResponse struct {
@@ -2228,7 +2562,7 @@ type ListTopicsResponse struct {
 
 func (x *ListTopicsResponse) Reset() {
 	*x = ListTopicsResponse{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[22]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2240,7 +2574,7 @@ func (x *ListTopicsResponse) String() string {
 func (*ListTopicsResponse) ProtoMessage() {}
 
 func (x *ListTopicsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[22]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2253,7 +2587,7 @@ func (x *ListTopicsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTopicsResponse.ProtoReflect.Descriptor instead.
 func (*ListTopicsResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{22}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListTopicsResponse) GetTopics() []*TopicSummary {
@@ -2306,7 +2640,7 @@ type GetChangesRequest struct {
 
 func (x *GetChangesRequest) Reset() {
 	*x = GetChangesRequest{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[23]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2318,7 +2652,7 @@ func (x *GetChangesRequest) String() string {
 func (*GetChangesRequest) ProtoMessage() {}
 
 func (x *GetChangesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[23]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2331,7 +2665,7 @@ func (x *GetChangesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChangesRequest.ProtoReflect.Descriptor instead.
 func (*GetChangesRequest) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{23}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetChangesRequest) GetSubject() ChangeSubject {
@@ -2371,7 +2705,7 @@ type LedgerAddition struct {
 
 func (x *LedgerAddition) Reset() {
 	*x = LedgerAddition{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[24]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2383,7 +2717,7 @@ func (x *LedgerAddition) String() string {
 func (*LedgerAddition) ProtoMessage() {}
 
 func (x *LedgerAddition) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[24]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2396,7 +2730,7 @@ func (x *LedgerAddition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LedgerAddition.ProtoReflect.Descriptor instead.
 func (*LedgerAddition) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{24}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *LedgerAddition) GetPath() string {
@@ -2440,7 +2774,7 @@ type StatusChange struct {
 
 func (x *StatusChange) Reset() {
 	*x = StatusChange{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[25]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2452,7 +2786,7 @@ func (x *StatusChange) String() string {
 func (*StatusChange) ProtoMessage() {}
 
 func (x *StatusChange) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[25]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2465,7 +2799,7 @@ func (x *StatusChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusChange.ProtoReflect.Descriptor instead.
 func (*StatusChange) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{25}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *StatusChange) GetTopic() string {
@@ -2527,7 +2861,7 @@ type GetChangesResponse struct {
 
 func (x *GetChangesResponse) Reset() {
 	*x = GetChangesResponse{}
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[26]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2539,7 +2873,7 @@ func (x *GetChangesResponse) String() string {
 func (*GetChangesResponse) ProtoMessage() {}
 
 func (x *GetChangesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[26]
+	mi := &file_research_desk_v1_activity_activity_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2552,7 +2886,7 @@ func (x *GetChangesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChangesResponse.ProtoReflect.Descriptor instead.
 func (*GetChangesResponse) Descriptor() ([]byte, []int) {
-	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{26}
+	return file_research_desk_v1_activity_activity_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetChangesResponse) GetSince() *timestamppb.Timestamp {
@@ -2651,8 +2985,7 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\bTopicRef\x12\x14\n" +
 	"\x05topic\x18\x01 \x01(\tR\x05topic\x12\x14\n" +
 	"\x05basis\x18\x02 \x01(\tR\x05basis\x12\x16\n" +
-	"\x06source\x18\x03 \x01(\tR\x06source\"\xaa\n" +
-	"\n" +
+	"\x06source\x18\x03 \x01(\tR\x06source\"\x80\v\n" +
 	"\x11CommissionSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06folder\x18\x02 \x01(\tR\x06folder\x12A\n" +
@@ -2677,7 +3010,31 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x11touched_after_end\x18\x11 \x01(\v2+.vrooli.research_desk.v1.shared.DerivedTimeR\x0ftouchedAfterEnd\x12Q\n" +
 	"\rnever_started\x18\x12 \x01(\v2,.vrooli.research_desk.v1.shared.NeverStartedR\fneverStarted\x12Q\n" +
 	"\rentry_reading\x18\x13 \x01(\v2,.vrooli.research_desk.v1.shared.EntryReadingR\fentryReading\x12k\n" +
-	"\x15historical_settlement\x18\x14 \x01(\v26.vrooli.research_desk.v1.activity.HistoricalSettlementR\x14historicalSettlement\"\xfe\x02\n" +
+	"\x15historical_settlement\x18\x14 \x01(\v26.vrooli.research_desk.v1.activity.HistoricalSettlementR\x14historicalSettlement\x12\x14\n" +
+	"\x05flags\x18\x15 \x03(\tR\x05flags\x12>\n" +
+	"\x04halt\x18\x16 \x01(\v2*.vrooli.research_desk.v1.activity.TurnHaltR\x04halt\"\xa8\x04\n" +
+	"\bTurnHalt\x12*\n" +
+	"\x02at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x17\n" +
+	"\aturn_id\x18\x02 \x01(\tR\x06turnId\x12\x16\n" +
+	"\x06source\x18\x03 \x01(\tR\x06source\x12\x18\n" +
+	"\amessage\x18\x04 \x01(\tR\amessage\x12(\n" +
+	"\x10codex_error_info\x18\x05 \x01(\tR\x0ecodexErrorInfo\x12\x1f\n" +
+	"\vhttp_status\x18\x06 \x01(\x05R\n" +
+	"httpStatus\x12\x1f\n" +
+	"\verror_class\x18\a \x01(\tR\n" +
+	"errorClass\x12\x18\n" +
+	"\ameaning\x18\b \x01(\tR\ameaning\x12\x12\n" +
+	"\x04rule\x18\t \x01(\tR\x04rule\x12'\n" +
+	"\x0frecovery_action\x18\n" +
+	" \x01(\tR\x0erecoveryAction\x12\x1a\n" +
+	"\battempts\x18\v \x01(\x05R\battempts\x12!\n" +
+	"\fmax_attempts\x18\f \x01(\x05R\vmaxAttempts\x12B\n" +
+	"\x0fnext_attempt_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\rnextAttemptAt\x12\x1e\n" +
+	"\n" +
+	"escalation\x18\x0e \x01(\tR\n" +
+	"escalation\x12\x1c\n" +
+	"\tescalated\x18\x0f \x01(\bR\tescalated\x12!\n" +
+	"\flast_outcome\x18\x10 \x01(\tR\vlastOutcome\"\xfe\x02\n" +
 	"\x14HistoricalSettlement\x12\x16\n" +
 	"\x06status\x18\x01 \x01(\tR\x06status\x12/\n" +
 	"\x05as_of\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04asOf\x12;\n" +
@@ -2727,7 +3084,7 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x05topic\x18\x05 \x01(\tR\x05topic\"h\n" +
 	"\vReviewTouch\x12\x1b\n" +
 	"\treview_id\x18\x01 \x01(\tR\breviewId\x12<\n" +
-	"\x04file\x18\x02 \x01(\v2(.vrooli.research_desk.v1.shared.FileFactR\x04file\"\xec\x05\n" +
+	"\x04file\x18\x02 \x01(\v2(.vrooli.research_desk.v1.shared.FileFactR\x04file\"\xe5\x06\n" +
 	"\fTopicSummary\x12\x14\n" +
 	"\x05topic\x18\x01 \x01(\tR\x05topic\x12A\n" +
 	"\x05title\x18\x02 \x01(\v2+.vrooli.research_desk.v1.shared.DerivedTextR\x05title\x12%\n" +
@@ -2737,12 +3094,16 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x13live_commission_ids\x18\b \x03(\tR\x11liveCommissionIds\x122\n" +
 	"\x15paused_commission_ids\x18\t \x03(\tR\x13pausedCommissionIds\x124\n" +
 	"\x16limited_commission_ids\x18\n" +
-	" \x03(\tR\x14limitedCommissionIds\x12\x18\n" +
+	" \x03(\tR\x14limitedCommissionIds\x122\n" +
+	"\x15halted_commission_ids\x18\x11 \x03(\tR\x13haltedCommissionIds\x12\x18\n" +
 	"\aaliases\x18\v \x03(\tR\aaliases\x12_\n" +
 	"\x13last_research_write\x18\f \x01(\v2/.vrooli.research_desk.v1.activity.ResearchWriteR\x11lastResearchWrite\x12N\n" +
 	"\vlast_review\x18\r \x01(\v2-.vrooli.research_desk.v1.activity.ReviewTouchR\n" +
 	"lastReview\x12^\n" +
-	"\x0fworkspace_files\x18\x0e \x01(\v25.vrooli.research_desk.v1.activity.TopicWorkspaceFilesR\x0eworkspaceFiles\"\x97\x01\n" +
+	"\x0fworkspace_files\x18\x0e \x01(\v25.vrooli.research_desk.v1.activity.TopicWorkspaceFilesR\x0eworkspaceFiles\x12\x1d\n" +
+	"\n" +
+	"landed_10d\x18\x0f \x01(\x05R\tlanded10d\x12$\n" +
+	"\x0elast_landed_at\x18\x10 \x01(\tR\flastLandedAt\"\x97\x01\n" +
 	"\x11TopicOptionalFile\x12<\n" +
 	"\x04file\x18\x01 \x01(\v2(.vrooli.research_desk.v1.shared.FileFactR\x04file\x12D\n" +
 	"\bevidence\x18\x02 \x01(\v2(.vrooli.research_desk.v1.shared.EvidenceR\bevidence\"\xc8\x04\n" +
@@ -2759,7 +3120,7 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x04kind\x18\x02 \x01(\x0e20.vrooli.research_desk.v1.activity.CapabilityKindR\x04kind\x12\x12\n" +
 	"\x04path\x18\x03 \x01(\tR\x04path\x12\x1a\n" +
 	"\bproblems\x18\x04 \x03(\tR\bproblems\"\x14\n" +
-	"\x12GetOverviewRequest\"\xb8\x06\n" +
+	"\x12GetOverviewRequest\"\x92\a\n" +
 	"\x13GetOverviewResponse\x12=\n" +
 	"\fgenerated_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\vgeneratedAt\x12#\n" +
 	"\rresearch_home\x18\x02 \x01(\tR\fresearchHome\x12O\n" +
@@ -2774,7 +3135,16 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x17web_console_access_kind\x18\n" +
 	" \x01(\x0e22.vrooli.research_desk.v1.activity.WebConsoleAccessR\x14webConsoleAccessKind\x12,\n" +
 	"\x12web_console_access\x18\v \x01(\tR\x10webConsoleAccess\x12N\n" +
-	"\ropen_overlaps\x18\f \x03(\v2).vrooli.research_desk.v1.activity.OverlapR\fopenOverlaps\"c\n" +
+	"\ropen_overlaps\x18\f \x03(\v2).vrooli.research_desk.v1.activity.OverlapR\fopenOverlaps\x12X\n" +
+	"\x0fanswers_waiting\x18\r \x03(\v2/.vrooli.research_desk.v1.activity.AnswerWaitingR\x0eanswersWaiting\"\xd5\x01\n" +
+	"\rAnswerWaiting\x12\x14\n" +
+	"\x05owner\x18\x01 \x01(\tR\x05owner\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x16\n" +
+	"\x06answer\x18\x03 \x01(\tR\x06answer\x12;\n" +
+	"\vanswered_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"answeredAt\x12\x14\n" +
+	"\x05inbox\x18\x05 \x01(\tR\x05inbox\x12*\n" +
+	"\x11live_window_reads\x18\x06 \x01(\bR\x0fliveWindowReads\"c\n" +
 	"\x16ListCommissionsRequest\x12I\n" +
 	"\x06states\x18\x01 \x03(\x0e21.vrooli.research_desk.v1.activity.CommissionStateR\x06states\"p\n" +
 	"\x17ListCommissionsResponse\x12U\n" +
@@ -2838,7 +3208,7 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	" \x03(\v2(.vrooli.research_desk.v1.shared.EvidenceR\n" +
 	"unreadable\x12O\n" +
 	"\rbaseline_kind\x18\v \x01(\x0e2*.vrooli.research_desk.v1.activity.BaselineR\fbaselineKind\x12\x1b\n" +
-	"\tnot_shown\x18\f \x03(\tR\bnotShown*\x80\x02\n" +
+	"\tnot_shown\x18\f \x03(\tR\bnotShown*\x9d\x02\n" +
 	"\x0fCommissionState\x12 \n" +
 	"\x1cCOMMISSION_STATE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16COMMISSION_STATE_ENDED\x10\x01\x12\x1d\n" +
@@ -2847,7 +3217,8 @@ const file_research_desk_v1_activity_activity_proto_rawDesc = "" +
 	"\x18COMMISSION_STATE_STOPPED\x10\x04\x12\x19\n" +
 	"\x15COMMISSION_STATE_LIVE\x10\x05\x12\x1b\n" +
 	"\x17COMMISSION_STATE_PAUSED\x10\x06\x12\x1c\n" +
-	"\x18COMMISSION_STATE_LIMITED\x10\a*U\n" +
+	"\x18COMMISSION_STATE_LIMITED\x10\a\x12\x1b\n" +
+	"\x17COMMISSION_STATE_HALTED\x10\b*U\n" +
 	"\tMatchKind\x12\x1a\n" +
 	"\x16MATCH_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10MATCH_KIND_EXACT\x10\x01\x12\x16\n" +
@@ -2892,7 +3263,7 @@ func file_research_desk_v1_activity_activity_proto_rawDescGZIP() []byte {
 }
 
 var file_research_desk_v1_activity_activity_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_research_desk_v1_activity_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_research_desk_v1_activity_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_research_desk_v1_activity_activity_proto_goTypes = []any{
 	(CommissionState)(0),            // 0: vrooli.research_desk.v1.activity.CommissionState
 	(MatchKind)(0),                  // 1: vrooli.research_desk.v1.activity.MatchKind
@@ -2903,138 +3274,145 @@ var file_research_desk_v1_activity_activity_proto_goTypes = []any{
 	(*SessionMatch)(nil),            // 6: vrooli.research_desk.v1.activity.SessionMatch
 	(*TopicRef)(nil),                // 7: vrooli.research_desk.v1.activity.TopicRef
 	(*CommissionSummary)(nil),       // 8: vrooli.research_desk.v1.activity.CommissionSummary
-	(*HistoricalSettlement)(nil),    // 9: vrooli.research_desk.v1.activity.HistoricalSettlement
-	(*RunFolder)(nil),               // 10: vrooli.research_desk.v1.activity.RunFolder
-	(*Overlap)(nil),                 // 11: vrooli.research_desk.v1.activity.Overlap
-	(*Lens)(nil),                    // 12: vrooli.research_desk.v1.activity.Lens
-	(*StateCount)(nil),              // 13: vrooli.research_desk.v1.activity.StateCount
-	(*MissionCheck)(nil),            // 14: vrooli.research_desk.v1.activity.MissionCheck
-	(*ResearchWrite)(nil),           // 15: vrooli.research_desk.v1.activity.ResearchWrite
-	(*ReviewTouch)(nil),             // 16: vrooli.research_desk.v1.activity.ReviewTouch
-	(*TopicSummary)(nil),            // 17: vrooli.research_desk.v1.activity.TopicSummary
-	(*TopicOptionalFile)(nil),       // 18: vrooli.research_desk.v1.activity.TopicOptionalFile
-	(*TopicWorkspaceFiles)(nil),     // 19: vrooli.research_desk.v1.activity.TopicWorkspaceFiles
-	(*ResearchCapability)(nil),      // 20: vrooli.research_desk.v1.activity.ResearchCapability
-	(*GetOverviewRequest)(nil),      // 21: vrooli.research_desk.v1.activity.GetOverviewRequest
-	(*GetOverviewResponse)(nil),     // 22: vrooli.research_desk.v1.activity.GetOverviewResponse
-	(*ListCommissionsRequest)(nil),  // 23: vrooli.research_desk.v1.activity.ListCommissionsRequest
-	(*ListCommissionsResponse)(nil), // 24: vrooli.research_desk.v1.activity.ListCommissionsResponse
-	(*GetCommissionRequest)(nil),    // 25: vrooli.research_desk.v1.activity.GetCommissionRequest
-	(*GetCommissionResponse)(nil),   // 26: vrooli.research_desk.v1.activity.GetCommissionResponse
-	(*ListTopicsRequest)(nil),       // 27: vrooli.research_desk.v1.activity.ListTopicsRequest
-	(*ListTopicsResponse)(nil),      // 28: vrooli.research_desk.v1.activity.ListTopicsResponse
-	(*GetChangesRequest)(nil),       // 29: vrooli.research_desk.v1.activity.GetChangesRequest
-	(*LedgerAddition)(nil),          // 30: vrooli.research_desk.v1.activity.LedgerAddition
-	(*StatusChange)(nil),            // 31: vrooli.research_desk.v1.activity.StatusChange
-	(*GetChangesResponse)(nil),      // 32: vrooli.research_desk.v1.activity.GetChangesResponse
-	(*timestamppb.Timestamp)(nil),   // 33: google.protobuf.Timestamp
-	(*shared.DerivedText)(nil),      // 34: vrooli.research_desk.v1.shared.DerivedText
-	(*shared.Evidence)(nil),         // 35: vrooli.research_desk.v1.shared.Evidence
-	(*shared.DerivedTime)(nil),      // 36: vrooli.research_desk.v1.shared.DerivedTime
-	(*shared.NeverStarted)(nil),     // 37: vrooli.research_desk.v1.shared.NeverStarted
-	(*shared.EntryReading)(nil),     // 38: vrooli.research_desk.v1.shared.EntryReading
-	(*shared.FileFact)(nil),         // 39: vrooli.research_desk.v1.shared.FileFact
-	(*shared.Workstream)(nil),       // 40: vrooli.research_desk.v1.shared.Workstream
-	(*shared.ReadSet)(nil),          // 41: vrooli.research_desk.v1.shared.ReadSet
-	(*shared.OperatorEntry)(nil),    // 42: vrooli.research_desk.v1.shared.OperatorEntry
-	(*shared.DerivedFlag)(nil),      // 43: vrooli.research_desk.v1.shared.DerivedFlag
-	(*shared.UnparsedHeading)(nil),  // 44: vrooli.research_desk.v1.shared.UnparsedHeading
+	(*TurnHalt)(nil),                // 9: vrooli.research_desk.v1.activity.TurnHalt
+	(*HistoricalSettlement)(nil),    // 10: vrooli.research_desk.v1.activity.HistoricalSettlement
+	(*RunFolder)(nil),               // 11: vrooli.research_desk.v1.activity.RunFolder
+	(*Overlap)(nil),                 // 12: vrooli.research_desk.v1.activity.Overlap
+	(*Lens)(nil),                    // 13: vrooli.research_desk.v1.activity.Lens
+	(*StateCount)(nil),              // 14: vrooli.research_desk.v1.activity.StateCount
+	(*MissionCheck)(nil),            // 15: vrooli.research_desk.v1.activity.MissionCheck
+	(*ResearchWrite)(nil),           // 16: vrooli.research_desk.v1.activity.ResearchWrite
+	(*ReviewTouch)(nil),             // 17: vrooli.research_desk.v1.activity.ReviewTouch
+	(*TopicSummary)(nil),            // 18: vrooli.research_desk.v1.activity.TopicSummary
+	(*TopicOptionalFile)(nil),       // 19: vrooli.research_desk.v1.activity.TopicOptionalFile
+	(*TopicWorkspaceFiles)(nil),     // 20: vrooli.research_desk.v1.activity.TopicWorkspaceFiles
+	(*ResearchCapability)(nil),      // 21: vrooli.research_desk.v1.activity.ResearchCapability
+	(*GetOverviewRequest)(nil),      // 22: vrooli.research_desk.v1.activity.GetOverviewRequest
+	(*GetOverviewResponse)(nil),     // 23: vrooli.research_desk.v1.activity.GetOverviewResponse
+	(*AnswerWaiting)(nil),           // 24: vrooli.research_desk.v1.activity.AnswerWaiting
+	(*ListCommissionsRequest)(nil),  // 25: vrooli.research_desk.v1.activity.ListCommissionsRequest
+	(*ListCommissionsResponse)(nil), // 26: vrooli.research_desk.v1.activity.ListCommissionsResponse
+	(*GetCommissionRequest)(nil),    // 27: vrooli.research_desk.v1.activity.GetCommissionRequest
+	(*GetCommissionResponse)(nil),   // 28: vrooli.research_desk.v1.activity.GetCommissionResponse
+	(*ListTopicsRequest)(nil),       // 29: vrooli.research_desk.v1.activity.ListTopicsRequest
+	(*ListTopicsResponse)(nil),      // 30: vrooli.research_desk.v1.activity.ListTopicsResponse
+	(*GetChangesRequest)(nil),       // 31: vrooli.research_desk.v1.activity.GetChangesRequest
+	(*LedgerAddition)(nil),          // 32: vrooli.research_desk.v1.activity.LedgerAddition
+	(*StatusChange)(nil),            // 33: vrooli.research_desk.v1.activity.StatusChange
+	(*GetChangesResponse)(nil),      // 34: vrooli.research_desk.v1.activity.GetChangesResponse
+	(*timestamppb.Timestamp)(nil),   // 35: google.protobuf.Timestamp
+	(*shared.DerivedText)(nil),      // 36: vrooli.research_desk.v1.shared.DerivedText
+	(*shared.Evidence)(nil),         // 37: vrooli.research_desk.v1.shared.Evidence
+	(*shared.DerivedTime)(nil),      // 38: vrooli.research_desk.v1.shared.DerivedTime
+	(*shared.NeverStarted)(nil),     // 39: vrooli.research_desk.v1.shared.NeverStarted
+	(*shared.EntryReading)(nil),     // 40: vrooli.research_desk.v1.shared.EntryReading
+	(*shared.FileFact)(nil),         // 41: vrooli.research_desk.v1.shared.FileFact
+	(*shared.Workstream)(nil),       // 42: vrooli.research_desk.v1.shared.Workstream
+	(*shared.ReadSet)(nil),          // 43: vrooli.research_desk.v1.shared.ReadSet
+	(*shared.OperatorEntry)(nil),    // 44: vrooli.research_desk.v1.shared.OperatorEntry
+	(*shared.DerivedFlag)(nil),      // 45: vrooli.research_desk.v1.shared.DerivedFlag
+	(*shared.UnparsedHeading)(nil),  // 46: vrooli.research_desk.v1.shared.UnparsedHeading
 }
 var file_research_desk_v1_activity_activity_proto_depIdxs = []int32{
 	1,  // 0: vrooli.research_desk.v1.activity.SessionMatch.kind:type_name -> vrooli.research_desk.v1.activity.MatchKind
-	33, // 1: vrooli.research_desk.v1.activity.SessionMatch.at:type_name -> google.protobuf.Timestamp
-	34, // 2: vrooli.research_desk.v1.activity.CommissionSummary.title:type_name -> vrooli.research_desk.v1.shared.DerivedText
+	35, // 1: vrooli.research_desk.v1.activity.SessionMatch.at:type_name -> google.protobuf.Timestamp
+	36, // 2: vrooli.research_desk.v1.activity.CommissionSummary.title:type_name -> vrooli.research_desk.v1.shared.DerivedText
 	0,  // 3: vrooli.research_desk.v1.activity.CommissionSummary.state:type_name -> vrooli.research_desk.v1.activity.CommissionState
-	35, // 4: vrooli.research_desk.v1.activity.CommissionSummary.state_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	37, // 4: vrooli.research_desk.v1.activity.CommissionSummary.state_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
 	7,  // 5: vrooli.research_desk.v1.activity.CommissionSummary.topics:type_name -> vrooli.research_desk.v1.activity.TopicRef
-	35, // 6: vrooli.research_desk.v1.activity.CommissionSummary.topics_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	36, // 7: vrooli.research_desk.v1.activity.CommissionSummary.started:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	36, // 8: vrooli.research_desk.v1.activity.CommissionSummary.allowance_end:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	36, // 9: vrooli.research_desk.v1.activity.CommissionSummary.last_write:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	34, // 10: vrooli.research_desk.v1.activity.CommissionSummary.claim:type_name -> vrooli.research_desk.v1.shared.DerivedText
+	37, // 6: vrooli.research_desk.v1.activity.CommissionSummary.topics_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	38, // 7: vrooli.research_desk.v1.activity.CommissionSummary.started:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	38, // 8: vrooli.research_desk.v1.activity.CommissionSummary.allowance_end:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	38, // 9: vrooli.research_desk.v1.activity.CommissionSummary.last_write:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	36, // 10: vrooli.research_desk.v1.activity.CommissionSummary.claim:type_name -> vrooli.research_desk.v1.shared.DerivedText
 	6,  // 11: vrooli.research_desk.v1.activity.CommissionSummary.session:type_name -> vrooli.research_desk.v1.activity.SessionMatch
-	36, // 12: vrooli.research_desk.v1.activity.CommissionSummary.ended:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	36, // 13: vrooli.research_desk.v1.activity.CommissionSummary.touched_after_end:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	37, // 14: vrooli.research_desk.v1.activity.CommissionSummary.never_started:type_name -> vrooli.research_desk.v1.shared.NeverStarted
-	38, // 15: vrooli.research_desk.v1.activity.CommissionSummary.entry_reading:type_name -> vrooli.research_desk.v1.shared.EntryReading
-	9,  // 16: vrooli.research_desk.v1.activity.CommissionSummary.historical_settlement:type_name -> vrooli.research_desk.v1.activity.HistoricalSettlement
-	33, // 17: vrooli.research_desk.v1.activity.HistoricalSettlement.as_of:type_name -> google.protobuf.Timestamp
-	33, // 18: vrooli.research_desk.v1.activity.HistoricalSettlement.recorded_at:type_name -> google.protobuf.Timestamp
-	33, // 19: vrooli.research_desk.v1.activity.HistoricalSettlement.activity_start:type_name -> google.protobuf.Timestamp
-	33, // 20: vrooli.research_desk.v1.activity.HistoricalSettlement.activity_end:type_name -> google.protobuf.Timestamp
-	39, // 21: vrooli.research_desk.v1.activity.RunFolder.checkpoint:type_name -> vrooli.research_desk.v1.shared.FileFact
-	36, // 22: vrooli.research_desk.v1.activity.RunFolder.last_write:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	0,  // 23: vrooli.research_desk.v1.activity.StateCount.state:type_name -> vrooli.research_desk.v1.activity.CommissionState
-	35, // 24: vrooli.research_desk.v1.activity.MissionCheck.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	40, // 25: vrooli.research_desk.v1.activity.MissionCheck.workstreams:type_name -> vrooli.research_desk.v1.shared.Workstream
-	36, // 26: vrooli.research_desk.v1.activity.ResearchWrite.at:type_name -> vrooli.research_desk.v1.shared.DerivedTime
-	0,  // 27: vrooli.research_desk.v1.activity.ResearchWrite.commission_state:type_name -> vrooli.research_desk.v1.activity.CommissionState
-	39, // 28: vrooli.research_desk.v1.activity.ReviewTouch.file:type_name -> vrooli.research_desk.v1.shared.FileFact
-	34, // 29: vrooli.research_desk.v1.activity.TopicSummary.title:type_name -> vrooli.research_desk.v1.shared.DerivedText
-	39, // 30: vrooli.research_desk.v1.activity.TopicSummary.mission:type_name -> vrooli.research_desk.v1.shared.FileFact
-	14, // 31: vrooli.research_desk.v1.activity.TopicSummary.mission_check:type_name -> vrooli.research_desk.v1.activity.MissionCheck
-	15, // 32: vrooli.research_desk.v1.activity.TopicSummary.last_research_write:type_name -> vrooli.research_desk.v1.activity.ResearchWrite
-	16, // 33: vrooli.research_desk.v1.activity.TopicSummary.last_review:type_name -> vrooli.research_desk.v1.activity.ReviewTouch
-	19, // 34: vrooli.research_desk.v1.activity.TopicSummary.workspace_files:type_name -> vrooli.research_desk.v1.activity.TopicWorkspaceFiles
-	39, // 35: vrooli.research_desk.v1.activity.TopicOptionalFile.file:type_name -> vrooli.research_desk.v1.shared.FileFact
-	35, // 36: vrooli.research_desk.v1.activity.TopicOptionalFile.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	18, // 37: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.current_view:type_name -> vrooli.research_desk.v1.activity.TopicOptionalFile
-	18, // 38: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.tools:type_name -> vrooli.research_desk.v1.activity.TopicOptionalFile
-	39, // 39: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.feedback_files:type_name -> vrooli.research_desk.v1.shared.FileFact
-	35, // 40: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.feedback_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	20, // 41: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.capabilities:type_name -> vrooli.research_desk.v1.activity.ResearchCapability
-	35, // 42: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.capabilities_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	3,  // 43: vrooli.research_desk.v1.activity.ResearchCapability.kind:type_name -> vrooli.research_desk.v1.activity.CapabilityKind
-	33, // 44: vrooli.research_desk.v1.activity.GetOverviewResponse.generated_at:type_name -> google.protobuf.Timestamp
-	13, // 45: vrooli.research_desk.v1.activity.GetOverviewResponse.state_counts:type_name -> vrooli.research_desk.v1.activity.StateCount
-	8,  // 46: vrooli.research_desk.v1.activity.GetOverviewResponse.running:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
-	11, // 47: vrooli.research_desk.v1.activity.GetOverviewResponse.overlaps:type_name -> vrooli.research_desk.v1.activity.Overlap
-	12, // 48: vrooli.research_desk.v1.activity.GetOverviewResponse.lenses:type_name -> vrooli.research_desk.v1.activity.Lens
-	35, // 49: vrooli.research_desk.v1.activity.GetOverviewResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
-	15, // 50: vrooli.research_desk.v1.activity.GetOverviewResponse.latest_research_write:type_name -> vrooli.research_desk.v1.activity.ResearchWrite
-	2,  // 51: vrooli.research_desk.v1.activity.GetOverviewResponse.web_console_access_kind:type_name -> vrooli.research_desk.v1.activity.WebConsoleAccess
-	11, // 52: vrooli.research_desk.v1.activity.GetOverviewResponse.open_overlaps:type_name -> vrooli.research_desk.v1.activity.Overlap
-	0,  // 53: vrooli.research_desk.v1.activity.ListCommissionsRequest.states:type_name -> vrooli.research_desk.v1.activity.CommissionState
-	8,  // 54: vrooli.research_desk.v1.activity.ListCommissionsResponse.commissions:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
-	8,  // 55: vrooli.research_desk.v1.activity.GetCommissionResponse.commission:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
-	6,  // 56: vrooli.research_desk.v1.activity.GetCommissionResponse.matches:type_name -> vrooli.research_desk.v1.activity.SessionMatch
-	39, // 57: vrooli.research_desk.v1.activity.GetCommissionResponse.files:type_name -> vrooli.research_desk.v1.shared.FileFact
-	10, // 58: vrooli.research_desk.v1.activity.GetCommissionResponse.runs:type_name -> vrooli.research_desk.v1.activity.RunFolder
-	41, // 59: vrooli.research_desk.v1.activity.GetCommissionResponse.read_sets:type_name -> vrooli.research_desk.v1.shared.ReadSet
-	35, // 60: vrooli.research_desk.v1.activity.GetCommissionResponse.ceilings:type_name -> vrooli.research_desk.v1.shared.Evidence
-	42, // 61: vrooli.research_desk.v1.activity.GetCommissionResponse.operator_entries:type_name -> vrooli.research_desk.v1.shared.OperatorEntry
-	43, // 62: vrooli.research_desk.v1.activity.GetCommissionResponse.steering:type_name -> vrooli.research_desk.v1.shared.DerivedFlag
-	43, // 63: vrooli.research_desk.v1.activity.GetCommissionResponse.decisions:type_name -> vrooli.research_desk.v1.shared.DerivedFlag
-	35, // 64: vrooli.research_desk.v1.activity.GetCommissionResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
-	44, // 65: vrooli.research_desk.v1.activity.GetCommissionResponse.operator_unparsed_headings:type_name -> vrooli.research_desk.v1.shared.UnparsedHeading
-	17, // 66: vrooli.research_desk.v1.activity.ListTopicsResponse.topics:type_name -> vrooli.research_desk.v1.activity.TopicSummary
-	33, // 67: vrooli.research_desk.v1.activity.ListTopicsResponse.observed_at:type_name -> google.protobuf.Timestamp
-	20, // 68: vrooli.research_desk.v1.activity.ListTopicsResponse.home_capabilities:type_name -> vrooli.research_desk.v1.activity.ResearchCapability
-	35, // 69: vrooli.research_desk.v1.activity.ListTopicsResponse.home_capabilities_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
-	4,  // 70: vrooli.research_desk.v1.activity.GetChangesRequest.subject:type_name -> vrooli.research_desk.v1.activity.ChangeSubject
-	33, // 71: vrooli.research_desk.v1.activity.GetChangesRequest.since:type_name -> google.protobuf.Timestamp
-	33, // 72: vrooli.research_desk.v1.activity.GetChangesResponse.since:type_name -> google.protobuf.Timestamp
-	30, // 73: vrooli.research_desk.v1.activity.GetChangesResponse.ledger:type_name -> vrooli.research_desk.v1.activity.LedgerAddition
-	39, // 74: vrooli.research_desk.v1.activity.GetChangesResponse.checkpoints:type_name -> vrooli.research_desk.v1.shared.FileFact
-	31, // 75: vrooli.research_desk.v1.activity.GetChangesResponse.status_changes:type_name -> vrooli.research_desk.v1.activity.StatusChange
-	39, // 76: vrooli.research_desk.v1.activity.GetChangesResponse.files:type_name -> vrooli.research_desk.v1.shared.FileFact
-	35, // 77: vrooli.research_desk.v1.activity.GetChangesResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
-	5,  // 78: vrooli.research_desk.v1.activity.GetChangesResponse.baseline_kind:type_name -> vrooli.research_desk.v1.activity.Baseline
-	21, // 79: vrooli.research_desk.v1.activity.ActivityService.GetOverview:input_type -> vrooli.research_desk.v1.activity.GetOverviewRequest
-	23, // 80: vrooli.research_desk.v1.activity.ActivityService.ListCommissions:input_type -> vrooli.research_desk.v1.activity.ListCommissionsRequest
-	25, // 81: vrooli.research_desk.v1.activity.ActivityService.GetCommission:input_type -> vrooli.research_desk.v1.activity.GetCommissionRequest
-	27, // 82: vrooli.research_desk.v1.activity.ActivityService.ListTopics:input_type -> vrooli.research_desk.v1.activity.ListTopicsRequest
-	29, // 83: vrooli.research_desk.v1.activity.ActivityService.GetChanges:input_type -> vrooli.research_desk.v1.activity.GetChangesRequest
-	22, // 84: vrooli.research_desk.v1.activity.ActivityService.GetOverview:output_type -> vrooli.research_desk.v1.activity.GetOverviewResponse
-	24, // 85: vrooli.research_desk.v1.activity.ActivityService.ListCommissions:output_type -> vrooli.research_desk.v1.activity.ListCommissionsResponse
-	26, // 86: vrooli.research_desk.v1.activity.ActivityService.GetCommission:output_type -> vrooli.research_desk.v1.activity.GetCommissionResponse
-	28, // 87: vrooli.research_desk.v1.activity.ActivityService.ListTopics:output_type -> vrooli.research_desk.v1.activity.ListTopicsResponse
-	32, // 88: vrooli.research_desk.v1.activity.ActivityService.GetChanges:output_type -> vrooli.research_desk.v1.activity.GetChangesResponse
-	84, // [84:89] is the sub-list for method output_type
-	79, // [79:84] is the sub-list for method input_type
-	79, // [79:79] is the sub-list for extension type_name
-	79, // [79:79] is the sub-list for extension extendee
-	0,  // [0:79] is the sub-list for field type_name
+	38, // 12: vrooli.research_desk.v1.activity.CommissionSummary.ended:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	38, // 13: vrooli.research_desk.v1.activity.CommissionSummary.touched_after_end:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	39, // 14: vrooli.research_desk.v1.activity.CommissionSummary.never_started:type_name -> vrooli.research_desk.v1.shared.NeverStarted
+	40, // 15: vrooli.research_desk.v1.activity.CommissionSummary.entry_reading:type_name -> vrooli.research_desk.v1.shared.EntryReading
+	10, // 16: vrooli.research_desk.v1.activity.CommissionSummary.historical_settlement:type_name -> vrooli.research_desk.v1.activity.HistoricalSettlement
+	9,  // 17: vrooli.research_desk.v1.activity.CommissionSummary.halt:type_name -> vrooli.research_desk.v1.activity.TurnHalt
+	35, // 18: vrooli.research_desk.v1.activity.TurnHalt.at:type_name -> google.protobuf.Timestamp
+	35, // 19: vrooli.research_desk.v1.activity.TurnHalt.next_attempt_at:type_name -> google.protobuf.Timestamp
+	35, // 20: vrooli.research_desk.v1.activity.HistoricalSettlement.as_of:type_name -> google.protobuf.Timestamp
+	35, // 21: vrooli.research_desk.v1.activity.HistoricalSettlement.recorded_at:type_name -> google.protobuf.Timestamp
+	35, // 22: vrooli.research_desk.v1.activity.HistoricalSettlement.activity_start:type_name -> google.protobuf.Timestamp
+	35, // 23: vrooli.research_desk.v1.activity.HistoricalSettlement.activity_end:type_name -> google.protobuf.Timestamp
+	41, // 24: vrooli.research_desk.v1.activity.RunFolder.checkpoint:type_name -> vrooli.research_desk.v1.shared.FileFact
+	38, // 25: vrooli.research_desk.v1.activity.RunFolder.last_write:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	0,  // 26: vrooli.research_desk.v1.activity.StateCount.state:type_name -> vrooli.research_desk.v1.activity.CommissionState
+	37, // 27: vrooli.research_desk.v1.activity.MissionCheck.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	42, // 28: vrooli.research_desk.v1.activity.MissionCheck.workstreams:type_name -> vrooli.research_desk.v1.shared.Workstream
+	38, // 29: vrooli.research_desk.v1.activity.ResearchWrite.at:type_name -> vrooli.research_desk.v1.shared.DerivedTime
+	0,  // 30: vrooli.research_desk.v1.activity.ResearchWrite.commission_state:type_name -> vrooli.research_desk.v1.activity.CommissionState
+	41, // 31: vrooli.research_desk.v1.activity.ReviewTouch.file:type_name -> vrooli.research_desk.v1.shared.FileFact
+	36, // 32: vrooli.research_desk.v1.activity.TopicSummary.title:type_name -> vrooli.research_desk.v1.shared.DerivedText
+	41, // 33: vrooli.research_desk.v1.activity.TopicSummary.mission:type_name -> vrooli.research_desk.v1.shared.FileFact
+	15, // 34: vrooli.research_desk.v1.activity.TopicSummary.mission_check:type_name -> vrooli.research_desk.v1.activity.MissionCheck
+	16, // 35: vrooli.research_desk.v1.activity.TopicSummary.last_research_write:type_name -> vrooli.research_desk.v1.activity.ResearchWrite
+	17, // 36: vrooli.research_desk.v1.activity.TopicSummary.last_review:type_name -> vrooli.research_desk.v1.activity.ReviewTouch
+	20, // 37: vrooli.research_desk.v1.activity.TopicSummary.workspace_files:type_name -> vrooli.research_desk.v1.activity.TopicWorkspaceFiles
+	41, // 38: vrooli.research_desk.v1.activity.TopicOptionalFile.file:type_name -> vrooli.research_desk.v1.shared.FileFact
+	37, // 39: vrooli.research_desk.v1.activity.TopicOptionalFile.evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	19, // 40: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.current_view:type_name -> vrooli.research_desk.v1.activity.TopicOptionalFile
+	19, // 41: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.tools:type_name -> vrooli.research_desk.v1.activity.TopicOptionalFile
+	41, // 42: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.feedback_files:type_name -> vrooli.research_desk.v1.shared.FileFact
+	37, // 43: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.feedback_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	21, // 44: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.capabilities:type_name -> vrooli.research_desk.v1.activity.ResearchCapability
+	37, // 45: vrooli.research_desk.v1.activity.TopicWorkspaceFiles.capabilities_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	3,  // 46: vrooli.research_desk.v1.activity.ResearchCapability.kind:type_name -> vrooli.research_desk.v1.activity.CapabilityKind
+	35, // 47: vrooli.research_desk.v1.activity.GetOverviewResponse.generated_at:type_name -> google.protobuf.Timestamp
+	14, // 48: vrooli.research_desk.v1.activity.GetOverviewResponse.state_counts:type_name -> vrooli.research_desk.v1.activity.StateCount
+	8,  // 49: vrooli.research_desk.v1.activity.GetOverviewResponse.running:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
+	12, // 50: vrooli.research_desk.v1.activity.GetOverviewResponse.overlaps:type_name -> vrooli.research_desk.v1.activity.Overlap
+	13, // 51: vrooli.research_desk.v1.activity.GetOverviewResponse.lenses:type_name -> vrooli.research_desk.v1.activity.Lens
+	37, // 52: vrooli.research_desk.v1.activity.GetOverviewResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
+	16, // 53: vrooli.research_desk.v1.activity.GetOverviewResponse.latest_research_write:type_name -> vrooli.research_desk.v1.activity.ResearchWrite
+	2,  // 54: vrooli.research_desk.v1.activity.GetOverviewResponse.web_console_access_kind:type_name -> vrooli.research_desk.v1.activity.WebConsoleAccess
+	12, // 55: vrooli.research_desk.v1.activity.GetOverviewResponse.open_overlaps:type_name -> vrooli.research_desk.v1.activity.Overlap
+	24, // 56: vrooli.research_desk.v1.activity.GetOverviewResponse.answers_waiting:type_name -> vrooli.research_desk.v1.activity.AnswerWaiting
+	35, // 57: vrooli.research_desk.v1.activity.AnswerWaiting.answered_at:type_name -> google.protobuf.Timestamp
+	0,  // 58: vrooli.research_desk.v1.activity.ListCommissionsRequest.states:type_name -> vrooli.research_desk.v1.activity.CommissionState
+	8,  // 59: vrooli.research_desk.v1.activity.ListCommissionsResponse.commissions:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
+	8,  // 60: vrooli.research_desk.v1.activity.GetCommissionResponse.commission:type_name -> vrooli.research_desk.v1.activity.CommissionSummary
+	6,  // 61: vrooli.research_desk.v1.activity.GetCommissionResponse.matches:type_name -> vrooli.research_desk.v1.activity.SessionMatch
+	41, // 62: vrooli.research_desk.v1.activity.GetCommissionResponse.files:type_name -> vrooli.research_desk.v1.shared.FileFact
+	11, // 63: vrooli.research_desk.v1.activity.GetCommissionResponse.runs:type_name -> vrooli.research_desk.v1.activity.RunFolder
+	43, // 64: vrooli.research_desk.v1.activity.GetCommissionResponse.read_sets:type_name -> vrooli.research_desk.v1.shared.ReadSet
+	37, // 65: vrooli.research_desk.v1.activity.GetCommissionResponse.ceilings:type_name -> vrooli.research_desk.v1.shared.Evidence
+	44, // 66: vrooli.research_desk.v1.activity.GetCommissionResponse.operator_entries:type_name -> vrooli.research_desk.v1.shared.OperatorEntry
+	45, // 67: vrooli.research_desk.v1.activity.GetCommissionResponse.steering:type_name -> vrooli.research_desk.v1.shared.DerivedFlag
+	45, // 68: vrooli.research_desk.v1.activity.GetCommissionResponse.decisions:type_name -> vrooli.research_desk.v1.shared.DerivedFlag
+	37, // 69: vrooli.research_desk.v1.activity.GetCommissionResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
+	46, // 70: vrooli.research_desk.v1.activity.GetCommissionResponse.operator_unparsed_headings:type_name -> vrooli.research_desk.v1.shared.UnparsedHeading
+	18, // 71: vrooli.research_desk.v1.activity.ListTopicsResponse.topics:type_name -> vrooli.research_desk.v1.activity.TopicSummary
+	35, // 72: vrooli.research_desk.v1.activity.ListTopicsResponse.observed_at:type_name -> google.protobuf.Timestamp
+	21, // 73: vrooli.research_desk.v1.activity.ListTopicsResponse.home_capabilities:type_name -> vrooli.research_desk.v1.activity.ResearchCapability
+	37, // 74: vrooli.research_desk.v1.activity.ListTopicsResponse.home_capabilities_evidence:type_name -> vrooli.research_desk.v1.shared.Evidence
+	4,  // 75: vrooli.research_desk.v1.activity.GetChangesRequest.subject:type_name -> vrooli.research_desk.v1.activity.ChangeSubject
+	35, // 76: vrooli.research_desk.v1.activity.GetChangesRequest.since:type_name -> google.protobuf.Timestamp
+	35, // 77: vrooli.research_desk.v1.activity.GetChangesResponse.since:type_name -> google.protobuf.Timestamp
+	32, // 78: vrooli.research_desk.v1.activity.GetChangesResponse.ledger:type_name -> vrooli.research_desk.v1.activity.LedgerAddition
+	41, // 79: vrooli.research_desk.v1.activity.GetChangesResponse.checkpoints:type_name -> vrooli.research_desk.v1.shared.FileFact
+	33, // 80: vrooli.research_desk.v1.activity.GetChangesResponse.status_changes:type_name -> vrooli.research_desk.v1.activity.StatusChange
+	41, // 81: vrooli.research_desk.v1.activity.GetChangesResponse.files:type_name -> vrooli.research_desk.v1.shared.FileFact
+	37, // 82: vrooli.research_desk.v1.activity.GetChangesResponse.unreadable:type_name -> vrooli.research_desk.v1.shared.Evidence
+	5,  // 83: vrooli.research_desk.v1.activity.GetChangesResponse.baseline_kind:type_name -> vrooli.research_desk.v1.activity.Baseline
+	22, // 84: vrooli.research_desk.v1.activity.ActivityService.GetOverview:input_type -> vrooli.research_desk.v1.activity.GetOverviewRequest
+	25, // 85: vrooli.research_desk.v1.activity.ActivityService.ListCommissions:input_type -> vrooli.research_desk.v1.activity.ListCommissionsRequest
+	27, // 86: vrooli.research_desk.v1.activity.ActivityService.GetCommission:input_type -> vrooli.research_desk.v1.activity.GetCommissionRequest
+	29, // 87: vrooli.research_desk.v1.activity.ActivityService.ListTopics:input_type -> vrooli.research_desk.v1.activity.ListTopicsRequest
+	31, // 88: vrooli.research_desk.v1.activity.ActivityService.GetChanges:input_type -> vrooli.research_desk.v1.activity.GetChangesRequest
+	23, // 89: vrooli.research_desk.v1.activity.ActivityService.GetOverview:output_type -> vrooli.research_desk.v1.activity.GetOverviewResponse
+	26, // 90: vrooli.research_desk.v1.activity.ActivityService.ListCommissions:output_type -> vrooli.research_desk.v1.activity.ListCommissionsResponse
+	28, // 91: vrooli.research_desk.v1.activity.ActivityService.GetCommission:output_type -> vrooli.research_desk.v1.activity.GetCommissionResponse
+	30, // 92: vrooli.research_desk.v1.activity.ActivityService.ListTopics:output_type -> vrooli.research_desk.v1.activity.ListTopicsResponse
+	34, // 93: vrooli.research_desk.v1.activity.ActivityService.GetChanges:output_type -> vrooli.research_desk.v1.activity.GetChangesResponse
+	89, // [89:94] is the sub-list for method output_type
+	84, // [84:89] is the sub-list for method input_type
+	84, // [84:84] is the sub-list for extension type_name
+	84, // [84:84] is the sub-list for extension extendee
+	0,  // [0:84] is the sub-list for field type_name
 }
 
 func init() { file_research_desk_v1_activity_activity_proto_init() }
@@ -3048,7 +3426,7 @@ func file_research_desk_v1_activity_activity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_research_desk_v1_activity_activity_proto_rawDesc), len(file_research_desk_v1_activity_activity_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   27,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

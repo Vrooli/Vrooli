@@ -5,6 +5,7 @@ package vrooli.image_tools.v1.ai;
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai;ai_v1";
 
 import "google/protobuf/struct.proto";
+import "image-tools/v1/models/models.proto";
 import "image-tools/v1/selection/selection.proto";
 
 // =============================================================================
@@ -76,8 +77,22 @@ message AIOperationInfo {
   bool requires_mask = 5;
   // PromptDriven is true when a text prompt is a primary input (generation/edit).
   bool prompt_driven = 6;
-  // DefaultModelId is the seeded default model for this op (for display).
+  // DefaultModelId is the model a submit with no override would run on this
+  // host right now: the same selection `ModelsService.SelectModel` returns
+  // (operator pins, enabled overrides, rights and hardware fit included), never
+  // the seed's static default. Empty when nothing can run; see
+  // default_unavailable.
   string default_model_id = 7;
+  // DefaultVerdict is the evidence-derived verdict of default_model_id for this
+  // operation. Unset when there is no default.
+  vrooli.image_tools.v1.models.Verdict default_verdict = 8;
+  // DefaultUnavailable says why no model can run this operation here (for
+  // example "no enabled model for operation"). Empty when a default exists.
+  string default_unavailable = 9;
+  // RequiresReference is true when the op takes a second image that supplies
+  // what to transfer rather than what to edit: the face for face_swap. It rides
+  // the `reference` multipart part.
+  bool requires_reference = 10;
 }
 
 message ListAIOperationsRequest {}
@@ -188,6 +203,32 @@ message AIParams {
   // one operation understands. Example (object_removal):
   //   {"grow_px": 12, "halo_threshold": 40}
   google.protobuf.Struct op_params = 30;
+  // AutoAcquire lets the job download the selected model's weights through the
+  // governed installer when they are not installed yet (enabled, rights-
+  // permitted catalog models with a non-manual source). Unset means the service
+  // default (on unless IMAGE_TOOLS_MODEL_AUTO_ACQUIRE=off); false opts out and
+  // keeps the "not installed" refusal.
+  optional bool auto_acquire = 31;
+  // MaxWaitSeconds is the longest the job may wait for local admission (queue
+  // plus capacity) before it re-routes to the cloud, when the cloud tier is
+  // permitted and the spend caps allow it. Unset uses the deployment default
+  // (IMAGE_TOOLS_CLOUD_WAIT_BUDGET, 10 minutes); 0 waits locally without limit.
+  // A job that already started running locally is never re-routed.
+  optional int32 max_wait_seconds = 32;
+  // MaxCostUSD is the per-job spend cap for any cloud route (re-route, GPU-less
+  // preference or an explicit allow_byok job). Unset uses the deployment default
+  // (IMAGE_TOOLS_CLOUD_MAX_JOB_USD, $0.25); 0 forbids cloud spend for this job.
+  // The rolling daily cap is deployment-owned and not settable per request.
+  optional double max_cost_usd = 33;
+  // PreserveIdentity appends an identity-preservation instruction to an
+  // edit_instruct prompt so the subject keeps its pose, face and markings.
+  // Unset means on; false sends the prompt exactly as written. The effective
+  // prompt is always recorded in the job's meta.
+  optional bool preserve_identity = 34;
+  // EditStyle steers cloud role choice for edits: "identity" (keep the subject
+  // recognisable: image.edit.identity) or "stylized" (restyle it, e.g. anime or
+  // illustration: image.edit.default). Empty detects it from the prompt.
+  string edit_style = 35;
 
   // 25 and 27 were the image_to_object / inpaint typed sub-messages. Those knobs
   // now travel through op_params. Keep the numbers and names reserved.
@@ -267,4 +308,7 @@ message SubmitStoredAIRequest {
   string input_ref = 3;
   string mask_ref = 4;
   string operation_id = 5;
+  // reference_ref names the owned blob that supplies the reference image of an
+  // op that requires one (the face for face_swap).
+  string reference_ref = 6;
 }

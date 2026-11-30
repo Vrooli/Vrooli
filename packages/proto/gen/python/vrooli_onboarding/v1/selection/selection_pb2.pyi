@@ -217,15 +217,21 @@ class ClosureMember(_message.Message):
     def __init__(self, name: _Optional[str] = ..., provenance: _Optional[_Iterable[_Union[ClosureProvenance, _Mapping]]] = ..., required: _Optional[bool] = ..., direct: _Optional[bool] = ..., state: _Optional[str] = ..., reason: _Optional[str] = ..., policy: _Optional[str] = ...) -> None: ...
 
 class GetClosureResponse(_message.Message):
-    __slots__ = ("scenarios", "resources")
+    __slots__ = ("scenarios", "resources", "closure_digest", "host_tools", "safeguards")
     SCENARIOS_FIELD_NUMBER: _ClassVar[int]
     RESOURCES_FIELD_NUMBER: _ClassVar[int]
+    CLOSURE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    HOST_TOOLS_FIELD_NUMBER: _ClassVar[int]
+    SAFEGUARDS_FIELD_NUMBER: _ClassVar[int]
     scenarios: _containers.RepeatedCompositeFieldContainer[ClosureMember]
     resources: _containers.RepeatedCompositeFieldContainer[ClosureMember]
-    def __init__(self, scenarios: _Optional[_Iterable[_Union[ClosureMember, _Mapping]]] = ..., resources: _Optional[_Iterable[_Union[ClosureMember, _Mapping]]] = ...) -> None: ...
+    closure_digest: str
+    host_tools: _containers.RepeatedCompositeFieldContainer[ClosureMember]
+    safeguards: _containers.RepeatedCompositeFieldContainer[ClosureMember]
+    def __init__(self, scenarios: _Optional[_Iterable[_Union[ClosureMember, _Mapping]]] = ..., resources: _Optional[_Iterable[_Union[ClosureMember, _Mapping]]] = ..., closure_digest: _Optional[str] = ..., host_tools: _Optional[_Iterable[_Union[ClosureMember, _Mapping]]] = ..., safeguards: _Optional[_Iterable[_Union[ClosureMember, _Mapping]]] = ...) -> None: ...
 
 class GetUnionResponse(_message.Message):
-    __slots__ = ("scenarios", "resources", "host_tools", "safeguards", "catalog_paths", "resource_models", "required_resources", "optional_resources", "standalone_resources")
+    __slots__ = ("scenarios", "resources", "host_tools", "safeguards", "catalog_paths", "resource_models", "required_resources", "optional_resources", "standalone_resources", "closure_digest")
     SCENARIOS_FIELD_NUMBER: _ClassVar[int]
     RESOURCES_FIELD_NUMBER: _ClassVar[int]
     HOST_TOOLS_FIELD_NUMBER: _ClassVar[int]
@@ -235,6 +241,7 @@ class GetUnionResponse(_message.Message):
     REQUIRED_RESOURCES_FIELD_NUMBER: _ClassVar[int]
     OPTIONAL_RESOURCES_FIELD_NUMBER: _ClassVar[int]
     STANDALONE_RESOURCES_FIELD_NUMBER: _ClassVar[int]
+    CLOSURE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     scenarios: _containers.RepeatedCompositeFieldContainer[ClosureMember]
     resources: _containers.RepeatedCompositeFieldContainer[ClosureMember]
     host_tools: _containers.RepeatedScalarFieldContainer[str]
@@ -244,7 +251,8 @@ class GetUnionResponse(_message.Message):
     required_resources: _containers.RepeatedCompositeFieldContainer[Resource]
     optional_resources: _containers.RepeatedCompositeFieldContainer[Resource]
     standalone_resources: _containers.RepeatedCompositeFieldContainer[Resource]
-    def __init__(self, scenarios: _Optional[_Iterable[_Union[ClosureMember, _Mapping]]] = ..., resources: _Optional[_Iterable[_Union[ClosureMember, _Mapping]]] = ..., host_tools: _Optional[_Iterable[str]] = ..., safeguards: _Optional[_Iterable[str]] = ..., catalog_paths: _Optional[_Iterable[str]] = ..., resource_models: _Optional[_Iterable[_Union[Resource, _Mapping]]] = ..., required_resources: _Optional[_Iterable[_Union[Resource, _Mapping]]] = ..., optional_resources: _Optional[_Iterable[_Union[Resource, _Mapping]]] = ..., standalone_resources: _Optional[_Iterable[_Union[Resource, _Mapping]]] = ...) -> None: ...
+    closure_digest: str
+    def __init__(self, scenarios: _Optional[_Iterable[_Union[ClosureMember, _Mapping]]] = ..., resources: _Optional[_Iterable[_Union[ClosureMember, _Mapping]]] = ..., host_tools: _Optional[_Iterable[str]] = ..., safeguards: _Optional[_Iterable[str]] = ..., catalog_paths: _Optional[_Iterable[str]] = ..., resource_models: _Optional[_Iterable[_Union[Resource, _Mapping]]] = ..., required_resources: _Optional[_Iterable[_Union[Resource, _Mapping]]] = ..., optional_resources: _Optional[_Iterable[_Union[Resource, _Mapping]]] = ..., standalone_resources: _Optional[_Iterable[_Union[Resource, _Mapping]]] = ..., closure_digest: _Optional[str] = ...) -> None: ...
 
 class Resource(_message.Message):
     __slots__ = ("name", "display_name", "description", "category", "enabled", "installed")
@@ -263,7 +271,7 @@ class Resource(_message.Message):
     def __init__(self, name: _Optional[str] = ..., display_name: _Optional[str] = ..., description: _Optional[str] = ..., category: _Optional[str] = ..., enabled: _Optional[bool] = ..., installed: _Optional[bool] = ...) -> None: ...
 
 class Handoff(_message.Message):
-    __slots__ = ("id", "reference", "deployment_id", "target", "machine_id", "node_id", "node_kind", "enrollment_generation", "desired_revision", "actor_scope", "selection_digest", "missing", "state", "created_at", "updated_at")
+    __slots__ = ("id", "reference", "deployment_id", "target", "machine_id", "node_id", "node_kind", "enrollment_generation", "desired_revision", "actor_scope", "selection_digest", "missing", "state", "created_at", "updated_at", "closure_digest")
     ID_FIELD_NUMBER: _ClassVar[int]
     REFERENCE_FIELD_NUMBER: _ClassVar[int]
     DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -279,6 +287,7 @@ class Handoff(_message.Message):
     STATE_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
     UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    CLOSURE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     id: str
     reference: str
     deployment_id: str
@@ -294,7 +303,8 @@ class Handoff(_message.Message):
     state: str
     created_at: str
     updated_at: str
-    def __init__(self, id: _Optional[str] = ..., reference: _Optional[str] = ..., deployment_id: _Optional[str] = ..., target: _Optional[str] = ..., machine_id: _Optional[str] = ..., node_id: _Optional[str] = ..., node_kind: _Optional[str] = ..., enrollment_generation: _Optional[int] = ..., desired_revision: _Optional[int] = ..., actor_scope: _Optional[str] = ..., selection_digest: _Optional[str] = ..., missing: _Optional[_Iterable[str]] = ..., state: _Optional[str] = ..., created_at: _Optional[str] = ..., updated_at: _Optional[str] = ...) -> None: ...
+    closure_digest: str
+    def __init__(self, id: _Optional[str] = ..., reference: _Optional[str] = ..., deployment_id: _Optional[str] = ..., target: _Optional[str] = ..., machine_id: _Optional[str] = ..., node_id: _Optional[str] = ..., node_kind: _Optional[str] = ..., enrollment_generation: _Optional[int] = ..., desired_revision: _Optional[int] = ..., actor_scope: _Optional[str] = ..., selection_digest: _Optional[str] = ..., missing: _Optional[_Iterable[str]] = ..., state: _Optional[str] = ..., created_at: _Optional[str] = ..., updated_at: _Optional[str] = ..., closure_digest: _Optional[str] = ...) -> None: ...
 
 class CreateHandoffResponse(_message.Message):
     __slots__ = ("selection", "handoff")

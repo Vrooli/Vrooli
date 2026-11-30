@@ -17,6 +17,7 @@ enum EventKind {
   PROGRAM_CANCELLED = 9;
   NOMINATION = 10;
   COVERAGE_MISS = 11;
+  BINDING_CALL_MEASURED = 12;
 }
 
 message ProgramEvent {
@@ -46,6 +47,12 @@ message ProgramEvent {
   string caller_agent_profile = 23;
   string caller_skill_id = 24;
   string caller_harness = 25;
+  // Present only on terminal lifecycle events that completed in the runtime.
+  optional int64 execution_wall_time_ms = 26;
+  // Present on BINDING_CALL_MEASURED; links this event to the durable binding ledger.
+  string binding_invocation_id = 27;
+  optional int64 binding_call_latency_ms = 28;
+  string binding_call_outcome = 29;
 }
 
 message ListEventsRequest {

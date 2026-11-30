@@ -29,6 +29,11 @@ service CaptureService {
   // path + size + a free-form metadata map (e.g. width/height for
   // screenshots, request-count for network captures).
   rpc Capture(CaptureRequest) returns (CaptureResponse);
+
+  // Look up an idempotent capture submission by its caller-owned token.
+  // The same token may be replayed with the original request; changed input
+  // for an existing token is rejected by Capture.
+  rpc GetCaptureByRequestToken(GetCaptureByRequestTokenRequest) returns (GetCaptureByRequestTokenResponse);
 }
 
 // CaptureType selects which artifacts the session emits. UNSPECIFIED is
@@ -164,6 +169,41 @@ message CaptureRequest {
 
   // Document direction applied after navigation and before artifacts.
   string direction = 15;
+
+  // Optional caller-owned idempotency token. When present, BAS durably binds
+  // the normalized token to the exact request and returns the original result
+  // on retries. Reusing a token with changed capture input is rejected.
+  string request_token = 16 [(buf.validate.field) = {
+    ignore: IGNORE_IF_ZERO_VALUE
+    string: {
+      max_bytes: 128
+      pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    }
+  }];
+}
+
+message GetCaptureByRequestTokenRequest {
+  string request_token = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_bytes: 128
+    pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+  }];
+}
+
+message GetCaptureByRequestTokenResponse {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_IN_PROGRESS = 1;
+    STATE_COMPLETED = 2;
+    STATE_FAILED = 3;
+  }
+  State state = 1;
+  // Stable BAS execution identity when the workflow was admitted.
+  string execution_id = 2;
+  // Present only after successful capture artifact materialization.
+  CaptureResponse capture = 3;
+  // Bounded, non-sensitive terminal failure detail when state is FAILED.
+  string error = 4;
 }
 
 message CaptureArtifact {

@@ -113,6 +113,7 @@ message OpParams {
     ParallaxParams parallax = 37;
     CannyParams canny = 38;
     ScreenshotCleanupParams screenshot_cleanup = 39;
+    PrintPrepParams print_prep = 40;
   }
 
   // Space no colour operation may print into, whichever one is selected above.
@@ -571,6 +572,18 @@ message ScreenshotCleanupParams {
   double max_trim_percent = 2;
   // Margin kept (or restored) around the detected content, in pixels.
   int32 padding_px = 3;
+}
+
+// PrintPrepParams converts an illustration to a physical-size, DPI-tagged PNG.
+// width_in × height_in and dpi define the exact pixel box; ink_mode is colour
+// or 1bit (black ink on transparent alpha), with threshold in 0..1.
+message PrintPrepParams {
+  double width_in = 1;
+  double height_in = 2;
+  int32 dpi = 3;
+  string ink_mode = 4;
+  double threshold = 5;
+  string gravity = 6;
 }
 
 // RasterizeParams renders an SVG at an exact pixel size. background, when set,

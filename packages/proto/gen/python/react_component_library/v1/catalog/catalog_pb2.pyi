@@ -27,96 +27,6 @@ FINDING_SEVERITY_BLOCKING: FindingSeverity
 FINDING_SEVERITY_WARNING: FindingSeverity
 FINDING_SEVERITY_INFO: FindingSeverity
 
-class SearchAssetsRequest(_message.Message):
-    __slots__ = ("query", "limit", "kind", "domain", "accepts")
-    QUERY_FIELD_NUMBER: _ClassVar[int]
-    LIMIT_FIELD_NUMBER: _ClassVar[int]
-    KIND_FIELD_NUMBER: _ClassVar[int]
-    DOMAIN_FIELD_NUMBER: _ClassVar[int]
-    ACCEPTS_FIELD_NUMBER: _ClassVar[int]
-    query: str
-    limit: int
-    kind: str
-    domain: str
-    accepts: str
-    def __init__(self, query: _Optional[str] = ..., limit: _Optional[int] = ..., kind: _Optional[str] = ..., domain: _Optional[str] = ..., accepts: _Optional[str] = ...) -> None: ...
-
-class SearchAssetResult(_message.Message):
-    __slots__ = ("catalog_id", "name", "description", "declaration_path", "score", "layer", "implemented", "kind", "domain", "availability_state", "availability_reason_code", "availability_reason", "version", "build_hash", "source_hash", "dependency_count", "regions")
-    CATALOG_ID_FIELD_NUMBER: _ClassVar[int]
-    NAME_FIELD_NUMBER: _ClassVar[int]
-    DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
-    DECLARATION_PATH_FIELD_NUMBER: _ClassVar[int]
-    SCORE_FIELD_NUMBER: _ClassVar[int]
-    LAYER_FIELD_NUMBER: _ClassVar[int]
-    IMPLEMENTED_FIELD_NUMBER: _ClassVar[int]
-    KIND_FIELD_NUMBER: _ClassVar[int]
-    DOMAIN_FIELD_NUMBER: _ClassVar[int]
-    AVAILABILITY_STATE_FIELD_NUMBER: _ClassVar[int]
-    AVAILABILITY_REASON_CODE_FIELD_NUMBER: _ClassVar[int]
-    AVAILABILITY_REASON_FIELD_NUMBER: _ClassVar[int]
-    VERSION_FIELD_NUMBER: _ClassVar[int]
-    BUILD_HASH_FIELD_NUMBER: _ClassVar[int]
-    SOURCE_HASH_FIELD_NUMBER: _ClassVar[int]
-    DEPENDENCY_COUNT_FIELD_NUMBER: _ClassVar[int]
-    REGIONS_FIELD_NUMBER: _ClassVar[int]
-    catalog_id: str
-    name: str
-    description: str
-    declaration_path: str
-    score: float
-    layer: int
-    implemented: bool
-    kind: str
-    domain: str
-    availability_state: str
-    availability_reason_code: str
-    availability_reason: str
-    version: str
-    build_hash: str
-    source_hash: str
-    dependency_count: int
-    regions: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, catalog_id: _Optional[str] = ..., name: _Optional[str] = ..., description: _Optional[str] = ..., declaration_path: _Optional[str] = ..., score: _Optional[float] = ..., layer: _Optional[int] = ..., implemented: _Optional[bool] = ..., kind: _Optional[str] = ..., domain: _Optional[str] = ..., availability_state: _Optional[str] = ..., availability_reason_code: _Optional[str] = ..., availability_reason: _Optional[str] = ..., version: _Optional[str] = ..., build_hash: _Optional[str] = ..., source_hash: _Optional[str] = ..., dependency_count: _Optional[int] = ..., regions: _Optional[_Iterable[str]] = ...) -> None: ...
-
-class SearchAssetsResponse(_message.Message):
-    __slots__ = ("results", "total")
-    RESULTS_FIELD_NUMBER: _ClassVar[int]
-    TOTAL_FIELD_NUMBER: _ClassVar[int]
-    results: _containers.RepeatedCompositeFieldContainer[SearchAssetResult]
-    total: int
-    def __init__(self, results: _Optional[_Iterable[_Union[SearchAssetResult, _Mapping]]] = ..., total: _Optional[int] = ...) -> None: ...
-
-class SearchStatusRequest(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
-
-class SearchStatusResponse(_message.Message):
-    __slots__ = ("indexed_count", "indexed_at", "available", "stale", "last_error")
-    INDEXED_COUNT_FIELD_NUMBER: _ClassVar[int]
-    INDEXED_AT_FIELD_NUMBER: _ClassVar[int]
-    AVAILABLE_FIELD_NUMBER: _ClassVar[int]
-    STALE_FIELD_NUMBER: _ClassVar[int]
-    LAST_ERROR_FIELD_NUMBER: _ClassVar[int]
-    indexed_count: int
-    indexed_at: str
-    available: bool
-    stale: bool
-    last_error: str
-    def __init__(self, indexed_count: _Optional[int] = ..., indexed_at: _Optional[str] = ..., available: _Optional[bool] = ..., stale: _Optional[bool] = ..., last_error: _Optional[str] = ...) -> None: ...
-
-class ReindexSearchRequest(_message.Message):
-    __slots__ = ()
-    def __init__(self) -> None: ...
-
-class ReindexSearchResponse(_message.Message):
-    __slots__ = ("indexed_count", "indexed_at")
-    INDEXED_COUNT_FIELD_NUMBER: _ClassVar[int]
-    INDEXED_AT_FIELD_NUMBER: _ClassVar[int]
-    indexed_count: int
-    indexed_at: str
-    def __init__(self, indexed_count: _Optional[int] = ..., indexed_at: _Optional[str] = ...) -> None: ...
-
 class AssetNode(_message.Message):
     __slots__ = ("asset_id", "name", "kind", "rung", "rung_name", "domain", "domain_order")
     ASSET_ID_FIELD_NUMBER: _ClassVar[int]
@@ -363,7 +273,7 @@ class Rollup(_message.Message):
     def __init__(self, key: _Optional[str] = ..., planned: _Optional[int] = ..., built: _Optional[int] = ...) -> None: ...
 
 class MaturitySummary(_message.Message):
-    __slots__ = ("total", "at_or_above_target", "by_rung", "catalog_completion", "mandatory_gate_coverage", "weighted_quality", "production_ready_coverage", "weighted_asset_score", "score_weight_numerator", "score_weight_denominator", "by_gate", "by_rung_score", "corpus", "pass_evidence", "fail_evidence", "unmeasured_evidence", "kind_mismatch_count", "instrument_moved_count")
+    __slots__ = ("total", "at_or_above_target", "by_rung", "catalog_completion", "mandatory_gate_coverage", "weighted_quality", "production_ready_coverage", "weighted_asset_score", "score_weight_numerator", "score_weight_denominator", "by_gate", "by_rung_score", "corpus", "pass_evidence", "fail_evidence", "unmeasured_evidence", "kind_mismatch_count", "instrument_moved_count", "quality_gate_opt_out_count")
     class ByRungEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -389,6 +299,7 @@ class MaturitySummary(_message.Message):
     UNMEASURED_EVIDENCE_FIELD_NUMBER: _ClassVar[int]
     KIND_MISMATCH_COUNT_FIELD_NUMBER: _ClassVar[int]
     INSTRUMENT_MOVED_COUNT_FIELD_NUMBER: _ClassVar[int]
+    QUALITY_GATE_OPT_OUT_COUNT_FIELD_NUMBER: _ClassVar[int]
     total: int
     at_or_above_target: int
     by_rung: _containers.ScalarMap[str, int]
@@ -407,7 +318,8 @@ class MaturitySummary(_message.Message):
     unmeasured_evidence: int
     kind_mismatch_count: int
     instrument_moved_count: int
-    def __init__(self, total: _Optional[int] = ..., at_or_above_target: _Optional[int] = ..., by_rung: _Optional[_Mapping[str, int]] = ..., catalog_completion: _Optional[_Union[CoverageMetric, _Mapping]] = ..., mandatory_gate_coverage: _Optional[_Union[CoverageMetric, _Mapping]] = ..., weighted_quality: _Optional[_Union[CoverageMetric, _Mapping]] = ..., production_ready_coverage: _Optional[_Union[CoverageMetric, _Mapping]] = ..., weighted_asset_score: _Optional[float] = ..., score_weight_numerator: _Optional[float] = ..., score_weight_denominator: _Optional[float] = ..., by_gate: _Optional[_Iterable[_Union[ScoreBreakdown, _Mapping]]] = ..., by_rung_score: _Optional[_Iterable[_Union[ScoreBreakdown, _Mapping]]] = ..., corpus: _Optional[_Iterable[_Union[CorpusStatus, _Mapping]]] = ..., pass_evidence: _Optional[int] = ..., fail_evidence: _Optional[int] = ..., unmeasured_evidence: _Optional[int] = ..., kind_mismatch_count: _Optional[int] = ..., instrument_moved_count: _Optional[int] = ...) -> None: ...
+    quality_gate_opt_out_count: int
+    def __init__(self, total: _Optional[int] = ..., at_or_above_target: _Optional[int] = ..., by_rung: _Optional[_Mapping[str, int]] = ..., catalog_completion: _Optional[_Union[CoverageMetric, _Mapping]] = ..., mandatory_gate_coverage: _Optional[_Union[CoverageMetric, _Mapping]] = ..., weighted_quality: _Optional[_Union[CoverageMetric, _Mapping]] = ..., production_ready_coverage: _Optional[_Union[CoverageMetric, _Mapping]] = ..., weighted_asset_score: _Optional[float] = ..., score_weight_numerator: _Optional[float] = ..., score_weight_denominator: _Optional[float] = ..., by_gate: _Optional[_Iterable[_Union[ScoreBreakdown, _Mapping]]] = ..., by_rung_score: _Optional[_Iterable[_Union[ScoreBreakdown, _Mapping]]] = ..., corpus: _Optional[_Iterable[_Union[CorpusStatus, _Mapping]]] = ..., pass_evidence: _Optional[int] = ..., fail_evidence: _Optional[int] = ..., unmeasured_evidence: _Optional[int] = ..., kind_mismatch_count: _Optional[int] = ..., instrument_moved_count: _Optional[int] = ..., quality_gate_opt_out_count: _Optional[int] = ...) -> None: ...
 
 class ScoreBreakdown(_message.Message):
     __slots__ = ("key", "passed", "applicable", "score")

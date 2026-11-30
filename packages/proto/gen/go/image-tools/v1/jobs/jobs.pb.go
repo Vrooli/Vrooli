@@ -267,7 +267,9 @@ type Job struct {
 	SchedulingQueue JobQueue `protobuf:"varint,16,opt,name=scheduling_queue,json=schedulingQueue,proto3,enum=vrooli.image_tools.v1.jobs.JobQueue" json:"scheduling_queue,omitempty"`
 	// Platform-capacity priority: interactive, service, or batch. Queue aging
 	// prevents lower-priority requests from starving indefinitely.
-	Priority      string `protobuf:"bytes,17,opt,name=priority,proto3" json:"priority,omitempty"`
+	Priority string `protobuf:"bytes,17,opt,name=priority,proto3" json:"priority,omitempty"`
+	// The operator's rating of this job's output; unset until rated.
+	Rating        *JobRating `protobuf:"bytes,18,opt,name=rating,proto3" json:"rating,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -422,6 +424,411 @@ func (x *Job) GetPriority() string {
 	return ""
 }
 
+func (x *Job) GetRating() *JobRating {
+	if x != nil {
+		return x.Rating
+	}
+	return nil
+}
+
+// JobRating is the operator's judgement of one job's output.
+type JobRating struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	JobId string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	// 1 (poor) to 5 (excellent).
+	Score int32  `protobuf:"varint,2,opt,name=score,proto3" json:"score,omitempty"`
+	Note  string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	// Who rated: a declared actor ("operator" from the UI), not authenticated.
+	RatedBy string                 `protobuf:"bytes,4,opt,name=rated_by,json=ratedBy,proto3" json:"rated_by,omitempty"`
+	RatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=rated_at,json=ratedAt,proto3" json:"rated_at,omitempty"`
+	// The model and operation the rating counts toward, copied from the job's
+	// trace when it was written. Empty model: the job ran no model, so the rating
+	// feeds no verdict.
+	ModelId       string `protobuf:"bytes,6,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	Operation     string `protobuf:"bytes,7,opt,name=operation,proto3" json:"operation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *JobRating) Reset() {
+	*x = JobRating{}
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *JobRating) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*JobRating) ProtoMessage() {}
+
+func (x *JobRating) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use JobRating.ProtoReflect.Descriptor instead.
+func (*JobRating) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *JobRating) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+func (x *JobRating) GetScore() int32 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *JobRating) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *JobRating) GetRatedBy() string {
+	if x != nil {
+		return x.RatedBy
+	}
+	return ""
+}
+
+func (x *JobRating) GetRatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RatedAt
+	}
+	return nil
+}
+
+func (x *JobRating) GetModelId() string {
+	if x != nil {
+		return x.ModelId
+	}
+	return ""
+}
+
+func (x *JobRating) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+type RateJobRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	JobId string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	// 1 to 5.
+	Score int32 `protobuf:"varint,2,opt,name=score,proto3" json:"score,omitempty"`
+	// Optional remark, at most 1000 characters.
+	Note string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	// Who is rating; recorded as provenance. Empty is recorded as "api".
+	Actor         string `protobuf:"bytes,4,opt,name=actor,proto3" json:"actor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RateJobRequest) Reset() {
+	*x = RateJobRequest{}
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RateJobRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RateJobRequest) ProtoMessage() {}
+
+func (x *RateJobRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RateJobRequest.ProtoReflect.Descriptor instead.
+func (*RateJobRequest) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *RateJobRequest) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+func (x *RateJobRequest) GetScore() int32 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *RateJobRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *RateJobRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+type RateJobResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Rating        *JobRating             `protobuf:"bytes,1,opt,name=rating,proto3" json:"rating,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RateJobResponse) Reset() {
+	*x = RateJobResponse{}
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RateJobResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RateJobResponse) ProtoMessage() {}
+
+func (x *RateJobResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RateJobResponse.ProtoReflect.Descriptor instead.
+func (*RateJobResponse) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *RateJobResponse) GetRating() *JobRating {
+	if x != nil {
+		return x.Rating
+	}
+	return nil
+}
+
+type ClearJobRatingRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JobId         string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClearJobRatingRequest) Reset() {
+	*x = ClearJobRatingRequest{}
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClearJobRatingRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClearJobRatingRequest) ProtoMessage() {}
+
+func (x *ClearJobRatingRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClearJobRatingRequest.ProtoReflect.Descriptor instead.
+func (*ClearJobRatingRequest) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ClearJobRatingRequest) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+type ClearJobRatingResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClearJobRatingResponse) Reset() {
+	*x = ClearJobRatingResponse{}
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClearJobRatingResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClearJobRatingResponse) ProtoMessage() {}
+
+func (x *ClearJobRatingResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClearJobRatingResponse.ProtoReflect.Descriptor instead.
+func (*ClearJobRatingResponse) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{5}
+}
+
+type ListJobRatingsRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	ModelId   string                 `protobuf:"bytes,1,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
+	Operation string                 `protobuf:"bytes,2,opt,name=operation,proto3" json:"operation,omitempty"`
+	// Defaults to 50.
+	Limit         int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListJobRatingsRequest) Reset() {
+	*x = ListJobRatingsRequest{}
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListJobRatingsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListJobRatingsRequest) ProtoMessage() {}
+
+func (x *ListJobRatingsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListJobRatingsRequest.ProtoReflect.Descriptor instead.
+func (*ListJobRatingsRequest) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListJobRatingsRequest) GetModelId() string {
+	if x != nil {
+		return x.ModelId
+	}
+	return ""
+}
+
+func (x *ListJobRatingsRequest) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *ListJobRatingsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListJobRatingsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ratings       []*JobRating           `protobuf:"bytes,1,rep,name=ratings,proto3" json:"ratings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListJobRatingsResponse) Reset() {
+	*x = ListJobRatingsResponse{}
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListJobRatingsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListJobRatingsResponse) ProtoMessage() {}
+
+func (x *ListJobRatingsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListJobRatingsResponse.ProtoReflect.Descriptor instead.
+func (*ListJobRatingsResponse) Descriptor() ([]byte, []int) {
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListJobRatingsResponse) GetRatings() []*JobRating {
+	if x != nil {
+		return x.Ratings
+	}
+	return nil
+}
+
 // JobRequest is the typed echo of the submitted request.
 type JobRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
@@ -443,7 +850,7 @@ type JobRequest struct {
 
 func (x *JobRequest) Reset() {
 	*x = JobRequest{}
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[1]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -455,7 +862,7 @@ func (x *JobRequest) String() string {
 func (*JobRequest) ProtoMessage() {}
 
 func (x *JobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[1]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -468,7 +875,7 @@ func (x *JobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JobRequest.ProtoReflect.Descriptor instead.
 func (*JobRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{1}
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *JobRequest) GetOperation() string {
@@ -569,7 +976,7 @@ type ProgressEvent struct {
 
 func (x *ProgressEvent) Reset() {
 	*x = ProgressEvent{}
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[2]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -581,7 +988,7 @@ func (x *ProgressEvent) String() string {
 func (*ProgressEvent) ProtoMessage() {}
 
 func (x *ProgressEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[2]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -594,7 +1001,7 @@ func (x *ProgressEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProgressEvent.ProtoReflect.Descriptor instead.
 func (*ProgressEvent) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{2}
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ProgressEvent) GetJobId() string {
@@ -641,7 +1048,7 @@ type GetJobRequest struct {
 
 func (x *GetJobRequest) Reset() {
 	*x = GetJobRequest{}
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[3]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -653,7 +1060,7 @@ func (x *GetJobRequest) String() string {
 func (*GetJobRequest) ProtoMessage() {}
 
 func (x *GetJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[3]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -666,7 +1073,7 @@ func (x *GetJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJobRequest.ProtoReflect.Descriptor instead.
 func (*GetJobRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{3}
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetJobRequest) GetId() string {
@@ -685,7 +1092,7 @@ type GetJobResponse struct {
 
 func (x *GetJobResponse) Reset() {
 	*x = GetJobResponse{}
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[4]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -697,7 +1104,7 @@ func (x *GetJobResponse) String() string {
 func (*GetJobResponse) ProtoMessage() {}
 
 func (x *GetJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[4]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -710,7 +1117,7 @@ func (x *GetJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetJobResponse.ProtoReflect.Descriptor instead.
 func (*GetJobResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{4}
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GetJobResponse) GetJob() *Job {
@@ -729,7 +1136,7 @@ type WaitJobRequest struct {
 
 func (x *WaitJobRequest) Reset() {
 	*x = WaitJobRequest{}
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[5]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -741,7 +1148,7 @@ func (x *WaitJobRequest) String() string {
 func (*WaitJobRequest) ProtoMessage() {}
 
 func (x *WaitJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[5]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -754,7 +1161,7 @@ func (x *WaitJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitJobRequest.ProtoReflect.Descriptor instead.
 func (*WaitJobRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{5}
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *WaitJobRequest) GetId() string {
@@ -773,7 +1180,7 @@ type WaitJobResponse struct {
 
 func (x *WaitJobResponse) Reset() {
 	*x = WaitJobResponse{}
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[6]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -785,7 +1192,7 @@ func (x *WaitJobResponse) String() string {
 func (*WaitJobResponse) ProtoMessage() {}
 
 func (x *WaitJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[6]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -798,7 +1205,7 @@ func (x *WaitJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitJobResponse.ProtoReflect.Descriptor instead.
 func (*WaitJobResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{6}
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *WaitJobResponse) GetJob() *Job {
@@ -819,7 +1226,7 @@ type ListJobsRequest struct {
 
 func (x *ListJobsRequest) Reset() {
 	*x = ListJobsRequest{}
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[7]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -831,7 +1238,7 @@ func (x *ListJobsRequest) String() string {
 func (*ListJobsRequest) ProtoMessage() {}
 
 func (x *ListJobsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[7]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -844,7 +1251,7 @@ func (x *ListJobsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJobsRequest.ProtoReflect.Descriptor instead.
 func (*ListJobsRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{7}
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListJobsRequest) GetLimit() int32 {
@@ -863,7 +1270,7 @@ type ListJobsResponse struct {
 
 func (x *ListJobsResponse) Reset() {
 	*x = ListJobsResponse{}
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[8]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -875,7 +1282,7 @@ func (x *ListJobsResponse) String() string {
 func (*ListJobsResponse) ProtoMessage() {}
 
 func (x *ListJobsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[8]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -888,7 +1295,7 @@ func (x *ListJobsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJobsResponse.ProtoReflect.Descriptor instead.
 func (*ListJobsResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{8}
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListJobsResponse) GetJobs() []*Job {
@@ -907,7 +1314,7 @@ type CancelJobRequest struct {
 
 func (x *CancelJobRequest) Reset() {
 	*x = CancelJobRequest{}
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[9]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -919,7 +1326,7 @@ func (x *CancelJobRequest) String() string {
 func (*CancelJobRequest) ProtoMessage() {}
 
 func (x *CancelJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[9]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -932,7 +1339,7 @@ func (x *CancelJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJobRequest.ProtoReflect.Descriptor instead.
 func (*CancelJobRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{9}
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *CancelJobRequest) GetId() string {
@@ -951,7 +1358,7 @@ type CancelJobResponse struct {
 
 func (x *CancelJobResponse) Reset() {
 	*x = CancelJobResponse{}
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[10]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -963,7 +1370,7 @@ func (x *CancelJobResponse) String() string {
 func (*CancelJobResponse) ProtoMessage() {}
 
 func (x *CancelJobResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[10]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -976,7 +1383,7 @@ func (x *CancelJobResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJobResponse.ProtoReflect.Descriptor instead.
 func (*CancelJobResponse) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{10}
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CancelJobResponse) GetJob() *Job {
@@ -995,7 +1402,7 @@ type WatchJobRequest struct {
 
 func (x *WatchJobRequest) Reset() {
 	*x = WatchJobRequest{}
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[11]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1007,7 +1414,7 @@ func (x *WatchJobRequest) String() string {
 func (*WatchJobRequest) ProtoMessage() {}
 
 func (x *WatchJobRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[11]
+	mi := &file_image_tools_v1_jobs_jobs_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1020,7 +1427,7 @@ func (x *WatchJobRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchJobRequest.ProtoReflect.Descriptor instead.
 func (*WatchJobRequest) Descriptor() ([]byte, []int) {
-	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{11}
+	return file_image_tools_v1_jobs_jobs_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *WatchJobRequest) GetId() string {
@@ -1034,7 +1441,7 @@ var File_image_tools_v1_jobs_jobs_proto protoreflect.FileDescriptor
 
 const file_image_tools_v1_jobs_jobs_proto_rawDesc = "" +
 	"\n" +
-	"\x1eimage-tools/v1/jobs/jobs.proto\x12\x1avrooli.image_tools.v1.jobs\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd8\x06\n" +
+	"\x1eimage-tools/v1/jobs/jobs.proto\x12\x1avrooli.image_tools.v1.jobs\x1a\x1fgoogle/protobuf/timestamp.proto\"\x97\a\n" +
 	"\x03Job\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1c\n" +
 	"\toperation\x18\x02 \x01(\tR\toperation\x12;\n" +
@@ -1059,10 +1466,35 @@ const file_image_tools_v1_jobs_jobs_proto_rawDesc = "" +
 	"\vresult_refs\x18\x0f \x03(\tR\n" +
 	"resultRefs\x12O\n" +
 	"\x10scheduling_queue\x18\x10 \x01(\x0e2$.vrooli.image_tools.v1.jobs.JobQueueR\x0fschedulingQueue\x12\x1a\n" +
-	"\bpriority\x18\x11 \x01(\tR\bpriority\x1a=\n" +
+	"\bpriority\x18\x11 \x01(\tR\bpriority\x12=\n" +
+	"\x06rating\x18\x12 \x01(\v2%.vrooli.image_tools.v1.jobs.JobRatingR\x06rating\x1a=\n" +
 	"\x0fResultMetaEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc6\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd7\x01\n" +
+	"\tJobRating\x12\x15\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x14\n" +
+	"\x05score\x18\x02 \x01(\x05R\x05score\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x12\x19\n" +
+	"\brated_by\x18\x04 \x01(\tR\aratedBy\x125\n" +
+	"\brated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\aratedAt\x12\x19\n" +
+	"\bmodel_id\x18\x06 \x01(\tR\amodelId\x12\x1c\n" +
+	"\toperation\x18\a \x01(\tR\toperation\"g\n" +
+	"\x0eRateJobRequest\x12\x15\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x14\n" +
+	"\x05score\x18\x02 \x01(\x05R\x05score\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x12\x14\n" +
+	"\x05actor\x18\x04 \x01(\tR\x05actor\"P\n" +
+	"\x0fRateJobResponse\x12=\n" +
+	"\x06rating\x18\x01 \x01(\v2%.vrooli.image_tools.v1.jobs.JobRatingR\x06rating\".\n" +
+	"\x15ClearJobRatingRequest\x12\x15\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\"\x18\n" +
+	"\x16ClearJobRatingResponse\"f\n" +
+	"\x15ListJobRatingsRequest\x12\x19\n" +
+	"\bmodel_id\x18\x01 \x01(\tR\amodelId\x12\x1c\n" +
+	"\toperation\x18\x02 \x01(\tR\toperation\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"Y\n" +
+	"\x16ListJobRatingsResponse\x12?\n" +
+	"\aratings\x18\x01 \x03(\v2%.vrooli.image_tools.v1.jobs.JobRatingR\aratings\"\xc6\x02\n" +
 	"\n" +
 	"JobRequest\x12\x1c\n" +
 	"\toperation\x18\x01 \x01(\tR\toperation\x12\x19\n" +
@@ -1123,13 +1555,16 @@ const file_image_tools_v1_jobs_jobs_proto_rawDesc = "" +
 	"\x16JOB_QUEUE_LOCAL_SERIAL\x10\x01\x12\x16\n" +
 	"\x12JOB_QUEUE_CPU_POOL\x10\x02\x12\x1a\n" +
 	"\x16JOB_QUEUE_NETWORK_POOL\x10\x03\x12\x16\n" +
-	"\x12JOB_QUEUE_CAPACITY\x10\x042\x89\x04\n" +
+	"\x12JOB_QUEUE_CAPACITY\x10\x042\xdf\x06\n" +
 	"\vJobsService\x12_\n" +
 	"\x06GetJob\x12).vrooli.image_tools.v1.jobs.GetJobRequest\x1a*.vrooli.image_tools.v1.jobs.GetJobResponse\x12b\n" +
 	"\aWaitJob\x12*.vrooli.image_tools.v1.jobs.WaitJobRequest\x1a+.vrooli.image_tools.v1.jobs.WaitJobResponse\x12e\n" +
 	"\bListJobs\x12+.vrooli.image_tools.v1.jobs.ListJobsRequest\x1a,.vrooli.image_tools.v1.jobs.ListJobsResponse\x12h\n" +
 	"\tCancelJob\x12,.vrooli.image_tools.v1.jobs.CancelJobRequest\x1a-.vrooli.image_tools.v1.jobs.CancelJobResponse\x12d\n" +
-	"\bWatchJob\x12+.vrooli.image_tools.v1.jobs.WatchJobRequest\x1a).vrooli.image_tools.v1.jobs.ProgressEvent0\x01BLZJgithub.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs;jobs_v1b\x06proto3"
+	"\bWatchJob\x12+.vrooli.image_tools.v1.jobs.WatchJobRequest\x1a).vrooli.image_tools.v1.jobs.ProgressEvent0\x01\x12b\n" +
+	"\aRateJob\x12*.vrooli.image_tools.v1.jobs.RateJobRequest\x1a+.vrooli.image_tools.v1.jobs.RateJobResponse\x12w\n" +
+	"\x0eClearJobRating\x121.vrooli.image_tools.v1.jobs.ClearJobRatingRequest\x1a2.vrooli.image_tools.v1.jobs.ClearJobRatingResponse\x12w\n" +
+	"\x0eListJobRatings\x121.vrooli.image_tools.v1.jobs.ListJobRatingsRequest\x1a2.vrooli.image_tools.v1.jobs.ListJobRatingsResponseBLZJgithub.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/jobs;jobs_v1b\x06proto3"
 
 var (
 	file_image_tools_v1_jobs_jobs_proto_rawDescOnce sync.Once
@@ -1144,56 +1579,73 @@ func file_image_tools_v1_jobs_jobs_proto_rawDescGZIP() []byte {
 }
 
 var file_image_tools_v1_jobs_jobs_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_image_tools_v1_jobs_jobs_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_image_tools_v1_jobs_jobs_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_image_tools_v1_jobs_jobs_proto_goTypes = []any{
-	(JobState)(0),                 // 0: vrooli.image_tools.v1.jobs.JobState
-	(JobLane)(0),                  // 1: vrooli.image_tools.v1.jobs.JobLane
-	(JobQueue)(0),                 // 2: vrooli.image_tools.v1.jobs.JobQueue
-	(*Job)(nil),                   // 3: vrooli.image_tools.v1.jobs.Job
-	(*JobRequest)(nil),            // 4: vrooli.image_tools.v1.jobs.JobRequest
-	(*ProgressEvent)(nil),         // 5: vrooli.image_tools.v1.jobs.ProgressEvent
-	(*GetJobRequest)(nil),         // 6: vrooli.image_tools.v1.jobs.GetJobRequest
-	(*GetJobResponse)(nil),        // 7: vrooli.image_tools.v1.jobs.GetJobResponse
-	(*WaitJobRequest)(nil),        // 8: vrooli.image_tools.v1.jobs.WaitJobRequest
-	(*WaitJobResponse)(nil),       // 9: vrooli.image_tools.v1.jobs.WaitJobResponse
-	(*ListJobsRequest)(nil),       // 10: vrooli.image_tools.v1.jobs.ListJobsRequest
-	(*ListJobsResponse)(nil),      // 11: vrooli.image_tools.v1.jobs.ListJobsResponse
-	(*CancelJobRequest)(nil),      // 12: vrooli.image_tools.v1.jobs.CancelJobRequest
-	(*CancelJobResponse)(nil),     // 13: vrooli.image_tools.v1.jobs.CancelJobResponse
-	(*WatchJobRequest)(nil),       // 14: vrooli.image_tools.v1.jobs.WatchJobRequest
-	nil,                           // 15: vrooli.image_tools.v1.jobs.Job.ResultMetaEntry
-	(*timestamppb.Timestamp)(nil), // 16: google.protobuf.Timestamp
+	(JobState)(0),                  // 0: vrooli.image_tools.v1.jobs.JobState
+	(JobLane)(0),                   // 1: vrooli.image_tools.v1.jobs.JobLane
+	(JobQueue)(0),                  // 2: vrooli.image_tools.v1.jobs.JobQueue
+	(*Job)(nil),                    // 3: vrooli.image_tools.v1.jobs.Job
+	(*JobRating)(nil),              // 4: vrooli.image_tools.v1.jobs.JobRating
+	(*RateJobRequest)(nil),         // 5: vrooli.image_tools.v1.jobs.RateJobRequest
+	(*RateJobResponse)(nil),        // 6: vrooli.image_tools.v1.jobs.RateJobResponse
+	(*ClearJobRatingRequest)(nil),  // 7: vrooli.image_tools.v1.jobs.ClearJobRatingRequest
+	(*ClearJobRatingResponse)(nil), // 8: vrooli.image_tools.v1.jobs.ClearJobRatingResponse
+	(*ListJobRatingsRequest)(nil),  // 9: vrooli.image_tools.v1.jobs.ListJobRatingsRequest
+	(*ListJobRatingsResponse)(nil), // 10: vrooli.image_tools.v1.jobs.ListJobRatingsResponse
+	(*JobRequest)(nil),             // 11: vrooli.image_tools.v1.jobs.JobRequest
+	(*ProgressEvent)(nil),          // 12: vrooli.image_tools.v1.jobs.ProgressEvent
+	(*GetJobRequest)(nil),          // 13: vrooli.image_tools.v1.jobs.GetJobRequest
+	(*GetJobResponse)(nil),         // 14: vrooli.image_tools.v1.jobs.GetJobResponse
+	(*WaitJobRequest)(nil),         // 15: vrooli.image_tools.v1.jobs.WaitJobRequest
+	(*WaitJobResponse)(nil),        // 16: vrooli.image_tools.v1.jobs.WaitJobResponse
+	(*ListJobsRequest)(nil),        // 17: vrooli.image_tools.v1.jobs.ListJobsRequest
+	(*ListJobsResponse)(nil),       // 18: vrooli.image_tools.v1.jobs.ListJobsResponse
+	(*CancelJobRequest)(nil),       // 19: vrooli.image_tools.v1.jobs.CancelJobRequest
+	(*CancelJobResponse)(nil),      // 20: vrooli.image_tools.v1.jobs.CancelJobResponse
+	(*WatchJobRequest)(nil),        // 21: vrooli.image_tools.v1.jobs.WatchJobRequest
+	nil,                            // 22: vrooli.image_tools.v1.jobs.Job.ResultMetaEntry
+	(*timestamppb.Timestamp)(nil),  // 23: google.protobuf.Timestamp
 }
 var file_image_tools_v1_jobs_jobs_proto_depIdxs = []int32{
 	1,  // 0: vrooli.image_tools.v1.jobs.Job.lane:type_name -> vrooli.image_tools.v1.jobs.JobLane
 	0,  // 1: vrooli.image_tools.v1.jobs.Job.state:type_name -> vrooli.image_tools.v1.jobs.JobState
-	16, // 2: vrooli.image_tools.v1.jobs.Job.created_at:type_name -> google.protobuf.Timestamp
-	16, // 3: vrooli.image_tools.v1.jobs.Job.started_at:type_name -> google.protobuf.Timestamp
-	16, // 4: vrooli.image_tools.v1.jobs.Job.finished_at:type_name -> google.protobuf.Timestamp
-	15, // 5: vrooli.image_tools.v1.jobs.Job.result_meta:type_name -> vrooli.image_tools.v1.jobs.Job.ResultMetaEntry
-	4,  // 6: vrooli.image_tools.v1.jobs.Job.request:type_name -> vrooli.image_tools.v1.jobs.JobRequest
+	23, // 2: vrooli.image_tools.v1.jobs.Job.created_at:type_name -> google.protobuf.Timestamp
+	23, // 3: vrooli.image_tools.v1.jobs.Job.started_at:type_name -> google.protobuf.Timestamp
+	23, // 4: vrooli.image_tools.v1.jobs.Job.finished_at:type_name -> google.protobuf.Timestamp
+	22, // 5: vrooli.image_tools.v1.jobs.Job.result_meta:type_name -> vrooli.image_tools.v1.jobs.Job.ResultMetaEntry
+	11, // 6: vrooli.image_tools.v1.jobs.Job.request:type_name -> vrooli.image_tools.v1.jobs.JobRequest
 	2,  // 7: vrooli.image_tools.v1.jobs.Job.scheduling_queue:type_name -> vrooli.image_tools.v1.jobs.JobQueue
-	0,  // 8: vrooli.image_tools.v1.jobs.ProgressEvent.state:type_name -> vrooli.image_tools.v1.jobs.JobState
-	16, // 9: vrooli.image_tools.v1.jobs.ProgressEvent.at:type_name -> google.protobuf.Timestamp
-	3,  // 10: vrooli.image_tools.v1.jobs.GetJobResponse.job:type_name -> vrooli.image_tools.v1.jobs.Job
-	3,  // 11: vrooli.image_tools.v1.jobs.WaitJobResponse.job:type_name -> vrooli.image_tools.v1.jobs.Job
-	3,  // 12: vrooli.image_tools.v1.jobs.ListJobsResponse.jobs:type_name -> vrooli.image_tools.v1.jobs.Job
-	3,  // 13: vrooli.image_tools.v1.jobs.CancelJobResponse.job:type_name -> vrooli.image_tools.v1.jobs.Job
-	6,  // 14: vrooli.image_tools.v1.jobs.JobsService.GetJob:input_type -> vrooli.image_tools.v1.jobs.GetJobRequest
-	8,  // 15: vrooli.image_tools.v1.jobs.JobsService.WaitJob:input_type -> vrooli.image_tools.v1.jobs.WaitJobRequest
-	10, // 16: vrooli.image_tools.v1.jobs.JobsService.ListJobs:input_type -> vrooli.image_tools.v1.jobs.ListJobsRequest
-	12, // 17: vrooli.image_tools.v1.jobs.JobsService.CancelJob:input_type -> vrooli.image_tools.v1.jobs.CancelJobRequest
-	14, // 18: vrooli.image_tools.v1.jobs.JobsService.WatchJob:input_type -> vrooli.image_tools.v1.jobs.WatchJobRequest
-	7,  // 19: vrooli.image_tools.v1.jobs.JobsService.GetJob:output_type -> vrooli.image_tools.v1.jobs.GetJobResponse
-	9,  // 20: vrooli.image_tools.v1.jobs.JobsService.WaitJob:output_type -> vrooli.image_tools.v1.jobs.WaitJobResponse
-	11, // 21: vrooli.image_tools.v1.jobs.JobsService.ListJobs:output_type -> vrooli.image_tools.v1.jobs.ListJobsResponse
-	13, // 22: vrooli.image_tools.v1.jobs.JobsService.CancelJob:output_type -> vrooli.image_tools.v1.jobs.CancelJobResponse
-	5,  // 23: vrooli.image_tools.v1.jobs.JobsService.WatchJob:output_type -> vrooli.image_tools.v1.jobs.ProgressEvent
-	19, // [19:24] is the sub-list for method output_type
-	14, // [14:19] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	4,  // 8: vrooli.image_tools.v1.jobs.Job.rating:type_name -> vrooli.image_tools.v1.jobs.JobRating
+	23, // 9: vrooli.image_tools.v1.jobs.JobRating.rated_at:type_name -> google.protobuf.Timestamp
+	4,  // 10: vrooli.image_tools.v1.jobs.RateJobResponse.rating:type_name -> vrooli.image_tools.v1.jobs.JobRating
+	4,  // 11: vrooli.image_tools.v1.jobs.ListJobRatingsResponse.ratings:type_name -> vrooli.image_tools.v1.jobs.JobRating
+	0,  // 12: vrooli.image_tools.v1.jobs.ProgressEvent.state:type_name -> vrooli.image_tools.v1.jobs.JobState
+	23, // 13: vrooli.image_tools.v1.jobs.ProgressEvent.at:type_name -> google.protobuf.Timestamp
+	3,  // 14: vrooli.image_tools.v1.jobs.GetJobResponse.job:type_name -> vrooli.image_tools.v1.jobs.Job
+	3,  // 15: vrooli.image_tools.v1.jobs.WaitJobResponse.job:type_name -> vrooli.image_tools.v1.jobs.Job
+	3,  // 16: vrooli.image_tools.v1.jobs.ListJobsResponse.jobs:type_name -> vrooli.image_tools.v1.jobs.Job
+	3,  // 17: vrooli.image_tools.v1.jobs.CancelJobResponse.job:type_name -> vrooli.image_tools.v1.jobs.Job
+	13, // 18: vrooli.image_tools.v1.jobs.JobsService.GetJob:input_type -> vrooli.image_tools.v1.jobs.GetJobRequest
+	15, // 19: vrooli.image_tools.v1.jobs.JobsService.WaitJob:input_type -> vrooli.image_tools.v1.jobs.WaitJobRequest
+	17, // 20: vrooli.image_tools.v1.jobs.JobsService.ListJobs:input_type -> vrooli.image_tools.v1.jobs.ListJobsRequest
+	19, // 21: vrooli.image_tools.v1.jobs.JobsService.CancelJob:input_type -> vrooli.image_tools.v1.jobs.CancelJobRequest
+	21, // 22: vrooli.image_tools.v1.jobs.JobsService.WatchJob:input_type -> vrooli.image_tools.v1.jobs.WatchJobRequest
+	5,  // 23: vrooli.image_tools.v1.jobs.JobsService.RateJob:input_type -> vrooli.image_tools.v1.jobs.RateJobRequest
+	7,  // 24: vrooli.image_tools.v1.jobs.JobsService.ClearJobRating:input_type -> vrooli.image_tools.v1.jobs.ClearJobRatingRequest
+	9,  // 25: vrooli.image_tools.v1.jobs.JobsService.ListJobRatings:input_type -> vrooli.image_tools.v1.jobs.ListJobRatingsRequest
+	14, // 26: vrooli.image_tools.v1.jobs.JobsService.GetJob:output_type -> vrooli.image_tools.v1.jobs.GetJobResponse
+	16, // 27: vrooli.image_tools.v1.jobs.JobsService.WaitJob:output_type -> vrooli.image_tools.v1.jobs.WaitJobResponse
+	18, // 28: vrooli.image_tools.v1.jobs.JobsService.ListJobs:output_type -> vrooli.image_tools.v1.jobs.ListJobsResponse
+	20, // 29: vrooli.image_tools.v1.jobs.JobsService.CancelJob:output_type -> vrooli.image_tools.v1.jobs.CancelJobResponse
+	12, // 30: vrooli.image_tools.v1.jobs.JobsService.WatchJob:output_type -> vrooli.image_tools.v1.jobs.ProgressEvent
+	6,  // 31: vrooli.image_tools.v1.jobs.JobsService.RateJob:output_type -> vrooli.image_tools.v1.jobs.RateJobResponse
+	8,  // 32: vrooli.image_tools.v1.jobs.JobsService.ClearJobRating:output_type -> vrooli.image_tools.v1.jobs.ClearJobRatingResponse
+	10, // 33: vrooli.image_tools.v1.jobs.JobsService.ListJobRatings:output_type -> vrooli.image_tools.v1.jobs.ListJobRatingsResponse
+	26, // [26:34] is the sub-list for method output_type
+	18, // [18:26] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_image_tools_v1_jobs_jobs_proto_init() }
@@ -1207,7 +1659,7 @@ func file_image_tools_v1_jobs_jobs_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_image_tools_v1_jobs_jobs_proto_rawDesc), len(file_image_tools_v1_jobs_jobs_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   13,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

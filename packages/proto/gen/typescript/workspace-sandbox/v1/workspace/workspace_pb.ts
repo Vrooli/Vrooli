@@ -10,7 +10,245 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file workspace-sandbox/v1/workspace/workspace.proto.
  */
 export const file_workspace_sandbox_v1_workspace_workspace: GenFile = /*@__PURE__*/
-  fileDesc("Ci53b3Jrc3BhY2Utc2FuZGJveC92MS93b3Jrc3BhY2Uvd29ya3NwYWNlLnByb3RvEh53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UiSAoOUmVwbGF5VGVzdEZpbGUSFQoNcmVsYXRpdmVfcGF0aBgBIAEoCRIPCgdjb250ZW50GAIgASgMEg4KBnNoYTI1NhgDIAEoCSLKAgoWU3RhcnRSZXBsYXlUZXN0UmVxdWVzdBIhChlvcGVyYXRpb25faWRlbXBvdGVuY3lfa2V5GAEgASgJEg8KB2Nhc2VfaWQYAiABKAkSPAoEcm9sZRgDIAEoDjIuLndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXBsYXlTZWFsUm9sZRITCgtzZWFsX2RpZ2VzdBgEIAEoCRIbChNldmFsdWF0b3JfYnVuZGxlX2lkGAUgASgJEh8KF2V2YWx1YXRvcl9idW5kbGVfZGlnZXN0GAYgASgJEj0KBWZpbGVzGAcgAygLMi4ud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlJlcGxheVRlc3RGaWxlEhMKC2VudHJ5X3BvaW50GAggASgJEhcKD3RpbWVvdXRfc2Vjb25kcxgJIAEoDSKZAwoXU3RhcnRSZXBsYXlUZXN0UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBIUCgxvcGVyYXRpb25faWQYAiABKAkSDwoHY2FzZV9pZBgDIAEoCRI8CgRyb2xlGAQgASgOMi4ud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlJlcGxheVNlYWxSb2xlEhMKC3NlYWxfZGlnZXN0GAUgASgJEhsKE2V2YWx1YXRvcl9idW5kbGVfaWQYBiABKAkSHwoXZXZhbHVhdG9yX2J1bmRsZV9kaWdlc3QYByABKAkSEwoLZW50cnlfcG9pbnQYCCABKAkSQgoHb3V0Y29tZRgJIAEoDjIxLndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXBsYXlUZXN0T3V0Y29tZRIVCg1yZXN1bHRfZGlnZXN0GAogASgJEhoKEnNlYWxfaW50YWN0X2JlZm9yZRgLIAEoCBIZChFzZWFsX2ludGFjdF9hZnRlchgMIAEoCBIOCgZkZXRhaWwYDSABKAkiaQoVV2FpdFJlcGxheVRlc3RSZXF1ZXN0EhQKDG9wZXJhdGlvbl9pZBgBIAEoCRIPCgdjYXNlX2lkGAIgASgJEhMKC3NlYWxfZGlnZXN0GAMgASgJEhQKDHdhaXRfc2Vjb25kcxgEIAEoDSKYAwoWV2FpdFJlcGxheVRlc3RSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEhQKDG9wZXJhdGlvbl9pZBgCIAEoCRIPCgdjYXNlX2lkGAMgASgJEjwKBHJvbGUYBCABKA4yLi53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVwbGF5U2VhbFJvbGUSEwoLc2VhbF9kaWdlc3QYBSABKAkSGwoTZXZhbHVhdG9yX2J1bmRsZV9pZBgGIAEoCRIfChdldmFsdWF0b3JfYnVuZGxlX2RpZ2VzdBgHIAEoCRITCgtlbnRyeV9wb2ludBgIIAEoCRJCCgdvdXRjb21lGAkgASgOMjEud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlJlcGxheVRlc3RPdXRjb21lEhUKDXJlc3VsdF9kaWdlc3QYCiABKAkSGgoSc2VhbF9pbnRhY3RfYmVmb3JlGAsgASgIEhkKEXNlYWxfaW50YWN0X2FmdGVyGAwgASgIEg4KBmRldGFpbBgNIAEoCSJ8ChdDcmVhdGVSZXBsYXlTZWFsUmVxdWVzdBISCgpzYW5kYm94X2lkGAEgASgJEg8KB2Nhc2VfaWQYAiABKAkSPAoEcm9sZRgDIAEoDjIuLndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXBsYXlTZWFsUm9sZSK4AQoYQ3JlYXRlUmVwbGF5U2VhbFJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSDwoHY2FzZV9pZBgCIAEoCRI8CgRyb2xlGAMgASgOMi4ud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlJlcGxheVNlYWxSb2xlEhMKC3NlYWxfZGlnZXN0GAQgASgJEhIKCmZpbGVfY291bnQYBSABKAQSEwoLdG90YWxfYnl0ZXMYBiABKAQifgoYUmVzb2x2ZVJlcGxheVNlYWxSZXF1ZXN0Eg8KB2Nhc2VfaWQYASABKAkSPAoEcm9sZRgCIAEoDjIuLndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXBsYXlTZWFsUm9sZRITCgtzZWFsX2RpZ2VzdBgDIAEoCSKoAQoZUmVzb2x2ZVJlcGxheVNlYWxSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEg8KB2Nhc2VfaWQYAiABKAkSPAoEcm9sZRgDIAEoDjIuLndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXBsYXlTZWFsUm9sZRITCgtzZWFsX2RpZ2VzdBgEIAEoCRIWCg53b3Jrc3BhY2Vfcm9vdBgFIAEoCSJ9ChdWZXJpZnlSZXBsYXlTZWFsUmVxdWVzdBIPCgdjYXNlX2lkGAEgASgJEjwKBHJvbGUYAiABKA4yLi53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVwbGF5U2VhbFJvbGUSEwoLc2VhbF9kaWdlc3QYAyABKAkiuAEKGFZlcmlmeVJlcGxheVNlYWxSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEg4KBmludGFjdBgCIAEoCBIXCg90YW1wZXJfZGV0ZWN0ZWQYAyABKAgSDwoHY2FzZV9pZBgEIAEoCRI8CgRyb2xlGAUgASgOMi4ud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlJlcGxheVNlYWxSb2xlEhMKC3NlYWxfZGlnZXN0GAYgASgJIi0KF1Jlc29sdmVXb3Jrc3BhY2VSZXF1ZXN0EhIKCnNhbmRib3hfaWQYASABKAkibwoYUmVzb2x2ZVdvcmtzcGFjZVJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSEgoKc2FuZGJveF9pZBgCIAEoCRIWCg53b3Jrc3BhY2Vfcm9vdBgDIAEoCRIWCg5pc29sYXRpb25fbW9kZRgEIAEoCSKOAQoUQ3JlYXRlU2FuZGJveFJlcXVlc3QSDAoEbmFtZRgBIAEoCRISCgpzY29wZV9wYXRoGAIgASgJEhQKDHByb2plY3Rfcm9vdBgDIAEoCRINCgVvd25lchgEIAEoCRIWCg5yZXNlcnZlZF9wYXRocxgFIAMoCRIXCg9pZGVtcG90ZW5jeV9rZXkYBiABKAkijgEKDlNhbmRib3hTdW1tYXJ5EhIKCnNhbmRib3hfaWQYASABKAkSDgoGc3RhdHVzGAIgASgJEhYKDndvcmtzcGFjZV9yb290GAMgASgJEhYKDmlzb2xhdGlvbl9tb2RlGAQgASgJEhIKCnNjb3BlX3BhdGgYBSABKAkSFAoMcHJvamVjdF9yb290GAYgASgJImkKFUNyZWF0ZVNhbmRib3hSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEj8KB3NhbmRib3gYAiABKAsyLi53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuU2FuZGJveFN1bW1hcnkiKwoVR2V0U2FuZGJveERpZmZSZXF1ZXN0EhIKCnNhbmRib3hfaWQYASABKAkiVAoIRGlmZkZpbGUSDAoEcGF0aBgBIAEoCRITCgtjaGFuZ2VfdHlwZRgCIAEoCRIMCgRzaXplGAMgASgDEhcKD2FwcHJvdmFsX3N0YXR1cxgEIAEoCSKnAQoJRGlmZlN0YXRzEhUKDWZpbGVzX2NoYW5nZWQYASABKAUSEwoLZmlsZXNfYWRkZWQYAiABKAUSFgoOZmlsZXNfbW9kaWZpZWQYAyABKAUSFQoNZmlsZXNfZGVsZXRlZBgEIAEoBRITCgtsaW5lc19hZGRlZBgFIAEoBRIVCg1saW5lc19yZW1vdmVkGAYgASgFEhMKC3RvdGFsX2J5dGVzGAcgASgDIvMBChZHZXRTYW5kYm94RGlmZlJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSEgoKc2FuZGJveF9pZBgCIAEoCRI3CgVmaWxlcxgDIAMoCzIoLndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5EaWZmRmlsZRIUCgx1bmlmaWVkX2RpZmYYBCABKAkSOAoFc3RhdHMYBSABKAsyKS53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuRGlmZlN0YXRzEhUKDWFyY2hpdmVfc3RhdGUYBiABKAkSFAoMcGF0Y2hfc2hhMjU2GAcgASgJIooCChVQcm9tb3RlU2FuZGJveFJlcXVlc3QSEgoKc2FuZGJveF9pZBgBIAEoCRIMCgRtb2RlGAIgASgJEg0KBWFjdG9yGAMgASgJEhYKDmNvbW1pdF9tZXNzYWdlGAQgASgJEhUKDWNyZWF0ZV9jb21taXQYBSABKAgSDQoFZm9yY2UYBiABKAgSGwoTb3ZlcnJpZGVfYWNjZXB0YW5jZRgHIAEoCBIPCgdjb25maXJtGAggASgIEh0KFWV4cGVjdGVkX3BhdGNoX3NoYTI1NhgJIAEoCUoECAoQC0oECAsQDFIRcmV2aWV3X3JlcXVlc3RfaWRSFmV4cGVjdGVkX3Jldmlld19zaGEyNTYi2gEKFlByb21vdGVTYW5kYm94UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBISCgpzYW5kYm94X2lkGAIgASgJEg8KB2FwcGxpZWQYAyABKAUSDgoGZmFpbGVkGAQgASgFEhEKCXJlbWFpbmluZxgFIAEoBRISCgppc19wYXJ0aWFsGAYgASgIEhMKC2NvbW1pdF9oYXNoGAcgASgJEg0KBWVycm9yGAggASgJEhEKCWRpZmZfcGF0aBgJIAEoCRIcChRhcHBsaWVkX3BhdGNoX3NoYTI1NhgKIAEoCSr3AQoRUmVwbGF5VGVzdE91dGNvbWUSIwofUkVQTEFZX1RFU1RfT1VUQ09NRV9VTlNQRUNJRklFRBAAEh8KG1JFUExBWV9URVNUX09VVENPTUVfUlVOTklORxABEh4KGlJFUExBWV9URVNUX09VVENPTUVfUEFTU0VEEAISKAokUkVQTEFZX1RFU1RfT1VUQ09NRV9BU1NFUlRJT05fRkFJTEVEEAMSLQopUkVQTEFZX1RFU1RfT1VUQ09NRV9JTkZSQVNUUlVDVFVSRV9GQUlMRUQQBBIjCh9SRVBMQVlfVEVTVF9PVVRDT01FX0lOVEVSUlVQVEVEEAUqjwEKDlJlcGxheVNlYWxSb2xlEiAKHFJFUExBWV9TRUFMX1JPTEVfVU5TUEVDSUZJRUQQABIbChdSRVBMQVlfU0VBTF9ST0xFX1NPVVJDRRABEh4KGlJFUExBWV9TRUFMX1JPTEVfQ0FORElEQVRFEAISHgoaUkVQTEFZX1NFQUxfUk9MRV9SRUZFUkVOQ0UQAzLCCQoXV29ya3NwYWNlU2FuZGJveFNlcnZpY2UShQEKEFJlc29sdmVXb3Jrc3BhY2USNy53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVzb2x2ZVdvcmtzcGFjZVJlcXVlc3QaOC53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVzb2x2ZVdvcmtzcGFjZVJlc3BvbnNlEnwKDUNyZWF0ZVNhbmRib3gSNC53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuQ3JlYXRlU2FuZGJveFJlcXVlc3QaNS53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuQ3JlYXRlU2FuZGJveFJlc3BvbnNlEn8KDkdldFNhbmRib3hEaWZmEjUud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLkdldFNhbmRib3hEaWZmUmVxdWVzdBo2LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5HZXRTYW5kYm94RGlmZlJlc3BvbnNlEn8KDlByb21vdGVTYW5kYm94EjUud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlByb21vdGVTYW5kYm94UmVxdWVzdBo2LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5Qcm9tb3RlU2FuZGJveFJlc3BvbnNlEoUBChBDcmVhdGVSZXBsYXlTZWFsEjcud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLkNyZWF0ZVJlcGxheVNlYWxSZXF1ZXN0Gjgud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLkNyZWF0ZVJlcGxheVNlYWxSZXNwb25zZRKIAQoRUmVzb2x2ZVJlcGxheVNlYWwSOC53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVzb2x2ZVJlcGxheVNlYWxSZXF1ZXN0Gjkud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlJlc29sdmVSZXBsYXlTZWFsUmVzcG9uc2UShQEKEFZlcmlmeVJlcGxheVNlYWwSNy53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuVmVyaWZ5UmVwbGF5U2VhbFJlcXVlc3QaOC53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuVmVyaWZ5UmVwbGF5U2VhbFJlc3BvbnNlEoIBCg9TdGFydFJlcGxheVRlc3QSNi53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuU3RhcnRSZXBsYXlUZXN0UmVxdWVzdBo3LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5TdGFydFJlcGxheVRlc3RSZXNwb25zZRJ/Cg5XYWl0UmVwbGF5VGVzdBI1LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5XYWl0UmVwbGF5VGVzdFJlcXVlc3QaNi53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuV2FpdFJlcGxheVRlc3RSZXNwb25zZUJZWldnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3dvcmtzcGFjZS1zYW5kYm94L3YxL3dvcmtzcGFjZTt3b3Jrc3BhY2ViBnByb3RvMw");
+  fileDesc("Ci53b3Jrc3BhY2Utc2FuZGJveC92MS93b3Jrc3BhY2Uvd29ya3NwYWNlLnByb3RvEh53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UiwAEKGlN0YXJ0UmVwb3NpdG9yeVRlc3RSZXF1ZXN0EiEKGW9wZXJhdGlvbl9pZGVtcG90ZW5jeV9rZXkYASABKAkSDwoHY2FzZV9pZBgCIAEoCRITCgtzZWFsX2RpZ2VzdBgDIAEoCRIYChBiYXNlX3RyZWVfZGlnZXN0GAQgASgJEhAKCHN1aXRlX2lkGAUgASgJEhQKDHN1aXRlX2RpZ2VzdBgGIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYByABKA0i8wIKG1N0YXJ0UmVwb3NpdG9yeVRlc3RSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEhQKDG9wZXJhdGlvbl9pZBgCIAEoCRIPCgdjYXNlX2lkGAMgASgJEhgKEGJhc2VfdHJlZV9kaWdlc3QYBCABKAkSEAoIc3VpdGVfaWQYBSABKAkSFAoMc3VpdGVfZGlnZXN0GAYgASgJEkYKB291dGNvbWUYByABKA4yNS53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVwb3NpdG9yeVRlc3RPdXRjb21lEhUKDXJlc3VsdF9kaWdlc3QYCCABKAkSHAoUc291cmNlX2ludGFjdF9iZWZvcmUYCSABKAgSGwoTc291cmNlX2ludGFjdF9hZnRlchgKIAEoCBIYChBjbGVhbnVwX2NvbXBsZXRlGAsgASgIEhYKDmNsZWFudXBfZGlnZXN0GAwgASgJEg4KBmRldGFpbBgNIAEoCSKIAQoZV2FpdFJlcG9zaXRvcnlUZXN0UmVxdWVzdBIUCgxvcGVyYXRpb25faWQYASABKAkSDwoHY2FzZV9pZBgCIAEoCRIYChBiYXNlX3RyZWVfZGlnZXN0GAMgASgJEhQKDHN1aXRlX2RpZ2VzdBgEIAEoCRIUCgx3YWl0X3NlY29uZHMYBSABKA0i8gIKGldhaXRSZXBvc2l0b3J5VGVzdFJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSFAoMb3BlcmF0aW9uX2lkGAIgASgJEg8KB2Nhc2VfaWQYAyABKAkSGAoQYmFzZV90cmVlX2RpZ2VzdBgEIAEoCRIQCghzdWl0ZV9pZBgFIAEoCRIUCgxzdWl0ZV9kaWdlc3QYBiABKAkSRgoHb3V0Y29tZRgHIAEoDjI1LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXBvc2l0b3J5VGVzdE91dGNvbWUSFQoNcmVzdWx0X2RpZ2VzdBgIIAEoCRIcChRzb3VyY2VfaW50YWN0X2JlZm9yZRgJIAEoCBIbChNzb3VyY2VfaW50YWN0X2FmdGVyGAogASgIEhgKEGNsZWFudXBfY29tcGxldGUYCyABKAgSFgoOY2xlYW51cF9kaWdlc3QYDCABKAkSDgoGZGV0YWlsGA0gASgJIkgKDlJlcGxheVRlc3RGaWxlEhUKDXJlbGF0aXZlX3BhdGgYASABKAkSDwoHY29udGVudBgCIAEoDBIOCgZzaGEyNTYYAyABKAkiygIKFlN0YXJ0UmVwbGF5VGVzdFJlcXVlc3QSIQoZb3BlcmF0aW9uX2lkZW1wb3RlbmN5X2tleRgBIAEoCRIPCgdjYXNlX2lkGAIgASgJEjwKBHJvbGUYAyABKA4yLi53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVwbGF5U2VhbFJvbGUSEwoLc2VhbF9kaWdlc3QYBCABKAkSGwoTZXZhbHVhdG9yX2J1bmRsZV9pZBgFIAEoCRIfChdldmFsdWF0b3JfYnVuZGxlX2RpZ2VzdBgGIAEoCRI9CgVmaWxlcxgHIAMoCzIuLndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXBsYXlUZXN0RmlsZRITCgtlbnRyeV9wb2ludBgIIAEoCRIXCg90aW1lb3V0X3NlY29uZHMYCSABKA0imQMKF1N0YXJ0UmVwbGF5VGVzdFJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSFAoMb3BlcmF0aW9uX2lkGAIgASgJEg8KB2Nhc2VfaWQYAyABKAkSPAoEcm9sZRgEIAEoDjIuLndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXBsYXlTZWFsUm9sZRITCgtzZWFsX2RpZ2VzdBgFIAEoCRIbChNldmFsdWF0b3JfYnVuZGxlX2lkGAYgASgJEh8KF2V2YWx1YXRvcl9idW5kbGVfZGlnZXN0GAcgASgJEhMKC2VudHJ5X3BvaW50GAggASgJEkIKB291dGNvbWUYCSABKA4yMS53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVwbGF5VGVzdE91dGNvbWUSFQoNcmVzdWx0X2RpZ2VzdBgKIAEoCRIaChJzZWFsX2ludGFjdF9iZWZvcmUYCyABKAgSGQoRc2VhbF9pbnRhY3RfYWZ0ZXIYDCABKAgSDgoGZGV0YWlsGA0gASgJImkKFVdhaXRSZXBsYXlUZXN0UmVxdWVzdBIUCgxvcGVyYXRpb25faWQYASABKAkSDwoHY2FzZV9pZBgCIAEoCRITCgtzZWFsX2RpZ2VzdBgDIAEoCRIUCgx3YWl0X3NlY29uZHMYBCABKA0imAMKFldhaXRSZXBsYXlUZXN0UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBIUCgxvcGVyYXRpb25faWQYAiABKAkSDwoHY2FzZV9pZBgDIAEoCRI8CgRyb2xlGAQgASgOMi4ud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlJlcGxheVNlYWxSb2xlEhMKC3NlYWxfZGlnZXN0GAUgASgJEhsKE2V2YWx1YXRvcl9idW5kbGVfaWQYBiABKAkSHwoXZXZhbHVhdG9yX2J1bmRsZV9kaWdlc3QYByABKAkSEwoLZW50cnlfcG9pbnQYCCABKAkSQgoHb3V0Y29tZRgJIAEoDjIxLndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXBsYXlUZXN0T3V0Y29tZRIVCg1yZXN1bHRfZGlnZXN0GAogASgJEhoKEnNlYWxfaW50YWN0X2JlZm9yZRgLIAEoCBIZChFzZWFsX2ludGFjdF9hZnRlchgMIAEoCBIOCgZkZXRhaWwYDSABKAkifAoXQ3JlYXRlUmVwbGF5U2VhbFJlcXVlc3QSEgoKc2FuZGJveF9pZBgBIAEoCRIPCgdjYXNlX2lkGAIgASgJEjwKBHJvbGUYAyABKA4yLi53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVwbGF5U2VhbFJvbGUiuAEKGENyZWF0ZVJlcGxheVNlYWxSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEg8KB2Nhc2VfaWQYAiABKAkSPAoEcm9sZRgDIAEoDjIuLndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXBsYXlTZWFsUm9sZRITCgtzZWFsX2RpZ2VzdBgEIAEoCRISCgpmaWxlX2NvdW50GAUgASgEEhMKC3RvdGFsX2J5dGVzGAYgASgEIn4KGFJlc29sdmVSZXBsYXlTZWFsUmVxdWVzdBIPCgdjYXNlX2lkGAEgASgJEjwKBHJvbGUYAiABKA4yLi53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVwbGF5U2VhbFJvbGUSEwoLc2VhbF9kaWdlc3QYAyABKAkiqAEKGVJlc29sdmVSZXBsYXlTZWFsUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBIPCgdjYXNlX2lkGAIgASgJEjwKBHJvbGUYAyABKA4yLi53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVwbGF5U2VhbFJvbGUSEwoLc2VhbF9kaWdlc3QYBCABKAkSFgoOd29ya3NwYWNlX3Jvb3QYBSABKAkifQoXVmVyaWZ5UmVwbGF5U2VhbFJlcXVlc3QSDwoHY2FzZV9pZBgBIAEoCRI8CgRyb2xlGAIgASgOMi4ud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlJlcGxheVNlYWxSb2xlEhMKC3NlYWxfZGlnZXN0GAMgASgJIrgBChhWZXJpZnlSZXBsYXlTZWFsUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBIOCgZpbnRhY3QYAiABKAgSFwoPdGFtcGVyX2RldGVjdGVkGAMgASgIEg8KB2Nhc2VfaWQYBCABKAkSPAoEcm9sZRgFIAEoDjIuLndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXBsYXlTZWFsUm9sZRITCgtzZWFsX2RpZ2VzdBgGIAEoCSItChdSZXNvbHZlV29ya3NwYWNlUmVxdWVzdBISCgpzYW5kYm94X2lkGAEgASgJIm8KGFJlc29sdmVXb3Jrc3BhY2VSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEhIKCnNhbmRib3hfaWQYAiABKAkSFgoOd29ya3NwYWNlX3Jvb3QYAyABKAkSFgoOaXNvbGF0aW9uX21vZGUYBCABKAkijgEKFENyZWF0ZVNhbmRib3hSZXF1ZXN0EgwKBG5hbWUYASABKAkSEgoKc2NvcGVfcGF0aBgCIAEoCRIUCgxwcm9qZWN0X3Jvb3QYAyABKAkSDQoFb3duZXIYBCABKAkSFgoOcmVzZXJ2ZWRfcGF0aHMYBSADKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAYgASgJIo4BCg5TYW5kYm94U3VtbWFyeRISCgpzYW5kYm94X2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRIWCg53b3Jrc3BhY2Vfcm9vdBgDIAEoCRIWCg5pc29sYXRpb25fbW9kZRgEIAEoCRISCgpzY29wZV9wYXRoGAUgASgJEhQKDHByb2plY3Rfcm9vdBgGIAEoCSJpChVDcmVhdGVTYW5kYm94UmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBI/CgdzYW5kYm94GAIgASgLMi4ud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlNhbmRib3hTdW1tYXJ5IisKFUdldFNhbmRib3hEaWZmUmVxdWVzdBISCgpzYW5kYm94X2lkGAEgASgJIlQKCERpZmZGaWxlEgwKBHBhdGgYASABKAkSEwoLY2hhbmdlX3R5cGUYAiABKAkSDAoEc2l6ZRgDIAEoAxIXCg9hcHByb3ZhbF9zdGF0dXMYBCABKAkipwEKCURpZmZTdGF0cxIVCg1maWxlc19jaGFuZ2VkGAEgASgFEhMKC2ZpbGVzX2FkZGVkGAIgASgFEhYKDmZpbGVzX21vZGlmaWVkGAMgASgFEhUKDWZpbGVzX2RlbGV0ZWQYBCABKAUSEwoLbGluZXNfYWRkZWQYBSABKAUSFQoNbGluZXNfcmVtb3ZlZBgGIAEoBRITCgt0b3RhbF9ieXRlcxgHIAEoAyLzAQoWR2V0U2FuZGJveERpZmZSZXNwb25zZRIPCgdzdWNjZXNzGAEgASgIEhIKCnNhbmRib3hfaWQYAiABKAkSNwoFZmlsZXMYAyADKAsyKC53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuRGlmZkZpbGUSFAoMdW5pZmllZF9kaWZmGAQgASgJEjgKBXN0YXRzGAUgASgLMikud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLkRpZmZTdGF0cxIVCg1hcmNoaXZlX3N0YXRlGAYgASgJEhQKDHBhdGNoX3NoYTI1NhgHIAEoCSKKAgoVUHJvbW90ZVNhbmRib3hSZXF1ZXN0EhIKCnNhbmRib3hfaWQYASABKAkSDAoEbW9kZRgCIAEoCRINCgVhY3RvchgDIAEoCRIWCg5jb21taXRfbWVzc2FnZRgEIAEoCRIVCg1jcmVhdGVfY29tbWl0GAUgASgIEg0KBWZvcmNlGAYgASgIEhsKE292ZXJyaWRlX2FjY2VwdGFuY2UYByABKAgSDwoHY29uZmlybRgIIAEoCBIdChVleHBlY3RlZF9wYXRjaF9zaGEyNTYYCSABKAlKBAgKEAtKBAgLEAxSEXJldmlld19yZXF1ZXN0X2lkUhZleHBlY3RlZF9yZXZpZXdfc2hhMjU2ItoBChZQcm9tb3RlU2FuZGJveFJlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSEgoKc2FuZGJveF9pZBgCIAEoCRIPCgdhcHBsaWVkGAMgASgFEg4KBmZhaWxlZBgEIAEoBRIRCglyZW1haW5pbmcYBSABKAUSEgoKaXNfcGFydGlhbBgGIAEoCBITCgtjb21taXRfaGFzaBgHIAEoCRINCgVlcnJvchgIIAEoCRIRCglkaWZmX3BhdGgYCSABKAkSHAoUYXBwbGllZF9wYXRjaF9zaGEyNTYYCiABKAkqiQIKFVJlcG9zaXRvcnlUZXN0T3V0Y29tZRInCiNSRVBPU0lUT1JZX1RFU1RfT1VUQ09NRV9VTlNQRUNJRklFRBAAEiMKH1JFUE9TSVRPUllfVEVTVF9PVVRDT01FX1JVTk5JTkcQARIiCh5SRVBPU0lUT1JZX1RFU1RfT1VUQ09NRV9QQVNTRUQQAhIiCh5SRVBPU0lUT1JZX1RFU1RfT1VUQ09NRV9GQUlMRUQQAxIxCi1SRVBPU0lUT1JZX1RFU1RfT1VUQ09NRV9JTkZSQVNUUlVDVFVSRV9GQUlMRUQQBBInCiNSRVBPU0lUT1JZX1RFU1RfT1VUQ09NRV9JTlRFUlJVUFRFRBAFKvcBChFSZXBsYXlUZXN0T3V0Y29tZRIjCh9SRVBMQVlfVEVTVF9PVVRDT01FX1VOU1BFQ0lGSUVEEAASHwobUkVQTEFZX1RFU1RfT1VUQ09NRV9SVU5OSU5HEAESHgoaUkVQTEFZX1RFU1RfT1VUQ09NRV9QQVNTRUQQAhIoCiRSRVBMQVlfVEVTVF9PVVRDT01FX0FTU0VSVElPTl9GQUlMRUQQAxItCilSRVBMQVlfVEVTVF9PVVRDT01FX0lORlJBU1RSVUNUVVJFX0ZBSUxFRBAEEiMKH1JFUExBWV9URVNUX09VVENPTUVfSU5URVJSVVBURUQQBSqPAQoOUmVwbGF5U2VhbFJvbGUSIAocUkVQTEFZX1NFQUxfUk9MRV9VTlNQRUNJRklFRBAAEhsKF1JFUExBWV9TRUFMX1JPTEVfU09VUkNFEAESHgoaUkVQTEFZX1NFQUxfUk9MRV9DQU5ESURBVEUQAhIeChpSRVBMQVlfU0VBTF9ST0xFX1JFRkVSRU5DRRADMuELChdXb3Jrc3BhY2VTYW5kYm94U2VydmljZRKFAQoQUmVzb2x2ZVdvcmtzcGFjZRI3LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXNvbHZlV29ya3NwYWNlUmVxdWVzdBo4LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXNvbHZlV29ya3NwYWNlUmVzcG9uc2USfAoNQ3JlYXRlU2FuZGJveBI0LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5DcmVhdGVTYW5kYm94UmVxdWVzdBo1LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5DcmVhdGVTYW5kYm94UmVzcG9uc2USfwoOR2V0U2FuZGJveERpZmYSNS53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuR2V0U2FuZGJveERpZmZSZXF1ZXN0GjYud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLkdldFNhbmRib3hEaWZmUmVzcG9uc2USfwoOUHJvbW90ZVNhbmRib3gSNS53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUHJvbW90ZVNhbmRib3hSZXF1ZXN0GjYud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlByb21vdGVTYW5kYm94UmVzcG9uc2UShQEKEENyZWF0ZVJlcGxheVNlYWwSNy53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuQ3JlYXRlUmVwbGF5U2VhbFJlcXVlc3QaOC53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuQ3JlYXRlUmVwbGF5U2VhbFJlc3BvbnNlEogBChFSZXNvbHZlUmVwbGF5U2VhbBI4LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5SZXNvbHZlUmVwbGF5U2VhbFJlcXVlc3QaOS53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuUmVzb2x2ZVJlcGxheVNlYWxSZXNwb25zZRKFAQoQVmVyaWZ5UmVwbGF5U2VhbBI3LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5WZXJpZnlSZXBsYXlTZWFsUmVxdWVzdBo4LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5WZXJpZnlSZXBsYXlTZWFsUmVzcG9uc2USggEKD1N0YXJ0UmVwbGF5VGVzdBI2LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5TdGFydFJlcGxheVRlc3RSZXF1ZXN0Gjcud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlN0YXJ0UmVwbGF5VGVzdFJlc3BvbnNlEn8KDldhaXRSZXBsYXlUZXN0EjUud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLldhaXRSZXBsYXlUZXN0UmVxdWVzdBo2LndvcmtzcGFjZV9zYW5kYm94LnYxLndvcmtzcGFjZS5XYWl0UmVwbGF5VGVzdFJlc3BvbnNlEo4BChNTdGFydFJlcG9zaXRvcnlUZXN0Ejoud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlN0YXJ0UmVwb3NpdG9yeVRlc3RSZXF1ZXN0Gjsud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLlN0YXJ0UmVwb3NpdG9yeVRlc3RSZXNwb25zZRKLAQoSV2FpdFJlcG9zaXRvcnlUZXN0Ejkud29ya3NwYWNlX3NhbmRib3gudjEud29ya3NwYWNlLldhaXRSZXBvc2l0b3J5VGVzdFJlcXVlc3QaOi53b3Jrc3BhY2Vfc2FuZGJveC52MS53b3Jrc3BhY2UuV2FpdFJlcG9zaXRvcnlUZXN0UmVzcG9uc2VCWVpXZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby93b3Jrc3BhY2Utc2FuZGJveC92MS93b3Jrc3BhY2U7d29ya3NwYWNlYgZwcm90bzM");
+
+/**
+ * @generated from message workspace_sandbox.v1.workspace.StartRepositoryTestRequest
+ */
+export type StartRepositoryTestRequest = Message<"workspace_sandbox.v1.workspace.StartRepositoryTestRequest"> & {
+  /**
+   * @generated from field: string operation_idempotency_key = 1;
+   */
+  operationIdempotencyKey: string;
+
+  /**
+   * @generated from field: string case_id = 2;
+   */
+  caseId: string;
+
+  /**
+   * @generated from field: string seal_digest = 3;
+   */
+  sealDigest: string;
+
+  /**
+   * @generated from field: string base_tree_digest = 4;
+   */
+  baseTreeDigest: string;
+
+  /**
+   * @generated from field: string suite_id = 5;
+   */
+  suiteId: string;
+
+  /**
+   * @generated from field: string suite_digest = 6;
+   */
+  suiteDigest: string;
+
+  /**
+   * @generated from field: uint32 timeout_seconds = 7;
+   */
+  timeoutSeconds: number;
+};
+
+/**
+ * Describes the message workspace_sandbox.v1.workspace.StartRepositoryTestRequest.
+ * Use `create(StartRepositoryTestRequestSchema)` to create a new message.
+ */
+export const StartRepositoryTestRequestSchema: GenMessage<StartRepositoryTestRequest> = /*@__PURE__*/
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 0);
+
+/**
+ * @generated from message workspace_sandbox.v1.workspace.StartRepositoryTestResponse
+ */
+export type StartRepositoryTestResponse = Message<"workspace_sandbox.v1.workspace.StartRepositoryTestResponse"> & {
+  /**
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+
+  /**
+   * @generated from field: string operation_id = 2;
+   */
+  operationId: string;
+
+  /**
+   * @generated from field: string case_id = 3;
+   */
+  caseId: string;
+
+  /**
+   * @generated from field: string base_tree_digest = 4;
+   */
+  baseTreeDigest: string;
+
+  /**
+   * @generated from field: string suite_id = 5;
+   */
+  suiteId: string;
+
+  /**
+   * @generated from field: string suite_digest = 6;
+   */
+  suiteDigest: string;
+
+  /**
+   * @generated from field: workspace_sandbox.v1.workspace.RepositoryTestOutcome outcome = 7;
+   */
+  outcome: RepositoryTestOutcome;
+
+  /**
+   * @generated from field: string result_digest = 8;
+   */
+  resultDigest: string;
+
+  /**
+   * @generated from field: bool source_intact_before = 9;
+   */
+  sourceIntactBefore: boolean;
+
+  /**
+   * @generated from field: bool source_intact_after = 10;
+   */
+  sourceIntactAfter: boolean;
+
+  /**
+   * @generated from field: bool cleanup_complete = 11;
+   */
+  cleanupComplete: boolean;
+
+  /**
+   * @generated from field: string cleanup_digest = 12;
+   */
+  cleanupDigest: string;
+
+  /**
+   * @generated from field: string detail = 13;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message workspace_sandbox.v1.workspace.StartRepositoryTestResponse.
+ * Use `create(StartRepositoryTestResponseSchema)` to create a new message.
+ */
+export const StartRepositoryTestResponseSchema: GenMessage<StartRepositoryTestResponse> = /*@__PURE__*/
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 1);
+
+/**
+ * @generated from message workspace_sandbox.v1.workspace.WaitRepositoryTestRequest
+ */
+export type WaitRepositoryTestRequest = Message<"workspace_sandbox.v1.workspace.WaitRepositoryTestRequest"> & {
+  /**
+   * @generated from field: string operation_id = 1;
+   */
+  operationId: string;
+
+  /**
+   * @generated from field: string case_id = 2;
+   */
+  caseId: string;
+
+  /**
+   * @generated from field: string base_tree_digest = 3;
+   */
+  baseTreeDigest: string;
+
+  /**
+   * @generated from field: string suite_digest = 4;
+   */
+  suiteDigest: string;
+
+  /**
+   * @generated from field: uint32 wait_seconds = 5;
+   */
+  waitSeconds: number;
+};
+
+/**
+ * Describes the message workspace_sandbox.v1.workspace.WaitRepositoryTestRequest.
+ * Use `create(WaitRepositoryTestRequestSchema)` to create a new message.
+ */
+export const WaitRepositoryTestRequestSchema: GenMessage<WaitRepositoryTestRequest> = /*@__PURE__*/
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 2);
+
+/**
+ * @generated from message workspace_sandbox.v1.workspace.WaitRepositoryTestResponse
+ */
+export type WaitRepositoryTestResponse = Message<"workspace_sandbox.v1.workspace.WaitRepositoryTestResponse"> & {
+  /**
+   * @generated from field: bool success = 1;
+   */
+  success: boolean;
+
+  /**
+   * @generated from field: string operation_id = 2;
+   */
+  operationId: string;
+
+  /**
+   * @generated from field: string case_id = 3;
+   */
+  caseId: string;
+
+  /**
+   * @generated from field: string base_tree_digest = 4;
+   */
+  baseTreeDigest: string;
+
+  /**
+   * @generated from field: string suite_id = 5;
+   */
+  suiteId: string;
+
+  /**
+   * @generated from field: string suite_digest = 6;
+   */
+  suiteDigest: string;
+
+  /**
+   * @generated from field: workspace_sandbox.v1.workspace.RepositoryTestOutcome outcome = 7;
+   */
+  outcome: RepositoryTestOutcome;
+
+  /**
+   * @generated from field: string result_digest = 8;
+   */
+  resultDigest: string;
+
+  /**
+   * @generated from field: bool source_intact_before = 9;
+   */
+  sourceIntactBefore: boolean;
+
+  /**
+   * @generated from field: bool source_intact_after = 10;
+   */
+  sourceIntactAfter: boolean;
+
+  /**
+   * @generated from field: bool cleanup_complete = 11;
+   */
+  cleanupComplete: boolean;
+
+  /**
+   * @generated from field: string cleanup_digest = 12;
+   */
+  cleanupDigest: string;
+
+  /**
+   * @generated from field: string detail = 13;
+   */
+  detail: string;
+};
+
+/**
+ * Describes the message workspace_sandbox.v1.workspace.WaitRepositoryTestResponse.
+ * Use `create(WaitRepositoryTestResponseSchema)` to create a new message.
+ */
+export const WaitRepositoryTestResponseSchema: GenMessage<WaitRepositoryTestResponse> = /*@__PURE__*/
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 3);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.ReplayTestFile
@@ -37,7 +275,7 @@ export type ReplayTestFile = Message<"workspace_sandbox.v1.workspace.ReplayTestF
  * Use `create(ReplayTestFileSchema)` to create a new message.
  */
 export const ReplayTestFileSchema: GenMessage<ReplayTestFile> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 0);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 4);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.StartReplayTestRequest
@@ -94,7 +332,7 @@ export type StartReplayTestRequest = Message<"workspace_sandbox.v1.workspace.Sta
  * Use `create(StartReplayTestRequestSchema)` to create a new message.
  */
 export const StartReplayTestRequestSchema: GenMessage<StartReplayTestRequest> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 1);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 5);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.StartReplayTestResponse
@@ -171,7 +409,7 @@ export type StartReplayTestResponse = Message<"workspace_sandbox.v1.workspace.St
  * Use `create(StartReplayTestResponseSchema)` to create a new message.
  */
 export const StartReplayTestResponseSchema: GenMessage<StartReplayTestResponse> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 2);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 6);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.WaitReplayTestRequest
@@ -203,7 +441,7 @@ export type WaitReplayTestRequest = Message<"workspace_sandbox.v1.workspace.Wait
  * Use `create(WaitReplayTestRequestSchema)` to create a new message.
  */
 export const WaitReplayTestRequestSchema: GenMessage<WaitReplayTestRequest> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 3);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 7);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.WaitReplayTestResponse
@@ -280,7 +518,7 @@ export type WaitReplayTestResponse = Message<"workspace_sandbox.v1.workspace.Wai
  * Use `create(WaitReplayTestResponseSchema)` to create a new message.
  */
 export const WaitReplayTestResponseSchema: GenMessage<WaitReplayTestResponse> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 4);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 8);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.CreateReplaySealRequest
@@ -307,7 +545,7 @@ export type CreateReplaySealRequest = Message<"workspace_sandbox.v1.workspace.Cr
  * Use `create(CreateReplaySealRequestSchema)` to create a new message.
  */
 export const CreateReplaySealRequestSchema: GenMessage<CreateReplaySealRequest> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 5);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 9);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.CreateReplaySealResponse
@@ -349,7 +587,7 @@ export type CreateReplaySealResponse = Message<"workspace_sandbox.v1.workspace.C
  * Use `create(CreateReplaySealResponseSchema)` to create a new message.
  */
 export const CreateReplaySealResponseSchema: GenMessage<CreateReplaySealResponse> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 6);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 10);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.ResolveReplaySealRequest
@@ -376,7 +614,7 @@ export type ResolveReplaySealRequest = Message<"workspace_sandbox.v1.workspace.R
  * Use `create(ResolveReplaySealRequestSchema)` to create a new message.
  */
 export const ResolveReplaySealRequestSchema: GenMessage<ResolveReplaySealRequest> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 7);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 11);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.ResolveReplaySealResponse
@@ -413,7 +651,7 @@ export type ResolveReplaySealResponse = Message<"workspace_sandbox.v1.workspace.
  * Use `create(ResolveReplaySealResponseSchema)` to create a new message.
  */
 export const ResolveReplaySealResponseSchema: GenMessage<ResolveReplaySealResponse> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 8);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 12);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.VerifyReplaySealRequest
@@ -440,7 +678,7 @@ export type VerifyReplaySealRequest = Message<"workspace_sandbox.v1.workspace.Ve
  * Use `create(VerifyReplaySealRequestSchema)` to create a new message.
  */
 export const VerifyReplaySealRequestSchema: GenMessage<VerifyReplaySealRequest> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 9);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 13);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.VerifyReplaySealResponse
@@ -482,7 +720,7 @@ export type VerifyReplaySealResponse = Message<"workspace_sandbox.v1.workspace.V
  * Use `create(VerifyReplaySealResponseSchema)` to create a new message.
  */
 export const VerifyReplaySealResponseSchema: GenMessage<VerifyReplaySealResponse> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 10);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 14);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.ResolveWorkspaceRequest
@@ -499,7 +737,7 @@ export type ResolveWorkspaceRequest = Message<"workspace_sandbox.v1.workspace.Re
  * Use `create(ResolveWorkspaceRequestSchema)` to create a new message.
  */
 export const ResolveWorkspaceRequestSchema: GenMessage<ResolveWorkspaceRequest> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 11);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 15);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.ResolveWorkspaceResponse
@@ -531,7 +769,7 @@ export type ResolveWorkspaceResponse = Message<"workspace_sandbox.v1.workspace.R
  * Use `create(ResolveWorkspaceResponseSchema)` to create a new message.
  */
 export const ResolveWorkspaceResponseSchema: GenMessage<ResolveWorkspaceResponse> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 12);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 16);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.CreateSandboxRequest
@@ -573,7 +811,7 @@ export type CreateSandboxRequest = Message<"workspace_sandbox.v1.workspace.Creat
  * Use `create(CreateSandboxRequestSchema)` to create a new message.
  */
 export const CreateSandboxRequestSchema: GenMessage<CreateSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 13);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 17);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.SandboxSummary
@@ -615,7 +853,7 @@ export type SandboxSummary = Message<"workspace_sandbox.v1.workspace.SandboxSumm
  * Use `create(SandboxSummarySchema)` to create a new message.
  */
 export const SandboxSummarySchema: GenMessage<SandboxSummary> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 14);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 18);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.CreateSandboxResponse
@@ -637,7 +875,7 @@ export type CreateSandboxResponse = Message<"workspace_sandbox.v1.workspace.Crea
  * Use `create(CreateSandboxResponseSchema)` to create a new message.
  */
 export const CreateSandboxResponseSchema: GenMessage<CreateSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 15);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 19);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.GetSandboxDiffRequest
@@ -654,7 +892,7 @@ export type GetSandboxDiffRequest = Message<"workspace_sandbox.v1.workspace.GetS
  * Use `create(GetSandboxDiffRequestSchema)` to create a new message.
  */
 export const GetSandboxDiffRequestSchema: GenMessage<GetSandboxDiffRequest> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 16);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 20);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.DiffFile
@@ -686,7 +924,7 @@ export type DiffFile = Message<"workspace_sandbox.v1.workspace.DiffFile"> & {
  * Use `create(DiffFileSchema)` to create a new message.
  */
 export const DiffFileSchema: GenMessage<DiffFile> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 17);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 21);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.DiffStats
@@ -733,7 +971,7 @@ export type DiffStats = Message<"workspace_sandbox.v1.workspace.DiffStats"> & {
  * Use `create(DiffStatsSchema)` to create a new message.
  */
 export const DiffStatsSchema: GenMessage<DiffStats> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 18);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 22);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.GetSandboxDiffResponse
@@ -782,7 +1020,7 @@ export type GetSandboxDiffResponse = Message<"workspace_sandbox.v1.workspace.Get
  * Use `create(GetSandboxDiffResponseSchema)` to create a new message.
  */
 export const GetSandboxDiffResponseSchema: GenMessage<GetSandboxDiffResponse> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 19);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 23);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.PromoteSandboxRequest
@@ -841,7 +1079,7 @@ export type PromoteSandboxRequest = Message<"workspace_sandbox.v1.workspace.Prom
  * Use `create(PromoteSandboxRequestSchema)` to create a new message.
  */
 export const PromoteSandboxRequestSchema: GenMessage<PromoteSandboxRequest> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 20);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 24);
 
 /**
  * @generated from message workspace_sandbox.v1.workspace.PromoteSandboxResponse
@@ -903,7 +1141,48 @@ export type PromoteSandboxResponse = Message<"workspace_sandbox.v1.workspace.Pro
  * Use `create(PromoteSandboxResponseSchema)` to create a new message.
  */
 export const PromoteSandboxResponseSchema: GenMessage<PromoteSandboxResponse> = /*@__PURE__*/
-  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 21);
+  messageDesc(file_workspace_sandbox_v1_workspace_workspace, 25);
+
+/**
+ * @generated from enum workspace_sandbox.v1.workspace.RepositoryTestOutcome
+ */
+export enum RepositoryTestOutcome {
+  /**
+   * @generated from enum value: REPOSITORY_TEST_OUTCOME_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: REPOSITORY_TEST_OUTCOME_RUNNING = 1;
+   */
+  RUNNING = 1,
+
+  /**
+   * @generated from enum value: REPOSITORY_TEST_OUTCOME_PASSED = 2;
+   */
+  PASSED = 2,
+
+  /**
+   * @generated from enum value: REPOSITORY_TEST_OUTCOME_FAILED = 3;
+   */
+  FAILED = 3,
+
+  /**
+   * @generated from enum value: REPOSITORY_TEST_OUTCOME_INFRASTRUCTURE_FAILED = 4;
+   */
+  INFRASTRUCTURE_FAILED = 4,
+
+  /**
+   * @generated from enum value: REPOSITORY_TEST_OUTCOME_INTERRUPTED = 5;
+   */
+  INTERRUPTED = 5,
+}
+
+/**
+ * Describes the enum workspace_sandbox.v1.workspace.RepositoryTestOutcome.
+ */
+export const RepositoryTestOutcomeSchema: GenEnum<RepositoryTestOutcome> = /*@__PURE__*/
+  enumDesc(file_workspace_sandbox_v1_workspace_workspace, 0);
 
 /**
  * @generated from enum workspace_sandbox.v1.workspace.ReplayTestOutcome
@@ -944,7 +1223,7 @@ export enum ReplayTestOutcome {
  * Describes the enum workspace_sandbox.v1.workspace.ReplayTestOutcome.
  */
 export const ReplayTestOutcomeSchema: GenEnum<ReplayTestOutcome> = /*@__PURE__*/
-  enumDesc(file_workspace_sandbox_v1_workspace_workspace, 0);
+  enumDesc(file_workspace_sandbox_v1_workspace_workspace, 1);
 
 /**
  * @generated from enum workspace_sandbox.v1.workspace.ReplaySealRole
@@ -975,7 +1254,7 @@ export enum ReplaySealRole {
  * Describes the enum workspace_sandbox.v1.workspace.ReplaySealRole.
  */
 export const ReplaySealRoleSchema: GenEnum<ReplaySealRole> = /*@__PURE__*/
-  enumDesc(file_workspace_sandbox_v1_workspace_workspace, 1);
+  enumDesc(file_workspace_sandbox_v1_workspace_workspace, 2);
 
 /**
  * WorkspaceSandboxService is the typed, governed change-path contract for
@@ -1071,6 +1350,25 @@ export const WorkspaceSandboxService: GenService<{
     methodKind: "unary";
     input: typeof WaitReplayTestRequestSchema;
     output: typeof WaitReplayTestResponseSchema;
+  },
+  /**
+   * Start/Wait execute one owner-allowlisted objective repository suite against
+   * an immutable source seal. The caller pins both source tree and suite.
+   *
+   * @generated from rpc workspace_sandbox.v1.workspace.WorkspaceSandboxService.StartRepositoryTest
+   */
+  startRepositoryTest: {
+    methodKind: "unary";
+    input: typeof StartRepositoryTestRequestSchema;
+    output: typeof StartRepositoryTestResponseSchema;
+  },
+  /**
+   * @generated from rpc workspace_sandbox.v1.workspace.WorkspaceSandboxService.WaitRepositoryTest
+   */
+  waitRepositoryTest: {
+    methodKind: "unary";
+    input: typeof WaitRepositoryTestRequestSchema;
+    output: typeof WaitRepositoryTestResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_workspace_sandbox_v1_workspace_workspace, 0);

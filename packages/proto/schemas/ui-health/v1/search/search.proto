@@ -28,6 +28,12 @@ service SearchService {
   rpc Status(StatusRequest) returns (StatusResponse);
 }
 
+// UISubstrateService returns scoped source anatomy beyond the surface catalog.
+// Static import edges are DERIVED evidence, not runtime reachability proof.
+service UISubstrateService {
+  rpc SearchUISubstrate(SearchUISubstrateRequest) returns (SearchUISubstrateResponse);
+}
+
 enum Mode {
   MODE_UNSPECIFIED = 0;
   MODE_AI = 1;
@@ -98,4 +104,40 @@ message StatusResponse {
   // Distinguishes "AI search is offline" (false) from "AI search is online
   // but has nothing indexed yet" (true with indexed_count=0).
   bool backends_reachable = 7;
+}
+
+
+message SearchUISubstrateRequest {
+  string query = 1;
+  string scenario = 2;
+  int32 limit = 3;
+}
+
+message UISubstrateEvidence {
+  string path = 1;
+  int32 line = 2;
+  string sha256 = 3;
+  string role = 4;
+}
+
+message UISubstrateResult {
+  string id = 1;
+  string title = 2;
+  string text = 3;
+  string path = 4;
+  string category = 5;
+  double score = 6;
+  string attestation = 7;
+  repeated UISubstrateEvidence evidence = 8;
+}
+
+message UISubstrateDegradation {
+  string code = 1;
+  string message = 2;
+}
+
+message SearchUISubstrateResponse {
+  repeated UISubstrateResult results = 1;
+  repeated UISubstrateDegradation degradations = 2;
+  string scope = 3;
 }

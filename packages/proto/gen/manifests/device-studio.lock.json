@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "device-studio",
-  "input_digest": "sha256:733005429eccfbb90dcb55eab0e929e3b7b3b7c1086ee1cc70e1d8ee906a6fd0",
+  "input_digest": "sha256:cfc39659f91534298c3a47b86b71de71113c94ccfb1cd90701c4f637655e5796",
   "input_files": [
     "schemas/ai-gateway/v1/inference/inference.proto",
     "schemas/ai-gateway/v1/shared/gateway.proto",
@@ -19,7 +19,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -42,7 +42,7 @@
     "gen/go/device-studio/v1/scenes/scenes_v1connect/scenes.connect.go": "sha256:7c8784e50ec9427afecbf8d40910c23541374c6e814ce9767716d958af5c57a4",
     "gen/go/device-studio/v1/shared/errors.pb.go": "sha256:edd0f1c01a30b6ababeaa54b8e21cb8232e160200161bfe5332ae99608c992d4",
     "gen/go/device-studio/v1/shared/health.pb.go": "sha256:71ef74429adbdee16185a6a0268c4e0804203d8da7d0c093bc794ad0fcb87377",
-    "gen/go/device-studio/v1/shots/shots.pb.go": "sha256:14587683cfc053ea81104e656dd58c11916d294bd475ed069d42775999626fc4",
+    "gen/go/device-studio/v1/shots/shots.pb.go": "sha256:dbd15565096309b6d38d7ff2a67117656eb32e0ba69014d70c31f556764e519d",
     "gen/go/device-studio/v1/shots/shots_v1connect/shots.connect.go": "sha256:74a421c53dfff1dbb5f1f5f0acd9e60c237398a22040bf3030f3163604d87437",
     "gen/python/device_studio/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/device_studio/v1/devices/devices_pb2.py": "sha256:3e817426260c58abe96a093d11083cdeaefdb7ccb46041809ea17039d942de62",
@@ -70,8 +70,8 @@
     "gen/python/device_studio/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
     "gen/python/device_studio/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/device_studio/v1/shots/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/device_studio/v1/shots/shots_pb2.py": "sha256:3c042c32ad376c4001d8cfc372a98aeb2a870727ead37c4a64d7211171041d93",
-    "gen/python/device_studio/v1/shots/shots_pb2.pyi": "sha256:2b30eef5defa260b5d055654dc670c8677158d12d7d2b1e085ff8cfffb9b267a",
+    "gen/python/device_studio/v1/shots/shots_pb2.py": "sha256:6e1c8d506833b96e870dd53d26b65c7998bcfcf8867578289ca3ce8e37ee45eb",
+    "gen/python/device_studio/v1/shots/shots_pb2.pyi": "sha256:ab256797684e409b9a0a4ead7bb42a442a1fb97594d23d5e5152bd4f1d11cfcb",
     "gen/typescript/device-studio/v1/devices/devices_pb.ts": "sha256:54e7b363465d43e6683815b91ee7384b3bd5049b3e125d68fcb7a37152b4c691",
     "gen/typescript/device-studio/v1/library/library_pb.ts": "sha256:06b0c076fe40761fd5b675f95de4fae56d6344b20432e8e872843a34c9f49b54",
     "gen/typescript/device-studio/v1/motions/motions_pb.ts": "sha256:79d6092330515af48b4ec06738edc9087163d9c7b2d5d43b1ac86bc686ddd89c",
@@ -80,7 +80,7 @@
     "gen/typescript/device-studio/v1/scenes/scenes_pb.ts": "sha256:784b59ac23d3625121f038bdad4fcd78a5b7a28f9bab5c824c76600ef3603c2b",
     "gen/typescript/device-studio/v1/shared/errors_pb.ts": "sha256:c8b0173fb2bf9e97129cadbe047b354901c4f0e81d3d82ddd61d989fdbbf8f58",
     "gen/typescript/device-studio/v1/shared/health_pb.ts": "sha256:f0b20c8388fd931a2dd1de84f3e2e65dbf932f04a527b9eb2dd0d71fd284097a",
-    "gen/typescript/device-studio/v1/shots/shots_pb.ts": "sha256:e2d60252e61fbd3c6b2ab1b8838c303ecdc88333ea0da1e557e73d3e0c4ad904",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6"
+    "gen/typescript/device-studio/v1/shots/shots_pb.ts": "sha256:de92e89a820d1bfafc57df7d1b88bd371cbb629214162a2b891174151c28efe9",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
   }
 }

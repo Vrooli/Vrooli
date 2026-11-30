@@ -23,6 +23,8 @@ const _ = connect.IsAtLeastVersion1_13_0
 const (
 	// SearchServiceName is the fully-qualified name of the SearchService service.
 	SearchServiceName = "vrooli.ui_health.v1.search.SearchService"
+	// UISubstrateServiceName is the fully-qualified name of the UISubstrateService service.
+	UISubstrateServiceName = "vrooli.ui_health.v1.search.UISubstrateService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -37,6 +39,9 @@ const (
 	SearchServiceSearchProcedure = "/vrooli.ui_health.v1.search.SearchService/Search"
 	// SearchServiceStatusProcedure is the fully-qualified name of the SearchService's Status RPC.
 	SearchServiceStatusProcedure = "/vrooli.ui_health.v1.search.SearchService/Status"
+	// UISubstrateServiceSearchUISubstrateProcedure is the fully-qualified name of the
+	// UISubstrateService's SearchUISubstrate RPC.
+	UISubstrateServiceSearchUISubstrateProcedure = "/vrooli.ui_health.v1.search.UISubstrateService/SearchUISubstrate"
 )
 
 // SearchServiceClient is a client for the vrooli.ui_health.v1.search.SearchService service.
@@ -134,4 +139,77 @@ func (UnimplementedSearchServiceHandler) Search(context.Context, *connect.Reques
 
 func (UnimplementedSearchServiceHandler) Status(context.Context, *connect.Request[search.StatusRequest]) (*connect.Response[search.StatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.ui_health.v1.search.SearchService.Status is not implemented"))
+}
+
+// UISubstrateServiceClient is a client for the vrooli.ui_health.v1.search.UISubstrateService
+// service.
+type UISubstrateServiceClient interface {
+	SearchUISubstrate(context.Context, *connect.Request[search.SearchUISubstrateRequest]) (*connect.Response[search.SearchUISubstrateResponse], error)
+}
+
+// NewUISubstrateServiceClient constructs a client for the
+// vrooli.ui_health.v1.search.UISubstrateService service. By default, it uses the Connect protocol
+// with the binary Protobuf Codec, asks for gzipped responses, and sends uncompressed requests. To
+// use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or connect.WithGRPCWeb()
+// options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewUISubstrateServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) UISubstrateServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	uISubstrateServiceMethods := search.File_ui_health_v1_search_search_proto.Services().ByName("UISubstrateService").Methods()
+	return &uISubstrateServiceClient{
+		searchUISubstrate: connect.NewClient[search.SearchUISubstrateRequest, search.SearchUISubstrateResponse](
+			httpClient,
+			baseURL+UISubstrateServiceSearchUISubstrateProcedure,
+			connect.WithSchema(uISubstrateServiceMethods.ByName("SearchUISubstrate")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// uISubstrateServiceClient implements UISubstrateServiceClient.
+type uISubstrateServiceClient struct {
+	searchUISubstrate *connect.Client[search.SearchUISubstrateRequest, search.SearchUISubstrateResponse]
+}
+
+// SearchUISubstrate calls vrooli.ui_health.v1.search.UISubstrateService.SearchUISubstrate.
+func (c *uISubstrateServiceClient) SearchUISubstrate(ctx context.Context, req *connect.Request[search.SearchUISubstrateRequest]) (*connect.Response[search.SearchUISubstrateResponse], error) {
+	return c.searchUISubstrate.CallUnary(ctx, req)
+}
+
+// UISubstrateServiceHandler is an implementation of the
+// vrooli.ui_health.v1.search.UISubstrateService service.
+type UISubstrateServiceHandler interface {
+	SearchUISubstrate(context.Context, *connect.Request[search.SearchUISubstrateRequest]) (*connect.Response[search.SearchUISubstrateResponse], error)
+}
+
+// NewUISubstrateServiceHandler builds an HTTP handler from the service implementation. It returns
+// the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewUISubstrateServiceHandler(svc UISubstrateServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	uISubstrateServiceMethods := search.File_ui_health_v1_search_search_proto.Services().ByName("UISubstrateService").Methods()
+	uISubstrateServiceSearchUISubstrateHandler := connect.NewUnaryHandler(
+		UISubstrateServiceSearchUISubstrateProcedure,
+		svc.SearchUISubstrate,
+		connect.WithSchema(uISubstrateServiceMethods.ByName("SearchUISubstrate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/vrooli.ui_health.v1.search.UISubstrateService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case UISubstrateServiceSearchUISubstrateProcedure:
+			uISubstrateServiceSearchUISubstrateHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedUISubstrateServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedUISubstrateServiceHandler struct{}
+
+func (UnimplementedUISubstrateServiceHandler) SearchUISubstrate(context.Context, *connect.Request[search.SearchUISubstrateRequest]) (*connect.Response[search.SearchUISubstrateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.ui_health.v1.search.UISubstrateService.SearchUISubstrate is not implemented"))
 }

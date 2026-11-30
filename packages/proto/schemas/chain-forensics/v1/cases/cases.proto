@@ -13,6 +13,10 @@ service CasesService {
   rpc ImportCase(ImportCaseRequest) returns (CaseResponse);
   rpc GetCase(GetCaseRequest) returns (CaseResponse);
   rpc ExportPrivatePacket(ExportPrivatePacketRequest) returns (ExportPrivatePacketResponse);
+  // Deliver a packet to this scenario's persisted local attention view. This
+  // has no notification, publishing, or contact side effect.
+  rpc DeliverPrivatePacketToAttention(DeliverPrivatePacketToAttentionRequest) returns (AttentionDeliveryResponse);
+  rpc ListAttentionDeliveries(ListAttentionDeliveriesRequest) returns (ListAttentionDeliveriesResponse);
   rpc AddAnalystLabel(AddAnalystLabelRequest) returns (AnalystLabelResponse);
   rpc ListAnalystLabels(ListAnalystLabelsRequest) returns (ListAnalystLabelsResponse);
   rpc CaptureEVMTransaction(CaptureEVMTransactionRequest) returns (CaptureEVMTransactionResponse);
@@ -34,6 +38,7 @@ enum Chain {
   CHAIN_BASE = 3;
   CHAIN_SOLANA = 4;
   CHAIN_ARBITRUM = 5;
+  CHAIN_TRON = 6;
 }
 
 enum EvidenceKind {
@@ -231,6 +236,21 @@ message ExportPrivatePacketResponse {
   // SHA-256 of the persisted canonical packet bytes.
   string sha256 = 3;
 }
+
+message DeliverPrivatePacketToAttentionRequest {
+  string case_id = 1;
+  // Must match the canonical current packet hash; stale packet hashes fail.
+  string packet_sha256 = 2;
+}
+message ListAttentionDeliveriesRequest { uint32 limit = 1; }
+message AttentionDelivery {
+  string case_id = 1;
+  string packet_sha256 = 2;
+  google.protobuf.Timestamp delivered_at = 3;
+  bytes packet_json = 4;
+}
+message AttentionDeliveryResponse { AttentionDelivery delivery = 1; }
+message ListAttentionDeliveriesResponse { repeated AttentionDelivery deliveries = 1; }
 
 // Analyst labels are kept in their own table and are never rewritten into
 // immutable chain observations or public source captures.

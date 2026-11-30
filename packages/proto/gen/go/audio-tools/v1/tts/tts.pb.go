@@ -102,7 +102,8 @@ type SynthesizeRequest struct {
 	Speed          float64               `protobuf:"fixed64,4,opt,name=speed,proto3" json:"speed,omitempty"`
 	ResponseFormat common.ResponseFormat `protobuf:"varint,5,opt,name=response_format,json=responseFormat,proto3,enum=vrooli.audio_tools.v1.common.ResponseFormat" json:"response_format,omitempty"`
 	// Optional cache control. When event_id is set, the server stores the
-	// synthesized audio under a content-addressable + event index.
+	// synthesized audio under the event/version/runtime/voice/speed/format/chunk
+	// key. Reuse event/version only for an immutable content snapshot.
 	EventId string `protobuf:"bytes,6,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
 	Version string `protobuf:"bytes,7,opt,name=version,proto3" json:"version,omitempty"`
 	// Paragraph index within the event. A spoken assistant message is
@@ -563,13 +564,15 @@ func (x *ListVoicesResponse) GetVoices() []*Voice {
 
 type GetCacheRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Either event_id + version (web-console glue path) OR content_hash
-	// (direct hit) are accepted. Voice + speed + format disambiguate event_id.
+	// Lookup identity is event_id + version + runtime + voice + speed + format
+	// + chunk_index. Runtime identity is selected server-side to match the
+	// configured synthesis route; an omitted format defaults to MP3. A
+	// content-hash-only lookup is not implemented.
 	EventId        string                `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
 	Voice          string                `protobuf:"bytes,2,opt,name=voice,proto3" json:"voice,omitempty"`
 	Speed          float64               `protobuf:"fixed64,3,opt,name=speed,proto3" json:"speed,omitempty"`
 	Version        string                `protobuf:"bytes,4,opt,name=version,proto3" json:"version,omitempty"`                            // defaults to "active"
-	ContentHash    string                `protobuf:"bytes,5,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"` // direct content-addressable lookup
+	ContentHash    string                `protobuf:"bytes,5,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"` // legacy correlation field; not a lookup selector
 	ResponseFormat common.ResponseFormat `protobuf:"varint,6,opt,name=response_format,json=responseFormat,proto3,enum=vrooli.audio_tools.v1.common.ResponseFormat" json:"response_format,omitempty"`
 	// Paragraph index within the event (see SynthesizeRequest.chunk_index).
 	// Part of the event_id-glue cache key; defaults to 0.

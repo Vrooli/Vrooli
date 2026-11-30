@@ -54,7 +54,7 @@ JOB_QUEUE_NETWORK_POOL: JobQueue
 JOB_QUEUE_CAPACITY: JobQueue
 
 class Job(_message.Message):
-    __slots__ = ("id", "operation", "lane", "state", "progress", "message", "error", "result_ref", "estimated_seconds", "created_at", "started_at", "finished_at", "result_meta", "request", "result_refs", "scheduling_queue", "priority")
+    __slots__ = ("id", "operation", "lane", "state", "progress", "message", "error", "result_ref", "estimated_seconds", "created_at", "started_at", "finished_at", "result_meta", "request", "result_refs", "scheduling_queue", "priority", "rating")
     class ResultMetaEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -79,6 +79,7 @@ class Job(_message.Message):
     RESULT_REFS_FIELD_NUMBER: _ClassVar[int]
     SCHEDULING_QUEUE_FIELD_NUMBER: _ClassVar[int]
     PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    RATING_FIELD_NUMBER: _ClassVar[int]
     id: str
     operation: str
     lane: JobLane
@@ -96,7 +97,70 @@ class Job(_message.Message):
     result_refs: _containers.RepeatedScalarFieldContainer[str]
     scheduling_queue: JobQueue
     priority: str
-    def __init__(self, id: _Optional[str] = ..., operation: _Optional[str] = ..., lane: _Optional[_Union[JobLane, str]] = ..., state: _Optional[_Union[JobState, str]] = ..., progress: _Optional[int] = ..., message: _Optional[str] = ..., error: _Optional[str] = ..., result_ref: _Optional[str] = ..., estimated_seconds: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., finished_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., result_meta: _Optional[_Mapping[str, str]] = ..., request: _Optional[_Union[JobRequest, _Mapping]] = ..., result_refs: _Optional[_Iterable[str]] = ..., scheduling_queue: _Optional[_Union[JobQueue, str]] = ..., priority: _Optional[str] = ...) -> None: ...
+    rating: JobRating
+    def __init__(self, id: _Optional[str] = ..., operation: _Optional[str] = ..., lane: _Optional[_Union[JobLane, str]] = ..., state: _Optional[_Union[JobState, str]] = ..., progress: _Optional[int] = ..., message: _Optional[str] = ..., error: _Optional[str] = ..., result_ref: _Optional[str] = ..., estimated_seconds: _Optional[int] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., started_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., finished_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., result_meta: _Optional[_Mapping[str, str]] = ..., request: _Optional[_Union[JobRequest, _Mapping]] = ..., result_refs: _Optional[_Iterable[str]] = ..., scheduling_queue: _Optional[_Union[JobQueue, str]] = ..., priority: _Optional[str] = ..., rating: _Optional[_Union[JobRating, _Mapping]] = ...) -> None: ...
+
+class JobRating(_message.Message):
+    __slots__ = ("job_id", "score", "note", "rated_by", "rated_at", "model_id", "operation")
+    JOB_ID_FIELD_NUMBER: _ClassVar[int]
+    SCORE_FIELD_NUMBER: _ClassVar[int]
+    NOTE_FIELD_NUMBER: _ClassVar[int]
+    RATED_BY_FIELD_NUMBER: _ClassVar[int]
+    RATED_AT_FIELD_NUMBER: _ClassVar[int]
+    MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_FIELD_NUMBER: _ClassVar[int]
+    job_id: str
+    score: int
+    note: str
+    rated_by: str
+    rated_at: _timestamp_pb2.Timestamp
+    model_id: str
+    operation: str
+    def __init__(self, job_id: _Optional[str] = ..., score: _Optional[int] = ..., note: _Optional[str] = ..., rated_by: _Optional[str] = ..., rated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., model_id: _Optional[str] = ..., operation: _Optional[str] = ...) -> None: ...
+
+class RateJobRequest(_message.Message):
+    __slots__ = ("job_id", "score", "note", "actor")
+    JOB_ID_FIELD_NUMBER: _ClassVar[int]
+    SCORE_FIELD_NUMBER: _ClassVar[int]
+    NOTE_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_FIELD_NUMBER: _ClassVar[int]
+    job_id: str
+    score: int
+    note: str
+    actor: str
+    def __init__(self, job_id: _Optional[str] = ..., score: _Optional[int] = ..., note: _Optional[str] = ..., actor: _Optional[str] = ...) -> None: ...
+
+class RateJobResponse(_message.Message):
+    __slots__ = ("rating",)
+    RATING_FIELD_NUMBER: _ClassVar[int]
+    rating: JobRating
+    def __init__(self, rating: _Optional[_Union[JobRating, _Mapping]] = ...) -> None: ...
+
+class ClearJobRatingRequest(_message.Message):
+    __slots__ = ("job_id",)
+    JOB_ID_FIELD_NUMBER: _ClassVar[int]
+    job_id: str
+    def __init__(self, job_id: _Optional[str] = ...) -> None: ...
+
+class ClearJobRatingResponse(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class ListJobRatingsRequest(_message.Message):
+    __slots__ = ("model_id", "operation", "limit")
+    MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    model_id: str
+    operation: str
+    limit: int
+    def __init__(self, model_id: _Optional[str] = ..., operation: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class ListJobRatingsResponse(_message.Message):
+    __slots__ = ("ratings",)
+    RATINGS_FIELD_NUMBER: _ClassVar[int]
+    ratings: _containers.RepeatedCompositeFieldContainer[JobRating]
+    def __init__(self, ratings: _Optional[_Iterable[_Union[JobRating, _Mapping]]] = ...) -> None: ...
 
 class JobRequest(_message.Message):
     __slots__ = ("operation", "model_id", "backend", "tier", "role", "prompt", "negative_prompt", "seed", "width", "height", "variations", "adapters")

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "research-desk",
-  "input_digest": "sha256:33a01a4dfe445c5957cbe82b2a959a0a0cb931b7708ec9158e627cdbf3248006",
+  "input_digest": "sha256:e4cd7036d1572587254864c02a18e8c3cfb4e7b17ef1ebd40de1ae7418426184",
   "input_files": [
     "schemas/research-desk/v1/activity/activity.proto",
     "schemas/research-desk/v1/launch/launch.proto",
@@ -15,7 +15,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -24,9 +24,9 @@
     }
   },
   "outputs": {
-    "gen/go/research-desk/v1/activity/activity.pb.go": "sha256:5a02e6b8711dc3da72065643edbbb7a77cc5581de610f37eb6333f0c2b3e0b68",
+    "gen/go/research-desk/v1/activity/activity.pb.go": "sha256:7a36062ce6842cb4551f68310241b090f52a3742df85d24f39c808a18d639c77",
     "gen/go/research-desk/v1/activity/activity_v1connect/activity.connect.go": "sha256:66c5a013175a2962be87e0146425fdbde9f9d453b3a337daa617fa034fc83b8f",
-    "gen/go/research-desk/v1/launch/launch.pb.go": "sha256:04bc6bc7ac792366f80ba828804b6c74aa7b171fe84a0b1103bb7152b545c37b",
+    "gen/go/research-desk/v1/launch/launch.pb.go": "sha256:9204af1361f07a3a4e5086a2a7f140c1130a107d0019097aef0cde9bc35ab10f",
     "gen/go/research-desk/v1/launch/launch_v1connect/launch.connect.go": "sha256:ad25ee74562fe76307153fd01c9f8485ecb1a0430466bb24645fda5c58f28fd0",
     "gen/go/research-desk/v1/operator/operator.pb.go": "sha256:96ce2d095c05eea019637bddd87b14793ab62e5d9a252c3a5e5ea5ce22454324",
     "gen/go/research-desk/v1/operator/operator_v1connect/operator.connect.go": "sha256:046f3b29b43b05f7b31f8a42b0bb026fcacee9b0baa04237f07dd3c240be296c",
@@ -36,11 +36,11 @@
     "gen/go/research-desk/v1/shared/evidence.pb.go": "sha256:729de405379d9c7fe69b7b07e2673c382ff33f8162882d3e6e7ec3e26ff2ff01",
     "gen/go/research-desk/v1/shared/health.pb.go": "sha256:aec46f7a1b0afe26edc4ccd4a9f634ea19cc8760c19a1752516cb92b0f223cdf",
     "gen/python/research_desk/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/research_desk/v1/activity/activity_pb2.py": "sha256:4e6c7bc1a56c1b9909e190ae419f8432f0e6c05e52e2c54f5cb3f3fd2cc6a129",
-    "gen/python/research_desk/v1/activity/activity_pb2.pyi": "sha256:dd6b8e801d7d332dd32495c6b6e293ba144a4f43fd3e8008720c745fbb85d6b8",
+    "gen/python/research_desk/v1/activity/activity_pb2.py": "sha256:f836f0284e1593fabb45e5d1afd4edbc58733c1185d4734739fc1f6d37406b05",
+    "gen/python/research_desk/v1/activity/activity_pb2.pyi": "sha256:f2fc7a38511bdca891c07ba09f1fa51d6f68a1f696fdbeb3aceb8a895b4f2ecd",
     "gen/python/research_desk/v1/activity/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/research_desk/v1/launch/launch_pb2.py": "sha256:cd9326439d59fb24484c573f2ebaa56fd4b5662d425aa6ffb1e3e330c7700419",
-    "gen/python/research_desk/v1/launch/launch_pb2.pyi": "sha256:99deb7beb6c91dabb55179624e7357684da1d3d07fd85294b2d0191c4eec18c1",
+    "gen/python/research_desk/v1/launch/launch_pb2.py": "sha256:0fa637513be022e9d6f7cd34028ef616ff5987d8caf7684aefbb04a2a4d96e11",
+    "gen/python/research_desk/v1/launch/launch_pb2.pyi": "sha256:49d191ae0457b2f0891ff469bb059317b9d8720ceb2fb874bb5a1f2a544b1a70",
     "gen/python/research_desk/v1/launch/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/research_desk/v1/operator/operator_pb2.py": "sha256:f33486ea01c38aafa6da7e0b7a3e3db2bd38fa8c366d0488f27f3af63bf47c2d",
     "gen/python/research_desk/v1/operator/operator_pb2.pyi": "sha256:37a38d06c5261c9c008cf82722e14d640659901f28a9b1c8364c549d2db187ac",
@@ -57,9 +57,9 @@
     "gen/python/research_desk/v1/shared/health_pb2.py": "sha256:2183d07b6b6dd99d0bce14cac66fdce67133557ea482ac22b5b8ce5ae99726dd",
     "gen/python/research_desk/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
     "gen/python/research_desk/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6",
-    "gen/typescript/research-desk/v1/activity/activity_pb.ts": "sha256:e73aab99aa33f8799c952e3b6a1b3c7f697127d876e97713c0360d551979d427",
-    "gen/typescript/research-desk/v1/launch/launch_pb.ts": "sha256:3cff64bcd6d48b72c39c5350f985907bb20abb819f646f0ab51d5bc342abf232",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
+    "gen/typescript/research-desk/v1/activity/activity_pb.ts": "sha256:3f061e1d440ef3c61ba1fe1b22023be61ceb9428f652fa0a32f263415786fcba",
+    "gen/typescript/research-desk/v1/launch/launch_pb.ts": "sha256:2320aed271822e3dadc78d0b50a0604a14889359dd2c67543172b5a06153953b",
     "gen/typescript/research-desk/v1/operator/operator_pb.ts": "sha256:5e6ea4dcbee4ffe753627b9d3acf93db1fcb28db33086adcdb76fd6d32dac802",
     "gen/typescript/research-desk/v1/shared/commission_pb.ts": "sha256:f6a2c0b26209f7556ec664b51c18a2fdf171895d24696050ff50d316ccca873e",
     "gen/typescript/research-desk/v1/shared/entry_pb.ts": "sha256:da8a86a141e5a402795a26ce305b3ebd30209f408a0b069e536f60d982e76b4e",

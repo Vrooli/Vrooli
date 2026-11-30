@@ -82,10 +82,11 @@ func (ConversationSearchMode) EnumDescriptor() ([]byte, []int) {
 type ConversationSearchSort int32
 
 const (
-	ConversationSearchSort_CONVERSATION_SEARCH_SORT_UNSPECIFIED ConversationSearchSort = 0
-	ConversationSearchSort_CONVERSATION_SEARCH_SORT_RELEVANCE   ConversationSearchSort = 1
-	ConversationSearchSort_CONVERSATION_SEARCH_SORT_NEWEST      ConversationSearchSort = 2
-	ConversationSearchSort_CONVERSATION_SEARCH_SORT_OLDEST      ConversationSearchSort = 3
+	ConversationSearchSort_CONVERSATION_SEARCH_SORT_UNSPECIFIED     ConversationSearchSort = 0
+	ConversationSearchSort_CONVERSATION_SEARCH_SORT_RELEVANCE       ConversationSearchSort = 1
+	ConversationSearchSort_CONVERSATION_SEARCH_SORT_NEWEST          ConversationSearchSort = 2
+	ConversationSearchSort_CONVERSATION_SEARCH_SORT_OLDEST          ConversationSearchSort = 3
+	ConversationSearchSort_CONVERSATION_SEARCH_SORT_NATIVE_SEQUENCE ConversationSearchSort = 4
 )
 
 // Enum value maps for ConversationSearchSort.
@@ -95,12 +96,14 @@ var (
 		1: "CONVERSATION_SEARCH_SORT_RELEVANCE",
 		2: "CONVERSATION_SEARCH_SORT_NEWEST",
 		3: "CONVERSATION_SEARCH_SORT_OLDEST",
+		4: "CONVERSATION_SEARCH_SORT_NATIVE_SEQUENCE",
 	}
 	ConversationSearchSort_value = map[string]int32{
-		"CONVERSATION_SEARCH_SORT_UNSPECIFIED": 0,
-		"CONVERSATION_SEARCH_SORT_RELEVANCE":   1,
-		"CONVERSATION_SEARCH_SORT_NEWEST":      2,
-		"CONVERSATION_SEARCH_SORT_OLDEST":      3,
+		"CONVERSATION_SEARCH_SORT_UNSPECIFIED":     0,
+		"CONVERSATION_SEARCH_SORT_RELEVANCE":       1,
+		"CONVERSATION_SEARCH_SORT_NEWEST":          2,
+		"CONVERSATION_SEARCH_SORT_OLDEST":          3,
+		"CONVERSATION_SEARCH_SORT_NATIVE_SEQUENCE": 4,
 	}
 )
 
@@ -1171,26 +1174,27 @@ func (x *ConversationRankEvidence) GetExplanation() string {
 }
 
 type ConversationSearchHit struct {
-	state         protoimpl.MessageState        `protogen:"open.v1"`
-	StableHitId   string                        `protobuf:"bytes,1,opt,name=stable_hit_id,json=stableHitId,proto3" json:"stable_hit_id,omitempty"`
-	RunId         string                        `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
-	EventId       string                        `protobuf:"bytes,3,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
-	MessageId     string                        `protobuf:"bytes,4,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
-	ChunkId       string                        `protobuf:"bytes,5,opt,name=chunk_id,json=chunkId,proto3" json:"chunk_id,omitempty"`
-	ChunkIndex    uint32                        `protobuf:"varint,6,opt,name=chunk_index,json=chunkIndex,proto3" json:"chunk_index,omitempty"`
-	EventSequence int64                         `protobuf:"varint,7,opt,name=event_sequence,json=eventSequence,proto3" json:"event_sequence,omitempty"`
-	Role          string                        `protobuf:"bytes,8,opt,name=role,proto3" json:"role,omitempty"`
-	OccurredAt    *timestamppb.Timestamp        `protobuf:"bytes,9,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
-	Snippet       string                        `protobuf:"bytes,10,opt,name=snippet,proto3" json:"snippet,omitempty"`
-	Highlights    []*ConversationHighlight      `protobuf:"bytes,11,rep,name=highlights,proto3" json:"highlights,omitempty"`
-	ContentClass  ConversationContentClass      `protobuf:"varint,12,opt,name=content_class,json=contentClass,proto3,enum=agent_manager.v1.ConversationContentClass" json:"content_class,omitempty"`
-	Provenance    *ConversationSourceProvenance `protobuf:"bytes,13,opt,name=provenance,proto3" json:"provenance,omitempty"`
-	RankEvidence  []*ConversationRankEvidence   `protobuf:"bytes,14,rep,name=rank_evidence,json=rankEvidence,proto3" json:"rank_evidence,omitempty"`
-	Run           *ConversationRunSummary       `protobuf:"bytes,15,opt,name=run,proto3" json:"run,omitempty"`
-	DeepLink      string                        `protobuf:"bytes,16,opt,name=deep_link,json=deepLink,proto3" json:"deep_link,omitempty"`
-	Weak          bool                          `protobuf:"varint,17,opt,name=weak,proto3" json:"weak,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState        `protogen:"open.v1"`
+	StableHitId          string                        `protobuf:"bytes,1,opt,name=stable_hit_id,json=stableHitId,proto3" json:"stable_hit_id,omitempty"`
+	RunId                string                        `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	EventId              string                        `protobuf:"bytes,3,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	MessageId            string                        `protobuf:"bytes,4,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	ChunkId              string                        `protobuf:"bytes,5,opt,name=chunk_id,json=chunkId,proto3" json:"chunk_id,omitempty"`
+	ChunkIndex           uint32                        `protobuf:"varint,6,opt,name=chunk_index,json=chunkIndex,proto3" json:"chunk_index,omitempty"`
+	EventSequence        int64                         `protobuf:"varint,7,opt,name=event_sequence,json=eventSequence,proto3" json:"event_sequence,omitempty"`
+	Role                 string                        `protobuf:"bytes,8,opt,name=role,proto3" json:"role,omitempty"`
+	OccurredAt           *timestamppb.Timestamp        `protobuf:"bytes,9,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	Snippet              string                        `protobuf:"bytes,10,opt,name=snippet,proto3" json:"snippet,omitempty"`
+	Highlights           []*ConversationHighlight      `protobuf:"bytes,11,rep,name=highlights,proto3" json:"highlights,omitempty"`
+	ContentClass         ConversationContentClass      `protobuf:"varint,12,opt,name=content_class,json=contentClass,proto3,enum=agent_manager.v1.ConversationContentClass" json:"content_class,omitempty"`
+	Provenance           *ConversationSourceProvenance `protobuf:"bytes,13,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	RankEvidence         []*ConversationRankEvidence   `protobuf:"bytes,14,rep,name=rank_evidence,json=rankEvidence,proto3" json:"rank_evidence,omitempty"`
+	Run                  *ConversationRunSummary       `protobuf:"bytes,15,opt,name=run,proto3" json:"run,omitempty"`
+	DeepLink             string                        `protobuf:"bytes,16,opt,name=deep_link,json=deepLink,proto3" json:"deep_link,omitempty"`
+	Weak                 bool                          `protobuf:"varint,17,opt,name=weak,proto3" json:"weak,omitempty"`
+	NativeRecordSequence int64                         `protobuf:"varint,18,opt,name=native_record_sequence,json=nativeRecordSequence,proto3" json:"native_record_sequence,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ConversationSearchHit) Reset() {
@@ -1340,6 +1344,13 @@ func (x *ConversationSearchHit) GetWeak() bool {
 		return x.Weak
 	}
 	return false
+}
+
+func (x *ConversationSearchHit) GetNativeRecordSequence() int64 {
+	if x != nil {
+		return x.NativeRecordSequence
+	}
+	return 0
 }
 
 type ConversationSearchCoverage struct {
@@ -2089,16 +2100,17 @@ func (x *GetConversationContextRequest) GetAfterEvents() uint32 {
 }
 
 type ConversationContextEvent struct {
-	state          protoimpl.MessageState   `protogen:"open.v1"`
-	EventId        string                   `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
-	EventSequence  int64                    `protobuf:"varint,2,opt,name=event_sequence,json=eventSequence,proto3" json:"event_sequence,omitempty"`
-	Role           string                   `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
-	OccurredAt     *timestamppb.Timestamp   `protobuf:"bytes,4,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
-	BoundedContent string                   `protobuf:"bytes,5,opt,name=bounded_content,json=boundedContent,proto3" json:"bounded_content,omitempty"`
-	ContentClass   ConversationContentClass `protobuf:"varint,6,opt,name=content_class,json=contentClass,proto3,enum=agent_manager.v1.ConversationContentClass" json:"content_class,omitempty"`
-	Matched        bool                     `protobuf:"varint,7,opt,name=matched,proto3" json:"matched,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state                protoimpl.MessageState   `protogen:"open.v1"`
+	EventId              string                   `protobuf:"bytes,1,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
+	EventSequence        int64                    `protobuf:"varint,2,opt,name=event_sequence,json=eventSequence,proto3" json:"event_sequence,omitempty"`
+	Role                 string                   `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	OccurredAt           *timestamppb.Timestamp   `protobuf:"bytes,4,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	BoundedContent       string                   `protobuf:"bytes,5,opt,name=bounded_content,json=boundedContent,proto3" json:"bounded_content,omitempty"`
+	ContentClass         ConversationContentClass `protobuf:"varint,6,opt,name=content_class,json=contentClass,proto3,enum=agent_manager.v1.ConversationContentClass" json:"content_class,omitempty"`
+	Matched              bool                     `protobuf:"varint,7,opt,name=matched,proto3" json:"matched,omitempty"`
+	NativeRecordSequence int64                    `protobuf:"varint,8,opt,name=native_record_sequence,json=nativeRecordSequence,proto3" json:"native_record_sequence,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ConversationContextEvent) Reset() {
@@ -2178,6 +2190,13 @@ func (x *ConversationContextEvent) GetMatched() bool {
 		return x.Matched
 	}
 	return false
+}
+
+func (x *ConversationContextEvent) GetNativeRecordSequence() int64 {
+	if x != nil {
+		return x.NativeRecordSequence
+	}
+	return 0
 }
 
 type GetConversationContextResponse struct {
@@ -3061,7 +3080,7 @@ const file_agent_manager_v1_domain_conversation_search_proto_rawDesc = "" +
 	"\x03leg\x18\x01 \x01(\x0e2'.agent_manager.v1.ConversationSearchLegR\x03leg\x12\x12\n" +
 	"\x04rank\x18\x02 \x01(\rR\x04rank\x12\x14\n" +
 	"\x05score\x18\x03 \x01(\x01R\x05score\x12 \n" +
-	"\vexplanation\x18\x04 \x01(\tR\vexplanation\"\x82\x06\n" +
+	"\vexplanation\x18\x04 \x01(\tR\vexplanation\"\xb8\x06\n" +
 	"\x15ConversationSearchHit\x12\"\n" +
 	"\rstable_hit_id\x18\x01 \x01(\tR\vstableHitId\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x19\n" +
@@ -3087,7 +3106,8 @@ const file_agent_manager_v1_domain_conversation_search_proto_rawDesc = "" +
 	"\rrank_evidence\x18\x0e \x03(\v2*.agent_manager.v1.ConversationRankEvidenceR\frankEvidence\x12:\n" +
 	"\x03run\x18\x0f \x01(\v2(.agent_manager.v1.ConversationRunSummaryR\x03run\x12\x1b\n" +
 	"\tdeep_link\x18\x10 \x01(\tR\bdeepLink\x12\x12\n" +
-	"\x04weak\x18\x11 \x01(\bR\x04weak\"\xd5\x04\n" +
+	"\x04weak\x18\x11 \x01(\bR\x04weak\x124\n" +
+	"\x16native_record_sequence\x18\x12 \x01(\x03R\x14nativeRecordSequence\"\xd5\x04\n" +
 	"\x1aConversationSearchCoverage\x12<\n" +
 	"\x1acanonical_visible_messages\x18\x01 \x01(\x04R\x18canonicalVisibleMessages\x12+\n" +
 	"\x11catalog_documents\x18\x02 \x01(\x04R\x10catalogDocuments\x12+\n" +
@@ -3157,7 +3177,7 @@ const file_agent_manager_v1_domain_conversation_search_proto_rawDesc = "" +
 	"\rstable_hit_id\x18\x01 \x01(\tB\n" +
 	"\xbaH\ar\x05\x10\x01\x18\x80\x04R\vstableHitId\x12,\n" +
 	"\rbefore_events\x18\x02 \x01(\rB\a\xbaH\x04*\x02\x18\x14R\fbeforeEvents\x12*\n" +
-	"\fafter_events\x18\x03 \x01(\rB\a\xbaH\x04*\x02\x18\x14R\vafterEvents\"\xc1\x02\n" +
+	"\fafter_events\x18\x03 \x01(\rB\a\xbaH\x04*\x02\x18\x14R\vafterEvents\"\xf7\x02\n" +
 	"\x18ConversationContextEvent\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12%\n" +
 	"\x0eevent_sequence\x18\x02 \x01(\x03R\reventSequence\x12\x12\n" +
@@ -3166,7 +3186,8 @@ const file_agent_manager_v1_domain_conversation_search_proto_rawDesc = "" +
 	"occurredAt\x12'\n" +
 	"\x0fbounded_content\x18\x05 \x01(\tR\x0eboundedContent\x12O\n" +
 	"\rcontent_class\x18\x06 \x01(\x0e2*.agent_manager.v1.ConversationContentClassR\fcontentClass\x12\x18\n" +
-	"\amatched\x18\a \x01(\bR\amatched\"\x92\x02\n" +
+	"\amatched\x18\a \x01(\bR\amatched\x124\n" +
+	"\x16native_record_sequence\x18\b \x01(\x03R\x14nativeRecordSequence\"\x92\x02\n" +
 	"\x1eGetConversationContextResponse\x129\n" +
 	"\x03hit\x18\x01 \x01(\v2'.agent_manager.v1.ConversationSearchHitR\x03hit\x12B\n" +
 	"\x06events\x18\x02 \x03(\v2*.agent_manager.v1.ConversationContextEventR\x06events\x12S\n" +
@@ -3240,12 +3261,13 @@ const file_agent_manager_v1_domain_conversation_search_proto_rawDesc = "" +
 	"\x1fCONVERSATION_SEARCH_MODE_HYBRID\x10\x01\x12!\n" +
 	"\x1dCONVERSATION_SEARCH_MODE_TEXT\x10\x02\x12\"\n" +
 	"\x1eCONVERSATION_SEARCH_MODE_REGEX\x10\x03\x12%\n" +
-	"!CONVERSATION_SEARCH_MODE_SEMANTIC\x10\x04*\xb4\x01\n" +
+	"!CONVERSATION_SEARCH_MODE_SEMANTIC\x10\x04*\xe2\x01\n" +
 	"\x16ConversationSearchSort\x12(\n" +
 	"$CONVERSATION_SEARCH_SORT_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"CONVERSATION_SEARCH_SORT_RELEVANCE\x10\x01\x12#\n" +
 	"\x1fCONVERSATION_SEARCH_SORT_NEWEST\x10\x02\x12#\n" +
-	"\x1fCONVERSATION_SEARCH_SORT_OLDEST\x10\x03*\xd8\x02\n" +
+	"\x1fCONVERSATION_SEARCH_SORT_OLDEST\x10\x03\x12,\n" +
+	"(CONVERSATION_SEARCH_SORT_NATIVE_SEQUENCE\x10\x04*\xd8\x02\n" +
 	"\x18ConversationContentClass\x12*\n" +
 	"&CONVERSATION_CONTENT_CLASS_UNSPECIFIED\x10\x00\x12$\n" +
 	" CONVERSATION_CONTENT_CLASS_PROSE\x10\x01\x12+\n" +

@@ -51,8 +51,12 @@ enum CommissionState {
   COMMISSION_STATE_LIVE = 5;
   // Supervisor window open, goal paused.
   COMMISSION_STATE_PAUSED = 6;
-  // Supervisor window open, goal usage-limited, budget-limited or blocked.
+  // Supervisor window open, goal usage-limited or budget-limited, or blocked
+  // for a reason other than a turn error.
   COMMISSION_STATE_LIMITED = 7;
+  // Supervisor window open, goal blocked because its last turn ended on an
+  // error (CommissionSummary.halt says which and what recovery does).
+  COMMISSION_STATE_HALTED = 8;
 }
 
 // MatchKind says how strongly a session is tied to a commission.
@@ -139,6 +143,46 @@ message CommissionSummary {
   vrooli.research_desk.v1.shared.EntryReading entry_reading = 19;
   // Evidence-backed historical disposition; it does not change live worker state.
   HistoricalSettlement historical_settlement = 20;
+  // Where a running window's own record disagrees with what the desk observes:
+  // no STATE.md an hour into the window, or a STATE.md `Goal:` line that says
+  // active while the goal is not. Empty when the window's record is honest.
+  // Each is one plain sentence; the steward reads them from here.
+  repeated string flags = 21;
+  // Why a halted commission's goal stopped; unset in every other state.
+  TurnHalt halt = 22;
+}
+
+// TurnHalt is a goal Codex blocked because a goal turn ended on an error:
+// the error, its class in packages/codex-rollout/turn_errors.json, and what
+// the desk's recovery pass does about it (SYSTEM.md §6).
+message TurnHalt {
+  // When the turn ended on the error, and the rollout it was read from.
+  google.protobuf.Timestamp at = 1;
+  string turn_id = 2;
+  string source = 3;
+  // Codex's error message verbatim, and its codex_error_info normalised to
+  // one key ("other", "server_overloaded", "http_connection_failed").
+  string message = 4;
+  string codex_error_info = 5;
+  int32 http_status = 6;
+  // The class ("transient", "capacity", ...), what it means, and the
+  // matching rule's id (empty when no rule matched).
+  string error_class = 7;
+  string meaning = 8;
+  string rule = 9;
+  // "resume" while an automatic resume is due, else "escalate".
+  string recovery_action = 10;
+  // Automatic resumes counted within the class's window, and the cap.
+  int32 attempts = 11;
+  int32 max_attempts = 12;
+  // When the next automatic resume may be made; unset when escalating.
+  google.protobuf.Timestamp next_attempt_at = 13;
+  // Why the halt is not resumed automatically; empty while it will be.
+  string escalation = 14;
+  // LAUNCH.json records the escalation of this halt.
+  bool escalated = 15;
+  // The newest recovery entry for this halt: its outcome, empty when none.
+  string last_outcome = 16;
 }
 
 message HistoricalSettlement {
@@ -247,6 +291,7 @@ message TopicSummary {
   repeated string live_commission_ids = 8;
   repeated string paused_commission_ids = 9;
   repeated string limited_commission_ids = 10;
+  repeated string halted_commission_ids = 17;
   // Other names under topics/ that link to this topic's folder; a link
   // through one names this topic.
   repeated string aliases = 11;
@@ -258,6 +303,11 @@ message TopicSummary {
   // Optional current view, tool inventory and feedback record links. The
   // research files remain authoritative; these are bounded navigation facts.
   TopicWorkspaceFiles workspace_files = 14;
+  // Workstreams whose status cell says `landed <date>` within the last 10 days,
+  // and the newest such date (YYYY-MM-DD, empty when none): the same numbers as
+  // the research README's "Landed (10 d)" column, both from mission_check.py.
+  int32 landed_10d = 15;
+  string last_landed_at = 16;
 }
 
 message TopicOptionalFile {
@@ -321,6 +371,26 @@ message GetOverviewResponse {
   // Pairs of commissions that both have a supervisor window open now (live,
   // paused or limited) and share a topic: what overlaps today.
   repeated Overlap open_overlaps = 12;
+  // Operator answers still in a level's INBOX.md, oldest first: each is an
+  // approved decision whose executor has not been started (`needs_you.py
+  // spawn <item_id>` prints the message that starts it).
+  repeated AnswerWaiting answers_waiting = 13;
+}
+
+// AnswerWaiting is one operator answer that has landed in a level's inbox and
+// has not been drained: nothing has acted on it yet.
+message AnswerWaiting {
+  // "topic:<slug>" or "supervisor" (the research home's own level).
+  string owner = 1;
+  string item_id = 2;
+  // The chosen option key; empty when the entry does not parse.
+  string answer = 3;
+  google.protobuf.Timestamp answered_at = 4;
+  // The INBOX.md holding the entry.
+  string inbox = 5;
+  // True while a manager window is live on the topic: it drains the inbox at
+  // its next review. False means no window reads it.
+  bool live_window_reads = 6;
 }
 
 message ListCommissionsRequest {

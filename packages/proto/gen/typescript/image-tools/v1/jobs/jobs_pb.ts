@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file image-tools/v1/jobs/jobs.proto.
  */
 export const file_image_tools_v1_jobs_jobs: GenFile = /*@__PURE__*/
-  fileDesc("Ch5pbWFnZS10b29scy92MS9qb2JzL2pvYnMucHJvdG8SGnZyb29saS5pbWFnZV90b29scy52MS5qb2JzIpsFCgNKb2ISCgoCaWQYASABKAkSEQoJb3BlcmF0aW9uGAIgASgJEjUKBGxhbmUYAyABKA4yIy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2JMYW5lQgIYARIzCgVzdGF0ZRgEIAEoDjIkLnZyb29saS5pbWFnZV90b29scy52MS5qb2JzLkpvYlN0YXRlEhAKCHByb2dyZXNzGAUgASgFEg8KB21lc3NhZ2UYBiABKAkSDQoFZXJyb3IYByABKAkSEgoKcmVzdWx0X3JlZhgIIAEoCRIZChFlc3RpbWF0ZWRfc2Vjb25kcxgJIAEoBRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpzdGFydGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASRAoLcmVzdWx0X21ldGEYDSADKAsyLy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2IuUmVzdWx0TWV0YUVudHJ5EjcKB3JlcXVlc3QYDiABKAsyJi52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2JSZXF1ZXN0EhMKC3Jlc3VsdF9yZWZzGA8gAygJEj4KEHNjaGVkdWxpbmdfcXVldWUYECABKA4yJC52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2JRdWV1ZRIQCghwcmlvcml0eRgRIAEoCRoxCg9SZXN1bHRNZXRhRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLaAQoKSm9iUmVxdWVzdBIRCglvcGVyYXRpb24YASABKAkSEAoIbW9kZWxfaWQYAiABKAkSDwoHYmFja2VuZBgDIAEoCRIMCgR0aWVyGAQgASgJEgwKBHJvbGUYBSABKAkSDgoGcHJvbXB0GAYgASgJEhcKD25lZ2F0aXZlX3Byb21wdBgHIAEoCRIMCgRzZWVkGAggASgDEg0KBXdpZHRoGAkgASgFEg4KBmhlaWdodBgKIAEoBRISCgp2YXJpYXRpb25zGAsgASgFEhAKCGFkYXB0ZXJzGAwgAygJIp8BCg1Qcm9ncmVzc0V2ZW50Eg4KBmpvYl9pZBgBIAEoCRIzCgVzdGF0ZRgCIAEoDjIkLnZyb29saS5pbWFnZV90b29scy52MS5qb2JzLkpvYlN0YXRlEhAKCHByb2dyZXNzGAMgASgFEg8KB21lc3NhZ2UYBCABKAkSJgoCYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhsKDUdldEpvYlJlcXVlc3QSCgoCaWQYASABKAkiPgoOR2V0Sm9iUmVzcG9uc2USLAoDam9iGAEgASgLMh8udnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuSm9iIhwKDldhaXRKb2JSZXF1ZXN0EgoKAmlkGAEgASgJIj8KD1dhaXRKb2JSZXNwb25zZRIsCgNqb2IYASABKAsyHy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2IiIAoPTGlzdEpvYnNSZXF1ZXN0Eg0KBWxpbWl0GAEgASgFIkEKEExpc3RKb2JzUmVzcG9uc2USLQoEam9icxgBIAMoCzIfLnZyb29saS5pbWFnZV90b29scy52MS5qb2JzLkpvYiIeChBDYW5jZWxKb2JSZXF1ZXN0EgoKAmlkGAEgASgJIkEKEUNhbmNlbEpvYlJlc3BvbnNlEiwKA2pvYhgBIAEoCzIfLnZyb29saS5pbWFnZV90b29scy52MS5qb2JzLkpvYiIdCg9XYXRjaEpvYlJlcXVlc3QSCgoCaWQYASABKAkqywEKCEpvYlN0YXRlEhkKFUpPQl9TVEFURV9VTlNQRUNJRklFRBAAEhQKEEpPQl9TVEFURV9RVUVVRUQQARIVChFKT0JfU1RBVEVfUlVOTklORxACEhcKE0pPQl9TVEFURV9TVUNDRUVERUQQAxIUChBKT0JfU1RBVEVfRkFJTEVEEAQSFgoSSk9CX1NUQVRFX0NBTkNFTEVEEAUSFwoTSk9CX1NUQVRFX0FETUlUVElORxAGEhcKE0pPQl9TVEFURV9DQU5DRUxJTkcQBypdCgdKb2JMYW5lEhgKFEpPQl9MQU5FX1VOU1BFQ0lGSUVEEAASEAoMSk9CX0xBTkVfR1BVEAESEAoMSk9CX0xBTkVfQ1BVEAISFAoQSk9CX0xBTkVfTkVUV09SSxADKo0BCghKb2JRdWV1ZRIZChVKT0JfUVVFVUVfVU5TUEVDSUZJRUQQABIaChZKT0JfUVVFVUVfTE9DQUxfU0VSSUFMEAESFgoSSk9CX1FVRVVFX0NQVV9QT09MEAISGgoWSk9CX1FVRVVFX05FVFdPUktfUE9PTBADEhYKEkpPQl9RVUVVRV9DQVBBQ0lUWRAEMokECgtKb2JzU2VydmljZRJfCgZHZXRKb2ISKS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5HZXRKb2JSZXF1ZXN0GioudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuR2V0Sm9iUmVzcG9uc2USYgoHV2FpdEpvYhIqLnZyb29saS5pbWFnZV90b29scy52MS5qb2JzLldhaXRKb2JSZXF1ZXN0GisudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuV2FpdEpvYlJlc3BvbnNlEmUKCExpc3RKb2JzEisudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuTGlzdEpvYnNSZXF1ZXN0GiwudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuTGlzdEpvYnNSZXNwb25zZRJoCglDYW5jZWxKb2ISLC52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5DYW5jZWxKb2JSZXF1ZXN0Gi0udnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuQ2FuY2VsSm9iUmVzcG9uc2USZAoIV2F0Y2hKb2ISKy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5XYXRjaEpvYlJlcXVlc3QaKS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Qcm9ncmVzc0V2ZW50MAFCTFpKZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9pbWFnZS10b29scy92MS9qb2JzO2pvYnNfdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Ch5pbWFnZS10b29scy92MS9qb2JzL2pvYnMucHJvdG8SGnZyb29saS5pbWFnZV90b29scy52MS5qb2JzItIFCgNKb2ISCgoCaWQYASABKAkSEQoJb3BlcmF0aW9uGAIgASgJEjUKBGxhbmUYAyABKA4yIy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2JMYW5lQgIYARIzCgVzdGF0ZRgEIAEoDjIkLnZyb29saS5pbWFnZV90b29scy52MS5qb2JzLkpvYlN0YXRlEhAKCHByb2dyZXNzGAUgASgFEg8KB21lc3NhZ2UYBiABKAkSDQoFZXJyb3IYByABKAkSEgoKcmVzdWx0X3JlZhgIIAEoCRIZChFlc3RpbWF0ZWRfc2Vjb25kcxgJIAEoBRIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpzdGFydGVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASRAoLcmVzdWx0X21ldGEYDSADKAsyLy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2IuUmVzdWx0TWV0YUVudHJ5EjcKB3JlcXVlc3QYDiABKAsyJi52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2JSZXF1ZXN0EhMKC3Jlc3VsdF9yZWZzGA8gAygJEj4KEHNjaGVkdWxpbmdfcXVldWUYECABKA4yJC52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2JRdWV1ZRIQCghwcmlvcml0eRgRIAEoCRI1CgZyYXRpbmcYEiABKAsyJS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2JSYXRpbmcaMQoPUmVzdWx0TWV0YUVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEinQEKCUpvYlJhdGluZxIOCgZqb2JfaWQYASABKAkSDQoFc2NvcmUYAiABKAUSDAoEbm90ZRgDIAEoCRIQCghyYXRlZF9ieRgEIAEoCRIsCghyYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIbW9kZWxfaWQYBiABKAkSEQoJb3BlcmF0aW9uGAcgASgJIkwKDlJhdGVKb2JSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCRINCgVzY29yZRgCIAEoBRIMCgRub3RlGAMgASgJEg0KBWFjdG9yGAQgASgJIkgKD1JhdGVKb2JSZXNwb25zZRI1CgZyYXRpbmcYASABKAsyJS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2JSYXRpbmciJwoVQ2xlYXJKb2JSYXRpbmdSZXF1ZXN0Eg4KBmpvYl9pZBgBIAEoCSIYChZDbGVhckpvYlJhdGluZ1Jlc3BvbnNlIksKFUxpc3RKb2JSYXRpbmdzUmVxdWVzdBIQCghtb2RlbF9pZBgBIAEoCRIRCglvcGVyYXRpb24YAiABKAkSDQoFbGltaXQYAyABKAUiUAoWTGlzdEpvYlJhdGluZ3NSZXNwb25zZRI2CgdyYXRpbmdzGAEgAygLMiUudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuSm9iUmF0aW5nItoBCgpKb2JSZXF1ZXN0EhEKCW9wZXJhdGlvbhgBIAEoCRIQCghtb2RlbF9pZBgCIAEoCRIPCgdiYWNrZW5kGAMgASgJEgwKBHRpZXIYBCABKAkSDAoEcm9sZRgFIAEoCRIOCgZwcm9tcHQYBiABKAkSFwoPbmVnYXRpdmVfcHJvbXB0GAcgASgJEgwKBHNlZWQYCCABKAMSDQoFd2lkdGgYCSABKAUSDgoGaGVpZ2h0GAogASgFEhIKCnZhcmlhdGlvbnMYCyABKAUSEAoIYWRhcHRlcnMYDCADKAkinwEKDVByb2dyZXNzRXZlbnQSDgoGam9iX2lkGAEgASgJEjMKBXN0YXRlGAIgASgOMiQudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuSm9iU3RhdGUSEAoIcHJvZ3Jlc3MYAyABKAUSDwoHbWVzc2FnZRgEIAEoCRImCgJhdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiGwoNR2V0Sm9iUmVxdWVzdBIKCgJpZBgBIAEoCSI+Cg5HZXRKb2JSZXNwb25zZRIsCgNqb2IYASABKAsyHy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5Kb2IiHAoOV2FpdEpvYlJlcXVlc3QSCgoCaWQYASABKAkiPwoPV2FpdEpvYlJlc3BvbnNlEiwKA2pvYhgBIAEoCzIfLnZyb29saS5pbWFnZV90b29scy52MS5qb2JzLkpvYiIgCg9MaXN0Sm9ic1JlcXVlc3QSDQoFbGltaXQYASABKAUiQQoQTGlzdEpvYnNSZXNwb25zZRItCgRqb2JzGAEgAygLMh8udnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuSm9iIh4KEENhbmNlbEpvYlJlcXVlc3QSCgoCaWQYASABKAkiQQoRQ2FuY2VsSm9iUmVzcG9uc2USLAoDam9iGAEgASgLMh8udnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuSm9iIh0KD1dhdGNoSm9iUmVxdWVzdBIKCgJpZBgBIAEoCSrLAQoISm9iU3RhdGUSGQoVSk9CX1NUQVRFX1VOU1BFQ0lGSUVEEAASFAoQSk9CX1NUQVRFX1FVRVVFRBABEhUKEUpPQl9TVEFURV9SVU5OSU5HEAISFwoTSk9CX1NUQVRFX1NVQ0NFRURFRBADEhQKEEpPQl9TVEFURV9GQUlMRUQQBBIWChJKT0JfU1RBVEVfQ0FOQ0VMRUQQBRIXChNKT0JfU1RBVEVfQURNSVRUSU5HEAYSFwoTSk9CX1NUQVRFX0NBTkNFTElORxAHKl0KB0pvYkxhbmUSGAoUSk9CX0xBTkVfVU5TUEVDSUZJRUQQABIQCgxKT0JfTEFORV9HUFUQARIQCgxKT0JfTEFORV9DUFUQAhIUChBKT0JfTEFORV9ORVRXT1JLEAMqjQEKCEpvYlF1ZXVlEhkKFUpPQl9RVUVVRV9VTlNQRUNJRklFRBAAEhoKFkpPQl9RVUVVRV9MT0NBTF9TRVJJQUwQARIWChJKT0JfUVVFVUVfQ1BVX1BPT0wQAhIaChZKT0JfUVVFVUVfTkVUV09SS19QT09MEAMSFgoSSk9CX1FVRVVFX0NBUEFDSVRZEAQy3wYKC0pvYnNTZXJ2aWNlEl8KBkdldEpvYhIpLnZyb29saS5pbWFnZV90b29scy52MS5qb2JzLkdldEpvYlJlcXVlc3QaKi52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5HZXRKb2JSZXNwb25zZRJiCgdXYWl0Sm9iEioudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuV2FpdEpvYlJlcXVlc3QaKy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5XYWl0Sm9iUmVzcG9uc2USZQoITGlzdEpvYnMSKy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5MaXN0Sm9ic1JlcXVlc3QaLC52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5MaXN0Sm9ic1Jlc3BvbnNlEmgKCUNhbmNlbEpvYhIsLnZyb29saS5pbWFnZV90b29scy52MS5qb2JzLkNhbmNlbEpvYlJlcXVlc3QaLS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5DYW5jZWxKb2JSZXNwb25zZRJkCghXYXRjaEpvYhIrLnZyb29saS5pbWFnZV90b29scy52MS5qb2JzLldhdGNoSm9iUmVxdWVzdBopLnZyb29saS5pbWFnZV90b29scy52MS5qb2JzLlByb2dyZXNzRXZlbnQwARJiCgdSYXRlSm9iEioudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuUmF0ZUpvYlJlcXVlc3QaKy52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5SYXRlSm9iUmVzcG9uc2USdwoOQ2xlYXJKb2JSYXRpbmcSMS52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5DbGVhckpvYlJhdGluZ1JlcXVlc3QaMi52cm9vbGkuaW1hZ2VfdG9vbHMudjEuam9icy5DbGVhckpvYlJhdGluZ1Jlc3BvbnNlEncKDkxpc3RKb2JSYXRpbmdzEjEudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuTGlzdEpvYlJhdGluZ3NSZXF1ZXN0GjIudnJvb2xpLmltYWdlX3Rvb2xzLnYxLmpvYnMuTGlzdEpvYlJhdGluZ3NSZXNwb25zZUJMWkpnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2ltYWdlLXRvb2xzL3YxL2pvYnM7am9ic192MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * Job is the persisted, observable record of a submitted unit of work.
@@ -157,6 +157,13 @@ export type Job = Message<"vrooli.image_tools.v1.jobs.Job"> & {
    * @generated from field: string priority = 17;
    */
   priority: string;
+
+  /**
+   * The operator's rating of this job's output; unset until rated.
+   *
+   * @generated from field: vrooli.image_tools.v1.jobs.JobRating rating = 18;
+   */
+  rating?: JobRating | undefined;
 };
 
 /**
@@ -165,6 +172,194 @@ export type Job = Message<"vrooli.image_tools.v1.jobs.Job"> & {
  */
 export const JobSchema: GenMessage<Job> = /*@__PURE__*/
   messageDesc(file_image_tools_v1_jobs_jobs, 0);
+
+/**
+ * JobRating is the operator's judgement of one job's output.
+ *
+ * @generated from message vrooli.image_tools.v1.jobs.JobRating
+ */
+export type JobRating = Message<"vrooli.image_tools.v1.jobs.JobRating"> & {
+  /**
+   * @generated from field: string job_id = 1;
+   */
+  jobId: string;
+
+  /**
+   * 1 (poor) to 5 (excellent).
+   *
+   * @generated from field: int32 score = 2;
+   */
+  score: number;
+
+  /**
+   * @generated from field: string note = 3;
+   */
+  note: string;
+
+  /**
+   * Who rated: a declared actor ("operator" from the UI), not authenticated.
+   *
+   * @generated from field: string rated_by = 4;
+   */
+  ratedBy: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp rated_at = 5;
+   */
+  ratedAt?: Timestamp | undefined;
+
+  /**
+   * The model and operation the rating counts toward, copied from the job's
+   * trace when it was written. Empty model: the job ran no model, so the rating
+   * feeds no verdict.
+   *
+   * @generated from field: string model_id = 6;
+   */
+  modelId: string;
+
+  /**
+   * @generated from field: string operation = 7;
+   */
+  operation: string;
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.jobs.JobRating.
+ * Use `create(JobRatingSchema)` to create a new message.
+ */
+export const JobRatingSchema: GenMessage<JobRating> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_jobs_jobs, 1);
+
+/**
+ * @generated from message vrooli.image_tools.v1.jobs.RateJobRequest
+ */
+export type RateJobRequest = Message<"vrooli.image_tools.v1.jobs.RateJobRequest"> & {
+  /**
+   * @generated from field: string job_id = 1;
+   */
+  jobId: string;
+
+  /**
+   * 1 to 5.
+   *
+   * @generated from field: int32 score = 2;
+   */
+  score: number;
+
+  /**
+   * Optional remark, at most 1000 characters.
+   *
+   * @generated from field: string note = 3;
+   */
+  note: string;
+
+  /**
+   * Who is rating; recorded as provenance. Empty is recorded as "api".
+   *
+   * @generated from field: string actor = 4;
+   */
+  actor: string;
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.jobs.RateJobRequest.
+ * Use `create(RateJobRequestSchema)` to create a new message.
+ */
+export const RateJobRequestSchema: GenMessage<RateJobRequest> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_jobs_jobs, 2);
+
+/**
+ * @generated from message vrooli.image_tools.v1.jobs.RateJobResponse
+ */
+export type RateJobResponse = Message<"vrooli.image_tools.v1.jobs.RateJobResponse"> & {
+  /**
+   * @generated from field: vrooli.image_tools.v1.jobs.JobRating rating = 1;
+   */
+  rating?: JobRating | undefined;
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.jobs.RateJobResponse.
+ * Use `create(RateJobResponseSchema)` to create a new message.
+ */
+export const RateJobResponseSchema: GenMessage<RateJobResponse> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_jobs_jobs, 3);
+
+/**
+ * @generated from message vrooli.image_tools.v1.jobs.ClearJobRatingRequest
+ */
+export type ClearJobRatingRequest = Message<"vrooli.image_tools.v1.jobs.ClearJobRatingRequest"> & {
+  /**
+   * @generated from field: string job_id = 1;
+   */
+  jobId: string;
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.jobs.ClearJobRatingRequest.
+ * Use `create(ClearJobRatingRequestSchema)` to create a new message.
+ */
+export const ClearJobRatingRequestSchema: GenMessage<ClearJobRatingRequest> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_jobs_jobs, 4);
+
+/**
+ * @generated from message vrooli.image_tools.v1.jobs.ClearJobRatingResponse
+ */
+export type ClearJobRatingResponse = Message<"vrooli.image_tools.v1.jobs.ClearJobRatingResponse"> & {
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.jobs.ClearJobRatingResponse.
+ * Use `create(ClearJobRatingResponseSchema)` to create a new message.
+ */
+export const ClearJobRatingResponseSchema: GenMessage<ClearJobRatingResponse> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_jobs_jobs, 5);
+
+/**
+ * @generated from message vrooli.image_tools.v1.jobs.ListJobRatingsRequest
+ */
+export type ListJobRatingsRequest = Message<"vrooli.image_tools.v1.jobs.ListJobRatingsRequest"> & {
+  /**
+   * @generated from field: string model_id = 1;
+   */
+  modelId: string;
+
+  /**
+   * @generated from field: string operation = 2;
+   */
+  operation: string;
+
+  /**
+   * Defaults to 50.
+   *
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.jobs.ListJobRatingsRequest.
+ * Use `create(ListJobRatingsRequestSchema)` to create a new message.
+ */
+export const ListJobRatingsRequestSchema: GenMessage<ListJobRatingsRequest> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_jobs_jobs, 6);
+
+/**
+ * @generated from message vrooli.image_tools.v1.jobs.ListJobRatingsResponse
+ */
+export type ListJobRatingsResponse = Message<"vrooli.image_tools.v1.jobs.ListJobRatingsResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.image_tools.v1.jobs.JobRating ratings = 1;
+   */
+  ratings: JobRating[];
+};
+
+/**
+ * Describes the message vrooli.image_tools.v1.jobs.ListJobRatingsResponse.
+ * Use `create(ListJobRatingsResponseSchema)` to create a new message.
+ */
+export const ListJobRatingsResponseSchema: GenMessage<ListJobRatingsResponse> = /*@__PURE__*/
+  messageDesc(file_image_tools_v1_jobs_jobs, 7);
 
 /**
  * JobRequest is the typed echo of the submitted request.
@@ -238,7 +433,7 @@ export type JobRequest = Message<"vrooli.image_tools.v1.jobs.JobRequest"> & {
  * Use `create(JobRequestSchema)` to create a new message.
  */
 export const JobRequestSchema: GenMessage<JobRequest> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_jobs_jobs, 1);
+  messageDesc(file_image_tools_v1_jobs_jobs, 8);
 
 /**
  * ProgressEvent is one progress update streamed by WatchJob.
@@ -277,7 +472,7 @@ export type ProgressEvent = Message<"vrooli.image_tools.v1.jobs.ProgressEvent"> 
  * Use `create(ProgressEventSchema)` to create a new message.
  */
 export const ProgressEventSchema: GenMessage<ProgressEvent> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_jobs_jobs, 2);
+  messageDesc(file_image_tools_v1_jobs_jobs, 9);
 
 /**
  * @generated from message vrooli.image_tools.v1.jobs.GetJobRequest
@@ -294,7 +489,7 @@ export type GetJobRequest = Message<"vrooli.image_tools.v1.jobs.GetJobRequest"> 
  * Use `create(GetJobRequestSchema)` to create a new message.
  */
 export const GetJobRequestSchema: GenMessage<GetJobRequest> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_jobs_jobs, 3);
+  messageDesc(file_image_tools_v1_jobs_jobs, 10);
 
 /**
  * @generated from message vrooli.image_tools.v1.jobs.GetJobResponse
@@ -311,7 +506,7 @@ export type GetJobResponse = Message<"vrooli.image_tools.v1.jobs.GetJobResponse"
  * Use `create(GetJobResponseSchema)` to create a new message.
  */
 export const GetJobResponseSchema: GenMessage<GetJobResponse> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_jobs_jobs, 4);
+  messageDesc(file_image_tools_v1_jobs_jobs, 11);
 
 /**
  * @generated from message vrooli.image_tools.v1.jobs.WaitJobRequest
@@ -328,7 +523,7 @@ export type WaitJobRequest = Message<"vrooli.image_tools.v1.jobs.WaitJobRequest"
  * Use `create(WaitJobRequestSchema)` to create a new message.
  */
 export const WaitJobRequestSchema: GenMessage<WaitJobRequest> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_jobs_jobs, 5);
+  messageDesc(file_image_tools_v1_jobs_jobs, 12);
 
 /**
  * @generated from message vrooli.image_tools.v1.jobs.WaitJobResponse
@@ -345,7 +540,7 @@ export type WaitJobResponse = Message<"vrooli.image_tools.v1.jobs.WaitJobRespons
  * Use `create(WaitJobResponseSchema)` to create a new message.
  */
 export const WaitJobResponseSchema: GenMessage<WaitJobResponse> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_jobs_jobs, 6);
+  messageDesc(file_image_tools_v1_jobs_jobs, 13);
 
 /**
  * @generated from message vrooli.image_tools.v1.jobs.ListJobsRequest
@@ -365,7 +560,7 @@ export type ListJobsRequest = Message<"vrooli.image_tools.v1.jobs.ListJobsReques
  * Use `create(ListJobsRequestSchema)` to create a new message.
  */
 export const ListJobsRequestSchema: GenMessage<ListJobsRequest> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_jobs_jobs, 7);
+  messageDesc(file_image_tools_v1_jobs_jobs, 14);
 
 /**
  * @generated from message vrooli.image_tools.v1.jobs.ListJobsResponse
@@ -382,7 +577,7 @@ export type ListJobsResponse = Message<"vrooli.image_tools.v1.jobs.ListJobsRespo
  * Use `create(ListJobsResponseSchema)` to create a new message.
  */
 export const ListJobsResponseSchema: GenMessage<ListJobsResponse> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_jobs_jobs, 8);
+  messageDesc(file_image_tools_v1_jobs_jobs, 15);
 
 /**
  * @generated from message vrooli.image_tools.v1.jobs.CancelJobRequest
@@ -399,7 +594,7 @@ export type CancelJobRequest = Message<"vrooli.image_tools.v1.jobs.CancelJobRequ
  * Use `create(CancelJobRequestSchema)` to create a new message.
  */
 export const CancelJobRequestSchema: GenMessage<CancelJobRequest> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_jobs_jobs, 9);
+  messageDesc(file_image_tools_v1_jobs_jobs, 16);
 
 /**
  * @generated from message vrooli.image_tools.v1.jobs.CancelJobResponse
@@ -416,7 +611,7 @@ export type CancelJobResponse = Message<"vrooli.image_tools.v1.jobs.CancelJobRes
  * Use `create(CancelJobResponseSchema)` to create a new message.
  */
 export const CancelJobResponseSchema: GenMessage<CancelJobResponse> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_jobs_jobs, 10);
+  messageDesc(file_image_tools_v1_jobs_jobs, 17);
 
 /**
  * @generated from message vrooli.image_tools.v1.jobs.WatchJobRequest
@@ -433,7 +628,7 @@ export type WatchJobRequest = Message<"vrooli.image_tools.v1.jobs.WatchJobReques
  * Use `create(WatchJobRequestSchema)` to create a new message.
  */
 export const WatchJobRequestSchema: GenMessage<WatchJobRequest> = /*@__PURE__*/
-  messageDesc(file_image_tools_v1_jobs_jobs, 11);
+  messageDesc(file_image_tools_v1_jobs_jobs, 18);
 
 /**
  * JobState is a job's lifecycle state. Mirrors api/internal/jobs.State.
@@ -645,6 +840,39 @@ export const JobsService: GenService<{
     methodKind: "server_streaming";
     input: typeof WatchJobRequestSchema;
     output: typeof ProgressEventSchema;
+  },
+  /**
+   * RateJob records the operator's 1-5 rating (and optional note) for a
+   * succeeded job's output, replacing an earlier rating. Ratings feed the model
+   * verdicts (api/internal/verdicts).
+   *
+   * @generated from rpc vrooli.image_tools.v1.jobs.JobsService.RateJob
+   */
+  rateJob: {
+    methodKind: "unary";
+    input: typeof RateJobRequestSchema;
+    output: typeof RateJobResponseSchema;
+  },
+  /**
+   * ClearJobRating removes a job's rating.
+   *
+   * @generated from rpc vrooli.image_tools.v1.jobs.JobsService.ClearJobRating
+   */
+  clearJobRating: {
+    methodKind: "unary";
+    input: typeof ClearJobRatingRequestSchema;
+    output: typeof ClearJobRatingResponseSchema;
+  },
+  /**
+   * ListJobRatings returns ratings newest first, optionally narrowed to a model
+   * and/or operation. It is the evidence behind a verdict's "operator rating".
+   *
+   * @generated from rpc vrooli.image_tools.v1.jobs.JobsService.ListJobRatings
+   */
+  listJobRatings: {
+    methodKind: "unary";
+    input: typeof ListJobRatingsRequestSchema;
+    output: typeof ListJobRatingsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_image_tools_v1_jobs_jobs, 0);

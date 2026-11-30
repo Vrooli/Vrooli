@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.componentauthoring;
+
+import "react-component-library/v1/components/components.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/componentauthoring;componentauthoring_v1";
+
+// ComponentAuthoringService owns canonical component creation, release lifecycle,
+// and guarded source editing. Request and response messages remain in the
+// components package to preserve message ownership and JSON shapes.
+service ComponentAuthoringService {
+  rpc InitializeComponent(vrooli.react_component_library.v1.components.InitializeComponentRequest) returns (vrooli.react_component_library.v1.components.InitializeComponentResponse);
+  rpc IngestComponent(vrooli.react_component_library.v1.components.IngestComponentRequest) returns (vrooli.react_component_library.v1.components.IngestComponentResponse);
+  rpc BeginComponentVersion(vrooli.react_component_library.v1.components.BeginComponentVersionRequest) returns (vrooli.react_component_library.v1.components.BeginComponentVersionResponse);
+  rpc CheckComponentVersion(vrooli.react_component_library.v1.components.CheckComponentVersionRequest) returns (vrooli.react_component_library.v1.components.CheckComponentVersionResponse);
+  rpc PublishComponentVersion(vrooli.react_component_library.v1.components.PublishComponentVersionRequest) returns (vrooli.react_component_library.v1.components.PublishComponentVersionResponse);
+  rpc CreateComponentVersion(vrooli.react_component_library.v1.components.CreateComponentVersionRequest) returns (vrooli.react_component_library.v1.components.CreateComponentVersionResponse);
+  rpc UpdateComponentManifest(vrooli.react_component_library.v1.components.UpdateComponentManifestRequest) returns (vrooli.react_component_library.v1.components.UpdateComponentManifestResponse);
+  rpc RetireComponent(vrooli.react_component_library.v1.components.RetireComponentRequest) returns (vrooli.react_component_library.v1.components.RetireComponentResponse);
+  rpc GetComponentContent(vrooli.react_component_library.v1.components.GetComponentContentRequest) returns (vrooli.react_component_library.v1.components.GetComponentContentResponse);
+  rpc UpdateComponentContent(vrooli.react_component_library.v1.components.UpdateComponentContentRequest) returns (vrooli.react_component_library.v1.components.UpdateComponentContentResponse);
+  rpc DeleteComponentContent(vrooli.react_component_library.v1.components.DeleteComponentContentRequest) returns (vrooli.react_component_library.v1.components.DeleteComponentContentResponse);
+}

@@ -42,8 +42,14 @@ type DispatchJobRequest struct {
 	// Metadata-only mappings for ephemeral credentials. The node validates its
 	// local grant and injects the value into this job's child environment.
 	CredentialInjections []*CredentialInjection `protobuf:"bytes,8,rep,name=credential_injections,json=credentialInjections,proto3" json:"credential_injections,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Stable caller-supplied idempotency key. Reusing the same id for an
+	// identical job returns its durable run; conflicting reuse is rejected.
+	RequestId string `protobuf:"bytes,9,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	// Optional deployment tier binding. When supplied, dispatch requires the
+	// registered node to have the same tier (for example "local" or "vps").
+	DeploymentTier string `protobuf:"bytes,10,opt,name=deployment_tier,json=deploymentTier,proto3" json:"deployment_tier,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *DispatchJobRequest) Reset() {
@@ -132,6 +138,20 @@ func (x *DispatchJobRequest) GetCredentialInjections() []*CredentialInjection {
 	return nil
 }
 
+func (x *DispatchJobRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *DispatchJobRequest) GetDeploymentTier() string {
+	if x != nil {
+		return x.DeploymentTier
+	}
+	return ""
+}
+
 type CredentialInjection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	LogicalId     string                 `protobuf:"bytes,1,opt,name=logical_id,json=logicalId,proto3" json:"logical_id,omitempty"`
@@ -208,7 +228,10 @@ type DispatchJobResponse struct {
 	Args     []string `protobuf:"bytes,6,rep,name=args,proto3" json:"args,omitempty"`
 	// True when the server accepted the job into the node's durable queue but
 	// has not pushed it to the node yet.
-	Queued        bool `protobuf:"varint,7,opt,name=queued,proto3" json:"queued,omitempty"`
+	Queued bool `protobuf:"varint,7,opt,name=queued,proto3" json:"queued,omitempty"`
+	// True when this response reuses a run created by an earlier request with
+	// the same idempotency key.
+	Replayed      bool `protobuf:"varint,8,opt,name=replayed,proto3" json:"replayed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -292,11 +315,18 @@ func (x *DispatchJobResponse) GetQueued() bool {
 	return false
 }
 
+func (x *DispatchJobResponse) GetReplayed() bool {
+	if x != nil {
+		return x.Replayed
+	}
+	return false
+}
+
 var File_vrooli_bridge_v1_dispatch_dispatch_proto protoreflect.FileDescriptor
 
 const file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDesc = "" +
 	"\n" +
-	"(vrooli-bridge/v1/dispatch/dispatch.proto\x12 vrooli.vrooli_bridge.v1.dispatch\"\xc4\x02\n" +
+	"(vrooli-bridge/v1/dispatch/dispatch.proto\x12 vrooli.vrooli_bridge.v1.dispatch\"\x8c\x03\n" +
 	"\x12DispatchJobRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n" +
 	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x12\n" +
@@ -306,12 +336,16 @@ const file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDesc = "" +
 	"\tdevice_id\x18\x06 \x01(\tR\bdeviceId\x12\x1f\n" +
 	"\vlease_token\x18\a \x01(\tR\n" +
 	"leaseToken\x12j\n" +
-	"\x15credential_injections\x18\b \x03(\v25.vrooli.vrooli_bridge.v1.dispatch.CredentialInjectionR\x14credentialInjections\"e\n" +
+	"\x15credential_injections\x18\b \x03(\v25.vrooli.vrooli_bridge.v1.dispatch.CredentialInjectionR\x14credentialInjections\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\t \x01(\tR\trequestId\x12'\n" +
+	"\x0fdeployment_tier\x18\n" +
+	" \x01(\tR\x0edeploymentTier\"e\n" +
 	"\x13CredentialInjection\x12\x1d\n" +
 	"\n" +
 	"logical_id\x18\x01 \x01(\tR\tlogicalId\x12\x14\n" +
 	"\x05field\x18\x02 \x01(\tR\x05field\x12\x19\n" +
-	"\benv_name\x18\x03 \x01(\tR\aenvName\"\xba\x01\n" +
+	"\benv_name\x18\x03 \x01(\tR\aenvName\"\xd6\x01\n" +
 	"\x13DispatchJobResponse\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x17\n" +
 	"\adry_run\x18\x02 \x01(\bR\x06dryRun\x12\x17\n" +
@@ -319,7 +353,8 @@ const file_vrooli_bridge_v1_dispatch_dispatch_proto_rawDesc = "" +
 	"\bscenario\x18\x04 \x01(\tR\bscenario\x12\x12\n" +
 	"\x04verb\x18\x05 \x01(\tR\x04verb\x12\x12\n" +
 	"\x04args\x18\x06 \x03(\tR\x04args\x12\x16\n" +
-	"\x06queued\x18\a \x01(\bR\x06queued2\x8d\x01\n" +
+	"\x06queued\x18\a \x01(\bR\x06queued\x12\x1a\n" +
+	"\breplayed\x18\b \x01(\bR\breplayed2\x8d\x01\n" +
 	"\x0fDispatchService\x12z\n" +
 	"\vDispatchJob\x124.vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest\x1a5.vrooli.vrooli_bridge.v1.dispatch.DispatchJobResponseBVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch;dispatch_v1b\x06proto3"
 

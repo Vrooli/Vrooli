@@ -4728,9 +4728,8 @@ const file_react_component_library_v1_adoptions_adoptions_proto_rawDesc = "" +
 	"\"RECONVERGE_ACTION_FLAGGED_MODIFIED\x10\x03\x12(\n" +
 	"$RECONVERGE_ACTION_SKIPPED_UNRESOLVED\x10\x04\x12\x1b\n" +
 	"\x17RECONVERGE_ACTION_ERROR\x10\x05\x12$\n" +
-	" RECONVERGE_ACTION_BLOCKED_TOKENS\x10\x062\xcc\x19\n" +
+	" RECONVERGE_ACTION_BLOCKED_TOKENS\x10\x062\xa2\x13\n" +
 	"\x10AdoptionsService\x12\x96\x01\n" +
-	"\rListScenarios\x12A.vrooli.react_component_library.v1.adoptions.ListScenariosRequest\x1aB.vrooli.react_component_library.v1.adoptions.ListScenariosResponse\x12\x96\x01\n" +
 	"\rListAdoptions\x12A.vrooli.react_component_library.v1.adoptions.ListAdoptionsRequest\x1aB.vrooli.react_component_library.v1.adoptions.ListAdoptionsResponse\x12\xb1\x01\n" +
 	"\x16ListEffectiveAdoptions\x12J.vrooli.react_component_library.v1.adoptions.ListEffectiveAdoptionsRequest\x1aK.vrooli.react_component_library.v1.adoptions.ListEffectiveAdoptionsResponse\x12\xa2\x01\n" +
 	"\x11PreflightAdoption\x12E.vrooli.react_component_library.v1.adoptions.PreflightAdoptionRequest\x1aF.vrooli.react_component_library.v1.adoptions.PreflightAdoptionResponse\x12\xa5\x01\n" +
@@ -4743,13 +4742,9 @@ const file_react_component_library_v1_adoptions_adoptions_proto_rawDesc = "" +
 	"\x0fReapplyAdoption\x12C.vrooli.react_component_library.v1.adoptions.ReapplyAdoptionRequest\x1aD.vrooli.react_component_library.v1.adoptions.ReapplyAdoptionResponse\x12\x99\x01\n" +
 	"\x0eDeleteAdoption\x12B.vrooli.react_component_library.v1.adoptions.DeleteAdoptionRequest\x1aC.vrooli.react_component_library.v1.adoptions.DeleteAdoptionResponse\x12\x9f\x01\n" +
 	"\x10RefreshAdoptions\x12D.vrooli.react_component_library.v1.adoptions.RefreshAdoptionsRequest\x1aE.vrooli.react_component_library.v1.adoptions.RefreshAdoptionsResponse\x12\xa2\x01\n" +
-	"\x13ForkReportAdoptions\x12D.vrooli.react_component_library.v1.adoptions.RefreshAdoptionsRequest\x1aE.vrooli.react_component_library.v1.adoptions.RefreshAdoptionsResponse\x12\xa5\x01\n" +
-	"\x12ReconcileAdoptions\x12F.vrooli.react_component_library.v1.adoptions.ReconcileAdoptionsRequest\x1aG.vrooli.react_component_library.v1.adoptions.ReconcileAdoptionsResponse\x12\xa8\x01\n" +
+	"\x13ForkReportAdoptions\x12D.vrooli.react_component_library.v1.adoptions.RefreshAdoptionsRequest\x1aE.vrooli.react_component_library.v1.adoptions.RefreshAdoptionsResponse\x12\xa8\x01\n" +
 	"\x13ReconvergeAdoptions\x12G.vrooli.react_component_library.v1.adoptions.ReconvergeAdoptionsRequest\x1aH.vrooli.react_component_library.v1.adoptions.ReconvergeAdoptionsResponse\x12\xa8\x01\n" +
-	"\x13ResolveAdoptionPath\x12G.vrooli.react_component_library.v1.adoptions.ResolveAdoptionPathRequest\x1aH.vrooli.react_component_library.v1.adoptions.ResolveAdoptionPathResponse\x12\x9f\x01\n" +
-	"\x10SuggestAdoptions\x12D.vrooli.react_component_library.v1.adoptions.SuggestAdoptionsRequest\x1aE.vrooli.react_component_library.v1.adoptions.SuggestAdoptionsResponse\x12\xa2\x01\n" +
-	"\x11DiscoverAdoptions\x12E.vrooli.react_component_library.v1.adoptions.DiscoverAdoptionsRequest\x1aF.vrooli.react_component_library.v1.adoptions.DiscoverAdoptionsResponse\x12\x9f\x01\n" +
-	"\x10ConfirmDiscovery\x12D.vrooli.react_component_library.v1.adoptions.ConfirmDiscoveryRequest\x1aE.vrooli.react_component_library.v1.adoptions.ConfirmDiscoveryResponseBbZ`github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/adoptions;adoptions_v1b\x06proto3"
+	"\x13ResolveAdoptionPath\x12G.vrooli.react_component_library.v1.adoptions.ResolveAdoptionPathRequest\x1aH.vrooli.react_component_library.v1.adoptions.ResolveAdoptionPathResponseBbZ`github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/adoptions;adoptions_v1b\x06proto3"
 
 var (
 	file_react_component_library_v1_adoptions_adoptions_proto_rawDescOnce sync.Once
@@ -4861,48 +4856,38 @@ var file_react_component_library_v1_adoptions_adoptions_proto_depIdxs = []int32{
 	48, // 31: vrooli.react_component_library.v1.adoptions.ReconvergeAdoptionsResponse.outcomes:type_name -> vrooli.react_component_library.v1.adoptions.ReconvergeOutcome
 	51, // 32: vrooli.react_component_library.v1.adoptions.DiscoverAdoptionsResponse.candidates:type_name -> vrooli.react_component_library.v1.adoptions.DiscoveryCandidate
 	8,  // 33: vrooli.react_component_library.v1.adoptions.ConfirmDiscoveryResponse.adoption:type_name -> vrooli.react_component_library.v1.adoptions.Adoption
-	5,  // 34: vrooli.react_component_library.v1.adoptions.AdoptionsService.ListScenarios:input_type -> vrooli.react_component_library.v1.adoptions.ListScenariosRequest
-	10, // 35: vrooli.react_component_library.v1.adoptions.AdoptionsService.ListAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.ListAdoptionsRequest
-	13, // 36: vrooli.react_component_library.v1.adoptions.AdoptionsService.ListEffectiveAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.ListEffectiveAdoptionsRequest
-	16, // 37: vrooli.react_component_library.v1.adoptions.AdoptionsService.PreflightAdoption:input_type -> vrooli.react_component_library.v1.adoptions.PreflightAdoptionRequest
-	18, // 38: vrooli.react_component_library.v1.adoptions.AdoptionsService.SyncScenarioTokens:input_type -> vrooli.react_component_library.v1.adoptions.SyncScenarioTokensRequest
-	20, // 39: vrooli.react_component_library.v1.adoptions.AdoptionsService.PruneScenarioTokens:input_type -> vrooli.react_component_library.v1.adoptions.PruneScenarioTokensRequest
-	22, // 40: vrooli.react_component_library.v1.adoptions.AdoptionsService.LinkAdoption:input_type -> vrooli.react_component_library.v1.adoptions.LinkAdoptionRequest
-	24, // 41: vrooli.react_component_library.v1.adoptions.AdoptionsService.EjectAdoption:input_type -> vrooli.react_component_library.v1.adoptions.EjectAdoptionRequest
-	15, // 42: vrooli.react_component_library.v1.adoptions.AdoptionsService.ApplyAdoption:input_type -> vrooli.react_component_library.v1.adoptions.ApplyAdoptionRequest
-	28, // 43: vrooli.react_component_library.v1.adoptions.AdoptionsService.BatchApplyAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.BatchApplyAdoptionsRequest
-	31, // 44: vrooli.react_component_library.v1.adoptions.AdoptionsService.ReapplyAdoption:input_type -> vrooli.react_component_library.v1.adoptions.ReapplyAdoptionRequest
-	33, // 45: vrooli.react_component_library.v1.adoptions.AdoptionsService.DeleteAdoption:input_type -> vrooli.react_component_library.v1.adoptions.DeleteAdoptionRequest
-	35, // 46: vrooli.react_component_library.v1.adoptions.AdoptionsService.RefreshAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.RefreshAdoptionsRequest
-	35, // 47: vrooli.react_component_library.v1.adoptions.AdoptionsService.ForkReportAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.RefreshAdoptionsRequest
-	43, // 48: vrooli.react_component_library.v1.adoptions.AdoptionsService.ReconcileAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.ReconcileAdoptionsRequest
-	46, // 49: vrooli.react_component_library.v1.adoptions.AdoptionsService.ReconvergeAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.ReconvergeAdoptionsRequest
-	36, // 50: vrooli.react_component_library.v1.adoptions.AdoptionsService.ResolveAdoptionPath:input_type -> vrooli.react_component_library.v1.adoptions.ResolveAdoptionPathRequest
-	39, // 51: vrooli.react_component_library.v1.adoptions.AdoptionsService.SuggestAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.SuggestAdoptionsRequest
-	50, // 52: vrooli.react_component_library.v1.adoptions.AdoptionsService.DiscoverAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.DiscoverAdoptionsRequest
-	53, // 53: vrooli.react_component_library.v1.adoptions.AdoptionsService.ConfirmDiscovery:input_type -> vrooli.react_component_library.v1.adoptions.ConfirmDiscoveryRequest
-	6,  // 54: vrooli.react_component_library.v1.adoptions.AdoptionsService.ListScenarios:output_type -> vrooli.react_component_library.v1.adoptions.ListScenariosResponse
-	11, // 55: vrooli.react_component_library.v1.adoptions.AdoptionsService.ListAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.ListAdoptionsResponse
-	14, // 56: vrooli.react_component_library.v1.adoptions.AdoptionsService.ListEffectiveAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.ListEffectiveAdoptionsResponse
-	17, // 57: vrooli.react_component_library.v1.adoptions.AdoptionsService.PreflightAdoption:output_type -> vrooli.react_component_library.v1.adoptions.PreflightAdoptionResponse
-	19, // 58: vrooli.react_component_library.v1.adoptions.AdoptionsService.SyncScenarioTokens:output_type -> vrooli.react_component_library.v1.adoptions.SyncScenarioTokensResponse
-	21, // 59: vrooli.react_component_library.v1.adoptions.AdoptionsService.PruneScenarioTokens:output_type -> vrooli.react_component_library.v1.adoptions.PruneScenarioTokensResponse
-	23, // 60: vrooli.react_component_library.v1.adoptions.AdoptionsService.LinkAdoption:output_type -> vrooli.react_component_library.v1.adoptions.LinkAdoptionResponse
-	25, // 61: vrooli.react_component_library.v1.adoptions.AdoptionsService.EjectAdoption:output_type -> vrooli.react_component_library.v1.adoptions.EjectAdoptionResponse
-	26, // 62: vrooli.react_component_library.v1.adoptions.AdoptionsService.ApplyAdoption:output_type -> vrooli.react_component_library.v1.adoptions.ApplyAdoptionResponse
-	30, // 63: vrooli.react_component_library.v1.adoptions.AdoptionsService.BatchApplyAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.BatchApplyAdoptionsResponse
-	32, // 64: vrooli.react_component_library.v1.adoptions.AdoptionsService.ReapplyAdoption:output_type -> vrooli.react_component_library.v1.adoptions.ReapplyAdoptionResponse
-	34, // 65: vrooli.react_component_library.v1.adoptions.AdoptionsService.DeleteAdoption:output_type -> vrooli.react_component_library.v1.adoptions.DeleteAdoptionResponse
-	42, // 66: vrooli.react_component_library.v1.adoptions.AdoptionsService.RefreshAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.RefreshAdoptionsResponse
-	42, // 67: vrooli.react_component_library.v1.adoptions.AdoptionsService.ForkReportAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.RefreshAdoptionsResponse
-	45, // 68: vrooli.react_component_library.v1.adoptions.AdoptionsService.ReconcileAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.ReconcileAdoptionsResponse
-	49, // 69: vrooli.react_component_library.v1.adoptions.AdoptionsService.ReconvergeAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.ReconvergeAdoptionsResponse
-	38, // 70: vrooli.react_component_library.v1.adoptions.AdoptionsService.ResolveAdoptionPath:output_type -> vrooli.react_component_library.v1.adoptions.ResolveAdoptionPathResponse
-	41, // 71: vrooli.react_component_library.v1.adoptions.AdoptionsService.SuggestAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.SuggestAdoptionsResponse
-	52, // 72: vrooli.react_component_library.v1.adoptions.AdoptionsService.DiscoverAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.DiscoverAdoptionsResponse
-	54, // 73: vrooli.react_component_library.v1.adoptions.AdoptionsService.ConfirmDiscovery:output_type -> vrooli.react_component_library.v1.adoptions.ConfirmDiscoveryResponse
-	54, // [54:74] is the sub-list for method output_type
-	34, // [34:54] is the sub-list for method input_type
+	10, // 34: vrooli.react_component_library.v1.adoptions.AdoptionsService.ListAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.ListAdoptionsRequest
+	13, // 35: vrooli.react_component_library.v1.adoptions.AdoptionsService.ListEffectiveAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.ListEffectiveAdoptionsRequest
+	16, // 36: vrooli.react_component_library.v1.adoptions.AdoptionsService.PreflightAdoption:input_type -> vrooli.react_component_library.v1.adoptions.PreflightAdoptionRequest
+	18, // 37: vrooli.react_component_library.v1.adoptions.AdoptionsService.SyncScenarioTokens:input_type -> vrooli.react_component_library.v1.adoptions.SyncScenarioTokensRequest
+	20, // 38: vrooli.react_component_library.v1.adoptions.AdoptionsService.PruneScenarioTokens:input_type -> vrooli.react_component_library.v1.adoptions.PruneScenarioTokensRequest
+	22, // 39: vrooli.react_component_library.v1.adoptions.AdoptionsService.LinkAdoption:input_type -> vrooli.react_component_library.v1.adoptions.LinkAdoptionRequest
+	24, // 40: vrooli.react_component_library.v1.adoptions.AdoptionsService.EjectAdoption:input_type -> vrooli.react_component_library.v1.adoptions.EjectAdoptionRequest
+	15, // 41: vrooli.react_component_library.v1.adoptions.AdoptionsService.ApplyAdoption:input_type -> vrooli.react_component_library.v1.adoptions.ApplyAdoptionRequest
+	28, // 42: vrooli.react_component_library.v1.adoptions.AdoptionsService.BatchApplyAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.BatchApplyAdoptionsRequest
+	31, // 43: vrooli.react_component_library.v1.adoptions.AdoptionsService.ReapplyAdoption:input_type -> vrooli.react_component_library.v1.adoptions.ReapplyAdoptionRequest
+	33, // 44: vrooli.react_component_library.v1.adoptions.AdoptionsService.DeleteAdoption:input_type -> vrooli.react_component_library.v1.adoptions.DeleteAdoptionRequest
+	35, // 45: vrooli.react_component_library.v1.adoptions.AdoptionsService.RefreshAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.RefreshAdoptionsRequest
+	35, // 46: vrooli.react_component_library.v1.adoptions.AdoptionsService.ForkReportAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.RefreshAdoptionsRequest
+	46, // 47: vrooli.react_component_library.v1.adoptions.AdoptionsService.ReconvergeAdoptions:input_type -> vrooli.react_component_library.v1.adoptions.ReconvergeAdoptionsRequest
+	36, // 48: vrooli.react_component_library.v1.adoptions.AdoptionsService.ResolveAdoptionPath:input_type -> vrooli.react_component_library.v1.adoptions.ResolveAdoptionPathRequest
+	11, // 49: vrooli.react_component_library.v1.adoptions.AdoptionsService.ListAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.ListAdoptionsResponse
+	14, // 50: vrooli.react_component_library.v1.adoptions.AdoptionsService.ListEffectiveAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.ListEffectiveAdoptionsResponse
+	17, // 51: vrooli.react_component_library.v1.adoptions.AdoptionsService.PreflightAdoption:output_type -> vrooli.react_component_library.v1.adoptions.PreflightAdoptionResponse
+	19, // 52: vrooli.react_component_library.v1.adoptions.AdoptionsService.SyncScenarioTokens:output_type -> vrooli.react_component_library.v1.adoptions.SyncScenarioTokensResponse
+	21, // 53: vrooli.react_component_library.v1.adoptions.AdoptionsService.PruneScenarioTokens:output_type -> vrooli.react_component_library.v1.adoptions.PruneScenarioTokensResponse
+	23, // 54: vrooli.react_component_library.v1.adoptions.AdoptionsService.LinkAdoption:output_type -> vrooli.react_component_library.v1.adoptions.LinkAdoptionResponse
+	25, // 55: vrooli.react_component_library.v1.adoptions.AdoptionsService.EjectAdoption:output_type -> vrooli.react_component_library.v1.adoptions.EjectAdoptionResponse
+	26, // 56: vrooli.react_component_library.v1.adoptions.AdoptionsService.ApplyAdoption:output_type -> vrooli.react_component_library.v1.adoptions.ApplyAdoptionResponse
+	30, // 57: vrooli.react_component_library.v1.adoptions.AdoptionsService.BatchApplyAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.BatchApplyAdoptionsResponse
+	32, // 58: vrooli.react_component_library.v1.adoptions.AdoptionsService.ReapplyAdoption:output_type -> vrooli.react_component_library.v1.adoptions.ReapplyAdoptionResponse
+	34, // 59: vrooli.react_component_library.v1.adoptions.AdoptionsService.DeleteAdoption:output_type -> vrooli.react_component_library.v1.adoptions.DeleteAdoptionResponse
+	42, // 60: vrooli.react_component_library.v1.adoptions.AdoptionsService.RefreshAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.RefreshAdoptionsResponse
+	42, // 61: vrooli.react_component_library.v1.adoptions.AdoptionsService.ForkReportAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.RefreshAdoptionsResponse
+	49, // 62: vrooli.react_component_library.v1.adoptions.AdoptionsService.ReconvergeAdoptions:output_type -> vrooli.react_component_library.v1.adoptions.ReconvergeAdoptionsResponse
+	38, // 63: vrooli.react_component_library.v1.adoptions.AdoptionsService.ResolveAdoptionPath:output_type -> vrooli.react_component_library.v1.adoptions.ResolveAdoptionPathResponse
+	49, // [49:64] is the sub-list for method output_type
+	34, // [34:49] is the sub-list for method input_type
 	34, // [34:34] is the sub-list for extension type_name
 	34, // [34:34] is the sub-list for extension extendee
 	0,  // [0:34] is the sub-list for field type_name

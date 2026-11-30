@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file source-ledger/v1/recall/recall.proto.
  */
 export const file_source_ledger_v1_recall_recall: GenFile = /*@__PURE__*/
-  fileDesc("CiRzb3VyY2UtbGVkZ2VyL3YxL3JlY2FsbC9yZWNhbGwucHJvdG8SHnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbCKLAQoJUmVjYWxsSGl0EhAKCGVudHJ5X2lkGAEgASgJEhAKCGZhY2V0X2lkGAIgASgJEgwKBHRleHQYAyABKAkSDQoFc2NvcmUYBCABKAESDQoFZGVwdGgYBSABKAUSDwoHbm9kZV9pZBgGIAEoCRIPCgdzdW1tYXJ5GAcgASgIEgwKBHNwYW4YCCABKAUiPAoNUmVjYWxsUmVxdWVzdBINCgVxdWVyeRgBIAEoCRINCgVsaW1pdBgCIAEoBRINCgVzY29wZRgDIAEoCSKMAQoOUmVjYWxsUmVzcG9uc2USNwoEaGl0cxgBIAMoCzIpLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbC5SZWNhbGxIaXQSQQoMZGVncmFkYXRpb25zGAIgAygLMisudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEuc2hhcmVkLkRlZ3JhZGF0aW9uIjEKC1dha2VSZXF1ZXN0EhMKC2xpbmVfYnVkZ2V0GAEgASgFEg0KBXNjb3BlGAIgASgJIr4BCgxXYWtlUmVzcG9uc2USNwoEaGl0cxgBIAMoCzIpLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbC5SZWNhbGxIaXQSEAoIb3ZlcmZsb3cYAiABKAgSDwoHcmVmdXNlZBgDIAEoBRISCgpsaW5lc191c2VkGAQgASgFEhIKCmNoYXJzX3VzZWQYBSABKAUSFAoMYnVkZ2V0X2xpbmVzGAYgASgFEhQKDGJ1ZGdldF9jaGFycxgHIAEoBSItCgtab29tUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEg0KBXNjb3BlGAIgASgJIk8KDFpvb21SZXNwb25zZRI/Cgxjb25zdGl0dWVudHMYASADKAsyKS52cm9vbGkuc291cmNlX2xlZGdlci52MS5yZWNhbGwuUmVjYWxsSGl0IjsKGExpc3RTaWJsaW5nRXZlbnRzUmVxdWVzdBIQCghlbnRyeV9pZBgBIAEoCRINCgVzY29wZRgCIAEoCSJXChlMaXN0U2libGluZ0V2ZW50c1Jlc3BvbnNlEjoKB2VudHJpZXMYASADKAsyKS52cm9vbGkuc291cmNlX2xlZGdlci52MS5yZWNhbGwuUmVjYWxsSGl0MskDCg1SZWNhbGxTZXJ2aWNlEmcKBlJlY2FsbBItLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbC5SZWNhbGxSZXF1ZXN0Gi4udnJvb2xpLnNvdXJjZV9sZWRnZXIudjEucmVjYWxsLlJlY2FsbFJlc3BvbnNlEmEKBFdha2USKy52cm9vbGkuc291cmNlX2xlZGdlci52MS5yZWNhbGwuV2FrZVJlcXVlc3QaLC52cm9vbGkuc291cmNlX2xlZGdlci52MS5yZWNhbGwuV2FrZVJlc3BvbnNlEmEKBFpvb20SKy52cm9vbGkuc291cmNlX2xlZGdlci52MS5yZWNhbGwuWm9vbVJlcXVlc3QaLC52cm9vbGkuc291cmNlX2xlZGdlci52MS5yZWNhbGwuWm9vbVJlc3BvbnNlEogBChFMaXN0U2libGluZ0V2ZW50cxI4LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbC5MaXN0U2libGluZ0V2ZW50c1JlcXVlc3QaOS52cm9vbGkuc291cmNlX2xlZGdlci52MS5yZWNhbGwuTGlzdFNpYmxpbmdFdmVudHNSZXNwb25zZUJSWlBnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3NvdXJjZS1sZWRnZXIvdjEvcmVjYWxsO3JlY2FsbF92MWIGcHJvdG8z", [file_source_ledger_v1_shared_degradation]);
+  fileDesc("CiRzb3VyY2UtbGVkZ2VyL3YxL3JlY2FsbC9yZWNhbGwucHJvdG8SHnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbCKmAgoJUmVjYWxsSGl0EhAKCGVudHJ5X2lkGAEgASgJEhAKCGZhY2V0X2lkGAIgASgJEgwKBHRleHQYAyABKAkSDQoFc2NvcmUYBCABKAESDQoFZGVwdGgYBSABKAUSDwoHbm9kZV9pZBgGIAEoCRIPCgdzdW1tYXJ5GAcgASgIEgwKBHNwYW4YCCABKAUSEgoKY3JlYXRlZF9hdBgLIAEoCRINCgVzY29wZRgQIAEoCRIUCgxjYXRlZ29yeV9pZHMYESADKAkSEAoIZXZpZGVuY2UYEiABKAkSFAoMcm91dGluZ19oaW50GBMgASgJEhAKCGFjdG9yX2lkGBQgASgJEg4KBnJ1bl9pZBgVIAEoCRIWCg5zb3VyY2VfcnVudGltZRgWIAEoCSJOCg1SZWNhbGxSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEg0KBWxpbWl0GAIgASgFEg0KBXNjb3BlGAMgASgJEhAKCGNhdGVnb3J5GAQgASgJIowBCg5SZWNhbGxSZXNwb25zZRI3CgRoaXRzGAEgAygLMikudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEucmVjYWxsLlJlY2FsbEhpdBJBCgxkZWdyYWRhdGlvbnMYAiADKAsyKy52cm9vbGkuc291cmNlX2xlZGdlci52MS5zaGFyZWQuRGVncmFkYXRpb24iMQoLV2FrZVJlcXVlc3QSEwoLbGluZV9idWRnZXQYASABKAUSDQoFc2NvcGUYAiABKAkivgEKDFdha2VSZXNwb25zZRI3CgRoaXRzGAEgAygLMikudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEucmVjYWxsLlJlY2FsbEhpdBIQCghvdmVyZmxvdxgCIAEoCBIPCgdyZWZ1c2VkGAMgASgFEhIKCmxpbmVzX3VzZWQYBCABKAUSEgoKY2hhcnNfdXNlZBgFIAEoBRIUCgxidWRnZXRfbGluZXMYBiABKAUSFAoMYnVkZ2V0X2NoYXJzGAcgASgFIi0KC1pvb21SZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSDQoFc2NvcGUYAiABKAkiTwoMWm9vbVJlc3BvbnNlEj8KDGNvbnN0aXR1ZW50cxgBIAMoCzIpLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbC5SZWNhbGxIaXQiOwoYTGlzdFNpYmxpbmdFdmVudHNSZXF1ZXN0EhAKCGVudHJ5X2lkGAEgASgJEg0KBXNjb3BlGAIgASgJIlcKGUxpc3RTaWJsaW5nRXZlbnRzUmVzcG9uc2USOgoHZW50cmllcxgBIAMoCzIpLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbC5SZWNhbGxIaXQyyQMKDVJlY2FsbFNlcnZpY2USZwoGUmVjYWxsEi0udnJvb2xpLnNvdXJjZV9sZWRnZXIudjEucmVjYWxsLlJlY2FsbFJlcXVlc3QaLi52cm9vbGkuc291cmNlX2xlZGdlci52MS5yZWNhbGwuUmVjYWxsUmVzcG9uc2USYQoEV2FrZRIrLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbC5XYWtlUmVxdWVzdBosLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbC5XYWtlUmVzcG9uc2USYQoEWm9vbRIrLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbC5ab29tUmVxdWVzdBosLnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbC5ab29tUmVzcG9uc2USiAEKEUxpc3RTaWJsaW5nRXZlbnRzEjgudnJvb2xpLnNvdXJjZV9sZWRnZXIudjEucmVjYWxsLkxpc3RTaWJsaW5nRXZlbnRzUmVxdWVzdBo5LnZyb29saS5zb3VyY2VfbGVkZ2VyLnYxLnJlY2FsbC5MaXN0U2libGluZ0V2ZW50c1Jlc3BvbnNlQlJaUGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vc291cmNlLWxlZGdlci92MS9yZWNhbGw7cmVjYWxsX3YxYgZwcm90bzM", [file_source_ledger_v1_shared_degradation]);
 
 /**
  * @generated from message vrooli.source_ledger.v1.recall.RecallHit
@@ -57,6 +57,48 @@ export type RecallHit = Message<"vrooli.source_ledger.v1.recall.RecallHit"> & {
    * @generated from field: int32 span = 8;
    */
   span: number;
+
+  /**
+   * @generated from field: string created_at = 11;
+   */
+  createdAt: string;
+
+  /**
+   * @generated from field: string scope = 16;
+   */
+  scope: string;
+
+  /**
+   * @generated from field: repeated string category_ids = 17;
+   */
+  categoryIds: string[];
+
+  /**
+   * Original evidence and routing hint are exposed when zooming a leaf.
+   *
+   * @generated from field: string evidence = 18;
+   */
+  evidence: string;
+
+  /**
+   * @generated from field: string routing_hint = 19;
+   */
+  routingHint: string;
+
+  /**
+   * @generated from field: string actor_id = 20;
+   */
+  actorId: string;
+
+  /**
+   * @generated from field: string run_id = 21;
+   */
+  runId: string;
+
+  /**
+   * @generated from field: string source_runtime = 22;
+   */
+  sourceRuntime: string;
 };
 
 /**
@@ -84,6 +126,13 @@ export type RecallRequest = Message<"vrooli.source_ledger.v1.recall.RecallReques
    * @generated from field: string scope = 3;
    */
   scope: string;
+
+  /**
+   * Limits recall to a category by stable ID, name, or alias.
+   *
+   * @generated from field: string category = 4;
+   */
+  category: string;
 };
 
 /**

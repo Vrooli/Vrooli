@@ -30,6 +30,8 @@ const (
 	ProviderTier_PROVIDER_TIER_LOCAL       ProviderTier = 1
 	ProviderTier_PROVIDER_TIER_BYOK        ProviderTier = 2
 	ProviderTier_PROVIDER_TIER_VROOLI      ProviderTier = 3
+	// Retained for wire compatibility with audio-tools provider traces.
+	ProviderTier_PROVIDER_TIER_BROWSER ProviderTier = 4
 )
 
 // Enum value maps for ProviderTier.
@@ -39,12 +41,14 @@ var (
 		1: "PROVIDER_TIER_LOCAL",
 		2: "PROVIDER_TIER_BYOK",
 		3: "PROVIDER_TIER_VROOLI",
+		4: "PROVIDER_TIER_BROWSER",
 	}
 	ProviderTier_value = map[string]int32{
 		"PROVIDER_TIER_UNSPECIFIED": 0,
 		"PROVIDER_TIER_LOCAL":       1,
 		"PROVIDER_TIER_BYOK":        2,
 		"PROVIDER_TIER_VROOLI":      3,
+		"PROVIDER_TIER_BROWSER":     4,
 	}
 )
 
@@ -88,6 +92,9 @@ const (
 	AudioFormat_AUDIO_FORMAT_WEBM        AudioFormat = 5
 	AudioFormat_AUDIO_FORMAT_OPUS        AudioFormat = 6
 	AudioFormat_AUDIO_FORMAT_AAC         AudioFormat = 7
+	// Raw 16-bit signed little-endian PCM with no container. Used by the
+	// streaming voice transport's canonical 16 kHz mono fast path.
+	AudioFormat_AUDIO_FORMAT_PCM_S16LE AudioFormat = 8
 )
 
 // Enum value maps for AudioFormat.
@@ -101,6 +108,7 @@ var (
 		5: "AUDIO_FORMAT_WEBM",
 		6: "AUDIO_FORMAT_OPUS",
 		7: "AUDIO_FORMAT_AAC",
+		8: "AUDIO_FORMAT_PCM_S16LE",
 	}
 	AudioFormat_value = map[string]int32{
 		"AUDIO_FORMAT_UNSPECIFIED": 0,
@@ -111,6 +119,7 @@ var (
 		"AUDIO_FORMAT_WEBM":        5,
 		"AUDIO_FORMAT_OPUS":        6,
 		"AUDIO_FORMAT_AAC":         7,
+		"AUDIO_FORMAT_PCM_S16LE":   8,
 	}
 )
 
@@ -527,12 +536,13 @@ var File_web_console_v1_audio_common_audio_common_proto protoreflect.FileDescrip
 
 const file_web_console_v1_audio_common_audio_common_proto_rawDesc = "" +
 	"\n" +
-	".web-console/v1/audio_common/audio_common.proto\x12\"vrooli.web_console.v1.audio_common*x\n" +
+	".web-console/v1/audio_common/audio_common.proto\x12\"vrooli.web_console.v1.audio_common*\x93\x01\n" +
 	"\fProviderTier\x12\x1d\n" +
 	"\x19PROVIDER_TIER_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13PROVIDER_TIER_LOCAL\x10\x01\x12\x16\n" +
 	"\x12PROVIDER_TIER_BYOK\x10\x02\x12\x18\n" +
-	"\x14PROVIDER_TIER_VROOLI\x10\x03*\xc8\x01\n" +
+	"\x14PROVIDER_TIER_VROOLI\x10\x03\x12\x19\n" +
+	"\x15PROVIDER_TIER_BROWSER\x10\x04*\xe4\x01\n" +
 	"\vAudioFormat\x12\x1c\n" +
 	"\x18AUDIO_FORMAT_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10AUDIO_FORMAT_WAV\x10\x01\x12\x14\n" +
@@ -541,7 +551,8 @@ const file_web_console_v1_audio_common_audio_common_proto_rawDesc = "" +
 	"\x10AUDIO_FORMAT_OGG\x10\x04\x12\x15\n" +
 	"\x11AUDIO_FORMAT_WEBM\x10\x05\x12\x15\n" +
 	"\x11AUDIO_FORMAT_OPUS\x10\x06\x12\x14\n" +
-	"\x10AUDIO_FORMAT_AAC\x10\a*\x97\x01\n" +
+	"\x10AUDIO_FORMAT_AAC\x10\a\x12\x1a\n" +
+	"\x16AUDIO_FORMAT_PCM_S16LE\x10\b*\x97\x01\n" +
 	"\x0eResponseFormat\x12\x1f\n" +
 	"\x1bRESPONSE_FORMAT_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13RESPONSE_FORMAT_MP3\x10\x01\x12\x17\n" +

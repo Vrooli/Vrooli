@@ -252,16 +252,18 @@ class ListProgramsResponse(_message.Message):
     def __init__(self, programs: _Optional[_Iterable[_Union[Program, _Mapping]]] = ...) -> None: ...
 
 class PortfolioStatsRequest(_message.Message):
-    __slots__ = ("window_days", "scenario", "provenance", "include_ad_hoc")
+    __slots__ = ("window_days", "scenario", "provenance", "include_ad_hoc", "program_name")
     WINDOW_DAYS_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_AD_HOC_FIELD_NUMBER: _ClassVar[int]
+    PROGRAM_NAME_FIELD_NUMBER: _ClassVar[int]
     window_days: int
     scenario: str
     provenance: str
     include_ad_hoc: bool
-    def __init__(self, window_days: _Optional[int] = ..., scenario: _Optional[str] = ..., provenance: _Optional[str] = ..., include_ad_hoc: _Optional[bool] = ...) -> None: ...
+    program_name: str
+    def __init__(self, window_days: _Optional[int] = ..., scenario: _Optional[str] = ..., provenance: _Optional[str] = ..., include_ad_hoc: _Optional[bool] = ..., program_name: _Optional[str] = ...) -> None: ...
 
 class ProgramPortfolioRow(_message.Message):
     __slots__ = ("name", "scenario", "runs", "succeeded", "failed", "success_rate", "p50_millis", "p95_millis", "declared_wall_millis", "budget_pressure", "agent_runs", "operator_runs", "test_runs", "distinct_callers", "distinct_days", "first_seen", "last_seen", "top_failure_cause", "called_by_programs", "current_digest", "digest_drifted")
@@ -310,7 +312,7 @@ class ProgramPortfolioRow(_message.Message):
     def __init__(self, name: _Optional[str] = ..., scenario: _Optional[str] = ..., runs: _Optional[int] = ..., succeeded: _Optional[int] = ..., failed: _Optional[int] = ..., success_rate: _Optional[float] = ..., p50_millis: _Optional[int] = ..., p95_millis: _Optional[int] = ..., declared_wall_millis: _Optional[int] = ..., budget_pressure: _Optional[float] = ..., agent_runs: _Optional[int] = ..., operator_runs: _Optional[int] = ..., test_runs: _Optional[int] = ..., distinct_callers: _Optional[int] = ..., distinct_days: _Optional[int] = ..., first_seen: _Optional[str] = ..., last_seen: _Optional[str] = ..., top_failure_cause: _Optional[str] = ..., called_by_programs: _Optional[int] = ..., current_digest: _Optional[str] = ..., digest_drifted: _Optional[bool] = ...) -> None: ...
 
 class PortfolioStatsResponse(_message.Message):
-    __slots__ = ("rows", "programs_declared", "programs_executed", "never_executed", "rows_without_identity", "unattributed_agent_runs", "window_start", "window_end", "contract_index_reason")
+    __slots__ = ("rows", "programs_declared", "programs_executed", "never_executed", "rows_without_identity", "unattributed_agent_runs", "window_start", "window_end", "contract_index_reason", "eligible_run_denominator", "verified_agent_runs", "agent_identity_absent_runs", "agent_identity_present_unverified_runs", "agent_identity_verified_runs", "agent_identity_inconsistent_runs", "portfolio_run_count", "eligibility_exclusions", "eligibility_scope")
     ROWS_FIELD_NUMBER: _ClassVar[int]
     PROGRAMS_DECLARED_FIELD_NUMBER: _ClassVar[int]
     PROGRAMS_EXECUTED_FIELD_NUMBER: _ClassVar[int]
@@ -320,6 +322,15 @@ class PortfolioStatsResponse(_message.Message):
     WINDOW_START_FIELD_NUMBER: _ClassVar[int]
     WINDOW_END_FIELD_NUMBER: _ClassVar[int]
     CONTRACT_INDEX_REASON_FIELD_NUMBER: _ClassVar[int]
+    ELIGIBLE_RUN_DENOMINATOR_FIELD_NUMBER: _ClassVar[int]
+    VERIFIED_AGENT_RUNS_FIELD_NUMBER: _ClassVar[int]
+    AGENT_IDENTITY_ABSENT_RUNS_FIELD_NUMBER: _ClassVar[int]
+    AGENT_IDENTITY_PRESENT_UNVERIFIED_RUNS_FIELD_NUMBER: _ClassVar[int]
+    AGENT_IDENTITY_VERIFIED_RUNS_FIELD_NUMBER: _ClassVar[int]
+    AGENT_IDENTITY_INCONSISTENT_RUNS_FIELD_NUMBER: _ClassVar[int]
+    PORTFOLIO_RUN_COUNT_FIELD_NUMBER: _ClassVar[int]
+    ELIGIBILITY_EXCLUSIONS_FIELD_NUMBER: _ClassVar[int]
+    ELIGIBILITY_SCOPE_FIELD_NUMBER: _ClassVar[int]
     rows: _containers.RepeatedCompositeFieldContainer[ProgramPortfolioRow]
     programs_declared: int
     programs_executed: int
@@ -329,7 +340,24 @@ class PortfolioStatsResponse(_message.Message):
     window_start: str
     window_end: str
     contract_index_reason: str
-    def __init__(self, rows: _Optional[_Iterable[_Union[ProgramPortfolioRow, _Mapping]]] = ..., programs_declared: _Optional[int] = ..., programs_executed: _Optional[int] = ..., never_executed: _Optional[_Iterable[str]] = ..., rows_without_identity: _Optional[int] = ..., unattributed_agent_runs: _Optional[int] = ..., window_start: _Optional[str] = ..., window_end: _Optional[str] = ..., contract_index_reason: _Optional[str] = ...) -> None: ...
+    eligible_run_denominator: int
+    verified_agent_runs: int
+    agent_identity_absent_runs: int
+    agent_identity_present_unverified_runs: int
+    agent_identity_verified_runs: int
+    agent_identity_inconsistent_runs: int
+    portfolio_run_count: int
+    eligibility_exclusions: _containers.RepeatedCompositeFieldContainer[PortfolioEligibilityExclusion]
+    eligibility_scope: str
+    def __init__(self, rows: _Optional[_Iterable[_Union[ProgramPortfolioRow, _Mapping]]] = ..., programs_declared: _Optional[int] = ..., programs_executed: _Optional[int] = ..., never_executed: _Optional[_Iterable[str]] = ..., rows_without_identity: _Optional[int] = ..., unattributed_agent_runs: _Optional[int] = ..., window_start: _Optional[str] = ..., window_end: _Optional[str] = ..., contract_index_reason: _Optional[str] = ..., eligible_run_denominator: _Optional[int] = ..., verified_agent_runs: _Optional[int] = ..., agent_identity_absent_runs: _Optional[int] = ..., agent_identity_present_unverified_runs: _Optional[int] = ..., agent_identity_verified_runs: _Optional[int] = ..., agent_identity_inconsistent_runs: _Optional[int] = ..., portfolio_run_count: _Optional[int] = ..., eligibility_exclusions: _Optional[_Iterable[_Union[PortfolioEligibilityExclusion, _Mapping]]] = ..., eligibility_scope: _Optional[str] = ...) -> None: ...
+
+class PortfolioEligibilityExclusion(_message.Message):
+    __slots__ = ("reason", "runs")
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    RUNS_FIELD_NUMBER: _ClassVar[int]
+    reason: str
+    runs: int
+    def __init__(self, reason: _Optional[str] = ..., runs: _Optional[int] = ...) -> None: ...
 
 class MineFailuresRequest(_message.Message):
     __slots__ = ("include_operator",)

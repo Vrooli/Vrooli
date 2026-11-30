@@ -2,8 +2,8 @@
 // @generated from file react-component-library/v1/componenttests/component_tests.proto (package vrooli.react_component_library.v1.componenttests, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file react-component-library/v1/componenttests/component_tests.proto.
  */
 export const file_react_component_library_v1_componenttests_component_tests: GenFile = /*@__PURE__*/
-  fileDesc("Cj9yZWFjdC1jb21wb25lbnQtbGlicmFyeS92MS9jb21wb25lbnR0ZXN0cy9jb21wb25lbnRfdGVzdHMucHJvdG8SMHZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cyJZChdSdW5Db21wb25lbnRUZXN0UmVxdWVzdBIUCgxjb21wb25lbnRfaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoCRIXCg9pbmNsdWRlX2Nsb3N1cmUYAyABKAgioQIKE0NvbXBvbmVudFRlc3RSZXN1bHQSDQoFc3RhZ2UYASABKAkSGAoQYXNzZXRfbGlicmFyeV9pZBgCIAEoCRIPCgd2ZXJzaW9uGAMgASgJEg8KB3N1YmplY3QYBCABKAkSDwoHdmVyZGljdBgFIAEoCRIPCgdtZXNzYWdlGAYgASgJEhMKC3JlbWVkaWF0aW9uGAcgASgJElkKCGV2aWRlbmNlGAggAygLMkcudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkNvbXBvbmVudFRlc3RFdmlkZW5jZRITCgtydWxlX3NvdXJjZRgJIAEoCRIYChBydWxlX2RlY2xhcmVkX2luGAogASgJIjMKFUNvbXBvbmVudFRlc3RFdmlkZW5jZRIMCgRraW5kGAEgASgJEgwKBGpzb24YAiABKAkihAEKFUNvbXBvbmVudFRlc3RBcnRpZmFjdBIMCgRraW5kGAEgASgJEg0KBWxhYmVsGAIgASgJEhgKEGFzc2V0X2xpYnJhcnlfaWQYAyABKAkSDwoHdmVyc2lvbhgEIAEoCRIRCglyZWZlcmVuY2UYBSABKAkSEAoIc3RvcnlfaWQYBiABKAki9wIKE0NvbXBvbmVudFRlc3RSZXBvcnQSCgoCaWQYASABKAkSFwoPcm9vdF9saWJyYXJ5X2lkGAIgASgJEhQKDHJvb3RfdmVyc2lvbhgDIAEoCRIXCg9pbmNsdWRlX2Nsb3N1cmUYBCABKAgSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHdmVyZGljdBgGIAEoCRJWCgdyZXN1bHRzGAcgAygLMkUudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkNvbXBvbmVudFRlc3RSZXN1bHQSWgoJYXJ0aWZhY3RzGAggAygLMkcudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkNvbXBvbmVudFRlc3RBcnRpZmFjdBIXCg9zb3VyY2VfcmV2aXNpb24YCSABKAkimgEKGFJ1bkNvbXBvbmVudFRlc3RSZXNwb25zZRJVCgZyZXBvcnQYASABKAsyRS52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuQ29tcG9uZW50VGVzdFJlcG9ydBIOCgZyZXVzZWQYAiABKAgSFwoPc291cmNlX3JldmlzaW9uGAMgASgJIi4KGVJlcnVuQ29tcG9uZW50VGVzdFJlcXVlc3QSEQoJcmVwb3J0X2lkGAEgASgJInMKGlJlcnVuQ29tcG9uZW50VGVzdFJlc3BvbnNlElUKBnJlcG9ydBgBIAEoCzJFLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5Db21wb25lbnRUZXN0UmVwb3J0IisKHUdldENvbXBvbmVudFRlc3RSZXBvcnRSZXF1ZXN0EgoKAmlkGAEgASgJIncKHkdldENvbXBvbmVudFRlc3RSZXBvcnRSZXNwb25zZRJVCgZyZXBvcnQYASABKAsyRS52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuQ29tcG9uZW50VGVzdFJlcG9ydCJXCh9MaXN0Q29tcG9uZW50VGVzdFJlcG9ydHNSZXF1ZXN0EhQKDGNvbXBvbmVudF9pZBgBIAEoCRINCgVsaW1pdBgCIAEoBRIPCgd2ZXJzaW9uGAMgASgJInoKIExpc3RDb21wb25lbnRUZXN0UmVwb3J0c1Jlc3BvbnNlElYKB3JlcG9ydHMYASADKAsyRS52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuQ29tcG9uZW50VGVzdFJlcG9ydCJbChpTd2VlcENvbXBvbmVudFRlc3RzUmVxdWVzdBIOCgZyZXN1bWUYASABKAgSFwoPaW5jbHVkZV9jbG9zdXJlGAIgASgIEhQKDGNvbXBvbmVudF9pZBgDIAEoCSL7AQobU3dlZXBDb21wb25lbnRUZXN0c1Jlc3BvbnNlEg8KB3BsYW5uZWQYASABKAUSDwoHc3RhcnRlZBgCIAEoBRIPCgdza2lwcGVkGAMgASgFEg4KBnBhc3NlZBgEIAEoBRIOCgZmYWlsZWQYBSABKAUSDwoHYmxvY2tlZBgGIAEoBRIQCghjb21wbGV0ZRgHIAEoCBIOCgZlcnJvcnMYCCADKAkSVgoHcmVwb3J0cxgJIAMoCzJFLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5Db21wb25lbnRUZXN0UmVwb3J0MqwHChVDb21wb25lbnRUZXN0c1NlcnZpY2USqQEKEFJ1bkNvbXBvbmVudFRlc3QSSS52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuUnVuQ29tcG9uZW50VGVzdFJlcXVlc3QaSi52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuUnVuQ29tcG9uZW50VGVzdFJlc3BvbnNlEq8BChJSZXJ1bkNvbXBvbmVudFRlc3QSSy52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuUmVydW5Db21wb25lbnRUZXN0UmVxdWVzdBpMLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5SZXJ1bkNvbXBvbmVudFRlc3RSZXNwb25zZRK7AQoWR2V0Q29tcG9uZW50VGVzdFJlcG9ydBJPLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5HZXRDb21wb25lbnRUZXN0UmVwb3J0UmVxdWVzdBpQLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5HZXRDb21wb25lbnRUZXN0UmVwb3J0UmVzcG9uc2USwQEKGExpc3RDb21wb25lbnRUZXN0UmVwb3J0cxJRLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5MaXN0Q29tcG9uZW50VGVzdFJlcG9ydHNSZXF1ZXN0GlIudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkxpc3RDb21wb25lbnRUZXN0UmVwb3J0c1Jlc3BvbnNlErIBChNTd2VlcENvbXBvbmVudFRlc3RzEkwudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLlN3ZWVwQ29tcG9uZW50VGVzdHNSZXF1ZXN0Gk0udnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLlN3ZWVwQ29tcG9uZW50VGVzdHNSZXNwb25zZUJsWmpnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3JlYWN0LWNvbXBvbmVudC1saWJyYXJ5L3YxL2NvbXBvbmVudHRlc3RzO2NvbXBvbmVudHRlc3RzX3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Cj9yZWFjdC1jb21wb25lbnQtbGlicmFyeS92MS9jb21wb25lbnR0ZXN0cy9jb21wb25lbnRfdGVzdHMucHJvdG8SMHZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cyJZChdSdW5Db21wb25lbnRUZXN0UmVxdWVzdBIUCgxjb21wb25lbnRfaWQYASABKAkSDwoHdmVyc2lvbhgCIAEoCRIXCg9pbmNsdWRlX2Nsb3N1cmUYAyABKAgioQIKE0NvbXBvbmVudFRlc3RSZXN1bHQSDQoFc3RhZ2UYASABKAkSGAoQYXNzZXRfbGlicmFyeV9pZBgCIAEoCRIPCgd2ZXJzaW9uGAMgASgJEg8KB3N1YmplY3QYBCABKAkSDwoHdmVyZGljdBgFIAEoCRIPCgdtZXNzYWdlGAYgASgJEhMKC3JlbWVkaWF0aW9uGAcgASgJElkKCGV2aWRlbmNlGAggAygLMkcudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkNvbXBvbmVudFRlc3RFdmlkZW5jZRITCgtydWxlX3NvdXJjZRgJIAEoCRIYChBydWxlX2RlY2xhcmVkX2luGAogASgJIjMKFUNvbXBvbmVudFRlc3RFdmlkZW5jZRIMCgRraW5kGAEgASgJEgwKBGpzb24YAiABKAkihAEKFUNvbXBvbmVudFRlc3RBcnRpZmFjdBIMCgRraW5kGAEgASgJEg0KBWxhYmVsGAIgASgJEhgKEGFzc2V0X2xpYnJhcnlfaWQYAyABKAkSDwoHdmVyc2lvbhgEIAEoCRIRCglyZWZlcmVuY2UYBSABKAkSEAoIc3RvcnlfaWQYBiABKAki9AMKE0NvbXBvbmVudFRlc3RSZXBvcnQSCgoCaWQYASABKAkSFwoPcm9vdF9saWJyYXJ5X2lkGAIgASgJEhQKDHJvb3RfdmVyc2lvbhgDIAEoCRIXCg9pbmNsdWRlX2Nsb3N1cmUYBCABKAgSLgoKY3JlYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHdmVyZGljdBgGIAEoCRJWCgdyZXN1bHRzGAcgAygLMkUudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkNvbXBvbmVudFRlc3RSZXN1bHQSWgoJYXJ0aWZhY3RzGAggAygLMkcudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkNvbXBvbmVudFRlc3RBcnRpZmFjdBIXCg9zb3VyY2VfcmV2aXNpb24YCSABKAkSFAoHY3VycmVudBgKIAEoCEgAiAEBElkKDHN0YWxlX3JlYXNvbhgLIAEoDjJDLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5SZXBvcnRTdGFsZVJlYXNvbkIKCghfY3VycmVudCKaAQoYUnVuQ29tcG9uZW50VGVzdFJlc3BvbnNlElUKBnJlcG9ydBgBIAEoCzJFLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5Db21wb25lbnRUZXN0UmVwb3J0Eg4KBnJldXNlZBgCIAEoCBIXCg9zb3VyY2VfcmV2aXNpb24YAyABKAkiLgoZUmVydW5Db21wb25lbnRUZXN0UmVxdWVzdBIRCglyZXBvcnRfaWQYASABKAkicwoaUmVydW5Db21wb25lbnRUZXN0UmVzcG9uc2USVQoGcmVwb3J0GAEgASgLMkUudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkNvbXBvbmVudFRlc3RSZXBvcnQiKwodR2V0Q29tcG9uZW50VGVzdFJlcG9ydFJlcXVlc3QSCgoCaWQYASABKAkidwoeR2V0Q29tcG9uZW50VGVzdFJlcG9ydFJlc3BvbnNlElUKBnJlcG9ydBgBIAEoCzJFLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5Db21wb25lbnRUZXN0UmVwb3J0IlcKH0xpc3RDb21wb25lbnRUZXN0UmVwb3J0c1JlcXVlc3QSFAoMY29tcG9uZW50X2lkGAEgASgJEg0KBWxpbWl0GAIgASgFEg8KB3ZlcnNpb24YAyABKAkiegogTGlzdENvbXBvbmVudFRlc3RSZXBvcnRzUmVzcG9uc2USVgoHcmVwb3J0cxgBIAMoCzJFLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5Db21wb25lbnRUZXN0UmVwb3J0IlsKGlN3ZWVwQ29tcG9uZW50VGVzdHNSZXF1ZXN0Eg4KBnJlc3VtZRgBIAEoCBIXCg9pbmNsdWRlX2Nsb3N1cmUYAiABKAgSFAoMY29tcG9uZW50X2lkGAMgASgJIs0CChhDb21wb25lbnRUZXN0U3dlZXBTdGF0dXMSCgoCaWQYASABKAkSDQoFc3RhdGUYAiABKAkSGAoQY29tcG9uZW50X2ZpbHRlchgDIAEoCRIXCg9pbmNsdWRlX2Nsb3N1cmUYBCABKAgSDwoHcGxhbm5lZBgFIAEoBRIMCgRkb25lGAYgASgFEg4KBnBhc3NlZBgHIAEoBRIOCgZmYWlsZWQYCCABKAUSDwoHYmxvY2tlZBgJIAEoBRIPCgdjdXJyZW50GAogASgJEhAKCGZhaWx1cmVzGAsgAygJEg4KBmVycm9ycxgMIAMoCRIuCgpzdGFydGVkX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxjb21wbGV0ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIogBChtTd2VlcENvbXBvbmVudFRlc3RzUmVzcG9uc2USWQoFc3dlZXAYASABKAsySi52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuQ29tcG9uZW50VGVzdFN3ZWVwU3RhdHVzEg4KBmpvaW5lZBgCIAEoCCIwChxHZXRDb21wb25lbnRUZXN0U3dlZXBSZXF1ZXN0EhAKCHN3ZWVwX2lkGAEgASgJInoKHUdldENvbXBvbmVudFRlc3RTd2VlcFJlc3BvbnNlElkKBXN3ZWVwGAEgASgLMkoudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkNvbXBvbmVudFRlc3RTd2VlcFN0YXR1cyIzCh9DYW5jZWxDb21wb25lbnRUZXN0U3dlZXBSZXF1ZXN0EhAKCHN3ZWVwX2lkGAEgASgJIn0KIENhbmNlbENvbXBvbmVudFRlc3RTd2VlcFJlc3BvbnNlElkKBXN3ZWVwGAEgASgLMkoudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkNvbXBvbmVudFRlc3RTd2VlcFN0YXR1cyJFChxHZXRDb21wb25lbnRUZXN0UXVldWVSZXF1ZXN0EhQKDGNvbXBvbmVudF9pZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgJIrsBChdDb21wb25lbnRUZXN0UXVldWVFbnRyeRINCgVsYWJlbBgBIAEoCRIPCgdydW5uaW5nGAIgASgIEhAKCHBvc2l0aW9uGAMgASgFEi8KC2VucXVldWVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpzdGFydGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBINCgV5b3VycxgGIAEoCCKKAQodR2V0Q29tcG9uZW50VGVzdFF1ZXVlUmVzcG9uc2USDQoFbGltaXQYASABKAUSWgoHZW50cmllcxgCIAMoCzJJLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5Db21wb25lbnRUZXN0UXVldWVFbnRyeSqLAgoRUmVwb3J0U3RhbGVSZWFzb24SIwofUkVQT1JUX1NUQUxFX1JFQVNPTl9VTlNQRUNJRklFRBAAEiYKIlJFUE9SVF9TVEFMRV9SRUFTT05fU09VUkNFX0NIQU5HRUQQARIrCidSRVBPUlRfU1RBTEVfUkVBU09OX01FQVNVUkVNRU5UX0NIQU5HRUQQAhImCiJSRVBPUlRfU1RBTEVfUkVBU09OX1BPTElDWV9DSEFOR0VEEAMSLAooUkVQT1JUX1NUQUxFX1JFQVNPTl9FWEVDVVRPUl9VTkFWQUlMQUJMRRAEEiYKIlJFUE9SVF9TVEFMRV9SRUFTT05fTk9UX0NPTVBBUkFCTEUQBTLmCwoVQ29tcG9uZW50VGVzdHNTZXJ2aWNlEqkBChBSdW5Db21wb25lbnRUZXN0EkkudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLlJ1bkNvbXBvbmVudFRlc3RSZXF1ZXN0GkoudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLlJ1bkNvbXBvbmVudFRlc3RSZXNwb25zZRKvAQoSUmVydW5Db21wb25lbnRUZXN0EksudnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLlJlcnVuQ29tcG9uZW50VGVzdFJlcXVlc3QaTC52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuUmVydW5Db21wb25lbnRUZXN0UmVzcG9uc2USuwEKFkdldENvbXBvbmVudFRlc3RSZXBvcnQSTy52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuR2V0Q29tcG9uZW50VGVzdFJlcG9ydFJlcXVlc3QaUC52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuR2V0Q29tcG9uZW50VGVzdFJlcG9ydFJlc3BvbnNlEsEBChhMaXN0Q29tcG9uZW50VGVzdFJlcG9ydHMSUS52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuTGlzdENvbXBvbmVudFRlc3RSZXBvcnRzUmVxdWVzdBpSLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5MaXN0Q29tcG9uZW50VGVzdFJlcG9ydHNSZXNwb25zZRKyAQoTU3dlZXBDb21wb25lbnRUZXN0cxJMLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5Td2VlcENvbXBvbmVudFRlc3RzUmVxdWVzdBpNLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5Td2VlcENvbXBvbmVudFRlc3RzUmVzcG9uc2USuAEKFUdldENvbXBvbmVudFRlc3RTd2VlcBJOLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5HZXRDb21wb25lbnRUZXN0U3dlZXBSZXF1ZXN0Gk8udnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkdldENvbXBvbmVudFRlc3RTd2VlcFJlc3BvbnNlEsEBChhDYW5jZWxDb21wb25lbnRUZXN0U3dlZXASUS52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuQ2FuY2VsQ29tcG9uZW50VGVzdFN3ZWVwUmVxdWVzdBpSLnZyb29saS5yZWFjdF9jb21wb25lbnRfbGlicmFyeS52MS5jb21wb25lbnR0ZXN0cy5DYW5jZWxDb21wb25lbnRUZXN0U3dlZXBSZXNwb25zZRK4AQoVR2V0Q29tcG9uZW50VGVzdFF1ZXVlEk4udnJvb2xpLnJlYWN0X2NvbXBvbmVudF9saWJyYXJ5LnYxLmNvbXBvbmVudHRlc3RzLkdldENvbXBvbmVudFRlc3RRdWV1ZVJlcXVlc3QaTy52cm9vbGkucmVhY3RfY29tcG9uZW50X2xpYnJhcnkudjEuY29tcG9uZW50dGVzdHMuR2V0Q29tcG9uZW50VGVzdFF1ZXVlUmVzcG9uc2VCbFpqZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9yZWFjdC1jb21wb25lbnQtbGlicmFyeS92MS9jb21wb25lbnR0ZXN0cztjb21wb25lbnR0ZXN0c192MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message vrooli.react_component_library.v1.componenttests.RunComponentTestRequest
@@ -217,6 +217,26 @@ export type ComponentTestReport = Message<"vrooli.react_component_library.v1.com
    * @generated from field: string source_revision = 9;
    */
   sourceRevision: string;
+
+  /**
+   * True when running the test now would reuse this report: the version's
+   * source revision and the harness measurement policy are unchanged since it
+   * was taken. False means the source (or the test policy) moved on, so the
+   * evidence describes an earlier state. Computed on read, never stored.
+   * Optional so an explicit false reaches JSON clients (proto3 JSON omits a
+   * plain false); absent means the server did not say.
+   *
+   * @generated from field: optional bool current = 10;
+   */
+  current?: boolean | undefined;
+
+  /**
+   * Why `current` is false, derived from the same reuse rule: the first input
+   * that no longer matches. Unspecified when the report is current.
+   *
+   * @generated from field: vrooli.react_component_library.v1.componenttests.ReportStaleReason stale_reason = 11;
+   */
+  staleReason: ReportStaleReason;
 };
 
 /**
@@ -370,8 +390,9 @@ export const ListComponentTestReportsResponseSchema: GenMessage<ListComponentTes
  */
 export type SweepComponentTestsRequest = Message<"vrooli.react_component_library.v1.componenttests.SweepComponentTestsRequest"> & {
   /**
-   * Skip versions with a durable non-blocked report; blocked and untested
-   * versions are retried so a BAS outage cannot be mistaken for coverage.
+   * Continue the newest unfinished sweep for this filter, skipping versions
+   * with a durable non-blocked verdict; blocked and untested versions are
+   * retried so a BAS outage cannot be mistaken for coverage.
    *
    * @generated from field: bool resume = 1;
    */
@@ -383,8 +404,7 @@ export type SweepComponentTestsRequest = Message<"vrooli.react_component_library
   includeClosure: boolean;
 
   /**
-   * Optional component UUID. Supplying it keeps a large corpus sweep within
-   * one request deadline; callers can run one durable batch per component.
+   * Optional component UUID or library id: sweep one component only.
    *
    * @generated from field: string component_id = 3;
    */
@@ -399,53 +419,115 @@ export const SweepComponentTestsRequestSchema: GenMessage<SweepComponentTestsReq
   messageDesc(file_react_component_library_v1_componenttests_component_tests, 12);
 
 /**
- * @generated from message vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse
+ * ComponentTestSweepStatus is one sweep's progress. The counts come from the
+ * sweep's durable results, so they read the same after a restart.
+ *
+ * @generated from message vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus
  */
-export type SweepComponentTestsResponse = Message<"vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse"> & {
+export type ComponentTestSweepStatus = Message<"vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus"> & {
   /**
-   * @generated from field: int32 planned = 1;
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * running | complete | failed | blocked | cancelled | interrupted.
+   * `interrupted` is a sweep still marked running that no worker owns (the
+   * server restarted); `components sweep --resume` continues it.
+   *
+   * @generated from field: string state = 2;
+   */
+  state: string;
+
+  /**
+   * @generated from field: string component_filter = 3;
+   */
+  componentFilter: string;
+
+  /**
+   * @generated from field: bool include_closure = 4;
+   */
+  includeClosure: boolean;
+
+  /**
+   * Versions the sweep covers, and how many already have a verdict in it.
+   *
+   * @generated from field: int32 planned = 5;
    */
   planned: number;
 
   /**
-   * @generated from field: int32 started = 2;
+   * @generated from field: int32 done = 6;
    */
-  started: number;
+  done: number;
 
   /**
-   * @generated from field: int32 skipped = 3;
-   */
-  skipped: number;
-
-  /**
-   * @generated from field: int32 passed = 4;
+   * @generated from field: int32 passed = 7;
    */
   passed: number;
 
   /**
-   * @generated from field: int32 failed = 5;
+   * @generated from field: int32 failed = 8;
    */
   failed: number;
 
   /**
-   * @generated from field: int32 blocked = 6;
+   * @generated from field: int32 blocked = 9;
    */
   blocked: number;
 
   /**
-   * @generated from field: bool complete = 7;
+   * "<library id>@<version>" being tested now; empty when no worker runs.
+   *
+   * @generated from field: string current = 10;
    */
-  complete: boolean;
+  current: string;
 
   /**
-   * @generated from field: repeated string errors = 8;
+   * "<library id>@<version>: <verdict>" for every failed or blocked version.
+   *
+   * @generated from field: repeated string failures = 11;
+   */
+  failures: string[];
+
+  /**
+   * @generated from field: repeated string errors = 12;
    */
   errors: string[];
 
   /**
-   * @generated from field: repeated vrooli.react_component_library.v1.componenttests.ComponentTestReport reports = 9;
+   * @generated from field: google.protobuf.Timestamp started_at = 13;
    */
-  reports: ComponentTestReport[];
+  startedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp completed_at = 14;
+   */
+  completedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus.
+ * Use `create(ComponentTestSweepStatusSchema)` to create a new message.
+ */
+export const ComponentTestSweepStatusSchema: GenMessage<ComponentTestSweepStatus> = /*@__PURE__*/
+  messageDesc(file_react_component_library_v1_componenttests_component_tests, 13);
+
+/**
+ * @generated from message vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse
+ */
+export type SweepComponentTestsResponse = Message<"vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse"> & {
+  /**
+   * @generated from field: vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus sweep = 1;
+   */
+  sweep?: ComponentTestSweepStatus | undefined;
+
+  /**
+   * True when a sweep for the same filter was already running and was joined.
+   *
+   * @generated from field: bool joined = 2;
+   */
+  joined: boolean;
 };
 
 /**
@@ -453,7 +535,232 @@ export type SweepComponentTestsResponse = Message<"vrooli.react_component_librar
  * Use `create(SweepComponentTestsResponseSchema)` to create a new message.
  */
 export const SweepComponentTestsResponseSchema: GenMessage<SweepComponentTestsResponse> = /*@__PURE__*/
-  messageDesc(file_react_component_library_v1_componenttests_component_tests, 13);
+  messageDesc(file_react_component_library_v1_componenttests_component_tests, 14);
+
+/**
+ * @generated from message vrooli.react_component_library.v1.componenttests.GetComponentTestSweepRequest
+ */
+export type GetComponentTestSweepRequest = Message<"vrooli.react_component_library.v1.componenttests.GetComponentTestSweepRequest"> & {
+  /**
+   * @generated from field: string sweep_id = 1;
+   */
+  sweepId: string;
+};
+
+/**
+ * Describes the message vrooli.react_component_library.v1.componenttests.GetComponentTestSweepRequest.
+ * Use `create(GetComponentTestSweepRequestSchema)` to create a new message.
+ */
+export const GetComponentTestSweepRequestSchema: GenMessage<GetComponentTestSweepRequest> = /*@__PURE__*/
+  messageDesc(file_react_component_library_v1_componenttests_component_tests, 15);
+
+/**
+ * @generated from message vrooli.react_component_library.v1.componenttests.GetComponentTestSweepResponse
+ */
+export type GetComponentTestSweepResponse = Message<"vrooli.react_component_library.v1.componenttests.GetComponentTestSweepResponse"> & {
+  /**
+   * @generated from field: vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus sweep = 1;
+   */
+  sweep?: ComponentTestSweepStatus | undefined;
+};
+
+/**
+ * Describes the message vrooli.react_component_library.v1.componenttests.GetComponentTestSweepResponse.
+ * Use `create(GetComponentTestSweepResponseSchema)` to create a new message.
+ */
+export const GetComponentTestSweepResponseSchema: GenMessage<GetComponentTestSweepResponse> = /*@__PURE__*/
+  messageDesc(file_react_component_library_v1_componenttests_component_tests, 16);
+
+/**
+ * @generated from message vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepRequest
+ */
+export type CancelComponentTestSweepRequest = Message<"vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepRequest"> & {
+  /**
+   * @generated from field: string sweep_id = 1;
+   */
+  sweepId: string;
+};
+
+/**
+ * Describes the message vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepRequest.
+ * Use `create(CancelComponentTestSweepRequestSchema)` to create a new message.
+ */
+export const CancelComponentTestSweepRequestSchema: GenMessage<CancelComponentTestSweepRequest> = /*@__PURE__*/
+  messageDesc(file_react_component_library_v1_componenttests_component_tests, 17);
+
+/**
+ * @generated from message vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepResponse
+ */
+export type CancelComponentTestSweepResponse = Message<"vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepResponse"> & {
+  /**
+   * @generated from field: vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus sweep = 1;
+   */
+  sweep?: ComponentTestSweepStatus | undefined;
+};
+
+/**
+ * Describes the message vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepResponse.
+ * Use `create(CancelComponentTestSweepResponseSchema)` to create a new message.
+ */
+export const CancelComponentTestSweepResponseSchema: GenMessage<CancelComponentTestSweepResponse> = /*@__PURE__*/
+  messageDesc(file_react_component_library_v1_componenttests_component_tests, 18);
+
+/**
+ * @generated from message vrooli.react_component_library.v1.componenttests.GetComponentTestQueueRequest
+ */
+export type GetComponentTestQueueRequest = Message<"vrooli.react_component_library.v1.componenttests.GetComponentTestQueueRequest"> & {
+  /**
+   * Optional. With both set, entries for that component version are marked
+   * `yours`; the component is resolved as RunComponentTest resolves it.
+   *
+   * @generated from field: string component_id = 1;
+   */
+  componentId: string;
+
+  /**
+   * @generated from field: string version = 2;
+   */
+  version: string;
+};
+
+/**
+ * Describes the message vrooli.react_component_library.v1.componenttests.GetComponentTestQueueRequest.
+ * Use `create(GetComponentTestQueueRequestSchema)` to create a new message.
+ */
+export const GetComponentTestQueueRequestSchema: GenMessage<GetComponentTestQueueRequest> = /*@__PURE__*/
+  messageDesc(file_react_component_library_v1_componenttests_component_tests, 19);
+
+/**
+ * @generated from message vrooli.react_component_library.v1.componenttests.ComponentTestQueueEntry
+ */
+export type ComponentTestQueueEntry = Message<"vrooli.react_component_library.v1.componenttests.ComponentTestQueueEntry"> & {
+  /**
+   * The run or capture, as "<component>@<version>" or a capture route path.
+   *
+   * @generated from field: string label = 1;
+   */
+  label: string;
+
+  /**
+   * @generated from field: bool running = 2;
+   */
+  running: boolean;
+
+  /**
+   * 1-based place among those waiting; 0 while running.
+   *
+   * @generated from field: int32 position = 3;
+   */
+  position: number;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp enqueued_at = 4;
+   */
+  enqueuedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp started_at = 5;
+   */
+  startedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool yours = 6;
+   */
+  yours: boolean;
+};
+
+/**
+ * Describes the message vrooli.react_component_library.v1.componenttests.ComponentTestQueueEntry.
+ * Use `create(ComponentTestQueueEntrySchema)` to create a new message.
+ */
+export const ComponentTestQueueEntrySchema: GenMessage<ComponentTestQueueEntry> = /*@__PURE__*/
+  messageDesc(file_react_component_library_v1_componenttests_component_tests, 20);
+
+/**
+ * @generated from message vrooli.react_component_library.v1.componenttests.GetComponentTestQueueResponse
+ */
+export type GetComponentTestQueueResponse = Message<"vrooli.react_component_library.v1.componenttests.GetComponentTestQueueResponse"> & {
+  /**
+   * How many runs the API admits to the browser at once.
+   *
+   * @generated from field: int32 limit = 1;
+   */
+  limit: number;
+
+  /**
+   * Running entries first, then waiting ones in the order they will be served.
+   *
+   * @generated from field: repeated vrooli.react_component_library.v1.componenttests.ComponentTestQueueEntry entries = 2;
+   */
+  entries: ComponentTestQueueEntry[];
+};
+
+/**
+ * Describes the message vrooli.react_component_library.v1.componenttests.GetComponentTestQueueResponse.
+ * Use `create(GetComponentTestQueueResponseSchema)` to create a new message.
+ */
+export const GetComponentTestQueueResponseSchema: GenMessage<GetComponentTestQueueResponse> = /*@__PURE__*/
+  messageDesc(file_react_component_library_v1_componenttests_component_tests, 21);
+
+/**
+ * ReportStaleReason names the input whose change made a stored report stale.
+ * When more than one moved, the earliest in this order wins, because it is the
+ * one the author acts on: a source edit before a change to how it is measured.
+ *
+ * @generated from enum vrooli.react_component_library.v1.componenttests.ReportStaleReason
+ */
+export enum ReportStaleReason {
+  /**
+   * @generated from enum value: REPORT_STALE_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The version's source revision (its files, manifest or dependency lock)
+   * moved on since the run.
+   *
+   * @generated from enum value: REPORT_STALE_REASON_SOURCE_CHANGED = 1;
+   */
+  SOURCE_CHANGED = 1,
+
+  /**
+   * The measurement itself changed: the harness, the rendering stack or the
+   * way a reading becomes a result row. A report taken before the executor's
+   * inputs were recorded can only be told apart from a policy change here.
+   *
+   * @generated from enum value: REPORT_STALE_REASON_MEASUREMENT_CHANGED = 2;
+   */
+  MEASUREMENT_CHANGED = 2,
+
+  /**
+   * The capture policy version changed: what a run records or visits.
+   *
+   * @generated from enum value: REPORT_STALE_REASON_POLICY_CHANGED = 3;
+   */
+  POLICY_CHANGED = 3,
+
+  /**
+   * The run was blocked because the browser executor was unavailable; it is
+   * retried, never reused.
+   *
+   * @generated from enum value: REPORT_STALE_REASON_EXECUTOR_UNAVAILABLE = 4;
+   */
+  EXECUTOR_UNAVAILABLE = 4,
+
+  /**
+   * There is nothing to compare against (a page story, or no revision
+   * source), so the report is never current.
+   *
+   * @generated from enum value: REPORT_STALE_REASON_NOT_COMPARABLE = 5;
+   */
+  NOT_COMPARABLE = 5,
+}
+
+/**
+ * Describes the enum vrooli.react_component_library.v1.componenttests.ReportStaleReason.
+ */
+export const ReportStaleReasonSchema: GenEnum<ReportStaleReason> = /*@__PURE__*/
+  enumDesc(file_react_component_library_v1_componenttests_component_tests, 0);
 
 /**
  * ComponentTestsService owns durable, version-pinned catalog test reports.
@@ -495,12 +802,51 @@ export const ComponentTestsService: GenService<{
     output: typeof ListComponentTestReportsResponseSchema;
   },
   /**
+   * SweepComponentTests starts the corpus sweep on the server and returns at
+   * once with its status; the work outlives the request and is stopped only by
+   * CancelComponentTestSweep or a server restart. A sweep already running for
+   * the same component filter is joined, not duplicated.
+   *
    * @generated from rpc vrooli.react_component_library.v1.componenttests.ComponentTestsService.SweepComponentTests
    */
   sweepComponentTests: {
     methodKind: "unary";
     input: typeof SweepComponentTestsRequestSchema;
     output: typeof SweepComponentTestsResponseSchema;
+  },
+  /**
+   * GetComponentTestSweep reads a sweep's progress: the newest one when
+   * sweep_id is empty.
+   *
+   * @generated from rpc vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestSweep
+   */
+  getComponentTestSweep: {
+    methodKind: "unary";
+    input: typeof GetComponentTestSweepRequestSchema;
+    output: typeof GetComponentTestSweepResponseSchema;
+  },
+  /**
+   * CancelComponentTestSweep stops a running sweep after the version in
+   * flight; the sweep stays resumable.
+   *
+   * @generated from rpc vrooli.react_component_library.v1.componenttests.ComponentTestsService.CancelComponentTestSweep
+   */
+  cancelComponentTestSweep: {
+    methodKind: "unary";
+    input: typeof CancelComponentTestSweepRequestSchema;
+    output: typeof CancelComponentTestSweepResponseSchema;
+  },
+  /**
+   * GetComponentTestQueue reads the API's one queue in front of the browser:
+   * what is running and what waits, in service order. A caller whose run is
+   * outstanding polls it to say where it stands.
+   *
+   * @generated from rpc vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestQueue
+   */
+  getComponentTestQueue: {
+    methodKind: "unary";
+    input: typeof GetComponentTestQueueRequestSchema;
+    output: typeof GetComponentTestQueueResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_react_component_library_v1_componenttests_component_tests, 0);

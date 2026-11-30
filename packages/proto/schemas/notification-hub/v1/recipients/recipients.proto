@@ -42,13 +42,18 @@ message RegisterPushSubscriptionRequest {
 message RegisterPushSubscriptionResponse { string subscription_id = 1; }
 message RemovePushSubscriptionRequest { string endpoint = 1; }
 message RemovePushSubscriptionResponse {}
-message ListDevicesRequest {}
+message ListDevicesRequest {
+  // Optional owner-authenticated lookup for this browser's exact endpoint.
+  string current_push_endpoint = 1;
+}
 message Device { string id = 1; string name = 2; string machine_id = 3; repeated string channels = 4; }
 message ListDevicesResponse {
   repeated Device devices = 1;
   // Public half of the scenario-owned VAPID key. It is safe to return to the
   // authenticated UI; the private half never leaves scenario state storage.
   string vapid_public_key = 2;
+  // Device owning current_push_endpoint, empty if that subscription is absent.
+  string current_push_device_id = 3;
 }
 message UpsertDeviceRequest { string id = 1; string name = 2; string machine_id = 3; }
 message RemoveDeviceRequest { string id = 1; }

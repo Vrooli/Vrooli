@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file vrooli-bridge/v1/runs/runs.proto.
  */
 export const file_vrooli_bridge_v1_runs_runs: GenFile = /*@__PURE__*/
-  fileDesc("CiB2cm9vbGktYnJpZGdlL3YxL3J1bnMvcnVucy5wcm90bxIcdnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucyKuAwoDUnVuEgoKAmlkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSEAoIc2NlbmFyaW8YAyABKAkSDAoEdmVyYhgEIAEoCRIMCgRhcmdzGAUgAygJEjcKBnN0YXR1cxgGIAEoDjInLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuUnVuU3RhdHVzEhEKCWV4aXRfY29kZRgHIAEoBRIXCg90aW1lb3V0X3NlY29uZHMYCCABKAMSLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKc3RhcnRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWFydGlmYWN0X3JlZnMYDCADKAkSGAoQY2FuY2VsX3JlcXVlc3RlZBgNIAEoCBIeChZjYW5jZWxsYXRpb25fY29uZmlybWVkGA4gASgIEhUKDXN0YXR1c19yZWFzb24YDyABKAkiGwoNR2V0UnVuUmVxdWVzdBIKCgJpZBgBIAEoCSJ6Cg5HZXRSdW5SZXNwb25zZRIuCgNydW4YASABKAsyIS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5ydW5zLlJ1bhI4CgZldmVudHMYAiADKAsyKC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuUnVuRXZlbnQiMQoPTGlzdFJ1bnNSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSDQoFbGltaXQYAiABKAUiQwoQTGlzdFJ1bnNSZXNwb25zZRIvCgRydW5zGAEgAygLMiEudnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5SdW4iNQoOV2FpdFJ1blJlcXVlc3QSCgoCaWQYASABKAkSFwoPdGltZW91dF9zZWNvbmRzGAIgASgDIlQKD1dhaXRSdW5SZXNwb25zZRIuCgNydW4YASABKAsyIS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5ydW5zLlJ1bhIRCgl0aW1lZF9vdXQYAiABKAgiLQoPQWJvcnRSdW5SZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnJlYXNvbhgCIAEoCSJCChBBYm9ydFJ1blJlc3BvbnNlEi4KA3J1bhgBIAEoCzIhLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuUnVuIiQKFlN0cmVhbVJ1bkV2ZW50c1JlcXVlc3QSCgoCaWQYASABKAkiSgoPUnVuRXZlbnRNZXNzYWdlEjcKBWV2ZW50GAEgASgLMigudnJvb2xpLnZyb29saV9icmlkZ2UudjEuc2hhcmVkLlJ1bkV2ZW50IlAKFVJlcG9ydFJ1bkV2ZW50UmVxdWVzdBI3CgVldmVudBgBIAEoCzIoLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZC5SdW5FdmVudCIqChZSZXBvcnRSdW5FdmVudFJlc3BvbnNlEhAKCGFjY2VwdGVkGAEgASgIKqQCCglSdW5TdGF0dXMSGgoWUlVOX1NUQVRVU19VTlNQRUNJRklFRBAAEhUKEVJVTl9TVEFUVVNfUVVFVUVEEAESFgoSUlVOX1NUQVRVU19SVU5OSU5HEAISFQoRUlVOX1NUQVRVU19QQVNTRUQQAxIVChFSVU5fU1RBVFVTX0ZBSUxFRBAEEhYKElJVTl9TVEFUVVNfQUJPUlRFRBAFEhUKEVJVTl9TVEFUVVNfUFVTSEVEEAYSFAoQUlVOX1NUQVRVU19BQ0tFRBAHEh4KGlJVTl9TVEFUVVNfRkFJTEVEX0RFTElWRVJZEAgSHwobUlVOX1NUQVRVU19DQU5DRUxfUkVRVUVTVEVEEAkSGAoUUlVOX1NUQVRVU19VTkNFUlRBSU4QCjKnBQoLUnVuc1NlcnZpY2USYwoGR2V0UnVuEisudnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5HZXRSdW5SZXF1ZXN0GiwudnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5HZXRSdW5SZXNwb25zZRJpCghMaXN0UnVucxItLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuTGlzdFJ1bnNSZXF1ZXN0Gi4udnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5MaXN0UnVuc1Jlc3BvbnNlEmYKB1dhaXRSdW4SLC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5ydW5zLldhaXRSdW5SZXF1ZXN0Gi0udnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5XYWl0UnVuUmVzcG9uc2USaQoIQWJvcnRSdW4SLS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5ydW5zLkFib3J0UnVuUmVxdWVzdBouLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuQWJvcnRSdW5SZXNwb25zZRJ4Cg9TdHJlYW1SdW5FdmVudHMSNC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5ydW5zLlN0cmVhbVJ1bkV2ZW50c1JlcXVlc3QaLS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5ydW5zLlJ1bkV2ZW50TWVzc2FnZTABEnsKDlJlcG9ydFJ1bkV2ZW50EjMudnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5SZXBvcnRSdW5FdmVudFJlcXVlc3QaNC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5ydW5zLlJlcG9ydFJ1bkV2ZW50UmVzcG9uc2VCTlpMZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktYnJpZGdlL3YxL3J1bnM7cnVuc192MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_vrooli_bridge_v1_shared_shared]);
+  fileDesc("CiB2cm9vbGktYnJpZGdlL3YxL3J1bnMvcnVucy5wcm90bxIcdnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucyKuAwoDUnVuEgoKAmlkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSEAoIc2NlbmFyaW8YAyABKAkSDAoEdmVyYhgEIAEoCRIMCgRhcmdzGAUgAygJEjcKBnN0YXR1cxgGIAEoDjInLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuUnVuU3RhdHVzEhEKCWV4aXRfY29kZRgHIAEoBRIXCg90aW1lb3V0X3NlY29uZHMYCCABKAMSLgoKY3JlYXRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKc3RhcnRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWFydGlmYWN0X3JlZnMYDCADKAkSGAoQY2FuY2VsX3JlcXVlc3RlZBgNIAEoCBIeChZjYW5jZWxsYXRpb25fY29uZmlybWVkGA4gASgIEhUKDXN0YXR1c19yZWFzb24YDyABKAkiGwoNR2V0UnVuUmVxdWVzdBIKCgJpZBgBIAEoCSJ6Cg5HZXRSdW5SZXNwb25zZRIuCgNydW4YASABKAsyIS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5ydW5zLlJ1bhI4CgZldmVudHMYAiADKAsyKC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuUnVuRXZlbnQiKgocR2V0TG9jYWxUYXJnZXRSZWNlaXB0UmVxdWVzdBIKCgJpZBgBIAEoCSK0AgodR2V0TG9jYWxUYXJnZXRSZWNlaXB0UmVzcG9uc2USFgoOc2NoZW1hX3ZlcnNpb24YASABKAUSDAoEbGFuZRgCIAEoCRIRCgl0YXJnZXRfaWQYAyABKAkSFAoMdGFyZ2V0X2NsYXNzGAQgASgJEhIKCnByb3ZlbmFuY2UYBSABKAkSDgoGcnVuX2lkGAYgASgJEhAKCHNjZW5hcmlvGAcgASgJEgwKBHZlcmIYCCABKAkSDgoGc3RhdHVzGAkgASgJEhEKCWV4aXRfY29kZRgKIAEoBRIVCg1ldmlkZW5jZV9yZWZzGAsgAygJEi8KC2NhcHR1cmVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1sYW5lX2VsaWdpYmxlGA0gASgIIjEKD0xpc3RSdW5zUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEg0KBWxpbWl0GAIgASgFIkMKEExpc3RSdW5zUmVzcG9uc2USLwoEcnVucxgBIAMoCzIhLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuUnVuIjUKDldhaXRSdW5SZXF1ZXN0EgoKAmlkGAEgASgJEhcKD3RpbWVvdXRfc2Vjb25kcxgCIAEoAyJUCg9XYWl0UnVuUmVzcG9uc2USLgoDcnVuGAEgASgLMiEudnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5SdW4SEQoJdGltZWRfb3V0GAIgASgIIi0KD0Fib3J0UnVuUmVxdWVzdBIKCgJpZBgBIAEoCRIOCgZyZWFzb24YAiABKAkiQgoQQWJvcnRSdW5SZXNwb25zZRIuCgNydW4YASABKAsyIS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5ydW5zLlJ1biIkChZTdHJlYW1SdW5FdmVudHNSZXF1ZXN0EgoKAmlkGAEgASgJIkoKD1J1bkV2ZW50TWVzc2FnZRI3CgVldmVudBgBIAEoCzIoLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnNoYXJlZC5SdW5FdmVudCJQChVSZXBvcnRSdW5FdmVudFJlcXVlc3QSNwoFZXZlbnQYASABKAsyKC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5zaGFyZWQuUnVuRXZlbnQiKgoWUmVwb3J0UnVuRXZlbnRSZXNwb25zZRIQCghhY2NlcHRlZBgBIAEoCCqkAgoJUnVuU3RhdHVzEhoKFlJVTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIVChFSVU5fU1RBVFVTX1FVRVVFRBABEhYKElJVTl9TVEFUVVNfUlVOTklORxACEhUKEVJVTl9TVEFUVVNfUEFTU0VEEAMSFQoRUlVOX1NUQVRVU19GQUlMRUQQBBIWChJSVU5fU1RBVFVTX0FCT1JURUQQBRIVChFSVU5fU1RBVFVTX1BVU0hFRBAGEhQKEFJVTl9TVEFUVVNfQUNLRUQQBxIeChpSVU5fU1RBVFVTX0ZBSUxFRF9ERUxJVkVSWRAIEh8KG1JVTl9TVEFUVVNfQ0FOQ0VMX1JFUVVFU1RFRBAJEhgKFFJVTl9TVEFUVVNfVU5DRVJUQUlOEAoyugYKC1J1bnNTZXJ2aWNlEmMKBkdldFJ1bhIrLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuR2V0UnVuUmVxdWVzdBosLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuR2V0UnVuUmVzcG9uc2USkAEKFUdldExvY2FsVGFyZ2V0UmVjZWlwdBI6LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuR2V0TG9jYWxUYXJnZXRSZWNlaXB0UmVxdWVzdBo7LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuR2V0TG9jYWxUYXJnZXRSZWNlaXB0UmVzcG9uc2USaQoITGlzdFJ1bnMSLS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5ydW5zLkxpc3RSdW5zUmVxdWVzdBouLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuTGlzdFJ1bnNSZXNwb25zZRJmCgdXYWl0UnVuEiwudnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5XYWl0UnVuUmVxdWVzdBotLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuV2FpdFJ1blJlc3BvbnNlEmkKCEFib3J0UnVuEi0udnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5BYm9ydFJ1blJlcXVlc3QaLi52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5ydW5zLkFib3J0UnVuUmVzcG9uc2USeAoPU3RyZWFtUnVuRXZlbnRzEjQudnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5TdHJlYW1SdW5FdmVudHNSZXF1ZXN0Gi0udnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5SdW5FdmVudE1lc3NhZ2UwARJ7Cg5SZXBvcnRSdW5FdmVudBIzLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLnJ1bnMuUmVwb3J0UnVuRXZlbnRSZXF1ZXN0GjQudnJvb2xpLnZyb29saV9icmlkZ2UudjEucnVucy5SZXBvcnRSdW5FdmVudFJlc3BvbnNlQk5aTGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdnJvb2xpLWJyaWRnZS92MS9ydW5zO3J1bnNfdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_vrooli_bridge_v1_shared_shared]);
 
 /**
  * Run is the durable, server-owned record of one dispatched job. Durable fields
@@ -172,6 +172,108 @@ export const GetRunResponseSchema: GenMessage<GetRunResponse> = /*@__PURE__*/
   messageDesc(file_vrooli_bridge_v1_runs_runs, 2);
 
 /**
+ * GetLocalTargetReceiptRequest reattaches to a durable run by its server-owned
+ * id. Only terminal local contract runs with consistent persisted exit events
+ * can produce a receipt.
+ *
+ * @generated from message vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptRequest
+ */
+export type GetLocalTargetReceiptRequest = Message<"vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptRequest.
+ * Use `create(GetLocalTargetReceiptRequestSchema)` to create a new message.
+ */
+export const GetLocalTargetReceiptRequestSchema: GenMessage<GetLocalTargetReceiptRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 3);
+
+/**
+ * GetLocalTargetReceiptResponse is a projection of Bridge's existing durable
+ * run/event store. Its provenance and eligibility fields are pinned by the
+ * local projector and must not be promoted into real target-lane evidence.
+ *
+ * @generated from message vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptResponse
+ */
+export type GetLocalTargetReceiptResponse = Message<"vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptResponse"> & {
+  /**
+   * @generated from field: int32 schema_version = 1;
+   */
+  schemaVersion: number;
+
+  /**
+   * @generated from field: string lane = 2;
+   */
+  lane: string;
+
+  /**
+   * @generated from field: string target_id = 3;
+   */
+  targetId: string;
+
+  /**
+   * @generated from field: string target_class = 4;
+   */
+  targetClass: string;
+
+  /**
+   * @generated from field: string provenance = 5;
+   */
+  provenance: string;
+
+  /**
+   * @generated from field: string run_id = 6;
+   */
+  runId: string;
+
+  /**
+   * @generated from field: string scenario = 7;
+   */
+  scenario: string;
+
+  /**
+   * @generated from field: string verb = 8;
+   */
+  verb: string;
+
+  /**
+   * @generated from field: string status = 9;
+   */
+  status: string;
+
+  /**
+   * @generated from field: int32 exit_code = 10;
+   */
+  exitCode: number;
+
+  /**
+   * @generated from field: repeated string evidence_refs = 11;
+   */
+  evidenceRefs: string[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp captured_at = 12;
+   */
+  capturedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: bool lane_eligible = 13;
+   */
+  laneEligible: boolean;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.runs.GetLocalTargetReceiptResponse.
+ * Use `create(GetLocalTargetReceiptResponseSchema)` to create a new message.
+ */
+export const GetLocalTargetReceiptResponseSchema: GenMessage<GetLocalTargetReceiptResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 4);
+
+/**
  * @generated from message vrooli.vrooli_bridge.v1.runs.ListRunsRequest
  */
 export type ListRunsRequest = Message<"vrooli.vrooli_bridge.v1.runs.ListRunsRequest"> & {
@@ -195,7 +297,7 @@ export type ListRunsRequest = Message<"vrooli.vrooli_bridge.v1.runs.ListRunsRequ
  * Use `create(ListRunsRequestSchema)` to create a new message.
  */
 export const ListRunsRequestSchema: GenMessage<ListRunsRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_runs_runs, 3);
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 5);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.runs.ListRunsResponse
@@ -214,7 +316,7 @@ export type ListRunsResponse = Message<"vrooli.vrooli_bridge.v1.runs.ListRunsRes
  * Use `create(ListRunsResponseSchema)` to create a new message.
  */
 export const ListRunsResponseSchema: GenMessage<ListRunsResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_runs_runs, 4);
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 6);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.runs.WaitRunRequest
@@ -239,7 +341,7 @@ export type WaitRunRequest = Message<"vrooli.vrooli_bridge.v1.runs.WaitRunReques
  * Use `create(WaitRunRequestSchema)` to create a new message.
  */
 export const WaitRunRequestSchema: GenMessage<WaitRunRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_runs_runs, 5);
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 7);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.runs.WaitRunResponse
@@ -264,7 +366,7 @@ export type WaitRunResponse = Message<"vrooli.vrooli_bridge.v1.runs.WaitRunRespo
  * Use `create(WaitRunResponseSchema)` to create a new message.
  */
 export const WaitRunResponseSchema: GenMessage<WaitRunResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_runs_runs, 6);
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 8);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.runs.AbortRunRequest
@@ -288,7 +390,7 @@ export type AbortRunRequest = Message<"vrooli.vrooli_bridge.v1.runs.AbortRunRequ
  * Use `create(AbortRunRequestSchema)` to create a new message.
  */
 export const AbortRunRequestSchema: GenMessage<AbortRunRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_runs_runs, 7);
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 9);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.runs.AbortRunResponse
@@ -305,7 +407,7 @@ export type AbortRunResponse = Message<"vrooli.vrooli_bridge.v1.runs.AbortRunRes
  * Use `create(AbortRunResponseSchema)` to create a new message.
  */
 export const AbortRunResponseSchema: GenMessage<AbortRunResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_runs_runs, 8);
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 10);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.runs.StreamRunEventsRequest
@@ -322,7 +424,7 @@ export type StreamRunEventsRequest = Message<"vrooli.vrooli_bridge.v1.runs.Strea
  * Use `create(StreamRunEventsRequestSchema)` to create a new message.
  */
 export const StreamRunEventsRequestSchema: GenMessage<StreamRunEventsRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_runs_runs, 9);
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 11);
 
 /**
  * RunEventMessage wraps a streamed RunEvent for the server-streaming response.
@@ -341,7 +443,7 @@ export type RunEventMessage = Message<"vrooli.vrooli_bridge.v1.runs.RunEventMess
  * Use `create(RunEventMessageSchema)` to create a new message.
  */
 export const RunEventMessageSchema: GenMessage<RunEventMessage> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_runs_runs, 10);
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 12);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.runs.ReportRunEventRequest
@@ -358,7 +460,7 @@ export type ReportRunEventRequest = Message<"vrooli.vrooli_bridge.v1.runs.Report
  * Use `create(ReportRunEventRequestSchema)` to create a new message.
  */
 export const ReportRunEventRequestSchema: GenMessage<ReportRunEventRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_runs_runs, 11);
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 13);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.runs.ReportRunEventResponse
@@ -379,7 +481,7 @@ export type ReportRunEventResponse = Message<"vrooli.vrooli_bridge.v1.runs.Repor
  * Use `create(ReportRunEventResponseSchema)` to create a new message.
  */
 export const ReportRunEventResponseSchema: GenMessage<ReportRunEventResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_runs_runs, 12);
+  messageDesc(file_vrooli_bridge_v1_runs_runs, 14);
 
 /**
  * RunStatus is a run's lifecycle state. QUEUED/RUNNING/CANCEL_REQUESTED/
@@ -481,6 +583,18 @@ export const RunsService: GenService<{
     methodKind: "unary";
     input: typeof GetRunRequestSchema;
     output: typeof GetRunResponseSchema;
+  },
+  /**
+   * GetLocalTargetReceipt projects a terminal run and its persisted event
+   * history into explicitly local-only evidence. Owner-gated; the response
+   * always has lane_eligible=false and cannot certify a real target lane.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.runs.RunsService.GetLocalTargetReceipt
+   */
+  getLocalTargetReceipt: {
+    methodKind: "unary";
+    input: typeof GetLocalTargetReceiptRequestSchema;
+    output: typeof GetLocalTargetReceiptResponseSchema;
   },
   /**
    * ListRuns returns runs newest-first, optionally filtered by node. Owner-gated.

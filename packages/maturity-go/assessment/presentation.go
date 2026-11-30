@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	architecturev1 "github.com/vrooli/vrooli/packages/proto/gen/go/architecture/v1"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	"google.golang.org/protobuf/proto"
 )
@@ -179,16 +180,19 @@ func rollupFindings(capabilityID string, findings []*commonv1.AssessmentFinding)
 			continue
 		}
 		entry := byCode[code]
+		candidate := &commonv1.PhasePresentationFinding{
+			Code:          code,
+			Severity:      NormalizeSeverity(finding.GetSeverity()).String(),
+			Title:         finding.GetTitle(),
+			Message:       finding.GetMessage(),
+			Remediation:   finding.GetRemediation(),
+			FixAffordance: fixAffordance(finding),
+		}
 		if entry == nil {
-			entry = &rollup{finding: &commonv1.PhasePresentationFinding{
-				Code:          code,
-				Severity:      finding.GetSeverity(),
-				Title:         finding.GetTitle(),
-				Message:       finding.GetMessage(),
-				Remediation:   finding.GetRemediation(),
-				FixAffordance: fixAffordance(finding),
-			}}
+			entry = &rollup{finding: candidate}
 			byCode[code] = entry
+		} else {
+			mergeRollupMetadata(entry.finding, candidate)
 		}
 		entry.finding.Count++
 		if location := strings.TrimSpace(finding.GetLocation()); location != "" {
@@ -207,6 +211,60 @@ func rollupFindings(capabilityID string, findings []*commonv1.AssessmentFinding)
 		out = append(out, entry)
 	}
 	return out
+}
+
+// mergeRollupMetadata keeps the single-row code rollup independent of finding
+// order. The highest-severity occurrence supplies its descriptive fields; ties
+// use a lexical tuple. The least-actionable affordance is retained so a mixed
+// group never promises a fix that does not apply to every occurrence. The full
+// occurrence-specific details remain available in MaturityAssessment.findings.
+func mergeRollupMetadata(current, candidate *commonv1.PhasePresentationFinding) {
+	currentRank, candidateRank := rollupSeverityRank(current.GetSeverity()), rollupSeverityRank(candidate.GetSeverity())
+	if candidateRank > currentRank || (candidateRank == currentRank && rollupDescriptionLess(candidate, current)) {
+		current.Severity = candidate.GetSeverity()
+		current.Title = candidate.GetTitle()
+		current.Message = candidate.GetMessage()
+		current.Remediation = candidate.GetRemediation()
+	}
+	if candidate.GetFixAffordance() < current.GetFixAffordance() {
+		current.FixAffordance = candidate.GetFixAffordance()
+	}
+}
+
+func rollupSeverityRank(severity string) int {
+	switch NormalizeSeverity(severity) {
+	case architecturev1.FindingSeverity_FINDING_SEVERITY_BLOCKER:
+		return 5
+	case architecturev1.FindingSeverity_FINDING_SEVERITY_ERROR:
+		return 4
+	case architecturev1.FindingSeverity_FINDING_SEVERITY_WARNING:
+		return 3
+	case architecturev1.FindingSeverity_FINDING_SEVERITY_INFO:
+		return 2
+	default:
+		return 1
+	}
+}
+
+func rollupDescriptionLess(left, right *commonv1.PhasePresentationFinding) bool {
+	leftFields := []string{left.GetTitle(), left.GetMessage(), left.GetRemediation()}
+	rightFields := []string{right.GetTitle(), right.GetMessage(), right.GetRemediation()}
+	for i := range leftFields {
+		l, r := strings.TrimSpace(leftFields[i]), strings.TrimSpace(rightFields[i])
+		if l != r {
+			if l == "" {
+				return false
+			}
+			if r == "" {
+				return true
+			}
+			return l < r
+		}
+		if leftFields[i] != rightFields[i] {
+			return leftFields[i] < rightFields[i]
+		}
+	}
+	return false
 }
 
 func fixAffordance(finding *commonv1.AssessmentFinding) commonv1.FixAffordance {

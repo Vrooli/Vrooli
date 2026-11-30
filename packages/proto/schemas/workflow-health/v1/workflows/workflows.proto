@@ -10,6 +10,9 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/workflow-hea
 // data.
 service WorkflowSearchService {
   rpc SearchWorkflows(SearchWorkflowsRequest) returns (SearchWorkflowsResponse);
+  // SearchTestSetup returns static, source-attributed BAS setup anatomy. It
+  // does not report test health or runtime execution outcomes.
+  rpc SearchTestSetup(SearchTestSetupRequest) returns (SearchTestSetupResponse);
 }
 
 message SearchWorkflowsRequest {
@@ -62,4 +65,59 @@ message WorkflowSearchResult {
   repeated string labels = 17;
   repeated string dependency_paths = 18;
   repeated string guardrails = 19;
+}
+
+message SearchTestSetupRequest {
+  string scenario = 1;
+  string query = 2;
+  int32 limit = 3;
+}
+
+message TestSetupEvidence {
+  string path = 1;
+  string sha256 = 2;
+  string role = 3;
+  string relationship = 4;
+  string basis = 5;
+}
+
+message TestSetupInventoryStatus {
+  string category = 1;
+  string status = 2;
+  int32 count = 3;
+}
+
+message TestSetupCandidate {
+  string id = 1;
+  string scenario = 2;
+  string title = 3;
+  string summary = 4;
+  string path = 5;
+  string order = 6;
+  string phase = 7;
+  string execution_mode = 8;
+  string reset = 9;
+  repeated string fixture_refs = 10;
+  repeated string setup_dependencies = 11;
+  repeated TestSetupEvidence evidence = 12;
+  double score = 13;
+  string attestation = 14;
+  string test_health = 15;
+  string runtime_observed = 16;
+  string mock_fake_status = 17;
+}
+
+message TestSetupDegradation {
+  string code = 1;
+  string message = 2;
+}
+
+message SearchTestSetupResponse {
+  string scenario = 1;
+  string query = 2;
+  string scope = 3;
+  repeated TestSetupCandidate results = 4;
+  repeated TestSetupEvidence inventory = 5;
+  repeated TestSetupInventoryStatus inventory_status = 6;
+  repeated TestSetupDegradation degradations = 7;
 }

@@ -1,6 +1,7 @@
 import datetime
 
 from audio_tools.v1.eval import eval_pb2 as _eval_pb2
+from audio_tools.v1.common import common_pb2 as _common_pb2
 from audio_tools.v1.stt import stt_pb2 as _stt_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
@@ -21,6 +22,12 @@ class ExperimentStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     EXPERIMENT_STATUS_FAILED: _ClassVar[ExperimentStatus]
     EXPERIMENT_STATUS_CANCELED: _ClassVar[ExperimentStatus]
 
+class ReportRetentionMode(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    REPORT_RETENTION_MODE_UNSPECIFIED: _ClassVar[ReportRetentionMode]
+    REPORT_RETENTION_MODE_PRESERVE_TRANSCRIPTS: _ClassVar[ReportRetentionMode]
+    REPORT_RETENTION_MODE_METRICS_ONLY: _ClassVar[ReportRetentionMode]
+
 class ReplayLane(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     REPLAY_LANE_UNSPECIFIED: _ClassVar[ReplayLane]
@@ -37,12 +44,17 @@ class QualificationEvidenceKind(int, metaclass=_enum_type_wrapper.EnumTypeWrappe
     QUALIFICATION_EVIDENCE_KIND_BROWSER_PRODUCT_PATH: _ClassVar[QualificationEvidenceKind]
     QUALIFICATION_EVIDENCE_KIND_DEVICE: _ClassVar[QualificationEvidenceKind]
     QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY: _ClassVar[QualificationEvidenceKind]
+    QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE: _ClassVar[QualificationEvidenceKind]
+    QUALIFICATION_EVIDENCE_KIND_MODEL_MEMORY: _ClassVar[QualificationEvidenceKind]
 EXPERIMENT_STATUS_UNSPECIFIED: ExperimentStatus
 EXPERIMENT_STATUS_QUEUED: ExperimentStatus
 EXPERIMENT_STATUS_RUNNING: ExperimentStatus
 EXPERIMENT_STATUS_SUCCEEDED: ExperimentStatus
 EXPERIMENT_STATUS_FAILED: ExperimentStatus
 EXPERIMENT_STATUS_CANCELED: ExperimentStatus
+REPORT_RETENTION_MODE_UNSPECIFIED: ReportRetentionMode
+REPORT_RETENTION_MODE_PRESERVE_TRANSCRIPTS: ReportRetentionMode
+REPORT_RETENTION_MODE_METRICS_ONLY: ReportRetentionMode
 REPLAY_LANE_UNSPECIFIED: ReplayLane
 REPLAY_LANE_DETERMINISTIC: ReplayLane
 REPLAY_LANE_REALTIME: ReplayLane
@@ -54,9 +66,11 @@ QUALIFICATION_EVIDENCE_KIND_FAULT: QualificationEvidenceKind
 QUALIFICATION_EVIDENCE_KIND_BROWSER_PRODUCT_PATH: QualificationEvidenceKind
 QUALIFICATION_EVIDENCE_KIND_DEVICE: QualificationEvidenceKind
 QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY: QualificationEvidenceKind
+QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE: QualificationEvidenceKind
+QUALIFICATION_EVIDENCE_KIND_MODEL_MEMORY: QualificationEvidenceKind
 
 class ExperimentRecipe(_message.Message):
-    __slots__ = ("clip_ids", "strategies", "realtime_repeats", "chunk_ms", "seed", "long_form", "realized_clip_ids", "realized_reference", "realized_duration_ms", "augmentation", "realized_augmentation_conditions", "speaker", "realized_speaker_conditions", "dropped_span_threshold_words", "latency_tail_seconds", "cells")
+    __slots__ = ("clip_ids", "strategies", "realtime_repeats", "chunk_ms", "seed", "long_form", "realized_clip_ids", "realized_reference", "realized_duration_ms", "augmentation", "realized_augmentation_conditions", "speaker", "realized_speaker_conditions", "dropped_span_threshold_words", "latency_tail_seconds", "cells", "report_retention_mode")
     CLIP_IDS_FIELD_NUMBER: _ClassVar[int]
     STRATEGIES_FIELD_NUMBER: _ClassVar[int]
     REALTIME_REPEATS_FIELD_NUMBER: _ClassVar[int]
@@ -73,6 +87,7 @@ class ExperimentRecipe(_message.Message):
     DROPPED_SPAN_THRESHOLD_WORDS_FIELD_NUMBER: _ClassVar[int]
     LATENCY_TAIL_SECONDS_FIELD_NUMBER: _ClassVar[int]
     CELLS_FIELD_NUMBER: _ClassVar[int]
+    REPORT_RETENTION_MODE_FIELD_NUMBER: _ClassVar[int]
     clip_ids: _containers.RepeatedScalarFieldContainer[str]
     strategies: _containers.RepeatedCompositeFieldContainer[_eval_pb2.EvalStrategy]
     realtime_repeats: int
@@ -89,7 +104,8 @@ class ExperimentRecipe(_message.Message):
     dropped_span_threshold_words: int
     latency_tail_seconds: int
     cells: _containers.RepeatedCompositeFieldContainer[EvaluationCell]
-    def __init__(self, clip_ids: _Optional[_Iterable[str]] = ..., strategies: _Optional[_Iterable[_Union[_eval_pb2.EvalStrategy, _Mapping]]] = ..., realtime_repeats: _Optional[int] = ..., chunk_ms: _Optional[int] = ..., seed: _Optional[int] = ..., long_form: _Optional[_Union[LongFormRecipe, _Mapping]] = ..., realized_clip_ids: _Optional[_Iterable[str]] = ..., realized_reference: _Optional[str] = ..., realized_duration_ms: _Optional[int] = ..., augmentation: _Optional[_Union[AugmentationRecipe, _Mapping]] = ..., realized_augmentation_conditions: _Optional[_Iterable[_Union[AugmentationCondition, _Mapping]]] = ..., speaker: _Optional[_Union[SpeakerExperimentRecipe, _Mapping]] = ..., realized_speaker_conditions: _Optional[_Iterable[_Union[SpeakerCondition, _Mapping]]] = ..., dropped_span_threshold_words: _Optional[int] = ..., latency_tail_seconds: _Optional[int] = ..., cells: _Optional[_Iterable[_Union[EvaluationCell, _Mapping]]] = ...) -> None: ...
+    report_retention_mode: ReportRetentionMode
+    def __init__(self, clip_ids: _Optional[_Iterable[str]] = ..., strategies: _Optional[_Iterable[_Union[_eval_pb2.EvalStrategy, _Mapping]]] = ..., realtime_repeats: _Optional[int] = ..., chunk_ms: _Optional[int] = ..., seed: _Optional[int] = ..., long_form: _Optional[_Union[LongFormRecipe, _Mapping]] = ..., realized_clip_ids: _Optional[_Iterable[str]] = ..., realized_reference: _Optional[str] = ..., realized_duration_ms: _Optional[int] = ..., augmentation: _Optional[_Union[AugmentationRecipe, _Mapping]] = ..., realized_augmentation_conditions: _Optional[_Iterable[_Union[AugmentationCondition, _Mapping]]] = ..., speaker: _Optional[_Union[SpeakerExperimentRecipe, _Mapping]] = ..., realized_speaker_conditions: _Optional[_Iterable[_Union[SpeakerCondition, _Mapping]]] = ..., dropped_span_threshold_words: _Optional[int] = ..., latency_tail_seconds: _Optional[int] = ..., cells: _Optional[_Iterable[_Union[EvaluationCell, _Mapping]]] = ..., report_retention_mode: _Optional[_Union[ReportRetentionMode, str]] = ...) -> None: ...
 
 class EvaluationCell(_message.Message):
     __slots__ = ("engine_id", "strategy", "policy_profile", "replay_lane", "fault_profile", "warm_start", "repeat_count", "label")
@@ -248,7 +264,7 @@ class ExperimentEvent(_message.Message):
     def __init__(self, experiment_id: _Optional[str] = ..., status: _Optional[_Union[ExperimentStatus, str]] = ..., progress: _Optional[int] = ..., message: _Optional[str] = ..., at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class QualificationEvidence(_message.Message):
-    __slots__ = ("id", "engine_id", "strategy", "policy_profile", "kind", "fault_profile", "passed", "artifact_ref", "notes", "machine_json", "observed_at", "model_id")
+    __slots__ = ("id", "engine_id", "strategy", "policy_profile", "kind", "fault_profile", "passed", "artifact_ref", "notes", "machine_json", "observed_at", "model_id", "provider_tier")
     ID_FIELD_NUMBER: _ClassVar[int]
     ENGINE_ID_FIELD_NUMBER: _ClassVar[int]
     STRATEGY_FIELD_NUMBER: _ClassVar[int]
@@ -261,6 +277,7 @@ class QualificationEvidence(_message.Message):
     MACHINE_JSON_FIELD_NUMBER: _ClassVar[int]
     OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_TIER_FIELD_NUMBER: _ClassVar[int]
     id: str
     engine_id: str
     strategy: str
@@ -273,7 +290,8 @@ class QualificationEvidence(_message.Message):
     machine_json: str
     observed_at: _timestamp_pb2.Timestamp
     model_id: str
-    def __init__(self, id: _Optional[str] = ..., engine_id: _Optional[str] = ..., strategy: _Optional[str] = ..., policy_profile: _Optional[str] = ..., kind: _Optional[_Union[QualificationEvidenceKind, str]] = ..., fault_profile: _Optional[str] = ..., passed: _Optional[bool] = ..., artifact_ref: _Optional[str] = ..., notes: _Optional[str] = ..., machine_json: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., model_id: _Optional[str] = ...) -> None: ...
+    provider_tier: _common_pb2.ProviderTier
+    def __init__(self, id: _Optional[str] = ..., engine_id: _Optional[str] = ..., strategy: _Optional[str] = ..., policy_profile: _Optional[str] = ..., kind: _Optional[_Union[QualificationEvidenceKind, str]] = ..., fault_profile: _Optional[str] = ..., passed: _Optional[bool] = ..., artifact_ref: _Optional[str] = ..., notes: _Optional[str] = ..., machine_json: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., model_id: _Optional[str] = ..., provider_tier: _Optional[_Union[_common_pb2.ProviderTier, str]] = ...) -> None: ...
 
 class StartExperimentRequest(_message.Message):
     __slots__ = ("name", "recipe", "estimated_seconds", "dry_run")

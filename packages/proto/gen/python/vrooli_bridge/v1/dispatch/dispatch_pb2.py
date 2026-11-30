@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n(vrooli-bridge/v1/dispatch/dispatch.proto\x12 vrooli.vrooli_bridge.v1.dispatch\"\xc4\x02\n\x12\x44ispatchJobRequest\x12\x17\n\x07node_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n\x08scenario\x18\x02 \x01(\tR\x08scenario\x12\x12\n\x04verb\x18\x03 \x01(\tR\x04verb\x12\x12\n\x04\x61rgs\x18\x04 \x03(\tR\x04\x61rgs\x12\'\n\x0ftimeout_seconds\x18\x05 \x01(\x03R\x0etimeoutSeconds\x12\x1b\n\tdevice_id\x18\x06 \x01(\tR\x08\x64\x65viceId\x12\x1f\n\x0blease_token\x18\x07 \x01(\tR\nleaseToken\x12j\n\x15\x63redential_injections\x18\x08 \x03(\x0b\x32\x35.vrooli.vrooli_bridge.v1.dispatch.CredentialInjectionR\x14\x63redentialInjections\"e\n\x13\x43redentialInjection\x12\x1d\n\nlogical_id\x18\x01 \x01(\tR\tlogicalId\x12\x14\n\x05\x66ield\x18\x02 \x01(\tR\x05\x66ield\x12\x19\n\x08\x65nv_name\x18\x03 \x01(\tR\x07\x65nvName\"\xba\x01\n\x13\x44ispatchJobResponse\x12\x15\n\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x17\n\x07\x64ry_run\x18\x02 \x01(\x08R\x06\x64ryRun\x12\x17\n\x07node_id\x18\x03 \x01(\tR\x06nodeId\x12\x1a\n\x08scenario\x18\x04 \x01(\tR\x08scenario\x12\x12\n\x04verb\x18\x05 \x01(\tR\x04verb\x12\x12\n\x04\x61rgs\x18\x06 \x03(\tR\x04\x61rgs\x12\x16\n\x06queued\x18\x07 \x01(\x08R\x06queued2\x8d\x01\n\x0f\x44ispatchService\x12z\n\x0b\x44ispatchJob\x12\x34.vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest\x1a\x35.vrooli.vrooli_bridge.v1.dispatch.DispatchJobResponseBVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch;dispatch_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n(vrooli-bridge/v1/dispatch/dispatch.proto\x12 vrooli.vrooli_bridge.v1.dispatch\"\x8c\x03\n\x12\x44ispatchJobRequest\x12\x17\n\x07node_id\x18\x01 \x01(\tR\x06nodeId\x12\x1a\n\x08scenario\x18\x02 \x01(\tR\x08scenario\x12\x12\n\x04verb\x18\x03 \x01(\tR\x04verb\x12\x12\n\x04\x61rgs\x18\x04 \x03(\tR\x04\x61rgs\x12\'\n\x0ftimeout_seconds\x18\x05 \x01(\x03R\x0etimeoutSeconds\x12\x1b\n\tdevice_id\x18\x06 \x01(\tR\x08\x64\x65viceId\x12\x1f\n\x0blease_token\x18\x07 \x01(\tR\nleaseToken\x12j\n\x15\x63redential_injections\x18\x08 \x03(\x0b\x32\x35.vrooli.vrooli_bridge.v1.dispatch.CredentialInjectionR\x14\x63redentialInjections\x12\x1d\n\nrequest_id\x18\t \x01(\tR\trequestId\x12\'\n\x0f\x64\x65ployment_tier\x18\n \x01(\tR\x0e\x64\x65ploymentTier\"e\n\x13\x43redentialInjection\x12\x1d\n\nlogical_id\x18\x01 \x01(\tR\tlogicalId\x12\x14\n\x05\x66ield\x18\x02 \x01(\tR\x05\x66ield\x12\x19\n\x08\x65nv_name\x18\x03 \x01(\tR\x07\x65nvName\"\xd6\x01\n\x13\x44ispatchJobResponse\x12\x15\n\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x17\n\x07\x64ry_run\x18\x02 \x01(\x08R\x06\x64ryRun\x12\x17\n\x07node_id\x18\x03 \x01(\tR\x06nodeId\x12\x1a\n\x08scenario\x18\x04 \x01(\tR\x08scenario\x12\x12\n\x04verb\x18\x05 \x01(\tR\x04verb\x12\x12\n\x04\x61rgs\x18\x06 \x03(\tR\x04\x61rgs\x12\x16\n\x06queued\x18\x07 \x01(\x08R\x06queued\x12\x1a\n\x08replayed\x18\x08 \x01(\x08R\x08replayed2\x8d\x01\n\x0f\x44ispatchService\x12z\n\x0b\x44ispatchJob\x12\x34.vrooli.vrooli_bridge.v1.dispatch.DispatchJobRequest\x1a\x35.vrooli.vrooli_bridge.v1.dispatch.DispatchJobResponseBVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch;dispatch_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,11 +33,11 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZTgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/dispatch;dispatch_v1'
   _globals['_DISPATCHJOBREQUEST']._serialized_start=79
-  _globals['_DISPATCHJOBREQUEST']._serialized_end=403
-  _globals['_CREDENTIALINJECTION']._serialized_start=405
-  _globals['_CREDENTIALINJECTION']._serialized_end=506
-  _globals['_DISPATCHJOBRESPONSE']._serialized_start=509
-  _globals['_DISPATCHJOBRESPONSE']._serialized_end=695
-  _globals['_DISPATCHSERVICE']._serialized_start=698
-  _globals['_DISPATCHSERVICE']._serialized_end=839
+  _globals['_DISPATCHJOBREQUEST']._serialized_end=475
+  _globals['_CREDENTIALINJECTION']._serialized_start=477
+  _globals['_CREDENTIALINJECTION']._serialized_end=578
+  _globals['_DISPATCHJOBRESPONSE']._serialized_start=581
+  _globals['_DISPATCHJOBRESPONSE']._serialized_end=795
+  _globals['_DISPATCHSERVICE']._serialized_start=798
+  _globals['_DISPATCHSERVICE']._serialized_end=939
 # @@protoc_insertion_point(module_scope)

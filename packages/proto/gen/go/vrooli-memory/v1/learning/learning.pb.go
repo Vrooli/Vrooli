@@ -138,8 +138,11 @@ type Attempt struct {
 	ReusedWorkflow       *bool   `protobuf:"varint,20,opt,name=reused_workflow,json=reusedWorkflow,proto3,oneof" json:"reused_workflow,omitempty"`
 	ParentAttemptId      *string `protobuf:"bytes,21,opt,name=parent_attempt_id,json=parentAttemptId,proto3,oneof" json:"parent_attempt_id,omitempty"`
 	StepName             *string `protobuf:"bytes,22,opt,name=step_name,json=stepName,proto3,oneof" json:"step_name,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Evaluator-observed acceptance checks; absence is unknown, never zero.
+	AssertionsRequired  *int32 `protobuf:"varint,23,opt,name=assertions_required,json=assertionsRequired,proto3,oneof" json:"assertions_required,omitempty"`
+	AssertionsCompleted *int32 `protobuf:"varint,24,opt,name=assertions_completed,json=assertionsCompleted,proto3,oneof" json:"assertions_completed,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Attempt) Reset() {
@@ -324,6 +327,20 @@ func (x *Attempt) GetStepName() string {
 		return *x.StepName
 	}
 	return ""
+}
+
+func (x *Attempt) GetAssertionsRequired() int32 {
+	if x != nil && x.AssertionsRequired != nil {
+		return *x.AssertionsRequired
+	}
+	return 0
+}
+
+func (x *Attempt) GetAssertionsCompleted() int32 {
+	if x != nil && x.AssertionsCompleted != nil {
+		return *x.AssertionsCompleted
+	}
+	return 0
 }
 
 type RecordAttemptRequest struct {
@@ -757,9 +774,19 @@ type Cohort struct {
 	// Cohort identity dimension; test attempts remain excluded from measures.
 	// Tag 35 is taken by recall_not_requested; both were added locally in the
 	// same uncommitted change and collided.
-	Provenance    string `protobuf:"bytes,38,opt,name=provenance,proto3" json:"provenance,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Provenance string `protobuf:"bytes,38,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	// Acceptance assertions preserve missing measurements as missing. A cohort
+	// with mixed required counts has no single pinned assertion requirement.
+	MedianAssertionsRequired     *float64 `protobuf:"fixed64,39,opt,name=median_assertions_required,json=medianAssertionsRequired,proto3,oneof" json:"median_assertions_required,omitempty"`
+	MedianAssertionsCompleted    *float64 `protobuf:"fixed64,40,opt,name=median_assertions_completed,json=medianAssertionsCompleted,proto3,oneof" json:"median_assertions_completed,omitempty"`
+	AssertionsRequiredSamples    int32    `protobuf:"varint,41,opt,name=assertions_required_samples,json=assertionsRequiredSamples,proto3" json:"assertions_required_samples,omitempty"`
+	AssertionsCompletedSamples   int32    `protobuf:"varint,42,opt,name=assertions_completed_samples,json=assertionsCompletedSamples,proto3" json:"assertions_completed_samples,omitempty"`
+	AssertionsIncompleteAttempts int32    `protobuf:"varint,43,opt,name=assertions_incomplete_attempts,json=assertionsIncompleteAttempts,proto3" json:"assertions_incomplete_attempts,omitempty"`
+	AssertionsUnmeasuredAttempts int32    `protobuf:"varint,44,opt,name=assertions_unmeasured_attempts,json=assertionsUnmeasuredAttempts,proto3" json:"assertions_unmeasured_attempts,omitempty"`
+	MinAssertionsRequired        *int32   `protobuf:"varint,45,opt,name=min_assertions_required,json=minAssertionsRequired,proto3,oneof" json:"min_assertions_required,omitempty"`
+	MaxAssertionsRequired        *int32   `protobuf:"varint,46,opt,name=max_assertions_required,json=maxAssertionsRequired,proto3,oneof" json:"max_assertions_required,omitempty"`
+	unknownFields                protoimpl.UnknownFields
+	sizeCache                    protoimpl.SizeCache
 }
 
 func (x *Cohort) Reset() {
@@ -1058,6 +1085,62 @@ func (x *Cohort) GetProvenance() string {
 	return ""
 }
 
+func (x *Cohort) GetMedianAssertionsRequired() float64 {
+	if x != nil && x.MedianAssertionsRequired != nil {
+		return *x.MedianAssertionsRequired
+	}
+	return 0
+}
+
+func (x *Cohort) GetMedianAssertionsCompleted() float64 {
+	if x != nil && x.MedianAssertionsCompleted != nil {
+		return *x.MedianAssertionsCompleted
+	}
+	return 0
+}
+
+func (x *Cohort) GetAssertionsRequiredSamples() int32 {
+	if x != nil {
+		return x.AssertionsRequiredSamples
+	}
+	return 0
+}
+
+func (x *Cohort) GetAssertionsCompletedSamples() int32 {
+	if x != nil {
+		return x.AssertionsCompletedSamples
+	}
+	return 0
+}
+
+func (x *Cohort) GetAssertionsIncompleteAttempts() int32 {
+	if x != nil {
+		return x.AssertionsIncompleteAttempts
+	}
+	return 0
+}
+
+func (x *Cohort) GetAssertionsUnmeasuredAttempts() int32 {
+	if x != nil {
+		return x.AssertionsUnmeasuredAttempts
+	}
+	return 0
+}
+
+func (x *Cohort) GetMinAssertionsRequired() int32 {
+	if x != nil && x.MinAssertionsRequired != nil {
+		return *x.MinAssertionsRequired
+	}
+	return 0
+}
+
+func (x *Cohort) GetMaxAssertionsRequired() int32 {
+	if x != nil && x.MaxAssertionsRequired != nil {
+		return *x.MaxAssertionsRequired
+	}
+	return 0
+}
+
 type MeasureLearningResponse struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	Scope                string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
@@ -1228,7 +1311,7 @@ const file_vrooli_memory_v1_learning_learning_proto_rawDesc = "" +
 	"\revidence_refs\x18\x05 \x03(\tR\fevidenceRefs\x12\x1d\n" +
 	"\aderived\x18\x06 \x01(\bH\x00R\aderived\x88\x01\x01B\n" +
 	"\n" +
-	"\b_derived\"\xd3\a\n" +
+	"\b_derived\"\xf2\b\n" +
 	"\aAttempt\x12\x1d\n" +
 	"\n" +
 	"attempt_id\x18\x01 \x01(\tR\tattemptId\x12\x17\n" +
@@ -1258,14 +1341,18 @@ const file_vrooli_memory_v1_learning_learning_proto_rawDesc = "" +
 	"\x16visual_reasoning_calls\x18\x13 \x01(\x05H\x02R\x14visualReasoningCalls\x88\x01\x01\x12,\n" +
 	"\x0freused_workflow\x18\x14 \x01(\bH\x03R\x0ereusedWorkflow\x88\x01\x01\x12/\n" +
 	"\x11parent_attempt_id\x18\x15 \x01(\tH\x04R\x0fparentAttemptId\x88\x01\x01\x12 \n" +
-	"\tstep_name\x18\x16 \x01(\tH\x05R\bstepName\x88\x01\x01B\x12\n" +
+	"\tstep_name\x18\x16 \x01(\tH\x05R\bstepName\x88\x01\x01\x124\n" +
+	"\x13assertions_required\x18\x17 \x01(\x05H\x06R\x12assertionsRequired\x88\x01\x01\x126\n" +
+	"\x14assertions_completed\x18\x18 \x01(\x05H\aR\x13assertionsCompleted\x88\x01\x01B\x12\n" +
 	"\x10_first_action_atB\x13\n" +
 	"\x11_tool_round_tripsB\x19\n" +
 	"\x17_visual_reasoning_callsB\x12\n" +
 	"\x10_reused_workflowB\x14\n" +
 	"\x12_parent_attempt_idB\f\n" +
 	"\n" +
-	"_step_name\"q\n" +
+	"_step_nameB\x16\n" +
+	"\x14_assertions_requiredB\x17\n" +
+	"\x15_assertions_completed\"q\n" +
 	"\x14RecordAttemptRequest\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12C\n" +
 	"\aattempt\x18\x02 \x01(\v2).vrooli.vrooli_memory.v1.learning.AttemptR\aattempt\"N\n" +
@@ -1299,7 +1386,7 @@ const file_vrooli_memory_v1_learning_learning_proto_rawDesc = "" +
 	"\x02to\x18\x03 \x01(\tR\x02to\x12\x1c\n" +
 	"\toperation\x18\x04 \x01(\tR\toperation\x12\x1f\n" +
 	"\vcontext_key\x18\x05 \x01(\tR\n" +
-	"contextKey\"\x9a\x0f\n" +
+	"contextKey\"\xa1\x14\n" +
 	"\x06Cohort\x12\x1c\n" +
 	"\toperation\x18\x01 \x01(\tR\toperation\x12\x1f\n" +
 	"\vcontext_key\x18\x02 \x01(\tR\n" +
@@ -1342,14 +1429,27 @@ const file_vrooli_memory_v1_learning_learning_proto_rawDesc = "" +
 	"\x0fexplicit_advice\x18% \x01(\x05R\x0eexplicitAdvice\x12\x1e\n" +
 	"\n" +
 	"provenance\x18& \x01(\tR\n" +
-	"provenanceB\x15\n" +
+	"provenance\x12A\n" +
+	"\x1amedian_assertions_required\x18' \x01(\x01H\aR\x18medianAssertionsRequired\x88\x01\x01\x12C\n" +
+	"\x1bmedian_assertions_completed\x18( \x01(\x01H\bR\x19medianAssertionsCompleted\x88\x01\x01\x12>\n" +
+	"\x1bassertions_required_samples\x18) \x01(\x05R\x19assertionsRequiredSamples\x12@\n" +
+	"\x1cassertions_completed_samples\x18* \x01(\x05R\x1aassertionsCompletedSamples\x12D\n" +
+	"\x1eassertions_incomplete_attempts\x18+ \x01(\x05R\x1cassertionsIncompleteAttempts\x12D\n" +
+	"\x1eassertions_unmeasured_attempts\x18, \x01(\x05R\x1cassertionsUnmeasuredAttempts\x12;\n" +
+	"\x17min_assertions_required\x18- \x01(\x05H\tR\x15minAssertionsRequired\x88\x01\x01\x12;\n" +
+	"\x17max_assertions_required\x18. \x01(\x05H\n" +
+	"R\x15maxAssertionsRequired\x88\x01\x01B\x15\n" +
 	"\x13_contradiction_rateB\x1d\n" +
 	"\x1b_median_attempts_to_successB\x1c\n" +
 	"\x1a_median_seconds_to_successB!\n" +
 	"\x1f_median_seconds_to_first_actionB\x1a\n" +
 	"\x18_median_tool_round_tripsB \n" +
 	"\x1e_median_visual_reasoning_callsB\x16\n" +
-	"\x14_workflow_reuse_rate\"\xca\x04\n" +
+	"\x14_workflow_reuse_rateB\x1d\n" +
+	"\x1b_median_assertions_requiredB\x1e\n" +
+	"\x1c_median_assertions_completedB\x1a\n" +
+	"\x18_min_assertions_requiredB\x1a\n" +
+	"\x18_max_assertions_required\"\xca\x04\n" +
 	"\x17MeasureLearningResponse\x12\x14\n" +
 	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\x12\x0e\n" +

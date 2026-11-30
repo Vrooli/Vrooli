@@ -7,10 +7,9 @@
 package sketch_v1
 
 import (
-	preview "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/preview"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/shared"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
-	structpb "google.golang.org/protobuf/types/known/structpb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -23,882 +22,16 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type SketchTarget struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scenario      string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	Page          string                 `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SketchTarget) Reset() {
-	*x = SketchTarget{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SketchTarget) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SketchTarget) ProtoMessage() {}
-
-func (x *SketchTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SketchTarget.ProtoReflect.Descriptor instead.
-func (*SketchTarget) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *SketchTarget) GetScenario() string {
-	if x != nil {
-		return x.Scenario
-	}
-	return ""
-}
-
-func (x *SketchTarget) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-type AssetReference struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Asset         string                 `protobuf:"bytes,1,opt,name=asset,proto3" json:"asset,omitempty"`
-	Version       string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AssetReference) Reset() {
-	*x = AssetReference{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AssetReference) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AssetReference) ProtoMessage() {}
-
-func (x *AssetReference) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AssetReference.ProtoReflect.Descriptor instead.
-func (*AssetReference) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *AssetReference) GetAsset() string {
-	if x != nil {
-		return x.Asset
-	}
-	return ""
-}
-
-func (x *AssetReference) GetVersion() string {
-	if x != nil {
-		return x.Version
-	}
-	return ""
-}
-
-type Fill struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Asset         string                 `protobuf:"bytes,1,opt,name=asset,proto3" json:"asset,omitempty"`
-	Version       string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
-	Placeholder   string                 `protobuf:"bytes,3,opt,name=placeholder,proto3" json:"placeholder,omitempty"`
-	Intent        string                 `protobuf:"bytes,4,opt,name=intent,proto3" json:"intent,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Fill) Reset() {
-	*x = Fill{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Fill) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Fill) ProtoMessage() {}
-
-func (x *Fill) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Fill.ProtoReflect.Descriptor instead.
-func (*Fill) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *Fill) GetAsset() string {
-	if x != nil {
-		return x.Asset
-	}
-	return ""
-}
-
-func (x *Fill) GetVersion() string {
-	if x != nil {
-		return x.Version
-	}
-	return ""
-}
-
-func (x *Fill) GetPlaceholder() string {
-	if x != nil {
-		return x.Placeholder
-	}
-	return ""
-}
-
-func (x *Fill) GetIntent() string {
-	if x != nil {
-		return x.Intent
-	}
-	return ""
-}
-
-type Grid struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	X             int32                  `protobuf:"varint,1,opt,name=x,proto3" json:"x,omitempty"`
-	Y             int32                  `protobuf:"varint,2,opt,name=y,proto3" json:"y,omitempty"`
-	W             int32                  `protobuf:"varint,3,opt,name=w,proto3" json:"w,omitempty"`
-	H             int32                  `protobuf:"varint,4,opt,name=h,proto3" json:"h,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Grid) Reset() {
-	*x = Grid{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Grid) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Grid) ProtoMessage() {}
-
-func (x *Grid) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Grid.ProtoReflect.Descriptor instead.
-func (*Grid) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *Grid) GetX() int32 {
-	if x != nil {
-		return x.X
-	}
-	return 0
-}
-
-func (x *Grid) GetY() int32 {
-	if x != nil {
-		return x.Y
-	}
-	return 0
-}
-
-func (x *Grid) GetW() int32 {
-	if x != nil {
-		return x.W
-	}
-	return 0
-}
-
-func (x *Grid) GetH() int32 {
-	if x != nil {
-		return x.H
-	}
-	return 0
-}
-
-type SketchRegion struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Locked        bool                   `protobuf:"varint,6,opt,name=locked,proto3" json:"locked,omitempty"`
-	Origin        string                 `protobuf:"bytes,5,opt,name=origin,proto3" json:"origin,omitempty"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Note          string                 `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
-	Elements      []string               `protobuf:"bytes,3,rep,name=elements,proto3" json:"elements,omitempty"`
-	Grid          *Grid                  `protobuf:"bytes,4,opt,name=grid,proto3" json:"grid,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SketchRegion) Reset() {
-	*x = SketchRegion{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SketchRegion) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SketchRegion) ProtoMessage() {}
-
-func (x *SketchRegion) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SketchRegion.ProtoReflect.Descriptor instead.
-func (*SketchRegion) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *SketchRegion) GetLocked() bool {
-	if x != nil {
-		return x.Locked
-	}
-	return false
-}
-
-func (x *SketchRegion) GetOrigin() string {
-	if x != nil {
-		return x.Origin
-	}
-	return ""
-}
-
-func (x *SketchRegion) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *SketchRegion) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
-func (x *SketchRegion) GetElements() []string {
-	if x != nil {
-		return x.Elements
-	}
-	return nil
-}
-
-func (x *SketchRegion) GetGrid() *Grid {
-	if x != nil {
-		return x.Grid
-	}
-	return nil
-}
-
-type Placement struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Region        string                 `protobuf:"bytes,1,opt,name=region,proto3" json:"region,omitempty"`
-	Fills         *Fill                  `protobuf:"bytes,2,opt,name=fills,proto3" json:"fills,omitempty"`
-	State         string                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
-	Note          string                 `protobuf:"bytes,4,opt,name=note,proto3" json:"note,omitempty"`
-	Intent        string                 `protobuf:"bytes,5,opt,name=intent,proto3" json:"intent,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Placement) Reset() {
-	*x = Placement{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Placement) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Placement) ProtoMessage() {}
-
-func (x *Placement) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Placement.ProtoReflect.Descriptor instead.
-func (*Placement) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *Placement) GetRegion() string {
-	if x != nil {
-		return x.Region
-	}
-	return ""
-}
-
-func (x *Placement) GetFills() *Fill {
-	if x != nil {
-		return x.Fills
-	}
-	return nil
-}
-
-func (x *Placement) GetState() string {
-	if x != nil {
-		return x.State
-	}
-	return ""
-}
-
-func (x *Placement) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
-func (x *Placement) GetIntent() string {
-	if x != nil {
-		return x.Intent
-	}
-	return ""
-}
-
-type UnplacedItem struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Was           string                 `protobuf:"bytes,1,opt,name=was,proto3" json:"was,omitempty"`
-	Reason        string                 `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
-	Region        string                 `protobuf:"bytes,3,opt,name=region,proto3" json:"region,omitempty"`
-	Placement     *Placement             `protobuf:"bytes,4,opt,name=placement,proto3" json:"placement,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UnplacedItem) Reset() {
-	*x = UnplacedItem{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UnplacedItem) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UnplacedItem) ProtoMessage() {}
-
-func (x *UnplacedItem) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UnplacedItem.ProtoReflect.Descriptor instead.
-func (*UnplacedItem) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *UnplacedItem) GetWas() string {
-	if x != nil {
-		return x.Was
-	}
-	return ""
-}
-
-func (x *UnplacedItem) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-func (x *UnplacedItem) GetRegion() string {
-	if x != nil {
-		return x.Region
-	}
-	return ""
-}
-
-func (x *UnplacedItem) GetPlacement() *Placement {
-	if x != nil {
-		return x.Placement
-	}
-	return nil
-}
-
-type SketchNote struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
-	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SketchNote) Reset() {
-	*x = SketchNote{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SketchNote) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SketchNote) ProtoMessage() {}
-
-func (x *SketchNote) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SketchNote.ProtoReflect.Descriptor instead.
-func (*SketchNote) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *SketchNote) GetScope() string {
-	if x != nil {
-		return x.Scope
-	}
-	return ""
-}
-
-func (x *SketchNote) GetText() string {
-	if x != nil {
-		return x.Text
-	}
-	return ""
-}
-
-type RenderRegion struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Optional containing region. Slot is relative to that asset's props;
-	// absent means the page template. Parents must form an acyclic graph.
-	Parent         string   `protobuf:"bytes,7,opt,name=parent,proto3" json:"parent,omitempty"`
-	Story          string   `protobuf:"bytes,6,opt,name=story,proto3" json:"story,omitempty"`
-	TemplateRegion string   `protobuf:"bytes,5,opt,name=template_region,json=templateRegion,proto3" json:"template_region,omitempty"`
-	Id             string   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Export         string   `protobuf:"bytes,2,opt,name=export,proto3" json:"export,omitempty"`
-	Slot           []string `protobuf:"bytes,3,rep,name=slot,proto3" json:"slot,omitempty"`
-	Optional       bool     `protobuf:"varint,4,opt,name=optional,proto3" json:"optional,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *RenderRegion) Reset() {
-	*x = RenderRegion{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RenderRegion) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RenderRegion) ProtoMessage() {}
-
-func (x *RenderRegion) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RenderRegion.ProtoReflect.Descriptor instead.
-func (*RenderRegion) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *RenderRegion) GetParent() string {
-	if x != nil {
-		return x.Parent
-	}
-	return ""
-}
-
-func (x *RenderRegion) GetStory() string {
-	if x != nil {
-		return x.Story
-	}
-	return ""
-}
-
-func (x *RenderRegion) GetTemplateRegion() string {
-	if x != nil {
-		return x.TemplateRegion
-	}
-	return ""
-}
-
-func (x *RenderRegion) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *RenderRegion) GetExport() string {
-	if x != nil {
-		return x.Export
-	}
-	return ""
-}
-
-func (x *RenderRegion) GetSlot() []string {
-	if x != nil {
-		return x.Slot
-	}
-	return nil
-}
-
-func (x *RenderRegion) GetOptional() bool {
-	if x != nil {
-		return x.Optional
-	}
-	return false
-}
-
-type RenderFixture struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        string                 `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	Asset         string                 `protobuf:"bytes,2,opt,name=asset,proto3" json:"asset,omitempty"`
-	Version       string                 `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
-	State         string                 `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
-	Field         string                 `protobuf:"bytes,5,opt,name=field,proto3" json:"field,omitempty"`
-	Prop          []string               `protobuf:"bytes,6,rep,name=prop,proto3" json:"prop,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RenderFixture) Reset() {
-	*x = RenderFixture{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RenderFixture) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RenderFixture) ProtoMessage() {}
-
-func (x *RenderFixture) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RenderFixture.ProtoReflect.Descriptor instead.
-func (*RenderFixture) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *RenderFixture) GetTarget() string {
-	if x != nil {
-		return x.Target
-	}
-	return ""
-}
-
-func (x *RenderFixture) GetAsset() string {
-	if x != nil {
-		return x.Asset
-	}
-	return ""
-}
-
-func (x *RenderFixture) GetVersion() string {
-	if x != nil {
-		return x.Version
-	}
-	return ""
-}
-
-func (x *RenderFixture) GetState() string {
-	if x != nil {
-		return x.State
-	}
-	return ""
-}
-
-func (x *RenderFixture) GetField() string {
-	if x != nil {
-		return x.Field
-	}
-	return ""
-}
-
-func (x *RenderFixture) GetProp() []string {
-	if x != nil {
-		return x.Prop
-	}
-	return nil
-}
-
-type RenderSettings struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	TemplateExport string                 `protobuf:"bytes,1,opt,name=template_export,json=templateExport,proto3" json:"template_export,omitempty"`
-	Regions        []*RenderRegion        `protobuf:"bytes,2,rep,name=regions,proto3" json:"regions,omitempty"`
-	Bindings       *structpb.Struct       `protobuf:"bytes,3,opt,name=bindings,proto3" json:"bindings,omitempty"`
-	Fixtures       []*RenderFixture       `protobuf:"bytes,4,rep,name=fixtures,proto3" json:"fixtures,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *RenderSettings) Reset() {
-	*x = RenderSettings{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RenderSettings) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RenderSettings) ProtoMessage() {}
-
-func (x *RenderSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RenderSettings.ProtoReflect.Descriptor instead.
-func (*RenderSettings) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *RenderSettings) GetTemplateExport() string {
-	if x != nil {
-		return x.TemplateExport
-	}
-	return ""
-}
-
-func (x *RenderSettings) GetRegions() []*RenderRegion {
-	if x != nil {
-		return x.Regions
-	}
-	return nil
-}
-
-func (x *RenderSettings) GetBindings() *structpb.Struct {
-	if x != nil {
-		return x.Bindings
-	}
-	return nil
-}
-
-func (x *RenderSettings) GetFixtures() []*RenderFixture {
-	if x != nil {
-		return x.Fixtures
-	}
-	return nil
-}
-
-type Sketch struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Viewport      string                 `protobuf:"bytes,1,opt,name=viewport,proto3" json:"viewport,omitempty"`
-	Template      *AssetReference        `protobuf:"bytes,2,opt,name=template,proto3" json:"template,omitempty"`
-	Placements    []*Placement           `protobuf:"bytes,3,rep,name=placements,proto3" json:"placements,omitempty"`
-	Unplaced      []*UnplacedItem        `protobuf:"bytes,4,rep,name=unplaced,proto3" json:"unplaced,omitempty"`
-	Notes         []*SketchNote          `protobuf:"bytes,5,rep,name=notes,proto3" json:"notes,omitempty"`
-	Regions       []*SketchRegion        `protobuf:"bytes,6,rep,name=regions,proto3" json:"regions,omitempty"`
-	Render        *RenderSettings        `protobuf:"bytes,7,opt,name=render,proto3" json:"render,omitempty"`
-	Intent        *DesignIntent          `protobuf:"bytes,8,opt,name=intent,proto3" json:"intent,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Sketch) Reset() {
-	*x = Sketch{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Sketch) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Sketch) ProtoMessage() {}
-
-func (x *Sketch) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Sketch.ProtoReflect.Descriptor instead.
-func (*Sketch) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *Sketch) GetViewport() string {
-	if x != nil {
-		return x.Viewport
-	}
-	return ""
-}
-
-func (x *Sketch) GetTemplate() *AssetReference {
-	if x != nil {
-		return x.Template
-	}
-	return nil
-}
-
-func (x *Sketch) GetPlacements() []*Placement {
-	if x != nil {
-		return x.Placements
-	}
-	return nil
-}
-
-func (x *Sketch) GetUnplaced() []*UnplacedItem {
-	if x != nil {
-		return x.Unplaced
-	}
-	return nil
-}
-
-func (x *Sketch) GetNotes() []*SketchNote {
-	if x != nil {
-		return x.Notes
-	}
-	return nil
-}
-
-func (x *Sketch) GetRegions() []*SketchRegion {
-	if x != nil {
-		return x.Regions
-	}
-	return nil
-}
-
-func (x *Sketch) GetRender() *RenderSettings {
-	if x != nil {
-		return x.Render
-	}
-	return nil
-}
-
-func (x *Sketch) GetIntent() *DesignIntent {
-	if x != nil {
-		return x.Intent
-	}
-	return nil
-}
-
 type GetSketchRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target        *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetSketchRequest) Reset() {
 	*x = GetSketchRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[12]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -910,7 +43,7 @@ func (x *GetSketchRequest) String() string {
 func (*GetSketchRequest) ProtoMessage() {}
 
 func (x *GetSketchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[12]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -923,10 +56,10 @@ func (x *GetSketchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSketchRequest.ProtoReflect.Descriptor instead.
 func (*GetSketchRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{12}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *GetSketchRequest) GetTarget() *SketchTarget {
+func (x *GetSketchRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -935,17 +68,17 @@ func (x *GetSketchRequest) GetTarget() *SketchTarget {
 
 type GetSketchResponse struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
-	Sketch          *Sketch                `protobuf:"bytes,1,opt,name=sketch,proto3" json:"sketch,omitempty"`
+	Sketch          *shared.Sketch         `protobuf:"bytes,1,opt,name=sketch,proto3" json:"sketch,omitempty"`
 	DocumentPath    string                 `protobuf:"bytes,2,opt,name=document_path,json=documentPath,proto3" json:"document_path,omitempty"`
 	ContentHash     string                 `protobuf:"bytes,3,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
-	DeclaredRegions []*SketchRegion        `protobuf:"bytes,4,rep,name=declared_regions,json=declaredRegions,proto3" json:"declared_regions,omitempty"`
+	DeclaredRegions []*shared.SketchRegion `protobuf:"bytes,4,rep,name=declared_regions,json=declaredRegions,proto3" json:"declared_regions,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GetSketchResponse) Reset() {
 	*x = GetSketchResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[13]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -957,7 +90,7 @@ func (x *GetSketchResponse) String() string {
 func (*GetSketchResponse) ProtoMessage() {}
 
 func (x *GetSketchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[13]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -970,10 +103,10 @@ func (x *GetSketchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSketchResponse.ProtoReflect.Descriptor instead.
 func (*GetSketchResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{13}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *GetSketchResponse) GetSketch() *Sketch {
+func (x *GetSketchResponse) GetSketch() *shared.Sketch {
 	if x != nil {
 		return x.Sketch
 	}
@@ -994,7 +127,7 @@ func (x *GetSketchResponse) GetContentHash() string {
 	return ""
 }
 
-func (x *GetSketchResponse) GetDeclaredRegions() []*SketchRegion {
+func (x *GetSketchResponse) GetDeclaredRegions() []*shared.SketchRegion {
 	if x != nil {
 		return x.DeclaredRegions
 	}
@@ -1003,8 +136,8 @@ func (x *GetSketchResponse) GetDeclaredRegions() []*SketchRegion {
 
 type PutSketchRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	Target              *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	Sketch              *Sketch                `protobuf:"bytes,2,opt,name=sketch,proto3" json:"sketch,omitempty"`
+	Target              *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Sketch              *shared.Sketch         `protobuf:"bytes,2,opt,name=sketch,proto3" json:"sketch,omitempty"`
 	ExpectedContentHash string                 `protobuf:"bytes,3,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
@@ -1012,7 +145,7 @@ type PutSketchRequest struct {
 
 func (x *PutSketchRequest) Reset() {
 	*x = PutSketchRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[14]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1024,7 +157,7 @@ func (x *PutSketchRequest) String() string {
 func (*PutSketchRequest) ProtoMessage() {}
 
 func (x *PutSketchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[14]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1037,17 +170,17 @@ func (x *PutSketchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutSketchRequest.ProtoReflect.Descriptor instead.
 func (*PutSketchRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{14}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *PutSketchRequest) GetTarget() *SketchTarget {
+func (x *PutSketchRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
 	return nil
 }
 
-func (x *PutSketchRequest) GetSketch() *Sketch {
+func (x *PutSketchRequest) GetSketch() *shared.Sketch {
 	if x != nil {
 		return x.Sketch
 	}
@@ -1063,7 +196,7 @@ func (x *PutSketchRequest) GetExpectedContentHash() string {
 
 type PutSketchResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Sketch        *Sketch                `protobuf:"bytes,1,opt,name=sketch,proto3" json:"sketch,omitempty"`
+	Sketch        *shared.Sketch         `protobuf:"bytes,1,opt,name=sketch,proto3" json:"sketch,omitempty"`
 	DocumentPath  string                 `protobuf:"bytes,2,opt,name=document_path,json=documentPath,proto3" json:"document_path,omitempty"`
 	Changed       bool                   `protobuf:"varint,3,opt,name=changed,proto3" json:"changed,omitempty"`
 	ContentHash   string                 `protobuf:"bytes,4,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
@@ -1073,7 +206,7 @@ type PutSketchResponse struct {
 
 func (x *PutSketchResponse) Reset() {
 	*x = PutSketchResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[15]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1085,7 +218,7 @@ func (x *PutSketchResponse) String() string {
 func (*PutSketchResponse) ProtoMessage() {}
 
 func (x *PutSketchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[15]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1098,10 +231,10 @@ func (x *PutSketchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PutSketchResponse.ProtoReflect.Descriptor instead.
 func (*PutSketchResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{15}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *PutSketchResponse) GetSketch() *Sketch {
+func (x *PutSketchResponse) GetSketch() *shared.Sketch {
 	if x != nil {
 		return x.Sketch
 	}
@@ -1143,7 +276,7 @@ type Finding struct {
 
 func (x *Finding) Reset() {
 	*x = Finding{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[16]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1155,7 +288,7 @@ func (x *Finding) String() string {
 func (*Finding) ProtoMessage() {}
 
 func (x *Finding) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[16]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1168,7 +301,7 @@ func (x *Finding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Finding.ProtoReflect.Descriptor instead.
 func (*Finding) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{16}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Finding) GetCatalogId() string {
@@ -1244,7 +377,7 @@ type RegionVerdict struct {
 
 func (x *RegionVerdict) Reset() {
 	*x = RegionVerdict{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[17]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1256,7 +389,7 @@ func (x *RegionVerdict) String() string {
 func (*RegionVerdict) ProtoMessage() {}
 
 func (x *RegionVerdict) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[17]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1269,7 +402,7 @@ func (x *RegionVerdict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegionVerdict.ProtoReflect.Descriptor instead.
 func (*RegionVerdict) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{17}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *RegionVerdict) GetRegion() string {
@@ -1449,7 +582,7 @@ type Coverage struct {
 
 func (x *Coverage) Reset() {
 	*x = Coverage{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[18]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1461,7 +594,7 @@ func (x *Coverage) String() string {
 func (*Coverage) ProtoMessage() {}
 
 func (x *Coverage) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[18]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1474,7 +607,7 @@ func (x *Coverage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Coverage.ProtoReflect.Descriptor instead.
 func (*Coverage) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{18}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Coverage) GetBuilt() int32 {
@@ -1563,14 +696,14 @@ func (x *Coverage) GetResolvedLocal() int32 {
 
 type VerifySketchRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target        *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *VerifySketchRequest) Reset() {
 	*x = VerifySketchRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[19]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1582,7 +715,7 @@ func (x *VerifySketchRequest) String() string {
 func (*VerifySketchRequest) ProtoMessage() {}
 
 func (x *VerifySketchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[19]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1595,10 +728,10 @@ func (x *VerifySketchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifySketchRequest.ProtoReflect.Descriptor instead.
 func (*VerifySketchRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{19}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *VerifySketchRequest) GetTarget() *SketchTarget {
+func (x *VerifySketchRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -1617,7 +750,7 @@ type VerifySketchResponse struct {
 
 func (x *VerifySketchResponse) Reset() {
 	*x = VerifySketchResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[20]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1629,7 +762,7 @@ func (x *VerifySketchResponse) String() string {
 func (*VerifySketchResponse) ProtoMessage() {}
 
 func (x *VerifySketchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[20]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1642,7 +775,7 @@ func (x *VerifySketchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifySketchResponse.ProtoReflect.Descriptor instead.
 func (*VerifySketchResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{20}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *VerifySketchResponse) GetRegions() []*RegionVerdict {
@@ -1684,7 +817,7 @@ type TierCheck struct {
 
 func (x *TierCheck) Reset() {
 	*x = TierCheck{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[21]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1696,7 +829,7 @@ func (x *TierCheck) String() string {
 func (*TierCheck) ProtoMessage() {}
 
 func (x *TierCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[21]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1709,7 +842,7 @@ func (x *TierCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TierCheck.ProtoReflect.Descriptor instead.
 func (*TierCheck) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{21}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *TierCheck) GetTier() int32 {
@@ -1746,7 +879,7 @@ type DecompositionItem struct {
 
 func (x *DecompositionItem) Reset() {
 	*x = DecompositionItem{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[22]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1758,7 +891,7 @@ func (x *DecompositionItem) String() string {
 func (*DecompositionItem) ProtoMessage() {}
 
 func (x *DecompositionItem) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[22]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1771,7 +904,7 @@ func (x *DecompositionItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecompositionItem.ProtoReflect.Descriptor instead.
 func (*DecompositionItem) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{22}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DecompositionItem) GetComponent() string {
@@ -1821,7 +954,7 @@ type TemplateCandidate struct {
 
 func (x *TemplateCandidate) Reset() {
 	*x = TemplateCandidate{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[23]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1833,7 +966,7 @@ func (x *TemplateCandidate) String() string {
 func (*TemplateCandidate) ProtoMessage() {}
 
 func (x *TemplateCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[23]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1846,7 +979,7 @@ func (x *TemplateCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TemplateCandidate.ProtoReflect.Descriptor instead.
 func (*TemplateCandidate) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{23}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TemplateCandidate) GetAsset() string {
@@ -1879,7 +1012,7 @@ func (x *TemplateCandidate) GetMatchingRegions() []string {
 
 type ImportPageRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	Target              *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target              *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	Write               bool                   `protobuf:"varint,2,opt,name=write,proto3" json:"write,omitempty"`
 	ExpectedContentHash string                 `protobuf:"bytes,3,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
 	unknownFields       protoimpl.UnknownFields
@@ -1888,7 +1021,7 @@ type ImportPageRequest struct {
 
 func (x *ImportPageRequest) Reset() {
 	*x = ImportPageRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[24]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1900,7 +1033,7 @@ func (x *ImportPageRequest) String() string {
 func (*ImportPageRequest) ProtoMessage() {}
 
 func (x *ImportPageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[24]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1913,10 +1046,10 @@ func (x *ImportPageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportPageRequest.ProtoReflect.Descriptor instead.
 func (*ImportPageRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{24}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{12}
 }
 
-func (x *ImportPageRequest) GetTarget() *SketchTarget {
+func (x *ImportPageRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -1939,7 +1072,7 @@ func (x *ImportPageRequest) GetExpectedContentHash() string {
 
 type ImportPageResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Sketch        *Sketch                `protobuf:"bytes,1,opt,name=sketch,proto3" json:"sketch,omitempty"`
+	Sketch        *shared.Sketch         `protobuf:"bytes,1,opt,name=sketch,proto3" json:"sketch,omitempty"`
 	Items         []*DecompositionItem   `protobuf:"bytes,2,rep,name=items,proto3" json:"items,omitempty"`
 	Templates     []*TemplateCandidate   `protobuf:"bytes,3,rep,name=templates,proto3" json:"templates,omitempty"`
 	Written       bool                   `protobuf:"varint,4,opt,name=written,proto3" json:"written,omitempty"`
@@ -1951,7 +1084,7 @@ type ImportPageResponse struct {
 
 func (x *ImportPageResponse) Reset() {
 	*x = ImportPageResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[25]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1963,7 +1096,7 @@ func (x *ImportPageResponse) String() string {
 func (*ImportPageResponse) ProtoMessage() {}
 
 func (x *ImportPageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[25]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1976,10 +1109,10 @@ func (x *ImportPageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportPageResponse.ProtoReflect.Descriptor instead.
 func (*ImportPageResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{25}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{13}
 }
 
-func (x *ImportPageResponse) GetSketch() *Sketch {
+func (x *ImportPageResponse) GetSketch() *shared.Sketch {
 	if x != nil {
 		return x.Sketch
 	}
@@ -2023,7 +1156,7 @@ func (x *ImportPageResponse) GetContentHash() string {
 
 type PlaceRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	Target              *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target              *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	Region              string                 `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
 	Asset               string                 `protobuf:"bytes,3,opt,name=asset,proto3" json:"asset,omitempty"`
 	Version             string                 `protobuf:"bytes,4,opt,name=version,proto3" json:"version,omitempty"`
@@ -2035,7 +1168,7 @@ type PlaceRequest struct {
 
 func (x *PlaceRequest) Reset() {
 	*x = PlaceRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[26]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2047,7 +1180,7 @@ func (x *PlaceRequest) String() string {
 func (*PlaceRequest) ProtoMessage() {}
 
 func (x *PlaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[26]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2060,10 +1193,10 @@ func (x *PlaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaceRequest.ProtoReflect.Descriptor instead.
 func (*PlaceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{26}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{14}
 }
 
-func (x *PlaceRequest) GetTarget() *SketchTarget {
+func (x *PlaceRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -2107,7 +1240,7 @@ func (x *PlaceRequest) GetExpectedContentHash() string {
 
 type PlaceholderRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	Target              *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target              *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	Region              string                 `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
 	Placeholder         string                 `protobuf:"bytes,3,opt,name=placeholder,proto3" json:"placeholder,omitempty"`
 	Intent              string                 `protobuf:"bytes,4,opt,name=intent,proto3" json:"intent,omitempty"`
@@ -2119,7 +1252,7 @@ type PlaceholderRequest struct {
 
 func (x *PlaceholderRequest) Reset() {
 	*x = PlaceholderRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[27]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2131,7 +1264,7 @@ func (x *PlaceholderRequest) String() string {
 func (*PlaceholderRequest) ProtoMessage() {}
 
 func (x *PlaceholderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[27]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2144,10 +1277,10 @@ func (x *PlaceholderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaceholderRequest.ProtoReflect.Descriptor instead.
 func (*PlaceholderRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{27}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{15}
 }
 
-func (x *PlaceholderRequest) GetTarget() *SketchTarget {
+func (x *PlaceholderRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -2191,7 +1324,7 @@ func (x *PlaceholderRequest) GetExpectedContentHash() string {
 
 type AddNoteRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	Target              *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target              *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	Scope               string                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
 	Text                string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
 	ExpectedContentHash string                 `protobuf:"bytes,4,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
@@ -2201,7 +1334,7 @@ type AddNoteRequest struct {
 
 func (x *AddNoteRequest) Reset() {
 	*x = AddNoteRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[28]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2213,7 +1346,7 @@ func (x *AddNoteRequest) String() string {
 func (*AddNoteRequest) ProtoMessage() {}
 
 func (x *AddNoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[28]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2226,10 +1359,10 @@ func (x *AddNoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddNoteRequest.ProtoReflect.Descriptor instead.
 func (*AddNoteRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{28}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{16}
 }
 
-func (x *AddNoteRequest) GetTarget() *SketchTarget {
+func (x *AddNoteRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -2259,7 +1392,7 @@ func (x *AddNoteRequest) GetExpectedContentHash() string {
 
 type UnplaceRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	Target              *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target              *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	Region              string                 `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
 	Reason              string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
 	ExpectedContentHash string                 `protobuf:"bytes,4,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
@@ -2269,7 +1402,7 @@ type UnplaceRequest struct {
 
 func (x *UnplaceRequest) Reset() {
 	*x = UnplaceRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[29]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2281,7 +1414,7 @@ func (x *UnplaceRequest) String() string {
 func (*UnplaceRequest) ProtoMessage() {}
 
 func (x *UnplaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[29]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2294,10 +1427,10 @@ func (x *UnplaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnplaceRequest.ProtoReflect.Descriptor instead.
 func (*UnplaceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{29}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{17}
 }
 
-func (x *UnplaceRequest) GetTarget() *SketchTarget {
+func (x *UnplaceRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -2335,7 +1468,7 @@ type RegionRemap struct {
 
 func (x *RegionRemap) Reset() {
 	*x = RegionRemap{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[30]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2347,7 +1480,7 @@ func (x *RegionRemap) String() string {
 func (*RegionRemap) ProtoMessage() {}
 
 func (x *RegionRemap) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[30]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2360,7 +1493,7 @@ func (x *RegionRemap) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegionRemap.ProtoReflect.Descriptor instead.
 func (*RegionRemap) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{30}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *RegionRemap) GetFrom() string {
@@ -2379,7 +1512,7 @@ func (x *RegionRemap) GetTo() string {
 
 type SetTemplateRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	Target              *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target              *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	Asset               string                 `protobuf:"bytes,2,opt,name=asset,proto3" json:"asset,omitempty"`
 	Version             string                 `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
 	Remap               []*RegionRemap         `protobuf:"bytes,4,rep,name=remap,proto3" json:"remap,omitempty"`
@@ -2392,7 +1525,7 @@ type SetTemplateRequest struct {
 
 func (x *SetTemplateRequest) Reset() {
 	*x = SetTemplateRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[31]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2404,7 +1537,7 @@ func (x *SetTemplateRequest) String() string {
 func (*SetTemplateRequest) ProtoMessage() {}
 
 func (x *SetTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[31]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2417,10 +1550,10 @@ func (x *SetTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTemplateRequest.ProtoReflect.Descriptor instead.
 func (*SetTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{31}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{19}
 }
 
-func (x *SetTemplateRequest) GetTarget() *SketchTarget {
+func (x *SetTemplateRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -2472,8 +1605,8 @@ func (x *SetTemplateRequest) GetPreview() bool {
 type SetTemplateResponse struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	RequiresConfirmation bool                   `protobuf:"varint,6,opt,name=requires_confirmation,json=requiresConfirmation,proto3" json:"requires_confirmation,omitempty"`
-	Sketch               *Sketch                `protobuf:"bytes,1,opt,name=sketch,proto3" json:"sketch,omitempty"`
-	NewlyUnplaced        []*UnplacedItem        `protobuf:"bytes,2,rep,name=newly_unplaced,json=newlyUnplaced,proto3" json:"newly_unplaced,omitempty"`
+	Sketch               *shared.Sketch         `protobuf:"bytes,1,opt,name=sketch,proto3" json:"sketch,omitempty"`
+	NewlyUnplaced        []*shared.UnplacedItem `protobuf:"bytes,2,rep,name=newly_unplaced,json=newlyUnplaced,proto3" json:"newly_unplaced,omitempty"`
 	DocumentPath         string                 `protobuf:"bytes,3,opt,name=document_path,json=documentPath,proto3" json:"document_path,omitempty"`
 	Changed              bool                   `protobuf:"varint,4,opt,name=changed,proto3" json:"changed,omitempty"`
 	ContentHash          string                 `protobuf:"bytes,5,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
@@ -2483,7 +1616,7 @@ type SetTemplateResponse struct {
 
 func (x *SetTemplateResponse) Reset() {
 	*x = SetTemplateResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[32]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2495,7 +1628,7 @@ func (x *SetTemplateResponse) String() string {
 func (*SetTemplateResponse) ProtoMessage() {}
 
 func (x *SetTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[32]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2508,7 +1641,7 @@ func (x *SetTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTemplateResponse.ProtoReflect.Descriptor instead.
 func (*SetTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{32}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SetTemplateResponse) GetRequiresConfirmation() bool {
@@ -2518,14 +1651,14 @@ func (x *SetTemplateResponse) GetRequiresConfirmation() bool {
 	return false
 }
 
-func (x *SetTemplateResponse) GetSketch() *Sketch {
+func (x *SetTemplateResponse) GetSketch() *shared.Sketch {
 	if x != nil {
 		return x.Sketch
 	}
 	return nil
 }
 
-func (x *SetTemplateResponse) GetNewlyUnplaced() []*UnplacedItem {
+func (x *SetTemplateResponse) GetNewlyUnplaced() []*shared.UnplacedItem {
 	if x != nil {
 		return x.NewlyUnplaced
 	}
@@ -2567,7 +1700,7 @@ type BriefItem struct {
 
 func (x *BriefItem) Reset() {
 	*x = BriefItem{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[33]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2579,7 +1712,7 @@ func (x *BriefItem) String() string {
 func (*BriefItem) ProtoMessage() {}
 
 func (x *BriefItem) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[33]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2592,7 +1725,7 @@ func (x *BriefItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BriefItem.ProtoReflect.Descriptor instead.
 func (*BriefItem) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{33}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *BriefItem) GetOrder() int32 {
@@ -2639,14 +1772,14 @@ func (x *BriefItem) GetConstraint() string {
 
 type BuildBriefRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target        *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BuildBriefRequest) Reset() {
 	*x = BuildBriefRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[34]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2658,7 +1791,7 @@ func (x *BuildBriefRequest) String() string {
 func (*BuildBriefRequest) ProtoMessage() {}
 
 func (x *BuildBriefRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[34]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2671,10 +1804,10 @@ func (x *BuildBriefRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildBriefRequest.ProtoReflect.Descriptor instead.
 func (*BuildBriefRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{34}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{22}
 }
 
-func (x *BuildBriefRequest) GetTarget() *SketchTarget {
+func (x *BuildBriefRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -2692,7 +1825,7 @@ type BuildBriefResponse struct {
 
 func (x *BuildBriefResponse) Reset() {
 	*x = BuildBriefResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[35]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2704,7 +1837,7 @@ func (x *BuildBriefResponse) String() string {
 func (*BuildBriefResponse) ProtoMessage() {}
 
 func (x *BuildBriefResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[35]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2717,7 +1850,7 @@ func (x *BuildBriefResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuildBriefResponse.ProtoReflect.Descriptor instead.
 func (*BuildBriefResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{35}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *BuildBriefResponse) GetMarkdown() string {
@@ -2752,7 +1885,7 @@ type RevisionConflict struct {
 
 func (x *RevisionConflict) Reset() {
 	*x = RevisionConflict{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[36]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2764,7 +1897,7 @@ func (x *RevisionConflict) String() string {
 func (*RevisionConflict) ProtoMessage() {}
 
 func (x *RevisionConflict) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[36]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2777,7 +1910,7 @@ func (x *RevisionConflict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevisionConflict.ProtoReflect.Descriptor instead.
 func (*RevisionConflict) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{36}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RevisionConflict) GetExpectedContentHash() string {
@@ -2796,14 +1929,14 @@ func (x *RevisionConflict) GetCurrentContentHash() string {
 
 type GetHistoryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Target        *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target        *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetHistoryRequest) Reset() {
 	*x = GetHistoryRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[37]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2815,7 +1948,7 @@ func (x *GetHistoryRequest) String() string {
 func (*GetHistoryRequest) ProtoMessage() {}
 
 func (x *GetHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[37]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2828,10 +1961,10 @@ func (x *GetHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{37}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{25}
 }
 
-func (x *GetHistoryRequest) GetTarget() *SketchTarget {
+func (x *GetHistoryRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -2843,16 +1976,16 @@ type SketchRevision struct {
 	ContentHash     string                 `protobuf:"bytes,1,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
 	CreatedFromHash string                 `protobuf:"bytes,2,opt,name=created_from_hash,json=createdFromHash,proto3" json:"created_from_hash,omitempty"`
 	CreatedAt       string                 `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	Sketch          *Sketch                `protobuf:"bytes,4,opt,name=sketch,proto3" json:"sketch,omitempty"`
+	Sketch          *shared.Sketch         `protobuf:"bytes,4,opt,name=sketch,proto3" json:"sketch,omitempty"`
 	Current         bool                   `protobuf:"varint,5,opt,name=current,proto3" json:"current,omitempty"`
-	DeclaredRegions []*SketchRegion        `protobuf:"bytes,6,rep,name=declared_regions,json=declaredRegions,proto3" json:"declared_regions,omitempty"`
+	DeclaredRegions []*shared.SketchRegion `protobuf:"bytes,6,rep,name=declared_regions,json=declaredRegions,proto3" json:"declared_regions,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SketchRevision) Reset() {
 	*x = SketchRevision{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[38]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2864,7 +1997,7 @@ func (x *SketchRevision) String() string {
 func (*SketchRevision) ProtoMessage() {}
 
 func (x *SketchRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[38]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2877,7 +2010,7 @@ func (x *SketchRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SketchRevision.ProtoReflect.Descriptor instead.
 func (*SketchRevision) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{38}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SketchRevision) GetContentHash() string {
@@ -2901,7 +2034,7 @@ func (x *SketchRevision) GetCreatedAt() string {
 	return ""
 }
 
-func (x *SketchRevision) GetSketch() *Sketch {
+func (x *SketchRevision) GetSketch() *shared.Sketch {
 	if x != nil {
 		return x.Sketch
 	}
@@ -2915,7 +2048,7 @@ func (x *SketchRevision) GetCurrent() bool {
 	return false
 }
 
-func (x *SketchRevision) GetDeclaredRegions() []*SketchRegion {
+func (x *SketchRevision) GetDeclaredRegions() []*shared.SketchRegion {
 	if x != nil {
 		return x.DeclaredRegions
 	}
@@ -2932,7 +2065,7 @@ type GetHistoryResponse struct {
 
 func (x *GetHistoryResponse) Reset() {
 	*x = GetHistoryResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[39]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2944,7 +2077,7 @@ func (x *GetHistoryResponse) String() string {
 func (*GetHistoryResponse) ProtoMessage() {}
 
 func (x *GetHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[39]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2957,7 +2090,7 @@ func (x *GetHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{39}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetHistoryResponse) GetRevisions() []*SketchRevision {
@@ -2976,7 +2109,7 @@ func (x *GetHistoryResponse) GetCurrentContentHash() string {
 
 type RecoverSketchRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	Target              *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target              *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	ExpectedContentHash string                 `protobuf:"bytes,2,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
@@ -2984,7 +2117,7 @@ type RecoverSketchRequest struct {
 
 func (x *RecoverSketchRequest) Reset() {
 	*x = RecoverSketchRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[40]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2996,7 +2129,7 @@ func (x *RecoverSketchRequest) String() string {
 func (*RecoverSketchRequest) ProtoMessage() {}
 
 func (x *RecoverSketchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[40]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3009,10 +2142,10 @@ func (x *RecoverSketchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoverSketchRequest.ProtoReflect.Descriptor instead.
 func (*RecoverSketchRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{40}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{28}
 }
 
-func (x *RecoverSketchRequest) GetTarget() *SketchTarget {
+func (x *RecoverSketchRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -3036,7 +2169,7 @@ type ListDesignPagesRequest struct {
 
 func (x *ListDesignPagesRequest) Reset() {
 	*x = ListDesignPagesRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[41]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3048,7 +2181,7 @@ func (x *ListDesignPagesRequest) String() string {
 func (*ListDesignPagesRequest) ProtoMessage() {}
 
 func (x *ListDesignPagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[41]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3061,7 +2194,7 @@ func (x *ListDesignPagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDesignPagesRequest.ProtoReflect.Descriptor instead.
 func (*ListDesignPagesRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{41}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListDesignPagesRequest) GetScenario() string {
@@ -3082,7 +2215,7 @@ type DesignScenario struct {
 
 func (x *DesignScenario) Reset() {
 	*x = DesignScenario{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[42]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3094,7 +2227,7 @@ func (x *DesignScenario) String() string {
 func (*DesignScenario) ProtoMessage() {}
 
 func (x *DesignScenario) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[42]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3107,7 +2240,7 @@ func (x *DesignScenario) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesignScenario.ProtoReflect.Descriptor instead.
 func (*DesignScenario) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{42}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *DesignScenario) GetScenario() string {
@@ -3148,7 +2281,7 @@ type DesignPage struct {
 
 func (x *DesignPage) Reset() {
 	*x = DesignPage{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[43]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3160,7 +2293,7 @@ func (x *DesignPage) String() string {
 func (*DesignPage) ProtoMessage() {}
 
 func (x *DesignPage) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[43]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3173,7 +2306,7 @@ func (x *DesignPage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesignPage.ProtoReflect.Descriptor instead.
 func (*DesignPage) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{43}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DesignPage) GetPage() string {
@@ -3250,7 +2383,7 @@ type ListDesignPagesResponse struct {
 
 func (x *ListDesignPagesResponse) Reset() {
 	*x = ListDesignPagesResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[44]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3262,7 +2395,7 @@ func (x *ListDesignPagesResponse) String() string {
 func (*ListDesignPagesResponse) ProtoMessage() {}
 
 func (x *ListDesignPagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[44]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3275,7 +2408,7 @@ func (x *ListDesignPagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDesignPagesResponse.ProtoReflect.Descriptor instead.
 func (*ListDesignPagesResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{44}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ListDesignPagesResponse) GetScenarios() []*DesignScenario {
@@ -3301,7 +2434,7 @@ func (x *ListDesignPagesResponse) GetIssues() []string {
 
 type RenderSketchRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	Target              *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target              *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	ExpectedContentHash string                 `protobuf:"bytes,2,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
 	MissingLabel        string                 `protobuf:"bytes,3,opt,name=missing_label,json=missingLabel,proto3" json:"missing_label,omitempty"`
 	FailedLabel         string                 `protobuf:"bytes,4,opt,name=failed_label,json=failedLabel,proto3" json:"failed_label,omitempty"`
@@ -3314,7 +2447,7 @@ type RenderSketchRequest struct {
 
 func (x *RenderSketchRequest) Reset() {
 	*x = RenderSketchRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[45]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3326,7 +2459,7 @@ func (x *RenderSketchRequest) String() string {
 func (*RenderSketchRequest) ProtoMessage() {}
 
 func (x *RenderSketchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[45]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3339,10 +2472,10 @@ func (x *RenderSketchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenderSketchRequest.ProtoReflect.Descriptor instead.
 func (*RenderSketchRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{45}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{33}
 }
 
-func (x *RenderSketchRequest) GetTarget() *SketchTarget {
+func (x *RenderSketchRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -3391,512 +2524,19 @@ func (x *RenderSketchRequest) GetDirection() string {
 	return ""
 }
 
-type DesignConstraints struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	DesignSource string                 `protobuf:"bytes,1,opt,name=design_source,json=designSource,proto3" json:"design_source,omitempty"`
-	// Exact source bytes consulted when proposing; not a conformance receipt.
-	DesignSourceHash         string `protobuf:"bytes,4,opt,name=design_source_hash,json=designSourceHash,proto3" json:"design_source_hash,omitempty"`
-	PreserveRoutes           *bool  `protobuf:"varint,2,opt,name=preserve_routes,json=preserveRoutes,proto3,oneof" json:"preserve_routes,omitempty"`
-	PreserveBusinessBehavior *bool  `protobuf:"varint,3,opt,name=preserve_business_behavior,json=preserveBusinessBehavior,proto3,oneof" json:"preserve_business_behavior,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
-}
-
-func (x *DesignConstraints) Reset() {
-	*x = DesignConstraints{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[46]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DesignConstraints) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DesignConstraints) ProtoMessage() {}
-
-func (x *DesignConstraints) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[46]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DesignConstraints.ProtoReflect.Descriptor instead.
-func (*DesignConstraints) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{46}
-}
-
-func (x *DesignConstraints) GetDesignSource() string {
-	if x != nil {
-		return x.DesignSource
-	}
-	return ""
-}
-
-func (x *DesignConstraints) GetDesignSourceHash() string {
-	if x != nil {
-		return x.DesignSourceHash
-	}
-	return ""
-}
-
-func (x *DesignConstraints) GetPreserveRoutes() bool {
-	if x != nil && x.PreserveRoutes != nil {
-		return *x.PreserveRoutes
-	}
-	return false
-}
-
-func (x *DesignConstraints) GetPreserveBusinessBehavior() bool {
-	if x != nil && x.PreserveBusinessBehavior != nil {
-		return *x.PreserveBusinessBehavior
-	}
-	return false
-}
-
-type DesignIntent struct {
-	state                protoimpl.MessageState `protogen:"open.v1"`
-	Constraints          *DesignConstraints     `protobuf:"bytes,8,opt,name=constraints,proto3" json:"constraints,omitempty"`
-	Intent               string                 `protobuf:"bytes,1,opt,name=intent,proto3" json:"intent,omitempty"`
-	Users                []string               `protobuf:"bytes,2,rep,name=users,proto3" json:"users,omitempty"`
-	PrimaryTasks         []string               `protobuf:"bytes,3,rep,name=primary_tasks,json=primaryTasks,proto3" json:"primary_tasks,omitempty"`
-	Target               string                 `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
-	Kit                  string                 `protobuf:"bytes,5,opt,name=kit,proto3" json:"kit,omitempty"`
-	RequiredCapabilities []string               `protobuf:"bytes,6,rep,name=required_capabilities,json=requiredCapabilities,proto3" json:"required_capabilities,omitempty"`
-	Viewports            []string               `protobuf:"bytes,7,rep,name=viewports,proto3" json:"viewports,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
-}
-
-func (x *DesignIntent) Reset() {
-	*x = DesignIntent{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[47]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DesignIntent) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DesignIntent) ProtoMessage() {}
-
-func (x *DesignIntent) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[47]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DesignIntent.ProtoReflect.Descriptor instead.
-func (*DesignIntent) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{47}
-}
-
-func (x *DesignIntent) GetConstraints() *DesignConstraints {
-	if x != nil {
-		return x.Constraints
-	}
-	return nil
-}
-
-func (x *DesignIntent) GetIntent() string {
-	if x != nil {
-		return x.Intent
-	}
-	return ""
-}
-
-func (x *DesignIntent) GetUsers() []string {
-	if x != nil {
-		return x.Users
-	}
-	return nil
-}
-
-func (x *DesignIntent) GetPrimaryTasks() []string {
-	if x != nil {
-		return x.PrimaryTasks
-	}
-	return nil
-}
-
-func (x *DesignIntent) GetTarget() string {
-	if x != nil {
-		return x.Target
-	}
-	return ""
-}
-
-func (x *DesignIntent) GetKit() string {
-	if x != nil {
-		return x.Kit
-	}
-	return ""
-}
-
-func (x *DesignIntent) GetRequiredCapabilities() []string {
-	if x != nil {
-		return x.RequiredCapabilities
-	}
-	return nil
-}
-
-func (x *DesignIntent) GetViewports() []string {
-	if x != nil {
-		return x.Viewports
-	}
-	return nil
-}
-
-type ProposeSketchRequest struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Target              *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
-	ExpectedContentHash string                 `protobuf:"bytes,2,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
-	Intent              *DesignIntent          `protobuf:"bytes,3,opt,name=intent,proto3" json:"intent,omitempty"`
-	CandidateLimit      int32                  `protobuf:"varint,4,opt,name=candidate_limit,json=candidateLimit,proto3" json:"candidate_limit,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
-}
-
-func (x *ProposeSketchRequest) Reset() {
-	*x = ProposeSketchRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[48]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProposeSketchRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProposeSketchRequest) ProtoMessage() {}
-
-func (x *ProposeSketchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[48]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProposeSketchRequest.ProtoReflect.Descriptor instead.
-func (*ProposeSketchRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{48}
-}
-
-func (x *ProposeSketchRequest) GetTarget() *SketchTarget {
-	if x != nil {
-		return x.Target
-	}
-	return nil
-}
-
-func (x *ProposeSketchRequest) GetExpectedContentHash() string {
-	if x != nil {
-		return x.ExpectedContentHash
-	}
-	return ""
-}
-
-func (x *ProposeSketchRequest) GetIntent() *DesignIntent {
-	if x != nil {
-		return x.Intent
-	}
-	return nil
-}
-
-func (x *ProposeSketchRequest) GetCandidateLimit() int32 {
-	if x != nil {
-		return x.CandidateLimit
-	}
-	return 0
-}
-
-type DesignProposal struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Title         string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	Sketch        *Sketch                `protobuf:"bytes,2,opt,name=sketch,proto3" json:"sketch,omitempty"`
-	Obligations   []string               `protobuf:"bytes,3,rep,name=obligations,proto3" json:"obligations,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DesignProposal) Reset() {
-	*x = DesignProposal{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[49]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DesignProposal) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DesignProposal) ProtoMessage() {}
-
-func (x *DesignProposal) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[49]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DesignProposal.ProtoReflect.Descriptor instead.
-func (*DesignProposal) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{49}
-}
-
-func (x *DesignProposal) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
-func (x *DesignProposal) GetSketch() *Sketch {
-	if x != nil {
-		return x.Sketch
-	}
-	return nil
-}
-
-func (x *DesignProposal) GetObligations() []string {
-	if x != nil {
-		return x.Obligations
-	}
-	return nil
-}
-
-type DesignSourceSnapshot struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	ContentHash   string                 `protobuf:"bytes,2,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
-	Content       string                 `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DesignSourceSnapshot) Reset() {
-	*x = DesignSourceSnapshot{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[50]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DesignSourceSnapshot) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DesignSourceSnapshot) ProtoMessage() {}
-
-func (x *DesignSourceSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[50]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DesignSourceSnapshot.ProtoReflect.Descriptor instead.
-func (*DesignSourceSnapshot) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{50}
-}
-
-func (x *DesignSourceSnapshot) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *DesignSourceSnapshot) GetContentHash() string {
-	if x != nil {
-		return x.ContentHash
-	}
-	return ""
-}
-
-func (x *DesignSourceSnapshot) GetContent() string {
-	if x != nil {
-		return x.Content
-	}
-	return ""
-}
-
-type ProposeSketchResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	DesignSource  *DesignSourceSnapshot  `protobuf:"bytes,5,opt,name=design_source,json=designSource,proto3" json:"design_source,omitempty"`
-	ContentHash   string                 `protobuf:"bytes,1,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
-	Candidates    []*DesignProposal      `protobuf:"bytes,2,rep,name=candidates,proto3" json:"candidates,omitempty"`
-	RetrievalMode string                 `protobuf:"bytes,3,opt,name=retrieval_mode,json=retrievalMode,proto3" json:"retrieval_mode,omitempty"`
-	Diagnostics   []string               `protobuf:"bytes,4,rep,name=diagnostics,proto3" json:"diagnostics,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ProposeSketchResponse) Reset() {
-	*x = ProposeSketchResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[51]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ProposeSketchResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ProposeSketchResponse) ProtoMessage() {}
-
-func (x *ProposeSketchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[51]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ProposeSketchResponse.ProtoReflect.Descriptor instead.
-func (*ProposeSketchResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{51}
-}
-
-func (x *ProposeSketchResponse) GetDesignSource() *DesignSourceSnapshot {
-	if x != nil {
-		return x.DesignSource
-	}
-	return nil
-}
-
-func (x *ProposeSketchResponse) GetContentHash() string {
-	if x != nil {
-		return x.ContentHash
-	}
-	return ""
-}
-
-func (x *ProposeSketchResponse) GetCandidates() []*DesignProposal {
-	if x != nil {
-		return x.Candidates
-	}
-	return nil
-}
-
-func (x *ProposeSketchResponse) GetRetrievalMode() string {
-	if x != nil {
-		return x.RetrievalMode
-	}
-	return ""
-}
-
-func (x *ProposeSketchResponse) GetDiagnostics() []string {
-	if x != nil {
-		return x.Diagnostics
-	}
-	return nil
-}
-
-type CandidateReference struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Scenario      string                 `protobuf:"bytes,1,opt,name=scenario,proto3" json:"scenario,omitempty"`
-	DesignId      string                 `protobuf:"bytes,2,opt,name=design_id,json=designId,proto3" json:"design_id,omitempty"`
-	Hash          string                 `protobuf:"bytes,3,opt,name=hash,proto3" json:"hash,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CandidateReference) Reset() {
-	*x = CandidateReference{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[52]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CandidateReference) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CandidateReference) ProtoMessage() {}
-
-func (x *CandidateReference) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[52]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CandidateReference.ProtoReflect.Descriptor instead.
-func (*CandidateReference) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{52}
-}
-
-func (x *CandidateReference) GetScenario() string {
-	if x != nil {
-		return x.Scenario
-	}
-	return ""
-}
-
-func (x *CandidateReference) GetDesignId() string {
-	if x != nil {
-		return x.DesignId
-	}
-	return ""
-}
-
-func (x *CandidateReference) GetHash() string {
-	if x != nil {
-		return x.Hash
-	}
-	return ""
-}
-
 type SaveCandidateRequest struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
-	Target              *SketchTarget          `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
+	Target              *shared.SketchTarget   `protobuf:"bytes,1,opt,name=target,proto3" json:"target,omitempty"`
 	DesignId            string                 `protobuf:"bytes,2,opt,name=design_id,json=designId,proto3" json:"design_id,omitempty"`
 	ExpectedContentHash string                 `protobuf:"bytes,3,opt,name=expected_content_hash,json=expectedContentHash,proto3" json:"expected_content_hash,omitempty"`
-	Sketch              *Sketch                `protobuf:"bytes,4,opt,name=sketch,proto3" json:"sketch,omitempty"`
+	Sketch              *shared.Sketch         `protobuf:"bytes,4,opt,name=sketch,proto3" json:"sketch,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *SaveCandidateRequest) Reset() {
 	*x = SaveCandidateRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[53]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3908,7 +2548,7 @@ func (x *SaveCandidateRequest) String() string {
 func (*SaveCandidateRequest) ProtoMessage() {}
 
 func (x *SaveCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[53]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3921,10 +2561,10 @@ func (x *SaveCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveCandidateRequest.ProtoReflect.Descriptor instead.
 func (*SaveCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{53}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{34}
 }
 
-func (x *SaveCandidateRequest) GetTarget() *SketchTarget {
+func (x *SaveCandidateRequest) GetTarget() *shared.SketchTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -3945,196 +2585,11 @@ func (x *SaveCandidateRequest) GetExpectedContentHash() string {
 	return ""
 }
 
-func (x *SaveCandidateRequest) GetSketch() *Sketch {
+func (x *SaveCandidateRequest) GetSketch() *shared.Sketch {
 	if x != nil {
 		return x.Sketch
 	}
 	return nil
-}
-
-type CandidateResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Refinement      *CandidateRefinement   `protobuf:"bytes,7,opt,name=refinement,proto3" json:"refinement,omitempty"`
-	ParentHash      string                 `protobuf:"bytes,6,opt,name=parent_hash,json=parentHash,proto3" json:"parent_hash,omitempty"`
-	Candidate       *CandidateReference    `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
-	Page            string                 `protobuf:"bytes,2,opt,name=page,proto3" json:"page,omitempty"`
-	BaseHash        string                 `protobuf:"bytes,3,opt,name=base_hash,json=baseHash,proto3" json:"base_hash,omitempty"`
-	Sketch          *Sketch                `protobuf:"bytes,4,opt,name=sketch,proto3" json:"sketch,omitempty"`
-	DeclaredRegions []*SketchRegion        `protobuf:"bytes,5,rep,name=declared_regions,json=declaredRegions,proto3" json:"declared_regions,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *CandidateResponse) Reset() {
-	*x = CandidateResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[54]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CandidateResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CandidateResponse) ProtoMessage() {}
-
-func (x *CandidateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[54]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CandidateResponse.ProtoReflect.Descriptor instead.
-func (*CandidateResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{54}
-}
-
-func (x *CandidateResponse) GetRefinement() *CandidateRefinement {
-	if x != nil {
-		return x.Refinement
-	}
-	return nil
-}
-
-func (x *CandidateResponse) GetParentHash() string {
-	if x != nil {
-		return x.ParentHash
-	}
-	return ""
-}
-
-func (x *CandidateResponse) GetCandidate() *CandidateReference {
-	if x != nil {
-		return x.Candidate
-	}
-	return nil
-}
-
-func (x *CandidateResponse) GetPage() string {
-	if x != nil {
-		return x.Page
-	}
-	return ""
-}
-
-func (x *CandidateResponse) GetBaseHash() string {
-	if x != nil {
-		return x.BaseHash
-	}
-	return ""
-}
-
-func (x *CandidateResponse) GetSketch() *Sketch {
-	if x != nil {
-		return x.Sketch
-	}
-	return nil
-}
-
-func (x *CandidateResponse) GetDeclaredRegions() []*SketchRegion {
-	if x != nil {
-		return x.DeclaredRegions
-	}
-	return nil
-}
-
-type RenderCandidateRequest struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	Candidate    *CandidateReference    `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
-	MissingLabel string                 `protobuf:"bytes,2,opt,name=missing_label,json=missingLabel,proto3" json:"missing_label,omitempty"`
-	FailedLabel  string                 `protobuf:"bytes,3,opt,name=failed_label,json=failedLabel,proto3" json:"failed_label,omitempty"`
-	Kit          string                 `protobuf:"bytes,4,opt,name=kit,proto3" json:"kit,omitempty"`
-	Theme        string                 `protobuf:"bytes,5,opt,name=theme,proto3" json:"theme,omitempty"`
-	Direction    string                 `protobuf:"bytes,6,opt,name=direction,proto3" json:"direction,omitempty"`
-	// Optional declared $preview state; participates in the render identity.
-	PreviewState  string `protobuf:"bytes,7,opt,name=preview_state,json=previewState,proto3" json:"preview_state,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RenderCandidateRequest) Reset() {
-	*x = RenderCandidateRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[55]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RenderCandidateRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RenderCandidateRequest) ProtoMessage() {}
-
-func (x *RenderCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[55]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RenderCandidateRequest.ProtoReflect.Descriptor instead.
-func (*RenderCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{55}
-}
-
-func (x *RenderCandidateRequest) GetCandidate() *CandidateReference {
-	if x != nil {
-		return x.Candidate
-	}
-	return nil
-}
-
-func (x *RenderCandidateRequest) GetMissingLabel() string {
-	if x != nil {
-		return x.MissingLabel
-	}
-	return ""
-}
-
-func (x *RenderCandidateRequest) GetFailedLabel() string {
-	if x != nil {
-		return x.FailedLabel
-	}
-	return ""
-}
-
-func (x *RenderCandidateRequest) GetKit() string {
-	if x != nil {
-		return x.Kit
-	}
-	return ""
-}
-
-func (x *RenderCandidateRequest) GetTheme() string {
-	if x != nil {
-		return x.Theme
-	}
-	return ""
-}
-
-func (x *RenderCandidateRequest) GetDirection() string {
-	if x != nil {
-		return x.Direction
-	}
-	return ""
-}
-
-func (x *RenderCandidateRequest) GetPreviewState() string {
-	if x != nil {
-		return x.PreviewState
-	}
-	return ""
 }
 
 type CandidateRegionMapping struct {
@@ -4147,7 +2602,7 @@ type CandidateRegionMapping struct {
 
 func (x *CandidateRegionMapping) Reset() {
 	*x = CandidateRegionMapping{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[56]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4159,7 +2614,7 @@ func (x *CandidateRegionMapping) String() string {
 func (*CandidateRegionMapping) ProtoMessage() {}
 
 func (x *CandidateRegionMapping) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[56]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4172,7 +2627,7 @@ func (x *CandidateRegionMapping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CandidateRegionMapping.ProtoReflect.Descriptor instead.
 func (*CandidateRegionMapping) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{56}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CandidateRegionMapping) GetRegion() string {
@@ -4190,16 +2645,16 @@ func (x *CandidateRegionMapping) GetTemplateRegion() string {
 }
 
 type MapCandidateRegionsRequest struct {
-	state         protoimpl.MessageState    `protogen:"open.v1"`
-	Candidate     *CandidateReference       `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
-	Mappings      []*CandidateRegionMapping `protobuf:"bytes,2,rep,name=mappings,proto3" json:"mappings,omitempty"`
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Candidate     *shared.CandidateReference `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	Mappings      []*CandidateRegionMapping  `protobuf:"bytes,2,rep,name=mappings,proto3" json:"mappings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MapCandidateRegionsRequest) Reset() {
 	*x = MapCandidateRegionsRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[57]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4211,7 +2666,7 @@ func (x *MapCandidateRegionsRequest) String() string {
 func (*MapCandidateRegionsRequest) ProtoMessage() {}
 
 func (x *MapCandidateRegionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[57]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4224,10 +2679,10 @@ func (x *MapCandidateRegionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MapCandidateRegionsRequest.ProtoReflect.Descriptor instead.
 func (*MapCandidateRegionsRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{57}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{36}
 }
 
-func (x *MapCandidateRegionsRequest) GetCandidate() *CandidateReference {
+func (x *MapCandidateRegionsRequest) GetCandidate() *shared.CandidateReference {
 	if x != nil {
 		return x.Candidate
 	}
@@ -4242,18 +2697,18 @@ func (x *MapCandidateRegionsRequest) GetMappings() []*CandidateRegionMapping {
 }
 
 type PlaceCandidateAssetRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Candidate     *CandidateReference    `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
-	Region        string                 `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
-	Asset         *AssetReference        `protobuf:"bytes,3,opt,name=asset,proto3" json:"asset,omitempty"`
-	Story         string                 `protobuf:"bytes,4,opt,name=story,proto3" json:"story,omitempty"`
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Candidate     *shared.CandidateReference `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	Region        string                     `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
+	Asset         *shared.AssetReference     `protobuf:"bytes,3,opt,name=asset,proto3" json:"asset,omitempty"`
+	Story         string                     `protobuf:"bytes,4,opt,name=story,proto3" json:"story,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PlaceCandidateAssetRequest) Reset() {
 	*x = PlaceCandidateAssetRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[58]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4265,7 +2720,7 @@ func (x *PlaceCandidateAssetRequest) String() string {
 func (*PlaceCandidateAssetRequest) ProtoMessage() {}
 
 func (x *PlaceCandidateAssetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[58]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4278,10 +2733,10 @@ func (x *PlaceCandidateAssetRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PlaceCandidateAssetRequest.ProtoReflect.Descriptor instead.
 func (*PlaceCandidateAssetRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{58}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{37}
 }
 
-func (x *PlaceCandidateAssetRequest) GetCandidate() *CandidateReference {
+func (x *PlaceCandidateAssetRequest) GetCandidate() *shared.CandidateReference {
 	if x != nil {
 		return x.Candidate
 	}
@@ -4295,7 +2750,7 @@ func (x *PlaceCandidateAssetRequest) GetRegion() string {
 	return ""
 }
 
-func (x *PlaceCandidateAssetRequest) GetAsset() *AssetReference {
+func (x *PlaceCandidateAssetRequest) GetAsset() *shared.AssetReference {
 	if x != nil {
 		return x.Asset
 	}
@@ -4310,19 +2765,19 @@ func (x *PlaceCandidateAssetRequest) GetStory() string {
 }
 
 type CandidateSummary struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Candidate       *CandidateReference    `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
-	ParentHash      string                 `protobuf:"bytes,2,opt,name=parent_hash,json=parentHash,proto3" json:"parent_hash,omitempty"`
-	BaseHash        string                 `protobuf:"bytes,3,opt,name=base_hash,json=baseHash,proto3" json:"base_hash,omitempty"`
-	TemplateAsset   string                 `protobuf:"bytes,4,opt,name=template_asset,json=templateAsset,proto3" json:"template_asset,omitempty"`
-	TemplateVersion string                 `protobuf:"bytes,5,opt,name=template_version,json=templateVersion,proto3" json:"template_version,omitempty"`
+	state           protoimpl.MessageState     `protogen:"open.v1"`
+	Candidate       *shared.CandidateReference `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	ParentHash      string                     `protobuf:"bytes,2,opt,name=parent_hash,json=parentHash,proto3" json:"parent_hash,omitempty"`
+	BaseHash        string                     `protobuf:"bytes,3,opt,name=base_hash,json=baseHash,proto3" json:"base_hash,omitempty"`
+	TemplateAsset   string                     `protobuf:"bytes,4,opt,name=template_asset,json=templateAsset,proto3" json:"template_asset,omitempty"`
+	TemplateVersion string                     `protobuf:"bytes,5,opt,name=template_version,json=templateVersion,proto3" json:"template_version,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
 
 func (x *CandidateSummary) Reset() {
 	*x = CandidateSummary{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[59]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4334,7 +2789,7 @@ func (x *CandidateSummary) String() string {
 func (*CandidateSummary) ProtoMessage() {}
 
 func (x *CandidateSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[59]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4347,10 +2802,10 @@ func (x *CandidateSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CandidateSummary.ProtoReflect.Descriptor instead.
 func (*CandidateSummary) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{59}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{38}
 }
 
-func (x *CandidateSummary) GetCandidate() *CandidateReference {
+func (x *CandidateSummary) GetCandidate() *shared.CandidateReference {
 	if x != nil {
 		return x.Candidate
 	}
@@ -4394,7 +2849,7 @@ type ListCandidatesResponse struct {
 
 func (x *ListCandidatesResponse) Reset() {
 	*x = ListCandidatesResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[60]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4406,7 +2861,7 @@ func (x *ListCandidatesResponse) String() string {
 func (*ListCandidatesResponse) ProtoMessage() {}
 
 func (x *ListCandidatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[60]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4419,7 +2874,7 @@ func (x *ListCandidatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCandidatesResponse.ProtoReflect.Descriptor instead.
 func (*ListCandidatesResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{60}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListCandidatesResponse) GetCandidates() []*CandidateSummary {
@@ -4430,19 +2885,19 @@ func (x *ListCandidatesResponse) GetCandidates() []*CandidateSummary {
 }
 
 type CaptureCandidateRequest struct {
-	state              protoimpl.MessageState  `protogen:"open.v1"`
-	Render             *RenderCandidateRequest `protobuf:"bytes,1,opt,name=render,proto3" json:"render,omitempty"`
-	ExpectedRenderHash string                  `protobuf:"bytes,2,opt,name=expected_render_hash,json=expectedRenderHash,proto3" json:"expected_render_hash,omitempty"`
-	IdempotencyKey     string                  `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	Width              int32                   `protobuf:"varint,4,opt,name=width,proto3" json:"width,omitempty"`
-	Height             int32                   `protobuf:"varint,5,opt,name=height,proto3" json:"height,omitempty"`
+	state              protoimpl.MessageState         `protogen:"open.v1"`
+	Render             *shared.RenderCandidateRequest `protobuf:"bytes,1,opt,name=render,proto3" json:"render,omitempty"`
+	ExpectedRenderHash string                         `protobuf:"bytes,2,opt,name=expected_render_hash,json=expectedRenderHash,proto3" json:"expected_render_hash,omitempty"`
+	IdempotencyKey     string                         `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	Width              int32                          `protobuf:"varint,4,opt,name=width,proto3" json:"width,omitempty"`
+	Height             int32                          `protobuf:"varint,5,opt,name=height,proto3" json:"height,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CaptureCandidateRequest) Reset() {
 	*x = CaptureCandidateRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[61]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4454,7 +2909,7 @@ func (x *CaptureCandidateRequest) String() string {
 func (*CaptureCandidateRequest) ProtoMessage() {}
 
 func (x *CaptureCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[61]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4467,10 +2922,10 @@ func (x *CaptureCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureCandidateRequest.ProtoReflect.Descriptor instead.
 func (*CaptureCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{61}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{40}
 }
 
-func (x *CaptureCandidateRequest) GetRender() *RenderCandidateRequest {
+func (x *CaptureCandidateRequest) GetRender() *shared.RenderCandidateRequest {
 	if x != nil {
 		return x.Render
 	}
@@ -4514,7 +2969,7 @@ type GetCaptureRequest struct {
 
 func (x *GetCaptureRequest) Reset() {
 	*x = GetCaptureRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[62]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4526,7 +2981,7 @@ func (x *GetCaptureRequest) String() string {
 func (*GetCaptureRequest) ProtoMessage() {}
 
 func (x *GetCaptureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[62]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4539,7 +2994,7 @@ func (x *GetCaptureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaptureRequest.ProtoReflect.Descriptor instead.
 func (*GetCaptureRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{62}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *GetCaptureRequest) GetId() string {
@@ -4562,7 +3017,7 @@ type CapturedRegionGeometry struct {
 
 func (x *CapturedRegionGeometry) Reset() {
 	*x = CapturedRegionGeometry{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[63]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4574,7 +3029,7 @@ func (x *CapturedRegionGeometry) String() string {
 func (*CapturedRegionGeometry) ProtoMessage() {}
 
 func (x *CapturedRegionGeometry) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[63]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4587,7 +3042,7 @@ func (x *CapturedRegionGeometry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapturedRegionGeometry.ProtoReflect.Descriptor instead.
 func (*CapturedRegionGeometry) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{63}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CapturedRegionGeometry) GetRegion() string {
@@ -4637,7 +3092,7 @@ type CapturedTargetEvidence struct {
 
 func (x *CapturedTargetEvidence) Reset() {
 	*x = CapturedTargetEvidence{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[64]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4649,7 +3104,7 @@ func (x *CapturedTargetEvidence) String() string {
 func (*CapturedTargetEvidence) ProtoMessage() {}
 
 func (x *CapturedTargetEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[64]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4662,7 +3117,7 @@ func (x *CapturedTargetEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapturedTargetEvidence.ProtoReflect.Descriptor instead.
 func (*CapturedTargetEvidence) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{64}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *CapturedTargetEvidence) GetRenderHash() string {
@@ -4704,7 +3159,7 @@ type CaptureArtifact struct {
 
 func (x *CaptureArtifact) Reset() {
 	*x = CaptureArtifact{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[65]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4716,7 +3171,7 @@ func (x *CaptureArtifact) String() string {
 func (*CaptureArtifact) ProtoMessage() {}
 
 func (x *CaptureArtifact) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[65]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4729,7 +3184,7 @@ func (x *CaptureArtifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureArtifact.ProtoReflect.Descriptor instead.
 func (*CaptureArtifact) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{65}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *CaptureArtifact) GetKind() string {
@@ -4754,25 +3209,25 @@ func (x *CaptureArtifact) GetEvidence() *CapturedTargetEvidence {
 }
 
 type CaptureOperation struct {
-	state         protoimpl.MessageState           `protogen:"open.v1"`
-	Id            string                           `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	State         string                           `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
-	ProducerId    string                           `protobuf:"bytes,3,opt,name=producer_id,json=producerId,proto3" json:"producer_id,omitempty"`
-	Candidate     *CandidateReference              `protobuf:"bytes,4,opt,name=candidate,proto3" json:"candidate,omitempty"`
-	Target        *preview.CompositionRenderTarget `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
-	Width         int32                            `protobuf:"varint,6,opt,name=width,proto3" json:"width,omitempty"`
-	Height        int32                            `protobuf:"varint,7,opt,name=height,proto3" json:"height,omitempty"`
-	Artifacts     []*CaptureArtifact               `protobuf:"bytes,8,rep,name=artifacts,proto3" json:"artifacts,omitempty"`
-	Detail        string                           `protobuf:"bytes,9,opt,name=detail,proto3" json:"detail,omitempty"`
-	Version       int64                            `protobuf:"varint,10,opt,name=version,proto3" json:"version,omitempty"`
-	PreviousId    string                           `protobuf:"bytes,11,opt,name=previous_id,json=previousId,proto3" json:"previous_id,omitempty"`
+	state         protoimpl.MessageState          `protogen:"open.v1"`
+	Id            string                          `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	State         string                          `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	ProducerId    string                          `protobuf:"bytes,3,opt,name=producer_id,json=producerId,proto3" json:"producer_id,omitempty"`
+	Candidate     *shared.CandidateReference      `protobuf:"bytes,4,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	Target        *shared.CompositionRenderTarget `protobuf:"bytes,5,opt,name=target,proto3" json:"target,omitempty"`
+	Width         int32                           `protobuf:"varint,6,opt,name=width,proto3" json:"width,omitempty"`
+	Height        int32                           `protobuf:"varint,7,opt,name=height,proto3" json:"height,omitempty"`
+	Artifacts     []*CaptureArtifact              `protobuf:"bytes,8,rep,name=artifacts,proto3" json:"artifacts,omitempty"`
+	Detail        string                          `protobuf:"bytes,9,opt,name=detail,proto3" json:"detail,omitempty"`
+	Version       int64                           `protobuf:"varint,10,opt,name=version,proto3" json:"version,omitempty"`
+	PreviousId    string                          `protobuf:"bytes,11,opt,name=previous_id,json=previousId,proto3" json:"previous_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CaptureOperation) Reset() {
 	*x = CaptureOperation{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[66]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4784,7 +3239,7 @@ func (x *CaptureOperation) String() string {
 func (*CaptureOperation) ProtoMessage() {}
 
 func (x *CaptureOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[66]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4797,7 +3252,7 @@ func (x *CaptureOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureOperation.ProtoReflect.Descriptor instead.
 func (*CaptureOperation) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{66}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *CaptureOperation) GetId() string {
@@ -4821,14 +3276,14 @@ func (x *CaptureOperation) GetProducerId() string {
 	return ""
 }
 
-func (x *CaptureOperation) GetCandidate() *CandidateReference {
+func (x *CaptureOperation) GetCandidate() *shared.CandidateReference {
 	if x != nil {
 		return x.Candidate
 	}
 	return nil
 }
 
-func (x *CaptureOperation) GetTarget() *preview.CompositionRenderTarget {
+func (x *CaptureOperation) GetTarget() *shared.CompositionRenderTarget {
 	if x != nil {
 		return x.Target
 	}
@@ -4887,7 +3342,7 @@ type GetCaptureScreenshotRequest struct {
 
 func (x *GetCaptureScreenshotRequest) Reset() {
 	*x = GetCaptureScreenshotRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[67]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4899,7 +3354,7 @@ func (x *GetCaptureScreenshotRequest) String() string {
 func (*GetCaptureScreenshotRequest) ProtoMessage() {}
 
 func (x *GetCaptureScreenshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[67]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4912,7 +3367,7 @@ func (x *GetCaptureScreenshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCaptureScreenshotRequest.ProtoReflect.Descriptor instead.
 func (*GetCaptureScreenshotRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{67}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GetCaptureScreenshotRequest) GetId() string {
@@ -4942,7 +3397,7 @@ type CaptureScreenshot struct {
 
 func (x *CaptureScreenshot) Reset() {
 	*x = CaptureScreenshot{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[68]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4954,7 +3409,7 @@ func (x *CaptureScreenshot) String() string {
 func (*CaptureScreenshot) ProtoMessage() {}
 
 func (x *CaptureScreenshot) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[68]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4967,7 +3422,7 @@ func (x *CaptureScreenshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureScreenshot.ProtoReflect.Descriptor instead.
 func (*CaptureScreenshot) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{68}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CaptureScreenshot) GetReference() string {
@@ -5015,7 +3470,7 @@ type RetryCaptureRequest struct {
 
 func (x *RetryCaptureRequest) Reset() {
 	*x = RetryCaptureRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[69]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5027,7 +3482,7 @@ func (x *RetryCaptureRequest) String() string {
 func (*RetryCaptureRequest) ProtoMessage() {}
 
 func (x *RetryCaptureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[69]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5040,7 +3495,7 @@ func (x *RetryCaptureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryCaptureRequest.ProtoReflect.Descriptor instead.
 func (*RetryCaptureRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{69}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *RetryCaptureRequest) GetId() string {
@@ -5065,7 +3520,7 @@ type GetCritiqueRubricRequest struct {
 
 func (x *GetCritiqueRubricRequest) Reset() {
 	*x = GetCritiqueRubricRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[70]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5077,7 +3532,7 @@ func (x *GetCritiqueRubricRequest) String() string {
 func (*GetCritiqueRubricRequest) ProtoMessage() {}
 
 func (x *GetCritiqueRubricRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[70]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5090,7 +3545,7 @@ func (x *GetCritiqueRubricRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCritiqueRubricRequest.ProtoReflect.Descriptor instead.
 func (*GetCritiqueRubricRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{70}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{49}
 }
 
 type CritiqueRubric struct {
@@ -5106,7 +3561,7 @@ type CritiqueRubric struct {
 
 func (x *CritiqueRubric) Reset() {
 	*x = CritiqueRubric{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[71]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5118,7 +3573,7 @@ func (x *CritiqueRubric) String() string {
 func (*CritiqueRubric) ProtoMessage() {}
 
 func (x *CritiqueRubric) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[71]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5131,7 +3586,7 @@ func (x *CritiqueRubric) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CritiqueRubric.ProtoReflect.Descriptor instead.
 func (*CritiqueRubric) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{71}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *CritiqueRubric) GetRubricVersion() string {
@@ -5181,7 +3636,7 @@ type CritiqueTarget struct {
 
 func (x *CritiqueTarget) Reset() {
 	*x = CritiqueTarget{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[72]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5193,7 +3648,7 @@ func (x *CritiqueTarget) String() string {
 func (*CritiqueTarget) ProtoMessage() {}
 
 func (x *CritiqueTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[72]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5206,7 +3661,7 @@ func (x *CritiqueTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CritiqueTarget.ProtoReflect.Descriptor instead.
 func (*CritiqueTarget) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{72}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *CritiqueTarget) GetScenario() string {
@@ -5250,7 +3705,7 @@ type CriticIdentity struct {
 
 func (x *CriticIdentity) Reset() {
 	*x = CriticIdentity{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[73]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5262,7 +3717,7 @@ func (x *CriticIdentity) String() string {
 func (*CriticIdentity) ProtoMessage() {}
 
 func (x *CriticIdentity) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[73]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5275,7 +3730,7 @@ func (x *CriticIdentity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CriticIdentity.ProtoReflect.Descriptor instead.
 func (*CriticIdentity) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{73}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *CriticIdentity) GetKind() string {
@@ -5330,7 +3785,7 @@ type CritiqueEvidence struct {
 
 func (x *CritiqueEvidence) Reset() {
 	*x = CritiqueEvidence{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[74]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5342,7 +3797,7 @@ func (x *CritiqueEvidence) String() string {
 func (*CritiqueEvidence) ProtoMessage() {}
 
 func (x *CritiqueEvidence) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[74]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5355,7 +3810,7 @@ func (x *CritiqueEvidence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CritiqueEvidence.ProtoReflect.Descriptor instead.
 func (*CritiqueEvidence) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{74}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *CritiqueEvidence) GetCaptureId() string {
@@ -5419,7 +3874,7 @@ type CritiqueRating struct {
 
 func (x *CritiqueRating) Reset() {
 	*x = CritiqueRating{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[75]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5431,7 +3886,7 @@ func (x *CritiqueRating) String() string {
 func (*CritiqueRating) ProtoMessage() {}
 
 func (x *CritiqueRating) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[75]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5444,7 +3899,7 @@ func (x *CritiqueRating) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CritiqueRating.ProtoReflect.Descriptor instead.
 func (*CritiqueRating) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{75}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *CritiqueRating) GetDimension() string {
@@ -5488,7 +3943,7 @@ type CritiqueFinding struct {
 
 func (x *CritiqueFinding) Reset() {
 	*x = CritiqueFinding{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[76]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5500,7 +3955,7 @@ func (x *CritiqueFinding) String() string {
 func (*CritiqueFinding) ProtoMessage() {}
 
 func (x *CritiqueFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[76]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5513,7 +3968,7 @@ func (x *CritiqueFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CritiqueFinding.ProtoReflect.Descriptor instead.
 func (*CritiqueFinding) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{76}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *CritiqueFinding) GetDimension() string {
@@ -5565,7 +4020,7 @@ type VisualCritique struct {
 
 func (x *VisualCritique) Reset() {
 	*x = VisualCritique{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[77]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5577,7 +4032,7 @@ func (x *VisualCritique) String() string {
 func (*VisualCritique) ProtoMessage() {}
 
 func (x *VisualCritique) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[77]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5590,7 +4045,7 @@ func (x *VisualCritique) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VisualCritique.ProtoReflect.Descriptor instead.
 func (*VisualCritique) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{77}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *VisualCritique) GetTarget() *CritiqueTarget {
@@ -5648,7 +4103,7 @@ type CritiqueAssessment struct {
 
 func (x *CritiqueAssessment) Reset() {
 	*x = CritiqueAssessment{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[78]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5660,7 +4115,7 @@ func (x *CritiqueAssessment) String() string {
 func (*CritiqueAssessment) ProtoMessage() {}
 
 func (x *CritiqueAssessment) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[78]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5673,7 +4128,7 @@ func (x *CritiqueAssessment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CritiqueAssessment.ProtoReflect.Descriptor instead.
 func (*CritiqueAssessment) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{78}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *CritiqueAssessment) GetVisualFloorMet() bool {
@@ -5721,7 +4176,7 @@ type RecordCritiqueRequest struct {
 
 func (x *RecordCritiqueRequest) Reset() {
 	*x = RecordCritiqueRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[79]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5733,7 +4188,7 @@ func (x *RecordCritiqueRequest) String() string {
 func (*RecordCritiqueRequest) ProtoMessage() {}
 
 func (x *RecordCritiqueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[79]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5746,7 +4201,7 @@ func (x *RecordCritiqueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordCritiqueRequest.ProtoReflect.Descriptor instead.
 func (*RecordCritiqueRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{79}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *RecordCritiqueRequest) GetIdempotencyKey() string {
@@ -5772,7 +4227,7 @@ type GetCritiqueRequest struct {
 
 func (x *GetCritiqueRequest) Reset() {
 	*x = GetCritiqueRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[80]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5784,7 +4239,7 @@ func (x *GetCritiqueRequest) String() string {
 func (*GetCritiqueRequest) ProtoMessage() {}
 
 func (x *GetCritiqueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[80]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5797,7 +4252,7 @@ func (x *GetCritiqueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCritiqueRequest.ProtoReflect.Descriptor instead.
 func (*GetCritiqueRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{80}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *GetCritiqueRequest) GetId() string {
@@ -5820,7 +4275,7 @@ type CritiqueRecord struct {
 
 func (x *CritiqueRecord) Reset() {
 	*x = CritiqueRecord{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[81]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5832,7 +4287,7 @@ func (x *CritiqueRecord) String() string {
 func (*CritiqueRecord) ProtoMessage() {}
 
 func (x *CritiqueRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[81]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5845,7 +4300,7 @@ func (x *CritiqueRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CritiqueRecord.ProtoReflect.Descriptor instead.
 func (*CritiqueRecord) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{81}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *CritiqueRecord) GetId() string {
@@ -5893,7 +4348,7 @@ type ListCritiquesRequest struct {
 
 func (x *ListCritiquesRequest) Reset() {
 	*x = ListCritiquesRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[82]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5905,7 +4360,7 @@ func (x *ListCritiquesRequest) String() string {
 func (*ListCritiquesRequest) ProtoMessage() {}
 
 func (x *ListCritiquesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[82]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5918,7 +4373,7 @@ func (x *ListCritiquesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCritiquesRequest.ProtoReflect.Descriptor instead.
 func (*ListCritiquesRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{82}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ListCritiquesRequest) GetTarget() *CritiqueTarget {
@@ -5948,7 +4403,7 @@ type CritiqueSummary struct {
 
 func (x *CritiqueSummary) Reset() {
 	*x = CritiqueSummary{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[83]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5960,7 +4415,7 @@ func (x *CritiqueSummary) String() string {
 func (*CritiqueSummary) ProtoMessage() {}
 
 func (x *CritiqueSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[83]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5973,7 +4428,7 @@ func (x *CritiqueSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CritiqueSummary.ProtoReflect.Descriptor instead.
 func (*CritiqueSummary) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{83}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *CritiqueSummary) GetId() string {
@@ -6021,7 +4476,7 @@ type ListCritiquesResponse struct {
 
 func (x *ListCritiquesResponse) Reset() {
 	*x = ListCritiquesResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[84]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6033,7 +4488,7 @@ func (x *ListCritiquesResponse) String() string {
 func (*ListCritiquesResponse) ProtoMessage() {}
 
 func (x *ListCritiquesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[84]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6046,7 +4501,7 @@ func (x *ListCritiquesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCritiquesResponse.ProtoReflect.Descriptor instead.
 func (*ListCritiquesResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{84}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ListCritiquesResponse) GetReviews() []*CritiqueSummary {
@@ -6063,105 +4518,21 @@ func (x *ListCritiquesResponse) GetNextBeforeId() string {
 	return ""
 }
 
-type CandidateRefinement struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Round               int32                  `protobuf:"varint,1,opt,name=round,proto3" json:"round,omitempty"`
-	Budget              int32                  `protobuf:"varint,2,opt,name=budget,proto3" json:"budget,omitempty"`
-	Reason              string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
-	RequestedRegions    []string               `protobuf:"bytes,4,rep,name=requested_regions,json=requestedRegions,proto3" json:"requested_regions,omitempty"`
-	ChangedRegions      []string               `protobuf:"bytes,5,rep,name=changed_regions,json=changedRegions,proto3" json:"changed_regions,omitempty"`
-	BroaderChangeReason string                 `protobuf:"bytes,6,opt,name=broader_change_reason,json=broaderChangeReason,proto3" json:"broader_change_reason,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
-}
-
-func (x *CandidateRefinement) Reset() {
-	*x = CandidateRefinement{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[85]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CandidateRefinement) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CandidateRefinement) ProtoMessage() {}
-
-func (x *CandidateRefinement) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[85]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CandidateRefinement.ProtoReflect.Descriptor instead.
-func (*CandidateRefinement) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{85}
-}
-
-func (x *CandidateRefinement) GetRound() int32 {
-	if x != nil {
-		return x.Round
-	}
-	return 0
-}
-
-func (x *CandidateRefinement) GetBudget() int32 {
-	if x != nil {
-		return x.Budget
-	}
-	return 0
-}
-
-func (x *CandidateRefinement) GetReason() string {
-	if x != nil {
-		return x.Reason
-	}
-	return ""
-}
-
-func (x *CandidateRefinement) GetRequestedRegions() []string {
-	if x != nil {
-		return x.RequestedRegions
-	}
-	return nil
-}
-
-func (x *CandidateRefinement) GetChangedRegions() []string {
-	if x != nil {
-		return x.ChangedRegions
-	}
-	return nil
-}
-
-func (x *CandidateRefinement) GetBroaderChangeReason() string {
-	if x != nil {
-		return x.BroaderChangeReason
-	}
-	return ""
-}
-
 type RefineCandidateRequest struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Candidate           *CandidateReference    `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
-	Sketch              *Sketch                `protobuf:"bytes,2,opt,name=sketch,proto3" json:"sketch,omitempty"`
-	RequestedRegions    []string               `protobuf:"bytes,3,rep,name=requested_regions,json=requestedRegions,proto3" json:"requested_regions,omitempty"`
-	Reason              string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
-	BroaderChangeReason string                 `protobuf:"bytes,5,opt,name=broader_change_reason,json=broaderChangeReason,proto3" json:"broader_change_reason,omitempty"`
-	AdditionalRounds    int32                  `protobuf:"varint,6,opt,name=additional_rounds,json=additionalRounds,proto3" json:"additional_rounds,omitempty"`
+	state               protoimpl.MessageState     `protogen:"open.v1"`
+	Candidate           *shared.CandidateReference `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	Sketch              *shared.Sketch             `protobuf:"bytes,2,opt,name=sketch,proto3" json:"sketch,omitempty"`
+	RequestedRegions    []string                   `protobuf:"bytes,3,rep,name=requested_regions,json=requestedRegions,proto3" json:"requested_regions,omitempty"`
+	Reason              string                     `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	BroaderChangeReason string                     `protobuf:"bytes,5,opt,name=broader_change_reason,json=broaderChangeReason,proto3" json:"broader_change_reason,omitempty"`
+	AdditionalRounds    int32                      `protobuf:"varint,6,opt,name=additional_rounds,json=additionalRounds,proto3" json:"additional_rounds,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
 
 func (x *RefineCandidateRequest) Reset() {
 	*x = RefineCandidateRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[86]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6173,7 +4544,7 @@ func (x *RefineCandidateRequest) String() string {
 func (*RefineCandidateRequest) ProtoMessage() {}
 
 func (x *RefineCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[86]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6186,17 +4557,17 @@ func (x *RefineCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefineCandidateRequest.ProtoReflect.Descriptor instead.
 func (*RefineCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{86}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{64}
 }
 
-func (x *RefineCandidateRequest) GetCandidate() *CandidateReference {
+func (x *RefineCandidateRequest) GetCandidate() *shared.CandidateReference {
 	if x != nil {
 		return x.Candidate
 	}
 	return nil
 }
 
-func (x *RefineCandidateRequest) GetSketch() *Sketch {
+func (x *RefineCandidateRequest) GetSketch() *shared.Sketch {
 	if x != nil {
 		return x.Sketch
 	}
@@ -6232,8 +4603,8 @@ func (x *RefineCandidateRequest) GetAdditionalRounds() int32 {
 }
 
 type RefineCandidateResponse struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Result *CandidateResponse     `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
+	state  protoimpl.MessageState    `protogen:"open.v1"`
+	Result *shared.CandidateResponse `protobuf:"bytes,1,opt,name=result,proto3" json:"result,omitempty"`
 	// refined, unchanged, or budget_exhausted. Exhaustion never means acceptance.
 	Status        string `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
 	Round         int32  `protobuf:"varint,3,opt,name=round,proto3" json:"round,omitempty"`
@@ -6244,7 +4615,7 @@ type RefineCandidateResponse struct {
 
 func (x *RefineCandidateResponse) Reset() {
 	*x = RefineCandidateResponse{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[87]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6256,7 +4627,7 @@ func (x *RefineCandidateResponse) String() string {
 func (*RefineCandidateResponse) ProtoMessage() {}
 
 func (x *RefineCandidateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[87]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6269,10 +4640,10 @@ func (x *RefineCandidateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefineCandidateResponse.ProtoReflect.Descriptor instead.
 func (*RefineCandidateResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{87}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{65}
 }
 
-func (x *RefineCandidateResponse) GetResult() *CandidateResponse {
+func (x *RefineCandidateResponse) GetResult() *shared.CandidateResponse {
 	if x != nil {
 		return x.Result
 	}
@@ -6301,16 +4672,16 @@ func (x *RefineCandidateResponse) GetBudget() int32 {
 }
 
 type InferSketchRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Proposal       *ProposeSketchRequest  `protobuf:"bytes,1,opt,name=proposal,proto3" json:"proposal,omitempty"`
-	IdempotencyKey string                 `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	state          protoimpl.MessageState       `protogen:"open.v1"`
+	Proposal       *shared.ProposeSketchRequest `protobuf:"bytes,1,opt,name=proposal,proto3" json:"proposal,omitempty"`
+	IdempotencyKey string                       `protobuf:"bytes,2,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *InferSketchRequest) Reset() {
 	*x = InferSketchRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[88]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6322,7 +4693,7 @@ func (x *InferSketchRequest) String() string {
 func (*InferSketchRequest) ProtoMessage() {}
 
 func (x *InferSketchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[88]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6335,10 +4706,10 @@ func (x *InferSketchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InferSketchRequest.ProtoReflect.Descriptor instead.
 func (*InferSketchRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{88}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{66}
 }
 
-func (x *InferSketchRequest) GetProposal() *ProposeSketchRequest {
+func (x *InferSketchRequest) GetProposal() *shared.ProposeSketchRequest {
 	if x != nil {
 		return x.Proposal
 	}
@@ -6363,7 +4734,7 @@ type GetSketchInferenceRequest struct {
 
 func (x *GetSketchInferenceRequest) Reset() {
 	*x = GetSketchInferenceRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[89]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6375,7 +4746,7 @@ func (x *GetSketchInferenceRequest) String() string {
 func (*GetSketchInferenceRequest) ProtoMessage() {}
 
 func (x *GetSketchInferenceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[89]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6388,7 +4759,7 @@ func (x *GetSketchInferenceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSketchInferenceRequest.ProtoReflect.Descriptor instead.
 func (*GetSketchInferenceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{89}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *GetSketchInferenceRequest) GetId() string {
@@ -6406,24 +4777,24 @@ func (x *GetSketchInferenceRequest) GetIdempotencyKey() string {
 }
 
 type SketchInferenceOperation struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	State         string                 `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
-	RequestHash   string                 `protobuf:"bytes,3,opt,name=request_hash,json=requestHash,proto3" json:"request_hash,omitempty"`
-	Detail        string                 `protobuf:"bytes,4,opt,name=detail,proto3" json:"detail,omitempty"`
-	Proposal      *ProposeSketchResponse `protobuf:"bytes,5,opt,name=proposal,proto3" json:"proposal,omitempty"`
-	Provider      string                 `protobuf:"bytes,6,opt,name=provider,proto3" json:"provider,omitempty"`
-	Model         string                 `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
-	InputTokens   int64                  `protobuf:"varint,8,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
-	OutputTokens  int64                  `protobuf:"varint,9,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
-	CostMicros    int64                  `protobuf:"varint,10,opt,name=cost_micros,json=costMicros,proto3" json:"cost_micros,omitempty"`
+	state         protoimpl.MessageState        `protogen:"open.v1"`
+	Id            string                        `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	State         string                        `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	RequestHash   string                        `protobuf:"bytes,3,opt,name=request_hash,json=requestHash,proto3" json:"request_hash,omitempty"`
+	Detail        string                        `protobuf:"bytes,4,opt,name=detail,proto3" json:"detail,omitempty"`
+	Proposal      *shared.ProposeSketchResponse `protobuf:"bytes,5,opt,name=proposal,proto3" json:"proposal,omitempty"`
+	Provider      string                        `protobuf:"bytes,6,opt,name=provider,proto3" json:"provider,omitempty"`
+	Model         string                        `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
+	InputTokens   int64                         `protobuf:"varint,8,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
+	OutputTokens  int64                         `protobuf:"varint,9,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
+	CostMicros    int64                         `protobuf:"varint,10,opt,name=cost_micros,json=costMicros,proto3" json:"cost_micros,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SketchInferenceOperation) Reset() {
 	*x = SketchInferenceOperation{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[90]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6435,7 +4806,7 @@ func (x *SketchInferenceOperation) String() string {
 func (*SketchInferenceOperation) ProtoMessage() {}
 
 func (x *SketchInferenceOperation) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[90]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6448,7 +4819,7 @@ func (x *SketchInferenceOperation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SketchInferenceOperation.ProtoReflect.Descriptor instead.
 func (*SketchInferenceOperation) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{90}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *SketchInferenceOperation) GetId() string {
@@ -6479,7 +4850,7 @@ func (x *SketchInferenceOperation) GetDetail() string {
 	return ""
 }
 
-func (x *SketchInferenceOperation) GetProposal() *ProposeSketchResponse {
+func (x *SketchInferenceOperation) GetProposal() *shared.ProposeSketchResponse {
 	if x != nil {
 		return x.Proposal
 	}
@@ -6523,17 +4894,17 @@ func (x *SketchInferenceOperation) GetCostMicros() int64 {
 
 // Read-only preflight. A passing check is not an acceptance receipt.
 type CheckCandidateAcceptanceRequest struct {
-	state              protoimpl.MessageState  `protogen:"open.v1"`
-	Render             *RenderCandidateRequest `protobuf:"bytes,1,opt,name=render,proto3" json:"render,omitempty"`
-	ExpectedRenderHash string                  `protobuf:"bytes,2,opt,name=expected_render_hash,json=expectedRenderHash,proto3" json:"expected_render_hash,omitempty"`
-	CritiqueIds        []string                `protobuf:"bytes,3,rep,name=critique_ids,json=critiqueIds,proto3" json:"critique_ids,omitempty"`
+	state              protoimpl.MessageState         `protogen:"open.v1"`
+	Render             *shared.RenderCandidateRequest `protobuf:"bytes,1,opt,name=render,proto3" json:"render,omitempty"`
+	ExpectedRenderHash string                         `protobuf:"bytes,2,opt,name=expected_render_hash,json=expectedRenderHash,proto3" json:"expected_render_hash,omitempty"`
+	CritiqueIds        []string                       `protobuf:"bytes,3,rep,name=critique_ids,json=critiqueIds,proto3" json:"critique_ids,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *CheckCandidateAcceptanceRequest) Reset() {
 	*x = CheckCandidateAcceptanceRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[91]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6545,7 +4916,7 @@ func (x *CheckCandidateAcceptanceRequest) String() string {
 func (*CheckCandidateAcceptanceRequest) ProtoMessage() {}
 
 func (x *CheckCandidateAcceptanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[91]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6558,10 +4929,10 @@ func (x *CheckCandidateAcceptanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckCandidateAcceptanceRequest.ProtoReflect.Descriptor instead.
 func (*CheckCandidateAcceptanceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{91}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{69}
 }
 
-func (x *CheckCandidateAcceptanceRequest) GetRender() *RenderCandidateRequest {
+func (x *CheckCandidateAcceptanceRequest) GetRender() *shared.RenderCandidateRequest {
 	if x != nil {
 		return x.Render
 	}
@@ -6594,7 +4965,7 @@ type AcceptanceRequirement struct {
 
 func (x *AcceptanceRequirement) Reset() {
 	*x = AcceptanceRequirement{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[92]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6606,7 +4977,7 @@ func (x *AcceptanceRequirement) String() string {
 func (*AcceptanceRequirement) ProtoMessage() {}
 
 func (x *AcceptanceRequirement) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[92]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6619,7 +4990,7 @@ func (x *AcceptanceRequirement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptanceRequirement.ProtoReflect.Descriptor instead.
 func (*AcceptanceRequirement) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{92}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *AcceptanceRequirement) GetCode() string {
@@ -6651,21 +5022,21 @@ func (x *AcceptanceRequirement) GetEvidenceIds() []string {
 }
 
 type CandidateAcceptanceCheck struct {
-	state                 protoimpl.MessageState   `protogen:"open.v1"`
-	InputHashes           map[string]string        `protobuf:"bytes,7,rep,name=input_hashes,json=inputHashes,proto3" json:"input_hashes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	Candidate             *CandidateReference      `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
-	RenderHash            string                   `protobuf:"bytes,2,opt,name=render_hash,json=renderHash,proto3" json:"render_hash,omitempty"`
-	PolicyVersion         string                   `protobuf:"bytes,3,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
-	Requirements          []*AcceptanceRequirement `protobuf:"bytes,4,rep,name=requirements,proto3" json:"requirements,omitempty"`
-	Ready                 bool                     `protobuf:"varint,5,opt,name=ready,proto3" json:"ready,omitempty"`
-	AcceptanceEstablished bool                     `protobuf:"varint,6,opt,name=acceptance_established,json=acceptanceEstablished,proto3" json:"acceptance_established,omitempty"`
+	state                 protoimpl.MessageState     `protogen:"open.v1"`
+	InputHashes           map[string]string          `protobuf:"bytes,7,rep,name=input_hashes,json=inputHashes,proto3" json:"input_hashes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Candidate             *shared.CandidateReference `protobuf:"bytes,1,opt,name=candidate,proto3" json:"candidate,omitempty"`
+	RenderHash            string                     `protobuf:"bytes,2,opt,name=render_hash,json=renderHash,proto3" json:"render_hash,omitempty"`
+	PolicyVersion         string                     `protobuf:"bytes,3,opt,name=policy_version,json=policyVersion,proto3" json:"policy_version,omitempty"`
+	Requirements          []*AcceptanceRequirement   `protobuf:"bytes,4,rep,name=requirements,proto3" json:"requirements,omitempty"`
+	Ready                 bool                       `protobuf:"varint,5,opt,name=ready,proto3" json:"ready,omitempty"`
+	AcceptanceEstablished bool                       `protobuf:"varint,6,opt,name=acceptance_established,json=acceptanceEstablished,proto3" json:"acceptance_established,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
 
 func (x *CandidateAcceptanceCheck) Reset() {
 	*x = CandidateAcceptanceCheck{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[93]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6677,7 +5048,7 @@ func (x *CandidateAcceptanceCheck) String() string {
 func (*CandidateAcceptanceCheck) ProtoMessage() {}
 
 func (x *CandidateAcceptanceCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[93]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6690,7 +5061,7 @@ func (x *CandidateAcceptanceCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CandidateAcceptanceCheck.ProtoReflect.Descriptor instead.
 func (*CandidateAcceptanceCheck) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{93}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *CandidateAcceptanceCheck) GetInputHashes() map[string]string {
@@ -6700,7 +5071,7 @@ func (x *CandidateAcceptanceCheck) GetInputHashes() map[string]string {
 	return nil
 }
 
-func (x *CandidateAcceptanceCheck) GetCandidate() *CandidateReference {
+func (x *CandidateAcceptanceCheck) GetCandidate() *shared.CandidateReference {
 	if x != nil {
 		return x.Candidate
 	}
@@ -6754,7 +5125,7 @@ type AcceptCandidateRequest struct {
 
 func (x *AcceptCandidateRequest) Reset() {
 	*x = AcceptCandidateRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[94]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6766,7 +5137,7 @@ func (x *AcceptCandidateRequest) String() string {
 func (*AcceptCandidateRequest) ProtoMessage() {}
 
 func (x *AcceptCandidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[94]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6779,7 +5150,7 @@ func (x *AcceptCandidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptCandidateRequest.ProtoReflect.Descriptor instead.
 func (*AcceptCandidateRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{94}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *AcceptCandidateRequest) GetCheck() *CheckCandidateAcceptanceRequest {
@@ -6814,7 +5185,7 @@ type GetAcceptanceRequest struct {
 
 func (x *GetAcceptanceRequest) Reset() {
 	*x = GetAcceptanceRequest{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[95]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6826,7 +5197,7 @@ func (x *GetAcceptanceRequest) String() string {
 func (*GetAcceptanceRequest) ProtoMessage() {}
 
 func (x *GetAcceptanceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[95]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6839,7 +5210,7 @@ func (x *GetAcceptanceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAcceptanceRequest.ProtoReflect.Descriptor instead.
 func (*GetAcceptanceRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{95}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *GetAcceptanceRequest) GetScenario() string {
@@ -6882,7 +5253,7 @@ type AcceptanceDecisionIntent struct {
 
 func (x *AcceptanceDecisionIntent) Reset() {
 	*x = AcceptanceDecisionIntent{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[96]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6894,7 +5265,7 @@ func (x *AcceptanceDecisionIntent) String() string {
 func (*AcceptanceDecisionIntent) ProtoMessage() {}
 
 func (x *AcceptanceDecisionIntent) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[96]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6907,7 +5278,7 @@ func (x *AcceptanceDecisionIntent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptanceDecisionIntent.ProtoReflect.Descriptor instead.
 func (*AcceptanceDecisionIntent) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{96}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *AcceptanceDecisionIntent) GetDesignId() string {
@@ -7000,7 +5371,7 @@ type AcceptanceFacts struct {
 
 func (x *AcceptanceFacts) Reset() {
 	*x = AcceptanceFacts{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[97]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7012,7 +5383,7 @@ func (x *AcceptanceFacts) String() string {
 func (*AcceptanceFacts) ProtoMessage() {}
 
 func (x *AcceptanceFacts) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[97]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7025,7 +5396,7 @@ func (x *AcceptanceFacts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptanceFacts.ProtoReflect.Descriptor instead.
 func (*AcceptanceFacts) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{97}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *AcceptanceFacts) GetPolicyVersion() string {
@@ -7081,7 +5452,7 @@ type AcceptanceDecision struct {
 
 func (x *AcceptanceDecision) Reset() {
 	*x = AcceptanceDecision{}
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[98]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7093,7 +5464,7 @@ func (x *AcceptanceDecision) String() string {
 func (*AcceptanceDecision) ProtoMessage() {}
 
 func (x *AcceptanceDecision) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[98]
+	mi := &file_react_component_library_v1_sketch_sketch_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7106,7 +5477,7 @@ func (x *AcceptanceDecision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptanceDecision.ProtoReflect.Descriptor instead.
 func (*AcceptanceDecision) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{98}
+	return file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *AcceptanceDecision) GetSchemaVersion() int32 {
@@ -7183,89 +5554,20 @@ var File_react_component_library_v1_sketch_sketch_proto protoreflect.FileDescrip
 
 const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"\n" +
-	".react-component-library/v1/sketch/sketch.proto\x12(vrooli.react_component_library.v1.sketch\x1a\x1cgoogle/protobuf/struct.proto\x1a0react-component-library/v1/preview/preview.proto\">\n" +
-	"\fSketchTarget\x12\x1a\n" +
-	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x12\n" +
-	"\x04page\x18\x02 \x01(\tR\x04page\"@\n" +
-	"\x0eAssetReference\x12\x14\n" +
-	"\x05asset\x18\x01 \x01(\tR\x05asset\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\tR\aversion\"p\n" +
-	"\x04Fill\x12\x14\n" +
-	"\x05asset\x18\x01 \x01(\tR\x05asset\x12\x18\n" +
-	"\aversion\x18\x02 \x01(\tR\aversion\x12 \n" +
-	"\vplaceholder\x18\x03 \x01(\tR\vplaceholder\x12\x16\n" +
-	"\x06intent\x18\x04 \x01(\tR\x06intent\">\n" +
-	"\x04Grid\x12\f\n" +
-	"\x01x\x18\x01 \x01(\x05R\x01x\x12\f\n" +
-	"\x01y\x18\x02 \x01(\x05R\x01y\x12\f\n" +
-	"\x01w\x18\x03 \x01(\x05R\x01w\x12\f\n" +
-	"\x01h\x18\x04 \x01(\x05R\x01h\"\xc2\x01\n" +
-	"\fSketchRegion\x12\x16\n" +
-	"\x06locked\x18\x06 \x01(\bR\x06locked\x12\x16\n" +
-	"\x06origin\x18\x05 \x01(\tR\x06origin\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04note\x18\x02 \x01(\tR\x04note\x12\x1a\n" +
-	"\belements\x18\x03 \x03(\tR\belements\x12B\n" +
-	"\x04grid\x18\x04 \x01(\v2..vrooli.react_component_library.v1.sketch.GridR\x04grid\"\xab\x01\n" +
-	"\tPlacement\x12\x16\n" +
-	"\x06region\x18\x01 \x01(\tR\x06region\x12D\n" +
-	"\x05fills\x18\x02 \x01(\v2..vrooli.react_component_library.v1.sketch.FillR\x05fills\x12\x14\n" +
-	"\x05state\x18\x03 \x01(\tR\x05state\x12\x12\n" +
-	"\x04note\x18\x04 \x01(\tR\x04note\x12\x16\n" +
-	"\x06intent\x18\x05 \x01(\tR\x06intent\"\xa3\x01\n" +
-	"\fUnplacedItem\x12\x10\n" +
-	"\x03was\x18\x01 \x01(\tR\x03was\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x16\n" +
-	"\x06region\x18\x03 \x01(\tR\x06region\x12Q\n" +
-	"\tplacement\x18\x04 \x01(\v23.vrooli.react_component_library.v1.sketch.PlacementR\tplacement\"6\n" +
-	"\n" +
-	"SketchNote\x12\x14\n" +
-	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"\xbd\x01\n" +
-	"\fRenderRegion\x12\x16\n" +
-	"\x06parent\x18\a \x01(\tR\x06parent\x12\x14\n" +
-	"\x05story\x18\x06 \x01(\tR\x05story\x12'\n" +
-	"\x0ftemplate_region\x18\x05 \x01(\tR\x0etemplateRegion\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06export\x18\x02 \x01(\tR\x06export\x12\x12\n" +
-	"\x04slot\x18\x03 \x03(\tR\x04slot\x12\x1a\n" +
-	"\boptional\x18\x04 \x01(\bR\boptional\"\x97\x01\n" +
-	"\rRenderFixture\x12\x16\n" +
-	"\x06target\x18\x01 \x01(\tR\x06target\x12\x14\n" +
-	"\x05asset\x18\x02 \x01(\tR\x05asset\x12\x18\n" +
-	"\aversion\x18\x03 \x01(\tR\aversion\x12\x14\n" +
-	"\x05state\x18\x04 \x01(\tR\x05state\x12\x14\n" +
-	"\x05field\x18\x05 \x01(\tR\x05field\x12\x12\n" +
-	"\x04prop\x18\x06 \x03(\tR\x04prop\"\x95\x02\n" +
-	"\x0eRenderSettings\x12'\n" +
-	"\x0ftemplate_export\x18\x01 \x01(\tR\x0etemplateExport\x12P\n" +
-	"\aregions\x18\x02 \x03(\v26.vrooli.react_component_library.v1.sketch.RenderRegionR\aregions\x123\n" +
-	"\bbindings\x18\x03 \x01(\v2\x17.google.protobuf.StructR\bbindings\x12S\n" +
-	"\bfixtures\x18\x04 \x03(\v27.vrooli.react_component_library.v1.sketch.RenderFixtureR\bfixtures\"\xe3\x04\n" +
-	"\x06Sketch\x12\x1a\n" +
-	"\bviewport\x18\x01 \x01(\tR\bviewport\x12T\n" +
-	"\btemplate\x18\x02 \x01(\v28.vrooli.react_component_library.v1.sketch.AssetReferenceR\btemplate\x12S\n" +
-	"\n" +
-	"placements\x18\x03 \x03(\v23.vrooli.react_component_library.v1.sketch.PlacementR\n" +
-	"placements\x12R\n" +
-	"\bunplaced\x18\x04 \x03(\v26.vrooli.react_component_library.v1.sketch.UnplacedItemR\bunplaced\x12J\n" +
-	"\x05notes\x18\x05 \x03(\v24.vrooli.react_component_library.v1.sketch.SketchNoteR\x05notes\x12P\n" +
-	"\aregions\x18\x06 \x03(\v26.vrooli.react_component_library.v1.sketch.SketchRegionR\aregions\x12P\n" +
-	"\x06render\x18\a \x01(\v28.vrooli.react_component_library.v1.sketch.RenderSettingsR\x06render\x12N\n" +
-	"\x06intent\x18\b \x01(\v26.vrooli.react_component_library.v1.sketch.DesignIntentR\x06intent\"b\n" +
+	".react-component-library/v1/sketch/sketch.proto\x12(vrooli.react_component_library.v1.sketch\x1a.react-component-library/v1/shared/shared.proto\"b\n" +
 	"\x10GetSketchRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\"\x88\x02\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\"\x88\x02\n" +
 	"\x11GetSketchResponse\x12H\n" +
-	"\x06sketch\x18\x01 \x01(\v20.vrooli.react_component_library.v1.sketch.SketchR\x06sketch\x12#\n" +
+	"\x06sketch\x18\x01 \x01(\v20.vrooli.react_component_library.v1.shared.SketchR\x06sketch\x12#\n" +
 	"\rdocument_path\x18\x02 \x01(\tR\fdocumentPath\x12!\n" +
 	"\fcontent_hash\x18\x03 \x01(\tR\vcontentHash\x12a\n" +
-	"\x10declared_regions\x18\x04 \x03(\v26.vrooli.react_component_library.v1.sketch.SketchRegionR\x0fdeclaredRegions\"\xe0\x01\n" +
+	"\x10declared_regions\x18\x04 \x03(\v26.vrooli.react_component_library.v1.shared.SketchRegionR\x0fdeclaredRegions\"\xe0\x01\n" +
 	"\x10PutSketchRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\x12H\n" +
-	"\x06sketch\x18\x02 \x01(\v20.vrooli.react_component_library.v1.sketch.SketchR\x06sketch\x122\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\x12H\n" +
+	"\x06sketch\x18\x02 \x01(\v20.vrooli.react_component_library.v1.shared.SketchR\x06sketch\x122\n" +
 	"\x15expected_content_hash\x18\x03 \x01(\tR\x13expectedContentHash\"\xbf\x01\n" +
 	"\x11PutSketchResponse\x12H\n" +
-	"\x06sketch\x18\x01 \x01(\v20.vrooli.react_component_library.v1.sketch.SketchR\x06sketch\x12#\n" +
+	"\x06sketch\x18\x01 \x01(\v20.vrooli.react_component_library.v1.shared.SketchR\x06sketch\x12#\n" +
 	"\rdocument_path\x18\x02 \x01(\tR\fdocumentPath\x12\x18\n" +
 	"\achanged\x18\x03 \x01(\bR\achanged\x12!\n" +
 	"\fcontent_hash\x18\x04 \x01(\tR\vcontentHash\"\xb1\x01\n" +
@@ -7323,7 +5625,7 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"\bresolved\x18\v \x01(\x05R\bresolved\x12%\n" +
 	"\x0eresolved_local\x18\f \x01(\x05R\rresolvedLocal\"e\n" +
 	"\x13VerifySketchRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\"\xa0\x02\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\"\xa0\x02\n" +
 	"\x14VerifySketchResponse\x12Q\n" +
 	"\aregions\x18\x01 \x03(\v27.vrooli.react_component_library.v1.sketch.RegionVerdictR\aregions\x12N\n" +
 	"\bcoverage\x18\x02 \x01(\v22.vrooli.react_component_library.v1.sketch.CoverageR\bcoverage\x12M\n" +
@@ -7345,37 +5647,37 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"\vimplemented\x18\x03 \x01(\bR\vimplemented\x12)\n" +
 	"\x10matching_regions\x18\x04 \x03(\tR\x0fmatchingRegions\"\xad\x01\n" +
 	"\x11ImportPageRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\x12\x14\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\x12\x14\n" +
 	"\x05write\x18\x02 \x01(\bR\x05write\x122\n" +
 	"\x15expected_content_hash\x18\x03 \x01(\tR\x13expectedContentHash\"\xee\x02\n" +
 	"\x12ImportPageResponse\x12H\n" +
-	"\x06sketch\x18\x01 \x01(\v20.vrooli.react_component_library.v1.sketch.SketchR\x06sketch\x12Q\n" +
+	"\x06sketch\x18\x01 \x01(\v20.vrooli.react_component_library.v1.shared.SketchR\x06sketch\x12Q\n" +
 	"\x05items\x18\x02 \x03(\v2;.vrooli.react_component_library.v1.sketch.DecompositionItemR\x05items\x12Y\n" +
 	"\ttemplates\x18\x03 \x03(\v2;.vrooli.react_component_library.v1.sketch.TemplateCandidateR\ttemplates\x12\x18\n" +
 	"\awritten\x18\x04 \x01(\bR\awritten\x12#\n" +
 	"\rdocument_path\x18\x05 \x01(\tR\fdocumentPath\x12!\n" +
 	"\fcontent_hash\x18\x06 \x01(\tR\vcontentHash\"\xee\x01\n" +
 	"\fPlaceRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\x12\x16\n" +
 	"\x06region\x18\x02 \x01(\tR\x06region\x12\x14\n" +
 	"\x05asset\x18\x03 \x01(\tR\x05asset\x12\x18\n" +
 	"\aversion\x18\x04 \x01(\tR\aversion\x12\x12\n" +
 	"\x04note\x18\x05 \x01(\tR\x04note\x122\n" +
 	"\x15expected_content_hash\x18\x06 \x01(\tR\x13expectedContentHash\"\xfe\x01\n" +
 	"\x12PlaceholderRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\x12\x16\n" +
 	"\x06region\x18\x02 \x01(\tR\x06region\x12 \n" +
 	"\vplaceholder\x18\x03 \x01(\tR\vplaceholder\x12\x16\n" +
 	"\x06intent\x18\x04 \x01(\tR\x06intent\x12\x12\n" +
 	"\x04note\x18\x05 \x01(\tR\x04note\x122\n" +
 	"\x15expected_content_hash\x18\x06 \x01(\tR\x13expectedContentHash\"\xbe\x01\n" +
 	"\x0eAddNoteRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\x12\x14\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\x12\x14\n" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x12\n" +
 	"\x04text\x18\x03 \x01(\tR\x04text\x122\n" +
 	"\x15expected_content_hash\x18\x04 \x01(\tR\x13expectedContentHash\"\xc4\x01\n" +
 	"\x0eUnplaceRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\x12\x16\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\x12\x16\n" +
 	"\x06region\x18\x02 \x01(\tR\x06region\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x122\n" +
 	"\x15expected_content_hash\x18\x04 \x01(\tR\x13expectedContentHash\"1\n" +
@@ -7383,7 +5685,7 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\"\xda\x02\n" +
 	"\x12SetTemplateRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\x12\x14\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\x12\x14\n" +
 	"\x05asset\x18\x02 \x01(\tR\x05asset\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12K\n" +
 	"\x05remap\x18\x04 \x03(\v25.vrooli.react_component_library.v1.sketch.RegionRemapR\x05remap\x12)\n" +
@@ -7392,8 +5694,8 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"\apreview\x18\a \x01(\bR\apreview\"\xd5\x02\n" +
 	"\x13SetTemplateResponse\x123\n" +
 	"\x15requires_confirmation\x18\x06 \x01(\bR\x14requiresConfirmation\x12H\n" +
-	"\x06sketch\x18\x01 \x01(\v20.vrooli.react_component_library.v1.sketch.SketchR\x06sketch\x12]\n" +
-	"\x0enewly_unplaced\x18\x02 \x03(\v26.vrooli.react_component_library.v1.sketch.UnplacedItemR\rnewlyUnplaced\x12#\n" +
+	"\x06sketch\x18\x01 \x01(\v20.vrooli.react_component_library.v1.shared.SketchR\x06sketch\x12]\n" +
+	"\x0enewly_unplaced\x18\x02 \x03(\v26.vrooli.react_component_library.v1.shared.UnplacedItemR\rnewlyUnplaced\x12#\n" +
 	"\rdocument_path\x18\x03 \x01(\tR\fdocumentPath\x12\x18\n" +
 	"\achanged\x18\x04 \x01(\bR\achanged\x12!\n" +
 	"\fcontent_hash\x18\x05 \x01(\tR\vcontentHash\"\x9b\x01\n" +
@@ -7407,7 +5709,7 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"constraint\x18\x06 \x01(\tR\n" +
 	"constraint\"c\n" +
 	"\x11BuildBriefRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\"\x9e\x01\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\"\x9e\x01\n" +
 	"\x12BuildBriefResponse\x12\x1a\n" +
 	"\bmarkdown\x18\x01 \x01(\tR\bmarkdown\x12I\n" +
 	"\x05items\x18\x02 \x03(\v23.vrooli.react_component_library.v1.sketch.BriefItemR\x05items\x12!\n" +
@@ -7416,20 +5718,20 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"\x15expected_content_hash\x18\x01 \x01(\tR\x13expectedContentHash\x120\n" +
 	"\x14current_content_hash\x18\x02 \x01(\tR\x12currentContentHash\"c\n" +
 	"\x11GetHistoryRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\"\xc5\x02\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\"\xc5\x02\n" +
 	"\x0eSketchRevision\x12!\n" +
 	"\fcontent_hash\x18\x01 \x01(\tR\vcontentHash\x12*\n" +
 	"\x11created_from_hash\x18\x02 \x01(\tR\x0fcreatedFromHash\x12\x1d\n" +
 	"\n" +
 	"created_at\x18\x03 \x01(\tR\tcreatedAt\x12H\n" +
-	"\x06sketch\x18\x04 \x01(\v20.vrooli.react_component_library.v1.sketch.SketchR\x06sketch\x12\x18\n" +
+	"\x06sketch\x18\x04 \x01(\v20.vrooli.react_component_library.v1.shared.SketchR\x06sketch\x12\x18\n" +
 	"\acurrent\x18\x05 \x01(\bR\acurrent\x12a\n" +
-	"\x10declared_regions\x18\x06 \x03(\v26.vrooli.react_component_library.v1.sketch.SketchRegionR\x0fdeclaredRegions\"\x9e\x01\n" +
+	"\x10declared_regions\x18\x06 \x03(\v26.vrooli.react_component_library.v1.shared.SketchRegionR\x0fdeclaredRegions\"\x9e\x01\n" +
 	"\x12GetHistoryResponse\x12V\n" +
 	"\trevisions\x18\x01 \x03(\v28.vrooli.react_component_library.v1.sketch.SketchRevisionR\trevisions\x120\n" +
 	"\x14current_content_hash\x18\x02 \x01(\tR\x12currentContentHash\"\x9a\x01\n" +
 	"\x14RecoverSketchRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\x122\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\x122\n" +
 	"\x15expected_content_hash\x18\x02 \x01(\tR\x13expectedContentHash\"4\n" +
 	"\x16ListDesignPagesRequest\x12\x1a\n" +
 	"\bscenario\x18\x01 \x01(\tR\bscenario\"a\n" +
@@ -7456,91 +5758,31 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"\x05pages\x18\x02 \x03(\v24.vrooli.react_component_library.v1.sketch.DesignPageR\x05pages\x12\x16\n" +
 	"\x06issues\x18\x03 \x03(\tR\x06issues\"\xa7\x02\n" +
 	"\x13RenderSketchRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\x122\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\x122\n" +
 	"\x15expected_content_hash\x18\x02 \x01(\tR\x13expectedContentHash\x12#\n" +
 	"\rmissing_label\x18\x03 \x01(\tR\fmissingLabel\x12!\n" +
 	"\ffailed_label\x18\x04 \x01(\tR\vfailedLabel\x12\x10\n" +
 	"\x03kit\x18\x05 \x01(\tR\x03kit\x12\x14\n" +
 	"\x05theme\x18\x06 \x01(\tR\x05theme\x12\x1c\n" +
-	"\tdirection\x18\a \x01(\tR\tdirection\"\x8a\x02\n" +
-	"\x11DesignConstraints\x12#\n" +
-	"\rdesign_source\x18\x01 \x01(\tR\fdesignSource\x12,\n" +
-	"\x12design_source_hash\x18\x04 \x01(\tR\x10designSourceHash\x12,\n" +
-	"\x0fpreserve_routes\x18\x02 \x01(\bH\x00R\x0epreserveRoutes\x88\x01\x01\x12A\n" +
-	"\x1apreserve_business_behavior\x18\x03 \x01(\bH\x01R\x18preserveBusinessBehavior\x88\x01\x01B\x12\n" +
-	"\x10_preserve_routesB\x1d\n" +
-	"\x1b_preserve_business_behavior\"\xbd\x02\n" +
-	"\fDesignIntent\x12]\n" +
-	"\vconstraints\x18\b \x01(\v2;.vrooli.react_component_library.v1.sketch.DesignConstraintsR\vconstraints\x12\x16\n" +
-	"\x06intent\x18\x01 \x01(\tR\x06intent\x12\x14\n" +
-	"\x05users\x18\x02 \x03(\tR\x05users\x12#\n" +
-	"\rprimary_tasks\x18\x03 \x03(\tR\fprimaryTasks\x12\x16\n" +
-	"\x06target\x18\x04 \x01(\tR\x06target\x12\x10\n" +
-	"\x03kit\x18\x05 \x01(\tR\x03kit\x123\n" +
-	"\x15required_capabilities\x18\x06 \x03(\tR\x14requiredCapabilities\x12\x1c\n" +
-	"\tviewports\x18\a \x03(\tR\tviewports\"\x93\x02\n" +
-	"\x14ProposeSketchRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\x122\n" +
-	"\x15expected_content_hash\x18\x02 \x01(\tR\x13expectedContentHash\x12N\n" +
-	"\x06intent\x18\x03 \x01(\v26.vrooli.react_component_library.v1.sketch.DesignIntentR\x06intent\x12'\n" +
-	"\x0fcandidate_limit\x18\x04 \x01(\x05R\x0ecandidateLimit\"\x92\x01\n" +
-	"\x0eDesignProposal\x12\x14\n" +
-	"\x05title\x18\x01 \x01(\tR\x05title\x12H\n" +
-	"\x06sketch\x18\x02 \x01(\v20.vrooli.react_component_library.v1.sketch.SketchR\x06sketch\x12 \n" +
-	"\vobligations\x18\x03 \x03(\tR\vobligations\"g\n" +
-	"\x14DesignSourceSnapshot\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
-	"\fcontent_hash\x18\x02 \x01(\tR\vcontentHash\x12\x18\n" +
-	"\acontent\x18\x03 \x01(\tR\acontent\"\xc2\x02\n" +
-	"\x15ProposeSketchResponse\x12c\n" +
-	"\rdesign_source\x18\x05 \x01(\v2>.vrooli.react_component_library.v1.sketch.DesignSourceSnapshotR\fdesignSource\x12!\n" +
-	"\fcontent_hash\x18\x01 \x01(\tR\vcontentHash\x12X\n" +
-	"\n" +
-	"candidates\x18\x02 \x03(\v28.vrooli.react_component_library.v1.sketch.DesignProposalR\n" +
-	"candidates\x12%\n" +
-	"\x0eretrieval_mode\x18\x03 \x01(\tR\rretrievalMode\x12 \n" +
-	"\vdiagnostics\x18\x04 \x03(\tR\vdiagnostics\"a\n" +
-	"\x12CandidateReference\x12\x1a\n" +
-	"\bscenario\x18\x01 \x01(\tR\bscenario\x12\x1b\n" +
-	"\tdesign_id\x18\x02 \x01(\tR\bdesignId\x12\x12\n" +
-	"\x04hash\x18\x03 \x01(\tR\x04hash\"\x81\x02\n" +
+	"\tdirection\x18\a \x01(\tR\tdirection\"\x81\x02\n" +
 	"\x14SaveCandidateRequest\x12N\n" +
-	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.sketch.SketchTargetR\x06target\x12\x1b\n" +
+	"\x06target\x18\x01 \x01(\v26.vrooli.react_component_library.v1.shared.SketchTargetR\x06target\x12\x1b\n" +
 	"\tdesign_id\x18\x02 \x01(\tR\bdesignId\x122\n" +
 	"\x15expected_content_hash\x18\x03 \x01(\tR\x13expectedContentHash\x12H\n" +
-	"\x06sketch\x18\x04 \x01(\v20.vrooli.react_component_library.v1.sketch.SketchR\x06sketch\"\xcd\x03\n" +
-	"\x11CandidateResponse\x12]\n" +
-	"\n" +
-	"refinement\x18\a \x01(\v2=.vrooli.react_component_library.v1.sketch.CandidateRefinementR\n" +
-	"refinement\x12\x1f\n" +
-	"\vparent_hash\x18\x06 \x01(\tR\n" +
-	"parentHash\x12Z\n" +
-	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.sketch.CandidateReferenceR\tcandidate\x12\x12\n" +
-	"\x04page\x18\x02 \x01(\tR\x04page\x12\x1b\n" +
-	"\tbase_hash\x18\x03 \x01(\tR\bbaseHash\x12H\n" +
-	"\x06sketch\x18\x04 \x01(\v20.vrooli.react_component_library.v1.sketch.SketchR\x06sketch\x12a\n" +
-	"\x10declared_regions\x18\x05 \x03(\v26.vrooli.react_component_library.v1.sketch.SketchRegionR\x0fdeclaredRegions\"\xa7\x02\n" +
-	"\x16RenderCandidateRequest\x12Z\n" +
-	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.sketch.CandidateReferenceR\tcandidate\x12#\n" +
-	"\rmissing_label\x18\x02 \x01(\tR\fmissingLabel\x12!\n" +
-	"\ffailed_label\x18\x03 \x01(\tR\vfailedLabel\x12\x10\n" +
-	"\x03kit\x18\x04 \x01(\tR\x03kit\x12\x14\n" +
-	"\x05theme\x18\x05 \x01(\tR\x05theme\x12\x1c\n" +
-	"\tdirection\x18\x06 \x01(\tR\tdirection\x12#\n" +
-	"\rpreview_state\x18\a \x01(\tR\fpreviewState\"Y\n" +
+	"\x06sketch\x18\x04 \x01(\v20.vrooli.react_component_library.v1.shared.SketchR\x06sketch\"Y\n" +
 	"\x16CandidateRegionMapping\x12\x16\n" +
 	"\x06region\x18\x01 \x01(\tR\x06region\x12'\n" +
 	"\x0ftemplate_region\x18\x02 \x01(\tR\x0etemplateRegion\"\xd6\x01\n" +
 	"\x1aMapCandidateRegionsRequest\x12Z\n" +
-	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.sketch.CandidateReferenceR\tcandidate\x12\\\n" +
+	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.shared.CandidateReferenceR\tcandidate\x12\\\n" +
 	"\bmappings\x18\x02 \x03(\v2@.vrooli.react_component_library.v1.sketch.CandidateRegionMappingR\bmappings\"\xf6\x01\n" +
 	"\x1aPlaceCandidateAssetRequest\x12Z\n" +
-	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.sketch.CandidateReferenceR\tcandidate\x12\x16\n" +
+	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.shared.CandidateReferenceR\tcandidate\x12\x16\n" +
 	"\x06region\x18\x02 \x01(\tR\x06region\x12N\n" +
-	"\x05asset\x18\x03 \x01(\v28.vrooli.react_component_library.v1.sketch.AssetReferenceR\x05asset\x12\x14\n" +
+	"\x05asset\x18\x03 \x01(\v28.vrooli.react_component_library.v1.shared.AssetReferenceR\x05asset\x12\x14\n" +
 	"\x05story\x18\x04 \x01(\tR\x05story\"\xfe\x01\n" +
 	"\x10CandidateSummary\x12Z\n" +
-	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.sketch.CandidateReferenceR\tcandidate\x12\x1f\n" +
+	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.shared.CandidateReferenceR\tcandidate\x12\x1f\n" +
 	"\vparent_hash\x18\x02 \x01(\tR\n" +
 	"parentHash\x12\x1b\n" +
 	"\tbase_hash\x18\x03 \x01(\tR\bbaseHash\x12%\n" +
@@ -7551,7 +5793,7 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"candidates\x18\x01 \x03(\v2:.vrooli.react_component_library.v1.sketch.CandidateSummaryR\n" +
 	"candidates\"\xfc\x01\n" +
 	"\x17CaptureCandidateRequest\x12X\n" +
-	"\x06render\x18\x01 \x01(\v2@.vrooli.react_component_library.v1.sketch.RenderCandidateRequestR\x06render\x120\n" +
+	"\x06render\x18\x01 \x01(\v2@.vrooli.react_component_library.v1.shared.RenderCandidateRequestR\x06render\x120\n" +
 	"\x14expected_render_hash\x18\x02 \x01(\tR\x12expectedRenderHash\x12'\n" +
 	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\x12\x14\n" +
 	"\x05width\x18\x04 \x01(\x05R\x05width\x12\x16\n" +
@@ -7573,14 +5815,14 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"\x0fCaptureArtifact\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1c\n" +
 	"\treference\x18\x02 \x01(\tR\treference\x12\\\n" +
-	"\bevidence\x18\x03 \x01(\v2@.vrooli.react_component_library.v1.sketch.CapturedTargetEvidenceR\bevidence\"\xeb\x03\n" +
+	"\bevidence\x18\x03 \x01(\v2@.vrooli.react_component_library.v1.sketch.CapturedTargetEvidenceR\bevidence\"\xea\x03\n" +
 	"\x10CaptureOperation\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x1f\n" +
 	"\vproducer_id\x18\x03 \x01(\tR\n" +
 	"producerId\x12Z\n" +
-	"\tcandidate\x18\x04 \x01(\v2<.vrooli.react_component_library.v1.sketch.CandidateReferenceR\tcandidate\x12Z\n" +
-	"\x06target\x18\x05 \x01(\v2B.vrooli.react_component_library.v1.preview.CompositionRenderTargetR\x06target\x12\x14\n" +
+	"\tcandidate\x18\x04 \x01(\v2<.vrooli.react_component_library.v1.shared.CandidateReferenceR\tcandidate\x12Y\n" +
+	"\x06target\x18\x05 \x01(\v2A.vrooli.react_component_library.v1.shared.CompositionRenderTargetR\x06target\x12\x14\n" +
 	"\x05width\x18\x06 \x01(\x05R\x05width\x12\x16\n" +
 	"\x06height\x18\a \x01(\x05R\x06height\x12W\n" +
 	"\tartifacts\x18\b \x03(\v29.vrooli.react_component_library.v1.sketch.CaptureArtifactR\tartifacts\x12\x16\n" +
@@ -7688,28 +5930,21 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"recordedAt\"\x92\x01\n" +
 	"\x15ListCritiquesResponse\x12S\n" +
 	"\areviews\x18\x01 \x03(\v29.vrooli.react_component_library.v1.sketch.CritiqueSummaryR\areviews\x12$\n" +
-	"\x0enext_before_id\x18\x02 \x01(\tR\fnextBeforeId\"\xe5\x01\n" +
-	"\x13CandidateRefinement\x12\x14\n" +
-	"\x05round\x18\x01 \x01(\x05R\x05round\x12\x16\n" +
-	"\x06budget\x18\x02 \x01(\x05R\x06budget\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\tR\x06reason\x12+\n" +
-	"\x11requested_regions\x18\x04 \x03(\tR\x10requestedRegions\x12'\n" +
-	"\x0fchanged_regions\x18\x05 \x03(\tR\x0echangedRegions\x122\n" +
-	"\x15broader_change_reason\x18\x06 \x01(\tR\x13broaderChangeReason\"\xe4\x02\n" +
+	"\x0enext_before_id\x18\x02 \x01(\tR\fnextBeforeId\"\xe4\x02\n" +
 	"\x16RefineCandidateRequest\x12Z\n" +
-	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.sketch.CandidateReferenceR\tcandidate\x12H\n" +
-	"\x06sketch\x18\x02 \x01(\v20.vrooli.react_component_library.v1.sketch.SketchR\x06sketch\x12+\n" +
+	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.shared.CandidateReferenceR\tcandidate\x12H\n" +
+	"\x06sketch\x18\x02 \x01(\v20.vrooli.react_component_library.v1.shared.SketchR\x06sketch\x12+\n" +
 	"\x11requested_regions\x18\x03 \x03(\tR\x10requestedRegions\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x122\n" +
 	"\x15broader_change_reason\x18\x05 \x01(\tR\x13broaderChangeReason\x12+\n" +
 	"\x11additional_rounds\x18\x06 \x01(\x05R\x10additionalRounds\"\xb4\x01\n" +
 	"\x17RefineCandidateResponse\x12S\n" +
-	"\x06result\x18\x01 \x01(\v2;.vrooli.react_component_library.v1.sketch.CandidateResponseR\x06result\x12\x16\n" +
+	"\x06result\x18\x01 \x01(\v2;.vrooli.react_component_library.v1.shared.CandidateResponseR\x06result\x12\x16\n" +
 	"\x06status\x18\x02 \x01(\tR\x06status\x12\x14\n" +
 	"\x05round\x18\x03 \x01(\x05R\x05round\x12\x16\n" +
 	"\x06budget\x18\x04 \x01(\x05R\x06budget\"\x99\x01\n" +
 	"\x12InferSketchRequest\x12Z\n" +
-	"\bproposal\x18\x01 \x01(\v2>.vrooli.react_component_library.v1.sketch.ProposeSketchRequestR\bproposal\x12'\n" +
+	"\bproposal\x18\x01 \x01(\v2>.vrooli.react_component_library.v1.shared.ProposeSketchRequestR\bproposal\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"T\n" +
 	"\x19GetSketchInferenceRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
@@ -7719,7 +5954,7 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12!\n" +
 	"\frequest_hash\x18\x03 \x01(\tR\vrequestHash\x12\x16\n" +
 	"\x06detail\x18\x04 \x01(\tR\x06detail\x12[\n" +
-	"\bproposal\x18\x05 \x01(\v2?.vrooli.react_component_library.v1.sketch.ProposeSketchResponseR\bproposal\x12\x1a\n" +
+	"\bproposal\x18\x05 \x01(\v2?.vrooli.react_component_library.v1.shared.ProposeSketchResponseR\bproposal\x12\x1a\n" +
 	"\bprovider\x18\x06 \x01(\tR\bprovider\x12\x14\n" +
 	"\x05model\x18\a \x01(\tR\x05model\x12!\n" +
 	"\finput_tokens\x18\b \x01(\x03R\vinputTokens\x12#\n" +
@@ -7728,7 +5963,7 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	" \x01(\x03R\n" +
 	"costMicros\"\xd0\x01\n" +
 	"\x1fCheckCandidateAcceptanceRequest\x12X\n" +
-	"\x06render\x18\x01 \x01(\v2@.vrooli.react_component_library.v1.sketch.RenderCandidateRequestR\x06render\x120\n" +
+	"\x06render\x18\x01 \x01(\v2@.vrooli.react_component_library.v1.shared.RenderCandidateRequestR\x06render\x120\n" +
 	"\x14expected_render_hash\x18\x02 \x01(\tR\x12expectedRenderHash\x12!\n" +
 	"\fcritique_ids\x18\x03 \x03(\tR\vcritiqueIds\"~\n" +
 	"\x15AcceptanceRequirement\x12\x12\n" +
@@ -7738,7 +5973,7 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"\fevidence_ids\x18\x04 \x03(\tR\vevidenceIds\"\xa8\x04\n" +
 	"\x18CandidateAcceptanceCheck\x12v\n" +
 	"\finput_hashes\x18\a \x03(\v2S.vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck.InputHashesEntryR\vinputHashes\x12Z\n" +
-	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.sketch.CandidateReferenceR\tcandidate\x12\x1f\n" +
+	"\tcandidate\x18\x01 \x01(\v2<.vrooli.react_component_library.v1.shared.CandidateReferenceR\tcandidate\x12\x1f\n" +
 	"\vrender_hash\x18\x02 \x01(\tR\n" +
 	"renderHash\x12%\n" +
 	"\x0epolicy_version\x18\x03 \x01(\tR\rpolicyVersion\x12c\n" +
@@ -7791,49 +6026,7 @@ const file_react_component_library_v1_sketch_sketch_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\t \x01(\tR\tcreatedAt\x12!\n" +
 	"\fcompleted_at\x18\n" +
-	" \x01(\tR\vcompletedAt2\xe5)\n" +
-	"\rSketchService\x12\x91\x01\n" +
-	"\x0fAcceptCandidate\x12@.vrooli.react_component_library.v1.sketch.AcceptCandidateRequest\x1a<.vrooli.react_component_library.v1.sketch.AcceptanceDecision\x12\x8d\x01\n" +
-	"\rGetAcceptance\x12>.vrooli.react_component_library.v1.sketch.GetAcceptanceRequest\x1a<.vrooli.react_component_library.v1.sketch.AcceptanceDecision\x12\xa9\x01\n" +
-	"\x18CheckCandidateAcceptance\x12I.vrooli.react_component_library.v1.sketch.CheckCandidateAcceptanceRequest\x1aB.vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck\x12\x8f\x01\n" +
-	"\vInferSketch\x12<.vrooli.react_component_library.v1.sketch.InferSketchRequest\x1aB.vrooli.react_component_library.v1.sketch.SketchInferenceOperation\x12\x9d\x01\n" +
-	"\x12GetSketchInference\x12C.vrooli.react_component_library.v1.sketch.GetSketchInferenceRequest\x1aB.vrooli.react_component_library.v1.sketch.SketchInferenceOperation\x12\x90\x01\n" +
-	"\rListCritiques\x12>.vrooli.react_component_library.v1.sketch.ListCritiquesRequest\x1a?.vrooli.react_component_library.v1.sketch.ListCritiquesResponse\x12\x91\x01\n" +
-	"\x11GetCritiqueRubric\x12B.vrooli.react_component_library.v1.sketch.GetCritiqueRubricRequest\x1a8.vrooli.react_component_library.v1.sketch.CritiqueRubric\x12\x8b\x01\n" +
-	"\x0eRecordCritique\x12?.vrooli.react_component_library.v1.sketch.RecordCritiqueRequest\x1a8.vrooli.react_component_library.v1.sketch.CritiqueRecord\x12\x85\x01\n" +
-	"\vGetCritique\x12<.vrooli.react_component_library.v1.sketch.GetCritiqueRequest\x1a8.vrooli.react_component_library.v1.sketch.CritiqueRecord\x12\x9a\x01\n" +
-	"\x14GetCaptureScreenshot\x12E.vrooli.react_component_library.v1.sketch.GetCaptureScreenshotRequest\x1a;.vrooli.react_component_library.v1.sketch.CaptureScreenshot\x12\x89\x01\n" +
-	"\fRetryCapture\x12=.vrooli.react_component_library.v1.sketch.RetryCaptureRequest\x1a:.vrooli.react_component_library.v1.sketch.CaptureOperation\x12\x88\x01\n" +
-	"\rCancelCapture\x12;.vrooli.react_component_library.v1.sketch.GetCaptureRequest\x1a:.vrooli.react_component_library.v1.sketch.CaptureOperation\x12\x88\x01\n" +
-	"\rAttachCapture\x12;.vrooli.react_component_library.v1.sketch.GetCaptureRequest\x1a:.vrooli.react_component_library.v1.sketch.CaptureOperation\x12\x91\x01\n" +
-	"\x10CaptureCandidate\x12A.vrooli.react_component_library.v1.sketch.CaptureCandidateRequest\x1a:.vrooli.react_component_library.v1.sketch.CaptureOperation\x12\x85\x01\n" +
-	"\n" +
-	"GetCapture\x12;.vrooli.react_component_library.v1.sketch.GetCaptureRequest\x1a:.vrooli.react_component_library.v1.sketch.CaptureOperation\x12\x8a\x01\n" +
-	"\x0eListCandidates\x126.vrooli.react_component_library.v1.sketch.SketchTarget\x1a@.vrooli.react_component_library.v1.sketch.ListCandidatesResponse\x12\x98\x01\n" +
-	"\x13PlaceCandidateAsset\x12D.vrooli.react_component_library.v1.sketch.PlaceCandidateAssetRequest\x1a;.vrooli.react_component_library.v1.sketch.CandidateResponse\x12\x98\x01\n" +
-	"\x13MapCandidateRegions\x12D.vrooli.react_component_library.v1.sketch.MapCandidateRegionsRequest\x1a;.vrooli.react_component_library.v1.sketch.CandidateResponse\x12\x8c\x01\n" +
-	"\rSaveCandidate\x12>.vrooli.react_component_library.v1.sketch.SaveCandidateRequest\x1a;.vrooli.react_component_library.v1.sketch.CandidateResponse\x12\x96\x01\n" +
-	"\x0fRefineCandidate\x12@.vrooli.react_component_library.v1.sketch.RefineCandidateRequest\x1aA.vrooli.react_component_library.v1.sketch.RefineCandidateResponse\x12\x89\x01\n" +
-	"\fGetCandidate\x12<.vrooli.react_component_library.v1.sketch.CandidateReference\x1a;.vrooli.react_component_library.v1.sketch.CandidateResponse\x12\x99\x01\n" +
-	"\x0fRenderCandidate\x12@.vrooli.react_component_library.v1.sketch.RenderCandidateRequest\x1aD.vrooli.react_component_library.v1.preview.RenderCompositionResponse\x12\x90\x01\n" +
-	"\rProposeSketch\x12>.vrooli.react_component_library.v1.sketch.ProposeSketchRequest\x1a?.vrooli.react_component_library.v1.sketch.ProposeSketchResponse\x12\x93\x01\n" +
-	"\fRenderSketch\x12=.vrooli.react_component_library.v1.sketch.RenderSketchRequest\x1aD.vrooli.react_component_library.v1.preview.RenderCompositionResponse\x12\x96\x01\n" +
-	"\x0fListDesignPages\x12@.vrooli.react_component_library.v1.sketch.ListDesignPagesRequest\x1aA.vrooli.react_component_library.v1.sketch.ListDesignPagesResponse\x12\x87\x01\n" +
-	"\n" +
-	"GetHistory\x12;.vrooli.react_component_library.v1.sketch.GetHistoryRequest\x1a<.vrooli.react_component_library.v1.sketch.GetHistoryResponse\x12\x8c\x01\n" +
-	"\rRecoverSketch\x12>.vrooli.react_component_library.v1.sketch.RecoverSketchRequest\x1a;.vrooli.react_component_library.v1.sketch.PutSketchResponse\x12\x84\x01\n" +
-	"\tGetSketch\x12:.vrooli.react_component_library.v1.sketch.GetSketchRequest\x1a;.vrooli.react_component_library.v1.sketch.GetSketchResponse\x12\x84\x01\n" +
-	"\tPutSketch\x12:.vrooli.react_component_library.v1.sketch.PutSketchRequest\x1a;.vrooli.react_component_library.v1.sketch.PutSketchResponse\x12\x8d\x01\n" +
-	"\fVerifySketch\x12=.vrooli.react_component_library.v1.sketch.VerifySketchRequest\x1a>.vrooli.react_component_library.v1.sketch.VerifySketchResponse\x12\x87\x01\n" +
-	"\n" +
-	"ImportPage\x12;.vrooli.react_component_library.v1.sketch.ImportPageRequest\x1a<.vrooli.react_component_library.v1.sketch.ImportPageResponse\x12|\n" +
-	"\x05Place\x126.vrooli.react_component_library.v1.sketch.PlaceRequest\x1a;.vrooli.react_component_library.v1.sketch.PutSketchResponse\x12\x88\x01\n" +
-	"\vPlaceholder\x12<.vrooli.react_component_library.v1.sketch.PlaceholderRequest\x1a;.vrooli.react_component_library.v1.sketch.PutSketchResponse\x12\x80\x01\n" +
-	"\aAddNote\x128.vrooli.react_component_library.v1.sketch.AddNoteRequest\x1a;.vrooli.react_component_library.v1.sketch.PutSketchResponse\x12\x80\x01\n" +
-	"\aUnplace\x128.vrooli.react_component_library.v1.sketch.UnplaceRequest\x1a;.vrooli.react_component_library.v1.sketch.PutSketchResponse\x12\x8a\x01\n" +
-	"\vSetTemplate\x12<.vrooli.react_component_library.v1.sketch.SetTemplateRequest\x1a=.vrooli.react_component_library.v1.sketch.SetTemplateResponse\x12\x87\x01\n" +
-	"\n" +
-	"BuildBrief\x12;.vrooli.react_component_library.v1.sketch.BuildBriefRequest\x1a<.vrooli.react_component_library.v1.sketch.BuildBriefResponseB\\ZZgithub.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/sketch;sketch_v1b\x06proto3"
+	" \x01(\tR\vcompletedAtB\\ZZgithub.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/sketch;sketch_v1b\x06proto3"
 
 var (
 	file_react_component_library_v1_sketch_sketch_proto_rawDescOnce sync.Once
@@ -7847,292 +6040,180 @@ func file_react_component_library_v1_sketch_sketch_proto_rawDescGZIP() []byte {
 	return file_react_component_library_v1_sketch_sketch_proto_rawDescData
 }
 
-var file_react_component_library_v1_sketch_sketch_proto_msgTypes = make([]protoimpl.MessageInfo, 101)
+var file_react_component_library_v1_sketch_sketch_proto_msgTypes = make([]protoimpl.MessageInfo, 79)
 var file_react_component_library_v1_sketch_sketch_proto_goTypes = []any{
-	(*SketchTarget)(nil),                      // 0: vrooli.react_component_library.v1.sketch.SketchTarget
-	(*AssetReference)(nil),                    // 1: vrooli.react_component_library.v1.sketch.AssetReference
-	(*Fill)(nil),                              // 2: vrooli.react_component_library.v1.sketch.Fill
-	(*Grid)(nil),                              // 3: vrooli.react_component_library.v1.sketch.Grid
-	(*SketchRegion)(nil),                      // 4: vrooli.react_component_library.v1.sketch.SketchRegion
-	(*Placement)(nil),                         // 5: vrooli.react_component_library.v1.sketch.Placement
-	(*UnplacedItem)(nil),                      // 6: vrooli.react_component_library.v1.sketch.UnplacedItem
-	(*SketchNote)(nil),                        // 7: vrooli.react_component_library.v1.sketch.SketchNote
-	(*RenderRegion)(nil),                      // 8: vrooli.react_component_library.v1.sketch.RenderRegion
-	(*RenderFixture)(nil),                     // 9: vrooli.react_component_library.v1.sketch.RenderFixture
-	(*RenderSettings)(nil),                    // 10: vrooli.react_component_library.v1.sketch.RenderSettings
-	(*Sketch)(nil),                            // 11: vrooli.react_component_library.v1.sketch.Sketch
-	(*GetSketchRequest)(nil),                  // 12: vrooli.react_component_library.v1.sketch.GetSketchRequest
-	(*GetSketchResponse)(nil),                 // 13: vrooli.react_component_library.v1.sketch.GetSketchResponse
-	(*PutSketchRequest)(nil),                  // 14: vrooli.react_component_library.v1.sketch.PutSketchRequest
-	(*PutSketchResponse)(nil),                 // 15: vrooli.react_component_library.v1.sketch.PutSketchResponse
-	(*Finding)(nil),                           // 16: vrooli.react_component_library.v1.sketch.Finding
-	(*RegionVerdict)(nil),                     // 17: vrooli.react_component_library.v1.sketch.RegionVerdict
-	(*Coverage)(nil),                          // 18: vrooli.react_component_library.v1.sketch.Coverage
-	(*VerifySketchRequest)(nil),               // 19: vrooli.react_component_library.v1.sketch.VerifySketchRequest
-	(*VerifySketchResponse)(nil),              // 20: vrooli.react_component_library.v1.sketch.VerifySketchResponse
-	(*TierCheck)(nil),                         // 21: vrooli.react_component_library.v1.sketch.TierCheck
-	(*DecompositionItem)(nil),                 // 22: vrooli.react_component_library.v1.sketch.DecompositionItem
-	(*TemplateCandidate)(nil),                 // 23: vrooli.react_component_library.v1.sketch.TemplateCandidate
-	(*ImportPageRequest)(nil),                 // 24: vrooli.react_component_library.v1.sketch.ImportPageRequest
-	(*ImportPageResponse)(nil),                // 25: vrooli.react_component_library.v1.sketch.ImportPageResponse
-	(*PlaceRequest)(nil),                      // 26: vrooli.react_component_library.v1.sketch.PlaceRequest
-	(*PlaceholderRequest)(nil),                // 27: vrooli.react_component_library.v1.sketch.PlaceholderRequest
-	(*AddNoteRequest)(nil),                    // 28: vrooli.react_component_library.v1.sketch.AddNoteRequest
-	(*UnplaceRequest)(nil),                    // 29: vrooli.react_component_library.v1.sketch.UnplaceRequest
-	(*RegionRemap)(nil),                       // 30: vrooli.react_component_library.v1.sketch.RegionRemap
-	(*SetTemplateRequest)(nil),                // 31: vrooli.react_component_library.v1.sketch.SetTemplateRequest
-	(*SetTemplateResponse)(nil),               // 32: vrooli.react_component_library.v1.sketch.SetTemplateResponse
-	(*BriefItem)(nil),                         // 33: vrooli.react_component_library.v1.sketch.BriefItem
-	(*BuildBriefRequest)(nil),                 // 34: vrooli.react_component_library.v1.sketch.BuildBriefRequest
-	(*BuildBriefResponse)(nil),                // 35: vrooli.react_component_library.v1.sketch.BuildBriefResponse
-	(*RevisionConflict)(nil),                  // 36: vrooli.react_component_library.v1.sketch.RevisionConflict
-	(*GetHistoryRequest)(nil),                 // 37: vrooli.react_component_library.v1.sketch.GetHistoryRequest
-	(*SketchRevision)(nil),                    // 38: vrooli.react_component_library.v1.sketch.SketchRevision
-	(*GetHistoryResponse)(nil),                // 39: vrooli.react_component_library.v1.sketch.GetHistoryResponse
-	(*RecoverSketchRequest)(nil),              // 40: vrooli.react_component_library.v1.sketch.RecoverSketchRequest
-	(*ListDesignPagesRequest)(nil),            // 41: vrooli.react_component_library.v1.sketch.ListDesignPagesRequest
-	(*DesignScenario)(nil),                    // 42: vrooli.react_component_library.v1.sketch.DesignScenario
-	(*DesignPage)(nil),                        // 43: vrooli.react_component_library.v1.sketch.DesignPage
-	(*ListDesignPagesResponse)(nil),           // 44: vrooli.react_component_library.v1.sketch.ListDesignPagesResponse
-	(*RenderSketchRequest)(nil),               // 45: vrooli.react_component_library.v1.sketch.RenderSketchRequest
-	(*DesignConstraints)(nil),                 // 46: vrooli.react_component_library.v1.sketch.DesignConstraints
-	(*DesignIntent)(nil),                      // 47: vrooli.react_component_library.v1.sketch.DesignIntent
-	(*ProposeSketchRequest)(nil),              // 48: vrooli.react_component_library.v1.sketch.ProposeSketchRequest
-	(*DesignProposal)(nil),                    // 49: vrooli.react_component_library.v1.sketch.DesignProposal
-	(*DesignSourceSnapshot)(nil),              // 50: vrooli.react_component_library.v1.sketch.DesignSourceSnapshot
-	(*ProposeSketchResponse)(nil),             // 51: vrooli.react_component_library.v1.sketch.ProposeSketchResponse
-	(*CandidateReference)(nil),                // 52: vrooli.react_component_library.v1.sketch.CandidateReference
-	(*SaveCandidateRequest)(nil),              // 53: vrooli.react_component_library.v1.sketch.SaveCandidateRequest
-	(*CandidateResponse)(nil),                 // 54: vrooli.react_component_library.v1.sketch.CandidateResponse
-	(*RenderCandidateRequest)(nil),            // 55: vrooli.react_component_library.v1.sketch.RenderCandidateRequest
-	(*CandidateRegionMapping)(nil),            // 56: vrooli.react_component_library.v1.sketch.CandidateRegionMapping
-	(*MapCandidateRegionsRequest)(nil),        // 57: vrooli.react_component_library.v1.sketch.MapCandidateRegionsRequest
-	(*PlaceCandidateAssetRequest)(nil),        // 58: vrooli.react_component_library.v1.sketch.PlaceCandidateAssetRequest
-	(*CandidateSummary)(nil),                  // 59: vrooli.react_component_library.v1.sketch.CandidateSummary
-	(*ListCandidatesResponse)(nil),            // 60: vrooli.react_component_library.v1.sketch.ListCandidatesResponse
-	(*CaptureCandidateRequest)(nil),           // 61: vrooli.react_component_library.v1.sketch.CaptureCandidateRequest
-	(*GetCaptureRequest)(nil),                 // 62: vrooli.react_component_library.v1.sketch.GetCaptureRequest
-	(*CapturedRegionGeometry)(nil),            // 63: vrooli.react_component_library.v1.sketch.CapturedRegionGeometry
-	(*CapturedTargetEvidence)(nil),            // 64: vrooli.react_component_library.v1.sketch.CapturedTargetEvidence
-	(*CaptureArtifact)(nil),                   // 65: vrooli.react_component_library.v1.sketch.CaptureArtifact
-	(*CaptureOperation)(nil),                  // 66: vrooli.react_component_library.v1.sketch.CaptureOperation
-	(*GetCaptureScreenshotRequest)(nil),       // 67: vrooli.react_component_library.v1.sketch.GetCaptureScreenshotRequest
-	(*CaptureScreenshot)(nil),                 // 68: vrooli.react_component_library.v1.sketch.CaptureScreenshot
-	(*RetryCaptureRequest)(nil),               // 69: vrooli.react_component_library.v1.sketch.RetryCaptureRequest
-	(*GetCritiqueRubricRequest)(nil),          // 70: vrooli.react_component_library.v1.sketch.GetCritiqueRubricRequest
-	(*CritiqueRubric)(nil),                    // 71: vrooli.react_component_library.v1.sketch.CritiqueRubric
-	(*CritiqueTarget)(nil),                    // 72: vrooli.react_component_library.v1.sketch.CritiqueTarget
-	(*CriticIdentity)(nil),                    // 73: vrooli.react_component_library.v1.sketch.CriticIdentity
-	(*CritiqueEvidence)(nil),                  // 74: vrooli.react_component_library.v1.sketch.CritiqueEvidence
-	(*CritiqueRating)(nil),                    // 75: vrooli.react_component_library.v1.sketch.CritiqueRating
-	(*CritiqueFinding)(nil),                   // 76: vrooli.react_component_library.v1.sketch.CritiqueFinding
-	(*VisualCritique)(nil),                    // 77: vrooli.react_component_library.v1.sketch.VisualCritique
-	(*CritiqueAssessment)(nil),                // 78: vrooli.react_component_library.v1.sketch.CritiqueAssessment
-	(*RecordCritiqueRequest)(nil),             // 79: vrooli.react_component_library.v1.sketch.RecordCritiqueRequest
-	(*GetCritiqueRequest)(nil),                // 80: vrooli.react_component_library.v1.sketch.GetCritiqueRequest
-	(*CritiqueRecord)(nil),                    // 81: vrooli.react_component_library.v1.sketch.CritiqueRecord
-	(*ListCritiquesRequest)(nil),              // 82: vrooli.react_component_library.v1.sketch.ListCritiquesRequest
-	(*CritiqueSummary)(nil),                   // 83: vrooli.react_component_library.v1.sketch.CritiqueSummary
-	(*ListCritiquesResponse)(nil),             // 84: vrooli.react_component_library.v1.sketch.ListCritiquesResponse
-	(*CandidateRefinement)(nil),               // 85: vrooli.react_component_library.v1.sketch.CandidateRefinement
-	(*RefineCandidateRequest)(nil),            // 86: vrooli.react_component_library.v1.sketch.RefineCandidateRequest
-	(*RefineCandidateResponse)(nil),           // 87: vrooli.react_component_library.v1.sketch.RefineCandidateResponse
-	(*InferSketchRequest)(nil),                // 88: vrooli.react_component_library.v1.sketch.InferSketchRequest
-	(*GetSketchInferenceRequest)(nil),         // 89: vrooli.react_component_library.v1.sketch.GetSketchInferenceRequest
-	(*SketchInferenceOperation)(nil),          // 90: vrooli.react_component_library.v1.sketch.SketchInferenceOperation
-	(*CheckCandidateAcceptanceRequest)(nil),   // 91: vrooli.react_component_library.v1.sketch.CheckCandidateAcceptanceRequest
-	(*AcceptanceRequirement)(nil),             // 92: vrooli.react_component_library.v1.sketch.AcceptanceRequirement
-	(*CandidateAcceptanceCheck)(nil),          // 93: vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck
-	(*AcceptCandidateRequest)(nil),            // 94: vrooli.react_component_library.v1.sketch.AcceptCandidateRequest
-	(*GetAcceptanceRequest)(nil),              // 95: vrooli.react_component_library.v1.sketch.GetAcceptanceRequest
-	(*AcceptanceDecisionIntent)(nil),          // 96: vrooli.react_component_library.v1.sketch.AcceptanceDecisionIntent
-	(*AcceptanceFacts)(nil),                   // 97: vrooli.react_component_library.v1.sketch.AcceptanceFacts
-	(*AcceptanceDecision)(nil),                // 98: vrooli.react_component_library.v1.sketch.AcceptanceDecision
-	nil,                                       // 99: vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck.InputHashesEntry
-	nil,                                       // 100: vrooli.react_component_library.v1.sketch.AcceptanceFacts.InputHashesEntry
-	(*structpb.Struct)(nil),                   // 101: google.protobuf.Struct
-	(*preview.CompositionRenderTarget)(nil),   // 102: vrooli.react_component_library.v1.preview.CompositionRenderTarget
-	(*preview.RenderCompositionResponse)(nil), // 103: vrooli.react_component_library.v1.preview.RenderCompositionResponse
+	(*GetSketchRequest)(nil),                // 0: vrooli.react_component_library.v1.sketch.GetSketchRequest
+	(*GetSketchResponse)(nil),               // 1: vrooli.react_component_library.v1.sketch.GetSketchResponse
+	(*PutSketchRequest)(nil),                // 2: vrooli.react_component_library.v1.sketch.PutSketchRequest
+	(*PutSketchResponse)(nil),               // 3: vrooli.react_component_library.v1.sketch.PutSketchResponse
+	(*Finding)(nil),                         // 4: vrooli.react_component_library.v1.sketch.Finding
+	(*RegionVerdict)(nil),                   // 5: vrooli.react_component_library.v1.sketch.RegionVerdict
+	(*Coverage)(nil),                        // 6: vrooli.react_component_library.v1.sketch.Coverage
+	(*VerifySketchRequest)(nil),             // 7: vrooli.react_component_library.v1.sketch.VerifySketchRequest
+	(*VerifySketchResponse)(nil),            // 8: vrooli.react_component_library.v1.sketch.VerifySketchResponse
+	(*TierCheck)(nil),                       // 9: vrooli.react_component_library.v1.sketch.TierCheck
+	(*DecompositionItem)(nil),               // 10: vrooli.react_component_library.v1.sketch.DecompositionItem
+	(*TemplateCandidate)(nil),               // 11: vrooli.react_component_library.v1.sketch.TemplateCandidate
+	(*ImportPageRequest)(nil),               // 12: vrooli.react_component_library.v1.sketch.ImportPageRequest
+	(*ImportPageResponse)(nil),              // 13: vrooli.react_component_library.v1.sketch.ImportPageResponse
+	(*PlaceRequest)(nil),                    // 14: vrooli.react_component_library.v1.sketch.PlaceRequest
+	(*PlaceholderRequest)(nil),              // 15: vrooli.react_component_library.v1.sketch.PlaceholderRequest
+	(*AddNoteRequest)(nil),                  // 16: vrooli.react_component_library.v1.sketch.AddNoteRequest
+	(*UnplaceRequest)(nil),                  // 17: vrooli.react_component_library.v1.sketch.UnplaceRequest
+	(*RegionRemap)(nil),                     // 18: vrooli.react_component_library.v1.sketch.RegionRemap
+	(*SetTemplateRequest)(nil),              // 19: vrooli.react_component_library.v1.sketch.SetTemplateRequest
+	(*SetTemplateResponse)(nil),             // 20: vrooli.react_component_library.v1.sketch.SetTemplateResponse
+	(*BriefItem)(nil),                       // 21: vrooli.react_component_library.v1.sketch.BriefItem
+	(*BuildBriefRequest)(nil),               // 22: vrooli.react_component_library.v1.sketch.BuildBriefRequest
+	(*BuildBriefResponse)(nil),              // 23: vrooli.react_component_library.v1.sketch.BuildBriefResponse
+	(*RevisionConflict)(nil),                // 24: vrooli.react_component_library.v1.sketch.RevisionConflict
+	(*GetHistoryRequest)(nil),               // 25: vrooli.react_component_library.v1.sketch.GetHistoryRequest
+	(*SketchRevision)(nil),                  // 26: vrooli.react_component_library.v1.sketch.SketchRevision
+	(*GetHistoryResponse)(nil),              // 27: vrooli.react_component_library.v1.sketch.GetHistoryResponse
+	(*RecoverSketchRequest)(nil),            // 28: vrooli.react_component_library.v1.sketch.RecoverSketchRequest
+	(*ListDesignPagesRequest)(nil),          // 29: vrooli.react_component_library.v1.sketch.ListDesignPagesRequest
+	(*DesignScenario)(nil),                  // 30: vrooli.react_component_library.v1.sketch.DesignScenario
+	(*DesignPage)(nil),                      // 31: vrooli.react_component_library.v1.sketch.DesignPage
+	(*ListDesignPagesResponse)(nil),         // 32: vrooli.react_component_library.v1.sketch.ListDesignPagesResponse
+	(*RenderSketchRequest)(nil),             // 33: vrooli.react_component_library.v1.sketch.RenderSketchRequest
+	(*SaveCandidateRequest)(nil),            // 34: vrooli.react_component_library.v1.sketch.SaveCandidateRequest
+	(*CandidateRegionMapping)(nil),          // 35: vrooli.react_component_library.v1.sketch.CandidateRegionMapping
+	(*MapCandidateRegionsRequest)(nil),      // 36: vrooli.react_component_library.v1.sketch.MapCandidateRegionsRequest
+	(*PlaceCandidateAssetRequest)(nil),      // 37: vrooli.react_component_library.v1.sketch.PlaceCandidateAssetRequest
+	(*CandidateSummary)(nil),                // 38: vrooli.react_component_library.v1.sketch.CandidateSummary
+	(*ListCandidatesResponse)(nil),          // 39: vrooli.react_component_library.v1.sketch.ListCandidatesResponse
+	(*CaptureCandidateRequest)(nil),         // 40: vrooli.react_component_library.v1.sketch.CaptureCandidateRequest
+	(*GetCaptureRequest)(nil),               // 41: vrooli.react_component_library.v1.sketch.GetCaptureRequest
+	(*CapturedRegionGeometry)(nil),          // 42: vrooli.react_component_library.v1.sketch.CapturedRegionGeometry
+	(*CapturedTargetEvidence)(nil),          // 43: vrooli.react_component_library.v1.sketch.CapturedTargetEvidence
+	(*CaptureArtifact)(nil),                 // 44: vrooli.react_component_library.v1.sketch.CaptureArtifact
+	(*CaptureOperation)(nil),                // 45: vrooli.react_component_library.v1.sketch.CaptureOperation
+	(*GetCaptureScreenshotRequest)(nil),     // 46: vrooli.react_component_library.v1.sketch.GetCaptureScreenshotRequest
+	(*CaptureScreenshot)(nil),               // 47: vrooli.react_component_library.v1.sketch.CaptureScreenshot
+	(*RetryCaptureRequest)(nil),             // 48: vrooli.react_component_library.v1.sketch.RetryCaptureRequest
+	(*GetCritiqueRubricRequest)(nil),        // 49: vrooli.react_component_library.v1.sketch.GetCritiqueRubricRequest
+	(*CritiqueRubric)(nil),                  // 50: vrooli.react_component_library.v1.sketch.CritiqueRubric
+	(*CritiqueTarget)(nil),                  // 51: vrooli.react_component_library.v1.sketch.CritiqueTarget
+	(*CriticIdentity)(nil),                  // 52: vrooli.react_component_library.v1.sketch.CriticIdentity
+	(*CritiqueEvidence)(nil),                // 53: vrooli.react_component_library.v1.sketch.CritiqueEvidence
+	(*CritiqueRating)(nil),                  // 54: vrooli.react_component_library.v1.sketch.CritiqueRating
+	(*CritiqueFinding)(nil),                 // 55: vrooli.react_component_library.v1.sketch.CritiqueFinding
+	(*VisualCritique)(nil),                  // 56: vrooli.react_component_library.v1.sketch.VisualCritique
+	(*CritiqueAssessment)(nil),              // 57: vrooli.react_component_library.v1.sketch.CritiqueAssessment
+	(*RecordCritiqueRequest)(nil),           // 58: vrooli.react_component_library.v1.sketch.RecordCritiqueRequest
+	(*GetCritiqueRequest)(nil),              // 59: vrooli.react_component_library.v1.sketch.GetCritiqueRequest
+	(*CritiqueRecord)(nil),                  // 60: vrooli.react_component_library.v1.sketch.CritiqueRecord
+	(*ListCritiquesRequest)(nil),            // 61: vrooli.react_component_library.v1.sketch.ListCritiquesRequest
+	(*CritiqueSummary)(nil),                 // 62: vrooli.react_component_library.v1.sketch.CritiqueSummary
+	(*ListCritiquesResponse)(nil),           // 63: vrooli.react_component_library.v1.sketch.ListCritiquesResponse
+	(*RefineCandidateRequest)(nil),          // 64: vrooli.react_component_library.v1.sketch.RefineCandidateRequest
+	(*RefineCandidateResponse)(nil),         // 65: vrooli.react_component_library.v1.sketch.RefineCandidateResponse
+	(*InferSketchRequest)(nil),              // 66: vrooli.react_component_library.v1.sketch.InferSketchRequest
+	(*GetSketchInferenceRequest)(nil),       // 67: vrooli.react_component_library.v1.sketch.GetSketchInferenceRequest
+	(*SketchInferenceOperation)(nil),        // 68: vrooli.react_component_library.v1.sketch.SketchInferenceOperation
+	(*CheckCandidateAcceptanceRequest)(nil), // 69: vrooli.react_component_library.v1.sketch.CheckCandidateAcceptanceRequest
+	(*AcceptanceRequirement)(nil),           // 70: vrooli.react_component_library.v1.sketch.AcceptanceRequirement
+	(*CandidateAcceptanceCheck)(nil),        // 71: vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck
+	(*AcceptCandidateRequest)(nil),          // 72: vrooli.react_component_library.v1.sketch.AcceptCandidateRequest
+	(*GetAcceptanceRequest)(nil),            // 73: vrooli.react_component_library.v1.sketch.GetAcceptanceRequest
+	(*AcceptanceDecisionIntent)(nil),        // 74: vrooli.react_component_library.v1.sketch.AcceptanceDecisionIntent
+	(*AcceptanceFacts)(nil),                 // 75: vrooli.react_component_library.v1.sketch.AcceptanceFacts
+	(*AcceptanceDecision)(nil),              // 76: vrooli.react_component_library.v1.sketch.AcceptanceDecision
+	nil,                                     // 77: vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck.InputHashesEntry
+	nil,                                     // 78: vrooli.react_component_library.v1.sketch.AcceptanceFacts.InputHashesEntry
+	(*shared.SketchTarget)(nil),             // 79: vrooli.react_component_library.v1.shared.SketchTarget
+	(*shared.Sketch)(nil),                   // 80: vrooli.react_component_library.v1.shared.Sketch
+	(*shared.SketchRegion)(nil),             // 81: vrooli.react_component_library.v1.shared.SketchRegion
+	(*shared.UnplacedItem)(nil),             // 82: vrooli.react_component_library.v1.shared.UnplacedItem
+	(*shared.CandidateReference)(nil),       // 83: vrooli.react_component_library.v1.shared.CandidateReference
+	(*shared.AssetReference)(nil),           // 84: vrooli.react_component_library.v1.shared.AssetReference
+	(*shared.RenderCandidateRequest)(nil),   // 85: vrooli.react_component_library.v1.shared.RenderCandidateRequest
+	(*shared.CompositionRenderTarget)(nil),  // 86: vrooli.react_component_library.v1.shared.CompositionRenderTarget
+	(*shared.CandidateResponse)(nil),        // 87: vrooli.react_component_library.v1.shared.CandidateResponse
+	(*shared.ProposeSketchRequest)(nil),     // 88: vrooli.react_component_library.v1.shared.ProposeSketchRequest
+	(*shared.ProposeSketchResponse)(nil),    // 89: vrooli.react_component_library.v1.shared.ProposeSketchResponse
 }
 var file_react_component_library_v1_sketch_sketch_proto_depIdxs = []int32{
-	3,   // 0: vrooli.react_component_library.v1.sketch.SketchRegion.grid:type_name -> vrooli.react_component_library.v1.sketch.Grid
-	2,   // 1: vrooli.react_component_library.v1.sketch.Placement.fills:type_name -> vrooli.react_component_library.v1.sketch.Fill
-	5,   // 2: vrooli.react_component_library.v1.sketch.UnplacedItem.placement:type_name -> vrooli.react_component_library.v1.sketch.Placement
-	8,   // 3: vrooli.react_component_library.v1.sketch.RenderSettings.regions:type_name -> vrooli.react_component_library.v1.sketch.RenderRegion
-	101, // 4: vrooli.react_component_library.v1.sketch.RenderSettings.bindings:type_name -> google.protobuf.Struct
-	9,   // 5: vrooli.react_component_library.v1.sketch.RenderSettings.fixtures:type_name -> vrooli.react_component_library.v1.sketch.RenderFixture
-	1,   // 6: vrooli.react_component_library.v1.sketch.Sketch.template:type_name -> vrooli.react_component_library.v1.sketch.AssetReference
-	5,   // 7: vrooli.react_component_library.v1.sketch.Sketch.placements:type_name -> vrooli.react_component_library.v1.sketch.Placement
-	6,   // 8: vrooli.react_component_library.v1.sketch.Sketch.unplaced:type_name -> vrooli.react_component_library.v1.sketch.UnplacedItem
-	7,   // 9: vrooli.react_component_library.v1.sketch.Sketch.notes:type_name -> vrooli.react_component_library.v1.sketch.SketchNote
-	4,   // 10: vrooli.react_component_library.v1.sketch.Sketch.regions:type_name -> vrooli.react_component_library.v1.sketch.SketchRegion
-	10,  // 11: vrooli.react_component_library.v1.sketch.Sketch.render:type_name -> vrooli.react_component_library.v1.sketch.RenderSettings
-	47,  // 12: vrooli.react_component_library.v1.sketch.Sketch.intent:type_name -> vrooli.react_component_library.v1.sketch.DesignIntent
-	0,   // 13: vrooli.react_component_library.v1.sketch.GetSketchRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	11,  // 14: vrooli.react_component_library.v1.sketch.GetSketchResponse.sketch:type_name -> vrooli.react_component_library.v1.sketch.Sketch
-	4,   // 15: vrooli.react_component_library.v1.sketch.GetSketchResponse.declared_regions:type_name -> vrooli.react_component_library.v1.sketch.SketchRegion
-	0,   // 16: vrooli.react_component_library.v1.sketch.PutSketchRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	11,  // 17: vrooli.react_component_library.v1.sketch.PutSketchRequest.sketch:type_name -> vrooli.react_component_library.v1.sketch.Sketch
-	11,  // 18: vrooli.react_component_library.v1.sketch.PutSketchResponse.sketch:type_name -> vrooli.react_component_library.v1.sketch.Sketch
-	16,  // 19: vrooli.react_component_library.v1.sketch.RegionVerdict.finding:type_name -> vrooli.react_component_library.v1.sketch.Finding
-	0,   // 20: vrooli.react_component_library.v1.sketch.VerifySketchRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	17,  // 21: vrooli.react_component_library.v1.sketch.VerifySketchResponse.regions:type_name -> vrooli.react_component_library.v1.sketch.RegionVerdict
-	18,  // 22: vrooli.react_component_library.v1.sketch.VerifySketchResponse.coverage:type_name -> vrooli.react_component_library.v1.sketch.Coverage
-	16,  // 23: vrooli.react_component_library.v1.sketch.VerifySketchResponse.findings:type_name -> vrooli.react_component_library.v1.sketch.Finding
-	21,  // 24: vrooli.react_component_library.v1.sketch.DecompositionItem.checks:type_name -> vrooli.react_component_library.v1.sketch.TierCheck
-	0,   // 25: vrooli.react_component_library.v1.sketch.ImportPageRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	11,  // 26: vrooli.react_component_library.v1.sketch.ImportPageResponse.sketch:type_name -> vrooli.react_component_library.v1.sketch.Sketch
-	22,  // 27: vrooli.react_component_library.v1.sketch.ImportPageResponse.items:type_name -> vrooli.react_component_library.v1.sketch.DecompositionItem
-	23,  // 28: vrooli.react_component_library.v1.sketch.ImportPageResponse.templates:type_name -> vrooli.react_component_library.v1.sketch.TemplateCandidate
-	0,   // 29: vrooli.react_component_library.v1.sketch.PlaceRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	0,   // 30: vrooli.react_component_library.v1.sketch.PlaceholderRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	0,   // 31: vrooli.react_component_library.v1.sketch.AddNoteRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	0,   // 32: vrooli.react_component_library.v1.sketch.UnplaceRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	0,   // 33: vrooli.react_component_library.v1.sketch.SetTemplateRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	30,  // 34: vrooli.react_component_library.v1.sketch.SetTemplateRequest.remap:type_name -> vrooli.react_component_library.v1.sketch.RegionRemap
-	11,  // 35: vrooli.react_component_library.v1.sketch.SetTemplateResponse.sketch:type_name -> vrooli.react_component_library.v1.sketch.Sketch
-	6,   // 36: vrooli.react_component_library.v1.sketch.SetTemplateResponse.newly_unplaced:type_name -> vrooli.react_component_library.v1.sketch.UnplacedItem
-	0,   // 37: vrooli.react_component_library.v1.sketch.BuildBriefRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	33,  // 38: vrooli.react_component_library.v1.sketch.BuildBriefResponse.items:type_name -> vrooli.react_component_library.v1.sketch.BriefItem
-	0,   // 39: vrooli.react_component_library.v1.sketch.GetHistoryRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	11,  // 40: vrooli.react_component_library.v1.sketch.SketchRevision.sketch:type_name -> vrooli.react_component_library.v1.sketch.Sketch
-	4,   // 41: vrooli.react_component_library.v1.sketch.SketchRevision.declared_regions:type_name -> vrooli.react_component_library.v1.sketch.SketchRegion
-	38,  // 42: vrooli.react_component_library.v1.sketch.GetHistoryResponse.revisions:type_name -> vrooli.react_component_library.v1.sketch.SketchRevision
-	0,   // 43: vrooli.react_component_library.v1.sketch.RecoverSketchRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	42,  // 44: vrooli.react_component_library.v1.sketch.ListDesignPagesResponse.scenarios:type_name -> vrooli.react_component_library.v1.sketch.DesignScenario
-	43,  // 45: vrooli.react_component_library.v1.sketch.ListDesignPagesResponse.pages:type_name -> vrooli.react_component_library.v1.sketch.DesignPage
-	0,   // 46: vrooli.react_component_library.v1.sketch.RenderSketchRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	46,  // 47: vrooli.react_component_library.v1.sketch.DesignIntent.constraints:type_name -> vrooli.react_component_library.v1.sketch.DesignConstraints
-	0,   // 48: vrooli.react_component_library.v1.sketch.ProposeSketchRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	47,  // 49: vrooli.react_component_library.v1.sketch.ProposeSketchRequest.intent:type_name -> vrooli.react_component_library.v1.sketch.DesignIntent
-	11,  // 50: vrooli.react_component_library.v1.sketch.DesignProposal.sketch:type_name -> vrooli.react_component_library.v1.sketch.Sketch
-	50,  // 51: vrooli.react_component_library.v1.sketch.ProposeSketchResponse.design_source:type_name -> vrooli.react_component_library.v1.sketch.DesignSourceSnapshot
-	49,  // 52: vrooli.react_component_library.v1.sketch.ProposeSketchResponse.candidates:type_name -> vrooli.react_component_library.v1.sketch.DesignProposal
-	0,   // 53: vrooli.react_component_library.v1.sketch.SaveCandidateRequest.target:type_name -> vrooli.react_component_library.v1.sketch.SketchTarget
-	11,  // 54: vrooli.react_component_library.v1.sketch.SaveCandidateRequest.sketch:type_name -> vrooli.react_component_library.v1.sketch.Sketch
-	85,  // 55: vrooli.react_component_library.v1.sketch.CandidateResponse.refinement:type_name -> vrooli.react_component_library.v1.sketch.CandidateRefinement
-	52,  // 56: vrooli.react_component_library.v1.sketch.CandidateResponse.candidate:type_name -> vrooli.react_component_library.v1.sketch.CandidateReference
-	11,  // 57: vrooli.react_component_library.v1.sketch.CandidateResponse.sketch:type_name -> vrooli.react_component_library.v1.sketch.Sketch
-	4,   // 58: vrooli.react_component_library.v1.sketch.CandidateResponse.declared_regions:type_name -> vrooli.react_component_library.v1.sketch.SketchRegion
-	52,  // 59: vrooli.react_component_library.v1.sketch.RenderCandidateRequest.candidate:type_name -> vrooli.react_component_library.v1.sketch.CandidateReference
-	52,  // 60: vrooli.react_component_library.v1.sketch.MapCandidateRegionsRequest.candidate:type_name -> vrooli.react_component_library.v1.sketch.CandidateReference
-	56,  // 61: vrooli.react_component_library.v1.sketch.MapCandidateRegionsRequest.mappings:type_name -> vrooli.react_component_library.v1.sketch.CandidateRegionMapping
-	52,  // 62: vrooli.react_component_library.v1.sketch.PlaceCandidateAssetRequest.candidate:type_name -> vrooli.react_component_library.v1.sketch.CandidateReference
-	1,   // 63: vrooli.react_component_library.v1.sketch.PlaceCandidateAssetRequest.asset:type_name -> vrooli.react_component_library.v1.sketch.AssetReference
-	52,  // 64: vrooli.react_component_library.v1.sketch.CandidateSummary.candidate:type_name -> vrooli.react_component_library.v1.sketch.CandidateReference
-	59,  // 65: vrooli.react_component_library.v1.sketch.ListCandidatesResponse.candidates:type_name -> vrooli.react_component_library.v1.sketch.CandidateSummary
-	55,  // 66: vrooli.react_component_library.v1.sketch.CaptureCandidateRequest.render:type_name -> vrooli.react_component_library.v1.sketch.RenderCandidateRequest
-	63,  // 67: vrooli.react_component_library.v1.sketch.CapturedTargetEvidence.regions:type_name -> vrooli.react_component_library.v1.sketch.CapturedRegionGeometry
-	64,  // 68: vrooli.react_component_library.v1.sketch.CaptureArtifact.evidence:type_name -> vrooli.react_component_library.v1.sketch.CapturedTargetEvidence
-	52,  // 69: vrooli.react_component_library.v1.sketch.CaptureOperation.candidate:type_name -> vrooli.react_component_library.v1.sketch.CandidateReference
-	102, // 70: vrooli.react_component_library.v1.sketch.CaptureOperation.target:type_name -> vrooli.react_component_library.v1.preview.CompositionRenderTarget
-	65,  // 71: vrooli.react_component_library.v1.sketch.CaptureOperation.artifacts:type_name -> vrooli.react_component_library.v1.sketch.CaptureArtifact
-	74,  // 72: vrooli.react_component_library.v1.sketch.CritiqueRating.evidence:type_name -> vrooli.react_component_library.v1.sketch.CritiqueEvidence
-	74,  // 73: vrooli.react_component_library.v1.sketch.CritiqueFinding.evidence:type_name -> vrooli.react_component_library.v1.sketch.CritiqueEvidence
-	72,  // 74: vrooli.react_component_library.v1.sketch.VisualCritique.target:type_name -> vrooli.react_component_library.v1.sketch.CritiqueTarget
-	73,  // 75: vrooli.react_component_library.v1.sketch.VisualCritique.critic:type_name -> vrooli.react_component_library.v1.sketch.CriticIdentity
-	75,  // 76: vrooli.react_component_library.v1.sketch.VisualCritique.ratings:type_name -> vrooli.react_component_library.v1.sketch.CritiqueRating
-	76,  // 77: vrooli.react_component_library.v1.sketch.VisualCritique.findings:type_name -> vrooli.react_component_library.v1.sketch.CritiqueFinding
-	77,  // 78: vrooli.react_component_library.v1.sketch.RecordCritiqueRequest.review:type_name -> vrooli.react_component_library.v1.sketch.VisualCritique
-	77,  // 79: vrooli.react_component_library.v1.sketch.CritiqueRecord.review:type_name -> vrooli.react_component_library.v1.sketch.VisualCritique
-	78,  // 80: vrooli.react_component_library.v1.sketch.CritiqueRecord.assessment:type_name -> vrooli.react_component_library.v1.sketch.CritiqueAssessment
-	72,  // 81: vrooli.react_component_library.v1.sketch.ListCritiquesRequest.target:type_name -> vrooli.react_component_library.v1.sketch.CritiqueTarget
-	73,  // 82: vrooli.react_component_library.v1.sketch.CritiqueSummary.critic:type_name -> vrooli.react_component_library.v1.sketch.CriticIdentity
-	78,  // 83: vrooli.react_component_library.v1.sketch.CritiqueSummary.assessment:type_name -> vrooli.react_component_library.v1.sketch.CritiqueAssessment
-	83,  // 84: vrooli.react_component_library.v1.sketch.ListCritiquesResponse.reviews:type_name -> vrooli.react_component_library.v1.sketch.CritiqueSummary
-	52,  // 85: vrooli.react_component_library.v1.sketch.RefineCandidateRequest.candidate:type_name -> vrooli.react_component_library.v1.sketch.CandidateReference
-	11,  // 86: vrooli.react_component_library.v1.sketch.RefineCandidateRequest.sketch:type_name -> vrooli.react_component_library.v1.sketch.Sketch
-	54,  // 87: vrooli.react_component_library.v1.sketch.RefineCandidateResponse.result:type_name -> vrooli.react_component_library.v1.sketch.CandidateResponse
-	48,  // 88: vrooli.react_component_library.v1.sketch.InferSketchRequest.proposal:type_name -> vrooli.react_component_library.v1.sketch.ProposeSketchRequest
-	51,  // 89: vrooli.react_component_library.v1.sketch.SketchInferenceOperation.proposal:type_name -> vrooli.react_component_library.v1.sketch.ProposeSketchResponse
-	55,  // 90: vrooli.react_component_library.v1.sketch.CheckCandidateAcceptanceRequest.render:type_name -> vrooli.react_component_library.v1.sketch.RenderCandidateRequest
-	99,  // 91: vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck.input_hashes:type_name -> vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck.InputHashesEntry
-	52,  // 92: vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck.candidate:type_name -> vrooli.react_component_library.v1.sketch.CandidateReference
-	92,  // 93: vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck.requirements:type_name -> vrooli.react_component_library.v1.sketch.AcceptanceRequirement
-	91,  // 94: vrooli.react_component_library.v1.sketch.AcceptCandidateRequest.check:type_name -> vrooli.react_component_library.v1.sketch.CheckCandidateAcceptanceRequest
-	100, // 95: vrooli.react_component_library.v1.sketch.AcceptanceFacts.input_hashes:type_name -> vrooli.react_component_library.v1.sketch.AcceptanceFacts.InputHashesEntry
-	92,  // 96: vrooli.react_component_library.v1.sketch.AcceptanceFacts.requirements:type_name -> vrooli.react_component_library.v1.sketch.AcceptanceRequirement
-	96,  // 97: vrooli.react_component_library.v1.sketch.AcceptanceDecision.intent:type_name -> vrooli.react_component_library.v1.sketch.AcceptanceDecisionIntent
-	97,  // 98: vrooli.react_component_library.v1.sketch.AcceptanceDecision.facts:type_name -> vrooli.react_component_library.v1.sketch.AcceptanceFacts
-	94,  // 99: vrooli.react_component_library.v1.sketch.SketchService.AcceptCandidate:input_type -> vrooli.react_component_library.v1.sketch.AcceptCandidateRequest
-	95,  // 100: vrooli.react_component_library.v1.sketch.SketchService.GetAcceptance:input_type -> vrooli.react_component_library.v1.sketch.GetAcceptanceRequest
-	91,  // 101: vrooli.react_component_library.v1.sketch.SketchService.CheckCandidateAcceptance:input_type -> vrooli.react_component_library.v1.sketch.CheckCandidateAcceptanceRequest
-	88,  // 102: vrooli.react_component_library.v1.sketch.SketchService.InferSketch:input_type -> vrooli.react_component_library.v1.sketch.InferSketchRequest
-	89,  // 103: vrooli.react_component_library.v1.sketch.SketchService.GetSketchInference:input_type -> vrooli.react_component_library.v1.sketch.GetSketchInferenceRequest
-	82,  // 104: vrooli.react_component_library.v1.sketch.SketchService.ListCritiques:input_type -> vrooli.react_component_library.v1.sketch.ListCritiquesRequest
-	70,  // 105: vrooli.react_component_library.v1.sketch.SketchService.GetCritiqueRubric:input_type -> vrooli.react_component_library.v1.sketch.GetCritiqueRubricRequest
-	79,  // 106: vrooli.react_component_library.v1.sketch.SketchService.RecordCritique:input_type -> vrooli.react_component_library.v1.sketch.RecordCritiqueRequest
-	80,  // 107: vrooli.react_component_library.v1.sketch.SketchService.GetCritique:input_type -> vrooli.react_component_library.v1.sketch.GetCritiqueRequest
-	67,  // 108: vrooli.react_component_library.v1.sketch.SketchService.GetCaptureScreenshot:input_type -> vrooli.react_component_library.v1.sketch.GetCaptureScreenshotRequest
-	69,  // 109: vrooli.react_component_library.v1.sketch.SketchService.RetryCapture:input_type -> vrooli.react_component_library.v1.sketch.RetryCaptureRequest
-	62,  // 110: vrooli.react_component_library.v1.sketch.SketchService.CancelCapture:input_type -> vrooli.react_component_library.v1.sketch.GetCaptureRequest
-	62,  // 111: vrooli.react_component_library.v1.sketch.SketchService.AttachCapture:input_type -> vrooli.react_component_library.v1.sketch.GetCaptureRequest
-	61,  // 112: vrooli.react_component_library.v1.sketch.SketchService.CaptureCandidate:input_type -> vrooli.react_component_library.v1.sketch.CaptureCandidateRequest
-	62,  // 113: vrooli.react_component_library.v1.sketch.SketchService.GetCapture:input_type -> vrooli.react_component_library.v1.sketch.GetCaptureRequest
-	0,   // 114: vrooli.react_component_library.v1.sketch.SketchService.ListCandidates:input_type -> vrooli.react_component_library.v1.sketch.SketchTarget
-	58,  // 115: vrooli.react_component_library.v1.sketch.SketchService.PlaceCandidateAsset:input_type -> vrooli.react_component_library.v1.sketch.PlaceCandidateAssetRequest
-	57,  // 116: vrooli.react_component_library.v1.sketch.SketchService.MapCandidateRegions:input_type -> vrooli.react_component_library.v1.sketch.MapCandidateRegionsRequest
-	53,  // 117: vrooli.react_component_library.v1.sketch.SketchService.SaveCandidate:input_type -> vrooli.react_component_library.v1.sketch.SaveCandidateRequest
-	86,  // 118: vrooli.react_component_library.v1.sketch.SketchService.RefineCandidate:input_type -> vrooli.react_component_library.v1.sketch.RefineCandidateRequest
-	52,  // 119: vrooli.react_component_library.v1.sketch.SketchService.GetCandidate:input_type -> vrooli.react_component_library.v1.sketch.CandidateReference
-	55,  // 120: vrooli.react_component_library.v1.sketch.SketchService.RenderCandidate:input_type -> vrooli.react_component_library.v1.sketch.RenderCandidateRequest
-	48,  // 121: vrooli.react_component_library.v1.sketch.SketchService.ProposeSketch:input_type -> vrooli.react_component_library.v1.sketch.ProposeSketchRequest
-	45,  // 122: vrooli.react_component_library.v1.sketch.SketchService.RenderSketch:input_type -> vrooli.react_component_library.v1.sketch.RenderSketchRequest
-	41,  // 123: vrooli.react_component_library.v1.sketch.SketchService.ListDesignPages:input_type -> vrooli.react_component_library.v1.sketch.ListDesignPagesRequest
-	37,  // 124: vrooli.react_component_library.v1.sketch.SketchService.GetHistory:input_type -> vrooli.react_component_library.v1.sketch.GetHistoryRequest
-	40,  // 125: vrooli.react_component_library.v1.sketch.SketchService.RecoverSketch:input_type -> vrooli.react_component_library.v1.sketch.RecoverSketchRequest
-	12,  // 126: vrooli.react_component_library.v1.sketch.SketchService.GetSketch:input_type -> vrooli.react_component_library.v1.sketch.GetSketchRequest
-	14,  // 127: vrooli.react_component_library.v1.sketch.SketchService.PutSketch:input_type -> vrooli.react_component_library.v1.sketch.PutSketchRequest
-	19,  // 128: vrooli.react_component_library.v1.sketch.SketchService.VerifySketch:input_type -> vrooli.react_component_library.v1.sketch.VerifySketchRequest
-	24,  // 129: vrooli.react_component_library.v1.sketch.SketchService.ImportPage:input_type -> vrooli.react_component_library.v1.sketch.ImportPageRequest
-	26,  // 130: vrooli.react_component_library.v1.sketch.SketchService.Place:input_type -> vrooli.react_component_library.v1.sketch.PlaceRequest
-	27,  // 131: vrooli.react_component_library.v1.sketch.SketchService.Placeholder:input_type -> vrooli.react_component_library.v1.sketch.PlaceholderRequest
-	28,  // 132: vrooli.react_component_library.v1.sketch.SketchService.AddNote:input_type -> vrooli.react_component_library.v1.sketch.AddNoteRequest
-	29,  // 133: vrooli.react_component_library.v1.sketch.SketchService.Unplace:input_type -> vrooli.react_component_library.v1.sketch.UnplaceRequest
-	31,  // 134: vrooli.react_component_library.v1.sketch.SketchService.SetTemplate:input_type -> vrooli.react_component_library.v1.sketch.SetTemplateRequest
-	34,  // 135: vrooli.react_component_library.v1.sketch.SketchService.BuildBrief:input_type -> vrooli.react_component_library.v1.sketch.BuildBriefRequest
-	98,  // 136: vrooli.react_component_library.v1.sketch.SketchService.AcceptCandidate:output_type -> vrooli.react_component_library.v1.sketch.AcceptanceDecision
-	98,  // 137: vrooli.react_component_library.v1.sketch.SketchService.GetAcceptance:output_type -> vrooli.react_component_library.v1.sketch.AcceptanceDecision
-	93,  // 138: vrooli.react_component_library.v1.sketch.SketchService.CheckCandidateAcceptance:output_type -> vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck
-	90,  // 139: vrooli.react_component_library.v1.sketch.SketchService.InferSketch:output_type -> vrooli.react_component_library.v1.sketch.SketchInferenceOperation
-	90,  // 140: vrooli.react_component_library.v1.sketch.SketchService.GetSketchInference:output_type -> vrooli.react_component_library.v1.sketch.SketchInferenceOperation
-	84,  // 141: vrooli.react_component_library.v1.sketch.SketchService.ListCritiques:output_type -> vrooli.react_component_library.v1.sketch.ListCritiquesResponse
-	71,  // 142: vrooli.react_component_library.v1.sketch.SketchService.GetCritiqueRubric:output_type -> vrooli.react_component_library.v1.sketch.CritiqueRubric
-	81,  // 143: vrooli.react_component_library.v1.sketch.SketchService.RecordCritique:output_type -> vrooli.react_component_library.v1.sketch.CritiqueRecord
-	81,  // 144: vrooli.react_component_library.v1.sketch.SketchService.GetCritique:output_type -> vrooli.react_component_library.v1.sketch.CritiqueRecord
-	68,  // 145: vrooli.react_component_library.v1.sketch.SketchService.GetCaptureScreenshot:output_type -> vrooli.react_component_library.v1.sketch.CaptureScreenshot
-	66,  // 146: vrooli.react_component_library.v1.sketch.SketchService.RetryCapture:output_type -> vrooli.react_component_library.v1.sketch.CaptureOperation
-	66,  // 147: vrooli.react_component_library.v1.sketch.SketchService.CancelCapture:output_type -> vrooli.react_component_library.v1.sketch.CaptureOperation
-	66,  // 148: vrooli.react_component_library.v1.sketch.SketchService.AttachCapture:output_type -> vrooli.react_component_library.v1.sketch.CaptureOperation
-	66,  // 149: vrooli.react_component_library.v1.sketch.SketchService.CaptureCandidate:output_type -> vrooli.react_component_library.v1.sketch.CaptureOperation
-	66,  // 150: vrooli.react_component_library.v1.sketch.SketchService.GetCapture:output_type -> vrooli.react_component_library.v1.sketch.CaptureOperation
-	60,  // 151: vrooli.react_component_library.v1.sketch.SketchService.ListCandidates:output_type -> vrooli.react_component_library.v1.sketch.ListCandidatesResponse
-	54,  // 152: vrooli.react_component_library.v1.sketch.SketchService.PlaceCandidateAsset:output_type -> vrooli.react_component_library.v1.sketch.CandidateResponse
-	54,  // 153: vrooli.react_component_library.v1.sketch.SketchService.MapCandidateRegions:output_type -> vrooli.react_component_library.v1.sketch.CandidateResponse
-	54,  // 154: vrooli.react_component_library.v1.sketch.SketchService.SaveCandidate:output_type -> vrooli.react_component_library.v1.sketch.CandidateResponse
-	87,  // 155: vrooli.react_component_library.v1.sketch.SketchService.RefineCandidate:output_type -> vrooli.react_component_library.v1.sketch.RefineCandidateResponse
-	54,  // 156: vrooli.react_component_library.v1.sketch.SketchService.GetCandidate:output_type -> vrooli.react_component_library.v1.sketch.CandidateResponse
-	103, // 157: vrooli.react_component_library.v1.sketch.SketchService.RenderCandidate:output_type -> vrooli.react_component_library.v1.preview.RenderCompositionResponse
-	51,  // 158: vrooli.react_component_library.v1.sketch.SketchService.ProposeSketch:output_type -> vrooli.react_component_library.v1.sketch.ProposeSketchResponse
-	103, // 159: vrooli.react_component_library.v1.sketch.SketchService.RenderSketch:output_type -> vrooli.react_component_library.v1.preview.RenderCompositionResponse
-	44,  // 160: vrooli.react_component_library.v1.sketch.SketchService.ListDesignPages:output_type -> vrooli.react_component_library.v1.sketch.ListDesignPagesResponse
-	39,  // 161: vrooli.react_component_library.v1.sketch.SketchService.GetHistory:output_type -> vrooli.react_component_library.v1.sketch.GetHistoryResponse
-	15,  // 162: vrooli.react_component_library.v1.sketch.SketchService.RecoverSketch:output_type -> vrooli.react_component_library.v1.sketch.PutSketchResponse
-	13,  // 163: vrooli.react_component_library.v1.sketch.SketchService.GetSketch:output_type -> vrooli.react_component_library.v1.sketch.GetSketchResponse
-	15,  // 164: vrooli.react_component_library.v1.sketch.SketchService.PutSketch:output_type -> vrooli.react_component_library.v1.sketch.PutSketchResponse
-	20,  // 165: vrooli.react_component_library.v1.sketch.SketchService.VerifySketch:output_type -> vrooli.react_component_library.v1.sketch.VerifySketchResponse
-	25,  // 166: vrooli.react_component_library.v1.sketch.SketchService.ImportPage:output_type -> vrooli.react_component_library.v1.sketch.ImportPageResponse
-	15,  // 167: vrooli.react_component_library.v1.sketch.SketchService.Place:output_type -> vrooli.react_component_library.v1.sketch.PutSketchResponse
-	15,  // 168: vrooli.react_component_library.v1.sketch.SketchService.Placeholder:output_type -> vrooli.react_component_library.v1.sketch.PutSketchResponse
-	15,  // 169: vrooli.react_component_library.v1.sketch.SketchService.AddNote:output_type -> vrooli.react_component_library.v1.sketch.PutSketchResponse
-	15,  // 170: vrooli.react_component_library.v1.sketch.SketchService.Unplace:output_type -> vrooli.react_component_library.v1.sketch.PutSketchResponse
-	32,  // 171: vrooli.react_component_library.v1.sketch.SketchService.SetTemplate:output_type -> vrooli.react_component_library.v1.sketch.SetTemplateResponse
-	35,  // 172: vrooli.react_component_library.v1.sketch.SketchService.BuildBrief:output_type -> vrooli.react_component_library.v1.sketch.BuildBriefResponse
-	136, // [136:173] is the sub-list for method output_type
-	99,  // [99:136] is the sub-list for method input_type
-	99,  // [99:99] is the sub-list for extension type_name
-	99,  // [99:99] is the sub-list for extension extendee
-	0,   // [0:99] is the sub-list for field type_name
+	79, // 0: vrooli.react_component_library.v1.sketch.GetSketchRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	80, // 1: vrooli.react_component_library.v1.sketch.GetSketchResponse.sketch:type_name -> vrooli.react_component_library.v1.shared.Sketch
+	81, // 2: vrooli.react_component_library.v1.sketch.GetSketchResponse.declared_regions:type_name -> vrooli.react_component_library.v1.shared.SketchRegion
+	79, // 3: vrooli.react_component_library.v1.sketch.PutSketchRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	80, // 4: vrooli.react_component_library.v1.sketch.PutSketchRequest.sketch:type_name -> vrooli.react_component_library.v1.shared.Sketch
+	80, // 5: vrooli.react_component_library.v1.sketch.PutSketchResponse.sketch:type_name -> vrooli.react_component_library.v1.shared.Sketch
+	4,  // 6: vrooli.react_component_library.v1.sketch.RegionVerdict.finding:type_name -> vrooli.react_component_library.v1.sketch.Finding
+	79, // 7: vrooli.react_component_library.v1.sketch.VerifySketchRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	5,  // 8: vrooli.react_component_library.v1.sketch.VerifySketchResponse.regions:type_name -> vrooli.react_component_library.v1.sketch.RegionVerdict
+	6,  // 9: vrooli.react_component_library.v1.sketch.VerifySketchResponse.coverage:type_name -> vrooli.react_component_library.v1.sketch.Coverage
+	4,  // 10: vrooli.react_component_library.v1.sketch.VerifySketchResponse.findings:type_name -> vrooli.react_component_library.v1.sketch.Finding
+	9,  // 11: vrooli.react_component_library.v1.sketch.DecompositionItem.checks:type_name -> vrooli.react_component_library.v1.sketch.TierCheck
+	79, // 12: vrooli.react_component_library.v1.sketch.ImportPageRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	80, // 13: vrooli.react_component_library.v1.sketch.ImportPageResponse.sketch:type_name -> vrooli.react_component_library.v1.shared.Sketch
+	10, // 14: vrooli.react_component_library.v1.sketch.ImportPageResponse.items:type_name -> vrooli.react_component_library.v1.sketch.DecompositionItem
+	11, // 15: vrooli.react_component_library.v1.sketch.ImportPageResponse.templates:type_name -> vrooli.react_component_library.v1.sketch.TemplateCandidate
+	79, // 16: vrooli.react_component_library.v1.sketch.PlaceRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	79, // 17: vrooli.react_component_library.v1.sketch.PlaceholderRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	79, // 18: vrooli.react_component_library.v1.sketch.AddNoteRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	79, // 19: vrooli.react_component_library.v1.sketch.UnplaceRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	79, // 20: vrooli.react_component_library.v1.sketch.SetTemplateRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	18, // 21: vrooli.react_component_library.v1.sketch.SetTemplateRequest.remap:type_name -> vrooli.react_component_library.v1.sketch.RegionRemap
+	80, // 22: vrooli.react_component_library.v1.sketch.SetTemplateResponse.sketch:type_name -> vrooli.react_component_library.v1.shared.Sketch
+	82, // 23: vrooli.react_component_library.v1.sketch.SetTemplateResponse.newly_unplaced:type_name -> vrooli.react_component_library.v1.shared.UnplacedItem
+	79, // 24: vrooli.react_component_library.v1.sketch.BuildBriefRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	21, // 25: vrooli.react_component_library.v1.sketch.BuildBriefResponse.items:type_name -> vrooli.react_component_library.v1.sketch.BriefItem
+	79, // 26: vrooli.react_component_library.v1.sketch.GetHistoryRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	80, // 27: vrooli.react_component_library.v1.sketch.SketchRevision.sketch:type_name -> vrooli.react_component_library.v1.shared.Sketch
+	81, // 28: vrooli.react_component_library.v1.sketch.SketchRevision.declared_regions:type_name -> vrooli.react_component_library.v1.shared.SketchRegion
+	26, // 29: vrooli.react_component_library.v1.sketch.GetHistoryResponse.revisions:type_name -> vrooli.react_component_library.v1.sketch.SketchRevision
+	79, // 30: vrooli.react_component_library.v1.sketch.RecoverSketchRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	30, // 31: vrooli.react_component_library.v1.sketch.ListDesignPagesResponse.scenarios:type_name -> vrooli.react_component_library.v1.sketch.DesignScenario
+	31, // 32: vrooli.react_component_library.v1.sketch.ListDesignPagesResponse.pages:type_name -> vrooli.react_component_library.v1.sketch.DesignPage
+	79, // 33: vrooli.react_component_library.v1.sketch.RenderSketchRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	79, // 34: vrooli.react_component_library.v1.sketch.SaveCandidateRequest.target:type_name -> vrooli.react_component_library.v1.shared.SketchTarget
+	80, // 35: vrooli.react_component_library.v1.sketch.SaveCandidateRequest.sketch:type_name -> vrooli.react_component_library.v1.shared.Sketch
+	83, // 36: vrooli.react_component_library.v1.sketch.MapCandidateRegionsRequest.candidate:type_name -> vrooli.react_component_library.v1.shared.CandidateReference
+	35, // 37: vrooli.react_component_library.v1.sketch.MapCandidateRegionsRequest.mappings:type_name -> vrooli.react_component_library.v1.sketch.CandidateRegionMapping
+	83, // 38: vrooli.react_component_library.v1.sketch.PlaceCandidateAssetRequest.candidate:type_name -> vrooli.react_component_library.v1.shared.CandidateReference
+	84, // 39: vrooli.react_component_library.v1.sketch.PlaceCandidateAssetRequest.asset:type_name -> vrooli.react_component_library.v1.shared.AssetReference
+	83, // 40: vrooli.react_component_library.v1.sketch.CandidateSummary.candidate:type_name -> vrooli.react_component_library.v1.shared.CandidateReference
+	38, // 41: vrooli.react_component_library.v1.sketch.ListCandidatesResponse.candidates:type_name -> vrooli.react_component_library.v1.sketch.CandidateSummary
+	85, // 42: vrooli.react_component_library.v1.sketch.CaptureCandidateRequest.render:type_name -> vrooli.react_component_library.v1.shared.RenderCandidateRequest
+	42, // 43: vrooli.react_component_library.v1.sketch.CapturedTargetEvidence.regions:type_name -> vrooli.react_component_library.v1.sketch.CapturedRegionGeometry
+	43, // 44: vrooli.react_component_library.v1.sketch.CaptureArtifact.evidence:type_name -> vrooli.react_component_library.v1.sketch.CapturedTargetEvidence
+	83, // 45: vrooli.react_component_library.v1.sketch.CaptureOperation.candidate:type_name -> vrooli.react_component_library.v1.shared.CandidateReference
+	86, // 46: vrooli.react_component_library.v1.sketch.CaptureOperation.target:type_name -> vrooli.react_component_library.v1.shared.CompositionRenderTarget
+	44, // 47: vrooli.react_component_library.v1.sketch.CaptureOperation.artifacts:type_name -> vrooli.react_component_library.v1.sketch.CaptureArtifact
+	53, // 48: vrooli.react_component_library.v1.sketch.CritiqueRating.evidence:type_name -> vrooli.react_component_library.v1.sketch.CritiqueEvidence
+	53, // 49: vrooli.react_component_library.v1.sketch.CritiqueFinding.evidence:type_name -> vrooli.react_component_library.v1.sketch.CritiqueEvidence
+	51, // 50: vrooli.react_component_library.v1.sketch.VisualCritique.target:type_name -> vrooli.react_component_library.v1.sketch.CritiqueTarget
+	52, // 51: vrooli.react_component_library.v1.sketch.VisualCritique.critic:type_name -> vrooli.react_component_library.v1.sketch.CriticIdentity
+	54, // 52: vrooli.react_component_library.v1.sketch.VisualCritique.ratings:type_name -> vrooli.react_component_library.v1.sketch.CritiqueRating
+	55, // 53: vrooli.react_component_library.v1.sketch.VisualCritique.findings:type_name -> vrooli.react_component_library.v1.sketch.CritiqueFinding
+	56, // 54: vrooli.react_component_library.v1.sketch.RecordCritiqueRequest.review:type_name -> vrooli.react_component_library.v1.sketch.VisualCritique
+	56, // 55: vrooli.react_component_library.v1.sketch.CritiqueRecord.review:type_name -> vrooli.react_component_library.v1.sketch.VisualCritique
+	57, // 56: vrooli.react_component_library.v1.sketch.CritiqueRecord.assessment:type_name -> vrooli.react_component_library.v1.sketch.CritiqueAssessment
+	51, // 57: vrooli.react_component_library.v1.sketch.ListCritiquesRequest.target:type_name -> vrooli.react_component_library.v1.sketch.CritiqueTarget
+	52, // 58: vrooli.react_component_library.v1.sketch.CritiqueSummary.critic:type_name -> vrooli.react_component_library.v1.sketch.CriticIdentity
+	57, // 59: vrooli.react_component_library.v1.sketch.CritiqueSummary.assessment:type_name -> vrooli.react_component_library.v1.sketch.CritiqueAssessment
+	62, // 60: vrooli.react_component_library.v1.sketch.ListCritiquesResponse.reviews:type_name -> vrooli.react_component_library.v1.sketch.CritiqueSummary
+	83, // 61: vrooli.react_component_library.v1.sketch.RefineCandidateRequest.candidate:type_name -> vrooli.react_component_library.v1.shared.CandidateReference
+	80, // 62: vrooli.react_component_library.v1.sketch.RefineCandidateRequest.sketch:type_name -> vrooli.react_component_library.v1.shared.Sketch
+	87, // 63: vrooli.react_component_library.v1.sketch.RefineCandidateResponse.result:type_name -> vrooli.react_component_library.v1.shared.CandidateResponse
+	88, // 64: vrooli.react_component_library.v1.sketch.InferSketchRequest.proposal:type_name -> vrooli.react_component_library.v1.shared.ProposeSketchRequest
+	89, // 65: vrooli.react_component_library.v1.sketch.SketchInferenceOperation.proposal:type_name -> vrooli.react_component_library.v1.shared.ProposeSketchResponse
+	85, // 66: vrooli.react_component_library.v1.sketch.CheckCandidateAcceptanceRequest.render:type_name -> vrooli.react_component_library.v1.shared.RenderCandidateRequest
+	77, // 67: vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck.input_hashes:type_name -> vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck.InputHashesEntry
+	83, // 68: vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck.candidate:type_name -> vrooli.react_component_library.v1.shared.CandidateReference
+	70, // 69: vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck.requirements:type_name -> vrooli.react_component_library.v1.sketch.AcceptanceRequirement
+	69, // 70: vrooli.react_component_library.v1.sketch.AcceptCandidateRequest.check:type_name -> vrooli.react_component_library.v1.sketch.CheckCandidateAcceptanceRequest
+	78, // 71: vrooli.react_component_library.v1.sketch.AcceptanceFacts.input_hashes:type_name -> vrooli.react_component_library.v1.sketch.AcceptanceFacts.InputHashesEntry
+	70, // 72: vrooli.react_component_library.v1.sketch.AcceptanceFacts.requirements:type_name -> vrooli.react_component_library.v1.sketch.AcceptanceRequirement
+	74, // 73: vrooli.react_component_library.v1.sketch.AcceptanceDecision.intent:type_name -> vrooli.react_component_library.v1.sketch.AcceptanceDecisionIntent
+	75, // 74: vrooli.react_component_library.v1.sketch.AcceptanceDecision.facts:type_name -> vrooli.react_component_library.v1.sketch.AcceptanceFacts
+	75, // [75:75] is the sub-list for method output_type
+	75, // [75:75] is the sub-list for method input_type
+	75, // [75:75] is the sub-list for extension type_name
+	75, // [75:75] is the sub-list for extension extendee
+	0,  // [0:75] is the sub-list for field type_name
 }
 
 func init() { file_react_component_library_v1_sketch_sketch_proto_init() }
@@ -8140,16 +6221,15 @@ func file_react_component_library_v1_sketch_sketch_proto_init() {
 	if File_react_component_library_v1_sketch_sketch_proto != nil {
 		return
 	}
-	file_react_component_library_v1_sketch_sketch_proto_msgTypes[46].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_react_component_library_v1_sketch_sketch_proto_rawDesc), len(file_react_component_library_v1_sketch_sketch_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   101,
+			NumMessages:   79,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   0,
 		},
 		GoTypes:           file_react_component_library_v1_sketch_sketch_proto_goTypes,
 		DependencyIndexes: file_react_component_library_v1_sketch_sketch_proto_depIdxs,

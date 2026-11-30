@@ -6,6 +6,7 @@ import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegen
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_struct, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import { file_buf_validate_validate } from "../../../buf/validate/validate_pb";
 import type { DeploymentRef } from "../identity/identity_pb";
 import { file_scenario_to_cloud_v1_identity_identity } from "../identity/identity_pb";
 import type { JsonObject, Message } from "@bufbuild/protobuf";
@@ -14,7 +15,413 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file scenario-to-cloud/v1/deployments/deployments.proto.
  */
 export const file_scenario_to_cloud_v1_deployments_deployments: GenFile = /*@__PURE__*/
-  fileDesc("CjJzY2VuYXJpby10by1jbG91ZC92MS9kZXBsb3ltZW50cy9kZXBsb3ltZW50cy5wcm90bxIndnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmRlcGxveW1lbnRzImgKEkRlcGxveW1lbnRTZWxlY3RvchIKCgJpZBgBIAEoCRITCgtzY2VuYXJpb19pZBgCIAEoCRITCgtlbnZpcm9ubWVudBgDIAEoCRIOCgZkb21haW4YBCABKAkSDAoEaG9zdBgFIAEoCSJpChhSZXNvbHZlRGVwbG95bWVudFJlcXVlc3QSTQoIc2VsZWN0b3IYASABKAsyOy52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZGVwbG95bWVudHMuRGVwbG95bWVudFNlbGVjdG9yInUKGVJlc29sdmVEZXBsb3ltZW50UmVzcG9uc2USFgoOc2NoZW1hX3ZlcnNpb24YASABKAkSQAoDcmVmGAIgASgLMjMudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmlkZW50aXR5LkRlcGxveW1lbnRSZWYiIgoUR2V0RGVwbG95bWVudFJlcXVlc3QSCgoCaWQYASABKAkieAoVR2V0RGVwbG95bWVudFJlc3BvbnNlEhYKDnNjaGVtYV92ZXJzaW9uGAEgASgJEkcKCmRlcGxveW1lbnQYAiABKAsyMy52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZGVwbG95bWVudHMuRGVwbG95bWVudCJ5ChZMaXN0RGVwbG95bWVudHNSZXF1ZXN0EhMKC3NjZW5hcmlvX2lkGAEgASgJEhMKC2Vudmlyb25tZW50GAIgASgJEg4KBnN0YXR1cxgDIAEoCRIRCglwYWdlX3NpemUYBCABKAUSEgoKcGFnZV90b2tlbhgFIAEoCSKbAQoXTGlzdERlcGxveW1lbnRzUmVzcG9uc2USFgoOc2NoZW1hX3ZlcnNpb24YASABKAkSTwoLZGVwbG95bWVudHMYAiADKAsyOi52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZGVwbG95bWVudHMuRGVwbG95bWVudFN1bW1hcnkSFwoPbmV4dF9wYWdlX3Rva2VuGAMgASgJIrECChFEZXBsb3ltZW50U3VtbWFyeRJACgNyZWYYASABKAsyMy52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuaWRlbnRpdHkuRGVwbG95bWVudFJlZhIMCgRuYW1lGAIgASgJEg4KBnN0YXR1cxgDIAEoCRIOCgZkb21haW4YBCABKAkSFQoNZXJyb3JfbWVzc2FnZRgFIAEoCRIVCg1wcm9ncmVzc19zdGVwGAYgASgJEhgKEHByb2dyZXNzX3BlcmNlbnQYByABKAESLgoKY3JlYXRlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoQbGFzdF9kZXBsb3llZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAijQQKCkRlcGxveW1lbnQSQAoDcmVmGAEgASgLMjMudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmlkZW50aXR5LkRlcGxveW1lbnRSZWYSDAoEbmFtZRgCIAEoCRIOCgZzdGF0dXMYAyABKAkSDgoGZG9tYWluGAQgASgJEg0KBWZlbmNlGAUgASgEEikKCG1hbmlmZXN0GAYgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIVCg1idW5kbGVfc2hhMjU2GAcgASgJEhUKDWVycm9yX21lc3NhZ2UYCCABKAkSEgoKZXJyb3Jfc3RlcBgJIAEoCRIVCg1wcm9ncmVzc19zdGVwGAogASgJEhgKEHByb2dyZXNzX3BlcmNlbnQYCyABKAESLgoKY3JlYXRlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKdXBkYXRlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoQbGFzdF9kZXBsb3llZF9hdBgOIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNQoRbGFzdF9pbnNwZWN0ZWRfYXQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWRlc2lyZWRfc3RhdGUYECABKAky2QMKEkRlcGxveW1lbnRzU2VydmljZRKaAQoRUmVzb2x2ZURlcGxveW1lbnQSQS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZGVwbG95bWVudHMuUmVzb2x2ZURlcGxveW1lbnRSZXF1ZXN0GkIudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmRlcGxveW1lbnRzLlJlc29sdmVEZXBsb3ltZW50UmVzcG9uc2USjgEKDUdldERlcGxveW1lbnQSPS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZGVwbG95bWVudHMuR2V0RGVwbG95bWVudFJlcXVlc3QaPi52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZGVwbG95bWVudHMuR2V0RGVwbG95bWVudFJlc3BvbnNlEpQBCg9MaXN0RGVwbG95bWVudHMSPy52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZGVwbG95bWVudHMuTGlzdERlcGxveW1lbnRzUmVxdWVzdBpALnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5kZXBsb3ltZW50cy5MaXN0RGVwbG95bWVudHNSZXNwb25zZUJfWl1naXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3NjZW5hcmlvLXRvLWNsb3VkL3YxL2RlcGxveW1lbnRzO2RlcGxveW1lbnRzdjFiBnByb3RvMw", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_scenario_to_cloud_v1_identity_identity]);
+  fileDesc("CjJzY2VuYXJpby10by1jbG91ZC92MS9kZXBsb3ltZW50cy9kZXBsb3ltZW50cy5wcm90bxIndnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmRlcGxveW1lbnRzIsQCCiBQcmV2aWV3RGVwbG95bWVudFJlY292ZXJ5UmVxdWVzdBIVCg1kZXBsb3ltZW50X2lkGAEgASgJEhcKBmFjdGlvbhgCIAEoCUIHukgEcgIQARIvCh5leHBlY3RlZF9jdXJyZW50X2J1bmRsZV9zaGEyNTYYAyABKAlCB7pIBHICEAESMAofZXhwZWN0ZWRfY3VycmVudF9yZWxlYXNlX2RpZ2VzdBgEIAEoCUIHukgEcgIQARIpChhsYXN0X2dvb2RfcmVsZWFzZV9kaWdlc3QYBSABKAlCB7pIBHICEAESGwoKcmV2aWV3X3JlZhgGIAEoCUIHukgEcgIQARIjChJkYXRhX2NvbXBhdGliaWxpdHkYByABKAlCB7pIBHICEAESIAoPaWRlbXBvdGVuY3lfa2V5GAggASgJQge6SARyAhABIvACChlEZXBsb3ltZW50UmVjb3ZlcnlQcmV2aWV3EhUKDWRlcGxveW1lbnRfaWQYASABKAkSDgoGYWN0aW9uGAIgASgJEh0KFWN1cnJlbnRfYnVuZGxlX3NoYTI1NhgDIAEoCRIeChZjdXJyZW50X3JlbGVhc2VfZGlnZXN0GAQgASgJEiAKGGxhc3RfZ29vZF9yZWxlYXNlX2RpZ2VzdBgFIAEoCRIcChRyZXBhaXJfYnVuZGxlX3NoYTI1NhgGIAEoCRISCgpyZXZpZXdfcmVmGAcgASgJEhoKEmRhdGFfY29tcGF0aWJpbGl0eRgIIAEoCRISCgpyb3V0ZV9raW5kGAkgASgJEhYKDmltcGFjdF9zdW1tYXJ5GAogASgJEhMKC3ByZXZpZXdfcmVmGAsgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgMIAEoCRIjChtkYXRhX2NvbXBhdGliaWxpdHlfZGVjbGFyZWQYDSABKAgi7wEKHlN0YXJ0RGVwbG95bWVudFJlY292ZXJ5UmVxdWVzdBIVCg1kZXBsb3ltZW50X2lkGAEgASgJEg4KBmFjdGlvbhgCIAEoCRImCh5leHBlY3RlZF9jdXJyZW50X2J1bmRsZV9zaGEyNTYYAyABKAkSIAoYbGFzdF9nb29kX3JlbGVhc2VfZGlnZXN0GAQgASgJEhIKCnJldmlld19yZWYYBSABKAkSEwoLcHJldmlld19yZWYYBiABKAkSGgoSZGF0YV9jb21wYXRpYmlsaXR5GAcgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgIIAEoCSJUCiVHZXREZXBsb3ltZW50UmVjb3ZlcnlPcGVyYXRpb25SZXF1ZXN0EhUKDWRlcGxveW1lbnRfaWQYASABKAkSFAoMb3BlcmF0aW9uX2lkGAIgASgJIlgKJkZpbmREZXBsb3ltZW50UmVjb3ZlcnlPcGVyYXRpb25SZXF1ZXN0EhUKDWRlcGxveW1lbnRfaWQYASABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAIgASgJIs8CChtEZXBsb3ltZW50UmVjb3ZlcnlPcGVyYXRpb24SFgoOc2NoZW1hX3ZlcnNpb24YASABKAkSFQoNZGVwbG95bWVudF9pZBgCIAEoCRIUCgxvcGVyYXRpb25faWQYAyABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAQgASgJEg4KBmFjdGlvbhgFIAEoCRIOCgZzdGF0dXMYBiABKAkSJgoeZXhwZWN0ZWRfY3VycmVudF9idW5kbGVfc2hhMjU2GAcgASgJEiAKGGxhc3RfZ29vZF9yZWxlYXNlX2RpZ2VzdBgIIAEoCRISCgpyZXZpZXdfcmVmGAkgASgJEhMKC3ByZXZpZXdfcmVmGAogASgJEhoKEmRhdGFfY29tcGF0aWJpbGl0eRgLIAEoCRIUCgxyZWNlaXB0X2pzb24YDCABKAkSDQoFZXJyb3IYDSABKAkihQEKF0NyZWF0ZURlcGxveW1lbnRSZXF1ZXN0EgwKBG5hbWUYASABKAkSFQoNbWFuaWZlc3RfanNvbhgCIAEoCRITCgtidW5kbGVfcGF0aBgDIAEoCRIVCg1idW5kbGVfc2hhMjU2GAQgASgJEhkKEWJ1bmRsZV9zaXplX2J5dGVzGAUgASgDIoUBChhDcmVhdGVEZXBsb3ltZW50UmVzcG9uc2USFgoOc2NoZW1hX3ZlcnNpb24YASABKAkSQAoDcmVmGAIgASgLMjMudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmlkZW50aXR5LkRlcGxveW1lbnRSZWYSDwoHY3JlYXRlZBgDIAEoCCJoChJEZXBsb3ltZW50U2VsZWN0b3ISCgoCaWQYASABKAkSEwoLc2NlbmFyaW9faWQYAiABKAkSEwoLZW52aXJvbm1lbnQYAyABKAkSDgoGZG9tYWluGAQgASgJEgwKBGhvc3QYBSABKAkiaQoYUmVzb2x2ZURlcGxveW1lbnRSZXF1ZXN0Ek0KCHNlbGVjdG9yGAEgASgLMjsudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmRlcGxveW1lbnRzLkRlcGxveW1lbnRTZWxlY3RvciJ1ChlSZXNvbHZlRGVwbG95bWVudFJlc3BvbnNlEhYKDnNjaGVtYV92ZXJzaW9uGAEgASgJEkAKA3JlZhgCIAEoCzIzLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5pZGVudGl0eS5EZXBsb3ltZW50UmVmIiIKFEdldERlcGxveW1lbnRSZXF1ZXN0EgoKAmlkGAEgASgJIngKFUdldERlcGxveW1lbnRSZXNwb25zZRIWCg5zY2hlbWFfdmVyc2lvbhgBIAEoCRJHCgpkZXBsb3ltZW50GAIgASgLMjMudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmRlcGxveW1lbnRzLkRlcGxveW1lbnQieQoWTGlzdERlcGxveW1lbnRzUmVxdWVzdBITCgtzY2VuYXJpb19pZBgBIAEoCRITCgtlbnZpcm9ubWVudBgCIAEoCRIOCgZzdGF0dXMYAyABKAkSEQoJcGFnZV9zaXplGAQgASgFEhIKCnBhZ2VfdG9rZW4YBSABKAkimwEKF0xpc3REZXBsb3ltZW50c1Jlc3BvbnNlEhYKDnNjaGVtYV92ZXJzaW9uGAEgASgJEk8KC2RlcGxveW1lbnRzGAIgAygLMjoudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmRlcGxveW1lbnRzLkRlcGxveW1lbnRTdW1tYXJ5EhcKD25leHRfcGFnZV90b2tlbhgDIAEoCSKxAgoRRGVwbG95bWVudFN1bW1hcnkSQAoDcmVmGAEgASgLMjMudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmlkZW50aXR5LkRlcGxveW1lbnRSZWYSDAoEbmFtZRgCIAEoCRIOCgZzdGF0dXMYAyABKAkSDgoGZG9tYWluGAQgASgJEhUKDWVycm9yX21lc3NhZ2UYBSABKAkSFQoNcHJvZ3Jlc3Nfc3RlcBgGIAEoCRIYChBwcm9ncmVzc19wZXJjZW50GAcgASgBEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjQKEGxhc3RfZGVwbG95ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIo0ECgpEZXBsb3ltZW50EkAKA3JlZhgBIAEoCzIzLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5pZGVudGl0eS5EZXBsb3ltZW50UmVmEgwKBG5hbWUYAiABKAkSDgoGc3RhdHVzGAMgASgJEg4KBmRvbWFpbhgEIAEoCRINCgVmZW5jZRgFIAEoBBIpCghtYW5pZmVzdBgGIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QSFQoNYnVuZGxlX3NoYTI1NhgHIAEoCRIVCg1lcnJvcl9tZXNzYWdlGAggASgJEhIKCmVycm9yX3N0ZXAYCSABKAkSFQoNcHJvZ3Jlc3Nfc3RlcBgKIAEoCRIYChBwcm9ncmVzc19wZXJjZW50GAsgASgBEi4KCmNyZWF0ZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjQKEGxhc3RfZGVwbG95ZWRfYXQYDiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKEWxhc3RfaW5zcGVjdGVkX2F0GA8gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIVCg1kZXNpcmVkX3N0YXRlGBAgASgJMr8KChJEZXBsb3ltZW50c1NlcnZpY2USlwEKEENyZWF0ZURlcGxveW1lbnQSQC52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZGVwbG95bWVudHMuQ3JlYXRlRGVwbG95bWVudFJlcXVlc3QaQS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZGVwbG95bWVudHMuQ3JlYXRlRGVwbG95bWVudFJlc3BvbnNlEpoBChFSZXNvbHZlRGVwbG95bWVudBJBLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5kZXBsb3ltZW50cy5SZXNvbHZlRGVwbG95bWVudFJlcXVlc3QaQi52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZGVwbG95bWVudHMuUmVzb2x2ZURlcGxveW1lbnRSZXNwb25zZRKOAQoNR2V0RGVwbG95bWVudBI9LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5kZXBsb3ltZW50cy5HZXREZXBsb3ltZW50UmVxdWVzdBo+LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5kZXBsb3ltZW50cy5HZXREZXBsb3ltZW50UmVzcG9uc2USlAEKD0xpc3REZXBsb3ltZW50cxI/LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5kZXBsb3ltZW50cy5MaXN0RGVwbG95bWVudHNSZXF1ZXN0GkAudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmRlcGxveW1lbnRzLkxpc3REZXBsb3ltZW50c1Jlc3BvbnNlEqgBChdTdGFydERlcGxveW1lbnRSZWNvdmVyeRJHLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5kZXBsb3ltZW50cy5TdGFydERlcGxveW1lbnRSZWNvdmVyeVJlcXVlc3QaRC52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZGVwbG95bWVudHMuRGVwbG95bWVudFJlY292ZXJ5T3BlcmF0aW9uEqoBChlQcmV2aWV3RGVwbG95bWVudFJlY292ZXJ5EkkudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmRlcGxveW1lbnRzLlByZXZpZXdEZXBsb3ltZW50UmVjb3ZlcnlSZXF1ZXN0GkIudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmRlcGxveW1lbnRzLkRlcGxveW1lbnRSZWNvdmVyeVByZXZpZXcStgEKHkdldERlcGxveW1lbnRSZWNvdmVyeU9wZXJhdGlvbhJOLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5kZXBsb3ltZW50cy5HZXREZXBsb3ltZW50UmVjb3ZlcnlPcGVyYXRpb25SZXF1ZXN0GkQudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmRlcGxveW1lbnRzLkRlcGxveW1lbnRSZWNvdmVyeU9wZXJhdGlvbhK4AQofRmluZERlcGxveW1lbnRSZWNvdmVyeU9wZXJhdGlvbhJPLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5kZXBsb3ltZW50cy5GaW5kRGVwbG95bWVudFJlY292ZXJ5T3BlcmF0aW9uUmVxdWVzdBpELnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5kZXBsb3ltZW50cy5EZXBsb3ltZW50UmVjb3ZlcnlPcGVyYXRpb25CX1pdZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9zY2VuYXJpby10by1jbG91ZC92MS9kZXBsb3ltZW50cztkZXBsb3ltZW50c3YxYgZwcm90bzM", [file_google_protobuf_struct, file_google_protobuf_timestamp, file_buf_validate_validate, file_scenario_to_cloud_v1_identity_identity]);
+
+/**
+ * @generated from message vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentRecoveryRequest
+ */
+export type PreviewDeploymentRecoveryRequest = Message<"vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentRecoveryRequest"> & {
+  /**
+   * @format uuid
+   *
+   * @generated from field: string deployment_id = 1;
+   */
+  deploymentId: string;
+
+  /**
+   * Only rollback is currently admitted by this preview contract.
+   *
+   * @generated from field: string action = 2;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string expected_current_bundle_sha256 = 3;
+   */
+  expectedCurrentBundleSha256: string;
+
+  /**
+   * @generated from field: string expected_current_release_digest = 4;
+   */
+  expectedCurrentReleaseDigest: string;
+
+  /**
+   * @generated from field: string last_good_release_digest = 5;
+   */
+  lastGoodReleaseDigest: string;
+
+  /**
+   * @generated from field: string review_ref = 6;
+   */
+  reviewRef: string;
+
+  /**
+   * Must be the explicit value "compatible"; this is a declaration, not an
+   * independent data migration or compatibility test.
+   *
+   * @generated from field: string data_compatibility = 7;
+   */
+  dataCompatibility: string;
+
+  /**
+   * Reuse this exact caller-owned key when starting the reviewed recovery.
+   *
+   * @generated from field: string idempotency_key = 8;
+   */
+  idempotencyKey: string;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.deployments.PreviewDeploymentRecoveryRequest.
+ * Use `create(PreviewDeploymentRecoveryRequestSchema)` to create a new message.
+ */
+export const PreviewDeploymentRecoveryRequestSchema: GenMessage<PreviewDeploymentRecoveryRequest> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 0);
+
+/**
+ * @generated from message vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryPreview
+ */
+export type DeploymentRecoveryPreview = Message<"vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryPreview"> & {
+  /**
+   * @generated from field: string deployment_id = 1;
+   */
+  deploymentId: string;
+
+  /**
+   * @generated from field: string action = 2;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string current_bundle_sha256 = 3;
+   */
+  currentBundleSha256: string;
+
+  /**
+   * @generated from field: string current_release_digest = 4;
+   */
+  currentReleaseDigest: string;
+
+  /**
+   * @generated from field: string last_good_release_digest = 5;
+   */
+  lastGoodReleaseDigest: string;
+
+  /**
+   * @generated from field: string repair_bundle_sha256 = 6;
+   */
+  repairBundleSha256: string;
+
+  /**
+   * @generated from field: string review_ref = 7;
+   */
+  reviewRef: string;
+
+  /**
+   * @generated from field: string data_compatibility = 8;
+   */
+  dataCompatibility: string;
+
+  /**
+   * @generated from field: string route_kind = 9;
+   */
+  routeKind: string;
+
+  /**
+   * @generated from field: string impact_summary = 10;
+   */
+  impactSummary: string;
+
+  /**
+   * @generated from field: string preview_ref = 11;
+   */
+  previewRef: string;
+
+  /**
+   * @generated from field: string idempotency_key = 12;
+   */
+  idempotencyKey: string;
+
+  /**
+   * True means compatibility was explicitly declared compatible by the
+   * caller; this preview does not independently inspect or migrate data.
+   *
+   * @generated from field: bool data_compatibility_declared = 13;
+   */
+  dataCompatibilityDeclared: boolean;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryPreview.
+ * Use `create(DeploymentRecoveryPreviewSchema)` to create a new message.
+ */
+export const DeploymentRecoveryPreviewSchema: GenMessage<DeploymentRecoveryPreview> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 1);
+
+/**
+ * @generated from message vrooli.scenario_to_cloud.v1.deployments.StartDeploymentRecoveryRequest
+ */
+export type StartDeploymentRecoveryRequest = Message<"vrooli.scenario_to_cloud.v1.deployments.StartDeploymentRecoveryRequest"> & {
+  /**
+   * @format uuid
+   *
+   * @generated from field: string deployment_id = 1;
+   */
+  deploymentId: string;
+
+  /**
+   * Only rollback is admitted through this CD6 contract.
+   *
+   * @generated from field: string action = 2;
+   */
+  action: string;
+
+  /**
+   * SHA256 of the release which failed verification.
+   *
+   * @generated from field: string expected_current_bundle_sha256 = 3;
+   */
+  expectedCurrentBundleSha256: string;
+
+  /**
+   * Exact predecessor digest recorded on the governed published release.
+   *
+   * @generated from field: string last_good_release_digest = 4;
+   */
+  lastGoodReleaseDigest: string;
+
+  /**
+   * Review and preview issued by scenario-to-cloud for this exact target.
+   *
+   * @generated from field: string review_ref = 5;
+   */
+  reviewRef: string;
+
+  /**
+   * @generated from field: string preview_ref = 6;
+   */
+  previewRef: string;
+
+  /**
+   * Explicit data-state assessment required by the owner.
+   *
+   * @generated from field: string data_compatibility = 7;
+   */
+  dataCompatibility: string;
+
+  /**
+   * Stable caller-owned key. Reuse it on retry and after restart.
+   *
+   * @generated from field: string idempotency_key = 8;
+   */
+  idempotencyKey: string;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.deployments.StartDeploymentRecoveryRequest.
+ * Use `create(StartDeploymentRecoveryRequestSchema)` to create a new message.
+ */
+export const StartDeploymentRecoveryRequestSchema: GenMessage<StartDeploymentRecoveryRequest> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 2);
+
+/**
+ * @generated from message vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRecoveryOperationRequest
+ */
+export type GetDeploymentRecoveryOperationRequest = Message<"vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRecoveryOperationRequest"> & {
+  /**
+   * @format uuid
+   *
+   * @generated from field: string deployment_id = 1;
+   */
+  deploymentId: string;
+
+  /**
+   * @format uuid
+   *
+   * @generated from field: string operation_id = 2;
+   */
+  operationId: string;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRecoveryOperationRequest.
+ * Use `create(GetDeploymentRecoveryOperationRequestSchema)` to create a new message.
+ */
+export const GetDeploymentRecoveryOperationRequestSchema: GenMessage<GetDeploymentRecoveryOperationRequest> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 3);
+
+/**
+ * @generated from message vrooli.scenario_to_cloud.v1.deployments.FindDeploymentRecoveryOperationRequest
+ */
+export type FindDeploymentRecoveryOperationRequest = Message<"vrooli.scenario_to_cloud.v1.deployments.FindDeploymentRecoveryOperationRequest"> & {
+  /**
+   * @format uuid
+   *
+   * @generated from field: string deployment_id = 1;
+   */
+  deploymentId: string;
+
+  /**
+   * @generated from field: string idempotency_key = 2;
+   */
+  idempotencyKey: string;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.deployments.FindDeploymentRecoveryOperationRequest.
+ * Use `create(FindDeploymentRecoveryOperationRequestSchema)` to create a new message.
+ */
+export const FindDeploymentRecoveryOperationRequestSchema: GenMessage<FindDeploymentRecoveryOperationRequest> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 4);
+
+/**
+ * @generated from message vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation
+ */
+export type DeploymentRecoveryOperation = Message<"vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation"> & {
+  /**
+   * @generated from field: string schema_version = 1;
+   */
+  schemaVersion: string;
+
+  /**
+   * @format uuid
+   *
+   * @generated from field: string deployment_id = 2;
+   */
+  deploymentId: string;
+
+  /**
+   * @format uuid
+   *
+   * @generated from field: string operation_id = 3;
+   */
+  operationId: string;
+
+  /**
+   * @generated from field: string idempotency_key = 4;
+   */
+  idempotencyKey: string;
+
+  /**
+   * @generated from field: string action = 5;
+   */
+  action: string;
+
+  /**
+   * @generated from field: string status = 6;
+   */
+  status: string;
+
+  /**
+   * @generated from field: string expected_current_bundle_sha256 = 7;
+   */
+  expectedCurrentBundleSha256: string;
+
+  /**
+   * @generated from field: string last_good_release_digest = 8;
+   */
+  lastGoodReleaseDigest: string;
+
+  /**
+   * @generated from field: string review_ref = 9;
+   */
+  reviewRef: string;
+
+  /**
+   * @generated from field: string preview_ref = 10;
+   */
+  previewRef: string;
+
+  /**
+   * @generated from field: string data_compatibility = 11;
+   */
+  dataCompatibility: string;
+
+  /**
+   * Typed JSON payload of the terminal owner receipt, empty while pending.
+   *
+   * @generated from field: string receipt_json = 12;
+   */
+  receiptJson: string;
+
+  /**
+   * @generated from field: string error = 13;
+   */
+  error: string;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.deployments.DeploymentRecoveryOperation.
+ * Use `create(DeploymentRecoveryOperationSchema)` to create a new message.
+ */
+export const DeploymentRecoveryOperationSchema: GenMessage<DeploymentRecoveryOperation> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 5);
+
+/**
+ * @generated from message vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentRequest
+ */
+export type CreateDeploymentRequest = Message<"vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentRequest"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * JSON representation of the deployment manifest.
+   *
+   * @generated from field: string manifest_json = 2;
+   */
+  manifestJson: string;
+
+  /**
+   * @generated from field: string bundle_path = 3;
+   */
+  bundlePath: string;
+
+  /**
+   * @generated from field: string bundle_sha256 = 4;
+   */
+  bundleSha256: string;
+
+  /**
+   * @generated from field: int64 bundle_size_bytes = 5;
+   */
+  bundleSizeBytes: bigint;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentRequest.
+ * Use `create(CreateDeploymentRequestSchema)` to create a new message.
+ */
+export const CreateDeploymentRequestSchema: GenMessage<CreateDeploymentRequest> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 6);
+
+/**
+ * @generated from message vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentResponse
+ */
+export type CreateDeploymentResponse = Message<"vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentResponse"> & {
+  /**
+   * @generated from field: string schema_version = 1;
+   */
+  schemaVersion: string;
+
+  /**
+   * @generated from field: vrooli.scenario_to_cloud.v1.identity.DeploymentRef ref = 2;
+   */
+  ref?: DeploymentRef | undefined;
+
+  /**
+   * @generated from field: bool created = 3;
+   */
+  created: boolean;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.deployments.CreateDeploymentResponse.
+ * Use `create(CreateDeploymentResponseSchema)` to create a new message.
+ */
+export const CreateDeploymentResponseSchema: GenMessage<CreateDeploymentResponse> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 7);
 
 /**
  * DeploymentSelector is a conjunction of identity facets. Only the four
@@ -56,7 +463,7 @@ export type DeploymentSelector = Message<"vrooli.scenario_to_cloud.v1.deployment
  * Use `create(DeploymentSelectorSchema)` to create a new message.
  */
 export const DeploymentSelectorSchema: GenMessage<DeploymentSelector> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 0);
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 8);
 
 /**
  * @generated from message vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentRequest
@@ -73,7 +480,7 @@ export type ResolveDeploymentRequest = Message<"vrooli.scenario_to_cloud.v1.depl
  * Use `create(ResolveDeploymentRequestSchema)` to create a new message.
  */
 export const ResolveDeploymentRequestSchema: GenMessage<ResolveDeploymentRequest> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 1);
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 9);
 
 /**
  * @generated from message vrooli.scenario_to_cloud.v1.deployments.ResolveDeploymentResponse
@@ -97,7 +504,7 @@ export type ResolveDeploymentResponse = Message<"vrooli.scenario_to_cloud.v1.dep
  * Use `create(ResolveDeploymentResponseSchema)` to create a new message.
  */
 export const ResolveDeploymentResponseSchema: GenMessage<ResolveDeploymentResponse> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 2);
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 10);
 
 /**
  * @generated from message vrooli.scenario_to_cloud.v1.deployments.GetDeploymentRequest
@@ -116,7 +523,7 @@ export type GetDeploymentRequest = Message<"vrooli.scenario_to_cloud.v1.deployme
  * Use `create(GetDeploymentRequestSchema)` to create a new message.
  */
 export const GetDeploymentRequestSchema: GenMessage<GetDeploymentRequest> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 3);
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 11);
 
 /**
  * @generated from message vrooli.scenario_to_cloud.v1.deployments.GetDeploymentResponse
@@ -138,7 +545,7 @@ export type GetDeploymentResponse = Message<"vrooli.scenario_to_cloud.v1.deploym
  * Use `create(GetDeploymentResponseSchema)` to create a new message.
  */
 export const GetDeploymentResponseSchema: GenMessage<GetDeploymentResponse> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 4);
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 12);
 
 /**
  * @generated from message vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsRequest
@@ -181,7 +588,7 @@ export type ListDeploymentsRequest = Message<"vrooli.scenario_to_cloud.v1.deploy
  * Use `create(ListDeploymentsRequestSchema)` to create a new message.
  */
 export const ListDeploymentsRequestSchema: GenMessage<ListDeploymentsRequest> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 5);
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 13);
 
 /**
  * @generated from message vrooli.scenario_to_cloud.v1.deployments.ListDeploymentsResponse
@@ -208,7 +615,7 @@ export type ListDeploymentsResponse = Message<"vrooli.scenario_to_cloud.v1.deplo
  * Use `create(ListDeploymentsResponseSchema)` to create a new message.
  */
 export const ListDeploymentsResponseSchema: GenMessage<ListDeploymentsResponse> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 6);
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 14);
 
 /**
  * DeploymentSummary is the list-view projection.
@@ -269,7 +676,7 @@ export type DeploymentSummary = Message<"vrooli.scenario_to_cloud.v1.deployments
  * Use `create(DeploymentSummarySchema)` to create a new message.
  */
 export const DeploymentSummarySchema: GenMessage<DeploymentSummary> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 7);
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 15);
 
 /**
  * Deployment is the full record. The manifest is carried as a Struct until the
@@ -370,12 +777,23 @@ export type Deployment = Message<"vrooli.scenario_to_cloud.v1.deployments.Deploy
  * Use `create(DeploymentSchema)` to create a new message.
  */
 export const DeploymentSchema: GenMessage<Deployment> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 8);
+  messageDesc(file_scenario_to_cloud_v1_deployments_deployments, 16);
 
 /**
  * @generated from service vrooli.scenario_to_cloud.v1.deployments.DeploymentsService
  */
 export const DeploymentsService: GenService<{
+  /**
+   * CreateDeployment validates and persists a deployment manifest using the same
+   * canonical create/upsert path as POST /api/v1/deployments.
+   *
+   * @generated from rpc vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.CreateDeployment
+   */
+  createDeployment: {
+    methodKind: "unary";
+    input: typeof CreateDeploymentRequestSchema;
+    output: typeof CreateDeploymentResponseSchema;
+  },
   /**
    * ResolveDeployment maps one selector to exactly one DeploymentRef.
    *
@@ -405,6 +823,56 @@ export const DeploymentsService: GenService<{
     methodKind: "unary";
     input: typeof ListDeploymentsRequestSchema;
     output: typeof ListDeploymentsResponseSchema;
+  },
+  /**
+   * StartDeploymentRecovery admits a reviewed rollback/repair through the
+   * same owner operation table used by the REST recovery route. The
+   * idempotency key is unique per deployment and bound to every release,
+   * review, preview and compatibility identity below. Repeating the request
+   * returns the original operation; it never creates a second recovery.
+   * This is an EffectHost operation and remains subject to the deployment's
+   * human authorization policy.
+   *
+   * @generated from rpc vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.StartDeploymentRecovery
+   */
+  startDeploymentRecovery: {
+    methodKind: "unary";
+    input: typeof StartDeploymentRecoveryRequestSchema;
+    output: typeof DeploymentRecoveryOperationSchema;
+  },
+  /**
+   * PreviewDeploymentRecovery reads the canonical recovery plan for one
+   * deployment. It is target-bound and human-only so a service principal
+   * cannot mint a preview that could authorize a later destructive Start.
+   *
+   * @generated from rpc vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.PreviewDeploymentRecovery
+   */
+  previewDeploymentRecovery: {
+    methodKind: "unary";
+    input: typeof PreviewDeploymentRecoveryRequestSchema;
+    output: typeof DeploymentRecoveryPreviewSchema;
+  },
+  /**
+   * GetDeploymentRecoveryOperation reads one exact owner operation, scoped to
+   * its deployment. It returns the same identity and current durable state.
+   *
+   * @generated from rpc vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.GetDeploymentRecoveryOperation
+   */
+  getDeploymentRecoveryOperation: {
+    methodKind: "unary";
+    input: typeof GetDeploymentRecoveryOperationRequestSchema;
+    output: typeof DeploymentRecoveryOperationSchema;
+  },
+  /**
+   * FindDeploymentRecoveryOperation reconciles a lost Start response by the
+   * original stable idempotency key, scoped to one deployment.
+   *
+   * @generated from rpc vrooli.scenario_to_cloud.v1.deployments.DeploymentsService.FindDeploymentRecoveryOperation
+   */
+  findDeploymentRecoveryOperation: {
+    methodKind: "unary";
+    input: typeof FindDeploymentRecoveryOperationRequestSchema;
+    output: typeof DeploymentRecoveryOperationSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_scenario_to_cloud_v1_deployments_deployments, 0);

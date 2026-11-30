@@ -11,8 +11,10 @@ import (
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 )
 
-const testAncestorPath = "/etc/systemd/system/user.slice.d/90-vrooli-remote-session-protection.conf"
-const testUserCgroup = "/sys/fs/cgroup/user.slice"
+const (
+	testAncestorPath = "/etc/systemd/system/user.slice.d/90-vrooli-remote-session-protection.conf"
+	testUserCgroup   = "/sys/fs/cgroup/user.slice"
+)
 
 // This fixture models acknowledged manager effects and kernel observations;
 // no systemd, cgroup, swap or file installation is executed on the host.
@@ -20,8 +22,10 @@ func reservationFixture(t *testing.T) (map[string]string, *[]string) {
 	t.Helper()
 	t.Cleanup(stubAll(t))
 	alloc := memoryAllocation{desktopMinMB: 4915, desktopLowMB: 6963}
-	files := map[string]string{sysctlPath: sysctlContent, systemdPath: unitContent, logindPath: logindContent,
-		procMeminfo: fakeMeminfo(32, 32), desktopSlicePath: desktopSliceContent(alloc), workloadSlicePath: workloadSliceContent()}
+	files := map[string]string{
+		sysctlPath: sysctlContent, systemdPath: unitContent, logindPath: logindContent,
+		procMeminfo: fakeMeminfo(32, 32), desktopSlicePath: desktopSliceContent(alloc), workloadSlicePath: workloadSliceContent(),
+	}
 	for _, unit := range []string{"", "/user-1000.slice"} {
 		files[testUserCgroup+unit+"/memory.min"] = strconv.Itoa(alloc.desktopMinMB * bytesPerMiB)
 		files[testUserCgroup+unit+"/memory.low"] = strconv.Itoa(alloc.desktopLowMB * bytesPerMiB)

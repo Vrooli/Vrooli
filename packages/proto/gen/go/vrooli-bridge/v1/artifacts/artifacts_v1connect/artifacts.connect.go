@@ -48,6 +48,18 @@ const (
 	// ArtifactsServiceGetRunArtifactProcedure is the fully-qualified name of the ArtifactsService's
 	// GetRunArtifact RPC.
 	ArtifactsServiceGetRunArtifactProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/GetRunArtifact"
+	// ArtifactsServiceStartClosureShipmentProcedure is the fully-qualified name of the
+	// ArtifactsService's StartClosureShipment RPC.
+	ArtifactsServiceStartClosureShipmentProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/StartClosureShipment"
+	// ArtifactsServiceGetClosureShipmentProcedure is the fully-qualified name of the ArtifactsService's
+	// GetClosureShipment RPC.
+	ArtifactsServiceGetClosureShipmentProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/GetClosureShipment"
+	// ArtifactsServiceReconcileClosureShipmentProcedure is the fully-qualified name of the
+	// ArtifactsService's ReconcileClosureShipment RPC.
+	ArtifactsServiceReconcileClosureShipmentProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/ReconcileClosureShipment"
+	// ArtifactsServiceRollbackClosureShipmentProcedure is the fully-qualified name of the
+	// ArtifactsService's RollbackClosureShipment RPC.
+	ArtifactsServiceRollbackClosureShipmentProcedure = "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/RollbackClosureShipment"
 )
 
 // ArtifactsServiceClient is a client for the vrooli.vrooli_bridge.v1.artifacts.ArtifactsService
@@ -69,6 +81,21 @@ type ArtifactsServiceClient interface {
 	UploadRunArtifact(context.Context, *connect.Request[artifacts.UploadRunArtifactRequest]) (*connect.Response[artifacts.UploadRunArtifactResponse], error)
 	// GetRunArtifact returns one bounded produced artifact for an owner-gated run.
 	GetRunArtifact(context.Context, *connect.Request[artifacts.GetRunArtifactRequest]) (*connect.Response[artifacts.GetRunArtifactResponse], error)
+	// StartClosureShipment ships one owner-selected BR1 closure over the
+	// authenticated Bridge channel. It verifies the source inventory before
+	// queuing effects and persists an idempotent shipment intent/receipt.
+	StartClosureShipment(context.Context, *connect.Request[artifacts.StartClosureShipmentRequest]) (*connect.Response[artifacts.StartClosureShipmentResponse], error)
+	// GetClosureShipment returns one durable target receipt by shipment id or
+	// idempotency key. Owner-gated; no target is contacted.
+	GetClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.GetClosureShipmentResponse], error)
+	// ReconcileClosureShipment asks the bound target to re-report its durable
+	// stage state after a lost receipt. The caller reads GetClosureShipment for
+	// the resulting owner-persisted state.
+	ReconcileClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.ClosureShipmentControlResponse], error)
+	// RollbackClosureShipment requests target-side compare-and-swap restoration
+	// of the shipment's prior revision. The caller reads GetClosureShipment for
+	// the authenticated rollback receipt.
+	RollbackClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.ClosureShipmentControlResponse], error)
 }
 
 // NewArtifactsServiceClient constructs a client for the
@@ -113,16 +140,44 @@ func NewArtifactsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(artifactsServiceMethods.ByName("GetRunArtifact")),
 			connect.WithClientOptions(opts...),
 		),
+		startClosureShipment: connect.NewClient[artifacts.StartClosureShipmentRequest, artifacts.StartClosureShipmentResponse](
+			httpClient,
+			baseURL+ArtifactsServiceStartClosureShipmentProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("StartClosureShipment")),
+			connect.WithClientOptions(opts...),
+		),
+		getClosureShipment: connect.NewClient[artifacts.GetClosureShipmentRequest, artifacts.GetClosureShipmentResponse](
+			httpClient,
+			baseURL+ArtifactsServiceGetClosureShipmentProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("GetClosureShipment")),
+			connect.WithClientOptions(opts...),
+		),
+		reconcileClosureShipment: connect.NewClient[artifacts.GetClosureShipmentRequest, artifacts.ClosureShipmentControlResponse](
+			httpClient,
+			baseURL+ArtifactsServiceReconcileClosureShipmentProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("ReconcileClosureShipment")),
+			connect.WithClientOptions(opts...),
+		),
+		rollbackClosureShipment: connect.NewClient[artifacts.GetClosureShipmentRequest, artifacts.ClosureShipmentControlResponse](
+			httpClient,
+			baseURL+ArtifactsServiceRollbackClosureShipmentProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("RollbackClosureShipment")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // artifactsServiceClient implements ArtifactsServiceClient.
 type artifactsServiceClient struct {
-	distributeArtifact *connect.Client[artifacts.DistributeArtifactRequest, artifacts.DistributeArtifactResponse]
-	getDistribution    *connect.Client[artifacts.GetDistributionRequest, artifacts.GetDistributionResponse]
-	listDistributions  *connect.Client[artifacts.ListDistributionsRequest, artifacts.ListDistributionsResponse]
-	uploadRunArtifact  *connect.Client[artifacts.UploadRunArtifactRequest, artifacts.UploadRunArtifactResponse]
-	getRunArtifact     *connect.Client[artifacts.GetRunArtifactRequest, artifacts.GetRunArtifactResponse]
+	distributeArtifact       *connect.Client[artifacts.DistributeArtifactRequest, artifacts.DistributeArtifactResponse]
+	getDistribution          *connect.Client[artifacts.GetDistributionRequest, artifacts.GetDistributionResponse]
+	listDistributions        *connect.Client[artifacts.ListDistributionsRequest, artifacts.ListDistributionsResponse]
+	uploadRunArtifact        *connect.Client[artifacts.UploadRunArtifactRequest, artifacts.UploadRunArtifactResponse]
+	getRunArtifact           *connect.Client[artifacts.GetRunArtifactRequest, artifacts.GetRunArtifactResponse]
+	startClosureShipment     *connect.Client[artifacts.StartClosureShipmentRequest, artifacts.StartClosureShipmentResponse]
+	getClosureShipment       *connect.Client[artifacts.GetClosureShipmentRequest, artifacts.GetClosureShipmentResponse]
+	reconcileClosureShipment *connect.Client[artifacts.GetClosureShipmentRequest, artifacts.ClosureShipmentControlResponse]
+	rollbackClosureShipment  *connect.Client[artifacts.GetClosureShipmentRequest, artifacts.ClosureShipmentControlResponse]
 }
 
 // DistributeArtifact calls vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.DistributeArtifact.
@@ -150,6 +205,29 @@ func (c *artifactsServiceClient) GetRunArtifact(ctx context.Context, req *connec
 	return c.getRunArtifact.CallUnary(ctx, req)
 }
 
+// StartClosureShipment calls
+// vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartClosureShipment.
+func (c *artifactsServiceClient) StartClosureShipment(ctx context.Context, req *connect.Request[artifacts.StartClosureShipmentRequest]) (*connect.Response[artifacts.StartClosureShipmentResponse], error) {
+	return c.startClosureShipment.CallUnary(ctx, req)
+}
+
+// GetClosureShipment calls vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetClosureShipment.
+func (c *artifactsServiceClient) GetClosureShipment(ctx context.Context, req *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.GetClosureShipmentResponse], error) {
+	return c.getClosureShipment.CallUnary(ctx, req)
+}
+
+// ReconcileClosureShipment calls
+// vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReconcileClosureShipment.
+func (c *artifactsServiceClient) ReconcileClosureShipment(ctx context.Context, req *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.ClosureShipmentControlResponse], error) {
+	return c.reconcileClosureShipment.CallUnary(ctx, req)
+}
+
+// RollbackClosureShipment calls
+// vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RollbackClosureShipment.
+func (c *artifactsServiceClient) RollbackClosureShipment(ctx context.Context, req *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.ClosureShipmentControlResponse], error) {
+	return c.rollbackClosureShipment.CallUnary(ctx, req)
+}
+
 // ArtifactsServiceHandler is an implementation of the
 // vrooli.vrooli_bridge.v1.artifacts.ArtifactsService service.
 type ArtifactsServiceHandler interface {
@@ -169,6 +247,21 @@ type ArtifactsServiceHandler interface {
 	UploadRunArtifact(context.Context, *connect.Request[artifacts.UploadRunArtifactRequest]) (*connect.Response[artifacts.UploadRunArtifactResponse], error)
 	// GetRunArtifact returns one bounded produced artifact for an owner-gated run.
 	GetRunArtifact(context.Context, *connect.Request[artifacts.GetRunArtifactRequest]) (*connect.Response[artifacts.GetRunArtifactResponse], error)
+	// StartClosureShipment ships one owner-selected BR1 closure over the
+	// authenticated Bridge channel. It verifies the source inventory before
+	// queuing effects and persists an idempotent shipment intent/receipt.
+	StartClosureShipment(context.Context, *connect.Request[artifacts.StartClosureShipmentRequest]) (*connect.Response[artifacts.StartClosureShipmentResponse], error)
+	// GetClosureShipment returns one durable target receipt by shipment id or
+	// idempotency key. Owner-gated; no target is contacted.
+	GetClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.GetClosureShipmentResponse], error)
+	// ReconcileClosureShipment asks the bound target to re-report its durable
+	// stage state after a lost receipt. The caller reads GetClosureShipment for
+	// the resulting owner-persisted state.
+	ReconcileClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.ClosureShipmentControlResponse], error)
+	// RollbackClosureShipment requests target-side compare-and-swap restoration
+	// of the shipment's prior revision. The caller reads GetClosureShipment for
+	// the authenticated rollback receipt.
+	RollbackClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.ClosureShipmentControlResponse], error)
 }
 
 // NewArtifactsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -208,6 +301,30 @@ func NewArtifactsServiceHandler(svc ArtifactsServiceHandler, opts ...connect.Han
 		connect.WithSchema(artifactsServiceMethods.ByName("GetRunArtifact")),
 		connect.WithHandlerOptions(opts...),
 	)
+	artifactsServiceStartClosureShipmentHandler := connect.NewUnaryHandler(
+		ArtifactsServiceStartClosureShipmentProcedure,
+		svc.StartClosureShipment,
+		connect.WithSchema(artifactsServiceMethods.ByName("StartClosureShipment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceGetClosureShipmentHandler := connect.NewUnaryHandler(
+		ArtifactsServiceGetClosureShipmentProcedure,
+		svc.GetClosureShipment,
+		connect.WithSchema(artifactsServiceMethods.ByName("GetClosureShipment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceReconcileClosureShipmentHandler := connect.NewUnaryHandler(
+		ArtifactsServiceReconcileClosureShipmentProcedure,
+		svc.ReconcileClosureShipment,
+		connect.WithSchema(artifactsServiceMethods.ByName("ReconcileClosureShipment")),
+		connect.WithHandlerOptions(opts...),
+	)
+	artifactsServiceRollbackClosureShipmentHandler := connect.NewUnaryHandler(
+		ArtifactsServiceRollbackClosureShipmentProcedure,
+		svc.RollbackClosureShipment,
+		connect.WithSchema(artifactsServiceMethods.ByName("RollbackClosureShipment")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_bridge.v1.artifacts.ArtifactsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ArtifactsServiceDistributeArtifactProcedure:
@@ -220,6 +337,14 @@ func NewArtifactsServiceHandler(svc ArtifactsServiceHandler, opts ...connect.Han
 			artifactsServiceUploadRunArtifactHandler.ServeHTTP(w, r)
 		case ArtifactsServiceGetRunArtifactProcedure:
 			artifactsServiceGetRunArtifactHandler.ServeHTTP(w, r)
+		case ArtifactsServiceStartClosureShipmentProcedure:
+			artifactsServiceStartClosureShipmentHandler.ServeHTTP(w, r)
+		case ArtifactsServiceGetClosureShipmentProcedure:
+			artifactsServiceGetClosureShipmentHandler.ServeHTTP(w, r)
+		case ArtifactsServiceReconcileClosureShipmentProcedure:
+			artifactsServiceReconcileClosureShipmentHandler.ServeHTTP(w, r)
+		case ArtifactsServiceRollbackClosureShipmentProcedure:
+			artifactsServiceRollbackClosureShipmentHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -247,4 +372,20 @@ func (UnimplementedArtifactsServiceHandler) UploadRunArtifact(context.Context, *
 
 func (UnimplementedArtifactsServiceHandler) GetRunArtifact(context.Context, *connect.Request[artifacts.GetRunArtifactRequest]) (*connect.Response[artifacts.GetRunArtifactResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetRunArtifact is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) StartClosureShipment(context.Context, *connect.Request[artifacts.StartClosureShipmentRequest]) (*connect.Response[artifacts.StartClosureShipmentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartClosureShipment is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) GetClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.GetClosureShipmentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetClosureShipment is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) ReconcileClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.ClosureShipmentControlResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReconcileClosureShipment is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) RollbackClosureShipment(context.Context, *connect.Request[artifacts.GetClosureShipmentRequest]) (*connect.Response[artifacts.ClosureShipmentControlResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RollbackClosureShipment is not implemented"))
 }

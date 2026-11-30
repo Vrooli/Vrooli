@@ -25,6 +25,14 @@
         "class": "data",
         "subpath": "models"
       },
+      "variant_jobs": {
+        "rung": "owned",
+        "kind": "dir",
+        "regenerable": false,
+        "class": "data",
+        "subpath": "variant-jobs",
+        "rationale": "Pinned model transformation job records, cancellation/recovery history, and lineage receipts are durable evidence. They contain no model weights or temporary conversions and are protected from automatic cleanup."
+      },
       "cache": {
         "rung": "relocatable",
         "path": "$USER_DATA_DIR/vrooli/resources/ollama/cache",

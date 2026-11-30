@@ -31,6 +31,7 @@ const (
 	Chain_CHAIN_BASE        Chain = 3
 	Chain_CHAIN_SOLANA      Chain = 4
 	Chain_CHAIN_ARBITRUM    Chain = 5
+	Chain_CHAIN_TRON        Chain = 6
 )
 
 // Enum value maps for Chain.
@@ -42,6 +43,7 @@ var (
 		3: "CHAIN_BASE",
 		4: "CHAIN_SOLANA",
 		5: "CHAIN_ARBITRUM",
+		6: "CHAIN_TRON",
 	}
 	Chain_value = map[string]int32{
 		"CHAIN_UNSPECIFIED": 0,
@@ -50,6 +52,7 @@ var (
 		"CHAIN_BASE":        3,
 		"CHAIN_SOLANA":      4,
 		"CHAIN_ARBITRUM":    5,
+		"CHAIN_TRON":        6,
 	}
 )
 
@@ -1935,6 +1938,259 @@ func (x *ExportPrivatePacketResponse) GetSha256() string {
 	return ""
 }
 
+type DeliverPrivatePacketToAttentionRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	CaseId string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	// Must match the canonical current packet hash; stale packet hashes fail.
+	PacketSha256  string `protobuf:"bytes,2,opt,name=packet_sha256,json=packetSha256,proto3" json:"packet_sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeliverPrivatePacketToAttentionRequest) Reset() {
+	*x = DeliverPrivatePacketToAttentionRequest{}
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeliverPrivatePacketToAttentionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeliverPrivatePacketToAttentionRequest) ProtoMessage() {}
+
+func (x *DeliverPrivatePacketToAttentionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeliverPrivatePacketToAttentionRequest.ProtoReflect.Descriptor instead.
+func (*DeliverPrivatePacketToAttentionRequest) Descriptor() ([]byte, []int) {
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *DeliverPrivatePacketToAttentionRequest) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *DeliverPrivatePacketToAttentionRequest) GetPacketSha256() string {
+	if x != nil {
+		return x.PacketSha256
+	}
+	return ""
+}
+
+type ListAttentionDeliveriesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limit         uint32                 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAttentionDeliveriesRequest) Reset() {
+	*x = ListAttentionDeliveriesRequest{}
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAttentionDeliveriesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAttentionDeliveriesRequest) ProtoMessage() {}
+
+func (x *ListAttentionDeliveriesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAttentionDeliveriesRequest.ProtoReflect.Descriptor instead.
+func (*ListAttentionDeliveriesRequest) Descriptor() ([]byte, []int) {
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListAttentionDeliveriesRequest) GetLimit() uint32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type AttentionDelivery struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CaseId        string                 `protobuf:"bytes,1,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	PacketSha256  string                 `protobuf:"bytes,2,opt,name=packet_sha256,json=packetSha256,proto3" json:"packet_sha256,omitempty"`
+	DeliveredAt   *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=delivered_at,json=deliveredAt,proto3" json:"delivered_at,omitempty"`
+	PacketJson    []byte                 `protobuf:"bytes,4,opt,name=packet_json,json=packetJson,proto3" json:"packet_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AttentionDelivery) Reset() {
+	*x = AttentionDelivery{}
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttentionDelivery) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttentionDelivery) ProtoMessage() {}
+
+func (x *AttentionDelivery) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttentionDelivery.ProtoReflect.Descriptor instead.
+func (*AttentionDelivery) Descriptor() ([]byte, []int) {
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *AttentionDelivery) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *AttentionDelivery) GetPacketSha256() string {
+	if x != nil {
+		return x.PacketSha256
+	}
+	return ""
+}
+
+func (x *AttentionDelivery) GetDeliveredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DeliveredAt
+	}
+	return nil
+}
+
+func (x *AttentionDelivery) GetPacketJson() []byte {
+	if x != nil {
+		return x.PacketJson
+	}
+	return nil
+}
+
+type AttentionDeliveryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Delivery      *AttentionDelivery     `protobuf:"bytes,1,opt,name=delivery,proto3" json:"delivery,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AttentionDeliveryResponse) Reset() {
+	*x = AttentionDeliveryResponse{}
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AttentionDeliveryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AttentionDeliveryResponse) ProtoMessage() {}
+
+func (x *AttentionDeliveryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AttentionDeliveryResponse.ProtoReflect.Descriptor instead.
+func (*AttentionDeliveryResponse) Descriptor() ([]byte, []int) {
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *AttentionDeliveryResponse) GetDelivery() *AttentionDelivery {
+	if x != nil {
+		return x.Delivery
+	}
+	return nil
+}
+
+type ListAttentionDeliveriesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Deliveries    []*AttentionDelivery   `protobuf:"bytes,1,rep,name=deliveries,proto3" json:"deliveries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListAttentionDeliveriesResponse) Reset() {
+	*x = ListAttentionDeliveriesResponse{}
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListAttentionDeliveriesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListAttentionDeliveriesResponse) ProtoMessage() {}
+
+func (x *ListAttentionDeliveriesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListAttentionDeliveriesResponse.ProtoReflect.Descriptor instead.
+func (*ListAttentionDeliveriesResponse) Descriptor() ([]byte, []int) {
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListAttentionDeliveriesResponse) GetDeliveries() []*AttentionDelivery {
+	if x != nil {
+		return x.Deliveries
+	}
+	return nil
+}
+
 // Analyst labels are kept in their own table and are never rewritten into
 // immutable chain observations or public source captures.
 type AnalystLabel struct {
@@ -1955,7 +2211,7 @@ type AnalystLabel struct {
 
 func (x *AnalystLabel) Reset() {
 	*x = AnalystLabel{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[19]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1967,7 +2223,7 @@ func (x *AnalystLabel) String() string {
 func (*AnalystLabel) ProtoMessage() {}
 
 func (x *AnalystLabel) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[19]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1980,7 +2236,7 @@ func (x *AnalystLabel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalystLabel.ProtoReflect.Descriptor instead.
 func (*AnalystLabel) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{19}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *AnalystLabel) GetId() string {
@@ -2062,7 +2318,7 @@ type AddAnalystLabelRequest struct {
 
 func (x *AddAnalystLabelRequest) Reset() {
 	*x = AddAnalystLabelRequest{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[20]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2074,7 +2330,7 @@ func (x *AddAnalystLabelRequest) String() string {
 func (*AddAnalystLabelRequest) ProtoMessage() {}
 
 func (x *AddAnalystLabelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[20]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2087,7 +2343,7 @@ func (x *AddAnalystLabelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddAnalystLabelRequest.ProtoReflect.Descriptor instead.
 func (*AddAnalystLabelRequest) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{20}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AddAnalystLabelRequest) GetLabel() *AnalystLabel {
@@ -2106,7 +2362,7 @@ type AnalystLabelResponse struct {
 
 func (x *AnalystLabelResponse) Reset() {
 	*x = AnalystLabelResponse{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[21]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2118,7 +2374,7 @@ func (x *AnalystLabelResponse) String() string {
 func (*AnalystLabelResponse) ProtoMessage() {}
 
 func (x *AnalystLabelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[21]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2131,7 +2387,7 @@ func (x *AnalystLabelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalystLabelResponse.ProtoReflect.Descriptor instead.
 func (*AnalystLabelResponse) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{21}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *AnalystLabelResponse) GetLabel() *AnalystLabel {
@@ -2150,7 +2406,7 @@ type ListAnalystLabelsRequest struct {
 
 func (x *ListAnalystLabelsRequest) Reset() {
 	*x = ListAnalystLabelsRequest{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[22]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2162,7 +2418,7 @@ func (x *ListAnalystLabelsRequest) String() string {
 func (*ListAnalystLabelsRequest) ProtoMessage() {}
 
 func (x *ListAnalystLabelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[22]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2175,7 +2431,7 @@ func (x *ListAnalystLabelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAnalystLabelsRequest.ProtoReflect.Descriptor instead.
 func (*ListAnalystLabelsRequest) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{22}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListAnalystLabelsRequest) GetCaseId() string {
@@ -2194,7 +2450,7 @@ type ListAnalystLabelsResponse struct {
 
 func (x *ListAnalystLabelsResponse) Reset() {
 	*x = ListAnalystLabelsResponse{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[23]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2206,7 +2462,7 @@ func (x *ListAnalystLabelsResponse) String() string {
 func (*ListAnalystLabelsResponse) ProtoMessage() {}
 
 func (x *ListAnalystLabelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[23]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2219,7 +2475,7 @@ func (x *ListAnalystLabelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAnalystLabelsResponse.ProtoReflect.Descriptor instead.
 func (*ListAnalystLabelsResponse) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{23}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListAnalystLabelsResponse) GetLabels() []*AnalystLabel {
@@ -2240,7 +2496,7 @@ type CaptureEVMTransactionRequest struct {
 
 func (x *CaptureEVMTransactionRequest) Reset() {
 	*x = CaptureEVMTransactionRequest{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[24]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2252,7 +2508,7 @@ func (x *CaptureEVMTransactionRequest) String() string {
 func (*CaptureEVMTransactionRequest) ProtoMessage() {}
 
 func (x *CaptureEVMTransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[24]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2265,7 +2521,7 @@ func (x *CaptureEVMTransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureEVMTransactionRequest.ProtoReflect.Descriptor instead.
 func (*CaptureEVMTransactionRequest) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{24}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CaptureEVMTransactionRequest) GetCaseId() string {
@@ -2299,7 +2555,7 @@ type CaptureEVMTransactionResponse struct {
 
 func (x *CaptureEVMTransactionResponse) Reset() {
 	*x = CaptureEVMTransactionResponse{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[25]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2311,7 +2567,7 @@ func (x *CaptureEVMTransactionResponse) String() string {
 func (*CaptureEVMTransactionResponse) ProtoMessage() {}
 
 func (x *CaptureEVMTransactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[25]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2324,7 +2580,7 @@ func (x *CaptureEVMTransactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureEVMTransactionResponse.ProtoReflect.Descriptor instead.
 func (*CaptureEVMTransactionResponse) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{25}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CaptureEVMTransactionResponse) GetCase() *EvidenceCase {
@@ -2351,7 +2607,7 @@ type CaptureBitcoinTransactionRequest struct {
 
 func (x *CaptureBitcoinTransactionRequest) Reset() {
 	*x = CaptureBitcoinTransactionRequest{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[26]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2363,7 +2619,7 @@ func (x *CaptureBitcoinTransactionRequest) String() string {
 func (*CaptureBitcoinTransactionRequest) ProtoMessage() {}
 
 func (x *CaptureBitcoinTransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[26]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2376,7 +2632,7 @@ func (x *CaptureBitcoinTransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureBitcoinTransactionRequest.ProtoReflect.Descriptor instead.
 func (*CaptureBitcoinTransactionRequest) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{26}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CaptureBitcoinTransactionRequest) GetCaseId() string {
@@ -2403,7 +2659,7 @@ type CaptureBitcoinTransactionResponse struct {
 
 func (x *CaptureBitcoinTransactionResponse) Reset() {
 	*x = CaptureBitcoinTransactionResponse{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[27]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2415,7 +2671,7 @@ func (x *CaptureBitcoinTransactionResponse) String() string {
 func (*CaptureBitcoinTransactionResponse) ProtoMessage() {}
 
 func (x *CaptureBitcoinTransactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[27]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2428,7 +2684,7 @@ func (x *CaptureBitcoinTransactionResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CaptureBitcoinTransactionResponse.ProtoReflect.Descriptor instead.
 func (*CaptureBitcoinTransactionResponse) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{27}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CaptureBitcoinTransactionResponse) GetCase() *EvidenceCase {
@@ -2456,7 +2712,7 @@ type CaptureBitcoinAddressPageRequest struct {
 
 func (x *CaptureBitcoinAddressPageRequest) Reset() {
 	*x = CaptureBitcoinAddressPageRequest{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[28]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2468,7 +2724,7 @@ func (x *CaptureBitcoinAddressPageRequest) String() string {
 func (*CaptureBitcoinAddressPageRequest) ProtoMessage() {}
 
 func (x *CaptureBitcoinAddressPageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[28]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2481,7 +2737,7 @@ func (x *CaptureBitcoinAddressPageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureBitcoinAddressPageRequest.ProtoReflect.Descriptor instead.
 func (*CaptureBitcoinAddressPageRequest) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{28}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CaptureBitcoinAddressPageRequest) GetCaseId() string {
@@ -2517,7 +2773,7 @@ type CaptureBitcoinAddressPageResponse struct {
 
 func (x *CaptureBitcoinAddressPageResponse) Reset() {
 	*x = CaptureBitcoinAddressPageResponse{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[29]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2529,7 +2785,7 @@ func (x *CaptureBitcoinAddressPageResponse) String() string {
 func (*CaptureBitcoinAddressPageResponse) ProtoMessage() {}
 
 func (x *CaptureBitcoinAddressPageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[29]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2542,7 +2798,7 @@ func (x *CaptureBitcoinAddressPageResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CaptureBitcoinAddressPageResponse.ProtoReflect.Descriptor instead.
 func (*CaptureBitcoinAddressPageResponse) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{29}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CaptureBitcoinAddressPageResponse) GetCase() *EvidenceCase {
@@ -2585,7 +2841,7 @@ type CaptureEVMWalletSnapshotRequest struct {
 
 func (x *CaptureEVMWalletSnapshotRequest) Reset() {
 	*x = CaptureEVMWalletSnapshotRequest{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[30]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2597,7 +2853,7 @@ func (x *CaptureEVMWalletSnapshotRequest) String() string {
 func (*CaptureEVMWalletSnapshotRequest) ProtoMessage() {}
 
 func (x *CaptureEVMWalletSnapshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[30]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2610,7 +2866,7 @@ func (x *CaptureEVMWalletSnapshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureEVMWalletSnapshotRequest.ProtoReflect.Descriptor instead.
 func (*CaptureEVMWalletSnapshotRequest) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{30}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CaptureEVMWalletSnapshotRequest) GetCaseId() string {
@@ -2650,7 +2906,7 @@ type CaptureEVMWalletSnapshotResponse struct {
 
 func (x *CaptureEVMWalletSnapshotResponse) Reset() {
 	*x = CaptureEVMWalletSnapshotResponse{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[31]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2662,7 +2918,7 @@ func (x *CaptureEVMWalletSnapshotResponse) String() string {
 func (*CaptureEVMWalletSnapshotResponse) ProtoMessage() {}
 
 func (x *CaptureEVMWalletSnapshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[31]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2675,7 +2931,7 @@ func (x *CaptureEVMWalletSnapshotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureEVMWalletSnapshotResponse.ProtoReflect.Descriptor instead.
 func (*CaptureEVMWalletSnapshotResponse) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{31}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *CaptureEVMWalletSnapshotResponse) GetCase() *EvidenceCase {
@@ -2701,7 +2957,7 @@ type CaptureSolanaAddressPageRequest struct {
 
 func (x *CaptureSolanaAddressPageRequest) Reset() {
 	*x = CaptureSolanaAddressPageRequest{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[32]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2713,7 +2969,7 @@ func (x *CaptureSolanaAddressPageRequest) String() string {
 func (*CaptureSolanaAddressPageRequest) ProtoMessage() {}
 
 func (x *CaptureSolanaAddressPageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[32]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2726,7 +2982,7 @@ func (x *CaptureSolanaAddressPageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureSolanaAddressPageRequest.ProtoReflect.Descriptor instead.
 func (*CaptureSolanaAddressPageRequest) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{32}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *CaptureSolanaAddressPageRequest) GetCaseId() string {
@@ -2790,7 +3046,7 @@ type CaptureSolanaAddressPageResponse struct {
 
 func (x *CaptureSolanaAddressPageResponse) Reset() {
 	*x = CaptureSolanaAddressPageResponse{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[33]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2802,7 +3058,7 @@ func (x *CaptureSolanaAddressPageResponse) String() string {
 func (*CaptureSolanaAddressPageResponse) ProtoMessage() {}
 
 func (x *CaptureSolanaAddressPageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[33]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2815,7 +3071,7 @@ func (x *CaptureSolanaAddressPageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureSolanaAddressPageResponse.ProtoReflect.Descriptor instead.
 func (*CaptureSolanaAddressPageResponse) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{33}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *CaptureSolanaAddressPageResponse) GetCase() *EvidenceCase {
@@ -2906,7 +3162,7 @@ type CaptureSolanaTransactionRequest struct {
 
 func (x *CaptureSolanaTransactionRequest) Reset() {
 	*x = CaptureSolanaTransactionRequest{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[34]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2918,7 +3174,7 @@ func (x *CaptureSolanaTransactionRequest) String() string {
 func (*CaptureSolanaTransactionRequest) ProtoMessage() {}
 
 func (x *CaptureSolanaTransactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[34]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2931,7 +3187,7 @@ func (x *CaptureSolanaTransactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureSolanaTransactionRequest.ProtoReflect.Descriptor instead.
 func (*CaptureSolanaTransactionRequest) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{34}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *CaptureSolanaTransactionRequest) GetCaseId() string {
@@ -2970,7 +3226,7 @@ type CaptureSolanaTransactionResponse struct {
 
 func (x *CaptureSolanaTransactionResponse) Reset() {
 	*x = CaptureSolanaTransactionResponse{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[35]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2982,7 +3238,7 @@ func (x *CaptureSolanaTransactionResponse) String() string {
 func (*CaptureSolanaTransactionResponse) ProtoMessage() {}
 
 func (x *CaptureSolanaTransactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[35]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2995,7 +3251,7 @@ func (x *CaptureSolanaTransactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureSolanaTransactionResponse.ProtoReflect.Descriptor instead.
 func (*CaptureSolanaTransactionResponse) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{35}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CaptureSolanaTransactionResponse) GetCase() *EvidenceCase {
@@ -3058,7 +3314,7 @@ type CaptureSolanaTokenAccountsRequest struct {
 
 func (x *CaptureSolanaTokenAccountsRequest) Reset() {
 	*x = CaptureSolanaTokenAccountsRequest{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[36]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3070,7 +3326,7 @@ func (x *CaptureSolanaTokenAccountsRequest) String() string {
 func (*CaptureSolanaTokenAccountsRequest) ProtoMessage() {}
 
 func (x *CaptureSolanaTokenAccountsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[36]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3083,7 +3339,7 @@ func (x *CaptureSolanaTokenAccountsRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use CaptureSolanaTokenAccountsRequest.ProtoReflect.Descriptor instead.
 func (*CaptureSolanaTokenAccountsRequest) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{36}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CaptureSolanaTokenAccountsRequest) GetCaseId() string {
@@ -3118,7 +3374,7 @@ type CaptureSolanaTokenAccountsResponse struct {
 
 func (x *CaptureSolanaTokenAccountsResponse) Reset() {
 	*x = CaptureSolanaTokenAccountsResponse{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[37]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3130,7 +3386,7 @@ func (x *CaptureSolanaTokenAccountsResponse) String() string {
 func (*CaptureSolanaTokenAccountsResponse) ProtoMessage() {}
 
 func (x *CaptureSolanaTokenAccountsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[37]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3143,7 +3399,7 @@ func (x *CaptureSolanaTokenAccountsResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use CaptureSolanaTokenAccountsResponse.ProtoReflect.Descriptor instead.
 func (*CaptureSolanaTokenAccountsResponse) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{37}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *CaptureSolanaTokenAccountsResponse) GetCase() *EvidenceCase {
@@ -3191,7 +3447,7 @@ type ReviseCaseRequest struct {
 
 func (x *ReviseCaseRequest) Reset() {
 	*x = ReviseCaseRequest{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[38]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3203,7 +3459,7 @@ func (x *ReviseCaseRequest) String() string {
 func (*ReviseCaseRequest) ProtoMessage() {}
 
 func (x *ReviseCaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[38]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3216,7 +3472,7 @@ func (x *ReviseCaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviseCaseRequest.ProtoReflect.Descriptor instead.
 func (*ReviseCaseRequest) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{38}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ReviseCaseRequest) GetCaseId() string {
@@ -3327,7 +3583,7 @@ type EdgeRevision struct {
 
 func (x *EdgeRevision) Reset() {
 	*x = EdgeRevision{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[39]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3339,7 +3595,7 @@ func (x *EdgeRevision) String() string {
 func (*EdgeRevision) ProtoMessage() {}
 
 func (x *EdgeRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[39]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3352,7 +3608,7 @@ func (x *EdgeRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EdgeRevision.ProtoReflect.Descriptor instead.
 func (*EdgeRevision) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{39}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *EdgeRevision) GetSupersedesEdgeId() string {
@@ -3380,7 +3636,7 @@ type ReviseCaseResponse struct {
 
 func (x *ReviseCaseResponse) Reset() {
 	*x = ReviseCaseResponse{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[40]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3392,7 +3648,7 @@ func (x *ReviseCaseResponse) String() string {
 func (*ReviseCaseResponse) ProtoMessage() {}
 
 func (x *ReviseCaseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[40]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3405,7 +3661,7 @@ func (x *ReviseCaseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviseCaseResponse.ProtoReflect.Descriptor instead.
 func (*ReviseCaseResponse) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{40}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ReviseCaseResponse) GetRevisionId() string {
@@ -3443,7 +3699,7 @@ type CaseRevision struct {
 
 func (x *CaseRevision) Reset() {
 	*x = CaseRevision{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[41]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3455,7 +3711,7 @@ func (x *CaseRevision) String() string {
 func (*CaseRevision) ProtoMessage() {}
 
 func (x *CaseRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[41]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3468,7 +3724,7 @@ func (x *CaseRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaseRevision.ProtoReflect.Descriptor instead.
 func (*CaseRevision) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{41}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *CaseRevision) GetId() string {
@@ -3522,7 +3778,7 @@ type ListCaseRevisionsRequest struct {
 
 func (x *ListCaseRevisionsRequest) Reset() {
 	*x = ListCaseRevisionsRequest{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[42]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3534,7 +3790,7 @@ func (x *ListCaseRevisionsRequest) String() string {
 func (*ListCaseRevisionsRequest) ProtoMessage() {}
 
 func (x *ListCaseRevisionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[42]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3547,7 +3803,7 @@ func (x *ListCaseRevisionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCaseRevisionsRequest.ProtoReflect.Descriptor instead.
 func (*ListCaseRevisionsRequest) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{42}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ListCaseRevisionsRequest) GetCaseId() string {
@@ -3566,7 +3822,7 @@ type ListCaseRevisionsResponse struct {
 
 func (x *ListCaseRevisionsResponse) Reset() {
 	*x = ListCaseRevisionsResponse{}
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[43]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3578,7 +3834,7 @@ func (x *ListCaseRevisionsResponse) String() string {
 func (*ListCaseRevisionsResponse) ProtoMessage() {}
 
 func (x *ListCaseRevisionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[43]
+	mi := &file_chain_forensics_v1_cases_cases_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3591,7 +3847,7 @@ func (x *ListCaseRevisionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCaseRevisionsResponse.ProtoReflect.Descriptor instead.
 func (*ListCaseRevisionsResponse) Descriptor() ([]byte, []int) {
-	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{43}
+	return file_chain_forensics_v1_cases_cases_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *ListCaseRevisionsResponse) GetRevisions() []*CaseRevision {
@@ -3778,7 +4034,24 @@ const file_chain_forensics_v1_cases_cases_proto_rawDesc = "" +
 	"\x0eschema_version\x18\x01 \x01(\tR\rschemaVersion\x12\x1f\n" +
 	"\vpacket_json\x18\x02 \x01(\fR\n" +
 	"packetJson\x12\x16\n" +
-	"\x06sha256\x18\x03 \x01(\tR\x06sha256\"\x88\x03\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\"f\n" +
+	"&DeliverPrivatePacketToAttentionRequest\x12\x17\n" +
+	"\acase_id\x18\x01 \x01(\tR\x06caseId\x12#\n" +
+	"\rpacket_sha256\x18\x02 \x01(\tR\fpacketSha256\"6\n" +
+	"\x1eListAttentionDeliveriesRequest\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\rR\x05limit\"\xb1\x01\n" +
+	"\x11AttentionDelivery\x12\x17\n" +
+	"\acase_id\x18\x01 \x01(\tR\x06caseId\x12#\n" +
+	"\rpacket_sha256\x18\x02 \x01(\tR\fpacketSha256\x12=\n" +
+	"\fdelivered_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vdeliveredAt\x12\x1f\n" +
+	"\vpacket_json\x18\x04 \x01(\fR\n" +
+	"packetJson\"k\n" +
+	"\x19AttentionDeliveryResponse\x12N\n" +
+	"\bdelivery\x18\x01 \x01(\v22.vrooli.chain_forensics.v1.cases.AttentionDeliveryR\bdelivery\"u\n" +
+	"\x1fListAttentionDeliveriesResponse\x12R\n" +
+	"\n" +
+	"deliveries\x18\x01 \x03(\v22.vrooli.chain_forensics.v1.cases.AttentionDeliveryR\n" +
+	"deliveries\"\x88\x03\n" +
 	"\fAnalystLabel\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\acase_id\x18\x02 \x01(\tR\x06caseId\x12\x18\n" +
@@ -3907,7 +4180,7 @@ const file_chain_forensics_v1_cases_cases_proto_rawDesc = "" +
 	"\x18ListCaseRevisionsRequest\x12\x17\n" +
 	"\acase_id\x18\x01 \x01(\tR\x06caseId\"h\n" +
 	"\x19ListCaseRevisionsResponse\x12K\n" +
-	"\trevisions\x18\x01 \x03(\v2-.vrooli.chain_forensics.v1.cases.CaseRevisionR\trevisions*{\n" +
+	"\trevisions\x18\x01 \x03(\v2-.vrooli.chain_forensics.v1.cases.CaseRevisionR\trevisions*\x8b\x01\n" +
 	"\x05Chain\x12\x15\n" +
 	"\x11CHAIN_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rCHAIN_BITCOIN\x10\x01\x12\x12\n" +
@@ -3915,7 +4188,9 @@ const file_chain_forensics_v1_cases_cases_proto_rawDesc = "" +
 	"\n" +
 	"CHAIN_BASE\x10\x03\x12\x10\n" +
 	"\fCHAIN_SOLANA\x10\x04\x12\x12\n" +
-	"\x0eCHAIN_ARBITRUM\x10\x05*\xa9\x01\n" +
+	"\x0eCHAIN_ARBITRUM\x10\x05\x12\x0e\n" +
+	"\n" +
+	"CHAIN_TRON\x10\x06*\xa9\x01\n" +
 	"\fEvidenceKind\x12\x1d\n" +
 	"\x19EVIDENCE_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19EVIDENCE_KIND_OBSERVATION\x10\x01\x12\x1d\n" +
@@ -3928,13 +4203,15 @@ const file_chain_forensics_v1_cases_cases_proto_rawDesc = "" +
 	"\"EVIDENCE_GRADE_PROTOCOL_CORRELATED\x10\x02\x12&\n" +
 	"\"EVIDENCE_GRADE_SOURCE_CORROBORATED\x10\x03\x12\x1d\n" +
 	"\x19EVIDENCE_GRADE_HYPOTHESIS\x10\x04\x12\x1d\n" +
-	"\x19EVIDENCE_GRADE_UNRESOLVED\x10\x052\xf7\x10\n" +
+	"\x19EVIDENCE_GRADE_UNRESOLVED\x10\x052\xbf\x13\n" +
 	"\fCasesService\x12r\n" +
 	"\tListCases\x121.vrooli.chain_forensics.v1.cases.ListCasesRequest\x1a2.vrooli.chain_forensics.v1.cases.ListCasesResponse\x12o\n" +
 	"\n" +
 	"ImportCase\x122.vrooli.chain_forensics.v1.cases.ImportCaseRequest\x1a-.vrooli.chain_forensics.v1.cases.CaseResponse\x12i\n" +
 	"\aGetCase\x12/.vrooli.chain_forensics.v1.cases.GetCaseRequest\x1a-.vrooli.chain_forensics.v1.cases.CaseResponse\x12\x90\x01\n" +
-	"\x13ExportPrivatePacket\x12;.vrooli.chain_forensics.v1.cases.ExportPrivatePacketRequest\x1a<.vrooli.chain_forensics.v1.cases.ExportPrivatePacketResponse\x12\x81\x01\n" +
+	"\x13ExportPrivatePacket\x12;.vrooli.chain_forensics.v1.cases.ExportPrivatePacketRequest\x1a<.vrooli.chain_forensics.v1.cases.ExportPrivatePacketResponse\x12\xa6\x01\n" +
+	"\x1fDeliverPrivatePacketToAttention\x12G.vrooli.chain_forensics.v1.cases.DeliverPrivatePacketToAttentionRequest\x1a:.vrooli.chain_forensics.v1.cases.AttentionDeliveryResponse\x12\x9c\x01\n" +
+	"\x17ListAttentionDeliveries\x12?.vrooli.chain_forensics.v1.cases.ListAttentionDeliveriesRequest\x1a@.vrooli.chain_forensics.v1.cases.ListAttentionDeliveriesResponse\x12\x81\x01\n" +
 	"\x0fAddAnalystLabel\x127.vrooli.chain_forensics.v1.cases.AddAnalystLabelRequest\x1a5.vrooli.chain_forensics.v1.cases.AnalystLabelResponse\x12\x8a\x01\n" +
 	"\x11ListAnalystLabels\x129.vrooli.chain_forensics.v1.cases.ListAnalystLabelsRequest\x1a:.vrooli.chain_forensics.v1.cases.ListAnalystLabelsResponse\x12\x96\x01\n" +
 	"\x15CaptureEVMTransaction\x12=.vrooli.chain_forensics.v1.cases.CaptureEVMTransactionRequest\x1a>.vrooli.chain_forensics.v1.cases.CaptureEVMTransactionResponse\x12\xa2\x01\n" +
@@ -3961,56 +4238,61 @@ func file_chain_forensics_v1_cases_cases_proto_rawDescGZIP() []byte {
 }
 
 var file_chain_forensics_v1_cases_cases_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_chain_forensics_v1_cases_cases_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
+var file_chain_forensics_v1_cases_cases_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_chain_forensics_v1_cases_cases_proto_goTypes = []any{
-	(Chain)(0),                                 // 0: vrooli.chain_forensics.v1.cases.Chain
-	(EvidenceKind)(0),                          // 1: vrooli.chain_forensics.v1.cases.EvidenceKind
-	(EvidenceGrade)(0),                         // 2: vrooli.chain_forensics.v1.cases.EvidenceGrade
-	(*Source)(nil),                             // 3: vrooli.chain_forensics.v1.cases.Source
-	(*Claim)(nil),                              // 4: vrooli.chain_forensics.v1.cases.Claim
-	(*Occurrence)(nil),                         // 5: vrooli.chain_forensics.v1.cases.Occurrence
-	(*FlowEdge)(nil),                           // 6: vrooli.chain_forensics.v1.cases.FlowEdge
-	(*EvidenceCase)(nil),                       // 7: vrooli.chain_forensics.v1.cases.EvidenceCase
-	(*SolanaTokenAccount)(nil),                 // 8: vrooli.chain_forensics.v1.cases.SolanaTokenAccount
-	(*SolanaTokenAccountSnapshot)(nil),         // 9: vrooli.chain_forensics.v1.cases.SolanaTokenAccountSnapshot
-	(*PumpInstruction)(nil),                    // 10: vrooli.chain_forensics.v1.cases.PumpInstruction
-	(*UnresolvedPumpInstruction)(nil),          // 11: vrooli.chain_forensics.v1.cases.UnresolvedPumpInstruction
-	(*EVMTokenBalance)(nil),                    // 12: vrooli.chain_forensics.v1.cases.EVMTokenBalance
-	(*EVMWalletSnapshot)(nil),                  // 13: vrooli.chain_forensics.v1.cases.EVMWalletSnapshot
-	(*CaseSummary)(nil),                        // 14: vrooli.chain_forensics.v1.cases.CaseSummary
-	(*ListCasesRequest)(nil),                   // 15: vrooli.chain_forensics.v1.cases.ListCasesRequest
-	(*ListCasesResponse)(nil),                  // 16: vrooli.chain_forensics.v1.cases.ListCasesResponse
-	(*ImportCaseRequest)(nil),                  // 17: vrooli.chain_forensics.v1.cases.ImportCaseRequest
-	(*CaseResponse)(nil),                       // 18: vrooli.chain_forensics.v1.cases.CaseResponse
-	(*GetCaseRequest)(nil),                     // 19: vrooli.chain_forensics.v1.cases.GetCaseRequest
-	(*ExportPrivatePacketRequest)(nil),         // 20: vrooli.chain_forensics.v1.cases.ExportPrivatePacketRequest
-	(*ExportPrivatePacketResponse)(nil),        // 21: vrooli.chain_forensics.v1.cases.ExportPrivatePacketResponse
-	(*AnalystLabel)(nil),                       // 22: vrooli.chain_forensics.v1.cases.AnalystLabel
-	(*AddAnalystLabelRequest)(nil),             // 23: vrooli.chain_forensics.v1.cases.AddAnalystLabelRequest
-	(*AnalystLabelResponse)(nil),               // 24: vrooli.chain_forensics.v1.cases.AnalystLabelResponse
-	(*ListAnalystLabelsRequest)(nil),           // 25: vrooli.chain_forensics.v1.cases.ListAnalystLabelsRequest
-	(*ListAnalystLabelsResponse)(nil),          // 26: vrooli.chain_forensics.v1.cases.ListAnalystLabelsResponse
-	(*CaptureEVMTransactionRequest)(nil),       // 27: vrooli.chain_forensics.v1.cases.CaptureEVMTransactionRequest
-	(*CaptureEVMTransactionResponse)(nil),      // 28: vrooli.chain_forensics.v1.cases.CaptureEVMTransactionResponse
-	(*CaptureBitcoinTransactionRequest)(nil),   // 29: vrooli.chain_forensics.v1.cases.CaptureBitcoinTransactionRequest
-	(*CaptureBitcoinTransactionResponse)(nil),  // 30: vrooli.chain_forensics.v1.cases.CaptureBitcoinTransactionResponse
-	(*CaptureBitcoinAddressPageRequest)(nil),   // 31: vrooli.chain_forensics.v1.cases.CaptureBitcoinAddressPageRequest
-	(*CaptureBitcoinAddressPageResponse)(nil),  // 32: vrooli.chain_forensics.v1.cases.CaptureBitcoinAddressPageResponse
-	(*CaptureEVMWalletSnapshotRequest)(nil),    // 33: vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotRequest
-	(*CaptureEVMWalletSnapshotResponse)(nil),   // 34: vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotResponse
-	(*CaptureSolanaAddressPageRequest)(nil),    // 35: vrooli.chain_forensics.v1.cases.CaptureSolanaAddressPageRequest
-	(*CaptureSolanaAddressPageResponse)(nil),   // 36: vrooli.chain_forensics.v1.cases.CaptureSolanaAddressPageResponse
-	(*CaptureSolanaTransactionRequest)(nil),    // 37: vrooli.chain_forensics.v1.cases.CaptureSolanaTransactionRequest
-	(*CaptureSolanaTransactionResponse)(nil),   // 38: vrooli.chain_forensics.v1.cases.CaptureSolanaTransactionResponse
-	(*CaptureSolanaTokenAccountsRequest)(nil),  // 39: vrooli.chain_forensics.v1.cases.CaptureSolanaTokenAccountsRequest
-	(*CaptureSolanaTokenAccountsResponse)(nil), // 40: vrooli.chain_forensics.v1.cases.CaptureSolanaTokenAccountsResponse
-	(*ReviseCaseRequest)(nil),                  // 41: vrooli.chain_forensics.v1.cases.ReviseCaseRequest
-	(*EdgeRevision)(nil),                       // 42: vrooli.chain_forensics.v1.cases.EdgeRevision
-	(*ReviseCaseResponse)(nil),                 // 43: vrooli.chain_forensics.v1.cases.ReviseCaseResponse
-	(*CaseRevision)(nil),                       // 44: vrooli.chain_forensics.v1.cases.CaseRevision
-	(*ListCaseRevisionsRequest)(nil),           // 45: vrooli.chain_forensics.v1.cases.ListCaseRevisionsRequest
-	(*ListCaseRevisionsResponse)(nil),          // 46: vrooli.chain_forensics.v1.cases.ListCaseRevisionsResponse
-	(*timestamppb.Timestamp)(nil),              // 47: google.protobuf.Timestamp
+	(Chain)(0),                                     // 0: vrooli.chain_forensics.v1.cases.Chain
+	(EvidenceKind)(0),                              // 1: vrooli.chain_forensics.v1.cases.EvidenceKind
+	(EvidenceGrade)(0),                             // 2: vrooli.chain_forensics.v1.cases.EvidenceGrade
+	(*Source)(nil),                                 // 3: vrooli.chain_forensics.v1.cases.Source
+	(*Claim)(nil),                                  // 4: vrooli.chain_forensics.v1.cases.Claim
+	(*Occurrence)(nil),                             // 5: vrooli.chain_forensics.v1.cases.Occurrence
+	(*FlowEdge)(nil),                               // 6: vrooli.chain_forensics.v1.cases.FlowEdge
+	(*EvidenceCase)(nil),                           // 7: vrooli.chain_forensics.v1.cases.EvidenceCase
+	(*SolanaTokenAccount)(nil),                     // 8: vrooli.chain_forensics.v1.cases.SolanaTokenAccount
+	(*SolanaTokenAccountSnapshot)(nil),             // 9: vrooli.chain_forensics.v1.cases.SolanaTokenAccountSnapshot
+	(*PumpInstruction)(nil),                        // 10: vrooli.chain_forensics.v1.cases.PumpInstruction
+	(*UnresolvedPumpInstruction)(nil),              // 11: vrooli.chain_forensics.v1.cases.UnresolvedPumpInstruction
+	(*EVMTokenBalance)(nil),                        // 12: vrooli.chain_forensics.v1.cases.EVMTokenBalance
+	(*EVMWalletSnapshot)(nil),                      // 13: vrooli.chain_forensics.v1.cases.EVMWalletSnapshot
+	(*CaseSummary)(nil),                            // 14: vrooli.chain_forensics.v1.cases.CaseSummary
+	(*ListCasesRequest)(nil),                       // 15: vrooli.chain_forensics.v1.cases.ListCasesRequest
+	(*ListCasesResponse)(nil),                      // 16: vrooli.chain_forensics.v1.cases.ListCasesResponse
+	(*ImportCaseRequest)(nil),                      // 17: vrooli.chain_forensics.v1.cases.ImportCaseRequest
+	(*CaseResponse)(nil),                           // 18: vrooli.chain_forensics.v1.cases.CaseResponse
+	(*GetCaseRequest)(nil),                         // 19: vrooli.chain_forensics.v1.cases.GetCaseRequest
+	(*ExportPrivatePacketRequest)(nil),             // 20: vrooli.chain_forensics.v1.cases.ExportPrivatePacketRequest
+	(*ExportPrivatePacketResponse)(nil),            // 21: vrooli.chain_forensics.v1.cases.ExportPrivatePacketResponse
+	(*DeliverPrivatePacketToAttentionRequest)(nil), // 22: vrooli.chain_forensics.v1.cases.DeliverPrivatePacketToAttentionRequest
+	(*ListAttentionDeliveriesRequest)(nil),         // 23: vrooli.chain_forensics.v1.cases.ListAttentionDeliveriesRequest
+	(*AttentionDelivery)(nil),                      // 24: vrooli.chain_forensics.v1.cases.AttentionDelivery
+	(*AttentionDeliveryResponse)(nil),              // 25: vrooli.chain_forensics.v1.cases.AttentionDeliveryResponse
+	(*ListAttentionDeliveriesResponse)(nil),        // 26: vrooli.chain_forensics.v1.cases.ListAttentionDeliveriesResponse
+	(*AnalystLabel)(nil),                           // 27: vrooli.chain_forensics.v1.cases.AnalystLabel
+	(*AddAnalystLabelRequest)(nil),                 // 28: vrooli.chain_forensics.v1.cases.AddAnalystLabelRequest
+	(*AnalystLabelResponse)(nil),                   // 29: vrooli.chain_forensics.v1.cases.AnalystLabelResponse
+	(*ListAnalystLabelsRequest)(nil),               // 30: vrooli.chain_forensics.v1.cases.ListAnalystLabelsRequest
+	(*ListAnalystLabelsResponse)(nil),              // 31: vrooli.chain_forensics.v1.cases.ListAnalystLabelsResponse
+	(*CaptureEVMTransactionRequest)(nil),           // 32: vrooli.chain_forensics.v1.cases.CaptureEVMTransactionRequest
+	(*CaptureEVMTransactionResponse)(nil),          // 33: vrooli.chain_forensics.v1.cases.CaptureEVMTransactionResponse
+	(*CaptureBitcoinTransactionRequest)(nil),       // 34: vrooli.chain_forensics.v1.cases.CaptureBitcoinTransactionRequest
+	(*CaptureBitcoinTransactionResponse)(nil),      // 35: vrooli.chain_forensics.v1.cases.CaptureBitcoinTransactionResponse
+	(*CaptureBitcoinAddressPageRequest)(nil),       // 36: vrooli.chain_forensics.v1.cases.CaptureBitcoinAddressPageRequest
+	(*CaptureBitcoinAddressPageResponse)(nil),      // 37: vrooli.chain_forensics.v1.cases.CaptureBitcoinAddressPageResponse
+	(*CaptureEVMWalletSnapshotRequest)(nil),        // 38: vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotRequest
+	(*CaptureEVMWalletSnapshotResponse)(nil),       // 39: vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotResponse
+	(*CaptureSolanaAddressPageRequest)(nil),        // 40: vrooli.chain_forensics.v1.cases.CaptureSolanaAddressPageRequest
+	(*CaptureSolanaAddressPageResponse)(nil),       // 41: vrooli.chain_forensics.v1.cases.CaptureSolanaAddressPageResponse
+	(*CaptureSolanaTransactionRequest)(nil),        // 42: vrooli.chain_forensics.v1.cases.CaptureSolanaTransactionRequest
+	(*CaptureSolanaTransactionResponse)(nil),       // 43: vrooli.chain_forensics.v1.cases.CaptureSolanaTransactionResponse
+	(*CaptureSolanaTokenAccountsRequest)(nil),      // 44: vrooli.chain_forensics.v1.cases.CaptureSolanaTokenAccountsRequest
+	(*CaptureSolanaTokenAccountsResponse)(nil),     // 45: vrooli.chain_forensics.v1.cases.CaptureSolanaTokenAccountsResponse
+	(*ReviseCaseRequest)(nil),                      // 46: vrooli.chain_forensics.v1.cases.ReviseCaseRequest
+	(*EdgeRevision)(nil),                           // 47: vrooli.chain_forensics.v1.cases.EdgeRevision
+	(*ReviseCaseResponse)(nil),                     // 48: vrooli.chain_forensics.v1.cases.ReviseCaseResponse
+	(*CaseRevision)(nil),                           // 49: vrooli.chain_forensics.v1.cases.CaseRevision
+	(*ListCaseRevisionsRequest)(nil),               // 50: vrooli.chain_forensics.v1.cases.ListCaseRevisionsRequest
+	(*ListCaseRevisionsResponse)(nil),              // 51: vrooli.chain_forensics.v1.cases.ListCaseRevisionsResponse
+	(*timestamppb.Timestamp)(nil),                  // 52: google.protobuf.Timestamp
 }
 var file_chain_forensics_v1_cases_cases_proto_depIdxs = []int32{
 	1,  // 0: vrooli.chain_forensics.v1.cases.Claim.kind:type_name -> vrooli.chain_forensics.v1.cases.EvidenceKind
@@ -4021,8 +4303,8 @@ var file_chain_forensics_v1_cases_cases_proto_depIdxs = []int32{
 	4,  // 5: vrooli.chain_forensics.v1.cases.EvidenceCase.claims:type_name -> vrooli.chain_forensics.v1.cases.Claim
 	5,  // 6: vrooli.chain_forensics.v1.cases.EvidenceCase.occurrences:type_name -> vrooli.chain_forensics.v1.cases.Occurrence
 	6,  // 7: vrooli.chain_forensics.v1.cases.EvidenceCase.edges:type_name -> vrooli.chain_forensics.v1.cases.FlowEdge
-	47, // 8: vrooli.chain_forensics.v1.cases.EvidenceCase.created_at:type_name -> google.protobuf.Timestamp
-	47, // 9: vrooli.chain_forensics.v1.cases.EvidenceCase.updated_at:type_name -> google.protobuf.Timestamp
+	52, // 8: vrooli.chain_forensics.v1.cases.EvidenceCase.created_at:type_name -> google.protobuf.Timestamp
+	52, // 9: vrooli.chain_forensics.v1.cases.EvidenceCase.updated_at:type_name -> google.protobuf.Timestamp
 	13, // 10: vrooli.chain_forensics.v1.cases.EvidenceCase.wallet_snapshots:type_name -> vrooli.chain_forensics.v1.cases.EVMWalletSnapshot
 	10, // 11: vrooli.chain_forensics.v1.cases.EvidenceCase.pump_instructions:type_name -> vrooli.chain_forensics.v1.cases.PumpInstruction
 	11, // 12: vrooli.chain_forensics.v1.cases.EvidenceCase.unresolved_pump_instructions:type_name -> vrooli.chain_forensics.v1.cases.UnresolvedPumpInstruction
@@ -4030,75 +4312,82 @@ var file_chain_forensics_v1_cases_cases_proto_depIdxs = []int32{
 	8,  // 14: vrooli.chain_forensics.v1.cases.SolanaTokenAccountSnapshot.accounts:type_name -> vrooli.chain_forensics.v1.cases.SolanaTokenAccount
 	0,  // 15: vrooli.chain_forensics.v1.cases.EVMWalletSnapshot.chain:type_name -> vrooli.chain_forensics.v1.cases.Chain
 	12, // 16: vrooli.chain_forensics.v1.cases.EVMWalletSnapshot.tokens:type_name -> vrooli.chain_forensics.v1.cases.EVMTokenBalance
-	47, // 17: vrooli.chain_forensics.v1.cases.CaseSummary.updated_at:type_name -> google.protobuf.Timestamp
+	52, // 17: vrooli.chain_forensics.v1.cases.CaseSummary.updated_at:type_name -> google.protobuf.Timestamp
 	14, // 18: vrooli.chain_forensics.v1.cases.ListCasesResponse.cases:type_name -> vrooli.chain_forensics.v1.cases.CaseSummary
 	7,  // 19: vrooli.chain_forensics.v1.cases.ImportCaseRequest.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
 	7,  // 20: vrooli.chain_forensics.v1.cases.CaseResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
-	2,  // 21: vrooli.chain_forensics.v1.cases.AnalystLabel.grade:type_name -> vrooli.chain_forensics.v1.cases.EvidenceGrade
-	47, // 22: vrooli.chain_forensics.v1.cases.AnalystLabel.created_at:type_name -> google.protobuf.Timestamp
-	22, // 23: vrooli.chain_forensics.v1.cases.AddAnalystLabelRequest.label:type_name -> vrooli.chain_forensics.v1.cases.AnalystLabel
-	22, // 24: vrooli.chain_forensics.v1.cases.AnalystLabelResponse.label:type_name -> vrooli.chain_forensics.v1.cases.AnalystLabel
-	22, // 25: vrooli.chain_forensics.v1.cases.ListAnalystLabelsResponse.labels:type_name -> vrooli.chain_forensics.v1.cases.AnalystLabel
-	0,  // 26: vrooli.chain_forensics.v1.cases.CaptureEVMTransactionRequest.chain:type_name -> vrooli.chain_forensics.v1.cases.Chain
-	7,  // 27: vrooli.chain_forensics.v1.cases.CaptureEVMTransactionResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
-	7,  // 28: vrooli.chain_forensics.v1.cases.CaptureBitcoinTransactionResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
-	7,  // 29: vrooli.chain_forensics.v1.cases.CaptureBitcoinAddressPageResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
-	0,  // 30: vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotRequest.chain:type_name -> vrooli.chain_forensics.v1.cases.Chain
-	7,  // 31: vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
-	7,  // 32: vrooli.chain_forensics.v1.cases.CaptureSolanaAddressPageResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
-	7,  // 33: vrooli.chain_forensics.v1.cases.CaptureSolanaTransactionResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
-	7,  // 34: vrooli.chain_forensics.v1.cases.CaptureSolanaTokenAccountsResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
-	47, // 35: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.expected_updated_at:type_name -> google.protobuf.Timestamp
-	3,  // 36: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.sources:type_name -> vrooli.chain_forensics.v1.cases.Source
-	4,  // 37: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.claims:type_name -> vrooli.chain_forensics.v1.cases.Claim
-	6,  // 38: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.edges:type_name -> vrooli.chain_forensics.v1.cases.FlowEdge
-	5,  // 39: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.occurrences:type_name -> vrooli.chain_forensics.v1.cases.Occurrence
-	42, // 40: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.edge_revisions:type_name -> vrooli.chain_forensics.v1.cases.EdgeRevision
-	10, // 41: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.pump_instructions:type_name -> vrooli.chain_forensics.v1.cases.PumpInstruction
-	11, // 42: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.unresolved_pump_instructions:type_name -> vrooli.chain_forensics.v1.cases.UnresolvedPumpInstruction
-	6,  // 43: vrooli.chain_forensics.v1.cases.EdgeRevision.replacement:type_name -> vrooli.chain_forensics.v1.cases.FlowEdge
-	7,  // 44: vrooli.chain_forensics.v1.cases.ReviseCaseResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
-	47, // 45: vrooli.chain_forensics.v1.cases.ReviseCaseResponse.previous_updated_at:type_name -> google.protobuf.Timestamp
-	47, // 46: vrooli.chain_forensics.v1.cases.CaseRevision.previous_updated_at:type_name -> google.protobuf.Timestamp
-	47, // 47: vrooli.chain_forensics.v1.cases.CaseRevision.applied_at:type_name -> google.protobuf.Timestamp
-	41, // 48: vrooli.chain_forensics.v1.cases.CaseRevision.additions:type_name -> vrooli.chain_forensics.v1.cases.ReviseCaseRequest
-	7,  // 49: vrooli.chain_forensics.v1.cases.CaseRevision.previous_case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
-	44, // 50: vrooli.chain_forensics.v1.cases.ListCaseRevisionsResponse.revisions:type_name -> vrooli.chain_forensics.v1.cases.CaseRevision
-	15, // 51: vrooli.chain_forensics.v1.cases.CasesService.ListCases:input_type -> vrooli.chain_forensics.v1.cases.ListCasesRequest
-	17, // 52: vrooli.chain_forensics.v1.cases.CasesService.ImportCase:input_type -> vrooli.chain_forensics.v1.cases.ImportCaseRequest
-	19, // 53: vrooli.chain_forensics.v1.cases.CasesService.GetCase:input_type -> vrooli.chain_forensics.v1.cases.GetCaseRequest
-	20, // 54: vrooli.chain_forensics.v1.cases.CasesService.ExportPrivatePacket:input_type -> vrooli.chain_forensics.v1.cases.ExportPrivatePacketRequest
-	23, // 55: vrooli.chain_forensics.v1.cases.CasesService.AddAnalystLabel:input_type -> vrooli.chain_forensics.v1.cases.AddAnalystLabelRequest
-	25, // 56: vrooli.chain_forensics.v1.cases.CasesService.ListAnalystLabels:input_type -> vrooli.chain_forensics.v1.cases.ListAnalystLabelsRequest
-	27, // 57: vrooli.chain_forensics.v1.cases.CasesService.CaptureEVMTransaction:input_type -> vrooli.chain_forensics.v1.cases.CaptureEVMTransactionRequest
-	29, // 58: vrooli.chain_forensics.v1.cases.CasesService.CaptureBitcoinTransaction:input_type -> vrooli.chain_forensics.v1.cases.CaptureBitcoinTransactionRequest
-	31, // 59: vrooli.chain_forensics.v1.cases.CasesService.CaptureBitcoinAddressPage:input_type -> vrooli.chain_forensics.v1.cases.CaptureBitcoinAddressPageRequest
-	33, // 60: vrooli.chain_forensics.v1.cases.CasesService.CaptureEVMWalletSnapshot:input_type -> vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotRequest
-	35, // 61: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaAddressPage:input_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaAddressPageRequest
-	37, // 62: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaTransaction:input_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaTransactionRequest
-	39, // 63: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaTokenAccounts:input_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaTokenAccountsRequest
-	41, // 64: vrooli.chain_forensics.v1.cases.CasesService.ReviseCase:input_type -> vrooli.chain_forensics.v1.cases.ReviseCaseRequest
-	45, // 65: vrooli.chain_forensics.v1.cases.CasesService.ListCaseRevisions:input_type -> vrooli.chain_forensics.v1.cases.ListCaseRevisionsRequest
-	16, // 66: vrooli.chain_forensics.v1.cases.CasesService.ListCases:output_type -> vrooli.chain_forensics.v1.cases.ListCasesResponse
-	18, // 67: vrooli.chain_forensics.v1.cases.CasesService.ImportCase:output_type -> vrooli.chain_forensics.v1.cases.CaseResponse
-	18, // 68: vrooli.chain_forensics.v1.cases.CasesService.GetCase:output_type -> vrooli.chain_forensics.v1.cases.CaseResponse
-	21, // 69: vrooli.chain_forensics.v1.cases.CasesService.ExportPrivatePacket:output_type -> vrooli.chain_forensics.v1.cases.ExportPrivatePacketResponse
-	24, // 70: vrooli.chain_forensics.v1.cases.CasesService.AddAnalystLabel:output_type -> vrooli.chain_forensics.v1.cases.AnalystLabelResponse
-	26, // 71: vrooli.chain_forensics.v1.cases.CasesService.ListAnalystLabels:output_type -> vrooli.chain_forensics.v1.cases.ListAnalystLabelsResponse
-	28, // 72: vrooli.chain_forensics.v1.cases.CasesService.CaptureEVMTransaction:output_type -> vrooli.chain_forensics.v1.cases.CaptureEVMTransactionResponse
-	30, // 73: vrooli.chain_forensics.v1.cases.CasesService.CaptureBitcoinTransaction:output_type -> vrooli.chain_forensics.v1.cases.CaptureBitcoinTransactionResponse
-	32, // 74: vrooli.chain_forensics.v1.cases.CasesService.CaptureBitcoinAddressPage:output_type -> vrooli.chain_forensics.v1.cases.CaptureBitcoinAddressPageResponse
-	34, // 75: vrooli.chain_forensics.v1.cases.CasesService.CaptureEVMWalletSnapshot:output_type -> vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotResponse
-	36, // 76: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaAddressPage:output_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaAddressPageResponse
-	38, // 77: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaTransaction:output_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaTransactionResponse
-	40, // 78: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaTokenAccounts:output_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaTokenAccountsResponse
-	43, // 79: vrooli.chain_forensics.v1.cases.CasesService.ReviseCase:output_type -> vrooli.chain_forensics.v1.cases.ReviseCaseResponse
-	46, // 80: vrooli.chain_forensics.v1.cases.CasesService.ListCaseRevisions:output_type -> vrooli.chain_forensics.v1.cases.ListCaseRevisionsResponse
-	66, // [66:81] is the sub-list for method output_type
-	51, // [51:66] is the sub-list for method input_type
-	51, // [51:51] is the sub-list for extension type_name
-	51, // [51:51] is the sub-list for extension extendee
-	0,  // [0:51] is the sub-list for field type_name
+	52, // 21: vrooli.chain_forensics.v1.cases.AttentionDelivery.delivered_at:type_name -> google.protobuf.Timestamp
+	24, // 22: vrooli.chain_forensics.v1.cases.AttentionDeliveryResponse.delivery:type_name -> vrooli.chain_forensics.v1.cases.AttentionDelivery
+	24, // 23: vrooli.chain_forensics.v1.cases.ListAttentionDeliveriesResponse.deliveries:type_name -> vrooli.chain_forensics.v1.cases.AttentionDelivery
+	2,  // 24: vrooli.chain_forensics.v1.cases.AnalystLabel.grade:type_name -> vrooli.chain_forensics.v1.cases.EvidenceGrade
+	52, // 25: vrooli.chain_forensics.v1.cases.AnalystLabel.created_at:type_name -> google.protobuf.Timestamp
+	27, // 26: vrooli.chain_forensics.v1.cases.AddAnalystLabelRequest.label:type_name -> vrooli.chain_forensics.v1.cases.AnalystLabel
+	27, // 27: vrooli.chain_forensics.v1.cases.AnalystLabelResponse.label:type_name -> vrooli.chain_forensics.v1.cases.AnalystLabel
+	27, // 28: vrooli.chain_forensics.v1.cases.ListAnalystLabelsResponse.labels:type_name -> vrooli.chain_forensics.v1.cases.AnalystLabel
+	0,  // 29: vrooli.chain_forensics.v1.cases.CaptureEVMTransactionRequest.chain:type_name -> vrooli.chain_forensics.v1.cases.Chain
+	7,  // 30: vrooli.chain_forensics.v1.cases.CaptureEVMTransactionResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
+	7,  // 31: vrooli.chain_forensics.v1.cases.CaptureBitcoinTransactionResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
+	7,  // 32: vrooli.chain_forensics.v1.cases.CaptureBitcoinAddressPageResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
+	0,  // 33: vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotRequest.chain:type_name -> vrooli.chain_forensics.v1.cases.Chain
+	7,  // 34: vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
+	7,  // 35: vrooli.chain_forensics.v1.cases.CaptureSolanaAddressPageResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
+	7,  // 36: vrooli.chain_forensics.v1.cases.CaptureSolanaTransactionResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
+	7,  // 37: vrooli.chain_forensics.v1.cases.CaptureSolanaTokenAccountsResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
+	52, // 38: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.expected_updated_at:type_name -> google.protobuf.Timestamp
+	3,  // 39: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.sources:type_name -> vrooli.chain_forensics.v1.cases.Source
+	4,  // 40: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.claims:type_name -> vrooli.chain_forensics.v1.cases.Claim
+	6,  // 41: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.edges:type_name -> vrooli.chain_forensics.v1.cases.FlowEdge
+	5,  // 42: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.occurrences:type_name -> vrooli.chain_forensics.v1.cases.Occurrence
+	47, // 43: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.edge_revisions:type_name -> vrooli.chain_forensics.v1.cases.EdgeRevision
+	10, // 44: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.pump_instructions:type_name -> vrooli.chain_forensics.v1.cases.PumpInstruction
+	11, // 45: vrooli.chain_forensics.v1.cases.ReviseCaseRequest.unresolved_pump_instructions:type_name -> vrooli.chain_forensics.v1.cases.UnresolvedPumpInstruction
+	6,  // 46: vrooli.chain_forensics.v1.cases.EdgeRevision.replacement:type_name -> vrooli.chain_forensics.v1.cases.FlowEdge
+	7,  // 47: vrooli.chain_forensics.v1.cases.ReviseCaseResponse.case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
+	52, // 48: vrooli.chain_forensics.v1.cases.ReviseCaseResponse.previous_updated_at:type_name -> google.protobuf.Timestamp
+	52, // 49: vrooli.chain_forensics.v1.cases.CaseRevision.previous_updated_at:type_name -> google.protobuf.Timestamp
+	52, // 50: vrooli.chain_forensics.v1.cases.CaseRevision.applied_at:type_name -> google.protobuf.Timestamp
+	46, // 51: vrooli.chain_forensics.v1.cases.CaseRevision.additions:type_name -> vrooli.chain_forensics.v1.cases.ReviseCaseRequest
+	7,  // 52: vrooli.chain_forensics.v1.cases.CaseRevision.previous_case:type_name -> vrooli.chain_forensics.v1.cases.EvidenceCase
+	49, // 53: vrooli.chain_forensics.v1.cases.ListCaseRevisionsResponse.revisions:type_name -> vrooli.chain_forensics.v1.cases.CaseRevision
+	15, // 54: vrooli.chain_forensics.v1.cases.CasesService.ListCases:input_type -> vrooli.chain_forensics.v1.cases.ListCasesRequest
+	17, // 55: vrooli.chain_forensics.v1.cases.CasesService.ImportCase:input_type -> vrooli.chain_forensics.v1.cases.ImportCaseRequest
+	19, // 56: vrooli.chain_forensics.v1.cases.CasesService.GetCase:input_type -> vrooli.chain_forensics.v1.cases.GetCaseRequest
+	20, // 57: vrooli.chain_forensics.v1.cases.CasesService.ExportPrivatePacket:input_type -> vrooli.chain_forensics.v1.cases.ExportPrivatePacketRequest
+	22, // 58: vrooli.chain_forensics.v1.cases.CasesService.DeliverPrivatePacketToAttention:input_type -> vrooli.chain_forensics.v1.cases.DeliverPrivatePacketToAttentionRequest
+	23, // 59: vrooli.chain_forensics.v1.cases.CasesService.ListAttentionDeliveries:input_type -> vrooli.chain_forensics.v1.cases.ListAttentionDeliveriesRequest
+	28, // 60: vrooli.chain_forensics.v1.cases.CasesService.AddAnalystLabel:input_type -> vrooli.chain_forensics.v1.cases.AddAnalystLabelRequest
+	30, // 61: vrooli.chain_forensics.v1.cases.CasesService.ListAnalystLabels:input_type -> vrooli.chain_forensics.v1.cases.ListAnalystLabelsRequest
+	32, // 62: vrooli.chain_forensics.v1.cases.CasesService.CaptureEVMTransaction:input_type -> vrooli.chain_forensics.v1.cases.CaptureEVMTransactionRequest
+	34, // 63: vrooli.chain_forensics.v1.cases.CasesService.CaptureBitcoinTransaction:input_type -> vrooli.chain_forensics.v1.cases.CaptureBitcoinTransactionRequest
+	36, // 64: vrooli.chain_forensics.v1.cases.CasesService.CaptureBitcoinAddressPage:input_type -> vrooli.chain_forensics.v1.cases.CaptureBitcoinAddressPageRequest
+	38, // 65: vrooli.chain_forensics.v1.cases.CasesService.CaptureEVMWalletSnapshot:input_type -> vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotRequest
+	40, // 66: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaAddressPage:input_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaAddressPageRequest
+	42, // 67: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaTransaction:input_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaTransactionRequest
+	44, // 68: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaTokenAccounts:input_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaTokenAccountsRequest
+	46, // 69: vrooli.chain_forensics.v1.cases.CasesService.ReviseCase:input_type -> vrooli.chain_forensics.v1.cases.ReviseCaseRequest
+	50, // 70: vrooli.chain_forensics.v1.cases.CasesService.ListCaseRevisions:input_type -> vrooli.chain_forensics.v1.cases.ListCaseRevisionsRequest
+	16, // 71: vrooli.chain_forensics.v1.cases.CasesService.ListCases:output_type -> vrooli.chain_forensics.v1.cases.ListCasesResponse
+	18, // 72: vrooli.chain_forensics.v1.cases.CasesService.ImportCase:output_type -> vrooli.chain_forensics.v1.cases.CaseResponse
+	18, // 73: vrooli.chain_forensics.v1.cases.CasesService.GetCase:output_type -> vrooli.chain_forensics.v1.cases.CaseResponse
+	21, // 74: vrooli.chain_forensics.v1.cases.CasesService.ExportPrivatePacket:output_type -> vrooli.chain_forensics.v1.cases.ExportPrivatePacketResponse
+	25, // 75: vrooli.chain_forensics.v1.cases.CasesService.DeliverPrivatePacketToAttention:output_type -> vrooli.chain_forensics.v1.cases.AttentionDeliveryResponse
+	26, // 76: vrooli.chain_forensics.v1.cases.CasesService.ListAttentionDeliveries:output_type -> vrooli.chain_forensics.v1.cases.ListAttentionDeliveriesResponse
+	29, // 77: vrooli.chain_forensics.v1.cases.CasesService.AddAnalystLabel:output_type -> vrooli.chain_forensics.v1.cases.AnalystLabelResponse
+	31, // 78: vrooli.chain_forensics.v1.cases.CasesService.ListAnalystLabels:output_type -> vrooli.chain_forensics.v1.cases.ListAnalystLabelsResponse
+	33, // 79: vrooli.chain_forensics.v1.cases.CasesService.CaptureEVMTransaction:output_type -> vrooli.chain_forensics.v1.cases.CaptureEVMTransactionResponse
+	35, // 80: vrooli.chain_forensics.v1.cases.CasesService.CaptureBitcoinTransaction:output_type -> vrooli.chain_forensics.v1.cases.CaptureBitcoinTransactionResponse
+	37, // 81: vrooli.chain_forensics.v1.cases.CasesService.CaptureBitcoinAddressPage:output_type -> vrooli.chain_forensics.v1.cases.CaptureBitcoinAddressPageResponse
+	39, // 82: vrooli.chain_forensics.v1.cases.CasesService.CaptureEVMWalletSnapshot:output_type -> vrooli.chain_forensics.v1.cases.CaptureEVMWalletSnapshotResponse
+	41, // 83: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaAddressPage:output_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaAddressPageResponse
+	43, // 84: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaTransaction:output_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaTransactionResponse
+	45, // 85: vrooli.chain_forensics.v1.cases.CasesService.CaptureSolanaTokenAccounts:output_type -> vrooli.chain_forensics.v1.cases.CaptureSolanaTokenAccountsResponse
+	48, // 86: vrooli.chain_forensics.v1.cases.CasesService.ReviseCase:output_type -> vrooli.chain_forensics.v1.cases.ReviseCaseResponse
+	51, // 87: vrooli.chain_forensics.v1.cases.CasesService.ListCaseRevisions:output_type -> vrooli.chain_forensics.v1.cases.ListCaseRevisionsResponse
+	71, // [71:88] is the sub-list for method output_type
+	54, // [54:71] is the sub-list for method input_type
+	54, // [54:54] is the sub-list for extension type_name
+	54, // [54:54] is the sub-list for extension extendee
+	0,  // [0:54] is the sub-list for field type_name
 }
 
 func init() { file_chain_forensics_v1_cases_cases_proto_init() }
@@ -4112,7 +4401,7 @@ func file_chain_forensics_v1_cases_cases_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_chain_forensics_v1_cases_cases_proto_rawDesc), len(file_chain_forensics_v1_cases_cases_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   44,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

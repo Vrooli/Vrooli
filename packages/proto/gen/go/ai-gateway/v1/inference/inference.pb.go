@@ -105,6 +105,11 @@ const (
 	// but the Gateway cannot safely return its output. Reuse root_operation_id
 	// to resolve the accounting-only recovery receipt; do not start a new run.
 	InferenceErrorCode_INFERENCE_ERROR_CODE_OUTCOME_UNCERTAIN InferenceErrorCode = 8
+	// NO_ELIGIBLE_ROUTE means no candidate survived source, profile, privacy,
+	// rights, capacity, or breaker policy before any provider dispatch. It is a
+	// routing refusal, not a provider failure, and never authorizes a fallback
+	// through a different funding source.
+	InferenceErrorCode_INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE InferenceErrorCode = 9
 )
 
 // Enum value maps for InferenceErrorCode.
@@ -119,6 +124,7 @@ var (
 		6: "INFERENCE_ERROR_CODE_UNSUPPORTED_SAMPLING",
 		7: "INFERENCE_ERROR_CODE_CONTEXT_OVERFLOW",
 		8: "INFERENCE_ERROR_CODE_OUTCOME_UNCERTAIN",
+		9: "INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE",
 	}
 	InferenceErrorCode_value = map[string]int32{
 		"INFERENCE_ERROR_CODE_UNSPECIFIED":          0,
@@ -130,6 +136,7 @@ var (
 		"INFERENCE_ERROR_CODE_UNSUPPORTED_SAMPLING": 6,
 		"INFERENCE_ERROR_CODE_CONTEXT_OVERFLOW":     7,
 		"INFERENCE_ERROR_CODE_OUTCOME_UNCERTAIN":    8,
+		"INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE":    9,
 	}
 )
 
@@ -936,6 +943,81 @@ func (x *RecoveryReceipt) GetChargedCredits() int64 {
 	return 0
 }
 
+// BrowserSessionBinding carries the authenticated run, BAS session and grant
+// receipt that a browser-scoped role requires before dispatch. The values are
+// correlation and consent evidence; they do not mint authority, funding, or a
+// new session.
+type BrowserSessionBinding struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	RunId        string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	SessionId    string                 `protobuf:"bytes,2,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
+	GrantReceipt string                 `protobuf:"bytes,3,opt,name=grant_receipt,json=grantReceipt,proto3" json:"grant_receipt,omitempty"`
+	// reservation_id binds metered accounting to the owner-issued reservation.
+	// Empty means the caller supplied no reservation; the gateway does not mint
+	// one here.
+	ReservationId string `protobuf:"bytes,4,opt,name=reservation_id,json=reservationId,proto3" json:"reservation_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BrowserSessionBinding) Reset() {
+	*x = BrowserSessionBinding{}
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BrowserSessionBinding) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BrowserSessionBinding) ProtoMessage() {}
+
+func (x *BrowserSessionBinding) ProtoReflect() protoreflect.Message {
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BrowserSessionBinding.ProtoReflect.Descriptor instead.
+func (*BrowserSessionBinding) Descriptor() ([]byte, []int) {
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *BrowserSessionBinding) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *BrowserSessionBinding) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
+}
+
+func (x *BrowserSessionBinding) GetGrantReceipt() string {
+	if x != nil {
+		return x.GrantReceipt
+	}
+	return ""
+}
+
+func (x *BrowserSessionBinding) GetReservationId() string {
+	if x != nil {
+		return x.ReservationId
+	}
+	return ""
+}
+
 type RunRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Source      string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
@@ -984,13 +1066,17 @@ type RunRequest struct {
 	// same-candidate schema-repair attempt fail. It does not authorize a remote
 	// provider or change profile, privacy_class, rights, or spend limits.
 	AllowSemanticEscalation bool `protobuf:"varint,15,opt,name=allow_semantic_escalation,json=allowSemanticEscalation,proto3" json:"allow_semantic_escalation,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// browser_session is required for browser.* roles. The gateway checks its
+	// shape but does not itself authenticate the run, session, or grant; those
+	// remain owned by their existing authorities.
+	BrowserSession *BrowserSessionBinding `protobuf:"bytes,16,opt,name=browser_session,json=browserSession,proto3" json:"browser_session,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RunRequest) Reset() {
 	*x = RunRequest{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[6]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1002,7 +1088,7 @@ func (x *RunRequest) String() string {
 func (*RunRequest) ProtoMessage() {}
 
 func (x *RunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[6]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1015,7 +1101,7 @@ func (x *RunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunRequest.ProtoReflect.Descriptor instead.
 func (*RunRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{6}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *RunRequest) GetSource() string {
@@ -1123,6 +1209,13 @@ func (x *RunRequest) GetAllowSemanticEscalation() bool {
 	return false
 }
 
+func (x *RunRequest) GetBrowserSession() *BrowserSessionBinding {
+	if x != nil {
+		return x.BrowserSession
+	}
+	return nil
+}
+
 type RunResponse struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ValueJson string                 `protobuf:"bytes,1,opt,name=value_json,json=valueJson,proto3" json:"value_json,omitempty"`
@@ -1142,14 +1235,17 @@ type RunResponse struct {
 	ProviderCallsMade  int32               `protobuf:"varint,8,opt,name=provider_calls_made,json=providerCallsMade,proto3" json:"provider_calls_made,omitempty"`
 	SpendAuthorization *SpendAuthorization `protobuf:"bytes,9,opt,name=spend_authorization,json=spendAuthorization,proto3" json:"spend_authorization,omitempty"`
 	// Accounting-only result when the original hosted output cannot be returned.
-	Recovery      *RecoveryReceipt `protobuf:"bytes,10,opt,name=recovery,proto3" json:"recovery,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Recovery *RecoveryReceipt `protobuf:"bytes,10,opt,name=recovery,proto3" json:"recovery,omitempty"`
+	// billing_operation_id is the owner-reported operation identity used for
+	// metered accounting reconciliation. It is not an authorization token.
+	BillingOperationId string `protobuf:"bytes,11,opt,name=billing_operation_id,json=billingOperationId,proto3" json:"billing_operation_id,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *RunResponse) Reset() {
 	*x = RunResponse{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[7]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1161,7 +1257,7 @@ func (x *RunResponse) String() string {
 func (*RunResponse) ProtoMessage() {}
 
 func (x *RunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[7]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1174,7 +1270,7 @@ func (x *RunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunResponse.ProtoReflect.Descriptor instead.
 func (*RunResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{7}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *RunResponse) GetValueJson() string {
@@ -1247,6 +1343,13 @@ func (x *RunResponse) GetRecovery() *RecoveryReceipt {
 	return nil
 }
 
+func (x *RunResponse) GetBillingOperationId() string {
+	if x != nil {
+		return x.BillingOperationId
+	}
+	return ""
+}
+
 type RunBatchItem struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Source        string                 `protobuf:"bytes,1,opt,name=source,proto3" json:"source,omitempty"`
@@ -1256,7 +1359,7 @@ type RunBatchItem struct {
 
 func (x *RunBatchItem) Reset() {
 	*x = RunBatchItem{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[8]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1268,7 +1371,7 @@ func (x *RunBatchItem) String() string {
 func (*RunBatchItem) ProtoMessage() {}
 
 func (x *RunBatchItem) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[8]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1281,7 +1384,7 @@ func (x *RunBatchItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunBatchItem.ProtoReflect.Descriptor instead.
 func (*RunBatchItem) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{8}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *RunBatchItem) GetSource() string {
@@ -1310,7 +1413,7 @@ type RunBatchRequest struct {
 
 func (x *RunBatchRequest) Reset() {
 	*x = RunBatchRequest{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[9]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1322,7 +1425,7 @@ func (x *RunBatchRequest) String() string {
 func (*RunBatchRequest) ProtoMessage() {}
 
 func (x *RunBatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[9]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1335,7 +1438,7 @@ func (x *RunBatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunBatchRequest.ProtoReflect.Descriptor instead.
 func (*RunBatchRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{9}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RunBatchRequest) GetItems() []*RunBatchItem {
@@ -1399,7 +1502,7 @@ type RunBatchResponse struct {
 
 func (x *RunBatchResponse) Reset() {
 	*x = RunBatchResponse{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[10]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1411,7 +1514,7 @@ func (x *RunBatchResponse) String() string {
 func (*RunBatchResponse) ProtoMessage() {}
 
 func (x *RunBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[10]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1424,7 +1527,7 @@ func (x *RunBatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunBatchResponse.ProtoReflect.Descriptor instead.
 func (*RunBatchResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{10}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RunBatchResponse) GetResults() []*RunResponse {
@@ -1447,11 +1550,14 @@ type EmbedRequest struct {
 	Role  string                 `protobuf:"bytes,2,opt,name=role,proto3" json:"role,omitempty"`
 	// Embeddings are deterministic. Presence is rejected as an invalid request.
 	Sampling *shared.SamplingControls `protobuf:"bytes,3,opt,name=sampling,proto3" json:"sampling,omitempty"`
-	// Embeddings currently require LOCAL_ONLY. An omitted legacy profile is
-	// interpreted as LOCAL_ONLY by the gateway; callers should send it explicitly.
+	// Required: embeddings run only on local models, so profile must be
+	// PROFILE_LOCAL_ONLY. An omitted or other profile is rejected with
+	// INVALID_REQUEST naming the field; the gateway never infers a locality the
+	// caller did not state.
 	Profile shared.Profile `protobuf:"varint,4,opt,name=profile,proto3,enum=vrooli.ai_gateway.v1.shared.Profile" json:"profile,omitempty"`
-	// privacy_class and privacy_provenance attribute the caller's input. They
-	// never permit a remote embedding route or relax the local-only boundary.
+	// Required: privacy_class and privacy_provenance attribute the caller's
+	// input, and a request missing either is rejected the same way. They never
+	// permit a remote embedding route or relax the local-only boundary.
 	PrivacyClass      shared.PrivacyClass `protobuf:"varint,5,opt,name=privacy_class,json=privacyClass,proto3,enum=vrooli.ai_gateway.v1.shared.PrivacyClass" json:"privacy_class,omitempty"`
 	PrivacyProvenance string              `protobuf:"bytes,6,opt,name=privacy_provenance,json=privacyProvenance,proto3" json:"privacy_provenance,omitempty"`
 	unknownFields     protoimpl.UnknownFields
@@ -1460,7 +1566,7 @@ type EmbedRequest struct {
 
 func (x *EmbedRequest) Reset() {
 	*x = EmbedRequest{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[11]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1472,7 +1578,7 @@ func (x *EmbedRequest) String() string {
 func (*EmbedRequest) ProtoMessage() {}
 
 func (x *EmbedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[11]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1485,7 +1591,7 @@ func (x *EmbedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbedRequest.ProtoReflect.Descriptor instead.
 func (*EmbedRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{11}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *EmbedRequest) GetTexts() []string {
@@ -1531,20 +1637,24 @@ func (x *EmbedRequest) GetPrivacyProvenance() string {
 }
 
 type EmbedResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Vectors       []*EmbeddingVector     `protobuf:"bytes,1,rep,name=vectors,proto3" json:"vectors,omitempty"`
-	Provider      string                 `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
-	Model         string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
-	Dimension     int32                  `protobuf:"varint,4,opt,name=dimension,proto3" json:"dimension,omitempty"`
-	Usage         *Usage                 `protobuf:"bytes,5,opt,name=usage,proto3" json:"usage,omitempty"`
-	Error         *InferenceError        `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Vectors   []*EmbeddingVector     `protobuf:"bytes,1,rep,name=vectors,proto3" json:"vectors,omitempty"`
+	Provider  string                 `protobuf:"bytes,2,opt,name=provider,proto3" json:"provider,omitempty"`
+	Model     string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
+	Dimension int32                  `protobuf:"varint,4,opt,name=dimension,proto3" json:"dimension,omitempty"`
+	Usage     *Usage                 `protobuf:"bytes,5,opt,name=usage,proto3" json:"usage,omitempty"`
+	Error     *InferenceError        `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	// normalization is the scale the role declares for every vector in this
+	// response: "l2" means unit Euclidean length, so a dot product equals cosine
+	// similarity. Read it instead of assuming the scale.
+	Normalization string `protobuf:"bytes,7,opt,name=normalization,proto3" json:"normalization,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EmbedResponse) Reset() {
 	*x = EmbedResponse{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[12]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1556,7 +1666,7 @@ func (x *EmbedResponse) String() string {
 func (*EmbedResponse) ProtoMessage() {}
 
 func (x *EmbedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[12]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1569,7 +1679,7 @@ func (x *EmbedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbedResponse.ProtoReflect.Descriptor instead.
 func (*EmbedResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{12}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *EmbedResponse) GetVectors() []*EmbeddingVector {
@@ -1614,6 +1724,13 @@ func (x *EmbedResponse) GetError() *InferenceError {
 	return nil
 }
 
+func (x *EmbedResponse) GetNormalization() string {
+	if x != nil {
+		return x.Normalization
+	}
+	return ""
+}
+
 type EmbeddingVector struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Values        []float64              `protobuf:"fixed64,1,rep,packed,name=values,proto3" json:"values,omitempty"`
@@ -1623,7 +1740,7 @@ type EmbeddingVector struct {
 
 func (x *EmbeddingVector) Reset() {
 	*x = EmbeddingVector{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[13]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1635,7 +1752,7 @@ func (x *EmbeddingVector) String() string {
 func (*EmbeddingVector) ProtoMessage() {}
 
 func (x *EmbeddingVector) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[13]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1648,7 +1765,7 @@ func (x *EmbeddingVector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EmbeddingVector.ProtoReflect.Descriptor instead.
 func (*EmbeddingVector) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{13}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *EmbeddingVector) GetValues() []float64 {
@@ -1670,7 +1787,7 @@ type DecisionOption struct {
 
 func (x *DecisionOption) Reset() {
 	*x = DecisionOption{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[14]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1682,7 +1799,7 @@ func (x *DecisionOption) String() string {
 func (*DecisionOption) ProtoMessage() {}
 
 func (x *DecisionOption) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[14]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1695,7 +1812,7 @@ func (x *DecisionOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecisionOption.ProtoReflect.Descriptor instead.
 func (*DecisionOption) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{14}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DecisionOption) GetLabel() string {
@@ -1733,7 +1850,7 @@ type DecisionQuestion struct {
 
 func (x *DecisionQuestion) Reset() {
 	*x = DecisionQuestion{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[15]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1745,7 +1862,7 @@ func (x *DecisionQuestion) String() string {
 func (*DecisionQuestion) ProtoMessage() {}
 
 func (x *DecisionQuestion) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[15]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1758,7 +1875,7 @@ func (x *DecisionQuestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecisionQuestion.ProtoReflect.Descriptor instead.
 func (*DecisionQuestion) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{15}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DecisionQuestion) GetId() string {
@@ -1833,13 +1950,21 @@ type DecideRequest struct {
 	// caller's privacy classification. It never changes privacy_class or
 	// relaxes the locality contract.
 	PrivacyProvenance string `protobuf:"bytes,7,opt,name=privacy_provenance,json=privacyProvenance,proto3" json:"privacy_provenance,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// pin_resource_role restricts the walk to exactly one of the role's declared
+	// candidates, by its resource_role (for example decide.local.accurate). It
+	// exists so a bake-off can measure one model. A pinned request is answered by
+	// that candidate or refused with its typed reason: it never falls back, and
+	// locality, privacy and rights rules still apply. A value that is not a
+	// declared candidate of the role is an invalid request. Empty means the
+	// normal ordered walk.
+	PinResourceRole string `protobuf:"bytes,8,opt,name=pin_resource_role,json=pinResourceRole,proto3" json:"pin_resource_role,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DecideRequest) Reset() {
 	*x = DecideRequest{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[16]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1851,7 +1976,7 @@ func (x *DecideRequest) String() string {
 func (*DecideRequest) ProtoMessage() {}
 
 func (x *DecideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[16]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1864,7 +1989,7 @@ func (x *DecideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideRequest.ProtoReflect.Descriptor instead.
 func (*DecideRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{16}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DecideRequest) GetRole() string {
@@ -1916,6 +2041,13 @@ func (x *DecideRequest) GetPrivacyProvenance() string {
 	return ""
 }
 
+func (x *DecideRequest) GetPinResourceRole() string {
+	if x != nil {
+		return x.PinResourceRole
+	}
+	return ""
+}
+
 type DecisionProbability struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// option is the CHOICE label, or the SCORE level index ("0", "1", ...).
@@ -1927,7 +2059,7 @@ type DecisionProbability struct {
 
 func (x *DecisionProbability) Reset() {
 	*x = DecisionProbability{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[17]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1939,7 +2071,7 @@ func (x *DecisionProbability) String() string {
 func (*DecisionProbability) ProtoMessage() {}
 
 func (x *DecisionProbability) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[17]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1952,7 +2084,7 @@ func (x *DecisionProbability) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecisionProbability.ProtoReflect.Descriptor instead.
 func (*DecisionProbability) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{17}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DecisionProbability) GetOption() string {
@@ -1993,7 +2125,7 @@ type DecisionAnswer struct {
 
 func (x *DecisionAnswer) Reset() {
 	*x = DecisionAnswer{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[18]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2005,7 +2137,7 @@ func (x *DecisionAnswer) String() string {
 func (*DecisionAnswer) ProtoMessage() {}
 
 func (x *DecisionAnswer) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[18]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2018,7 +2150,7 @@ func (x *DecisionAnswer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecisionAnswer.ProtoReflect.Descriptor instead.
 func (*DecisionAnswer) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{18}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DecisionAnswer) GetQuestionId() string {
@@ -2080,8 +2212,11 @@ type DecisionCandidate struct {
 	Status       DecisionCandidateStatus `protobuf:"varint,4,opt,name=status,proto3,enum=vrooli.ai_gateway.v1.inference.DecisionCandidateStatus" json:"status,omitempty"`
 	// reason is a stable code: unconfigured, unreachable, missing_binary,
 	// locality_forbidden, unsupported_question_types, invalid_answers,
-	// context_overflow, rate_limited, provider_overloaded, timeout or
-	// provider_failed. Empty for ANSWERED and NOT_ATTEMPTED rows.
+	// context_overflow, limits_exceeded (the request is outside the model's
+	// declared bounds), insufficient_vram or insufficient_memory (the model
+	// cannot be loaded now and nothing was loaded), rate_limited,
+	// provider_overloaded, timeout or provider_failed. Empty for ANSWERED and
+	// NOT_ATTEMPTED rows.
 	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	Detail string `protobuf:"bytes,6,opt,name=detail,proto3" json:"detail,omitempty"`
 	// @unit milliseconds
@@ -2092,7 +2227,7 @@ type DecisionCandidate struct {
 
 func (x *DecisionCandidate) Reset() {
 	*x = DecisionCandidate{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[19]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2104,7 +2239,7 @@ func (x *DecisionCandidate) String() string {
 func (*DecisionCandidate) ProtoMessage() {}
 
 func (x *DecisionCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[19]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2117,7 +2252,7 @@ func (x *DecisionCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecisionCandidate.ProtoReflect.Descriptor instead.
 func (*DecisionCandidate) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{19}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DecisionCandidate) GetProvider() string {
@@ -2195,7 +2330,7 @@ type DecideResponse struct {
 
 func (x *DecideResponse) Reset() {
 	*x = DecideResponse{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[20]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2207,7 +2342,7 @@ func (x *DecideResponse) String() string {
 func (*DecideResponse) ProtoMessage() {}
 
 func (x *DecideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[20]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2220,7 +2355,7 @@ func (x *DecideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideResponse.ProtoReflect.Descriptor instead.
 func (*DecideResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{20}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DecideResponse) GetAnswers() []*DecisionAnswer {
@@ -2303,7 +2438,7 @@ type DecideBatchItem struct {
 
 func (x *DecideBatchItem) Reset() {
 	*x = DecideBatchItem{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[21]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2315,7 +2450,7 @@ func (x *DecideBatchItem) String() string {
 func (*DecideBatchItem) ProtoMessage() {}
 
 func (x *DecideBatchItem) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[21]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2328,7 +2463,7 @@ func (x *DecideBatchItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideBatchItem.ProtoReflect.Descriptor instead.
 func (*DecideBatchItem) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{21}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DecideBatchItem) GetState() string {
@@ -2357,13 +2492,16 @@ type DecideBatchRequest struct {
 	// caller's privacy classification. It never changes privacy_class or
 	// relaxes the locality contract.
 	PrivacyProvenance string `protobuf:"bytes,6,opt,name=privacy_provenance,json=privacyProvenance,proto3" json:"privacy_provenance,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// pin_resource_role has the same meaning as DecideRequest.pin_resource_role
+	// and applies to every item of the batch.
+	PinResourceRole string `protobuf:"bytes,7,opt,name=pin_resource_role,json=pinResourceRole,proto3" json:"pin_resource_role,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *DecideBatchRequest) Reset() {
 	*x = DecideBatchRequest{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[22]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2375,7 +2513,7 @@ func (x *DecideBatchRequest) String() string {
 func (*DecideBatchRequest) ProtoMessage() {}
 
 func (x *DecideBatchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[22]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2388,7 +2526,7 @@ func (x *DecideBatchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideBatchRequest.ProtoReflect.Descriptor instead.
 func (*DecideBatchRequest) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{22}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *DecideBatchRequest) GetRole() string {
@@ -2433,6 +2571,13 @@ func (x *DecideBatchRequest) GetPrivacyProvenance() string {
 	return ""
 }
 
+func (x *DecideBatchRequest) GetPinResourceRole() string {
+	if x != nil {
+		return x.PinResourceRole
+	}
+	return ""
+}
+
 type DecideBatchResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// results preserve the exact order of the request items, failed items
@@ -2445,7 +2590,7 @@ type DecideBatchResponse struct {
 
 func (x *DecideBatchResponse) Reset() {
 	*x = DecideBatchResponse{}
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[23]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2457,7 +2602,7 @@ func (x *DecideBatchResponse) String() string {
 func (*DecideBatchResponse) ProtoMessage() {}
 
 func (x *DecideBatchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[23]
+	mi := &file_ai_gateway_v1_inference_inference_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2470,7 +2615,7 @@ func (x *DecideBatchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideBatchResponse.ProtoReflect.Descriptor instead.
 func (*DecideBatchResponse) Descriptor() ([]byte, []int) {
-	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{23}
+	return file_ai_gateway_v1_inference_inference_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *DecideBatchResponse) GetResults() []*DecideResponse {
@@ -2543,7 +2688,13 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\x05state\x18\x02 \x01(\x0e24.vrooli.ai_gateway.v1.inference.RecoveryReceiptStateR\x05state\x12+\n" +
 	"\x11accounting_status\x18\x03 \x01(\tR\x10accountingStatus\x12,\n" +
 	"\x0fcharged_credits\x18\x04 \x01(\x03H\x00R\x0echargedCredits\x88\x01\x01B\x12\n" +
-	"\x10_charged_credits\"\x9b\x06\n" +
+	"\x10_charged_credits\"\x99\x01\n" +
+	"\x15BrowserSessionBinding\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x02 \x01(\tR\tsessionId\x12#\n" +
+	"\rgrant_receipt\x18\x03 \x01(\tR\fgrantReceipt\x12%\n" +
+	"\x0ereservation_id\x18\x04 \x01(\tR\rreservationId\"\xfb\x06\n" +
 	"\n" +
 	"RunRequest\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x1f\n" +
@@ -2563,7 +2714,8 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\x11root_operation_id\x18\f \x01(\tR\x0frootOperationId\x12N\n" +
 	"\rprivacy_class\x18\r \x01(\x0e2).vrooli.ai_gateway.v1.shared.PrivacyClassR\fprivacyClass\x12-\n" +
 	"\x12privacy_provenance\x18\x0e \x01(\tR\x11privacyProvenance\x12:\n" +
-	"\x19allow_semantic_escalation\x18\x0f \x01(\bR\x17allowSemanticEscalation\"\xa9\x04\n" +
+	"\x19allow_semantic_escalation\x18\x0f \x01(\bR\x17allowSemanticEscalation\x12^\n" +
+	"\x0fbrowser_session\x18\x10 \x01(\v25.vrooli.ai_gateway.v1.inference.BrowserSessionBindingR\x0ebrowserSession\"\xdb\x04\n" +
 	"\vRunResponse\x12\x1d\n" +
 	"\n" +
 	"value_json\x18\x01 \x01(\tR\tvalueJson\x12\x1a\n" +
@@ -2576,7 +2728,8 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\x13provider_calls_made\x18\b \x01(\x05R\x11providerCallsMade\x12c\n" +
 	"\x13spend_authorization\x18\t \x01(\v22.vrooli.ai_gateway.v1.inference.SpendAuthorizationR\x12spendAuthorization\x12K\n" +
 	"\brecovery\x18\n" +
-	" \x01(\v2/.vrooli.ai_gateway.v1.inference.RecoveryReceiptR\brecovery\"&\n" +
+	" \x01(\v2/.vrooli.ai_gateway.v1.inference.RecoveryReceiptR\brecovery\x120\n" +
+	"\x14billing_operation_id\x18\v \x01(\tR\x12billingOperationId\"&\n" +
 	"\fRunBatchItem\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\"\xeb\x02\n" +
 	"\x0fRunBatchRequest\x12B\n" +
@@ -2597,14 +2750,15 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\bsampling\x18\x03 \x01(\v2-.vrooli.ai_gateway.v1.shared.SamplingControlsR\bsampling\x12>\n" +
 	"\aprofile\x18\x04 \x01(\x0e2$.vrooli.ai_gateway.v1.shared.ProfileR\aprofile\x12N\n" +
 	"\rprivacy_class\x18\x05 \x01(\x0e2).vrooli.ai_gateway.v1.shared.PrivacyClassR\fprivacyClass\x12-\n" +
-	"\x12privacy_provenance\x18\x06 \x01(\tR\x11privacyProvenance\"\xad\x02\n" +
+	"\x12privacy_provenance\x18\x06 \x01(\tR\x11privacyProvenance\"\xd3\x02\n" +
 	"\rEmbedResponse\x12I\n" +
 	"\avectors\x18\x01 \x03(\v2/.vrooli.ai_gateway.v1.inference.EmbeddingVectorR\avectors\x12\x1a\n" +
 	"\bprovider\x18\x02 \x01(\tR\bprovider\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x12\x1c\n" +
 	"\tdimension\x18\x04 \x01(\x05R\tdimension\x12;\n" +
 	"\x05usage\x18\x05 \x01(\v2%.vrooli.ai_gateway.v1.inference.UsageR\x05usage\x12D\n" +
-	"\x05error\x18\x06 \x01(\v2..vrooli.ai_gateway.v1.inference.InferenceErrorR\x05error\")\n" +
+	"\x05error\x18\x06 \x01(\v2..vrooli.ai_gateway.v1.inference.InferenceErrorR\x05error\x12$\n" +
+	"\rnormalization\x18\a \x01(\tR\rnormalization\")\n" +
 	"\x0fEmbeddingVector\x12\x16\n" +
 	"\x06values\x18\x01 \x03(\x01R\x06values\"H\n" +
 	"\x0eDecisionOption\x12\x14\n" +
@@ -2617,7 +2771,7 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\aoptions\x18\x04 \x03(\v2..vrooli.ai_gateway.v1.inference.DecisionOptionR\aoptions\x12\x16\n" +
 	"\x06levels\x18\x05 \x03(\tR\x06levels\x12)\n" +
 	"\x10true_description\x18\x06 \x01(\tR\x0ftrueDescription\x12+\n" +
-	"\x11false_description\x18\a \x01(\tR\x10falseDescription\"\xe7\x02\n" +
+	"\x11false_description\x18\a \x01(\tR\x10falseDescription\"\x93\x03\n" +
 	"\rDecideRequest\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x1d\n" +
@@ -2626,7 +2780,8 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\tquestions\x18\x04 \x03(\v20.vrooli.ai_gateway.v1.inference.DecisionQuestionR\tquestions\x12>\n" +
 	"\aprofile\x18\x05 \x01(\x0e2$.vrooli.ai_gateway.v1.shared.ProfileR\aprofile\x12N\n" +
 	"\rprivacy_class\x18\x06 \x01(\x0e2).vrooli.ai_gateway.v1.shared.PrivacyClassR\fprivacyClass\x12-\n" +
-	"\x12privacy_provenance\x18\a \x01(\tR\x11privacyProvenance\"O\n" +
+	"\x12privacy_provenance\x18\a \x01(\tR\x11privacyProvenance\x12*\n" +
+	"\x11pin_resource_role\x18\b \x01(\tR\x0fpinResourceRole\"O\n" +
 	"\x13DecisionProbability\x12\x16\n" +
 	"\x06option\x18\x01 \x01(\tR\x06option\x12 \n" +
 	"\vprobability\x18\x02 \x01(\x01R\vprobability\"\xe9\x02\n" +
@@ -2671,14 +2826,15 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\x0fDecideBatchItem\x12\x14\n" +
 	"\x05state\x18\x01 \x01(\tR\x05state\x12\x1d\n" +
 	"\n" +
-	"state_json\x18\x02 \x01(\tR\tstateJson\"\xfe\x02\n" +
+	"state_json\x18\x02 \x01(\tR\tstateJson\"\xaa\x03\n" +
 	"\x12DecideBatchRequest\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12N\n" +
 	"\tquestions\x18\x02 \x03(\v20.vrooli.ai_gateway.v1.inference.DecisionQuestionR\tquestions\x12E\n" +
 	"\x05items\x18\x03 \x03(\v2/.vrooli.ai_gateway.v1.inference.DecideBatchItemR\x05items\x12>\n" +
 	"\aprofile\x18\x04 \x01(\x0e2$.vrooli.ai_gateway.v1.shared.ProfileR\aprofile\x12N\n" +
 	"\rprivacy_class\x18\x05 \x01(\x0e2).vrooli.ai_gateway.v1.shared.PrivacyClassR\fprivacyClass\x12-\n" +
-	"\x12privacy_provenance\x18\x06 \x01(\tR\x11privacyProvenance\"\x9c\x01\n" +
+	"\x12privacy_provenance\x18\x06 \x01(\tR\x11privacyProvenance\x12*\n" +
+	"\x11pin_resource_role\x18\a \x01(\tR\x0fpinResourceRole\"\x9c\x01\n" +
 	"\x13DecideBatchResponse\x12H\n" +
 	"\aresults\x18\x01 \x03(\v2..vrooli.ai_gateway.v1.inference.DecideResponseR\aresults\x12;\n" +
 	"\x05usage\x18\x02 \x01(\v2%.vrooli.ai_gateway.v1.inference.UsageR\x05usage*\xbc\x01\n" +
@@ -2687,7 +2843,7 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"\x18USAGE_PROVENANCE_UNKNOWN\x10\x01\x12&\n" +
 	"\"USAGE_PROVENANCE_PROVIDER_REPORTED\x10\x02\x12%\n" +
 	"!USAGE_PROVENANCE_GATEWAY_ESTIMATE\x10\x03\x12\x1a\n" +
-	"\x16USAGE_PROVENANCE_MIXED\x10\x04*\x93\x03\n" +
+	"\x16USAGE_PROVENANCE_MIXED\x10\x04*\xbf\x03\n" +
 	"\x12InferenceErrorCode\x12$\n" +
 	" INFERENCE_ERROR_CODE_UNSPECIFIED\x10\x00\x12$\n" +
 	" INFERENCE_ERROR_CODE_UNAVAILABLE\x10\x01\x12(\n" +
@@ -2697,7 +2853,8 @@ const file_ai_gateway_v1_inference_inference_proto_rawDesc = "" +
 	"$INFERENCE_ERROR_CODE_PROVIDER_FAILED\x10\x05\x12-\n" +
 	")INFERENCE_ERROR_CODE_UNSUPPORTED_SAMPLING\x10\x06\x12)\n" +
 	"%INFERENCE_ERROR_CODE_CONTEXT_OVERFLOW\x10\a\x12*\n" +
-	"&INFERENCE_ERROR_CODE_OUTCOME_UNCERTAIN\x10\b*\x80\x02\n" +
+	"&INFERENCE_ERROR_CODE_OUTCOME_UNCERTAIN\x10\b\x12*\n" +
+	"&INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE\x10\t*\x80\x02\n" +
 	"\x14RecoveryReceiptState\x12&\n" +
 	"\"RECOVERY_RECEIPT_STATE_UNSPECIFIED\x10\x00\x12$\n" +
 	" RECOVERY_RECEIPT_STATE_UNCERTAIN\x10\x01\x12\"\n" +
@@ -2740,7 +2897,7 @@ func file_ai_gateway_v1_inference_inference_proto_rawDescGZIP() []byte {
 }
 
 var file_ai_gateway_v1_inference_inference_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_ai_gateway_v1_inference_inference_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_ai_gateway_v1_inference_inference_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_ai_gateway_v1_inference_inference_proto_goTypes = []any{
 	(UsageProvenance)(0),            // 0: vrooli.ai_gateway.v1.inference.UsageProvenance
 	(InferenceErrorCode)(0),         // 1: vrooli.ai_gateway.v1.inference.InferenceErrorCode
@@ -2754,93 +2911,95 @@ var file_ai_gateway_v1_inference_inference_proto_goTypes = []any{
 	(*SpendLimit)(nil),              // 9: vrooli.ai_gateway.v1.inference.SpendLimit
 	(*SpendAuthorization)(nil),      // 10: vrooli.ai_gateway.v1.inference.SpendAuthorization
 	(*RecoveryReceipt)(nil),         // 11: vrooli.ai_gateway.v1.inference.RecoveryReceipt
-	(*RunRequest)(nil),              // 12: vrooli.ai_gateway.v1.inference.RunRequest
-	(*RunResponse)(nil),             // 13: vrooli.ai_gateway.v1.inference.RunResponse
-	(*RunBatchItem)(nil),            // 14: vrooli.ai_gateway.v1.inference.RunBatchItem
-	(*RunBatchRequest)(nil),         // 15: vrooli.ai_gateway.v1.inference.RunBatchRequest
-	(*RunBatchResponse)(nil),        // 16: vrooli.ai_gateway.v1.inference.RunBatchResponse
-	(*EmbedRequest)(nil),            // 17: vrooli.ai_gateway.v1.inference.EmbedRequest
-	(*EmbedResponse)(nil),           // 18: vrooli.ai_gateway.v1.inference.EmbedResponse
-	(*EmbeddingVector)(nil),         // 19: vrooli.ai_gateway.v1.inference.EmbeddingVector
-	(*DecisionOption)(nil),          // 20: vrooli.ai_gateway.v1.inference.DecisionOption
-	(*DecisionQuestion)(nil),        // 21: vrooli.ai_gateway.v1.inference.DecisionQuestion
-	(*DecideRequest)(nil),           // 22: vrooli.ai_gateway.v1.inference.DecideRequest
-	(*DecisionProbability)(nil),     // 23: vrooli.ai_gateway.v1.inference.DecisionProbability
-	(*DecisionAnswer)(nil),          // 24: vrooli.ai_gateway.v1.inference.DecisionAnswer
-	(*DecisionCandidate)(nil),       // 25: vrooli.ai_gateway.v1.inference.DecisionCandidate
-	(*DecideResponse)(nil),          // 26: vrooli.ai_gateway.v1.inference.DecideResponse
-	(*DecideBatchItem)(nil),         // 27: vrooli.ai_gateway.v1.inference.DecideBatchItem
-	(*DecideBatchRequest)(nil),      // 28: vrooli.ai_gateway.v1.inference.DecideBatchRequest
-	(*DecideBatchResponse)(nil),     // 29: vrooli.ai_gateway.v1.inference.DecideBatchResponse
-	(*shared.Attachment)(nil),       // 30: vrooli.ai_gateway.v1.shared.Attachment
-	(shared.Profile)(0),             // 31: vrooli.ai_gateway.v1.shared.Profile
-	(*shared.SamplingControls)(nil), // 32: vrooli.ai_gateway.v1.shared.SamplingControls
-	(shared.PrivacyClass)(0),        // 33: vrooli.ai_gateway.v1.shared.PrivacyClass
-	(*shared.AppliedSettings)(nil),  // 34: vrooli.ai_gateway.v1.shared.AppliedSettings
+	(*BrowserSessionBinding)(nil),   // 12: vrooli.ai_gateway.v1.inference.BrowserSessionBinding
+	(*RunRequest)(nil),              // 13: vrooli.ai_gateway.v1.inference.RunRequest
+	(*RunResponse)(nil),             // 14: vrooli.ai_gateway.v1.inference.RunResponse
+	(*RunBatchItem)(nil),            // 15: vrooli.ai_gateway.v1.inference.RunBatchItem
+	(*RunBatchRequest)(nil),         // 16: vrooli.ai_gateway.v1.inference.RunBatchRequest
+	(*RunBatchResponse)(nil),        // 17: vrooli.ai_gateway.v1.inference.RunBatchResponse
+	(*EmbedRequest)(nil),            // 18: vrooli.ai_gateway.v1.inference.EmbedRequest
+	(*EmbedResponse)(nil),           // 19: vrooli.ai_gateway.v1.inference.EmbedResponse
+	(*EmbeddingVector)(nil),         // 20: vrooli.ai_gateway.v1.inference.EmbeddingVector
+	(*DecisionOption)(nil),          // 21: vrooli.ai_gateway.v1.inference.DecisionOption
+	(*DecisionQuestion)(nil),        // 22: vrooli.ai_gateway.v1.inference.DecisionQuestion
+	(*DecideRequest)(nil),           // 23: vrooli.ai_gateway.v1.inference.DecideRequest
+	(*DecisionProbability)(nil),     // 24: vrooli.ai_gateway.v1.inference.DecisionProbability
+	(*DecisionAnswer)(nil),          // 25: vrooli.ai_gateway.v1.inference.DecisionAnswer
+	(*DecisionCandidate)(nil),       // 26: vrooli.ai_gateway.v1.inference.DecisionCandidate
+	(*DecideResponse)(nil),          // 27: vrooli.ai_gateway.v1.inference.DecideResponse
+	(*DecideBatchItem)(nil),         // 28: vrooli.ai_gateway.v1.inference.DecideBatchItem
+	(*DecideBatchRequest)(nil),      // 29: vrooli.ai_gateway.v1.inference.DecideBatchRequest
+	(*DecideBatchResponse)(nil),     // 30: vrooli.ai_gateway.v1.inference.DecideBatchResponse
+	(*shared.Attachment)(nil),       // 31: vrooli.ai_gateway.v1.shared.Attachment
+	(shared.Profile)(0),             // 32: vrooli.ai_gateway.v1.shared.Profile
+	(*shared.SamplingControls)(nil), // 33: vrooli.ai_gateway.v1.shared.SamplingControls
+	(shared.PrivacyClass)(0),        // 34: vrooli.ai_gateway.v1.shared.PrivacyClass
+	(*shared.AppliedSettings)(nil),  // 35: vrooli.ai_gateway.v1.shared.AppliedSettings
 }
 var file_ai_gateway_v1_inference_inference_proto_depIdxs = []int32{
 	0,  // 0: vrooli.ai_gateway.v1.inference.Usage.input_tokens_provenance:type_name -> vrooli.ai_gateway.v1.inference.UsageProvenance
 	0,  // 1: vrooli.ai_gateway.v1.inference.Usage.output_tokens_provenance:type_name -> vrooli.ai_gateway.v1.inference.UsageProvenance
 	0,  // 2: vrooli.ai_gateway.v1.inference.Usage.cost_provenance:type_name -> vrooli.ai_gateway.v1.inference.UsageProvenance
 	1,  // 3: vrooli.ai_gateway.v1.inference.InferenceError.code:type_name -> vrooli.ai_gateway.v1.inference.InferenceErrorCode
-	30, // 4: vrooli.ai_gateway.v1.inference.Turn.attachments:type_name -> vrooli.ai_gateway.v1.shared.Attachment
+	31, // 4: vrooli.ai_gateway.v1.inference.Turn.attachments:type_name -> vrooli.ai_gateway.v1.shared.Attachment
 	2,  // 5: vrooli.ai_gateway.v1.inference.RecoveryReceipt.state:type_name -> vrooli.ai_gateway.v1.inference.RecoveryReceiptState
 	8,  // 6: vrooli.ai_gateway.v1.inference.RunRequest.turns:type_name -> vrooli.ai_gateway.v1.inference.Turn
-	30, // 7: vrooli.ai_gateway.v1.inference.RunRequest.attachments:type_name -> vrooli.ai_gateway.v1.shared.Attachment
-	31, // 8: vrooli.ai_gateway.v1.inference.RunRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
-	32, // 9: vrooli.ai_gateway.v1.inference.RunRequest.sampling:type_name -> vrooli.ai_gateway.v1.shared.SamplingControls
+	31, // 7: vrooli.ai_gateway.v1.inference.RunRequest.attachments:type_name -> vrooli.ai_gateway.v1.shared.Attachment
+	32, // 8: vrooli.ai_gateway.v1.inference.RunRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
+	33, // 9: vrooli.ai_gateway.v1.inference.RunRequest.sampling:type_name -> vrooli.ai_gateway.v1.shared.SamplingControls
 	9,  // 10: vrooli.ai_gateway.v1.inference.RunRequest.spend_limit:type_name -> vrooli.ai_gateway.v1.inference.SpendLimit
-	33, // 11: vrooli.ai_gateway.v1.inference.RunRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
-	6,  // 12: vrooli.ai_gateway.v1.inference.RunResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
-	7,  // 13: vrooli.ai_gateway.v1.inference.RunResponse.error:type_name -> vrooli.ai_gateway.v1.inference.InferenceError
-	34, // 14: vrooli.ai_gateway.v1.inference.RunResponse.applied:type_name -> vrooli.ai_gateway.v1.shared.AppliedSettings
-	10, // 15: vrooli.ai_gateway.v1.inference.RunResponse.spend_authorization:type_name -> vrooli.ai_gateway.v1.inference.SpendAuthorization
-	11, // 16: vrooli.ai_gateway.v1.inference.RunResponse.recovery:type_name -> vrooli.ai_gateway.v1.inference.RecoveryReceipt
-	14, // 17: vrooli.ai_gateway.v1.inference.RunBatchRequest.items:type_name -> vrooli.ai_gateway.v1.inference.RunBatchItem
-	31, // 18: vrooli.ai_gateway.v1.inference.RunBatchRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
-	33, // 19: vrooli.ai_gateway.v1.inference.RunBatchRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
-	13, // 20: vrooli.ai_gateway.v1.inference.RunBatchResponse.results:type_name -> vrooli.ai_gateway.v1.inference.RunResponse
-	6,  // 21: vrooli.ai_gateway.v1.inference.RunBatchResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
-	32, // 22: vrooli.ai_gateway.v1.inference.EmbedRequest.sampling:type_name -> vrooli.ai_gateway.v1.shared.SamplingControls
-	31, // 23: vrooli.ai_gateway.v1.inference.EmbedRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
-	33, // 24: vrooli.ai_gateway.v1.inference.EmbedRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
-	19, // 25: vrooli.ai_gateway.v1.inference.EmbedResponse.vectors:type_name -> vrooli.ai_gateway.v1.inference.EmbeddingVector
-	6,  // 26: vrooli.ai_gateway.v1.inference.EmbedResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
-	7,  // 27: vrooli.ai_gateway.v1.inference.EmbedResponse.error:type_name -> vrooli.ai_gateway.v1.inference.InferenceError
-	3,  // 28: vrooli.ai_gateway.v1.inference.DecisionQuestion.type:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestionType
-	20, // 29: vrooli.ai_gateway.v1.inference.DecisionQuestion.options:type_name -> vrooli.ai_gateway.v1.inference.DecisionOption
-	21, // 30: vrooli.ai_gateway.v1.inference.DecideRequest.questions:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestion
-	31, // 31: vrooli.ai_gateway.v1.inference.DecideRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
-	33, // 32: vrooli.ai_gateway.v1.inference.DecideRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
-	3,  // 33: vrooli.ai_gateway.v1.inference.DecisionAnswer.type:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestionType
-	23, // 34: vrooli.ai_gateway.v1.inference.DecisionAnswer.probabilities:type_name -> vrooli.ai_gateway.v1.inference.DecisionProbability
-	5,  // 35: vrooli.ai_gateway.v1.inference.DecisionCandidate.status:type_name -> vrooli.ai_gateway.v1.inference.DecisionCandidateStatus
-	24, // 36: vrooli.ai_gateway.v1.inference.DecideResponse.answers:type_name -> vrooli.ai_gateway.v1.inference.DecisionAnswer
-	4,  // 37: vrooli.ai_gateway.v1.inference.DecideResponse.method:type_name -> vrooli.ai_gateway.v1.inference.DecisionMethod
-	6,  // 38: vrooli.ai_gateway.v1.inference.DecideResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
-	7,  // 39: vrooli.ai_gateway.v1.inference.DecideResponse.error:type_name -> vrooli.ai_gateway.v1.inference.InferenceError
-	25, // 40: vrooli.ai_gateway.v1.inference.DecideResponse.candidates:type_name -> vrooli.ai_gateway.v1.inference.DecisionCandidate
-	21, // 41: vrooli.ai_gateway.v1.inference.DecideBatchRequest.questions:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestion
-	27, // 42: vrooli.ai_gateway.v1.inference.DecideBatchRequest.items:type_name -> vrooli.ai_gateway.v1.inference.DecideBatchItem
-	31, // 43: vrooli.ai_gateway.v1.inference.DecideBatchRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
-	33, // 44: vrooli.ai_gateway.v1.inference.DecideBatchRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
-	26, // 45: vrooli.ai_gateway.v1.inference.DecideBatchResponse.results:type_name -> vrooli.ai_gateway.v1.inference.DecideResponse
-	6,  // 46: vrooli.ai_gateway.v1.inference.DecideBatchResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
-	12, // 47: vrooli.ai_gateway.v1.inference.InferenceService.Run:input_type -> vrooli.ai_gateway.v1.inference.RunRequest
-	15, // 48: vrooli.ai_gateway.v1.inference.InferenceService.RunBatch:input_type -> vrooli.ai_gateway.v1.inference.RunBatchRequest
-	17, // 49: vrooli.ai_gateway.v1.inference.InferenceService.Embed:input_type -> vrooli.ai_gateway.v1.inference.EmbedRequest
-	22, // 50: vrooli.ai_gateway.v1.inference.InferenceService.Decide:input_type -> vrooli.ai_gateway.v1.inference.DecideRequest
-	28, // 51: vrooli.ai_gateway.v1.inference.InferenceService.DecideBatch:input_type -> vrooli.ai_gateway.v1.inference.DecideBatchRequest
-	13, // 52: vrooli.ai_gateway.v1.inference.InferenceService.Run:output_type -> vrooli.ai_gateway.v1.inference.RunResponse
-	16, // 53: vrooli.ai_gateway.v1.inference.InferenceService.RunBatch:output_type -> vrooli.ai_gateway.v1.inference.RunBatchResponse
-	18, // 54: vrooli.ai_gateway.v1.inference.InferenceService.Embed:output_type -> vrooli.ai_gateway.v1.inference.EmbedResponse
-	26, // 55: vrooli.ai_gateway.v1.inference.InferenceService.Decide:output_type -> vrooli.ai_gateway.v1.inference.DecideResponse
-	29, // 56: vrooli.ai_gateway.v1.inference.InferenceService.DecideBatch:output_type -> vrooli.ai_gateway.v1.inference.DecideBatchResponse
-	52, // [52:57] is the sub-list for method output_type
-	47, // [47:52] is the sub-list for method input_type
-	47, // [47:47] is the sub-list for extension type_name
-	47, // [47:47] is the sub-list for extension extendee
-	0,  // [0:47] is the sub-list for field type_name
+	34, // 11: vrooli.ai_gateway.v1.inference.RunRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
+	12, // 12: vrooli.ai_gateway.v1.inference.RunRequest.browser_session:type_name -> vrooli.ai_gateway.v1.inference.BrowserSessionBinding
+	6,  // 13: vrooli.ai_gateway.v1.inference.RunResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
+	7,  // 14: vrooli.ai_gateway.v1.inference.RunResponse.error:type_name -> vrooli.ai_gateway.v1.inference.InferenceError
+	35, // 15: vrooli.ai_gateway.v1.inference.RunResponse.applied:type_name -> vrooli.ai_gateway.v1.shared.AppliedSettings
+	10, // 16: vrooli.ai_gateway.v1.inference.RunResponse.spend_authorization:type_name -> vrooli.ai_gateway.v1.inference.SpendAuthorization
+	11, // 17: vrooli.ai_gateway.v1.inference.RunResponse.recovery:type_name -> vrooli.ai_gateway.v1.inference.RecoveryReceipt
+	15, // 18: vrooli.ai_gateway.v1.inference.RunBatchRequest.items:type_name -> vrooli.ai_gateway.v1.inference.RunBatchItem
+	32, // 19: vrooli.ai_gateway.v1.inference.RunBatchRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
+	34, // 20: vrooli.ai_gateway.v1.inference.RunBatchRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
+	14, // 21: vrooli.ai_gateway.v1.inference.RunBatchResponse.results:type_name -> vrooli.ai_gateway.v1.inference.RunResponse
+	6,  // 22: vrooli.ai_gateway.v1.inference.RunBatchResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
+	33, // 23: vrooli.ai_gateway.v1.inference.EmbedRequest.sampling:type_name -> vrooli.ai_gateway.v1.shared.SamplingControls
+	32, // 24: vrooli.ai_gateway.v1.inference.EmbedRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
+	34, // 25: vrooli.ai_gateway.v1.inference.EmbedRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
+	20, // 26: vrooli.ai_gateway.v1.inference.EmbedResponse.vectors:type_name -> vrooli.ai_gateway.v1.inference.EmbeddingVector
+	6,  // 27: vrooli.ai_gateway.v1.inference.EmbedResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
+	7,  // 28: vrooli.ai_gateway.v1.inference.EmbedResponse.error:type_name -> vrooli.ai_gateway.v1.inference.InferenceError
+	3,  // 29: vrooli.ai_gateway.v1.inference.DecisionQuestion.type:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestionType
+	21, // 30: vrooli.ai_gateway.v1.inference.DecisionQuestion.options:type_name -> vrooli.ai_gateway.v1.inference.DecisionOption
+	22, // 31: vrooli.ai_gateway.v1.inference.DecideRequest.questions:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestion
+	32, // 32: vrooli.ai_gateway.v1.inference.DecideRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
+	34, // 33: vrooli.ai_gateway.v1.inference.DecideRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
+	3,  // 34: vrooli.ai_gateway.v1.inference.DecisionAnswer.type:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestionType
+	24, // 35: vrooli.ai_gateway.v1.inference.DecisionAnswer.probabilities:type_name -> vrooli.ai_gateway.v1.inference.DecisionProbability
+	5,  // 36: vrooli.ai_gateway.v1.inference.DecisionCandidate.status:type_name -> vrooli.ai_gateway.v1.inference.DecisionCandidateStatus
+	25, // 37: vrooli.ai_gateway.v1.inference.DecideResponse.answers:type_name -> vrooli.ai_gateway.v1.inference.DecisionAnswer
+	4,  // 38: vrooli.ai_gateway.v1.inference.DecideResponse.method:type_name -> vrooli.ai_gateway.v1.inference.DecisionMethod
+	6,  // 39: vrooli.ai_gateway.v1.inference.DecideResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
+	7,  // 40: vrooli.ai_gateway.v1.inference.DecideResponse.error:type_name -> vrooli.ai_gateway.v1.inference.InferenceError
+	26, // 41: vrooli.ai_gateway.v1.inference.DecideResponse.candidates:type_name -> vrooli.ai_gateway.v1.inference.DecisionCandidate
+	22, // 42: vrooli.ai_gateway.v1.inference.DecideBatchRequest.questions:type_name -> vrooli.ai_gateway.v1.inference.DecisionQuestion
+	28, // 43: vrooli.ai_gateway.v1.inference.DecideBatchRequest.items:type_name -> vrooli.ai_gateway.v1.inference.DecideBatchItem
+	32, // 44: vrooli.ai_gateway.v1.inference.DecideBatchRequest.profile:type_name -> vrooli.ai_gateway.v1.shared.Profile
+	34, // 45: vrooli.ai_gateway.v1.inference.DecideBatchRequest.privacy_class:type_name -> vrooli.ai_gateway.v1.shared.PrivacyClass
+	27, // 46: vrooli.ai_gateway.v1.inference.DecideBatchResponse.results:type_name -> vrooli.ai_gateway.v1.inference.DecideResponse
+	6,  // 47: vrooli.ai_gateway.v1.inference.DecideBatchResponse.usage:type_name -> vrooli.ai_gateway.v1.inference.Usage
+	13, // 48: vrooli.ai_gateway.v1.inference.InferenceService.Run:input_type -> vrooli.ai_gateway.v1.inference.RunRequest
+	16, // 49: vrooli.ai_gateway.v1.inference.InferenceService.RunBatch:input_type -> vrooli.ai_gateway.v1.inference.RunBatchRequest
+	18, // 50: vrooli.ai_gateway.v1.inference.InferenceService.Embed:input_type -> vrooli.ai_gateway.v1.inference.EmbedRequest
+	23, // 51: vrooli.ai_gateway.v1.inference.InferenceService.Decide:input_type -> vrooli.ai_gateway.v1.inference.DecideRequest
+	29, // 52: vrooli.ai_gateway.v1.inference.InferenceService.DecideBatch:input_type -> vrooli.ai_gateway.v1.inference.DecideBatchRequest
+	14, // 53: vrooli.ai_gateway.v1.inference.InferenceService.Run:output_type -> vrooli.ai_gateway.v1.inference.RunResponse
+	17, // 54: vrooli.ai_gateway.v1.inference.InferenceService.RunBatch:output_type -> vrooli.ai_gateway.v1.inference.RunBatchResponse
+	19, // 55: vrooli.ai_gateway.v1.inference.InferenceService.Embed:output_type -> vrooli.ai_gateway.v1.inference.EmbedResponse
+	27, // 56: vrooli.ai_gateway.v1.inference.InferenceService.Decide:output_type -> vrooli.ai_gateway.v1.inference.DecideResponse
+	30, // 57: vrooli.ai_gateway.v1.inference.InferenceService.DecideBatch:output_type -> vrooli.ai_gateway.v1.inference.DecideBatchResponse
+	53, // [53:58] is the sub-list for method output_type
+	48, // [48:53] is the sub-list for method input_type
+	48, // [48:48] is the sub-list for extension type_name
+	48, // [48:48] is the sub-list for extension extendee
+	0,  // [0:48] is the sub-list for field type_name
 }
 
 func init() { file_ai_gateway_v1_inference_inference_proto_init() }
@@ -2850,14 +3009,14 @@ func file_ai_gateway_v1_inference_inference_proto_init() {
 	}
 	file_ai_gateway_v1_inference_inference_proto_msgTypes[0].OneofWrappers = []any{}
 	file_ai_gateway_v1_inference_inference_proto_msgTypes[5].OneofWrappers = []any{}
-	file_ai_gateway_v1_inference_inference_proto_msgTypes[18].OneofWrappers = []any{}
+	file_ai_gateway_v1_inference_inference_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ai_gateway_v1_inference_inference_proto_rawDesc), len(file_ai_gateway_v1_inference_inference_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   24,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

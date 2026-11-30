@@ -1,3 +1,4 @@
+from buf.validate import validate_pb2 as _validate_pb2
 from google.protobuf import field_mask_pb2 as _field_mask_pb2
 from plan_manager.v1.shared import model_pb2 as _model_pb2
 from google.protobuf.internal import containers as _containers
@@ -55,20 +56,28 @@ RECONCILE_ACTION_PARSE_FAILED: ReconcileAction
 RECONCILE_ACTION_CONFLICT: ReconcileAction
 
 class ListPlansRequest(_message.Message):
-    __slots__ = ("status", "include_archived", "workspace")
+    __slots__ = ("status", "include_archived", "workspace", "limit", "offset")
     STATUS_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_ARCHIVED_FIELD_NUMBER: _ClassVar[int]
     WORKSPACE_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    OFFSET_FIELD_NUMBER: _ClassVar[int]
     status: _model_pb2.PlanStatus
     include_archived: bool
     workspace: WorkspaceScope
-    def __init__(self, status: _Optional[_Union[_model_pb2.PlanStatus, str]] = ..., include_archived: _Optional[bool] = ..., workspace: _Optional[_Union[WorkspaceScope, _Mapping]] = ...) -> None: ...
+    limit: int
+    offset: int
+    def __init__(self, status: _Optional[_Union[_model_pb2.PlanStatus, str]] = ..., include_archived: _Optional[bool] = ..., workspace: _Optional[_Union[WorkspaceScope, _Mapping]] = ..., limit: _Optional[int] = ..., offset: _Optional[int] = ...) -> None: ...
 
 class ListPlansResponse(_message.Message):
-    __slots__ = ("plans",)
+    __slots__ = ("plans", "total", "has_more")
     PLANS_FIELD_NUMBER: _ClassVar[int]
+    TOTAL_FIELD_NUMBER: _ClassVar[int]
+    HAS_MORE_FIELD_NUMBER: _ClassVar[int]
     plans: _containers.RepeatedCompositeFieldContainer[_model_pb2.Plan]
-    def __init__(self, plans: _Optional[_Iterable[_Union[_model_pb2.Plan, _Mapping]]] = ...) -> None: ...
+    total: int
+    has_more: bool
+    def __init__(self, plans: _Optional[_Iterable[_Union[_model_pb2.Plan, _Mapping]]] = ..., total: _Optional[int] = ..., has_more: _Optional[bool] = ...) -> None: ...
 
 class GetPlanRequest(_message.Message):
     __slots__ = ("id", "workspace")

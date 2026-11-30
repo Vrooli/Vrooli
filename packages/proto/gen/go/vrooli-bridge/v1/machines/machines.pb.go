@@ -89,8 +89,11 @@ type NodeLineage struct {
 	LinkedAt      *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=linked_at,json=linkedAt,proto3" json:"linked_at,omitempty"`
 	SupersededAt  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=superseded_at,json=supersededAt,proto3" json:"superseded_at,omitempty"`
 	CorrelationId string                 `protobuf:"bytes,5,opt,name=correlation_id,json=correlationId,proto3" json:"correlation_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Bridge-assigned monotonic enrollment identity for this node lineage.
+	// Zero denotes a legacy unbound lineage and is not valid for lifecycle use.
+	EnrollmentGeneration int64 `protobuf:"varint,6,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *NodeLineage) Reset() {
@@ -158,6 +161,13 @@ func (x *NodeLineage) GetCorrelationId() string {
 	return ""
 }
 
+func (x *NodeLineage) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
+}
+
 type Machine struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
 	Id                    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -176,8 +186,10 @@ type Machine struct {
 	AppliedAt             *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=applied_at,json=appliedAt,proto3" json:"applied_at,omitempty"`
 	DesiredSelectionJson  string                 `protobuf:"bytes,15,opt,name=desired_selection_json,json=desiredSelectionJson,proto3" json:"desired_selection_json,omitempty"`
 	AppliedSelectionJson  string                 `protobuf:"bytes,16,opt,name=applied_selection_json,json=appliedSelectionJson,proto3" json:"applied_selection_json,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// Current Bridge-owned enrollment generation; never accepted from callers.
+	EnrollmentGeneration int64 `protobuf:"varint,17,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *Machine) Reset() {
@@ -320,6 +332,13 @@ func (x *Machine) GetAppliedSelectionJson() string {
 		return x.AppliedSelectionJson
 	}
 	return ""
+}
+
+func (x *Machine) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
 }
 
 type CreateMachineRequest struct {
@@ -575,13 +594,14 @@ func (x *EnrollmentAttempt) GetTerminalAt() *timestamppb.Timestamp {
 // CurrentNodeProjection is read-time data owned by Registry and Presence. It
 // is intentionally absent from Machine persistence.
 type CurrentNodeProjection struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Capabilities  []string               `protobuf:"bytes,3,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
-	Online        bool                   `protobuf:"varint,4,opt,name=online,proto3" json:"online,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	NodeId               string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Name                 string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Capabilities         []string               `protobuf:"bytes,3,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	Online               bool                   `protobuf:"varint,4,opt,name=online,proto3" json:"online,omitempty"`
+	EnrollmentGeneration int64                  `protobuf:"varint,5,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *CurrentNodeProjection) Reset() {
@@ -640,6 +660,13 @@ func (x *CurrentNodeProjection) GetOnline() bool {
 		return x.Online
 	}
 	return false
+}
+
+func (x *CurrentNodeProjection) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
 }
 
 type MachineAuditEvent struct {
@@ -2473,13 +2500,14 @@ const file_vrooli_bridge_v1_machines_machines_proto_rawDesc = "" +
 	"\x11ConnectionLocator\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\x12\x18\n" +
-	"\aordinal\x18\x03 \x01(\x05R\aordinal\"\xe1\x01\n" +
+	"\aordinal\x18\x03 \x01(\x05R\aordinal\"\x96\x02\n" +
 	"\vNodeLineage\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x18\n" +
 	"\acurrent\x18\x02 \x01(\bR\acurrent\x127\n" +
 	"\tlinked_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\blinkedAt\x12?\n" +
 	"\rsuperseded_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fsupersededAt\x12%\n" +
-	"\x0ecorrelation_id\x18\x05 \x01(\tR\rcorrelationId\"\xd5\x06\n" +
+	"\x0ecorrelation_id\x18\x05 \x01(\tR\rcorrelationId\x123\n" +
+	"\x15enrollment_generation\x18\x06 \x01(\x03R\x14enrollmentGeneration\"\x8a\a\n" +
 	"\aMachine\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1c\n" +
 	"\tlifecycle\x18\x02 \x01(\tR\tlifecycle\x12\x18\n" +
@@ -2502,7 +2530,8 @@ const file_vrooli_bridge_v1_machines_machines_proto_rawDesc = "" +
 	"\n" +
 	"applied_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\tappliedAt\x124\n" +
 	"\x16desired_selection_json\x18\x0f \x01(\tR\x14desiredSelectionJson\x124\n" +
-	"\x16applied_selection_json\x18\x10 \x01(\tR\x14appliedSelectionJson\"\xcd\x01\n" +
+	"\x16applied_selection_json\x18\x10 \x01(\tR\x14appliedSelectionJson\x123\n" +
+	"\x15enrollment_generation\x18\x11 \x01(\x03R\x14enrollmentGeneration\"\xcd\x01\n" +
 	"\x14CreateMachineRequest\x12O\n" +
 	"\blocators\x18\x01 \x03(\v23.vrooli.vrooli_bridge.v1.machines.ConnectionLocatorR\blocators\x12,\n" +
 	"\x12desired_profile_id\x18\x02 \x01(\tR\x10desiredProfileId\x126\n" +
@@ -2521,12 +2550,13 @@ const file_vrooli_bridge_v1_machines_machines_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
 	"\vterminal_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"terminalAt\"\x80\x01\n" +
+	"terminalAt\"\xb5\x01\n" +
 	"\x15CurrentNodeProjection\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\"\n" +
 	"\fcapabilities\x18\x03 \x03(\tR\fcapabilities\x12\x16\n" +
-	"\x06online\x18\x04 \x01(\bR\x06online\"\xa4\x01\n" +
+	"\x06online\x18\x04 \x01(\bR\x06online\x123\n" +
+	"\x15enrollment_generation\x18\x05 \x01(\x03R\x14enrollmentGeneration\"\xa4\x01\n" +
 	"\x11MachineAuditEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\tR\x06action\x12\x14\n" +

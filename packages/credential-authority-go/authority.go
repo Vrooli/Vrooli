@@ -26,17 +26,25 @@ import (
 )
 
 type (
-	Identity         = internalcredentialauthority.Identity
-	Status           = internalcredentialauthority.Status
-	KeyringReport    = securestore.KeyringReport
-	RecoveryEntry    = internalcredentialauthority.RecoveryEntry
-	RecoveryManifest = internalcredentialauthority.RecoveryManifest
-	RecoveryReceipt  = internalcredentialauthority.RecoveryReceipt
-	RecoveryEpoch    = internalcredentialauthority.RecoveryEpoch
-	CandidateRef     = internalcredentialauthority.CandidateRef
+	Identity                     = internalcredentialauthority.Identity
+	Status                       = internalcredentialauthority.Status
+	KeyringReport                = securestore.KeyringReport
+	RecoveryEntry                = internalcredentialauthority.RecoveryEntry
+	RecoveryManifest             = internalcredentialauthority.RecoveryManifest
+	RecoveryReceipt              = internalcredentialauthority.RecoveryReceipt
+	RecoveryEpoch                = internalcredentialauthority.RecoveryEpoch
+	CandidateRef                 = internalcredentialauthority.CandidateRef
+	CandidateCleanupPendingError = internalcredentialauthority.CandidateCleanupPendingError
+	LegacyActiveInterpretation   = internalcredentialauthority.LegacyActiveInterpretation
+	LegacyActiveMigrationReceipt = internalcredentialauthority.LegacyActiveMigrationReceipt
 )
 
 var ParseIdentity = internalcredentialauthority.ParseIdentity
+
+const (
+	LegacyActiveAsRawValue = internalcredentialauthority.LegacyActiveAsRawValue
+	LegacyActiveAsV1Record = internalcredentialauthority.LegacyActiveAsV1Record
+)
 
 // AcquireCloudflareConnectorLock serializes managed connector launch with
 // authority-backed connector mutation across cooperating processes.
@@ -67,6 +75,11 @@ var (
 	// ErrNotFound is for secure-store adapters implementing the public Store
 	// contract. Consumers normally see this normalized as ErrUnconfigured.
 	ErrNotFound = securestore.ErrNotFound
+	// ErrVersionConflict reports an expected-version check that lost a race.
+	ErrVersionConflict = internalcredentialauthority.ErrVersionConflict
+	// ErrCandidateCleanupPending means activation committed and only duplicate
+	// candidate deletion remains outstanding.
+	ErrCandidateCleanupPending = internalcredentialauthority.ErrCandidateCleanupPending
 )
 
 type Authority struct {
@@ -186,6 +199,19 @@ func (a *Authority) ActivateCandidate(ref CandidateRef) error {
 	return a.inner.ActivateCandidate(ref)
 }
 
+// ActivateCandidateIfVersion atomically activates the candidate only while
+// expectedVersion remains current. Empty expectedVersion means no versioned
+// active credential exists.
+func (a *Authority) ActivateCandidateIfVersion(ref CandidateRef, expectedVersion string) error {
+	return a.inner.ActivateCandidateIfVersion(ref, expectedVersion)
+}
+
 func (a *Authority) RejectCandidate(ref CandidateRef) error {
 	return a.inner.RejectCandidate(ref)
+}
+
+// MigrateAmbiguousLegacyActive requires the owner to choose how an old inline
+// marker is interpreted. It returns metadata only and retains the source.
+func (a *Authority) MigrateAmbiguousLegacyActive(identity Identity, field string, interpretation LegacyActiveInterpretation) (LegacyActiveMigrationReceipt, error) {
+	return a.inner.MigrateAmbiguousLegacyActive(identity, field, interpretation)
 }

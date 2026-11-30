@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n,scenario-to-cloud/v1/identity/identity.proto\x12$vrooli.scenario_to_cloud.v1.identity\"\xab\x01\n\rDeploymentRef\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n\x0bscenario_id\x18\x02 \x01(\tR\nscenarioId\x12 \n\x0b\x65nvironment\x18\x03 \x01(\tR\x0b\x65nvironment\x12G\n\x06target\x18\x04 \x01(\x0b\x32/.vrooli.scenario_to_cloud.v1.identity.TargetRefR\x06target\"\xe5\x01\n\tTargetRef\x12\x1d\n\nmachine_id\x18\x01 \x01(\tR\tmachineId\x12\x17\n\x07node_id\x18\x02 \x01(\tR\x06nodeId\x12\x33\n\x15\x65nrollment_generation\x18\x03 \x01(\x04R\x14\x65nrollmentGeneration\x12\x1c\n\ttransport\x18\x04 \x01(\tR\ttransport\x12M\n\x07locator\x18\x05 \x01(\x0b\x32\x33.vrooli.scenario_to_cloud.v1.identity.TargetLocatorR\x07locator\"e\n\rTargetLocator\x12\x12\n\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n\x04port\x18\x02 \x01(\x05R\x04port\x12\x12\n\x04user\x18\x03 \x01(\tR\x04user\x12\x18\n\x07workdir\x18\x04 \x01(\tR\x07workdir\"\xa5\x01\n\nReleaseRef\x12\x16\n\x06\x64igest\x18\x01 \x01(\tR\x06\x64igest\x12%\n\x0eprovenance_ref\x18\x02 \x01(\tR\rprovenanceRef\x12%\n\x0e\x63losure_digest\x18\x03 \x01(\tR\rclosureDigest\x12\x31\n\x14\x63onfiguration_digest\x18\x04 \x01(\tR\x13\x63onfigurationDigest\"v\n\x0cOperationRef\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n\x0brequest_key\x18\x02 \x01(\tR\nrequestKey\x12\x1f\n\x0bplan_digest\x18\x03 \x01(\tR\nplanDigest\x12\x14\n\x05\x66\x65nce\x18\x04 \x01(\x04R\x05\x66\x65nceBYZWgithub.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/identity;identityv1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n,scenario-to-cloud/v1/identity/identity.proto\x12$vrooli.scenario_to_cloud.v1.identity\"\xab\x01\n\rDeploymentRef\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n\x0bscenario_id\x18\x02 \x01(\tR\nscenarioId\x12 \n\x0b\x65nvironment\x18\x03 \x01(\tR\x0b\x65nvironment\x12G\n\x06target\x18\x04 \x01(\x0b\x32/.vrooli.scenario_to_cloud.v1.identity.TargetRefR\x06target\"\xa4\x02\n\tTargetRef\x12\x1d\n\nmachine_id\x18\x01 \x01(\tR\tmachineId\x12\x17\n\x07node_id\x18\x02 \x01(\tR\x06nodeId\x12\x33\n\x15\x65nrollment_generation\x18\x03 \x01(\x04R\x14\x65nrollmentGeneration\x12\x1c\n\ttransport\x18\x04 \x01(\tR\ttransport\x12M\n\x07locator\x18\x05 \x01(\x0b\x32\x33.vrooli.scenario_to_cloud.v1.identity.TargetLocatorR\x07locator\x12=\n\x1b\x63ompute_manager_instance_id\x18\x06 \x01(\tR\x18\x63omputeManagerInstanceId\"e\n\rTargetLocator\x12\x12\n\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n\x04port\x18\x02 \x01(\x05R\x04port\x12\x12\n\x04user\x18\x03 \x01(\tR\x04user\x12\x18\n\x07workdir\x18\x04 \x01(\tR\x07workdir\"\xa5\x01\n\nReleaseRef\x12\x16\n\x06\x64igest\x18\x01 \x01(\tR\x06\x64igest\x12%\n\x0eprovenance_ref\x18\x02 \x01(\tR\rprovenanceRef\x12%\n\x0e\x63losure_digest\x18\x03 \x01(\tR\rclosureDigest\x12\x31\n\x14\x63onfiguration_digest\x18\x04 \x01(\tR\x13\x63onfigurationDigest\"v\n\x0cOperationRef\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n\x0brequest_key\x18\x02 \x01(\tR\nrequestKey\x12\x1f\n\x0bplan_digest\x18\x03 \x01(\tR\nplanDigest\x12\x14\n\x05\x66\x65nce\x18\x04 \x01(\x04R\x05\x66\x65nceBYZWgithub.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/identity;identityv1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -35,11 +35,11 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_DEPLOYMENTREF']._serialized_start=87
   _globals['_DEPLOYMENTREF']._serialized_end=258
   _globals['_TARGETREF']._serialized_start=261
-  _globals['_TARGETREF']._serialized_end=490
-  _globals['_TARGETLOCATOR']._serialized_start=492
-  _globals['_TARGETLOCATOR']._serialized_end=593
-  _globals['_RELEASEREF']._serialized_start=596
-  _globals['_RELEASEREF']._serialized_end=761
-  _globals['_OPERATIONREF']._serialized_start=763
-  _globals['_OPERATIONREF']._serialized_end=881
+  _globals['_TARGETREF']._serialized_end=553
+  _globals['_TARGETLOCATOR']._serialized_start=555
+  _globals['_TARGETLOCATOR']._serialized_end=656
+  _globals['_RELEASEREF']._serialized_start=659
+  _globals['_RELEASEREF']._serialized_end=824
+  _globals['_OPERATIONREF']._serialized_start=826
+  _globals['_OPERATIONREF']._serialized_end=944
 # @@protoc_insertion_point(module_scope)

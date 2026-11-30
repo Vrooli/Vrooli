@@ -84,6 +84,42 @@ class GetRunResponse(_message.Message):
     events: _containers.RepeatedCompositeFieldContainer[_shared_pb2.RunEvent]
     def __init__(self, run: _Optional[_Union[Run, _Mapping]] = ..., events: _Optional[_Iterable[_Union[_shared_pb2.RunEvent, _Mapping]]] = ...) -> None: ...
 
+class GetLocalTargetReceiptRequest(_message.Message):
+    __slots__ = ("id",)
+    ID_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    def __init__(self, id: _Optional[str] = ...) -> None: ...
+
+class GetLocalTargetReceiptResponse(_message.Message):
+    __slots__ = ("schema_version", "lane", "target_id", "target_class", "provenance", "run_id", "scenario", "verb", "status", "exit_code", "evidence_refs", "captured_at", "lane_eligible")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    LANE_FIELD_NUMBER: _ClassVar[int]
+    TARGET_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_CLASS_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    VERB_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    EXIT_CODE_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_REFS_FIELD_NUMBER: _ClassVar[int]
+    CAPTURED_AT_FIELD_NUMBER: _ClassVar[int]
+    LANE_ELIGIBLE_FIELD_NUMBER: _ClassVar[int]
+    schema_version: int
+    lane: str
+    target_id: str
+    target_class: str
+    provenance: str
+    run_id: str
+    scenario: str
+    verb: str
+    status: str
+    exit_code: int
+    evidence_refs: _containers.RepeatedScalarFieldContainer[str]
+    captured_at: _timestamp_pb2.Timestamp
+    lane_eligible: bool
+    def __init__(self, schema_version: _Optional[int] = ..., lane: _Optional[str] = ..., target_id: _Optional[str] = ..., target_class: _Optional[str] = ..., provenance: _Optional[str] = ..., run_id: _Optional[str] = ..., scenario: _Optional[str] = ..., verb: _Optional[str] = ..., status: _Optional[str] = ..., exit_code: _Optional[int] = ..., evidence_refs: _Optional[_Iterable[str]] = ..., captured_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., lane_eligible: _Optional[bool] = ...) -> None: ...
+
 class ListRunsRequest(_message.Message):
     __slots__ = ("node_id", "limit")
     NODE_ID_FIELD_NUMBER: _ClassVar[int]

@@ -63,6 +63,23 @@ func TestGrokResumeInvocationUsesSharedPromptFirstFormat(t *testing.T) {
 	}
 }
 
+func TestOpenCodeNativeResumeInvocationUsesSQLiteSessionContract(t *testing.T) {
+	prompt := `follow up "safely"; $(literal)`
+	got, err := BuildNativeResumeInvocation(HarnessOpenCode, "ses_fixture_61", prompt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ResumeInvocation{Command: "opencode", Args: []string{"run", prompt, "--session", "ses_fixture_61"}}
+	if got.Command != want.Command || len(got.Args) != len(want.Args) {
+		t.Fatalf("OpenCode resume invocation = %+v, want %+v", got, want)
+	}
+	for i := range want.Args {
+		if got.Args[i] != want.Args[i] {
+			t.Fatalf("OpenCode resume args = %#v, want %#v", got.Args, want.Args)
+		}
+	}
+}
+
 func TestAntigravityArchiveDescriptorRequiresNativeArchivePath(t *testing.T) {
 	format, ok := FormatFor("antigravity")
 	if !ok || !format.ArchiveOnly || !RequiresNativeArchive("antigravity") || RequiresNativeArchive("codex") {

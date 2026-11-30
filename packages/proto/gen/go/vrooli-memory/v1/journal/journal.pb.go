@@ -22,6 +22,186 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ListClassificationNoticesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Scope         string                 `protobuf:"bytes,1,opt,name=scope,proto3" json:"scope,omitempty"`
+	CategoryId    string                 `protobuf:"bytes,2,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
+	AfterSequence int64                  `protobuf:"varint,3,opt,name=after_sequence,json=afterSequence,proto3" json:"after_sequence,omitempty"`
+	Limit         int32                  `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListClassificationNoticesRequest) Reset() {
+	*x = ListClassificationNoticesRequest{}
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListClassificationNoticesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListClassificationNoticesRequest) ProtoMessage() {}
+
+func (x *ListClassificationNoticesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListClassificationNoticesRequest.ProtoReflect.Descriptor instead.
+func (*ListClassificationNoticesRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ListClassificationNoticesRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *ListClassificationNoticesRequest) GetCategoryId() string {
+	if x != nil {
+		return x.CategoryId
+	}
+	return ""
+}
+
+func (x *ListClassificationNoticesRequest) GetAfterSequence() int64 {
+	if x != nil {
+		return x.AfterSequence
+	}
+	return 0
+}
+
+func (x *ListClassificationNoticesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ClassificationNotice struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sequence      int64                  `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	ObservationId string                 `protobuf:"bytes,2,opt,name=observation_id,json=observationId,proto3" json:"observation_id,omitempty"`
+	CategoryId    string                 `protobuf:"bytes,3,opt,name=category_id,json=categoryId,proto3" json:"category_id,omitempty"`
+	Scope         string                 `protobuf:"bytes,4,opt,name=scope,proto3" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ClassificationNotice) Reset() {
+	*x = ClassificationNotice{}
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ClassificationNotice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ClassificationNotice) ProtoMessage() {}
+
+func (x *ClassificationNotice) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ClassificationNotice.ProtoReflect.Descriptor instead.
+func (*ClassificationNotice) Descriptor() ([]byte, []int) {
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ClassificationNotice) GetSequence() int64 {
+	if x != nil {
+		return x.Sequence
+	}
+	return 0
+}
+
+func (x *ClassificationNotice) GetObservationId() string {
+	if x != nil {
+		return x.ObservationId
+	}
+	return ""
+}
+
+func (x *ClassificationNotice) GetCategoryId() string {
+	if x != nil {
+		return x.CategoryId
+	}
+	return ""
+}
+
+func (x *ClassificationNotice) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+type ListClassificationNoticesResponse struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Notices       []*ClassificationNotice `protobuf:"bytes,1,rep,name=notices,proto3" json:"notices,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListClassificationNoticesResponse) Reset() {
+	*x = ListClassificationNoticesResponse{}
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListClassificationNoticesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListClassificationNoticesResponse) ProtoMessage() {}
+
+func (x *ListClassificationNoticesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListClassificationNoticesResponse.ProtoReflect.Descriptor instead.
+func (*ListClassificationNoticesResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListClassificationNoticesResponse) GetNotices() []*ClassificationNotice {
+	if x != nil {
+		return x.Notices
+	}
+	return nil
+}
+
 type FacetText struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
@@ -33,7 +213,7 @@ type FacetText struct {
 
 func (x *FacetText) Reset() {
 	*x = FacetText{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[0]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -45,7 +225,7 @@ func (x *FacetText) String() string {
 func (*FacetText) ProtoMessage() {}
 
 func (x *FacetText) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[0]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -58,7 +238,7 @@ func (x *FacetText) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FacetText.ProtoReflect.Descriptor instead.
 func (*FacetText) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{0}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *FacetText) GetKind() string {
@@ -96,7 +276,7 @@ type Attribution struct {
 
 func (x *Attribution) Reset() {
 	*x = Attribution{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[1]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -108,7 +288,7 @@ func (x *Attribution) String() string {
 func (*Attribution) ProtoMessage() {}
 
 func (x *Attribution) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[1]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -121,7 +301,7 @@ func (x *Attribution) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Attribution.ProtoReflect.Descriptor instead.
 func (*Attribution) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{1}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Attribution) GetActorId() string {
@@ -177,7 +357,7 @@ type Correlation struct {
 
 func (x *Correlation) Reset() {
 	*x = Correlation{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[2]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -189,7 +369,7 @@ func (x *Correlation) String() string {
 func (*Correlation) ProtoMessage() {}
 
 func (x *Correlation) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[2]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -202,7 +382,7 @@ func (x *Correlation) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Correlation.ProtoReflect.Descriptor instead.
 func (*Correlation) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{2}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Correlation) GetRunId() string {
@@ -237,7 +417,7 @@ type ImportProvenance struct {
 
 func (x *ImportProvenance) Reset() {
 	*x = ImportProvenance{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[3]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -249,7 +429,7 @@ func (x *ImportProvenance) String() string {
 func (*ImportProvenance) ProtoMessage() {}
 
 func (x *ImportProvenance) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[3]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -262,7 +442,7 @@ func (x *ImportProvenance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportProvenance.ProtoReflect.Descriptor instead.
 func (*ImportProvenance) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{3}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ImportProvenance) GetRuntime() string {
@@ -298,13 +478,15 @@ type Entry struct {
 	CreatedAt        *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	SupersededAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=superseded_at,json=supersededAt,proto3" json:"superseded_at,omitempty"`
 	Kind             string                 `protobuf:"bytes,10,opt,name=kind,proto3" json:"kind,omitempty"`
+	Evidence         string                 `protobuf:"bytes,11,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	RoutingHint      string                 `protobuf:"bytes,12,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Entry) Reset() {
 	*x = Entry{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[4]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -316,7 +498,7 @@ func (x *Entry) String() string {
 func (*Entry) ProtoMessage() {}
 
 func (x *Entry) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[4]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -329,7 +511,7 @@ func (x *Entry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Entry.ProtoReflect.Descriptor instead.
 func (*Entry) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{4}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Entry) GetId() string {
@@ -402,6 +584,142 @@ func (x *Entry) GetKind() string {
 	return ""
 }
 
+func (x *Entry) GetEvidence() string {
+	if x != nil {
+		return x.Evidence
+	}
+	return ""
+}
+
+func (x *Entry) GetRoutingHint() string {
+	if x != nil {
+		return x.RoutingHint
+	}
+	return ""
+}
+
+type RememberRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Observations []string               `protobuf:"bytes,1,rep,name=observations,proto3" json:"observations,omitempty"`
+	Scope        string                 `protobuf:"bytes,2,opt,name=scope,proto3" json:"scope,omitempty"`
+	// Context shared by all observations in this request.
+	Evidence    string `protobuf:"bytes,3,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	RoutingHint string `protobuf:"bytes,4,opt,name=routing_hint,json=routingHint,proto3" json:"routing_hint,omitempty"`
+	// Replay the identical ordered batch in the same scope to resume a failed write.
+	RequestKey    string `protobuf:"bytes,5,opt,name=request_key,json=requestKey,proto3" json:"request_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RememberRequest) Reset() {
+	*x = RememberRequest{}
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RememberRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RememberRequest) ProtoMessage() {}
+
+func (x *RememberRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RememberRequest.ProtoReflect.Descriptor instead.
+func (*RememberRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *RememberRequest) GetObservations() []string {
+	if x != nil {
+		return x.Observations
+	}
+	return nil
+}
+
+func (x *RememberRequest) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
+func (x *RememberRequest) GetEvidence() string {
+	if x != nil {
+		return x.Evidence
+	}
+	return ""
+}
+
+func (x *RememberRequest) GetRoutingHint() string {
+	if x != nil {
+		return x.RoutingHint
+	}
+	return ""
+}
+
+func (x *RememberRequest) GetRequestKey() string {
+	if x != nil {
+		return x.RequestKey
+	}
+	return ""
+}
+
+type RememberResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Entries       []*Entry               `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RememberResponse) Reset() {
+	*x = RememberResponse{}
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RememberResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RememberResponse) ProtoMessage() {}
+
+func (x *RememberResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RememberResponse.ProtoReflect.Descriptor instead.
+func (*RememberResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RememberResponse) GetEntries() []*Entry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
 type AppendEntryRequest struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Body             string                 `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
@@ -421,7 +739,7 @@ type AppendEntryRequest struct {
 
 func (x *AppendEntryRequest) Reset() {
 	*x = AppendEntryRequest{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[5]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -433,7 +751,7 @@ func (x *AppendEntryRequest) String() string {
 func (*AppendEntryRequest) ProtoMessage() {}
 
 func (x *AppendEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[5]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -446,7 +764,7 @@ func (x *AppendEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppendEntryRequest.ProtoReflect.Descriptor instead.
 func (*AppendEntryRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{5}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *AppendEntryRequest) GetBody() string {
@@ -535,7 +853,7 @@ type AppendEntryResponse struct {
 
 func (x *AppendEntryResponse) Reset() {
 	*x = AppendEntryResponse{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[6]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -547,7 +865,7 @@ func (x *AppendEntryResponse) String() string {
 func (*AppendEntryResponse) ProtoMessage() {}
 
 func (x *AppendEntryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[6]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -560,7 +878,7 @@ func (x *AppendEntryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppendEntryResponse.ProtoReflect.Descriptor instead.
 func (*AppendEntryResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{6}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AppendEntryResponse) GetEntry() *Entry {
@@ -580,7 +898,7 @@ type GetEntryRequest struct {
 
 func (x *GetEntryRequest) Reset() {
 	*x = GetEntryRequest{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[7]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -592,7 +910,7 @@ func (x *GetEntryRequest) String() string {
 func (*GetEntryRequest) ProtoMessage() {}
 
 func (x *GetEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[7]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -605,7 +923,7 @@ func (x *GetEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEntryRequest.ProtoReflect.Descriptor instead.
 func (*GetEntryRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{7}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GetEntryRequest) GetId() string {
@@ -631,7 +949,7 @@ type GetEntryResponse struct {
 
 func (x *GetEntryResponse) Reset() {
 	*x = GetEntryResponse{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[8]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -643,7 +961,7 @@ func (x *GetEntryResponse) String() string {
 func (*GetEntryResponse) ProtoMessage() {}
 
 func (x *GetEntryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[8]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -656,7 +974,7 @@ func (x *GetEntryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetEntryResponse.ProtoReflect.Descriptor instead.
 func (*GetEntryResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{8}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetEntryResponse) GetEntry() *Entry {
@@ -678,7 +996,7 @@ type ListEntriesRequest struct {
 
 func (x *ListEntriesRequest) Reset() {
 	*x = ListEntriesRequest{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[9]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -690,7 +1008,7 @@ func (x *ListEntriesRequest) String() string {
 func (*ListEntriesRequest) ProtoMessage() {}
 
 func (x *ListEntriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[9]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -703,7 +1021,7 @@ func (x *ListEntriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEntriesRequest.ProtoReflect.Descriptor instead.
 func (*ListEntriesRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{9}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListEntriesRequest) GetFacetId() string {
@@ -744,7 +1062,7 @@ type ListEntriesResponse struct {
 
 func (x *ListEntriesResponse) Reset() {
 	*x = ListEntriesResponse{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[10]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -756,7 +1074,7 @@ func (x *ListEntriesResponse) String() string {
 func (*ListEntriesResponse) ProtoMessage() {}
 
 func (x *ListEntriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[10]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -769,7 +1087,7 @@ func (x *ListEntriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEntriesResponse.ProtoReflect.Descriptor instead.
 func (*ListEntriesResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{10}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ListEntriesResponse) GetEntries() []*Entry {
@@ -796,7 +1114,7 @@ type ProcessClassificationRetriesRequest struct {
 
 func (x *ProcessClassificationRetriesRequest) Reset() {
 	*x = ProcessClassificationRetriesRequest{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[11]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -808,7 +1126,7 @@ func (x *ProcessClassificationRetriesRequest) String() string {
 func (*ProcessClassificationRetriesRequest) ProtoMessage() {}
 
 func (x *ProcessClassificationRetriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[11]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -821,7 +1139,7 @@ func (x *ProcessClassificationRetriesRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use ProcessClassificationRetriesRequest.ProtoReflect.Descriptor instead.
 func (*ProcessClassificationRetriesRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{11}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ProcessClassificationRetriesRequest) GetLimit() int32 {
@@ -849,7 +1167,7 @@ type ProcessClassificationRetriesResponse struct {
 
 func (x *ProcessClassificationRetriesResponse) Reset() {
 	*x = ProcessClassificationRetriesResponse{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[12]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -861,7 +1179,7 @@ func (x *ProcessClassificationRetriesResponse) String() string {
 func (*ProcessClassificationRetriesResponse) ProtoMessage() {}
 
 func (x *ProcessClassificationRetriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[12]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -874,7 +1192,7 @@ func (x *ProcessClassificationRetriesResponse) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use ProcessClassificationRetriesResponse.ProtoReflect.Descriptor instead.
 func (*ProcessClassificationRetriesResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{12}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ProcessClassificationRetriesResponse) GetProcessed() int32 {
@@ -908,7 +1226,7 @@ type ProcessEmbeddingRetriesRequest struct {
 
 func (x *ProcessEmbeddingRetriesRequest) Reset() {
 	*x = ProcessEmbeddingRetriesRequest{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[13]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -920,7 +1238,7 @@ func (x *ProcessEmbeddingRetriesRequest) String() string {
 func (*ProcessEmbeddingRetriesRequest) ProtoMessage() {}
 
 func (x *ProcessEmbeddingRetriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[13]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -933,7 +1251,7 @@ func (x *ProcessEmbeddingRetriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessEmbeddingRetriesRequest.ProtoReflect.Descriptor instead.
 func (*ProcessEmbeddingRetriesRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{13}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ProcessEmbeddingRetriesRequest) GetLimit() int32 {
@@ -961,7 +1279,7 @@ type ProcessEmbeddingRetriesResponse struct {
 
 func (x *ProcessEmbeddingRetriesResponse) Reset() {
 	*x = ProcessEmbeddingRetriesResponse{}
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[14]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -973,7 +1291,7 @@ func (x *ProcessEmbeddingRetriesResponse) String() string {
 func (*ProcessEmbeddingRetriesResponse) ProtoMessage() {}
 
 func (x *ProcessEmbeddingRetriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[14]
+	mi := &file_vrooli_memory_v1_journal_journal_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -986,7 +1304,7 @@ func (x *ProcessEmbeddingRetriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProcessEmbeddingRetriesResponse.ProtoReflect.Descriptor instead.
 func (*ProcessEmbeddingRetriesResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{14}
+	return file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ProcessEmbeddingRetriesResponse) GetProcessed() int32 {
@@ -1014,7 +1332,21 @@ var File_vrooli_memory_v1_journal_journal_proto protoreflect.FileDescriptor
 
 const file_vrooli_memory_v1_journal_journal_proto_rawDesc = "" +
 	"\n" +
-	"&vrooli-memory/v1/journal/journal.proto\x12\x1fvrooli.vrooli_memory.v1.journal\x1a\x1fgoogle/protobuf/timestamp.proto\"X\n" +
+	"&vrooli-memory/v1/journal/journal.proto\x12\x1fvrooli.vrooli_memory.v1.journal\x1a\x1fgoogle/protobuf/timestamp.proto\"\x96\x01\n" +
+	" ListClassificationNoticesRequest\x12\x14\n" +
+	"\x05scope\x18\x01 \x01(\tR\x05scope\x12\x1f\n" +
+	"\vcategory_id\x18\x02 \x01(\tR\n" +
+	"categoryId\x12%\n" +
+	"\x0eafter_sequence\x18\x03 \x01(\x03R\rafterSequence\x12\x14\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\x90\x01\n" +
+	"\x14ClassificationNotice\x12\x1a\n" +
+	"\bsequence\x18\x01 \x01(\x03R\bsequence\x12%\n" +
+	"\x0eobservation_id\x18\x02 \x01(\tR\robservationId\x12\x1f\n" +
+	"\vcategory_id\x18\x03 \x01(\tR\n" +
+	"categoryId\x12\x14\n" +
+	"\x05scope\x18\x04 \x01(\tR\x05scope\"t\n" +
+	"!ListClassificationNoticesResponse\x12O\n" +
+	"\anotices\x18\x01 \x03(\v25.vrooli.vrooli_memory.v1.journal.ClassificationNoticeR\anotices\"X\n" +
 	"\tFacetText\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12#\n" +
@@ -1035,7 +1367,7 @@ const file_vrooli_memory_v1_journal_journal_proto_rawDesc = "" +
 	"\x10ImportProvenance\x12\x18\n" +
 	"\aruntime\x18\x01 \x01(\tR\aruntime\x12%\n" +
 	"\x0esource_locator\x18\x02 \x01(\tR\rsourceLocator\x12!\n" +
-	"\fcontent_hash\x18\x03 \x01(\tR\vcontentHash\"\xa3\x04\n" +
+	"\fcontent_hash\x18\x03 \x01(\tR\vcontentHash\"\xe2\x04\n" +
 	"\x05Entry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x12\x19\n" +
@@ -1049,7 +1381,18 @@ const file_vrooli_memory_v1_journal_journal_proto_rawDesc = "" +
 	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12?\n" +
 	"\rsuperseded_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\fsupersededAt\x12\x12\n" +
 	"\x04kind\x18\n" +
-	" \x01(\tR\x04kind\"\xd9\x03\n" +
+	" \x01(\tR\x04kind\x12\x1a\n" +
+	"\bevidence\x18\v \x01(\tR\bevidence\x12!\n" +
+	"\frouting_hint\x18\f \x01(\tR\vroutingHint\"\xab\x01\n" +
+	"\x0fRememberRequest\x12\"\n" +
+	"\fobservations\x18\x01 \x03(\tR\fobservations\x12\x14\n" +
+	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x1a\n" +
+	"\bevidence\x18\x03 \x01(\tR\bevidence\x12!\n" +
+	"\frouting_hint\x18\x04 \x01(\tR\vroutingHint\x12\x1f\n" +
+	"\vrequest_key\x18\x05 \x01(\tR\n" +
+	"requestKey\"T\n" +
+	"\x10RememberResponse\x12@\n" +
+	"\aentries\x18\x01 \x03(\v2&.vrooli.vrooli_memory.v1.journal.EntryR\aentries\"\xd9\x03\n" +
 	"\x12AppendEntryRequest\x12\x12\n" +
 	"\x04body\x18\x01 \x01(\tR\x04body\x12\x19\n" +
 	"\bfacet_id\x18\x02 \x01(\tR\afacetId\x12\x12\n" +
@@ -1092,13 +1435,15 @@ const file_vrooli_memory_v1_journal_journal_proto_rawDesc = "" +
 	"\x1fProcessEmbeddingRetriesResponse\x12\x1c\n" +
 	"\tprocessed\x18\x01 \x01(\x05R\tprocessed\x12\x1a\n" +
 	"\bdeferred\x18\x02 \x01(\x05R\bdeferred\x12)\n" +
-	"\x10already_resolved\x18\x03 \x01(\x05R\x0falreadyResolved2\xc2\x05\n" +
-	"\x0eJournalService\x12x\n" +
+	"\x10already_resolved\x18\x03 \x01(\x05R\x0falreadyResolved2\xd8\a\n" +
+	"\x0eJournalService\x12o\n" +
+	"\bRemember\x120.vrooli.vrooli_memory.v1.journal.RememberRequest\x1a1.vrooli.vrooli_memory.v1.journal.RememberResponse\x12x\n" +
 	"\vAppendEntry\x123.vrooli.vrooli_memory.v1.journal.AppendEntryRequest\x1a4.vrooli.vrooli_memory.v1.journal.AppendEntryResponse\x12o\n" +
 	"\bGetEntry\x120.vrooli.vrooli_memory.v1.journal.GetEntryRequest\x1a1.vrooli.vrooli_memory.v1.journal.GetEntryResponse\x12x\n" +
 	"\vListEntries\x123.vrooli.vrooli_memory.v1.journal.ListEntriesRequest\x1a4.vrooli.vrooli_memory.v1.journal.ListEntriesResponse\x12\xab\x01\n" +
 	"\x1cProcessClassificationRetries\x12D.vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesRequest\x1aE.vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesResponse\x12\x9c\x01\n" +
-	"\x17ProcessEmbeddingRetries\x12?.vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesRequest\x1a@.vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesResponseBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/journal;journal_v1b\x06proto3"
+	"\x17ProcessEmbeddingRetries\x12?.vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesRequest\x1a@.vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesResponse\x12\xa2\x01\n" +
+	"\x19ListClassificationNotices\x12A.vrooli.vrooli_memory.v1.journal.ListClassificationNoticesRequest\x1aB.vrooli.vrooli_memory.v1.journal.ListClassificationNoticesResponseBTZRgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/journal;journal_v1b\x06proto3"
 
 var (
 	file_vrooli_memory_v1_journal_journal_proto_rawDescOnce sync.Once
@@ -1112,53 +1457,64 @@ func file_vrooli_memory_v1_journal_journal_proto_rawDescGZIP() []byte {
 	return file_vrooli_memory_v1_journal_journal_proto_rawDescData
 }
 
-var file_vrooli_memory_v1_journal_journal_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_vrooli_memory_v1_journal_journal_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_vrooli_memory_v1_journal_journal_proto_goTypes = []any{
-	(*FacetText)(nil),                            // 0: vrooli.vrooli_memory.v1.journal.FacetText
-	(*Attribution)(nil),                          // 1: vrooli.vrooli_memory.v1.journal.Attribution
-	(*Correlation)(nil),                          // 2: vrooli.vrooli_memory.v1.journal.Correlation
-	(*ImportProvenance)(nil),                     // 3: vrooli.vrooli_memory.v1.journal.ImportProvenance
-	(*Entry)(nil),                                // 4: vrooli.vrooli_memory.v1.journal.Entry
-	(*AppendEntryRequest)(nil),                   // 5: vrooli.vrooli_memory.v1.journal.AppendEntryRequest
-	(*AppendEntryResponse)(nil),                  // 6: vrooli.vrooli_memory.v1.journal.AppendEntryResponse
-	(*GetEntryRequest)(nil),                      // 7: vrooli.vrooli_memory.v1.journal.GetEntryRequest
-	(*GetEntryResponse)(nil),                     // 8: vrooli.vrooli_memory.v1.journal.GetEntryResponse
-	(*ListEntriesRequest)(nil),                   // 9: vrooli.vrooli_memory.v1.journal.ListEntriesRequest
-	(*ListEntriesResponse)(nil),                  // 10: vrooli.vrooli_memory.v1.journal.ListEntriesResponse
-	(*ProcessClassificationRetriesRequest)(nil),  // 11: vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesRequest
-	(*ProcessClassificationRetriesResponse)(nil), // 12: vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesResponse
-	(*ProcessEmbeddingRetriesRequest)(nil),       // 13: vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesRequest
-	(*ProcessEmbeddingRetriesResponse)(nil),      // 14: vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesResponse
-	(*timestamppb.Timestamp)(nil),                // 15: google.protobuf.Timestamp
+	(*ListClassificationNoticesRequest)(nil),     // 0: vrooli.vrooli_memory.v1.journal.ListClassificationNoticesRequest
+	(*ClassificationNotice)(nil),                 // 1: vrooli.vrooli_memory.v1.journal.ClassificationNotice
+	(*ListClassificationNoticesResponse)(nil),    // 2: vrooli.vrooli_memory.v1.journal.ListClassificationNoticesResponse
+	(*FacetText)(nil),                            // 3: vrooli.vrooli_memory.v1.journal.FacetText
+	(*Attribution)(nil),                          // 4: vrooli.vrooli_memory.v1.journal.Attribution
+	(*Correlation)(nil),                          // 5: vrooli.vrooli_memory.v1.journal.Correlation
+	(*ImportProvenance)(nil),                     // 6: vrooli.vrooli_memory.v1.journal.ImportProvenance
+	(*Entry)(nil),                                // 7: vrooli.vrooli_memory.v1.journal.Entry
+	(*RememberRequest)(nil),                      // 8: vrooli.vrooli_memory.v1.journal.RememberRequest
+	(*RememberResponse)(nil),                     // 9: vrooli.vrooli_memory.v1.journal.RememberResponse
+	(*AppendEntryRequest)(nil),                   // 10: vrooli.vrooli_memory.v1.journal.AppendEntryRequest
+	(*AppendEntryResponse)(nil),                  // 11: vrooli.vrooli_memory.v1.journal.AppendEntryResponse
+	(*GetEntryRequest)(nil),                      // 12: vrooli.vrooli_memory.v1.journal.GetEntryRequest
+	(*GetEntryResponse)(nil),                     // 13: vrooli.vrooli_memory.v1.journal.GetEntryResponse
+	(*ListEntriesRequest)(nil),                   // 14: vrooli.vrooli_memory.v1.journal.ListEntriesRequest
+	(*ListEntriesResponse)(nil),                  // 15: vrooli.vrooli_memory.v1.journal.ListEntriesResponse
+	(*ProcessClassificationRetriesRequest)(nil),  // 16: vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesRequest
+	(*ProcessClassificationRetriesResponse)(nil), // 17: vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesResponse
+	(*ProcessEmbeddingRetriesRequest)(nil),       // 18: vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesRequest
+	(*ProcessEmbeddingRetriesResponse)(nil),      // 19: vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesResponse
+	(*timestamppb.Timestamp)(nil),                // 20: google.protobuf.Timestamp
 }
 var file_vrooli_memory_v1_journal_journal_proto_depIdxs = []int32{
-	1,  // 0: vrooli.vrooli_memory.v1.journal.Entry.attribution:type_name -> vrooli.vrooli_memory.v1.journal.Attribution
-	2,  // 1: vrooli.vrooli_memory.v1.journal.Entry.correlation:type_name -> vrooli.vrooli_memory.v1.journal.Correlation
-	3,  // 2: vrooli.vrooli_memory.v1.journal.Entry.import_provenance:type_name -> vrooli.vrooli_memory.v1.journal.ImportProvenance
-	0,  // 3: vrooli.vrooli_memory.v1.journal.Entry.facet_texts:type_name -> vrooli.vrooli_memory.v1.journal.FacetText
-	15, // 4: vrooli.vrooli_memory.v1.journal.Entry.created_at:type_name -> google.protobuf.Timestamp
-	15, // 5: vrooli.vrooli_memory.v1.journal.Entry.superseded_at:type_name -> google.protobuf.Timestamp
-	1,  // 6: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.attribution:type_name -> vrooli.vrooli_memory.v1.journal.Attribution
-	2,  // 7: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.correlation:type_name -> vrooli.vrooli_memory.v1.journal.Correlation
-	3,  // 8: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.import_provenance:type_name -> vrooli.vrooli_memory.v1.journal.ImportProvenance
-	4,  // 9: vrooli.vrooli_memory.v1.journal.AppendEntryResponse.entry:type_name -> vrooli.vrooli_memory.v1.journal.Entry
-	4,  // 10: vrooli.vrooli_memory.v1.journal.GetEntryResponse.entry:type_name -> vrooli.vrooli_memory.v1.journal.Entry
-	4,  // 11: vrooli.vrooli_memory.v1.journal.ListEntriesResponse.entries:type_name -> vrooli.vrooli_memory.v1.journal.Entry
-	5,  // 12: vrooli.vrooli_memory.v1.journal.JournalService.AppendEntry:input_type -> vrooli.vrooli_memory.v1.journal.AppendEntryRequest
-	7,  // 13: vrooli.vrooli_memory.v1.journal.JournalService.GetEntry:input_type -> vrooli.vrooli_memory.v1.journal.GetEntryRequest
-	9,  // 14: vrooli.vrooli_memory.v1.journal.JournalService.ListEntries:input_type -> vrooli.vrooli_memory.v1.journal.ListEntriesRequest
-	11, // 15: vrooli.vrooli_memory.v1.journal.JournalService.ProcessClassificationRetries:input_type -> vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesRequest
-	13, // 16: vrooli.vrooli_memory.v1.journal.JournalService.ProcessEmbeddingRetries:input_type -> vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesRequest
-	6,  // 17: vrooli.vrooli_memory.v1.journal.JournalService.AppendEntry:output_type -> vrooli.vrooli_memory.v1.journal.AppendEntryResponse
-	8,  // 18: vrooli.vrooli_memory.v1.journal.JournalService.GetEntry:output_type -> vrooli.vrooli_memory.v1.journal.GetEntryResponse
-	10, // 19: vrooli.vrooli_memory.v1.journal.JournalService.ListEntries:output_type -> vrooli.vrooli_memory.v1.journal.ListEntriesResponse
-	12, // 20: vrooli.vrooli_memory.v1.journal.JournalService.ProcessClassificationRetries:output_type -> vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesResponse
-	14, // 21: vrooli.vrooli_memory.v1.journal.JournalService.ProcessEmbeddingRetries:output_type -> vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesResponse
-	17, // [17:22] is the sub-list for method output_type
-	12, // [12:17] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	1,  // 0: vrooli.vrooli_memory.v1.journal.ListClassificationNoticesResponse.notices:type_name -> vrooli.vrooli_memory.v1.journal.ClassificationNotice
+	4,  // 1: vrooli.vrooli_memory.v1.journal.Entry.attribution:type_name -> vrooli.vrooli_memory.v1.journal.Attribution
+	5,  // 2: vrooli.vrooli_memory.v1.journal.Entry.correlation:type_name -> vrooli.vrooli_memory.v1.journal.Correlation
+	6,  // 3: vrooli.vrooli_memory.v1.journal.Entry.import_provenance:type_name -> vrooli.vrooli_memory.v1.journal.ImportProvenance
+	3,  // 4: vrooli.vrooli_memory.v1.journal.Entry.facet_texts:type_name -> vrooli.vrooli_memory.v1.journal.FacetText
+	20, // 5: vrooli.vrooli_memory.v1.journal.Entry.created_at:type_name -> google.protobuf.Timestamp
+	20, // 6: vrooli.vrooli_memory.v1.journal.Entry.superseded_at:type_name -> google.protobuf.Timestamp
+	7,  // 7: vrooli.vrooli_memory.v1.journal.RememberResponse.entries:type_name -> vrooli.vrooli_memory.v1.journal.Entry
+	4,  // 8: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.attribution:type_name -> vrooli.vrooli_memory.v1.journal.Attribution
+	5,  // 9: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.correlation:type_name -> vrooli.vrooli_memory.v1.journal.Correlation
+	6,  // 10: vrooli.vrooli_memory.v1.journal.AppendEntryRequest.import_provenance:type_name -> vrooli.vrooli_memory.v1.journal.ImportProvenance
+	7,  // 11: vrooli.vrooli_memory.v1.journal.AppendEntryResponse.entry:type_name -> vrooli.vrooli_memory.v1.journal.Entry
+	7,  // 12: vrooli.vrooli_memory.v1.journal.GetEntryResponse.entry:type_name -> vrooli.vrooli_memory.v1.journal.Entry
+	7,  // 13: vrooli.vrooli_memory.v1.journal.ListEntriesResponse.entries:type_name -> vrooli.vrooli_memory.v1.journal.Entry
+	8,  // 14: vrooli.vrooli_memory.v1.journal.JournalService.Remember:input_type -> vrooli.vrooli_memory.v1.journal.RememberRequest
+	10, // 15: vrooli.vrooli_memory.v1.journal.JournalService.AppendEntry:input_type -> vrooli.vrooli_memory.v1.journal.AppendEntryRequest
+	12, // 16: vrooli.vrooli_memory.v1.journal.JournalService.GetEntry:input_type -> vrooli.vrooli_memory.v1.journal.GetEntryRequest
+	14, // 17: vrooli.vrooli_memory.v1.journal.JournalService.ListEntries:input_type -> vrooli.vrooli_memory.v1.journal.ListEntriesRequest
+	16, // 18: vrooli.vrooli_memory.v1.journal.JournalService.ProcessClassificationRetries:input_type -> vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesRequest
+	18, // 19: vrooli.vrooli_memory.v1.journal.JournalService.ProcessEmbeddingRetries:input_type -> vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesRequest
+	0,  // 20: vrooli.vrooli_memory.v1.journal.JournalService.ListClassificationNotices:input_type -> vrooli.vrooli_memory.v1.journal.ListClassificationNoticesRequest
+	9,  // 21: vrooli.vrooli_memory.v1.journal.JournalService.Remember:output_type -> vrooli.vrooli_memory.v1.journal.RememberResponse
+	11, // 22: vrooli.vrooli_memory.v1.journal.JournalService.AppendEntry:output_type -> vrooli.vrooli_memory.v1.journal.AppendEntryResponse
+	13, // 23: vrooli.vrooli_memory.v1.journal.JournalService.GetEntry:output_type -> vrooli.vrooli_memory.v1.journal.GetEntryResponse
+	15, // 24: vrooli.vrooli_memory.v1.journal.JournalService.ListEntries:output_type -> vrooli.vrooli_memory.v1.journal.ListEntriesResponse
+	17, // 25: vrooli.vrooli_memory.v1.journal.JournalService.ProcessClassificationRetries:output_type -> vrooli.vrooli_memory.v1.journal.ProcessClassificationRetriesResponse
+	19, // 26: vrooli.vrooli_memory.v1.journal.JournalService.ProcessEmbeddingRetries:output_type -> vrooli.vrooli_memory.v1.journal.ProcessEmbeddingRetriesResponse
+	2,  // 27: vrooli.vrooli_memory.v1.journal.JournalService.ListClassificationNotices:output_type -> vrooli.vrooli_memory.v1.journal.ListClassificationNoticesResponse
+	21, // [21:28] is the sub-list for method output_type
+	14, // [14:21] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_memory_v1_journal_journal_proto_init() }
@@ -1172,7 +1528,7 @@ func file_vrooli_memory_v1_journal_journal_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_memory_v1_journal_journal_proto_rawDesc), len(file_vrooli_memory_v1_journal_journal_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

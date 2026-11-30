@@ -44,6 +44,7 @@ message Target {
   uint64 enrollment_generation = 3;
   // "bridge" | "ssh"
   string transport = 4;
+  string compute_manager_instance_id = 5;
 }
 
 // Precondition is one material fact the plan was compiled against.

@@ -13,7 +13,133 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file browser-automation-studio/v1/ai/ai.proto.
  */
 export const file_browser_automation_studio_v1_ai_ai: GenFile = /*@__PURE__*/
-  fileDesc("Cihicm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL2FpL2FpLnByb3RvEh9icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpInwKCFZpZXdwb3J0Eg0KBXdpZHRoGAEgASgFEg4KBmhlaWdodBgCIAEoBRI5ChNkZXZpY2Vfc2NhbGVfZmFjdG9yGAMgASgBQhe6SBQSEhkAAAAAAAAQQCkAAAAAAADgP0gAiAEBQhYKFF9kZXZpY2Vfc2NhbGVfZmFjdG9yIkAKCVJlY3RhbmdsZRIJCgF4GAEgASgBEgkKAXkYAiABKAESDQoFd2lkdGgYAyABKAESDgoGaGVpZ2h0GAQgASgBIlYKDlNlbGVjdG9yT3B0aW9uEhAKCHNlbGVjdG9yGAEgASgJEgwKBHR5cGUYAiABKAkSEgoKcm9idXN0bmVzcxgDIAEoARIQCghmYWxsYmFjaxgEIAEoCCLsAgoLRWxlbWVudEluZm8SDAoEdGV4dBgBIAEoCRIQCgh0YWdfbmFtZRgCIAEoCRIMCgR0eXBlGAMgASgJEkIKCXNlbGVjdG9ycxgEIAMoCzIvLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuU2VsZWN0b3JPcHRpb24SQAoMYm91bmRpbmdfYm94GAUgASgLMiouYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5SZWN0YW5nbGUSEgoKY29uZmlkZW5jZRgGIAEoARIQCghjYXRlZ29yeRgHIAEoCRJQCgphdHRyaWJ1dGVzGAggAygLMjwuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5FbGVtZW50SW5mby5BdHRyaWJ1dGVzRW50cnkaMQoPQXR0cmlidXRlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEijgEKC1BhZ2VDb250ZXh0Eg0KBXRpdGxlGAEgASgJEgsKA3VybBgCIAEoCRIRCgloYXNfbG9naW4YAyABKAgSEgoKaGFzX3NlYXJjaBgEIAEoCBISCgpmb3JtX2NvdW50GAUgASgFEhQKDGJ1dHRvbl9jb3VudBgGIAEoBRISCgpsaW5rX2NvdW50GAcgASgFIpQBCgxBSVN1Z2dlc3Rpb24SDgoGYWN0aW9uGAEgASgJEhMKC2Rlc2NyaXB0aW9uGAIgASgJEhQKDGVsZW1lbnRfdGV4dBgDIAEoCRIQCghzZWxlY3RvchgEIAEoCRISCgpjb25maWRlbmNlGAUgASgBEhAKCGNhdGVnb3J5GAYgASgJEhEKCXJlYXNvbmluZxgHIAEoCSJbCgpDb25zb2xlTG9nEg0KBWxldmVsGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSLQoJdGltZXN0YW1wGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKbAQoVRWxlbWVudEhpZXJhcmNoeUVudHJ5Ej0KB2VsZW1lbnQYASABKAsyLC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkVsZW1lbnRJbmZvEhAKCHNlbGVjdG9yGAIgASgJEg0KBWRlcHRoGAMgASgFEgwKBHBhdGgYBCADKAkSFAoMcGF0aF9zdW1tYXJ5GAUgASgJIrsBChZFbGVtZW50U2VsZWN0aW9uUmVzdWx0Ej0KB2VsZW1lbnQYASABKAsyLC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkVsZW1lbnRJbmZvEkoKCmNhbmRpZGF0ZXMYAiADKAsyNi5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkVsZW1lbnRIaWVyYXJjaHlFbnRyeRIWCg5zZWxlY3RlZF9pbmRleBgDIAEoBSLiAQocVGFrZVByZXZpZXdTY3JlZW5zaG90UmVxdWVzdBIUCgN1cmwYASABKAlCB7pIBHICEAESOwoIdmlld3BvcnQYAiABKAsyKS5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLlZpZXdwb3J0EhAKCHdhaXRfZm9yGAMgASgJEj4KCndhaXRfdW50aWwYBCABKA4yKi5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLldhaXRVbnRpbBIdCglzZXR0bGVfbXMYBSABKAVCCrpIBxoFGJh1KAAivQIKHVRha2VQcmV2aWV3U2NyZWVuc2hvdFJlc3BvbnNlEhYKDnNjcmVlbnNob3RfcG5nGAEgASgMEhQKDGNvbnRlbnRfdHlwZRgCIAEoCRJBCgxjb25zb2xlX2xvZ3MYAyADKAsyKy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkNvbnNvbGVMb2cSCwoDdXJsGAQgASgJEi8KC2NhcHR1cmVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBITCgtkdXJhdGlvbl9tcxgGIAEoAxIWCg52aWV3cG9ydF93aWR0aBgHIAEoBRIXCg92aWV3cG9ydF9oZWlnaHQYCCABKAUSJwoGZXZlbnRzGAkgAygLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdCItChVHZXRMaW5rUHJldmlld1JlcXVlc3QSFAoDdXJsGAEgASgJQge6SARyAhABIn4KFkdldExpbmtQcmV2aWV3UmVzcG9uc2USDQoFZm91bmQYASABKAgSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDQoFaW1hZ2UYBCABKAkSDwoHZmF2aWNvbhgFIAEoCRIRCglzaXRlX25hbWUYBiABKAkiLgoWQW5hbHl6ZUVsZW1lbnRzUmVxdWVzdBIUCgN1cmwYASABKAlCB7pIBHICEAEiugIKF0FuYWx5emVFbGVtZW50c1Jlc3BvbnNlEg8KB3N1Y2Nlc3MYASABKAgSPgoIZWxlbWVudHMYAiADKAsyLC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkVsZW1lbnRJbmZvEkUKDmFpX3N1Z2dlc3Rpb25zGAMgAygLMi0uYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5BSVN1Z2dlc3Rpb24SQgoMcGFnZV9jb250ZXh0GAQgASgLMiwuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5QYWdlQ29udGV4dBISCgpzY3JlZW5zaG90GAUgASgJEi8KC2NhcHR1cmVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJdCh1HZXRFbGVtZW50QXRDb29yZGluYXRlUmVxdWVzdBIUCgN1cmwYASABKAlCB7pIBHICEAESEgoBeBgCIAEoBUIHukgEGgIoABISCgF5GAMgASgFQge6SAQaAigAImwKHkdldEVsZW1lbnRBdENvb3JkaW5hdGVSZXNwb25zZRJKCglzZWxlY3Rpb24YASABKAsyNy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkVsZW1lbnRTZWxlY3Rpb25SZXN1bHQiXQoYQUlBbmFseXplRWxlbWVudHNSZXF1ZXN0EhQKA3VybBgBIAEoCUIHukgEcgIQARIXCgZpbnRlbnQYAiABKAlCB7pIBHICEAESEgoKc2NyZWVuc2hvdBgDIAEoCSJeChlBSUFuYWx5emVFbGVtZW50c1Jlc3BvbnNlEkEKC3N1Z2dlc3Rpb25zGAEgAygLMiwuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5FbGVtZW50SW5mbyLLAQoRR2V0RE9NVHJlZVJlcXVlc3QSFAoDdXJsGAEgASgJQge6SARyAhABEhAKCHdhaXRfZm9yGAIgASgJEj4KCndhaXRfdW50aWwYAyABKA4yKi5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLldhaXRVbnRpbBIdCglzZXR0bGVfbXMYBCABKAVCCrpIBxoFGJh1KAASEAoIY29tcHV0ZWQYBSABKAgSHQoJbWF4X25vZGVzGAYgASgFQgq6SAcaBRigHygBIjsKEkdldERPTVRyZWVSZXNwb25zZRIlCgR0cmVlGAEgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdCJhChBDcmVkaXRQb2xpY3lJbmZvEhgKEHJlcXVpcmVzX2NyZWRpdHMYASABKAgSGAoQY3JlZGl0c19wZXJfc3RlcBgCIAEoBRIZChFieXBhc3NfY29uZGl0aW9ucxgDIAMoCSLEAQoNTmF2aWdhdG9ySW5mbxIMCgR0eXBlGAEgASgJEhEKCWF2YWlsYWJsZRgCIAEoCBITCgtkZXNjcmlwdGlvbhgDIAEoCRJICg1jcmVkaXRfcG9saWN5GAQgASgLMjEuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5DcmVkaXRQb2xpY3lJbmZvEhcKD2FsbG93ZWRfc291cmNlcxgFIAMoCRIaChJ1bmF2YWlsYWJsZV9yZWFzb24YBiABKAkiLgoVTGlzdE5hdmlnYXRvcnNSZXF1ZXN0EhUKDWNsaWVudF9zb3VyY2UYASABKAkibQoWTGlzdE5hdmlnYXRvcnNSZXNwb25zZRJCCgpuYXZpZ2F0b3JzGAEgAygLMi4uYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5OYXZpZ2F0b3JJbmZvEg8KB2RlZmF1bHQYAiABKAkiSwoXTmF2aWdhdGlvblBvc3Rjb25kaXRpb24SEAoIc2VsZWN0b3IYASABKAkSDAoEbW9kZRgCIAEoCRIQCghleHBlY3RlZBgDIAEoCSJYChROYXZpZ2F0aW9uRXh0cmFjdGlvbhIMCgRuYW1lGAEgASgJEhAKCHNlbGVjdG9yGAIgASgJEhEKCWF0dHJpYnV0ZRgDIAEoCRINCgVsaW1pdBgEIAEoBSLtAgoWU3RhcnROYXZpZ2F0aW9uUmVxdWVzdBIbCgpzZXNzaW9uX2lkGAEgASgJQge6SARyAhABEhcKBnByb21wdBgCIAEoCUIHukgEcgIQARIWCgVtb2RlbBgDIAEoCUIHukgEcgIQARIRCgltYXhfc3RlcHMYBCABKAUSDwoHYXBpX2tleRgFIAEoCRIWCg5uYXZpZ2F0b3JfdHlwZRgGIAEoCRIVCg1jbGllbnRfc291cmNlGAcgASgJEhUKDWVmZmVjdF9wb2xpY3kYCCABKAkSUAoOcG9zdGNvbmRpdGlvbnMYCSADKAsyOC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLk5hdmlnYXRpb25Qb3N0Y29uZGl0aW9uEkkKCmV4dHJhY3Rpb24YCiADKAsyNS5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLk5hdmlnYXRpb25FeHRyYWN0aW9uInoKF1N0YXJ0TmF2aWdhdGlvblJlc3BvbnNlEhUKDW5hdmlnYXRpb25faWQYASABKAkSDgoGc3RhdHVzGAIgASgJEg0KBW1vZGVsGAMgASgJEhEKCW1heF9zdGVwcxgEIAEoBRIWCg5uYXZpZ2F0b3JfdHlwZRgFIAEoCSJRChpHZXROYXZpZ2F0aW9uU3RhdHVzUmVxdWVzdBIeCg1uYXZpZ2F0aW9uX2lkGAEgASgJQge6SARyAhABEhMKC3dhaXRfbWlsbGlzGAIgASgDIr8BCg5OYXZpZ2F0aW9uU3RlcBINCgVpbmRleBgBIAEoBRITCgthY3Rpb25fdHlwZRgCIAEoCRIQCghzZWxlY3RvchgDIAEoCRINCgV2YWx1ZRgEIAEoCRILCgN1cmwYBSABKAkSEwoLZGVzY3JpcHRpb24YBiABKAkSDwoHc3VjY2VzcxgHIAEoCBINCgVlcnJvchgIIAEoCRImCgJhdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi0QMKG0dldE5hdmlnYXRpb25TdGF0dXNSZXNwb25zZRIVCg1uYXZpZ2F0aW9uX2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSDgoGc3RhdHVzGAMgASgJEhIKCnN0ZXBfY291bnQYBCABKAUSFAoMdG90YWxfdG9rZW5zGAUgASgFEi4KCnN0YXJ0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDm5hdmlnYXRvcl90eXBlGAcgASgJEhAKCHRlcm1pbmFsGAggASgIEj4KBXN0ZXBzGAkgAygLMi8uYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5OYXZpZ2F0aW9uU3RlcBIYChB2ZXJpZmllZF9zdWNjZXNzGAogASgIEi8KDmV4dHJhY3RlZF9kYXRhGAsgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIaChJ2ZXJpZmljYXRpb25fZXJyb3IYDCABKAkSEQoJZmluYWxfdXJsGA0gASgJEg0KBWVycm9yGA4gASgJEg8KB3N1bW1hcnkYDyABKAkSGQoRdG90YWxfZHVyYXRpb25fbXMYECABKAMiOAoWQWJvcnROYXZpZ2F0aW9uUmVxdWVzdBIeCg1uYXZpZ2F0aW9uX2lkGAEgASgJQge6SARyAhABIlEKF0Fib3J0TmF2aWdhdGlvblJlc3BvbnNlEhUKDW5hdmlnYXRpb25faWQYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB21lc3NhZ2UYAyABKAkiOQoXUmVzdW1lTmF2aWdhdGlvblJlcXVlc3QSHgoNbmF2aWdhdGlvbl9pZBgBIAEoCUIHukgEcgIQASJSChhSZXN1bWVOYXZpZ2F0aW9uUmVzcG9uc2USFQoNbmF2aWdhdGlvbl9pZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDwoHbWVzc2FnZRgDIAEoCSp5CglXYWl0VW50aWwSGgoWV0FJVF9VTlRJTF9VTlNQRUNJRklFRBAAEhMKD1dBSVRfVU5USUxfTE9BRBABEh8KG1dBSVRfVU5USUxfRE9NQ09OVEVOVExPQURFRBACEhoKFldBSVRfVU5USUxfTkVUV09SS0lETEUQAzLPBgoJQUlTZXJ2aWNlEpYBChVUYWtlUHJldmlld1NjcmVlbnNob3QSPS5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLlRha2VQcmV2aWV3U2NyZWVuc2hvdFJlcXVlc3QaPi5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLlRha2VQcmV2aWV3U2NyZWVuc2hvdFJlc3BvbnNlEoEBCg5HZXRMaW5rUHJldmlldxI2LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuR2V0TGlua1ByZXZpZXdSZXF1ZXN0GjcuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5HZXRMaW5rUHJldmlld1Jlc3BvbnNlEoQBCg9BbmFseXplRWxlbWVudHMSNy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkFuYWx5emVFbGVtZW50c1JlcXVlc3QaOC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkFuYWx5emVFbGVtZW50c1Jlc3BvbnNlEpkBChZHZXRFbGVtZW50QXRDb29yZGluYXRlEj4uYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5HZXRFbGVtZW50QXRDb29yZGluYXRlUmVxdWVzdBo/LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuR2V0RWxlbWVudEF0Q29vcmRpbmF0ZVJlc3BvbnNlEooBChFBSUFuYWx5emVFbGVtZW50cxI5LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuQUlBbmFseXplRWxlbWVudHNSZXF1ZXN0GjouYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5BSUFuYWx5emVFbGVtZW50c1Jlc3BvbnNlEnUKCkdldERPTVRyZWUSMi5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkdldERPTVRyZWVSZXF1ZXN0GjMuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5HZXRET01UcmVlUmVzcG9uc2UyyAUKF1Zpc2lvbk5hdmlnYXRpb25TZXJ2aWNlEoEBCg5MaXN0TmF2aWdhdG9ycxI2LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuTGlzdE5hdmlnYXRvcnNSZXF1ZXN0GjcuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5MaXN0TmF2aWdhdG9yc1Jlc3BvbnNlEoQBCg9TdGFydE5hdmlnYXRpb24SNy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLlN0YXJ0TmF2aWdhdGlvblJlcXVlc3QaOC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLlN0YXJ0TmF2aWdhdGlvblJlc3BvbnNlEpABChNHZXROYXZpZ2F0aW9uU3RhdHVzEjsuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5HZXROYXZpZ2F0aW9uU3RhdHVzUmVxdWVzdBo8LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuR2V0TmF2aWdhdGlvblN0YXR1c1Jlc3BvbnNlEoQBCg9BYm9ydE5hdmlnYXRpb24SNy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkFib3J0TmF2aWdhdGlvblJlcXVlc3QaOC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkFib3J0TmF2aWdhdGlvblJlc3BvbnNlEocBChBSZXN1bWVOYXZpZ2F0aW9uEjguYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5SZXN1bWVOYXZpZ2F0aW9uUmVxdWVzdBo5LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuUmVzdW1lTmF2aWdhdGlvblJlc3BvbnNlQlNaUWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vYnJvd3Nlci1hdXRvbWF0aW9uLXN0dWRpby92MS9haTthaWIGcHJvdG8z", [file_buf_validate_validate, file_google_protobuf_struct, file_google_protobuf_timestamp]);
+  fileDesc("Cihicm93c2VyLWF1dG9tYXRpb24tc3R1ZGlvL3YxL2FpL2FpLnByb3RvEh9icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpIrsDChJBSUluZmVyZW5jZVJlY2VpcHQSGQoRcm9vdF9vcGVyYXRpb25faWQYASABKAkSHAoUYmlsbGluZ19vcGVyYXRpb25faWQYAiABKAkSDgoGc291cmNlGAMgASgJEhAKCHByb3ZpZGVyGAQgASgJEg0KBW1vZGVsGAUgASgJEhsKE3Byb3ZpZGVyX2NhbGxzX21hZGUYBiABKAUSFAoMaW5wdXRfdG9rZW5zGAcgASgJEhUKDW91dHB1dF90b2tlbnMYCCABKAkSHwoXaW5wdXRfdG9rZW5zX3Byb3ZlbmFuY2UYCSABKAkSIAoYb3V0cHV0X3Rva2Vuc19wcm92ZW5hbmNlGAogASgJEhMKC2Nvc3RfbWljcm9zGAsgASgJEhcKD2Nvc3RfcHJvdmVuYW5jZRgMIAEoCRIXCg9jcmVkaXRzX2NoYXJnZWQYDSABKAkSGQoRYWNjb3VudGluZ19zdGF0dXMYDiABKAkSTAoHYXBwbGllZBgPIAEoCzI7LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuQUlJbmZlcmVuY2VBcHBsaWVkU2V0dGluZ3MitAEKGkFJSW5mZXJlbmNlQXBwbGllZFNldHRpbmdzEiMKG21heF9vdXRwdXRfdG9rZW5zX2VmZmVjdGl2ZRgBIAEoBRIgChhtYXhfb3V0cHV0X3Rva2Vuc19zb3VyY2UYAiABKAkSHQoQdGVtcGVyYXR1cmVfc2VudBgDIAEoAUgAiAEBEhsKE3RlbXBlcmF0dXJlX3N1cHBvcnQYBCABKAlCEwoRX3RlbXBlcmF0dXJlX3NlbnQifAoIVmlld3BvcnQSDQoFd2lkdGgYASABKAUSDgoGaGVpZ2h0GAIgASgFEjkKE2RldmljZV9zY2FsZV9mYWN0b3IYAyABKAFCF7pIFBISGQAAAAAAABBAKQAAAAAAAOA/SACIAQFCFgoUX2RldmljZV9zY2FsZV9mYWN0b3IiQAoJUmVjdGFuZ2xlEgkKAXgYASABKAESCQoBeRgCIAEoARINCgV3aWR0aBgDIAEoARIOCgZoZWlnaHQYBCABKAEiVgoOU2VsZWN0b3JPcHRpb24SEAoIc2VsZWN0b3IYASABKAkSDAoEdHlwZRgCIAEoCRISCgpyb2J1c3RuZXNzGAMgASgBEhAKCGZhbGxiYWNrGAQgASgIIuwCCgtFbGVtZW50SW5mbxIMCgR0ZXh0GAEgASgJEhAKCHRhZ19uYW1lGAIgASgJEgwKBHR5cGUYAyABKAkSQgoJc2VsZWN0b3JzGAQgAygLMi8uYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5TZWxlY3Rvck9wdGlvbhJACgxib3VuZGluZ19ib3gYBSABKAsyKi5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLlJlY3RhbmdsZRISCgpjb25maWRlbmNlGAYgASgBEhAKCGNhdGVnb3J5GAcgASgJElAKCmF0dHJpYnV0ZXMYCCADKAsyPC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkVsZW1lbnRJbmZvLkF0dHJpYnV0ZXNFbnRyeRoxCg9BdHRyaWJ1dGVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKOAQoLUGFnZUNvbnRleHQSDQoFdGl0bGUYASABKAkSCwoDdXJsGAIgASgJEhEKCWhhc19sb2dpbhgDIAEoCBISCgpoYXNfc2VhcmNoGAQgASgIEhIKCmZvcm1fY291bnQYBSABKAUSFAoMYnV0dG9uX2NvdW50GAYgASgFEhIKCmxpbmtfY291bnQYByABKAUilAEKDEFJU3VnZ2VzdGlvbhIOCgZhY3Rpb24YASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSFAoMZWxlbWVudF90ZXh0GAMgASgJEhAKCHNlbGVjdG9yGAQgASgJEhIKCmNvbmZpZGVuY2UYBSABKAESEAoIY2F0ZWdvcnkYBiABKAkSEQoJcmVhc29uaW5nGAcgASgJIlsKCkNvbnNvbGVMb2cSDQoFbGV2ZWwYASABKAkSDwoHbWVzc2FnZRgCIAEoCRItCgl0aW1lc3RhbXAYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpsBChVFbGVtZW50SGllcmFyY2h5RW50cnkSPQoHZWxlbWVudBgBIAEoCzIsLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuRWxlbWVudEluZm8SEAoIc2VsZWN0b3IYAiABKAkSDQoFZGVwdGgYAyABKAUSDAoEcGF0aBgEIAMoCRIUCgxwYXRoX3N1bW1hcnkYBSABKAkiuwEKFkVsZW1lbnRTZWxlY3Rpb25SZXN1bHQSPQoHZWxlbWVudBgBIAEoCzIsLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuRWxlbWVudEluZm8SSgoKY2FuZGlkYXRlcxgCIAMoCzI2LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuRWxlbWVudEhpZXJhcmNoeUVudHJ5EhYKDnNlbGVjdGVkX2luZGV4GAMgASgFIuIBChxUYWtlUHJldmlld1NjcmVlbnNob3RSZXF1ZXN0EhQKA3VybBgBIAEoCUIHukgEcgIQARI7Cgh2aWV3cG9ydBgCIAEoCzIpLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuVmlld3BvcnQSEAoId2FpdF9mb3IYAyABKAkSPgoKd2FpdF91bnRpbBgEIAEoDjIqLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuV2FpdFVudGlsEh0KCXNldHRsZV9tcxgFIAEoBUIKukgHGgUYmHUoACK9AgodVGFrZVByZXZpZXdTY3JlZW5zaG90UmVzcG9uc2USFgoOc2NyZWVuc2hvdF9wbmcYASABKAwSFAoMY29udGVudF90eXBlGAIgASgJEkEKDGNvbnNvbGVfbG9ncxgDIAMoCzIrLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuQ29uc29sZUxvZxILCgN1cmwYBCABKAkSLwoLY2FwdHVyZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2R1cmF0aW9uX21zGAYgASgDEhYKDnZpZXdwb3J0X3dpZHRoGAcgASgFEhcKD3ZpZXdwb3J0X2hlaWdodBgIIAEoBRInCgZldmVudHMYCSADKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0Ii0KFUdldExpbmtQcmV2aWV3UmVxdWVzdBIUCgN1cmwYASABKAlCB7pIBHICEAEifgoWR2V0TGlua1ByZXZpZXdSZXNwb25zZRINCgVmb3VuZBgBIAEoCBINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRINCgVpbWFnZRgEIAEoCRIPCgdmYXZpY29uGAUgASgJEhEKCXNpdGVfbmFtZRgGIAEoCSIuChZBbmFseXplRWxlbWVudHNSZXF1ZXN0EhQKA3VybBgBIAEoCUIHukgEcgIQASKKAwoXQW5hbHl6ZUVsZW1lbnRzUmVzcG9uc2USDwoHc3VjY2VzcxgBIAEoCBI+CghlbGVtZW50cxgCIAMoCzIsLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuRWxlbWVudEluZm8SRQoOYWlfc3VnZ2VzdGlvbnMYAyADKAsyLS5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkFJU3VnZ2VzdGlvbhJCCgxwYWdlX2NvbnRleHQYBCABKAsyLC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLlBhZ2VDb250ZXh0EhIKCnNjcmVlbnNob3QYBSABKAkSLwoLY2FwdHVyZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEk4KEWluZmVyZW5jZV9yZWNlaXB0GAcgASgLMjMuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5BSUluZmVyZW5jZVJlY2VpcHQiXQodR2V0RWxlbWVudEF0Q29vcmRpbmF0ZVJlcXVlc3QSFAoDdXJsGAEgASgJQge6SARyAhABEhIKAXgYAiABKAVCB7pIBBoCKAASEgoBeRgDIAEoBUIHukgEGgIoACJsCh5HZXRFbGVtZW50QXRDb29yZGluYXRlUmVzcG9uc2USSgoJc2VsZWN0aW9uGAEgASgLMjcuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5FbGVtZW50U2VsZWN0aW9uUmVzdWx0Il0KGEFJQW5hbHl6ZUVsZW1lbnRzUmVxdWVzdBIUCgN1cmwYASABKAlCB7pIBHICEAESFwoGaW50ZW50GAIgASgJQge6SARyAhABEhIKCnNjcmVlbnNob3QYAyABKAkirgEKGUFJQW5hbHl6ZUVsZW1lbnRzUmVzcG9uc2USQQoLc3VnZ2VzdGlvbnMYASADKAsyLC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkVsZW1lbnRJbmZvEk4KEWluZmVyZW5jZV9yZWNlaXB0GAIgASgLMjMuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5BSUluZmVyZW5jZVJlY2VpcHQiywEKEUdldERPTVRyZWVSZXF1ZXN0EhQKA3VybBgBIAEoCUIHukgEcgIQARIQCgh3YWl0X2ZvchgCIAEoCRI+Cgp3YWl0X3VudGlsGAMgASgOMiouYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5XYWl0VW50aWwSHQoJc2V0dGxlX21zGAQgASgFQgq6SAcaBRiYdSgAEhAKCGNvbXB1dGVkGAUgASgIEh0KCW1heF9ub2RlcxgGIAEoBUIKukgHGgUYoB8oASI7ChJHZXRET01UcmVlUmVzcG9uc2USJQoEdHJlZRgBIAEoCzIXLmdvb2dsZS5wcm90b2J1Zi5TdHJ1Y3QiYQoQQ3JlZGl0UG9saWN5SW5mbxIYChByZXF1aXJlc19jcmVkaXRzGAEgASgIEhgKEGNyZWRpdHNfcGVyX3N0ZXAYAiABKAUSGQoRYnlwYXNzX2NvbmRpdGlvbnMYAyADKAkixAEKDU5hdmlnYXRvckluZm8SDAoEdHlwZRgBIAEoCRIRCglhdmFpbGFibGUYAiABKAgSEwoLZGVzY3JpcHRpb24YAyABKAkSSAoNY3JlZGl0X3BvbGljeRgEIAEoCzIxLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuQ3JlZGl0UG9saWN5SW5mbxIXCg9hbGxvd2VkX3NvdXJjZXMYBSADKAkSGgoSdW5hdmFpbGFibGVfcmVhc29uGAYgASgJIi4KFUxpc3ROYXZpZ2F0b3JzUmVxdWVzdBIVCg1jbGllbnRfc291cmNlGAEgASgJIm0KFkxpc3ROYXZpZ2F0b3JzUmVzcG9uc2USQgoKbmF2aWdhdG9ycxgBIAMoCzIuLmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuTmF2aWdhdG9ySW5mbxIPCgdkZWZhdWx0GAIgASgJIksKF05hdmlnYXRpb25Qb3N0Y29uZGl0aW9uEhAKCHNlbGVjdG9yGAEgASgJEgwKBG1vZGUYAiABKAkSEAoIZXhwZWN0ZWQYAyABKAkiWAoUTmF2aWdhdGlvbkV4dHJhY3Rpb24SDAoEbmFtZRgBIAEoCRIQCghzZWxlY3RvchgCIAEoCRIRCglhdHRyaWJ1dGUYAyABKAkSDQoFbGltaXQYBCABKAUi7QIKFlN0YXJ0TmF2aWdhdGlvblJlcXVlc3QSGwoKc2Vzc2lvbl9pZBgBIAEoCUIHukgEcgIQARIXCgZwcm9tcHQYAiABKAlCB7pIBHICEAESFgoFbW9kZWwYAyABKAlCB7pIBHICEAESEQoJbWF4X3N0ZXBzGAQgASgFEg8KB2FwaV9rZXkYBSABKAkSFgoObmF2aWdhdG9yX3R5cGUYBiABKAkSFQoNY2xpZW50X3NvdXJjZRgHIAEoCRIVCg1lZmZlY3RfcG9saWN5GAggASgJElAKDnBvc3Rjb25kaXRpb25zGAkgAygLMjguYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5OYXZpZ2F0aW9uUG9zdGNvbmRpdGlvbhJJCgpleHRyYWN0aW9uGAogAygLMjUuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5OYXZpZ2F0aW9uRXh0cmFjdGlvbiJ6ChdTdGFydE5hdmlnYXRpb25SZXNwb25zZRIVCg1uYXZpZ2F0aW9uX2lkGAEgASgJEg4KBnN0YXR1cxgCIAEoCRINCgVtb2RlbBgDIAEoCRIRCgltYXhfc3RlcHMYBCABKAUSFgoObmF2aWdhdG9yX3R5cGUYBSABKAkiUQoaR2V0TmF2aWdhdGlvblN0YXR1c1JlcXVlc3QSHgoNbmF2aWdhdGlvbl9pZBgBIAEoCUIHukgEcgIQARITCgt3YWl0X21pbGxpcxgCIAEoAyKPAgoOTmF2aWdhdGlvblN0ZXASDQoFaW5kZXgYASABKAUSEwoLYWN0aW9uX3R5cGUYAiABKAkSEAoIc2VsZWN0b3IYAyABKAkSDQoFdmFsdWUYBCABKAkSCwoDdXJsGAUgASgJEhMKC2Rlc2NyaXB0aW9uGAYgASgJEg8KB3N1Y2Nlc3MYByABKAgSDQoFZXJyb3IYCCABKAkSJgoCYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEk4KEWluZmVyZW5jZV9yZWNlaXB0GAogASgLMjMuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5BSUluZmVyZW5jZVJlY2VpcHQi0QMKG0dldE5hdmlnYXRpb25TdGF0dXNSZXNwb25zZRIVCg1uYXZpZ2F0aW9uX2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSDgoGc3RhdHVzGAMgASgJEhIKCnN0ZXBfY291bnQYBCABKAUSFAoMdG90YWxfdG9rZW5zGAUgASgFEi4KCnN0YXJ0ZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhYKDm5hdmlnYXRvcl90eXBlGAcgASgJEhAKCHRlcm1pbmFsGAggASgIEj4KBXN0ZXBzGAkgAygLMi8uYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5OYXZpZ2F0aW9uU3RlcBIYChB2ZXJpZmllZF9zdWNjZXNzGAogASgIEi8KDmV4dHJhY3RlZF9kYXRhGAsgASgLMhcuZ29vZ2xlLnByb3RvYnVmLlN0cnVjdBIaChJ2ZXJpZmljYXRpb25fZXJyb3IYDCABKAkSEQoJZmluYWxfdXJsGA0gASgJEg0KBWVycm9yGA4gASgJEg8KB3N1bW1hcnkYDyABKAkSGQoRdG90YWxfZHVyYXRpb25fbXMYECABKAMiOAoWQWJvcnROYXZpZ2F0aW9uUmVxdWVzdBIeCg1uYXZpZ2F0aW9uX2lkGAEgASgJQge6SARyAhABIlEKF0Fib3J0TmF2aWdhdGlvblJlc3BvbnNlEhUKDW5hdmlnYXRpb25faWQYASABKAkSDgoGc3RhdHVzGAIgASgJEg8KB21lc3NhZ2UYAyABKAkiOQoXUmVzdW1lTmF2aWdhdGlvblJlcXVlc3QSHgoNbmF2aWdhdGlvbl9pZBgBIAEoCUIHukgEcgIQASJSChhSZXN1bWVOYXZpZ2F0aW9uUmVzcG9uc2USFQoNbmF2aWdhdGlvbl9pZBgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDwoHbWVzc2FnZRgDIAEoCSp5CglXYWl0VW50aWwSGgoWV0FJVF9VTlRJTF9VTlNQRUNJRklFRBAAEhMKD1dBSVRfVU5USUxfTE9BRBABEh8KG1dBSVRfVU5USUxfRE9NQ09OVEVOVExPQURFRBACEhoKFldBSVRfVU5USUxfTkVUV09SS0lETEUQAzLPBgoJQUlTZXJ2aWNlEpYBChVUYWtlUHJldmlld1NjcmVlbnNob3QSPS5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLlRha2VQcmV2aWV3U2NyZWVuc2hvdFJlcXVlc3QaPi5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLlRha2VQcmV2aWV3U2NyZWVuc2hvdFJlc3BvbnNlEoEBCg5HZXRMaW5rUHJldmlldxI2LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuR2V0TGlua1ByZXZpZXdSZXF1ZXN0GjcuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5HZXRMaW5rUHJldmlld1Jlc3BvbnNlEoQBCg9BbmFseXplRWxlbWVudHMSNy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkFuYWx5emVFbGVtZW50c1JlcXVlc3QaOC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkFuYWx5emVFbGVtZW50c1Jlc3BvbnNlEpkBChZHZXRFbGVtZW50QXRDb29yZGluYXRlEj4uYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5HZXRFbGVtZW50QXRDb29yZGluYXRlUmVxdWVzdBo/LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuR2V0RWxlbWVudEF0Q29vcmRpbmF0ZVJlc3BvbnNlEooBChFBSUFuYWx5emVFbGVtZW50cxI5LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuQUlBbmFseXplRWxlbWVudHNSZXF1ZXN0GjouYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5BSUFuYWx5emVFbGVtZW50c1Jlc3BvbnNlEnUKCkdldERPTVRyZWUSMi5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkdldERPTVRyZWVSZXF1ZXN0GjMuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5HZXRET01UcmVlUmVzcG9uc2UyyAUKF1Zpc2lvbk5hdmlnYXRpb25TZXJ2aWNlEoEBCg5MaXN0TmF2aWdhdG9ycxI2LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuTGlzdE5hdmlnYXRvcnNSZXF1ZXN0GjcuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5MaXN0TmF2aWdhdG9yc1Jlc3BvbnNlEoQBCg9TdGFydE5hdmlnYXRpb24SNy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLlN0YXJ0TmF2aWdhdGlvblJlcXVlc3QaOC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLlN0YXJ0TmF2aWdhdGlvblJlc3BvbnNlEpABChNHZXROYXZpZ2F0aW9uU3RhdHVzEjsuYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5HZXROYXZpZ2F0aW9uU3RhdHVzUmVxdWVzdBo8LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuR2V0TmF2aWdhdGlvblN0YXR1c1Jlc3BvbnNlEoQBCg9BYm9ydE5hdmlnYXRpb24SNy5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkFib3J0TmF2aWdhdGlvblJlcXVlc3QaOC5icm93c2VyX2F1dG9tYXRpb25fc3R1ZGlvLnYxLmFpLkFib3J0TmF2aWdhdGlvblJlc3BvbnNlEocBChBSZXN1bWVOYXZpZ2F0aW9uEjguYnJvd3Nlcl9hdXRvbWF0aW9uX3N0dWRpby52MS5haS5SZXN1bWVOYXZpZ2F0aW9uUmVxdWVzdBo5LmJyb3dzZXJfYXV0b21hdGlvbl9zdHVkaW8udjEuYWkuUmVzdW1lTmF2aWdhdGlvblJlc3BvbnNlQlNaUWdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vYnJvd3Nlci1hdXRvbWF0aW9uLXN0dWRpby92MS9haTthaWIGcHJvdG8z", [file_buf_validate_validate, file_google_protobuf_struct, file_google_protobuf_timestamp]);
+
+/**
+ * AIInferenceReceipt records the gateway accounting reported for a browser AI
+ * call so clients can display and reconcile the outcome. Token counts, cost,
+ * and credits use decimal strings to preserve exact values across clients.
+ *
+ * @generated from message browser_automation_studio.v1.ai.AIInferenceReceipt
+ */
+export type AIInferenceReceipt = Message<"browser_automation_studio.v1.ai.AIInferenceReceipt"> & {
+  /**
+   * @generated from field: string root_operation_id = 1;
+   */
+  rootOperationId: string;
+
+  /**
+   * @generated from field: string billing_operation_id = 2;
+   */
+  billingOperationId: string;
+
+  /**
+   * @generated from field: string source = 3;
+   */
+  source: string;
+
+  /**
+   * @generated from field: string provider = 4;
+   */
+  provider: string;
+
+  /**
+   * @generated from field: string model = 5;
+   */
+  model: string;
+
+  /**
+   * @generated from field: int32 provider_calls_made = 6;
+   */
+  providerCallsMade: number;
+
+  /**
+   * @generated from field: string input_tokens = 7;
+   */
+  inputTokens: string;
+
+  /**
+   * @generated from field: string output_tokens = 8;
+   */
+  outputTokens: string;
+
+  /**
+   * @generated from field: string input_tokens_provenance = 9;
+   */
+  inputTokensProvenance: string;
+
+  /**
+   * @generated from field: string output_tokens_provenance = 10;
+   */
+  outputTokensProvenance: string;
+
+  /**
+   * @generated from field: string cost_micros = 11;
+   */
+  costMicros: string;
+
+  /**
+   * @generated from field: string cost_provenance = 12;
+   */
+  costProvenance: string;
+
+  /**
+   * @generated from field: string credits_charged = 13;
+   */
+  creditsCharged: string;
+
+  /**
+   * @generated from field: string accounting_status = 14;
+   */
+  accountingStatus: string;
+
+  /**
+   * @generated from field: browser_automation_studio.v1.ai.AIInferenceAppliedSettings applied = 15;
+   */
+  applied?: AIInferenceAppliedSettings | undefined;
+};
+
+/**
+ * Describes the message browser_automation_studio.v1.ai.AIInferenceReceipt.
+ * Use `create(AIInferenceReceiptSchema)` to create a new message.
+ */
+export const AIInferenceReceiptSchema: GenMessage<AIInferenceReceipt> = /*@__PURE__*/
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 0);
+
+/**
+ * AIInferenceAppliedSettings describes the settings the gateway applied to
+ * the provider call. A missing temperature means none was sent.
+ *
+ * @generated from message browser_automation_studio.v1.ai.AIInferenceAppliedSettings
+ */
+export type AIInferenceAppliedSettings = Message<"browser_automation_studio.v1.ai.AIInferenceAppliedSettings"> & {
+  /**
+   * @generated from field: int32 max_output_tokens_effective = 1;
+   */
+  maxOutputTokensEffective: number;
+
+  /**
+   * @generated from field: string max_output_tokens_source = 2;
+   */
+  maxOutputTokensSource: string;
+
+  /**
+   * @generated from field: optional double temperature_sent = 3;
+   */
+  temperatureSent?: number | undefined;
+
+  /**
+   * @generated from field: string temperature_support = 4;
+   */
+  temperatureSupport: string;
+};
+
+/**
+ * Describes the message browser_automation_studio.v1.ai.AIInferenceAppliedSettings.
+ * Use `create(AIInferenceAppliedSettingsSchema)` to create a new message.
+ */
+export const AIInferenceAppliedSettingsSchema: GenMessage<AIInferenceAppliedSettings> = /*@__PURE__*/
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 1);
 
 /**
  * Viewport mirrors the optional browser viewport hint accepted by the
@@ -44,7 +170,7 @@ export type Viewport = Message<"browser_automation_studio.v1.ai.Viewport"> & {
  * Use `create(ViewportSchema)` to create a new message.
  */
 export const ViewportSchema: GenMessage<Viewport> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 0);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 2);
 
 /**
  * Rectangle is an element bounding box in CSS pixels.
@@ -78,7 +204,7 @@ export type Rectangle = Message<"browser_automation_studio.v1.ai.Rectangle"> & {
  * Use `create(RectangleSchema)` to create a new message.
  */
 export const RectangleSchema: GenMessage<Rectangle> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 1);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 3);
 
 /**
  * SelectorOption is a single selector candidate with stability metadata.
@@ -120,7 +246,7 @@ export type SelectorOption = Message<"browser_automation_studio.v1.ai.SelectorOp
  * Use `create(SelectorOptionSchema)` to create a new message.
  */
 export const SelectorOptionSchema: GenMessage<SelectorOption> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 2);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 4);
 
 /**
  * ElementInfo describes a single interactive element on a page.
@@ -180,7 +306,7 @@ export type ElementInfo = Message<"browser_automation_studio.v1.ai.ElementInfo">
  * Use `create(ElementInfoSchema)` to create a new message.
  */
 export const ElementInfoSchema: GenMessage<ElementInfo> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 3);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 5);
 
 /**
  * PageContext describes the high-level shape of the page.
@@ -229,7 +355,7 @@ export type PageContext = Message<"browser_automation_studio.v1.ai.PageContext">
  * Use `create(PageContextSchema)` to create a new message.
  */
 export const PageContextSchema: GenMessage<PageContext> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 4);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 6);
 
 /**
  * AISuggestion is one LLM-proposed automation step.
@@ -278,7 +404,7 @@ export type AISuggestion = Message<"browser_automation_studio.v1.ai.AISuggestion
  * Use `create(AISuggestionSchema)` to create a new message.
  */
 export const AISuggestionSchema: GenMessage<AISuggestion> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 5);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 7);
 
 /**
  * ConsoleLog mirrors a single browser console entry captured during preview.
@@ -309,7 +435,7 @@ export type ConsoleLog = Message<"browser_automation_studio.v1.ai.ConsoleLog"> &
  * Use `create(ConsoleLogSchema)` to create a new message.
  */
 export const ConsoleLogSchema: GenMessage<ConsoleLog> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 6);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 8);
 
 /**
  * ElementHierarchyEntry is one ancestor option along the DOM path from a
@@ -349,7 +475,7 @@ export type ElementHierarchyEntry = Message<"browser_automation_studio.v1.ai.Ele
  * Use `create(ElementHierarchyEntrySchema)` to create a new message.
  */
 export const ElementHierarchyEntrySchema: GenMessage<ElementHierarchyEntry> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 7);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 9);
 
 /**
  * ElementSelectionResult is the response payload from a coordinate probe.
@@ -378,7 +504,7 @@ export type ElementSelectionResult = Message<"browser_automation_studio.v1.ai.El
  * Use `create(ElementSelectionResultSchema)` to create a new message.
  */
 export const ElementSelectionResultSchema: GenMessage<ElementSelectionResult> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 8);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 10);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.TakePreviewScreenshotRequest
@@ -425,7 +551,7 @@ export type TakePreviewScreenshotRequest = Message<"browser_automation_studio.v1
  * Use `create(TakePreviewScreenshotRequestSchema)` to create a new message.
  */
 export const TakePreviewScreenshotRequestSchema: GenMessage<TakePreviewScreenshotRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 9);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 11);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.TakePreviewScreenshotResponse
@@ -489,7 +615,7 @@ export type TakePreviewScreenshotResponse = Message<"browser_automation_studio.v
  * Use `create(TakePreviewScreenshotResponseSchema)` to create a new message.
  */
 export const TakePreviewScreenshotResponseSchema: GenMessage<TakePreviewScreenshotResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 10);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 12);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.GetLinkPreviewRequest
@@ -508,7 +634,7 @@ export type GetLinkPreviewRequest = Message<"browser_automation_studio.v1.ai.Get
  * Use `create(GetLinkPreviewRequestSchema)` to create a new message.
  */
 export const GetLinkPreviewRequestSchema: GenMessage<GetLinkPreviewRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 11);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 13);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.GetLinkPreviewResponse
@@ -553,7 +679,7 @@ export type GetLinkPreviewResponse = Message<"browser_automation_studio.v1.ai.Ge
  * Use `create(GetLinkPreviewResponseSchema)` to create a new message.
  */
 export const GetLinkPreviewResponseSchema: GenMessage<GetLinkPreviewResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 12);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 14);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.AnalyzeElementsRequest
@@ -572,7 +698,7 @@ export type AnalyzeElementsRequest = Message<"browser_automation_studio.v1.ai.An
  * Use `create(AnalyzeElementsRequestSchema)` to create a new message.
  */
 export const AnalyzeElementsRequestSchema: GenMessage<AnalyzeElementsRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 13);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 15);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.AnalyzeElementsResponse
@@ -609,6 +735,11 @@ export type AnalyzeElementsResponse = Message<"browser_automation_studio.v1.ai.A
    * @generated from field: google.protobuf.Timestamp captured_at = 6;
    */
   capturedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: browser_automation_studio.v1.ai.AIInferenceReceipt inference_receipt = 7;
+   */
+  inferenceReceipt?: AIInferenceReceipt | undefined;
 };
 
 /**
@@ -616,7 +747,7 @@ export type AnalyzeElementsResponse = Message<"browser_automation_studio.v1.ai.A
  * Use `create(AnalyzeElementsResponseSchema)` to create a new message.
  */
 export const AnalyzeElementsResponseSchema: GenMessage<AnalyzeElementsResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 14);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 16);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.GetElementAtCoordinateRequest
@@ -645,7 +776,7 @@ export type GetElementAtCoordinateRequest = Message<"browser_automation_studio.v
  * Use `create(GetElementAtCoordinateRequestSchema)` to create a new message.
  */
 export const GetElementAtCoordinateRequestSchema: GenMessage<GetElementAtCoordinateRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 15);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 17);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.GetElementAtCoordinateResponse
@@ -662,7 +793,7 @@ export type GetElementAtCoordinateResponse = Message<"browser_automation_studio.
  * Use `create(GetElementAtCoordinateResponseSchema)` to create a new message.
  */
 export const GetElementAtCoordinateResponseSchema: GenMessage<GetElementAtCoordinateResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 16);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 18);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.AIAnalyzeElementsRequest
@@ -695,7 +826,7 @@ export type AIAnalyzeElementsRequest = Message<"browser_automation_studio.v1.ai.
  * Use `create(AIAnalyzeElementsRequestSchema)` to create a new message.
  */
 export const AIAnalyzeElementsRequestSchema: GenMessage<AIAnalyzeElementsRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 17);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 19);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.AIAnalyzeElementsResponse
@@ -705,6 +836,11 @@ export type AIAnalyzeElementsResponse = Message<"browser_automation_studio.v1.ai
    * @generated from field: repeated browser_automation_studio.v1.ai.ElementInfo suggestions = 1;
    */
   suggestions: ElementInfo[];
+
+  /**
+   * @generated from field: browser_automation_studio.v1.ai.AIInferenceReceipt inference_receipt = 2;
+   */
+  inferenceReceipt?: AIInferenceReceipt | undefined;
 };
 
 /**
@@ -712,7 +848,7 @@ export type AIAnalyzeElementsResponse = Message<"browser_automation_studio.v1.ai
  * Use `create(AIAnalyzeElementsResponseSchema)` to create a new message.
  */
 export const AIAnalyzeElementsResponseSchema: GenMessage<AIAnalyzeElementsResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 18);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 20);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.GetDOMTreeRequest
@@ -764,7 +900,7 @@ export type GetDOMTreeRequest = Message<"browser_automation_studio.v1.ai.GetDOMT
  * Use `create(GetDOMTreeRequestSchema)` to create a new message.
  */
 export const GetDOMTreeRequestSchema: GenMessage<GetDOMTreeRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 19);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 21);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.GetDOMTreeResponse
@@ -785,7 +921,7 @@ export type GetDOMTreeResponse = Message<"browser_automation_studio.v1.ai.GetDOM
  * Use `create(GetDOMTreeResponseSchema)` to create a new message.
  */
 export const GetDOMTreeResponseSchema: GenMessage<GetDOMTreeResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 20);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 22);
 
 /**
  * CreditPolicyInfo mirrors the JSON-serializable credit policy used by the
@@ -818,7 +954,7 @@ export type CreditPolicyInfo = Message<"browser_automation_studio.v1.ai.CreditPo
  * Use `create(CreditPolicyInfoSchema)` to create a new message.
  */
 export const CreditPolicyInfoSchema: GenMessage<CreditPolicyInfo> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 21);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 23);
 
 /**
  * NavigatorInfo describes a single registered vision navigator and its
@@ -871,7 +1007,7 @@ export type NavigatorInfo = Message<"browser_automation_studio.v1.ai.NavigatorIn
  * Use `create(NavigatorInfoSchema)` to create a new message.
  */
 export const NavigatorInfoSchema: GenMessage<NavigatorInfo> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 22);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 24);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.ListNavigatorsRequest
@@ -891,7 +1027,7 @@ export type ListNavigatorsRequest = Message<"browser_automation_studio.v1.ai.Lis
  * Use `create(ListNavigatorsRequestSchema)` to create a new message.
  */
 export const ListNavigatorsRequestSchema: GenMessage<ListNavigatorsRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 23);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 25);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.ListNavigatorsResponse
@@ -915,7 +1051,7 @@ export type ListNavigatorsResponse = Message<"browser_automation_studio.v1.ai.Li
  * Use `create(ListNavigatorsResponseSchema)` to create a new message.
  */
 export const ListNavigatorsResponseSchema: GenMessage<ListNavigatorsResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 24);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 26);
 
 /**
  * Caller-defined, independently executed observation on the final page.
@@ -946,7 +1082,7 @@ export type NavigationPostcondition = Message<"browser_automation_studio.v1.ai.N
  * Use `create(NavigationPostconditionSchema)` to create a new message.
  */
 export const NavigationPostconditionSchema: GenMessage<NavigationPostcondition> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 25);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 27);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.NavigationExtraction
@@ -980,7 +1116,7 @@ export type NavigationExtraction = Message<"browser_automation_studio.v1.ai.Navi
  * Use `create(NavigationExtractionSchema)` to create a new message.
  */
 export const NavigationExtractionSchema: GenMessage<NavigationExtraction> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 26);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 28);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.StartNavigationRequest
@@ -1060,7 +1196,7 @@ export type StartNavigationRequest = Message<"browser_automation_studio.v1.ai.St
  * Use `create(StartNavigationRequestSchema)` to create a new message.
  */
 export const StartNavigationRequestSchema: GenMessage<StartNavigationRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 27);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 29);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.StartNavigationResponse
@@ -1099,7 +1235,7 @@ export type StartNavigationResponse = Message<"browser_automation_studio.v1.ai.S
  * Use `create(StartNavigationResponseSchema)` to create a new message.
  */
 export const StartNavigationResponseSchema: GenMessage<StartNavigationResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 28);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 30);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.GetNavigationStatusRequest
@@ -1127,7 +1263,7 @@ export type GetNavigationStatusRequest = Message<"browser_automation_studio.v1.a
  * Use `create(GetNavigationStatusRequestSchema)` to create a new message.
  */
 export const GetNavigationStatusRequestSchema: GenMessage<GetNavigationStatusRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 29);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 31);
 
 /**
  * NavigationStep is one recorded navigator action. The tracker keeps a
@@ -1194,6 +1330,11 @@ export type NavigationStep = Message<"browser_automation_studio.v1.ai.Navigation
    * @generated from field: google.protobuf.Timestamp at = 9;
    */
   at?: Timestamp | undefined;
+
+  /**
+   * @generated from field: browser_automation_studio.v1.ai.AIInferenceReceipt inference_receipt = 10;
+   */
+  inferenceReceipt?: AIInferenceReceipt | undefined;
 };
 
 /**
@@ -1201,7 +1342,7 @@ export type NavigationStep = Message<"browser_automation_studio.v1.ai.Navigation
  * Use `create(NavigationStepSchema)` to create a new message.
  */
 export const NavigationStepSchema: GenMessage<NavigationStep> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 30);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 32);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.GetNavigationStatusResponse
@@ -1306,7 +1447,7 @@ export type GetNavigationStatusResponse = Message<"browser_automation_studio.v1.
  * Use `create(GetNavigationStatusResponseSchema)` to create a new message.
  */
 export const GetNavigationStatusResponseSchema: GenMessage<GetNavigationStatusResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 31);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 33);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.AbortNavigationRequest
@@ -1323,7 +1464,7 @@ export type AbortNavigationRequest = Message<"browser_automation_studio.v1.ai.Ab
  * Use `create(AbortNavigationRequestSchema)` to create a new message.
  */
 export const AbortNavigationRequestSchema: GenMessage<AbortNavigationRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 32);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 34);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.AbortNavigationResponse
@@ -1350,7 +1491,7 @@ export type AbortNavigationResponse = Message<"browser_automation_studio.v1.ai.A
  * Use `create(AbortNavigationResponseSchema)` to create a new message.
  */
 export const AbortNavigationResponseSchema: GenMessage<AbortNavigationResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 33);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 35);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.ResumeNavigationRequest
@@ -1367,7 +1508,7 @@ export type ResumeNavigationRequest = Message<"browser_automation_studio.v1.ai.R
  * Use `create(ResumeNavigationRequestSchema)` to create a new message.
  */
 export const ResumeNavigationRequestSchema: GenMessage<ResumeNavigationRequest> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 34);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 36);
 
 /**
  * @generated from message browser_automation_studio.v1.ai.ResumeNavigationResponse
@@ -1394,7 +1535,7 @@ export type ResumeNavigationResponse = Message<"browser_automation_studio.v1.ai.
  * Use `create(ResumeNavigationResponseSchema)` to create a new message.
  */
 export const ResumeNavigationResponseSchema: GenMessage<ResumeNavigationResponse> = /*@__PURE__*/
-  messageDesc(file_browser_automation_studio_v1_ai_ai, 35);
+  messageDesc(file_browser_automation_studio_v1_ai_ai, 37);
 
 /**
  * WaitUntil controls the browser navigation readiness signal used by one-shot

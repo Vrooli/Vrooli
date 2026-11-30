@@ -366,7 +366,7 @@ class PolicyResolutionExplanation(_message.Message):
     def __init__(self, source: _Optional[str] = ..., summary: _Optional[str] = ..., requested_runner: _Optional[_Union[_types_pb2.RunnerType, str]] = ..., requested_model: _Optional[str] = ..., requested_role_ref: _Optional[str] = ..., preflight: _Optional[_Iterable[_Union[CandidatePreflight, _Mapping]]] = ...) -> None: ...
 
 class ExecutionPolicySnapshot(_message.Message):
-    __slots__ = ("catalog_digest", "candidates", "selected_index", "selected_candidate", "explanation", "role_ref", "selection_reason")
+    __slots__ = ("catalog_digest", "candidates", "selected_index", "selected_candidate", "explanation", "role_ref", "selection_reason", "browser_candidates")
     CATALOG_DIGEST_FIELD_NUMBER: _ClassVar[int]
     CANDIDATES_FIELD_NUMBER: _ClassVar[int]
     SELECTED_INDEX_FIELD_NUMBER: _ClassVar[int]
@@ -374,6 +374,7 @@ class ExecutionPolicySnapshot(_message.Message):
     EXPLANATION_FIELD_NUMBER: _ClassVar[int]
     ROLE_REF_FIELD_NUMBER: _ClassVar[int]
     SELECTION_REASON_FIELD_NUMBER: _ClassVar[int]
+    BROWSER_CANDIDATES_FIELD_NUMBER: _ClassVar[int]
     catalog_digest: str
     candidates: _containers.RepeatedCompositeFieldContainer[ExecutionCandidate]
     selected_index: int
@@ -381,7 +382,22 @@ class ExecutionPolicySnapshot(_message.Message):
     explanation: PolicyResolutionExplanation
     role_ref: str
     selection_reason: str
-    def __init__(self, catalog_digest: _Optional[str] = ..., candidates: _Optional[_Iterable[_Union[ExecutionCandidate, _Mapping]]] = ..., selected_index: _Optional[int] = ..., selected_candidate: _Optional[_Union[ExecutionCandidate, _Mapping]] = ..., explanation: _Optional[_Union[PolicyResolutionExplanation, _Mapping]] = ..., role_ref: _Optional[str] = ..., selection_reason: _Optional[str] = ...) -> None: ...
+    browser_candidates: _containers.RepeatedCompositeFieldContainer[ExecutionBrowserCandidate]
+    def __init__(self, catalog_digest: _Optional[str] = ..., candidates: _Optional[_Iterable[_Union[ExecutionCandidate, _Mapping]]] = ..., selected_index: _Optional[int] = ..., selected_candidate: _Optional[_Union[ExecutionCandidate, _Mapping]] = ..., explanation: _Optional[_Union[PolicyResolutionExplanation, _Mapping]] = ..., role_ref: _Optional[str] = ..., selection_reason: _Optional[str] = ..., browser_candidates: _Optional[_Iterable[_Union[ExecutionBrowserCandidate, _Mapping]]] = ...) -> None: ...
+
+class ExecutionBrowserCandidate(_message.Message):
+    __slots__ = ("runner_type", "resource_role", "available", "failure_code", "failure")
+    RUNNER_TYPE_FIELD_NUMBER: _ClassVar[int]
+    RESOURCE_ROLE_FIELD_NUMBER: _ClassVar[int]
+    AVAILABLE_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_CODE_FIELD_NUMBER: _ClassVar[int]
+    FAILURE_FIELD_NUMBER: _ClassVar[int]
+    runner_type: _types_pb2.RunnerType
+    resource_role: str
+    available: bool
+    failure_code: str
+    failure: str
+    def __init__(self, runner_type: _Optional[_Union[_types_pb2.RunnerType, str]] = ..., resource_role: _Optional[str] = ..., available: _Optional[bool] = ..., failure_code: _Optional[str] = ..., failure: _Optional[str] = ...) -> None: ...
 
 class ExecutionPreferences(_message.Message):
     __slots__ = ("preferred_runner", "model", "effort")

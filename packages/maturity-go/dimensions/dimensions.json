@@ -63,6 +63,10 @@
       "description": "Business-logic validation."
     },
     {
+      "id": "model-evaluation",
+      "description": "Runtime model behavior, role-policy, and independently reviewed evaluation evidence."
+    },
+    {
       "id": "tidiness",
       "description": "File and function quality nits (tidiness-manager)."
     },
@@ -104,6 +108,7 @@
     "FINDING_SOURCE_STORAGE": "storage",
     "FINDING_SOURCE_BRANDING": "branding",
     "FINDING_SOURCE_WORKFLOW": "visual",
+    "FINDING_SOURCE_MODEL_EVAL": "model-evaluation",
     "FINDING_SOURCE_PROGRAMS": "contracts",
     "FINDING_SOURCE_SKILLS": "structure"
   }

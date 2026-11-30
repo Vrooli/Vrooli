@@ -31,6 +31,11 @@ service ConversationsService {
   // filtered by state, urgency, sender and text; open_only limits it to asks
   // that still wait for an answer.
   rpc ListAsks(ListAsksRequest) returns (ListAsksResponse);
+  // These owner-only reads expose a strict metadata projection of pending
+  // event-sourced decisions. They never expose answer/private ask content or
+  // mutate/resolve a decision.
+  rpc ListPendingDecisionReferences(ListPendingDecisionReferencesRequest) returns (ListPendingDecisionReferencesResponse);
+  rpc ReadPendingDecisionReference(ReadPendingDecisionReferenceRequest) returns (ReadPendingDecisionReferenceResponse);
   // Read-only projection of native human consent. It never creates a Hub ask.
   rpc ListNativeConsents(ListNativeConsentsRequest) returns (ListNativeConsentsResponse);
   // RequestContext records the recipient's question about an open ask. The ask
@@ -181,6 +186,12 @@ message AskRequest {
   // The sender has reviewed the related-decision collision and determined
   // this is a distinct decision. Does not grant access to the other ask.
   bool allow_related = 48;
+  // Stable producer-defined family key used to group decisions with a common cause.
+  optional string decision_family = 49;
+  // Plain-language reason these related decisions exist.
+  optional string decision_cause = 50;
+  // Operator work type: judge, approve, review, or do.
+  optional string decision_kind = 51;
 }
 message AskResponse {
   string ask_id = 1;
@@ -443,6 +454,8 @@ message AnswerRequest {
   google.protobuf.Struct changes = 6;
   // Images uploaded to the Hub's content addressed blob store before Send.
   repeated AnswerImage images = 7;
+  // Files uploaded to the Hub's content addressed blob store before Send.
+  repeated AnswerAttachment attachments = 8;
 }
 message AnswerResponse {
   string ask_id = 1;
@@ -452,6 +465,14 @@ message AnswerResponse {
   bool late = 4;
   google.protobuf.Struct changes = 5;
   repeated AnswerImage images = 6;
+  repeated AnswerAttachment attachments = 7;
+}
+
+message AnswerAttachment {
+  string name = 1;
+  string sha256 = 2;
+  string media_type = 3;
+  int64 size_bytes = 4;
 }
 
 message AnswerImage {
@@ -509,6 +530,7 @@ message WaitResponse {
   string packet = 10;
   google.protobuf.Struct changes = 11;
   repeated AnswerImage images = 12;
+  repeated AnswerAttachment attachments = 13;
 }
 
 // Ask is the read model of one ask.
@@ -608,9 +630,63 @@ message Ask {
   string kind = 56;
   google.protobuf.Struct answer_changes = 57;
   repeated AnswerImage answer_images = 58;
+  repeated AnswerAttachment answer_attachments = 62;
   SubjectRecurrence recurrence = 59;
   string template_name = 60;
   google.protobuf.Struct template_data = 61;
+  // Stable family key used to group related decisions in the inbox.
+  string decision_family = 63;
+  // Plain-language cause shared by the family.
+  string decision_cause = 64;
+  // Operator work type: judge, approve, review, or do.
+  string decision_kind = 65;
+  // Readiness of the decision as the operator would receive it: ready,
+  // needs_work, refused, or empty when it was never assessed. Filled by
+  // GetAsk and ListAsks. The Hub never hides an ask because of this field.
+  string quality_grade = 66;
+  // The readiness report as JSON: {"findings":[...],"basis":[...]}.
+  // Filled by GetAsk only.
+  string quality_report = 67;
+  // Decisions the Hub suggests reading together, strongest first. A suggestion
+  // never merges or authorises; decision_family is the producer's claim.
+  // Filled by GetAsk only, and only with asks this reader may already see.
+  repeated RelatedAsk related = 68;
+  // What the answer started, reported by its owner. Empty when no owner has
+  // reported. Filled by GetAsk only.
+  Followthrough followthrough = 69;
+  // What can start once the decision is answered; producer-supplied.
+  string unblocks = 70;
+  // What degrades while the decision waits; producer-supplied.
+  string cost_of_waiting = 71;
+  // One plain line naming the first readiness findings, for a list row. Empty
+  // when the ask is ready or was never assessed. Filled by GetAsk and ListAsks.
+  string quality_summary = 72;
+}
+
+// RelatedAsk is one suggestion from the Hub's relatedness read. Basis is the
+// strongest evidence it has: family, subject, lexical, or semantic.
+message RelatedAsk {
+  string ask_id = 1;
+  string title = 2;
+  string question = 3;
+  double score = 4;
+  string basis = 5;
+  string state = 6;
+  string sender = 7;
+}
+
+// Followthrough is the owner's report on what the answer started.
+message Followthrough {
+  // queued, running, done, stalled, failed. Empty means no owner reported.
+  string state = 1;
+  string owner = 2;
+  string run_ref = 3;
+  string started_at = 4;
+  string finished_at = 5;
+  int32 bound_seconds = 6;
+  string result_url = 7;
+  string summary = 8;
+  string reported_at = 9;
 }
 
 message HistoricalAnswer {
@@ -636,6 +712,8 @@ message AskRevision {
   repeated AskOption options = 8;
   string deadline = 9;
   string revised_at = 10;
+  // Fixed field names for presentation changes without a text comparison.
+  repeated string presentation_changes = 11;
 }
 message GetAskRequest {
   string ask_id = 1;
@@ -704,6 +782,34 @@ message ListAsksResponse {
   // (Ask.closing_soon, and the first band of ORDER_ATTENTION). Set on every
   // page; a client names the window from this and keeps no copy of its own.
   int32 closing_window_seconds = 5;
+}
+
+message PendingDecisionReference {
+  string decision_ref = 1;
+  string owner_id = 2;
+  string source = 3;
+  string source_event_type = 4;
+  string revision = 5;
+  string state = 6;
+  string created_at = 7;
+  string updated_at = 8;
+  string deadline = 9;
+  string urgency = 10;
+}
+message ListPendingDecisionReferencesRequest {
+  int32 limit = 1;
+  string cursor = 2;
+}
+message ListPendingDecisionReferencesResponse {
+  repeated PendingDecisionReference decisions = 1;
+  string next_cursor = 2;
+}
+message ReadPendingDecisionReferenceRequest {
+  string decision_ref = 1;
+  string expected_revision = 2;
+}
+message ReadPendingDecisionReferenceResponse {
+  PendingDecisionReference decision = 1;
 }
 // AskFacets are the filter choices a list offers, with the number of asks each
 // would show.

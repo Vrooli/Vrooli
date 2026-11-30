@@ -9,6 +9,77 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-
 // operation and must not remain a handwritten REST writer in greenfield code.
 service ReviewService {
   rpc Start(StartReviewRequest) returns (StartReviewResponse);
+  rpc GetSummary(GetReviewSummaryRequest) returns (ReviewSummary);
+  rpc GetJobStatus(GetReviewJobStatusRequest) returns (ReviewJobStatus);
+}
+
+message GetReviewSummaryRequest {
+  int64 repository_id = 1;
+  string scenario_name = 2;
+  int32 details = 3;
+}
+
+message GetReviewJobStatusRequest {
+  int64 repository_id = 1;
+  string job_id = 2;
+}
+
+message ReviewSummary {
+  string scenario_name = 1;
+  string readiness = 2;
+  ReviewDimensions dimensions = 3;
+  map<string, string> dimension_statuses = 4;
+  map<string, string> check_statuses = 5;
+  map<string, bool> capabilities = 6;
+  string timestamp = 7;
+}
+
+message ReviewDimensions {
+  CodeQualityDimension code_quality = 1;
+  TestsDimension tests = 2;
+  StandardsDimension standards = 3;
+  VisualDimension visual = 4;
+  ProvenanceDimension provenance = 5;
+}
+
+message CodeQualityDimension {
+  bool available = 1;
+  double score = 2;
+  int32 violations = 3;
+  bool stale = 4;
+  string last_scan = 5;
+  repeated CodeQualityIssue top_issues = 6;
+}
+message CodeQualityIssue { string category = 1; int32 count = 2; }
+message TestsDimension {
+  bool available = 1; bool passed = 2; int32 total = 3;
+  int32 passed_count = 4; int32 failed_count = 5; string last_run = 6;
+  repeated TestFailure failures = 7;
+}
+message TestFailure { string phase = 1; string error = 2; string classification = 3; string remediation = 4; }
+message StandardsDimension {
+  bool available = 1; int32 blocking_violations = 2; int32 warnings = 3;
+  int32 total_violations = 4; repeated StandardsViolationDetail top_violations = 5;
+}
+message StandardsViolationDetail {
+  string file_path = 1; int32 line_number = 2; string title = 3;
+  string severity = 4; string recommendation = 5;
+}
+message VisualDimension {
+  bool available = 1; int32 screenshot_count = 2; bool stale = 3;
+  VisualCaptureMeta latest_capture = 4;
+}
+message VisualCaptureMeta { string captured_at = 1; string commit_hash = 2; int32 screenshot_count = 3; }
+message ProvenanceDimension { bool available = 1; int32 traced_files = 2; repeated string untraced_files = 3; }
+
+message ReviewJobStatus {
+  string job_id = 1;
+  string status = 2;
+  map<string, string> checks = 3;
+  map<string, string> check_execution_ids = 4;
+  ReviewSummary summary = 5;
+  string started_at = 6;
+  string error = 7;
 }
 
 message StartReviewRequest {

@@ -459,6 +459,58 @@ func (TriggerComposition) EnumDescriptor() ([]byte, []int) {
 	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{7}
 }
 
+type FactFreshness int32
+
+const (
+	FactFreshness_FACT_FRESHNESS_UNSPECIFIED FactFreshness = 0
+	FactFreshness_FACT_FRESHNESS_FRESH       FactFreshness = 1
+	FactFreshness_FACT_FRESHNESS_STALE       FactFreshness = 2
+	FactFreshness_FACT_FRESHNESS_UNKNOWN     FactFreshness = 3
+)
+
+// Enum value maps for FactFreshness.
+var (
+	FactFreshness_name = map[int32]string{
+		0: "FACT_FRESHNESS_UNSPECIFIED",
+		1: "FACT_FRESHNESS_FRESH",
+		2: "FACT_FRESHNESS_STALE",
+		3: "FACT_FRESHNESS_UNKNOWN",
+	}
+	FactFreshness_value = map[string]int32{
+		"FACT_FRESHNESS_UNSPECIFIED": 0,
+		"FACT_FRESHNESS_FRESH":       1,
+		"FACT_FRESHNESS_STALE":       2,
+		"FACT_FRESHNESS_UNKNOWN":     3,
+	}
+)
+
+func (x FactFreshness) Enum() *FactFreshness {
+	p := new(FactFreshness)
+	*p = x
+	return p
+}
+
+func (x FactFreshness) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (FactFreshness) Descriptor() protoreflect.EnumDescriptor {
+	return file_offer_desk_v1_offers_offers_proto_enumTypes[8].Descriptor()
+}
+
+func (FactFreshness) Type() protoreflect.EnumType {
+	return &file_offer_desk_v1_offers_offers_proto_enumTypes[8]
+}
+
+func (x FactFreshness) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use FactFreshness.Descriptor instead.
+func (FactFreshness) EnumDescriptor() ([]byte, []int) {
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{8}
+}
+
 type Node struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Id               string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1409,6 +1461,7 @@ type BoardResponse struct {
 	DefaultAliveGap   string                   `protobuf:"bytes,6,opt,name=default_alive_gap,json=defaultAliveGap,proto3" json:"default_alive_gap,omitempty"`
 	PostureSource     string                   `protobuf:"bytes,7,opt,name=posture_source,json=postureSource,proto3" json:"posture_source,omitempty"`
 	PostureAgeSeconds int64                    `protobuf:"varint,8,opt,name=posture_age_seconds,json=postureAgeSeconds,proto3" json:"posture_age_seconds,omitempty"`
+	ObservedAt        *timestamppb.Timestamp   `protobuf:"bytes,9,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1497,6 +1550,13 @@ func (x *BoardResponse) GetPostureAgeSeconds() int64 {
 		return x.PostureAgeSeconds
 	}
 	return 0
+}
+
+func (x *BoardResponse) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
 }
 
 type CreateNodeRequest struct {
@@ -2531,6 +2591,7 @@ func (x *ListProposalsResponse) GetProposals() []*Proposal {
 type ListAuditRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Limit         int32                  `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2572,16 +2633,125 @@ func (x *ListAuditRequest) GetNodeId() string {
 	return ""
 }
 
+func (x *ListAuditRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type CatalogAuditEntry struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	NodeId        string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Actor         string                 `protobuf:"bytes,3,opt,name=actor,proto3" json:"actor,omitempty"`
+	PriorStatus   Status                 `protobuf:"varint,4,opt,name=prior_status,json=priorStatus,proto3,enum=vrooli.offer_desk.v1.offers.Status" json:"prior_status,omitempty"`
+	NextStatus    Status                 `protobuf:"varint,5,opt,name=next_status,json=nextStatus,proto3,enum=vrooli.offer_desk.v1.offers.Status" json:"next_status,omitempty"`
+	Reason        string                 `protobuf:"bytes,6,opt,name=reason,proto3" json:"reason,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	RelatedNodeId string                 `protobuf:"bytes,8,opt,name=related_node_id,json=relatedNodeId,proto3" json:"related_node_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogAuditEntry) Reset() {
+	*x = CatalogAuditEntry{}
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogAuditEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogAuditEntry) ProtoMessage() {}
+
+func (x *CatalogAuditEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogAuditEntry.ProtoReflect.Descriptor instead.
+func (*CatalogAuditEntry) Descriptor() ([]byte, []int) {
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *CatalogAuditEntry) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CatalogAuditEntry) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *CatalogAuditEntry) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *CatalogAuditEntry) GetPriorStatus() Status {
+	if x != nil {
+		return x.PriorStatus
+	}
+	return Status_STATUS_UNSPECIFIED
+}
+
+func (x *CatalogAuditEntry) GetNextStatus() Status {
+	if x != nil {
+		return x.NextStatus
+	}
+	return Status_STATUS_UNSPECIFIED
+}
+
+func (x *CatalogAuditEntry) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *CatalogAuditEntry) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *CatalogAuditEntry) GetRelatedNodeId() string {
+	if x != nil {
+		return x.RelatedNodeId
+	}
+	return ""
+}
+
 type ListAuditResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Entries       []string               `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	Records       []*CatalogAuditEntry   `protobuf:"bytes,2,rep,name=records,proto3" json:"records,omitempty"`
+	Truncated     bool                   `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListAuditResponse) Reset() {
 	*x = ListAuditResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[33]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2593,7 +2763,7 @@ func (x *ListAuditResponse) String() string {
 func (*ListAuditResponse) ProtoMessage() {}
 
 func (x *ListAuditResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[33]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2606,12 +2776,246 @@ func (x *ListAuditResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditResponse.ProtoReflect.Descriptor instead.
 func (*ListAuditResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{33}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListAuditResponse) GetEntries() []string {
 	if x != nil {
 		return x.Entries
+	}
+	return nil
+}
+
+func (x *ListAuditResponse) GetRecords() []*CatalogAuditEntry {
+	if x != nil {
+		return x.Records
+	}
+	return nil
+}
+
+func (x *ListAuditResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+type FactRead struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Fact          *Fact                  `protobuf:"bytes,1,opt,name=fact,proto3" json:"fact,omitempty"`
+	Freshness     FactFreshness          `protobuf:"varint,2,opt,name=freshness,proto3,enum=vrooli.offer_desk.v1.offers.FactFreshness" json:"freshness,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FactRead) Reset() {
+	*x = FactRead{}
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FactRead) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FactRead) ProtoMessage() {}
+
+func (x *FactRead) ProtoReflect() protoreflect.Message {
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FactRead.ProtoReflect.Descriptor instead.
+func (*FactRead) Descriptor() ([]byte, []int) {
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *FactRead) GetFact() *Fact {
+	if x != nil {
+		return x.Fact
+	}
+	return nil
+}
+
+func (x *FactRead) GetFreshness() FactFreshness {
+	if x != nil {
+		return x.Freshness
+	}
+	return FactFreshness_FACT_FRESHNESS_UNSPECIFIED
+}
+
+type ListFactsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFactsRequest) Reset() {
+	*x = ListFactsRequest{}
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFactsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFactsRequest) ProtoMessage() {}
+
+func (x *ListFactsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFactsRequest.ProtoReflect.Descriptor instead.
+func (*ListFactsRequest) Descriptor() ([]byte, []int) {
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{36}
+}
+
+type ListFactsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Facts         []*FactRead            `protobuf:"bytes,1,rep,name=facts,proto3" json:"facts,omitempty"`
+	EvaluatedAt   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=evaluated_at,json=evaluatedAt,proto3" json:"evaluated_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListFactsResponse) Reset() {
+	*x = ListFactsResponse{}
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListFactsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListFactsResponse) ProtoMessage() {}
+
+func (x *ListFactsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListFactsResponse.ProtoReflect.Descriptor instead.
+func (*ListFactsResponse) Descriptor() ([]byte, []int) {
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *ListFactsResponse) GetFacts() []*FactRead {
+	if x != nil {
+		return x.Facts
+	}
+	return nil
+}
+
+func (x *ListFactsResponse) GetEvaluatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EvaluatedAt
+	}
+	return nil
+}
+
+type ListTriggersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTriggersRequest) Reset() {
+	*x = ListTriggersRequest{}
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTriggersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTriggersRequest) ProtoMessage() {}
+
+func (x *ListTriggersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTriggersRequest.ProtoReflect.Descriptor instead.
+func (*ListTriggersRequest) Descriptor() ([]byte, []int) {
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{38}
+}
+
+type ListTriggersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Triggers      []*Trigger             `protobuf:"bytes,1,rep,name=triggers,proto3" json:"triggers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTriggersResponse) Reset() {
+	*x = ListTriggersResponse{}
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTriggersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTriggersResponse) ProtoMessage() {}
+
+func (x *ListTriggersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTriggersResponse.ProtoReflect.Descriptor instead.
+func (*ListTriggersResponse) Descriptor() ([]byte, []int) {
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *ListTriggersResponse) GetTriggers() []*Trigger {
+	if x != nil {
+		return x.Triggers
 	}
 	return nil
 }
@@ -2625,7 +3029,7 @@ type ListEdgesRequest struct {
 
 func (x *ListEdgesRequest) Reset() {
 	*x = ListEdgesRequest{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[34]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2637,7 +3041,7 @@ func (x *ListEdgesRequest) String() string {
 func (*ListEdgesRequest) ProtoMessage() {}
 
 func (x *ListEdgesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[34]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2650,7 +3054,7 @@ func (x *ListEdgesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEdgesRequest.ProtoReflect.Descriptor instead.
 func (*ListEdgesRequest) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{34}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ListEdgesRequest) GetNodeId() string {
@@ -2669,7 +3073,7 @@ type ListEdgesResponse struct {
 
 func (x *ListEdgesResponse) Reset() {
 	*x = ListEdgesResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[35]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2681,7 +3085,7 @@ func (x *ListEdgesResponse) String() string {
 func (*ListEdgesResponse) ProtoMessage() {}
 
 func (x *ListEdgesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[35]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2694,7 +3098,7 @@ func (x *ListEdgesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEdgesResponse.ProtoReflect.Descriptor instead.
 func (*ListEdgesResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{35}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListEdgesResponse) GetEdges() []*Edge {
@@ -2713,7 +3117,7 @@ type ProjectionRequest struct {
 
 func (x *ProjectionRequest) Reset() {
 	*x = ProjectionRequest{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[36]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2725,7 +3129,7 @@ func (x *ProjectionRequest) String() string {
 func (*ProjectionRequest) ProtoMessage() {}
 
 func (x *ProjectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[36]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2738,7 +3142,7 @@ func (x *ProjectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectionRequest.ProtoReflect.Descriptor instead.
 func (*ProjectionRequest) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{36}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ProjectionRequest) GetProjection() string {
@@ -2760,7 +3164,7 @@ type ImportCatalogRequest struct {
 
 func (x *ImportCatalogRequest) Reset() {
 	*x = ImportCatalogRequest{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[37]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2772,7 +3176,7 @@ func (x *ImportCatalogRequest) String() string {
 func (*ImportCatalogRequest) ProtoMessage() {}
 
 func (x *ImportCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[37]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2785,7 +3189,7 @@ func (x *ImportCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportCatalogRequest.ProtoReflect.Descriptor instead.
 func (*ImportCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{37}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ImportCatalogRequest) GetSourcePath() string {
@@ -2830,7 +3234,7 @@ type ImportFileReport struct {
 
 func (x *ImportFileReport) Reset() {
 	*x = ImportFileReport{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[38]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2842,7 +3246,7 @@ func (x *ImportFileReport) String() string {
 func (*ImportFileReport) ProtoMessage() {}
 
 func (x *ImportFileReport) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[38]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2855,7 +3259,7 @@ func (x *ImportFileReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportFileReport.ProtoReflect.Descriptor instead.
 func (*ImportFileReport) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{38}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ImportFileReport) GetPath() string {
@@ -2912,7 +3316,7 @@ type StatusMapEntry struct {
 
 func (x *StatusMapEntry) Reset() {
 	*x = StatusMapEntry{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[39]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2924,7 +3328,7 @@ func (x *StatusMapEntry) String() string {
 func (*StatusMapEntry) ProtoMessage() {}
 
 func (x *StatusMapEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[39]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2937,7 +3341,7 @@ func (x *StatusMapEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusMapEntry.ProtoReflect.Descriptor instead.
 func (*StatusMapEntry) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{39}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *StatusMapEntry) GetPath() string {
@@ -2980,7 +3384,7 @@ type ImportFinding struct {
 
 func (x *ImportFinding) Reset() {
 	*x = ImportFinding{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[40]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2992,7 +3396,7 @@ func (x *ImportFinding) String() string {
 func (*ImportFinding) ProtoMessage() {}
 
 func (x *ImportFinding) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[40]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3005,7 +3409,7 @@ func (x *ImportFinding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportFinding.ProtoReflect.Descriptor instead.
 func (*ImportFinding) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{40}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ImportFinding) GetPath() string {
@@ -3049,7 +3453,7 @@ type ImportCatalogResponse struct {
 
 func (x *ImportCatalogResponse) Reset() {
 	*x = ImportCatalogResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[41]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3061,7 +3465,7 @@ func (x *ImportCatalogResponse) String() string {
 func (*ImportCatalogResponse) ProtoMessage() {}
 
 func (x *ImportCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[41]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3074,7 +3478,7 @@ func (x *ImportCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportCatalogResponse.ProtoReflect.Descriptor instead.
 func (*ImportCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{41}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *ImportCatalogResponse) GetFiles() []*ImportFileReport {
@@ -3125,7 +3529,7 @@ type MergeNodesRequest struct {
 
 func (x *MergeNodesRequest) Reset() {
 	*x = MergeNodesRequest{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[42]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3137,7 +3541,7 @@ func (x *MergeNodesRequest) String() string {
 func (*MergeNodesRequest) ProtoMessage() {}
 
 func (x *MergeNodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[42]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3150,7 +3554,7 @@ func (x *MergeNodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeNodesRequest.ProtoReflect.Descriptor instead.
 func (*MergeNodesRequest) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{42}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *MergeNodesRequest) GetSurvivingId() string {
@@ -3204,7 +3608,7 @@ type MergeNodesResponse struct {
 
 func (x *MergeNodesResponse) Reset() {
 	*x = MergeNodesResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[43]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3216,7 +3620,7 @@ func (x *MergeNodesResponse) String() string {
 func (*MergeNodesResponse) ProtoMessage() {}
 
 func (x *MergeNodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[43]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3229,7 +3633,7 @@ func (x *MergeNodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeNodesResponse.ProtoReflect.Descriptor instead.
 func (*MergeNodesResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{43}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *MergeNodesResponse) GetSurviving() *Node {
@@ -3300,7 +3704,7 @@ type RenameNodeRequest struct {
 
 func (x *RenameNodeRequest) Reset() {
 	*x = RenameNodeRequest{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[44]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3312,7 +3716,7 @@ func (x *RenameNodeRequest) String() string {
 func (*RenameNodeRequest) ProtoMessage() {}
 
 func (x *RenameNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[44]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3325,7 +3729,7 @@ func (x *RenameNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameNodeRequest.ProtoReflect.Descriptor instead.
 func (*RenameNodeRequest) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{44}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *RenameNodeRequest) GetNodeId() string {
@@ -3366,7 +3770,7 @@ type RenameNodeResponse struct {
 
 func (x *RenameNodeResponse) Reset() {
 	*x = RenameNodeResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[45]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3378,7 +3782,7 @@ func (x *RenameNodeResponse) String() string {
 func (*RenameNodeResponse) ProtoMessage() {}
 
 func (x *RenameNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[45]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3391,7 +3795,7 @@ func (x *RenameNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameNodeResponse.ProtoReflect.Descriptor instead.
 func (*RenameNodeResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{45}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *RenameNodeResponse) GetNode() *Node {
@@ -3418,7 +3822,7 @@ type VerifyCatalogRequest struct {
 
 func (x *VerifyCatalogRequest) Reset() {
 	*x = VerifyCatalogRequest{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[46]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3430,7 +3834,7 @@ func (x *VerifyCatalogRequest) String() string {
 func (*VerifyCatalogRequest) ProtoMessage() {}
 
 func (x *VerifyCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[46]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3443,7 +3847,7 @@ func (x *VerifyCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyCatalogRequest.ProtoReflect.Descriptor instead.
 func (*VerifyCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{46}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *VerifyCatalogRequest) GetSourcePath() string {
@@ -3471,7 +3875,7 @@ type VerifyFileReport struct {
 
 func (x *VerifyFileReport) Reset() {
 	*x = VerifyFileReport{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[47]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3483,7 +3887,7 @@ func (x *VerifyFileReport) String() string {
 func (*VerifyFileReport) ProtoMessage() {}
 
 func (x *VerifyFileReport) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[47]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3496,7 +3900,7 @@ func (x *VerifyFileReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyFileReport.ProtoReflect.Descriptor instead.
 func (*VerifyFileReport) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{47}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *VerifyFileReport) GetPath() string {
@@ -3548,7 +3952,7 @@ type VerifyCatalogResponse struct {
 
 func (x *VerifyCatalogResponse) Reset() {
 	*x = VerifyCatalogResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[48]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3560,7 +3964,7 @@ func (x *VerifyCatalogResponse) String() string {
 func (*VerifyCatalogResponse) ProtoMessage() {}
 
 func (x *VerifyCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[48]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3573,7 +3977,7 @@ func (x *VerifyCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyCatalogResponse.ProtoReflect.Descriptor instead.
 func (*VerifyCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{48}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *VerifyCatalogResponse) GetFiles() []*VerifyFileReport {
@@ -3653,7 +4057,7 @@ type SpaceCell struct {
 
 func (x *SpaceCell) Reset() {
 	*x = SpaceCell{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[49]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3665,7 +4069,7 @@ func (x *SpaceCell) String() string {
 func (*SpaceCell) ProtoMessage() {}
 
 func (x *SpaceCell) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[49]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3678,7 +4082,7 @@ func (x *SpaceCell) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpaceCell.ProtoReflect.Descriptor instead.
 func (*SpaceCell) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{49}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *SpaceCell) GetId() string {
@@ -3739,7 +4143,7 @@ type SpaceResponse struct {
 
 func (x *SpaceResponse) Reset() {
 	*x = SpaceResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[50]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3751,7 +4155,7 @@ func (x *SpaceResponse) String() string {
 func (*SpaceResponse) ProtoMessage() {}
 
 func (x *SpaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[50]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3764,7 +4168,7 @@ func (x *SpaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpaceResponse.ProtoReflect.Descriptor instead.
 func (*SpaceResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{50}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *SpaceResponse) GetSchemaVersion() string {
@@ -3832,7 +4236,7 @@ type ReleaseLadderRequest struct {
 
 func (x *ReleaseLadderRequest) Reset() {
 	*x = ReleaseLadderRequest{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[51]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3844,7 +4248,7 @@ func (x *ReleaseLadderRequest) String() string {
 func (*ReleaseLadderRequest) ProtoMessage() {}
 
 func (x *ReleaseLadderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[51]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3857,7 +4261,7 @@ func (x *ReleaseLadderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseLadderRequest.ProtoReflect.Descriptor instead.
 func (*ReleaseLadderRequest) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{51}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *ReleaseLadderRequest) GetIncludeRetired() bool {
@@ -3879,7 +4283,7 @@ type GoalImpact struct {
 
 func (x *GoalImpact) Reset() {
 	*x = GoalImpact{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[52]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3891,7 +4295,7 @@ func (x *GoalImpact) String() string {
 func (*GoalImpact) ProtoMessage() {}
 
 func (x *GoalImpact) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[52]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3904,7 +4308,7 @@ func (x *GoalImpact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoalImpact.ProtoReflect.Descriptor instead.
 func (*GoalImpact) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{52}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *GoalImpact) GetGoalName() string {
@@ -3953,7 +4357,7 @@ type ReleaseLadderEntry struct {
 
 func (x *ReleaseLadderEntry) Reset() {
 	*x = ReleaseLadderEntry{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[53]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3965,7 +4369,7 @@ func (x *ReleaseLadderEntry) String() string {
 func (*ReleaseLadderEntry) ProtoMessage() {}
 
 func (x *ReleaseLadderEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[53]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3978,7 +4382,7 @@ func (x *ReleaseLadderEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseLadderEntry.ProtoReflect.Descriptor instead.
 func (*ReleaseLadderEntry) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{53}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ReleaseLadderEntry) GetDeliverable() *Node {
@@ -4069,7 +4473,7 @@ type ReleaseLadderResponse struct {
 
 func (x *ReleaseLadderResponse) Reset() {
 	*x = ReleaseLadderResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[54]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4081,7 +4485,7 @@ func (x *ReleaseLadderResponse) String() string {
 func (*ReleaseLadderResponse) ProtoMessage() {}
 
 func (x *ReleaseLadderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[54]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4094,7 +4498,7 @@ func (x *ReleaseLadderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReleaseLadderResponse.ProtoReflect.Descriptor instead.
 func (*ReleaseLadderResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{54}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *ReleaseLadderResponse) GetEntries() []*ReleaseLadderEntry {
@@ -4165,7 +4569,7 @@ type SetReleaseRankRequest struct {
 
 func (x *SetReleaseRankRequest) Reset() {
 	*x = SetReleaseRankRequest{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[55]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4177,7 +4581,7 @@ func (x *SetReleaseRankRequest) String() string {
 func (*SetReleaseRankRequest) ProtoMessage() {}
 
 func (x *SetReleaseRankRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[55]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4190,7 +4594,7 @@ func (x *SetReleaseRankRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReleaseRankRequest.ProtoReflect.Descriptor instead.
 func (*SetReleaseRankRequest) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{55}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SetReleaseRankRequest) GetNodeId() string {
@@ -4231,7 +4635,7 @@ type SetReleaseRankResponse struct {
 
 func (x *SetReleaseRankResponse) Reset() {
 	*x = SetReleaseRankResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[56]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4243,7 +4647,7 @@ func (x *SetReleaseRankResponse) String() string {
 func (*SetReleaseRankResponse) ProtoMessage() {}
 
 func (x *SetReleaseRankResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[56]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4256,7 +4660,7 @@ func (x *SetReleaseRankResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetReleaseRankResponse.ProtoReflect.Descriptor instead.
 func (*SetReleaseRankResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{56}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *SetReleaseRankResponse) GetNode() *Node {
@@ -4286,7 +4690,7 @@ type SetDeliverableClassRequest struct {
 
 func (x *SetDeliverableClassRequest) Reset() {
 	*x = SetDeliverableClassRequest{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[57]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4298,7 +4702,7 @@ func (x *SetDeliverableClassRequest) String() string {
 func (*SetDeliverableClassRequest) ProtoMessage() {}
 
 func (x *SetDeliverableClassRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[57]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4311,7 +4715,7 @@ func (x *SetDeliverableClassRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDeliverableClassRequest.ProtoReflect.Descriptor instead.
 func (*SetDeliverableClassRequest) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{57}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *SetDeliverableClassRequest) GetNodeId() string {
@@ -4360,7 +4764,7 @@ type SetDeliverableClassResponse struct {
 
 func (x *SetDeliverableClassResponse) Reset() {
 	*x = SetDeliverableClassResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[58]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4372,7 +4776,7 @@ func (x *SetDeliverableClassResponse) String() string {
 func (*SetDeliverableClassResponse) ProtoMessage() {}
 
 func (x *SetDeliverableClassResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[58]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4385,7 +4789,7 @@ func (x *SetDeliverableClassResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetDeliverableClassResponse.ProtoReflect.Descriptor instead.
 func (*SetDeliverableClassResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{58}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *SetDeliverableClassResponse) GetNode() *Node {
@@ -4417,7 +4821,7 @@ type MeterInventoryRequest struct {
 
 func (x *MeterInventoryRequest) Reset() {
 	*x = MeterInventoryRequest{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[59]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4429,7 +4833,7 @@ func (x *MeterInventoryRequest) String() string {
 func (*MeterInventoryRequest) ProtoMessage() {}
 
 func (x *MeterInventoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[59]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4442,7 +4846,7 @@ func (x *MeterInventoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeterInventoryRequest.ProtoReflect.Descriptor instead.
 func (*MeterInventoryRequest) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{59}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{65}
 }
 
 type MeterInventoryEntry struct {
@@ -4458,7 +4862,7 @@ type MeterInventoryEntry struct {
 
 func (x *MeterInventoryEntry) Reset() {
 	*x = MeterInventoryEntry{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[60]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4470,7 +4874,7 @@ func (x *MeterInventoryEntry) String() string {
 func (*MeterInventoryEntry) ProtoMessage() {}
 
 func (x *MeterInventoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[60]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4483,7 +4887,7 @@ func (x *MeterInventoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeterInventoryEntry.ProtoReflect.Descriptor instead.
 func (*MeterInventoryEntry) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{60}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *MeterInventoryEntry) GetLimitKey() string {
@@ -4533,7 +4937,7 @@ type MeterInventoryResponse struct {
 
 func (x *MeterInventoryResponse) Reset() {
 	*x = MeterInventoryResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[61]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4545,7 +4949,7 @@ func (x *MeterInventoryResponse) String() string {
 func (*MeterInventoryResponse) ProtoMessage() {}
 
 func (x *MeterInventoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[61]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4558,7 +4962,7 @@ func (x *MeterInventoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MeterInventoryResponse.ProtoReflect.Descriptor instead.
 func (*MeterInventoryResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{61}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *MeterInventoryResponse) GetMeters() []*MeterInventoryEntry {
@@ -4600,7 +5004,7 @@ type PrerequisiteWalkRequest struct {
 
 func (x *PrerequisiteWalkRequest) Reset() {
 	*x = PrerequisiteWalkRequest{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[62]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4612,7 +5016,7 @@ func (x *PrerequisiteWalkRequest) String() string {
 func (*PrerequisiteWalkRequest) ProtoMessage() {}
 
 func (x *PrerequisiteWalkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[62]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4625,7 +5029,7 @@ func (x *PrerequisiteWalkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrerequisiteWalkRequest.ProtoReflect.Descriptor instead.
 func (*PrerequisiteWalkRequest) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{62}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *PrerequisiteWalkRequest) GetStreamNodeId() string {
@@ -4661,7 +5065,7 @@ type PrerequisiteNode struct {
 
 func (x *PrerequisiteNode) Reset() {
 	*x = PrerequisiteNode{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[63]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4673,7 +5077,7 @@ func (x *PrerequisiteNode) String() string {
 func (*PrerequisiteNode) ProtoMessage() {}
 
 func (x *PrerequisiteNode) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[63]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4686,7 +5090,7 @@ func (x *PrerequisiteNode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrerequisiteNode.ProtoReflect.Descriptor instead.
 func (*PrerequisiteNode) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{63}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *PrerequisiteNode) GetNode() *Node {
@@ -4729,7 +5133,7 @@ type PrerequisiteWalkResponse struct {
 
 func (x *PrerequisiteWalkResponse) Reset() {
 	*x = PrerequisiteWalkResponse{}
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[64]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4741,7 +5145,7 @@ func (x *PrerequisiteWalkResponse) String() string {
 func (*PrerequisiteWalkResponse) ProtoMessage() {}
 
 func (x *PrerequisiteWalkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[64]
+	mi := &file_offer_desk_v1_offers_offers_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4754,7 +5158,7 @@ func (x *PrerequisiteWalkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrerequisiteWalkResponse.ProtoReflect.Descriptor instead.
 func (*PrerequisiteWalkResponse) Descriptor() ([]byte, []int) {
-	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{64}
+	return file_offer_desk_v1_offers_offers_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *PrerequisiteWalkResponse) GetDeliverables() []*Node {
@@ -4883,7 +5287,7 @@ const file_offer_desk_v1_offers_offers_proto_rawDesc = "" +
 	"\vage_seconds\x18\x04 \x01(\x03R\n" +
 	"ageSeconds\x12\x1a\n" +
 	"\bdegraded\x18\x05 \x01(\bR\bdegraded\x12\x16\n" +
-	"\x06reason\x18\x06 \x01(\tR\x06reason\"\x85\x04\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\"\xc2\x04\n" +
 	"\rBoardResponse\x12A\n" +
 	"\aentries\x18\x01 \x03(\v2'.vrooli.offer_desk.v1.offers.BoardEntryR\aentries\x12K\n" +
 	"\bposition\x18\x02 \x01(\v2/.vrooli.money_ledger.v1.ledger.PositionResponseR\bposition\x12M\n" +
@@ -4894,7 +5298,9 @@ const file_offer_desk_v1_offers_offers_proto_rawDesc = "" +
 	"\x05goals\x18\x05 \x03(\v2*.vrooli.money_ledger.v1.ledger.GoalVerdictR\x05goals\x12*\n" +
 	"\x11default_alive_gap\x18\x06 \x01(\tR\x0fdefaultAliveGap\x12%\n" +
 	"\x0eposture_source\x18\a \x01(\tR\rpostureSource\x12.\n" +
-	"\x13posture_age_seconds\x18\b \x01(\x03R\x11postureAgeSeconds\"\xbb\x03\n" +
+	"\x13posture_age_seconds\x18\b \x01(\x03R\x11postureAgeSeconds\x12;\n" +
+	"\vobserved_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\"\xbb\x03\n" +
 	"\x11CreateNodeRequest\x129\n" +
 	"\x04kind\x18\x01 \x01(\x0e2%.vrooli.offer_desk.v1.offers.NodeKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12;\n" +
@@ -4954,11 +5360,35 @@ const file_offer_desk_v1_offers_offers_proto_rawDesc = "" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12;\n" +
 	"\x06status\x18\x02 \x01(\x0e2#.vrooli.offer_desk.v1.offers.StatusR\x06status\"\\\n" +
 	"\x15ListProposalsResponse\x12C\n" +
-	"\tproposals\x18\x01 \x03(\v2%.vrooli.offer_desk.v1.offers.ProposalR\tproposals\"+\n" +
+	"\tproposals\x18\x01 \x03(\v2%.vrooli.offer_desk.v1.offers.ProposalR\tproposals\"A\n" +
 	"\x10ListAuditRequest\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"-\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"\xdb\x02\n" +
+	"\x11CatalogAuditEntry\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x14\n" +
+	"\x05actor\x18\x03 \x01(\tR\x05actor\x12F\n" +
+	"\fprior_status\x18\x04 \x01(\x0e2#.vrooli.offer_desk.v1.offers.StatusR\vpriorStatus\x12D\n" +
+	"\vnext_status\x18\x05 \x01(\x0e2#.vrooli.offer_desk.v1.offers.StatusR\n" +
+	"nextStatus\x12\x16\n" +
+	"\x06reason\x18\x06 \x01(\tR\x06reason\x129\n" +
+	"\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12&\n" +
+	"\x0frelated_node_id\x18\b \x01(\tR\rrelatedNodeId\"\x95\x01\n" +
 	"\x11ListAuditResponse\x12\x18\n" +
-	"\aentries\x18\x01 \x03(\tR\aentries\"+\n" +
+	"\aentries\x18\x01 \x03(\tR\aentries\x12H\n" +
+	"\arecords\x18\x02 \x03(\v2..vrooli.offer_desk.v1.offers.CatalogAuditEntryR\arecords\x12\x1c\n" +
+	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"\x8b\x01\n" +
+	"\bFactRead\x125\n" +
+	"\x04fact\x18\x01 \x01(\v2!.vrooli.offer_desk.v1.offers.FactR\x04fact\x12H\n" +
+	"\tfreshness\x18\x02 \x01(\x0e2*.vrooli.offer_desk.v1.offers.FactFreshnessR\tfreshness\"\x12\n" +
+	"\x10ListFactsRequest\"\x8f\x01\n" +
+	"\x11ListFactsResponse\x12;\n" +
+	"\x05facts\x18\x01 \x03(\v2%.vrooli.offer_desk.v1.offers.FactReadR\x05facts\x12=\n" +
+	"\fevaluated_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vevaluatedAt\"\x15\n" +
+	"\x13ListTriggersRequest\"X\n" +
+	"\x14ListTriggersResponse\x12@\n" +
+	"\btriggers\x18\x01 \x03(\v2$.vrooli.offer_desk.v1.offers.TriggerR\btriggers\"+\n" +
 	"\x10ListEdgesRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"L\n" +
 	"\x11ListEdgesResponse\x127\n" +
@@ -5194,7 +5624,12 @@ const file_offer_desk_v1_offers_offers_proto_rawDesc = "" +
 	"\x12TriggerComposition\x12#\n" +
 	"\x1fTRIGGER_COMPOSITION_UNSPECIFIED\x10\x00\x12\a\n" +
 	"\x03ALL\x10\x01\x12\a\n" +
-	"\x03ANY\x10\x022\xf6\v\n" +
+	"\x03ANY\x10\x02*\x7f\n" +
+	"\rFactFreshness\x12\x1e\n" +
+	"\x1aFACT_FRESHNESS_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14FACT_FRESHNESS_FRESH\x10\x01\x12\x18\n" +
+	"\x14FACT_FRESHNESS_STALE\x10\x02\x12\x1a\n" +
+	"\x16FACT_FRESHNESS_UNKNOWN\x10\x032\xe2\f\n" +
 	"\x0eCatalogService\x12m\n" +
 	"\n" +
 	"CreateNode\x12..vrooli.offer_desk.v1.offers.CreateNodeRequest\x1a/.vrooli.offer_desk.v1.offers.CreateNodeResponse\x12j\n" +
@@ -5214,8 +5649,11 @@ const file_offer_desk_v1_offers_offers_proto_rawDesc = "" +
 	"\rVerifyCatalog\x121.vrooli.offer_desk.v1.offers.VerifyCatalogRequest\x1a2.vrooli.offer_desk.v1.offers.VerifyCatalogResponse\x12y\n" +
 	"\x0eSetReleaseRank\x122.vrooli.offer_desk.v1.offers.SetReleaseRankRequest\x1a3.vrooli.offer_desk.v1.offers.SetReleaseRankResponse\x12\x88\x01\n" +
 	"\x13SetDeliverableClass\x127.vrooli.offer_desk.v1.offers.SetDeliverableClassRequest\x1a8.vrooli.offer_desk.v1.offers.SetDeliverableClassResponse\x12|\n" +
-	"\x11GetMeterInventory\x122.vrooli.offer_desk.v1.offers.MeterInventoryRequest\x1a3.vrooli.offer_desk.v1.offers.MeterInventoryResponse2\xb6\x04\n" +
-	"\fGatesService\x12y\n" +
+	"\x11GetMeterInventory\x122.vrooli.offer_desk.v1.offers.MeterInventoryRequest\x1a3.vrooli.offer_desk.v1.offers.MeterInventoryResponse\x12j\n" +
+	"\tListAudit\x12-.vrooli.offer_desk.v1.offers.ListAuditRequest\x1a..vrooli.offer_desk.v1.offers.ListAuditResponse2\x97\x06\n" +
+	"\fGatesService\x12j\n" +
+	"\tListFacts\x12-.vrooli.offer_desk.v1.offers.ListFactsRequest\x1a..vrooli.offer_desk.v1.offers.ListFactsResponse\x12s\n" +
+	"\fListTriggers\x120.vrooli.offer_desk.v1.offers.ListTriggersRequest\x1a1.vrooli.offer_desk.v1.offers.ListTriggersResponse\x12y\n" +
 	"\x0eDeclareTrigger\x122.vrooli.offer_desk.v1.offers.DeclareTriggerRequest\x1a3.vrooli.offer_desk.v1.offers.DeclareTriggerResponse\x12d\n" +
 	"\aAddFact\x12+.vrooli.offer_desk.v1.offers.AddFactRequest\x1a,.vrooli.offer_desk.v1.offers.AddFactResponse\x12g\n" +
 	"\bEvaluate\x12,.vrooli.offer_desk.v1.offers.EvaluateRequest\x1a-.vrooli.offer_desk.v1.offers.EvaluateResponse\x12d\n" +
@@ -5242,8 +5680,8 @@ func file_offer_desk_v1_offers_offers_proto_rawDescGZIP() []byte {
 	return file_offer_desk_v1_offers_offers_proto_rawDescData
 }
 
-var file_offer_desk_v1_offers_offers_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_offer_desk_v1_offers_offers_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
+var file_offer_desk_v1_offers_offers_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_offer_desk_v1_offers_offers_proto_msgTypes = make([]protoimpl.MessageInfo, 71)
 var file_offer_desk_v1_offers_offers_proto_goTypes = []any{
 	(NodeKind)(0),                       // 0: vrooli.offer_desk.v1.offers.NodeKind
 	(Status)(0),                         // 1: vrooli.offer_desk.v1.offers.Status
@@ -5253,212 +5691,235 @@ var file_offer_desk_v1_offers_offers_proto_goTypes = []any{
 	(DeliverableClass)(0),               // 5: vrooli.offer_desk.v1.offers.DeliverableClass
 	(FinishBar)(0),                      // 6: vrooli.offer_desk.v1.offers.FinishBar
 	(TriggerComposition)(0),             // 7: vrooli.offer_desk.v1.offers.TriggerComposition
-	(*Node)(nil),                        // 8: vrooli.offer_desk.v1.offers.Node
-	(*Edge)(nil),                        // 9: vrooli.offer_desk.v1.offers.Edge
-	(*TriggerClause)(nil),               // 10: vrooli.offer_desk.v1.offers.TriggerClause
-	(*Fact)(nil),                        // 11: vrooli.offer_desk.v1.offers.Fact
-	(*Trigger)(nil),                     // 12: vrooli.offer_desk.v1.offers.Trigger
-	(*Evaluation)(nil),                  // 13: vrooli.offer_desk.v1.offers.Evaluation
-	(*ProposalDecline)(nil),             // 14: vrooli.offer_desk.v1.offers.ProposalDecline
-	(*Proposal)(nil),                    // 15: vrooli.offer_desk.v1.offers.Proposal
-	(*Availability)(nil),                // 16: vrooli.offer_desk.v1.offers.Availability
-	(*BoardEntry)(nil),                  // 17: vrooli.offer_desk.v1.offers.BoardEntry
-	(*EvaluationCondition)(nil),         // 18: vrooli.offer_desk.v1.offers.EvaluationCondition
-	(*BoardResponse)(nil),               // 19: vrooli.offer_desk.v1.offers.BoardResponse
-	(*CreateNodeRequest)(nil),           // 20: vrooli.offer_desk.v1.offers.CreateNodeRequest
-	(*CreateNodeResponse)(nil),          // 21: vrooli.offer_desk.v1.offers.CreateNodeResponse
-	(*ListNodesRequest)(nil),            // 22: vrooli.offer_desk.v1.offers.ListNodesRequest
-	(*ListNodesResponse)(nil),           // 23: vrooli.offer_desk.v1.offers.ListNodesResponse
-	(*TransitionRequest)(nil),           // 24: vrooli.offer_desk.v1.offers.TransitionRequest
-	(*MapAccountRequest)(nil),           // 25: vrooli.offer_desk.v1.offers.MapAccountRequest
-	(*MapAccountResponse)(nil),          // 26: vrooli.offer_desk.v1.offers.MapAccountResponse
-	(*TransitionResponse)(nil),          // 27: vrooli.offer_desk.v1.offers.TransitionResponse
-	(*CreateEdgeRequest)(nil),           // 28: vrooli.offer_desk.v1.offers.CreateEdgeRequest
-	(*CreateEdgeResponse)(nil),          // 29: vrooli.offer_desk.v1.offers.CreateEdgeResponse
-	(*DeclareTriggerRequest)(nil),       // 30: vrooli.offer_desk.v1.offers.DeclareTriggerRequest
-	(*DeclareTriggerResponse)(nil),      // 31: vrooli.offer_desk.v1.offers.DeclareTriggerResponse
-	(*AddFactRequest)(nil),              // 32: vrooli.offer_desk.v1.offers.AddFactRequest
-	(*AddFactResponse)(nil),             // 33: vrooli.offer_desk.v1.offers.AddFactResponse
-	(*EvaluateRequest)(nil),             // 34: vrooli.offer_desk.v1.offers.EvaluateRequest
-	(*EvaluateResponse)(nil),            // 35: vrooli.offer_desk.v1.offers.EvaluateResponse
-	(*PromoteRequest)(nil),              // 36: vrooli.offer_desk.v1.offers.PromoteRequest
-	(*PromoteResponse)(nil),             // 37: vrooli.offer_desk.v1.offers.PromoteResponse
-	(*ListProposalsRequest)(nil),        // 38: vrooli.offer_desk.v1.offers.ListProposalsRequest
-	(*ListProposalsResponse)(nil),       // 39: vrooli.offer_desk.v1.offers.ListProposalsResponse
-	(*ListAuditRequest)(nil),            // 40: vrooli.offer_desk.v1.offers.ListAuditRequest
-	(*ListAuditResponse)(nil),           // 41: vrooli.offer_desk.v1.offers.ListAuditResponse
-	(*ListEdgesRequest)(nil),            // 42: vrooli.offer_desk.v1.offers.ListEdgesRequest
-	(*ListEdgesResponse)(nil),           // 43: vrooli.offer_desk.v1.offers.ListEdgesResponse
-	(*ProjectionRequest)(nil),           // 44: vrooli.offer_desk.v1.offers.ProjectionRequest
-	(*ImportCatalogRequest)(nil),        // 45: vrooli.offer_desk.v1.offers.ImportCatalogRequest
-	(*ImportFileReport)(nil),            // 46: vrooli.offer_desk.v1.offers.ImportFileReport
-	(*StatusMapEntry)(nil),              // 47: vrooli.offer_desk.v1.offers.StatusMapEntry
-	(*ImportFinding)(nil),               // 48: vrooli.offer_desk.v1.offers.ImportFinding
-	(*ImportCatalogResponse)(nil),       // 49: vrooli.offer_desk.v1.offers.ImportCatalogResponse
-	(*MergeNodesRequest)(nil),           // 50: vrooli.offer_desk.v1.offers.MergeNodesRequest
-	(*MergeNodesResponse)(nil),          // 51: vrooli.offer_desk.v1.offers.MergeNodesResponse
-	(*RenameNodeRequest)(nil),           // 52: vrooli.offer_desk.v1.offers.RenameNodeRequest
-	(*RenameNodeResponse)(nil),          // 53: vrooli.offer_desk.v1.offers.RenameNodeResponse
-	(*VerifyCatalogRequest)(nil),        // 54: vrooli.offer_desk.v1.offers.VerifyCatalogRequest
-	(*VerifyFileReport)(nil),            // 55: vrooli.offer_desk.v1.offers.VerifyFileReport
-	(*VerifyCatalogResponse)(nil),       // 56: vrooli.offer_desk.v1.offers.VerifyCatalogResponse
-	(*SpaceCell)(nil),                   // 57: vrooli.offer_desk.v1.offers.SpaceCell
-	(*SpaceResponse)(nil),               // 58: vrooli.offer_desk.v1.offers.SpaceResponse
-	(*ReleaseLadderRequest)(nil),        // 59: vrooli.offer_desk.v1.offers.ReleaseLadderRequest
-	(*GoalImpact)(nil),                  // 60: vrooli.offer_desk.v1.offers.GoalImpact
-	(*ReleaseLadderEntry)(nil),          // 61: vrooli.offer_desk.v1.offers.ReleaseLadderEntry
-	(*ReleaseLadderResponse)(nil),       // 62: vrooli.offer_desk.v1.offers.ReleaseLadderResponse
-	(*SetReleaseRankRequest)(nil),       // 63: vrooli.offer_desk.v1.offers.SetReleaseRankRequest
-	(*SetReleaseRankResponse)(nil),      // 64: vrooli.offer_desk.v1.offers.SetReleaseRankResponse
-	(*SetDeliverableClassRequest)(nil),  // 65: vrooli.offer_desk.v1.offers.SetDeliverableClassRequest
-	(*SetDeliverableClassResponse)(nil), // 66: vrooli.offer_desk.v1.offers.SetDeliverableClassResponse
-	(*MeterInventoryRequest)(nil),       // 67: vrooli.offer_desk.v1.offers.MeterInventoryRequest
-	(*MeterInventoryEntry)(nil),         // 68: vrooli.offer_desk.v1.offers.MeterInventoryEntry
-	(*MeterInventoryResponse)(nil),      // 69: vrooli.offer_desk.v1.offers.MeterInventoryResponse
-	(*PrerequisiteWalkRequest)(nil),     // 70: vrooli.offer_desk.v1.offers.PrerequisiteWalkRequest
-	(*PrerequisiteNode)(nil),            // 71: vrooli.offer_desk.v1.offers.PrerequisiteNode
-	(*PrerequisiteWalkResponse)(nil),    // 72: vrooli.offer_desk.v1.offers.PrerequisiteWalkResponse
-	(*timestamppb.Timestamp)(nil),       // 73: google.protobuf.Timestamp
-	(*ledger.PositionResponse)(nil),     // 74: vrooli.money_ledger.v1.ledger.PositionResponse
-	(*ledger.GoalVerdict)(nil),          // 75: vrooli.money_ledger.v1.ledger.GoalVerdict
+	(FactFreshness)(0),                  // 8: vrooli.offer_desk.v1.offers.FactFreshness
+	(*Node)(nil),                        // 9: vrooli.offer_desk.v1.offers.Node
+	(*Edge)(nil),                        // 10: vrooli.offer_desk.v1.offers.Edge
+	(*TriggerClause)(nil),               // 11: vrooli.offer_desk.v1.offers.TriggerClause
+	(*Fact)(nil),                        // 12: vrooli.offer_desk.v1.offers.Fact
+	(*Trigger)(nil),                     // 13: vrooli.offer_desk.v1.offers.Trigger
+	(*Evaluation)(nil),                  // 14: vrooli.offer_desk.v1.offers.Evaluation
+	(*ProposalDecline)(nil),             // 15: vrooli.offer_desk.v1.offers.ProposalDecline
+	(*Proposal)(nil),                    // 16: vrooli.offer_desk.v1.offers.Proposal
+	(*Availability)(nil),                // 17: vrooli.offer_desk.v1.offers.Availability
+	(*BoardEntry)(nil),                  // 18: vrooli.offer_desk.v1.offers.BoardEntry
+	(*EvaluationCondition)(nil),         // 19: vrooli.offer_desk.v1.offers.EvaluationCondition
+	(*BoardResponse)(nil),               // 20: vrooli.offer_desk.v1.offers.BoardResponse
+	(*CreateNodeRequest)(nil),           // 21: vrooli.offer_desk.v1.offers.CreateNodeRequest
+	(*CreateNodeResponse)(nil),          // 22: vrooli.offer_desk.v1.offers.CreateNodeResponse
+	(*ListNodesRequest)(nil),            // 23: vrooli.offer_desk.v1.offers.ListNodesRequest
+	(*ListNodesResponse)(nil),           // 24: vrooli.offer_desk.v1.offers.ListNodesResponse
+	(*TransitionRequest)(nil),           // 25: vrooli.offer_desk.v1.offers.TransitionRequest
+	(*MapAccountRequest)(nil),           // 26: vrooli.offer_desk.v1.offers.MapAccountRequest
+	(*MapAccountResponse)(nil),          // 27: vrooli.offer_desk.v1.offers.MapAccountResponse
+	(*TransitionResponse)(nil),          // 28: vrooli.offer_desk.v1.offers.TransitionResponse
+	(*CreateEdgeRequest)(nil),           // 29: vrooli.offer_desk.v1.offers.CreateEdgeRequest
+	(*CreateEdgeResponse)(nil),          // 30: vrooli.offer_desk.v1.offers.CreateEdgeResponse
+	(*DeclareTriggerRequest)(nil),       // 31: vrooli.offer_desk.v1.offers.DeclareTriggerRequest
+	(*DeclareTriggerResponse)(nil),      // 32: vrooli.offer_desk.v1.offers.DeclareTriggerResponse
+	(*AddFactRequest)(nil),              // 33: vrooli.offer_desk.v1.offers.AddFactRequest
+	(*AddFactResponse)(nil),             // 34: vrooli.offer_desk.v1.offers.AddFactResponse
+	(*EvaluateRequest)(nil),             // 35: vrooli.offer_desk.v1.offers.EvaluateRequest
+	(*EvaluateResponse)(nil),            // 36: vrooli.offer_desk.v1.offers.EvaluateResponse
+	(*PromoteRequest)(nil),              // 37: vrooli.offer_desk.v1.offers.PromoteRequest
+	(*PromoteResponse)(nil),             // 38: vrooli.offer_desk.v1.offers.PromoteResponse
+	(*ListProposalsRequest)(nil),        // 39: vrooli.offer_desk.v1.offers.ListProposalsRequest
+	(*ListProposalsResponse)(nil),       // 40: vrooli.offer_desk.v1.offers.ListProposalsResponse
+	(*ListAuditRequest)(nil),            // 41: vrooli.offer_desk.v1.offers.ListAuditRequest
+	(*CatalogAuditEntry)(nil),           // 42: vrooli.offer_desk.v1.offers.CatalogAuditEntry
+	(*ListAuditResponse)(nil),           // 43: vrooli.offer_desk.v1.offers.ListAuditResponse
+	(*FactRead)(nil),                    // 44: vrooli.offer_desk.v1.offers.FactRead
+	(*ListFactsRequest)(nil),            // 45: vrooli.offer_desk.v1.offers.ListFactsRequest
+	(*ListFactsResponse)(nil),           // 46: vrooli.offer_desk.v1.offers.ListFactsResponse
+	(*ListTriggersRequest)(nil),         // 47: vrooli.offer_desk.v1.offers.ListTriggersRequest
+	(*ListTriggersResponse)(nil),        // 48: vrooli.offer_desk.v1.offers.ListTriggersResponse
+	(*ListEdgesRequest)(nil),            // 49: vrooli.offer_desk.v1.offers.ListEdgesRequest
+	(*ListEdgesResponse)(nil),           // 50: vrooli.offer_desk.v1.offers.ListEdgesResponse
+	(*ProjectionRequest)(nil),           // 51: vrooli.offer_desk.v1.offers.ProjectionRequest
+	(*ImportCatalogRequest)(nil),        // 52: vrooli.offer_desk.v1.offers.ImportCatalogRequest
+	(*ImportFileReport)(nil),            // 53: vrooli.offer_desk.v1.offers.ImportFileReport
+	(*StatusMapEntry)(nil),              // 54: vrooli.offer_desk.v1.offers.StatusMapEntry
+	(*ImportFinding)(nil),               // 55: vrooli.offer_desk.v1.offers.ImportFinding
+	(*ImportCatalogResponse)(nil),       // 56: vrooli.offer_desk.v1.offers.ImportCatalogResponse
+	(*MergeNodesRequest)(nil),           // 57: vrooli.offer_desk.v1.offers.MergeNodesRequest
+	(*MergeNodesResponse)(nil),          // 58: vrooli.offer_desk.v1.offers.MergeNodesResponse
+	(*RenameNodeRequest)(nil),           // 59: vrooli.offer_desk.v1.offers.RenameNodeRequest
+	(*RenameNodeResponse)(nil),          // 60: vrooli.offer_desk.v1.offers.RenameNodeResponse
+	(*VerifyCatalogRequest)(nil),        // 61: vrooli.offer_desk.v1.offers.VerifyCatalogRequest
+	(*VerifyFileReport)(nil),            // 62: vrooli.offer_desk.v1.offers.VerifyFileReport
+	(*VerifyCatalogResponse)(nil),       // 63: vrooli.offer_desk.v1.offers.VerifyCatalogResponse
+	(*SpaceCell)(nil),                   // 64: vrooli.offer_desk.v1.offers.SpaceCell
+	(*SpaceResponse)(nil),               // 65: vrooli.offer_desk.v1.offers.SpaceResponse
+	(*ReleaseLadderRequest)(nil),        // 66: vrooli.offer_desk.v1.offers.ReleaseLadderRequest
+	(*GoalImpact)(nil),                  // 67: vrooli.offer_desk.v1.offers.GoalImpact
+	(*ReleaseLadderEntry)(nil),          // 68: vrooli.offer_desk.v1.offers.ReleaseLadderEntry
+	(*ReleaseLadderResponse)(nil),       // 69: vrooli.offer_desk.v1.offers.ReleaseLadderResponse
+	(*SetReleaseRankRequest)(nil),       // 70: vrooli.offer_desk.v1.offers.SetReleaseRankRequest
+	(*SetReleaseRankResponse)(nil),      // 71: vrooli.offer_desk.v1.offers.SetReleaseRankResponse
+	(*SetDeliverableClassRequest)(nil),  // 72: vrooli.offer_desk.v1.offers.SetDeliverableClassRequest
+	(*SetDeliverableClassResponse)(nil), // 73: vrooli.offer_desk.v1.offers.SetDeliverableClassResponse
+	(*MeterInventoryRequest)(nil),       // 74: vrooli.offer_desk.v1.offers.MeterInventoryRequest
+	(*MeterInventoryEntry)(nil),         // 75: vrooli.offer_desk.v1.offers.MeterInventoryEntry
+	(*MeterInventoryResponse)(nil),      // 76: vrooli.offer_desk.v1.offers.MeterInventoryResponse
+	(*PrerequisiteWalkRequest)(nil),     // 77: vrooli.offer_desk.v1.offers.PrerequisiteWalkRequest
+	(*PrerequisiteNode)(nil),            // 78: vrooli.offer_desk.v1.offers.PrerequisiteNode
+	(*PrerequisiteWalkResponse)(nil),    // 79: vrooli.offer_desk.v1.offers.PrerequisiteWalkResponse
+	(*timestamppb.Timestamp)(nil),       // 80: google.protobuf.Timestamp
+	(*ledger.PositionResponse)(nil),     // 81: vrooli.money_ledger.v1.ledger.PositionResponse
+	(*ledger.GoalVerdict)(nil),          // 82: vrooli.money_ledger.v1.ledger.GoalVerdict
 }
 var file_offer_desk_v1_offers_offers_proto_depIdxs = []int32{
 	0,   // 0: vrooli.offer_desk.v1.offers.Node.kind:type_name -> vrooli.offer_desk.v1.offers.NodeKind
 	1,   // 1: vrooli.offer_desk.v1.offers.Node.status:type_name -> vrooli.offer_desk.v1.offers.Status
-	73,  // 2: vrooli.offer_desk.v1.offers.Node.created_at:type_name -> google.protobuf.Timestamp
+	80,  // 2: vrooli.offer_desk.v1.offers.Node.created_at:type_name -> google.protobuf.Timestamp
 	5,   // 3: vrooli.offer_desk.v1.offers.Node.deliverable_class:type_name -> vrooli.offer_desk.v1.offers.DeliverableClass
 	6,   // 4: vrooli.offer_desk.v1.offers.Node.finish_bar:type_name -> vrooli.offer_desk.v1.offers.FinishBar
-	73,  // 5: vrooli.offer_desk.v1.offers.Fact.observed_at:type_name -> google.protobuf.Timestamp
-	10,  // 6: vrooli.offer_desk.v1.offers.Trigger.clauses:type_name -> vrooli.offer_desk.v1.offers.TriggerClause
+	80,  // 5: vrooli.offer_desk.v1.offers.Fact.observed_at:type_name -> google.protobuf.Timestamp
+	11,  // 6: vrooli.offer_desk.v1.offers.Trigger.clauses:type_name -> vrooli.offer_desk.v1.offers.TriggerClause
 	7,   // 7: vrooli.offer_desk.v1.offers.Trigger.composition:type_name -> vrooli.offer_desk.v1.offers.TriggerComposition
 	2,   // 8: vrooli.offer_desk.v1.offers.Evaluation.verdict:type_name -> vrooli.offer_desk.v1.offers.Verdict
-	73,  // 9: vrooli.offer_desk.v1.offers.Evaluation.evaluated_at:type_name -> google.protobuf.Timestamp
-	73,  // 10: vrooli.offer_desk.v1.offers.ProposalDecline.created_at:type_name -> google.protobuf.Timestamp
+	80,  // 9: vrooli.offer_desk.v1.offers.Evaluation.evaluated_at:type_name -> google.protobuf.Timestamp
+	80,  // 10: vrooli.offer_desk.v1.offers.ProposalDecline.created_at:type_name -> google.protobuf.Timestamp
 	1,   // 11: vrooli.offer_desk.v1.offers.Proposal.requested_status:type_name -> vrooli.offer_desk.v1.offers.Status
-	73,  // 12: vrooli.offer_desk.v1.offers.Proposal.created_at:type_name -> google.protobuf.Timestamp
-	14,  // 13: vrooli.offer_desk.v1.offers.Proposal.decline_history:type_name -> vrooli.offer_desk.v1.offers.ProposalDecline
-	73,  // 14: vrooli.offer_desk.v1.offers.Availability.last_success_at:type_name -> google.protobuf.Timestamp
+	80,  // 12: vrooli.offer_desk.v1.offers.Proposal.created_at:type_name -> google.protobuf.Timestamp
+	15,  // 13: vrooli.offer_desk.v1.offers.Proposal.decline_history:type_name -> vrooli.offer_desk.v1.offers.ProposalDecline
+	80,  // 14: vrooli.offer_desk.v1.offers.Availability.last_success_at:type_name -> google.protobuf.Timestamp
 	1,   // 15: vrooli.offer_desk.v1.offers.BoardEntry.status:type_name -> vrooli.offer_desk.v1.offers.Status
-	16,  // 16: vrooli.offer_desk.v1.offers.BoardEntry.availability:type_name -> vrooli.offer_desk.v1.offers.Availability
-	73,  // 17: vrooli.offer_desk.v1.offers.EvaluationCondition.last_run_at:type_name -> google.protobuf.Timestamp
+	17,  // 16: vrooli.offer_desk.v1.offers.BoardEntry.availability:type_name -> vrooli.offer_desk.v1.offers.Availability
+	80,  // 17: vrooli.offer_desk.v1.offers.EvaluationCondition.last_run_at:type_name -> google.protobuf.Timestamp
 	4,   // 18: vrooli.offer_desk.v1.offers.EvaluationCondition.last_result:type_name -> vrooli.offer_desk.v1.offers.EvaluationResult
-	17,  // 19: vrooli.offer_desk.v1.offers.BoardResponse.entries:type_name -> vrooli.offer_desk.v1.offers.BoardEntry
-	74,  // 20: vrooli.offer_desk.v1.offers.BoardResponse.position:type_name -> vrooli.money_ledger.v1.ledger.PositionResponse
-	16,  // 21: vrooli.offer_desk.v1.offers.BoardResponse.availability:type_name -> vrooli.offer_desk.v1.offers.Availability
-	18,  // 22: vrooli.offer_desk.v1.offers.BoardResponse.evaluation:type_name -> vrooli.offer_desk.v1.offers.EvaluationCondition
-	75,  // 23: vrooli.offer_desk.v1.offers.BoardResponse.goals:type_name -> vrooli.money_ledger.v1.ledger.GoalVerdict
-	0,   // 24: vrooli.offer_desk.v1.offers.CreateNodeRequest.kind:type_name -> vrooli.offer_desk.v1.offers.NodeKind
-	1,   // 25: vrooli.offer_desk.v1.offers.CreateNodeRequest.status:type_name -> vrooli.offer_desk.v1.offers.Status
-	5,   // 26: vrooli.offer_desk.v1.offers.CreateNodeRequest.deliverable_class:type_name -> vrooli.offer_desk.v1.offers.DeliverableClass
-	6,   // 27: vrooli.offer_desk.v1.offers.CreateNodeRequest.finish_bar:type_name -> vrooli.offer_desk.v1.offers.FinishBar
-	8,   // 28: vrooli.offer_desk.v1.offers.CreateNodeResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
-	0,   // 29: vrooli.offer_desk.v1.offers.ListNodesRequest.kind:type_name -> vrooli.offer_desk.v1.offers.NodeKind
-	1,   // 30: vrooli.offer_desk.v1.offers.ListNodesRequest.status:type_name -> vrooli.offer_desk.v1.offers.Status
-	8,   // 31: vrooli.offer_desk.v1.offers.ListNodesResponse.nodes:type_name -> vrooli.offer_desk.v1.offers.Node
-	1,   // 32: vrooli.offer_desk.v1.offers.TransitionRequest.status:type_name -> vrooli.offer_desk.v1.offers.Status
-	8,   // 33: vrooli.offer_desk.v1.offers.MapAccountResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
-	8,   // 34: vrooli.offer_desk.v1.offers.TransitionResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
-	9,   // 35: vrooli.offer_desk.v1.offers.CreateEdgeRequest.edge:type_name -> vrooli.offer_desk.v1.offers.Edge
-	9,   // 36: vrooli.offer_desk.v1.offers.CreateEdgeResponse.edge:type_name -> vrooli.offer_desk.v1.offers.Edge
-	12,  // 37: vrooli.offer_desk.v1.offers.DeclareTriggerRequest.trigger:type_name -> vrooli.offer_desk.v1.offers.Trigger
-	12,  // 38: vrooli.offer_desk.v1.offers.DeclareTriggerResponse.trigger:type_name -> vrooli.offer_desk.v1.offers.Trigger
-	11,  // 39: vrooli.offer_desk.v1.offers.AddFactRequest.fact:type_name -> vrooli.offer_desk.v1.offers.Fact
-	11,  // 40: vrooli.offer_desk.v1.offers.AddFactResponse.fact:type_name -> vrooli.offer_desk.v1.offers.Fact
-	13,  // 41: vrooli.offer_desk.v1.offers.EvaluateResponse.evaluations:type_name -> vrooli.offer_desk.v1.offers.Evaluation
-	15,  // 42: vrooli.offer_desk.v1.offers.PromoteResponse.proposal:type_name -> vrooli.offer_desk.v1.offers.Proposal
-	1,   // 43: vrooli.offer_desk.v1.offers.ListProposalsRequest.status:type_name -> vrooli.offer_desk.v1.offers.Status
-	15,  // 44: vrooli.offer_desk.v1.offers.ListProposalsResponse.proposals:type_name -> vrooli.offer_desk.v1.offers.Proposal
-	9,   // 45: vrooli.offer_desk.v1.offers.ListEdgesResponse.edges:type_name -> vrooli.offer_desk.v1.offers.Edge
-	3,   // 46: vrooli.offer_desk.v1.offers.ImportCatalogRequest.source_mode:type_name -> vrooli.offer_desk.v1.offers.SourceMode
-	0,   // 47: vrooli.offer_desk.v1.offers.ImportFileReport.node_kind:type_name -> vrooli.offer_desk.v1.offers.NodeKind
-	1,   // 48: vrooli.offer_desk.v1.offers.StatusMapEntry.status:type_name -> vrooli.offer_desk.v1.offers.Status
-	46,  // 49: vrooli.offer_desk.v1.offers.ImportCatalogResponse.files:type_name -> vrooli.offer_desk.v1.offers.ImportFileReport
-	47,  // 50: vrooli.offer_desk.v1.offers.ImportCatalogResponse.status_map:type_name -> vrooli.offer_desk.v1.offers.StatusMapEntry
-	48,  // 51: vrooli.offer_desk.v1.offers.ImportCatalogResponse.findings:type_name -> vrooli.offer_desk.v1.offers.ImportFinding
-	8,   // 52: vrooli.offer_desk.v1.offers.MergeNodesResponse.surviving:type_name -> vrooli.offer_desk.v1.offers.Node
-	8,   // 53: vrooli.offer_desk.v1.offers.MergeNodesResponse.retired:type_name -> vrooli.offer_desk.v1.offers.Node
-	8,   // 54: vrooli.offer_desk.v1.offers.RenameNodeResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
-	3,   // 55: vrooli.offer_desk.v1.offers.VerifyCatalogRequest.source_mode:type_name -> vrooli.offer_desk.v1.offers.SourceMode
-	55,  // 56: vrooli.offer_desk.v1.offers.VerifyCatalogResponse.files:type_name -> vrooli.offer_desk.v1.offers.VerifyFileReport
-	57,  // 57: vrooli.offer_desk.v1.offers.SpaceResponse.cells:type_name -> vrooli.offer_desk.v1.offers.SpaceCell
-	16,  // 58: vrooli.offer_desk.v1.offers.SpaceResponse.availability:type_name -> vrooli.offer_desk.v1.offers.Availability
-	8,   // 59: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.deliverable:type_name -> vrooli.offer_desk.v1.offers.Node
-	8,   // 60: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.unlocked_ramps:type_name -> vrooli.offer_desk.v1.offers.Node
-	8,   // 61: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.unlocked_streams:type_name -> vrooli.offer_desk.v1.offers.Node
-	8,   // 62: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.audiences:type_name -> vrooli.offer_desk.v1.offers.Node
-	8,   // 63: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.cumulative_ramps:type_name -> vrooli.offer_desk.v1.offers.Node
-	71,  // 64: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.enablers:type_name -> vrooli.offer_desk.v1.offers.PrerequisiteNode
-	60,  // 65: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.goal_impacts:type_name -> vrooli.offer_desk.v1.offers.GoalImpact
-	61,  // 66: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.entries:type_name -> vrooli.offer_desk.v1.offers.ReleaseLadderEntry
-	8,   // 67: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.ramps:type_name -> vrooli.offer_desk.v1.offers.Node
-	8,   // 68: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.streams:type_name -> vrooli.offer_desk.v1.offers.Node
-	8,   // 69: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.audiences:type_name -> vrooli.offer_desk.v1.offers.Node
-	71,  // 70: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.enabling:type_name -> vrooli.offer_desk.v1.offers.PrerequisiteNode
-	16,  // 71: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.availability:type_name -> vrooli.offer_desk.v1.offers.Availability
-	8,   // 72: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.unscheduled:type_name -> vrooli.offer_desk.v1.offers.Node
-	73,  // 73: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.generated_at:type_name -> google.protobuf.Timestamp
-	8,   // 74: vrooli.offer_desk.v1.offers.SetReleaseRankResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
-	5,   // 75: vrooli.offer_desk.v1.offers.SetDeliverableClassRequest.deliverable_class:type_name -> vrooli.offer_desk.v1.offers.DeliverableClass
-	6,   // 76: vrooli.offer_desk.v1.offers.SetDeliverableClassRequest.finish_bar:type_name -> vrooli.offer_desk.v1.offers.FinishBar
-	8,   // 77: vrooli.offer_desk.v1.offers.SetDeliverableClassResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
-	5,   // 78: vrooli.offer_desk.v1.offers.SetDeliverableClassResponse.prior_class:type_name -> vrooli.offer_desk.v1.offers.DeliverableClass
-	6,   // 79: vrooli.offer_desk.v1.offers.SetDeliverableClassResponse.prior_finish_bar:type_name -> vrooli.offer_desk.v1.offers.FinishBar
-	68,  // 80: vrooli.offer_desk.v1.offers.MeterInventoryResponse.meters:type_name -> vrooli.offer_desk.v1.offers.MeterInventoryEntry
-	8,   // 81: vrooli.offer_desk.v1.offers.PrerequisiteNode.node:type_name -> vrooli.offer_desk.v1.offers.Node
-	8,   // 82: vrooli.offer_desk.v1.offers.PrerequisiteWalkResponse.deliverables:type_name -> vrooli.offer_desk.v1.offers.Node
-	8,   // 83: vrooli.offer_desk.v1.offers.PrerequisiteWalkResponse.unshipped:type_name -> vrooli.offer_desk.v1.offers.Node
-	71,  // 84: vrooli.offer_desk.v1.offers.PrerequisiteWalkResponse.tree:type_name -> vrooli.offer_desk.v1.offers.PrerequisiteNode
-	20,  // 85: vrooli.offer_desk.v1.offers.CatalogService.CreateNode:input_type -> vrooli.offer_desk.v1.offers.CreateNodeRequest
-	22,  // 86: vrooli.offer_desk.v1.offers.CatalogService.ListNodes:input_type -> vrooli.offer_desk.v1.offers.ListNodesRequest
-	24,  // 87: vrooli.offer_desk.v1.offers.CatalogService.Transition:input_type -> vrooli.offer_desk.v1.offers.TransitionRequest
-	28,  // 88: vrooli.offer_desk.v1.offers.CatalogService.CreateEdge:input_type -> vrooli.offer_desk.v1.offers.CreateEdgeRequest
-	42,  // 89: vrooli.offer_desk.v1.offers.CatalogService.ListEdges:input_type -> vrooli.offer_desk.v1.offers.ListEdgesRequest
-	45,  // 90: vrooli.offer_desk.v1.offers.CatalogService.ImportCatalog:input_type -> vrooli.offer_desk.v1.offers.ImportCatalogRequest
-	25,  // 91: vrooli.offer_desk.v1.offers.CatalogService.MapAccount:input_type -> vrooli.offer_desk.v1.offers.MapAccountRequest
-	50,  // 92: vrooli.offer_desk.v1.offers.CatalogService.MergeNodes:input_type -> vrooli.offer_desk.v1.offers.MergeNodesRequest
-	52,  // 93: vrooli.offer_desk.v1.offers.CatalogService.RenameNode:input_type -> vrooli.offer_desk.v1.offers.RenameNodeRequest
-	54,  // 94: vrooli.offer_desk.v1.offers.CatalogService.VerifyCatalog:input_type -> vrooli.offer_desk.v1.offers.VerifyCatalogRequest
-	63,  // 95: vrooli.offer_desk.v1.offers.CatalogService.SetReleaseRank:input_type -> vrooli.offer_desk.v1.offers.SetReleaseRankRequest
-	65,  // 96: vrooli.offer_desk.v1.offers.CatalogService.SetDeliverableClass:input_type -> vrooli.offer_desk.v1.offers.SetDeliverableClassRequest
-	67,  // 97: vrooli.offer_desk.v1.offers.CatalogService.GetMeterInventory:input_type -> vrooli.offer_desk.v1.offers.MeterInventoryRequest
-	30,  // 98: vrooli.offer_desk.v1.offers.GatesService.DeclareTrigger:input_type -> vrooli.offer_desk.v1.offers.DeclareTriggerRequest
-	32,  // 99: vrooli.offer_desk.v1.offers.GatesService.AddFact:input_type -> vrooli.offer_desk.v1.offers.AddFactRequest
-	34,  // 100: vrooli.offer_desk.v1.offers.GatesService.Evaluate:input_type -> vrooli.offer_desk.v1.offers.EvaluateRequest
-	36,  // 101: vrooli.offer_desk.v1.offers.GatesService.Promote:input_type -> vrooli.offer_desk.v1.offers.PromoteRequest
-	38,  // 102: vrooli.offer_desk.v1.offers.GatesService.ListProposals:input_type -> vrooli.offer_desk.v1.offers.ListProposalsRequest
-	44,  // 103: vrooli.offer_desk.v1.offers.BoardService.GetBoard:input_type -> vrooli.offer_desk.v1.offers.ProjectionRequest
-	59,  // 104: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetReleaseLadder:input_type -> vrooli.offer_desk.v1.offers.ReleaseLadderRequest
-	59,  // 105: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetEnablingDeliverables:input_type -> vrooli.offer_desk.v1.offers.ReleaseLadderRequest
-	70,  // 106: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetPrerequisites:input_type -> vrooli.offer_desk.v1.offers.PrerequisiteWalkRequest
-	44,  // 107: vrooli.offer_desk.v1.offers.SpaceService.GetProjection:input_type -> vrooli.offer_desk.v1.offers.ProjectionRequest
-	21,  // 108: vrooli.offer_desk.v1.offers.CatalogService.CreateNode:output_type -> vrooli.offer_desk.v1.offers.CreateNodeResponse
-	23,  // 109: vrooli.offer_desk.v1.offers.CatalogService.ListNodes:output_type -> vrooli.offer_desk.v1.offers.ListNodesResponse
-	27,  // 110: vrooli.offer_desk.v1.offers.CatalogService.Transition:output_type -> vrooli.offer_desk.v1.offers.TransitionResponse
-	29,  // 111: vrooli.offer_desk.v1.offers.CatalogService.CreateEdge:output_type -> vrooli.offer_desk.v1.offers.CreateEdgeResponse
-	43,  // 112: vrooli.offer_desk.v1.offers.CatalogService.ListEdges:output_type -> vrooli.offer_desk.v1.offers.ListEdgesResponse
-	49,  // 113: vrooli.offer_desk.v1.offers.CatalogService.ImportCatalog:output_type -> vrooli.offer_desk.v1.offers.ImportCatalogResponse
-	26,  // 114: vrooli.offer_desk.v1.offers.CatalogService.MapAccount:output_type -> vrooli.offer_desk.v1.offers.MapAccountResponse
-	51,  // 115: vrooli.offer_desk.v1.offers.CatalogService.MergeNodes:output_type -> vrooli.offer_desk.v1.offers.MergeNodesResponse
-	53,  // 116: vrooli.offer_desk.v1.offers.CatalogService.RenameNode:output_type -> vrooli.offer_desk.v1.offers.RenameNodeResponse
-	56,  // 117: vrooli.offer_desk.v1.offers.CatalogService.VerifyCatalog:output_type -> vrooli.offer_desk.v1.offers.VerifyCatalogResponse
-	64,  // 118: vrooli.offer_desk.v1.offers.CatalogService.SetReleaseRank:output_type -> vrooli.offer_desk.v1.offers.SetReleaseRankResponse
-	66,  // 119: vrooli.offer_desk.v1.offers.CatalogService.SetDeliverableClass:output_type -> vrooli.offer_desk.v1.offers.SetDeliverableClassResponse
-	69,  // 120: vrooli.offer_desk.v1.offers.CatalogService.GetMeterInventory:output_type -> vrooli.offer_desk.v1.offers.MeterInventoryResponse
-	31,  // 121: vrooli.offer_desk.v1.offers.GatesService.DeclareTrigger:output_type -> vrooli.offer_desk.v1.offers.DeclareTriggerResponse
-	33,  // 122: vrooli.offer_desk.v1.offers.GatesService.AddFact:output_type -> vrooli.offer_desk.v1.offers.AddFactResponse
-	35,  // 123: vrooli.offer_desk.v1.offers.GatesService.Evaluate:output_type -> vrooli.offer_desk.v1.offers.EvaluateResponse
-	37,  // 124: vrooli.offer_desk.v1.offers.GatesService.Promote:output_type -> vrooli.offer_desk.v1.offers.PromoteResponse
-	39,  // 125: vrooli.offer_desk.v1.offers.GatesService.ListProposals:output_type -> vrooli.offer_desk.v1.offers.ListProposalsResponse
-	19,  // 126: vrooli.offer_desk.v1.offers.BoardService.GetBoard:output_type -> vrooli.offer_desk.v1.offers.BoardResponse
-	62,  // 127: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetReleaseLadder:output_type -> vrooli.offer_desk.v1.offers.ReleaseLadderResponse
-	62,  // 128: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetEnablingDeliverables:output_type -> vrooli.offer_desk.v1.offers.ReleaseLadderResponse
-	72,  // 129: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetPrerequisites:output_type -> vrooli.offer_desk.v1.offers.PrerequisiteWalkResponse
-	58,  // 130: vrooli.offer_desk.v1.offers.SpaceService.GetProjection:output_type -> vrooli.offer_desk.v1.offers.SpaceResponse
-	108, // [108:131] is the sub-list for method output_type
-	85,  // [85:108] is the sub-list for method input_type
-	85,  // [85:85] is the sub-list for extension type_name
-	85,  // [85:85] is the sub-list for extension extendee
-	0,   // [0:85] is the sub-list for field type_name
+	18,  // 19: vrooli.offer_desk.v1.offers.BoardResponse.entries:type_name -> vrooli.offer_desk.v1.offers.BoardEntry
+	81,  // 20: vrooli.offer_desk.v1.offers.BoardResponse.position:type_name -> vrooli.money_ledger.v1.ledger.PositionResponse
+	17,  // 21: vrooli.offer_desk.v1.offers.BoardResponse.availability:type_name -> vrooli.offer_desk.v1.offers.Availability
+	19,  // 22: vrooli.offer_desk.v1.offers.BoardResponse.evaluation:type_name -> vrooli.offer_desk.v1.offers.EvaluationCondition
+	82,  // 23: vrooli.offer_desk.v1.offers.BoardResponse.goals:type_name -> vrooli.money_ledger.v1.ledger.GoalVerdict
+	80,  // 24: vrooli.offer_desk.v1.offers.BoardResponse.observed_at:type_name -> google.protobuf.Timestamp
+	0,   // 25: vrooli.offer_desk.v1.offers.CreateNodeRequest.kind:type_name -> vrooli.offer_desk.v1.offers.NodeKind
+	1,   // 26: vrooli.offer_desk.v1.offers.CreateNodeRequest.status:type_name -> vrooli.offer_desk.v1.offers.Status
+	5,   // 27: vrooli.offer_desk.v1.offers.CreateNodeRequest.deliverable_class:type_name -> vrooli.offer_desk.v1.offers.DeliverableClass
+	6,   // 28: vrooli.offer_desk.v1.offers.CreateNodeRequest.finish_bar:type_name -> vrooli.offer_desk.v1.offers.FinishBar
+	9,   // 29: vrooli.offer_desk.v1.offers.CreateNodeResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
+	0,   // 30: vrooli.offer_desk.v1.offers.ListNodesRequest.kind:type_name -> vrooli.offer_desk.v1.offers.NodeKind
+	1,   // 31: vrooli.offer_desk.v1.offers.ListNodesRequest.status:type_name -> vrooli.offer_desk.v1.offers.Status
+	9,   // 32: vrooli.offer_desk.v1.offers.ListNodesResponse.nodes:type_name -> vrooli.offer_desk.v1.offers.Node
+	1,   // 33: vrooli.offer_desk.v1.offers.TransitionRequest.status:type_name -> vrooli.offer_desk.v1.offers.Status
+	9,   // 34: vrooli.offer_desk.v1.offers.MapAccountResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
+	9,   // 35: vrooli.offer_desk.v1.offers.TransitionResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
+	10,  // 36: vrooli.offer_desk.v1.offers.CreateEdgeRequest.edge:type_name -> vrooli.offer_desk.v1.offers.Edge
+	10,  // 37: vrooli.offer_desk.v1.offers.CreateEdgeResponse.edge:type_name -> vrooli.offer_desk.v1.offers.Edge
+	13,  // 38: vrooli.offer_desk.v1.offers.DeclareTriggerRequest.trigger:type_name -> vrooli.offer_desk.v1.offers.Trigger
+	13,  // 39: vrooli.offer_desk.v1.offers.DeclareTriggerResponse.trigger:type_name -> vrooli.offer_desk.v1.offers.Trigger
+	12,  // 40: vrooli.offer_desk.v1.offers.AddFactRequest.fact:type_name -> vrooli.offer_desk.v1.offers.Fact
+	12,  // 41: vrooli.offer_desk.v1.offers.AddFactResponse.fact:type_name -> vrooli.offer_desk.v1.offers.Fact
+	14,  // 42: vrooli.offer_desk.v1.offers.EvaluateResponse.evaluations:type_name -> vrooli.offer_desk.v1.offers.Evaluation
+	16,  // 43: vrooli.offer_desk.v1.offers.PromoteResponse.proposal:type_name -> vrooli.offer_desk.v1.offers.Proposal
+	1,   // 44: vrooli.offer_desk.v1.offers.ListProposalsRequest.status:type_name -> vrooli.offer_desk.v1.offers.Status
+	16,  // 45: vrooli.offer_desk.v1.offers.ListProposalsResponse.proposals:type_name -> vrooli.offer_desk.v1.offers.Proposal
+	1,   // 46: vrooli.offer_desk.v1.offers.CatalogAuditEntry.prior_status:type_name -> vrooli.offer_desk.v1.offers.Status
+	1,   // 47: vrooli.offer_desk.v1.offers.CatalogAuditEntry.next_status:type_name -> vrooli.offer_desk.v1.offers.Status
+	80,  // 48: vrooli.offer_desk.v1.offers.CatalogAuditEntry.created_at:type_name -> google.protobuf.Timestamp
+	42,  // 49: vrooli.offer_desk.v1.offers.ListAuditResponse.records:type_name -> vrooli.offer_desk.v1.offers.CatalogAuditEntry
+	12,  // 50: vrooli.offer_desk.v1.offers.FactRead.fact:type_name -> vrooli.offer_desk.v1.offers.Fact
+	8,   // 51: vrooli.offer_desk.v1.offers.FactRead.freshness:type_name -> vrooli.offer_desk.v1.offers.FactFreshness
+	44,  // 52: vrooli.offer_desk.v1.offers.ListFactsResponse.facts:type_name -> vrooli.offer_desk.v1.offers.FactRead
+	80,  // 53: vrooli.offer_desk.v1.offers.ListFactsResponse.evaluated_at:type_name -> google.protobuf.Timestamp
+	13,  // 54: vrooli.offer_desk.v1.offers.ListTriggersResponse.triggers:type_name -> vrooli.offer_desk.v1.offers.Trigger
+	10,  // 55: vrooli.offer_desk.v1.offers.ListEdgesResponse.edges:type_name -> vrooli.offer_desk.v1.offers.Edge
+	3,   // 56: vrooli.offer_desk.v1.offers.ImportCatalogRequest.source_mode:type_name -> vrooli.offer_desk.v1.offers.SourceMode
+	0,   // 57: vrooli.offer_desk.v1.offers.ImportFileReport.node_kind:type_name -> vrooli.offer_desk.v1.offers.NodeKind
+	1,   // 58: vrooli.offer_desk.v1.offers.StatusMapEntry.status:type_name -> vrooli.offer_desk.v1.offers.Status
+	53,  // 59: vrooli.offer_desk.v1.offers.ImportCatalogResponse.files:type_name -> vrooli.offer_desk.v1.offers.ImportFileReport
+	54,  // 60: vrooli.offer_desk.v1.offers.ImportCatalogResponse.status_map:type_name -> vrooli.offer_desk.v1.offers.StatusMapEntry
+	55,  // 61: vrooli.offer_desk.v1.offers.ImportCatalogResponse.findings:type_name -> vrooli.offer_desk.v1.offers.ImportFinding
+	9,   // 62: vrooli.offer_desk.v1.offers.MergeNodesResponse.surviving:type_name -> vrooli.offer_desk.v1.offers.Node
+	9,   // 63: vrooli.offer_desk.v1.offers.MergeNodesResponse.retired:type_name -> vrooli.offer_desk.v1.offers.Node
+	9,   // 64: vrooli.offer_desk.v1.offers.RenameNodeResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
+	3,   // 65: vrooli.offer_desk.v1.offers.VerifyCatalogRequest.source_mode:type_name -> vrooli.offer_desk.v1.offers.SourceMode
+	62,  // 66: vrooli.offer_desk.v1.offers.VerifyCatalogResponse.files:type_name -> vrooli.offer_desk.v1.offers.VerifyFileReport
+	64,  // 67: vrooli.offer_desk.v1.offers.SpaceResponse.cells:type_name -> vrooli.offer_desk.v1.offers.SpaceCell
+	17,  // 68: vrooli.offer_desk.v1.offers.SpaceResponse.availability:type_name -> vrooli.offer_desk.v1.offers.Availability
+	9,   // 69: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.deliverable:type_name -> vrooli.offer_desk.v1.offers.Node
+	9,   // 70: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.unlocked_ramps:type_name -> vrooli.offer_desk.v1.offers.Node
+	9,   // 71: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.unlocked_streams:type_name -> vrooli.offer_desk.v1.offers.Node
+	9,   // 72: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.audiences:type_name -> vrooli.offer_desk.v1.offers.Node
+	9,   // 73: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.cumulative_ramps:type_name -> vrooli.offer_desk.v1.offers.Node
+	78,  // 74: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.enablers:type_name -> vrooli.offer_desk.v1.offers.PrerequisiteNode
+	67,  // 75: vrooli.offer_desk.v1.offers.ReleaseLadderEntry.goal_impacts:type_name -> vrooli.offer_desk.v1.offers.GoalImpact
+	68,  // 76: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.entries:type_name -> vrooli.offer_desk.v1.offers.ReleaseLadderEntry
+	9,   // 77: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.ramps:type_name -> vrooli.offer_desk.v1.offers.Node
+	9,   // 78: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.streams:type_name -> vrooli.offer_desk.v1.offers.Node
+	9,   // 79: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.audiences:type_name -> vrooli.offer_desk.v1.offers.Node
+	78,  // 80: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.enabling:type_name -> vrooli.offer_desk.v1.offers.PrerequisiteNode
+	17,  // 81: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.availability:type_name -> vrooli.offer_desk.v1.offers.Availability
+	9,   // 82: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.unscheduled:type_name -> vrooli.offer_desk.v1.offers.Node
+	80,  // 83: vrooli.offer_desk.v1.offers.ReleaseLadderResponse.generated_at:type_name -> google.protobuf.Timestamp
+	9,   // 84: vrooli.offer_desk.v1.offers.SetReleaseRankResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
+	5,   // 85: vrooli.offer_desk.v1.offers.SetDeliverableClassRequest.deliverable_class:type_name -> vrooli.offer_desk.v1.offers.DeliverableClass
+	6,   // 86: vrooli.offer_desk.v1.offers.SetDeliverableClassRequest.finish_bar:type_name -> vrooli.offer_desk.v1.offers.FinishBar
+	9,   // 87: vrooli.offer_desk.v1.offers.SetDeliverableClassResponse.node:type_name -> vrooli.offer_desk.v1.offers.Node
+	5,   // 88: vrooli.offer_desk.v1.offers.SetDeliverableClassResponse.prior_class:type_name -> vrooli.offer_desk.v1.offers.DeliverableClass
+	6,   // 89: vrooli.offer_desk.v1.offers.SetDeliverableClassResponse.prior_finish_bar:type_name -> vrooli.offer_desk.v1.offers.FinishBar
+	75,  // 90: vrooli.offer_desk.v1.offers.MeterInventoryResponse.meters:type_name -> vrooli.offer_desk.v1.offers.MeterInventoryEntry
+	9,   // 91: vrooli.offer_desk.v1.offers.PrerequisiteNode.node:type_name -> vrooli.offer_desk.v1.offers.Node
+	9,   // 92: vrooli.offer_desk.v1.offers.PrerequisiteWalkResponse.deliverables:type_name -> vrooli.offer_desk.v1.offers.Node
+	9,   // 93: vrooli.offer_desk.v1.offers.PrerequisiteWalkResponse.unshipped:type_name -> vrooli.offer_desk.v1.offers.Node
+	78,  // 94: vrooli.offer_desk.v1.offers.PrerequisiteWalkResponse.tree:type_name -> vrooli.offer_desk.v1.offers.PrerequisiteNode
+	21,  // 95: vrooli.offer_desk.v1.offers.CatalogService.CreateNode:input_type -> vrooli.offer_desk.v1.offers.CreateNodeRequest
+	23,  // 96: vrooli.offer_desk.v1.offers.CatalogService.ListNodes:input_type -> vrooli.offer_desk.v1.offers.ListNodesRequest
+	25,  // 97: vrooli.offer_desk.v1.offers.CatalogService.Transition:input_type -> vrooli.offer_desk.v1.offers.TransitionRequest
+	29,  // 98: vrooli.offer_desk.v1.offers.CatalogService.CreateEdge:input_type -> vrooli.offer_desk.v1.offers.CreateEdgeRequest
+	49,  // 99: vrooli.offer_desk.v1.offers.CatalogService.ListEdges:input_type -> vrooli.offer_desk.v1.offers.ListEdgesRequest
+	52,  // 100: vrooli.offer_desk.v1.offers.CatalogService.ImportCatalog:input_type -> vrooli.offer_desk.v1.offers.ImportCatalogRequest
+	26,  // 101: vrooli.offer_desk.v1.offers.CatalogService.MapAccount:input_type -> vrooli.offer_desk.v1.offers.MapAccountRequest
+	57,  // 102: vrooli.offer_desk.v1.offers.CatalogService.MergeNodes:input_type -> vrooli.offer_desk.v1.offers.MergeNodesRequest
+	59,  // 103: vrooli.offer_desk.v1.offers.CatalogService.RenameNode:input_type -> vrooli.offer_desk.v1.offers.RenameNodeRequest
+	61,  // 104: vrooli.offer_desk.v1.offers.CatalogService.VerifyCatalog:input_type -> vrooli.offer_desk.v1.offers.VerifyCatalogRequest
+	70,  // 105: vrooli.offer_desk.v1.offers.CatalogService.SetReleaseRank:input_type -> vrooli.offer_desk.v1.offers.SetReleaseRankRequest
+	72,  // 106: vrooli.offer_desk.v1.offers.CatalogService.SetDeliverableClass:input_type -> vrooli.offer_desk.v1.offers.SetDeliverableClassRequest
+	74,  // 107: vrooli.offer_desk.v1.offers.CatalogService.GetMeterInventory:input_type -> vrooli.offer_desk.v1.offers.MeterInventoryRequest
+	41,  // 108: vrooli.offer_desk.v1.offers.CatalogService.ListAudit:input_type -> vrooli.offer_desk.v1.offers.ListAuditRequest
+	45,  // 109: vrooli.offer_desk.v1.offers.GatesService.ListFacts:input_type -> vrooli.offer_desk.v1.offers.ListFactsRequest
+	47,  // 110: vrooli.offer_desk.v1.offers.GatesService.ListTriggers:input_type -> vrooli.offer_desk.v1.offers.ListTriggersRequest
+	31,  // 111: vrooli.offer_desk.v1.offers.GatesService.DeclareTrigger:input_type -> vrooli.offer_desk.v1.offers.DeclareTriggerRequest
+	33,  // 112: vrooli.offer_desk.v1.offers.GatesService.AddFact:input_type -> vrooli.offer_desk.v1.offers.AddFactRequest
+	35,  // 113: vrooli.offer_desk.v1.offers.GatesService.Evaluate:input_type -> vrooli.offer_desk.v1.offers.EvaluateRequest
+	37,  // 114: vrooli.offer_desk.v1.offers.GatesService.Promote:input_type -> vrooli.offer_desk.v1.offers.PromoteRequest
+	39,  // 115: vrooli.offer_desk.v1.offers.GatesService.ListProposals:input_type -> vrooli.offer_desk.v1.offers.ListProposalsRequest
+	51,  // 116: vrooli.offer_desk.v1.offers.BoardService.GetBoard:input_type -> vrooli.offer_desk.v1.offers.ProjectionRequest
+	66,  // 117: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetReleaseLadder:input_type -> vrooli.offer_desk.v1.offers.ReleaseLadderRequest
+	66,  // 118: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetEnablingDeliverables:input_type -> vrooli.offer_desk.v1.offers.ReleaseLadderRequest
+	77,  // 119: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetPrerequisites:input_type -> vrooli.offer_desk.v1.offers.PrerequisiteWalkRequest
+	51,  // 120: vrooli.offer_desk.v1.offers.SpaceService.GetProjection:input_type -> vrooli.offer_desk.v1.offers.ProjectionRequest
+	22,  // 121: vrooli.offer_desk.v1.offers.CatalogService.CreateNode:output_type -> vrooli.offer_desk.v1.offers.CreateNodeResponse
+	24,  // 122: vrooli.offer_desk.v1.offers.CatalogService.ListNodes:output_type -> vrooli.offer_desk.v1.offers.ListNodesResponse
+	28,  // 123: vrooli.offer_desk.v1.offers.CatalogService.Transition:output_type -> vrooli.offer_desk.v1.offers.TransitionResponse
+	30,  // 124: vrooli.offer_desk.v1.offers.CatalogService.CreateEdge:output_type -> vrooli.offer_desk.v1.offers.CreateEdgeResponse
+	50,  // 125: vrooli.offer_desk.v1.offers.CatalogService.ListEdges:output_type -> vrooli.offer_desk.v1.offers.ListEdgesResponse
+	56,  // 126: vrooli.offer_desk.v1.offers.CatalogService.ImportCatalog:output_type -> vrooli.offer_desk.v1.offers.ImportCatalogResponse
+	27,  // 127: vrooli.offer_desk.v1.offers.CatalogService.MapAccount:output_type -> vrooli.offer_desk.v1.offers.MapAccountResponse
+	58,  // 128: vrooli.offer_desk.v1.offers.CatalogService.MergeNodes:output_type -> vrooli.offer_desk.v1.offers.MergeNodesResponse
+	60,  // 129: vrooli.offer_desk.v1.offers.CatalogService.RenameNode:output_type -> vrooli.offer_desk.v1.offers.RenameNodeResponse
+	63,  // 130: vrooli.offer_desk.v1.offers.CatalogService.VerifyCatalog:output_type -> vrooli.offer_desk.v1.offers.VerifyCatalogResponse
+	71,  // 131: vrooli.offer_desk.v1.offers.CatalogService.SetReleaseRank:output_type -> vrooli.offer_desk.v1.offers.SetReleaseRankResponse
+	73,  // 132: vrooli.offer_desk.v1.offers.CatalogService.SetDeliverableClass:output_type -> vrooli.offer_desk.v1.offers.SetDeliverableClassResponse
+	76,  // 133: vrooli.offer_desk.v1.offers.CatalogService.GetMeterInventory:output_type -> vrooli.offer_desk.v1.offers.MeterInventoryResponse
+	43,  // 134: vrooli.offer_desk.v1.offers.CatalogService.ListAudit:output_type -> vrooli.offer_desk.v1.offers.ListAuditResponse
+	46,  // 135: vrooli.offer_desk.v1.offers.GatesService.ListFacts:output_type -> vrooli.offer_desk.v1.offers.ListFactsResponse
+	48,  // 136: vrooli.offer_desk.v1.offers.GatesService.ListTriggers:output_type -> vrooli.offer_desk.v1.offers.ListTriggersResponse
+	32,  // 137: vrooli.offer_desk.v1.offers.GatesService.DeclareTrigger:output_type -> vrooli.offer_desk.v1.offers.DeclareTriggerResponse
+	34,  // 138: vrooli.offer_desk.v1.offers.GatesService.AddFact:output_type -> vrooli.offer_desk.v1.offers.AddFactResponse
+	36,  // 139: vrooli.offer_desk.v1.offers.GatesService.Evaluate:output_type -> vrooli.offer_desk.v1.offers.EvaluateResponse
+	38,  // 140: vrooli.offer_desk.v1.offers.GatesService.Promote:output_type -> vrooli.offer_desk.v1.offers.PromoteResponse
+	40,  // 141: vrooli.offer_desk.v1.offers.GatesService.ListProposals:output_type -> vrooli.offer_desk.v1.offers.ListProposalsResponse
+	20,  // 142: vrooli.offer_desk.v1.offers.BoardService.GetBoard:output_type -> vrooli.offer_desk.v1.offers.BoardResponse
+	69,  // 143: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetReleaseLadder:output_type -> vrooli.offer_desk.v1.offers.ReleaseLadderResponse
+	69,  // 144: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetEnablingDeliverables:output_type -> vrooli.offer_desk.v1.offers.ReleaseLadderResponse
+	79,  // 145: vrooli.offer_desk.v1.offers.ReleaseLadderService.GetPrerequisites:output_type -> vrooli.offer_desk.v1.offers.PrerequisiteWalkResponse
+	65,  // 146: vrooli.offer_desk.v1.offers.SpaceService.GetProjection:output_type -> vrooli.offer_desk.v1.offers.SpaceResponse
+	121, // [121:147] is the sub-list for method output_type
+	95,  // [95:121] is the sub-list for method input_type
+	95,  // [95:95] is the sub-list for extension type_name
+	95,  // [95:95] is the sub-list for extension extendee
+	0,   // [0:95] is the sub-list for field type_name
 }
 
 func init() { file_offer_desk_v1_offers_offers_proto_init() }
@@ -5471,8 +5932,8 @@ func file_offer_desk_v1_offers_offers_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_offer_desk_v1_offers_offers_proto_rawDesc), len(file_offer_desk_v1_offers_offers_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   65,
+			NumEnums:      9,
+			NumMessages:   71,
 			NumExtensions: 0,
 			NumServices:   5,
 		},

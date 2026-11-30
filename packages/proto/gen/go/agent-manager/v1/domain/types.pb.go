@@ -1712,8 +1712,11 @@ type FeatureFlags struct {
 	// Claude Code: maps to --chrome flag.
 	// Other runners: silently ignored.
 	EnableBrowser bool `protobuf:"varint,1,opt,name=enable_browser,json=enableBrowser,proto3" json:"enable_browser,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// Serialized browser capability contract for compatibility with clients
+	// predating the typed capability message.
+	BrowserCapabilityJson string `protobuf:"bytes,2,opt,name=browser_capability_json,json=browserCapabilityJson,proto3" json:"browser_capability_json,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *FeatureFlags) Reset() {
@@ -1751,6 +1754,13 @@ func (x *FeatureFlags) GetEnableBrowser() bool {
 		return x.EnableBrowser
 	}
 	return false
+}
+
+func (x *FeatureFlags) GetBrowserCapabilityJson() string {
+	if x != nil {
+		return x.BrowserCapabilityJson
+	}
+	return ""
 }
 
 // ExtraFlagList wraps a repeated string for use in map values.
@@ -1838,9 +1848,10 @@ const file_agent_manager_v1_domain_types_proto_rawDesc = "" +
 	"\v_auto_applyB\x13\n" +
 	"\x11_apply_on_failure\",\n" +
 	"\x14WorkspaceWritePolicy\x12\x14\n" +
-	"\x05paths\x18\x01 \x03(\tR\x05paths\"5\n" +
+	"\x05paths\x18\x01 \x03(\tR\x05paths\"m\n" +
 	"\fFeatureFlags\x12%\n" +
-	"\x0eenable_browser\x18\x01 \x01(\bR\renableBrowser\"%\n" +
+	"\x0eenable_browser\x18\x01 \x01(\bR\renableBrowser\x126\n" +
+	"\x17browser_capability_json\x18\x02 \x01(\tR\x15browserCapabilityJson\"%\n" +
 	"\rExtraFlagList\x12\x14\n" +
 	"\x05flags\x18\x01 \x03(\tR\x05flags*\xaa\x01\n" +
 	"\n" +

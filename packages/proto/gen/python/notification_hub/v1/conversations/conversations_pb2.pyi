@@ -36,7 +36,7 @@ class ProviderDecisionContext(_message.Message):
     def __init__(self, schema_version: _Optional[int] = ..., canonical_terms_sha256: _Optional[str] = ..., scope: _Optional[_Union[ProviderDecisionContext.Scope, str]] = ...) -> None: ...
 
 class AskRequest(_message.Message):
-    __slots__ = ("question", "allowed_answers", "deadline", "sensitivity_label", "idempotency_key", "options", "recommended", "recommendation_reason", "default_answer", "reversible", "urgency", "context_url", "big_picture", "technical_details", "provider_decision_context", "subject_key", "reassert_within_seconds", "attachments", "questions", "accepts_context_requests", "clear_attachments", "clear_questions", "remove_attachments", "remove_questions", "context_response", "sender", "default_sender", "packet", "template_name", "template_data", "kind", "allow_related")
+    __slots__ = ("question", "allowed_answers", "deadline", "sensitivity_label", "idempotency_key", "options", "recommended", "recommendation_reason", "default_answer", "reversible", "urgency", "context_url", "big_picture", "technical_details", "provider_decision_context", "subject_key", "reassert_within_seconds", "attachments", "questions", "accepts_context_requests", "clear_attachments", "clear_questions", "remove_attachments", "remove_questions", "context_response", "sender", "default_sender", "packet", "template_name", "template_data", "kind", "allow_related", "decision_family", "decision_cause", "decision_kind")
     QUESTION_FIELD_NUMBER: _ClassVar[int]
     ALLOWED_ANSWERS_FIELD_NUMBER: _ClassVar[int]
     DEADLINE_FIELD_NUMBER: _ClassVar[int]
@@ -69,6 +69,9 @@ class AskRequest(_message.Message):
     TEMPLATE_DATA_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
     ALLOW_RELATED_FIELD_NUMBER: _ClassVar[int]
+    DECISION_FAMILY_FIELD_NUMBER: _ClassVar[int]
+    DECISION_CAUSE_FIELD_NUMBER: _ClassVar[int]
+    DECISION_KIND_FIELD_NUMBER: _ClassVar[int]
     question: str
     allowed_answers: _containers.RepeatedScalarFieldContainer[str]
     deadline: str
@@ -101,7 +104,10 @@ class AskRequest(_message.Message):
     template_data: _struct_pb2.Struct
     kind: str
     allow_related: bool
-    def __init__(self, question: _Optional[str] = ..., allowed_answers: _Optional[_Iterable[str]] = ..., deadline: _Optional[str] = ..., sensitivity_label: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., options: _Optional[_Iterable[_Union[AskOption, _Mapping]]] = ..., recommended: _Optional[str] = ..., recommendation_reason: _Optional[str] = ..., default_answer: _Optional[str] = ..., reversible: _Optional[bool] = ..., urgency: _Optional[str] = ..., context_url: _Optional[str] = ..., big_picture: _Optional[str] = ..., technical_details: _Optional[str] = ..., provider_decision_context: _Optional[_Union[ProviderDecisionContext, _Mapping]] = ..., subject_key: _Optional[str] = ..., reassert_within_seconds: _Optional[int] = ..., attachments: _Optional[_Iterable[_Union[AskAttachment, _Mapping]]] = ..., questions: _Optional[_Iterable[_Union[AskQuestion, _Mapping]]] = ..., accepts_context_requests: _Optional[bool] = ..., clear_attachments: _Optional[bool] = ..., clear_questions: _Optional[bool] = ..., remove_attachments: _Optional[_Iterable[str]] = ..., remove_questions: _Optional[_Iterable[str]] = ..., context_response: _Optional[str] = ..., sender: _Optional[str] = ..., default_sender: _Optional[str] = ..., packet: _Optional[str] = ..., template_name: _Optional[str] = ..., template_data: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., kind: _Optional[str] = ..., allow_related: _Optional[bool] = ...) -> None: ...
+    decision_family: str
+    decision_cause: str
+    decision_kind: str
+    def __init__(self, question: _Optional[str] = ..., allowed_answers: _Optional[_Iterable[str]] = ..., deadline: _Optional[str] = ..., sensitivity_label: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., options: _Optional[_Iterable[_Union[AskOption, _Mapping]]] = ..., recommended: _Optional[str] = ..., recommendation_reason: _Optional[str] = ..., default_answer: _Optional[str] = ..., reversible: _Optional[bool] = ..., urgency: _Optional[str] = ..., context_url: _Optional[str] = ..., big_picture: _Optional[str] = ..., technical_details: _Optional[str] = ..., provider_decision_context: _Optional[_Union[ProviderDecisionContext, _Mapping]] = ..., subject_key: _Optional[str] = ..., reassert_within_seconds: _Optional[int] = ..., attachments: _Optional[_Iterable[_Union[AskAttachment, _Mapping]]] = ..., questions: _Optional[_Iterable[_Union[AskQuestion, _Mapping]]] = ..., accepts_context_requests: _Optional[bool] = ..., clear_attachments: _Optional[bool] = ..., clear_questions: _Optional[bool] = ..., remove_attachments: _Optional[_Iterable[str]] = ..., remove_questions: _Optional[_Iterable[str]] = ..., context_response: _Optional[str] = ..., sender: _Optional[str] = ..., default_sender: _Optional[str] = ..., packet: _Optional[str] = ..., template_name: _Optional[str] = ..., template_data: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., kind: _Optional[str] = ..., allow_related: _Optional[bool] = ..., decision_family: _Optional[str] = ..., decision_cause: _Optional[str] = ..., decision_kind: _Optional[str] = ...) -> None: ...
 
 class AskResponse(_message.Message):
     __slots__ = ("ask_id", "notification", "outcome", "warnings", "state", "kind")
@@ -407,7 +413,7 @@ class AnswerRootWithPasswordResponse(_message.Message):
     def __init__(self, mfa_required: _Optional[bool] = ..., mfa_challenge: _Optional[str] = ..., answered_at: _Optional[str] = ...) -> None: ...
 
 class AnswerRequest(_message.Message):
-    __slots__ = ("ask_id", "answer", "note", "responses", "attachment_notes", "changes", "images")
+    __slots__ = ("ask_id", "answer", "note", "responses", "attachment_notes", "changes", "images", "attachments")
     ASK_ID_FIELD_NUMBER: _ClassVar[int]
     ANSWER_FIELD_NUMBER: _ClassVar[int]
     NOTE_FIELD_NUMBER: _ClassVar[int]
@@ -415,6 +421,7 @@ class AnswerRequest(_message.Message):
     ATTACHMENT_NOTES_FIELD_NUMBER: _ClassVar[int]
     CHANGES_FIELD_NUMBER: _ClassVar[int]
     IMAGES_FIELD_NUMBER: _ClassVar[int]
+    ATTACHMENTS_FIELD_NUMBER: _ClassVar[int]
     ask_id: str
     answer: str
     note: str
@@ -422,23 +429,38 @@ class AnswerRequest(_message.Message):
     attachment_notes: _containers.RepeatedCompositeFieldContainer[AskAttachmentNote]
     changes: _struct_pb2.Struct
     images: _containers.RepeatedCompositeFieldContainer[AnswerImage]
-    def __init__(self, ask_id: _Optional[str] = ..., answer: _Optional[str] = ..., note: _Optional[str] = ..., responses: _Optional[_Iterable[_Union[AskQuestionResponse, _Mapping]]] = ..., attachment_notes: _Optional[_Iterable[_Union[AskAttachmentNote, _Mapping]]] = ..., changes: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., images: _Optional[_Iterable[_Union[AnswerImage, _Mapping]]] = ...) -> None: ...
+    attachments: _containers.RepeatedCompositeFieldContainer[AnswerAttachment]
+    def __init__(self, ask_id: _Optional[str] = ..., answer: _Optional[str] = ..., note: _Optional[str] = ..., responses: _Optional[_Iterable[_Union[AskQuestionResponse, _Mapping]]] = ..., attachment_notes: _Optional[_Iterable[_Union[AskAttachmentNote, _Mapping]]] = ..., changes: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., images: _Optional[_Iterable[_Union[AnswerImage, _Mapping]]] = ..., attachments: _Optional[_Iterable[_Union[AnswerAttachment, _Mapping]]] = ...) -> None: ...
 
 class AnswerResponse(_message.Message):
-    __slots__ = ("ask_id", "answer", "answered_at", "late", "changes", "images")
+    __slots__ = ("ask_id", "answer", "answered_at", "late", "changes", "images", "attachments")
     ASK_ID_FIELD_NUMBER: _ClassVar[int]
     ANSWER_FIELD_NUMBER: _ClassVar[int]
     ANSWERED_AT_FIELD_NUMBER: _ClassVar[int]
     LATE_FIELD_NUMBER: _ClassVar[int]
     CHANGES_FIELD_NUMBER: _ClassVar[int]
     IMAGES_FIELD_NUMBER: _ClassVar[int]
+    ATTACHMENTS_FIELD_NUMBER: _ClassVar[int]
     ask_id: str
     answer: str
     answered_at: str
     late: bool
     changes: _struct_pb2.Struct
     images: _containers.RepeatedCompositeFieldContainer[AnswerImage]
-    def __init__(self, ask_id: _Optional[str] = ..., answer: _Optional[str] = ..., answered_at: _Optional[str] = ..., late: _Optional[bool] = ..., changes: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., images: _Optional[_Iterable[_Union[AnswerImage, _Mapping]]] = ...) -> None: ...
+    attachments: _containers.RepeatedCompositeFieldContainer[AnswerAttachment]
+    def __init__(self, ask_id: _Optional[str] = ..., answer: _Optional[str] = ..., answered_at: _Optional[str] = ..., late: _Optional[bool] = ..., changes: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., images: _Optional[_Iterable[_Union[AnswerImage, _Mapping]]] = ..., attachments: _Optional[_Iterable[_Union[AnswerAttachment, _Mapping]]] = ...) -> None: ...
+
+class AnswerAttachment(_message.Message):
+    __slots__ = ("name", "sha256", "media_type", "size_bytes")
+    NAME_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    MEDIA_TYPE_FIELD_NUMBER: _ClassVar[int]
+    SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    name: str
+    sha256: str
+    media_type: str
+    size_bytes: int
+    def __init__(self, name: _Optional[str] = ..., sha256: _Optional[str] = ..., media_type: _Optional[str] = ..., size_bytes: _Optional[int] = ...) -> None: ...
 
 class AnswerImage(_message.Message):
     __slots__ = ("name", "sha256", "media_type", "size_bytes")
@@ -513,7 +535,7 @@ class WaitRequest(_message.Message):
     def __init__(self, ask_id: _Optional[str] = ..., deadline: _Optional[str] = ..., return_on_context_request: _Optional[bool] = ..., subject_key: _Optional[str] = ...) -> None: ...
 
 class WaitResponse(_message.Message):
-    __slots__ = ("ask_id", "state", "answer", "reason", "note", "responses", "answer_summary", "context_request", "attachment_notes", "packet", "changes", "images")
+    __slots__ = ("ask_id", "state", "answer", "reason", "note", "responses", "answer_summary", "context_request", "attachment_notes", "packet", "changes", "images", "attachments")
     ASK_ID_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     ANSWER_FIELD_NUMBER: _ClassVar[int]
@@ -526,6 +548,7 @@ class WaitResponse(_message.Message):
     PACKET_FIELD_NUMBER: _ClassVar[int]
     CHANGES_FIELD_NUMBER: _ClassVar[int]
     IMAGES_FIELD_NUMBER: _ClassVar[int]
+    ATTACHMENTS_FIELD_NUMBER: _ClassVar[int]
     ask_id: str
     state: str
     answer: str
@@ -538,10 +561,11 @@ class WaitResponse(_message.Message):
     packet: str
     changes: _struct_pb2.Struct
     images: _containers.RepeatedCompositeFieldContainer[AnswerImage]
-    def __init__(self, ask_id: _Optional[str] = ..., state: _Optional[str] = ..., answer: _Optional[str] = ..., reason: _Optional[str] = ..., note: _Optional[str] = ..., responses: _Optional[_Iterable[_Union[AskQuestionResponse, _Mapping]]] = ..., answer_summary: _Optional[str] = ..., context_request: _Optional[_Union[AskContextRequest, _Mapping]] = ..., attachment_notes: _Optional[_Iterable[_Union[AskAttachmentNote, _Mapping]]] = ..., packet: _Optional[str] = ..., changes: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., images: _Optional[_Iterable[_Union[AnswerImage, _Mapping]]] = ...) -> None: ...
+    attachments: _containers.RepeatedCompositeFieldContainer[AnswerAttachment]
+    def __init__(self, ask_id: _Optional[str] = ..., state: _Optional[str] = ..., answer: _Optional[str] = ..., reason: _Optional[str] = ..., note: _Optional[str] = ..., responses: _Optional[_Iterable[_Union[AskQuestionResponse, _Mapping]]] = ..., answer_summary: _Optional[str] = ..., context_request: _Optional[_Union[AskContextRequest, _Mapping]] = ..., attachment_notes: _Optional[_Iterable[_Union[AskAttachmentNote, _Mapping]]] = ..., packet: _Optional[str] = ..., changes: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., images: _Optional[_Iterable[_Union[AnswerImage, _Mapping]]] = ..., attachments: _Optional[_Iterable[_Union[AnswerAttachment, _Mapping]]] = ...) -> None: ...
 
 class Ask(_message.Message):
-    __slots__ = ("id", "notification_id", "question", "options", "recommended", "recommendation_reason", "default_answer", "reversible", "urgency", "context_url", "deadline", "state", "reason", "answer", "answer_label", "note", "answered_by", "answered_at", "late", "default_applied_at", "first_delivered_at", "default_eligible_at", "source", "source_event_type", "requester_ref", "resolved_at", "created_at", "updated_at", "big_picture", "technical_details", "title", "provider_decision_context", "answered_by_identity_kind", "answered_by_identity_source", "subject_key", "last_asserted_at", "reassert_within_seconds", "revision_count", "superseded_by_ask_id", "revisions", "attachments", "questions", "responses", "context_requests", "answer_summary", "attachment_count", "question_count", "open_context_request_count", "attachment_notes", "can_request_context", "correlation", "sender", "closing_soon", "packet", "approval_url", "kind", "answer_changes", "answer_images", "recurrence", "template_name", "template_data")
+    __slots__ = ("id", "notification_id", "question", "options", "recommended", "recommendation_reason", "default_answer", "reversible", "urgency", "context_url", "deadline", "state", "reason", "answer", "answer_label", "note", "answered_by", "answered_at", "late", "default_applied_at", "first_delivered_at", "default_eligible_at", "source", "source_event_type", "requester_ref", "resolved_at", "created_at", "updated_at", "big_picture", "technical_details", "title", "provider_decision_context", "answered_by_identity_kind", "answered_by_identity_source", "subject_key", "last_asserted_at", "reassert_within_seconds", "revision_count", "superseded_by_ask_id", "revisions", "attachments", "questions", "responses", "context_requests", "answer_summary", "attachment_count", "question_count", "open_context_request_count", "attachment_notes", "can_request_context", "correlation", "sender", "closing_soon", "packet", "approval_url", "kind", "answer_changes", "answer_images", "answer_attachments", "recurrence", "template_name", "template_data", "decision_family", "decision_cause", "decision_kind", "quality_grade", "quality_report", "related", "followthrough", "unblocks", "cost_of_waiting", "quality_summary")
     class CorrelationEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -607,9 +631,20 @@ class Ask(_message.Message):
     KIND_FIELD_NUMBER: _ClassVar[int]
     ANSWER_CHANGES_FIELD_NUMBER: _ClassVar[int]
     ANSWER_IMAGES_FIELD_NUMBER: _ClassVar[int]
+    ANSWER_ATTACHMENTS_FIELD_NUMBER: _ClassVar[int]
     RECURRENCE_FIELD_NUMBER: _ClassVar[int]
     TEMPLATE_NAME_FIELD_NUMBER: _ClassVar[int]
     TEMPLATE_DATA_FIELD_NUMBER: _ClassVar[int]
+    DECISION_FAMILY_FIELD_NUMBER: _ClassVar[int]
+    DECISION_CAUSE_FIELD_NUMBER: _ClassVar[int]
+    DECISION_KIND_FIELD_NUMBER: _ClassVar[int]
+    QUALITY_GRADE_FIELD_NUMBER: _ClassVar[int]
+    QUALITY_REPORT_FIELD_NUMBER: _ClassVar[int]
+    RELATED_FIELD_NUMBER: _ClassVar[int]
+    FOLLOWTHROUGH_FIELD_NUMBER: _ClassVar[int]
+    UNBLOCKS_FIELD_NUMBER: _ClassVar[int]
+    COST_OF_WAITING_FIELD_NUMBER: _ClassVar[int]
+    QUALITY_SUMMARY_FIELD_NUMBER: _ClassVar[int]
     id: str
     notification_id: str
     question: str
@@ -668,10 +703,61 @@ class Ask(_message.Message):
     kind: str
     answer_changes: _struct_pb2.Struct
     answer_images: _containers.RepeatedCompositeFieldContainer[AnswerImage]
+    answer_attachments: _containers.RepeatedCompositeFieldContainer[AnswerAttachment]
     recurrence: SubjectRecurrence
     template_name: str
     template_data: _struct_pb2.Struct
-    def __init__(self, id: _Optional[str] = ..., notification_id: _Optional[str] = ..., question: _Optional[str] = ..., options: _Optional[_Iterable[_Union[AskOption, _Mapping]]] = ..., recommended: _Optional[str] = ..., recommendation_reason: _Optional[str] = ..., default_answer: _Optional[str] = ..., reversible: _Optional[bool] = ..., urgency: _Optional[str] = ..., context_url: _Optional[str] = ..., deadline: _Optional[str] = ..., state: _Optional[str] = ..., reason: _Optional[str] = ..., answer: _Optional[str] = ..., answer_label: _Optional[str] = ..., note: _Optional[str] = ..., answered_by: _Optional[str] = ..., answered_at: _Optional[str] = ..., late: _Optional[bool] = ..., default_applied_at: _Optional[str] = ..., first_delivered_at: _Optional[str] = ..., default_eligible_at: _Optional[str] = ..., source: _Optional[str] = ..., source_event_type: _Optional[str] = ..., requester_ref: _Optional[str] = ..., resolved_at: _Optional[str] = ..., created_at: _Optional[str] = ..., updated_at: _Optional[str] = ..., big_picture: _Optional[str] = ..., technical_details: _Optional[str] = ..., title: _Optional[str] = ..., provider_decision_context: _Optional[_Union[ProviderDecisionContext, _Mapping]] = ..., answered_by_identity_kind: _Optional[str] = ..., answered_by_identity_source: _Optional[str] = ..., subject_key: _Optional[str] = ..., last_asserted_at: _Optional[str] = ..., reassert_within_seconds: _Optional[int] = ..., revision_count: _Optional[int] = ..., superseded_by_ask_id: _Optional[str] = ..., revisions: _Optional[_Iterable[_Union[AskRevision, _Mapping]]] = ..., attachments: _Optional[_Iterable[_Union[AskAttachment, _Mapping]]] = ..., questions: _Optional[_Iterable[_Union[AskQuestion, _Mapping]]] = ..., responses: _Optional[_Iterable[_Union[AskQuestionResponse, _Mapping]]] = ..., context_requests: _Optional[_Iterable[_Union[AskContextRequest, _Mapping]]] = ..., answer_summary: _Optional[str] = ..., attachment_count: _Optional[int] = ..., question_count: _Optional[int] = ..., open_context_request_count: _Optional[int] = ..., attachment_notes: _Optional[_Iterable[_Union[AskAttachmentNote, _Mapping]]] = ..., can_request_context: _Optional[bool] = ..., correlation: _Optional[_Mapping[str, str]] = ..., sender: _Optional[str] = ..., closing_soon: _Optional[bool] = ..., packet: _Optional[str] = ..., approval_url: _Optional[str] = ..., kind: _Optional[str] = ..., answer_changes: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., answer_images: _Optional[_Iterable[_Union[AnswerImage, _Mapping]]] = ..., recurrence: _Optional[_Union[SubjectRecurrence, _Mapping]] = ..., template_name: _Optional[str] = ..., template_data: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ...) -> None: ...
+    decision_family: str
+    decision_cause: str
+    decision_kind: str
+    quality_grade: str
+    quality_report: str
+    related: _containers.RepeatedCompositeFieldContainer[RelatedAsk]
+    followthrough: Followthrough
+    unblocks: str
+    cost_of_waiting: str
+    quality_summary: str
+    def __init__(self, id: _Optional[str] = ..., notification_id: _Optional[str] = ..., question: _Optional[str] = ..., options: _Optional[_Iterable[_Union[AskOption, _Mapping]]] = ..., recommended: _Optional[str] = ..., recommendation_reason: _Optional[str] = ..., default_answer: _Optional[str] = ..., reversible: _Optional[bool] = ..., urgency: _Optional[str] = ..., context_url: _Optional[str] = ..., deadline: _Optional[str] = ..., state: _Optional[str] = ..., reason: _Optional[str] = ..., answer: _Optional[str] = ..., answer_label: _Optional[str] = ..., note: _Optional[str] = ..., answered_by: _Optional[str] = ..., answered_at: _Optional[str] = ..., late: _Optional[bool] = ..., default_applied_at: _Optional[str] = ..., first_delivered_at: _Optional[str] = ..., default_eligible_at: _Optional[str] = ..., source: _Optional[str] = ..., source_event_type: _Optional[str] = ..., requester_ref: _Optional[str] = ..., resolved_at: _Optional[str] = ..., created_at: _Optional[str] = ..., updated_at: _Optional[str] = ..., big_picture: _Optional[str] = ..., technical_details: _Optional[str] = ..., title: _Optional[str] = ..., provider_decision_context: _Optional[_Union[ProviderDecisionContext, _Mapping]] = ..., answered_by_identity_kind: _Optional[str] = ..., answered_by_identity_source: _Optional[str] = ..., subject_key: _Optional[str] = ..., last_asserted_at: _Optional[str] = ..., reassert_within_seconds: _Optional[int] = ..., revision_count: _Optional[int] = ..., superseded_by_ask_id: _Optional[str] = ..., revisions: _Optional[_Iterable[_Union[AskRevision, _Mapping]]] = ..., attachments: _Optional[_Iterable[_Union[AskAttachment, _Mapping]]] = ..., questions: _Optional[_Iterable[_Union[AskQuestion, _Mapping]]] = ..., responses: _Optional[_Iterable[_Union[AskQuestionResponse, _Mapping]]] = ..., context_requests: _Optional[_Iterable[_Union[AskContextRequest, _Mapping]]] = ..., answer_summary: _Optional[str] = ..., attachment_count: _Optional[int] = ..., question_count: _Optional[int] = ..., open_context_request_count: _Optional[int] = ..., attachment_notes: _Optional[_Iterable[_Union[AskAttachmentNote, _Mapping]]] = ..., can_request_context: _Optional[bool] = ..., correlation: _Optional[_Mapping[str, str]] = ..., sender: _Optional[str] = ..., closing_soon: _Optional[bool] = ..., packet: _Optional[str] = ..., approval_url: _Optional[str] = ..., kind: _Optional[str] = ..., answer_changes: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., answer_images: _Optional[_Iterable[_Union[AnswerImage, _Mapping]]] = ..., answer_attachments: _Optional[_Iterable[_Union[AnswerAttachment, _Mapping]]] = ..., recurrence: _Optional[_Union[SubjectRecurrence, _Mapping]] = ..., template_name: _Optional[str] = ..., template_data: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., decision_family: _Optional[str] = ..., decision_cause: _Optional[str] = ..., decision_kind: _Optional[str] = ..., quality_grade: _Optional[str] = ..., quality_report: _Optional[str] = ..., related: _Optional[_Iterable[_Union[RelatedAsk, _Mapping]]] = ..., followthrough: _Optional[_Union[Followthrough, _Mapping]] = ..., unblocks: _Optional[str] = ..., cost_of_waiting: _Optional[str] = ..., quality_summary: _Optional[str] = ...) -> None: ...
+
+class RelatedAsk(_message.Message):
+    __slots__ = ("ask_id", "title", "question", "score", "basis", "state", "sender")
+    ASK_ID_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    QUESTION_FIELD_NUMBER: _ClassVar[int]
+    SCORE_FIELD_NUMBER: _ClassVar[int]
+    BASIS_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    SENDER_FIELD_NUMBER: _ClassVar[int]
+    ask_id: str
+    title: str
+    question: str
+    score: float
+    basis: str
+    state: str
+    sender: str
+    def __init__(self, ask_id: _Optional[str] = ..., title: _Optional[str] = ..., question: _Optional[str] = ..., score: _Optional[float] = ..., basis: _Optional[str] = ..., state: _Optional[str] = ..., sender: _Optional[str] = ...) -> None: ...
+
+class Followthrough(_message.Message):
+    __slots__ = ("state", "owner", "run_ref", "started_at", "finished_at", "bound_seconds", "result_url", "summary", "reported_at")
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    RUN_REF_FIELD_NUMBER: _ClassVar[int]
+    STARTED_AT_FIELD_NUMBER: _ClassVar[int]
+    FINISHED_AT_FIELD_NUMBER: _ClassVar[int]
+    BOUND_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    RESULT_URL_FIELD_NUMBER: _ClassVar[int]
+    SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    REPORTED_AT_FIELD_NUMBER: _ClassVar[int]
+    state: str
+    owner: str
+    run_ref: str
+    started_at: str
+    finished_at: str
+    bound_seconds: int
+    result_url: str
+    summary: str
+    reported_at: str
+    def __init__(self, state: _Optional[str] = ..., owner: _Optional[str] = ..., run_ref: _Optional[str] = ..., started_at: _Optional[str] = ..., finished_at: _Optional[str] = ..., bound_seconds: _Optional[int] = ..., result_url: _Optional[str] = ..., summary: _Optional[str] = ..., reported_at: _Optional[str] = ...) -> None: ...
 
 class HistoricalAnswer(_message.Message):
     __slots__ = ("answer", "note", "answered_at", "changes")
@@ -696,7 +782,7 @@ class SubjectRecurrence(_message.Message):
     def __init__(self, count: _Optional[int] = ..., dates: _Optional[_Iterable[str]] = ..., previous_answers: _Optional[_Iterable[_Union[HistoricalAnswer, _Mapping]]] = ...) -> None: ...
 
 class AskRevision(_message.Message):
-    __slots__ = ("revision", "title", "question", "recommendation_reason", "context_url", "big_picture", "technical_details", "options", "deadline", "revised_at")
+    __slots__ = ("revision", "title", "question", "recommendation_reason", "context_url", "big_picture", "technical_details", "options", "deadline", "revised_at", "presentation_changes")
     REVISION_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     QUESTION_FIELD_NUMBER: _ClassVar[int]
@@ -707,6 +793,7 @@ class AskRevision(_message.Message):
     OPTIONS_FIELD_NUMBER: _ClassVar[int]
     DEADLINE_FIELD_NUMBER: _ClassVar[int]
     REVISED_AT_FIELD_NUMBER: _ClassVar[int]
+    PRESENTATION_CHANGES_FIELD_NUMBER: _ClassVar[int]
     revision: int
     title: str
     question: str
@@ -717,7 +804,8 @@ class AskRevision(_message.Message):
     options: _containers.RepeatedCompositeFieldContainer[AskOption]
     deadline: str
     revised_at: str
-    def __init__(self, revision: _Optional[int] = ..., title: _Optional[str] = ..., question: _Optional[str] = ..., recommendation_reason: _Optional[str] = ..., context_url: _Optional[str] = ..., big_picture: _Optional[str] = ..., technical_details: _Optional[str] = ..., options: _Optional[_Iterable[_Union[AskOption, _Mapping]]] = ..., deadline: _Optional[str] = ..., revised_at: _Optional[str] = ...) -> None: ...
+    presentation_changes: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, revision: _Optional[int] = ..., title: _Optional[str] = ..., question: _Optional[str] = ..., recommendation_reason: _Optional[str] = ..., context_url: _Optional[str] = ..., big_picture: _Optional[str] = ..., technical_details: _Optional[str] = ..., options: _Optional[_Iterable[_Union[AskOption, _Mapping]]] = ..., deadline: _Optional[str] = ..., revised_at: _Optional[str] = ..., presentation_changes: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class GetAskRequest(_message.Message):
     __slots__ = ("ask_id", "subject_key")
@@ -778,6 +866,60 @@ class ListAsksResponse(_message.Message):
     facets: AskFacets
     closing_window_seconds: int
     def __init__(self, asks: _Optional[_Iterable[_Union[Ask, _Mapping]]] = ..., next_cursor: _Optional[str] = ..., total_awaiting: _Optional[int] = ..., facets: _Optional[_Union[AskFacets, _Mapping]] = ..., closing_window_seconds: _Optional[int] = ...) -> None: ...
+
+class PendingDecisionReference(_message.Message):
+    __slots__ = ("decision_ref", "owner_id", "source", "source_event_type", "revision", "state", "created_at", "updated_at", "deadline", "urgency")
+    DECISION_REF_FIELD_NUMBER: _ClassVar[int]
+    OWNER_ID_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_EVENT_TYPE_FIELD_NUMBER: _ClassVar[int]
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    DEADLINE_FIELD_NUMBER: _ClassVar[int]
+    URGENCY_FIELD_NUMBER: _ClassVar[int]
+    decision_ref: str
+    owner_id: str
+    source: str
+    source_event_type: str
+    revision: str
+    state: str
+    created_at: str
+    updated_at: str
+    deadline: str
+    urgency: str
+    def __init__(self, decision_ref: _Optional[str] = ..., owner_id: _Optional[str] = ..., source: _Optional[str] = ..., source_event_type: _Optional[str] = ..., revision: _Optional[str] = ..., state: _Optional[str] = ..., created_at: _Optional[str] = ..., updated_at: _Optional[str] = ..., deadline: _Optional[str] = ..., urgency: _Optional[str] = ...) -> None: ...
+
+class ListPendingDecisionReferencesRequest(_message.Message):
+    __slots__ = ("limit", "cursor")
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    CURSOR_FIELD_NUMBER: _ClassVar[int]
+    limit: int
+    cursor: str
+    def __init__(self, limit: _Optional[int] = ..., cursor: _Optional[str] = ...) -> None: ...
+
+class ListPendingDecisionReferencesResponse(_message.Message):
+    __slots__ = ("decisions", "next_cursor")
+    DECISIONS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_CURSOR_FIELD_NUMBER: _ClassVar[int]
+    decisions: _containers.RepeatedCompositeFieldContainer[PendingDecisionReference]
+    next_cursor: str
+    def __init__(self, decisions: _Optional[_Iterable[_Union[PendingDecisionReference, _Mapping]]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
+
+class ReadPendingDecisionReferenceRequest(_message.Message):
+    __slots__ = ("decision_ref", "expected_revision")
+    DECISION_REF_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    decision_ref: str
+    expected_revision: str
+    def __init__(self, decision_ref: _Optional[str] = ..., expected_revision: _Optional[str] = ...) -> None: ...
+
+class ReadPendingDecisionReferenceResponse(_message.Message):
+    __slots__ = ("decision",)
+    DECISION_FIELD_NUMBER: _ClassVar[int]
+    decision: PendingDecisionReference
+    def __init__(self, decision: _Optional[_Union[PendingDecisionReference, _Mapping]] = ...) -> None: ...
 
 class AskFacets(_message.Message):
     __slots__ = ("urgencies", "senders")

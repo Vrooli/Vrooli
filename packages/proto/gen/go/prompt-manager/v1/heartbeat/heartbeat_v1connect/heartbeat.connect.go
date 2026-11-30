@@ -113,12 +113,6 @@ const (
 	// HeartbeatServiceDeleteTaskProcedure is the fully-qualified name of the HeartbeatService's
 	// DeleteTask RPC.
 	HeartbeatServiceDeleteTaskProcedure = "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/DeleteTask"
-	// HeartbeatServiceCaptureBugProcedure is the fully-qualified name of the HeartbeatService's
-	// CaptureBug RPC.
-	HeartbeatServiceCaptureBugProcedure = "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/CaptureBug"
-	// HeartbeatServiceRepairBugProcedure is the fully-qualified name of the HeartbeatService's
-	// RepairBug RPC.
-	HeartbeatServiceRepairBugProcedure = "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/RepairBug"
 	// HeartbeatServiceGetRetentionProcedure is the fully-qualified name of the HeartbeatService's
 	// GetRetention RPC.
 	HeartbeatServiceGetRetentionProcedure = "/vrooli.prompt_manager.v1.heartbeat.HeartbeatService/GetRetention"
@@ -227,8 +221,6 @@ type HeartbeatServiceClient interface {
 	AddTask(context.Context, *connect.Request[heartbeat.TeamMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	UpdateTask(context.Context, *connect.Request[heartbeat.TaskMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	DeleteTask(context.Context, *connect.Request[heartbeat.TaskMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
-	CaptureBug(context.Context, *connect.Request[heartbeat.TeamMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
-	RepairBug(context.Context, *connect.Request[heartbeat.BugMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	GetRetention(context.Context, *connect.Request[heartbeat.TeamRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	PruneSharedState(context.Context, *connect.Request[heartbeat.TeamMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	CreateTask(context.Context, *connect.Request[heartbeat.JsonMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
@@ -430,18 +422,6 @@ func NewHeartbeatServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(heartbeatServiceMethods.ByName("DeleteTask")),
 			connect.WithClientOptions(opts...),
 		),
-		captureBug: connect.NewClient[heartbeat.TeamMutationRequest, heartbeat.JsonResponse](
-			httpClient,
-			baseURL+HeartbeatServiceCaptureBugProcedure,
-			connect.WithSchema(heartbeatServiceMethods.ByName("CaptureBug")),
-			connect.WithClientOptions(opts...),
-		),
-		repairBug: connect.NewClient[heartbeat.BugMutationRequest, heartbeat.JsonResponse](
-			httpClient,
-			baseURL+HeartbeatServiceRepairBugProcedure,
-			connect.WithSchema(heartbeatServiceMethods.ByName("RepairBug")),
-			connect.WithClientOptions(opts...),
-		),
 		getRetention: connect.NewClient[heartbeat.TeamRequest, heartbeat.JsonResponse](
 			httpClient,
 			baseURL+HeartbeatServiceGetRetentionProcedure,
@@ -624,8 +604,6 @@ type heartbeatServiceClient struct {
 	addTask                          *connect.Client[heartbeat.TeamMutationRequest, heartbeat.JsonResponse]
 	updateTask                       *connect.Client[heartbeat.TaskMutationRequest, heartbeat.JsonResponse]
 	deleteTask                       *connect.Client[heartbeat.TaskMutationRequest, heartbeat.JsonResponse]
-	captureBug                       *connect.Client[heartbeat.TeamMutationRequest, heartbeat.JsonResponse]
-	repairBug                        *connect.Client[heartbeat.BugMutationRequest, heartbeat.JsonResponse]
 	getRetention                     *connect.Client[heartbeat.TeamRequest, heartbeat.JsonResponse]
 	pruneSharedState                 *connect.Client[heartbeat.TeamMutationRequest, heartbeat.JsonResponse]
 	createTask                       *connect.Client[heartbeat.JsonMutationRequest, heartbeat.JsonResponse]
@@ -794,16 +772,6 @@ func (c *heartbeatServiceClient) UpdateTask(ctx context.Context, req *connect.Re
 // DeleteTask calls vrooli.prompt_manager.v1.heartbeat.HeartbeatService.DeleteTask.
 func (c *heartbeatServiceClient) DeleteTask(ctx context.Context, req *connect.Request[heartbeat.TaskMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error) {
 	return c.deleteTask.CallUnary(ctx, req)
-}
-
-// CaptureBug calls vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CaptureBug.
-func (c *heartbeatServiceClient) CaptureBug(ctx context.Context, req *connect.Request[heartbeat.TeamMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error) {
-	return c.captureBug.CallUnary(ctx, req)
-}
-
-// RepairBug calls vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RepairBug.
-func (c *heartbeatServiceClient) RepairBug(ctx context.Context, req *connect.Request[heartbeat.BugMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error) {
-	return c.repairBug.CallUnary(ctx, req)
 }
 
 // GetRetention calls vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRetention.
@@ -976,8 +944,6 @@ type HeartbeatServiceHandler interface {
 	AddTask(context.Context, *connect.Request[heartbeat.TeamMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	UpdateTask(context.Context, *connect.Request[heartbeat.TaskMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	DeleteTask(context.Context, *connect.Request[heartbeat.TaskMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
-	CaptureBug(context.Context, *connect.Request[heartbeat.TeamMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
-	RepairBug(context.Context, *connect.Request[heartbeat.BugMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	GetRetention(context.Context, *connect.Request[heartbeat.TeamRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	PruneSharedState(context.Context, *connect.Request[heartbeat.TeamMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
 	CreateTask(context.Context, *connect.Request[heartbeat.JsonMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error)
@@ -1172,18 +1138,6 @@ func NewHeartbeatServiceHandler(svc HeartbeatServiceHandler, opts ...connect.Han
 		HeartbeatServiceDeleteTaskProcedure,
 		svc.DeleteTask,
 		connect.WithSchema(heartbeatServiceMethods.ByName("DeleteTask")),
-		connect.WithHandlerOptions(opts...),
-	)
-	heartbeatServiceCaptureBugHandler := connect.NewUnaryHandler(
-		HeartbeatServiceCaptureBugProcedure,
-		svc.CaptureBug,
-		connect.WithSchema(heartbeatServiceMethods.ByName("CaptureBug")),
-		connect.WithHandlerOptions(opts...),
-	)
-	heartbeatServiceRepairBugHandler := connect.NewUnaryHandler(
-		HeartbeatServiceRepairBugProcedure,
-		svc.RepairBug,
-		connect.WithSchema(heartbeatServiceMethods.ByName("RepairBug")),
 		connect.WithHandlerOptions(opts...),
 	)
 	heartbeatServiceGetRetentionHandler := connect.NewUnaryHandler(
@@ -1392,10 +1346,6 @@ func NewHeartbeatServiceHandler(svc HeartbeatServiceHandler, opts ...connect.Han
 			heartbeatServiceUpdateTaskHandler.ServeHTTP(w, r)
 		case HeartbeatServiceDeleteTaskProcedure:
 			heartbeatServiceDeleteTaskHandler.ServeHTTP(w, r)
-		case HeartbeatServiceCaptureBugProcedure:
-			heartbeatServiceCaptureBugHandler.ServeHTTP(w, r)
-		case HeartbeatServiceRepairBugProcedure:
-			heartbeatServiceRepairBugHandler.ServeHTTP(w, r)
 		case HeartbeatServiceGetRetentionProcedure:
 			heartbeatServiceGetRetentionHandler.ServeHTTP(w, r)
 		case HeartbeatServicePruneSharedStateProcedure:
@@ -1561,14 +1511,6 @@ func (UnimplementedHeartbeatServiceHandler) UpdateTask(context.Context, *connect
 
 func (UnimplementedHeartbeatServiceHandler) DeleteTask(context.Context, *connect.Request[heartbeat.TaskMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prompt_manager.v1.heartbeat.HeartbeatService.DeleteTask is not implemented"))
-}
-
-func (UnimplementedHeartbeatServiceHandler) CaptureBug(context.Context, *connect.Request[heartbeat.TeamMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CaptureBug is not implemented"))
-}
-
-func (UnimplementedHeartbeatServiceHandler) RepairBug(context.Context, *connect.Request[heartbeat.BugMutationRequest]) (*connect.Response[heartbeat.JsonResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RepairBug is not implemented"))
 }
 
 func (UnimplementedHeartbeatServiceHandler) GetRetention(context.Context, *connect.Request[heartbeat.TeamRequest]) (*connect.Response[heartbeat.JsonResponse], error) {

@@ -27,6 +27,7 @@ class ControlAction(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CONTROL_ACTION_STOP: _ClassVar[ControlAction]
     CONTROL_ACTION_DISCARD: _ClassVar[ControlAction]
     CONTROL_ACTION_RESEND_STANCE: _ClassVar[ControlAction]
+    CONTROL_ACTION_RETRY_GOAL: _ClassVar[ControlAction]
 RESOLUTION_UNSPECIFIED: Resolution
 RESOLUTION_SUPERSEDE: Resolution
 RESOLUTION_RUN_ALONGSIDE: Resolution
@@ -36,6 +37,7 @@ CONTROL_ACTION_RESUME: ControlAction
 CONTROL_ACTION_STOP: ControlAction
 CONTROL_ACTION_DISCARD: ControlAction
 CONTROL_ACTION_RESEND_STANCE: ControlAction
+CONTROL_ACTION_RETRY_GOAL: ControlAction
 
 class GetLaunchOptionsRequest(_message.Message):
     __slots__ = ("topics",)

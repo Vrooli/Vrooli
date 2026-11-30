@@ -65,6 +65,36 @@ service AIService {
 // Shared types
 // =============================================================================
 
+// AIInferenceReceipt records the gateway accounting reported for a browser AI
+// call so clients can display and reconcile the outcome. Token counts, cost,
+// and credits use decimal strings to preserve exact values across clients.
+message AIInferenceReceipt {
+  string root_operation_id = 1;
+  string billing_operation_id = 2;
+  string source = 3;
+  string provider = 4;
+  string model = 5;
+  int32 provider_calls_made = 6;
+  string input_tokens = 7;
+  string output_tokens = 8;
+  string input_tokens_provenance = 9;
+  string output_tokens_provenance = 10;
+  string cost_micros = 11;
+  string cost_provenance = 12;
+  string credits_charged = 13;
+  string accounting_status = 14;
+  AIInferenceAppliedSettings applied = 15;
+}
+
+// AIInferenceAppliedSettings describes the settings the gateway applied to
+// the provider call. A missing temperature means none was sent.
+message AIInferenceAppliedSettings {
+  int32 max_output_tokens_effective = 1;
+  string max_output_tokens_source = 2;
+  optional double temperature_sent = 3;
+  string temperature_support = 4;
+}
+
 // Viewport mirrors the optional browser viewport hint accepted by the
 // screenshot endpoint. Server clamps dimensions to [200, 10000] and device
 // scale factor to [0.5, 4.0].
@@ -239,6 +269,7 @@ message AnalyzeElementsResponse {
   // Screenshot is base64-encoded data URL (legacy UI consumes it as <img src>).
   string screenshot = 5;
   google.protobuf.Timestamp captured_at = 6;
+  AIInferenceReceipt inference_receipt = 7;
 }
 
 // =============================================================================
@@ -272,6 +303,7 @@ message AIAnalyzeElementsRequest {
 
 message AIAnalyzeElementsResponse {
   repeated ElementInfo suggestions = 1;
+  AIInferenceReceipt inference_receipt = 2;
 }
 
 // =============================================================================
@@ -474,6 +506,7 @@ message NavigationStep {
   bool success = 7;
   string error = 8;
   google.protobuf.Timestamp at = 9;
+  AIInferenceReceipt inference_receipt = 10;
 }
 
 message GetNavigationStatusResponse {

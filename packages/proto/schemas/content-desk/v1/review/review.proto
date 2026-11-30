@@ -8,12 +8,16 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk
 service ReviewService {
   rpc ListReviewRuns(ListReviewRunsRequest) returns (ListReviewRunsResponse);
   rpc RecordReviewRun(RecordReviewRunRequest) returns (RecordReviewRunResponse);
+  rpc ListRequiredReviewModes(ListRequiredReviewModesRequest) returns (ListRequiredReviewModesResponse);
+  rpc CreateEditorialPackage(CreateEditorialPackageRequest) returns (CreateEditorialPackageResponse);
+  rpc GetEditorialPackage(GetEditorialPackageRequest) returns (GetEditorialPackageResponse);
 }
 
 message ReviewRun {
   string id = 1;
   string draft_id = 2;
   string outcome = 3;
+  string source_revision_id = 4;
 }
 
 message ListReviewRunsRequest {}
@@ -28,10 +32,46 @@ message Verdict {
   string evidence = 3;
   string finding = 4;
 }
+message ListRequiredReviewModesRequest { string post_type_id = 1; }
+message ListRequiredReviewModesResponse { repeated string modes = 1; }
 message RecordReviewRunRequest {
   string draft_id = 1;
   repeated Verdict verdicts = 2;
+  string expected_revision_id = 3;
+  string expected_body = 4;
 }
 message RecordReviewRunResponse {
   ReviewRun review_run = 1;
 }
+
+// EditorialPackage is an immutable, destination-unbound wording snapshot.
+// It binds a body to a native draft and the source revision (when present).
+// It is not craft approval, ApproveDraft authority, or release permission.
+message EditorialPackage {
+  string id = 1;
+  string draft_id = 2;
+  string source_revision_id = 3;
+  string scope = 4;
+  string body = 5;
+  string body_sha256 = 6;
+  string package_sha256 = 7;
+  string created_at = 8;
+  // Canonical review-context snapshot covered by package_sha256. Media entries
+  // contain Content Desk references only; they do not claim Asset Studio byte verification.
+  string manifest_json = 9;
+}
+
+message CreateEditorialPackageRequest {
+  string draft_id = 1;
+  // The current native revision observed by the caller. Empty is accepted only
+  // while the draft has no stored revision; the server checks it again before
+  // storing the snapshot.
+  string expected_revision_id = 2;
+  // Stable key makes a retried create return the original immutable package.
+  string idempotency_key = 3;
+  // Exact body the caller displayed; rejects a queue snapshot changed by a concurrent edit.
+  string expected_body = 4;
+}
+message CreateEditorialPackageResponse { EditorialPackage editorial_package = 1; }
+message GetEditorialPackageRequest { string id = 1; }
+message GetEditorialPackageResponse { EditorialPackage editorial_package = 1; }

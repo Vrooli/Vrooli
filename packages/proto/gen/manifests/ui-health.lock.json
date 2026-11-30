@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "ui-health",
-  "input_digest": "sha256:f90c9c134c65b7d52fadd946b3baedeac7c7242907c81deed604f25275482ac1",
+  "input_digest": "sha256:8108a368b15d7fac2bd14673d31e68a14549c5afa4a3f5c06cfda4c02c10a80b",
   "input_files": [
     "schemas/ui-health/v1/contracts/provenance/provenance.proto",
     "schemas/ui-health/v1/contracts/widget/widget.proto",
@@ -15,7 +15,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -32,8 +32,8 @@
     "gen/go/ui-health/v1/inventory/inventory_v1connect/inventory.connect.go": "sha256:336bf7c890a9a4c8df85eebec3c32b5a367bd1653afaa7d36017e94dd703acab",
     "gen/go/ui-health/v1/reindex/reindex.pb.go": "sha256:81f32437d3c88555af4521eb28b78abe754cb3207c007ae993f6df4eeccfe38f",
     "gen/go/ui-health/v1/reindex/reindex_v1connect/reindex.connect.go": "sha256:2fa8fc07f8f9de8079633bfab214b5db359d4b1c55788de0afb017275a1956cd",
-    "gen/go/ui-health/v1/search/search.pb.go": "sha256:f4d94238b09ebb2f9dee11a963b937643b7e1d3fdb3bf67f8515e9978bbe50db",
-    "gen/go/ui-health/v1/search/search_v1connect/search.connect.go": "sha256:18b92844a667b6c0acaf8de40a2930435388b5fb3f284fd6f1e05b480be479dd",
+    "gen/go/ui-health/v1/search/search.pb.go": "sha256:3e3ae9629621dbea65714c4fc6435f5fde57fc219fef7f746a6cbad18843e3c6",
+    "gen/go/ui-health/v1/search/search_v1connect/search.connect.go": "sha256:a767bbcf4151884865a8a3ebd08729e25c37ff69cb32fdbb2edce1f1f0e8cbd0",
     "gen/go/ui-health/v1/visualhealth/visualhealth.pb.go": "sha256:eb0aa1974e7a5d5512ce289ca2091925de172e08360dc80c35559cb50c3ffacc",
     "gen/go/ui-health/v1/visualhealth/visualhealth_v1connect/visualhealth.connect.go": "sha256:f3bf4ea9f4e1ca5b14e2b4596ee0e687a9a486085c06dcc33050ba93f0b8b408",
     "gen/python/ui_health/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -58,19 +58,19 @@
     "gen/python/ui_health/v1/reindex/reindex_pb2.py": "sha256:954e1ce4118f2249ae4cecc12a13afb060319a257733e5b788447f19224233d0",
     "gen/python/ui_health/v1/reindex/reindex_pb2.pyi": "sha256:3c50fbbb9c0fd2162b0c1c798131d6747632410ff82050b4ab51817f37b2df8d",
     "gen/python/ui_health/v1/search/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/ui_health/v1/search/search_pb2.py": "sha256:fcfef7261ebf8bd285d9ecd68056e3bfb001649ff23b0a3e76d1628a94e4f0d8",
-    "gen/python/ui_health/v1/search/search_pb2.pyi": "sha256:39f35e2e1ed1d58b01bc987b7b1fe2c257418beeed0ba806bcf3f2b0d2ca406d",
+    "gen/python/ui_health/v1/search/search_pb2.py": "sha256:1eed51a2ffaf4c82b9a4a9ca7b1a17262f252358ea80f66fc68decd4fcf6734a",
+    "gen/python/ui_health/v1/search/search_pb2.pyi": "sha256:b7e8b09de22cac3c5a946d101c7eca43e8b1f5b9d3aae58b50a10725b690087e",
     "gen/python/ui_health/v1/visualhealth/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/ui_health/v1/visualhealth/visualhealth_pb2.py": "sha256:9d4ca8229bbe367e79bfe3697c42b2dfc3ef1f129fb4e91c9a96a4554a3ced33",
     "gen/python/ui_health/v1/visualhealth/visualhealth_pb2.pyi": "sha256:cf6b9f4193e340f6db25ff0d7c3b2ab07b05eaa9e68d515cdfefa5c32ff36e17",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
     "gen/typescript/ui-health/v1/contracts/provenance/provenance_pb.ts": "sha256:34e294d531deda9021ded2a13fda8e4573013bd98b444cbf1d7c8d3bd037fa34",
     "gen/typescript/ui-health/v1/contracts/widget/widget_pb.ts": "sha256:ce19b1ed7cecd3cf4f1a7b427ecc8cfe6397c3dede75b3cbaeadabdf6205723e",
     "gen/typescript/ui-health/v1/errors/errors_pb.ts": "sha256:74616457be5a98d56bd55e56ee2c157f487f3966a3c9fe49243f25217ac6b6a9",
     "gen/typescript/ui-health/v1/health/health_pb.ts": "sha256:bca8dde635f7e162e840cd265538baaeb90564cf23a545f80be394670e494ef8",
     "gen/typescript/ui-health/v1/inventory/inventory_pb.ts": "sha256:67ab21ab53a25989ecc8adafc2867e9693511b014d2f9d363fad8d40a9ba1a77",
     "gen/typescript/ui-health/v1/reindex/reindex_pb.ts": "sha256:1396192857e55a5f10a3f47733279ffd0c29819e4621a9c894bbf6a490c6efd4",
-    "gen/typescript/ui-health/v1/search/search_pb.ts": "sha256:f0b19bf8368486bcef58b7556183f679d2e9435f259db00e1c3ca6769124e44d",
+    "gen/typescript/ui-health/v1/search/search_pb.ts": "sha256:649466f2e7becf9778d2a507cf59a15a53bbb7de98741151dbefe0dd52f0c64a",
     "gen/typescript/ui-health/v1/visualhealth/visualhealth_pb.ts": "sha256:b7c2062a51cb214252dcdb18dc722c55c4c16e9af45ff3edd5048db0fce54f82"
   }
 }

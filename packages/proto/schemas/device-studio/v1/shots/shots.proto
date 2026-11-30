@@ -224,6 +224,7 @@ enum MotionMode {
   MOTION_MODE_HINGE = 3;
   MOTION_MODE_PARALLAX = 4;
   MOTION_MODE_CROP_PUSH = 5;
+  MOTION_MODE_LAYERED_PARALLAX = 6;
 }
 
 // Snapshot contains only editable, typed values. Server-resolved source
@@ -240,6 +241,9 @@ message ShotSnapshot {
   // Readability is declared before rendering and belongs to this immutable
   // revision. It does not make a render successful or accepted by itself.
   ReadabilityProof readability_proof = 7;
+  // Optional locally-authored 2D layers for bounded parallax video. This is
+  // an image-plane effect and makes no claim about object geometry.
+  LayeredParallaxMotion layered_parallax = 8;
 }
 
 message ReadabilityProof {
@@ -428,6 +432,29 @@ message PhotographicCameraMotion {
   PresentationRect scene_rect = 6;
 }
 
+// LayeredParallaxMotion offsets full-canvas authored cutouts at different
+// depths. The plate remains the background. Layers and masks are exact project
+// media references and are resolved to immutable digests on each shot revision.
+message LayeredParallaxMotion {
+  uint32 profile_version = 1;
+  uint32 duration_output_frames = 2;
+  // Maximum camera travel radius in plate pixels. The owner bounds it against
+  // the plate, and translated layer pixels are clipped at the plate edges.
+  uint32 overscan_pixels = 3;
+  // Signed endpoint camera travel, in plate pixels, at output frame N-1.
+  sint32 travel_x_pixels = 4;
+  sint32 travel_y_pixels = 5;
+  repeated LayeredParallaxLayer layers = 6;
+}
+
+message LayeredParallaxLayer {
+  string image_media_id = 1;
+  string mask_media_id = 2;
+  // Relative image-plane depth in [0,1000]. Zero is stationary; higher values
+  // move farther in response to the same camera travel.
+  uint32 depth_basis = 3;
+}
+
 enum VideoEOFPolicy {
   VIDEO_EOF_POLICY_UNSPECIFIED = 0;
   VIDEO_EOF_POLICY_REJECT = 1;
@@ -568,6 +595,7 @@ message ShotRevision {
   ResolvedSourceMedia screen = 15;
   bool render_eligible = 16;
   repeated ShotIssue issues = 17;
+  repeated ResolvedLayeredParallaxLayer parallax_layers = 18;
 }
 
 message CompiledShot {
@@ -588,6 +616,13 @@ message CompiledShot {
   string scene_version = 15;
   string presentation_version = 16;
   PhysicalCompatibilityReport physical_compatibility = 17;
+  repeated ResolvedLayeredParallaxLayer parallax_layers = 18;
+}
+
+message ResolvedLayeredParallaxLayer {
+  ResolvedSourceMedia image = 1;
+  ResolvedSourceMedia mask = 2;
+  uint32 depth_basis = 3;
 }
 
 message CreateShotRequest {

@@ -6,6 +6,71 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
+class EmbeddingTelemetryRequest(_message.Message):
+    __slots__ = ("to", "limit")
+    FROM_FIELD_NUMBER: _ClassVar[int]
+    TO_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    to: str
+    limit: int
+    def __init__(self, to: _Optional[str] = ..., limit: _Optional[int] = ..., **kwargs) -> None: ...
+
+class EmbeddingTelemetryObservation(_message.Message):
+    __slots__ = ("kind", "role", "model", "duration_us", "vector_count", "failed", "created_at")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    ROLE_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    DURATION_US_FIELD_NUMBER: _ClassVar[int]
+    VECTOR_COUNT_FIELD_NUMBER: _ClassVar[int]
+    FAILED_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    kind: str
+    role: str
+    model: str
+    duration_us: int
+    vector_count: int
+    failed: bool
+    created_at: str
+    def __init__(self, kind: _Optional[str] = ..., role: _Optional[str] = ..., model: _Optional[str] = ..., duration_us: _Optional[int] = ..., vector_count: _Optional[int] = ..., failed: _Optional[bool] = ..., created_at: _Optional[str] = ...) -> None: ...
+
+class EmbeddingTelemetryResponse(_message.Message):
+    __slots__ = ("observations", "truncated", "retained_from", "retained_to", "observer_dropped_total", "observer_write_failures", "profiles")
+    OBSERVATIONS_FIELD_NUMBER: _ClassVar[int]
+    TRUNCATED_FIELD_NUMBER: _ClassVar[int]
+    RETAINED_FROM_FIELD_NUMBER: _ClassVar[int]
+    RETAINED_TO_FIELD_NUMBER: _ClassVar[int]
+    OBSERVER_DROPPED_TOTAL_FIELD_NUMBER: _ClassVar[int]
+    OBSERVER_WRITE_FAILURES_FIELD_NUMBER: _ClassVar[int]
+    PROFILES_FIELD_NUMBER: _ClassVar[int]
+    observations: _containers.RepeatedCompositeFieldContainer[EmbeddingTelemetryObservation]
+    truncated: bool
+    retained_from: str
+    retained_to: str
+    observer_dropped_total: int
+    observer_write_failures: int
+    profiles: _containers.RepeatedCompositeFieldContainer[EmbeddingTelemetryProfile]
+    def __init__(self, observations: _Optional[_Iterable[_Union[EmbeddingTelemetryObservation, _Mapping]]] = ..., truncated: _Optional[bool] = ..., retained_from: _Optional[str] = ..., retained_to: _Optional[str] = ..., observer_dropped_total: _Optional[int] = ..., observer_write_failures: _Optional[int] = ..., profiles: _Optional[_Iterable[_Union[EmbeddingTelemetryProfile, _Mapping]]] = ...) -> None: ...
+
+class EmbeddingTelemetryProfile(_message.Message):
+    __slots__ = ("kind", "role", "model", "sample_count", "failed_count", "duration_p50_us", "duration_p95_us", "complete")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    ROLE_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    SAMPLE_COUNT_FIELD_NUMBER: _ClassVar[int]
+    FAILED_COUNT_FIELD_NUMBER: _ClassVar[int]
+    DURATION_P50_US_FIELD_NUMBER: _ClassVar[int]
+    DURATION_P95_US_FIELD_NUMBER: _ClassVar[int]
+    COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    kind: str
+    role: str
+    model: str
+    sample_count: int
+    failed_count: int
+    duration_p50_us: int
+    duration_p95_us: int
+    complete: bool
+    def __init__(self, kind: _Optional[str] = ..., role: _Optional[str] = ..., model: _Optional[str] = ..., sample_count: _Optional[int] = ..., failed_count: _Optional[int] = ..., duration_p50_us: _Optional[int] = ..., duration_p95_us: _Optional[int] = ..., complete: _Optional[bool] = ...) -> None: ...
+
 class InsightsRequest(_message.Message):
     __slots__ = ("window_days", "window")
     WINDOW_DAYS_FIELD_NUMBER: _ClassVar[int]

@@ -301,9 +301,12 @@ type HealthObservation struct {
 	MissingDependencies []string `protobuf:"bytes,11,rep,name=missing_dependencies,json=missingDependencies,proto3" json:"missing_dependencies,omitempty"`
 	// Typed next actions from the owning service, one per failed or warned
 	// check that has a remedy.
-	NextActions   []*errors.NextAction `protobuf:"bytes,12,rep,name=next_actions,json=nextActions,proto3" json:"next_actions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	NextActions []*errors.NextAction `protobuf:"bytes,12,rep,name=next_actions,json=nextActions,proto3" json:"next_actions,omitempty"`
+	// Certificate facts sampled from the same tlsinfo probe as edge_tls. The
+	// containing observation binds them to deployment/target/release identity.
+	CertificateLifecycle *CertificateLifecycle `protobuf:"bytes,13,opt,name=certificate_lifecycle,json=certificateLifecycle,proto3" json:"certificate_lifecycle,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *HealthObservation) Reset() {
@@ -420,6 +423,93 @@ func (x *HealthObservation) GetNextActions() []*errors.NextAction {
 	return nil
 }
 
+func (x *HealthObservation) GetCertificateLifecycle() *CertificateLifecycle {
+	if x != nil {
+		return x.CertificateLifecycle
+	}
+	return nil
+}
+
+type CertificateLifecycle struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Time at which this TLS probe completed (distinct from live-state observed_at).
+	ObservedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	// Exact leaf certificate expiry returned by tlsinfo; absent if unavailable.
+	NotAfter *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=not_after,json=notAfter,proto3" json:"not_after,omitempty"`
+	// valid/expired/unavailable. This describes certificate time validity only.
+	CertificateState string `protobuf:"bytes,3,opt,name=certificate_state,json=certificateState,proto3" json:"certificate_state,omitempty"`
+	// blocked while the source snapshot does not report renewal execution state.
+	RenewalState  string `protobuf:"bytes,4,opt,name=renewal_state,json=renewalState,proto3" json:"renewal_state,omitempty"`
+	ReasonCode    string `protobuf:"bytes,5,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CertificateLifecycle) Reset() {
+	*x = CertificateLifecycle{}
+	mi := &file_scenario_to_cloud_v1_health_health_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CertificateLifecycle) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CertificateLifecycle) ProtoMessage() {}
+
+func (x *CertificateLifecycle) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_cloud_v1_health_health_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CertificateLifecycle.ProtoReflect.Descriptor instead.
+func (*CertificateLifecycle) Descriptor() ([]byte, []int) {
+	return file_scenario_to_cloud_v1_health_health_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *CertificateLifecycle) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *CertificateLifecycle) GetNotAfter() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NotAfter
+	}
+	return nil
+}
+
+func (x *CertificateLifecycle) GetCertificateState() string {
+	if x != nil {
+		return x.CertificateState
+	}
+	return ""
+}
+
+func (x *CertificateLifecycle) GetRenewalState() string {
+	if x != nil {
+		return x.RenewalState
+	}
+	return ""
+}
+
+func (x *CertificateLifecycle) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
+}
+
 type GetHealthObservationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// @format uuid
@@ -430,7 +520,7 @@ type GetHealthObservationRequest struct {
 
 func (x *GetHealthObservationRequest) Reset() {
 	*x = GetHealthObservationRequest{}
-	mi := &file_scenario_to_cloud_v1_health_health_proto_msgTypes[2]
+	mi := &file_scenario_to_cloud_v1_health_health_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -442,7 +532,7 @@ func (x *GetHealthObservationRequest) String() string {
 func (*GetHealthObservationRequest) ProtoMessage() {}
 
 func (x *GetHealthObservationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_health_health_proto_msgTypes[2]
+	mi := &file_scenario_to_cloud_v1_health_health_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -455,7 +545,7 @@ func (x *GetHealthObservationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHealthObservationRequest.ProtoReflect.Descriptor instead.
 func (*GetHealthObservationRequest) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_health_health_proto_rawDescGZIP(), []int{2}
+	return file_scenario_to_cloud_v1_health_health_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *GetHealthObservationRequest) GetDeploymentId() string {
@@ -476,7 +566,7 @@ type GetHealthObservationResponse struct {
 
 func (x *GetHealthObservationResponse) Reset() {
 	*x = GetHealthObservationResponse{}
-	mi := &file_scenario_to_cloud_v1_health_health_proto_msgTypes[3]
+	mi := &file_scenario_to_cloud_v1_health_health_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -488,7 +578,7 @@ func (x *GetHealthObservationResponse) String() string {
 func (*GetHealthObservationResponse) ProtoMessage() {}
 
 func (x *GetHealthObservationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_scenario_to_cloud_v1_health_health_proto_msgTypes[3]
+	mi := &file_scenario_to_cloud_v1_health_health_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -501,7 +591,7 @@ func (x *GetHealthObservationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHealthObservationResponse.ProtoReflect.Descriptor instead.
 func (*GetHealthObservationResponse) Descriptor() ([]byte, []int) {
-	return file_scenario_to_cloud_v1_health_health_proto_rawDescGZIP(), []int{3}
+	return file_scenario_to_cloud_v1_health_health_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GetHealthObservationResponse) GetSchemaVersion() string {
@@ -528,7 +618,7 @@ const file_scenario_to_cloud_v1_health_health_proto_rawDesc = "" +
 	"\x06status\x18\x02 \x01(\x0e2/.vrooli.scenario_to_cloud.v1.health.CheckStatusR\x06status\x12\x1f\n" +
 	"\vreason_code\x18\x03 \x01(\tR\n" +
 	"reasonCode\x12\x16\n" +
-	"\x06detail\x18\x04 \x01(\tR\x06detail\"\xb1\x05\n" +
+	"\x06detail\x18\x04 \x01(\tR\x06detail\"\xa0\x06\n" +
 	"\x11HealthObservation\x12#\n" +
 	"\rdeployment_id\x18\x01 \x01(\tR\fdeploymentId\x12\x1b\n" +
 	"\ttarget_id\x18\x02 \x01(\tR\btargetId\x126\n" +
@@ -543,7 +633,16 @@ const file_scenario_to_cloud_v1_health_health_proto_rawDesc = "" +
 	"\apartial\x18\n" +
 	" \x01(\bR\apartial\x121\n" +
 	"\x14missing_dependencies\x18\v \x03(\tR\x13missingDependencies\x12Q\n" +
-	"\fnext_actions\x18\f \x03(\v2..vrooli.scenario_to_cloud.v1.errors.NextActionR\vnextActions\"B\n" +
+	"\fnext_actions\x18\f \x03(\v2..vrooli.scenario_to_cloud.v1.errors.NextActionR\vnextActions\x12m\n" +
+	"\x15certificate_lifecycle\x18\r \x01(\v28.vrooli.scenario_to_cloud.v1.health.CertificateLifecycleR\x14certificateLifecycle\"\xff\x01\n" +
+	"\x14CertificateLifecycle\x12;\n" +
+	"\vobserved_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x127\n" +
+	"\tnot_after\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bnotAfter\x12+\n" +
+	"\x11certificate_state\x18\x03 \x01(\tR\x10certificateState\x12#\n" +
+	"\rrenewal_state\x18\x04 \x01(\tR\frenewalState\x12\x1f\n" +
+	"\vreason_code\x18\x05 \x01(\tR\n" +
+	"reasonCode\"B\n" +
 	"\x1bGetHealthObservationRequest\x12#\n" +
 	"\rdeployment_id\x18\x01 \x01(\tR\fdeploymentId\"\x9e\x01\n" +
 	"\x1cGetHealthObservationResponse\x12%\n" +
@@ -583,33 +682,37 @@ func file_scenario_to_cloud_v1_health_health_proto_rawDescGZIP() []byte {
 }
 
 var file_scenario_to_cloud_v1_health_health_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_scenario_to_cloud_v1_health_health_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_scenario_to_cloud_v1_health_health_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_scenario_to_cloud_v1_health_health_proto_goTypes = []any{
 	(HealthStatus)(0),                    // 0: vrooli.scenario_to_cloud.v1.health.HealthStatus
 	(Freshness)(0),                       // 1: vrooli.scenario_to_cloud.v1.health.Freshness
 	(CheckStatus)(0),                     // 2: vrooli.scenario_to_cloud.v1.health.CheckStatus
 	(*HealthCheck)(nil),                  // 3: vrooli.scenario_to_cloud.v1.health.HealthCheck
 	(*HealthObservation)(nil),            // 4: vrooli.scenario_to_cloud.v1.health.HealthObservation
-	(*GetHealthObservationRequest)(nil),  // 5: vrooli.scenario_to_cloud.v1.health.GetHealthObservationRequest
-	(*GetHealthObservationResponse)(nil), // 6: vrooli.scenario_to_cloud.v1.health.GetHealthObservationResponse
-	(*timestamppb.Timestamp)(nil),        // 7: google.protobuf.Timestamp
-	(*errors.NextAction)(nil),            // 8: vrooli.scenario_to_cloud.v1.errors.NextAction
+	(*CertificateLifecycle)(nil),         // 5: vrooli.scenario_to_cloud.v1.health.CertificateLifecycle
+	(*GetHealthObservationRequest)(nil),  // 6: vrooli.scenario_to_cloud.v1.health.GetHealthObservationRequest
+	(*GetHealthObservationResponse)(nil), // 7: vrooli.scenario_to_cloud.v1.health.GetHealthObservationResponse
+	(*timestamppb.Timestamp)(nil),        // 8: google.protobuf.Timestamp
+	(*errors.NextAction)(nil),            // 9: vrooli.scenario_to_cloud.v1.errors.NextAction
 }
 var file_scenario_to_cloud_v1_health_health_proto_depIdxs = []int32{
-	2, // 0: vrooli.scenario_to_cloud.v1.health.HealthCheck.status:type_name -> vrooli.scenario_to_cloud.v1.health.CheckStatus
-	7, // 1: vrooli.scenario_to_cloud.v1.health.HealthObservation.observed_at:type_name -> google.protobuf.Timestamp
-	0, // 2: vrooli.scenario_to_cloud.v1.health.HealthObservation.status:type_name -> vrooli.scenario_to_cloud.v1.health.HealthStatus
-	3, // 3: vrooli.scenario_to_cloud.v1.health.HealthObservation.checks:type_name -> vrooli.scenario_to_cloud.v1.health.HealthCheck
-	1, // 4: vrooli.scenario_to_cloud.v1.health.HealthObservation.freshness:type_name -> vrooli.scenario_to_cloud.v1.health.Freshness
-	8, // 5: vrooli.scenario_to_cloud.v1.health.HealthObservation.next_actions:type_name -> vrooli.scenario_to_cloud.v1.errors.NextAction
-	4, // 6: vrooli.scenario_to_cloud.v1.health.GetHealthObservationResponse.observation:type_name -> vrooli.scenario_to_cloud.v1.health.HealthObservation
-	5, // 7: vrooli.scenario_to_cloud.v1.health.HealthService.GetHealthObservation:input_type -> vrooli.scenario_to_cloud.v1.health.GetHealthObservationRequest
-	6, // 8: vrooli.scenario_to_cloud.v1.health.HealthService.GetHealthObservation:output_type -> vrooli.scenario_to_cloud.v1.health.GetHealthObservationResponse
-	8, // [8:9] is the sub-list for method output_type
-	7, // [7:8] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	2,  // 0: vrooli.scenario_to_cloud.v1.health.HealthCheck.status:type_name -> vrooli.scenario_to_cloud.v1.health.CheckStatus
+	8,  // 1: vrooli.scenario_to_cloud.v1.health.HealthObservation.observed_at:type_name -> google.protobuf.Timestamp
+	0,  // 2: vrooli.scenario_to_cloud.v1.health.HealthObservation.status:type_name -> vrooli.scenario_to_cloud.v1.health.HealthStatus
+	3,  // 3: vrooli.scenario_to_cloud.v1.health.HealthObservation.checks:type_name -> vrooli.scenario_to_cloud.v1.health.HealthCheck
+	1,  // 4: vrooli.scenario_to_cloud.v1.health.HealthObservation.freshness:type_name -> vrooli.scenario_to_cloud.v1.health.Freshness
+	9,  // 5: vrooli.scenario_to_cloud.v1.health.HealthObservation.next_actions:type_name -> vrooli.scenario_to_cloud.v1.errors.NextAction
+	5,  // 6: vrooli.scenario_to_cloud.v1.health.HealthObservation.certificate_lifecycle:type_name -> vrooli.scenario_to_cloud.v1.health.CertificateLifecycle
+	8,  // 7: vrooli.scenario_to_cloud.v1.health.CertificateLifecycle.observed_at:type_name -> google.protobuf.Timestamp
+	8,  // 8: vrooli.scenario_to_cloud.v1.health.CertificateLifecycle.not_after:type_name -> google.protobuf.Timestamp
+	4,  // 9: vrooli.scenario_to_cloud.v1.health.GetHealthObservationResponse.observation:type_name -> vrooli.scenario_to_cloud.v1.health.HealthObservation
+	6,  // 10: vrooli.scenario_to_cloud.v1.health.HealthService.GetHealthObservation:input_type -> vrooli.scenario_to_cloud.v1.health.GetHealthObservationRequest
+	7,  // 11: vrooli.scenario_to_cloud.v1.health.HealthService.GetHealthObservation:output_type -> vrooli.scenario_to_cloud.v1.health.GetHealthObservationResponse
+	11, // [11:12] is the sub-list for method output_type
+	10, // [10:11] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_scenario_to_cloud_v1_health_health_proto_init() }
@@ -623,7 +726,7 @@ func file_scenario_to_cloud_v1_health_health_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_scenario_to_cloud_v1_health_health_proto_rawDesc), len(file_scenario_to_cloud_v1_health_health_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

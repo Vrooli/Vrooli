@@ -2,8 +2,8 @@
 // @generated from file search-hub/v1/routing/routing.proto (package vrooli.search_hub.v1.routing, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { AttestedAnswer } from "../../../common/v1/attestation_pb";
 import { file_common_v1_attestation } from "../../../common/v1/attestation_pb";
 import type { Confidence } from "../../../common/v1/confidence_pb";
@@ -20,7 +20,7 @@ import type { JsonObject, Message } from "@bufbuild/protobuf";
  * Describes the file search-hub/v1/routing/routing.proto.
  */
 export const file_search_hub_v1_routing_routing: GenFile = /*@__PURE__*/
-  fileDesc("CiNzZWFyY2gtaHViL3YxL3JvdXRpbmcvcm91dGluZy5wcm90bxIcdnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZyLnAQoMUXVlcnlSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEg0KBXR5cGVzGAIgAygJEgsKA2FsbBgDIAEoCBINCgVsaW1pdBgEIAEoBRINCgVncm91cBgFIAEoCRIPCgdleHBsYWluGAYgASgIEkAKCW92ZXJyaWRlcxgHIAEoCzItLnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuU2VhcmNoT3ZlcnJpZGVzEhUKDWNvbnRyb2xfdG9rZW4YCCABKAkSDQoFc2NvcGUYCSABKAkSFQoNc3RyYXRlZ3lfbmFtZRgKIAEoCSKxAgoPU2VhcmNoT3ZlcnJpZGVzEhsKDnJlcmFua19lbmFibGVkGAEgASgISACIAQESGQoMcmVyYW5rX2JsZW5kGAIgASgISAGIAQESHQoQcmVyYW5rX3Nob3J0bGlzdBgDIAEoBUgCiAEBEhoKDWZsb29yX21heF9nYXAYBCABKAFIA4gBARIdChBmbG9vcl9oYXJkX2Zsb29yGAUgASgBSASIAQESGgoNaHlicmlkX2Z1c2lvbhgGIAEoCUgFiAEBQhEKD19yZXJhbmtfZW5hYmxlZEIPCg1fcmVyYW5rX2JsZW5kQhMKEV9yZXJhbmtfc2hvcnRsaXN0QhAKDl9mbG9vcl9tYXhfZ2FwQhMKEV9mbG9vcl9oYXJkX2Zsb29yQhAKDl9oeWJyaWRfZnVzaW9uItoDCglTZWFyY2hIaXQSEwoLcHJvdmlkZXJfaWQYASABKAkSFgoOcHJvdmlkZXJfZ3JvdXAYAiABKAkSDAoEdHlwZRgDIAEoCRIKCgJpZBgEIAEoCRINCgV0aXRsZRgFIAEoCRIPCgdzbmlwcGV0GAYgASgJEgwKBHBhdGgYByABKAkSDQoFc2NvcmUYCCABKAESFAoMcmVyYW5rX3Njb3JlGAkgASgBEjkKB21lYXN1cmUYCiABKAsyKC52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLk1lYXN1cmVIaXQSLgoLYXR0ZXN0YXRpb24YCyABKAsyGS5jb21tb24udjEuQXR0ZXN0ZWRBbnN3ZXISKQoKY29uZmlkZW5jZRgMIAEoCzIVLmNvbW1vbi52MS5Db25maWRlbmNlEhEKCWxvY2F0aW9ucxgNIAMoCRIUCgxtZXJnZWRfY291bnQYDiABKAUSKQoIbWV0YWRhdGEYDyABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EkkKDXJhbmtfZXZpZGVuY2UYECADKAsyMi52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlByb3ZpZGVyUmFua0V2aWRlbmNlIlUKFFByb3ZpZGVyUmFua0V2aWRlbmNlEgsKA2xlZxgBIAEoCRIMCgRyYW5rGAIgASgFEg0KBXNjb3JlGAMgASgBEhMKC2V4cGxhbmF0aW9uGAQgASgJIvQCChBQcm92aWRlckNvdmVyYWdlEiIKGmNhbm9uaWNhbF92aXNpYmxlX21lc3NhZ2VzGAEgASgEEhkKEWNhdGFsb2dfZG9jdW1lbnRzGAIgASgEEhkKEWxleGljYWxfZG9jdW1lbnRzGAMgASgEEhoKEnNlbWFudGljX2RvY3VtZW50cxgEIAEoBBIZChFwZW5kaW5nX2RvY3VtZW50cxgFIAEoBBIZChFkZWxldGVkX2RvY3VtZW50cxgGIAEoBBIVCg1sZXhpY2FsX3JhdGlvGAcgASgBEhYKDnNlbWFudGljX3JhdGlvGAggASgBEjYKEmxhc3RfcmVjb25jaWxlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRc291cmNlX2NoZWNrcG9pbnQYCiABKAkSGAoQb3JwaGFuX2RvY3VtZW50cxgLIAEoBBIYChBmcmVzaG5lc3NfbGFnX21zGAwgASgEIlUKE1Byb3ZpZGVyRGVncmFkYXRpb24SDgoGcmVhc29uGAEgASgJEgsKA2xlZxgCIAEoCRIOCgZkZXRhaWwYAyABKAkSEQoJcmV0cnlhYmxlGAQgASgIIoICCgpNZWFzdXJlSGl0EhIKCm1lYXN1cmVfaWQYASABKAkSEAoIc2NlbmFyaW8YAiABKAkSRAoGcGFyYW1zGAMgAygLMjQudnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5NZWFzdXJlSGl0LlBhcmFtc0VudHJ5Eg4KBmFuc3dlchgEIAEoCRINCgVuZWVkcxgFIAMoCRIOCgZlZmZlY3QYBiABKAkSFgoOZXhlY3V0ZWRfcXVlcnkYByABKAkSEgoKY29uZmlkZW5jZRgIIAEoARotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIsQCChNQcm92aWRlclJlc3VsdEdyb3VwEhMKC3Byb3ZpZGVyX2lkGAEgASgJEjUKBGhpdHMYAiADKAsyJy52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlNlYXJjaEhpdBINCgVjb3VudBgDIAEoBRIQCghkZWdyYWRlZBgEIAEoCBIMCgRub3RlGAUgASgJEhIKCmxhdGVuY3lfbXMYBiABKAMSQAoIY292ZXJhZ2UYByABKAsyLi52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlByb3ZpZGVyQ292ZXJhZ2USRwoMZGVncmFkYXRpb25zGAggAygLMjEudnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5Qcm92aWRlckRlZ3JhZGF0aW9uEhMKC25leHRfY3Vyc29yGAkgASgJIsgDCg1RdWVyeVJlc3BvbnNlEjcKBnJhbmtlZBgBIAMoCzInLnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuU2VhcmNoSGl0EkEKBmdyb3VwcxgCIAMoCzIxLnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuUHJvdmlkZXJSZXN1bHRHcm91cBIYChBjb3Jwb3JhX3NlYXJjaGVkGAMgAygJEhsKE3JvdXRpbmdfZXhwbGFuYXRpb24YBCADKAkSEAoIcmVyYW5rZWQYBSABKAgSEAoIZGVncmFkZWQYBiABKAgSEgoKbGF0ZW5jeV9tcxgHIAEoAxIPCgdwYXJ0aWFsGAggASgIEhkKEXBlbmRpbmdfcHJvdmlkZXJzGAkgASgFEhQKDHJlcmFua2VyX2xlZxgKIAEoCRIeChZyb3V0aW5nX2RlZ3JhZGVfcmVhc29uGAsgASgJEhIKCm9yZGVyZWRfYnkYDCABKAkSFAoMc2VsZWN0b3JfbGVnGA0gASgJEkAKDXJvdXRpbmdfdHJhY2UYDiABKAsyKS52cm9vbGkuc2VhcmNoX2h1Yi52MS5zaGFyZWQuUm91dGluZ1RyYWNlIg8KDVN0YXR1c1JlcXVlc3QiJwoQUmVwcm9tb3RlUmVxdWVzdBITCgtwcm92aWRlcl9pZBgBIAEoCSJIChFSZXByb21vdGVSZXNwb25zZRITCgtwcm92aWRlcl9pZBgBIAEoCRINCgVyZXNldBgCIAEoCBIPCgdtZXNzYWdlGAMgASgJIr0GCg5Qcm92aWRlckhlYWx0aBITCgtwcm92aWRlcl9pZBgBIAEoCRIRCglyZWFjaGFibGUYAiABKAgSEwoLcG9pbnRfY291bnQYBCABKAMSEAoIZGVncmFkZWQYBSABKAgSDwoHZGVtb3RlZBgGIAEoCBIXCg9kZW1vdGlvbl9yZWFzb24YByABKAkSFAoMdGltZXNfcm91dGVkGAggASgDEhIKCnRvdGFsX2hpdHMYCSABKAMSFAoMcmVhY2hhYmlsaXR5GAogASgJEhEKCWluZGV4X2FnZRgLIAEoCRIaChJhdXRvbWF0aWNfZWxpZ2libGUYDCABKAgSIgoaYXV0b21hdGljX2V4Y2x1c2lvbl9yZWFzb24YDSABKAkSFQoNY2lyY3VpdF9zdGF0ZRgOIAEoCRIYChBxdWFsaXR5X3dpdGhoZWxkGA8gASgIEh8KF3F1YWxpdHlfd2l0aGhlbGRfcmVhc29uGBAgASgJEh8KF3F1YWxpdHlfZXZpZGVuY2VfcnVuX2lkGBEgASgJEh4KFnF1YWxpdHlfZ2F0ZV9vcHRlZF9vdXQYEiABKAgSIwobcXVhbGl0eV9nYXRlX29wdF9vdXRfcmVhc29uGBMgASgJEjMKD2xhc3RfaW5kZXhlZF9hdBgUIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoFc3R1Y2sYFSABKAhIAIgBARIWCg5yZWNvdmVyeV9zdGF0ZRgWIAEoCRIRCglsaWZlY3ljbGUYFyABKAkSEwoLZGVjbGFyZWRfYXQYGCABKAkSFwoPZW1iZWRkaW5nX21vZGVsGBkgASgJEhgKEGZyZXNobmVzc19idWRnZXQYGiABKAkSGQoRYWN0aXZlX2dlbmVyYXRpb24YGyABKAkSFAoMc291cmNlX2ZpbGVzGBwgASgDEhYKDnNlbWFudGljX2NhcmRzGB0gASgDEhMKC2dyYXBoX2ZhY3RzGB4gASgDEhMKC2luZGV4X3N0YXRlGB8gASgJEhcKD2RlZ3JhZGVkX3N0YWdlcxggIAMoCRIPCgdkcmlmdGVkGCEgASgIQggKBl9zdHVja0oECAMQBCLnAwoOU3RhdHVzUmVzcG9uc2USPwoJcHJvdmlkZXJzGAEgAygLMiwudnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5Qcm92aWRlckhlYWx0aBJFCg9hdWRpdF9wcm92aWRlcnMYCyADKAsyLC52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlByb3ZpZGVySGVhbHRoEhwKFGNsYXNzaWZpZXJfYXZhaWxhYmxlGAIgASgIEhoKEnJlcmFua2VyX2F2YWlsYWJsZRgDIAEoCBIaChJjaXJjdWl0X29wZW5fc2hhcmUYBCABKAESGwoTY2lyY3VpdF9vcGVuX3F1b3J1bRgFIAEoARIbChNmZWRlcmF0aW9uX2RlZ3JhZGVkGAYgASgIEkUKCmluY3ViYXRpbmcYCCADKAsyMS52cm9vbGkuc2VhcmNoX2h1Yi52MS5yZWdpc3RyeS5JbmN1YmF0aW5nUHJvdmlkZXISFAoMcmVyYW5rZXJfbGVnGAcgASgJEhcKD2FjdGl2ZV9zdHJhdGVneRgJIAEoCRJHCgpzdHJhdGVnaWVzGAogAygLMjMudnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5SZXRyaWV2YWxTdHJhdGVneUluZm8ifAoVUmV0cmlldmFsU3RyYXRlZ3lJbmZvEgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSQAoGc3RhZ2VzGAMgAygLMjAudnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5SZXRyaWV2YWxTdGFnZUluZm8iNwoSUmV0cmlldmFsU3RhZ2VJbmZvEgwKBGtpbmQYASABKAkSEwoLcGFyYW1zX2pzb24YAiABKAkyxQIKDlJvdXRpbmdTZXJ2aWNlEmAKBVF1ZXJ5EioudnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5RdWVyeVJlcXVlc3QaKy52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlF1ZXJ5UmVzcG9uc2USYwoGU3RhdHVzEisudnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5TdGF0dXNSZXF1ZXN0GiwudnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5TdGF0dXNSZXNwb25zZRJsCglSZXByb21vdGUSLi52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlJlcHJvbW90ZVJlcXVlc3QaLy52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlJlcHJvbW90ZVJlc3BvbnNlQlFaT2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vc2VhcmNoLWh1Yi92MS9yb3V0aW5nO3JvdXRpbmdfdjFiBnByb3RvMw", [file_common_v1_attestation, file_common_v1_confidence, file_google_protobuf_struct, file_google_protobuf_timestamp, file_search_hub_v1_registry_registry, file_search_hub_v1_shared_routing_trace]);
+  fileDesc("CiNzZWFyY2gtaHViL3YxL3JvdXRpbmcvcm91dGluZy5wcm90bxIcdnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZyLnAQoMUXVlcnlSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEg0KBXR5cGVzGAIgAygJEgsKA2FsbBgDIAEoCBINCgVsaW1pdBgEIAEoBRINCgVncm91cBgFIAEoCRIPCgdleHBsYWluGAYgASgIEkAKCW92ZXJyaWRlcxgHIAEoCzItLnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuU2VhcmNoT3ZlcnJpZGVzEhUKDWNvbnRyb2xfdG9rZW4YCCABKAkSDQoFc2NvcGUYCSABKAkSFQoNc3RyYXRlZ3lfbmFtZRgKIAEoCSKxAgoPU2VhcmNoT3ZlcnJpZGVzEhsKDnJlcmFua19lbmFibGVkGAEgASgISACIAQESGQoMcmVyYW5rX2JsZW5kGAIgASgISAGIAQESHQoQcmVyYW5rX3Nob3J0bGlzdBgDIAEoBUgCiAEBEhoKDWZsb29yX21heF9nYXAYBCABKAFIA4gBARIdChBmbG9vcl9oYXJkX2Zsb29yGAUgASgBSASIAQESGgoNaHlicmlkX2Z1c2lvbhgGIAEoCUgFiAEBQhEKD19yZXJhbmtfZW5hYmxlZEIPCg1fcmVyYW5rX2JsZW5kQhMKEV9yZXJhbmtfc2hvcnRsaXN0QhAKDl9mbG9vcl9tYXhfZ2FwQhMKEV9mbG9vcl9oYXJkX2Zsb29yQhAKDl9oeWJyaWRfZnVzaW9uItoDCglTZWFyY2hIaXQSEwoLcHJvdmlkZXJfaWQYASABKAkSFgoOcHJvdmlkZXJfZ3JvdXAYAiABKAkSDAoEdHlwZRgDIAEoCRIKCgJpZBgEIAEoCRINCgV0aXRsZRgFIAEoCRIPCgdzbmlwcGV0GAYgASgJEgwKBHBhdGgYByABKAkSDQoFc2NvcmUYCCABKAESFAoMcmVyYW5rX3Njb3JlGAkgASgBEjkKB21lYXN1cmUYCiABKAsyKC52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLk1lYXN1cmVIaXQSLgoLYXR0ZXN0YXRpb24YCyABKAsyGS5jb21tb24udjEuQXR0ZXN0ZWRBbnN3ZXISKQoKY29uZmlkZW5jZRgMIAEoCzIVLmNvbW1vbi52MS5Db25maWRlbmNlEhEKCWxvY2F0aW9ucxgNIAMoCRIUCgxtZXJnZWRfY291bnQYDiABKAUSKQoIbWV0YWRhdGEYDyABKAsyFy5nb29nbGUucHJvdG9idWYuU3RydWN0EkkKDXJhbmtfZXZpZGVuY2UYECADKAsyMi52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlByb3ZpZGVyUmFua0V2aWRlbmNlIlUKFFByb3ZpZGVyUmFua0V2aWRlbmNlEgsKA2xlZxgBIAEoCRIMCgRyYW5rGAIgASgFEg0KBXNjb3JlGAMgASgBEhMKC2V4cGxhbmF0aW9uGAQgASgJIvQCChBQcm92aWRlckNvdmVyYWdlEiIKGmNhbm9uaWNhbF92aXNpYmxlX21lc3NhZ2VzGAEgASgEEhkKEWNhdGFsb2dfZG9jdW1lbnRzGAIgASgEEhkKEWxleGljYWxfZG9jdW1lbnRzGAMgASgEEhoKEnNlbWFudGljX2RvY3VtZW50cxgEIAEoBBIZChFwZW5kaW5nX2RvY3VtZW50cxgFIAEoBBIZChFkZWxldGVkX2RvY3VtZW50cxgGIAEoBBIVCg1sZXhpY2FsX3JhdGlvGAcgASgBEhYKDnNlbWFudGljX3JhdGlvGAggASgBEjYKEmxhc3RfcmVjb25jaWxlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRc291cmNlX2NoZWNrcG9pbnQYCiABKAkSGAoQb3JwaGFuX2RvY3VtZW50cxgLIAEoBBIYChBmcmVzaG5lc3NfbGFnX21zGAwgASgEIlUKE1Byb3ZpZGVyRGVncmFkYXRpb24SDgoGcmVhc29uGAEgASgJEgsKA2xlZxgCIAEoCRIOCgZkZXRhaWwYAyABKAkSEQoJcmV0cnlhYmxlGAQgASgIIoICCgpNZWFzdXJlSGl0EhIKCm1lYXN1cmVfaWQYASABKAkSEAoIc2NlbmFyaW8YAiABKAkSRAoGcGFyYW1zGAMgAygLMjQudnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5NZWFzdXJlSGl0LlBhcmFtc0VudHJ5Eg4KBmFuc3dlchgEIAEoCRINCgVuZWVkcxgFIAMoCRIOCgZlZmZlY3QYBiABKAkSFgoOZXhlY3V0ZWRfcXVlcnkYByABKAkSEgoKY29uZmlkZW5jZRgIIAEoARotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIsQCChNQcm92aWRlclJlc3VsdEdyb3VwEhMKC3Byb3ZpZGVyX2lkGAEgASgJEjUKBGhpdHMYAiADKAsyJy52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlNlYXJjaEhpdBINCgVjb3VudBgDIAEoBRIQCghkZWdyYWRlZBgEIAEoCBIMCgRub3RlGAUgASgJEhIKCmxhdGVuY3lfbXMYBiABKAMSQAoIY292ZXJhZ2UYByABKAsyLi52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlByb3ZpZGVyQ292ZXJhZ2USRwoMZGVncmFkYXRpb25zGAggAygLMjEudnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5Qcm92aWRlckRlZ3JhZGF0aW9uEhMKC25leHRfY3Vyc29yGAkgASgJIqcFCg1RdWVyeVJlc3BvbnNlEjcKBnJhbmtlZBgBIAMoCzInLnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuU2VhcmNoSGl0EkEKBmdyb3VwcxgCIAMoCzIxLnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuUHJvdmlkZXJSZXN1bHRHcm91cBIYChBjb3Jwb3JhX3NlYXJjaGVkGAMgAygJEhsKE3JvdXRpbmdfZXhwbGFuYXRpb24YBCADKAkSEAoIcmVyYW5rZWQYBSABKAgSEAoIZGVncmFkZWQYBiABKAgSEgoKbGF0ZW5jeV9tcxgHIAEoAxIPCgdwYXJ0aWFsGAggASgIEhkKEXBlbmRpbmdfcHJvdmlkZXJzGAkgASgFEhQKDHJlcmFua2VyX2xlZxgKIAEoCRIeChZyb3V0aW5nX2RlZ3JhZGVfcmVhc29uGAsgASgJEhIKCm9yZGVyZWRfYnkYDCABKAkSFAoMc2VsZWN0b3JfbGVnGA0gASgJEkAKDXJvdXRpbmdfdHJhY2UYDiABKAsyKS52cm9vbGkuc2VhcmNoX2h1Yi52MS5zaGFyZWQuUm91dGluZ1RyYWNlEkUKDGRlZ3JhZGF0aW9ucxgPIAMoCzIvLnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuU2VhcmNoRGVncmFkYXRpb24SRAoLcXVlcnlfcGFydHMYECADKAsyLy52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlF1ZXJ5UGFydEV2aWRlbmNlElAKFWNvcnJlY3Rpb25fY2FuZGlkYXRlcxgRIAMoCzIxLnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuQ29ycmVjdGlvbkNhbmRpZGF0ZSKqAwoSU2VhcmNoSGl0UmVmZXJlbmNlEhMKC3Byb3ZpZGVyX2lkGAEgASgJEhkKDHJhbmtlZF9pbmRleBgCIAEoBUgAiAEBEhgKC2dyb3VwX2luZGV4GAMgASgFSAGIAQESFgoJaGl0X2luZGV4GAQgASgFSAKIAQESDgoGaGl0X2lkGAUgASgJEgwKBHR5cGUYBiABKAkSDAoEcGF0aBgHIAEoCRJbChFyZXRyaWV2YWxfc291cmNlcxgIIAMoDjJALnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuU2VhcmNoSGl0UmVmZXJlbmNlLlJldHJpZXZhbFNvdXJjZSJ6Cg9SZXRyaWV2YWxTb3VyY2USIAocUkVUUklFVkFMX1NPVVJDRV9VTlNQRUNJRklFRBAAEh8KG1JFVFJJRVZBTF9TT1VSQ0VfVVNFUl9RVUVSWRABEiQKIFJFVFJJRVZBTF9TT1VSQ0VfREVSSVZFRF9TRUdNRU5UEAJCDwoNX3JhbmtlZF9pbmRleEIOCgxfZ3JvdXBfaW5kZXhCDAoKX2hpdF9pbmRleCLBBAoRUXVlcnlQYXJ0RXZpZGVuY2USDwoHcGFydF9pZBgBIAEoCRINCgVsYWJlbBgCIAEoCRJGCgZzb3VyY2UYAyABKA4yNi52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlF1ZXJ5UGFydEV2aWRlbmNlLlNvdXJjZRIdChVzZWFyY2hlZF9wcm92aWRlcl9pZHMYBCADKAkSQgoIZXZpZGVuY2UYBSADKAsyMC52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlNlYXJjaEhpdFJlZmVyZW5jZRJGCgZzdGF0dXMYBiABKA4yNi52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlF1ZXJ5UGFydEV2aWRlbmNlLlN0YXR1cxIOCgZyZWFzb24YByABKAkSEAoIZGVncmFkZWQYCCABKAgSDwoHcGFydGlhbBgJIAEoCCJTCgZTb3VyY2USFgoSU09VUkNFX1VOU1BFQ0lGSUVEEAASFQoRU09VUkNFX1VTRVJfUVVFUlkQARIaChZTT1VSQ0VfREVSSVZFRF9TRUdNRU5UEAIikAEKBlN0YXR1cxIWChJTVEFUVVNfVU5TUEVDSUZJRUQQABIeChpTVEFUVVNfQ0FORElEQVRFU19SRVRVUk5FRBABEhkKFVNUQVRVU19TRUFSQ0hFRF9FTVBUWRACEhwKGFNUQVRVU19QUk9WSURFUl9ERUdSQURFRBADEhUKEVNUQVRVU19OT1RfUk9VVEVEEAQi1wIKE0NvcnJlY3Rpb25DYW5kaWRhdGUSFwoPc3VibWl0dGVkX3ZhbHVlGAEgASgJEhcKD2NhbmRpZGF0ZV92YWx1ZRgCIAEoCRITCgtwcm92aWRlcl9pZBgDIAEoCRJQCghzdHJlbmd0aBgEIAEoDjI+LnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuQ29ycmVjdGlvbkNhbmRpZGF0ZS5TdHJlbmd0aEJhbmQSQgoIZXZpZGVuY2UYBSABKAsyMC52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlNlYXJjaEhpdFJlZmVyZW5jZSJjCgxTdHJlbmd0aEJhbmQSHQoZU1RSRU5HVEhfQkFORF9VTlNQRUNJRklFRBAAEhoKFlNUUkVOR1RIX0JBTkRfUE9TU0lCTEUQARIYChRTVFJFTkdUSF9CQU5EX1NUUk9ORxACIpQBChFTZWFyY2hEZWdyYWRhdGlvbhIRCgljb21wb25lbnQYASABKAkSDgoGcmVhc29uGAIgASgJEhMKC3Byb3ZpZGVyX2lkGAMgASgJEgsKA2xlZxgEIAEoCRIOCgZkZXRhaWwYBSABKAkSEQoJcmV0cnlhYmxlGAYgASgIEhcKD2ZhbGxiYWNrX2FjdGl2ZRgHIAEoCCIPCg1TdGF0dXNSZXF1ZXN0IiwKFVByb3ZpZGVyU3RhdHVzUmVxdWVzdBITCgtwcm92aWRlcl9pZBgBIAEoCSInChBSZXByb21vdGVSZXF1ZXN0EhMKC3Byb3ZpZGVyX2lkGAEgASgJIkgKEVJlcHJvbW90ZVJlc3BvbnNlEhMKC3Byb3ZpZGVyX2lkGAEgASgJEg0KBXJlc2V0GAIgASgIEg8KB21lc3NhZ2UYAyABKAkivQYKDlByb3ZpZGVySGVhbHRoEhMKC3Byb3ZpZGVyX2lkGAEgASgJEhEKCXJlYWNoYWJsZRgCIAEoCBITCgtwb2ludF9jb3VudBgEIAEoAxIQCghkZWdyYWRlZBgFIAEoCBIPCgdkZW1vdGVkGAYgASgIEhcKD2RlbW90aW9uX3JlYXNvbhgHIAEoCRIUCgx0aW1lc19yb3V0ZWQYCCABKAMSEgoKdG90YWxfaGl0cxgJIAEoAxIUCgxyZWFjaGFiaWxpdHkYCiABKAkSEQoJaW5kZXhfYWdlGAsgASgJEhoKEmF1dG9tYXRpY19lbGlnaWJsZRgMIAEoCBIiChphdXRvbWF0aWNfZXhjbHVzaW9uX3JlYXNvbhgNIAEoCRIVCg1jaXJjdWl0X3N0YXRlGA4gASgJEhgKEHF1YWxpdHlfd2l0aGhlbGQYDyABKAgSHwoXcXVhbGl0eV93aXRoaGVsZF9yZWFzb24YECABKAkSHwoXcXVhbGl0eV9ldmlkZW5jZV9ydW5faWQYESABKAkSHgoWcXVhbGl0eV9nYXRlX29wdGVkX291dBgSIAEoCBIjChtxdWFsaXR5X2dhdGVfb3B0X291dF9yZWFzb24YEyABKAkSMwoPbGFzdF9pbmRleGVkX2F0GBQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgVzdHVjaxgVIAEoCEgAiAEBEhYKDnJlY292ZXJ5X3N0YXRlGBYgASgJEhEKCWxpZmVjeWNsZRgXIAEoCRITCgtkZWNsYXJlZF9hdBgYIAEoCRIXCg9lbWJlZGRpbmdfbW9kZWwYGSABKAkSGAoQZnJlc2huZXNzX2J1ZGdldBgaIAEoCRIZChFhY3RpdmVfZ2VuZXJhdGlvbhgbIAEoCRIUCgxzb3VyY2VfZmlsZXMYHCABKAMSFgoOc2VtYW50aWNfY2FyZHMYHSABKAMSEwoLZ3JhcGhfZmFjdHMYHiABKAMSEwoLaW5kZXhfc3RhdGUYHyABKAkSFwoPZGVncmFkZWRfc3RhZ2VzGCAgAygJEg8KB2RyaWZ0ZWQYISABKAhCCAoGX3N0dWNrSgQIAxAEIucDCg5TdGF0dXNSZXNwb25zZRI/Cglwcm92aWRlcnMYASADKAsyLC52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlByb3ZpZGVySGVhbHRoEkUKD2F1ZGl0X3Byb3ZpZGVycxgLIAMoCzIsLnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuUHJvdmlkZXJIZWFsdGgSHAoUY2xhc3NpZmllcl9hdmFpbGFibGUYAiABKAgSGgoScmVyYW5rZXJfYXZhaWxhYmxlGAMgASgIEhoKEmNpcmN1aXRfb3Blbl9zaGFyZRgEIAEoARIbChNjaXJjdWl0X29wZW5fcXVvcnVtGAUgASgBEhsKE2ZlZGVyYXRpb25fZGVncmFkZWQYBiABKAgSRQoKaW5jdWJhdGluZxgIIAMoCzIxLnZyb29saS5zZWFyY2hfaHViLnYxLnJlZ2lzdHJ5LkluY3ViYXRpbmdQcm92aWRlchIUCgxyZXJhbmtlcl9sZWcYByABKAkSFwoPYWN0aXZlX3N0cmF0ZWd5GAkgASgJEkcKCnN0cmF0ZWdpZXMYCiADKAsyMy52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlJldHJpZXZhbFN0cmF0ZWd5SW5mbyKcAQoWUHJvdmlkZXJTdGF0dXNSZXNwb25zZRITCgtwcm92aWRlcl9pZBgBIAEoCRI8CgZoZWFsdGgYAiABKAsyLC52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlByb3ZpZGVySGVhbHRoEi8KC29ic2VydmVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJ8ChVSZXRyaWV2YWxTdHJhdGVneUluZm8SDAoEbmFtZRgBIAEoCRITCgtkZXNjcmlwdGlvbhgCIAEoCRJACgZzdGFnZXMYAyADKAsyMC52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlJldHJpZXZhbFN0YWdlSW5mbyI3ChJSZXRyaWV2YWxTdGFnZUluZm8SDAoEa2luZBgBIAEoCRITCgtwYXJhbXNfanNvbhgCIAEoCTLCAwoOUm91dGluZ1NlcnZpY2USYAoFUXVlcnkSKi52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlF1ZXJ5UmVxdWVzdBorLnZyb29saS5zZWFyY2hfaHViLnYxLnJvdXRpbmcuUXVlcnlSZXNwb25zZRJjCgZTdGF0dXMSKy52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlN0YXR1c1JlcXVlc3QaLC52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlN0YXR1c1Jlc3BvbnNlEnsKDlByb3ZpZGVyU3RhdHVzEjMudnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5Qcm92aWRlclN0YXR1c1JlcXVlc3QaNC52cm9vbGkuc2VhcmNoX2h1Yi52MS5yb3V0aW5nLlByb3ZpZGVyU3RhdHVzUmVzcG9uc2USbAoJUmVwcm9tb3RlEi4udnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5SZXByb21vdGVSZXF1ZXN0Gi8udnJvb2xpLnNlYXJjaF9odWIudjEucm91dGluZy5SZXByb21vdGVSZXNwb25zZUJRWk9naXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3NlYXJjaC1odWIvdjEvcm91dGluZztyb3V0aW5nX3YxYgZwcm90bzM", [file_common_v1_attestation, file_common_v1_confidence, file_google_protobuf_struct, file_google_protobuf_timestamp, file_search_hub_v1_registry_registry, file_search_hub_v1_shared_routing_trace]);
 
 /**
  * @generated from message vrooli.search_hub.v1.routing.QueryRequest
@@ -32,7 +32,8 @@ export type QueryRequest = Message<"vrooli.search_hub.v1.routing.QueryRequest"> 
   query: string;
 
   /**
-   * Explicit --type tokens; empty + all=false => the classifier routes.
+   * Explicit --type tokens; empty + all=false uses automatic routing:
+   * the active strategy selects eligible providers.
    *
    * @generated from field: repeated string types = 2;
    */
@@ -695,6 +696,31 @@ export type QueryResponse = Message<"vrooli.search_hub.v1.routing.QueryResponse"
    * @generated from field: vrooli.search_hub.v1.shared.RoutingTrace routing_trace = 14;
    */
   routingTrace?: RoutingTrace | undefined;
+
+  /**
+   * Retrieval-level degradation details. These distinguish provider failures,
+   * selector/ranker fallback and query-budget partial results; `degraded`
+   * remains the compatibility summary.
+   *
+   * @generated from field: repeated vrooli.search_hub.v1.routing.SearchDegradation degradations = 15;
+   */
+  degradations: SearchDegradation[];
+
+  /**
+   * Per-request-part retrieval coverage. A query part and its returned hit
+   * candidates do not assert that the text was independently judged relevant.
+   *
+   * @generated from field: repeated vrooli.search_hub.v1.routing.QueryPartEvidence query_parts = 16;
+   */
+  queryParts: QueryPartEvidence[];
+
+  /**
+   * Suggested identifiers are separate from the user's original wording and
+   * require concrete hit evidence. Multiple candidates preserve ambiguity.
+   *
+   * @generated from field: repeated vrooli.search_hub.v1.routing.CorrectionCandidate correction_candidates = 17;
+   */
+  correctionCandidates: CorrectionCandidate[];
 };
 
 /**
@@ -703,6 +729,323 @@ export type QueryResponse = Message<"vrooli.search_hub.v1.routing.QueryResponse"
  */
 export const QueryResponseSchema: GenMessage<QueryResponse> = /*@__PURE__*/
   messageDesc(file_search_hub_v1_routing_routing, 8);
+
+/**
+ * @generated from message vrooli.search_hub.v1.routing.SearchHitReference
+ */
+export type SearchHitReference = Message<"vrooli.search_hub.v1.routing.SearchHitReference"> & {
+  /**
+   * @generated from field: string provider_id = 1;
+   */
+  providerId: string;
+
+  /**
+   * One of ranked_index or (group_index, hit_index) identifies the hit in this
+   * response. hit_id/type/path provide stable identity for consumers.
+   *
+   * @generated from field: optional int32 ranked_index = 2;
+   */
+  rankedIndex?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 group_index = 3;
+   */
+  groupIndex?: number | undefined;
+
+  /**
+   * @generated from field: optional int32 hit_index = 4;
+   */
+  hitIndex?: number | undefined;
+
+  /**
+   * @generated from field: string hit_id = 5;
+   */
+  hitId: string;
+
+  /**
+   * @generated from field: string type = 6;
+   */
+  type: string;
+
+  /**
+   * @generated from field: string path = 7;
+   */
+  path: string;
+
+  /**
+   * @generated from field: repeated vrooli.search_hub.v1.routing.SearchHitReference.RetrievalSource retrieval_sources = 8;
+   */
+  retrievalSources: SearchHitReference_RetrievalSource[];
+};
+
+/**
+ * Describes the message vrooli.search_hub.v1.routing.SearchHitReference.
+ * Use `create(SearchHitReferenceSchema)` to create a new message.
+ */
+export const SearchHitReferenceSchema: GenMessage<SearchHitReference> = /*@__PURE__*/
+  messageDesc(file_search_hub_v1_routing_routing, 9);
+
+/**
+ * @generated from enum vrooli.search_hub.v1.routing.SearchHitReference.RetrievalSource
+ */
+export enum SearchHitReference_RetrievalSource {
+  /**
+   * @generated from enum value: RETRIEVAL_SOURCE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: RETRIEVAL_SOURCE_USER_QUERY = 1;
+   */
+  USER_QUERY = 1,
+
+  /**
+   * @generated from enum value: RETRIEVAL_SOURCE_DERIVED_SEGMENT = 2;
+   */
+  DERIVED_SEGMENT = 2,
+}
+
+/**
+ * Describes the enum vrooli.search_hub.v1.routing.SearchHitReference.RetrievalSource.
+ */
+export const SearchHitReference_RetrievalSourceSchema: GenEnum<SearchHitReference_RetrievalSource> = /*@__PURE__*/
+  enumDesc(file_search_hub_v1_routing_routing, 9, 0);
+
+/**
+ * @generated from message vrooli.search_hub.v1.routing.QueryPartEvidence
+ */
+export type QueryPartEvidence = Message<"vrooli.search_hub.v1.routing.QueryPartEvidence"> & {
+  /**
+   * @generated from field: string part_id = 1;
+   */
+  partId: string;
+
+  /**
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * @generated from field: vrooli.search_hub.v1.routing.QueryPartEvidence.Source source = 3;
+   */
+  source: QueryPartEvidence_Source;
+
+  /**
+   * @generated from field: repeated string searched_provider_ids = 4;
+   */
+  searchedProviderIds: string[];
+
+  /**
+   * @generated from field: repeated vrooli.search_hub.v1.routing.SearchHitReference evidence = 5;
+   */
+  evidence: SearchHitReference[];
+
+  /**
+   * @generated from field: vrooli.search_hub.v1.routing.QueryPartEvidence.Status status = 6;
+   */
+  status: QueryPartEvidence_Status;
+
+  /**
+   * @generated from field: string reason = 7;
+   */
+  reason: string;
+
+  /**
+   * A provider can fail after other providers return candidates; the status
+   * remains candidate-bearing while these flags retain incomplete coverage.
+   *
+   * @generated from field: bool degraded = 8;
+   */
+  degraded: boolean;
+
+  /**
+   * @generated from field: bool partial = 9;
+   */
+  partial: boolean;
+};
+
+/**
+ * Describes the message vrooli.search_hub.v1.routing.QueryPartEvidence.
+ * Use `create(QueryPartEvidenceSchema)` to create a new message.
+ */
+export const QueryPartEvidenceSchema: GenMessage<QueryPartEvidence> = /*@__PURE__*/
+  messageDesc(file_search_hub_v1_routing_routing, 10);
+
+/**
+ * @generated from enum vrooli.search_hub.v1.routing.QueryPartEvidence.Source
+ */
+export enum QueryPartEvidence_Source {
+  /**
+   * @generated from enum value: SOURCE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SOURCE_USER_QUERY = 1;
+   */
+  USER_QUERY = 1,
+
+  /**
+   * @generated from enum value: SOURCE_DERIVED_SEGMENT = 2;
+   */
+  DERIVED_SEGMENT = 2,
+}
+
+/**
+ * Describes the enum vrooli.search_hub.v1.routing.QueryPartEvidence.Source.
+ */
+export const QueryPartEvidence_SourceSchema: GenEnum<QueryPartEvidence_Source> = /*@__PURE__*/
+  enumDesc(file_search_hub_v1_routing_routing, 10, 0);
+
+/**
+ * @generated from enum vrooli.search_hub.v1.routing.QueryPartEvidence.Status
+ */
+export enum QueryPartEvidence_Status {
+  /**
+   * @generated from enum value: STATUS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: STATUS_CANDIDATES_RETURNED = 1;
+   */
+  CANDIDATES_RETURNED = 1,
+
+  /**
+   * @generated from enum value: STATUS_SEARCHED_EMPTY = 2;
+   */
+  SEARCHED_EMPTY = 2,
+
+  /**
+   * @generated from enum value: STATUS_PROVIDER_DEGRADED = 3;
+   */
+  PROVIDER_DEGRADED = 3,
+
+  /**
+   * @generated from enum value: STATUS_NOT_ROUTED = 4;
+   */
+  NOT_ROUTED = 4,
+}
+
+/**
+ * Describes the enum vrooli.search_hub.v1.routing.QueryPartEvidence.Status.
+ */
+export const QueryPartEvidence_StatusSchema: GenEnum<QueryPartEvidence_Status> = /*@__PURE__*/
+  enumDesc(file_search_hub_v1_routing_routing, 10, 1);
+
+/**
+ * @generated from message vrooli.search_hub.v1.routing.CorrectionCandidate
+ */
+export type CorrectionCandidate = Message<"vrooli.search_hub.v1.routing.CorrectionCandidate"> & {
+  /**
+   * @generated from field: string submitted_value = 1;
+   */
+  submittedValue: string;
+
+  /**
+   * @generated from field: string candidate_value = 2;
+   */
+  candidateValue: string;
+
+  /**
+   * @generated from field: string provider_id = 3;
+   */
+  providerId: string;
+
+  /**
+   * @generated from field: vrooli.search_hub.v1.routing.CorrectionCandidate.StrengthBand strength = 4;
+   */
+  strength: CorrectionCandidate_StrengthBand;
+
+  /**
+   * @generated from field: vrooli.search_hub.v1.routing.SearchHitReference evidence = 5;
+   */
+  evidence?: SearchHitReference | undefined;
+};
+
+/**
+ * Describes the message vrooli.search_hub.v1.routing.CorrectionCandidate.
+ * Use `create(CorrectionCandidateSchema)` to create a new message.
+ */
+export const CorrectionCandidateSchema: GenMessage<CorrectionCandidate> = /*@__PURE__*/
+  messageDesc(file_search_hub_v1_routing_routing, 11);
+
+/**
+ * @generated from enum vrooli.search_hub.v1.routing.CorrectionCandidate.StrengthBand
+ */
+export enum CorrectionCandidate_StrengthBand {
+  /**
+   * @generated from enum value: STRENGTH_BAND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: STRENGTH_BAND_POSSIBLE = 1;
+   */
+  POSSIBLE = 1,
+
+  /**
+   * @generated from enum value: STRENGTH_BAND_STRONG = 2;
+   */
+  STRONG = 2,
+}
+
+/**
+ * Describes the enum vrooli.search_hub.v1.routing.CorrectionCandidate.StrengthBand.
+ */
+export const CorrectionCandidate_StrengthBandSchema: GenEnum<CorrectionCandidate_StrengthBand> = /*@__PURE__*/
+  enumDesc(file_search_hub_v1_routing_routing, 11, 0);
+
+/**
+ * @generated from message vrooli.search_hub.v1.routing.SearchDegradation
+ */
+export type SearchDegradation = Message<"vrooli.search_hub.v1.routing.SearchDegradation"> & {
+  /**
+   * Stable component values include provider, selector, reranker, and query.
+   *
+   * @generated from field: string component = 1;
+   */
+  component: string;
+
+  /**
+   * Stable reason code (for example routing_index_unavailable or timeout).
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string provider_id = 3;
+   */
+  providerId: string;
+
+  /**
+   * @generated from field: string leg = 4;
+   */
+  leg: string;
+
+  /**
+   * @generated from field: string detail = 5;
+   */
+  detail: string;
+
+  /**
+   * @generated from field: bool retryable = 6;
+   */
+  retryable: boolean;
+
+  /**
+   * @generated from field: bool fallback_active = 7;
+   */
+  fallbackActive: boolean;
+};
+
+/**
+ * Describes the message vrooli.search_hub.v1.routing.SearchDegradation.
+ * Use `create(SearchDegradationSchema)` to create a new message.
+ */
+export const SearchDegradationSchema: GenMessage<SearchDegradation> = /*@__PURE__*/
+  messageDesc(file_search_hub_v1_routing_routing, 12);
 
 /**
  * @generated from message vrooli.search_hub.v1.routing.StatusRequest
@@ -715,7 +1058,26 @@ export type StatusRequest = Message<"vrooli.search_hub.v1.routing.StatusRequest"
  * Use `create(StatusRequestSchema)` to create a new message.
  */
 export const StatusRequestSchema: GenMessage<StatusRequest> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_routing_routing, 9);
+  messageDesc(file_search_hub_v1_routing_routing, 13);
+
+/**
+ * @generated from message vrooli.search_hub.v1.routing.ProviderStatusRequest
+ */
+export type ProviderStatusRequest = Message<"vrooli.search_hub.v1.routing.ProviderStatusRequest"> & {
+  /**
+   * Exact registered provider ID selected for the pending action.
+   *
+   * @generated from field: string provider_id = 1;
+   */
+  providerId: string;
+};
+
+/**
+ * Describes the message vrooli.search_hub.v1.routing.ProviderStatusRequest.
+ * Use `create(ProviderStatusRequestSchema)` to create a new message.
+ */
+export const ProviderStatusRequestSchema: GenMessage<ProviderStatusRequest> = /*@__PURE__*/
+  messageDesc(file_search_hub_v1_routing_routing, 14);
 
 /**
  * @generated from message vrooli.search_hub.v1.routing.RepromoteRequest
@@ -732,7 +1094,7 @@ export type RepromoteRequest = Message<"vrooli.search_hub.v1.routing.RepromoteRe
  * Use `create(RepromoteRequestSchema)` to create a new message.
  */
 export const RepromoteRequestSchema: GenMessage<RepromoteRequest> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_routing_routing, 10);
+  messageDesc(file_search_hub_v1_routing_routing, 15);
 
 /**
  * @generated from message vrooli.search_hub.v1.routing.RepromoteResponse
@@ -759,7 +1121,7 @@ export type RepromoteResponse = Message<"vrooli.search_hub.v1.routing.RepromoteR
  * Use `create(RepromoteResponseSchema)` to create a new message.
  */
 export const RepromoteResponseSchema: GenMessage<RepromoteResponse> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_routing_routing, 11);
+  messageDesc(file_search_hub_v1_routing_routing, 16);
 
 /**
  * @generated from message vrooli.search_hub.v1.routing.ProviderHealth
@@ -828,7 +1190,7 @@ export type ProviderHealth = Message<"vrooli.search_hub.v1.routing.ProviderHealt
   indexAge: string;
 
   /**
-   * Whether automatic classifier routing may select this leaf.
+   * Whether the active provider-selection strategy may select this leaf.
    *
    * @generated from field: bool automatic_eligible = 12;
    */
@@ -972,7 +1334,7 @@ export type ProviderHealth = Message<"vrooli.search_hub.v1.routing.ProviderHealt
  * Use `create(ProviderHealthSchema)` to create a new message.
  */
 export const ProviderHealthSchema: GenMessage<ProviderHealth> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_routing_routing, 12);
+  messageDesc(file_search_hub_v1_routing_routing, 17);
 
 /**
  * @generated from message vrooli.search_hub.v1.routing.StatusResponse
@@ -992,6 +1354,9 @@ export type StatusResponse = Message<"vrooli.search_hub.v1.routing.StatusRespons
   auditProviders: ProviderHealth[];
 
   /**
+   * Retained for older clients. The interactive classifier is retired and
+   * production status reports false; use active_strategy for serving behavior.
+   *
    * @generated from field: bool classifier_available = 2;
    */
   classifierAvailable: boolean;
@@ -1048,7 +1413,38 @@ export type StatusResponse = Message<"vrooli.search_hub.v1.routing.StatusRespons
  * Use `create(StatusResponseSchema)` to create a new message.
  */
 export const StatusResponseSchema: GenMessage<StatusResponse> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_routing_routing, 13);
+  messageDesc(file_search_hub_v1_routing_routing, 18);
+
+/**
+ * @generated from message vrooli.search_hub.v1.routing.ProviderStatusResponse
+ */
+export type ProviderStatusResponse = Message<"vrooli.search_hub.v1.routing.ProviderStatusResponse"> & {
+  /**
+   * Exact active provider inspected by this request.
+   *
+   * @generated from field: string provider_id = 1;
+   */
+  providerId: string;
+
+  /**
+   * @generated from field: vrooli.search_hub.v1.routing.ProviderHealth health = 2;
+   */
+  health?: ProviderHealth | undefined;
+
+  /**
+   * Time when Search Hub performed the selected-provider health read.
+   *
+   * @generated from field: google.protobuf.Timestamp observed_at = 3;
+   */
+  observedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message vrooli.search_hub.v1.routing.ProviderStatusResponse.
+ * Use `create(ProviderStatusResponseSchema)` to create a new message.
+ */
+export const ProviderStatusResponseSchema: GenMessage<ProviderStatusResponse> = /*@__PURE__*/
+  messageDesc(file_search_hub_v1_routing_routing, 19);
 
 /**
  * @generated from message vrooli.search_hub.v1.routing.RetrievalStrategyInfo
@@ -1075,7 +1471,7 @@ export type RetrievalStrategyInfo = Message<"vrooli.search_hub.v1.routing.Retrie
  * Use `create(RetrievalStrategyInfoSchema)` to create a new message.
  */
 export const RetrievalStrategyInfoSchema: GenMessage<RetrievalStrategyInfo> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_routing_routing, 14);
+  messageDesc(file_search_hub_v1_routing_routing, 20);
 
 /**
  * @generated from message vrooli.search_hub.v1.routing.RetrievalStageInfo
@@ -1099,7 +1495,7 @@ export type RetrievalStageInfo = Message<"vrooli.search_hub.v1.routing.Retrieval
  * Use `create(RetrievalStageInfoSchema)` to create a new message.
  */
 export const RetrievalStageInfoSchema: GenMessage<RetrievalStageInfo> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_routing_routing, 15);
+  messageDesc(file_search_hub_v1_routing_routing, 21);
 
 /**
  * @generated from service vrooli.search_hub.v1.routing.RoutingService
@@ -1120,6 +1516,17 @@ export const RoutingService: GenService<{
     methodKind: "unary";
     input: typeof StatusRequestSchema;
     output: typeof StatusResponseSchema;
+  },
+  /**
+   * Inspects only the exact active provider selected by the caller. Unlike
+   * Status, this operation never performs a federation-wide health sweep.
+   *
+   * @generated from rpc vrooli.search_hub.v1.routing.RoutingService.ProviderStatus
+   */
+  providerStatus: {
+    methodKind: "unary";
+    input: typeof ProviderStatusRequestSchema;
+    output: typeof ProviderStatusResponseSchema;
   },
   /**
    * @generated from rpc vrooli.search_hub.v1.routing.RoutingService.Repromote

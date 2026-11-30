@@ -200,9 +200,15 @@ const (
 	// DesktopSessionServiceTakeControlProcedure is the fully-qualified name of the
 	// DesktopSessionService's TakeControl RPC.
 	DesktopSessionServiceTakeControlProcedure = "/vrooli.device_control.v1.desktop.DesktopSessionService/TakeControl"
+	// DesktopSessionServiceReleaseControlProcedure is the fully-qualified name of the
+	// DesktopSessionService's ReleaseControl RPC.
+	DesktopSessionServiceReleaseControlProcedure = "/vrooli.device_control.v1.desktop.DesktopSessionService/ReleaseControl"
 	// DesktopSessionServiceSignalProcedure is the fully-qualified name of the DesktopSessionService's
 	// Signal RPC.
 	DesktopSessionServiceSignalProcedure = "/vrooli.device_control.v1.desktop.DesktopSessionService/Signal"
+	// DesktopSessionServiceReadFrameProcedure is the fully-qualified name of the
+	// DesktopSessionService's ReadFrame RPC.
+	DesktopSessionServiceReadFrameProcedure = "/vrooli.device_control.v1.desktop.DesktopSessionService/ReadFrame"
 	// DesktopSessionServiceInputProcedure is the fully-qualified name of the DesktopSessionService's
 	// Input RPC.
 	DesktopSessionServiceInputProcedure = "/vrooli.device_control.v1.desktop.DesktopSessionService/Input"
@@ -212,6 +218,12 @@ const (
 	// DesktopSessionServiceCloseSessionProcedure is the fully-qualified name of the
 	// DesktopSessionService's CloseSession RPC.
 	DesktopSessionServiceCloseSessionProcedure = "/vrooli.device_control.v1.desktop.DesktopSessionService/CloseSession"
+	// DesktopSessionServiceRevokeSessionProcedure is the fully-qualified name of the
+	// DesktopSessionService's RevokeSession RPC.
+	DesktopSessionServiceRevokeSessionProcedure = "/vrooli.device_control.v1.desktop.DesktopSessionService/RevokeSession"
+	// DesktopSessionServiceSetPreviewPrivacyProcedure is the fully-qualified name of the
+	// DesktopSessionService's SetPreviewPrivacy RPC.
+	DesktopSessionServiceSetPreviewPrivacyProcedure = "/vrooli.device_control.v1.desktop.DesktopSessionService/SetPreviewPrivacy"
 )
 
 // DesktopHelperServiceClient is a client for the
@@ -1669,10 +1681,15 @@ type DesktopSessionServiceClient interface {
 	OpenSession(context.Context, *connect.Request[desktop.OpenSessionRequest]) (*connect.Response[desktop.DesktopSession], error)
 	AttachViewer(context.Context, *connect.Request[desktop.AttachViewerRequest]) (*connect.Response[desktop.DesktopSession], error)
 	TakeControl(context.Context, *connect.Request[desktop.TakeControlRequest]) (*connect.Response[desktop.DesktopSession], error)
+	ReleaseControl(context.Context, *connect.Request[desktop.ReleaseControlRequest]) (*connect.Response[desktop.DesktopSession], error)
 	Signal(context.Context, *connect.Request[desktop.DesktopSignalRequest]) (*connect.Response[desktop.DesktopSignalResponse], error)
+	// Bounded same-origin frame transport for clients without a WebRTC path.
+	ReadFrame(context.Context, *connect.Request[desktop.ReadFrameRequest]) (*connect.Response[desktop.ReadFrameResponse], error)
 	Input(context.Context, *connect.Request[desktop.InputRequest]) (*connect.Response[desktop.InputReceipt], error)
 	Clipboard(context.Context, *connect.Request[desktop.ClipboardRequest]) (*connect.Response[desktop.ClipboardReceipt], error)
 	CloseSession(context.Context, *connect.Request[desktop.CloseSessionRequest]) (*connect.Response[desktop.CloseSessionResponse], error)
+	RevokeSession(context.Context, *connect.Request[desktop.RevokeSessionRequest]) (*connect.Response[desktop.CloseSessionResponse], error)
+	SetPreviewPrivacy(context.Context, *connect.Request[desktop.SetPreviewPrivacyRequest]) (*connect.Response[desktop.SetPreviewPrivacyResponse], error)
 }
 
 // NewDesktopSessionServiceClient constructs a client for the
@@ -1711,10 +1728,22 @@ func NewDesktopSessionServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(desktopSessionServiceMethods.ByName("TakeControl")),
 			connect.WithClientOptions(opts...),
 		),
+		releaseControl: connect.NewClient[desktop.ReleaseControlRequest, desktop.DesktopSession](
+			httpClient,
+			baseURL+DesktopSessionServiceReleaseControlProcedure,
+			connect.WithSchema(desktopSessionServiceMethods.ByName("ReleaseControl")),
+			connect.WithClientOptions(opts...),
+		),
 		signal: connect.NewClient[desktop.DesktopSignalRequest, desktop.DesktopSignalResponse](
 			httpClient,
 			baseURL+DesktopSessionServiceSignalProcedure,
 			connect.WithSchema(desktopSessionServiceMethods.ByName("Signal")),
+			connect.WithClientOptions(opts...),
+		),
+		readFrame: connect.NewClient[desktop.ReadFrameRequest, desktop.ReadFrameResponse](
+			httpClient,
+			baseURL+DesktopSessionServiceReadFrameProcedure,
+			connect.WithSchema(desktopSessionServiceMethods.ByName("ReadFrame")),
 			connect.WithClientOptions(opts...),
 		),
 		input: connect.NewClient[desktop.InputRequest, desktop.InputReceipt](
@@ -1735,19 +1764,35 @@ func NewDesktopSessionServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(desktopSessionServiceMethods.ByName("CloseSession")),
 			connect.WithClientOptions(opts...),
 		),
+		revokeSession: connect.NewClient[desktop.RevokeSessionRequest, desktop.CloseSessionResponse](
+			httpClient,
+			baseURL+DesktopSessionServiceRevokeSessionProcedure,
+			connect.WithSchema(desktopSessionServiceMethods.ByName("RevokeSession")),
+			connect.WithClientOptions(opts...),
+		),
+		setPreviewPrivacy: connect.NewClient[desktop.SetPreviewPrivacyRequest, desktop.SetPreviewPrivacyResponse](
+			httpClient,
+			baseURL+DesktopSessionServiceSetPreviewPrivacyProcedure,
+			connect.WithSchema(desktopSessionServiceMethods.ByName("SetPreviewPrivacy")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // desktopSessionServiceClient implements DesktopSessionServiceClient.
 type desktopSessionServiceClient struct {
-	getReadiness *connect.Client[desktop.GetReadinessRequest, desktop.DesktopReadiness]
-	openSession  *connect.Client[desktop.OpenSessionRequest, desktop.DesktopSession]
-	attachViewer *connect.Client[desktop.AttachViewerRequest, desktop.DesktopSession]
-	takeControl  *connect.Client[desktop.TakeControlRequest, desktop.DesktopSession]
-	signal       *connect.Client[desktop.DesktopSignalRequest, desktop.DesktopSignalResponse]
-	input        *connect.Client[desktop.InputRequest, desktop.InputReceipt]
-	clipboard    *connect.Client[desktop.ClipboardRequest, desktop.ClipboardReceipt]
-	closeSession *connect.Client[desktop.CloseSessionRequest, desktop.CloseSessionResponse]
+	getReadiness      *connect.Client[desktop.GetReadinessRequest, desktop.DesktopReadiness]
+	openSession       *connect.Client[desktop.OpenSessionRequest, desktop.DesktopSession]
+	attachViewer      *connect.Client[desktop.AttachViewerRequest, desktop.DesktopSession]
+	takeControl       *connect.Client[desktop.TakeControlRequest, desktop.DesktopSession]
+	releaseControl    *connect.Client[desktop.ReleaseControlRequest, desktop.DesktopSession]
+	signal            *connect.Client[desktop.DesktopSignalRequest, desktop.DesktopSignalResponse]
+	readFrame         *connect.Client[desktop.ReadFrameRequest, desktop.ReadFrameResponse]
+	input             *connect.Client[desktop.InputRequest, desktop.InputReceipt]
+	clipboard         *connect.Client[desktop.ClipboardRequest, desktop.ClipboardReceipt]
+	closeSession      *connect.Client[desktop.CloseSessionRequest, desktop.CloseSessionResponse]
+	revokeSession     *connect.Client[desktop.RevokeSessionRequest, desktop.CloseSessionResponse]
+	setPreviewPrivacy *connect.Client[desktop.SetPreviewPrivacyRequest, desktop.SetPreviewPrivacyResponse]
 }
 
 // GetReadiness calls vrooli.device_control.v1.desktop.DesktopSessionService.GetReadiness.
@@ -1770,9 +1815,19 @@ func (c *desktopSessionServiceClient) TakeControl(ctx context.Context, req *conn
 	return c.takeControl.CallUnary(ctx, req)
 }
 
+// ReleaseControl calls vrooli.device_control.v1.desktop.DesktopSessionService.ReleaseControl.
+func (c *desktopSessionServiceClient) ReleaseControl(ctx context.Context, req *connect.Request[desktop.ReleaseControlRequest]) (*connect.Response[desktop.DesktopSession], error) {
+	return c.releaseControl.CallUnary(ctx, req)
+}
+
 // Signal calls vrooli.device_control.v1.desktop.DesktopSessionService.Signal.
 func (c *desktopSessionServiceClient) Signal(ctx context.Context, req *connect.Request[desktop.DesktopSignalRequest]) (*connect.Response[desktop.DesktopSignalResponse], error) {
 	return c.signal.CallUnary(ctx, req)
+}
+
+// ReadFrame calls vrooli.device_control.v1.desktop.DesktopSessionService.ReadFrame.
+func (c *desktopSessionServiceClient) ReadFrame(ctx context.Context, req *connect.Request[desktop.ReadFrameRequest]) (*connect.Response[desktop.ReadFrameResponse], error) {
+	return c.readFrame.CallUnary(ctx, req)
 }
 
 // Input calls vrooli.device_control.v1.desktop.DesktopSessionService.Input.
@@ -1790,6 +1845,16 @@ func (c *desktopSessionServiceClient) CloseSession(ctx context.Context, req *con
 	return c.closeSession.CallUnary(ctx, req)
 }
 
+// RevokeSession calls vrooli.device_control.v1.desktop.DesktopSessionService.RevokeSession.
+func (c *desktopSessionServiceClient) RevokeSession(ctx context.Context, req *connect.Request[desktop.RevokeSessionRequest]) (*connect.Response[desktop.CloseSessionResponse], error) {
+	return c.revokeSession.CallUnary(ctx, req)
+}
+
+// SetPreviewPrivacy calls vrooli.device_control.v1.desktop.DesktopSessionService.SetPreviewPrivacy.
+func (c *desktopSessionServiceClient) SetPreviewPrivacy(ctx context.Context, req *connect.Request[desktop.SetPreviewPrivacyRequest]) (*connect.Response[desktop.SetPreviewPrivacyResponse], error) {
+	return c.setPreviewPrivacy.CallUnary(ctx, req)
+}
+
 // DesktopSessionServiceHandler is an implementation of the
 // vrooli.device_control.v1.desktop.DesktopSessionService service.
 type DesktopSessionServiceHandler interface {
@@ -1797,10 +1862,15 @@ type DesktopSessionServiceHandler interface {
 	OpenSession(context.Context, *connect.Request[desktop.OpenSessionRequest]) (*connect.Response[desktop.DesktopSession], error)
 	AttachViewer(context.Context, *connect.Request[desktop.AttachViewerRequest]) (*connect.Response[desktop.DesktopSession], error)
 	TakeControl(context.Context, *connect.Request[desktop.TakeControlRequest]) (*connect.Response[desktop.DesktopSession], error)
+	ReleaseControl(context.Context, *connect.Request[desktop.ReleaseControlRequest]) (*connect.Response[desktop.DesktopSession], error)
 	Signal(context.Context, *connect.Request[desktop.DesktopSignalRequest]) (*connect.Response[desktop.DesktopSignalResponse], error)
+	// Bounded same-origin frame transport for clients without a WebRTC path.
+	ReadFrame(context.Context, *connect.Request[desktop.ReadFrameRequest]) (*connect.Response[desktop.ReadFrameResponse], error)
 	Input(context.Context, *connect.Request[desktop.InputRequest]) (*connect.Response[desktop.InputReceipt], error)
 	Clipboard(context.Context, *connect.Request[desktop.ClipboardRequest]) (*connect.Response[desktop.ClipboardReceipt], error)
 	CloseSession(context.Context, *connect.Request[desktop.CloseSessionRequest]) (*connect.Response[desktop.CloseSessionResponse], error)
+	RevokeSession(context.Context, *connect.Request[desktop.RevokeSessionRequest]) (*connect.Response[desktop.CloseSessionResponse], error)
+	SetPreviewPrivacy(context.Context, *connect.Request[desktop.SetPreviewPrivacyRequest]) (*connect.Response[desktop.SetPreviewPrivacyResponse], error)
 }
 
 // NewDesktopSessionServiceHandler builds an HTTP handler from the service implementation. It
@@ -1834,10 +1904,22 @@ func NewDesktopSessionServiceHandler(svc DesktopSessionServiceHandler, opts ...c
 		connect.WithSchema(desktopSessionServiceMethods.ByName("TakeControl")),
 		connect.WithHandlerOptions(opts...),
 	)
+	desktopSessionServiceReleaseControlHandler := connect.NewUnaryHandler(
+		DesktopSessionServiceReleaseControlProcedure,
+		svc.ReleaseControl,
+		connect.WithSchema(desktopSessionServiceMethods.ByName("ReleaseControl")),
+		connect.WithHandlerOptions(opts...),
+	)
 	desktopSessionServiceSignalHandler := connect.NewUnaryHandler(
 		DesktopSessionServiceSignalProcedure,
 		svc.Signal,
 		connect.WithSchema(desktopSessionServiceMethods.ByName("Signal")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopSessionServiceReadFrameHandler := connect.NewUnaryHandler(
+		DesktopSessionServiceReadFrameProcedure,
+		svc.ReadFrame,
+		connect.WithSchema(desktopSessionServiceMethods.ByName("ReadFrame")),
 		connect.WithHandlerOptions(opts...),
 	)
 	desktopSessionServiceInputHandler := connect.NewUnaryHandler(
@@ -1858,6 +1940,18 @@ func NewDesktopSessionServiceHandler(svc DesktopSessionServiceHandler, opts ...c
 		connect.WithSchema(desktopSessionServiceMethods.ByName("CloseSession")),
 		connect.WithHandlerOptions(opts...),
 	)
+	desktopSessionServiceRevokeSessionHandler := connect.NewUnaryHandler(
+		DesktopSessionServiceRevokeSessionProcedure,
+		svc.RevokeSession,
+		connect.WithSchema(desktopSessionServiceMethods.ByName("RevokeSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	desktopSessionServiceSetPreviewPrivacyHandler := connect.NewUnaryHandler(
+		DesktopSessionServiceSetPreviewPrivacyProcedure,
+		svc.SetPreviewPrivacy,
+		connect.WithSchema(desktopSessionServiceMethods.ByName("SetPreviewPrivacy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.device_control.v1.desktop.DesktopSessionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DesktopSessionServiceGetReadinessProcedure:
@@ -1868,14 +1962,22 @@ func NewDesktopSessionServiceHandler(svc DesktopSessionServiceHandler, opts ...c
 			desktopSessionServiceAttachViewerHandler.ServeHTTP(w, r)
 		case DesktopSessionServiceTakeControlProcedure:
 			desktopSessionServiceTakeControlHandler.ServeHTTP(w, r)
+		case DesktopSessionServiceReleaseControlProcedure:
+			desktopSessionServiceReleaseControlHandler.ServeHTTP(w, r)
 		case DesktopSessionServiceSignalProcedure:
 			desktopSessionServiceSignalHandler.ServeHTTP(w, r)
+		case DesktopSessionServiceReadFrameProcedure:
+			desktopSessionServiceReadFrameHandler.ServeHTTP(w, r)
 		case DesktopSessionServiceInputProcedure:
 			desktopSessionServiceInputHandler.ServeHTTP(w, r)
 		case DesktopSessionServiceClipboardProcedure:
 			desktopSessionServiceClipboardHandler.ServeHTTP(w, r)
 		case DesktopSessionServiceCloseSessionProcedure:
 			desktopSessionServiceCloseSessionHandler.ServeHTTP(w, r)
+		case DesktopSessionServiceRevokeSessionProcedure:
+			desktopSessionServiceRevokeSessionHandler.ServeHTTP(w, r)
+		case DesktopSessionServiceSetPreviewPrivacyProcedure:
+			desktopSessionServiceSetPreviewPrivacyHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1901,8 +2003,16 @@ func (UnimplementedDesktopSessionServiceHandler) TakeControl(context.Context, *c
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopSessionService.TakeControl is not implemented"))
 }
 
+func (UnimplementedDesktopSessionServiceHandler) ReleaseControl(context.Context, *connect.Request[desktop.ReleaseControlRequest]) (*connect.Response[desktop.DesktopSession], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopSessionService.ReleaseControl is not implemented"))
+}
+
 func (UnimplementedDesktopSessionServiceHandler) Signal(context.Context, *connect.Request[desktop.DesktopSignalRequest]) (*connect.Response[desktop.DesktopSignalResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopSessionService.Signal is not implemented"))
+}
+
+func (UnimplementedDesktopSessionServiceHandler) ReadFrame(context.Context, *connect.Request[desktop.ReadFrameRequest]) (*connect.Response[desktop.ReadFrameResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopSessionService.ReadFrame is not implemented"))
 }
 
 func (UnimplementedDesktopSessionServiceHandler) Input(context.Context, *connect.Request[desktop.InputRequest]) (*connect.Response[desktop.InputReceipt], error) {
@@ -1915,4 +2025,12 @@ func (UnimplementedDesktopSessionServiceHandler) Clipboard(context.Context, *con
 
 func (UnimplementedDesktopSessionServiceHandler) CloseSession(context.Context, *connect.Request[desktop.CloseSessionRequest]) (*connect.Response[desktop.CloseSessionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopSessionService.CloseSession is not implemented"))
+}
+
+func (UnimplementedDesktopSessionServiceHandler) RevokeSession(context.Context, *connect.Request[desktop.RevokeSessionRequest]) (*connect.Response[desktop.CloseSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopSessionService.RevokeSession is not implemented"))
+}
+
+func (UnimplementedDesktopSessionServiceHandler) SetPreviewPrivacy(context.Context, *connect.Request[desktop.SetPreviewPrivacyRequest]) (*connect.Response[desktop.SetPreviewPrivacyResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.desktop.DesktopSessionService.SetPreviewPrivacy is not implemented"))
 }

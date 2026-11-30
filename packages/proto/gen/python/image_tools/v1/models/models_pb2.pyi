@@ -14,6 +14,16 @@ class CommercialUse(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     COMMERCIAL_USE_NO: _ClassVar[CommercialUse]
     COMMERCIAL_USE_CONDITIONAL: _ClassVar[CommercialUse]
 
+class VerdictGrade(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    VERDICT_GRADE_UNSPECIFIED: _ClassVar[VerdictGrade]
+    VERDICT_GRADE_RECOMMENDED: _ClassVar[VerdictGrade]
+    VERDICT_GRADE_WORKS: _ClassVar[VerdictGrade]
+    VERDICT_GRADE_EXPERIMENTAL: _ClassVar[VerdictGrade]
+    VERDICT_GRADE_UNTESTED: _ClassVar[VerdictGrade]
+    VERDICT_GRADE_NOT_RECOMMENDED: _ClassVar[VerdictGrade]
+    VERDICT_GRADE_BROKEN: _ClassVar[VerdictGrade]
+
 class ModelLayout(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     MODEL_LAYOUT_UNSPECIFIED: _ClassVar[ModelLayout]
@@ -25,6 +35,7 @@ class CatalogFindingSeverity(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CATALOG_FINDING_SEVERITY_UNSPECIFIED: _ClassVar[CatalogFindingSeverity]
     CATALOG_FINDING_SEVERITY_ERROR: _ClassVar[CatalogFindingSeverity]
     CATALOG_FINDING_SEVERITY_WARNING: _ClassVar[CatalogFindingSeverity]
+    CATALOG_FINDING_SEVERITY_INFO: _ClassVar[CatalogFindingSeverity]
 
 class ModelLifecycleState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -41,12 +52,20 @@ COMMERCIAL_USE_UNSPECIFIED: CommercialUse
 COMMERCIAL_USE_YES: CommercialUse
 COMMERCIAL_USE_NO: CommercialUse
 COMMERCIAL_USE_CONDITIONAL: CommercialUse
+VERDICT_GRADE_UNSPECIFIED: VerdictGrade
+VERDICT_GRADE_RECOMMENDED: VerdictGrade
+VERDICT_GRADE_WORKS: VerdictGrade
+VERDICT_GRADE_EXPERIMENTAL: VerdictGrade
+VERDICT_GRADE_UNTESTED: VerdictGrade
+VERDICT_GRADE_NOT_RECOMMENDED: VerdictGrade
+VERDICT_GRADE_BROKEN: VerdictGrade
 MODEL_LAYOUT_UNSPECIFIED: ModelLayout
 MODEL_LAYOUT_SINGLE_FILE: ModelLayout
 MODEL_LAYOUT_DIFFUSERS_REPO: ModelLayout
 CATALOG_FINDING_SEVERITY_UNSPECIFIED: CatalogFindingSeverity
 CATALOG_FINDING_SEVERITY_ERROR: CatalogFindingSeverity
 CATALOG_FINDING_SEVERITY_WARNING: CatalogFindingSeverity
+CATALOG_FINDING_SEVERITY_INFO: CatalogFindingSeverity
 MODEL_LIFECYCLE_STATE_UNSPECIFIED: ModelLifecycleState
 MODEL_LIFECYCLE_STATE_ABSENT: ModelLifecycleState
 MODEL_LIFECYCLE_STATE_INSTALLING: ModelLifecycleState
@@ -90,7 +109,7 @@ class CapabilityLabels(_message.Message):
     def __init__(self, nsfw_capable: _Optional[bool] = ..., license: _Optional[str] = ..., commercial_use: _Optional[_Union[CommercialUse, str]] = ..., commercial_use_notes: _Optional[str] = ..., base_model_lineage: _Optional[str] = ..., known_risks: _Optional[str] = ...) -> None: ...
 
 class Model(_message.Message):
-    __slots__ = ("id", "name", "operations", "default_for", "tier", "backend", "alt_backends", "requires_comfyui", "size_mb_approx", "quant_variants", "hardware", "capability_labels", "enabled", "install", "custom", "geometry")
+    __slots__ = ("id", "name", "operations", "default_for", "tier", "backend", "alt_backends", "requires_comfyui", "size_mb_approx", "quant_variants", "hardware", "capability_labels", "enabled", "install", "custom", "geometry", "override", "verdict", "verdicts")
     ID_FIELD_NUMBER: _ClassVar[int]
     NAME_FIELD_NUMBER: _ClassVar[int]
     OPERATIONS_FIELD_NUMBER: _ClassVar[int]
@@ -107,6 +126,9 @@ class Model(_message.Message):
     INSTALL_FIELD_NUMBER: _ClassVar[int]
     CUSTOM_FIELD_NUMBER: _ClassVar[int]
     GEOMETRY_FIELD_NUMBER: _ClassVar[int]
+    OVERRIDE_FIELD_NUMBER: _ClassVar[int]
+    VERDICT_FIELD_NUMBER: _ClassVar[int]
+    VERDICTS_FIELD_NUMBER: _ClassVar[int]
     id: str
     name: str
     operations: _containers.RepeatedScalarFieldContainer[str]
@@ -123,7 +145,54 @@ class Model(_message.Message):
     install: InstallState
     custom: bool
     geometry: Geometry
-    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., operations: _Optional[_Iterable[str]] = ..., default_for: _Optional[_Iterable[str]] = ..., tier: _Optional[str] = ..., backend: _Optional[str] = ..., alt_backends: _Optional[_Iterable[str]] = ..., requires_comfyui: _Optional[bool] = ..., size_mb_approx: _Optional[int] = ..., quant_variants: _Optional[_Iterable[str]] = ..., hardware: _Optional[_Union[Hardware, _Mapping]] = ..., capability_labels: _Optional[_Union[CapabilityLabels, _Mapping]] = ..., enabled: _Optional[bool] = ..., install: _Optional[_Union[InstallState, _Mapping]] = ..., custom: _Optional[bool] = ..., geometry: _Optional[_Union[Geometry, _Mapping]] = ...) -> None: ...
+    override: StateOverride
+    verdict: Verdict
+    verdicts: _containers.RepeatedCompositeFieldContainer[Verdict]
+    def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., operations: _Optional[_Iterable[str]] = ..., default_for: _Optional[_Iterable[str]] = ..., tier: _Optional[str] = ..., backend: _Optional[str] = ..., alt_backends: _Optional[_Iterable[str]] = ..., requires_comfyui: _Optional[bool] = ..., size_mb_approx: _Optional[int] = ..., quant_variants: _Optional[_Iterable[str]] = ..., hardware: _Optional[_Union[Hardware, _Mapping]] = ..., capability_labels: _Optional[_Union[CapabilityLabels, _Mapping]] = ..., enabled: _Optional[bool] = ..., install: _Optional[_Union[InstallState, _Mapping]] = ..., custom: _Optional[bool] = ..., geometry: _Optional[_Union[Geometry, _Mapping]] = ..., override: _Optional[_Union[StateOverride, _Mapping]] = ..., verdict: _Optional[_Union[Verdict, _Mapping]] = ..., verdicts: _Optional[_Iterable[_Union[Verdict, _Mapping]]] = ...) -> None: ...
+
+class VerdictEvidence(_message.Message):
+    __slots__ = ("kind", "summary", "ref", "date")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    SUMMARY_FIELD_NUMBER: _ClassVar[int]
+    REF_FIELD_NUMBER: _ClassVar[int]
+    DATE_FIELD_NUMBER: _ClassVar[int]
+    kind: str
+    summary: str
+    ref: str
+    date: str
+    def __init__(self, kind: _Optional[str] = ..., summary: _Optional[str] = ..., ref: _Optional[str] = ..., date: _Optional[str] = ...) -> None: ...
+
+class Verdict(_message.Message):
+    __slots__ = ("operation", "grade", "reason", "evidence")
+    OPERATION_FIELD_NUMBER: _ClassVar[int]
+    GRADE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    operation: str
+    grade: VerdictGrade
+    reason: str
+    evidence: _containers.RepeatedCompositeFieldContainer[VerdictEvidence]
+    def __init__(self, operation: _Optional[str] = ..., grade: _Optional[_Union[VerdictGrade, str]] = ..., reason: _Optional[str] = ..., evidence: _Optional[_Iterable[_Union[VerdictEvidence, _Mapping]]] = ...) -> None: ...
+
+class StateOverride(_message.Message):
+    __slots__ = ("enabled", "set_by", "set_at", "reason", "pinned", "seed_enabled", "relation", "note")
+    ENABLED_FIELD_NUMBER: _ClassVar[int]
+    SET_BY_FIELD_NUMBER: _ClassVar[int]
+    SET_AT_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    PINNED_FIELD_NUMBER: _ClassVar[int]
+    SEED_ENABLED_FIELD_NUMBER: _ClassVar[int]
+    RELATION_FIELD_NUMBER: _ClassVar[int]
+    NOTE_FIELD_NUMBER: _ClassVar[int]
+    enabled: bool
+    set_by: str
+    set_at: str
+    reason: str
+    pinned: bool
+    seed_enabled: bool
+    relation: str
+    note: str
+    def __init__(self, enabled: _Optional[bool] = ..., set_by: _Optional[str] = ..., set_at: _Optional[str] = ..., reason: _Optional[str] = ..., pinned: _Optional[bool] = ..., seed_enabled: _Optional[bool] = ..., relation: _Optional[str] = ..., note: _Optional[str] = ...) -> None: ...
 
 class Geometry(_message.Message):
     __slots__ = ("native_width", "native_height", "size_quantum", "max_edge")
@@ -152,18 +221,24 @@ class InstallState(_message.Message):
     def __init__(self, installed: _Optional[bool] = ..., path: _Optional[str] = ..., checksum: _Optional[str] = ..., size_bytes: _Optional[int] = ..., installed_at: _Optional[str] = ...) -> None: ...
 
 class BlocklistEntry(_message.Message):
-    __slots__ = ("id", "operations", "license", "reason", "exporting_onnx_removes_restriction")
+    __slots__ = ("id", "operations", "license", "reason", "exporting_onnx_removes_restriction", "gate", "gated_uses", "exclusion_kind")
     ID_FIELD_NUMBER: _ClassVar[int]
     OPERATIONS_FIELD_NUMBER: _ClassVar[int]
     LICENSE_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     EXPORTING_ONNX_REMOVES_RESTRICTION_FIELD_NUMBER: _ClassVar[int]
+    GATE_FIELD_NUMBER: _ClassVar[int]
+    GATED_USES_FIELD_NUMBER: _ClassVar[int]
+    EXCLUSION_KIND_FIELD_NUMBER: _ClassVar[int]
     id: str
     operations: _containers.RepeatedScalarFieldContainer[str]
     license: str
     reason: str
     exporting_onnx_removes_restriction: bool
-    def __init__(self, id: _Optional[str] = ..., operations: _Optional[_Iterable[str]] = ..., license: _Optional[str] = ..., reason: _Optional[str] = ..., exporting_onnx_removes_restriction: _Optional[bool] = ...) -> None: ...
+    gate: str
+    gated_uses: _containers.RepeatedScalarFieldContainer[str]
+    exclusion_kind: str
+    def __init__(self, id: _Optional[str] = ..., operations: _Optional[_Iterable[str]] = ..., license: _Optional[str] = ..., reason: _Optional[str] = ..., exporting_onnx_removes_restriction: _Optional[bool] = ..., gate: _Optional[str] = ..., gated_uses: _Optional[_Iterable[str]] = ..., exclusion_kind: _Optional[str] = ...) -> None: ...
 
 class ListModelsRequest(_message.Message):
     __slots__ = ("operation",)
@@ -214,24 +289,44 @@ class SelectModelRequest(_message.Message):
     def __init__(self, operation: _Optional[str] = ..., override_id: _Optional[str] = ..., quality_policy: _Optional[str] = ..., allow_byok: _Optional[bool] = ..., force_cpu: _Optional[bool] = ...) -> None: ...
 
 class SelectModelResponse(_message.Message):
-    __slots__ = ("model", "gpu_viable", "reason", "warnings")
+    __slots__ = ("model", "gpu_viable", "reason", "warnings", "verdict")
     MODEL_FIELD_NUMBER: _ClassVar[int]
     GPU_VIABLE_FIELD_NUMBER: _ClassVar[int]
     REASON_FIELD_NUMBER: _ClassVar[int]
     WARNINGS_FIELD_NUMBER: _ClassVar[int]
+    VERDICT_FIELD_NUMBER: _ClassVar[int]
     model: Model
     gpu_viable: bool
     reason: str
     warnings: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, model: _Optional[_Union[Model, _Mapping]] = ..., gpu_viable: _Optional[bool] = ..., reason: _Optional[str] = ..., warnings: _Optional[_Iterable[str]] = ...) -> None: ...
+    verdict: Verdict
+    def __init__(self, model: _Optional[_Union[Model, _Mapping]] = ..., gpu_viable: _Optional[bool] = ..., reason: _Optional[str] = ..., warnings: _Optional[_Iterable[str]] = ..., verdict: _Optional[_Union[Verdict, _Mapping]] = ...) -> None: ...
 
 class SetModelEnabledRequest(_message.Message):
-    __slots__ = ("id", "enabled")
+    __slots__ = ("id", "enabled", "actor", "reason", "pinned")
     ID_FIELD_NUMBER: _ClassVar[int]
     ENABLED_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    PINNED_FIELD_NUMBER: _ClassVar[int]
     id: str
     enabled: bool
-    def __init__(self, id: _Optional[str] = ..., enabled: _Optional[bool] = ...) -> None: ...
+    actor: str
+    reason: str
+    pinned: bool
+    def __init__(self, id: _Optional[str] = ..., enabled: _Optional[bool] = ..., actor: _Optional[str] = ..., reason: _Optional[str] = ..., pinned: _Optional[bool] = ...) -> None: ...
+
+class ClearModelOverrideRequest(_message.Message):
+    __slots__ = ("id",)
+    ID_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    def __init__(self, id: _Optional[str] = ...) -> None: ...
+
+class ClearModelOverrideResponse(_message.Message):
+    __slots__ = ("model",)
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    model: Model
+    def __init__(self, model: _Optional[_Union[Model, _Mapping]] = ...) -> None: ...
 
 class SetModelEnabledResponse(_message.Message):
     __slots__ = ("model",)
@@ -279,6 +374,186 @@ class RemoveModelResponse(_message.Message):
     removed: bool
     def __init__(self, removed: _Optional[bool] = ...) -> None: ...
 
+class ModelStoragePolicy(_message.Message):
+    __slots__ = ("floor_bytes", "reserve_bytes", "ample_bytes", "min_idle_seconds", "max_idle_seconds", "recent_install_grace_seconds", "auto_acquire", "auto_offload", "interval_seconds", "staging_grace_seconds")
+    FLOOR_BYTES_FIELD_NUMBER: _ClassVar[int]
+    RESERVE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    AMPLE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    MIN_IDLE_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    MAX_IDLE_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    RECENT_INSTALL_GRACE_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    AUTO_ACQUIRE_FIELD_NUMBER: _ClassVar[int]
+    AUTO_OFFLOAD_FIELD_NUMBER: _ClassVar[int]
+    INTERVAL_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    STAGING_GRACE_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    floor_bytes: int
+    reserve_bytes: int
+    ample_bytes: int
+    min_idle_seconds: int
+    max_idle_seconds: int
+    recent_install_grace_seconds: int
+    auto_acquire: bool
+    auto_offload: bool
+    interval_seconds: int
+    staging_grace_seconds: int
+    def __init__(self, floor_bytes: _Optional[int] = ..., reserve_bytes: _Optional[int] = ..., ample_bytes: _Optional[int] = ..., min_idle_seconds: _Optional[int] = ..., max_idle_seconds: _Optional[int] = ..., recent_install_grace_seconds: _Optional[int] = ..., auto_acquire: _Optional[bool] = ..., auto_offload: _Optional[bool] = ..., interval_seconds: _Optional[int] = ..., staging_grace_seconds: _Optional[int] = ...) -> None: ...
+
+class ModelStorageCandidate(_message.Message):
+    __slots__ = ("model_id", "bytes", "bytes_basis", "installed_at", "last_successful_use", "last_use", "last_use_basis", "idle_seconds", "reacquire_seconds", "priority", "protected", "selected", "selection_reason")
+    MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    BYTES_BASIS_FIELD_NUMBER: _ClassVar[int]
+    INSTALLED_AT_FIELD_NUMBER: _ClassVar[int]
+    LAST_SUCCESSFUL_USE_FIELD_NUMBER: _ClassVar[int]
+    LAST_USE_FIELD_NUMBER: _ClassVar[int]
+    LAST_USE_BASIS_FIELD_NUMBER: _ClassVar[int]
+    IDLE_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    REACQUIRE_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    PRIORITY_FIELD_NUMBER: _ClassVar[int]
+    PROTECTED_FIELD_NUMBER: _ClassVar[int]
+    SELECTED_FIELD_NUMBER: _ClassVar[int]
+    SELECTION_REASON_FIELD_NUMBER: _ClassVar[int]
+    model_id: str
+    bytes: int
+    bytes_basis: str
+    installed_at: str
+    last_successful_use: str
+    last_use: str
+    last_use_basis: str
+    idle_seconds: int
+    reacquire_seconds: float
+    priority: float
+    protected: _containers.RepeatedScalarFieldContainer[str]
+    selected: bool
+    selection_reason: str
+    def __init__(self, model_id: _Optional[str] = ..., bytes: _Optional[int] = ..., bytes_basis: _Optional[str] = ..., installed_at: _Optional[str] = ..., last_successful_use: _Optional[str] = ..., last_use: _Optional[str] = ..., last_use_basis: _Optional[str] = ..., idle_seconds: _Optional[int] = ..., reacquire_seconds: _Optional[float] = ..., priority: _Optional[float] = ..., protected: _Optional[_Iterable[str]] = ..., selected: _Optional[bool] = ..., selection_reason: _Optional[str] = ...) -> None: ...
+
+class ModelOffloadReceipt(_message.Message):
+    __slots__ = ("id", "model_id", "trigger", "reason", "outcome", "error", "bytes", "checksum", "last_use_at", "last_use_basis", "idle_seconds", "idle_threshold_seconds", "mode", "free_before_bytes", "free_after_bytes", "created_at")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    TRIGGER_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    BYTES_FIELD_NUMBER: _ClassVar[int]
+    CHECKSUM_FIELD_NUMBER: _ClassVar[int]
+    LAST_USE_AT_FIELD_NUMBER: _ClassVar[int]
+    LAST_USE_BASIS_FIELD_NUMBER: _ClassVar[int]
+    IDLE_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    IDLE_THRESHOLD_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    MODE_FIELD_NUMBER: _ClassVar[int]
+    FREE_BEFORE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    FREE_AFTER_BYTES_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    model_id: str
+    trigger: str
+    reason: str
+    outcome: str
+    error: str
+    bytes: int
+    checksum: str
+    last_use_at: str
+    last_use_basis: str
+    idle_seconds: int
+    idle_threshold_seconds: int
+    mode: str
+    free_before_bytes: int
+    free_after_bytes: int
+    created_at: str
+    def __init__(self, id: _Optional[str] = ..., model_id: _Optional[str] = ..., trigger: _Optional[str] = ..., reason: _Optional[str] = ..., outcome: _Optional[str] = ..., error: _Optional[str] = ..., bytes: _Optional[int] = ..., checksum: _Optional[str] = ..., last_use_at: _Optional[str] = ..., last_use_basis: _Optional[str] = ..., idle_seconds: _Optional[int] = ..., idle_threshold_seconds: _Optional[int] = ..., mode: _Optional[str] = ..., free_before_bytes: _Optional[int] = ..., free_after_bytes: _Optional[int] = ..., created_at: _Optional[str] = ...) -> None: ...
+
+class ModelStorageReport(_message.Message):
+    __slots__ = ("observed_at", "trigger", "policy", "free_bytes", "headroom_bytes", "mode", "idle_threshold_seconds", "need_bytes", "target_headroom_bytes", "selected_bytes", "projected_headroom_bytes", "shortfall_bytes", "installed_bytes", "candidates", "staging_bytes", "abandoned_staging_bytes", "abandoned_staging_count")
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    TRIGGER_FIELD_NUMBER: _ClassVar[int]
+    POLICY_FIELD_NUMBER: _ClassVar[int]
+    FREE_BYTES_FIELD_NUMBER: _ClassVar[int]
+    HEADROOM_BYTES_FIELD_NUMBER: _ClassVar[int]
+    MODE_FIELD_NUMBER: _ClassVar[int]
+    IDLE_THRESHOLD_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    NEED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    TARGET_HEADROOM_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SELECTED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    PROJECTED_HEADROOM_BYTES_FIELD_NUMBER: _ClassVar[int]
+    SHORTFALL_BYTES_FIELD_NUMBER: _ClassVar[int]
+    INSTALLED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATES_FIELD_NUMBER: _ClassVar[int]
+    STAGING_BYTES_FIELD_NUMBER: _ClassVar[int]
+    ABANDONED_STAGING_BYTES_FIELD_NUMBER: _ClassVar[int]
+    ABANDONED_STAGING_COUNT_FIELD_NUMBER: _ClassVar[int]
+    observed_at: str
+    trigger: str
+    policy: ModelStoragePolicy
+    free_bytes: int
+    headroom_bytes: int
+    mode: str
+    idle_threshold_seconds: int
+    need_bytes: int
+    target_headroom_bytes: int
+    selected_bytes: int
+    projected_headroom_bytes: int
+    shortfall_bytes: int
+    installed_bytes: int
+    candidates: _containers.RepeatedCompositeFieldContainer[ModelStorageCandidate]
+    staging_bytes: int
+    abandoned_staging_bytes: int
+    abandoned_staging_count: int
+    def __init__(self, observed_at: _Optional[str] = ..., trigger: _Optional[str] = ..., policy: _Optional[_Union[ModelStoragePolicy, _Mapping]] = ..., free_bytes: _Optional[int] = ..., headroom_bytes: _Optional[int] = ..., mode: _Optional[str] = ..., idle_threshold_seconds: _Optional[int] = ..., need_bytes: _Optional[int] = ..., target_headroom_bytes: _Optional[int] = ..., selected_bytes: _Optional[int] = ..., projected_headroom_bytes: _Optional[int] = ..., shortfall_bytes: _Optional[int] = ..., installed_bytes: _Optional[int] = ..., candidates: _Optional[_Iterable[_Union[ModelStorageCandidate, _Mapping]]] = ..., staging_bytes: _Optional[int] = ..., abandoned_staging_bytes: _Optional[int] = ..., abandoned_staging_count: _Optional[int] = ...) -> None: ...
+
+class GetModelStorageRequest(_message.Message):
+    __slots__ = ("receipt_limit",)
+    RECEIPT_LIMIT_FIELD_NUMBER: _ClassVar[int]
+    receipt_limit: int
+    def __init__(self, receipt_limit: _Optional[int] = ...) -> None: ...
+
+class GetModelStorageResponse(_message.Message):
+    __slots__ = ("report", "receipts")
+    REPORT_FIELD_NUMBER: _ClassVar[int]
+    RECEIPTS_FIELD_NUMBER: _ClassVar[int]
+    report: ModelStorageReport
+    receipts: _containers.RepeatedCompositeFieldContainer[ModelOffloadReceipt]
+    def __init__(self, report: _Optional[_Union[ModelStorageReport, _Mapping]] = ..., receipts: _Optional[_Iterable[_Union[ModelOffloadReceipt, _Mapping]]] = ...) -> None: ...
+
+class OffloadModelsRequest(_message.Message):
+    __slots__ = ("apply", "model_ids", "need_bytes")
+    APPLY_FIELD_NUMBER: _ClassVar[int]
+    MODEL_IDS_FIELD_NUMBER: _ClassVar[int]
+    NEED_BYTES_FIELD_NUMBER: _ClassVar[int]
+    apply: bool
+    model_ids: _containers.RepeatedScalarFieldContainer[str]
+    need_bytes: int
+    def __init__(self, apply: _Optional[bool] = ..., model_ids: _Optional[_Iterable[str]] = ..., need_bytes: _Optional[int] = ...) -> None: ...
+
+class OffloadModelsResponse(_message.Message):
+    __slots__ = ("report", "receipts", "applied")
+    REPORT_FIELD_NUMBER: _ClassVar[int]
+    RECEIPTS_FIELD_NUMBER: _ClassVar[int]
+    APPLIED_FIELD_NUMBER: _ClassVar[int]
+    report: ModelStorageReport
+    receipts: _containers.RepeatedCompositeFieldContainer[ModelOffloadReceipt]
+    applied: bool
+    def __init__(self, report: _Optional[_Union[ModelStorageReport, _Mapping]] = ..., receipts: _Optional[_Iterable[_Union[ModelOffloadReceipt, _Mapping]]] = ..., applied: _Optional[bool] = ...) -> None: ...
+
+class SetModelKeepRequest(_message.Message):
+    __slots__ = ("id", "keep", "reason")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    KEEP_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    keep: bool
+    reason: str
+    def __init__(self, id: _Optional[str] = ..., keep: _Optional[bool] = ..., reason: _Optional[str] = ...) -> None: ...
+
+class SetModelKeepResponse(_message.Message):
+    __slots__ = ("id", "kept")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    KEPT_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    kept: bool
+    def __init__(self, id: _Optional[str] = ..., kept: _Optional[bool] = ...) -> None: ...
+
 class AddCustomModelRequest(_message.Message):
     __slots__ = ("model", "local_path", "download_url")
     MODEL_FIELD_NUMBER: _ClassVar[int]
@@ -312,7 +587,7 @@ class InspectModelSourceRequest(_message.Message):
     def __init__(self, source: _Optional[str] = ...) -> None: ...
 
 class InspectModelSourceResponse(_message.Message):
-    __slots__ = ("source", "repo_id", "revision", "layout", "architecture", "license", "nsfw", "size_bytes", "pipeline_class", "offered_operations", "proposed")
+    __slots__ = ("source", "repo_id", "revision", "layout", "architecture", "license", "nsfw", "size_bytes", "pipeline_class", "offered_operations", "proposed", "runtime_family", "needs")
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     REPO_ID_FIELD_NUMBER: _ClassVar[int]
     REVISION_FIELD_NUMBER: _ClassVar[int]
@@ -324,6 +599,8 @@ class InspectModelSourceResponse(_message.Message):
     PIPELINE_CLASS_FIELD_NUMBER: _ClassVar[int]
     OFFERED_OPERATIONS_FIELD_NUMBER: _ClassVar[int]
     PROPOSED_FIELD_NUMBER: _ClassVar[int]
+    RUNTIME_FAMILY_FIELD_NUMBER: _ClassVar[int]
+    NEEDS_FIELD_NUMBER: _ClassVar[int]
     source: str
     repo_id: str
     revision: str
@@ -335,7 +612,9 @@ class InspectModelSourceResponse(_message.Message):
     pipeline_class: str
     offered_operations: _containers.RepeatedScalarFieldContainer[str]
     proposed: Model
-    def __init__(self, source: _Optional[str] = ..., repo_id: _Optional[str] = ..., revision: _Optional[str] = ..., layout: _Optional[_Union[ModelLayout, str]] = ..., architecture: _Optional[_Union[ArchitectureInference, _Mapping]] = ..., license: _Optional[str] = ..., nsfw: _Optional[bool] = ..., size_bytes: _Optional[int] = ..., pipeline_class: _Optional[str] = ..., offered_operations: _Optional[_Iterable[str]] = ..., proposed: _Optional[_Union[Model, _Mapping]] = ...) -> None: ...
+    runtime_family: str
+    needs: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, source: _Optional[str] = ..., repo_id: _Optional[str] = ..., revision: _Optional[str] = ..., layout: _Optional[_Union[ModelLayout, str]] = ..., architecture: _Optional[_Union[ArchitectureInference, _Mapping]] = ..., license: _Optional[str] = ..., nsfw: _Optional[bool] = ..., size_bytes: _Optional[int] = ..., pipeline_class: _Optional[str] = ..., offered_operations: _Optional[_Iterable[str]] = ..., proposed: _Optional[_Union[Model, _Mapping]] = ..., runtime_family: _Optional[str] = ..., needs: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class ImportModelRequest(_message.Message):
     __slots__ = ("source", "id", "name", "architecture", "operations", "attest_commercial_rights")
@@ -546,7 +825,7 @@ class ListOperationModelsRequest(_message.Message):
     def __init__(self, operation: _Optional[str] = ..., force_cpu: _Optional[bool] = ...) -> None: ...
 
 class Resolution(_message.Message):
-    __slots__ = ("operation", "model_id", "model_name", "support", "technique", "pipeline_class", "caveat", "weight", "tier", "gpu_viable", "warnings", "adapters")
+    __slots__ = ("operation", "model_id", "model_name", "support", "technique", "pipeline_class", "caveat", "weight", "tier", "gpu_viable", "warnings", "adapters", "verdict", "consent_required", "consent_basis", "consent_reason")
     OPERATION_FIELD_NUMBER: _ClassVar[int]
     MODEL_ID_FIELD_NUMBER: _ClassVar[int]
     MODEL_NAME_FIELD_NUMBER: _ClassVar[int]
@@ -559,6 +838,10 @@ class Resolution(_message.Message):
     GPU_VIABLE_FIELD_NUMBER: _ClassVar[int]
     WARNINGS_FIELD_NUMBER: _ClassVar[int]
     ADAPTERS_FIELD_NUMBER: _ClassVar[int]
+    VERDICT_FIELD_NUMBER: _ClassVar[int]
+    CONSENT_REQUIRED_FIELD_NUMBER: _ClassVar[int]
+    CONSENT_BASIS_FIELD_NUMBER: _ClassVar[int]
+    CONSENT_REASON_FIELD_NUMBER: _ClassVar[int]
     operation: str
     model_id: str
     model_name: str
@@ -571,7 +854,11 @@ class Resolution(_message.Message):
     gpu_viable: bool
     warnings: _containers.RepeatedScalarFieldContainer[str]
     adapters: _containers.RepeatedCompositeFieldContainer[ResolvedAdapter]
-    def __init__(self, operation: _Optional[str] = ..., model_id: _Optional[str] = ..., model_name: _Optional[str] = ..., support: _Optional[str] = ..., technique: _Optional[str] = ..., pipeline_class: _Optional[str] = ..., caveat: _Optional[str] = ..., weight: _Optional[str] = ..., tier: _Optional[str] = ..., gpu_viable: _Optional[bool] = ..., warnings: _Optional[_Iterable[str]] = ..., adapters: _Optional[_Iterable[_Union[ResolvedAdapter, _Mapping]]] = ...) -> None: ...
+    verdict: Verdict
+    consent_required: bool
+    consent_basis: str
+    consent_reason: str
+    def __init__(self, operation: _Optional[str] = ..., model_id: _Optional[str] = ..., model_name: _Optional[str] = ..., support: _Optional[str] = ..., technique: _Optional[str] = ..., pipeline_class: _Optional[str] = ..., caveat: _Optional[str] = ..., weight: _Optional[str] = ..., tier: _Optional[str] = ..., gpu_viable: _Optional[bool] = ..., warnings: _Optional[_Iterable[str]] = ..., adapters: _Optional[_Iterable[_Union[ResolvedAdapter, _Mapping]]] = ..., verdict: _Optional[_Union[Verdict, _Mapping]] = ..., consent_required: _Optional[bool] = ..., consent_basis: _Optional[str] = ..., consent_reason: _Optional[str] = ...) -> None: ...
 
 class AdapterRef(_message.Message):
     __slots__ = ("adapter_id", "scale", "conditioning_image_key", "preprocessor_override", "license_terms_accepted")
@@ -694,7 +981,7 @@ class BackendReadiness(_message.Message):
     def __init__(self, backend: _Optional[str] = ..., host_tool: _Optional[str] = ..., ready: _Optional[bool] = ..., install_tier: _Optional[str] = ..., remediation: _Optional[str] = ..., manual_hint: _Optional[str] = ..., detail: _Optional[str] = ...) -> None: ...
 
 class CandidateModel(_message.Message):
-    __slots__ = ("model", "fit", "backend", "ready_state", "selected", "support", "technique", "caveat")
+    __slots__ = ("model", "fit", "backend", "ready_state", "selected", "support", "technique", "caveat", "verdict")
     MODEL_FIELD_NUMBER: _ClassVar[int]
     FIT_FIELD_NUMBER: _ClassVar[int]
     BACKEND_FIELD_NUMBER: _ClassVar[int]
@@ -703,6 +990,7 @@ class CandidateModel(_message.Message):
     SUPPORT_FIELD_NUMBER: _ClassVar[int]
     TECHNIQUE_FIELD_NUMBER: _ClassVar[int]
     CAVEAT_FIELD_NUMBER: _ClassVar[int]
+    VERDICT_FIELD_NUMBER: _ClassVar[int]
     model: Model
     fit: ModelFit
     backend: BackendReadiness
@@ -711,7 +999,8 @@ class CandidateModel(_message.Message):
     support: str
     technique: str
     caveat: str
-    def __init__(self, model: _Optional[_Union[Model, _Mapping]] = ..., fit: _Optional[_Union[ModelFit, _Mapping]] = ..., backend: _Optional[_Union[BackendReadiness, _Mapping]] = ..., ready_state: _Optional[str] = ..., selected: _Optional[bool] = ..., support: _Optional[str] = ..., technique: _Optional[str] = ..., caveat: _Optional[str] = ...) -> None: ...
+    verdict: Verdict
+    def __init__(self, model: _Optional[_Union[Model, _Mapping]] = ..., fit: _Optional[_Union[ModelFit, _Mapping]] = ..., backend: _Optional[_Union[BackendReadiness, _Mapping]] = ..., ready_state: _Optional[str] = ..., selected: _Optional[bool] = ..., support: _Optional[str] = ..., technique: _Optional[str] = ..., caveat: _Optional[str] = ..., verdict: _Optional[_Union[Verdict, _Mapping]] = ...) -> None: ...
 
 class ListOperationModelsResponse(_message.Message):
     __slots__ = ("operation", "host", "candidates", "selected_id", "selected_reason")

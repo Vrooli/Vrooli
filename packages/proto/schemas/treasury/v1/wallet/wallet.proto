@@ -100,8 +100,13 @@ message CommitPortableResearchWalletRotationRequest {
   // Canonical api-core SignatureEnvelope JSON. Treasury verifies it against
   // DBM's public-key ring; this request never includes private signer bytes.
   string dbm_attestation_json = 20;
+  string target_id = 21;
 }
-message CommitPortableResearchWalletRotationResponse { vrooli.treasury.v1.shared.Wallet wallet = 1; }
+message CommitPortableResearchWalletRotationResponse {
+  vrooli.treasury.v1.shared.Wallet wallet = 1;
+  // JSON-encoded Treasury acknowledgement payload and SignatureEnvelope.
+  string commit_ack_json = 2;
+}
 message ProveResearchWalletRequest { string id = 1; string network = 2; string nonce = 3; }
 message ProveResearchWalletResponse { ControlProof proof = 1; }
 message VerifyBaseUSDCReceiptRequest { string wallet_id = 1; string transaction_hash = 2; }

@@ -127,6 +127,8 @@ message SessionEvent {
     ToolEvent tool = 15;
     BargeInCancel barge_in_cancel = 16;
     SessionClosed closed = 17;
+    SessionAudioFrame audio_output = 18;
+    ProviderError provider_error = 19;
   }
 }
 
@@ -168,4 +170,18 @@ message BargeInCancel {
 
 message SessionClosed {
   string reason = 1;
+  // Use this cursor to replay the complete retained tail after overflow.
+  string resume_from_event_id = 2;
+}
+
+message SessionAudioFrame {
+  bytes data = 1;
+  string format = 2;
+  int32 sample_rate = 3;
+  uint64 sequence = 4;
+  bool is_final = 5;
+}
+
+message ProviderError {
+  string message = 1;
 }

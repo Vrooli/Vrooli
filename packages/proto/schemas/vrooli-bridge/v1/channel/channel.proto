@@ -3,6 +3,7 @@ syntax = "proto3";
 package vrooli.vrooli_bridge.v1.channel;
 
 import "google/protobuf/timestamp.proto";
+import "common/v1/surface.proto";
 import "vrooli-bridge/v1/shared/shared.proto";
 import "vrooli-bridge/v1/companion/companion.proto";
 import "vrooli-bridge/v1/interactive/interactive.proto";
@@ -177,6 +178,151 @@ message ArtifactDelivery {
   // in presence-only posture. The agent still enforces the approved companion
   // destination and never executes a generic artifact from this flag.
   bool companion_artifact = 7;
+}
+
+// ComponentID mirrors api-core/coreset.ComponentID. The node receives the
+// canonical closure object so it can independently verify the BR1 digest.
+message ClosureComponentID {
+  string kind = 1;
+  string name = 2;
+}
+
+message ClosureReason {
+  ClosureComponentID from = 1;
+  ClosureComponentID to = 2;
+  string relation = 3;
+  string declared_by = 4;
+  string detail = 5;
+  bool required = 6;
+  string policy = 7;
+}
+
+message ClosureMember {
+  ClosureComponentID component = 1;
+  bool selected = 2;
+  ClosureComponentID root = 3;
+  repeated ClosureReason path = 4;
+  repeated ClosureReason reasons = 5;
+}
+
+message DependencyClosure {
+  int32 schema_version = 1;
+  repeated ClosureMember members = 2;
+  string digest = 3;
+}
+
+// ClosureFile is the exact source inventory entry. Content travels in bounded
+// ClosureFileChunk frames; mode and size are verified with the digest before
+// activation.
+message ClosureFile {
+  string path = 1;
+  string sha256 = 2;
+  uint32 mode = 3;
+  uint64 size_bytes = 4;
+}
+
+// ClosureShipmentRequest is the immutable owner-authorized shipment identity
+// and precondition. The target independently verifies the closure object,
+// file inventory, target id, and prior revision before activation.
+message ClosureShipmentRequest {
+  string shipment_id = 1;
+  string idempotency_key = 2;
+  string target_id = 3;
+  string source_ref = 4;
+  string destination = 5;
+  DependencyClosure closure = 6;
+  string inventory_digest = 7;
+  string prior_revision = 8;
+  string new_revision = 9;
+  repeated ClosureFile files = 10;
+  string selection_receipt_ref = 11;
+  string selection_digest = 12;
+  string deployment_id = 13;
+  string machine_id = 14;
+  string node_id = 15;
+  uint64 enrollment_generation = 16;
+  uint64 desired_revision = 17;
+}
+
+enum ClosureShipmentAction {
+  CLOSURE_SHIPMENT_ACTION_UNSPECIFIED = 0;
+  CLOSURE_SHIPMENT_ACTION_BEGIN = 1;
+  CLOSURE_SHIPMENT_ACTION_FILE_CHUNK = 2;
+  CLOSURE_SHIPMENT_ACTION_VERIFY = 3;
+  CLOSURE_SHIPMENT_ACTION_ACTIVATE = 4;
+  CLOSURE_SHIPMENT_ACTION_ROLLBACK = 5;
+  CLOSURE_SHIPMENT_ACTION_RESUME = 6;
+}
+
+// ClosureShipmentCommand is sent only inside SignedServerFrame. The signed
+// request binds all commands to the same target, closure, inventory and CAS
+// revisions. Chunks are indexed and offset-addressed for safe replay.
+message ClosureShipmentCommand {
+  ClosureShipmentAction action = 1;
+  ClosureShipmentRequest request = 2;
+  uint32 file_index = 3;
+  uint64 offset_bytes = 4;
+  bytes content = 5;
+  string chunk_sha256 = 6;
+  string stage_ref = 7;
+  // Every non-BEGIN frame repeats the immutable binding so a node refuses a
+  // command whose target, idempotency identity, digest or CAS differs from
+  // the durable request it staged.
+  string shipment_id = 8;
+  string idempotency_key = 9;
+  string target_id = 10;
+  string source_ref = 11;
+  string destination = 12;
+  string closure_digest = 13;
+  string inventory_digest = 14;
+  string prior_revision = 15;
+  string new_revision = 16;
+  string selection_receipt_ref = 17;
+  string selection_digest = 18;
+  string deployment_id = 19;
+  string machine_id = 20;
+  string node_id = 21;
+  uint64 enrollment_generation = 22;
+  uint64 desired_revision = 23;
+}
+
+enum ClosureShipmentReceiptState {
+  CLOSURE_SHIPMENT_RECEIPT_STATE_UNSPECIFIED = 0;
+  CLOSURE_SHIPMENT_RECEIPT_STATE_STAGED = 1;
+  CLOSURE_SHIPMENT_RECEIPT_STATE_VERIFIED = 2;
+  CLOSURE_SHIPMENT_RECEIPT_STATE_ACTIVATED = 3;
+  CLOSURE_SHIPMENT_RECEIPT_STATE_ROLLED_BACK = 4;
+  CLOSURE_SHIPMENT_RECEIPT_STATE_REJECTED = 5;
+  CLOSURE_SHIPMENT_RECEIPT_STATE_UNCERTAIN = 6;
+}
+
+// ClosureShipmentReceipt is node-originated evidence, delivered over the
+// authenticated node channel. It reports observed inventory and revision so
+// Bridge can durably resume or reject ambiguous outcomes without guessing.
+message ClosureShipmentReceipt {
+  string shipment_id = 1;
+  string idempotency_key = 2;
+  string target_id = 3;
+  string source_ref = 4;
+  string destination = 5;
+  string closure_digest = 6;
+  string inventory_digest = 7;
+  string actual_inventory_digest = 8;
+  string prior_revision = 9;
+  string new_revision = 10;
+  string active_revision = 11;
+  string stage_ref = 12;
+  ClosureShipmentReceiptState state = 13;
+  string result = 14;
+  string error = 15;
+  repeated ClosureFile actual_files = 16;
+  string selection_receipt_ref = 17;
+  string selection_digest = 18;
+  string deployment_id = 19;
+  string machine_id = 20;
+  string node_id = 21;
+  uint64 enrollment_generation = 22;
+  uint64 desired_revision = 23;
 }
 
 message CredentialInjection {
@@ -413,6 +559,7 @@ message InteractiveRevoke {
   string lease_id = 4;
   uint64 lease_epoch = 5;
   string reason = 6;
+  common.v1.SurfaceRef surface = 7;
 }
 
 // RunEvent streams a durable run's progress back to the control plane (node →
@@ -444,6 +591,7 @@ message ServerFrame {
     InteractiveSignal interactive_signal = 16;
     vrooli.vrooli_bridge.v1.companion.CompanionCommand companion_command = 17;
     InteractiveRevoke interactive_revoke = 18;
+    ClosureShipmentCommand closure_shipment = 19;
   }
 }
 
@@ -487,5 +635,6 @@ message NodeFrame {
     shared.ArtifactReceipt artifact_receipt = 9;
     InteractiveSignalResponse interactive_signal_response = 10;
     vrooli.vrooli_bridge.v1.companion.CompanionResponse companion_response = 11;
+    ClosureShipmentReceipt closure_shipment_receipt = 12;
   }
 }

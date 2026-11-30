@@ -1796,10 +1796,9 @@
   },
   "residency": {
     "resident_roles": [
-      "embedding.default",
-      "chat.small"
+      "embedding.default"
     ],
     "idle_unload_seconds": 600,
-    "rationale": "Primary models of resident roles stay loaded: they serve constant traffic and are shared by several roles. Every other model unloads after 10 minutes without a request, so a large, occasionally used model does not hold GPU memory between uses."
+    "rationale": "Primary models of resident roles stay loaded: they serve constant traffic and are shared by several roles. Every other model unloads after 10 minutes without a request, so a large, occasionally used model does not hold GPU memory between uses. chat.small is not resident: it is the shared 4B chat/classify/summarize model, and on hosts whose traffic is embedding-heavy it would otherwise hold several GB between sporadic requests. The 10-minute idle window keeps it loaded across ordinary request gaps and unloads it between bursts."
   }
 }

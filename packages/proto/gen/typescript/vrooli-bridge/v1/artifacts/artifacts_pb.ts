@@ -6,13 +6,15 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { ClosureFile, ClosureShipmentReceipt, DependencyClosure } from "../channel/channel_pb";
+import { file_vrooli_bridge_v1_channel_channel } from "../channel/channel_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file vrooli-bridge/v1/artifacts/artifacts.proto.
  */
 export const file_vrooli_bridge_v1_artifacts_artifacts: GenFile = /*@__PURE__*/
-  fileDesc("Cip2cm9vbGktYnJpZGdlL3YxL2FydGlmYWN0cy9hcnRpZmFjdHMucHJvdG8SIXZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cyLEAgoMRGlzdHJpYnV0aW9uEgoKAmlkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRISCgpzb3VyY2VfcmVmGAQgASgJEhgKEGRlc3RpbmF0aW9uX3BhdGgYBSABKAkSEgoKZXhlY3V0YWJsZRgLIAEoCBJBCgZzdGF0dXMYBiABKA4yMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGVsaXZlcnlTdGF0dXMSFAoMZGVsaXZlcnlfcmVmGAcgASgJEg4KBmRldGFpbBgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJoChlEaXN0cmlidXRlQXJ0aWZhY3RSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpzb3VyY2VfcmVmGAMgASgJEhgKEGRlc3RpbmF0aW9uX3BhdGgYBCABKAkinwEKGkRpc3RyaWJ1dGVBcnRpZmFjdFJlc3BvbnNlEhcKD2Rpc3RyaWJ1dGlvbl9pZBgBIAEoCRIPCgdkcnlfcnVuGAIgASgIEkEKBnN0YXR1cxgDIAEoDjIxLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5EZWxpdmVyeVN0YXR1cxIUCgxkZWxpdmVyeV9yZWYYBCABKAkiJAoWR2V0RGlzdHJpYnV0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJgChdHZXREaXN0cmlidXRpb25SZXNwb25zZRJFCgxkaXN0cmlidXRpb24YASABKAsyLy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGlzdHJpYnV0aW9uIjoKGExpc3REaXN0cmlidXRpb25zUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEg0KBWxpbWl0GAIgASgFImMKGUxpc3REaXN0cmlidXRpb25zUmVzcG9uc2USRgoNZGlzdHJpYnV0aW9ucxgBIAMoCzIvLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5EaXN0cmlidXRpb24iWgoYVXBsb2FkUnVuQXJ0aWZhY3RSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCm1lZGlhX3R5cGUYAyABKAkSDAoEZGF0YRgEIAEoDCJFChlVcGxvYWRSdW5BcnRpZmFjdFJlc3BvbnNlEhQKDGFydGlmYWN0X3JlZhgBIAEoCRISCgpzaXplX2J5dGVzGAIgASgDIjUKFUdldFJ1bkFydGlmYWN0UmVxdWVzdBIOCgZydW5faWQYASABKAkSDAoEbmFtZRgCIAEoCSJuChZHZXRSdW5BcnRpZmFjdFJlc3BvbnNlEg4KBnJ1bl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCm1lZGlhX3R5cGUYAyABKAkSDAoEZGF0YRgEIAEoDBIUCgxhcnRpZmFjdF9yZWYYBSABKAkqiQEKDkRlbGl2ZXJ5U3RhdHVzEh8KG0RFTElWRVJZX1NUQVRVU19VTlNQRUNJRklFRBAAEhsKF0RFTElWRVJZX1NUQVRVU19QRU5ESU5HEAESHQoZREVMSVZFUllfU1RBVFVTX0RFTElWRVJFRBACEhoKFkRFTElWRVJZX1NUQVRVU19GQUlMRUQQAzLbBQoQQXJ0aWZhY3RzU2VydmljZRKRAQoSRGlzdHJpYnV0ZUFydGlmYWN0EjwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkRpc3RyaWJ1dGVBcnRpZmFjdFJlcXVlc3QaPS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGlzdHJpYnV0ZUFydGlmYWN0UmVzcG9uc2USiAEKD0dldERpc3RyaWJ1dGlvbhI5LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5HZXREaXN0cmlidXRpb25SZXF1ZXN0GjoudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkdldERpc3RyaWJ1dGlvblJlc3BvbnNlEo4BChFMaXN0RGlzdHJpYnV0aW9ucxI7LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5MaXN0RGlzdHJpYnV0aW9uc1JlcXVlc3QaPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuTGlzdERpc3RyaWJ1dGlvbnNSZXNwb25zZRKOAQoRVXBsb2FkUnVuQXJ0aWZhY3QSOy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuVXBsb2FkUnVuQXJ0aWZhY3RSZXF1ZXN0GjwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLlVwbG9hZFJ1bkFydGlmYWN0UmVzcG9uc2UShQEKDkdldFJ1bkFydGlmYWN0EjgudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkdldFJ1bkFydGlmYWN0UmVxdWVzdBo5LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5HZXRSdW5BcnRpZmFjdFJlc3BvbnNlQlhaVmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdnJvb2xpLWJyaWRnZS92MS9hcnRpZmFjdHM7YXJ0aWZhY3RzX3YxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Cip2cm9vbGktYnJpZGdlL3YxL2FydGlmYWN0cy9hcnRpZmFjdHMucHJvdG8SIXZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cyLEAgoMRGlzdHJpYnV0aW9uEgoKAmlkGAEgASgJEg8KB25vZGVfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRISCgpzb3VyY2VfcmVmGAQgASgJEhgKEGRlc3RpbmF0aW9uX3BhdGgYBSABKAkSEgoKZXhlY3V0YWJsZRgLIAEoCBJBCgZzdGF0dXMYBiABKA4yMS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGVsaXZlcnlTdGF0dXMSFAoMZGVsaXZlcnlfcmVmGAcgASgJEg4KBmRldGFpbBgIIAEoCRIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCLqAwobU3RhcnRDbG9zdXJlU2hpcG1lbnRSZXF1ZXN0EhcKD2lkZW1wb3RlbmN5X2tleRgBIAEoCRIRCgl0YXJnZXRfaWQYAiABKAkSEgoKc291cmNlX3JlZhgDIAEoCRITCgtkZXN0aW5hdGlvbhgEIAEoCRJDCgdjbG9zdXJlGAUgASgLMjIudnJvb2xpLnZyb29saV9icmlkZ2UudjEuY2hhbm5lbC5EZXBlbmRlbmN5Q2xvc3VyZRIYChBpbnZlbnRvcnlfZGlnZXN0GAYgASgJEhYKDnByaW9yX3JldmlzaW9uGAcgASgJEhQKDG5ld19yZXZpc2lvbhgIIAEoCRI7CgVmaWxlcxgJIAMoCzIsLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ2xvc3VyZUZpbGUSHQoVc2VsZWN0aW9uX3JlY2VpcHRfcmVmGAogASgJEhgKEHNlbGVjdGlvbl9kaWdlc3QYCyABKAkSFQoNZGVwbG95bWVudF9pZBgMIAEoCRISCgptYWNoaW5lX2lkGA0gASgJEg8KB25vZGVfaWQYDiABKAkSHQoVZW5yb2xsbWVudF9nZW5lcmF0aW9uGA8gASgEEhgKEGRlc2lyZWRfcmV2aXNpb24YECABKAQidAocU3RhcnRDbG9zdXJlU2hpcG1lbnRSZXNwb25zZRITCgtzaGlwbWVudF9pZBgBIAEoCRINCgVzdGF0ZRgCIAEoCRIWCg5jbG9zdXJlX2RpZ2VzdBgDIAEoCRIYChBpbnZlbnRvcnlfZGlnZXN0GAQgASgJIicKGUdldENsb3N1cmVTaGlwbWVudFJlcXVlc3QSCgoCaWQYASABKAkiZgoaR2V0Q2xvc3VyZVNoaXBtZW50UmVzcG9uc2USSAoHcmVjZWlwdBgBIAEoCzI3LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmNoYW5uZWwuQ2xvc3VyZVNoaXBtZW50UmVjZWlwdCJtCh5DbG9zdXJlU2hpcG1lbnRDb250cm9sUmVzcG9uc2USEwoLc2hpcG1lbnRfaWQYASABKAkSDgoGYWN0aW9uGAIgASgJEg4KBnF1ZXVlZBgDIAEoCBIWCg5vYnNlcnZlZF9zdGF0ZRgEIAEoCSJoChlEaXN0cmlidXRlQXJ0aWZhY3RSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSDAoEbmFtZRgCIAEoCRISCgpzb3VyY2VfcmVmGAMgASgJEhgKEGRlc3RpbmF0aW9uX3BhdGgYBCABKAkinwEKGkRpc3RyaWJ1dGVBcnRpZmFjdFJlc3BvbnNlEhcKD2Rpc3RyaWJ1dGlvbl9pZBgBIAEoCRIPCgdkcnlfcnVuGAIgASgIEkEKBnN0YXR1cxgDIAEoDjIxLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5EZWxpdmVyeVN0YXR1cxIUCgxkZWxpdmVyeV9yZWYYBCABKAkiJAoWR2V0RGlzdHJpYnV0aW9uUmVxdWVzdBIKCgJpZBgBIAEoCSJgChdHZXREaXN0cmlidXRpb25SZXNwb25zZRJFCgxkaXN0cmlidXRpb24YASABKAsyLy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGlzdHJpYnV0aW9uIjoKGExpc3REaXN0cmlidXRpb25zUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEg0KBWxpbWl0GAIgASgFImMKGUxpc3REaXN0cmlidXRpb25zUmVzcG9uc2USRgoNZGlzdHJpYnV0aW9ucxgBIAMoCzIvLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5EaXN0cmlidXRpb24iWgoYVXBsb2FkUnVuQXJ0aWZhY3RSZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCm1lZGlhX3R5cGUYAyABKAkSDAoEZGF0YRgEIAEoDCJFChlVcGxvYWRSdW5BcnRpZmFjdFJlc3BvbnNlEhQKDGFydGlmYWN0X3JlZhgBIAEoCRISCgpzaXplX2J5dGVzGAIgASgDIjUKFUdldFJ1bkFydGlmYWN0UmVxdWVzdBIOCgZydW5faWQYASABKAkSDAoEbmFtZRgCIAEoCSJuChZHZXRSdW5BcnRpZmFjdFJlc3BvbnNlEg4KBnJ1bl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhIKCm1lZGlhX3R5cGUYAyABKAkSDAoEZGF0YRgEIAEoDBIUCgxhcnRpZmFjdF9yZWYYBSABKAkqiQEKDkRlbGl2ZXJ5U3RhdHVzEh8KG0RFTElWRVJZX1NUQVRVU19VTlNQRUNJRklFRBAAEhsKF0RFTElWRVJZX1NUQVRVU19QRU5ESU5HEAESHQoZREVMSVZFUllfU1RBVFVTX0RFTElWRVJFRBACEhoKFkRFTElWRVJZX1NUQVRVU19GQUlMRUQQAzLECgoQQXJ0aWZhY3RzU2VydmljZRKRAQoSRGlzdHJpYnV0ZUFydGlmYWN0EjwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkRpc3RyaWJ1dGVBcnRpZmFjdFJlcXVlc3QaPS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuRGlzdHJpYnV0ZUFydGlmYWN0UmVzcG9uc2USiAEKD0dldERpc3RyaWJ1dGlvbhI5LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5HZXREaXN0cmlidXRpb25SZXF1ZXN0GjoudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkdldERpc3RyaWJ1dGlvblJlc3BvbnNlEo4BChFMaXN0RGlzdHJpYnV0aW9ucxI7LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5MaXN0RGlzdHJpYnV0aW9uc1JlcXVlc3QaPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuTGlzdERpc3RyaWJ1dGlvbnNSZXNwb25zZRKOAQoRVXBsb2FkUnVuQXJ0aWZhY3QSOy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuVXBsb2FkUnVuQXJ0aWZhY3RSZXF1ZXN0GjwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLlVwbG9hZFJ1bkFydGlmYWN0UmVzcG9uc2UShQEKDkdldFJ1bkFydGlmYWN0EjgudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkdldFJ1bkFydGlmYWN0UmVxdWVzdBo5LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5HZXRSdW5BcnRpZmFjdFJlc3BvbnNlEpcBChRTdGFydENsb3N1cmVTaGlwbWVudBI+LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5TdGFydENsb3N1cmVTaGlwbWVudFJlcXVlc3QaPy52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuU3RhcnRDbG9zdXJlU2hpcG1lbnRSZXNwb25zZRKRAQoSR2V0Q2xvc3VyZVNoaXBtZW50EjwudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkdldENsb3N1cmVTaGlwbWVudFJlcXVlc3QaPS52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuR2V0Q2xvc3VyZVNoaXBtZW50UmVzcG9uc2USmwEKGFJlY29uY2lsZUNsb3N1cmVTaGlwbWVudBI8LnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5HZXRDbG9zdXJlU2hpcG1lbnRSZXF1ZXN0GkEudnJvb2xpLnZyb29saV9icmlkZ2UudjEuYXJ0aWZhY3RzLkNsb3N1cmVTaGlwbWVudENvbnRyb2xSZXNwb25zZRKaAQoXUm9sbGJhY2tDbG9zdXJlU2hpcG1lbnQSPC52cm9vbGkudnJvb2xpX2JyaWRnZS52MS5hcnRpZmFjdHMuR2V0Q2xvc3VyZVNoaXBtZW50UmVxdWVzdBpBLnZyb29saS52cm9vbGlfYnJpZGdlLnYxLmFydGlmYWN0cy5DbG9zdXJlU2hpcG1lbnRDb250cm9sUmVzcG9uc2VCWFpWZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby92cm9vbGktYnJpZGdlL3YxL2FydGlmYWN0czthcnRpZmFjdHNfdjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_vrooli_bridge_v1_channel_channel]);
 
 /**
  * Distribution is the durable, server-owned record of one artifact delivery. It
@@ -103,6 +105,196 @@ export const DistributionSchema: GenMessage<Distribution> = /*@__PURE__*/
   messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 0);
 
 /**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest
+ */
+export type StartClosureShipmentRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest"> & {
+  /**
+   * @generated from field: string idempotency_key = 1;
+   */
+  idempotencyKey: string;
+
+  /**
+   * @generated from field: string target_id = 2;
+   */
+  targetId: string;
+
+  /**
+   * @generated from field: string source_ref = 3;
+   */
+  sourceRef: string;
+
+  /**
+   * @generated from field: string destination = 4;
+   */
+  destination: string;
+
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.channel.DependencyClosure closure = 5;
+   */
+  closure?: DependencyClosure | undefined;
+
+  /**
+   * @generated from field: string inventory_digest = 6;
+   */
+  inventoryDigest: string;
+
+  /**
+   * @generated from field: string prior_revision = 7;
+   */
+  priorRevision: string;
+
+  /**
+   * @generated from field: string new_revision = 8;
+   */
+  newRevision: string;
+
+  /**
+   * @generated from field: repeated vrooli.vrooli_bridge.v1.channel.ClosureFile files = 9;
+   */
+  files: ClosureFile[];
+
+  /**
+   * @generated from field: string selection_receipt_ref = 10;
+   */
+  selectionReceiptRef: string;
+
+  /**
+   * @generated from field: string selection_digest = 11;
+   */
+  selectionDigest: string;
+
+  /**
+   * @generated from field: string deployment_id = 12;
+   */
+  deploymentId: string;
+
+  /**
+   * @generated from field: string machine_id = 13;
+   */
+  machineId: string;
+
+  /**
+   * @generated from field: string node_id = 14;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: uint64 enrollment_generation = 15;
+   */
+  enrollmentGeneration: bigint;
+
+  /**
+   * @generated from field: uint64 desired_revision = 16;
+   */
+  desiredRevision: bigint;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentRequest.
+ * Use `create(StartClosureShipmentRequestSchema)` to create a new message.
+ */
+export const StartClosureShipmentRequestSchema: GenMessage<StartClosureShipmentRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 1);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentResponse
+ */
+export type StartClosureShipmentResponse = Message<"vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentResponse"> & {
+  /**
+   * @generated from field: string shipment_id = 1;
+   */
+  shipmentId: string;
+
+  /**
+   * @generated from field: string state = 2;
+   */
+  state: string;
+
+  /**
+   * @generated from field: string closure_digest = 3;
+   */
+  closureDigest: string;
+
+  /**
+   * @generated from field: string inventory_digest = 4;
+   */
+  inventoryDigest: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.StartClosureShipmentResponse.
+ * Use `create(StartClosureShipmentResponseSchema)` to create a new message.
+ */
+export const StartClosureShipmentResponseSchema: GenMessage<StartClosureShipmentResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 2);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest
+ */
+export type GetClosureShipmentRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentRequest.
+ * Use `create(GetClosureShipmentRequestSchema)` to create a new message.
+ */
+export const GetClosureShipmentRequestSchema: GenMessage<GetClosureShipmentRequest> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 3);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentResponse
+ */
+export type GetClosureShipmentResponse = Message<"vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentResponse"> & {
+  /**
+   * @generated from field: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt receipt = 1;
+   */
+  receipt?: ClosureShipmentReceipt | undefined;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.GetClosureShipmentResponse.
+ * Use `create(GetClosureShipmentResponseSchema)` to create a new message.
+ */
+export const GetClosureShipmentResponseSchema: GenMessage<GetClosureShipmentResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 4);
+
+/**
+ * @generated from message vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse
+ */
+export type ClosureShipmentControlResponse = Message<"vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse"> & {
+  /**
+   * @generated from field: string shipment_id = 1;
+   */
+  shipmentId: string;
+
+  /**
+   * @generated from field: string action = 2;
+   */
+  action: string;
+
+  /**
+   * @generated from field: bool queued = 3;
+   */
+  queued: boolean;
+
+  /**
+   * @generated from field: string observed_state = 4;
+   */
+  observedState: string;
+};
+
+/**
+ * Describes the message vrooli.vrooli_bridge.v1.artifacts.ClosureShipmentControlResponse.
+ * Use `create(ClosureShipmentControlResponseSchema)` to create a new message.
+ */
+export const ClosureShipmentControlResponseSchema: GenMessage<ClosureShipmentControlResponse> = /*@__PURE__*/
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 5);
+
+/**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactRequest
  */
 export type DistributeArtifactRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactRequest"> & {
@@ -140,7 +332,7 @@ export type DistributeArtifactRequest = Message<"vrooli.vrooli_bridge.v1.artifac
  * Use `create(DistributeArtifactRequestSchema)` to create a new message.
  */
 export const DistributeArtifactRequestSchema: GenMessage<DistributeArtifactRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 1);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 6);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.DistributeArtifactResponse
@@ -178,7 +370,7 @@ export type DistributeArtifactResponse = Message<"vrooli.vrooli_bridge.v1.artifa
  * Use `create(DistributeArtifactResponseSchema)` to create a new message.
  */
 export const DistributeArtifactResponseSchema: GenMessage<DistributeArtifactResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 2);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 7);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetDistributionRequest
@@ -195,7 +387,7 @@ export type GetDistributionRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.
  * Use `create(GetDistributionRequestSchema)` to create a new message.
  */
 export const GetDistributionRequestSchema: GenMessage<GetDistributionRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 3);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 8);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetDistributionResponse
@@ -212,7 +404,7 @@ export type GetDistributionResponse = Message<"vrooli.vrooli_bridge.v1.artifacts
  * Use `create(GetDistributionResponseSchema)` to create a new message.
  */
 export const GetDistributionResponseSchema: GenMessage<GetDistributionResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 4);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 9);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.ListDistributionsRequest
@@ -238,7 +430,7 @@ export type ListDistributionsRequest = Message<"vrooli.vrooli_bridge.v1.artifact
  * Use `create(ListDistributionsRequestSchema)` to create a new message.
  */
 export const ListDistributionsRequestSchema: GenMessage<ListDistributionsRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 5);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 10);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.ListDistributionsResponse
@@ -255,7 +447,7 @@ export type ListDistributionsResponse = Message<"vrooli.vrooli_bridge.v1.artifac
  * Use `create(ListDistributionsResponseSchema)` to create a new message.
  */
 export const ListDistributionsResponseSchema: GenMessage<ListDistributionsResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 6);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 11);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactRequest
@@ -287,7 +479,7 @@ export type UploadRunArtifactRequest = Message<"vrooli.vrooli_bridge.v1.artifact
  * Use `create(UploadRunArtifactRequestSchema)` to create a new message.
  */
 export const UploadRunArtifactRequestSchema: GenMessage<UploadRunArtifactRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 7);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 12);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.UploadRunArtifactResponse
@@ -309,7 +501,7 @@ export type UploadRunArtifactResponse = Message<"vrooli.vrooli_bridge.v1.artifac
  * Use `create(UploadRunArtifactResponseSchema)` to create a new message.
  */
 export const UploadRunArtifactResponseSchema: GenMessage<UploadRunArtifactResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 8);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 13);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactRequest
@@ -331,7 +523,7 @@ export type GetRunArtifactRequest = Message<"vrooli.vrooli_bridge.v1.artifacts.G
  * Use `create(GetRunArtifactRequestSchema)` to create a new message.
  */
 export const GetRunArtifactRequestSchema: GenMessage<GetRunArtifactRequest> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 9);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 14);
 
 /**
  * @generated from message vrooli.vrooli_bridge.v1.artifacts.GetRunArtifactResponse
@@ -368,7 +560,7 @@ export type GetRunArtifactResponse = Message<"vrooli.vrooli_bridge.v1.artifacts.
  * Use `create(GetRunArtifactResponseSchema)` to create a new message.
  */
 export const GetRunArtifactResponseSchema: GenMessage<GetRunArtifactResponse> = /*@__PURE__*/
-  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 10);
+  messageDesc(file_vrooli_bridge_v1_artifacts_artifacts, 15);
 
 /**
  * DeliveryStatus is a distribution's lifecycle state.
@@ -470,6 +662,53 @@ export const ArtifactsService: GenService<{
     methodKind: "unary";
     input: typeof GetRunArtifactRequestSchema;
     output: typeof GetRunArtifactResponseSchema;
+  },
+  /**
+   * StartClosureShipment ships one owner-selected BR1 closure over the
+   * authenticated Bridge channel. It verifies the source inventory before
+   * queuing effects and persists an idempotent shipment intent/receipt.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.StartClosureShipment
+   */
+  startClosureShipment: {
+    methodKind: "unary";
+    input: typeof StartClosureShipmentRequestSchema;
+    output: typeof StartClosureShipmentResponseSchema;
+  },
+  /**
+   * GetClosureShipment returns one durable target receipt by shipment id or
+   * idempotency key. Owner-gated; no target is contacted.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.GetClosureShipment
+   */
+  getClosureShipment: {
+    methodKind: "unary";
+    input: typeof GetClosureShipmentRequestSchema;
+    output: typeof GetClosureShipmentResponseSchema;
+  },
+  /**
+   * ReconcileClosureShipment asks the bound target to re-report its durable
+   * stage state after a lost receipt. The caller reads GetClosureShipment for
+   * the resulting owner-persisted state.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.ReconcileClosureShipment
+   */
+  reconcileClosureShipment: {
+    methodKind: "unary";
+    input: typeof GetClosureShipmentRequestSchema;
+    output: typeof ClosureShipmentControlResponseSchema;
+  },
+  /**
+   * RollbackClosureShipment requests target-side compare-and-swap restoration
+   * of the shipment's prior revision. The caller reads GetClosureShipment for
+   * the authenticated rollback receipt.
+   *
+   * @generated from rpc vrooli.vrooli_bridge.v1.artifacts.ArtifactsService.RollbackClosureShipment
+   */
+  rollbackClosureShipment: {
+    methodKind: "unary";
+    input: typeof GetClosureShipmentRequestSchema;
+    output: typeof ClosureShipmentControlResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_vrooli_bridge_v1_artifacts_artifacts, 0);

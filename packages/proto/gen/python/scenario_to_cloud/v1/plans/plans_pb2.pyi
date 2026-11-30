@@ -7,16 +7,18 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class Target(_message.Message):
-    __slots__ = ("machine_id", "node_id", "enrollment_generation", "transport")
+    __slots__ = ("machine_id", "node_id", "enrollment_generation", "transport", "compute_manager_instance_id")
     MACHINE_ID_FIELD_NUMBER: _ClassVar[int]
     NODE_ID_FIELD_NUMBER: _ClassVar[int]
     ENROLLMENT_GENERATION_FIELD_NUMBER: _ClassVar[int]
     TRANSPORT_FIELD_NUMBER: _ClassVar[int]
+    COMPUTE_MANAGER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
     machine_id: str
     node_id: str
     enrollment_generation: int
     transport: str
-    def __init__(self, machine_id: _Optional[str] = ..., node_id: _Optional[str] = ..., enrollment_generation: _Optional[int] = ..., transport: _Optional[str] = ...) -> None: ...
+    compute_manager_instance_id: str
+    def __init__(self, machine_id: _Optional[str] = ..., node_id: _Optional[str] = ..., enrollment_generation: _Optional[int] = ..., transport: _Optional[str] = ..., compute_manager_instance_id: _Optional[str] = ...) -> None: ...
 
 class Precondition(_message.Message):
     __slots__ = ("kind", "value")

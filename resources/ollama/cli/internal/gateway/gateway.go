@@ -28,6 +28,7 @@ import (
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
+	sharedtelemetry "github.com/vrooli/ai-provider-go/telemetry"
 	"github.com/vrooli/vrooli/internal/cliout"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/ensure"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/policy"
@@ -102,16 +103,54 @@ type WorkerAttestation struct {
 	ObservedAt    string `json:"observed_at"`
 }
 
+// RequestTelemetry is the versioned resource-side timing envelope carried by
+// gateway JSON responses. It keeps identity and configured context alongside
+// runtime timings so a caller can persist a per-role profile without guessing
+// them from an Ollama model tag. Zero runtime values mean unreported; TTFT is
+// explicitly unavailable because these owner paths buffer responses.
+type RequestTelemetry = sharedtelemetry.RequestTelemetry
+
+func requestTelemetry(operation string, selected selectedModel, contextWindow, maxTokens int, admissionWaitNS, providerDurationNS int64, hostBefore, hostAfter *HostPressureSample, loadNS int64, promptCount int, promptNS int64, evalCount int, evalNS, totalNS int64) RequestTelemetry {
+	ttftStatus := sharedtelemetry.TTFTUnavailableBuffered
+	if operation == "embed" {
+		ttftStatus = sharedtelemetry.TTFTNotApplicableEmbed
+	}
+	return RequestTelemetry{
+		ContractVersion: sharedtelemetry.OllamaGatewayContractVersion, Operation: operation,
+		Role: selected.Role, Model: selected.Ref,
+		RuntimeProfileVersion: runtimeprofile.Current().SchemaVersion,
+		ContextWindowTokens:   contextWindow, RequestedMaxTokens: maxTokens,
+		AdmissionWaitNS: admissionWaitNS, ProviderDurationNS: providerDurationNS,
+		LoadDurationNS: loadNS, PromptEvalCount: promptCount,
+		PromptEvalDurationNS: promptNS, EvalCount: evalCount,
+		EvalDurationNS: evalNS, TotalDurationNS: totalNS,
+		TTFTAvailable: false, TTFTStatus: ttftStatus, GatewayQueueStatus: sharedtelemetry.OutsideResourceScope,
+		RouteTotalStatus: sharedtelemetry.OutsideResourceScope, VRAMStatus: sharedtelemetry.VRAMNotCollected, HostPressureBefore: hostBefore,
+		HostPressureAfter: hostAfter,
+	}
+}
+
+func telemetryContextWindow(selected selectedModel, override *int) int {
+	if override != nil {
+		return *override
+	}
+	if selected.ContextWindowTokens > 0 {
+		return selected.ContextWindowTokens
+	}
+	return runtimeprofile.Current().ContextTokens(selected.Ref)
+}
+
 // Handlers owns the runtime dependencies for the gateway subcommand group.
 type Handlers struct {
-	NewClient         func() Client
-	NewLoopbackClient func() (Client, error)
-	semMu             sync.Mutex
-	sems              map[string]*hostsem.Semaphore
-	GetEnv            func(string) string
-	Stdin             io.Reader
-	Stdout            io.Writer
-	Stderr            io.Writer
+	NewClient            func() Client
+	NewLoopbackClient    func() (Client, error)
+	HostPressureSnapshot func() *HostPressureSample
+	semMu                sync.Mutex
+	sems                 map[string]*hostsem.Semaphore
+	GetEnv               func(string) string
+	Stdin                io.Reader
+	Stdout               io.Writer
+	Stderr               io.Writer
 }
 
 // Default returns Handlers wired to the real upstream client and a flock-based
@@ -119,10 +158,11 @@ type Handlers struct {
 // `--help` don't pay any filesystem cost.
 func Default() *Handlers {
 	h := &Handlers{
-		GetEnv: os.Getenv,
-		Stdin:  os.Stdin,
-		Stdout: os.Stdout,
-		Stderr: os.Stderr,
+		GetEnv:               os.Getenv,
+		Stdin:                os.Stdin,
+		Stdout:               os.Stdout,
+		Stderr:               os.Stderr,
+		HostPressureSnapshot: captureHostPressure,
 	}
 	h.NewClient = func() Client { return ensure.NewClient() }
 	h.NewLoopbackClient = func() (Client, error) { return ensure.NewLoopbackClient() }
@@ -178,7 +218,7 @@ func (h *Handlers) Embed(args []string) error {
 	fromStdin := fs.Bool("input-stdin", false, "Read input text from stdin")
 	inputJSONStdin := fs.Bool("input-json-stdin", false, "Read {\"inputs\":[...]} from stdin for a bounded batch")
 	cpuOnly := fs.Bool("cpu-only", false, "Run on the runtime profile's cpu-only variant (replaces a loaded GPU runner for this model)")
-	asJSON := fs.Bool("json", false, "Emit a single JSON object {\"embedding\":[...]} on stdout")
+	asJSON := fs.Bool("json", false, "Emit compact embedding JSON with resource timing and host-pressure snapshots when available")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -206,13 +246,17 @@ func (h *Handlers) Embed(args []string) error {
 	}
 	inputLimit := profile.ContextTokens(selected.Ref)
 
+	var hostPressureBefore *HostPressureSample
+	if *asJSON {
+		hostPressureBefore = h.hostPressureSnapshot()
+	}
 	admissionStarted := time.Now()
 	ctx, release, err := h.acquire(context.Background(), selected)
 	if err != nil {
 		return err
 	}
 	defer release()
-	admissionWaitNS := time.Since(admissionStarted).Nanoseconds()
+	admissionWaitNS := max(time.Since(admissionStarted).Nanoseconds(), 0)
 
 	client, err := h.newLoopbackClient()
 	if err != nil {
@@ -228,26 +272,41 @@ func (h *Handlers) Embed(args []string) error {
 	// Ollama (runtime profile embedding overflow policy), so a long document
 	// embeds its head instead of failing on every retry.
 	runtimeResponse, err := client.EmbedBatch(ctx, selected.Ref, inputs, options)
+	providerDurationNS := max(time.Since(providerStarted).Nanoseconds(), 0)
 	if err != nil {
 		return err
+	}
+	var hostPressureAfter *HostPressureSample
+	if *asJSON {
+		hostPressureAfter = h.hostPressureSnapshot()
 	}
 	vectors := runtimeResponse.Embeddings
 	if len(vectors) != len(inputs) {
 		return fmt.Errorf("embed: response vector count %d differs from input count %d", len(vectors), len(inputs))
 	}
-	providerDurationNS := time.Since(providerStarted).Nanoseconds()
 	if *asJSON {
 		out := struct {
-			Embedding              []float64   `json:"embedding,omitempty"`
-			Embeddings             [][]float64 `json:"embeddings,omitempty"`
-			InputLimitTokens       int         `json:"input_limit_tokens"`
-			Truncated              *bool       `json:"truncated,omitempty"`
-			AdmissionWaitNS        int64       `json:"admission_wait_ns"`
-			ProviderDurationNS     int64       `json:"provider_duration_ns"`
-			RuntimeTotalDurationNS int64       `json:"runtime_total_duration_ns,omitempty"`
-			RuntimeLoadDurationNS  int64       `json:"runtime_load_duration_ns,omitempty"`
-			RuntimePromptEvalCount int         `json:"runtime_prompt_eval_count,omitempty"`
-		}{InputLimitTokens: inputLimit, AdmissionWaitNS: admissionWaitNS, ProviderDurationNS: providerDurationNS}
+			Embedding                   []float64           `json:"embedding,omitempty"`
+			Embeddings                  [][]float64         `json:"embeddings,omitempty"`
+			InputLimitTokens            int                 `json:"input_limit_tokens"`
+			Truncated                   *bool               `json:"truncated,omitempty"`
+			AdmissionWaitNS             int64               `json:"admission_wait_ns"`
+			ProviderDurationNS          int64               `json:"provider_duration_ns"`
+			RuntimeTotalDurationNS      int64               `json:"runtime_total_duration_ns,omitempty"`
+			RuntimeLoadDurationNS       int64               `json:"runtime_load_duration_ns,omitempty"`
+			RuntimePromptEvalCount      int                 `json:"runtime_prompt_eval_count,omitempty"`
+			RuntimePromptEvalDurationNS int64               `json:"runtime_prompt_eval_duration_ns,omitempty"`
+			HostPressureBefore          *HostPressureSample `json:"host_pressure_before,omitempty"`
+			HostPressureAfter           *HostPressureSample `json:"host_pressure_after,omitempty"`
+			TelemetryContractVersion    string              `json:"telemetry_contract_version"`
+			TTFTAvailable               bool                `json:"ttft_available"`
+			RequestTelemetry            RequestTelemetry    `json:"request_telemetry"`
+		}{InputLimitTokens: inputLimit, AdmissionWaitNS: admissionWaitNS, ProviderDurationNS: providerDurationNS,
+			HostPressureBefore: hostPressureBefore, HostPressureAfter: hostPressureAfter,
+			TelemetryContractVersion: "ollama.resource.gateway.v1", TTFTAvailable: false,
+			RequestTelemetry: requestTelemetry("embed", selected, inputLimit, 0, admissionWaitNS, providerDurationNS,
+				hostPressureBefore, hostPressureAfter, runtimeResponse.LoadDuration,
+				runtimeResponse.PromptEvalCount, runtimeResponse.PromptEvalDuration, 0, 0, runtimeResponse.TotalDuration)}
 		if len(vectors) == 1 {
 			out.Embedding = vectors[0]
 			truncated := runtimeResponse.PromptEvalCount >= inputLimit
@@ -258,6 +317,7 @@ func (h *Handlers) Embed(args []string) error {
 		out.RuntimeTotalDurationNS = runtimeResponse.TotalDuration
 		out.RuntimeLoadDurationNS = runtimeResponse.LoadDuration
 		out.RuntimePromptEvalCount = runtimeResponse.PromptEvalCount
+		out.RuntimePromptEvalDurationNS = runtimeResponse.PromptEvalDuration
 		return cliout.NewCompactEncoder(h.Stdout).Encode(out)
 	}
 	parts := make([]string, len(vectors[0]))
@@ -293,7 +353,7 @@ func (h *Handlers) Generate(args []string) error {
 	oneShot := fs.Bool("one-shot", false, "Require target model absent before generation, unload after, and verify it left /api/ps")
 	requestTimeout := fs.Duration("timeout", 0, "Generation timeout (e.g. 90s); requires --one-shot")
 	format := fs.String("format", "", "Ollama JSON format (json or a JSON Schema object)")
-	asJSON := fs.Bool("json", false, "Emit a single JSON object {\"response\":\"...\",\"eval_count\":0} on stdout")
+	asJSON := fs.Bool("json", false, "Emit compact generation JSON with runtime, admission, and host timing")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -353,11 +413,17 @@ func (h *Handlers) Generate(args []string) error {
 		}
 	}
 
+	var hostPressureBefore *HostPressureSample
+	if *asJSON {
+		hostPressureBefore = h.hostPressureSnapshot()
+	}
+	admissionStarted := time.Now()
 	ctx, release, err := h.acquire(context.Background(), selected)
 	if err != nil {
 		return err
 	}
 	defer release()
+	admissionWaitNS := max(time.Since(admissionStarted).Nanoseconds(), 0)
 	if *oneShot {
 		attestor, ok := client.(workerAttestationClient)
 		if !ok {
@@ -414,7 +480,13 @@ func (h *Handlers) Generate(args []string) error {
 		cancel()
 		return err
 	}
+	providerStarted := time.Now()
 	out, generationErr := client.Generate(requestCtx, req)
+	providerDurationNS := max(time.Since(providerStarted).Nanoseconds(), 0)
+	var hostPressureAfter *HostPressureSample
+	if *asJSON {
+		hostPressureAfter = h.hostPressureSnapshot()
+	}
 	var worker *WorkerAttestation
 	var attestationErr error
 	if generationErr == nil {
@@ -433,19 +505,28 @@ func (h *Handlers) Generate(args []string) error {
 	}
 	if *asJSON {
 		return cliout.NewCompactEncoder(h.Stdout).Encode(struct {
-			Response              string             `json:"response"`
-			EvalCount             int                `json:"eval_count"`
-			TotalDuration         int64              `json:"total_duration_ns,omitempty"`
-			LoadDuration          int64              `json:"load_duration_ns,omitempty"`
-			PromptEvalCount       int                `json:"prompt_eval_count,omitempty"`
-			PromptEvalDuration    int64              `json:"prompt_eval_duration_ns,omitempty"`
-			EvalDuration          int64              `json:"eval_duration_ns,omitempty"`
-			Done                  *bool              `json:"done,omitempty"`
-			DoneReason            *string            `json:"done_reason,omitempty"`
-			Model                 *string            `json:"model,omitempty"`
-			Worker                *WorkerAttestation `json:"worker,omitempty"`
-			WorkerCleanupVerified bool               `json:"worker_cleanup_verified,omitempty"`
-		}{Response: out.Response, EvalCount: out.EvalCount, TotalDuration: out.TotalDuration, LoadDuration: out.LoadDuration, PromptEvalCount: out.PromptEvalCount, PromptEvalDuration: out.PromptEvalDuration, EvalDuration: out.EvalDuration, Done: out.Done, DoneReason: out.DoneReason, Model: out.Model, Worker: worker, WorkerCleanupVerified: cleanupVerified})
+			Response                 string              `json:"response"`
+			EvalCount                int                 `json:"eval_count"`
+			TotalDuration            int64               `json:"total_duration_ns,omitempty"`
+			LoadDuration             int64               `json:"load_duration_ns,omitempty"`
+			PromptEvalCount          int                 `json:"prompt_eval_count,omitempty"`
+			PromptEvalDuration       int64               `json:"prompt_eval_duration_ns,omitempty"`
+			EvalDuration             int64               `json:"eval_duration_ns,omitempty"`
+			Done                     *bool               `json:"done,omitempty"`
+			DoneReason               *string             `json:"done_reason,omitempty"`
+			Model                    *string             `json:"model,omitempty"`
+			Worker                   *WorkerAttestation  `json:"worker,omitempty"`
+			WorkerCleanupVerified    bool                `json:"worker_cleanup_verified,omitempty"`
+			AdmissionWaitNS          int64               `json:"admission_wait_ns"`
+			ProviderDurationNS       int64               `json:"provider_duration_ns"`
+			HostPressureBefore       *HostPressureSample `json:"host_pressure_before,omitempty"`
+			HostPressureAfter        *HostPressureSample `json:"host_pressure_after,omitempty"`
+			TelemetryContractVersion string              `json:"telemetry_contract_version"`
+			TTFTAvailable            bool                `json:"ttft_available"`
+			RequestTelemetry         RequestTelemetry    `json:"request_telemetry"`
+		}{Response: out.Response, EvalCount: out.EvalCount, TotalDuration: out.TotalDuration, LoadDuration: out.LoadDuration, PromptEvalCount: out.PromptEvalCount, PromptEvalDuration: out.PromptEvalDuration, EvalDuration: out.EvalDuration, Done: out.Done, DoneReason: out.DoneReason, Model: out.Model, Worker: worker, WorkerCleanupVerified: cleanupVerified, AdmissionWaitNS: admissionWaitNS, ProviderDurationNS: providerDurationNS, HostPressureBefore: hostPressureBefore, HostPressureAfter: hostPressureAfter, TelemetryContractVersion: "ollama.resource.gateway.v1", TTFTAvailable: false,
+			RequestTelemetry: requestTelemetry("generate", selected, telemetryContextWindow(selected, window), budget, admissionWaitNS, providerDurationNS, hostPressureBefore, hostPressureAfter,
+				out.LoadDuration, out.PromptEvalCount, out.PromptEvalDuration, out.EvalCount, out.EvalDuration, out.TotalDuration)})
 	}
 	_, err = fmt.Fprint(h.Stdout, out.Response)
 	return err
@@ -609,7 +690,7 @@ func (h *Handlers) Chat(args []string) error {
 	temperature := fs.Float64("temperature", -1, "Sampling temperature; omitted when < 0")
 	contextBudget := fs.Int("context-budget", 0, "Refuse the request unless estimated prompt plus max tokens fit in n tokens; n may not exceed the runner context, which the runtime profile owns")
 	think := fs.Bool("think", false, "Allow model thinking output when supported")
-	asJSON := fs.Bool("json", false, "Emit a single JSON object {\"response\":\"...\",\"done_reason\":\"...\",\"eval_count\":0} on stdout")
+	asJSON := fs.Bool("json", false, "Emit compact chat JSON with runtime, admission, and host timing")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -636,11 +717,17 @@ func (h *Handlers) Chat(args []string) error {
 		return err
 	}
 
+	var hostPressureBefore *HostPressureSample
+	if *asJSON {
+		hostPressureBefore = h.hostPressureSnapshot()
+	}
+	admissionStarted := time.Now()
 	ctx, release, err := h.acquire(context.Background(), selected)
 	if err != nil {
 		return err
 	}
 	defer release()
+	admissionWaitNS := max(time.Since(admissionStarted).Nanoseconds(), 0)
 
 	messages := make([]ensure.ChatMessage, 0, 2)
 	if strings.TrimSpace(*system) != "" {
@@ -664,22 +751,37 @@ func (h *Handlers) Chat(args []string) error {
 	if err := h.requireLocalRights(ctx, selected, client, *expectedArtifactDigest, *expectedRightsDecision, *expectedRightsEvaluatedAt, *expectedRightsReceipt, *expectedPolicyFileSHA256); err != nil {
 		return err
 	}
+	providerStarted := time.Now()
 	out, err := client.Chat(ctx, req)
+	providerDurationNS := max(time.Since(providerStarted).Nanoseconds(), 0)
+	var hostPressureAfter *HostPressureSample
+	if *asJSON {
+		hostPressureAfter = h.hostPressureSnapshot()
+	}
 	if err != nil {
 		return err
 	}
 	response := out.Message.Content
 	if *asJSON {
 		return cliout.NewCompactEncoder(h.Stdout).Encode(struct {
-			Response           string `json:"response"`
-			DoneReason         string `json:"done_reason"`
-			EvalCount          int    `json:"eval_count"`
-			TotalDuration      int64  `json:"total_duration_ns,omitempty"`
-			LoadDuration       int64  `json:"load_duration_ns,omitempty"`
-			PromptEvalCount    int    `json:"prompt_eval_count,omitempty"`
-			PromptEvalDuration int64  `json:"prompt_eval_duration_ns,omitempty"`
-			EvalDuration       int64  `json:"eval_duration_ns,omitempty"`
-		}{Response: response, DoneReason: out.DoneReason, EvalCount: out.EvalCount, TotalDuration: out.TotalDuration, LoadDuration: out.LoadDuration, PromptEvalCount: out.PromptEvalCount, PromptEvalDuration: out.PromptEvalDuration, EvalDuration: out.EvalDuration})
+			Response                 string              `json:"response"`
+			DoneReason               string              `json:"done_reason"`
+			EvalCount                int                 `json:"eval_count"`
+			TotalDuration            int64               `json:"total_duration_ns,omitempty"`
+			LoadDuration             int64               `json:"load_duration_ns,omitempty"`
+			PromptEvalCount          int                 `json:"prompt_eval_count,omitempty"`
+			PromptEvalDuration       int64               `json:"prompt_eval_duration_ns,omitempty"`
+			EvalDuration             int64               `json:"eval_duration_ns,omitempty"`
+			AdmissionWaitNS          int64               `json:"admission_wait_ns"`
+			ProviderDurationNS       int64               `json:"provider_duration_ns"`
+			HostPressureBefore       *HostPressureSample `json:"host_pressure_before,omitempty"`
+			HostPressureAfter        *HostPressureSample `json:"host_pressure_after,omitempty"`
+			TelemetryContractVersion string              `json:"telemetry_contract_version"`
+			TTFTAvailable            bool                `json:"ttft_available"`
+			RequestTelemetry         RequestTelemetry    `json:"request_telemetry"`
+		}{Response: response, DoneReason: out.DoneReason, EvalCount: out.EvalCount, TotalDuration: out.TotalDuration, LoadDuration: out.LoadDuration, PromptEvalCount: out.PromptEvalCount, PromptEvalDuration: out.PromptEvalDuration, EvalDuration: out.EvalDuration, AdmissionWaitNS: admissionWaitNS, ProviderDurationNS: providerDurationNS, HostPressureBefore: hostPressureBefore, HostPressureAfter: hostPressureAfter, TelemetryContractVersion: "ollama.resource.gateway.v1", TTFTAvailable: false,
+			RequestTelemetry: requestTelemetry("chat", selected, telemetryContextWindow(selected, window), budget, admissionWaitNS, providerDurationNS, hostPressureBefore, hostPressureAfter,
+				out.LoadDuration, out.PromptEvalCount, out.PromptEvalDuration, out.EvalCount, out.EvalDuration, out.TotalDuration)})
 	}
 	_, err = fmt.Fprint(h.Stdout, response)
 	return err

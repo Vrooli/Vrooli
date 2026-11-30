@@ -35,6 +35,9 @@ const (
 const (
 	// CaptureServiceCaptureProcedure is the fully-qualified name of the CaptureService's Capture RPC.
 	CaptureServiceCaptureProcedure = "/browser_automation_studio.v1.capture.CaptureService/Capture"
+	// CaptureServiceGetCaptureByRequestTokenProcedure is the fully-qualified name of the
+	// CaptureService's GetCaptureByRequestToken RPC.
+	CaptureServiceGetCaptureByRequestTokenProcedure = "/browser_automation_studio.v1.capture.CaptureService/GetCaptureByRequestToken"
 )
 
 // CaptureServiceClient is a client for the browser_automation_studio.v1.capture.CaptureService
@@ -45,6 +48,10 @@ type CaptureServiceClient interface {
 	// path + size + a free-form metadata map (e.g. width/height for
 	// screenshots, request-count for network captures).
 	Capture(context.Context, *connect.Request[capture.CaptureRequest]) (*connect.Response[capture.CaptureResponse], error)
+	// Look up an idempotent capture submission by its caller-owned token.
+	// The same token may be replayed with the original request; changed input
+	// for an existing token is rejected by Capture.
+	GetCaptureByRequestToken(context.Context, *connect.Request[capture.GetCaptureByRequestTokenRequest]) (*connect.Response[capture.GetCaptureByRequestTokenResponse], error)
 }
 
 // NewCaptureServiceClient constructs a client for the
@@ -65,17 +72,30 @@ func NewCaptureServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(captureServiceMethods.ByName("Capture")),
 			connect.WithClientOptions(opts...),
 		),
+		getCaptureByRequestToken: connect.NewClient[capture.GetCaptureByRequestTokenRequest, capture.GetCaptureByRequestTokenResponse](
+			httpClient,
+			baseURL+CaptureServiceGetCaptureByRequestTokenProcedure,
+			connect.WithSchema(captureServiceMethods.ByName("GetCaptureByRequestToken")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // captureServiceClient implements CaptureServiceClient.
 type captureServiceClient struct {
-	capture *connect.Client[capture.CaptureRequest, capture.CaptureResponse]
+	capture                  *connect.Client[capture.CaptureRequest, capture.CaptureResponse]
+	getCaptureByRequestToken *connect.Client[capture.GetCaptureByRequestTokenRequest, capture.GetCaptureByRequestTokenResponse]
 }
 
 // Capture calls browser_automation_studio.v1.capture.CaptureService.Capture.
 func (c *captureServiceClient) Capture(ctx context.Context, req *connect.Request[capture.CaptureRequest]) (*connect.Response[capture.CaptureResponse], error) {
 	return c.capture.CallUnary(ctx, req)
+}
+
+// GetCaptureByRequestToken calls
+// browser_automation_studio.v1.capture.CaptureService.GetCaptureByRequestToken.
+func (c *captureServiceClient) GetCaptureByRequestToken(ctx context.Context, req *connect.Request[capture.GetCaptureByRequestTokenRequest]) (*connect.Response[capture.GetCaptureByRequestTokenResponse], error) {
+	return c.getCaptureByRequestToken.CallUnary(ctx, req)
 }
 
 // CaptureServiceHandler is an implementation of the
@@ -86,6 +106,10 @@ type CaptureServiceHandler interface {
 	// path + size + a free-form metadata map (e.g. width/height for
 	// screenshots, request-count for network captures).
 	Capture(context.Context, *connect.Request[capture.CaptureRequest]) (*connect.Response[capture.CaptureResponse], error)
+	// Look up an idempotent capture submission by its caller-owned token.
+	// The same token may be replayed with the original request; changed input
+	// for an existing token is rejected by Capture.
+	GetCaptureByRequestToken(context.Context, *connect.Request[capture.GetCaptureByRequestTokenRequest]) (*connect.Response[capture.GetCaptureByRequestTokenResponse], error)
 }
 
 // NewCaptureServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -101,10 +125,18 @@ func NewCaptureServiceHandler(svc CaptureServiceHandler, opts ...connect.Handler
 		connect.WithSchema(captureServiceMethods.ByName("Capture")),
 		connect.WithHandlerOptions(opts...),
 	)
+	captureServiceGetCaptureByRequestTokenHandler := connect.NewUnaryHandler(
+		CaptureServiceGetCaptureByRequestTokenProcedure,
+		svc.GetCaptureByRequestToken,
+		connect.WithSchema(captureServiceMethods.ByName("GetCaptureByRequestToken")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/browser_automation_studio.v1.capture.CaptureService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CaptureServiceCaptureProcedure:
 			captureServiceCaptureHandler.ServeHTTP(w, r)
+		case CaptureServiceGetCaptureByRequestTokenProcedure:
+			captureServiceGetCaptureByRequestTokenHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -116,4 +148,8 @@ type UnimplementedCaptureServiceHandler struct{}
 
 func (UnimplementedCaptureServiceHandler) Capture(context.Context, *connect.Request[capture.CaptureRequest]) (*connect.Response[capture.CaptureResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("browser_automation_studio.v1.capture.CaptureService.Capture is not implemented"))
+}
+
+func (UnimplementedCaptureServiceHandler) GetCaptureByRequestToken(context.Context, *connect.Request[capture.GetCaptureByRequestTokenRequest]) (*connect.Response[capture.GetCaptureByRequestTokenResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("browser_automation_studio.v1.capture.CaptureService.GetCaptureByRequestToken is not implemented"))
 }

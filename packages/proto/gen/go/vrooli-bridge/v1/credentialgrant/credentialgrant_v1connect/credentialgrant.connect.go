@@ -42,6 +42,18 @@ const (
 	// CredentialGrantServiceListGrantsProcedure is the fully-qualified name of the
 	// CredentialGrantService's ListGrants RPC.
 	CredentialGrantServiceListGrantsProcedure = "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/ListGrants"
+	// CredentialGrantServiceListGrantMetadataProcedure is the fully-qualified name of the
+	// CredentialGrantService's ListGrantMetadata RPC.
+	CredentialGrantServiceListGrantMetadataProcedure = "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/ListGrantMetadata"
+	// CredentialGrantServiceGetGrantMetadataProcedure is the fully-qualified name of the
+	// CredentialGrantService's GetGrantMetadata RPC.
+	CredentialGrantServiceGetGrantMetadataProcedure = "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/GetGrantMetadata"
+	// CredentialGrantServiceCreateGrantWithReceiptProcedure is the fully-qualified name of the
+	// CredentialGrantService's CreateGrantWithReceipt RPC.
+	CredentialGrantServiceCreateGrantWithReceiptProcedure = "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/CreateGrantWithReceipt"
+	// CredentialGrantServiceRevokeGrantWithReceiptProcedure is the fully-qualified name of the
+	// CredentialGrantService's RevokeGrantWithReceipt RPC.
+	CredentialGrantServiceRevokeGrantWithReceiptProcedure = "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/RevokeGrantWithReceipt"
 	// CredentialGrantServiceRevokeGrantProcedure is the fully-qualified name of the
 	// CredentialGrantService's RevokeGrant RPC.
 	CredentialGrantServiceRevokeGrantProcedure = "/vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService/RevokeGrant"
@@ -62,6 +74,12 @@ type CredentialGrantServiceClient interface {
 	// never returned or persisted by the grant service.
 	AnswerSecret(context.Context, *connect.Request[credentialgrant.AnswerSecretRequest]) (*connect.Response[credentialgrant.CredentialGrant], error)
 	ListGrants(context.Context, *connect.Request[credentialgrant.ListGrantsRequest]) (*connect.Response[credentialgrant.ListGrantsResponse], error)
+	// Side-effect-free owner projection for permission inventory/read. Unlike
+	// ListGrants, this method never delivers or reconciles values to agents.
+	ListGrantMetadata(context.Context, *connect.Request[credentialgrant.ListGrantMetadataRequest]) (*connect.Response[credentialgrant.ListGrantMetadataResponse], error)
+	GetGrantMetadata(context.Context, *connect.Request[credentialgrant.GetGrantMetadataRequest]) (*connect.Response[credentialgrant.CredentialGrantMetadata], error)
+	CreateGrantWithReceipt(context.Context, *connect.Request[credentialgrant.CreateGrantWithReceiptRequest]) (*connect.Response[credentialgrant.CredentialGrantMutationReceipt], error)
+	RevokeGrantWithReceipt(context.Context, *connect.Request[credentialgrant.RevokeGrantWithReceiptRequest]) (*connect.Response[credentialgrant.CredentialGrantMutationReceipt], error)
 	RevokeGrant(context.Context, *connect.Request[credentialgrant.RevokeGrantRequest]) (*connect.Response[credentialgrant.CredentialGrant], error)
 	RotateAddress(context.Context, *connect.Request[credentialgrant.RotateAddressRequest]) (*connect.Response[credentialgrant.RotationResponse], error)
 	// Node-facing reconciliation. It authenticates the node proof and returns
@@ -100,6 +118,30 @@ func NewCredentialGrantServiceClient(httpClient connect.HTTPClient, baseURL stri
 			connect.WithSchema(credentialGrantServiceMethods.ByName("ListGrants")),
 			connect.WithClientOptions(opts...),
 		),
+		listGrantMetadata: connect.NewClient[credentialgrant.ListGrantMetadataRequest, credentialgrant.ListGrantMetadataResponse](
+			httpClient,
+			baseURL+CredentialGrantServiceListGrantMetadataProcedure,
+			connect.WithSchema(credentialGrantServiceMethods.ByName("ListGrantMetadata")),
+			connect.WithClientOptions(opts...),
+		),
+		getGrantMetadata: connect.NewClient[credentialgrant.GetGrantMetadataRequest, credentialgrant.CredentialGrantMetadata](
+			httpClient,
+			baseURL+CredentialGrantServiceGetGrantMetadataProcedure,
+			connect.WithSchema(credentialGrantServiceMethods.ByName("GetGrantMetadata")),
+			connect.WithClientOptions(opts...),
+		),
+		createGrantWithReceipt: connect.NewClient[credentialgrant.CreateGrantWithReceiptRequest, credentialgrant.CredentialGrantMutationReceipt](
+			httpClient,
+			baseURL+CredentialGrantServiceCreateGrantWithReceiptProcedure,
+			connect.WithSchema(credentialGrantServiceMethods.ByName("CreateGrantWithReceipt")),
+			connect.WithClientOptions(opts...),
+		),
+		revokeGrantWithReceipt: connect.NewClient[credentialgrant.RevokeGrantWithReceiptRequest, credentialgrant.CredentialGrantMutationReceipt](
+			httpClient,
+			baseURL+CredentialGrantServiceRevokeGrantWithReceiptProcedure,
+			connect.WithSchema(credentialGrantServiceMethods.ByName("RevokeGrantWithReceipt")),
+			connect.WithClientOptions(opts...),
+		),
 		revokeGrant: connect.NewClient[credentialgrant.RevokeGrantRequest, credentialgrant.CredentialGrant](
 			httpClient,
 			baseURL+CredentialGrantServiceRevokeGrantProcedure,
@@ -123,12 +165,16 @@ func NewCredentialGrantServiceClient(httpClient connect.HTTPClient, baseURL stri
 
 // credentialGrantServiceClient implements CredentialGrantServiceClient.
 type credentialGrantServiceClient struct {
-	createGrant    *connect.Client[credentialgrant.CreateGrantRequest, credentialgrant.CredentialGrant]
-	answerSecret   *connect.Client[credentialgrant.AnswerSecretRequest, credentialgrant.CredentialGrant]
-	listGrants     *connect.Client[credentialgrant.ListGrantsRequest, credentialgrant.ListGrantsResponse]
-	revokeGrant    *connect.Client[credentialgrant.RevokeGrantRequest, credentialgrant.CredentialGrant]
-	rotateAddress  *connect.Client[credentialgrant.RotateAddressRequest, credentialgrant.RotationResponse]
-	syncNodeGrants *connect.Client[credentialgrant.SyncNodeGrantsRequest, credentialgrant.ListGrantsResponse]
+	createGrant            *connect.Client[credentialgrant.CreateGrantRequest, credentialgrant.CredentialGrant]
+	answerSecret           *connect.Client[credentialgrant.AnswerSecretRequest, credentialgrant.CredentialGrant]
+	listGrants             *connect.Client[credentialgrant.ListGrantsRequest, credentialgrant.ListGrantsResponse]
+	listGrantMetadata      *connect.Client[credentialgrant.ListGrantMetadataRequest, credentialgrant.ListGrantMetadataResponse]
+	getGrantMetadata       *connect.Client[credentialgrant.GetGrantMetadataRequest, credentialgrant.CredentialGrantMetadata]
+	createGrantWithReceipt *connect.Client[credentialgrant.CreateGrantWithReceiptRequest, credentialgrant.CredentialGrantMutationReceipt]
+	revokeGrantWithReceipt *connect.Client[credentialgrant.RevokeGrantWithReceiptRequest, credentialgrant.CredentialGrantMutationReceipt]
+	revokeGrant            *connect.Client[credentialgrant.RevokeGrantRequest, credentialgrant.CredentialGrant]
+	rotateAddress          *connect.Client[credentialgrant.RotateAddressRequest, credentialgrant.RotationResponse]
+	syncNodeGrants         *connect.Client[credentialgrant.SyncNodeGrantsRequest, credentialgrant.ListGrantsResponse]
 }
 
 // CreateGrant calls vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.CreateGrant.
@@ -144,6 +190,30 @@ func (c *credentialGrantServiceClient) AnswerSecret(ctx context.Context, req *co
 // ListGrants calls vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrants.
 func (c *credentialGrantServiceClient) ListGrants(ctx context.Context, req *connect.Request[credentialgrant.ListGrantsRequest]) (*connect.Response[credentialgrant.ListGrantsResponse], error) {
 	return c.listGrants.CallUnary(ctx, req)
+}
+
+// ListGrantMetadata calls
+// vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrantMetadata.
+func (c *credentialGrantServiceClient) ListGrantMetadata(ctx context.Context, req *connect.Request[credentialgrant.ListGrantMetadataRequest]) (*connect.Response[credentialgrant.ListGrantMetadataResponse], error) {
+	return c.listGrantMetadata.CallUnary(ctx, req)
+}
+
+// GetGrantMetadata calls
+// vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.GetGrantMetadata.
+func (c *credentialGrantServiceClient) GetGrantMetadata(ctx context.Context, req *connect.Request[credentialgrant.GetGrantMetadataRequest]) (*connect.Response[credentialgrant.CredentialGrantMetadata], error) {
+	return c.getGrantMetadata.CallUnary(ctx, req)
+}
+
+// CreateGrantWithReceipt calls
+// vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.CreateGrantWithReceipt.
+func (c *credentialGrantServiceClient) CreateGrantWithReceipt(ctx context.Context, req *connect.Request[credentialgrant.CreateGrantWithReceiptRequest]) (*connect.Response[credentialgrant.CredentialGrantMutationReceipt], error) {
+	return c.createGrantWithReceipt.CallUnary(ctx, req)
+}
+
+// RevokeGrantWithReceipt calls
+// vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RevokeGrantWithReceipt.
+func (c *credentialGrantServiceClient) RevokeGrantWithReceipt(ctx context.Context, req *connect.Request[credentialgrant.RevokeGrantWithReceiptRequest]) (*connect.Response[credentialgrant.CredentialGrantMutationReceipt], error) {
+	return c.revokeGrantWithReceipt.CallUnary(ctx, req)
 }
 
 // RevokeGrant calls vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RevokeGrant.
@@ -171,6 +241,12 @@ type CredentialGrantServiceHandler interface {
 	// never returned or persisted by the grant service.
 	AnswerSecret(context.Context, *connect.Request[credentialgrant.AnswerSecretRequest]) (*connect.Response[credentialgrant.CredentialGrant], error)
 	ListGrants(context.Context, *connect.Request[credentialgrant.ListGrantsRequest]) (*connect.Response[credentialgrant.ListGrantsResponse], error)
+	// Side-effect-free owner projection for permission inventory/read. Unlike
+	// ListGrants, this method never delivers or reconciles values to agents.
+	ListGrantMetadata(context.Context, *connect.Request[credentialgrant.ListGrantMetadataRequest]) (*connect.Response[credentialgrant.ListGrantMetadataResponse], error)
+	GetGrantMetadata(context.Context, *connect.Request[credentialgrant.GetGrantMetadataRequest]) (*connect.Response[credentialgrant.CredentialGrantMetadata], error)
+	CreateGrantWithReceipt(context.Context, *connect.Request[credentialgrant.CreateGrantWithReceiptRequest]) (*connect.Response[credentialgrant.CredentialGrantMutationReceipt], error)
+	RevokeGrantWithReceipt(context.Context, *connect.Request[credentialgrant.RevokeGrantWithReceiptRequest]) (*connect.Response[credentialgrant.CredentialGrantMutationReceipt], error)
 	RevokeGrant(context.Context, *connect.Request[credentialgrant.RevokeGrantRequest]) (*connect.Response[credentialgrant.CredentialGrant], error)
 	RotateAddress(context.Context, *connect.Request[credentialgrant.RotateAddressRequest]) (*connect.Response[credentialgrant.RotationResponse], error)
 	// Node-facing reconciliation. It authenticates the node proof and returns
@@ -204,6 +280,30 @@ func NewCredentialGrantServiceHandler(svc CredentialGrantServiceHandler, opts ..
 		connect.WithSchema(credentialGrantServiceMethods.ByName("ListGrants")),
 		connect.WithHandlerOptions(opts...),
 	)
+	credentialGrantServiceListGrantMetadataHandler := connect.NewUnaryHandler(
+		CredentialGrantServiceListGrantMetadataProcedure,
+		svc.ListGrantMetadata,
+		connect.WithSchema(credentialGrantServiceMethods.ByName("ListGrantMetadata")),
+		connect.WithHandlerOptions(opts...),
+	)
+	credentialGrantServiceGetGrantMetadataHandler := connect.NewUnaryHandler(
+		CredentialGrantServiceGetGrantMetadataProcedure,
+		svc.GetGrantMetadata,
+		connect.WithSchema(credentialGrantServiceMethods.ByName("GetGrantMetadata")),
+		connect.WithHandlerOptions(opts...),
+	)
+	credentialGrantServiceCreateGrantWithReceiptHandler := connect.NewUnaryHandler(
+		CredentialGrantServiceCreateGrantWithReceiptProcedure,
+		svc.CreateGrantWithReceipt,
+		connect.WithSchema(credentialGrantServiceMethods.ByName("CreateGrantWithReceipt")),
+		connect.WithHandlerOptions(opts...),
+	)
+	credentialGrantServiceRevokeGrantWithReceiptHandler := connect.NewUnaryHandler(
+		CredentialGrantServiceRevokeGrantWithReceiptProcedure,
+		svc.RevokeGrantWithReceipt,
+		connect.WithSchema(credentialGrantServiceMethods.ByName("RevokeGrantWithReceipt")),
+		connect.WithHandlerOptions(opts...),
+	)
 	credentialGrantServiceRevokeGrantHandler := connect.NewUnaryHandler(
 		CredentialGrantServiceRevokeGrantProcedure,
 		svc.RevokeGrant,
@@ -230,6 +330,14 @@ func NewCredentialGrantServiceHandler(svc CredentialGrantServiceHandler, opts ..
 			credentialGrantServiceAnswerSecretHandler.ServeHTTP(w, r)
 		case CredentialGrantServiceListGrantsProcedure:
 			credentialGrantServiceListGrantsHandler.ServeHTTP(w, r)
+		case CredentialGrantServiceListGrantMetadataProcedure:
+			credentialGrantServiceListGrantMetadataHandler.ServeHTTP(w, r)
+		case CredentialGrantServiceGetGrantMetadataProcedure:
+			credentialGrantServiceGetGrantMetadataHandler.ServeHTTP(w, r)
+		case CredentialGrantServiceCreateGrantWithReceiptProcedure:
+			credentialGrantServiceCreateGrantWithReceiptHandler.ServeHTTP(w, r)
+		case CredentialGrantServiceRevokeGrantWithReceiptProcedure:
+			credentialGrantServiceRevokeGrantWithReceiptHandler.ServeHTTP(w, r)
 		case CredentialGrantServiceRevokeGrantProcedure:
 			credentialGrantServiceRevokeGrantHandler.ServeHTTP(w, r)
 		case CredentialGrantServiceRotateAddressProcedure:
@@ -255,6 +363,22 @@ func (UnimplementedCredentialGrantServiceHandler) AnswerSecret(context.Context, 
 
 func (UnimplementedCredentialGrantServiceHandler) ListGrants(context.Context, *connect.Request[credentialgrant.ListGrantsRequest]) (*connect.Response[credentialgrant.ListGrantsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrants is not implemented"))
+}
+
+func (UnimplementedCredentialGrantServiceHandler) ListGrantMetadata(context.Context, *connect.Request[credentialgrant.ListGrantMetadataRequest]) (*connect.Response[credentialgrant.ListGrantMetadataResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrantMetadata is not implemented"))
+}
+
+func (UnimplementedCredentialGrantServiceHandler) GetGrantMetadata(context.Context, *connect.Request[credentialgrant.GetGrantMetadataRequest]) (*connect.Response[credentialgrant.CredentialGrantMetadata], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.GetGrantMetadata is not implemented"))
+}
+
+func (UnimplementedCredentialGrantServiceHandler) CreateGrantWithReceipt(context.Context, *connect.Request[credentialgrant.CreateGrantWithReceiptRequest]) (*connect.Response[credentialgrant.CredentialGrantMutationReceipt], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.CreateGrantWithReceipt is not implemented"))
+}
+
+func (UnimplementedCredentialGrantServiceHandler) RevokeGrantWithReceipt(context.Context, *connect.Request[credentialgrant.RevokeGrantWithReceiptRequest]) (*connect.Response[credentialgrant.CredentialGrantMutationReceipt], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RevokeGrantWithReceipt is not implemented"))
 }
 
 func (UnimplementedCredentialGrantServiceHandler) RevokeGrant(context.Context, *connect.Request[credentialgrant.RevokeGrantRequest]) (*connect.Response[credentialgrant.CredentialGrant], error) {

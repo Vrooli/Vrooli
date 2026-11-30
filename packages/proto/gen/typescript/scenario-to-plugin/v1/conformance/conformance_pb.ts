@@ -4,13 +4,14 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import { file_google_protobuf_wrappers } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file scenario-to-plugin/v1/conformance/conformance.proto.
  */
 export const file_scenario_to_plugin_v1_conformance_conformance: GenFile = /*@__PURE__*/
-  fileDesc("CjNzY2VuYXJpby10by1wbHVnaW4vdjEvY29uZm9ybWFuY2UvY29uZm9ybWFuY2UucHJvdG8SKHZyb29saS5zY2VuYXJpb190b19wbHVnaW4udjEuY29uZm9ybWFuY2UiIgoMQ2hlY2tSZXF1ZXN0EhIKCnBhY2thZ2VfaWQYASABKAkifwoNQ2hlY2tSZXNwb25zZRIOCgZwYXNzZWQYASABKAgSGQoRbWFuaWZlc3RfcmV2aXNpb24YAiABKAkSQwoIZmluZGluZ3MYAyADKAsyMS52cm9vbGkuc2NlbmFyaW9fdG9fcGx1Z2luLnYxLmNvbmZvcm1hbmNlLkZpbmRpbmciNgoHRmluZGluZxIMCgRjb2RlGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSDAoEcGF0aBgDIAEoCTKOAQoSQ29uZm9ybWFuY2VTZXJ2aWNlEngKBUNoZWNrEjYudnJvb2xpLnNjZW5hcmlvX3RvX3BsdWdpbi52MS5jb25mb3JtYW5jZS5DaGVja1JlcXVlc3QaNy52cm9vbGkuc2NlbmFyaW9fdG9fcGx1Z2luLnYxLmNvbmZvcm1hbmNlLkNoZWNrUmVzcG9uc2VCYVpfZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9zY2VuYXJpby10by1wbHVnaW4vdjEvY29uZm9ybWFuY2U7Y29uZm9ybWFuY2VfdjFiBnByb3RvMw");
+  fileDesc("CjNzY2VuYXJpby10by1wbHVnaW4vdjEvY29uZm9ybWFuY2UvY29uZm9ybWFuY2UucHJvdG8SKHZyb29saS5zY2VuYXJpb190b19wbHVnaW4udjEuY29uZm9ybWFuY2UiIgoMQ2hlY2tSZXF1ZXN0EhIKCnBhY2thZ2VfaWQYASABKAkifwoNQ2hlY2tSZXNwb25zZRIOCgZwYXNzZWQYASABKAgSGQoRbWFuaWZlc3RfcmV2aXNpb24YAiABKAkSQwoIZmluZGluZ3MYAyADKAsyMS52cm9vbGkuc2NlbmFyaW9fdG9fcGx1Z2luLnYxLmNvbmZvcm1hbmNlLkZpbmRpbmciNgoHRmluZGluZxIMCgRjb2RlGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSDAoEcGF0aBgDIAEoCSInChFHZXRIaXN0b3J5UmVxdWVzdBISCgpwYWNrYWdlX2lkGAEgASgJInAKEkdldEhpc3RvcnlSZXNwb25zZRISCgpwYWNrYWdlX2lkGAEgASgJEkYKBHJ1bnMYAiADKAsyOC52cm9vbGkuc2NlbmFyaW9fdG9fcGx1Z2luLnYxLmNvbmZvcm1hbmNlLkNvbmZvcm1hbmNlUnVuIocCCg5Db25mb3JtYW5jZVJ1bhIKCgJpZBgBIAEoAxIXCg9hcnRpZmFjdF9kaWdlc3QYAiABKAkSGQoRbWFuaWZlc3RfcmV2aXNpb24YAyABKAkSFAoMYXZhaWxhYmlsaXR5GAQgASgJEioKBnBhc3NlZBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5Cb29sVmFsdWUSGgoSdW5hdmFpbGFibGVfcmVhc29uGAYgASgJEhIKCmNyZWF0ZWRfYXQYByABKAkSQwoIZmluZGluZ3MYCCADKAsyMS52cm9vbGkuc2NlbmFyaW9fdG9fcGx1Z2luLnYxLmNvbmZvcm1hbmNlLkZpbmRpbmcymAIKEkNvbmZvcm1hbmNlU2VydmljZRJ4CgVDaGVjaxI2LnZyb29saS5zY2VuYXJpb190b19wbHVnaW4udjEuY29uZm9ybWFuY2UuQ2hlY2tSZXF1ZXN0GjcudnJvb2xpLnNjZW5hcmlvX3RvX3BsdWdpbi52MS5jb25mb3JtYW5jZS5DaGVja1Jlc3BvbnNlEocBCgpHZXRIaXN0b3J5EjsudnJvb2xpLnNjZW5hcmlvX3RvX3BsdWdpbi52MS5jb25mb3JtYW5jZS5HZXRIaXN0b3J5UmVxdWVzdBo8LnZyb29saS5zY2VuYXJpb190b19wbHVnaW4udjEuY29uZm9ybWFuY2UuR2V0SGlzdG9yeVJlc3BvbnNlQmFaX2dpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vc2NlbmFyaW8tdG8tcGx1Z2luL3YxL2NvbmZvcm1hbmNlO2NvbmZvcm1hbmNlX3YxYgZwcm90bzM", [file_google_protobuf_wrappers]);
 
 /**
  * @generated from message vrooli.scenario_to_plugin.v1.conformance.CheckRequest
@@ -84,6 +85,97 @@ export const FindingSchema: GenMessage<Finding> = /*@__PURE__*/
   messageDesc(file_scenario_to_plugin_v1_conformance_conformance, 2);
 
 /**
+ * @generated from message vrooli.scenario_to_plugin.v1.conformance.GetHistoryRequest
+ */
+export type GetHistoryRequest = Message<"vrooli.scenario_to_plugin.v1.conformance.GetHistoryRequest"> & {
+  /**
+   * @generated from field: string package_id = 1;
+   */
+  packageId: string;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_plugin.v1.conformance.GetHistoryRequest.
+ * Use `create(GetHistoryRequestSchema)` to create a new message.
+ */
+export const GetHistoryRequestSchema: GenMessage<GetHistoryRequest> = /*@__PURE__*/
+  messageDesc(file_scenario_to_plugin_v1_conformance_conformance, 3);
+
+/**
+ * @generated from message vrooli.scenario_to_plugin.v1.conformance.GetHistoryResponse
+ */
+export type GetHistoryResponse = Message<"vrooli.scenario_to_plugin.v1.conformance.GetHistoryResponse"> & {
+  /**
+   * @generated from field: string package_id = 1;
+   */
+  packageId: string;
+
+  /**
+   * @generated from field: repeated vrooli.scenario_to_plugin.v1.conformance.ConformanceRun runs = 2;
+   */
+  runs: ConformanceRun[];
+};
+
+/**
+ * Describes the message vrooli.scenario_to_plugin.v1.conformance.GetHistoryResponse.
+ * Use `create(GetHistoryResponseSchema)` to create a new message.
+ */
+export const GetHistoryResponseSchema: GenMessage<GetHistoryResponse> = /*@__PURE__*/
+  messageDesc(file_scenario_to_plugin_v1_conformance_conformance, 4);
+
+/**
+ * @generated from message vrooli.scenario_to_plugin.v1.conformance.ConformanceRun
+ */
+export type ConformanceRun = Message<"vrooli.scenario_to_plugin.v1.conformance.ConformanceRun"> & {
+  /**
+   * @generated from field: int64 id = 1;
+   */
+  id: bigint;
+
+  /**
+   * @generated from field: string artifact_digest = 2;
+   */
+  artifactDigest: string;
+
+  /**
+   * @generated from field: string manifest_revision = 3;
+   */
+  manifestRevision: string;
+
+  /**
+   * @generated from field: string availability = 4;
+   */
+  availability: string;
+
+  /**
+   * @generated from field: google.protobuf.BoolValue passed = 5;
+   */
+  passed?: boolean | undefined;
+
+  /**
+   * @generated from field: string unavailable_reason = 6;
+   */
+  unavailableReason: string;
+
+  /**
+   * @generated from field: string created_at = 7;
+   */
+  createdAt: string;
+
+  /**
+   * @generated from field: repeated vrooli.scenario_to_plugin.v1.conformance.Finding findings = 8;
+   */
+  findings: Finding[];
+};
+
+/**
+ * Describes the message vrooli.scenario_to_plugin.v1.conformance.ConformanceRun.
+ * Use `create(ConformanceRunSchema)` to create a new message.
+ */
+export const ConformanceRunSchema: GenMessage<ConformanceRun> = /*@__PURE__*/
+  messageDesc(file_scenario_to_plugin_v1_conformance_conformance, 5);
+
+/**
  * PLG-CONF-DRIFT, PLG-CONF-DRIFT-PIN, PLG-CONF-SPEC, PLG-CONF-SAFETY.
  *
  * @generated from service vrooli.scenario_to_plugin.v1.conformance.ConformanceService
@@ -98,6 +190,16 @@ export const ConformanceService: GenService<{
     methodKind: "unary";
     input: typeof CheckRequestSchema;
     output: typeof CheckResponseSchema;
+  },
+  /**
+   * Reads the most recent bounded history for one package without running checks.
+   *
+   * @generated from rpc vrooli.scenario_to_plugin.v1.conformance.ConformanceService.GetHistory
+   */
+  getHistory: {
+    methodKind: "unary";
+    input: typeof GetHistoryRequestSchema;
+    output: typeof GetHistoryResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_scenario_to_plugin_v1_conformance_conformance, 0);

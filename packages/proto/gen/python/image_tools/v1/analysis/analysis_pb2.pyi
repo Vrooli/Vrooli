@@ -69,18 +69,22 @@ class NSFWCategory(_message.Message):
     def __init__(self, label: _Optional[str] = ..., score: _Optional[float] = ...) -> None: ...
 
 class NSFWResult(_message.Message):
-    __slots__ = ("nsfw", "score", "label", "threshold", "categories")
+    __slots__ = ("nsfw", "score", "label", "threshold", "categories", "recall_score", "reason_code")
     NSFW_FIELD_NUMBER: _ClassVar[int]
     SCORE_FIELD_NUMBER: _ClassVar[int]
     LABEL_FIELD_NUMBER: _ClassVar[int]
     THRESHOLD_FIELD_NUMBER: _ClassVar[int]
     CATEGORIES_FIELD_NUMBER: _ClassVar[int]
+    RECALL_SCORE_FIELD_NUMBER: _ClassVar[int]
+    REASON_CODE_FIELD_NUMBER: _ClassVar[int]
     nsfw: bool
     score: float
     label: str
     threshold: float
     categories: _containers.RepeatedCompositeFieldContainer[NSFWCategory]
-    def __init__(self, nsfw: _Optional[bool] = ..., score: _Optional[float] = ..., label: _Optional[str] = ..., threshold: _Optional[float] = ..., categories: _Optional[_Iterable[_Union[NSFWCategory, _Mapping]]] = ...) -> None: ...
+    recall_score: float
+    reason_code: str
+    def __init__(self, nsfw: _Optional[bool] = ..., score: _Optional[float] = ..., label: _Optional[str] = ..., threshold: _Optional[float] = ..., categories: _Optional[_Iterable[_Union[NSFWCategory, _Mapping]]] = ..., recall_score: _Optional[float] = ..., reason_code: _Optional[str] = ...) -> None: ...
 
 class DominantColor(_message.Message):
     __slots__ = ("hex", "fraction")

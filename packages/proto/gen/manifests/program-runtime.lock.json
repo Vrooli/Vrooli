@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "program-runtime",
-  "input_digest": "sha256:e7189a06b8695d79f4cb3471767235625920ada6898d95a3c26aba016f1cd570",
+  "input_digest": "sha256:ec8e4b8b305844addaf327f0ca225adfcdde13058657f736a405d071dff117e8",
   "input_files": [
     "schemas/program-runtime/v1/bindings/bindings.proto",
     "schemas/program-runtime/v1/capabilities/capabilities.proto",
@@ -19,7 +19,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -35,7 +35,7 @@
     "gen/go/program-runtime/v1/library/library_v1connect/library.connect.go": "sha256:2b880fa40d64fd1a7430c8ef33f3ef9b8406844b57712f649c65515158aa57b9",
     "gen/go/program-runtime/v1/optimization/optimization.pb.go": "sha256:125bdfd5e0519833f8df438a2da1a99daed9c5bd3da1cecd5cb9fea54c0f90ec",
     "gen/go/program-runtime/v1/optimization/optimization_v1connect/optimization.connect.go": "sha256:d903818979fd812a0ed7499d2d31a6958aba8d2b2a0ba1e66b8e891ce9b050b9",
-    "gen/go/program-runtime/v1/programs/programs.pb.go": "sha256:b34d993fb2ae04e57b6fe73139bedb135f2efb33817a5dc4ea1c930b71c79d13",
+    "gen/go/program-runtime/v1/programs/programs.pb.go": "sha256:df763ec60030c1849e980094d3dfe51288d8ae0349a62624e27158f7912fbca0",
     "gen/go/program-runtime/v1/programs/programs_v1connect/programs.connect.go": "sha256:31a621d67f611f084aee925c72080b84f509fe96a66d4fe39e578543d9492e1c",
     "gen/go/program-runtime/v1/sessions/sessions.pb.go": "sha256:29c8d0842d48ae2442a98a3de32f61bf6335a77f5964945ed10679c8813248d3",
     "gen/go/program-runtime/v1/sessions/sessions_v1connect/sessions.connect.go": "sha256:ed44af99896b028353f08ee947613353a29728a618103cf54cc87e7ca9b3b504",
@@ -45,7 +45,7 @@
     "gen/go/program-runtime/v1/shared/health.pb.go": "sha256:7d4535ea3dc4c415ba08394c64f99cac858d789aa2ace24f3ef68b2419c654e5",
     "gen/go/program-runtime/v1/shared/library.pb.go": "sha256:9cbfa7c973afdf4971651075cae4573bb3be3365bc8cbfcc2138c58e68321e71",
     "gen/go/program-runtime/v1/shared/shapes.pb.go": "sha256:4591550e54fda06a68cd606b5148a0a981d03d701e1bec26faa599ce68f6b0bf",
-    "gen/go/program-runtime/v1/telemetry/telemetry.pb.go": "sha256:1c57eee69dadecd531a68da4f0e6badeb80ec6a3b65f3feac4066c79885fc6d1",
+    "gen/go/program-runtime/v1/telemetry/telemetry.pb.go": "sha256:5f6206cb3066390cc63718c66e2da44880b41605b8169c21c5367e541b57fed6",
     "gen/go/program-runtime/v1/telemetry/telemetry_v1connect/telemetry.connect.go": "sha256:538bbbd34579de3389a6e9cea9a9647c6dc8962686a9d0f375d82b974f3fdbe0",
     "gen/python/program_runtime/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/program_runtime/v1/bindings/bindings_pb2.py": "sha256:00b0296b6e44a6d2419b7b106a1d62833a4e5ab09009834c1e59c7a634a5ecbf",
@@ -60,8 +60,8 @@
     "gen/python/program_runtime/v1/optimization/optimization_pb2.py": "sha256:79967723a30455c01f982e6e6c49920080b4d7e82625ad44c5b58af184dcdf01",
     "gen/python/program_runtime/v1/optimization/optimization_pb2.pyi": "sha256:3501f58900a195438659de78bd6c188e6ae864682c2d5b85e994ac7faaec76ec",
     "gen/python/program_runtime/v1/optimization/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/program_runtime/v1/programs/programs_pb2.py": "sha256:463ee5a1fdd2018ac0ea07031505fb312941f0765e8a40ece58b69f4c19baff0",
-    "gen/python/program_runtime/v1/programs/programs_pb2.pyi": "sha256:0376d0b357ea9aa46f0fbac26bba321320fb41f0bb1676daccca0262d846a7ce",
+    "gen/python/program_runtime/v1/programs/programs_pb2.py": "sha256:b2a17c4af88d013bcc74817f7516fef98a8bec1e40458b87eb4f712e92f8b08e",
+    "gen/python/program_runtime/v1/programs/programs_pb2.pyi": "sha256:50fcdba88cb21860c29aaa3313bdaba1009d8325c4def56a73048b1804e9ab98",
     "gen/python/program_runtime/v1/programs/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/program_runtime/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/program_runtime/v1/sessions/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
@@ -80,20 +80,20 @@
     "gen/python/program_runtime/v1/shared/shapes_pb2.py": "sha256:4cf75b4082a93269530cc47a5a52803186146c5e026009ea5a5efc3cc07146c6",
     "gen/python/program_runtime/v1/shared/shapes_pb2.pyi": "sha256:86ac4e42e2df78f4d790b5daaeaf5a5547468eeb4e4b23e673adf621f54b1314",
     "gen/python/program_runtime/v1/telemetry/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/program_runtime/v1/telemetry/telemetry_pb2.py": "sha256:cb9e1774da16f7dc961e1533755594282f3b614a30def162042557db334114d6",
-    "gen/python/program_runtime/v1/telemetry/telemetry_pb2.pyi": "sha256:f266807eac5c6061ce08876cca45b29ea7a30edf65177adf7333c02a1b62f10b",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6",
+    "gen/python/program_runtime/v1/telemetry/telemetry_pb2.py": "sha256:74a9c6e89ace71c24fdcd207a36f3327ed5164af9c9c8c0975259fb63ea4a548",
+    "gen/python/program_runtime/v1/telemetry/telemetry_pb2.pyi": "sha256:b6e7146ea22a6aa430e71ac843aa232c8d1ba018faea88c98c7abc28eeaccc21",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
     "gen/typescript/program-runtime/v1/bindings/bindings_pb.ts": "sha256:c7b1945602237b32eb2221d36441487d4d9ca9fc7c202a2a2e5a46b50abdf6f7",
     "gen/typescript/program-runtime/v1/capabilities/capabilities_pb.ts": "sha256:cd747e287f195719cfb37063bd49f63605c96bac2cc9c4ff8be8e716b2cff3f3",
     "gen/typescript/program-runtime/v1/library/library_pb.ts": "sha256:71daba1919a4275349d87c8716178d8d0c67bbc18206ff93e0166cfdd0d0971c",
     "gen/typescript/program-runtime/v1/optimization/optimization_pb.ts": "sha256:20d34dc5241454eb77e408528d7ef190655a38528eadcc249f076d161d9d3b59",
-    "gen/typescript/program-runtime/v1/programs/programs_pb.ts": "sha256:62c0196cb3b9726b260e15553e4e17f18cbe74dd28a32cb578c1192407982ec1",
+    "gen/typescript/program-runtime/v1/programs/programs_pb.ts": "sha256:d271a04050e931b56f9bee3e02e1805e4b95e18224a163e550e30d369a7ce9dc",
     "gen/typescript/program-runtime/v1/sessions/sessions_pb.ts": "sha256:a8689dd83e1b7a4e4cfd727c6a7b6cdf56a0ebf4831d84b1ad1507dd01506c15",
     "gen/typescript/program-runtime/v1/shapes/shapes_pb.ts": "sha256:59f1369ae2b610bc0430d852a0d9899d349c718095f3be195ca91a25c00264fb",
     "gen/typescript/program-runtime/v1/shared/errors_pb.ts": "sha256:9b633c3388ee8d9e5134d380e4451940d58e75d6b778f8f6382f33535bab5eed",
     "gen/typescript/program-runtime/v1/shared/health_pb.ts": "sha256:58725822ceffe45a35dfe99ecb56314b5cbbbb35dcc4df76aa91e9271fdc4c2e",
     "gen/typescript/program-runtime/v1/shared/library_pb.ts": "sha256:8b269e9576b177469921692f4b60382a552c8a919cd6eb5593296709019f6916",
     "gen/typescript/program-runtime/v1/shared/shapes_pb.ts": "sha256:3b1c0e02be9deae02a603ea67c8168892a15b8b113d17a95254474ea0ca6b365",
-    "gen/typescript/program-runtime/v1/telemetry/telemetry_pb.ts": "sha256:2804038c1294838519dc03743920837274605c41653c80822cb9c3900ebbd643"
+    "gen/typescript/program-runtime/v1/telemetry/telemetry_pb.ts": "sha256:a4f5c3176bbf6df038ed5d6bbb6b45e6be2543a3e7b0c59669a5f9c74a68ed5e"
   }
 }

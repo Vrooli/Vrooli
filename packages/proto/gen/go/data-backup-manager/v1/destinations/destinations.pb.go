@@ -1200,7 +1200,10 @@ type BindDestinationRecoveryIdentityRequest struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Stable identity and intended mount root. The server re-observes UUID or
 	// serial through read-only host inventory; supplied device_path is ignored.
-	Identity      *DestinationDeviceIdentity `protobuf:"bytes,2,opt,name=identity,proto3" json:"identity,omitempty"`
+	Identity *DestinationDeviceIdentity `protobuf:"bytes,2,opt,name=identity,proto3" json:"identity,omitempty"`
+	// Optional path to a pre-copied filesystem bundle. The existing catalog
+	// entry, repository identity, credentials, and snapshot history are retained.
+	Location      string `protobuf:"bytes,3,opt,name=location,proto3" json:"location,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1247,6 +1250,13 @@ func (x *BindDestinationRecoveryIdentityRequest) GetIdentity() *DestinationDevic
 		return x.Identity
 	}
 	return nil
+}
+
+func (x *BindDestinationRecoveryIdentityRequest) GetLocation() string {
+	if x != nil {
+		return x.Location
+	}
+	return ""
 }
 
 type BindDestinationRecoveryIdentityResponse struct {
@@ -2977,10 +2987,11 @@ const file_data_backup_manager_v1_destinations_destinations_proto_rawDesc = "" +
 	"\n" +
 	"cap_policy\x18\x03 \x01(\x0e25.vrooli.data_backup_manager.v1.destinations.CapPolicyR\tcapPolicy\"v\n" +
 	"\x19UpdateDestinationResponse\x12Y\n" +
-	"\vdestination\x18\x01 \x01(\v27.vrooli.data_backup_manager.v1.destinations.DestinationR\vdestination\"\xac\x01\n" +
+	"\vdestination\x18\x01 \x01(\v27.vrooli.data_backup_manager.v1.destinations.DestinationR\vdestination\"\xc8\x01\n" +
 	"&BindDestinationRecoveryIdentityRequest\x12\x17\n" +
 	"\x02id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x02id\x12i\n" +
-	"\bidentity\x18\x02 \x01(\v2E.vrooli.data_backup_manager.v1.destinations.DestinationDeviceIdentityB\x06\xbaH\x03\xc8\x01\x01R\bidentity\"\x84\x01\n" +
+	"\bidentity\x18\x02 \x01(\v2E.vrooli.data_backup_manager.v1.destinations.DestinationDeviceIdentityB\x06\xbaH\x03\xc8\x01\x01R\bidentity\x12\x1a\n" +
+	"\blocation\x18\x03 \x01(\tR\blocation\"\x84\x01\n" +
 	"'BindDestinationRecoveryIdentityResponse\x12Y\n" +
 	"\vdestination\x18\x01 \x01(\v27.vrooli.data_backup_manager.v1.destinations.DestinationR\vdestination\"`\n" +
 	"\x18DeleteDestinationRequest\x12\x17\n" +

@@ -33,9 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// AdoptionsServiceListScenariosProcedure is the fully-qualified name of the AdoptionsService's
-	// ListScenarios RPC.
-	AdoptionsServiceListScenariosProcedure = "/vrooli.react_component_library.v1.adoptions.AdoptionsService/ListScenarios"
 	// AdoptionsServiceListAdoptionsProcedure is the fully-qualified name of the AdoptionsService's
 	// ListAdoptions RPC.
 	AdoptionsServiceListAdoptionsProcedure = "/vrooli.react_component_library.v1.adoptions.AdoptionsService/ListAdoptions"
@@ -75,32 +72,17 @@ const (
 	// AdoptionsServiceForkReportAdoptionsProcedure is the fully-qualified name of the
 	// AdoptionsService's ForkReportAdoptions RPC.
 	AdoptionsServiceForkReportAdoptionsProcedure = "/vrooli.react_component_library.v1.adoptions.AdoptionsService/ForkReportAdoptions"
-	// AdoptionsServiceReconcileAdoptionsProcedure is the fully-qualified name of the AdoptionsService's
-	// ReconcileAdoptions RPC.
-	AdoptionsServiceReconcileAdoptionsProcedure = "/vrooli.react_component_library.v1.adoptions.AdoptionsService/ReconcileAdoptions"
 	// AdoptionsServiceReconvergeAdoptionsProcedure is the fully-qualified name of the
 	// AdoptionsService's ReconvergeAdoptions RPC.
 	AdoptionsServiceReconvergeAdoptionsProcedure = "/vrooli.react_component_library.v1.adoptions.AdoptionsService/ReconvergeAdoptions"
 	// AdoptionsServiceResolveAdoptionPathProcedure is the fully-qualified name of the
 	// AdoptionsService's ResolveAdoptionPath RPC.
 	AdoptionsServiceResolveAdoptionPathProcedure = "/vrooli.react_component_library.v1.adoptions.AdoptionsService/ResolveAdoptionPath"
-	// AdoptionsServiceSuggestAdoptionsProcedure is the fully-qualified name of the AdoptionsService's
-	// SuggestAdoptions RPC.
-	AdoptionsServiceSuggestAdoptionsProcedure = "/vrooli.react_component_library.v1.adoptions.AdoptionsService/SuggestAdoptions"
-	// AdoptionsServiceDiscoverAdoptionsProcedure is the fully-qualified name of the AdoptionsService's
-	// DiscoverAdoptions RPC.
-	AdoptionsServiceDiscoverAdoptionsProcedure = "/vrooli.react_component_library.v1.adoptions.AdoptionsService/DiscoverAdoptions"
-	// AdoptionsServiceConfirmDiscoveryProcedure is the fully-qualified name of the AdoptionsService's
-	// ConfirmDiscovery RPC.
-	AdoptionsServiceConfirmDiscoveryProcedure = "/vrooli.react_component_library.v1.adoptions.AdoptionsService/ConfirmDiscovery"
 )
 
 // AdoptionsServiceClient is a client for the
 // vrooli.react_component_library.v1.adoptions.AdoptionsService service.
 type AdoptionsServiceClient interface {
-	// ListScenarios exposes the scenario-root inventory for typed workflow and
-	// adoption pickers. It is read-only and returns a stable lexical ordering.
-	ListScenarios(context.Context, *connect.Request[adoptions.ListScenariosRequest]) (*connect.Response[adoptions.ListScenariosResponse], error)
 	ListAdoptions(context.Context, *connect.Request[adoptions.ListAdoptionsRequest]) (*connect.Response[adoptions.ListAdoptionsResponse], error)
 	ListEffectiveAdoptions(context.Context, *connect.Request[adoptions.ListEffectiveAdoptionsRequest]) (*connect.Response[adoptions.ListEffectiveAdoptionsResponse], error)
 	PreflightAdoption(context.Context, *connect.Request[adoptions.PreflightAdoptionRequest]) (*connect.Response[adoptions.PreflightAdoptionResponse], error)
@@ -120,7 +102,6 @@ type AdoptionsServiceClient interface {
 	// ForkReportAdoptions classifies the full registry without rewriting source
 	// files. apply=true persists only the observed fork metadata.
 	ForkReportAdoptions(context.Context, *connect.Request[adoptions.RefreshAdoptionsRequest]) (*connect.Response[adoptions.RefreshAdoptionsResponse], error)
-	ReconcileAdoptions(context.Context, *connect.Request[adoptions.ReconcileAdoptionsRequest]) (*connect.Response[adoptions.ReconcileAdoptionsResponse], error)
 	// ReconvergeAdoptions closes the fleet drift loop: it batch-reconverges
 	// BEHIND adoptions to the current library version. A copy that is still
 	// CLEAN (unmodified vs its recorded snapshot) is re-applied through the same
@@ -132,19 +113,6 @@ type AdoptionsServiceClient interface {
 	// component, computed from the target scenario's UI manifest (or a
 	// heuristic / fallback when the manifest is missing). Read-only.
 	ResolveAdoptionPath(context.Context, *connect.Request[adoptions.ResolveAdoptionPathRequest]) (*connect.Response[adoptions.ResolveAdoptionPathResponse], error)
-	// SuggestAdoptions ranks catalog components against scenario UI inventory.
-	// Results are explainable and exclude pairs already present in the adoption registry.
-	SuggestAdoptions(context.Context, *connect.Request[adoptions.SuggestAdoptionsRequest]) (*connect.Response[adoptions.SuggestAdoptionsResponse], error)
-	// DiscoverAdoptions finds header-less scenario UI files whose content is
-	// content-similar to a library component version, surfacing them as
-	// candidates for provenance backfill. Read-only: it never writes. The
-	// signal is a Sørensen–Dice line-similarity score with a threshold; the
-	// operator confirms a candidate with ConfirmDiscovery.
-	DiscoverAdoptions(context.Context, *connect.Request[adoptions.DiscoverAdoptionsRequest]) (*connect.Response[adoptions.DiscoverAdoptionsResponse], error)
-	// ConfirmDiscovery injects an @vrooliComponentSource provenance header into a
-	// header-less scenario file and creates its adoption record, attributed to
-	// the exact component + version echoed from a DiscoverAdoptions candidate.
-	ConfirmDiscovery(context.Context, *connect.Request[adoptions.ConfirmDiscoveryRequest]) (*connect.Response[adoptions.ConfirmDiscoveryResponse], error)
 }
 
 // NewAdoptionsServiceClient constructs a client for the
@@ -159,12 +127,6 @@ func NewAdoptionsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 	baseURL = strings.TrimRight(baseURL, "/")
 	adoptionsServiceMethods := adoptions.File_react_component_library_v1_adoptions_adoptions_proto.Services().ByName("AdoptionsService").Methods()
 	return &adoptionsServiceClient{
-		listScenarios: connect.NewClient[adoptions.ListScenariosRequest, adoptions.ListScenariosResponse](
-			httpClient,
-			baseURL+AdoptionsServiceListScenariosProcedure,
-			connect.WithSchema(adoptionsServiceMethods.ByName("ListScenarios")),
-			connect.WithClientOptions(opts...),
-		),
 		listAdoptions: connect.NewClient[adoptions.ListAdoptionsRequest, adoptions.ListAdoptionsResponse](
 			httpClient,
 			baseURL+AdoptionsServiceListAdoptionsProcedure,
@@ -243,12 +205,6 @@ func NewAdoptionsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(adoptionsServiceMethods.ByName("ForkReportAdoptions")),
 			connect.WithClientOptions(opts...),
 		),
-		reconcileAdoptions: connect.NewClient[adoptions.ReconcileAdoptionsRequest, adoptions.ReconcileAdoptionsResponse](
-			httpClient,
-			baseURL+AdoptionsServiceReconcileAdoptionsProcedure,
-			connect.WithSchema(adoptionsServiceMethods.ByName("ReconcileAdoptions")),
-			connect.WithClientOptions(opts...),
-		),
 		reconvergeAdoptions: connect.NewClient[adoptions.ReconvergeAdoptionsRequest, adoptions.ReconvergeAdoptionsResponse](
 			httpClient,
 			baseURL+AdoptionsServiceReconvergeAdoptionsProcedure,
@@ -261,30 +217,11 @@ func NewAdoptionsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(adoptionsServiceMethods.ByName("ResolveAdoptionPath")),
 			connect.WithClientOptions(opts...),
 		),
-		suggestAdoptions: connect.NewClient[adoptions.SuggestAdoptionsRequest, adoptions.SuggestAdoptionsResponse](
-			httpClient,
-			baseURL+AdoptionsServiceSuggestAdoptionsProcedure,
-			connect.WithSchema(adoptionsServiceMethods.ByName("SuggestAdoptions")),
-			connect.WithClientOptions(opts...),
-		),
-		discoverAdoptions: connect.NewClient[adoptions.DiscoverAdoptionsRequest, adoptions.DiscoverAdoptionsResponse](
-			httpClient,
-			baseURL+AdoptionsServiceDiscoverAdoptionsProcedure,
-			connect.WithSchema(adoptionsServiceMethods.ByName("DiscoverAdoptions")),
-			connect.WithClientOptions(opts...),
-		),
-		confirmDiscovery: connect.NewClient[adoptions.ConfirmDiscoveryRequest, adoptions.ConfirmDiscoveryResponse](
-			httpClient,
-			baseURL+AdoptionsServiceConfirmDiscoveryProcedure,
-			connect.WithSchema(adoptionsServiceMethods.ByName("ConfirmDiscovery")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // adoptionsServiceClient implements AdoptionsServiceClient.
 type adoptionsServiceClient struct {
-	listScenarios          *connect.Client[adoptions.ListScenariosRequest, adoptions.ListScenariosResponse]
 	listAdoptions          *connect.Client[adoptions.ListAdoptionsRequest, adoptions.ListAdoptionsResponse]
 	listEffectiveAdoptions *connect.Client[adoptions.ListEffectiveAdoptionsRequest, adoptions.ListEffectiveAdoptionsResponse]
 	preflightAdoption      *connect.Client[adoptions.PreflightAdoptionRequest, adoptions.PreflightAdoptionResponse]
@@ -298,17 +235,8 @@ type adoptionsServiceClient struct {
 	deleteAdoption         *connect.Client[adoptions.DeleteAdoptionRequest, adoptions.DeleteAdoptionResponse]
 	refreshAdoptions       *connect.Client[adoptions.RefreshAdoptionsRequest, adoptions.RefreshAdoptionsResponse]
 	forkReportAdoptions    *connect.Client[adoptions.RefreshAdoptionsRequest, adoptions.RefreshAdoptionsResponse]
-	reconcileAdoptions     *connect.Client[adoptions.ReconcileAdoptionsRequest, adoptions.ReconcileAdoptionsResponse]
 	reconvergeAdoptions    *connect.Client[adoptions.ReconvergeAdoptionsRequest, adoptions.ReconvergeAdoptionsResponse]
 	resolveAdoptionPath    *connect.Client[adoptions.ResolveAdoptionPathRequest, adoptions.ResolveAdoptionPathResponse]
-	suggestAdoptions       *connect.Client[adoptions.SuggestAdoptionsRequest, adoptions.SuggestAdoptionsResponse]
-	discoverAdoptions      *connect.Client[adoptions.DiscoverAdoptionsRequest, adoptions.DiscoverAdoptionsResponse]
-	confirmDiscovery       *connect.Client[adoptions.ConfirmDiscoveryRequest, adoptions.ConfirmDiscoveryResponse]
-}
-
-// ListScenarios calls vrooli.react_component_library.v1.adoptions.AdoptionsService.ListScenarios.
-func (c *adoptionsServiceClient) ListScenarios(ctx context.Context, req *connect.Request[adoptions.ListScenariosRequest]) (*connect.Response[adoptions.ListScenariosResponse], error) {
-	return c.listScenarios.CallUnary(ctx, req)
 }
 
 // ListAdoptions calls vrooli.react_component_library.v1.adoptions.AdoptionsService.ListAdoptions.
@@ -384,12 +312,6 @@ func (c *adoptionsServiceClient) ForkReportAdoptions(ctx context.Context, req *c
 	return c.forkReportAdoptions.CallUnary(ctx, req)
 }
 
-// ReconcileAdoptions calls
-// vrooli.react_component_library.v1.adoptions.AdoptionsService.ReconcileAdoptions.
-func (c *adoptionsServiceClient) ReconcileAdoptions(ctx context.Context, req *connect.Request[adoptions.ReconcileAdoptionsRequest]) (*connect.Response[adoptions.ReconcileAdoptionsResponse], error) {
-	return c.reconcileAdoptions.CallUnary(ctx, req)
-}
-
 // ReconvergeAdoptions calls
 // vrooli.react_component_library.v1.adoptions.AdoptionsService.ReconvergeAdoptions.
 func (c *adoptionsServiceClient) ReconvergeAdoptions(ctx context.Context, req *connect.Request[adoptions.ReconvergeAdoptionsRequest]) (*connect.Response[adoptions.ReconvergeAdoptionsResponse], error) {
@@ -402,30 +324,9 @@ func (c *adoptionsServiceClient) ResolveAdoptionPath(ctx context.Context, req *c
 	return c.resolveAdoptionPath.CallUnary(ctx, req)
 }
 
-// SuggestAdoptions calls
-// vrooli.react_component_library.v1.adoptions.AdoptionsService.SuggestAdoptions.
-func (c *adoptionsServiceClient) SuggestAdoptions(ctx context.Context, req *connect.Request[adoptions.SuggestAdoptionsRequest]) (*connect.Response[adoptions.SuggestAdoptionsResponse], error) {
-	return c.suggestAdoptions.CallUnary(ctx, req)
-}
-
-// DiscoverAdoptions calls
-// vrooli.react_component_library.v1.adoptions.AdoptionsService.DiscoverAdoptions.
-func (c *adoptionsServiceClient) DiscoverAdoptions(ctx context.Context, req *connect.Request[adoptions.DiscoverAdoptionsRequest]) (*connect.Response[adoptions.DiscoverAdoptionsResponse], error) {
-	return c.discoverAdoptions.CallUnary(ctx, req)
-}
-
-// ConfirmDiscovery calls
-// vrooli.react_component_library.v1.adoptions.AdoptionsService.ConfirmDiscovery.
-func (c *adoptionsServiceClient) ConfirmDiscovery(ctx context.Context, req *connect.Request[adoptions.ConfirmDiscoveryRequest]) (*connect.Response[adoptions.ConfirmDiscoveryResponse], error) {
-	return c.confirmDiscovery.CallUnary(ctx, req)
-}
-
 // AdoptionsServiceHandler is an implementation of the
 // vrooli.react_component_library.v1.adoptions.AdoptionsService service.
 type AdoptionsServiceHandler interface {
-	// ListScenarios exposes the scenario-root inventory for typed workflow and
-	// adoption pickers. It is read-only and returns a stable lexical ordering.
-	ListScenarios(context.Context, *connect.Request[adoptions.ListScenariosRequest]) (*connect.Response[adoptions.ListScenariosResponse], error)
 	ListAdoptions(context.Context, *connect.Request[adoptions.ListAdoptionsRequest]) (*connect.Response[adoptions.ListAdoptionsResponse], error)
 	ListEffectiveAdoptions(context.Context, *connect.Request[adoptions.ListEffectiveAdoptionsRequest]) (*connect.Response[adoptions.ListEffectiveAdoptionsResponse], error)
 	PreflightAdoption(context.Context, *connect.Request[adoptions.PreflightAdoptionRequest]) (*connect.Response[adoptions.PreflightAdoptionResponse], error)
@@ -445,7 +346,6 @@ type AdoptionsServiceHandler interface {
 	// ForkReportAdoptions classifies the full registry without rewriting source
 	// files. apply=true persists only the observed fork metadata.
 	ForkReportAdoptions(context.Context, *connect.Request[adoptions.RefreshAdoptionsRequest]) (*connect.Response[adoptions.RefreshAdoptionsResponse], error)
-	ReconcileAdoptions(context.Context, *connect.Request[adoptions.ReconcileAdoptionsRequest]) (*connect.Response[adoptions.ReconcileAdoptionsResponse], error)
 	// ReconvergeAdoptions closes the fleet drift loop: it batch-reconverges
 	// BEHIND adoptions to the current library version. A copy that is still
 	// CLEAN (unmodified vs its recorded snapshot) is re-applied through the same
@@ -457,19 +357,6 @@ type AdoptionsServiceHandler interface {
 	// component, computed from the target scenario's UI manifest (or a
 	// heuristic / fallback when the manifest is missing). Read-only.
 	ResolveAdoptionPath(context.Context, *connect.Request[adoptions.ResolveAdoptionPathRequest]) (*connect.Response[adoptions.ResolveAdoptionPathResponse], error)
-	// SuggestAdoptions ranks catalog components against scenario UI inventory.
-	// Results are explainable and exclude pairs already present in the adoption registry.
-	SuggestAdoptions(context.Context, *connect.Request[adoptions.SuggestAdoptionsRequest]) (*connect.Response[adoptions.SuggestAdoptionsResponse], error)
-	// DiscoverAdoptions finds header-less scenario UI files whose content is
-	// content-similar to a library component version, surfacing them as
-	// candidates for provenance backfill. Read-only: it never writes. The
-	// signal is a Sørensen–Dice line-similarity score with a threshold; the
-	// operator confirms a candidate with ConfirmDiscovery.
-	DiscoverAdoptions(context.Context, *connect.Request[adoptions.DiscoverAdoptionsRequest]) (*connect.Response[adoptions.DiscoverAdoptionsResponse], error)
-	// ConfirmDiscovery injects an @vrooliComponentSource provenance header into a
-	// header-less scenario file and creates its adoption record, attributed to
-	// the exact component + version echoed from a DiscoverAdoptions candidate.
-	ConfirmDiscovery(context.Context, *connect.Request[adoptions.ConfirmDiscoveryRequest]) (*connect.Response[adoptions.ConfirmDiscoveryResponse], error)
 }
 
 // NewAdoptionsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -479,12 +366,6 @@ type AdoptionsServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewAdoptionsServiceHandler(svc AdoptionsServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	adoptionsServiceMethods := adoptions.File_react_component_library_v1_adoptions_adoptions_proto.Services().ByName("AdoptionsService").Methods()
-	adoptionsServiceListScenariosHandler := connect.NewUnaryHandler(
-		AdoptionsServiceListScenariosProcedure,
-		svc.ListScenarios,
-		connect.WithSchema(adoptionsServiceMethods.ByName("ListScenarios")),
-		connect.WithHandlerOptions(opts...),
-	)
 	adoptionsServiceListAdoptionsHandler := connect.NewUnaryHandler(
 		AdoptionsServiceListAdoptionsProcedure,
 		svc.ListAdoptions,
@@ -563,12 +444,6 @@ func NewAdoptionsServiceHandler(svc AdoptionsServiceHandler, opts ...connect.Han
 		connect.WithSchema(adoptionsServiceMethods.ByName("ForkReportAdoptions")),
 		connect.WithHandlerOptions(opts...),
 	)
-	adoptionsServiceReconcileAdoptionsHandler := connect.NewUnaryHandler(
-		AdoptionsServiceReconcileAdoptionsProcedure,
-		svc.ReconcileAdoptions,
-		connect.WithSchema(adoptionsServiceMethods.ByName("ReconcileAdoptions")),
-		connect.WithHandlerOptions(opts...),
-	)
 	adoptionsServiceReconvergeAdoptionsHandler := connect.NewUnaryHandler(
 		AdoptionsServiceReconvergeAdoptionsProcedure,
 		svc.ReconvergeAdoptions,
@@ -581,28 +456,8 @@ func NewAdoptionsServiceHandler(svc AdoptionsServiceHandler, opts ...connect.Han
 		connect.WithSchema(adoptionsServiceMethods.ByName("ResolveAdoptionPath")),
 		connect.WithHandlerOptions(opts...),
 	)
-	adoptionsServiceSuggestAdoptionsHandler := connect.NewUnaryHandler(
-		AdoptionsServiceSuggestAdoptionsProcedure,
-		svc.SuggestAdoptions,
-		connect.WithSchema(adoptionsServiceMethods.ByName("SuggestAdoptions")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adoptionsServiceDiscoverAdoptionsHandler := connect.NewUnaryHandler(
-		AdoptionsServiceDiscoverAdoptionsProcedure,
-		svc.DiscoverAdoptions,
-		connect.WithSchema(adoptionsServiceMethods.ByName("DiscoverAdoptions")),
-		connect.WithHandlerOptions(opts...),
-	)
-	adoptionsServiceConfirmDiscoveryHandler := connect.NewUnaryHandler(
-		AdoptionsServiceConfirmDiscoveryProcedure,
-		svc.ConfirmDiscovery,
-		connect.WithSchema(adoptionsServiceMethods.ByName("ConfirmDiscovery")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/vrooli.react_component_library.v1.adoptions.AdoptionsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case AdoptionsServiceListScenariosProcedure:
-			adoptionsServiceListScenariosHandler.ServeHTTP(w, r)
 		case AdoptionsServiceListAdoptionsProcedure:
 			adoptionsServiceListAdoptionsHandler.ServeHTTP(w, r)
 		case AdoptionsServiceListEffectiveAdoptionsProcedure:
@@ -629,18 +484,10 @@ func NewAdoptionsServiceHandler(svc AdoptionsServiceHandler, opts ...connect.Han
 			adoptionsServiceRefreshAdoptionsHandler.ServeHTTP(w, r)
 		case AdoptionsServiceForkReportAdoptionsProcedure:
 			adoptionsServiceForkReportAdoptionsHandler.ServeHTTP(w, r)
-		case AdoptionsServiceReconcileAdoptionsProcedure:
-			adoptionsServiceReconcileAdoptionsHandler.ServeHTTP(w, r)
 		case AdoptionsServiceReconvergeAdoptionsProcedure:
 			adoptionsServiceReconvergeAdoptionsHandler.ServeHTTP(w, r)
 		case AdoptionsServiceResolveAdoptionPathProcedure:
 			adoptionsServiceResolveAdoptionPathHandler.ServeHTTP(w, r)
-		case AdoptionsServiceSuggestAdoptionsProcedure:
-			adoptionsServiceSuggestAdoptionsHandler.ServeHTTP(w, r)
-		case AdoptionsServiceDiscoverAdoptionsProcedure:
-			adoptionsServiceDiscoverAdoptionsHandler.ServeHTTP(w, r)
-		case AdoptionsServiceConfirmDiscoveryProcedure:
-			adoptionsServiceConfirmDiscoveryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -649,10 +496,6 @@ func NewAdoptionsServiceHandler(svc AdoptionsServiceHandler, opts ...connect.Han
 
 // UnimplementedAdoptionsServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedAdoptionsServiceHandler struct{}
-
-func (UnimplementedAdoptionsServiceHandler) ListScenarios(context.Context, *connect.Request[adoptions.ListScenariosRequest]) (*connect.Response[adoptions.ListScenariosResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.adoptions.AdoptionsService.ListScenarios is not implemented"))
-}
 
 func (UnimplementedAdoptionsServiceHandler) ListAdoptions(context.Context, *connect.Request[adoptions.ListAdoptionsRequest]) (*connect.Response[adoptions.ListAdoptionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.adoptions.AdoptionsService.ListAdoptions is not implemented"))
@@ -706,26 +549,10 @@ func (UnimplementedAdoptionsServiceHandler) ForkReportAdoptions(context.Context,
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.adoptions.AdoptionsService.ForkReportAdoptions is not implemented"))
 }
 
-func (UnimplementedAdoptionsServiceHandler) ReconcileAdoptions(context.Context, *connect.Request[adoptions.ReconcileAdoptionsRequest]) (*connect.Response[adoptions.ReconcileAdoptionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.adoptions.AdoptionsService.ReconcileAdoptions is not implemented"))
-}
-
 func (UnimplementedAdoptionsServiceHandler) ReconvergeAdoptions(context.Context, *connect.Request[adoptions.ReconvergeAdoptionsRequest]) (*connect.Response[adoptions.ReconvergeAdoptionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.adoptions.AdoptionsService.ReconvergeAdoptions is not implemented"))
 }
 
 func (UnimplementedAdoptionsServiceHandler) ResolveAdoptionPath(context.Context, *connect.Request[adoptions.ResolveAdoptionPathRequest]) (*connect.Response[adoptions.ResolveAdoptionPathResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.adoptions.AdoptionsService.ResolveAdoptionPath is not implemented"))
-}
-
-func (UnimplementedAdoptionsServiceHandler) SuggestAdoptions(context.Context, *connect.Request[adoptions.SuggestAdoptionsRequest]) (*connect.Response[adoptions.SuggestAdoptionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.adoptions.AdoptionsService.SuggestAdoptions is not implemented"))
-}
-
-func (UnimplementedAdoptionsServiceHandler) DiscoverAdoptions(context.Context, *connect.Request[adoptions.DiscoverAdoptionsRequest]) (*connect.Response[adoptions.DiscoverAdoptionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.adoptions.AdoptionsService.DiscoverAdoptions is not implemented"))
-}
-
-func (UnimplementedAdoptionsServiceHandler) ConfirmDiscovery(context.Context, *connect.Request[adoptions.ConfirmDiscoveryRequest]) (*connect.Response[adoptions.ConfirmDiscoveryResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.adoptions.AdoptionsService.ConfirmDiscovery is not implemented"))
 }

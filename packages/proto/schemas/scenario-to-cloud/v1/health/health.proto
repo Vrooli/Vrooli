@@ -118,6 +118,21 @@ message HealthObservation {
   // Typed next actions from the owning service, one per failed or warned
   // check that has a remedy.
   repeated errors.NextAction next_actions = 12;
+  // Certificate facts sampled from the same tlsinfo probe as edge_tls. The
+  // containing observation binds them to deployment/target/release identity.
+  CertificateLifecycle certificate_lifecycle = 13;
+}
+
+message CertificateLifecycle {
+  // Time at which this TLS probe completed (distinct from live-state observed_at).
+  google.protobuf.Timestamp observed_at = 1;
+  // Exact leaf certificate expiry returned by tlsinfo; absent if unavailable.
+  google.protobuf.Timestamp not_after = 2;
+  // valid/expired/unavailable. This describes certificate time validity only.
+  string certificate_state = 3;
+  // blocked while the source snapshot does not report renewal execution state.
+  string renewal_state = 4;
+  string reason_code = 5;
 }
 
 message GetHealthObservationRequest {

@@ -3,6 +3,7 @@ syntax = "proto3";
 package vrooli.audio_tools.v1.experiment;
 
 import "audio-tools/v1/eval/eval.proto";
+import "audio-tools/v1/common/common.proto";
 import "audio-tools/v1/stt/stt.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -66,6 +67,17 @@ message ExperimentRecipe {
   // strategies remain readable so historic Whisper reports are explicitly
   // legacy data rather than a parallel runner.
   repeated EvaluationCell cells = 16;
+  // Controls transcript-bearing fields in the persisted report artifact.
+  // UNSPECIFIED preserves the historical full-report behavior for old recipes.
+  ReportRetentionMode report_retention_mode = 17;
+}
+
+enum ReportRetentionMode {
+  REPORT_RETENTION_MODE_UNSPECIFIED = 0;
+  // Persist the full report, including transcript and diagnostic text.
+  REPORT_RETENTION_MODE_PRESERVE_TRANSCRIPTS = 1;
+  // Persist metrics, route identity, and timing-review provenance only.
+  REPORT_RETENTION_MODE_METRICS_ONLY = 2;
 }
 
 enum ReplayLane {
@@ -186,6 +198,8 @@ enum QualificationEvidenceKind {
   QUALIFICATION_EVIDENCE_KIND_BROWSER_PRODUCT_PATH = 4;
   QUALIFICATION_EVIDENCE_KIND_DEVICE = 5;
   QUALIFICATION_EVIDENCE_KIND_CORPUS_QUALITY = 6;
+  QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE = 7;
+  QUALIFICATION_EVIDENCE_KIND_MODEL_MEMORY = 8;
 }
 
 message QualificationEvidence {
@@ -203,6 +217,9 @@ message QualificationEvidence {
   // Exact engine model qualified by the artifact. Required for promotion so a
   // same-host model upgrade cannot inherit evidence from the prior model.
   string model_id = 12;
+  // Independently observed provider route tier for the execution that
+  // produced this evidence. Unspecified means the route was not observed.
+  vrooli.audio_tools.v1.common.ProviderTier provider_tier = 13;
 }
 
 message StartExperimentRequest {

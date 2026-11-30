@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\'ai-gateway/v1/inventory/inventory.proto\x12\x1evrooli.ai_gateway.v1.inventory\"\xca\x01\n\x0cProviderRole\x12\x1a\n\x08provider\x18\x01 \x01(\tR\x08provider\x12\x12\n\x04role\x18\x02 \x01(\tR\x04role\x12\"\n\x0c\x63\x61pabilities\x18\x03 \x03(\tR\x0c\x63\x61pabilities\x12\x1a\n\x08locality\x18\x04 \x01(\tR\x08locality\x12\x16\n\x06status\x18\x05 \x01(\tR\x06status\x12\x32\n\x15policy_schema_version\x18\x06 \x01(\tR\x13policySchemaVersion\"6\n\x18ListProviderRolesRequest\x12\x1a\n\x08provider\x18\x01 \x01(\tR\x08provider\"{\n\x19ListProviderRolesResponse\x12\x42\n\x05roles\x18\x01 \x03(\x0b\x32,.vrooli.ai_gateway.v1.inventory.ProviderRoleR\x05roles\x12\x1a\n\x08warnings\x18\x02 \x03(\tR\x08warnings\"2\n\x14SmokeProviderRequest\x12\x1a\n\x08provider\x18\x01 \x01(\tR\x08provider\"\xb2\x01\n\x15SmokeProviderResponse\x12\x1a\n\x08provider\x18\x01 \x01(\tR\x08provider\x12\x16\n\x06status\x18\x02 \x01(\tR\x06status\x12\x12\n\x04\x63ode\x18\x03 \x01(\tR\x04\x63ode\x12\x18\n\x07message\x18\x04 \x01(\tR\x07message\x12\x1b\n\texit_code\x18\x05 \x01(\x05R\x08\x65xitCode\x12\x1a\n\x08warnings\x18\x06 \x03(\tR\x08warnings2\x9b\x02\n\x10InventoryService\x12\x88\x01\n\x11ListProviderRoles\x12\x38.vrooli.ai_gateway.v1.inventory.ListProviderRolesRequest\x1a\x39.vrooli.ai_gateway.v1.inventory.ListProviderRolesResponse\x12|\n\rSmokeProvider\x12\x34.vrooli.ai_gateway.v1.inventory.SmokeProviderRequest\x1a\x35.vrooli.ai_gateway.v1.inventory.SmokeProviderResponseBUZSgithub.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inventory;inventory_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\'ai-gateway/v1/inventory/inventory.proto\x12\x1evrooli.ai_gateway.v1.inventory\"\xa0\x01\n\x0e\x44\x65\x63isionLimits\x12%\n\x0e\x63ontext_tokens\x18\x01 \x01(\x05R\rcontextTokens\x12\x1f\n\x0bmax_options\x18\x02 \x01(\x05R\nmaxOptions\x12!\n\x0cscore_levels\x18\x03 \x01(\x05R\x0bscoreLevels\x12#\n\rmax_questions\x18\x04 \x01(\x05R\x0cmaxQuestions\"d\n\x0eModelPlacement\x12\x16\n\x06\x64\x65vice\x18\x01 \x01(\tR\x06\x64\x65vice\x12\x1d\n\nvram_bytes\x18\x02 \x01(\x03R\tvramBytes\x12\x1b\n\tram_bytes\x18\x03 \x01(\x03R\x08ramBytes\"\xf6\x02\n\x0cProviderRole\x12\x1a\n\x08provider\x18\x01 \x01(\tR\x08provider\x12\x12\n\x04role\x18\x02 \x01(\tR\x04role\x12\"\n\x0c\x63\x61pabilities\x18\x03 \x03(\tR\x0c\x63\x61pabilities\x12\x1a\n\x08locality\x18\x04 \x01(\tR\x08locality\x12\x16\n\x06status\x18\x05 \x01(\tR\x06status\x12\x32\n\x15policy_schema_version\x18\x06 \x01(\tR\x13policySchemaVersion\x12\x14\n\x05model\x18\x07 \x01(\tR\x05model\x12\x46\n\x06limits\x18\x08 \x01(\x0b\x32..vrooli.ai_gateway.v1.inventory.DecisionLimitsR\x06limits\x12L\n\tplacement\x18\t \x01(\x0b\x32..vrooli.ai_gateway.v1.inventory.ModelPlacementR\tplacement\"6\n\x18ListProviderRolesRequest\x12\x1a\n\x08provider\x18\x01 \x01(\tR\x08provider\"{\n\x19ListProviderRolesResponse\x12\x42\n\x05roles\x18\x01 \x03(\x0b\x32,.vrooli.ai_gateway.v1.inventory.ProviderRoleR\x05roles\x12\x1a\n\x08warnings\x18\x02 \x03(\tR\x08warnings\"2\n\x14SmokeProviderRequest\x12\x1a\n\x08provider\x18\x01 \x01(\tR\x08provider\"\xb2\x01\n\x15SmokeProviderResponse\x12\x1a\n\x08provider\x18\x01 \x01(\tR\x08provider\x12\x16\n\x06status\x18\x02 \x01(\tR\x06status\x12\x12\n\x04\x63ode\x18\x03 \x01(\tR\x04\x63ode\x12\x18\n\x07message\x18\x04 \x01(\tR\x07message\x12\x1b\n\texit_code\x18\x05 \x01(\x05R\x08\x65xitCode\x12\x1a\n\x08warnings\x18\x06 \x03(\tR\x08warnings2\x9b\x02\n\x10InventoryService\x12\x88\x01\n\x11ListProviderRoles\x12\x38.vrooli.ai_gateway.v1.inventory.ListProviderRolesRequest\x1a\x39.vrooli.ai_gateway.v1.inventory.ListProviderRolesResponse\x12|\n\rSmokeProvider\x12\x34.vrooli.ai_gateway.v1.inventory.SmokeProviderRequest\x1a\x35.vrooli.ai_gateway.v1.inventory.SmokeProviderResponseBUZSgithub.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inventory;inventory_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -32,16 +32,20 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'ai_gateway.v1.inventory.inv
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZSgithub.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inventory;inventory_v1'
-  _globals['_PROVIDERROLE']._serialized_start=76
-  _globals['_PROVIDERROLE']._serialized_end=278
-  _globals['_LISTPROVIDERROLESREQUEST']._serialized_start=280
-  _globals['_LISTPROVIDERROLESREQUEST']._serialized_end=334
-  _globals['_LISTPROVIDERROLESRESPONSE']._serialized_start=336
-  _globals['_LISTPROVIDERROLESRESPONSE']._serialized_end=459
-  _globals['_SMOKEPROVIDERREQUEST']._serialized_start=461
-  _globals['_SMOKEPROVIDERREQUEST']._serialized_end=511
-  _globals['_SMOKEPROVIDERRESPONSE']._serialized_start=514
-  _globals['_SMOKEPROVIDERRESPONSE']._serialized_end=692
-  _globals['_INVENTORYSERVICE']._serialized_start=695
-  _globals['_INVENTORYSERVICE']._serialized_end=978
+  _globals['_DECISIONLIMITS']._serialized_start=76
+  _globals['_DECISIONLIMITS']._serialized_end=236
+  _globals['_MODELPLACEMENT']._serialized_start=238
+  _globals['_MODELPLACEMENT']._serialized_end=338
+  _globals['_PROVIDERROLE']._serialized_start=341
+  _globals['_PROVIDERROLE']._serialized_end=715
+  _globals['_LISTPROVIDERROLESREQUEST']._serialized_start=717
+  _globals['_LISTPROVIDERROLESREQUEST']._serialized_end=771
+  _globals['_LISTPROVIDERROLESRESPONSE']._serialized_start=773
+  _globals['_LISTPROVIDERROLESRESPONSE']._serialized_end=896
+  _globals['_SMOKEPROVIDERREQUEST']._serialized_start=898
+  _globals['_SMOKEPROVIDERREQUEST']._serialized_end=948
+  _globals['_SMOKEPROVIDERRESPONSE']._serialized_start=951
+  _globals['_SMOKEPROVIDERRESPONSE']._serialized_end=1129
+  _globals['_INVENTORYSERVICE']._serialized_start=1132
+  _globals['_INVENTORYSERVICE']._serialized_end=1415
 # @@protoc_insertion_point(module_scope)

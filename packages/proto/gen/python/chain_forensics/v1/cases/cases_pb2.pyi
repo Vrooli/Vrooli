@@ -18,6 +18,7 @@ class Chain(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CHAIN_BASE: _ClassVar[Chain]
     CHAIN_SOLANA: _ClassVar[Chain]
     CHAIN_ARBITRUM: _ClassVar[Chain]
+    CHAIN_TRON: _ClassVar[Chain]
 
 class EvidenceKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -41,6 +42,7 @@ CHAIN_ETHEREUM: Chain
 CHAIN_BASE: Chain
 CHAIN_SOLANA: Chain
 CHAIN_ARBITRUM: Chain
+CHAIN_TRON: Chain
 EVIDENCE_KIND_UNSPECIFIED: EvidenceKind
 EVIDENCE_KIND_OBSERVATION: EvidenceKind
 EVIDENCE_KIND_LEGAL_CLAIM: EvidenceKind
@@ -389,6 +391,44 @@ class ExportPrivatePacketResponse(_message.Message):
     packet_json: bytes
     sha256: str
     def __init__(self, schema_version: _Optional[str] = ..., packet_json: _Optional[bytes] = ..., sha256: _Optional[str] = ...) -> None: ...
+
+class DeliverPrivatePacketToAttentionRequest(_message.Message):
+    __slots__ = ("case_id", "packet_sha256")
+    CASE_ID_FIELD_NUMBER: _ClassVar[int]
+    PACKET_SHA256_FIELD_NUMBER: _ClassVar[int]
+    case_id: str
+    packet_sha256: str
+    def __init__(self, case_id: _Optional[str] = ..., packet_sha256: _Optional[str] = ...) -> None: ...
+
+class ListAttentionDeliveriesRequest(_message.Message):
+    __slots__ = ("limit",)
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    limit: int
+    def __init__(self, limit: _Optional[int] = ...) -> None: ...
+
+class AttentionDelivery(_message.Message):
+    __slots__ = ("case_id", "packet_sha256", "delivered_at", "packet_json")
+    CASE_ID_FIELD_NUMBER: _ClassVar[int]
+    PACKET_SHA256_FIELD_NUMBER: _ClassVar[int]
+    DELIVERED_AT_FIELD_NUMBER: _ClassVar[int]
+    PACKET_JSON_FIELD_NUMBER: _ClassVar[int]
+    case_id: str
+    packet_sha256: str
+    delivered_at: _timestamp_pb2.Timestamp
+    packet_json: bytes
+    def __init__(self, case_id: _Optional[str] = ..., packet_sha256: _Optional[str] = ..., delivered_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., packet_json: _Optional[bytes] = ...) -> None: ...
+
+class AttentionDeliveryResponse(_message.Message):
+    __slots__ = ("delivery",)
+    DELIVERY_FIELD_NUMBER: _ClassVar[int]
+    delivery: AttentionDelivery
+    def __init__(self, delivery: _Optional[_Union[AttentionDelivery, _Mapping]] = ...) -> None: ...
+
+class ListAttentionDeliveriesResponse(_message.Message):
+    __slots__ = ("deliveries",)
+    DELIVERIES_FIELD_NUMBER: _ClassVar[int]
+    deliveries: _containers.RepeatedCompositeFieldContainer[AttentionDelivery]
+    def __init__(self, deliveries: _Optional[_Iterable[_Union[AttentionDelivery, _Mapping]]] = ...) -> None: ...
 
 class AnalystLabel(_message.Message):
     __slots__ = ("id", "case_id", "subject", "label", "source_url", "source_citation", "grade", "counter_explanation", "unresolved_gap", "created_at")

@@ -79,6 +79,235 @@ func (WaitUntil) EnumDescriptor() ([]byte, []int) {
 	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{0}
 }
 
+// AIInferenceReceipt records the gateway accounting reported for a browser AI
+// call so clients can display and reconcile the outcome. Token counts, cost,
+// and credits use decimal strings to preserve exact values across clients.
+type AIInferenceReceipt struct {
+	state                  protoimpl.MessageState      `protogen:"open.v1"`
+	RootOperationId        string                      `protobuf:"bytes,1,opt,name=root_operation_id,json=rootOperationId,proto3" json:"root_operation_id,omitempty"`
+	BillingOperationId     string                      `protobuf:"bytes,2,opt,name=billing_operation_id,json=billingOperationId,proto3" json:"billing_operation_id,omitempty"`
+	Source                 string                      `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	Provider               string                      `protobuf:"bytes,4,opt,name=provider,proto3" json:"provider,omitempty"`
+	Model                  string                      `protobuf:"bytes,5,opt,name=model,proto3" json:"model,omitempty"`
+	ProviderCallsMade      int32                       `protobuf:"varint,6,opt,name=provider_calls_made,json=providerCallsMade,proto3" json:"provider_calls_made,omitempty"`
+	InputTokens            string                      `protobuf:"bytes,7,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
+	OutputTokens           string                      `protobuf:"bytes,8,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
+	InputTokensProvenance  string                      `protobuf:"bytes,9,opt,name=input_tokens_provenance,json=inputTokensProvenance,proto3" json:"input_tokens_provenance,omitempty"`
+	OutputTokensProvenance string                      `protobuf:"bytes,10,opt,name=output_tokens_provenance,json=outputTokensProvenance,proto3" json:"output_tokens_provenance,omitempty"`
+	CostMicros             string                      `protobuf:"bytes,11,opt,name=cost_micros,json=costMicros,proto3" json:"cost_micros,omitempty"`
+	CostProvenance         string                      `protobuf:"bytes,12,opt,name=cost_provenance,json=costProvenance,proto3" json:"cost_provenance,omitempty"`
+	CreditsCharged         string                      `protobuf:"bytes,13,opt,name=credits_charged,json=creditsCharged,proto3" json:"credits_charged,omitempty"`
+	AccountingStatus       string                      `protobuf:"bytes,14,opt,name=accounting_status,json=accountingStatus,proto3" json:"accounting_status,omitempty"`
+	Applied                *AIInferenceAppliedSettings `protobuf:"bytes,15,opt,name=applied,proto3" json:"applied,omitempty"`
+	unknownFields          protoimpl.UnknownFields
+	sizeCache              protoimpl.SizeCache
+}
+
+func (x *AIInferenceReceipt) Reset() {
+	*x = AIInferenceReceipt{}
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AIInferenceReceipt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AIInferenceReceipt) ProtoMessage() {}
+
+func (x *AIInferenceReceipt) ProtoReflect() protoreflect.Message {
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AIInferenceReceipt.ProtoReflect.Descriptor instead.
+func (*AIInferenceReceipt) Descriptor() ([]byte, []int) {
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *AIInferenceReceipt) GetRootOperationId() string {
+	if x != nil {
+		return x.RootOperationId
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetBillingOperationId() string {
+	if x != nil {
+		return x.BillingOperationId
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetProvider() string {
+	if x != nil {
+		return x.Provider
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetModel() string {
+	if x != nil {
+		return x.Model
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetProviderCallsMade() int32 {
+	if x != nil {
+		return x.ProviderCallsMade
+	}
+	return 0
+}
+
+func (x *AIInferenceReceipt) GetInputTokens() string {
+	if x != nil {
+		return x.InputTokens
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetOutputTokens() string {
+	if x != nil {
+		return x.OutputTokens
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetInputTokensProvenance() string {
+	if x != nil {
+		return x.InputTokensProvenance
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetOutputTokensProvenance() string {
+	if x != nil {
+		return x.OutputTokensProvenance
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetCostMicros() string {
+	if x != nil {
+		return x.CostMicros
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetCostProvenance() string {
+	if x != nil {
+		return x.CostProvenance
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetCreditsCharged() string {
+	if x != nil {
+		return x.CreditsCharged
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetAccountingStatus() string {
+	if x != nil {
+		return x.AccountingStatus
+	}
+	return ""
+}
+
+func (x *AIInferenceReceipt) GetApplied() *AIInferenceAppliedSettings {
+	if x != nil {
+		return x.Applied
+	}
+	return nil
+}
+
+// AIInferenceAppliedSettings describes the settings the gateway applied to
+// the provider call. A missing temperature means none was sent.
+type AIInferenceAppliedSettings struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	MaxOutputTokensEffective int32                  `protobuf:"varint,1,opt,name=max_output_tokens_effective,json=maxOutputTokensEffective,proto3" json:"max_output_tokens_effective,omitempty"`
+	MaxOutputTokensSource    string                 `protobuf:"bytes,2,opt,name=max_output_tokens_source,json=maxOutputTokensSource,proto3" json:"max_output_tokens_source,omitempty"`
+	TemperatureSent          *float64               `protobuf:"fixed64,3,opt,name=temperature_sent,json=temperatureSent,proto3,oneof" json:"temperature_sent,omitempty"`
+	TemperatureSupport       string                 `protobuf:"bytes,4,opt,name=temperature_support,json=temperatureSupport,proto3" json:"temperature_support,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *AIInferenceAppliedSettings) Reset() {
+	*x = AIInferenceAppliedSettings{}
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AIInferenceAppliedSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AIInferenceAppliedSettings) ProtoMessage() {}
+
+func (x *AIInferenceAppliedSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AIInferenceAppliedSettings.ProtoReflect.Descriptor instead.
+func (*AIInferenceAppliedSettings) Descriptor() ([]byte, []int) {
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *AIInferenceAppliedSettings) GetMaxOutputTokensEffective() int32 {
+	if x != nil {
+		return x.MaxOutputTokensEffective
+	}
+	return 0
+}
+
+func (x *AIInferenceAppliedSettings) GetMaxOutputTokensSource() string {
+	if x != nil {
+		return x.MaxOutputTokensSource
+	}
+	return ""
+}
+
+func (x *AIInferenceAppliedSettings) GetTemperatureSent() float64 {
+	if x != nil && x.TemperatureSent != nil {
+		return *x.TemperatureSent
+	}
+	return 0
+}
+
+func (x *AIInferenceAppliedSettings) GetTemperatureSupport() string {
+	if x != nil {
+		return x.TemperatureSupport
+	}
+	return ""
+}
+
 // Viewport mirrors the optional browser viewport hint accepted by the
 // screenshot endpoint. Server clamps dimensions to [200, 10000] and device
 // scale factor to [0.5, 4.0].
@@ -93,7 +322,7 @@ type Viewport struct {
 
 func (x *Viewport) Reset() {
 	*x = Viewport{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[0]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -105,7 +334,7 @@ func (x *Viewport) String() string {
 func (*Viewport) ProtoMessage() {}
 
 func (x *Viewport) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[0]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -118,7 +347,7 @@ func (x *Viewport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Viewport.ProtoReflect.Descriptor instead.
 func (*Viewport) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{0}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Viewport) GetWidth() int32 {
@@ -155,7 +384,7 @@ type Rectangle struct {
 
 func (x *Rectangle) Reset() {
 	*x = Rectangle{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[1]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -167,7 +396,7 @@ func (x *Rectangle) String() string {
 func (*Rectangle) ProtoMessage() {}
 
 func (x *Rectangle) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[1]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -180,7 +409,7 @@ func (x *Rectangle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Rectangle.ProtoReflect.Descriptor instead.
 func (*Rectangle) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{1}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Rectangle) GetX() float64 {
@@ -228,7 +457,7 @@ type SelectorOption struct {
 
 func (x *SelectorOption) Reset() {
 	*x = SelectorOption{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[2]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -240,7 +469,7 @@ func (x *SelectorOption) String() string {
 func (*SelectorOption) ProtoMessage() {}
 
 func (x *SelectorOption) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[2]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -253,7 +482,7 @@ func (x *SelectorOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectorOption.ProtoReflect.Descriptor instead.
 func (*SelectorOption) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{2}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *SelectorOption) GetSelector() string {
@@ -304,7 +533,7 @@ type ElementInfo struct {
 
 func (x *ElementInfo) Reset() {
 	*x = ElementInfo{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[3]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -316,7 +545,7 @@ func (x *ElementInfo) String() string {
 func (*ElementInfo) ProtoMessage() {}
 
 func (x *ElementInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[3]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -329,7 +558,7 @@ func (x *ElementInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ElementInfo.ProtoReflect.Descriptor instead.
 func (*ElementInfo) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{3}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ElementInfo) GetText() string {
@@ -404,7 +633,7 @@ type PageContext struct {
 
 func (x *PageContext) Reset() {
 	*x = PageContext{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[4]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -416,7 +645,7 @@ func (x *PageContext) String() string {
 func (*PageContext) ProtoMessage() {}
 
 func (x *PageContext) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[4]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -429,7 +658,7 @@ func (x *PageContext) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageContext.ProtoReflect.Descriptor instead.
 func (*PageContext) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{4}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *PageContext) GetTitle() string {
@@ -497,7 +726,7 @@ type AISuggestion struct {
 
 func (x *AISuggestion) Reset() {
 	*x = AISuggestion{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[5]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -509,7 +738,7 @@ func (x *AISuggestion) String() string {
 func (*AISuggestion) ProtoMessage() {}
 
 func (x *AISuggestion) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[5]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -522,7 +751,7 @@ func (x *AISuggestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AISuggestion.ProtoReflect.Descriptor instead.
 func (*AISuggestion) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{5}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AISuggestion) GetAction() string {
@@ -587,7 +816,7 @@ type ConsoleLog struct {
 
 func (x *ConsoleLog) Reset() {
 	*x = ConsoleLog{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[6]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -599,7 +828,7 @@ func (x *ConsoleLog) String() string {
 func (*ConsoleLog) ProtoMessage() {}
 
 func (x *ConsoleLog) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[6]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -612,7 +841,7 @@ func (x *ConsoleLog) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsoleLog.ProtoReflect.Descriptor instead.
 func (*ConsoleLog) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{6}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ConsoleLog) GetLevel() string {
@@ -651,7 +880,7 @@ type ElementHierarchyEntry struct {
 
 func (x *ElementHierarchyEntry) Reset() {
 	*x = ElementHierarchyEntry{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[7]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -663,7 +892,7 @@ func (x *ElementHierarchyEntry) String() string {
 func (*ElementHierarchyEntry) ProtoMessage() {}
 
 func (x *ElementHierarchyEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[7]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -676,7 +905,7 @@ func (x *ElementHierarchyEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ElementHierarchyEntry.ProtoReflect.Descriptor instead.
 func (*ElementHierarchyEntry) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{7}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ElementHierarchyEntry) GetElement() *ElementInfo {
@@ -726,7 +955,7 @@ type ElementSelectionResult struct {
 
 func (x *ElementSelectionResult) Reset() {
 	*x = ElementSelectionResult{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[8]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -738,7 +967,7 @@ func (x *ElementSelectionResult) String() string {
 func (*ElementSelectionResult) ProtoMessage() {}
 
 func (x *ElementSelectionResult) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[8]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -751,7 +980,7 @@ func (x *ElementSelectionResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ElementSelectionResult.ProtoReflect.Descriptor instead.
 func (*ElementSelectionResult) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{8}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ElementSelectionResult) GetElement() *ElementInfo {
@@ -793,7 +1022,7 @@ type TakePreviewScreenshotRequest struct {
 
 func (x *TakePreviewScreenshotRequest) Reset() {
 	*x = TakePreviewScreenshotRequest{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[9]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -805,7 +1034,7 @@ func (x *TakePreviewScreenshotRequest) String() string {
 func (*TakePreviewScreenshotRequest) ProtoMessage() {}
 
 func (x *TakePreviewScreenshotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[9]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -818,7 +1047,7 @@ func (x *TakePreviewScreenshotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakePreviewScreenshotRequest.ProtoReflect.Descriptor instead.
 func (*TakePreviewScreenshotRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{9}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TakePreviewScreenshotRequest) GetUrl() string {
@@ -877,7 +1106,7 @@ type TakePreviewScreenshotResponse struct {
 
 func (x *TakePreviewScreenshotResponse) Reset() {
 	*x = TakePreviewScreenshotResponse{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[10]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -889,7 +1118,7 @@ func (x *TakePreviewScreenshotResponse) String() string {
 func (*TakePreviewScreenshotResponse) ProtoMessage() {}
 
 func (x *TakePreviewScreenshotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[10]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -902,7 +1131,7 @@ func (x *TakePreviewScreenshotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakePreviewScreenshotResponse.ProtoReflect.Descriptor instead.
 func (*TakePreviewScreenshotResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{10}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *TakePreviewScreenshotResponse) GetScreenshotPng() []byte {
@@ -978,7 +1207,7 @@ type GetLinkPreviewRequest struct {
 
 func (x *GetLinkPreviewRequest) Reset() {
 	*x = GetLinkPreviewRequest{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[11]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -990,7 +1219,7 @@ func (x *GetLinkPreviewRequest) String() string {
 func (*GetLinkPreviewRequest) ProtoMessage() {}
 
 func (x *GetLinkPreviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[11]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1003,7 +1232,7 @@ func (x *GetLinkPreviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLinkPreviewRequest.ProtoReflect.Descriptor instead.
 func (*GetLinkPreviewRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{11}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetLinkPreviewRequest) GetUrl() string {
@@ -1029,7 +1258,7 @@ type GetLinkPreviewResponse struct {
 
 func (x *GetLinkPreviewResponse) Reset() {
 	*x = GetLinkPreviewResponse{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[12]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1041,7 +1270,7 @@ func (x *GetLinkPreviewResponse) String() string {
 func (*GetLinkPreviewResponse) ProtoMessage() {}
 
 func (x *GetLinkPreviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[12]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1054,7 +1283,7 @@ func (x *GetLinkPreviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLinkPreviewResponse.ProtoReflect.Descriptor instead.
 func (*GetLinkPreviewResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{12}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetLinkPreviewResponse) GetFound() bool {
@@ -1109,7 +1338,7 @@ type AnalyzeElementsRequest struct {
 
 func (x *AnalyzeElementsRequest) Reset() {
 	*x = AnalyzeElementsRequest{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[13]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1121,7 +1350,7 @@ func (x *AnalyzeElementsRequest) String() string {
 func (*AnalyzeElementsRequest) ProtoMessage() {}
 
 func (x *AnalyzeElementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[13]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1134,7 +1363,7 @@ func (x *AnalyzeElementsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyzeElementsRequest.ProtoReflect.Descriptor instead.
 func (*AnalyzeElementsRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{13}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *AnalyzeElementsRequest) GetUrl() string {
@@ -1151,15 +1380,16 @@ type AnalyzeElementsResponse struct {
 	AiSuggestions []*AISuggestion        `protobuf:"bytes,3,rep,name=ai_suggestions,json=aiSuggestions,proto3" json:"ai_suggestions,omitempty"`
 	PageContext   *PageContext           `protobuf:"bytes,4,opt,name=page_context,json=pageContext,proto3" json:"page_context,omitempty"`
 	// Screenshot is base64-encoded data URL (legacy UI consumes it as <img src>).
-	Screenshot    string                 `protobuf:"bytes,5,opt,name=screenshot,proto3" json:"screenshot,omitempty"`
-	CapturedAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Screenshot       string                 `protobuf:"bytes,5,opt,name=screenshot,proto3" json:"screenshot,omitempty"`
+	CapturedAt       *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
+	InferenceReceipt *AIInferenceReceipt    `protobuf:"bytes,7,opt,name=inference_receipt,json=inferenceReceipt,proto3" json:"inference_receipt,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AnalyzeElementsResponse) Reset() {
 	*x = AnalyzeElementsResponse{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[14]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1171,7 +1401,7 @@ func (x *AnalyzeElementsResponse) String() string {
 func (*AnalyzeElementsResponse) ProtoMessage() {}
 
 func (x *AnalyzeElementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[14]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1184,7 +1414,7 @@ func (x *AnalyzeElementsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnalyzeElementsResponse.ProtoReflect.Descriptor instead.
 func (*AnalyzeElementsResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{14}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AnalyzeElementsResponse) GetSuccess() bool {
@@ -1229,6 +1459,13 @@ func (x *AnalyzeElementsResponse) GetCapturedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *AnalyzeElementsResponse) GetInferenceReceipt() *AIInferenceReceipt {
+	if x != nil {
+		return x.InferenceReceipt
+	}
+	return nil
+}
+
 type GetElementAtCoordinateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Url   string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
@@ -1241,7 +1478,7 @@ type GetElementAtCoordinateRequest struct {
 
 func (x *GetElementAtCoordinateRequest) Reset() {
 	*x = GetElementAtCoordinateRequest{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[15]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1253,7 +1490,7 @@ func (x *GetElementAtCoordinateRequest) String() string {
 func (*GetElementAtCoordinateRequest) ProtoMessage() {}
 
 func (x *GetElementAtCoordinateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[15]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1266,7 +1503,7 @@ func (x *GetElementAtCoordinateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetElementAtCoordinateRequest.ProtoReflect.Descriptor instead.
 func (*GetElementAtCoordinateRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{15}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetElementAtCoordinateRequest) GetUrl() string {
@@ -1299,7 +1536,7 @@ type GetElementAtCoordinateResponse struct {
 
 func (x *GetElementAtCoordinateResponse) Reset() {
 	*x = GetElementAtCoordinateResponse{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[16]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1311,7 +1548,7 @@ func (x *GetElementAtCoordinateResponse) String() string {
 func (*GetElementAtCoordinateResponse) ProtoMessage() {}
 
 func (x *GetElementAtCoordinateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[16]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1324,7 +1561,7 @@ func (x *GetElementAtCoordinateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetElementAtCoordinateResponse.ProtoReflect.Descriptor instead.
 func (*GetElementAtCoordinateResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{16}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetElementAtCoordinateResponse) GetSelection() *ElementSelectionResult {
@@ -1349,7 +1586,7 @@ type AIAnalyzeElementsRequest struct {
 
 func (x *AIAnalyzeElementsRequest) Reset() {
 	*x = AIAnalyzeElementsRequest{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[17]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1361,7 +1598,7 @@ func (x *AIAnalyzeElementsRequest) String() string {
 func (*AIAnalyzeElementsRequest) ProtoMessage() {}
 
 func (x *AIAnalyzeElementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[17]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1374,7 +1611,7 @@ func (x *AIAnalyzeElementsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AIAnalyzeElementsRequest.ProtoReflect.Descriptor instead.
 func (*AIAnalyzeElementsRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{17}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AIAnalyzeElementsRequest) GetUrl() string {
@@ -1399,15 +1636,16 @@ func (x *AIAnalyzeElementsRequest) GetScreenshot() string {
 }
 
 type AIAnalyzeElementsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Suggestions   []*ElementInfo         `protobuf:"bytes,1,rep,name=suggestions,proto3" json:"suggestions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Suggestions      []*ElementInfo         `protobuf:"bytes,1,rep,name=suggestions,proto3" json:"suggestions,omitempty"`
+	InferenceReceipt *AIInferenceReceipt    `protobuf:"bytes,2,opt,name=inference_receipt,json=inferenceReceipt,proto3" json:"inference_receipt,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *AIAnalyzeElementsResponse) Reset() {
 	*x = AIAnalyzeElementsResponse{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[18]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1419,7 +1657,7 @@ func (x *AIAnalyzeElementsResponse) String() string {
 func (*AIAnalyzeElementsResponse) ProtoMessage() {}
 
 func (x *AIAnalyzeElementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[18]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1432,12 +1670,19 @@ func (x *AIAnalyzeElementsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AIAnalyzeElementsResponse.ProtoReflect.Descriptor instead.
 func (*AIAnalyzeElementsResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{18}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AIAnalyzeElementsResponse) GetSuggestions() []*ElementInfo {
 	if x != nil {
 		return x.Suggestions
+	}
+	return nil
+}
+
+func (x *AIAnalyzeElementsResponse) GetInferenceReceipt() *AIInferenceReceipt {
+	if x != nil {
+		return x.InferenceReceipt
 	}
 	return nil
 }
@@ -1461,7 +1706,7 @@ type GetDOMTreeRequest struct {
 
 func (x *GetDOMTreeRequest) Reset() {
 	*x = GetDOMTreeRequest{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[19]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1473,7 +1718,7 @@ func (x *GetDOMTreeRequest) String() string {
 func (*GetDOMTreeRequest) ProtoMessage() {}
 
 func (x *GetDOMTreeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[19]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1486,7 +1731,7 @@ func (x *GetDOMTreeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDOMTreeRequest.ProtoReflect.Descriptor instead.
 func (*GetDOMTreeRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{19}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetDOMTreeRequest) GetUrl() string {
@@ -1543,7 +1788,7 @@ type GetDOMTreeResponse struct {
 
 func (x *GetDOMTreeResponse) Reset() {
 	*x = GetDOMTreeResponse{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[20]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1555,7 +1800,7 @@ func (x *GetDOMTreeResponse) String() string {
 func (*GetDOMTreeResponse) ProtoMessage() {}
 
 func (x *GetDOMTreeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[20]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1568,7 +1813,7 @@ func (x *GetDOMTreeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDOMTreeResponse.ProtoReflect.Descriptor instead.
 func (*GetDOMTreeResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{20}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetDOMTreeResponse) GetTree() *structpb.Struct {
@@ -1594,7 +1839,7 @@ type CreditPolicyInfo struct {
 
 func (x *CreditPolicyInfo) Reset() {
 	*x = CreditPolicyInfo{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[21]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1606,7 +1851,7 @@ func (x *CreditPolicyInfo) String() string {
 func (*CreditPolicyInfo) ProtoMessage() {}
 
 func (x *CreditPolicyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[21]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1619,7 +1864,7 @@ func (x *CreditPolicyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreditPolicyInfo.ProtoReflect.Descriptor instead.
 func (*CreditPolicyInfo) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{21}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CreditPolicyInfo) GetRequiresCredits() bool {
@@ -1664,7 +1909,7 @@ type NavigatorInfo struct {
 
 func (x *NavigatorInfo) Reset() {
 	*x = NavigatorInfo{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[22]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1676,7 +1921,7 @@ func (x *NavigatorInfo) String() string {
 func (*NavigatorInfo) ProtoMessage() {}
 
 func (x *NavigatorInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[22]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1689,7 +1934,7 @@ func (x *NavigatorInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NavigatorInfo.ProtoReflect.Descriptor instead.
 func (*NavigatorInfo) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{22}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *NavigatorInfo) GetType() string {
@@ -1745,7 +1990,7 @@ type ListNavigatorsRequest struct {
 
 func (x *ListNavigatorsRequest) Reset() {
 	*x = ListNavigatorsRequest{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[23]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1757,7 +2002,7 @@ func (x *ListNavigatorsRequest) String() string {
 func (*ListNavigatorsRequest) ProtoMessage() {}
 
 func (x *ListNavigatorsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[23]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1770,7 +2015,7 @@ func (x *ListNavigatorsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNavigatorsRequest.ProtoReflect.Descriptor instead.
 func (*ListNavigatorsRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{23}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListNavigatorsRequest) GetClientSource() string {
@@ -1791,7 +2036,7 @@ type ListNavigatorsResponse struct {
 
 func (x *ListNavigatorsResponse) Reset() {
 	*x = ListNavigatorsResponse{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[24]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1803,7 +2048,7 @@ func (x *ListNavigatorsResponse) String() string {
 func (*ListNavigatorsResponse) ProtoMessage() {}
 
 func (x *ListNavigatorsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[24]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1816,7 +2061,7 @@ func (x *ListNavigatorsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNavigatorsResponse.ProtoReflect.Descriptor instead.
 func (*ListNavigatorsResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{24}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListNavigatorsResponse) GetNavigators() []*NavigatorInfo {
@@ -1846,7 +2091,7 @@ type NavigationPostcondition struct {
 
 func (x *NavigationPostcondition) Reset() {
 	*x = NavigationPostcondition{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[25]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1858,7 +2103,7 @@ func (x *NavigationPostcondition) String() string {
 func (*NavigationPostcondition) ProtoMessage() {}
 
 func (x *NavigationPostcondition) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[25]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1871,7 +2116,7 @@ func (x *NavigationPostcondition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NavigationPostcondition.ProtoReflect.Descriptor instead.
 func (*NavigationPostcondition) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{25}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *NavigationPostcondition) GetSelector() string {
@@ -1908,7 +2153,7 @@ type NavigationExtraction struct {
 
 func (x *NavigationExtraction) Reset() {
 	*x = NavigationExtraction{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[26]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1920,7 +2165,7 @@ func (x *NavigationExtraction) String() string {
 func (*NavigationExtraction) ProtoMessage() {}
 
 func (x *NavigationExtraction) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[26]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1933,7 +2178,7 @@ func (x *NavigationExtraction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NavigationExtraction.ProtoReflect.Descriptor instead.
 func (*NavigationExtraction) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{26}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *NavigationExtraction) GetName() string {
@@ -1992,7 +2237,7 @@ type StartNavigationRequest struct {
 
 func (x *StartNavigationRequest) Reset() {
 	*x = StartNavigationRequest{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[27]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2004,7 +2249,7 @@ func (x *StartNavigationRequest) String() string {
 func (*StartNavigationRequest) ProtoMessage() {}
 
 func (x *StartNavigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[27]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2017,7 +2262,7 @@ func (x *StartNavigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartNavigationRequest.ProtoReflect.Descriptor instead.
 func (*StartNavigationRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{27}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *StartNavigationRequest) GetSessionId() string {
@@ -2104,7 +2349,7 @@ type StartNavigationResponse struct {
 
 func (x *StartNavigationResponse) Reset() {
 	*x = StartNavigationResponse{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[28]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2116,7 +2361,7 @@ func (x *StartNavigationResponse) String() string {
 func (*StartNavigationResponse) ProtoMessage() {}
 
 func (x *StartNavigationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[28]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2129,7 +2374,7 @@ func (x *StartNavigationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartNavigationResponse.ProtoReflect.Descriptor instead.
 func (*StartNavigationResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{28}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *StartNavigationResponse) GetNavigationId() string {
@@ -2182,7 +2427,7 @@ type GetNavigationStatusRequest struct {
 
 func (x *GetNavigationStatusRequest) Reset() {
 	*x = GetNavigationStatusRequest{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[29]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2194,7 +2439,7 @@ func (x *GetNavigationStatusRequest) String() string {
 func (*GetNavigationStatusRequest) ProtoMessage() {}
 
 func (x *GetNavigationStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[29]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2207,7 +2452,7 @@ func (x *GetNavigationStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNavigationStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetNavigationStatusRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{29}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetNavigationStatusRequest) GetNavigationId() string {
@@ -2241,17 +2486,18 @@ type NavigationStep struct {
 	// URL navigated to, or the page URL at the time of the action when known.
 	Url string `protobuf:"bytes,5,opt,name=url,proto3" json:"url,omitempty"`
 	// Navigator reasoning / human-readable description of the step.
-	Description   string                 `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
-	Success       bool                   `protobuf:"varint,7,opt,name=success,proto3" json:"success,omitempty"`
-	Error         string                 `protobuf:"bytes,8,opt,name=error,proto3" json:"error,omitempty"`
-	At            *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=at,proto3" json:"at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Description      string                 `protobuf:"bytes,6,opt,name=description,proto3" json:"description,omitempty"`
+	Success          bool                   `protobuf:"varint,7,opt,name=success,proto3" json:"success,omitempty"`
+	Error            string                 `protobuf:"bytes,8,opt,name=error,proto3" json:"error,omitempty"`
+	At               *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=at,proto3" json:"at,omitempty"`
+	InferenceReceipt *AIInferenceReceipt    `protobuf:"bytes,10,opt,name=inference_receipt,json=inferenceReceipt,proto3" json:"inference_receipt,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *NavigationStep) Reset() {
 	*x = NavigationStep{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[30]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2263,7 +2509,7 @@ func (x *NavigationStep) String() string {
 func (*NavigationStep) ProtoMessage() {}
 
 func (x *NavigationStep) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[30]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2276,7 +2522,7 @@ func (x *NavigationStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NavigationStep.ProtoReflect.Descriptor instead.
 func (*NavigationStep) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{30}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *NavigationStep) GetIndex() int32 {
@@ -2342,6 +2588,13 @@ func (x *NavigationStep) GetAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *NavigationStep) GetInferenceReceipt() *AIInferenceReceipt {
+	if x != nil {
+		return x.InferenceReceipt
+	}
+	return nil
+}
+
 type GetNavigationStatusResponse struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	NavigationId string                 `protobuf:"bytes,1,opt,name=navigation_id,json=navigationId,proto3" json:"navigation_id,omitempty"`
@@ -2374,7 +2627,7 @@ type GetNavigationStatusResponse struct {
 
 func (x *GetNavigationStatusResponse) Reset() {
 	*x = GetNavigationStatusResponse{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[31]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2386,7 +2639,7 @@ func (x *GetNavigationStatusResponse) String() string {
 func (*GetNavigationStatusResponse) ProtoMessage() {}
 
 func (x *GetNavigationStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[31]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2399,7 +2652,7 @@ func (x *GetNavigationStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNavigationStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetNavigationStatusResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{31}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GetNavigationStatusResponse) GetNavigationId() string {
@@ -2523,7 +2776,7 @@ type AbortNavigationRequest struct {
 
 func (x *AbortNavigationRequest) Reset() {
 	*x = AbortNavigationRequest{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[32]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2535,7 +2788,7 @@ func (x *AbortNavigationRequest) String() string {
 func (*AbortNavigationRequest) ProtoMessage() {}
 
 func (x *AbortNavigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[32]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2548,7 +2801,7 @@ func (x *AbortNavigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbortNavigationRequest.ProtoReflect.Descriptor instead.
 func (*AbortNavigationRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{32}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *AbortNavigationRequest) GetNavigationId() string {
@@ -2569,7 +2822,7 @@ type AbortNavigationResponse struct {
 
 func (x *AbortNavigationResponse) Reset() {
 	*x = AbortNavigationResponse{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[33]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2581,7 +2834,7 @@ func (x *AbortNavigationResponse) String() string {
 func (*AbortNavigationResponse) ProtoMessage() {}
 
 func (x *AbortNavigationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[33]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2594,7 +2847,7 @@ func (x *AbortNavigationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbortNavigationResponse.ProtoReflect.Descriptor instead.
 func (*AbortNavigationResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{33}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *AbortNavigationResponse) GetNavigationId() string {
@@ -2627,7 +2880,7 @@ type ResumeNavigationRequest struct {
 
 func (x *ResumeNavigationRequest) Reset() {
 	*x = ResumeNavigationRequest{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[34]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2639,7 +2892,7 @@ func (x *ResumeNavigationRequest) String() string {
 func (*ResumeNavigationRequest) ProtoMessage() {}
 
 func (x *ResumeNavigationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[34]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2652,7 +2905,7 @@ func (x *ResumeNavigationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeNavigationRequest.ProtoReflect.Descriptor instead.
 func (*ResumeNavigationRequest) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{34}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *ResumeNavigationRequest) GetNavigationId() string {
@@ -2673,7 +2926,7 @@ type ResumeNavigationResponse struct {
 
 func (x *ResumeNavigationResponse) Reset() {
 	*x = ResumeNavigationResponse{}
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[35]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2685,7 +2938,7 @@ func (x *ResumeNavigationResponse) String() string {
 func (*ResumeNavigationResponse) ProtoMessage() {}
 
 func (x *ResumeNavigationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[35]
+	mi := &file_browser_automation_studio_v1_ai_ai_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2698,7 +2951,7 @@ func (x *ResumeNavigationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeNavigationResponse.ProtoReflect.Descriptor instead.
 func (*ResumeNavigationResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{35}
+	return file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ResumeNavigationResponse) GetNavigationId() string {
@@ -2726,7 +2979,31 @@ var File_browser_automation_studio_v1_ai_ai_proto protoreflect.FileDescriptor
 
 const file_browser_automation_studio_v1_ai_ai_proto_rawDesc = "" +
 	"\n" +
-	"(browser-automation-studio/v1/ai/ai.proto\x12\x1fbrowser_automation_studio.v1.ai\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9e\x01\n" +
+	"(browser-automation-studio/v1/ai/ai.proto\x12\x1fbrowser_automation_studio.v1.ai\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9d\x05\n" +
+	"\x12AIInferenceReceipt\x12*\n" +
+	"\x11root_operation_id\x18\x01 \x01(\tR\x0frootOperationId\x120\n" +
+	"\x14billing_operation_id\x18\x02 \x01(\tR\x12billingOperationId\x12\x16\n" +
+	"\x06source\x18\x03 \x01(\tR\x06source\x12\x1a\n" +
+	"\bprovider\x18\x04 \x01(\tR\bprovider\x12\x14\n" +
+	"\x05model\x18\x05 \x01(\tR\x05model\x12.\n" +
+	"\x13provider_calls_made\x18\x06 \x01(\x05R\x11providerCallsMade\x12!\n" +
+	"\finput_tokens\x18\a \x01(\tR\vinputTokens\x12#\n" +
+	"\routput_tokens\x18\b \x01(\tR\foutputTokens\x126\n" +
+	"\x17input_tokens_provenance\x18\t \x01(\tR\x15inputTokensProvenance\x128\n" +
+	"\x18output_tokens_provenance\x18\n" +
+	" \x01(\tR\x16outputTokensProvenance\x12\x1f\n" +
+	"\vcost_micros\x18\v \x01(\tR\n" +
+	"costMicros\x12'\n" +
+	"\x0fcost_provenance\x18\f \x01(\tR\x0ecostProvenance\x12'\n" +
+	"\x0fcredits_charged\x18\r \x01(\tR\x0ecreditsCharged\x12+\n" +
+	"\x11accounting_status\x18\x0e \x01(\tR\x10accountingStatus\x12U\n" +
+	"\aapplied\x18\x0f \x01(\v2;.browser_automation_studio.v1.ai.AIInferenceAppliedSettingsR\aapplied\"\x8a\x02\n" +
+	"\x1aAIInferenceAppliedSettings\x12=\n" +
+	"\x1bmax_output_tokens_effective\x18\x01 \x01(\x05R\x18maxOutputTokensEffective\x127\n" +
+	"\x18max_output_tokens_source\x18\x02 \x01(\tR\x15maxOutputTokensSource\x12.\n" +
+	"\x10temperature_sent\x18\x03 \x01(\x01H\x00R\x0ftemperatureSent\x88\x01\x01\x12/\n" +
+	"\x13temperature_support\x18\x04 \x01(\tR\x12temperatureSupportB\x13\n" +
+	"\x11_temperature_sent\"\x9e\x01\n" +
 	"\bViewport\x12\x14\n" +
 	"\x05width\x18\x01 \x01(\x05R\x05width\x12\x16\n" +
 	"\x06height\x18\x02 \x01(\x05R\x06height\x12L\n" +
@@ -2828,7 +3105,7 @@ const file_browser_automation_studio_v1_ai_ai_proto_rawDesc = "" +
 	"\afavicon\x18\x05 \x01(\tR\afavicon\x12\x1b\n" +
 	"\tsite_name\x18\x06 \x01(\tR\bsiteName\"3\n" +
 	"\x16AnalyzeElementsRequest\x12\x19\n" +
-	"\x03url\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03url\"\x81\x03\n" +
+	"\x03url\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03url\"\xe3\x03\n" +
 	"\x17AnalyzeElementsResponse\x12\x18\n" +
 	"\asuccess\x18\x01 \x01(\bR\asuccess\x12H\n" +
 	"\belements\x18\x02 \x03(\v2,.browser_automation_studio.v1.ai.ElementInfoR\belements\x12T\n" +
@@ -2838,7 +3115,8 @@ const file_browser_automation_studio_v1_ai_ai_proto_rawDesc = "" +
 	"screenshot\x18\x05 \x01(\tR\n" +
 	"screenshot\x12;\n" +
 	"\vcaptured_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"capturedAt\"h\n" +
+	"capturedAt\x12`\n" +
+	"\x11inference_receipt\x18\a \x01(\v23.browser_automation_studio.v1.ai.AIInferenceReceiptR\x10inferenceReceipt\"h\n" +
 	"\x1dGetElementAtCoordinateRequest\x12\x19\n" +
 	"\x03url\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03url\x12\x15\n" +
 	"\x01x\x18\x02 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\x01x\x12\x15\n" +
@@ -2850,9 +3128,10 @@ const file_browser_automation_studio_v1_ai_ai_proto_rawDesc = "" +
 	"\x06intent\x18\x02 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06intent\x12\x1e\n" +
 	"\n" +
 	"screenshot\x18\x03 \x01(\tR\n" +
-	"screenshot\"k\n" +
+	"screenshot\"\xcd\x01\n" +
 	"\x19AIAnalyzeElementsResponse\x12N\n" +
-	"\vsuggestions\x18\x01 \x03(\v2,.browser_automation_studio.v1.ai.ElementInfoR\vsuggestions\"\x82\x02\n" +
+	"\vsuggestions\x18\x01 \x03(\v2,.browser_automation_studio.v1.ai.ElementInfoR\vsuggestions\x12`\n" +
+	"\x11inference_receipt\x18\x02 \x01(\v23.browser_automation_studio.v1.ai.AIInferenceReceiptR\x10inferenceReceipt\"\x82\x02\n" +
 	"\x11GetDOMTreeRequest\x12\x19\n" +
 	"\x03url\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03url\x12\x19\n" +
 	"\bwait_for\x18\x02 \x01(\tR\awaitFor\x12I\n" +
@@ -2916,7 +3195,7 @@ const file_browser_automation_studio_v1_ai_ai_proto_rawDesc = "" +
 	"\x1aGetNavigationStatusRequest\x12,\n" +
 	"\rnavigation_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\fnavigationId\x12\x1f\n" +
 	"\vwait_millis\x18\x02 \x01(\x03R\n" +
-	"waitMillis\"\x89\x02\n" +
+	"waitMillis\"\xeb\x02\n" +
 	"\x0eNavigationStep\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x1f\n" +
 	"\vaction_type\x18\x02 \x01(\tR\n" +
@@ -2927,7 +3206,9 @@ const file_browser_automation_studio_v1_ai_ai_proto_rawDesc = "" +
 	"\vdescription\x18\x06 \x01(\tR\vdescription\x12\x18\n" +
 	"\asuccess\x18\a \x01(\bR\asuccess\x12\x14\n" +
 	"\x05error\x18\b \x01(\tR\x05error\x12*\n" +
-	"\x02at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\x93\x05\n" +
+	"\x02at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12`\n" +
+	"\x11inference_receipt\x18\n" +
+	" \x01(\v23.browser_automation_studio.v1.ai.AIInferenceReceiptR\x10inferenceReceipt\"\x93\x05\n" +
 	"\x1bGetNavigationStatusResponse\x12#\n" +
 	"\rnavigation_id\x18\x01 \x01(\tR\fnavigationId\x12\x1d\n" +
 	"\n" +
@@ -2994,105 +3275,111 @@ func file_browser_automation_studio_v1_ai_ai_proto_rawDescGZIP() []byte {
 }
 
 var file_browser_automation_studio_v1_ai_ai_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_browser_automation_studio_v1_ai_ai_proto_msgTypes = make([]protoimpl.MessageInfo, 37)
+var file_browser_automation_studio_v1_ai_ai_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_browser_automation_studio_v1_ai_ai_proto_goTypes = []any{
 	(WaitUntil)(0),                         // 0: browser_automation_studio.v1.ai.WaitUntil
-	(*Viewport)(nil),                       // 1: browser_automation_studio.v1.ai.Viewport
-	(*Rectangle)(nil),                      // 2: browser_automation_studio.v1.ai.Rectangle
-	(*SelectorOption)(nil),                 // 3: browser_automation_studio.v1.ai.SelectorOption
-	(*ElementInfo)(nil),                    // 4: browser_automation_studio.v1.ai.ElementInfo
-	(*PageContext)(nil),                    // 5: browser_automation_studio.v1.ai.PageContext
-	(*AISuggestion)(nil),                   // 6: browser_automation_studio.v1.ai.AISuggestion
-	(*ConsoleLog)(nil),                     // 7: browser_automation_studio.v1.ai.ConsoleLog
-	(*ElementHierarchyEntry)(nil),          // 8: browser_automation_studio.v1.ai.ElementHierarchyEntry
-	(*ElementSelectionResult)(nil),         // 9: browser_automation_studio.v1.ai.ElementSelectionResult
-	(*TakePreviewScreenshotRequest)(nil),   // 10: browser_automation_studio.v1.ai.TakePreviewScreenshotRequest
-	(*TakePreviewScreenshotResponse)(nil),  // 11: browser_automation_studio.v1.ai.TakePreviewScreenshotResponse
-	(*GetLinkPreviewRequest)(nil),          // 12: browser_automation_studio.v1.ai.GetLinkPreviewRequest
-	(*GetLinkPreviewResponse)(nil),         // 13: browser_automation_studio.v1.ai.GetLinkPreviewResponse
-	(*AnalyzeElementsRequest)(nil),         // 14: browser_automation_studio.v1.ai.AnalyzeElementsRequest
-	(*AnalyzeElementsResponse)(nil),        // 15: browser_automation_studio.v1.ai.AnalyzeElementsResponse
-	(*GetElementAtCoordinateRequest)(nil),  // 16: browser_automation_studio.v1.ai.GetElementAtCoordinateRequest
-	(*GetElementAtCoordinateResponse)(nil), // 17: browser_automation_studio.v1.ai.GetElementAtCoordinateResponse
-	(*AIAnalyzeElementsRequest)(nil),       // 18: browser_automation_studio.v1.ai.AIAnalyzeElementsRequest
-	(*AIAnalyzeElementsResponse)(nil),      // 19: browser_automation_studio.v1.ai.AIAnalyzeElementsResponse
-	(*GetDOMTreeRequest)(nil),              // 20: browser_automation_studio.v1.ai.GetDOMTreeRequest
-	(*GetDOMTreeResponse)(nil),             // 21: browser_automation_studio.v1.ai.GetDOMTreeResponse
-	(*CreditPolicyInfo)(nil),               // 22: browser_automation_studio.v1.ai.CreditPolicyInfo
-	(*NavigatorInfo)(nil),                  // 23: browser_automation_studio.v1.ai.NavigatorInfo
-	(*ListNavigatorsRequest)(nil),          // 24: browser_automation_studio.v1.ai.ListNavigatorsRequest
-	(*ListNavigatorsResponse)(nil),         // 25: browser_automation_studio.v1.ai.ListNavigatorsResponse
-	(*NavigationPostcondition)(nil),        // 26: browser_automation_studio.v1.ai.NavigationPostcondition
-	(*NavigationExtraction)(nil),           // 27: browser_automation_studio.v1.ai.NavigationExtraction
-	(*StartNavigationRequest)(nil),         // 28: browser_automation_studio.v1.ai.StartNavigationRequest
-	(*StartNavigationResponse)(nil),        // 29: browser_automation_studio.v1.ai.StartNavigationResponse
-	(*GetNavigationStatusRequest)(nil),     // 30: browser_automation_studio.v1.ai.GetNavigationStatusRequest
-	(*NavigationStep)(nil),                 // 31: browser_automation_studio.v1.ai.NavigationStep
-	(*GetNavigationStatusResponse)(nil),    // 32: browser_automation_studio.v1.ai.GetNavigationStatusResponse
-	(*AbortNavigationRequest)(nil),         // 33: browser_automation_studio.v1.ai.AbortNavigationRequest
-	(*AbortNavigationResponse)(nil),        // 34: browser_automation_studio.v1.ai.AbortNavigationResponse
-	(*ResumeNavigationRequest)(nil),        // 35: browser_automation_studio.v1.ai.ResumeNavigationRequest
-	(*ResumeNavigationResponse)(nil),       // 36: browser_automation_studio.v1.ai.ResumeNavigationResponse
-	nil,                                    // 37: browser_automation_studio.v1.ai.ElementInfo.AttributesEntry
-	(*timestamppb.Timestamp)(nil),          // 38: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),                // 39: google.protobuf.Struct
+	(*AIInferenceReceipt)(nil),             // 1: browser_automation_studio.v1.ai.AIInferenceReceipt
+	(*AIInferenceAppliedSettings)(nil),     // 2: browser_automation_studio.v1.ai.AIInferenceAppliedSettings
+	(*Viewport)(nil),                       // 3: browser_automation_studio.v1.ai.Viewport
+	(*Rectangle)(nil),                      // 4: browser_automation_studio.v1.ai.Rectangle
+	(*SelectorOption)(nil),                 // 5: browser_automation_studio.v1.ai.SelectorOption
+	(*ElementInfo)(nil),                    // 6: browser_automation_studio.v1.ai.ElementInfo
+	(*PageContext)(nil),                    // 7: browser_automation_studio.v1.ai.PageContext
+	(*AISuggestion)(nil),                   // 8: browser_automation_studio.v1.ai.AISuggestion
+	(*ConsoleLog)(nil),                     // 9: browser_automation_studio.v1.ai.ConsoleLog
+	(*ElementHierarchyEntry)(nil),          // 10: browser_automation_studio.v1.ai.ElementHierarchyEntry
+	(*ElementSelectionResult)(nil),         // 11: browser_automation_studio.v1.ai.ElementSelectionResult
+	(*TakePreviewScreenshotRequest)(nil),   // 12: browser_automation_studio.v1.ai.TakePreviewScreenshotRequest
+	(*TakePreviewScreenshotResponse)(nil),  // 13: browser_automation_studio.v1.ai.TakePreviewScreenshotResponse
+	(*GetLinkPreviewRequest)(nil),          // 14: browser_automation_studio.v1.ai.GetLinkPreviewRequest
+	(*GetLinkPreviewResponse)(nil),         // 15: browser_automation_studio.v1.ai.GetLinkPreviewResponse
+	(*AnalyzeElementsRequest)(nil),         // 16: browser_automation_studio.v1.ai.AnalyzeElementsRequest
+	(*AnalyzeElementsResponse)(nil),        // 17: browser_automation_studio.v1.ai.AnalyzeElementsResponse
+	(*GetElementAtCoordinateRequest)(nil),  // 18: browser_automation_studio.v1.ai.GetElementAtCoordinateRequest
+	(*GetElementAtCoordinateResponse)(nil), // 19: browser_automation_studio.v1.ai.GetElementAtCoordinateResponse
+	(*AIAnalyzeElementsRequest)(nil),       // 20: browser_automation_studio.v1.ai.AIAnalyzeElementsRequest
+	(*AIAnalyzeElementsResponse)(nil),      // 21: browser_automation_studio.v1.ai.AIAnalyzeElementsResponse
+	(*GetDOMTreeRequest)(nil),              // 22: browser_automation_studio.v1.ai.GetDOMTreeRequest
+	(*GetDOMTreeResponse)(nil),             // 23: browser_automation_studio.v1.ai.GetDOMTreeResponse
+	(*CreditPolicyInfo)(nil),               // 24: browser_automation_studio.v1.ai.CreditPolicyInfo
+	(*NavigatorInfo)(nil),                  // 25: browser_automation_studio.v1.ai.NavigatorInfo
+	(*ListNavigatorsRequest)(nil),          // 26: browser_automation_studio.v1.ai.ListNavigatorsRequest
+	(*ListNavigatorsResponse)(nil),         // 27: browser_automation_studio.v1.ai.ListNavigatorsResponse
+	(*NavigationPostcondition)(nil),        // 28: browser_automation_studio.v1.ai.NavigationPostcondition
+	(*NavigationExtraction)(nil),           // 29: browser_automation_studio.v1.ai.NavigationExtraction
+	(*StartNavigationRequest)(nil),         // 30: browser_automation_studio.v1.ai.StartNavigationRequest
+	(*StartNavigationResponse)(nil),        // 31: browser_automation_studio.v1.ai.StartNavigationResponse
+	(*GetNavigationStatusRequest)(nil),     // 32: browser_automation_studio.v1.ai.GetNavigationStatusRequest
+	(*NavigationStep)(nil),                 // 33: browser_automation_studio.v1.ai.NavigationStep
+	(*GetNavigationStatusResponse)(nil),    // 34: browser_automation_studio.v1.ai.GetNavigationStatusResponse
+	(*AbortNavigationRequest)(nil),         // 35: browser_automation_studio.v1.ai.AbortNavigationRequest
+	(*AbortNavigationResponse)(nil),        // 36: browser_automation_studio.v1.ai.AbortNavigationResponse
+	(*ResumeNavigationRequest)(nil),        // 37: browser_automation_studio.v1.ai.ResumeNavigationRequest
+	(*ResumeNavigationResponse)(nil),       // 38: browser_automation_studio.v1.ai.ResumeNavigationResponse
+	nil,                                    // 39: browser_automation_studio.v1.ai.ElementInfo.AttributesEntry
+	(*timestamppb.Timestamp)(nil),          // 40: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                // 41: google.protobuf.Struct
 }
 var file_browser_automation_studio_v1_ai_ai_proto_depIdxs = []int32{
-	3,  // 0: browser_automation_studio.v1.ai.ElementInfo.selectors:type_name -> browser_automation_studio.v1.ai.SelectorOption
-	2,  // 1: browser_automation_studio.v1.ai.ElementInfo.bounding_box:type_name -> browser_automation_studio.v1.ai.Rectangle
-	37, // 2: browser_automation_studio.v1.ai.ElementInfo.attributes:type_name -> browser_automation_studio.v1.ai.ElementInfo.AttributesEntry
-	38, // 3: browser_automation_studio.v1.ai.ConsoleLog.timestamp:type_name -> google.protobuf.Timestamp
-	4,  // 4: browser_automation_studio.v1.ai.ElementHierarchyEntry.element:type_name -> browser_automation_studio.v1.ai.ElementInfo
-	4,  // 5: browser_automation_studio.v1.ai.ElementSelectionResult.element:type_name -> browser_automation_studio.v1.ai.ElementInfo
-	8,  // 6: browser_automation_studio.v1.ai.ElementSelectionResult.candidates:type_name -> browser_automation_studio.v1.ai.ElementHierarchyEntry
-	1,  // 7: browser_automation_studio.v1.ai.TakePreviewScreenshotRequest.viewport:type_name -> browser_automation_studio.v1.ai.Viewport
-	0,  // 8: browser_automation_studio.v1.ai.TakePreviewScreenshotRequest.wait_until:type_name -> browser_automation_studio.v1.ai.WaitUntil
-	7,  // 9: browser_automation_studio.v1.ai.TakePreviewScreenshotResponse.console_logs:type_name -> browser_automation_studio.v1.ai.ConsoleLog
-	38, // 10: browser_automation_studio.v1.ai.TakePreviewScreenshotResponse.captured_at:type_name -> google.protobuf.Timestamp
-	39, // 11: browser_automation_studio.v1.ai.TakePreviewScreenshotResponse.events:type_name -> google.protobuf.Struct
-	4,  // 12: browser_automation_studio.v1.ai.AnalyzeElementsResponse.elements:type_name -> browser_automation_studio.v1.ai.ElementInfo
-	6,  // 13: browser_automation_studio.v1.ai.AnalyzeElementsResponse.ai_suggestions:type_name -> browser_automation_studio.v1.ai.AISuggestion
-	5,  // 14: browser_automation_studio.v1.ai.AnalyzeElementsResponse.page_context:type_name -> browser_automation_studio.v1.ai.PageContext
-	38, // 15: browser_automation_studio.v1.ai.AnalyzeElementsResponse.captured_at:type_name -> google.protobuf.Timestamp
-	9,  // 16: browser_automation_studio.v1.ai.GetElementAtCoordinateResponse.selection:type_name -> browser_automation_studio.v1.ai.ElementSelectionResult
-	4,  // 17: browser_automation_studio.v1.ai.AIAnalyzeElementsResponse.suggestions:type_name -> browser_automation_studio.v1.ai.ElementInfo
-	0,  // 18: browser_automation_studio.v1.ai.GetDOMTreeRequest.wait_until:type_name -> browser_automation_studio.v1.ai.WaitUntil
-	39, // 19: browser_automation_studio.v1.ai.GetDOMTreeResponse.tree:type_name -> google.protobuf.Struct
-	22, // 20: browser_automation_studio.v1.ai.NavigatorInfo.credit_policy:type_name -> browser_automation_studio.v1.ai.CreditPolicyInfo
-	23, // 21: browser_automation_studio.v1.ai.ListNavigatorsResponse.navigators:type_name -> browser_automation_studio.v1.ai.NavigatorInfo
-	26, // 22: browser_automation_studio.v1.ai.StartNavigationRequest.postconditions:type_name -> browser_automation_studio.v1.ai.NavigationPostcondition
-	27, // 23: browser_automation_studio.v1.ai.StartNavigationRequest.extraction:type_name -> browser_automation_studio.v1.ai.NavigationExtraction
-	38, // 24: browser_automation_studio.v1.ai.NavigationStep.at:type_name -> google.protobuf.Timestamp
-	38, // 25: browser_automation_studio.v1.ai.GetNavigationStatusResponse.started_at:type_name -> google.protobuf.Timestamp
-	31, // 26: browser_automation_studio.v1.ai.GetNavigationStatusResponse.steps:type_name -> browser_automation_studio.v1.ai.NavigationStep
-	39, // 27: browser_automation_studio.v1.ai.GetNavigationStatusResponse.extracted_data:type_name -> google.protobuf.Struct
-	10, // 28: browser_automation_studio.v1.ai.AIService.TakePreviewScreenshot:input_type -> browser_automation_studio.v1.ai.TakePreviewScreenshotRequest
-	12, // 29: browser_automation_studio.v1.ai.AIService.GetLinkPreview:input_type -> browser_automation_studio.v1.ai.GetLinkPreviewRequest
-	14, // 30: browser_automation_studio.v1.ai.AIService.AnalyzeElements:input_type -> browser_automation_studio.v1.ai.AnalyzeElementsRequest
-	16, // 31: browser_automation_studio.v1.ai.AIService.GetElementAtCoordinate:input_type -> browser_automation_studio.v1.ai.GetElementAtCoordinateRequest
-	18, // 32: browser_automation_studio.v1.ai.AIService.AIAnalyzeElements:input_type -> browser_automation_studio.v1.ai.AIAnalyzeElementsRequest
-	20, // 33: browser_automation_studio.v1.ai.AIService.GetDOMTree:input_type -> browser_automation_studio.v1.ai.GetDOMTreeRequest
-	24, // 34: browser_automation_studio.v1.ai.VisionNavigationService.ListNavigators:input_type -> browser_automation_studio.v1.ai.ListNavigatorsRequest
-	28, // 35: browser_automation_studio.v1.ai.VisionNavigationService.StartNavigation:input_type -> browser_automation_studio.v1.ai.StartNavigationRequest
-	30, // 36: browser_automation_studio.v1.ai.VisionNavigationService.GetNavigationStatus:input_type -> browser_automation_studio.v1.ai.GetNavigationStatusRequest
-	33, // 37: browser_automation_studio.v1.ai.VisionNavigationService.AbortNavigation:input_type -> browser_automation_studio.v1.ai.AbortNavigationRequest
-	35, // 38: browser_automation_studio.v1.ai.VisionNavigationService.ResumeNavigation:input_type -> browser_automation_studio.v1.ai.ResumeNavigationRequest
-	11, // 39: browser_automation_studio.v1.ai.AIService.TakePreviewScreenshot:output_type -> browser_automation_studio.v1.ai.TakePreviewScreenshotResponse
-	13, // 40: browser_automation_studio.v1.ai.AIService.GetLinkPreview:output_type -> browser_automation_studio.v1.ai.GetLinkPreviewResponse
-	15, // 41: browser_automation_studio.v1.ai.AIService.AnalyzeElements:output_type -> browser_automation_studio.v1.ai.AnalyzeElementsResponse
-	17, // 42: browser_automation_studio.v1.ai.AIService.GetElementAtCoordinate:output_type -> browser_automation_studio.v1.ai.GetElementAtCoordinateResponse
-	19, // 43: browser_automation_studio.v1.ai.AIService.AIAnalyzeElements:output_type -> browser_automation_studio.v1.ai.AIAnalyzeElementsResponse
-	21, // 44: browser_automation_studio.v1.ai.AIService.GetDOMTree:output_type -> browser_automation_studio.v1.ai.GetDOMTreeResponse
-	25, // 45: browser_automation_studio.v1.ai.VisionNavigationService.ListNavigators:output_type -> browser_automation_studio.v1.ai.ListNavigatorsResponse
-	29, // 46: browser_automation_studio.v1.ai.VisionNavigationService.StartNavigation:output_type -> browser_automation_studio.v1.ai.StartNavigationResponse
-	32, // 47: browser_automation_studio.v1.ai.VisionNavigationService.GetNavigationStatus:output_type -> browser_automation_studio.v1.ai.GetNavigationStatusResponse
-	34, // 48: browser_automation_studio.v1.ai.VisionNavigationService.AbortNavigation:output_type -> browser_automation_studio.v1.ai.AbortNavigationResponse
-	36, // 49: browser_automation_studio.v1.ai.VisionNavigationService.ResumeNavigation:output_type -> browser_automation_studio.v1.ai.ResumeNavigationResponse
-	39, // [39:50] is the sub-list for method output_type
-	28, // [28:39] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	2,  // 0: browser_automation_studio.v1.ai.AIInferenceReceipt.applied:type_name -> browser_automation_studio.v1.ai.AIInferenceAppliedSettings
+	5,  // 1: browser_automation_studio.v1.ai.ElementInfo.selectors:type_name -> browser_automation_studio.v1.ai.SelectorOption
+	4,  // 2: browser_automation_studio.v1.ai.ElementInfo.bounding_box:type_name -> browser_automation_studio.v1.ai.Rectangle
+	39, // 3: browser_automation_studio.v1.ai.ElementInfo.attributes:type_name -> browser_automation_studio.v1.ai.ElementInfo.AttributesEntry
+	40, // 4: browser_automation_studio.v1.ai.ConsoleLog.timestamp:type_name -> google.protobuf.Timestamp
+	6,  // 5: browser_automation_studio.v1.ai.ElementHierarchyEntry.element:type_name -> browser_automation_studio.v1.ai.ElementInfo
+	6,  // 6: browser_automation_studio.v1.ai.ElementSelectionResult.element:type_name -> browser_automation_studio.v1.ai.ElementInfo
+	10, // 7: browser_automation_studio.v1.ai.ElementSelectionResult.candidates:type_name -> browser_automation_studio.v1.ai.ElementHierarchyEntry
+	3,  // 8: browser_automation_studio.v1.ai.TakePreviewScreenshotRequest.viewport:type_name -> browser_automation_studio.v1.ai.Viewport
+	0,  // 9: browser_automation_studio.v1.ai.TakePreviewScreenshotRequest.wait_until:type_name -> browser_automation_studio.v1.ai.WaitUntil
+	9,  // 10: browser_automation_studio.v1.ai.TakePreviewScreenshotResponse.console_logs:type_name -> browser_automation_studio.v1.ai.ConsoleLog
+	40, // 11: browser_automation_studio.v1.ai.TakePreviewScreenshotResponse.captured_at:type_name -> google.protobuf.Timestamp
+	41, // 12: browser_automation_studio.v1.ai.TakePreviewScreenshotResponse.events:type_name -> google.protobuf.Struct
+	6,  // 13: browser_automation_studio.v1.ai.AnalyzeElementsResponse.elements:type_name -> browser_automation_studio.v1.ai.ElementInfo
+	8,  // 14: browser_automation_studio.v1.ai.AnalyzeElementsResponse.ai_suggestions:type_name -> browser_automation_studio.v1.ai.AISuggestion
+	7,  // 15: browser_automation_studio.v1.ai.AnalyzeElementsResponse.page_context:type_name -> browser_automation_studio.v1.ai.PageContext
+	40, // 16: browser_automation_studio.v1.ai.AnalyzeElementsResponse.captured_at:type_name -> google.protobuf.Timestamp
+	1,  // 17: browser_automation_studio.v1.ai.AnalyzeElementsResponse.inference_receipt:type_name -> browser_automation_studio.v1.ai.AIInferenceReceipt
+	11, // 18: browser_automation_studio.v1.ai.GetElementAtCoordinateResponse.selection:type_name -> browser_automation_studio.v1.ai.ElementSelectionResult
+	6,  // 19: browser_automation_studio.v1.ai.AIAnalyzeElementsResponse.suggestions:type_name -> browser_automation_studio.v1.ai.ElementInfo
+	1,  // 20: browser_automation_studio.v1.ai.AIAnalyzeElementsResponse.inference_receipt:type_name -> browser_automation_studio.v1.ai.AIInferenceReceipt
+	0,  // 21: browser_automation_studio.v1.ai.GetDOMTreeRequest.wait_until:type_name -> browser_automation_studio.v1.ai.WaitUntil
+	41, // 22: browser_automation_studio.v1.ai.GetDOMTreeResponse.tree:type_name -> google.protobuf.Struct
+	24, // 23: browser_automation_studio.v1.ai.NavigatorInfo.credit_policy:type_name -> browser_automation_studio.v1.ai.CreditPolicyInfo
+	25, // 24: browser_automation_studio.v1.ai.ListNavigatorsResponse.navigators:type_name -> browser_automation_studio.v1.ai.NavigatorInfo
+	28, // 25: browser_automation_studio.v1.ai.StartNavigationRequest.postconditions:type_name -> browser_automation_studio.v1.ai.NavigationPostcondition
+	29, // 26: browser_automation_studio.v1.ai.StartNavigationRequest.extraction:type_name -> browser_automation_studio.v1.ai.NavigationExtraction
+	40, // 27: browser_automation_studio.v1.ai.NavigationStep.at:type_name -> google.protobuf.Timestamp
+	1,  // 28: browser_automation_studio.v1.ai.NavigationStep.inference_receipt:type_name -> browser_automation_studio.v1.ai.AIInferenceReceipt
+	40, // 29: browser_automation_studio.v1.ai.GetNavigationStatusResponse.started_at:type_name -> google.protobuf.Timestamp
+	33, // 30: browser_automation_studio.v1.ai.GetNavigationStatusResponse.steps:type_name -> browser_automation_studio.v1.ai.NavigationStep
+	41, // 31: browser_automation_studio.v1.ai.GetNavigationStatusResponse.extracted_data:type_name -> google.protobuf.Struct
+	12, // 32: browser_automation_studio.v1.ai.AIService.TakePreviewScreenshot:input_type -> browser_automation_studio.v1.ai.TakePreviewScreenshotRequest
+	14, // 33: browser_automation_studio.v1.ai.AIService.GetLinkPreview:input_type -> browser_automation_studio.v1.ai.GetLinkPreviewRequest
+	16, // 34: browser_automation_studio.v1.ai.AIService.AnalyzeElements:input_type -> browser_automation_studio.v1.ai.AnalyzeElementsRequest
+	18, // 35: browser_automation_studio.v1.ai.AIService.GetElementAtCoordinate:input_type -> browser_automation_studio.v1.ai.GetElementAtCoordinateRequest
+	20, // 36: browser_automation_studio.v1.ai.AIService.AIAnalyzeElements:input_type -> browser_automation_studio.v1.ai.AIAnalyzeElementsRequest
+	22, // 37: browser_automation_studio.v1.ai.AIService.GetDOMTree:input_type -> browser_automation_studio.v1.ai.GetDOMTreeRequest
+	26, // 38: browser_automation_studio.v1.ai.VisionNavigationService.ListNavigators:input_type -> browser_automation_studio.v1.ai.ListNavigatorsRequest
+	30, // 39: browser_automation_studio.v1.ai.VisionNavigationService.StartNavigation:input_type -> browser_automation_studio.v1.ai.StartNavigationRequest
+	32, // 40: browser_automation_studio.v1.ai.VisionNavigationService.GetNavigationStatus:input_type -> browser_automation_studio.v1.ai.GetNavigationStatusRequest
+	35, // 41: browser_automation_studio.v1.ai.VisionNavigationService.AbortNavigation:input_type -> browser_automation_studio.v1.ai.AbortNavigationRequest
+	37, // 42: browser_automation_studio.v1.ai.VisionNavigationService.ResumeNavigation:input_type -> browser_automation_studio.v1.ai.ResumeNavigationRequest
+	13, // 43: browser_automation_studio.v1.ai.AIService.TakePreviewScreenshot:output_type -> browser_automation_studio.v1.ai.TakePreviewScreenshotResponse
+	15, // 44: browser_automation_studio.v1.ai.AIService.GetLinkPreview:output_type -> browser_automation_studio.v1.ai.GetLinkPreviewResponse
+	17, // 45: browser_automation_studio.v1.ai.AIService.AnalyzeElements:output_type -> browser_automation_studio.v1.ai.AnalyzeElementsResponse
+	19, // 46: browser_automation_studio.v1.ai.AIService.GetElementAtCoordinate:output_type -> browser_automation_studio.v1.ai.GetElementAtCoordinateResponse
+	21, // 47: browser_automation_studio.v1.ai.AIService.AIAnalyzeElements:output_type -> browser_automation_studio.v1.ai.AIAnalyzeElementsResponse
+	23, // 48: browser_automation_studio.v1.ai.AIService.GetDOMTree:output_type -> browser_automation_studio.v1.ai.GetDOMTreeResponse
+	27, // 49: browser_automation_studio.v1.ai.VisionNavigationService.ListNavigators:output_type -> browser_automation_studio.v1.ai.ListNavigatorsResponse
+	31, // 50: browser_automation_studio.v1.ai.VisionNavigationService.StartNavigation:output_type -> browser_automation_studio.v1.ai.StartNavigationResponse
+	34, // 51: browser_automation_studio.v1.ai.VisionNavigationService.GetNavigationStatus:output_type -> browser_automation_studio.v1.ai.GetNavigationStatusResponse
+	36, // 52: browser_automation_studio.v1.ai.VisionNavigationService.AbortNavigation:output_type -> browser_automation_studio.v1.ai.AbortNavigationResponse
+	38, // 53: browser_automation_studio.v1.ai.VisionNavigationService.ResumeNavigation:output_type -> browser_automation_studio.v1.ai.ResumeNavigationResponse
+	43, // [43:54] is the sub-list for method output_type
+	32, // [32:43] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_browser_automation_studio_v1_ai_ai_proto_init() }
@@ -3100,14 +3387,15 @@ func file_browser_automation_studio_v1_ai_ai_proto_init() {
 	if File_browser_automation_studio_v1_ai_ai_proto != nil {
 		return
 	}
-	file_browser_automation_studio_v1_ai_ai_proto_msgTypes[0].OneofWrappers = []any{}
+	file_browser_automation_studio_v1_ai_ai_proto_msgTypes[1].OneofWrappers = []any{}
+	file_browser_automation_studio_v1_ai_ai_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_browser_automation_studio_v1_ai_ai_proto_rawDesc), len(file_browser_automation_studio_v1_ai_ai_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   37,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

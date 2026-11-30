@@ -999,8 +999,12 @@ type GetComponentRequest struct {
 	// Opt-in because ordinary catalog reads do not require a cross-scenario
 	// evidence lookup.
 	IncludeExperience bool `protobuf:"varint,2,opt,name=include_experience,json=includeExperience,proto3" json:"include_experience,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// The published version or open draft the experience snapshot describes.
+	// Empty means the component's latest. A version that does not exist for the
+	// component is an invalid argument.
+	Version       string `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetComponentRequest) Reset() {
@@ -1045,6 +1049,13 @@ func (x *GetComponentRequest) GetIncludeExperience() bool {
 		return x.IncludeExperience
 	}
 	return false
+}
+
+func (x *GetComponentRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
 }
 
 type GetComponentResponse struct {
@@ -1460,8 +1471,12 @@ type ComponentExperienceEvidence struct {
 	ViewportWidth  int32                      `protobuf:"varint,9,opt,name=viewport_width,json=viewportWidth,proto3" json:"viewport_width,omitempty"`
 	ViewportHeight int32                      `protobuf:"varint,10,opt,name=viewport_height,json=viewportHeight,proto3" json:"viewport_height,omitempty"`
 	Measurement    *contract.ClaimMeasurement `protobuf:"bytes,11,opt,name=measurement,proto3" json:"measurement,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The library version this capture was taken on, read from the capture
+	// reference. Empty when the capture does not record one; such a capture
+	// never counts toward the requested version's coverage.
+	CapturedVersion string `protobuf:"bytes,12,opt,name=captured_version,json=capturedVersion,proto3" json:"captured_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ComponentExperienceEvidence) Reset() {
@@ -1569,6 +1584,13 @@ func (x *ComponentExperienceEvidence) GetMeasurement() *contract.ClaimMeasuremen
 		return x.Measurement
 	}
 	return nil
+}
+
+func (x *ComponentExperienceEvidence) GetCapturedVersion() string {
+	if x != nil {
+		return x.CapturedVersion
+	}
+	return ""
 }
 
 // IndexComponentsRequest triggers a re-walk of the configured source root.
@@ -2824,8 +2846,11 @@ type PublishComponentVersionResponse struct {
 	SourcePath    string                 `protobuf:"bytes,3,opt,name=source_path,json=sourcePath,proto3" json:"source_path,omitempty"`
 	ArtifactPaths []string               `protobuf:"bytes,4,rep,name=artifact_paths,json=artifactPaths,proto3" json:"artifact_paths,omitempty"`
 	PreviewPath   string                 `protobuf:"bytes,5,opt,name=preview_path,json=previewPath,proto3" json:"preview_path,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// True when the request found its release already published (a retry after
+	// success): nothing was changed and the fields describe the existing release.
+	AlreadyPublished bool `protobuf:"varint,6,opt,name=already_published,json=alreadyPublished,proto3" json:"already_published,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *PublishComponentVersionResponse) Reset() {
@@ -2891,6 +2916,13 @@ func (x *PublishComponentVersionResponse) GetPreviewPath() string {
 		return x.PreviewPath
 	}
 	return ""
+}
+
+func (x *PublishComponentVersionResponse) GetAlreadyPublished() bool {
+	if x != nil {
+		return x.AlreadyPublished
+	}
+	return false
 }
 
 type UpdateComponentManifestRequest struct {
@@ -3538,6 +3570,127 @@ func (x *UpdateComponentContentResponse) GetSourcePath() string {
 	return ""
 }
 
+// DeleteComponentContentRequest removes one companion file from the component's
+// open draft. Released versions are immutable, so it fails when the component
+// has no draft; the entry source file cannot be deleted.
+type DeleteComponentContentRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Stable libraryId or catalog UUID of the component whose draft is edited.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// File name inside the draft's version folder (for example selectors.json).
+	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// Optional optimistic-concurrency guard: must equal the SHA-256 of the file
+	// being deleted, or the server returns FailedPrecondition.
+	ExpectedSha256 string `protobuf:"bytes,3,opt,name=expected_sha256,json=expectedSha256,proto3" json:"expected_sha256,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *DeleteComponentContentRequest) Reset() {
+	*x = DeleteComponentContentRequest{}
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[39]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteComponentContentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteComponentContentRequest) ProtoMessage() {}
+
+func (x *DeleteComponentContentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[39]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteComponentContentRequest.ProtoReflect.Descriptor instead.
+func (*DeleteComponentContentRequest) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{39}
+}
+
+func (x *DeleteComponentContentRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *DeleteComponentContentRequest) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *DeleteComponentContentRequest) GetExpectedSha256() string {
+	if x != nil {
+		return x.ExpectedSha256
+	}
+	return ""
+}
+
+type DeleteComponentContentResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Echoed source_path of the file just removed.
+	SourcePath string `protobuf:"bytes,1,opt,name=source_path,json=sourcePath,proto3" json:"source_path,omitempty"`
+	// SHA-256 hex digest of the content that was removed.
+	Sha256        string `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteComponentContentResponse) Reset() {
+	*x = DeleteComponentContentResponse{}
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteComponentContentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteComponentContentResponse) ProtoMessage() {}
+
+func (x *DeleteComponentContentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteComponentContentResponse.ProtoReflect.Descriptor instead.
+func (*DeleteComponentContentResponse) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *DeleteComponentContentResponse) GetSourcePath() string {
+	if x != nil {
+		return x.SourcePath
+	}
+	return ""
+}
+
+func (x *DeleteComponentContentResponse) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
 type ComponentVersion struct {
 	state            protoimpl.MessageState     `protogen:"open.v1"`
 	Id               string                     `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -3559,7 +3712,7 @@ type ComponentVersion struct {
 
 func (x *ComponentVersion) Reset() {
 	*x = ComponentVersion{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[39]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3571,7 +3724,7 @@ func (x *ComponentVersion) String() string {
 func (*ComponentVersion) ProtoMessage() {}
 
 func (x *ComponentVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[39]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3584,7 +3737,7 @@ func (x *ComponentVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComponentVersion.ProtoReflect.Descriptor instead.
 func (*ComponentVersion) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{39}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ComponentVersion) GetId() string {
@@ -3689,7 +3842,7 @@ type ComponentKitCompatibility struct {
 
 func (x *ComponentKitCompatibility) Reset() {
 	*x = ComponentKitCompatibility{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[40]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3701,7 +3854,7 @@ func (x *ComponentKitCompatibility) String() string {
 func (*ComponentKitCompatibility) ProtoMessage() {}
 
 func (x *ComponentKitCompatibility) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[40]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3714,7 +3867,7 @@ func (x *ComponentKitCompatibility) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComponentKitCompatibility.ProtoReflect.Descriptor instead.
 func (*ComponentKitCompatibility) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{40}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ComponentKitCompatibility) GetVerdict() ComponentKitCompatibilityVerdict {
@@ -3750,7 +3903,7 @@ type ComponentVersionFile struct {
 
 func (x *ComponentVersionFile) Reset() {
 	*x = ComponentVersionFile{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[41]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3762,7 +3915,7 @@ func (x *ComponentVersionFile) String() string {
 func (*ComponentVersionFile) ProtoMessage() {}
 
 func (x *ComponentVersionFile) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[41]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3775,7 +3928,7 @@ func (x *ComponentVersionFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComponentVersionFile.ProtoReflect.Descriptor instead.
 func (*ComponentVersionFile) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{41}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *ComponentVersionFile) GetPath() string {
@@ -3817,7 +3970,7 @@ type ComponentDesignAffinity struct {
 
 func (x *ComponentDesignAffinity) Reset() {
 	*x = ComponentDesignAffinity{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[42]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3829,7 +3982,7 @@ func (x *ComponentDesignAffinity) String() string {
 func (*ComponentDesignAffinity) ProtoMessage() {}
 
 func (x *ComponentDesignAffinity) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[42]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3842,7 +3995,7 @@ func (x *ComponentDesignAffinity) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComponentDesignAffinity.ProtoReflect.Descriptor instead.
 func (*ComponentDesignAffinity) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{42}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ComponentDesignAffinity) GetStyleId() string {
@@ -3876,7 +4029,7 @@ type ListComponentVersionsRequest struct {
 
 func (x *ListComponentVersionsRequest) Reset() {
 	*x = ListComponentVersionsRequest{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[43]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3888,7 +4041,7 @@ func (x *ListComponentVersionsRequest) String() string {
 func (*ListComponentVersionsRequest) ProtoMessage() {}
 
 func (x *ListComponentVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[43]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3901,7 +4054,7 @@ func (x *ListComponentVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListComponentVersionsRequest.ProtoReflect.Descriptor instead.
 func (*ListComponentVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{43}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListComponentVersionsRequest) GetComponentId() string {
@@ -3927,7 +4080,7 @@ type ListComponentVersionsResponse struct {
 
 func (x *ListComponentVersionsResponse) Reset() {
 	*x = ListComponentVersionsResponse{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[44]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3939,7 +4092,7 @@ func (x *ListComponentVersionsResponse) String() string {
 func (*ListComponentVersionsResponse) ProtoMessage() {}
 
 func (x *ListComponentVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[44]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3952,7 +4105,7 @@ func (x *ListComponentVersionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListComponentVersionsResponse.ProtoReflect.Descriptor instead.
 func (*ListComponentVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{44}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListComponentVersionsResponse) GetVersions() []*ComponentVersion {
@@ -3973,7 +4126,7 @@ type GetComponentVersionContentRequest struct {
 
 func (x *GetComponentVersionContentRequest) Reset() {
 	*x = GetComponentVersionContentRequest{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[45]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3985,7 +4138,7 @@ func (x *GetComponentVersionContentRequest) String() string {
 func (*GetComponentVersionContentRequest) ProtoMessage() {}
 
 func (x *GetComponentVersionContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[45]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3998,7 +4151,7 @@ func (x *GetComponentVersionContentRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use GetComponentVersionContentRequest.ProtoReflect.Descriptor instead.
 func (*GetComponentVersionContentRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{45}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *GetComponentVersionContentRequest) GetComponentId() string {
@@ -4032,7 +4185,7 @@ type GetComponentVersionContentResponse struct {
 
 func (x *GetComponentVersionContentResponse) Reset() {
 	*x = GetComponentVersionContentResponse{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[46]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4044,7 +4197,7 @@ func (x *GetComponentVersionContentResponse) String() string {
 func (*GetComponentVersionContentResponse) ProtoMessage() {}
 
 func (x *GetComponentVersionContentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[46]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4057,7 +4210,7 @@ func (x *GetComponentVersionContentResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use GetComponentVersionContentResponse.ProtoReflect.Descriptor instead.
 func (*GetComponentVersionContentResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{46}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *GetComponentVersionContentResponse) GetVersion() *ComponentVersion {
@@ -4088,7 +4241,7 @@ type ResolveLibraryImportRequest struct {
 
 func (x *ResolveLibraryImportRequest) Reset() {
 	*x = ResolveLibraryImportRequest{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[47]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4100,7 +4253,7 @@ func (x *ResolveLibraryImportRequest) String() string {
 func (*ResolveLibraryImportRequest) ProtoMessage() {}
 
 func (x *ResolveLibraryImportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[47]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4113,7 +4266,7 @@ func (x *ResolveLibraryImportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveLibraryImportRequest.ProtoReflect.Descriptor instead.
 func (*ResolveLibraryImportRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{47}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ResolveLibraryImportRequest) GetSpecifier() string {
@@ -4147,7 +4300,7 @@ type ResolveLibraryImportResponse struct {
 
 func (x *ResolveLibraryImportResponse) Reset() {
 	*x = ResolveLibraryImportResponse{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[48]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4159,7 +4312,7 @@ func (x *ResolveLibraryImportResponse) String() string {
 func (*ResolveLibraryImportResponse) ProtoMessage() {}
 
 func (x *ResolveLibraryImportResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[48]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4172,7 +4325,7 @@ func (x *ResolveLibraryImportResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveLibraryImportResponse.ProtoReflect.Descriptor instead.
 func (*ResolveLibraryImportResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{48}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ResolveLibraryImportResponse) GetResolved() bool {
@@ -4262,7 +4415,7 @@ type ComponentStory struct {
 
 func (x *ComponentStory) Reset() {
 	*x = ComponentStory{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[49]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4274,7 +4427,7 @@ func (x *ComponentStory) String() string {
 func (*ComponentStory) ProtoMessage() {}
 
 func (x *ComponentStory) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[49]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4287,7 +4440,7 @@ func (x *ComponentStory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ComponentStory.ProtoReflect.Descriptor instead.
 func (*ComponentStory) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{49}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ComponentStory) GetId() string {
@@ -4392,7 +4545,7 @@ type ListComponentStoriesRequest struct {
 
 func (x *ListComponentStoriesRequest) Reset() {
 	*x = ListComponentStoriesRequest{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[50]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4404,7 +4557,7 @@ func (x *ListComponentStoriesRequest) String() string {
 func (*ListComponentStoriesRequest) ProtoMessage() {}
 
 func (x *ListComponentStoriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[50]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4417,7 +4570,7 @@ func (x *ListComponentStoriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListComponentStoriesRequest.ProtoReflect.Descriptor instead.
 func (*ListComponentStoriesRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{50}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ListComponentStoriesRequest) GetComponentId() string {
@@ -4452,7 +4605,7 @@ type ListComponentStoriesResponse struct {
 
 func (x *ListComponentStoriesResponse) Reset() {
 	*x = ListComponentStoriesResponse{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[51]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4464,7 +4617,7 @@ func (x *ListComponentStoriesResponse) String() string {
 func (*ListComponentStoriesResponse) ProtoMessage() {}
 
 func (x *ListComponentStoriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[51]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4477,7 +4630,7 @@ func (x *ListComponentStoriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListComponentStoriesResponse.ProtoReflect.Descriptor instead.
 func (*ListComponentStoriesResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{51}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListComponentStoriesResponse) GetStories() []*ComponentStory {
@@ -4508,7 +4661,7 @@ type ListPreviewFramesRequest struct {
 
 func (x *ListPreviewFramesRequest) Reset() {
 	*x = ListPreviewFramesRequest{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[52]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4520,7 +4673,7 @@ func (x *ListPreviewFramesRequest) String() string {
 func (*ListPreviewFramesRequest) ProtoMessage() {}
 
 func (x *ListPreviewFramesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[52]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4533,7 +4686,7 @@ func (x *ListPreviewFramesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPreviewFramesRequest.ProtoReflect.Descriptor instead.
 func (*ListPreviewFramesRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{52}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ListPreviewFramesRequest) GetComponentId() string {
@@ -4574,7 +4727,7 @@ type PreviewFrameCandidate struct {
 
 func (x *PreviewFrameCandidate) Reset() {
 	*x = PreviewFrameCandidate{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[53]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4586,7 +4739,7 @@ func (x *PreviewFrameCandidate) String() string {
 func (*PreviewFrameCandidate) ProtoMessage() {}
 
 func (x *PreviewFrameCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[53]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4599,7 +4752,7 @@ func (x *PreviewFrameCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewFrameCandidate.ProtoReflect.Descriptor instead.
 func (*PreviewFrameCandidate) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{53}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *PreviewFrameCandidate) GetAsset() string {
@@ -4674,7 +4827,7 @@ type ListPreviewFramesResponse struct {
 
 func (x *ListPreviewFramesResponse) Reset() {
 	*x = ListPreviewFramesResponse{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[54]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4686,7 +4839,7 @@ func (x *ListPreviewFramesResponse) String() string {
 func (*ListPreviewFramesResponse) ProtoMessage() {}
 
 func (x *ListPreviewFramesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[54]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4699,7 +4852,7 @@ func (x *ListPreviewFramesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPreviewFramesResponse.ProtoReflect.Descriptor instead.
 func (*ListPreviewFramesResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{54}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ListPreviewFramesResponse) GetCandidates() []*PreviewFrameCandidate {
@@ -4728,7 +4881,7 @@ type PersistPreviewFrameRequest struct {
 
 func (x *PersistPreviewFrameRequest) Reset() {
 	*x = PersistPreviewFrameRequest{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[55]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4740,7 +4893,7 @@ func (x *PersistPreviewFrameRequest) String() string {
 func (*PersistPreviewFrameRequest) ProtoMessage() {}
 
 func (x *PersistPreviewFrameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[55]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4753,7 +4906,7 @@ func (x *PersistPreviewFrameRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistPreviewFrameRequest.ProtoReflect.Descriptor instead.
 func (*PersistPreviewFrameRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{55}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *PersistPreviewFrameRequest) GetComponentId() string {
@@ -4825,7 +4978,7 @@ type PersistPreviewFrameResponse struct {
 
 func (x *PersistPreviewFrameResponse) Reset() {
 	*x = PersistPreviewFrameResponse{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[56]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4837,7 +4990,7 @@ func (x *PersistPreviewFrameResponse) String() string {
 func (*PersistPreviewFrameResponse) ProtoMessage() {}
 
 func (x *PersistPreviewFrameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[56]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4850,7 +5003,7 @@ func (x *PersistPreviewFrameResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PersistPreviewFrameResponse.ProtoReflect.Descriptor instead.
 func (*PersistPreviewFrameResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{56}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *PersistPreviewFrameResponse) GetComponentId() string {
@@ -4900,7 +5053,7 @@ type DesignStyle struct {
 
 func (x *DesignStyle) Reset() {
 	*x = DesignStyle{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[57]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4912,7 +5065,7 @@ func (x *DesignStyle) String() string {
 func (*DesignStyle) ProtoMessage() {}
 
 func (x *DesignStyle) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[57]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4925,7 +5078,7 @@ func (x *DesignStyle) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DesignStyle.ProtoReflect.Descriptor instead.
 func (*DesignStyle) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{57}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *DesignStyle) GetId() string {
@@ -4964,7 +5117,7 @@ type ListDesignStylesRequest struct {
 
 func (x *ListDesignStylesRequest) Reset() {
 	*x = ListDesignStylesRequest{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[58]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4976,7 +5129,7 @@ func (x *ListDesignStylesRequest) String() string {
 func (*ListDesignStylesRequest) ProtoMessage() {}
 
 func (x *ListDesignStylesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[58]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4989,7 +5142,7 @@ func (x *ListDesignStylesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDesignStylesRequest.ProtoReflect.Descriptor instead.
 func (*ListDesignStylesRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{58}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{60}
 }
 
 type ListDesignStylesResponse struct {
@@ -5001,7 +5154,7 @@ type ListDesignStylesResponse struct {
 
 func (x *ListDesignStylesResponse) Reset() {
 	*x = ListDesignStylesResponse{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[59]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5013,7 +5166,7 @@ func (x *ListDesignStylesResponse) String() string {
 func (*ListDesignStylesResponse) ProtoMessage() {}
 
 func (x *ListDesignStylesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[59]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5026,7 +5179,7 @@ func (x *ListDesignStylesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDesignStylesResponse.ProtoReflect.Descriptor instead.
 func (*ListDesignStylesResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{59}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *ListDesignStylesResponse) GetStyles() []*DesignStyle {
@@ -5047,7 +5200,7 @@ type ValidateStyleFitRequest struct {
 
 func (x *ValidateStyleFitRequest) Reset() {
 	*x = ValidateStyleFitRequest{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[60]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5059,7 +5212,7 @@ func (x *ValidateStyleFitRequest) String() string {
 func (*ValidateStyleFitRequest) ProtoMessage() {}
 
 func (x *ValidateStyleFitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[60]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5072,7 +5225,7 @@ func (x *ValidateStyleFitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateStyleFitRequest.ProtoReflect.Descriptor instead.
 func (*ValidateStyleFitRequest) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{60}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ValidateStyleFitRequest) GetComponentId() string {
@@ -5111,7 +5264,7 @@ type ValidateStyleFitResponse struct {
 
 func (x *ValidateStyleFitResponse) Reset() {
 	*x = ValidateStyleFitResponse{}
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[61]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5123,7 +5276,7 @@ func (x *ValidateStyleFitResponse) String() string {
 func (*ValidateStyleFitResponse) ProtoMessage() {}
 
 func (x *ValidateStyleFitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_components_components_proto_msgTypes[61]
+	mi := &file_react_component_library_v1_components_components_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5136,7 +5289,7 @@ func (x *ValidateStyleFitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateStyleFitResponse.ProtoReflect.Descriptor instead.
 func (*ValidateStyleFitResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{61}
+	return file_react_component_library_v1_components_components_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ValidateStyleFitResponse) GetKind() StyleFitVerdictKind {
@@ -5260,10 +5413,11 @@ const file_react_component_library_v1_components_components_proto_rawDesc = "" +
 	"\x16ListComponentsResponse\x12W\n" +
 	"\n" +
 	"components\x18\x01 \x03(\v27.vrooli.react_component_library.v1.components.ComponentR\n" +
-	"components\"T\n" +
+	"components\"n\n" +
 	"\x13GetComponentRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12-\n" +
-	"\x12include_experience\x18\x02 \x01(\bR\x11includeExperience\"\xd0\x01\n" +
+	"\x12include_experience\x18\x02 \x01(\bR\x11includeExperience\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion\"\xd0\x01\n" +
 	"\x14GetComponentResponse\x12U\n" +
 	"\tcomponent\x18\x01 \x01(\v27.vrooli.react_component_library.v1.components.ComponentR\tcomponent\x12a\n" +
 	"\n" +
@@ -5298,7 +5452,7 @@ const file_react_component_library_v1_components_components_proto_rawDesc = "" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x1c\n" +
 	"\tstatement\x18\x03 \x01(\tR\tstatement\x12\x12\n" +
 	"\x04tier\x18\x04 \x01(\tR\x04tier\x12\x16\n" +
-	"\x06states\x18\x05 \x03(\tR\x06states\"\xb1\x03\n" +
+	"\x06states\x18\x05 \x03(\tR\x06states\"\xdc\x03\n" +
 	"\x1bComponentExperienceEvidence\x12\x19\n" +
 	"\bclaim_id\x18\x01 \x01(\tR\aclaimId\x12\x18\n" +
 	"\averdict\x18\x02 \x01(\tR\averdict\x12\x19\n" +
@@ -5313,7 +5467,8 @@ const file_react_component_library_v1_components_components_proto_rawDesc = "" +
 	"\x0eviewport_width\x18\t \x01(\x05R\rviewportWidth\x12'\n" +
 	"\x0fviewport_height\x18\n" +
 	" \x01(\x05R\x0eviewportHeight\x12Y\n" +
-	"\vmeasurement\x18\v \x01(\v27.vrooli.experience_manager.v1.contract.ClaimMeasurementR\vmeasurement\";\n" +
+	"\vmeasurement\x18\v \x01(\v27.vrooli.experience_manager.v1.contract.ClaimMeasurementR\vmeasurement\x12)\n" +
+	"\x10captured_version\x18\f \x01(\tR\x0fcapturedVersion\";\n" +
 	"\x16IndexComponentsRequest\x12!\n" +
 	"\fno_reconcile\x18\x01 \x01(\bR\vnoReconcile\"\xd6\x01\n" +
 	"\x17IndexComponentsResponse\x12\x18\n" +
@@ -5418,14 +5573,15 @@ const file_react_component_library_v1_components_components_proto_rawDesc = "" +
 	"\rdraft_version\x18\x02 \x01(\tR\fdraftVersion\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12!\n" +
 	"\fchangelog_md\x18\x04 \x01(\tR\vchangelogMd\x12:\n" +
-	"\x19acknowledge_parity_waiver\x18\x05 \x01(\bR\x17acknowledgeParityWaiver\"\xbd\x02\n" +
+	"\x19acknowledge_parity_waiver\x18\x05 \x01(\bR\x17acknowledgeParityWaiver\"\xea\x02\n" +
 	"\x1fPublishComponentVersionResponse\x12U\n" +
 	"\tcomponent\x18\x01 \x01(\v27.vrooli.react_component_library.v1.components.ComponentR\tcomponent\x12X\n" +
 	"\aversion\x18\x02 \x01(\v2>.vrooli.react_component_library.v1.components.ComponentVersionR\aversion\x12\x1f\n" +
 	"\vsource_path\x18\x03 \x01(\tR\n" +
 	"sourcePath\x12%\n" +
 	"\x0eartifact_paths\x18\x04 \x03(\tR\rartifactPaths\x12!\n" +
-	"\fpreview_path\x18\x05 \x01(\tR\vpreviewPath\"\xb9\x05\n" +
+	"\fpreview_path\x18\x05 \x01(\tR\vpreviewPath\x12+\n" +
+	"\x11already_published\x18\x06 \x01(\bR\x10alreadyPublished\"\xb9\x05\n" +
 	"\x1eUpdateComponentManifestRequest\x12!\n" +
 	"\fcomponent_id\x18\x01 \x01(\tR\vcomponentId\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12 \n" +
@@ -5483,7 +5639,15 @@ const file_react_component_library_v1_components_components_proto_rawDesc = "" +
 	"\x1eUpdateComponentContentResponse\x12\x16\n" +
 	"\x06sha256\x18\x01 \x01(\tR\x06sha256\x12\x1f\n" +
 	"\vsource_path\x18\x02 \x01(\tR\n" +
-	"sourcePath\"\xf6\x05\n" +
+	"sourcePath\"l\n" +
+	"\x1dDeleteComponentContentRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12'\n" +
+	"\x0fexpected_sha256\x18\x03 \x01(\tR\x0eexpectedSha256\"Y\n" +
+	"\x1eDeleteComponentContentResponse\x12\x1f\n" +
+	"\vsource_path\x18\x01 \x01(\tR\n" +
+	"sourcePath\x12\x16\n" +
+	"\x06sha256\x18\x02 \x01(\tR\x06sha256\"\xf6\x05\n" +
 	"\x10ComponentVersion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fcomponent_id\x18\x02 \x01(\tR\vcomponentId\x12\x1d\n" +
@@ -5663,22 +5827,12 @@ const file_react_component_library_v1_components_components_proto_rawDesc = "" +
 	"\"STYLE_FIT_VERDICT_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19STYLE_FIT_VERDICT_KIND_OK\x10\x01\x12\x1f\n" +
 	"\x1bSTYLE_FIT_VERDICT_KIND_INFO\x10\x02\x12\x1f\n" +
-	"\x1bSTYLE_FIT_VERDICT_KIND_WARN\x10\x032\xf4\x1d\n" +
+	"\x1bSTYLE_FIT_VERDICT_KIND_WARN\x10\x032\x94\x10\n" +
 	"\x11ComponentsService\x12\x9b\x01\n" +
 	"\x0eListComponents\x12C.vrooli.react_component_library.v1.components.ListComponentsRequest\x1aD.vrooli.react_component_library.v1.components.ListComponentsResponse\x12\x95\x01\n" +
 	"\fGetComponent\x12A.vrooli.react_component_library.v1.components.GetComponentRequest\x1aB.vrooli.react_component_library.v1.components.GetComponentResponse\x12\xb6\x01\n" +
 	"\x17GetComponentByLibraryId\x12L.vrooli.react_component_library.v1.components.GetComponentByLibraryIdRequest\x1aM.vrooli.react_component_library.v1.components.GetComponentByLibraryIdResponse\x12\x9e\x01\n" +
-	"\x0fIndexComponents\x12D.vrooli.react_component_library.v1.components.IndexComponentsRequest\x1aE.vrooli.react_component_library.v1.components.IndexComponentsResponse\x12\xaa\x01\n" +
-	"\x13InitializeComponent\x12H.vrooli.react_component_library.v1.components.InitializeComponentRequest\x1aI.vrooli.react_component_library.v1.components.InitializeComponentResponse\x12\x9e\x01\n" +
-	"\x0fIngestComponent\x12D.vrooli.react_component_library.v1.components.IngestComponentRequest\x1aE.vrooli.react_component_library.v1.components.IngestComponentResponse\x12\xb0\x01\n" +
-	"\x15BeginComponentVersion\x12J.vrooli.react_component_library.v1.components.BeginComponentVersionRequest\x1aK.vrooli.react_component_library.v1.components.BeginComponentVersionResponse\x12\xb0\x01\n" +
-	"\x15CheckComponentVersion\x12J.vrooli.react_component_library.v1.components.CheckComponentVersionRequest\x1aK.vrooli.react_component_library.v1.components.CheckComponentVersionResponse\x12\xb6\x01\n" +
-	"\x17PublishComponentVersion\x12L.vrooli.react_component_library.v1.components.PublishComponentVersionRequest\x1aM.vrooli.react_component_library.v1.components.PublishComponentVersionResponse\x12\xb3\x01\n" +
-	"\x16CreateComponentVersion\x12K.vrooli.react_component_library.v1.components.CreateComponentVersionRequest\x1aL.vrooli.react_component_library.v1.components.CreateComponentVersionResponse\x12\xb6\x01\n" +
-	"\x17UpdateComponentManifest\x12L.vrooli.react_component_library.v1.components.UpdateComponentManifestRequest\x1aM.vrooli.react_component_library.v1.components.UpdateComponentManifestResponse\x12\x9e\x01\n" +
-	"\x0fRetireComponent\x12D.vrooli.react_component_library.v1.components.RetireComponentRequest\x1aE.vrooli.react_component_library.v1.components.RetireComponentResponse\x12\xaa\x01\n" +
-	"\x13GetComponentContent\x12H.vrooli.react_component_library.v1.components.GetComponentContentRequest\x1aI.vrooli.react_component_library.v1.components.GetComponentContentResponse\x12\xb3\x01\n" +
-	"\x16UpdateComponentContent\x12K.vrooli.react_component_library.v1.components.UpdateComponentContentRequest\x1aL.vrooli.react_component_library.v1.components.UpdateComponentContentResponse\x12\xb0\x01\n" +
+	"\x0fIndexComponents\x12D.vrooli.react_component_library.v1.components.IndexComponentsRequest\x1aE.vrooli.react_component_library.v1.components.IndexComponentsResponse\x12\xb0\x01\n" +
 	"\x15ListComponentVersions\x12J.vrooli.react_component_library.v1.components.ListComponentVersionsRequest\x1aK.vrooli.react_component_library.v1.components.ListComponentVersionsResponse\x12\xbf\x01\n" +
 	"\x1aGetComponentVersionContent\x12O.vrooli.react_component_library.v1.components.GetComponentVersionContentRequest\x1aP.vrooli.react_component_library.v1.components.GetComponentVersionContentResponse\x12\xad\x01\n" +
 	"\x14ResolveLibraryImport\x12I.vrooli.react_component_library.v1.components.ResolveLibraryImportRequest\x1aJ.vrooli.react_component_library.v1.components.ResolveLibraryImportResponse\x12\xad\x01\n" +
@@ -5701,7 +5855,7 @@ func file_react_component_library_v1_components_components_proto_rawDescGZIP() [
 }
 
 var file_react_component_library_v1_components_components_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_react_component_library_v1_components_components_proto_msgTypes = make([]protoimpl.MessageInfo, 63)
+var file_react_component_library_v1_components_components_proto_msgTypes = make([]protoimpl.MessageInfo, 65)
 var file_react_component_library_v1_components_components_proto_goTypes = []any{
 	(AssetKind)(0),                             // 0: vrooli.react_component_library.v1.components.AssetKind
 	(ComponentVersionIntent)(0),                // 1: vrooli.react_component_library.v1.components.ComponentVersionIntent
@@ -5748,43 +5902,45 @@ var file_react_component_library_v1_components_components_proto_goTypes = []any{
 	(*GetComponentContentResponse)(nil),        // 42: vrooli.react_component_library.v1.components.GetComponentContentResponse
 	(*UpdateComponentContentRequest)(nil),      // 43: vrooli.react_component_library.v1.components.UpdateComponentContentRequest
 	(*UpdateComponentContentResponse)(nil),     // 44: vrooli.react_component_library.v1.components.UpdateComponentContentResponse
-	(*ComponentVersion)(nil),                   // 45: vrooli.react_component_library.v1.components.ComponentVersion
-	(*ComponentKitCompatibility)(nil),          // 46: vrooli.react_component_library.v1.components.ComponentKitCompatibility
-	(*ComponentVersionFile)(nil),               // 47: vrooli.react_component_library.v1.components.ComponentVersionFile
-	(*ComponentDesignAffinity)(nil),            // 48: vrooli.react_component_library.v1.components.ComponentDesignAffinity
-	(*ListComponentVersionsRequest)(nil),       // 49: vrooli.react_component_library.v1.components.ListComponentVersionsRequest
-	(*ListComponentVersionsResponse)(nil),      // 50: vrooli.react_component_library.v1.components.ListComponentVersionsResponse
-	(*GetComponentVersionContentRequest)(nil),  // 51: vrooli.react_component_library.v1.components.GetComponentVersionContentRequest
-	(*GetComponentVersionContentResponse)(nil), // 52: vrooli.react_component_library.v1.components.GetComponentVersionContentResponse
-	(*ResolveLibraryImportRequest)(nil),        // 53: vrooli.react_component_library.v1.components.ResolveLibraryImportRequest
-	(*ResolveLibraryImportResponse)(nil),       // 54: vrooli.react_component_library.v1.components.ResolveLibraryImportResponse
-	(*ComponentStory)(nil),                     // 55: vrooli.react_component_library.v1.components.ComponentStory
-	(*ListComponentStoriesRequest)(nil),        // 56: vrooli.react_component_library.v1.components.ListComponentStoriesRequest
-	(*ListComponentStoriesResponse)(nil),       // 57: vrooli.react_component_library.v1.components.ListComponentStoriesResponse
-	(*ListPreviewFramesRequest)(nil),           // 58: vrooli.react_component_library.v1.components.ListPreviewFramesRequest
-	(*PreviewFrameCandidate)(nil),              // 59: vrooli.react_component_library.v1.components.PreviewFrameCandidate
-	(*ListPreviewFramesResponse)(nil),          // 60: vrooli.react_component_library.v1.components.ListPreviewFramesResponse
-	(*PersistPreviewFrameRequest)(nil),         // 61: vrooli.react_component_library.v1.components.PersistPreviewFrameRequest
-	(*PersistPreviewFrameResponse)(nil),        // 62: vrooli.react_component_library.v1.components.PersistPreviewFrameResponse
-	(*DesignStyle)(nil),                        // 63: vrooli.react_component_library.v1.components.DesignStyle
-	(*ListDesignStylesRequest)(nil),            // 64: vrooli.react_component_library.v1.components.ListDesignStylesRequest
-	(*ListDesignStylesResponse)(nil),           // 65: vrooli.react_component_library.v1.components.ListDesignStylesResponse
-	(*ValidateStyleFitRequest)(nil),            // 66: vrooli.react_component_library.v1.components.ValidateStyleFitRequest
-	(*ValidateStyleFitResponse)(nil),           // 67: vrooli.react_component_library.v1.components.ValidateStyleFitResponse
-	nil,                                        // 68: vrooli.react_component_library.v1.components.Component.HeadersEntry
-	(*timestamppb.Timestamp)(nil),              // 69: google.protobuf.Timestamp
-	(*contract.ClaimMeasurement)(nil),          // 70: vrooli.experience_manager.v1.contract.ClaimMeasurement
+	(*DeleteComponentContentRequest)(nil),      // 45: vrooli.react_component_library.v1.components.DeleteComponentContentRequest
+	(*DeleteComponentContentResponse)(nil),     // 46: vrooli.react_component_library.v1.components.DeleteComponentContentResponse
+	(*ComponentVersion)(nil),                   // 47: vrooli.react_component_library.v1.components.ComponentVersion
+	(*ComponentKitCompatibility)(nil),          // 48: vrooli.react_component_library.v1.components.ComponentKitCompatibility
+	(*ComponentVersionFile)(nil),               // 49: vrooli.react_component_library.v1.components.ComponentVersionFile
+	(*ComponentDesignAffinity)(nil),            // 50: vrooli.react_component_library.v1.components.ComponentDesignAffinity
+	(*ListComponentVersionsRequest)(nil),       // 51: vrooli.react_component_library.v1.components.ListComponentVersionsRequest
+	(*ListComponentVersionsResponse)(nil),      // 52: vrooli.react_component_library.v1.components.ListComponentVersionsResponse
+	(*GetComponentVersionContentRequest)(nil),  // 53: vrooli.react_component_library.v1.components.GetComponentVersionContentRequest
+	(*GetComponentVersionContentResponse)(nil), // 54: vrooli.react_component_library.v1.components.GetComponentVersionContentResponse
+	(*ResolveLibraryImportRequest)(nil),        // 55: vrooli.react_component_library.v1.components.ResolveLibraryImportRequest
+	(*ResolveLibraryImportResponse)(nil),       // 56: vrooli.react_component_library.v1.components.ResolveLibraryImportResponse
+	(*ComponentStory)(nil),                     // 57: vrooli.react_component_library.v1.components.ComponentStory
+	(*ListComponentStoriesRequest)(nil),        // 58: vrooli.react_component_library.v1.components.ListComponentStoriesRequest
+	(*ListComponentStoriesResponse)(nil),       // 59: vrooli.react_component_library.v1.components.ListComponentStoriesResponse
+	(*ListPreviewFramesRequest)(nil),           // 60: vrooli.react_component_library.v1.components.ListPreviewFramesRequest
+	(*PreviewFrameCandidate)(nil),              // 61: vrooli.react_component_library.v1.components.PreviewFrameCandidate
+	(*ListPreviewFramesResponse)(nil),          // 62: vrooli.react_component_library.v1.components.ListPreviewFramesResponse
+	(*PersistPreviewFrameRequest)(nil),         // 63: vrooli.react_component_library.v1.components.PersistPreviewFrameRequest
+	(*PersistPreviewFrameResponse)(nil),        // 64: vrooli.react_component_library.v1.components.PersistPreviewFrameResponse
+	(*DesignStyle)(nil),                        // 65: vrooli.react_component_library.v1.components.DesignStyle
+	(*ListDesignStylesRequest)(nil),            // 66: vrooli.react_component_library.v1.components.ListDesignStylesRequest
+	(*ListDesignStylesResponse)(nil),           // 67: vrooli.react_component_library.v1.components.ListDesignStylesResponse
+	(*ValidateStyleFitRequest)(nil),            // 68: vrooli.react_component_library.v1.components.ValidateStyleFitRequest
+	(*ValidateStyleFitResponse)(nil),           // 69: vrooli.react_component_library.v1.components.ValidateStyleFitResponse
+	nil,                                        // 70: vrooli.react_component_library.v1.components.Component.HeadersEntry
+	(*timestamppb.Timestamp)(nil),              // 71: google.protobuf.Timestamp
+	(*contract.ClaimMeasurement)(nil),          // 72: vrooli.experience_manager.v1.contract.ClaimMeasurement
 }
 var file_react_component_library_v1_components_components_proto_depIdxs = []int32{
 	8,  // 0: vrooli.react_component_library.v1.components.AssetMetrics.version_adoptions:type_name -> vrooli.react_component_library.v1.components.VersionAdoptionMetric
-	69, // 1: vrooli.react_component_library.v1.components.Component.indexed_at:type_name -> google.protobuf.Timestamp
-	69, // 2: vrooli.react_component_library.v1.components.Component.updated_at:type_name -> google.protobuf.Timestamp
-	68, // 3: vrooli.react_component_library.v1.components.Component.headers:type_name -> vrooli.react_component_library.v1.components.Component.HeadersEntry
-	48, // 4: vrooli.react_component_library.v1.components.Component.design_styles:type_name -> vrooli.react_component_library.v1.components.ComponentDesignAffinity
+	71, // 1: vrooli.react_component_library.v1.components.Component.indexed_at:type_name -> google.protobuf.Timestamp
+	71, // 2: vrooli.react_component_library.v1.components.Component.updated_at:type_name -> google.protobuf.Timestamp
+	70, // 3: vrooli.react_component_library.v1.components.Component.headers:type_name -> vrooli.react_component_library.v1.components.Component.HeadersEntry
+	50, // 4: vrooli.react_component_library.v1.components.Component.design_styles:type_name -> vrooli.react_component_library.v1.components.ComponentDesignAffinity
 	0,  // 5: vrooli.react_component_library.v1.components.Component.asset_kind:type_name -> vrooli.react_component_library.v1.components.AssetKind
 	6,  // 6: vrooli.react_component_library.v1.components.Component.dependencies:type_name -> vrooli.react_component_library.v1.components.AssetDependency
 	7,  // 7: vrooli.react_component_library.v1.components.Component.metrics:type_name -> vrooli.react_component_library.v1.components.AssetMetrics
-	46, // 8: vrooli.react_component_library.v1.components.Component.kit_compatibility:type_name -> vrooli.react_component_library.v1.components.ComponentKitCompatibility
+	48, // 8: vrooli.react_component_library.v1.components.Component.kit_compatibility:type_name -> vrooli.react_component_library.v1.components.ComponentKitCompatibility
 	0,  // 9: vrooli.react_component_library.v1.components.ListComponentsRequest.asset_kind:type_name -> vrooli.react_component_library.v1.components.AssetKind
 	9,  // 10: vrooli.react_component_library.v1.components.ListComponentsResponse.components:type_name -> vrooli.react_component_library.v1.components.Component
 	9,  // 11: vrooli.react_component_library.v1.components.GetComponentResponse.component:type_name -> vrooli.react_component_library.v1.components.Component
@@ -5793,7 +5949,7 @@ var file_react_component_library_v1_components_components_proto_depIdxs = []int3
 	17, // 14: vrooli.react_component_library.v1.components.ComponentExperience.states:type_name -> vrooli.react_component_library.v1.components.ComponentExperienceState
 	18, // 15: vrooli.react_component_library.v1.components.ComponentExperience.claims:type_name -> vrooli.react_component_library.v1.components.ComponentExperienceClaim
 	19, // 16: vrooli.react_component_library.v1.components.ComponentExperience.evidence:type_name -> vrooli.react_component_library.v1.components.ComponentExperienceEvidence
-	70, // 17: vrooli.react_component_library.v1.components.ComponentExperienceEvidence.measurement:type_name -> vrooli.experience_manager.v1.contract.ClaimMeasurement
+	72, // 17: vrooli.react_component_library.v1.components.ComponentExperienceEvidence.measurement:type_name -> vrooli.experience_manager.v1.contract.ClaimMeasurement
 	9,  // 18: vrooli.react_component_library.v1.components.InitializeComponentResponse.component:type_name -> vrooli.react_component_library.v1.components.Component
 	9,  // 19: vrooli.react_component_library.v1.components.IngestComponentResponse.component:type_name -> vrooli.react_component_library.v1.components.Component
 	25, // 20: vrooli.react_component_library.v1.components.IngestComponentResponse.findings:type_name -> vrooli.react_component_library.v1.components.IngestFinding
@@ -5802,77 +5958,57 @@ var file_react_component_library_v1_components_components_proto_depIdxs = []int3
 	1,  // 23: vrooli.react_component_library.v1.components.CreateComponentVersionRequest.intent:type_name -> vrooli.react_component_library.v1.components.ComponentVersionIntent
 	27, // 24: vrooli.react_component_library.v1.components.CreateComponentVersionRequest.parity_report:type_name -> vrooli.react_component_library.v1.components.IngestParityReport
 	9,  // 25: vrooli.react_component_library.v1.components.CreateComponentVersionResponse.component:type_name -> vrooli.react_component_library.v1.components.Component
-	45, // 26: vrooli.react_component_library.v1.components.CreateComponentVersionResponse.version:type_name -> vrooli.react_component_library.v1.components.ComponentVersion
+	47, // 26: vrooli.react_component_library.v1.components.CreateComponentVersionResponse.version:type_name -> vrooli.react_component_library.v1.components.ComponentVersion
 	9,  // 27: vrooli.react_component_library.v1.components.BeginComponentVersionResponse.component:type_name -> vrooli.react_component_library.v1.components.Component
-	45, // 28: vrooli.react_component_library.v1.components.BeginComponentVersionResponse.version:type_name -> vrooli.react_component_library.v1.components.ComponentVersion
+	47, // 28: vrooli.react_component_library.v1.components.BeginComponentVersionResponse.version:type_name -> vrooli.react_component_library.v1.components.ComponentVersion
 	9,  // 29: vrooli.react_component_library.v1.components.CheckComponentVersionResponse.component:type_name -> vrooli.react_component_library.v1.components.Component
 	32, // 30: vrooli.react_component_library.v1.components.CheckComponentVersionResponse.checks:type_name -> vrooli.react_component_library.v1.components.ComponentVersionCheck
 	9,  // 31: vrooli.react_component_library.v1.components.PublishComponentVersionResponse.component:type_name -> vrooli.react_component_library.v1.components.Component
-	45, // 32: vrooli.react_component_library.v1.components.PublishComponentVersionResponse.version:type_name -> vrooli.react_component_library.v1.components.ComponentVersion
+	47, // 32: vrooli.react_component_library.v1.components.PublishComponentVersionResponse.version:type_name -> vrooli.react_component_library.v1.components.ComponentVersion
 	6,  // 33: vrooli.react_component_library.v1.components.UpdateComponentManifestRequest.dependencies:type_name -> vrooli.react_component_library.v1.components.AssetDependency
 	9,  // 34: vrooli.react_component_library.v1.components.UpdateComponentManifestResponse.component:type_name -> vrooli.react_component_library.v1.components.Component
 	2,  // 35: vrooli.react_component_library.v1.components.ComponentVersion.status:type_name -> vrooli.react_component_library.v1.components.ComponentVersionStatus
-	69, // 36: vrooli.react_component_library.v1.components.ComponentVersion.indexed_at:type_name -> google.protobuf.Timestamp
-	69, // 37: vrooli.react_component_library.v1.components.ComponentVersion.released_at:type_name -> google.protobuf.Timestamp
-	47, // 38: vrooli.react_component_library.v1.components.ComponentVersion.files:type_name -> vrooli.react_component_library.v1.components.ComponentVersionFile
+	71, // 36: vrooli.react_component_library.v1.components.ComponentVersion.indexed_at:type_name -> google.protobuf.Timestamp
+	71, // 37: vrooli.react_component_library.v1.components.ComponentVersion.released_at:type_name -> google.protobuf.Timestamp
+	49, // 38: vrooli.react_component_library.v1.components.ComponentVersion.files:type_name -> vrooli.react_component_library.v1.components.ComponentVersionFile
 	27, // 39: vrooli.react_component_library.v1.components.ComponentVersion.parity_report:type_name -> vrooli.react_component_library.v1.components.IngestParityReport
-	46, // 40: vrooli.react_component_library.v1.components.ComponentVersion.kit_compatibility:type_name -> vrooli.react_component_library.v1.components.ComponentKitCompatibility
+	48, // 40: vrooli.react_component_library.v1.components.ComponentVersion.kit_compatibility:type_name -> vrooli.react_component_library.v1.components.ComponentKitCompatibility
 	3,  // 41: vrooli.react_component_library.v1.components.ComponentKitCompatibility.verdict:type_name -> vrooli.react_component_library.v1.components.ComponentKitCompatibilityVerdict
 	4,  // 42: vrooli.react_component_library.v1.components.ComponentDesignAffinity.affinity:type_name -> vrooli.react_component_library.v1.components.DesignAffinity
-	45, // 43: vrooli.react_component_library.v1.components.ListComponentVersionsResponse.versions:type_name -> vrooli.react_component_library.v1.components.ComponentVersion
-	45, // 44: vrooli.react_component_library.v1.components.GetComponentVersionContentResponse.version:type_name -> vrooli.react_component_library.v1.components.ComponentVersion
-	69, // 45: vrooli.react_component_library.v1.components.ComponentStory.indexed_at:type_name -> google.protobuf.Timestamp
-	55, // 46: vrooli.react_component_library.v1.components.ListComponentStoriesResponse.stories:type_name -> vrooli.react_component_library.v1.components.ComponentStory
-	59, // 47: vrooli.react_component_library.v1.components.ListPreviewFramesResponse.candidates:type_name -> vrooli.react_component_library.v1.components.PreviewFrameCandidate
-	63, // 48: vrooli.react_component_library.v1.components.ListDesignStylesResponse.styles:type_name -> vrooli.react_component_library.v1.components.DesignStyle
+	47, // 43: vrooli.react_component_library.v1.components.ListComponentVersionsResponse.versions:type_name -> vrooli.react_component_library.v1.components.ComponentVersion
+	47, // 44: vrooli.react_component_library.v1.components.GetComponentVersionContentResponse.version:type_name -> vrooli.react_component_library.v1.components.ComponentVersion
+	71, // 45: vrooli.react_component_library.v1.components.ComponentStory.indexed_at:type_name -> google.protobuf.Timestamp
+	57, // 46: vrooli.react_component_library.v1.components.ListComponentStoriesResponse.stories:type_name -> vrooli.react_component_library.v1.components.ComponentStory
+	61, // 47: vrooli.react_component_library.v1.components.ListPreviewFramesResponse.candidates:type_name -> vrooli.react_component_library.v1.components.PreviewFrameCandidate
+	65, // 48: vrooli.react_component_library.v1.components.ListDesignStylesResponse.styles:type_name -> vrooli.react_component_library.v1.components.DesignStyle
 	5,  // 49: vrooli.react_component_library.v1.components.ValidateStyleFitResponse.kind:type_name -> vrooli.react_component_library.v1.components.StyleFitVerdictKind
 	4,  // 50: vrooli.react_component_library.v1.components.ValidateStyleFitResponse.affinity:type_name -> vrooli.react_component_library.v1.components.DesignAffinity
 	10, // 51: vrooli.react_component_library.v1.components.ComponentsService.ListComponents:input_type -> vrooli.react_component_library.v1.components.ListComponentsRequest
 	12, // 52: vrooli.react_component_library.v1.components.ComponentsService.GetComponent:input_type -> vrooli.react_component_library.v1.components.GetComponentRequest
 	14, // 53: vrooli.react_component_library.v1.components.ComponentsService.GetComponentByLibraryId:input_type -> vrooli.react_component_library.v1.components.GetComponentByLibraryIdRequest
 	20, // 54: vrooli.react_component_library.v1.components.ComponentsService.IndexComponents:input_type -> vrooli.react_component_library.v1.components.IndexComponentsRequest
-	22, // 55: vrooli.react_component_library.v1.components.ComponentsService.InitializeComponent:input_type -> vrooli.react_component_library.v1.components.InitializeComponentRequest
-	24, // 56: vrooli.react_component_library.v1.components.ComponentsService.IngestComponent:input_type -> vrooli.react_component_library.v1.components.IngestComponentRequest
-	30, // 57: vrooli.react_component_library.v1.components.ComponentsService.BeginComponentVersion:input_type -> vrooli.react_component_library.v1.components.BeginComponentVersionRequest
-	33, // 58: vrooli.react_component_library.v1.components.ComponentsService.CheckComponentVersion:input_type -> vrooli.react_component_library.v1.components.CheckComponentVersionRequest
-	35, // 59: vrooli.react_component_library.v1.components.ComponentsService.PublishComponentVersion:input_type -> vrooli.react_component_library.v1.components.PublishComponentVersionRequest
-	28, // 60: vrooli.react_component_library.v1.components.ComponentsService.CreateComponentVersion:input_type -> vrooli.react_component_library.v1.components.CreateComponentVersionRequest
-	37, // 61: vrooli.react_component_library.v1.components.ComponentsService.UpdateComponentManifest:input_type -> vrooli.react_component_library.v1.components.UpdateComponentManifestRequest
-	39, // 62: vrooli.react_component_library.v1.components.ComponentsService.RetireComponent:input_type -> vrooli.react_component_library.v1.components.RetireComponentRequest
-	41, // 63: vrooli.react_component_library.v1.components.ComponentsService.GetComponentContent:input_type -> vrooli.react_component_library.v1.components.GetComponentContentRequest
-	43, // 64: vrooli.react_component_library.v1.components.ComponentsService.UpdateComponentContent:input_type -> vrooli.react_component_library.v1.components.UpdateComponentContentRequest
-	49, // 65: vrooli.react_component_library.v1.components.ComponentsService.ListComponentVersions:input_type -> vrooli.react_component_library.v1.components.ListComponentVersionsRequest
-	51, // 66: vrooli.react_component_library.v1.components.ComponentsService.GetComponentVersionContent:input_type -> vrooli.react_component_library.v1.components.GetComponentVersionContentRequest
-	53, // 67: vrooli.react_component_library.v1.components.ComponentsService.ResolveLibraryImport:input_type -> vrooli.react_component_library.v1.components.ResolveLibraryImportRequest
-	56, // 68: vrooli.react_component_library.v1.components.ComponentsService.ListComponentStories:input_type -> vrooli.react_component_library.v1.components.ListComponentStoriesRequest
-	58, // 69: vrooli.react_component_library.v1.components.ComponentsService.ListPreviewFrames:input_type -> vrooli.react_component_library.v1.components.ListPreviewFramesRequest
-	61, // 70: vrooli.react_component_library.v1.components.ComponentsService.PersistPreviewFrame:input_type -> vrooli.react_component_library.v1.components.PersistPreviewFrameRequest
-	64, // 71: vrooli.react_component_library.v1.components.ComponentsService.ListDesignStyles:input_type -> vrooli.react_component_library.v1.components.ListDesignStylesRequest
-	66, // 72: vrooli.react_component_library.v1.components.ComponentsService.ValidateStyleFit:input_type -> vrooli.react_component_library.v1.components.ValidateStyleFitRequest
-	11, // 73: vrooli.react_component_library.v1.components.ComponentsService.ListComponents:output_type -> vrooli.react_component_library.v1.components.ListComponentsResponse
-	13, // 74: vrooli.react_component_library.v1.components.ComponentsService.GetComponent:output_type -> vrooli.react_component_library.v1.components.GetComponentResponse
-	15, // 75: vrooli.react_component_library.v1.components.ComponentsService.GetComponentByLibraryId:output_type -> vrooli.react_component_library.v1.components.GetComponentByLibraryIdResponse
-	21, // 76: vrooli.react_component_library.v1.components.ComponentsService.IndexComponents:output_type -> vrooli.react_component_library.v1.components.IndexComponentsResponse
-	23, // 77: vrooli.react_component_library.v1.components.ComponentsService.InitializeComponent:output_type -> vrooli.react_component_library.v1.components.InitializeComponentResponse
-	26, // 78: vrooli.react_component_library.v1.components.ComponentsService.IngestComponent:output_type -> vrooli.react_component_library.v1.components.IngestComponentResponse
-	31, // 79: vrooli.react_component_library.v1.components.ComponentsService.BeginComponentVersion:output_type -> vrooli.react_component_library.v1.components.BeginComponentVersionResponse
-	34, // 80: vrooli.react_component_library.v1.components.ComponentsService.CheckComponentVersion:output_type -> vrooli.react_component_library.v1.components.CheckComponentVersionResponse
-	36, // 81: vrooli.react_component_library.v1.components.ComponentsService.PublishComponentVersion:output_type -> vrooli.react_component_library.v1.components.PublishComponentVersionResponse
-	29, // 82: vrooli.react_component_library.v1.components.ComponentsService.CreateComponentVersion:output_type -> vrooli.react_component_library.v1.components.CreateComponentVersionResponse
-	38, // 83: vrooli.react_component_library.v1.components.ComponentsService.UpdateComponentManifest:output_type -> vrooli.react_component_library.v1.components.UpdateComponentManifestResponse
-	40, // 84: vrooli.react_component_library.v1.components.ComponentsService.RetireComponent:output_type -> vrooli.react_component_library.v1.components.RetireComponentResponse
-	42, // 85: vrooli.react_component_library.v1.components.ComponentsService.GetComponentContent:output_type -> vrooli.react_component_library.v1.components.GetComponentContentResponse
-	44, // 86: vrooli.react_component_library.v1.components.ComponentsService.UpdateComponentContent:output_type -> vrooli.react_component_library.v1.components.UpdateComponentContentResponse
-	50, // 87: vrooli.react_component_library.v1.components.ComponentsService.ListComponentVersions:output_type -> vrooli.react_component_library.v1.components.ListComponentVersionsResponse
-	52, // 88: vrooli.react_component_library.v1.components.ComponentsService.GetComponentVersionContent:output_type -> vrooli.react_component_library.v1.components.GetComponentVersionContentResponse
-	54, // 89: vrooli.react_component_library.v1.components.ComponentsService.ResolveLibraryImport:output_type -> vrooli.react_component_library.v1.components.ResolveLibraryImportResponse
-	57, // 90: vrooli.react_component_library.v1.components.ComponentsService.ListComponentStories:output_type -> vrooli.react_component_library.v1.components.ListComponentStoriesResponse
-	60, // 91: vrooli.react_component_library.v1.components.ComponentsService.ListPreviewFrames:output_type -> vrooli.react_component_library.v1.components.ListPreviewFramesResponse
-	62, // 92: vrooli.react_component_library.v1.components.ComponentsService.PersistPreviewFrame:output_type -> vrooli.react_component_library.v1.components.PersistPreviewFrameResponse
-	65, // 93: vrooli.react_component_library.v1.components.ComponentsService.ListDesignStyles:output_type -> vrooli.react_component_library.v1.components.ListDesignStylesResponse
-	67, // 94: vrooli.react_component_library.v1.components.ComponentsService.ValidateStyleFit:output_type -> vrooli.react_component_library.v1.components.ValidateStyleFitResponse
-	73, // [73:95] is the sub-list for method output_type
-	51, // [51:73] is the sub-list for method input_type
+	51, // 55: vrooli.react_component_library.v1.components.ComponentsService.ListComponentVersions:input_type -> vrooli.react_component_library.v1.components.ListComponentVersionsRequest
+	53, // 56: vrooli.react_component_library.v1.components.ComponentsService.GetComponentVersionContent:input_type -> vrooli.react_component_library.v1.components.GetComponentVersionContentRequest
+	55, // 57: vrooli.react_component_library.v1.components.ComponentsService.ResolveLibraryImport:input_type -> vrooli.react_component_library.v1.components.ResolveLibraryImportRequest
+	58, // 58: vrooli.react_component_library.v1.components.ComponentsService.ListComponentStories:input_type -> vrooli.react_component_library.v1.components.ListComponentStoriesRequest
+	60, // 59: vrooli.react_component_library.v1.components.ComponentsService.ListPreviewFrames:input_type -> vrooli.react_component_library.v1.components.ListPreviewFramesRequest
+	63, // 60: vrooli.react_component_library.v1.components.ComponentsService.PersistPreviewFrame:input_type -> vrooli.react_component_library.v1.components.PersistPreviewFrameRequest
+	66, // 61: vrooli.react_component_library.v1.components.ComponentsService.ListDesignStyles:input_type -> vrooli.react_component_library.v1.components.ListDesignStylesRequest
+	68, // 62: vrooli.react_component_library.v1.components.ComponentsService.ValidateStyleFit:input_type -> vrooli.react_component_library.v1.components.ValidateStyleFitRequest
+	11, // 63: vrooli.react_component_library.v1.components.ComponentsService.ListComponents:output_type -> vrooli.react_component_library.v1.components.ListComponentsResponse
+	13, // 64: vrooli.react_component_library.v1.components.ComponentsService.GetComponent:output_type -> vrooli.react_component_library.v1.components.GetComponentResponse
+	15, // 65: vrooli.react_component_library.v1.components.ComponentsService.GetComponentByLibraryId:output_type -> vrooli.react_component_library.v1.components.GetComponentByLibraryIdResponse
+	21, // 66: vrooli.react_component_library.v1.components.ComponentsService.IndexComponents:output_type -> vrooli.react_component_library.v1.components.IndexComponentsResponse
+	52, // 67: vrooli.react_component_library.v1.components.ComponentsService.ListComponentVersions:output_type -> vrooli.react_component_library.v1.components.ListComponentVersionsResponse
+	54, // 68: vrooli.react_component_library.v1.components.ComponentsService.GetComponentVersionContent:output_type -> vrooli.react_component_library.v1.components.GetComponentVersionContentResponse
+	56, // 69: vrooli.react_component_library.v1.components.ComponentsService.ResolveLibraryImport:output_type -> vrooli.react_component_library.v1.components.ResolveLibraryImportResponse
+	59, // 70: vrooli.react_component_library.v1.components.ComponentsService.ListComponentStories:output_type -> vrooli.react_component_library.v1.components.ListComponentStoriesResponse
+	62, // 71: vrooli.react_component_library.v1.components.ComponentsService.ListPreviewFrames:output_type -> vrooli.react_component_library.v1.components.ListPreviewFramesResponse
+	64, // 72: vrooli.react_component_library.v1.components.ComponentsService.PersistPreviewFrame:output_type -> vrooli.react_component_library.v1.components.PersistPreviewFrameResponse
+	67, // 73: vrooli.react_component_library.v1.components.ComponentsService.ListDesignStyles:output_type -> vrooli.react_component_library.v1.components.ListDesignStylesResponse
+	69, // 74: vrooli.react_component_library.v1.components.ComponentsService.ValidateStyleFit:output_type -> vrooli.react_component_library.v1.components.ValidateStyleFitResponse
+	63, // [63:75] is the sub-list for method output_type
+	51, // [51:63] is the sub-list for method input_type
 	51, // [51:51] is the sub-list for extension type_name
 	51, // [51:51] is the sub-list for extension extendee
 	0,  // [0:51] is the sub-list for field type_name
@@ -5889,7 +6025,7 @@ func file_react_component_library_v1_components_components_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_react_component_library_v1_components_components_proto_rawDesc), len(file_react_component_library_v1_components_components_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   63,
+			NumMessages:   65,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

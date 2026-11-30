@@ -115,6 +115,9 @@ message ClosureMember {
 message GetClosureResponse {
   repeated ClosureMember scenarios = 1;
   repeated ClosureMember resources = 2;
+  string closure_digest = 3;
+  repeated ClosureMember host_tools = 4;
+  repeated ClosureMember safeguards = 5;
 }
 
 message GetUnionResponse {
@@ -127,6 +130,7 @@ message GetUnionResponse {
   repeated Resource required_resources = 7;
   repeated Resource optional_resources = 8;
   repeated Resource standalone_resources = 9;
+  string closure_digest = 10;
 }
 message Resource {
   string name = 1;
@@ -152,6 +156,8 @@ message Handoff {
   string state = 13;
   string created_at = 14;
   string updated_at = 15;
+  // BR1 canonical api-core/coreset digest for this immutable selected graph closure.
+  string closure_digest = 16;
 }
 
 message CreateHandoffResponse {

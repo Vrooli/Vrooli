@@ -1,5 +1,8 @@
+import datetime
+
 from google.protobuf import field_mask_pb2 as _field_mask_pb2
 from google.protobuf import struct_pb2 as _struct_pb2
+from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
@@ -15,16 +18,18 @@ class GetOperatorStateRequest(_message.Message):
     def __init__(self, target: _Optional[str] = ...) -> None: ...
 
 class PatchOperatorStateRequest(_message.Message):
-    __slots__ = ("target", "state", "update_mask", "expected_revision")
+    __slots__ = ("target", "state", "update_mask", "expected_revision", "request_id")
     TARGET_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     UPDATE_MASK_FIELD_NUMBER: _ClassVar[int]
     EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
     target: str
     state: OperatorState
     update_mask: _field_mask_pb2.FieldMask
     expected_revision: str
-    def __init__(self, target: _Optional[str] = ..., state: _Optional[_Union[OperatorState, _Mapping]] = ..., update_mask: _Optional[_Union[_field_mask_pb2.FieldMask, _Mapping]] = ..., expected_revision: _Optional[str] = ...) -> None: ...
+    request_id: str
+    def __init__(self, target: _Optional[str] = ..., state: _Optional[_Union[OperatorState, _Mapping]] = ..., update_mask: _Optional[_Union[_field_mask_pb2.FieldMask, _Mapping]] = ..., expected_revision: _Optional[str] = ..., request_id: _Optional[str] = ...) -> None: ...
 
 class GetOperatorStateResponse(_message.Message):
     __slots__ = ("state",)
@@ -33,10 +38,42 @@ class GetOperatorStateResponse(_message.Message):
     def __init__(self, state: _Optional[_Union[OperatorState, _Mapping]] = ...) -> None: ...
 
 class PatchOperatorStateResponse(_message.Message):
-    __slots__ = ("state",)
+    __slots__ = ("state", "receipt")
     STATE_FIELD_NUMBER: _ClassVar[int]
+    RECEIPT_FIELD_NUMBER: _ClassVar[int]
     state: OperatorState
-    def __init__(self, state: _Optional[_Union[OperatorState, _Mapping]] = ...) -> None: ...
+    receipt: OperatorStateMutationReceipt
+    def __init__(self, state: _Optional[_Union[OperatorState, _Mapping]] = ..., receipt: _Optional[_Union[OperatorStateMutationReceipt, _Mapping]] = ...) -> None: ...
+
+class OperatorStateMutationReceipt(_message.Message):
+    __slots__ = ("id", "owner", "permission_id", "actor_id", "target", "subject", "request_id", "expected_revision", "result_revision", "request_digest", "decision_ref", "outcome", "created_at")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    PERMISSION_ID_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_ID_FIELD_NUMBER: _ClassVar[int]
+    TARGET_FIELD_NUMBER: _ClassVar[int]
+    SUBJECT_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_REVISION_FIELD_NUMBER: _ClassVar[int]
+    RESULT_REVISION_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    DECISION_REF_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    owner: str
+    permission_id: str
+    actor_id: str
+    target: str
+    subject: str
+    request_id: str
+    expected_revision: str
+    result_revision: str
+    request_digest: str
+    decision_ref: str
+    outcome: str
+    created_at: _timestamp_pb2.Timestamp
+    def __init__(self, id: _Optional[str] = ..., owner: _Optional[str] = ..., permission_id: _Optional[str] = ..., actor_id: _Optional[str] = ..., target: _Optional[str] = ..., subject: _Optional[str] = ..., request_id: _Optional[str] = ..., expected_revision: _Optional[str] = ..., result_revision: _Optional[str] = ..., request_digest: _Optional[str] = ..., decision_ref: _Optional[str] = ..., outcome: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class OperatorState(_message.Message):
     __slots__ = ("schema", "version", "updated_at", "trust_posture", "host_workload_posture", "capacity_posture", "accel_preference", "update_control", "operator_id", "identity_provider", "session_mode", "enrollment_reference", "enrolled_at", "core", "active_profile", "capacity", "scenarios", "resources", "host_tools", "host_safeguards", "completion", "session", "notifications")

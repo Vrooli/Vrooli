@@ -6,11 +6,28 @@ import "google/protobuf/timestamp.proto";
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/journal;journal_v1";
 
 service JournalService {
+  rpc Remember(RememberRequest) returns (RememberResponse);
   rpc AppendEntry(AppendEntryRequest) returns (AppendEntryResponse);
   rpc GetEntry(GetEntryRequest) returns (GetEntryResponse);
   rpc ListEntries(ListEntriesRequest) returns (ListEntriesResponse);
   rpc ProcessClassificationRetries(ProcessClassificationRetriesRequest) returns (ProcessClassificationRetriesResponse);
   rpc ProcessEmbeddingRetries(ProcessEmbeddingRetriesRequest) returns (ProcessEmbeddingRetriesResponse);
+  rpc ListClassificationNotices(ListClassificationNoticesRequest) returns (ListClassificationNoticesResponse);
+}
+message ListClassificationNoticesRequest {
+  string scope = 1;
+  string category_id = 2;
+  int64 after_sequence = 3;
+  int32 limit = 4;
+}
+message ClassificationNotice {
+  int64 sequence = 1;
+  string observation_id = 2;
+  string category_id = 3;
+  string scope = 4;
+}
+message ListClassificationNoticesResponse {
+  repeated ClassificationNotice notices = 1;
 }
 message FacetText {
   string kind = 1;
@@ -46,6 +63,20 @@ message Entry {
   google.protobuf.Timestamp created_at = 8;
   google.protobuf.Timestamp superseded_at = 9;
   string kind = 10;
+  string evidence = 11;
+  string routing_hint = 12;
+}
+message RememberRequest {
+  repeated string observations = 1;
+  string scope = 2;
+  // Context shared by all observations in this request.
+  string evidence = 3;
+  string routing_hint = 4;
+  // Replay the identical ordered batch in the same scope to resume a failed write.
+  string request_key = 5;
+}
+message RememberResponse {
+  repeated Entry entries = 1;
 }
 message AppendEntryRequest {
   string body = 1;

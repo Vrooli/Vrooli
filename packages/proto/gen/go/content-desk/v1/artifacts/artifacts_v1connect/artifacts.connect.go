@@ -72,6 +72,9 @@ const (
 	// ArtifactsServiceGetDraftCurrentRevisionProcedure is the fully-qualified name of the
 	// ArtifactsService's GetDraftCurrentRevision RPC.
 	ArtifactsServiceGetDraftCurrentRevisionProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/GetDraftCurrentRevision"
+	// ArtifactsServiceGetDraftRevisionProcedure is the fully-qualified name of the ArtifactsService's
+	// GetDraftRevision RPC.
+	ArtifactsServiceGetDraftRevisionProcedure = "/vrooli.content_desk.v1.artifacts.ArtifactsService/GetDraftRevision"
 )
 
 // ArtifactsServiceClient is a client for the vrooli.content_desk.v1.artifacts.ArtifactsService
@@ -90,6 +93,7 @@ type ArtifactsServiceClient interface {
 	TransitionDraft(context.Context, *connect.Request[artifacts.TransitionDraftRequest]) (*connect.Response[artifacts.TransitionDraftResponse], error)
 	ApproveDraft(context.Context, *connect.Request[artifacts.ApproveDraftRequest]) (*connect.Response[artifacts.ApproveDraftResponse], error)
 	GetDraftCurrentRevision(context.Context, *connect.Request[artifacts.GetDraftCurrentRevisionRequest]) (*connect.Response[artifacts.GetDraftCurrentRevisionResponse], error)
+	GetDraftRevision(context.Context, *connect.Request[artifacts.GetDraftRevisionRequest]) (*connect.Response[artifacts.GetDraftRevisionResponse], error)
 }
 
 // NewArtifactsServiceClient constructs a client for the
@@ -182,6 +186,12 @@ func NewArtifactsServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(artifactsServiceMethods.ByName("GetDraftCurrentRevision")),
 			connect.WithClientOptions(opts...),
 		),
+		getDraftRevision: connect.NewClient[artifacts.GetDraftRevisionRequest, artifacts.GetDraftRevisionResponse](
+			httpClient,
+			baseURL+ArtifactsServiceGetDraftRevisionProcedure,
+			connect.WithSchema(artifactsServiceMethods.ByName("GetDraftRevision")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -200,6 +210,7 @@ type artifactsServiceClient struct {
 	transitionDraft         *connect.Client[artifacts.TransitionDraftRequest, artifacts.TransitionDraftResponse]
 	approveDraft            *connect.Client[artifacts.ApproveDraftRequest, artifacts.ApproveDraftResponse]
 	getDraftCurrentRevision *connect.Client[artifacts.GetDraftCurrentRevisionRequest, artifacts.GetDraftCurrentRevisionResponse]
+	getDraftRevision        *connect.Client[artifacts.GetDraftRevisionRequest, artifacts.GetDraftRevisionResponse]
 }
 
 // ListDrafts calls vrooli.content_desk.v1.artifacts.ArtifactsService.ListDrafts.
@@ -271,6 +282,11 @@ func (c *artifactsServiceClient) GetDraftCurrentRevision(ctx context.Context, re
 	return c.getDraftCurrentRevision.CallUnary(ctx, req)
 }
 
+// GetDraftRevision calls vrooli.content_desk.v1.artifacts.ArtifactsService.GetDraftRevision.
+func (c *artifactsServiceClient) GetDraftRevision(ctx context.Context, req *connect.Request[artifacts.GetDraftRevisionRequest]) (*connect.Response[artifacts.GetDraftRevisionResponse], error) {
+	return c.getDraftRevision.CallUnary(ctx, req)
+}
+
 // ArtifactsServiceHandler is an implementation of the
 // vrooli.content_desk.v1.artifacts.ArtifactsService service.
 type ArtifactsServiceHandler interface {
@@ -287,6 +303,7 @@ type ArtifactsServiceHandler interface {
 	TransitionDraft(context.Context, *connect.Request[artifacts.TransitionDraftRequest]) (*connect.Response[artifacts.TransitionDraftResponse], error)
 	ApproveDraft(context.Context, *connect.Request[artifacts.ApproveDraftRequest]) (*connect.Response[artifacts.ApproveDraftResponse], error)
 	GetDraftCurrentRevision(context.Context, *connect.Request[artifacts.GetDraftCurrentRevisionRequest]) (*connect.Response[artifacts.GetDraftCurrentRevisionResponse], error)
+	GetDraftRevision(context.Context, *connect.Request[artifacts.GetDraftRevisionRequest]) (*connect.Response[artifacts.GetDraftRevisionResponse], error)
 }
 
 // NewArtifactsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -374,6 +391,12 @@ func NewArtifactsServiceHandler(svc ArtifactsServiceHandler, opts ...connect.Han
 		connect.WithSchema(artifactsServiceMethods.ByName("GetDraftCurrentRevision")),
 		connect.WithHandlerOptions(opts...),
 	)
+	artifactsServiceGetDraftRevisionHandler := connect.NewUnaryHandler(
+		ArtifactsServiceGetDraftRevisionProcedure,
+		svc.GetDraftRevision,
+		connect.WithSchema(artifactsServiceMethods.ByName("GetDraftRevision")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.content_desk.v1.artifacts.ArtifactsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ArtifactsServiceListDraftsProcedure:
@@ -402,6 +425,8 @@ func NewArtifactsServiceHandler(svc ArtifactsServiceHandler, opts ...connect.Han
 			artifactsServiceApproveDraftHandler.ServeHTTP(w, r)
 		case ArtifactsServiceGetDraftCurrentRevisionProcedure:
 			artifactsServiceGetDraftCurrentRevisionHandler.ServeHTTP(w, r)
+		case ArtifactsServiceGetDraftRevisionProcedure:
+			artifactsServiceGetDraftRevisionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -461,4 +486,8 @@ func (UnimplementedArtifactsServiceHandler) ApproveDraft(context.Context, *conne
 
 func (UnimplementedArtifactsServiceHandler) GetDraftCurrentRevision(context.Context, *connect.Request[artifacts.GetDraftCurrentRevisionRequest]) (*connect.Response[artifacts.GetDraftCurrentRevisionResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.GetDraftCurrentRevision is not implemented"))
+}
+
+func (UnimplementedArtifactsServiceHandler) GetDraftRevision(context.Context, *connect.Request[artifacts.GetDraftRevisionRequest]) (*connect.Response[artifacts.GetDraftRevisionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.content_desk.v1.artifacts.ArtifactsService.GetDraftRevision is not implemented"))
 }

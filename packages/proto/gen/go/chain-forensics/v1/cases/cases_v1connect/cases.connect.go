@@ -42,6 +42,12 @@ const (
 	// CasesServiceExportPrivatePacketProcedure is the fully-qualified name of the CasesService's
 	// ExportPrivatePacket RPC.
 	CasesServiceExportPrivatePacketProcedure = "/vrooli.chain_forensics.v1.cases.CasesService/ExportPrivatePacket"
+	// CasesServiceDeliverPrivatePacketToAttentionProcedure is the fully-qualified name of the
+	// CasesService's DeliverPrivatePacketToAttention RPC.
+	CasesServiceDeliverPrivatePacketToAttentionProcedure = "/vrooli.chain_forensics.v1.cases.CasesService/DeliverPrivatePacketToAttention"
+	// CasesServiceListAttentionDeliveriesProcedure is the fully-qualified name of the CasesService's
+	// ListAttentionDeliveries RPC.
+	CasesServiceListAttentionDeliveriesProcedure = "/vrooli.chain_forensics.v1.cases.CasesService/ListAttentionDeliveries"
 	// CasesServiceAddAnalystLabelProcedure is the fully-qualified name of the CasesService's
 	// AddAnalystLabel RPC.
 	CasesServiceAddAnalystLabelProcedure = "/vrooli.chain_forensics.v1.cases.CasesService/AddAnalystLabel"
@@ -82,6 +88,10 @@ type CasesServiceClient interface {
 	ImportCase(context.Context, *connect.Request[cases.ImportCaseRequest]) (*connect.Response[cases.CaseResponse], error)
 	GetCase(context.Context, *connect.Request[cases.GetCaseRequest]) (*connect.Response[cases.CaseResponse], error)
 	ExportPrivatePacket(context.Context, *connect.Request[cases.ExportPrivatePacketRequest]) (*connect.Response[cases.ExportPrivatePacketResponse], error)
+	// Deliver a packet to this scenario's persisted local attention view. This
+	// has no notification, publishing, or contact side effect.
+	DeliverPrivatePacketToAttention(context.Context, *connect.Request[cases.DeliverPrivatePacketToAttentionRequest]) (*connect.Response[cases.AttentionDeliveryResponse], error)
+	ListAttentionDeliveries(context.Context, *connect.Request[cases.ListAttentionDeliveriesRequest]) (*connect.Response[cases.ListAttentionDeliveriesResponse], error)
 	AddAnalystLabel(context.Context, *connect.Request[cases.AddAnalystLabelRequest]) (*connect.Response[cases.AnalystLabelResponse], error)
 	ListAnalystLabels(context.Context, *connect.Request[cases.ListAnalystLabelsRequest]) (*connect.Response[cases.ListAnalystLabelsResponse], error)
 	CaptureEVMTransaction(context.Context, *connect.Request[cases.CaptureEVMTransactionRequest]) (*connect.Response[cases.CaptureEVMTransactionResponse], error)
@@ -129,6 +139,18 @@ func NewCasesServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+CasesServiceExportPrivatePacketProcedure,
 			connect.WithSchema(casesServiceMethods.ByName("ExportPrivatePacket")),
+			connect.WithClientOptions(opts...),
+		),
+		deliverPrivatePacketToAttention: connect.NewClient[cases.DeliverPrivatePacketToAttentionRequest, cases.AttentionDeliveryResponse](
+			httpClient,
+			baseURL+CasesServiceDeliverPrivatePacketToAttentionProcedure,
+			connect.WithSchema(casesServiceMethods.ByName("DeliverPrivatePacketToAttention")),
+			connect.WithClientOptions(opts...),
+		),
+		listAttentionDeliveries: connect.NewClient[cases.ListAttentionDeliveriesRequest, cases.ListAttentionDeliveriesResponse](
+			httpClient,
+			baseURL+CasesServiceListAttentionDeliveriesProcedure,
+			connect.WithSchema(casesServiceMethods.ByName("ListAttentionDeliveries")),
 			connect.WithClientOptions(opts...),
 		),
 		addAnalystLabel: connect.NewClient[cases.AddAnalystLabelRequest, cases.AnalystLabelResponse](
@@ -202,21 +224,23 @@ func NewCasesServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 
 // casesServiceClient implements CasesServiceClient.
 type casesServiceClient struct {
-	listCases                  *connect.Client[cases.ListCasesRequest, cases.ListCasesResponse]
-	importCase                 *connect.Client[cases.ImportCaseRequest, cases.CaseResponse]
-	getCase                    *connect.Client[cases.GetCaseRequest, cases.CaseResponse]
-	exportPrivatePacket        *connect.Client[cases.ExportPrivatePacketRequest, cases.ExportPrivatePacketResponse]
-	addAnalystLabel            *connect.Client[cases.AddAnalystLabelRequest, cases.AnalystLabelResponse]
-	listAnalystLabels          *connect.Client[cases.ListAnalystLabelsRequest, cases.ListAnalystLabelsResponse]
-	captureEVMTransaction      *connect.Client[cases.CaptureEVMTransactionRequest, cases.CaptureEVMTransactionResponse]
-	captureBitcoinTransaction  *connect.Client[cases.CaptureBitcoinTransactionRequest, cases.CaptureBitcoinTransactionResponse]
-	captureBitcoinAddressPage  *connect.Client[cases.CaptureBitcoinAddressPageRequest, cases.CaptureBitcoinAddressPageResponse]
-	captureEVMWalletSnapshot   *connect.Client[cases.CaptureEVMWalletSnapshotRequest, cases.CaptureEVMWalletSnapshotResponse]
-	captureSolanaAddressPage   *connect.Client[cases.CaptureSolanaAddressPageRequest, cases.CaptureSolanaAddressPageResponse]
-	captureSolanaTransaction   *connect.Client[cases.CaptureSolanaTransactionRequest, cases.CaptureSolanaTransactionResponse]
-	captureSolanaTokenAccounts *connect.Client[cases.CaptureSolanaTokenAccountsRequest, cases.CaptureSolanaTokenAccountsResponse]
-	reviseCase                 *connect.Client[cases.ReviseCaseRequest, cases.ReviseCaseResponse]
-	listCaseRevisions          *connect.Client[cases.ListCaseRevisionsRequest, cases.ListCaseRevisionsResponse]
+	listCases                       *connect.Client[cases.ListCasesRequest, cases.ListCasesResponse]
+	importCase                      *connect.Client[cases.ImportCaseRequest, cases.CaseResponse]
+	getCase                         *connect.Client[cases.GetCaseRequest, cases.CaseResponse]
+	exportPrivatePacket             *connect.Client[cases.ExportPrivatePacketRequest, cases.ExportPrivatePacketResponse]
+	deliverPrivatePacketToAttention *connect.Client[cases.DeliverPrivatePacketToAttentionRequest, cases.AttentionDeliveryResponse]
+	listAttentionDeliveries         *connect.Client[cases.ListAttentionDeliveriesRequest, cases.ListAttentionDeliveriesResponse]
+	addAnalystLabel                 *connect.Client[cases.AddAnalystLabelRequest, cases.AnalystLabelResponse]
+	listAnalystLabels               *connect.Client[cases.ListAnalystLabelsRequest, cases.ListAnalystLabelsResponse]
+	captureEVMTransaction           *connect.Client[cases.CaptureEVMTransactionRequest, cases.CaptureEVMTransactionResponse]
+	captureBitcoinTransaction       *connect.Client[cases.CaptureBitcoinTransactionRequest, cases.CaptureBitcoinTransactionResponse]
+	captureBitcoinAddressPage       *connect.Client[cases.CaptureBitcoinAddressPageRequest, cases.CaptureBitcoinAddressPageResponse]
+	captureEVMWalletSnapshot        *connect.Client[cases.CaptureEVMWalletSnapshotRequest, cases.CaptureEVMWalletSnapshotResponse]
+	captureSolanaAddressPage        *connect.Client[cases.CaptureSolanaAddressPageRequest, cases.CaptureSolanaAddressPageResponse]
+	captureSolanaTransaction        *connect.Client[cases.CaptureSolanaTransactionRequest, cases.CaptureSolanaTransactionResponse]
+	captureSolanaTokenAccounts      *connect.Client[cases.CaptureSolanaTokenAccountsRequest, cases.CaptureSolanaTokenAccountsResponse]
+	reviseCase                      *connect.Client[cases.ReviseCaseRequest, cases.ReviseCaseResponse]
+	listCaseRevisions               *connect.Client[cases.ListCaseRevisionsRequest, cases.ListCaseRevisionsResponse]
 }
 
 // ListCases calls vrooli.chain_forensics.v1.cases.CasesService.ListCases.
@@ -237,6 +261,18 @@ func (c *casesServiceClient) GetCase(ctx context.Context, req *connect.Request[c
 // ExportPrivatePacket calls vrooli.chain_forensics.v1.cases.CasesService.ExportPrivatePacket.
 func (c *casesServiceClient) ExportPrivatePacket(ctx context.Context, req *connect.Request[cases.ExportPrivatePacketRequest]) (*connect.Response[cases.ExportPrivatePacketResponse], error) {
 	return c.exportPrivatePacket.CallUnary(ctx, req)
+}
+
+// DeliverPrivatePacketToAttention calls
+// vrooli.chain_forensics.v1.cases.CasesService.DeliverPrivatePacketToAttention.
+func (c *casesServiceClient) DeliverPrivatePacketToAttention(ctx context.Context, req *connect.Request[cases.DeliverPrivatePacketToAttentionRequest]) (*connect.Response[cases.AttentionDeliveryResponse], error) {
+	return c.deliverPrivatePacketToAttention.CallUnary(ctx, req)
+}
+
+// ListAttentionDeliveries calls
+// vrooli.chain_forensics.v1.cases.CasesService.ListAttentionDeliveries.
+func (c *casesServiceClient) ListAttentionDeliveries(ctx context.Context, req *connect.Request[cases.ListAttentionDeliveriesRequest]) (*connect.Response[cases.ListAttentionDeliveriesResponse], error) {
+	return c.listAttentionDeliveries.CallUnary(ctx, req)
 }
 
 // AddAnalystLabel calls vrooli.chain_forensics.v1.cases.CasesService.AddAnalystLabel.
@@ -307,6 +343,10 @@ type CasesServiceHandler interface {
 	ImportCase(context.Context, *connect.Request[cases.ImportCaseRequest]) (*connect.Response[cases.CaseResponse], error)
 	GetCase(context.Context, *connect.Request[cases.GetCaseRequest]) (*connect.Response[cases.CaseResponse], error)
 	ExportPrivatePacket(context.Context, *connect.Request[cases.ExportPrivatePacketRequest]) (*connect.Response[cases.ExportPrivatePacketResponse], error)
+	// Deliver a packet to this scenario's persisted local attention view. This
+	// has no notification, publishing, or contact side effect.
+	DeliverPrivatePacketToAttention(context.Context, *connect.Request[cases.DeliverPrivatePacketToAttentionRequest]) (*connect.Response[cases.AttentionDeliveryResponse], error)
+	ListAttentionDeliveries(context.Context, *connect.Request[cases.ListAttentionDeliveriesRequest]) (*connect.Response[cases.ListAttentionDeliveriesResponse], error)
 	AddAnalystLabel(context.Context, *connect.Request[cases.AddAnalystLabelRequest]) (*connect.Response[cases.AnalystLabelResponse], error)
 	ListAnalystLabels(context.Context, *connect.Request[cases.ListAnalystLabelsRequest]) (*connect.Response[cases.ListAnalystLabelsResponse], error)
 	CaptureEVMTransaction(context.Context, *connect.Request[cases.CaptureEVMTransactionRequest]) (*connect.Response[cases.CaptureEVMTransactionResponse], error)
@@ -350,6 +390,18 @@ func NewCasesServiceHandler(svc CasesServiceHandler, opts ...connect.HandlerOpti
 		CasesServiceExportPrivatePacketProcedure,
 		svc.ExportPrivatePacket,
 		connect.WithSchema(casesServiceMethods.ByName("ExportPrivatePacket")),
+		connect.WithHandlerOptions(opts...),
+	)
+	casesServiceDeliverPrivatePacketToAttentionHandler := connect.NewUnaryHandler(
+		CasesServiceDeliverPrivatePacketToAttentionProcedure,
+		svc.DeliverPrivatePacketToAttention,
+		connect.WithSchema(casesServiceMethods.ByName("DeliverPrivatePacketToAttention")),
+		connect.WithHandlerOptions(opts...),
+	)
+	casesServiceListAttentionDeliveriesHandler := connect.NewUnaryHandler(
+		CasesServiceListAttentionDeliveriesProcedure,
+		svc.ListAttentionDeliveries,
+		connect.WithSchema(casesServiceMethods.ByName("ListAttentionDeliveries")),
 		connect.WithHandlerOptions(opts...),
 	)
 	casesServiceAddAnalystLabelHandler := connect.NewUnaryHandler(
@@ -428,6 +480,10 @@ func NewCasesServiceHandler(svc CasesServiceHandler, opts ...connect.HandlerOpti
 			casesServiceGetCaseHandler.ServeHTTP(w, r)
 		case CasesServiceExportPrivatePacketProcedure:
 			casesServiceExportPrivatePacketHandler.ServeHTTP(w, r)
+		case CasesServiceDeliverPrivatePacketToAttentionProcedure:
+			casesServiceDeliverPrivatePacketToAttentionHandler.ServeHTTP(w, r)
+		case CasesServiceListAttentionDeliveriesProcedure:
+			casesServiceListAttentionDeliveriesHandler.ServeHTTP(w, r)
 		case CasesServiceAddAnalystLabelProcedure:
 			casesServiceAddAnalystLabelHandler.ServeHTTP(w, r)
 		case CasesServiceListAnalystLabelsProcedure:
@@ -473,6 +529,14 @@ func (UnimplementedCasesServiceHandler) GetCase(context.Context, *connect.Reques
 
 func (UnimplementedCasesServiceHandler) ExportPrivatePacket(context.Context, *connect.Request[cases.ExportPrivatePacketRequest]) (*connect.Response[cases.ExportPrivatePacketResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.chain_forensics.v1.cases.CasesService.ExportPrivatePacket is not implemented"))
+}
+
+func (UnimplementedCasesServiceHandler) DeliverPrivatePacketToAttention(context.Context, *connect.Request[cases.DeliverPrivatePacketToAttentionRequest]) (*connect.Response[cases.AttentionDeliveryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.chain_forensics.v1.cases.CasesService.DeliverPrivatePacketToAttention is not implemented"))
+}
+
+func (UnimplementedCasesServiceHandler) ListAttentionDeliveries(context.Context, *connect.Request[cases.ListAttentionDeliveriesRequest]) (*connect.Response[cases.ListAttentionDeliveriesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.chain_forensics.v1.cases.CasesService.ListAttentionDeliveries is not implemented"))
 }
 
 func (UnimplementedCasesServiceHandler) AddAnalystLabel(context.Context, *connect.Request[cases.AddAnalystLabelRequest]) (*connect.Response[cases.AnalystLabelResponse], error) {

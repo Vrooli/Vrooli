@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file web-console/v1/conversation/conversation.proto.
  */
 export const file_web_console_v1_conversation_conversation: GenFile = /*@__PURE__*/
-  fileDesc("Ci53ZWItY29uc29sZS92MS9jb252ZXJzYXRpb24vY29udmVyc2F0aW9uLnByb3RvEiJ2cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uIicKCVRleHRSYW5nZRINCgVzdGFydBgBIAEoBRILCgNlbmQYAiABKAUi5AEKDVNlYXJjaFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRINCgVxdWVyeRgCIAEoCRINCgVsaW1pdBgDIAEoBRITCgtyb2xlX2ZpbHRlchgEIAEoCRJICgRtb2RlGAUgASgOMjoudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5Db252ZXJzYXRpb25TZWFyY2hNb2RlEhYKDmNhc2Vfc2Vuc2l0aXZlGAYgASgIEhIKCndob2xlX3dvcmQYByABKAgSFgoOYWZ0ZXJfc2VxdWVuY2UYCCABKAMiowEKC1NlYXJjaE1hdGNoEhAKCGV2ZW50X2lkGAEgASgJEhAKCHNlcXVlbmNlGAIgASgDEg8KB2V4Y2VycHQYAyABKAkSPQoGcmFuZ2VzGAQgAygLMi0udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5UZXh0UmFuZ2USDAoEcm9sZRgFIAEoCRISCgpjcmVhdGVkX2F0GAYgASgJIroBCg5TZWFyY2hSZXNwb25zZRJACgdtYXRjaGVzGAEgAygLMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5TZWFyY2hNYXRjaBIRCgl0cnVuY2F0ZWQYAiABKAgSFQoNdG90YWxfbWF0Y2hlcxgDIAEoAxINCgVlcnJvchgEIAEoCRIQCghoYXNfbW9yZRgFIAEoCBIbChNuZXh0X2FmdGVyX3NlcXVlbmNlGAYgASgDIuQBChVTZWFyY2hBcmNoaXZlZFJlcXVlc3QSDQoFcXVlcnkYASABKAkSDQoFbGltaXQYAiABKAUSEgoKYWdlbnRfdHlwZRgDIAEoCRIMCgRyb2xlGAQgASgJEhUKDWNyZWF0ZWRfYWZ0ZXIYBSABKAkSSAoEbW9kZRgGIAEoDjI6LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uQ29udmVyc2F0aW9uU2VhcmNoTW9kZRIWCg5jYXNlX3NlbnNpdGl2ZRgHIAEoCBISCgp3aG9sZV93b3JkGAggASgIIr8BChNBcmNoaXZlZFNlYXJjaE1hdGNoEhAKCGV2ZW50X2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSEAoIc2VxdWVuY2UYAyABKAMSDAoEcm9sZRgEIAEoCRISCgpjcmVhdGVkX2F0GAUgASgJEg8KB2V4Y2VycHQYBiABKAkSPQoGcmFuZ2VzGAcgAygLMi0udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5UZXh0UmFuZ2UitgEKFlNlYXJjaEFyY2hpdmVkUmVzcG9uc2USSAoHbWF0Y2hlcxgBIAMoCzI3LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uQXJjaGl2ZWRTZWFyY2hNYXRjaBIRCgl0cnVuY2F0ZWQYAiABKAgSFQoNdG90YWxfbWF0Y2hlcxgDIAEoAxIZChFkaXN0aW5jdF9zZXNzaW9ucxgEIAEoAxINCgVlcnJvchgFIAEoCSJRCg9HZXRSYW5nZVJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIVCg1mcm9tX3NlcXVlbmNlGAIgASgDEhMKC3RvX3NlcXVlbmNlGAMgASgDIj0KFFJlc29sdmVFdmVudHNSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSEQoJZXZlbnRfaWRzGAIgAygJInkKFVJlc29sdmVFdmVudHNSZXNwb25zZRJFCgZldmVudHMYASADKAsyNS52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLkNvbnZlcnNhdGlvbkV2ZW50EhkKEW1pc3NpbmdfZXZlbnRfaWRzGAIgAygJIu8CChFDb252ZXJzYXRpb25FdmVudBIKCgJpZBgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEg4KBnNvdXJjZRgDIAEoCRIMCgRyb2xlGAQgASgJEgwKBHRleHQYBSABKAkSGQoRc3BlZWNoX3BhcmFncmFwaHMYBiADKAkSIgoab3JpZ2luYWxfc3BlZWNoX3BhcmFncmFwaHMYByADKAkSEgoKc3VtbWFyaXplZBgIIAEoCBISCgpjcmVhdGVkX2F0GAkgASgJEhAKCHNlcXVlbmNlGAogASgDEhYKDmRlbGl2ZXJ5X3N0YXRlGAsgASgJEhEKCXR0c19zdGF0ZRgMIAEoCRIZChFjb25zdW1wdGlvbl9zdGF0ZRgNIAEoCRJPChFuYXRpdmVfcHJvdmVuYW5jZRgOIAEoCzI0LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uTmF0aXZlUHJvdmVuYW5jZSKOAQoQTmF0aXZlUHJvdmVuYW5jZRIQCghwcm92aWRlchgBIAEoCRISCgpzZXNzaW9uX2lkGAIgASgJEg8KB3R1cm5faWQYAyABKAkSEgoKbWVzc2FnZV9pZBgEIAEoCRITCgtib3VuZGFyeV9pZBgFIAEoCRIaChJjb21wYWN0aW9uX2xpbmVhZ2UYBiABKAkiUAoSQ29udmVyc2F0aW9uQ3Vyc29yEhoKEmxhc3Rfc2Vlbl9zZXF1ZW5jZRgBIAEoAxIeChZsYXN0X2xpc3RlbmVkX3NlcXVlbmNlGAIgASgDImAKCkdldFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIWCg5zaW5jZV9zZXF1ZW5jZRgCIAEoAxINCgVsaW1pdBgDIAEoBRIXCg9iZWZvcmVfc2VxdWVuY2UYBCABKAMi1AIKC0dldFJlc3BvbnNlEhIKCnNlc3Npb25faWQYASABKAkSRQoGZXZlbnRzGAIgAygLMjUudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5Db252ZXJzYXRpb25FdmVudBJGCgZjdXJzb3IYAyABKAsyNi52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLkNvbnZlcnNhdGlvbkN1cnNvchIQCghoYXNfbW9yZRgEIAEoCBIXCg9vbGRlc3Rfc2VxdWVuY2UYBSABKAMSFwoPbmV3ZXN0X3NlcXVlbmNlGAYgASgDEhMKC3RvdGFsX2NvdW50GAcgASgDEkkKB2NhcHR1cmUYCCABKAsyOC52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLk1lc3NhZ2VDYXB0dXJlU3RhdHVzItwBChRNZXNzYWdlQ2FwdHVyZVN0YXR1cxJGCgVzdGF0ZRgBIAEoDjI3LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uTWVzc2FnZUNhcHR1cmVTdGF0ZRITCgtyZWFzb25fY29kZRgCIAEoCRIPCgdzdW1tYXJ5GAMgASgJEg4KBmRldGFpbBgEIAEoCRITCgtyZW1lZGlhdGlvbhgFIAEoCRIXCg90cmFuc2NyaXB0X3BhdGgYBiABKAkSGAoQbGFzdF9jYXB0dXJlZF9hdBgHIAEoCSKpAQoTVXBkYXRlQ3Vyc29yUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEhoKEmxhc3Rfc2Vlbl9zZXF1ZW5jZRgCIAEoAxIeChZoYXNfbGFzdF9zZWVuX3NlcXVlbmNlGAMgASgIEh4KFmxhc3RfbGlzdGVuZWRfc2VxdWVuY2UYBCABKAMSIgoaaGFzX2xhc3RfbGlzdGVuZWRfc2VxdWVuY2UYBSABKAgiXgoUVXBkYXRlQ3Vyc29yUmVzcG9uc2USRgoGY3Vyc29yGAEgASgLMjYudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5Db252ZXJzYXRpb25DdXJzb3IiPQoVU3VtbWFyaXplRXZlbnRSZXF1ZXN0EhIKCnNlc3Npb25faWQYASABKAkSEAoIZXZlbnRfaWQYAiABKAkiVgoWU3VtbWFyaXplRXZlbnRSZXNwb25zZRISCgpzdW1tYXJpemVkGAEgASgIEhkKEXNwZWVjaF9wYXJhZ3JhcGhzGAIgAygJEg0KBWVycm9yGAMgASgJKoMBChZDb252ZXJzYXRpb25TZWFyY2hNb2RlEiEKHUNPTlZFUlNBVElPTl9TRUFSQ0hfTU9ERV9URVhUEAASIgoeQ09OVkVSU0FUSU9OX1NFQVJDSF9NT0RFX1JFR0VYEAESIgoeQ09OVkVSU0FUSU9OX1NFQVJDSF9NT0RFX0ZVWlpZEAIq1QEKE01lc3NhZ2VDYXB0dXJlU3RhdGUSJQohTUVTU0FHRV9DQVBUVVJFX1NUQVRFX1VOU1BFQ0lGSUVEEAASIwofTUVTU0FHRV9DQVBUVVJFX1NUQVRFX0NBUFRVUklORxABEigKJE1FU1NBR0VfQ0FQVFVSRV9TVEFURV9OT1RfQVBQTElDQUJMRRACEiEKHU1FU1NBR0VfQ0FQVFVSRV9TVEFURV9QRU5ESU5HEAMSJQohTUVTU0FHRV9DQVBUVVJFX1NUQVRFX1VOQVZBSUxBQkxFEAQy/wYKE0NvbnZlcnNhdGlvblNlcnZpY2USZgoDR2V0Ei4udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5HZXRSZXF1ZXN0Gi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5HZXRSZXNwb25zZRJvCgZTZWFyY2gSMS52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlNlYXJjaFJlcXVlc3QaMi52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlNlYXJjaFJlc3BvbnNlEocBCg5TZWFyY2hBcmNoaXZlZBI5LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uU2VhcmNoQXJjaGl2ZWRSZXF1ZXN0GjoudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5TZWFyY2hBcmNoaXZlZFJlc3BvbnNlEnAKCEdldFJhbmdlEjMudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5HZXRSYW5nZVJlcXVlc3QaLy52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLkdldFJlc3BvbnNlEoQBCg1SZXNvbHZlRXZlbnRzEjgudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5SZXNvbHZlRXZlbnRzUmVxdWVzdBo5LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uUmVzb2x2ZUV2ZW50c1Jlc3BvbnNlEoEBCgxVcGRhdGVDdXJzb3ISNy52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlVwZGF0ZUN1cnNvclJlcXVlc3QaOC52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlVwZGF0ZUN1cnNvclJlc3BvbnNlEocBCg5TdW1tYXJpemVFdmVudBI5LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uU3VtbWFyaXplRXZlbnRSZXF1ZXN0GjoudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5TdW1tYXJpemVFdmVudFJlc3BvbnNlQlxaWmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vd2ViLWNvbnNvbGUvdjEvY29udmVyc2F0aW9uO2NvbnZlcnNhdGlvbl92MWIGcHJvdG8z");
+  fileDesc("Ci53ZWItY29uc29sZS92MS9jb252ZXJzYXRpb24vY29udmVyc2F0aW9uLnByb3RvEiJ2cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uIicKCVRleHRSYW5nZRINCgVzdGFydBgBIAEoBRILCgNlbmQYAiABKAUi8wEKDVNlYXJjaFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRINCgVxdWVyeRgCIAEoCRINCgVsaW1pdBgDIAEoBRITCgtyb2xlX2ZpbHRlchgEIAEoCRJICgRtb2RlGAUgASgOMjoudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5Db252ZXJzYXRpb25TZWFyY2hNb2RlEhYKDmNhc2Vfc2Vuc2l0aXZlGAYgASgIEhIKCndob2xlX3dvcmQYByABKAgSFgoOYWZ0ZXJfc2VxdWVuY2UYCCABKAMSDQoFa2luZHMYCSADKAki2QEKC1NlYXJjaE1hdGNoEhAKCGV2ZW50X2lkGAEgASgJEhAKCHNlcXVlbmNlGAIgASgDEg8KB2V4Y2VycHQYAyABKAkSPQoGcmFuZ2VzGAQgAygLMi0udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5UZXh0UmFuZ2USDAoEcm9sZRgFIAEoCRISCgpjcmVhdGVkX2F0GAYgASgJEhMKC29jY3VycmVkX2F0GAcgASgJEgwKBGtpbmQYCCABKAkSEQoJdGhyZWFkX2lkGAkgASgJIroBCg5TZWFyY2hSZXNwb25zZRJACgdtYXRjaGVzGAEgAygLMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5TZWFyY2hNYXRjaBIRCgl0cnVuY2F0ZWQYAiABKAgSFQoNdG90YWxfbWF0Y2hlcxgDIAEoAxINCgVlcnJvchgEIAEoCRIQCghoYXNfbW9yZRgFIAEoCBIbChNuZXh0X2FmdGVyX3NlcXVlbmNlGAYgASgDIuQBChVTZWFyY2hBcmNoaXZlZFJlcXVlc3QSDQoFcXVlcnkYASABKAkSDQoFbGltaXQYAiABKAUSEgoKYWdlbnRfdHlwZRgDIAEoCRIMCgRyb2xlGAQgASgJEhUKDWNyZWF0ZWRfYWZ0ZXIYBSABKAkSSAoEbW9kZRgGIAEoDjI6LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uQ29udmVyc2F0aW9uU2VhcmNoTW9kZRIWCg5jYXNlX3NlbnNpdGl2ZRgHIAEoCBISCgp3aG9sZV93b3JkGAggASgIItQBChNBcmNoaXZlZFNlYXJjaE1hdGNoEhAKCGV2ZW50X2lkGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSEAoIc2VxdWVuY2UYAyABKAMSDAoEcm9sZRgEIAEoCRISCgpjcmVhdGVkX2F0GAUgASgJEg8KB2V4Y2VycHQYBiABKAkSPQoGcmFuZ2VzGAcgAygLMi0udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5UZXh0UmFuZ2USEwoLb2NjdXJyZWRfYXQYCCABKAkitgEKFlNlYXJjaEFyY2hpdmVkUmVzcG9uc2USSAoHbWF0Y2hlcxgBIAMoCzI3LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uQXJjaGl2ZWRTZWFyY2hNYXRjaBIRCgl0cnVuY2F0ZWQYAiABKAgSFQoNdG90YWxfbWF0Y2hlcxgDIAEoAxIZChFkaXN0aW5jdF9zZXNzaW9ucxgEIAEoAxINCgVlcnJvchgFIAEoCSJIChVTZWFyY2hTZW1hbnRpY1JlcXVlc3QSDQoFcXVlcnkYASABKAkSEQoJaGFybmVzc2VzGAIgAygJEg0KBWxpbWl0GAMgASgFIroBChFTZW1hbnRpY1NlYXJjaEhpdBIVCg1zdGFibGVfaGl0X2lkGAEgASgJEg4KBnJ1bl9pZBgCIAEoCRIQCghldmVudF9pZBgDIAEoCRIMCgRyb2xlGAQgASgJEhMKC29jY3VycmVkX2F0GAUgASgJEg8KB3NuaXBwZXQYBiABKAkSDwoHaGFybmVzcxgHIAEoCRIZChFzb3VyY2Vfc2Vzc2lvbl9pZBgIIAEoCRIMCgR3ZWFrGAkgASgIIo0CChZTZW1hbnRpY1NlYXJjaENvdmVyYWdlEiIKGmNhbm9uaWNhbF92aXNpYmxlX21lc3NhZ2VzGAEgASgEEhkKEWNhdGFsb2dfZG9jdW1lbnRzGAIgASgEEhkKEWxleGljYWxfZG9jdW1lbnRzGAMgASgEEhoKEnNlbWFudGljX2RvY3VtZW50cxgEIAEoBBIZChFwZW5kaW5nX2RvY3VtZW50cxgFIAEoBBIZChFkZWxldGVkX2RvY3VtZW50cxgGIAEoBBIVCg1sZXhpY2FsX3JhdGlvGAcgASgBEhYKDnNlbWFudGljX3JhdGlvGAggASgBEhgKEGZyZXNobmVzc19sYWdfbXMYCSABKAQiWwoZU2VtYW50aWNTZWFyY2hEZWdyYWRhdGlvbhIOCgZyZWFzb24YASABKAkSCwoDbGVnGAIgASgJEg4KBmRldGFpbBgDIAEoCRIRCglyZXRyeWFibGUYBCABKAgiogMKFlNlYXJjaFNlbWFudGljUmVzcG9uc2USSQoFbG9jYWwYASABKAsyOi52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlNlYXJjaEFyY2hpdmVkUmVzcG9uc2USTAoNc2VtYW50aWNfaGl0cxgCIAMoCzI1LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uU2VtYW50aWNTZWFyY2hIaXQSTAoIY292ZXJhZ2UYAyABKAsyOi52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlNlbWFudGljU2VhcmNoQ292ZXJhZ2USUwoMZGVncmFkYXRpb25zGAQgAygLMj0udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5TZW1hbnRpY1NlYXJjaERlZ3JhZGF0aW9uEhgKEHNlbWFudGljX3Rvb2tfbXMYBSABKAQSGgoSc2VtYW50aWNfYXZhaWxhYmxlGAYgASgIEhYKDnNlbWFudGljX2Vycm9yGAcgASgJImgKGFNlYXJjaE5vZGVBcmNoaXZlUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEg0KBXF1ZXJ5GAIgASgJEg8KB2hhcm5lc3MYAyABKAkSDAoEcm9sZRgEIAEoCRINCgVsaW1pdBgFIAEoBSKgAQoZU2VhcmNoTm9kZUFyY2hpdmVSZXNwb25zZRIPCgdub2RlX2lkGAEgASgJEhEKCWF2YWlsYWJsZRgCIAEoCBJKCgZzZWFyY2gYAyABKAsyOi52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlNlYXJjaEFyY2hpdmVkUmVzcG9uc2USEwoLZGVncmFkYXRpb24YBCABKAkitAEKD0dldFJhbmdlUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEhUKDWZyb21fc2VxdWVuY2UYAiABKAMSEwoLdG9fc2VxdWVuY2UYAyABKAMSTgoKcHJvamVjdGlvbhgEIAEoDjI6LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uQ29udmVyc2F0aW9uUHJvamVjdGlvbhIRCgl0aHJlYWRfaWQYBSABKAkitgEKFENvbnZlcnNhdGlvbldvcmtTcGFuEhUKDWZyb21fc2VxdWVuY2UYASABKAMSEwoLdG9fc2VxdWVuY2UYAiABKAMSEgoKdG9vbF9jYWxscxgDIAEoBRIUCgx0b29sX3Jlc3VsdHMYBCABKAUSEQoJcmVhc29uaW5nGAUgASgFEg8KB2NvbnRleHQYBiABKAUSEgoKc3RhcnRlZF9hdBgHIAEoCRIQCghlbmRlZF9hdBgIIAEoCSLzAQoSQ29udmVyc2F0aW9uVGhyZWFkEhEKCXRocmVhZF9pZBgBIAEoCRIMCgRraW5kGAIgASgJEg0KBWxhYmVsGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEhgKEHBhcmVudF90aHJlYWRfaWQYBSABKAkSFgoOZmlyc3Rfc2VxdWVuY2UYBiABKAMSFQoNbGFzdF9zZXF1ZW5jZRgHIAEoAxIVCg1tZXNzYWdlX2NvdW50GAggASgFEhIKCndvcmtfY291bnQYCSABKAUSEgoKc3RhcnRlZF9hdBgKIAEoCRIQCghlbmRlZF9hdBgLIAEoCSI9ChRSZXNvbHZlRXZlbnRzUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEhEKCWV2ZW50X2lkcxgCIAMoCSJ5ChVSZXNvbHZlRXZlbnRzUmVzcG9uc2USRQoGZXZlbnRzGAEgAygLMjUudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5Db252ZXJzYXRpb25FdmVudBIZChFtaXNzaW5nX2V2ZW50X2lkcxgCIAMoCSK5BAoRQ29udmVyc2F0aW9uRXZlbnQSCgoCaWQYASABKAkSEgoKc2Vzc2lvbl9pZBgCIAEoCRIOCgZzb3VyY2UYAyABKAkSDAoEcm9sZRgEIAEoCRIMCgR0ZXh0GAUgASgJEhkKEXNwZWVjaF9wYXJhZ3JhcGhzGAYgAygJEiIKGm9yaWdpbmFsX3NwZWVjaF9wYXJhZ3JhcGhzGAcgAygJEhIKCnN1bW1hcml6ZWQYCCABKAgSEgoKY3JlYXRlZF9hdBgJIAEoCRIQCghzZXF1ZW5jZRgKIAEoAxIWCg5kZWxpdmVyeV9zdGF0ZRgLIAEoCRIRCgl0dHNfc3RhdGUYDCABKAkSGQoRY29uc3VtcHRpb25fc3RhdGUYDSABKAkSTwoRbmF0aXZlX3Byb3ZlbmFuY2UYDiABKAsyNC52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLk5hdGl2ZVByb3ZlbmFuY2USEwoLb2NjdXJyZWRfYXQYDyABKAkSDAoEa2luZBgQIAEoCRIOCgZhdXRob3IYESABKAkSEwoLYXV0aG9yX25hbWUYEiABKAkSDQoFbGFiZWwYEyABKAkSEQoJdGhyZWFkX2lkGBQgASgJEkYKBHdvcmsYFSABKAsyOC52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLkNvbnZlcnNhdGlvbldvcmtTcGFuEhYKDnRleHRfdHJ1bmNhdGVkGBYgASgIIo4BChBOYXRpdmVQcm92ZW5hbmNlEhAKCHByb3ZpZGVyGAEgASgJEhIKCnNlc3Npb25faWQYAiABKAkSDwoHdHVybl9pZBgDIAEoCRISCgptZXNzYWdlX2lkGAQgASgJEhMKC2JvdW5kYXJ5X2lkGAUgASgJEhoKEmNvbXBhY3Rpb25fbGluZWFnZRgGIAEoCSJQChJDb252ZXJzYXRpb25DdXJzb3ISGgoSbGFzdF9zZWVuX3NlcXVlbmNlGAEgASgDEh4KFmxhc3RfbGlzdGVuZWRfc2VxdWVuY2UYAiABKAMiwwEKCkdldFJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIWCg5zaW5jZV9zZXF1ZW5jZRgCIAEoAxINCgVsaW1pdBgDIAEoBRIXCg9iZWZvcmVfc2VxdWVuY2UYBCABKAMSTgoKcHJvamVjdGlvbhgFIAEoDjI6LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uQ29udmVyc2F0aW9uUHJvamVjdGlvbhIRCgl0aHJlYWRfaWQYBiABKAkinQMKC0dldFJlc3BvbnNlEhIKCnNlc3Npb25faWQYASABKAkSRQoGZXZlbnRzGAIgAygLMjUudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5Db252ZXJzYXRpb25FdmVudBJGCgZjdXJzb3IYAyABKAsyNi52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLkNvbnZlcnNhdGlvbkN1cnNvchIQCghoYXNfbW9yZRgEIAEoCBIXCg9vbGRlc3Rfc2VxdWVuY2UYBSABKAMSFwoPbmV3ZXN0X3NlcXVlbmNlGAYgASgDEhMKC3RvdGFsX2NvdW50GAcgASgDEkkKB2NhcHR1cmUYCCABKAsyOC52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLk1lc3NhZ2VDYXB0dXJlU3RhdHVzEkcKB3RocmVhZHMYCSADKAsyNi52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLkNvbnZlcnNhdGlvblRocmVhZCLcAQoUTWVzc2FnZUNhcHR1cmVTdGF0dXMSRgoFc3RhdGUYASABKA4yNy52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLk1lc3NhZ2VDYXB0dXJlU3RhdGUSEwoLcmVhc29uX2NvZGUYAiABKAkSDwoHc3VtbWFyeRgDIAEoCRIOCgZkZXRhaWwYBCABKAkSEwoLcmVtZWRpYXRpb24YBSABKAkSFwoPdHJhbnNjcmlwdF9wYXRoGAYgASgJEhgKEGxhc3RfY2FwdHVyZWRfYXQYByABKAkiqQEKE1VwZGF0ZUN1cnNvclJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRIaChJsYXN0X3NlZW5fc2VxdWVuY2UYAiABKAMSHgoWaGFzX2xhc3Rfc2Vlbl9zZXF1ZW5jZRgDIAEoCBIeChZsYXN0X2xpc3RlbmVkX3NlcXVlbmNlGAQgASgDEiIKGmhhc19sYXN0X2xpc3RlbmVkX3NlcXVlbmNlGAUgASgIIl4KFFVwZGF0ZUN1cnNvclJlc3BvbnNlEkYKBmN1cnNvchgBIAEoCzI2LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uQ29udmVyc2F0aW9uQ3Vyc29yIj0KFVN1bW1hcml6ZUV2ZW50UmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJEhAKCGV2ZW50X2lkGAIgASgJIlYKFlN1bW1hcml6ZUV2ZW50UmVzcG9uc2USEgoKc3VtbWFyaXplZBgBIAEoCBIZChFzcGVlY2hfcGFyYWdyYXBocxgCIAMoCRINCgVlcnJvchgDIAEoCSqDAQoWQ29udmVyc2F0aW9uU2VhcmNoTW9kZRIhCh1DT05WRVJTQVRJT05fU0VBUkNIX01PREVfVEVYVBAAEiIKHkNPTlZFUlNBVElPTl9TRUFSQ0hfTU9ERV9SRUdFWBABEiIKHkNPTlZFUlNBVElPTl9TRUFSQ0hfTU9ERV9GVVpaWRACKoEBChZDb252ZXJzYXRpb25Qcm9qZWN0aW9uEh8KG0NPTlZFUlNBVElPTl9QUk9KRUNUSU9OX0FMTBAAEiQKIENPTlZFUlNBVElPTl9QUk9KRUNUSU9OX01FU1NBR0VTEAESIAocQ09OVkVSU0FUSU9OX1BST0pFQ1RJT05fV09SSxACKtUBChNNZXNzYWdlQ2FwdHVyZVN0YXRlEiUKIU1FU1NBR0VfQ0FQVFVSRV9TVEFURV9VTlNQRUNJRklFRBAAEiMKH01FU1NBR0VfQ0FQVFVSRV9TVEFURV9DQVBUVVJJTkcQARIoCiRNRVNTQUdFX0NBUFRVUkVfU1RBVEVfTk9UX0FQUExJQ0FCTEUQAhIhCh1NRVNTQUdFX0NBUFRVUkVfU1RBVEVfUEVORElORxADEiUKIU1FU1NBR0VfQ0FQVFVSRV9TVEFURV9VTkFWQUlMQUJMRRAEMpwJChNDb252ZXJzYXRpb25TZXJ2aWNlEmYKA0dldBIuLnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uR2V0UmVxdWVzdBovLnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uR2V0UmVzcG9uc2USbwoGU2VhcmNoEjEudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5TZWFyY2hSZXF1ZXN0GjIudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5TZWFyY2hSZXNwb25zZRKHAQoOU2VhcmNoQXJjaGl2ZWQSOS52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlNlYXJjaEFyY2hpdmVkUmVxdWVzdBo6LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uU2VhcmNoQXJjaGl2ZWRSZXNwb25zZRKHAQoOU2VhcmNoU2VtYW50aWMSOS52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlNlYXJjaFNlbWFudGljUmVxdWVzdBo6LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uU2VhcmNoU2VtYW50aWNSZXNwb25zZRKQAQoRU2VhcmNoTm9kZUFyY2hpdmUSPC52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlNlYXJjaE5vZGVBcmNoaXZlUmVxdWVzdBo9LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uU2VhcmNoTm9kZUFyY2hpdmVSZXNwb25zZRJwCghHZXRSYW5nZRIzLnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uR2V0UmFuZ2VSZXF1ZXN0Gi8udnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5HZXRSZXNwb25zZRKEAQoNUmVzb2x2ZUV2ZW50cxI4LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uUmVzb2x2ZUV2ZW50c1JlcXVlc3QaOS52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlJlc29sdmVFdmVudHNSZXNwb25zZRKBAQoMVXBkYXRlQ3Vyc29yEjcudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5VcGRhdGVDdXJzb3JSZXF1ZXN0GjgudnJvb2xpLndlYl9jb25zb2xlLnYxLmNvbnZlcnNhdGlvbi5VcGRhdGVDdXJzb3JSZXNwb25zZRKHAQoOU3VtbWFyaXplRXZlbnQSOS52cm9vbGkud2ViX2NvbnNvbGUudjEuY29udmVyc2F0aW9uLlN1bW1hcml6ZUV2ZW50UmVxdWVzdBo6LnZyb29saS53ZWJfY29uc29sZS52MS5jb252ZXJzYXRpb24uU3VtbWFyaXplRXZlbnRSZXNwb25zZUJcWlpnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3dlYi1jb25zb2xlL3YxL2NvbnZlcnNhdGlvbjtjb252ZXJzYXRpb25fdjFiBnByb3RvMw");
 
 /**
  * TextRange is a highlighted span of an excerpt, in UTF-16 code units (what a
@@ -84,6 +84,15 @@ export type SearchRequest = Message<"vrooli.web_console.v1.conversation.SearchRe
    * @generated from field: int64 after_sequence = 8;
    */
   afterSequence: bigint;
+
+  /**
+   * Row kinds to search (ConversationEvent.kind). Empty searches every kind;
+   * the Messages view sends the conversation kinds by default and drops the
+   * filter when the reader asks to search tool calls and context too.
+   *
+   * @generated from field: repeated string kinds = 9;
+   */
+  kinds: string[];
 };
 
 /**
@@ -131,6 +140,24 @@ export type SearchMatch = Message<"vrooli.web_console.v1.conversation.SearchMatc
    * @generated from field: string created_at = 6;
    */
   createdAt: string;
+
+  /**
+   * @generated from field: string occurred_at = 7;
+   */
+  occurredAt: string;
+
+  /**
+   * What the hit is and which agent thread it belongs to ("" = main), so a
+   * hit inside collapsed work or a subagent thread can be opened there.
+   *
+   * @generated from field: string kind = 8;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string thread_id = 9;
+   */
+  threadId: string;
 };
 
 /**
@@ -275,6 +302,11 @@ export type ArchivedSearchMatch = Message<"vrooli.web_console.v1.conversation.Ar
    * @generated from field: repeated vrooli.web_console.v1.conversation.TextRange ranges = 7;
    */
   ranges: TextRange[];
+
+  /**
+   * @generated from field: string occurred_at = 8;
+   */
+  occurredAt: string;
 };
 
 /**
@@ -322,6 +354,302 @@ export const SearchArchivedResponseSchema: GenMessage<SearchArchivedResponse> = 
   messageDesc(file_web_console_v1_conversation_conversation, 6);
 
 /**
+ * SearchSemanticRequest queries Web Console's own archive first and requests
+ * an optional Agent Manager semantic leg. The local result is authoritative
+ * and remains available when Agent Manager is absent.
+ *
+ * @generated from message vrooli.web_console.v1.conversation.SearchSemanticRequest
+ */
+export type SearchSemanticRequest = Message<"vrooli.web_console.v1.conversation.SearchSemanticRequest"> & {
+  /**
+   * @generated from field: string query = 1;
+   */
+  query: string;
+
+  /**
+   * @generated from field: repeated string harnesses = 2;
+   */
+  harnesses: string[];
+
+  /**
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.conversation.SearchSemanticRequest.
+ * Use `create(SearchSemanticRequestSchema)` to create a new message.
+ */
+export const SearchSemanticRequestSchema: GenMessage<SearchSemanticRequest> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_conversation_conversation, 7);
+
+/**
+ * @generated from message vrooli.web_console.v1.conversation.SemanticSearchHit
+ */
+export type SemanticSearchHit = Message<"vrooli.web_console.v1.conversation.SemanticSearchHit"> & {
+  /**
+   * @generated from field: string stable_hit_id = 1;
+   */
+  stableHitId: string;
+
+  /**
+   * @generated from field: string run_id = 2;
+   */
+  runId: string;
+
+  /**
+   * @generated from field: string event_id = 3;
+   */
+  eventId: string;
+
+  /**
+   * @generated from field: string role = 4;
+   */
+  role: string;
+
+  /**
+   * @generated from field: string occurred_at = 5;
+   */
+  occurredAt: string;
+
+  /**
+   * @generated from field: string snippet = 6;
+   */
+  snippet: string;
+
+  /**
+   * @generated from field: string harness = 7;
+   */
+  harness: string;
+
+  /**
+   * @generated from field: string source_session_id = 8;
+   */
+  sourceSessionId: string;
+
+  /**
+   * @generated from field: bool weak = 9;
+   */
+  weak: boolean;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.conversation.SemanticSearchHit.
+ * Use `create(SemanticSearchHitSchema)` to create a new message.
+ */
+export const SemanticSearchHitSchema: GenMessage<SemanticSearchHit> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_conversation_conversation, 8);
+
+/**
+ * @generated from message vrooli.web_console.v1.conversation.SemanticSearchCoverage
+ */
+export type SemanticSearchCoverage = Message<"vrooli.web_console.v1.conversation.SemanticSearchCoverage"> & {
+  /**
+   * @generated from field: uint64 canonical_visible_messages = 1;
+   */
+  canonicalVisibleMessages: bigint;
+
+  /**
+   * @generated from field: uint64 catalog_documents = 2;
+   */
+  catalogDocuments: bigint;
+
+  /**
+   * @generated from field: uint64 lexical_documents = 3;
+   */
+  lexicalDocuments: bigint;
+
+  /**
+   * @generated from field: uint64 semantic_documents = 4;
+   */
+  semanticDocuments: bigint;
+
+  /**
+   * @generated from field: uint64 pending_documents = 5;
+   */
+  pendingDocuments: bigint;
+
+  /**
+   * @generated from field: uint64 deleted_documents = 6;
+   */
+  deletedDocuments: bigint;
+
+  /**
+   * @generated from field: double lexical_ratio = 7;
+   */
+  lexicalRatio: number;
+
+  /**
+   * @generated from field: double semantic_ratio = 8;
+   */
+  semanticRatio: number;
+
+  /**
+   * @generated from field: uint64 freshness_lag_ms = 9;
+   */
+  freshnessLagMs: bigint;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.conversation.SemanticSearchCoverage.
+ * Use `create(SemanticSearchCoverageSchema)` to create a new message.
+ */
+export const SemanticSearchCoverageSchema: GenMessage<SemanticSearchCoverage> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_conversation_conversation, 9);
+
+/**
+ * @generated from message vrooli.web_console.v1.conversation.SemanticSearchDegradation
+ */
+export type SemanticSearchDegradation = Message<"vrooli.web_console.v1.conversation.SemanticSearchDegradation"> & {
+  /**
+   * @generated from field: string reason = 1;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string leg = 2;
+   */
+  leg: string;
+
+  /**
+   * @generated from field: string detail = 3;
+   */
+  detail: string;
+
+  /**
+   * @generated from field: bool retryable = 4;
+   */
+  retryable: boolean;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.conversation.SemanticSearchDegradation.
+ * Use `create(SemanticSearchDegradationSchema)` to create a new message.
+ */
+export const SemanticSearchDegradationSchema: GenMessage<SemanticSearchDegradation> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_conversation_conversation, 10);
+
+/**
+ * @generated from message vrooli.web_console.v1.conversation.SearchSemanticResponse
+ */
+export type SearchSemanticResponse = Message<"vrooli.web_console.v1.conversation.SearchSemanticResponse"> & {
+  /**
+   * @generated from field: vrooli.web_console.v1.conversation.SearchArchivedResponse local = 1;
+   */
+  local?: SearchArchivedResponse | undefined;
+
+  /**
+   * @generated from field: repeated vrooli.web_console.v1.conversation.SemanticSearchHit semantic_hits = 2;
+   */
+  semanticHits: SemanticSearchHit[];
+
+  /**
+   * @generated from field: vrooli.web_console.v1.conversation.SemanticSearchCoverage coverage = 3;
+   */
+  coverage?: SemanticSearchCoverage | undefined;
+
+  /**
+   * @generated from field: repeated vrooli.web_console.v1.conversation.SemanticSearchDegradation degradations = 4;
+   */
+  degradations: SemanticSearchDegradation[];
+
+  /**
+   * @generated from field: uint64 semantic_took_ms = 5;
+   */
+  semanticTookMs: bigint;
+
+  /**
+   * @generated from field: bool semantic_available = 6;
+   */
+  semanticAvailable: boolean;
+
+  /**
+   * @generated from field: string semantic_error = 7;
+   */
+  semanticError: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.conversation.SearchSemanticResponse.
+ * Use `create(SearchSemanticResponseSchema)` to create a new message.
+ */
+export const SearchSemanticResponseSchema: GenMessage<SearchSemanticResponse> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_conversation_conversation, 11);
+
+/**
+ * SearchNodeArchiveRequest sends only a query to one explicitly selected
+ * fleet node over Bridge's authorized, target-aware Connect path.
+ *
+ * @generated from message vrooli.web_console.v1.conversation.SearchNodeArchiveRequest
+ */
+export type SearchNodeArchiveRequest = Message<"vrooli.web_console.v1.conversation.SearchNodeArchiveRequest"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: string query = 2;
+   */
+  query: string;
+
+  /**
+   * @generated from field: string harness = 3;
+   */
+  harness: string;
+
+  /**
+   * @generated from field: string role = 4;
+   */
+  role: string;
+
+  /**
+   * @generated from field: int32 limit = 5;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.conversation.SearchNodeArchiveRequest.
+ * Use `create(SearchNodeArchiveRequestSchema)` to create a new message.
+ */
+export const SearchNodeArchiveRequestSchema: GenMessage<SearchNodeArchiveRequest> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_conversation_conversation, 12);
+
+/**
+ * @generated from message vrooli.web_console.v1.conversation.SearchNodeArchiveResponse
+ */
+export type SearchNodeArchiveResponse = Message<"vrooli.web_console.v1.conversation.SearchNodeArchiveResponse"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: bool available = 2;
+   */
+  available: boolean;
+
+  /**
+   * @generated from field: vrooli.web_console.v1.conversation.SearchArchivedResponse search = 3;
+   */
+  search?: SearchArchivedResponse | undefined;
+
+  /**
+   * @generated from field: string degradation = 4;
+   */
+  degradation: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.conversation.SearchNodeArchiveResponse.
+ * Use `create(SearchNodeArchiveResponseSchema)` to create a new message.
+ */
+export const SearchNodeArchiveResponseSchema: GenMessage<SearchNodeArchiveResponse> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_conversation_conversation, 13);
+
+/**
  * @generated from message vrooli.web_console.v1.conversation.GetRangeRequest
  */
 export type GetRangeRequest = Message<"vrooli.web_console.v1.conversation.GetRangeRequest"> & {
@@ -339,6 +667,20 @@ export type GetRangeRequest = Message<"vrooli.web_console.v1.conversation.GetRan
    * @generated from field: int64 to_sequence = 3;
    */
   toSequence: bigint;
+
+  /**
+   * WORK returns only thread_id's work rows in the range, text cut to a
+   * preview (ConversationEvent.text_truncated), to expand one collapsed span.
+   * ALL (the default) keeps the full-row legacy response.
+   *
+   * @generated from field: vrooli.web_console.v1.conversation.ConversationProjection projection = 4;
+   */
+  projection: ConversationProjection;
+
+  /**
+   * @generated from field: string thread_id = 5;
+   */
+  threadId: string;
 };
 
 /**
@@ -346,7 +688,142 @@ export type GetRangeRequest = Message<"vrooli.web_console.v1.conversation.GetRan
  * Use `create(GetRangeRequestSchema)` to create a new message.
  */
 export const GetRangeRequestSchema: GenMessage<GetRangeRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 7);
+  messageDesc(file_web_console_v1_conversation_conversation, 14);
+
+/**
+ * ConversationWorkSpan summarises one thread's rows hidden between two
+ * conversation rows. from_sequence..to_sequence covers every sequence in the
+ * gap (other threads' rows included) so paging stays contiguous; the counts
+ * and times are this thread's own.
+ *
+ * @generated from message vrooli.web_console.v1.conversation.ConversationWorkSpan
+ */
+export type ConversationWorkSpan = Message<"vrooli.web_console.v1.conversation.ConversationWorkSpan"> & {
+  /**
+   * @generated from field: int64 from_sequence = 1;
+   */
+  fromSequence: bigint;
+
+  /**
+   * @generated from field: int64 to_sequence = 2;
+   */
+  toSequence: bigint;
+
+  /**
+   * @generated from field: int32 tool_calls = 3;
+   */
+  toolCalls: number;
+
+  /**
+   * @generated from field: int32 tool_results = 4;
+   */
+  toolResults: number;
+
+  /**
+   * @generated from field: int32 reasoning = 5;
+   */
+  reasoning: number;
+
+  /**
+   * @generated from field: int32 context = 6;
+   */
+  context: number;
+
+  /**
+   * RFC3339; empty when no row carried a time
+   *
+   * @generated from field: string started_at = 7;
+   */
+  startedAt: string;
+
+  /**
+   * @generated from field: string ended_at = 8;
+   */
+  endedAt: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.conversation.ConversationWorkSpan.
+ * Use `create(ConversationWorkSpanSchema)` to create a new message.
+ */
+export const ConversationWorkSpanSchema: GenMessage<ConversationWorkSpan> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_conversation_conversation, 15);
+
+/**
+ * ConversationThread is an agent thread inside a session (a subagent, a
+ * teammate, or the approval reviewer) with what its rows add up to.
+ *
+ * @generated from message vrooli.web_console.v1.conversation.ConversationThread
+ */
+export type ConversationThread = Message<"vrooli.web_console.v1.conversation.ConversationThread"> & {
+  /**
+   * @generated from field: string thread_id = 1;
+   */
+  threadId: string;
+
+  /**
+   * "subagent" | "teammate" | "review"
+   *
+   * @generated from field: string kind = 2;
+   */
+  kind: string;
+
+  /**
+   * the agent's name
+   *
+   * @generated from field: string label = 3;
+   */
+  label: string;
+
+  /**
+   * what it was asked to do, or its agent path
+   *
+   * @generated from field: string description = 4;
+   */
+  description: string;
+
+  /**
+   * @generated from field: string parent_thread_id = 5;
+   */
+  parentThreadId: string;
+
+  /**
+   * @generated from field: int64 first_sequence = 6;
+   */
+  firstSequence: bigint;
+
+  /**
+   * @generated from field: int64 last_sequence = 7;
+   */
+  lastSequence: bigint;
+
+  /**
+   * @generated from field: int32 message_count = 8;
+   */
+  messageCount: number;
+
+  /**
+   * @generated from field: int32 work_count = 9;
+   */
+  workCount: number;
+
+  /**
+   * @generated from field: string started_at = 10;
+   */
+  startedAt: string;
+
+  /**
+   * @generated from field: string ended_at = 11;
+   */
+  endedAt: string;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.conversation.ConversationThread.
+ * Use `create(ConversationThreadSchema)` to create a new message.
+ */
+export const ConversationThreadSchema: GenMessage<ConversationThread> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_conversation_conversation, 16);
 
 /**
  * ResolveEvents returns complete authoritative records for stable event IDs.
@@ -372,7 +849,7 @@ export type ResolveEventsRequest = Message<"vrooli.web_console.v1.conversation.R
  * Use `create(ResolveEventsRequestSchema)` to create a new message.
  */
 export const ResolveEventsRequestSchema: GenMessage<ResolveEventsRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 8);
+  messageDesc(file_web_console_v1_conversation_conversation, 17);
 
 /**
  * @generated from message vrooli.web_console.v1.conversation.ResolveEventsResponse
@@ -394,7 +871,7 @@ export type ResolveEventsResponse = Message<"vrooli.web_console.v1.conversation.
  * Use `create(ResolveEventsResponseSchema)` to create a new message.
  */
 export const ResolveEventsResponseSchema: GenMessage<ResolveEventsResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 9);
+  messageDesc(file_web_console_v1_conversation_conversation, 18);
 
 /**
  * ConversationEvent is one stored entry in a session's transcript. Mirrors the
@@ -486,6 +963,64 @@ export type ConversationEvent = Message<"vrooli.web_console.v1.conversation.Conv
    * @generated from field: vrooli.web_console.v1.conversation.NativeProvenance native_provenance = 14;
    */
   nativeProvenance?: NativeProvenance | undefined;
+
+  /**
+   * Source-native message time. Empty when the transcript format does not
+   * provide an occurrence timestamp; created_at remains local ingest time.
+   *
+   * @generated from field: string occurred_at = 15;
+   */
+  occurredAt: string;
+
+  /**
+   * What the row is: "message" | "attachment" | "notice" | "context" |
+   * "tool_call" | "tool_result" | "reasoning", or "work" for a projection row
+   * summarising hidden rows (work is then set).
+   *
+   * @generated from field: string kind = 16;
+   */
+  kind: string;
+
+  /**
+   * Who wrote the text: "human" | "agent" | "harness" | "automation" |
+   * "peer" (another agent). Role is only the channel it arrived on.
+   *
+   * @generated from field: string author = 17;
+   */
+  author: string;
+
+  /**
+   * The author's name when it is not the human or this agent.
+   *
+   * @generated from field: string author_name = 18;
+   */
+  authorName: string;
+
+  /**
+   * The tool name for tool rows; the recogniser's reason for injected rows.
+   *
+   * @generated from field: string label = 19;
+   */
+  label: string;
+
+  /**
+   * The agent thread the row belongs to; empty is the session's own thread.
+   *
+   * @generated from field: string thread_id = 20;
+   */
+  threadId: string;
+
+  /**
+   * @generated from field: vrooli.web_console.v1.conversation.ConversationWorkSpan work = 21;
+   */
+  work?: ConversationWorkSpan | undefined;
+
+  /**
+   * Set on WORK projection rows whose text is a preview.
+   *
+   * @generated from field: bool text_truncated = 22;
+   */
+  textTruncated: boolean;
 };
 
 /**
@@ -493,7 +1028,7 @@ export type ConversationEvent = Message<"vrooli.web_console.v1.conversation.Conv
  * Use `create(ConversationEventSchema)` to create a new message.
  */
 export const ConversationEventSchema: GenMessage<ConversationEvent> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 10);
+  messageDesc(file_web_console_v1_conversation_conversation, 19);
 
 /**
  * @generated from message vrooli.web_console.v1.conversation.NativeProvenance
@@ -535,7 +1070,7 @@ export type NativeProvenance = Message<"vrooli.web_console.v1.conversation.Nativ
  * Use `create(NativeProvenanceSchema)` to create a new message.
  */
 export const NativeProvenanceSchema: GenMessage<NativeProvenance> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 11);
+  messageDesc(file_web_console_v1_conversation_conversation, 20);
 
 /**
  * @generated from message vrooli.web_console.v1.conversation.ConversationCursor
@@ -557,7 +1092,7 @@ export type ConversationCursor = Message<"vrooli.web_console.v1.conversation.Con
  * Use `create(ConversationCursorSchema)` to create a new message.
  */
 export const ConversationCursorSchema: GenMessage<ConversationCursor> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 12);
+  messageDesc(file_web_console_v1_conversation_conversation, 21);
 
 /**
  * GetRequest fetches the conversation history for one session.
@@ -590,6 +1125,19 @@ export type GetRequest = Message<"vrooli.web_console.v1.conversation.GetRequest"
    * @generated from field: int64 before_sequence = 4;
    */
   beforeSequence: bigint;
+
+  /**
+   * MESSAGES reads the Messages projection of thread_id ("" = the session's
+   * main thread); ALL (the default) keeps the legacy every-row response.
+   *
+   * @generated from field: vrooli.web_console.v1.conversation.ConversationProjection projection = 5;
+   */
+  projection: ConversationProjection;
+
+  /**
+   * @generated from field: string thread_id = 6;
+   */
+  threadId: string;
 };
 
 /**
@@ -597,7 +1145,7 @@ export type GetRequest = Message<"vrooli.web_console.v1.conversation.GetRequest"
  * Use `create(GetRequestSchema)` to create a new message.
  */
 export const GetRequestSchema: GenMessage<GetRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 13);
+  messageDesc(file_web_console_v1_conversation_conversation, 22);
 
 /**
  * @generated from message vrooli.web_console.v1.conversation.GetResponse
@@ -647,6 +1195,14 @@ export type GetResponse = Message<"vrooli.web_console.v1.conversation.GetRespons
    * @generated from field: vrooli.web_console.v1.conversation.MessageCaptureStatus capture = 8;
    */
   capture?: MessageCaptureStatus | undefined;
+
+  /**
+   * MESSAGES projection of the main thread's newest page only: the session's
+   * agent threads, placed in the timeline at first_sequence.
+   *
+   * @generated from field: repeated vrooli.web_console.v1.conversation.ConversationThread threads = 9;
+   */
+  threads: ConversationThread[];
 };
 
 /**
@@ -654,7 +1210,7 @@ export type GetResponse = Message<"vrooli.web_console.v1.conversation.GetRespons
  * Use `create(GetResponseSchema)` to create a new message.
  */
 export const GetResponseSchema: GenMessage<GetResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 14);
+  messageDesc(file_web_console_v1_conversation_conversation, 23);
 
 /**
  * MessageCaptureStatus is the per-session diagnosis behind the event list.
@@ -719,7 +1275,7 @@ export type MessageCaptureStatus = Message<"vrooli.web_console.v1.conversation.M
  * Use `create(MessageCaptureStatusSchema)` to create a new message.
  */
 export const MessageCaptureStatusSchema: GenMessage<MessageCaptureStatus> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 15);
+  messageDesc(file_web_console_v1_conversation_conversation, 24);
 
 /**
  * UpdateCursorRequest applies a partial update to the session's cursor.
@@ -759,7 +1315,7 @@ export type UpdateCursorRequest = Message<"vrooli.web_console.v1.conversation.Up
  * Use `create(UpdateCursorRequestSchema)` to create a new message.
  */
 export const UpdateCursorRequestSchema: GenMessage<UpdateCursorRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 16);
+  messageDesc(file_web_console_v1_conversation_conversation, 25);
 
 /**
  * @generated from message vrooli.web_console.v1.conversation.UpdateCursorResponse
@@ -776,7 +1332,7 @@ export type UpdateCursorResponse = Message<"vrooli.web_console.v1.conversation.U
  * Use `create(UpdateCursorResponseSchema)` to create a new message.
  */
 export const UpdateCursorResponseSchema: GenMessage<UpdateCursorResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 17);
+  messageDesc(file_web_console_v1_conversation_conversation, 26);
 
 /**
  * SummarizeEventRequest triggers on-demand TTS summarization for a specific
@@ -801,7 +1357,7 @@ export type SummarizeEventRequest = Message<"vrooli.web_console.v1.conversation.
  * Use `create(SummarizeEventRequestSchema)` to create a new message.
  */
 export const SummarizeEventRequestSchema: GenMessage<SummarizeEventRequest> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 18);
+  messageDesc(file_web_console_v1_conversation_conversation, 27);
 
 /**
  * SummarizeEventResponse mirrors the legacy shape: summarized=false plus an
@@ -833,7 +1389,7 @@ export type SummarizeEventResponse = Message<"vrooli.web_console.v1.conversation
  * Use `create(SummarizeEventResponseSchema)` to create a new message.
  */
 export const SummarizeEventResponseSchema: GenMessage<SummarizeEventResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_conversation_conversation, 19);
+  messageDesc(file_web_console_v1_conversation_conversation, 28);
 
 /**
  * ConversationSearchMode chooses how a search query is read. All modes run
@@ -872,6 +1428,42 @@ export enum ConversationSearchMode {
  */
 export const ConversationSearchModeSchema: GenEnum<ConversationSearchMode> = /*@__PURE__*/
   enumDesc(file_web_console_v1_conversation_conversation, 0);
+
+/**
+ * ConversationProjection chooses which rows a read returns.
+ *
+ * @generated from enum vrooli.web_console.v1.conversation.ConversationProjection
+ */
+export enum ConversationProjection {
+  /**
+   * Every stored row, in full (legacy; export, archive, CLI).
+   *
+   * @generated from enum value: CONVERSATION_PROJECTION_ALL = 0;
+   */
+  ALL = 0,
+
+  /**
+   * The Messages view: one thread's conversation rows (kind message,
+   * attachment, notice) interleaved with "work" rows summarising the hidden
+   * rows between them. limit counts conversation rows only.
+   *
+   * @generated from enum value: CONVERSATION_PROJECTION_MESSAGES = 1;
+   */
+  MESSAGES = 1,
+
+  /**
+   * One thread's hidden work rows with preview text.
+   *
+   * @generated from enum value: CONVERSATION_PROJECTION_WORK = 2;
+   */
+  WORK = 2,
+}
+
+/**
+ * Describes the enum vrooli.web_console.v1.conversation.ConversationProjection.
+ */
+export const ConversationProjectionSchema: GenEnum<ConversationProjection> = /*@__PURE__*/
+  enumDesc(file_web_console_v1_conversation_conversation, 1);
 
 /**
  * MessageCaptureState says whether Web Console can record this session's
@@ -922,7 +1514,7 @@ export enum MessageCaptureState {
  * Describes the enum vrooli.web_console.v1.conversation.MessageCaptureState.
  */
 export const MessageCaptureStateSchema: GenEnum<MessageCaptureState> = /*@__PURE__*/
-  enumDesc(file_web_console_v1_conversation_conversation, 1);
+  enumDesc(file_web_console_v1_conversation_conversation, 2);
 
 /**
  * @generated from service vrooli.web_console.v1.conversation.ConversationService
@@ -951,6 +1543,22 @@ export const ConversationService: GenService<{
     methodKind: "unary";
     input: typeof SearchArchivedRequestSchema;
     output: typeof SearchArchivedResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.web_console.v1.conversation.ConversationService.SearchSemantic
+   */
+  searchSemantic: {
+    methodKind: "unary";
+    input: typeof SearchSemanticRequestSchema;
+    output: typeof SearchSemanticResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.web_console.v1.conversation.ConversationService.SearchNodeArchive
+   */
+  searchNodeArchive: {
+    methodKind: "unary";
+    input: typeof SearchNodeArchiveRequestSchema;
+    output: typeof SearchNodeArchiveResponseSchema;
   },
   /**
    * @generated from rpc vrooli.web_console.v1.conversation.ConversationService.GetRange

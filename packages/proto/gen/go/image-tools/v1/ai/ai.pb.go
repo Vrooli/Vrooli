@@ -7,6 +7,7 @@
 package ai_v1
 
 import (
+	models "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/models"
 	_ "github.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/selection"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -45,10 +46,24 @@ type AIOperationInfo struct {
 	RequiresMask bool `protobuf:"varint,5,opt,name=requires_mask,json=requiresMask,proto3" json:"requires_mask,omitempty"`
 	// PromptDriven is true when a text prompt is a primary input (generation/edit).
 	PromptDriven bool `protobuf:"varint,6,opt,name=prompt_driven,json=promptDriven,proto3" json:"prompt_driven,omitempty"`
-	// DefaultModelId is the seeded default model for this op (for display).
+	// DefaultModelId is the model a submit with no override would run on this
+	// host right now: the same selection `ModelsService.SelectModel` returns
+	// (operator pins, enabled overrides, rights and hardware fit included), never
+	// the seed's static default. Empty when nothing can run; see
+	// default_unavailable.
 	DefaultModelId string `protobuf:"bytes,7,opt,name=default_model_id,json=defaultModelId,proto3" json:"default_model_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// DefaultVerdict is the evidence-derived verdict of default_model_id for this
+	// operation. Unset when there is no default.
+	DefaultVerdict *models.Verdict `protobuf:"bytes,8,opt,name=default_verdict,json=defaultVerdict,proto3" json:"default_verdict,omitempty"`
+	// DefaultUnavailable says why no model can run this operation here (for
+	// example "no enabled model for operation"). Empty when a default exists.
+	DefaultUnavailable string `protobuf:"bytes,9,opt,name=default_unavailable,json=defaultUnavailable,proto3" json:"default_unavailable,omitempty"`
+	// RequiresReference is true when the op takes a second image that supplies
+	// what to transfer rather than what to edit: the face for face_swap. It rides
+	// the `reference` multipart part.
+	RequiresReference bool `protobuf:"varint,10,opt,name=requires_reference,json=requiresReference,proto3" json:"requires_reference,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *AIOperationInfo) Reset() {
@@ -128,6 +143,27 @@ func (x *AIOperationInfo) GetDefaultModelId() string {
 		return x.DefaultModelId
 	}
 	return ""
+}
+
+func (x *AIOperationInfo) GetDefaultVerdict() *models.Verdict {
+	if x != nil {
+		return x.DefaultVerdict
+	}
+	return nil
+}
+
+func (x *AIOperationInfo) GetDefaultUnavailable() string {
+	if x != nil {
+		return x.DefaultUnavailable
+	}
+	return ""
+}
+
+func (x *AIOperationInfo) GetRequiresReference() bool {
+	if x != nil {
+		return x.RequiresReference
+	}
+	return false
 }
 
 type ListAIOperationsRequest struct {
@@ -309,7 +345,33 @@ type AIParams struct {
 	// one operation understands. Example (object_removal):
 	//
 	//	{"grow_px": 12, "halo_threshold": 40}
-	OpParams      *structpb.Struct `protobuf:"bytes,30,opt,name=op_params,json=opParams,proto3" json:"op_params,omitempty"`
+	OpParams *structpb.Struct `protobuf:"bytes,30,opt,name=op_params,json=opParams,proto3" json:"op_params,omitempty"`
+	// AutoAcquire lets the job download the selected model's weights through the
+	// governed installer when they are not installed yet (enabled, rights-
+	// permitted catalog models with a non-manual source). Unset means the service
+	// default (on unless IMAGE_TOOLS_MODEL_AUTO_ACQUIRE=off); false opts out and
+	// keeps the "not installed" refusal.
+	AutoAcquire *bool `protobuf:"varint,31,opt,name=auto_acquire,json=autoAcquire,proto3,oneof" json:"auto_acquire,omitempty"`
+	// MaxWaitSeconds is the longest the job may wait for local admission (queue
+	// plus capacity) before it re-routes to the cloud, when the cloud tier is
+	// permitted and the spend caps allow it. Unset uses the deployment default
+	// (IMAGE_TOOLS_CLOUD_WAIT_BUDGET, 10 minutes); 0 waits locally without limit.
+	// A job that already started running locally is never re-routed.
+	MaxWaitSeconds *int32 `protobuf:"varint,32,opt,name=max_wait_seconds,json=maxWaitSeconds,proto3,oneof" json:"max_wait_seconds,omitempty"`
+	// MaxCostUSD is the per-job spend cap for any cloud route (re-route, GPU-less
+	// preference or an explicit allow_byok job). Unset uses the deployment default
+	// (IMAGE_TOOLS_CLOUD_MAX_JOB_USD, $0.25); 0 forbids cloud spend for this job.
+	// The rolling daily cap is deployment-owned and not settable per request.
+	MaxCostUsd *float64 `protobuf:"fixed64,33,opt,name=max_cost_usd,json=maxCostUsd,proto3,oneof" json:"max_cost_usd,omitempty"`
+	// PreserveIdentity appends an identity-preservation instruction to an
+	// edit_instruct prompt so the subject keeps its pose, face and markings.
+	// Unset means on; false sends the prompt exactly as written. The effective
+	// prompt is always recorded in the job's meta.
+	PreserveIdentity *bool `protobuf:"varint,34,opt,name=preserve_identity,json=preserveIdentity,proto3,oneof" json:"preserve_identity,omitempty"`
+	// EditStyle steers cloud role choice for edits: "identity" (keep the subject
+	// recognisable: image.edit.identity) or "stylized" (restyle it, e.g. anime or
+	// illustration: image.edit.default). Empty detects it from the prompt.
+	EditStyle     string `protobuf:"bytes,35,opt,name=edit_style,json=editStyle,proto3" json:"edit_style,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -517,6 +579,41 @@ func (x *AIParams) GetOpParams() *structpb.Struct {
 		return x.OpParams
 	}
 	return nil
+}
+
+func (x *AIParams) GetAutoAcquire() bool {
+	if x != nil && x.AutoAcquire != nil {
+		return *x.AutoAcquire
+	}
+	return false
+}
+
+func (x *AIParams) GetMaxWaitSeconds() int32 {
+	if x != nil && x.MaxWaitSeconds != nil {
+		return *x.MaxWaitSeconds
+	}
+	return 0
+}
+
+func (x *AIParams) GetMaxCostUsd() float64 {
+	if x != nil && x.MaxCostUsd != nil {
+		return *x.MaxCostUsd
+	}
+	return 0
+}
+
+func (x *AIParams) GetPreserveIdentity() bool {
+	if x != nil && x.PreserveIdentity != nil {
+		return *x.PreserveIdentity
+	}
+	return false
+}
+
+func (x *AIParams) GetEditStyle() string {
+	if x != nil {
+		return x.EditStyle
+	}
+	return ""
 }
 
 // InpaintParams is the mask-aware crop contract shared with the preparation
@@ -774,12 +871,15 @@ func (x *SubmitAIResponse) GetWarnings() []string {
 // References are opaque Image Tools blob identities, never paths or URLs.
 // Uploading new image bytes remains the multipart owner's responsibility.
 type SubmitStoredAIRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Operation     string                 `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
-	Params        *AIParams              `protobuf:"bytes,2,opt,name=params,proto3" json:"params,omitempty"`
-	InputRef      string                 `protobuf:"bytes,3,opt,name=input_ref,json=inputRef,proto3" json:"input_ref,omitempty"`
-	MaskRef       string                 `protobuf:"bytes,4,opt,name=mask_ref,json=maskRef,proto3" json:"mask_ref,omitempty"`
-	OperationId   string                 `protobuf:"bytes,5,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Operation   string                 `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	Params      *AIParams              `protobuf:"bytes,2,opt,name=params,proto3" json:"params,omitempty"`
+	InputRef    string                 `protobuf:"bytes,3,opt,name=input_ref,json=inputRef,proto3" json:"input_ref,omitempty"`
+	MaskRef     string                 `protobuf:"bytes,4,opt,name=mask_ref,json=maskRef,proto3" json:"mask_ref,omitempty"`
+	OperationId string                 `protobuf:"bytes,5,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	// reference_ref names the owned blob that supplies the reference image of an
+	// op that requires one (the face for face_swap).
+	ReferenceRef  string `protobuf:"bytes,6,opt,name=reference_ref,json=referenceRef,proto3" json:"reference_ref,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -849,11 +949,18 @@ func (x *SubmitStoredAIRequest) GetOperationId() string {
 	return ""
 }
 
+func (x *SubmitStoredAIRequest) GetReferenceRef() string {
+	if x != nil {
+		return x.ReferenceRef
+	}
+	return ""
+}
+
 var File_image_tools_v1_ai_ai_proto protoreflect.FileDescriptor
 
 const file_image_tools_v1_ai_ai_proto_rawDesc = "" +
 	"\n" +
-	"\x1aimage-tools/v1/ai/ai.proto\x12\x18vrooli.image_tools.v1.ai\x1a\x1cgoogle/protobuf/struct.proto\x1a(image-tools/v1/selection/selection.proto\"\xf6\x01\n" +
+	"\x1aimage-tools/v1/ai/ai.proto\x12\x18vrooli.image_tools.v1.ai\x1a\x1cgoogle/protobuf/struct.proto\x1a\"image-tools/v1/models/models.proto\x1a(image-tools/v1/selection/selection.proto\"\xa6\x03\n" +
 	"\x0fAIOperationInfo\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\x12\x18\n" +
@@ -861,12 +968,16 @@ const file_image_tools_v1_ai_ai_proto_rawDesc = "" +
 	"\x0erequires_image\x18\x04 \x01(\bR\rrequiresImage\x12#\n" +
 	"\rrequires_mask\x18\x05 \x01(\bR\frequiresMask\x12#\n" +
 	"\rprompt_driven\x18\x06 \x01(\bR\fpromptDriven\x12(\n" +
-	"\x10default_model_id\x18\a \x01(\tR\x0edefaultModelId\"\x19\n" +
+	"\x10default_model_id\x18\a \x01(\tR\x0edefaultModelId\x12N\n" +
+	"\x0fdefault_verdict\x18\b \x01(\v2%.vrooli.image_tools.v1.models.VerdictR\x0edefaultVerdict\x12/\n" +
+	"\x13default_unavailable\x18\t \x01(\tR\x12defaultUnavailable\x12-\n" +
+	"\x12requires_reference\x18\n" +
+	" \x01(\bR\x11requiresReference\"\x19\n" +
 	"\x17ListAIOperationsRequest\"e\n" +
 	"\x18ListAIOperationsResponse\x12I\n" +
 	"\n" +
 	"operations\x18\x01 \x03(\v2).vrooli.image_tools.v1.ai.AIOperationInfoR\n" +
-	"operations\"\xd2\a\n" +
+	"operations\"\xee\t\n" +
 	"\bAIParams\x12\x16\n" +
 	"\x06prompt\x18\x01 \x01(\tR\x06prompt\x12'\n" +
 	"\x0fnegative_prompt\x18\x02 \x01(\tR\x0enegativePrompt\x12\x12\n" +
@@ -898,8 +1009,19 @@ const file_image_tools_v1_ai_ai_proto_rawDesc = "" +
 	"\vrequire_gpu\x18\x1c \x01(\bR\n" +
 	"requireGpu\x12\x1b\n" +
 	"\tforce_cpu\x18\x1d \x01(\bR\bforceCpu\x124\n" +
-	"\top_params\x18\x1e \x01(\v2\x17.google.protobuf.StructR\bopParamsB\x10\n" +
-	"\x0e_allow_reclaimJ\x04\b\x17\x10\x18J\x04\b\x18\x10\x19J\x04\b\x19\x10\x1aJ\x04\b\x1a\x10\x1bJ\x04\b\x1b\x10\x1cR\fsegmentationR\x0escene_geometryR\x0fimage_to_objectR\x11background_repairR\ainpaint\"\xb2\x01\n" +
+	"\top_params\x18\x1e \x01(\v2\x17.google.protobuf.StructR\bopParams\x12&\n" +
+	"\fauto_acquire\x18\x1f \x01(\bH\x01R\vautoAcquire\x88\x01\x01\x12-\n" +
+	"\x10max_wait_seconds\x18  \x01(\x05H\x02R\x0emaxWaitSeconds\x88\x01\x01\x12%\n" +
+	"\fmax_cost_usd\x18! \x01(\x01H\x03R\n" +
+	"maxCostUsd\x88\x01\x01\x120\n" +
+	"\x11preserve_identity\x18\" \x01(\bH\x04R\x10preserveIdentity\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"edit_style\x18# \x01(\tR\teditStyleB\x10\n" +
+	"\x0e_allow_reclaimB\x0f\n" +
+	"\r_auto_acquireB\x13\n" +
+	"\x11_max_wait_secondsB\x0f\n" +
+	"\r_max_cost_usdB\x14\n" +
+	"\x12_preserve_identityJ\x04\b\x17\x10\x18J\x04\b\x18\x10\x19J\x04\b\x19\x10\x1aJ\x04\b\x1a\x10\x1bJ\x04\b\x1b\x10\x1cR\fsegmentationR\x0escene_geometryR\x0fimage_to_objectR\x11background_repairR\ainpaint\"\xb2\x01\n" +
 	"\rInpaintParams\x12 \n" +
 	"\fcrop_to_mask\x18\x01 \x01(\bR\n" +
 	"cropToMask\x12%\n" +
@@ -919,13 +1041,14 @@ const file_image_tools_v1_ai_ai_proto_rawDesc = "" +
 	"\x11estimated_seconds\x18\x02 \x01(\x05R\x10estimatedSeconds\x12\x19\n" +
 	"\bmodel_id\x18\x03 \x01(\tR\amodelId\x12\x12\n" +
 	"\x04tier\x18\x04 \x01(\tR\x04tier\x12\x1a\n" +
-	"\bwarnings\x18\x05 \x03(\tR\bwarnings\"\xcc\x01\n" +
+	"\bwarnings\x18\x05 \x03(\tR\bwarnings\"\xf1\x01\n" +
 	"\x15SubmitStoredAIRequest\x12\x1c\n" +
 	"\toperation\x18\x01 \x01(\tR\toperation\x12:\n" +
 	"\x06params\x18\x02 \x01(\v2\".vrooli.image_tools.v1.ai.AIParamsR\x06params\x12\x1b\n" +
 	"\tinput_ref\x18\x03 \x01(\tR\binputRef\x12\x19\n" +
 	"\bmask_ref\x18\x04 \x01(\tR\amaskRef\x12!\n" +
-	"\foperation_id\x18\x05 \x01(\tR\voperationId2\xf5\x01\n" +
+	"\foperation_id\x18\x05 \x01(\tR\voperationId\x12#\n" +
+	"\rreference_ref\x18\x06 \x01(\tR\freferenceRef2\xf5\x01\n" +
 	"\tAIService\x12y\n" +
 	"\x10ListAIOperations\x121.vrooli.image_tools.v1.ai.ListAIOperationsRequest\x1a2.vrooli.image_tools.v1.ai.ListAIOperationsResponse\x12m\n" +
 	"\x0eSubmitStoredAI\x12/.vrooli.image_tools.v1.ai.SubmitStoredAIRequest\x1a*.vrooli.image_tools.v1.ai.SubmitAIResponseBHZFgithub.com/vrooli/vrooli/packages/proto/gen/go/image-tools/v1/ai;ai_v1b\x06proto3"
@@ -952,22 +1075,24 @@ var file_image_tools_v1_ai_ai_proto_goTypes = []any{
 	(*AdapterRef)(nil),               // 5: vrooli.image_tools.v1.ai.AdapterRef
 	(*SubmitAIResponse)(nil),         // 6: vrooli.image_tools.v1.ai.SubmitAIResponse
 	(*SubmitStoredAIRequest)(nil),    // 7: vrooli.image_tools.v1.ai.SubmitStoredAIRequest
-	(*structpb.Struct)(nil),          // 8: google.protobuf.Struct
+	(*models.Verdict)(nil),           // 8: vrooli.image_tools.v1.models.Verdict
+	(*structpb.Struct)(nil),          // 9: google.protobuf.Struct
 }
 var file_image_tools_v1_ai_ai_proto_depIdxs = []int32{
-	0, // 0: vrooli.image_tools.v1.ai.ListAIOperationsResponse.operations:type_name -> vrooli.image_tools.v1.ai.AIOperationInfo
-	5, // 1: vrooli.image_tools.v1.ai.AIParams.adapters:type_name -> vrooli.image_tools.v1.ai.AdapterRef
-	8, // 2: vrooli.image_tools.v1.ai.AIParams.op_params:type_name -> google.protobuf.Struct
-	3, // 3: vrooli.image_tools.v1.ai.SubmitStoredAIRequest.params:type_name -> vrooli.image_tools.v1.ai.AIParams
-	1, // 4: vrooli.image_tools.v1.ai.AIService.ListAIOperations:input_type -> vrooli.image_tools.v1.ai.ListAIOperationsRequest
-	7, // 5: vrooli.image_tools.v1.ai.AIService.SubmitStoredAI:input_type -> vrooli.image_tools.v1.ai.SubmitStoredAIRequest
-	2, // 6: vrooli.image_tools.v1.ai.AIService.ListAIOperations:output_type -> vrooli.image_tools.v1.ai.ListAIOperationsResponse
-	6, // 7: vrooli.image_tools.v1.ai.AIService.SubmitStoredAI:output_type -> vrooli.image_tools.v1.ai.SubmitAIResponse
-	6, // [6:8] is the sub-list for method output_type
-	4, // [4:6] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	8, // 0: vrooli.image_tools.v1.ai.AIOperationInfo.default_verdict:type_name -> vrooli.image_tools.v1.models.Verdict
+	0, // 1: vrooli.image_tools.v1.ai.ListAIOperationsResponse.operations:type_name -> vrooli.image_tools.v1.ai.AIOperationInfo
+	5, // 2: vrooli.image_tools.v1.ai.AIParams.adapters:type_name -> vrooli.image_tools.v1.ai.AdapterRef
+	9, // 3: vrooli.image_tools.v1.ai.AIParams.op_params:type_name -> google.protobuf.Struct
+	3, // 4: vrooli.image_tools.v1.ai.SubmitStoredAIRequest.params:type_name -> vrooli.image_tools.v1.ai.AIParams
+	1, // 5: vrooli.image_tools.v1.ai.AIService.ListAIOperations:input_type -> vrooli.image_tools.v1.ai.ListAIOperationsRequest
+	7, // 6: vrooli.image_tools.v1.ai.AIService.SubmitStoredAI:input_type -> vrooli.image_tools.v1.ai.SubmitStoredAIRequest
+	2, // 7: vrooli.image_tools.v1.ai.AIService.ListAIOperations:output_type -> vrooli.image_tools.v1.ai.ListAIOperationsResponse
+	6, // 8: vrooli.image_tools.v1.ai.AIService.SubmitStoredAI:output_type -> vrooli.image_tools.v1.ai.SubmitAIResponse
+	7, // [7:9] is the sub-list for method output_type
+	5, // [5:7] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_image_tools_v1_ai_ai_proto_init() }

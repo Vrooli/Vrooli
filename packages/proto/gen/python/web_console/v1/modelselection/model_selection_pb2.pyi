@@ -1,10 +1,37 @@
 from google.protobuf.internal import containers as _containers
+from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
 from collections.abc import Iterable as _Iterable, Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
+
+class RouteKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    ROUTE_KIND_UNSPECIFIED: _ClassVar[RouteKind]
+    ROUTE_KIND_LOCAL: _ClassVar[RouteKind]
+    ROUTE_KIND_OWN_KEY: _ClassVar[RouteKind]
+    ROUTE_KIND_VROOLI_CREDITS: _ClassVar[RouteKind]
+    ROUTE_KIND_HOSTED: _ClassVar[RouteKind]
+
+class LimitKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    LIMIT_KIND_UNSPECIFIED: _ClassVar[LimitKind]
+    LIMIT_KIND_NO_MONETARY_SPEND: _ClassVar[LimitKind]
+    LIMIT_KIND_SELECTABLE_CREDITS_CAP: _ClassVar[LimitKind]
+    LIMIT_KIND_NOT_REPORTED: _ClassVar[LimitKind]
+    LIMIT_KIND_OWNER_ENFORCED_VALUE: _ClassVar[LimitKind]
+ROUTE_KIND_UNSPECIFIED: RouteKind
+ROUTE_KIND_LOCAL: RouteKind
+ROUTE_KIND_OWN_KEY: RouteKind
+ROUTE_KIND_VROOLI_CREDITS: RouteKind
+ROUTE_KIND_HOSTED: RouteKind
+LIMIT_KIND_UNSPECIFIED: LimitKind
+LIMIT_KIND_NO_MONETARY_SPEND: LimitKind
+LIMIT_KIND_SELECTABLE_CREDITS_CAP: LimitKind
+LIMIT_KIND_NOT_REPORTED: LimitKind
+LIMIT_KIND_OWNER_ENFORCED_VALUE: LimitKind
 
 class GetRoleModelChoicesRequest(_message.Message):
     __slots__ = ("agent_id", "target_id", "launch_command", "business_account_id")
@@ -18,8 +45,24 @@ class GetRoleModelChoicesRequest(_message.Message):
     business_account_id: str
     def __init__(self, agent_id: _Optional[str] = ..., target_id: _Optional[str] = ..., launch_command: _Optional[str] = ..., business_account_id: _Optional[str] = ...) -> None: ...
 
+class ApplicableLimit(_message.Message):
+    __slots__ = ("kind", "max_value", "unit", "provenance", "options", "default_value")
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    MAX_VALUE_FIELD_NUMBER: _ClassVar[int]
+    UNIT_FIELD_NUMBER: _ClassVar[int]
+    PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    OPTIONS_FIELD_NUMBER: _ClassVar[int]
+    DEFAULT_VALUE_FIELD_NUMBER: _ClassVar[int]
+    kind: LimitKind
+    max_value: int
+    unit: str
+    provenance: str
+    options: _containers.RepeatedScalarFieldContainer[int]
+    default_value: int
+    def __init__(self, kind: _Optional[_Union[LimitKind, str]] = ..., max_value: _Optional[int] = ..., unit: _Optional[str] = ..., provenance: _Optional[str] = ..., options: _Optional[_Iterable[int]] = ..., default_value: _Optional[int] = ...) -> None: ...
+
 class RoleModelChoice(_message.Message):
-    __slots__ = ("model", "source", "provider", "launch_model", "effort", "source_label", "is_default", "context_window_tokens", "context_limit_tokens", "metered", "display_name", "policy_current")
+    __slots__ = ("model", "source", "provider", "launch_model", "effort", "source_label", "is_default", "context_window_tokens", "context_limit_tokens", "metered", "display_name", "policy_current", "context_window_source", "route_kind", "applicable_limit")
     MODEL_FIELD_NUMBER: _ClassVar[int]
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_FIELD_NUMBER: _ClassVar[int]
@@ -32,6 +75,9 @@ class RoleModelChoice(_message.Message):
     METERED_FIELD_NUMBER: _ClassVar[int]
     DISPLAY_NAME_FIELD_NUMBER: _ClassVar[int]
     POLICY_CURRENT_FIELD_NUMBER: _ClassVar[int]
+    CONTEXT_WINDOW_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    ROUTE_KIND_FIELD_NUMBER: _ClassVar[int]
+    APPLICABLE_LIMIT_FIELD_NUMBER: _ClassVar[int]
     model: str
     source: str
     provider: str
@@ -44,7 +90,10 @@ class RoleModelChoice(_message.Message):
     metered: bool
     display_name: str
     policy_current: bool
-    def __init__(self, model: _Optional[str] = ..., source: _Optional[str] = ..., provider: _Optional[str] = ..., launch_model: _Optional[str] = ..., effort: _Optional[str] = ..., source_label: _Optional[str] = ..., is_default: _Optional[bool] = ..., context_window_tokens: _Optional[int] = ..., context_limit_tokens: _Optional[_Iterable[int]] = ..., metered: _Optional[bool] = ..., display_name: _Optional[str] = ..., policy_current: _Optional[bool] = ...) -> None: ...
+    context_window_source: str
+    route_kind: RouteKind
+    applicable_limit: ApplicableLimit
+    def __init__(self, model: _Optional[str] = ..., source: _Optional[str] = ..., provider: _Optional[str] = ..., launch_model: _Optional[str] = ..., effort: _Optional[str] = ..., source_label: _Optional[str] = ..., is_default: _Optional[bool] = ..., context_window_tokens: _Optional[int] = ..., context_limit_tokens: _Optional[_Iterable[int]] = ..., metered: _Optional[bool] = ..., display_name: _Optional[str] = ..., policy_current: _Optional[bool] = ..., context_window_source: _Optional[str] = ..., route_kind: _Optional[_Union[RouteKind, str]] = ..., applicable_limit: _Optional[_Union[ApplicableLimit, _Mapping]] = ...) -> None: ...
 
 class GetRoleModelChoicesResponse(_message.Message):
     __slots__ = ("policy_status", "availability", "runner", "role", "provenance", "observed_at", "policy_digest", "choices", "detail", "model_flag", "catalog_stale", "operator_command", "command_literal", "source_configuration_supported")

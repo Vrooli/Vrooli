@@ -18,7 +18,7 @@ func (e reservationTestEntry) Name() string      { return string(e) }
 func (e reservationTestEntry) IsDir() bool       { return false }
 func (e reservationTestEntry) Type() os.FileMode { return 0 }
 func (e reservationTestEntry) Info() (os.FileInfo, error) {
-	return reservationTestFileInfo{mode: 0644}, nil
+	return reservationTestFileInfo{mode: 0o644}, nil
 }
 
 // The fake manager and filesystem observe the same definition set. Native
@@ -61,7 +61,7 @@ func installReservationManagerFixture(t *testing.T, files map[string]string) {
 	stat := reservationLstat
 	reservationLstat = func(p string) (os.FileInfo, error) {
 		if dirs[p] {
-			return reservationTestFileInfo{mode: os.ModeDir | 0755}, nil
+			return reservationTestFileInfo{mode: os.ModeDir | 0o755}, nil
 		}
 		return stat(p)
 	}
@@ -269,7 +269,7 @@ func TestReservationDefinitionRejectsRealPrivateParentSymlink(t *testing.T) {
 	t.Cleanup(stubAll(t))
 	root := t.TempDir()
 	foreign := filepath.Join(root, "foreign")
-	if err := os.Mkdir(foreign, 0700); err != nil {
+	if err := os.Mkdir(foreign, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	alias := filepath.Join(root, "owned")

@@ -38,6 +38,8 @@ enum ProviderTier {
   PROVIDER_TIER_LOCAL = 1;
   PROVIDER_TIER_BYOK = 2;
   PROVIDER_TIER_VROOLI = 3;
+  // Retained for wire compatibility with audio-tools provider traces.
+  PROVIDER_TIER_BROWSER = 4;
 }
 
 // AudioFormat identifies a container/codec for raw audio bytes carried on
@@ -51,6 +53,9 @@ enum AudioFormat {
   AUDIO_FORMAT_WEBM = 5;
   AUDIO_FORMAT_OPUS = 6;
   AUDIO_FORMAT_AAC = 7;
+  // Raw 16-bit signed little-endian PCM with no container. Used by the
+  // streaming voice transport's canonical 16 kHz mono fast path.
+  AUDIO_FORMAT_PCM_S16LE = 8;
 }
 
 // ResponseFormat constrains TTS-synthesis output formats.

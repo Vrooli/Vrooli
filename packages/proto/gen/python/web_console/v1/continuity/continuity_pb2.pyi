@@ -36,6 +36,22 @@ class IntegrityResponse(_message.Message):
     uncataloged_conversations: int
     def __init__(self, sessions: _Optional[int] = ..., conversation_sessions: _Optional[int] = ..., conversation_events: _Optional[int] = ..., checkpoints: _Optional[int] = ..., workspace_panes: _Optional[int] = ..., orphan_conversations: _Optional[int] = ..., orphan_checkpoints: _Optional[int] = ..., orphan_workspace_panes: _Optional[int] = ..., generation: _Optional[str] = ..., event_content_hash: _Optional[str] = ..., uncataloged_conversations: _Optional[int] = ...) -> None: ...
 
+class HealthRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class HealthResponse(_message.Message):
+    __slots__ = ("orphan_conversations", "orphan_checkpoints", "orphan_workspace_panes", "uncataloged_conversations")
+    ORPHAN_CONVERSATIONS_FIELD_NUMBER: _ClassVar[int]
+    ORPHAN_CHECKPOINTS_FIELD_NUMBER: _ClassVar[int]
+    ORPHAN_WORKSPACE_PANES_FIELD_NUMBER: _ClassVar[int]
+    UNCATALOGED_CONVERSATIONS_FIELD_NUMBER: _ClassVar[int]
+    orphan_conversations: int
+    orphan_checkpoints: int
+    orphan_workspace_panes: int
+    uncataloged_conversations: int
+    def __init__(self, orphan_conversations: _Optional[int] = ..., orphan_checkpoints: _Optional[int] = ..., orphan_workspace_panes: _Optional[int] = ..., uncataloged_conversations: _Optional[int] = ...) -> None: ...
+
 class ReconcileRequest(_message.Message):
     __slots__ = ("apply", "generation", "operation_id", "manifest_hash", "offset", "batch_size")
     APPLY_FIELD_NUMBER: _ClassVar[int]
@@ -67,7 +83,7 @@ class ReconcileItem(_message.Message):
     def __init__(self, action: _Optional[str] = ..., session_id: _Optional[str] = ..., reason: _Optional[str] = ..., lifecycle_state: _Optional[str] = ..., source_fingerprint: _Optional[str] = ...) -> None: ...
 
 class ReconcileResponse(_message.Message):
-    __slots__ = ("applied", "observations", "mutations", "items", "receipt_id", "receipt_status", "manifest_hash", "next_offset", "complete")
+    __slots__ = ("applied", "observations", "mutations", "items", "receipt_id", "receipt_status", "manifest_hash", "next_offset", "complete", "generation")
     APPLIED_FIELD_NUMBER: _ClassVar[int]
     OBSERVATIONS_FIELD_NUMBER: _ClassVar[int]
     MUTATIONS_FIELD_NUMBER: _ClassVar[int]
@@ -77,6 +93,7 @@ class ReconcileResponse(_message.Message):
     MANIFEST_HASH_FIELD_NUMBER: _ClassVar[int]
     NEXT_OFFSET_FIELD_NUMBER: _ClassVar[int]
     COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    GENERATION_FIELD_NUMBER: _ClassVar[int]
     applied: bool
     observations: int
     mutations: int
@@ -86,7 +103,8 @@ class ReconcileResponse(_message.Message):
     manifest_hash: str
     next_offset: int
     complete: bool
-    def __init__(self, applied: _Optional[bool] = ..., observations: _Optional[int] = ..., mutations: _Optional[int] = ..., items: _Optional[_Iterable[_Union[ReconcileItem, _Mapping]]] = ..., receipt_id: _Optional[str] = ..., receipt_status: _Optional[str] = ..., manifest_hash: _Optional[str] = ..., next_offset: _Optional[int] = ..., complete: _Optional[bool] = ...) -> None: ...
+    generation: str
+    def __init__(self, applied: _Optional[bool] = ..., observations: _Optional[int] = ..., mutations: _Optional[int] = ..., items: _Optional[_Iterable[_Union[ReconcileItem, _Mapping]]] = ..., receipt_id: _Optional[str] = ..., receipt_status: _Optional[str] = ..., manifest_hash: _Optional[str] = ..., next_offset: _Optional[int] = ..., complete: _Optional[bool] = ..., generation: _Optional[str] = ...) -> None: ...
 
 class ListCatalogRequest(_message.Message):
     __slots__ = ("lifecycle_state", "limit")
@@ -171,7 +189,7 @@ class SearchRequest(_message.Message):
     def __init__(self, query: _Optional[str] = ..., created_after: _Optional[str] = ..., agent_type: _Optional[str] = ..., lifecycle_state: _Optional[str] = ..., limit: _Optional[int] = ..., cwd: _Optional[str] = ..., session_id: _Optional[str] = ..., agent_session_id: _Optional[str] = ..., title: _Optional[str] = ..., topic_summary: _Optional[str] = ...) -> None: ...
 
 class SearchMatch(_message.Message):
-    __slots__ = ("event_id", "session_id", "sequence", "role", "created_at", "excerpt", "lifecycle_state")
+    __slots__ = ("event_id", "session_id", "sequence", "role", "created_at", "excerpt", "lifecycle_state", "occurred_at")
     EVENT_ID_FIELD_NUMBER: _ClassVar[int]
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     SEQUENCE_FIELD_NUMBER: _ClassVar[int]
@@ -179,6 +197,7 @@ class SearchMatch(_message.Message):
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
     EXCERPT_FIELD_NUMBER: _ClassVar[int]
     LIFECYCLE_STATE_FIELD_NUMBER: _ClassVar[int]
+    OCCURRED_AT_FIELD_NUMBER: _ClassVar[int]
     event_id: str
     session_id: str
     sequence: int
@@ -186,7 +205,8 @@ class SearchMatch(_message.Message):
     created_at: str
     excerpt: str
     lifecycle_state: str
-    def __init__(self, event_id: _Optional[str] = ..., session_id: _Optional[str] = ..., sequence: _Optional[int] = ..., role: _Optional[str] = ..., created_at: _Optional[str] = ..., excerpt: _Optional[str] = ..., lifecycle_state: _Optional[str] = ...) -> None: ...
+    occurred_at: str
+    def __init__(self, event_id: _Optional[str] = ..., session_id: _Optional[str] = ..., sequence: _Optional[int] = ..., role: _Optional[str] = ..., created_at: _Optional[str] = ..., excerpt: _Optional[str] = ..., lifecycle_state: _Optional[str] = ..., occurred_at: _Optional[str] = ...) -> None: ...
 
 class SearchResponse(_message.Message):
     __slots__ = ("matches", "truncated", "total_matches", "distinct_sessions")

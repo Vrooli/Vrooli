@@ -34,7 +34,7 @@ class SupervisionMember(_message.Message):
     def __init__(self, name: _Optional[str] = ..., kind: _Optional[str] = ..., supervision_intent: _Optional[str] = ..., attribution_chain: _Optional[_Iterable[_Union[SupervisionAttributionStep, _Mapping]]] = ...) -> None: ...
 
 class SupervisionSetResponse(_message.Message):
-    __slots__ = ("source", "core_set", "seed", "added_by_closure", "trusted_base", "members", "member_counts", "load_errors", "trusted_base_violations")
+    __slots__ = ("source", "core_set", "seed", "added_by_closure", "trusted_base", "members", "member_counts", "load_errors", "trusted_base_violations", "closure_digest")
     class MemberCountsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -65,6 +65,7 @@ class SupervisionSetResponse(_message.Message):
     MEMBER_COUNTS_FIELD_NUMBER: _ClassVar[int]
     LOAD_ERRORS_FIELD_NUMBER: _ClassVar[int]
     TRUSTED_BASE_VIOLATIONS_FIELD_NUMBER: _ClassVar[int]
+    CLOSURE_DIGEST_FIELD_NUMBER: _ClassVar[int]
     source: str
     core_set: _containers.RepeatedScalarFieldContainer[str]
     seed: _containers.RepeatedScalarFieldContainer[str]
@@ -74,4 +75,5 @@ class SupervisionSetResponse(_message.Message):
     member_counts: _containers.ScalarMap[str, int]
     load_errors: _containers.ScalarMap[str, str]
     trusted_base_violations: _containers.MessageMap[str, _struct_pb2.ListValue]
-    def __init__(self, source: _Optional[str] = ..., core_set: _Optional[_Iterable[str]] = ..., seed: _Optional[_Iterable[str]] = ..., added_by_closure: _Optional[_Iterable[str]] = ..., trusted_base: _Optional[_Iterable[str]] = ..., members: _Optional[_Iterable[_Union[SupervisionMember, _Mapping]]] = ..., member_counts: _Optional[_Mapping[str, int]] = ..., load_errors: _Optional[_Mapping[str, str]] = ..., trusted_base_violations: _Optional[_Mapping[str, _struct_pb2.ListValue]] = ...) -> None: ...
+    closure_digest: str
+    def __init__(self, source: _Optional[str] = ..., core_set: _Optional[_Iterable[str]] = ..., seed: _Optional[_Iterable[str]] = ..., added_by_closure: _Optional[_Iterable[str]] = ..., trusted_base: _Optional[_Iterable[str]] = ..., members: _Optional[_Iterable[_Union[SupervisionMember, _Mapping]]] = ..., member_counts: _Optional[_Mapping[str, int]] = ..., load_errors: _Optional[_Mapping[str, str]] = ..., trusted_base_violations: _Optional[_Mapping[str, _struct_pb2.ListValue]] = ..., closure_digest: _Optional[str] = ...) -> None: ...

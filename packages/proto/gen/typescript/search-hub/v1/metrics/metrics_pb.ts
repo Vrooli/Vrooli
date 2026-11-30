@@ -10,7 +10,199 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file search-hub/v1/metrics/metrics.proto.
  */
 export const file_search_hub_v1_metrics_metrics: GenFile = /*@__PURE__*/
-  fileDesc("CiNzZWFyY2gtaHViL3YxL21ldHJpY3MvbWV0cmljcy5wcm90bxIcdnJvb2xpLnNlYXJjaF9odWIudjEubWV0cmljcyI2Cg9JbnNpZ2h0c1JlcXVlc3QSEwoLd2luZG93X2RheXMYASABKAUSDgoGd2luZG93GAIgASgJIucCChNQcm92aWRlclV0aWxpemF0aW9uEhMKC3Byb3ZpZGVyX2lkGAEgASgJEhYKDnByb3ZpZGVyX2dyb3VwGAIgASgJEgwKBHR5cGUYAyABKAkSFAoMdGltZXNfcm91dGVkGAQgASgDEhIKCnRvdGFsX2hpdHMYBSABKAMSFgoOdW5kZXJfdXRpbGl6ZWQYBiABKAgSFgoObGF0ZW5jeV9wNTBfbXMYByABKAMSFgoObGF0ZW5jeV9wOTVfbXMYCCABKAMSFgoOZGVncmFkZWRfY291bnQYCSABKAMSGAoQZGVncmFkYXRpb25fcmF0ZRgKIAEoARJUChNkZWdyYWRhdGlvbl9yZWFzb25zGAsgAygLMjcudnJvb2xpLnNlYXJjaF9odWIudjEubWV0cmljcy5Qcm92aWRlckRlZ3JhZGF0aW9uUmVhc29uEhsKE2FjdGl2ZV9yZXJhbmtlcl9sZWcYDCABKAkiOgoZUHJvdmlkZXJEZWdyYWRhdGlvblJlYXNvbhIOCgZyZWFzb24YASABKAkSDQoFY291bnQYAiABKAMibAobUHJvdmlkZXJSZXRpcmVtZW50Q2FuZGlkYXRlEhMKC3Byb3ZpZGVyX2lkGAEgASgJEhQKDHRpbWVzX3JvdXRlZBgCIAEoAxISCgp0b3RhbF9oaXRzGAMgASgDEg4KBnJlYXNvbhgEIAEoCSJlChVQcm92aWRlckdyb3VwQWR2aXNvcnkSFgoOcHJvdmlkZXJfZ3JvdXAYASABKAkSFQoNYWN0aXZlX2xlYXZlcxgCIAEoBRINCgVzaGFyZRgDIAEoARIOCgZyZWFzb24YBCABKAki4wYKEEluc2lnaHRzUmVzcG9uc2USFQoNdG90YWxfcXVlcmllcxgBIAEoAxIbChN6ZXJvX3Jlc3VsdF9xdWVyaWVzGAIgASgDEhgKEHplcm9fcmVzdWx0X3JhdGUYAyABKAESGAoQZGVncmFkZWRfcXVlcmllcxgEIAEoAxIYChByZXJhbmtlZF9xdWVyaWVzGAUgASgDEhYKDmxhdGVuY3lfcDUwX21zGAYgASgDEhYKDmxhdGVuY3lfcDk1X21zGAcgASgDEkQKCXByb3ZpZGVycxgIIAMoCzIxLnZyb29saS5zZWFyY2hfaHViLnYxLm1ldHJpY3MuUHJvdmlkZXJVdGlsaXphdGlvbhJYChVyZXRpcmVtZW50X2NhbmRpZGF0ZXMYCSADKAsyOS52cm9vbGkuc2VhcmNoX2h1Yi52MS5tZXRyaWNzLlByb3ZpZGVyUmV0aXJlbWVudENhbmRpZGF0ZRJNChBncm91cF9hZHZpc29yaWVzGAogAygLMjMudnJvb2xpLnNlYXJjaF9odWIudjEubWV0cmljcy5Qcm92aWRlckdyb3VwQWR2aXNvcnkSGwoTcmVzb2x2ZXJfY2FjaGVfaGl0cxgLIAEoAxIdChVyZXNvbHZlcl9jYWNoZV9taXNzZXMYDCABKAMSHwoXcmVzb2x2ZXJfY2FjaGVfaGl0X3JhdGUYDSABKAESEwoLd2luZG93X2Zyb20YDiABKAkSEQoJd2luZG93X3RvGA8gASgJEhQKDHNhbXBsZV9jb3VudBgQIAEoAxIcChRtaW5pbXVtX3NhbXBsZV9jb3VudBgRIAEoAxIZChFzYW1wbGVfc3VmZmljaWVudBgSIAEoCBIbChNyZWNlbnRfc2FtcGxlX2NvdW50GBMgASgDEh0KFXJlY2VudF9sYXRlbmN5X3A1MF9tcxgUIAEoAxIdChVyZWNlbnRfbGF0ZW5jeV9wOTVfbXMYFSABKAMSXgodc3Vic3RyYXRlX2RlZ3JhZGF0aW9uX3JlYXNvbnMYFiADKAsyNy52cm9vbGkuc2VhcmNoX2h1Yi52MS5tZXRyaWNzLlByb3ZpZGVyRGVncmFkYXRpb25SZWFzb24SHwoXc3Vic3RyYXRlX2RlZ3JhZGVkX2xlZ3MYFyABKAMyewoOTWV0cmljc1NlcnZpY2USaQoISW5zaWdodHMSLS52cm9vbGkuc2VhcmNoX2h1Yi52MS5tZXRyaWNzLkluc2lnaHRzUmVxdWVzdBouLnZyb29saS5zZWFyY2hfaHViLnYxLm1ldHJpY3MuSW5zaWdodHNSZXNwb25zZUJRWk9naXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3NlYXJjaC1odWIvdjEvbWV0cmljczttZXRyaWNzX3YxYgZwcm90bzM");
+  fileDesc("CiNzZWFyY2gtaHViL3YxL21ldHJpY3MvbWV0cmljcy5wcm90bxIcdnJvb2xpLnNlYXJjaF9odWIudjEubWV0cmljcyJEChlFbWJlZGRpbmdUZWxlbWV0cnlSZXF1ZXN0EgwKBGZyb20YASABKAkSCgoCdG8YAiABKAkSDQoFbGltaXQYAyABKAUimQEKHUVtYmVkZGluZ1RlbGVtZXRyeU9ic2VydmF0aW9uEgwKBGtpbmQYASABKAkSDAoEcm9sZRgCIAEoCRINCgVtb2RlbBgDIAEoCRITCgtkdXJhdGlvbl91cxgEIAEoAxIUCgx2ZWN0b3JfY291bnQYBSABKAUSDgoGZmFpbGVkGAYgASgIEhIKCmNyZWF0ZWRfYXQYByABKAkiugIKGkVtYmVkZGluZ1RlbGVtZXRyeVJlc3BvbnNlElEKDG9ic2VydmF0aW9ucxgBIAMoCzI7LnZyb29saS5zZWFyY2hfaHViLnYxLm1ldHJpY3MuRW1iZWRkaW5nVGVsZW1ldHJ5T2JzZXJ2YXRpb24SEQoJdHJ1bmNhdGVkGAIgASgIEhUKDXJldGFpbmVkX2Zyb20YAyABKAkSEwoLcmV0YWluZWRfdG8YBCABKAkSHgoWb2JzZXJ2ZXJfZHJvcHBlZF90b3RhbBgFIAEoBBIfChdvYnNlcnZlcl93cml0ZV9mYWlsdXJlcxgGIAEoBBJJCghwcm9maWxlcxgHIAMoCzI3LnZyb29saS5zZWFyY2hfaHViLnYxLm1ldHJpY3MuRW1iZWRkaW5nVGVsZW1ldHJ5UHJvZmlsZSK2AQoZRW1iZWRkaW5nVGVsZW1ldHJ5UHJvZmlsZRIMCgRraW5kGAEgASgJEgwKBHJvbGUYAiABKAkSDQoFbW9kZWwYAyABKAkSFAoMc2FtcGxlX2NvdW50GAQgASgDEhQKDGZhaWxlZF9jb3VudBgFIAEoAxIXCg9kdXJhdGlvbl9wNTBfdXMYBiABKAMSFwoPZHVyYXRpb25fcDk1X3VzGAcgASgDEhAKCGNvbXBsZXRlGAggASgIIjYKD0luc2lnaHRzUmVxdWVzdBITCgt3aW5kb3dfZGF5cxgBIAEoBRIOCgZ3aW5kb3cYAiABKAki5wIKE1Byb3ZpZGVyVXRpbGl6YXRpb24SEwoLcHJvdmlkZXJfaWQYASABKAkSFgoOcHJvdmlkZXJfZ3JvdXAYAiABKAkSDAoEdHlwZRgDIAEoCRIUCgx0aW1lc19yb3V0ZWQYBCABKAMSEgoKdG90YWxfaGl0cxgFIAEoAxIWCg51bmRlcl91dGlsaXplZBgGIAEoCBIWCg5sYXRlbmN5X3A1MF9tcxgHIAEoAxIWCg5sYXRlbmN5X3A5NV9tcxgIIAEoAxIWCg5kZWdyYWRlZF9jb3VudBgJIAEoAxIYChBkZWdyYWRhdGlvbl9yYXRlGAogASgBElQKE2RlZ3JhZGF0aW9uX3JlYXNvbnMYCyADKAsyNy52cm9vbGkuc2VhcmNoX2h1Yi52MS5tZXRyaWNzLlByb3ZpZGVyRGVncmFkYXRpb25SZWFzb24SGwoTYWN0aXZlX3JlcmFua2VyX2xlZxgMIAEoCSI6ChlQcm92aWRlckRlZ3JhZGF0aW9uUmVhc29uEg4KBnJlYXNvbhgBIAEoCRINCgVjb3VudBgCIAEoAyJsChtQcm92aWRlclJldGlyZW1lbnRDYW5kaWRhdGUSEwoLcHJvdmlkZXJfaWQYASABKAkSFAoMdGltZXNfcm91dGVkGAIgASgDEhIKCnRvdGFsX2hpdHMYAyABKAMSDgoGcmVhc29uGAQgASgJImUKFVByb3ZpZGVyR3JvdXBBZHZpc29yeRIWCg5wcm92aWRlcl9ncm91cBgBIAEoCRIVCg1hY3RpdmVfbGVhdmVzGAIgASgFEg0KBXNoYXJlGAMgASgBEg4KBnJlYXNvbhgEIAEoCSLjBgoQSW5zaWdodHNSZXNwb25zZRIVCg10b3RhbF9xdWVyaWVzGAEgASgDEhsKE3plcm9fcmVzdWx0X3F1ZXJpZXMYAiABKAMSGAoQemVyb19yZXN1bHRfcmF0ZRgDIAEoARIYChBkZWdyYWRlZF9xdWVyaWVzGAQgASgDEhgKEHJlcmFua2VkX3F1ZXJpZXMYBSABKAMSFgoObGF0ZW5jeV9wNTBfbXMYBiABKAMSFgoObGF0ZW5jeV9wOTVfbXMYByABKAMSRAoJcHJvdmlkZXJzGAggAygLMjEudnJvb2xpLnNlYXJjaF9odWIudjEubWV0cmljcy5Qcm92aWRlclV0aWxpemF0aW9uElgKFXJldGlyZW1lbnRfY2FuZGlkYXRlcxgJIAMoCzI5LnZyb29saS5zZWFyY2hfaHViLnYxLm1ldHJpY3MuUHJvdmlkZXJSZXRpcmVtZW50Q2FuZGlkYXRlEk0KEGdyb3VwX2Fkdmlzb3JpZXMYCiADKAsyMy52cm9vbGkuc2VhcmNoX2h1Yi52MS5tZXRyaWNzLlByb3ZpZGVyR3JvdXBBZHZpc29yeRIbChNyZXNvbHZlcl9jYWNoZV9oaXRzGAsgASgDEh0KFXJlc29sdmVyX2NhY2hlX21pc3NlcxgMIAEoAxIfChdyZXNvbHZlcl9jYWNoZV9oaXRfcmF0ZRgNIAEoARITCgt3aW5kb3dfZnJvbRgOIAEoCRIRCgl3aW5kb3dfdG8YDyABKAkSFAoMc2FtcGxlX2NvdW50GBAgASgDEhwKFG1pbmltdW1fc2FtcGxlX2NvdW50GBEgASgDEhkKEXNhbXBsZV9zdWZmaWNpZW50GBIgASgIEhsKE3JlY2VudF9zYW1wbGVfY291bnQYEyABKAMSHQoVcmVjZW50X2xhdGVuY3lfcDUwX21zGBQgASgDEh0KFXJlY2VudF9sYXRlbmN5X3A5NV9tcxgVIAEoAxJeCh1zdWJzdHJhdGVfZGVncmFkYXRpb25fcmVhc29ucxgWIAMoCzI3LnZyb29saS5zZWFyY2hfaHViLnYxLm1ldHJpY3MuUHJvdmlkZXJEZWdyYWRhdGlvblJlYXNvbhIfChdzdWJzdHJhdGVfZGVncmFkZWRfbGVncxgXIAEoAzKFAgoOTWV0cmljc1NlcnZpY2USaQoISW5zaWdodHMSLS52cm9vbGkuc2VhcmNoX2h1Yi52MS5tZXRyaWNzLkluc2lnaHRzUmVxdWVzdBouLnZyb29saS5zZWFyY2hfaHViLnYxLm1ldHJpY3MuSW5zaWdodHNSZXNwb25zZRKHAQoSRW1iZWRkaW5nVGVsZW1ldHJ5EjcudnJvb2xpLnNlYXJjaF9odWIudjEubWV0cmljcy5FbWJlZGRpbmdUZWxlbWV0cnlSZXF1ZXN0GjgudnJvb2xpLnNlYXJjaF9odWIudjEubWV0cmljcy5FbWJlZGRpbmdUZWxlbWV0cnlSZXNwb25zZUJRWk9naXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3NlYXJjaC1odWIvdjEvbWV0cmljczttZXRyaWNzX3YxYgZwcm90bzM");
+
+/**
+ * EmbeddingTelemetryRequest asks for one bounded slice of the retained,
+ * metadata-only embedding observer. from is inclusive and to is exclusive.
+ *
+ * @generated from message vrooli.search_hub.v1.metrics.EmbeddingTelemetryRequest
+ */
+export type EmbeddingTelemetryRequest = Message<"vrooli.search_hub.v1.metrics.EmbeddingTelemetryRequest"> & {
+  /**
+   * RFC3339Nano timestamp, inclusive
+   *
+   * @generated from field: string from = 1;
+   */
+  from: string;
+
+  /**
+   * RFC3339Nano timestamp, exclusive
+   *
+   * @generated from field: string to = 2;
+   */
+  to: string;
+
+  /**
+   * optional row cap; defaults to 1000, maximum 10000
+   *
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message vrooli.search_hub.v1.metrics.EmbeddingTelemetryRequest.
+ * Use `create(EmbeddingTelemetryRequestSchema)` to create a new message.
+ */
+export const EmbeddingTelemetryRequestSchema: GenMessage<EmbeddingTelemetryRequest> = /*@__PURE__*/
+  messageDesc(file_search_hub_v1_metrics_metrics, 0);
+
+/**
+ * @generated from message vrooli.search_hub.v1.metrics.EmbeddingTelemetryObservation
+ */
+export type EmbeddingTelemetryObservation = Message<"vrooli.search_hub.v1.metrics.EmbeddingTelemetryObservation"> & {
+  /**
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string role = 2;
+   */
+  role: string;
+
+  /**
+   * @generated from field: string model = 3;
+   */
+  model: string;
+
+  /**
+   * @generated from field: int64 duration_us = 4;
+   */
+  durationUs: bigint;
+
+  /**
+   * @generated from field: int32 vector_count = 5;
+   */
+  vectorCount: number;
+
+  /**
+   * @generated from field: bool failed = 6;
+   */
+  failed: boolean;
+
+  /**
+   * @generated from field: string created_at = 7;
+   */
+  createdAt: string;
+};
+
+/**
+ * Describes the message vrooli.search_hub.v1.metrics.EmbeddingTelemetryObservation.
+ * Use `create(EmbeddingTelemetryObservationSchema)` to create a new message.
+ */
+export const EmbeddingTelemetryObservationSchema: GenMessage<EmbeddingTelemetryObservation> = /*@__PURE__*/
+  messageDesc(file_search_hub_v1_metrics_metrics, 1);
+
+/**
+ * @generated from message vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse
+ */
+export type EmbeddingTelemetryResponse = Message<"vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.search_hub.v1.metrics.EmbeddingTelemetryObservation observations = 1;
+   */
+  observations: EmbeddingTelemetryObservation[];
+
+  /**
+   * @generated from field: bool truncated = 2;
+   */
+  truncated: boolean;
+
+  /**
+   * empty when no rows are retained
+   *
+   * @generated from field: string retained_from = 3;
+   */
+  retainedFrom: string;
+
+  /**
+   * empty when no rows are retained
+   *
+   * @generated from field: string retained_to = 4;
+   */
+  retainedTo: string;
+
+  /**
+   * process-local since API start
+   *
+   * @generated from field: uint64 observer_dropped_total = 5;
+   */
+  observerDroppedTotal: bigint;
+
+  /**
+   * process-local since API start
+   *
+   * @generated from field: uint64 observer_write_failures = 6;
+   */
+  observerWriteFailures: bigint;
+
+  /**
+   * @generated from field: repeated vrooli.search_hub.v1.metrics.EmbeddingTelemetryProfile profiles = 7;
+   */
+  profiles: EmbeddingTelemetryProfile[];
+};
+
+/**
+ * Describes the message vrooli.search_hub.v1.metrics.EmbeddingTelemetryResponse.
+ * Use `create(EmbeddingTelemetryResponseSchema)` to create a new message.
+ */
+export const EmbeddingTelemetryResponseSchema: GenMessage<EmbeddingTelemetryResponse> = /*@__PURE__*/
+  messageDesc(file_search_hub_v1_metrics_metrics, 2);
+
+/**
+ * @generated from message vrooli.search_hub.v1.metrics.EmbeddingTelemetryProfile
+ */
+export type EmbeddingTelemetryProfile = Message<"vrooli.search_hub.v1.metrics.EmbeddingTelemetryProfile"> & {
+  /**
+   * @generated from field: string kind = 1;
+   */
+  kind: string;
+
+  /**
+   * @generated from field: string role = 2;
+   */
+  role: string;
+
+  /**
+   * @generated from field: string model = 3;
+   */
+  model: string;
+
+  /**
+   * @generated from field: int64 sample_count = 4;
+   */
+  sampleCount: bigint;
+
+  /**
+   * @generated from field: int64 failed_count = 5;
+   */
+  failedCount: bigint;
+
+  /**
+   * @generated from field: int64 duration_p50_us = 6;
+   */
+  durationP50Us: bigint;
+
+  /**
+   * @generated from field: int64 duration_p95_us = 7;
+   */
+  durationP95Us: bigint;
+
+  /**
+   * false when the enclosing response was truncated
+   *
+   * @generated from field: bool complete = 8;
+   */
+  complete: boolean;
+};
+
+/**
+ * Describes the message vrooli.search_hub.v1.metrics.EmbeddingTelemetryProfile.
+ * Use `create(EmbeddingTelemetryProfileSchema)` to create a new message.
+ */
+export const EmbeddingTelemetryProfileSchema: GenMessage<EmbeddingTelemetryProfile> = /*@__PURE__*/
+  messageDesc(file_search_hub_v1_metrics_metrics, 3);
 
 /**
  * @generated from message vrooli.search_hub.v1.metrics.InsightsRequest
@@ -38,7 +230,7 @@ export type InsightsRequest = Message<"vrooli.search_hub.v1.metrics.InsightsRequ
  * Use `create(InsightsRequestSchema)` to create a new message.
  */
 export const InsightsRequestSchema: GenMessage<InsightsRequest> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_metrics_metrics, 0);
+  messageDesc(file_search_hub_v1_metrics_metrics, 4);
 
 /**
  * Per-provider routing utilization over the window. `times_routed` counts the
@@ -118,7 +310,7 @@ export type ProviderUtilization = Message<"vrooli.search_hub.v1.metrics.Provider
  * Use `create(ProviderUtilizationSchema)` to create a new message.
  */
 export const ProviderUtilizationSchema: GenMessage<ProviderUtilization> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_metrics_metrics, 1);
+  messageDesc(file_search_hub_v1_metrics_metrics, 5);
 
 /**
  * @generated from message vrooli.search_hub.v1.metrics.ProviderDegradationReason
@@ -140,7 +332,7 @@ export type ProviderDegradationReason = Message<"vrooli.search_hub.v1.metrics.Pr
  * Use `create(ProviderDegradationReasonSchema)` to create a new message.
  */
 export const ProviderDegradationReasonSchema: GenMessage<ProviderDegradationReason> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_metrics_metrics, 2);
+  messageDesc(file_search_hub_v1_metrics_metrics, 6);
 
 /**
  * @generated from message vrooli.search_hub.v1.metrics.ProviderRetirementCandidate
@@ -172,7 +364,7 @@ export type ProviderRetirementCandidate = Message<"vrooli.search_hub.v1.metrics.
  * Use `create(ProviderRetirementCandidateSchema)` to create a new message.
  */
 export const ProviderRetirementCandidateSchema: GenMessage<ProviderRetirementCandidate> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_metrics_metrics, 3);
+  messageDesc(file_search_hub_v1_metrics_metrics, 7);
 
 /**
  * @generated from message vrooli.search_hub.v1.metrics.ProviderGroupAdvisory
@@ -204,7 +396,7 @@ export type ProviderGroupAdvisory = Message<"vrooli.search_hub.v1.metrics.Provid
  * Use `create(ProviderGroupAdvisorySchema)` to create a new message.
  */
 export const ProviderGroupAdvisorySchema: GenMessage<ProviderGroupAdvisory> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_metrics_metrics, 4);
+  messageDesc(file_search_hub_v1_metrics_metrics, 8);
 
 /**
  * @generated from message vrooli.search_hub.v1.metrics.InsightsResponse
@@ -357,7 +549,7 @@ export type InsightsResponse = Message<"vrooli.search_hub.v1.metrics.InsightsRes
  * Use `create(InsightsResponseSchema)` to create a new message.
  */
 export const InsightsResponseSchema: GenMessage<InsightsResponse> = /*@__PURE__*/
-  messageDesc(file_search_hub_v1_metrics_metrics, 5);
+  messageDesc(file_search_hub_v1_metrics_metrics, 9);
 
 /**
  * @generated from service vrooli.search_hub.v1.metrics.MetricsService
@@ -370,6 +562,14 @@ export const MetricsService: GenService<{
     methodKind: "unary";
     input: typeof InsightsRequestSchema;
     output: typeof InsightsResponseSchema;
+  },
+  /**
+   * @generated from rpc vrooli.search_hub.v1.metrics.MetricsService.EmbeddingTelemetry
+   */
+  embeddingTelemetry: {
+    methodKind: "unary";
+    input: typeof EmbeddingTelemetryRequestSchema;
+    output: typeof EmbeddingTelemetryResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_search_hub_v1_metrics_metrics, 0);

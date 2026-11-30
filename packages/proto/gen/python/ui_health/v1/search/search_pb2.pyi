@@ -110,3 +110,63 @@ class StatusResponse(_message.Message):
     last_reconcile_outcome: str
     backends_reachable: bool
     def __init__(self, available: _Optional[bool] = ..., ollama: _Optional[bool] = ..., qdrant: _Optional[bool] = ..., indexed_count: _Optional[int] = ..., last_reconcile_at: _Optional[str] = ..., last_reconcile_outcome: _Optional[str] = ..., backends_reachable: _Optional[bool] = ...) -> None: ...
+
+class SearchUISubstrateRequest(_message.Message):
+    __slots__ = ("query", "scenario", "limit")
+    QUERY_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    query: str
+    scenario: str
+    limit: int
+    def __init__(self, query: _Optional[str] = ..., scenario: _Optional[str] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class UISubstrateEvidence(_message.Message):
+    __slots__ = ("path", "line", "sha256", "role")
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    LINE_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    ROLE_FIELD_NUMBER: _ClassVar[int]
+    path: str
+    line: int
+    sha256: str
+    role: str
+    def __init__(self, path: _Optional[str] = ..., line: _Optional[int] = ..., sha256: _Optional[str] = ..., role: _Optional[str] = ...) -> None: ...
+
+class UISubstrateResult(_message.Message):
+    __slots__ = ("id", "title", "text", "path", "category", "score", "attestation", "evidence")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    CATEGORY_FIELD_NUMBER: _ClassVar[int]
+    SCORE_FIELD_NUMBER: _ClassVar[int]
+    ATTESTATION_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    title: str
+    text: str
+    path: str
+    category: str
+    score: float
+    attestation: str
+    evidence: _containers.RepeatedCompositeFieldContainer[UISubstrateEvidence]
+    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., text: _Optional[str] = ..., path: _Optional[str] = ..., category: _Optional[str] = ..., score: _Optional[float] = ..., attestation: _Optional[str] = ..., evidence: _Optional[_Iterable[_Union[UISubstrateEvidence, _Mapping]]] = ...) -> None: ...
+
+class UISubstrateDegradation(_message.Message):
+    __slots__ = ("code", "message")
+    CODE_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    code: str
+    message: str
+    def __init__(self, code: _Optional[str] = ..., message: _Optional[str] = ...) -> None: ...
+
+class SearchUISubstrateResponse(_message.Message):
+    __slots__ = ("results", "degradations", "scope")
+    RESULTS_FIELD_NUMBER: _ClassVar[int]
+    DEGRADATIONS_FIELD_NUMBER: _ClassVar[int]
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    results: _containers.RepeatedCompositeFieldContainer[UISubstrateResult]
+    degradations: _containers.RepeatedCompositeFieldContainer[UISubstrateDegradation]
+    scope: str
+    def __init__(self, results: _Optional[_Iterable[_Union[UISubstrateResult, _Mapping]]] = ..., degradations: _Optional[_Iterable[_Union[UISubstrateDegradation, _Mapping]]] = ..., scope: _Optional[str] = ...) -> None: ...

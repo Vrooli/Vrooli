@@ -206,8 +206,16 @@ type Node struct {
 	ConfigurationState  string                          `protobuf:"bytes,27,opt,name=configuration_state,json=configurationState,proto3" json:"configuration_state,omitempty"`
 	ConfigurationAt     *timestamppb.Timestamp          `protobuf:"bytes,28,opt,name=configuration_at,json=configurationAt,proto3" json:"configuration_at,omitempty"`
 	ConfigurationUnmet  []string                        `protobuf:"bytes,29,rep,name=configuration_unmet,json=configurationUnmet,proto3" json:"configuration_unmet,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Owner-managed deployment classification used for Bridge policy routing.
+	// This is registry metadata and is not physical node attestation.
+	DeploymentTier string `protobuf:"bytes,30,opt,name=deployment_tier,json=deploymentTier,proto3" json:"deployment_tier,omitempty"`
+	// Bridge-assigned enrollment generation for the current machine lineage.
+	// Zero denotes an unbound/legacy node and must fail lifecycle binding.
+	EnrollmentGeneration int64 `protobuf:"varint,31,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	// Monotonic Bridge owner-state revision used by UpdateNode compare-and-set.
+	OwnerRevision int64 `protobuf:"varint,32,opt,name=owner_revision,json=ownerRevision,proto3" json:"owner_revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Node) Reset() {
@@ -443,20 +451,43 @@ func (x *Node) GetConfigurationUnmet() []string {
 	return nil
 }
 
+func (x *Node) GetDeploymentTier() string {
+	if x != nil {
+		return x.DeploymentTier
+	}
+	return ""
+}
+
+func (x *Node) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
+}
+
+func (x *Node) GetOwnerRevision() int64 {
+	if x != nil {
+		return x.OwnerRevision
+	}
+	return 0
+}
+
 // RegisterNodeRequest carries the durable identity of a node being registered.
 type RegisterNodeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Os            string                 `protobuf:"bytes,2,opt,name=os,proto3" json:"os,omitempty"`
-	Arch          string                 `protobuf:"bytes,3,opt,name=arch,proto3" json:"arch,omitempty"`
-	Endpoint      string                 `protobuf:"bytes,4,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
-	Capabilities  []string               `protobuf:"bytes,5,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
-	Scopes        []string               `protobuf:"bytes,6,rep,name=scopes,proto3" json:"scopes,omitempty"`
-	Kind          NodeKind               `protobuf:"varint,7,opt,name=kind,proto3,enum=vrooli.vrooli_bridge.v1.registry.NodeKind" json:"kind,omitempty"`
-	MachineArch   string                 `protobuf:"bytes,8,opt,name=machine_arch,json=machineArch,proto3" json:"machine_arch,omitempty"`
-	BinaryArch    string                 `protobuf:"bytes,9,opt,name=binary_arch,json=binaryArch,proto3" json:"binary_arch,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Name         string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Os           string                 `protobuf:"bytes,2,opt,name=os,proto3" json:"os,omitempty"`
+	Arch         string                 `protobuf:"bytes,3,opt,name=arch,proto3" json:"arch,omitempty"`
+	Endpoint     string                 `protobuf:"bytes,4,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	Capabilities []string               `protobuf:"bytes,5,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	Scopes       []string               `protobuf:"bytes,6,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	Kind         NodeKind               `protobuf:"varint,7,opt,name=kind,proto3,enum=vrooli.vrooli_bridge.v1.registry.NodeKind" json:"kind,omitempty"`
+	MachineArch  string                 `protobuf:"bytes,8,opt,name=machine_arch,json=machineArch,proto3" json:"machine_arch,omitempty"`
+	BinaryArch   string                 `protobuf:"bytes,9,opt,name=binary_arch,json=binaryArch,proto3" json:"binary_arch,omitempty"`
+	// Owner-managed deployment classification; not physical node attestation.
+	DeploymentTier string `protobuf:"bytes,10,opt,name=deployment_tier,json=deploymentTier,proto3" json:"deployment_tier,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RegisterNodeRequest) Reset() {
@@ -548,6 +579,13 @@ func (x *RegisterNodeRequest) GetMachineArch() string {
 func (x *RegisterNodeRequest) GetBinaryArch() string {
 	if x != nil {
 		return x.BinaryArch
+	}
+	return ""
+}
+
+func (x *RegisterNodeRequest) GetDeploymentTier() string {
+	if x != nil {
+		return x.DeploymentTier
 	}
 	return ""
 }
@@ -765,18 +803,25 @@ func (x *GetNodeResponse) GetNode() *Node {
 	return nil
 }
 
-// UpdateNodeRequest mutates owner-editable fields. Only the fields the owner
-// intends to change need be set meaningfully; the service treats the message
-// as the desired post-state of the editable surface.
+// UpdateNodeRequest mutates owner-editable fields with an explicit revision
+// compare-and-set. request_id is an idempotency identity, not authority; the
+// Bridge derives actor identity from the authenticated owner context.
 type UpdateNodeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Endpoint      string                 `protobuf:"bytes,3,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
-	Capabilities  []string               `protobuf:"bytes,4,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
-	Scopes        []string               `protobuf:"bytes,5,rep,name=scopes,proto3" json:"scopes,omitempty"`
-	Revision      string                 `protobuf:"bytes,6,opt,name=revision,proto3" json:"revision,omitempty"`
-	Kind          NodeKind               `protobuf:"varint,7,opt,name=kind,proto3,enum=vrooli.vrooli_bridge.v1.registry.NodeKind" json:"kind,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Id           string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name         string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Endpoint     string                 `protobuf:"bytes,3,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	Capabilities []string               `protobuf:"bytes,4,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	Scopes       []string               `protobuf:"bytes,5,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	Revision     string                 `protobuf:"bytes,6,opt,name=revision,proto3" json:"revision,omitempty"`
+	Kind         NodeKind               `protobuf:"varint,7,opt,name=kind,proto3,enum=vrooli.vrooli_bridge.v1.registry.NodeKind" json:"kind,omitempty"`
+	// Owner-managed deployment classification; omitted/empty preserves the
+	// current registry value. This is not physical node attestation.
+	DeploymentTier string `protobuf:"bytes,8,opt,name=deployment_tier,json=deploymentTier,proto3" json:"deployment_tier,omitempty"`
+	// Must be present and match Node.owner_revision at the storage boundary.
+	ExpectedRevision *int64 `protobuf:"varint,9,opt,name=expected_revision,json=expectedRevision,proto3,oneof" json:"expected_revision,omitempty"`
+	// Stable idempotency identity for retrying this exact actor/target/payload.
+	RequestId     string `protobuf:"bytes,10,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -860,16 +905,141 @@ func (x *UpdateNodeRequest) GetKind() NodeKind {
 	return NodeKind_NODE_KIND_UNSPECIFIED
 }
 
+func (x *UpdateNodeRequest) GetDeploymentTier() string {
+	if x != nil {
+		return x.DeploymentTier
+	}
+	return ""
+}
+
+func (x *UpdateNodeRequest) GetExpectedRevision() int64 {
+	if x != nil && x.ExpectedRevision != nil {
+		return *x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *UpdateNodeRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+// NodeUpdateReceipt is secret-free durable evidence of an accepted owner
+// mutation. The actor, target, subject, request identity, payload digest and
+// revision transition are all Bridge-derived or storage-verified.
+type NodeUpdateReceipt struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	RequestId        string                 `protobuf:"bytes,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ActorId          string                 `protobuf:"bytes,2,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	TargetId         string                 `protobuf:"bytes,3,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	Subject          string                 `protobuf:"bytes,4,opt,name=subject,proto3" json:"subject,omitempty"`
+	ExpectedRevision int64                  `protobuf:"varint,5,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	NewRevision      int64                  `protobuf:"varint,6,opt,name=new_revision,json=newRevision,proto3" json:"new_revision,omitempty"`
+	PayloadDigest    string                 `protobuf:"bytes,7,opt,name=payload_digest,json=payloadDigest,proto3" json:"payload_digest,omitempty"`
+	CreatedAt        *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *NodeUpdateReceipt) Reset() {
+	*x = NodeUpdateReceipt{}
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NodeUpdateReceipt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NodeUpdateReceipt) ProtoMessage() {}
+
+func (x *NodeUpdateReceipt) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NodeUpdateReceipt.ProtoReflect.Descriptor instead.
+func (*NodeUpdateReceipt) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *NodeUpdateReceipt) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *NodeUpdateReceipt) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *NodeUpdateReceipt) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *NodeUpdateReceipt) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *NodeUpdateReceipt) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *NodeUpdateReceipt) GetNewRevision() int64 {
+	if x != nil {
+		return x.NewRevision
+	}
+	return 0
+}
+
+func (x *NodeUpdateReceipt) GetPayloadDigest() string {
+	if x != nil {
+		return x.PayloadDigest
+	}
+	return ""
+}
+
+func (x *NodeUpdateReceipt) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
 type UpdateNodeResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Node          *Node                  `protobuf:"bytes,1,opt,name=node,proto3" json:"node,omitempty"`
+	Receipt       *NodeUpdateReceipt     `protobuf:"bytes,2,opt,name=receipt,proto3" json:"receipt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateNodeResponse) Reset() {
 	*x = UpdateNodeResponse{}
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -881,7 +1051,7 @@ func (x *UpdateNodeResponse) String() string {
 func (*UpdateNodeResponse) ProtoMessage() {}
 
 func (x *UpdateNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -894,12 +1064,19 @@ func (x *UpdateNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateNodeResponse.ProtoReflect.Descriptor instead.
 func (*UpdateNodeResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{8}
+	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateNodeResponse) GetNode() *Node {
 	if x != nil {
 		return x.Node
+	}
+	return nil
+}
+
+func (x *UpdateNodeResponse) GetReceipt() *NodeUpdateReceipt {
+	if x != nil {
+		return x.Receipt
 	}
 	return nil
 }
@@ -913,7 +1090,7 @@ type RevokeNodeRequest struct {
 
 func (x *RevokeNodeRequest) Reset() {
 	*x = RevokeNodeRequest{}
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[9]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -925,7 +1102,7 @@ func (x *RevokeNodeRequest) String() string {
 func (*RevokeNodeRequest) ProtoMessage() {}
 
 func (x *RevokeNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[9]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -938,7 +1115,7 @@ func (x *RevokeNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeNodeRequest.ProtoReflect.Descriptor instead.
 func (*RevokeNodeRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{9}
+	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RevokeNodeRequest) GetId() string {
@@ -957,7 +1134,7 @@ type RevokeNodeResponse struct {
 
 func (x *RevokeNodeResponse) Reset() {
 	*x = RevokeNodeResponse{}
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[10]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -969,7 +1146,7 @@ func (x *RevokeNodeResponse) String() string {
 func (*RevokeNodeResponse) ProtoMessage() {}
 
 func (x *RevokeNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[10]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -982,7 +1159,7 @@ func (x *RevokeNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeNodeResponse.ProtoReflect.Descriptor instead.
 func (*RevokeNodeResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{10}
+	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RevokeNodeResponse) GetNode() *Node {
@@ -1001,7 +1178,7 @@ type RemoveNodeRequest struct {
 
 func (x *RemoveNodeRequest) Reset() {
 	*x = RemoveNodeRequest{}
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[11]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1013,7 +1190,7 @@ func (x *RemoveNodeRequest) String() string {
 func (*RemoveNodeRequest) ProtoMessage() {}
 
 func (x *RemoveNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[11]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1026,7 +1203,7 @@ func (x *RemoveNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveNodeRequest.ProtoReflect.Descriptor instead.
 func (*RemoveNodeRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{11}
+	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RemoveNodeRequest) GetId() string {
@@ -1045,7 +1222,7 @@ type RemoveNodeResponse struct {
 
 func (x *RemoveNodeResponse) Reset() {
 	*x = RemoveNodeResponse{}
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[12]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1057,7 +1234,7 @@ func (x *RemoveNodeResponse) String() string {
 func (*RemoveNodeResponse) ProtoMessage() {}
 
 func (x *RemoveNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[12]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1070,7 +1247,7 @@ func (x *RemoveNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveNodeResponse.ProtoReflect.Descriptor instead.
 func (*RemoveNodeResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{12}
+	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RemoveNodeResponse) GetRemovedNodeId() string {
@@ -1089,7 +1266,7 @@ type GetNodeReadinessResponse struct {
 
 func (x *GetNodeReadinessResponse) Reset() {
 	*x = GetNodeReadinessResponse{}
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[13]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1101,7 +1278,7 @@ func (x *GetNodeReadinessResponse) String() string {
 func (*GetNodeReadinessResponse) ProtoMessage() {}
 
 func (x *GetNodeReadinessResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[13]
+	mi := &file_vrooli_bridge_v1_registry_registry_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1114,7 +1291,7 @@ func (x *GetNodeReadinessResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNodeReadinessResponse.ProtoReflect.Descriptor instead.
 func (*GetNodeReadinessResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{13}
+	return file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetNodeReadinessResponse) GetNode() *Node {
@@ -1128,8 +1305,7 @@ var File_vrooli_bridge_v1_registry_registry_proto protoreflect.FileDescriptor
 
 const file_vrooli_bridge_v1_registry_registry_proto_rawDesc = "" +
 	"\n" +
-	"(vrooli-bridge/v1/registry/registry.proto\x12 vrooli.vrooli_bridge.v1.registry\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$vrooli-bridge/v1/shared/shared.proto\"\xb1\n" +
-	"\n" +
+	"(vrooli-bridge/v1/registry/registry.proto\x12 vrooli.vrooli_bridge.v1.registry\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$vrooli-bridge/v1/shared/shared.proto\"\xb6\v\n" +
 	"\x04Node\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
@@ -1165,7 +1341,10 @@ const file_vrooli_bridge_v1_registry_registry_proto_rawDesc = "" +
 	"\x13configuration_op_id\x18\x1a \x01(\tR\x11configurationOpId\x12/\n" +
 	"\x13configuration_state\x18\x1b \x01(\tR\x12configurationState\x12E\n" +
 	"\x10configuration_at\x18\x1c \x01(\v2\x1a.google.protobuf.TimestampR\x0fconfigurationAt\x12/\n" +
-	"\x13configuration_unmet\x18\x1d \x03(\tR\x12configurationUnmet\"\xa9\x02\n" +
+	"\x13configuration_unmet\x18\x1d \x03(\tR\x12configurationUnmet\x12'\n" +
+	"\x0fdeployment_tier\x18\x1e \x01(\tR\x0edeploymentTier\x123\n" +
+	"\x15enrollment_generation\x18\x1f \x01(\x03R\x14enrollmentGeneration\x12%\n" +
+	"\x0eowner_revision\x18  \x01(\x03R\rownerRevision\"\xd2\x02\n" +
 	"\x13RegisterNodeRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
 	"\x02os\x18\x02 \x01(\tR\x02os\x12\x12\n" +
@@ -1176,7 +1355,9 @@ const file_vrooli_bridge_v1_registry_registry_proto_rawDesc = "" +
 	"\x04kind\x18\a \x01(\x0e2*.vrooli.vrooli_bridge.v1.registry.NodeKindR\x04kind\x12!\n" +
 	"\fmachine_arch\x18\b \x01(\tR\vmachineArch\x12\x1f\n" +
 	"\vbinary_arch\x18\t \x01(\tR\n" +
-	"binaryArch\"R\n" +
+	"binaryArch\x12'\n" +
+	"\x0fdeployment_tier\x18\n" +
+	" \x01(\tR\x0edeploymentTier\"R\n" +
 	"\x14RegisterNodeResponse\x12:\n" +
 	"\x04node\x18\x01 \x01(\v2&.vrooli.vrooli_bridge.v1.registry.NodeR\x04node\"\x12\n" +
 	"\x10ListNodesRequest\"Q\n" +
@@ -1185,7 +1366,7 @@ const file_vrooli_bridge_v1_registry_registry_proto_rawDesc = "" +
 	"\x0eGetNodeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"M\n" +
 	"\x0fGetNodeResponse\x12:\n" +
-	"\x04node\x18\x01 \x01(\v2&.vrooli.vrooli_bridge.v1.registry.NodeR\x04node\"\xeb\x01\n" +
+	"\x04node\x18\x01 \x01(\v2&.vrooli.vrooli_bridge.v1.registry.NodeR\x04node\"\xfb\x02\n" +
 	"\x11UpdateNodeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -1193,9 +1374,27 @@ const file_vrooli_bridge_v1_registry_registry_proto_rawDesc = "" +
 	"\fcapabilities\x18\x04 \x03(\tR\fcapabilities\x12\x16\n" +
 	"\x06scopes\x18\x05 \x03(\tR\x06scopes\x12\x1a\n" +
 	"\brevision\x18\x06 \x01(\tR\brevision\x12>\n" +
-	"\x04kind\x18\a \x01(\x0e2*.vrooli.vrooli_bridge.v1.registry.NodeKindR\x04kind\"P\n" +
+	"\x04kind\x18\a \x01(\x0e2*.vrooli.vrooli_bridge.v1.registry.NodeKindR\x04kind\x12'\n" +
+	"\x0fdeployment_tier\x18\b \x01(\tR\x0edeploymentTier\x120\n" +
+	"\x11expected_revision\x18\t \x01(\x03H\x00R\x10expectedRevision\x88\x01\x01\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\n" +
+	" \x01(\tR\trequestIdB\x14\n" +
+	"\x12_expected_revision\"\xb6\x02\n" +
+	"\x11NodeUpdateReceipt\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x01 \x01(\tR\trequestId\x12\x19\n" +
+	"\bactor_id\x18\x02 \x01(\tR\aactorId\x12\x1b\n" +
+	"\ttarget_id\x18\x03 \x01(\tR\btargetId\x12\x18\n" +
+	"\asubject\x18\x04 \x01(\tR\asubject\x12+\n" +
+	"\x11expected_revision\x18\x05 \x01(\x03R\x10expectedRevision\x12!\n" +
+	"\fnew_revision\x18\x06 \x01(\x03R\vnewRevision\x12%\n" +
+	"\x0epayload_digest\x18\a \x01(\tR\rpayloadDigest\x129\n" +
+	"\n" +
+	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x9f\x01\n" +
 	"\x12UpdateNodeResponse\x12:\n" +
-	"\x04node\x18\x01 \x01(\v2&.vrooli.vrooli_bridge.v1.registry.NodeR\x04node\"#\n" +
+	"\x04node\x18\x01 \x01(\v2&.vrooli.vrooli_bridge.v1.registry.NodeR\x04node\x12M\n" +
+	"\areceipt\x18\x02 \x01(\v23.vrooli.vrooli_bridge.v1.registry.NodeUpdateReceiptR\areceipt\"#\n" +
 	"\x11RevokeNodeRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"P\n" +
 	"\x12RevokeNodeResponse\x12:\n" +
@@ -1244,7 +1443,7 @@ func file_vrooli_bridge_v1_registry_registry_proto_rawDescGZIP() []byte {
 }
 
 var file_vrooli_bridge_v1_registry_registry_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_vrooli_bridge_v1_registry_registry_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_vrooli_bridge_v1_registry_registry_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_vrooli_bridge_v1_registry_registry_proto_goTypes = []any{
 	(NodeKind)(0),                        // 0: vrooli.vrooli_bridge.v1.registry.NodeKind
 	(NodeStatus)(0),                      // 1: vrooli.vrooli_bridge.v1.registry.NodeStatus
@@ -1256,52 +1455,55 @@ var file_vrooli_bridge_v1_registry_registry_proto_goTypes = []any{
 	(*GetNodeRequest)(nil),               // 7: vrooli.vrooli_bridge.v1.registry.GetNodeRequest
 	(*GetNodeResponse)(nil),              // 8: vrooli.vrooli_bridge.v1.registry.GetNodeResponse
 	(*UpdateNodeRequest)(nil),            // 9: vrooli.vrooli_bridge.v1.registry.UpdateNodeRequest
-	(*UpdateNodeResponse)(nil),           // 10: vrooli.vrooli_bridge.v1.registry.UpdateNodeResponse
-	(*RevokeNodeRequest)(nil),            // 11: vrooli.vrooli_bridge.v1.registry.RevokeNodeRequest
-	(*RevokeNodeResponse)(nil),           // 12: vrooli.vrooli_bridge.v1.registry.RevokeNodeResponse
-	(*RemoveNodeRequest)(nil),            // 13: vrooli.vrooli_bridge.v1.registry.RemoveNodeRequest
-	(*RemoveNodeResponse)(nil),           // 14: vrooli.vrooli_bridge.v1.registry.RemoveNodeResponse
-	(*GetNodeReadinessResponse)(nil),     // 15: vrooli.vrooli_bridge.v1.registry.GetNodeReadinessResponse
-	(*timestamppb.Timestamp)(nil),        // 16: google.protobuf.Timestamp
-	(*shared.CapabilityObservation)(nil), // 17: vrooli.vrooli_bridge.v1.shared.CapabilityObservation
+	(*NodeUpdateReceipt)(nil),            // 10: vrooli.vrooli_bridge.v1.registry.NodeUpdateReceipt
+	(*UpdateNodeResponse)(nil),           // 11: vrooli.vrooli_bridge.v1.registry.UpdateNodeResponse
+	(*RevokeNodeRequest)(nil),            // 12: vrooli.vrooli_bridge.v1.registry.RevokeNodeRequest
+	(*RevokeNodeResponse)(nil),           // 13: vrooli.vrooli_bridge.v1.registry.RevokeNodeResponse
+	(*RemoveNodeRequest)(nil),            // 14: vrooli.vrooli_bridge.v1.registry.RemoveNodeRequest
+	(*RemoveNodeResponse)(nil),           // 15: vrooli.vrooli_bridge.v1.registry.RemoveNodeResponse
+	(*GetNodeReadinessResponse)(nil),     // 16: vrooli.vrooli_bridge.v1.registry.GetNodeReadinessResponse
+	(*timestamppb.Timestamp)(nil),        // 17: google.protobuf.Timestamp
+	(*shared.CapabilityObservation)(nil), // 18: vrooli.vrooli_bridge.v1.shared.CapabilityObservation
 }
 var file_vrooli_bridge_v1_registry_registry_proto_depIdxs = []int32{
 	1,  // 0: vrooli.vrooli_bridge.v1.registry.Node.status:type_name -> vrooli.vrooli_bridge.v1.registry.NodeStatus
-	16, // 1: vrooli.vrooli_bridge.v1.registry.Node.created_at:type_name -> google.protobuf.Timestamp
-	16, // 2: vrooli.vrooli_bridge.v1.registry.Node.updated_at:type_name -> google.protobuf.Timestamp
-	16, // 3: vrooli.vrooli_bridge.v1.registry.Node.last_seen_at:type_name -> google.protobuf.Timestamp
-	16, // 4: vrooli.vrooli_bridge.v1.registry.Node.revoked_at:type_name -> google.protobuf.Timestamp
+	17, // 1: vrooli.vrooli_bridge.v1.registry.Node.created_at:type_name -> google.protobuf.Timestamp
+	17, // 2: vrooli.vrooli_bridge.v1.registry.Node.updated_at:type_name -> google.protobuf.Timestamp
+	17, // 3: vrooli.vrooli_bridge.v1.registry.Node.last_seen_at:type_name -> google.protobuf.Timestamp
+	17, // 4: vrooli.vrooli_bridge.v1.registry.Node.revoked_at:type_name -> google.protobuf.Timestamp
 	0,  // 5: vrooli.vrooli_bridge.v1.registry.Node.kind:type_name -> vrooli.vrooli_bridge.v1.registry.NodeKind
-	17, // 6: vrooli.vrooli_bridge.v1.registry.Node.capability_inventory:type_name -> vrooli.vrooli_bridge.v1.shared.CapabilityObservation
-	16, // 7: vrooli.vrooli_bridge.v1.registry.Node.capability_probed_at:type_name -> google.protobuf.Timestamp
-	16, // 8: vrooli.vrooli_bridge.v1.registry.Node.configuration_at:type_name -> google.protobuf.Timestamp
+	18, // 6: vrooli.vrooli_bridge.v1.registry.Node.capability_inventory:type_name -> vrooli.vrooli_bridge.v1.shared.CapabilityObservation
+	17, // 7: vrooli.vrooli_bridge.v1.registry.Node.capability_probed_at:type_name -> google.protobuf.Timestamp
+	17, // 8: vrooli.vrooli_bridge.v1.registry.Node.configuration_at:type_name -> google.protobuf.Timestamp
 	0,  // 9: vrooli.vrooli_bridge.v1.registry.RegisterNodeRequest.kind:type_name -> vrooli.vrooli_bridge.v1.registry.NodeKind
 	2,  // 10: vrooli.vrooli_bridge.v1.registry.RegisterNodeResponse.node:type_name -> vrooli.vrooli_bridge.v1.registry.Node
 	2,  // 11: vrooli.vrooli_bridge.v1.registry.ListNodesResponse.nodes:type_name -> vrooli.vrooli_bridge.v1.registry.Node
 	2,  // 12: vrooli.vrooli_bridge.v1.registry.GetNodeResponse.node:type_name -> vrooli.vrooli_bridge.v1.registry.Node
 	0,  // 13: vrooli.vrooli_bridge.v1.registry.UpdateNodeRequest.kind:type_name -> vrooli.vrooli_bridge.v1.registry.NodeKind
-	2,  // 14: vrooli.vrooli_bridge.v1.registry.UpdateNodeResponse.node:type_name -> vrooli.vrooli_bridge.v1.registry.Node
-	2,  // 15: vrooli.vrooli_bridge.v1.registry.RevokeNodeResponse.node:type_name -> vrooli.vrooli_bridge.v1.registry.Node
-	2,  // 16: vrooli.vrooli_bridge.v1.registry.GetNodeReadinessResponse.node:type_name -> vrooli.vrooli_bridge.v1.registry.Node
-	3,  // 17: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RegisterNode:input_type -> vrooli.vrooli_bridge.v1.registry.RegisterNodeRequest
-	5,  // 18: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.ListNodes:input_type -> vrooli.vrooli_bridge.v1.registry.ListNodesRequest
-	7,  // 19: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.GetNode:input_type -> vrooli.vrooli_bridge.v1.registry.GetNodeRequest
-	9,  // 20: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.UpdateNode:input_type -> vrooli.vrooli_bridge.v1.registry.UpdateNodeRequest
-	11, // 21: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RevokeNode:input_type -> vrooli.vrooli_bridge.v1.registry.RevokeNodeRequest
-	13, // 22: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RemoveNode:input_type -> vrooli.vrooli_bridge.v1.registry.RemoveNodeRequest
-	7,  // 23: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.GetNodeReadiness:input_type -> vrooli.vrooli_bridge.v1.registry.GetNodeRequest
-	4,  // 24: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RegisterNode:output_type -> vrooli.vrooli_bridge.v1.registry.RegisterNodeResponse
-	6,  // 25: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.ListNodes:output_type -> vrooli.vrooli_bridge.v1.registry.ListNodesResponse
-	8,  // 26: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.GetNode:output_type -> vrooli.vrooli_bridge.v1.registry.GetNodeResponse
-	10, // 27: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.UpdateNode:output_type -> vrooli.vrooli_bridge.v1.registry.UpdateNodeResponse
-	12, // 28: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RevokeNode:output_type -> vrooli.vrooli_bridge.v1.registry.RevokeNodeResponse
-	14, // 29: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RemoveNode:output_type -> vrooli.vrooli_bridge.v1.registry.RemoveNodeResponse
-	15, // 30: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.GetNodeReadiness:output_type -> vrooli.vrooli_bridge.v1.registry.GetNodeReadinessResponse
-	24, // [24:31] is the sub-list for method output_type
-	17, // [17:24] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	17, // 14: vrooli.vrooli_bridge.v1.registry.NodeUpdateReceipt.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 15: vrooli.vrooli_bridge.v1.registry.UpdateNodeResponse.node:type_name -> vrooli.vrooli_bridge.v1.registry.Node
+	10, // 16: vrooli.vrooli_bridge.v1.registry.UpdateNodeResponse.receipt:type_name -> vrooli.vrooli_bridge.v1.registry.NodeUpdateReceipt
+	2,  // 17: vrooli.vrooli_bridge.v1.registry.RevokeNodeResponse.node:type_name -> vrooli.vrooli_bridge.v1.registry.Node
+	2,  // 18: vrooli.vrooli_bridge.v1.registry.GetNodeReadinessResponse.node:type_name -> vrooli.vrooli_bridge.v1.registry.Node
+	3,  // 19: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RegisterNode:input_type -> vrooli.vrooli_bridge.v1.registry.RegisterNodeRequest
+	5,  // 20: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.ListNodes:input_type -> vrooli.vrooli_bridge.v1.registry.ListNodesRequest
+	7,  // 21: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.GetNode:input_type -> vrooli.vrooli_bridge.v1.registry.GetNodeRequest
+	9,  // 22: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.UpdateNode:input_type -> vrooli.vrooli_bridge.v1.registry.UpdateNodeRequest
+	12, // 23: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RevokeNode:input_type -> vrooli.vrooli_bridge.v1.registry.RevokeNodeRequest
+	14, // 24: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RemoveNode:input_type -> vrooli.vrooli_bridge.v1.registry.RemoveNodeRequest
+	7,  // 25: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.GetNodeReadiness:input_type -> vrooli.vrooli_bridge.v1.registry.GetNodeRequest
+	4,  // 26: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RegisterNode:output_type -> vrooli.vrooli_bridge.v1.registry.RegisterNodeResponse
+	6,  // 27: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.ListNodes:output_type -> vrooli.vrooli_bridge.v1.registry.ListNodesResponse
+	8,  // 28: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.GetNode:output_type -> vrooli.vrooli_bridge.v1.registry.GetNodeResponse
+	11, // 29: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.UpdateNode:output_type -> vrooli.vrooli_bridge.v1.registry.UpdateNodeResponse
+	13, // 30: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RevokeNode:output_type -> vrooli.vrooli_bridge.v1.registry.RevokeNodeResponse
+	15, // 31: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.RemoveNode:output_type -> vrooli.vrooli_bridge.v1.registry.RemoveNodeResponse
+	16, // 32: vrooli.vrooli_bridge.v1.registry.NodeRegistryService.GetNodeReadiness:output_type -> vrooli.vrooli_bridge.v1.registry.GetNodeReadinessResponse
+	26, // [26:33] is the sub-list for method output_type
+	19, // [19:26] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_bridge_v1_registry_registry_proto_init() }
@@ -1309,13 +1511,14 @@ func file_vrooli_bridge_v1_registry_registry_proto_init() {
 	if File_vrooli_bridge_v1_registry_registry_proto != nil {
 		return
 	}
+	file_vrooli_bridge_v1_registry_registry_proto_msgTypes[7].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_bridge_v1_registry_registry_proto_rawDesc), len(file_vrooli_bridge_v1_registry_registry_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   14,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

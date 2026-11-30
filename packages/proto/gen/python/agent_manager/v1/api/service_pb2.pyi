@@ -1582,16 +1582,18 @@ class RolePolicyCandidate(_message.Message):
     def __init__(self, runner_type: _Optional[_Union[_types_pb2.RunnerType, str]] = ..., resource_role: _Optional[str] = ...) -> None: ...
 
 class RolePolicyDefinition(_message.Message):
-    __slots__ = ("role_ref", "intent", "description", "candidates")
+    __slots__ = ("role_ref", "intent", "description", "candidates", "browser_candidates")
     ROLE_REF_FIELD_NUMBER: _ClassVar[int]
     INTENT_FIELD_NUMBER: _ClassVar[int]
     DESCRIPTION_FIELD_NUMBER: _ClassVar[int]
     CANDIDATES_FIELD_NUMBER: _ClassVar[int]
+    BROWSER_CANDIDATES_FIELD_NUMBER: _ClassVar[int]
     role_ref: str
     intent: str
     description: str
     candidates: _containers.RepeatedCompositeFieldContainer[RolePolicyCandidate]
-    def __init__(self, role_ref: _Optional[str] = ..., intent: _Optional[str] = ..., description: _Optional[str] = ..., candidates: _Optional[_Iterable[_Union[RolePolicyCandidate, _Mapping]]] = ...) -> None: ...
+    browser_candidates: _containers.RepeatedCompositeFieldContainer[RolePolicyCandidate]
+    def __init__(self, role_ref: _Optional[str] = ..., intent: _Optional[str] = ..., description: _Optional[str] = ..., candidates: _Optional[_Iterable[_Union[RolePolicyCandidate, _Mapping]]] = ..., browser_candidates: _Optional[_Iterable[_Union[RolePolicyCandidate, _Mapping]]] = ...) -> None: ...
 
 class RolePolicyCatalog(_message.Message):
     __slots__ = ("schema_version", "metadata", "default_role", "roles")

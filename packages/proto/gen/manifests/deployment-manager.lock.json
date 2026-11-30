@@ -1,10 +1,11 @@
 {
   "schema_version": 1,
   "scenario": "deployment-manager",
-  "input_digest": "sha256:4a8b2cef2e02fc7f9c7c7e753f2a5e2d29a9408eff7d52fc1c10d99fbe8f7c5d",
+  "input_digest": "sha256:2d3673d951b3ed2c59ca3ed3516568672437501599f2420d0f8e529ddff3f5a7",
   "input_files": [
     "schemas/common/v1/evidence.proto",
     "schemas/common/v1/types.proto",
+    "schemas/compute-manager/v1/instance/instance.proto",
     "schemas/deployment-manager/v1/approvals/approvals.proto",
     "schemas/deployment-manager/v1/dependencies/dependencies.proto",
     "schemas/deployment-manager/v1/deployments/deployments.proto",
@@ -24,7 +25,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -52,9 +53,9 @@
     "gen/go/deployment-manager/v1/profiles/profilesv1connect/profiles.connect.go": "sha256:241f269cb4a4c6bd59c9b928d7faeb67efb91c529f9e07bc3f99891342e32f9a",
     "gen/go/deployment-manager/v1/readiness/readiness.pb.go": "sha256:5ec257d2483b18a3054d6f7fb0b4c0ad68acbf6f5d7f064c488a5fbb8c8296de",
     "gen/go/deployment-manager/v1/readiness/readinessv1connect/readiness.connect.go": "sha256:8b318a7426a4d7cba28e33269144e66d40352b64f9cbd6f24c1622a67de24143",
-    "gen/go/deployment-manager/v1/releases/contracts.pb.go": "sha256:13b8dcc071d64f8ed1ec9012b40f3ebc34387f8771535666020b0fb7561b01f6",
-    "gen/go/deployment-manager/v1/releases/releases.pb.go": "sha256:475302c442ddcf7bab95469601075f29c911619a3e6e9aec7d8f2ee825b13aad",
-    "gen/go/deployment-manager/v1/releases/releasesv1connect/releases.connect.go": "sha256:d8e0ea1a93ea3fc697dd14420b303f06a4b60733823d3c59e3cd47a7c896e02d",
+    "gen/go/deployment-manager/v1/releases/contracts.pb.go": "sha256:fe82db9fb8501be11c3914026acf48b0b90ae828fddaf3ebd3854ea6fb5195b7",
+    "gen/go/deployment-manager/v1/releases/releases.pb.go": "sha256:2689bda90e84b0b84ba4c43ec005d8591d02b9150d1e8300e1c02dc0f977c44e",
+    "gen/go/deployment-manager/v1/releases/releasesv1connect/releases.connect.go": "sha256:e201751ebf9caa69595263f69b18441b88b463f6045a6bde23cded93bb78192e",
     "gen/go/deployment-manager/v1/swaps/swaps.pb.go": "sha256:97f25a2831a83192028c129948dbd9e874689ee60e6b2930cce7b6e725ebad83",
     "gen/go/deployment-manager/v1/swaps/swapsv1connect/swaps.connect.go": "sha256:d4e345a0dbe0ab839f494984c5a0949b1b4509c799c2b92ae7a9e37b63e98856",
     "gen/go/deployment-manager/v1/telemetry/telemetry.pb.go": "sha256:94b596203747ff73b4e448c714701f66e32868fc309bc7293cf1743c6697a360",
@@ -91,10 +92,10 @@
     "gen/python/deployment_manager/v1/readiness/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/deployment_manager/v1/readiness/readiness_pb2.py": "sha256:23e655051d7d6de31464ec02a3a9b9b49b58f45370fe59295812726ec6593e03",
     "gen/python/deployment_manager/v1/readiness/readiness_pb2.pyi": "sha256:768e2cef1549593b7b67ed43f23324beb61f8b17236a49a0be85b476bbf5091a",
-    "gen/python/deployment_manager/v1/releases/contracts_pb2.py": "sha256:4ed1a2757a9daa60f0e7bb95796164846da0d4b1561e9d7bb1428f4b7562e245",
-    "gen/python/deployment_manager/v1/releases/contracts_pb2.pyi": "sha256:d130a687812f6b27e3eaf290dae94a797b2b2772be8893e5373568e4d02094be",
+    "gen/python/deployment_manager/v1/releases/contracts_pb2.py": "sha256:27881e234365fccb9d429432eeaece1e7b7f57d72f36d28bf2246d6f4a8837bd",
+    "gen/python/deployment_manager/v1/releases/contracts_pb2.pyi": "sha256:2e6b10512b7fcae9ebb69fcfeac083cb30c13e444e3e804458e5a1778343eb5d",
     "gen/python/deployment_manager/v1/releases/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/deployment_manager/v1/releases/releases_pb2.py": "sha256:529140301828f13f90e175cdfda67c8a9ac1bb03c711626d2528f3207c3fd667",
+    "gen/python/deployment_manager/v1/releases/releases_pb2.py": "sha256:852cf70e9735716f6089c7fd33b53876fecb9f90c27c53c400f6f750c8ddd6fd",
     "gen/python/deployment_manager/v1/releases/releases_pb2.pyi": "sha256:2d0563280b4b0341e4fa2dfd851af301b6018ef7aa9459a09c1bf54fe8881767",
     "gen/python/deployment_manager/v1/swaps/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/deployment_manager/v1/swaps/swaps_pb2.py": "sha256:7bbe970f71e516c41396289860813d5531a033da57a6339264c544cb7243b730",
@@ -112,10 +113,10 @@
     "gen/typescript/deployment-manager/v1/migration/migration_pb.ts": "sha256:b27e0e90478d957afb12306d57f85d8a8224e6cc8fda7b2ffd843a11318f73ad",
     "gen/typescript/deployment-manager/v1/profiles/profiles_pb.ts": "sha256:110e038c436f928ae7caed235fd4462bcaf7e870ce4850c50d8a61aace636b8b",
     "gen/typescript/deployment-manager/v1/readiness/readiness_pb.ts": "sha256:956c03a749859e03e66bced350f74e26b9d82af1ca1f5c7db58da0d6b5670d5e",
-    "gen/typescript/deployment-manager/v1/releases/contracts_pb.ts": "sha256:8c1f73338f779a90b280be3615fbc923997e34ab4fbcde95155e4febd8d9f2ea",
-    "gen/typescript/deployment-manager/v1/releases/releases_pb.ts": "sha256:dfff87dcf686cd17f6d132849bd42c369f73883726c0ff4b278dc7e5fc93df13",
+    "gen/typescript/deployment-manager/v1/releases/contracts_pb.ts": "sha256:99af4c62d0cf5b80a995e0f67e9da1df2f708c2cd11cff0fd2fde004a2b21fdf",
+    "gen/typescript/deployment-manager/v1/releases/releases_pb.ts": "sha256:c4cf10f5efff88950e5d76808a88a72c460bff1e0428b0d54531314d0eed5fdc",
     "gen/typescript/deployment-manager/v1/swaps/swaps_pb.ts": "sha256:a50511f800faa61d2bd06473424cda966de27006627256e7a64ca3182f843e49",
     "gen/typescript/deployment-manager/v1/telemetry/telemetry_pb.ts": "sha256:b1dc151c8684c02c869d4a4a8fe1ff180963bc9af81b25a0c7df2cac60f0ffe8",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6"
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
   }
 }

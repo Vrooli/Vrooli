@@ -1772,6 +1772,7 @@ type ExecutionPolicySnapshot struct {
 	Explanation       *PolicyResolutionExplanation `protobuf:"bytes,6,opt,name=explanation,proto3" json:"explanation,omitempty"`
 	RoleRef           string                       `protobuf:"bytes,7,opt,name=role_ref,json=roleRef,proto3" json:"role_ref,omitempty"`
 	SelectionReason   string                       `protobuf:"bytes,8,opt,name=selection_reason,json=selectionReason,proto3" json:"selection_reason,omitempty"`
+	BrowserCandidates []*ExecutionBrowserCandidate `protobuf:"bytes,9,rep,name=browser_candidates,json=browserCandidates,proto3" json:"browser_candidates,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1855,6 +1856,89 @@ func (x *ExecutionPolicySnapshot) GetSelectionReason() string {
 	return ""
 }
 
+func (x *ExecutionPolicySnapshot) GetBrowserCandidates() []*ExecutionBrowserCandidate {
+	if x != nil {
+		return x.BrowserCandidates
+	}
+	return nil
+}
+
+type ExecutionBrowserCandidate struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunnerType    RunnerType             `protobuf:"varint,1,opt,name=runner_type,json=runnerType,proto3,enum=agent_manager.v1.RunnerType" json:"runner_type,omitempty"`
+	ResourceRole  string                 `protobuf:"bytes,2,opt,name=resource_role,json=resourceRole,proto3" json:"resource_role,omitempty"`
+	Available     bool                   `protobuf:"varint,3,opt,name=available,proto3" json:"available,omitempty"`
+	FailureCode   string                 `protobuf:"bytes,4,opt,name=failure_code,json=failureCode,proto3" json:"failure_code,omitempty"`
+	Failure       string                 `protobuf:"bytes,5,opt,name=failure,proto3" json:"failure,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ExecutionBrowserCandidate) Reset() {
+	*x = ExecutionBrowserCandidate{}
+	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExecutionBrowserCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExecutionBrowserCandidate) ProtoMessage() {}
+
+func (x *ExecutionBrowserCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExecutionBrowserCandidate.ProtoReflect.Descriptor instead.
+func (*ExecutionBrowserCandidate) Descriptor() ([]byte, []int) {
+	return file_agent_manager_v1_domain_profile_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ExecutionBrowserCandidate) GetRunnerType() RunnerType {
+	if x != nil {
+		return x.RunnerType
+	}
+	return RunnerType_RUNNER_TYPE_UNSPECIFIED
+}
+
+func (x *ExecutionBrowserCandidate) GetResourceRole() string {
+	if x != nil {
+		return x.ResourceRole
+	}
+	return ""
+}
+
+func (x *ExecutionBrowserCandidate) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *ExecutionBrowserCandidate) GetFailureCode() string {
+	if x != nil {
+		return x.FailureCode
+	}
+	return ""
+}
+
+func (x *ExecutionBrowserCandidate) GetFailure() string {
+	if x != nil {
+		return x.Failure
+	}
+	return ""
+}
+
 type ExecutionPreferences struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	PreferredRunner string                 `protobuf:"bytes,1,opt,name=preferred_runner,json=preferredRunner,proto3" json:"preferred_runner,omitempty"`
@@ -1866,7 +1950,7 @@ type ExecutionPreferences struct {
 
 func (x *ExecutionPreferences) Reset() {
 	*x = ExecutionPreferences{}
-	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[12]
+	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1878,7 +1962,7 @@ func (x *ExecutionPreferences) String() string {
 func (*ExecutionPreferences) ProtoMessage() {}
 
 func (x *ExecutionPreferences) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[12]
+	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1891,7 +1975,7 @@ func (x *ExecutionPreferences) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecutionPreferences.ProtoReflect.Descriptor instead.
 func (*ExecutionPreferences) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_profile_proto_rawDescGZIP(), []int{12}
+	return file_agent_manager_v1_domain_profile_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ExecutionPreferences) GetPreferredRunner() string {
@@ -1976,7 +2060,7 @@ type RunConfigOverrides struct {
 
 func (x *RunConfigOverrides) Reset() {
 	*x = RunConfigOverrides{}
-	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[13]
+	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1988,7 +2072,7 @@ func (x *RunConfigOverrides) String() string {
 func (*RunConfigOverrides) ProtoMessage() {}
 
 func (x *RunConfigOverrides) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[13]
+	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2001,7 +2085,7 @@ func (x *RunConfigOverrides) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunConfigOverrides.ProtoReflect.Descriptor instead.
 func (*RunConfigOverrides) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_profile_proto_rawDescGZIP(), []int{13}
+	return file_agent_manager_v1_domain_profile_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RunConfigOverrides) GetRoleRef() string {
@@ -2180,7 +2264,7 @@ type HeartbeatConfig struct {
 
 func (x *HeartbeatConfig) Reset() {
 	*x = HeartbeatConfig{}
-	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[14]
+	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2192,7 +2276,7 @@ func (x *HeartbeatConfig) String() string {
 func (*HeartbeatConfig) ProtoMessage() {}
 
 func (x *HeartbeatConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[14]
+	mi := &file_agent_manager_v1_domain_profile_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2205,7 +2289,7 @@ func (x *HeartbeatConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HeartbeatConfig.ProtoReflect.Descriptor instead.
 func (*HeartbeatConfig) Descriptor() ([]byte, []int) {
-	return file_agent_manager_v1_domain_profile_proto_rawDescGZIP(), []int{14}
+	return file_agent_manager_v1_domain_profile_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *HeartbeatConfig) GetInterval() *durationpb.Duration {
@@ -2420,7 +2504,7 @@ const file_agent_manager_v1_domain_profile_proto_rawDesc = "" +
 	"\x10requested_runner\x18\x03 \x01(\x0e2\x1c.agent_manager.v1.RunnerTypeR\x0frequestedRunner\x12'\n" +
 	"\x0frequested_model\x18\x04 \x01(\tR\x0erequestedModel\x12,\n" +
 	"\x12requested_role_ref\x18\b \x01(\tR\x10requestedRoleRef\x12B\n" +
-	"\tpreflight\x18\x06 \x03(\v2$.agent_manager.v1.CandidatePreflightR\tpreflightJ\x04\b\x05\x10\x06J\x04\b\a\x10\bR\x10requested_presetR\x14requested_policy_ref\"\xab\x03\n" +
+	"\tpreflight\x18\x06 \x03(\v2$.agent_manager.v1.CandidatePreflightR\tpreflightJ\x04\b\x05\x10\x06J\x04\b\a\x10\bR\x10requested_presetR\x14requested_policy_ref\"\x87\x04\n" +
 	"\x17ExecutionPolicySnapshot\x12%\n" +
 	"\x0ecatalog_digest\x18\x01 \x01(\tR\rcatalogDigest\x12D\n" +
 	"\n" +
@@ -2430,8 +2514,16 @@ const file_agent_manager_v1_domain_profile_proto_rawDesc = "" +
 	"\x12selected_candidate\x18\x05 \x01(\v2$.agent_manager.v1.ExecutionCandidateR\x11selectedCandidate\x12O\n" +
 	"\vexplanation\x18\x06 \x01(\v2-.agent_manager.v1.PolicyResolutionExplanationR\vexplanation\x12\x19\n" +
 	"\brole_ref\x18\a \x01(\tR\aroleRef\x12)\n" +
-	"\x10selection_reason\x18\b \x01(\tR\x0fselectionReasonJ\x04\b\x02\x10\x03R\n" +
-	"policy_ref\"o\n" +
+	"\x10selection_reason\x18\b \x01(\tR\x0fselectionReason\x12Z\n" +
+	"\x12browser_candidates\x18\t \x03(\v2+.agent_manager.v1.ExecutionBrowserCandidateR\x11browserCandidatesJ\x04\b\x02\x10\x03R\n" +
+	"policy_ref\"\xda\x01\n" +
+	"\x19ExecutionBrowserCandidate\x12=\n" +
+	"\vrunner_type\x18\x01 \x01(\x0e2\x1c.agent_manager.v1.RunnerTypeR\n" +
+	"runnerType\x12#\n" +
+	"\rresource_role\x18\x02 \x01(\tR\fresourceRole\x12\x1c\n" +
+	"\tavailable\x18\x03 \x01(\bR\tavailable\x12!\n" +
+	"\ffailure_code\x18\x04 \x01(\tR\vfailureCode\x12\x18\n" +
+	"\afailure\x18\x05 \x01(\tR\afailure\"o\n" +
 	"\x14ExecutionPreferences\x12)\n" +
 	"\x10preferred_runner\x18\x01 \x01(\tR\x0fpreferredRunner\x12\x14\n" +
 	"\x05model\x18\x02 \x01(\tR\x05model\x12\x16\n" +
@@ -2506,7 +2598,7 @@ func file_agent_manager_v1_domain_profile_proto_rawDescGZIP() []byte {
 }
 
 var file_agent_manager_v1_domain_profile_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_agent_manager_v1_domain_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_agent_manager_v1_domain_profile_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_agent_manager_v1_domain_profile_proto_goTypes = []any{
 	(ResultSpecKind)(0),                 // 0: agent_manager.v1.ResultSpecKind
 	(StructuredExtractionMode)(0),       // 1: agent_manager.v1.StructuredExtractionMode
@@ -2522,72 +2614,75 @@ var file_agent_manager_v1_domain_profile_proto_goTypes = []any{
 	(*CandidatePreflight)(nil),          // 11: agent_manager.v1.CandidatePreflight
 	(*PolicyResolutionExplanation)(nil), // 12: agent_manager.v1.PolicyResolutionExplanation
 	(*ExecutionPolicySnapshot)(nil),     // 13: agent_manager.v1.ExecutionPolicySnapshot
-	(*ExecutionPreferences)(nil),        // 14: agent_manager.v1.ExecutionPreferences
-	(*RunConfigOverrides)(nil),          // 15: agent_manager.v1.RunConfigOverrides
-	(*HeartbeatConfig)(nil),             // 16: agent_manager.v1.HeartbeatConfig
-	nil,                                 // 17: agent_manager.v1.AgentProfile.ExtraFlagsEntry
-	nil,                                 // 18: agent_manager.v1.RunConfig.ExtraFlagsEntry
-	nil,                                 // 19: agent_manager.v1.RunConfigOverrides.ExtraFlagsEntry
-	(*durationpb.Duration)(nil),         // 20: google.protobuf.Duration
-	(*FeatureFlags)(nil),                // 21: agent_manager.v1.FeatureFlags
-	(NetworkAccess)(0),                  // 22: agent_manager.v1.NetworkAccess
-	(*timestamppb.Timestamp)(nil),       // 23: google.protobuf.Timestamp
-	(*SandboxConfig)(nil),               // 24: agent_manager.v1.SandboxConfig
-	(RunnerType)(0),                     // 25: agent_manager.v1.RunnerType
-	(ModelSelectionType)(0),             // 26: agent_manager.v1.ModelSelectionType
-	(*ExtraFlagList)(nil),               // 27: agent_manager.v1.ExtraFlagList
+	(*ExecutionBrowserCandidate)(nil),   // 14: agent_manager.v1.ExecutionBrowserCandidate
+	(*ExecutionPreferences)(nil),        // 15: agent_manager.v1.ExecutionPreferences
+	(*RunConfigOverrides)(nil),          // 16: agent_manager.v1.RunConfigOverrides
+	(*HeartbeatConfig)(nil),             // 17: agent_manager.v1.HeartbeatConfig
+	nil,                                 // 18: agent_manager.v1.AgentProfile.ExtraFlagsEntry
+	nil,                                 // 19: agent_manager.v1.RunConfig.ExtraFlagsEntry
+	nil,                                 // 20: agent_manager.v1.RunConfigOverrides.ExtraFlagsEntry
+	(*durationpb.Duration)(nil),         // 21: google.protobuf.Duration
+	(*FeatureFlags)(nil),                // 22: agent_manager.v1.FeatureFlags
+	(NetworkAccess)(0),                  // 23: agent_manager.v1.NetworkAccess
+	(*timestamppb.Timestamp)(nil),       // 24: google.protobuf.Timestamp
+	(*SandboxConfig)(nil),               // 25: agent_manager.v1.SandboxConfig
+	(RunnerType)(0),                     // 26: agent_manager.v1.RunnerType
+	(ModelSelectionType)(0),             // 27: agent_manager.v1.ModelSelectionType
+	(*ExtraFlagList)(nil),               // 28: agent_manager.v1.ExtraFlagList
 }
 var file_agent_manager_v1_domain_profile_proto_depIdxs = []int32{
-	20, // 0: agent_manager.v1.AgentProfile.timeout:type_name -> google.protobuf.Duration
-	21, // 1: agent_manager.v1.AgentProfile.features:type_name -> agent_manager.v1.FeatureFlags
-	17, // 2: agent_manager.v1.AgentProfile.extra_flags:type_name -> agent_manager.v1.AgentProfile.ExtraFlagsEntry
-	22, // 3: agent_manager.v1.AgentProfile.network_access:type_name -> agent_manager.v1.NetworkAccess
-	23, // 4: agent_manager.v1.AgentProfile.source_updated_at:type_name -> google.protobuf.Timestamp
-	24, // 5: agent_manager.v1.AgentProfile.sandbox_config:type_name -> agent_manager.v1.SandboxConfig
-	23, // 6: agent_manager.v1.AgentProfile.created_at:type_name -> google.protobuf.Timestamp
-	23, // 7: agent_manager.v1.AgentProfile.updated_at:type_name -> google.protobuf.Timestamp
+	21, // 0: agent_manager.v1.AgentProfile.timeout:type_name -> google.protobuf.Duration
+	22, // 1: agent_manager.v1.AgentProfile.features:type_name -> agent_manager.v1.FeatureFlags
+	18, // 2: agent_manager.v1.AgentProfile.extra_flags:type_name -> agent_manager.v1.AgentProfile.ExtraFlagsEntry
+	23, // 3: agent_manager.v1.AgentProfile.network_access:type_name -> agent_manager.v1.NetworkAccess
+	24, // 4: agent_manager.v1.AgentProfile.source_updated_at:type_name -> google.protobuf.Timestamp
+	25, // 5: agent_manager.v1.AgentProfile.sandbox_config:type_name -> agent_manager.v1.SandboxConfig
+	24, // 6: agent_manager.v1.AgentProfile.created_at:type_name -> google.protobuf.Timestamp
+	24, // 7: agent_manager.v1.AgentProfile.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 8: agent_manager.v1.ResultSpec.kind:type_name -> agent_manager.v1.ResultSpecKind
 	1,  // 9: agent_manager.v1.ResultSpec.extraction_mode:type_name -> agent_manager.v1.StructuredExtractionMode
-	25, // 10: agent_manager.v1.RunConfig.runner_type:type_name -> agent_manager.v1.RunnerType
+	26, // 10: agent_manager.v1.RunConfig.runner_type:type_name -> agent_manager.v1.RunnerType
 	3,  // 11: agent_manager.v1.RunConfig.result_spec:type_name -> agent_manager.v1.ResultSpec
-	20, // 12: agent_manager.v1.RunConfig.timeout:type_name -> google.protobuf.Duration
-	21, // 13: agent_manager.v1.RunConfig.features:type_name -> agent_manager.v1.FeatureFlags
-	18, // 14: agent_manager.v1.RunConfig.extra_flags:type_name -> agent_manager.v1.RunConfig.ExtraFlagsEntry
-	22, // 15: agent_manager.v1.RunConfig.network_access:type_name -> agent_manager.v1.NetworkAccess
+	21, // 12: agent_manager.v1.RunConfig.timeout:type_name -> google.protobuf.Duration
+	22, // 13: agent_manager.v1.RunConfig.features:type_name -> agent_manager.v1.FeatureFlags
+	19, // 14: agent_manager.v1.RunConfig.extra_flags:type_name -> agent_manager.v1.RunConfig.ExtraFlagsEntry
+	23, // 15: agent_manager.v1.RunConfig.network_access:type_name -> agent_manager.v1.NetworkAccess
 	13, // 16: agent_manager.v1.RunConfig.policy_snapshot:type_name -> agent_manager.v1.ExecutionPolicySnapshot
-	24, // 17: agent_manager.v1.RunConfig.sandbox_config:type_name -> agent_manager.v1.SandboxConfig
+	25, // 17: agent_manager.v1.RunConfig.sandbox_config:type_name -> agent_manager.v1.SandboxConfig
 	5,  // 18: agent_manager.v1.RunConfig.admission:type_name -> agent_manager.v1.RunAdmission
-	20, // 19: agent_manager.v1.RunAdmission.requested_timeout:type_name -> google.protobuf.Duration
-	20, // 20: agent_manager.v1.RunAdmission.effective_timeout:type_name -> google.protobuf.Duration
+	21, // 19: agent_manager.v1.RunAdmission.requested_timeout:type_name -> google.protobuf.Duration
+	21, // 20: agent_manager.v1.RunAdmission.effective_timeout:type_name -> google.protobuf.Duration
 	7,  // 21: agent_manager.v1.RunAdmission.receipt:type_name -> agent_manager.v1.QualificationReceipt
 	6,  // 22: agent_manager.v1.QualificationReceipt.usage:type_name -> agent_manager.v1.QualificationUsage
-	23, // 23: agent_manager.v1.QualificationReceipt.captured_at:type_name -> google.protobuf.Timestamp
-	25, // 24: agent_manager.v1.ExecutionCandidate.runner_type:type_name -> agent_manager.v1.RunnerType
-	26, // 25: agent_manager.v1.ExecutionCandidate.selection_type:type_name -> agent_manager.v1.ModelSelectionType
+	24, // 23: agent_manager.v1.QualificationReceipt.captured_at:type_name -> google.protobuf.Timestamp
+	26, // 24: agent_manager.v1.ExecutionCandidate.runner_type:type_name -> agent_manager.v1.RunnerType
+	27, // 25: agent_manager.v1.ExecutionCandidate.selection_type:type_name -> agent_manager.v1.ModelSelectionType
 	9,  // 26: agent_manager.v1.ExecutionCandidate.provenance:type_name -> agent_manager.v1.ResourceProvenance
 	10, // 27: agent_manager.v1.ExecutionCandidate.enforcement:type_name -> agent_manager.v1.PermissionEnforcement
 	8,  // 28: agent_manager.v1.CandidatePreflight.candidate:type_name -> agent_manager.v1.ExecutionCandidate
-	25, // 29: agent_manager.v1.PolicyResolutionExplanation.requested_runner:type_name -> agent_manager.v1.RunnerType
+	26, // 29: agent_manager.v1.PolicyResolutionExplanation.requested_runner:type_name -> agent_manager.v1.RunnerType
 	11, // 30: agent_manager.v1.PolicyResolutionExplanation.preflight:type_name -> agent_manager.v1.CandidatePreflight
 	8,  // 31: agent_manager.v1.ExecutionPolicySnapshot.candidates:type_name -> agent_manager.v1.ExecutionCandidate
 	8,  // 32: agent_manager.v1.ExecutionPolicySnapshot.selected_candidate:type_name -> agent_manager.v1.ExecutionCandidate
 	12, // 33: agent_manager.v1.ExecutionPolicySnapshot.explanation:type_name -> agent_manager.v1.PolicyResolutionExplanation
-	3,  // 34: agent_manager.v1.RunConfigOverrides.result_spec:type_name -> agent_manager.v1.ResultSpec
-	20, // 35: agent_manager.v1.RunConfigOverrides.timeout:type_name -> google.protobuf.Duration
-	21, // 36: agent_manager.v1.RunConfigOverrides.features:type_name -> agent_manager.v1.FeatureFlags
-	19, // 37: agent_manager.v1.RunConfigOverrides.extra_flags:type_name -> agent_manager.v1.RunConfigOverrides.ExtraFlagsEntry
-	22, // 38: agent_manager.v1.RunConfigOverrides.network_access:type_name -> agent_manager.v1.NetworkAccess
-	24, // 39: agent_manager.v1.RunConfigOverrides.sandbox_config:type_name -> agent_manager.v1.SandboxConfig
-	20, // 40: agent_manager.v1.HeartbeatConfig.interval:type_name -> google.protobuf.Duration
-	20, // 41: agent_manager.v1.HeartbeatConfig.timeout:type_name -> google.protobuf.Duration
-	27, // 42: agent_manager.v1.AgentProfile.ExtraFlagsEntry.value:type_name -> agent_manager.v1.ExtraFlagList
-	27, // 43: agent_manager.v1.RunConfig.ExtraFlagsEntry.value:type_name -> agent_manager.v1.ExtraFlagList
-	27, // 44: agent_manager.v1.RunConfigOverrides.ExtraFlagsEntry.value:type_name -> agent_manager.v1.ExtraFlagList
-	45, // [45:45] is the sub-list for method output_type
-	45, // [45:45] is the sub-list for method input_type
-	45, // [45:45] is the sub-list for extension type_name
-	45, // [45:45] is the sub-list for extension extendee
-	0,  // [0:45] is the sub-list for field type_name
+	14, // 34: agent_manager.v1.ExecutionPolicySnapshot.browser_candidates:type_name -> agent_manager.v1.ExecutionBrowserCandidate
+	26, // 35: agent_manager.v1.ExecutionBrowserCandidate.runner_type:type_name -> agent_manager.v1.RunnerType
+	3,  // 36: agent_manager.v1.RunConfigOverrides.result_spec:type_name -> agent_manager.v1.ResultSpec
+	21, // 37: agent_manager.v1.RunConfigOverrides.timeout:type_name -> google.protobuf.Duration
+	22, // 38: agent_manager.v1.RunConfigOverrides.features:type_name -> agent_manager.v1.FeatureFlags
+	20, // 39: agent_manager.v1.RunConfigOverrides.extra_flags:type_name -> agent_manager.v1.RunConfigOverrides.ExtraFlagsEntry
+	23, // 40: agent_manager.v1.RunConfigOverrides.network_access:type_name -> agent_manager.v1.NetworkAccess
+	25, // 41: agent_manager.v1.RunConfigOverrides.sandbox_config:type_name -> agent_manager.v1.SandboxConfig
+	21, // 42: agent_manager.v1.HeartbeatConfig.interval:type_name -> google.protobuf.Duration
+	21, // 43: agent_manager.v1.HeartbeatConfig.timeout:type_name -> google.protobuf.Duration
+	28, // 44: agent_manager.v1.AgentProfile.ExtraFlagsEntry.value:type_name -> agent_manager.v1.ExtraFlagList
+	28, // 45: agent_manager.v1.RunConfig.ExtraFlagsEntry.value:type_name -> agent_manager.v1.ExtraFlagList
+	28, // 46: agent_manager.v1.RunConfigOverrides.ExtraFlagsEntry.value:type_name -> agent_manager.v1.ExtraFlagList
+	47, // [47:47] is the sub-list for method output_type
+	47, // [47:47] is the sub-list for method input_type
+	47, // [47:47] is the sub-list for extension type_name
+	47, // [47:47] is the sub-list for extension extendee
+	0,  // [0:47] is the sub-list for field type_name
 }
 
 func init() { file_agent_manager_v1_domain_profile_proto_init() }
@@ -2597,14 +2692,14 @@ func file_agent_manager_v1_domain_profile_proto_init() {
 	}
 	file_agent_manager_v1_domain_types_proto_init()
 	file_agent_manager_v1_domain_profile_proto_msgTypes[1].OneofWrappers = []any{}
-	file_agent_manager_v1_domain_profile_proto_msgTypes[13].OneofWrappers = []any{}
+	file_agent_manager_v1_domain_profile_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_agent_manager_v1_domain_profile_proto_rawDesc), len(file_agent_manager_v1_domain_profile_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   18,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

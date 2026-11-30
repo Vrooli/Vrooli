@@ -24,10 +24,13 @@ audio-tools tts synthesize --text 'Which way will she turn?' \
 `scripts/audition-qwen-direction.py` is an experimental checkpoint qualification runner.
 In an isolated environment with `qwen-tts==0.1.1`, pass a locally staged
 Qwen3-TTS 1.7B CustomVoice checkpoint directory, a JSON recipe, and an output
-directory. The recipe supplies `speaker`, optional `seed`, and ordered
-`lines` with `id`, `text`, and `direction`. The checkpoint receives
+directory. The recipe supplies optional `seed` and ordered `lines` with
+`id`, `text`, and `direction`. Set a default recipe `speaker`, or set
+`speaker` per line to audition several characters with one checkpoint load.
+The checkpoint receives
 direction separately from transcript text. The runner emits individual PCM
-takes and a shared timing receipt. Compare direction variants at fixed text
+takes and a shared receipt with the speaker, timing, and audio hash for each
+line. Compare direction variants at fixed text
 and speaker. Use CPU BF16 where supported, or `--device cuda:0` when enough
 GPU memory is available. Run with `PYTHONNOUSERSITE=1` when user-site
 PyTorch extensions are incompatible with the environment.

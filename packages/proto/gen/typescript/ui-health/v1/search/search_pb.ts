@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file ui-health/v1/search/search.proto.
  */
 export const file_ui_health_v1_search_search: GenFile = /*@__PURE__*/
-  fileDesc("CiB1aS1oZWFsdGgvdjEvc2VhcmNoL3NlYXJjaC5wcm90bxIadnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2giXQoNU2VhcmNoUmVxdWVzdBINCgVxdWVyeRgBIAEoCRINCgVsaW1pdBgCIAEoBRIuCgRtb2RlGAMgASgOMiAudnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2guTW9kZSLcAwoMU2VhcmNoUmVzdWx0EhAKCHNjZW5hcmlvGAEgASgJEgwKBHNsb3QYAiABKAkSNQoEa2luZBgDIAEoDjInLnZyb29saS51aV9oZWFsdGgudjEuc2VhcmNoLlN1cmZhY2VLaW5kEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIRCglmaWxlX3BhdGgYBiABKAkSDQoFc2NvcmUYByABKAESUQoKcHJvdmVuYW5jZRgIIAEoCzI9LnZyb29saS51aV9oZWFsdGgudjEuY29udHJhY3RzLnByb3ZlbmFuY2UuQ29tcG9uZW50UHJvdmVuYW5jZRJHCgZ3aWRnZXQYCSABKAsyNy52cm9vbGkudWlfaGVhbHRoLnYxLmNvbnRyYWN0cy53aWRnZXQuV2lkZ2V0RGVjbGFyYXRpb24SFgoOb2JzZXJ2ZWRfcm91dGUYCiABKAkSGgoSb2JzZXJ2ZWRfbGlua190ZXh0GAsgASgJEhsKE29ic2VydmVkX3BhZ2VfdGl0bGUYDCABKAkSEwoLb2JzZXJ2ZWRfYXQYDSABKAkSEQoJcmVhY2hhYmxlGA4gASgIEhMKC2h0dHBfc3RhdHVzGA8gASgFIpcBCg5TZWFyY2hSZXNwb25zZRI5CgdyZXN1bHRzGAEgAygLMigudnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2guU2VhcmNoUmVzdWx0EjMKCW1vZGVfdXNlZBgCIAEoDjIgLnZyb29saS51aV9oZWFsdGgudjEuc2VhcmNoLk1vZGUSFQoNaW5kZXhlZF9jb3VudBgDIAEoBSIPCg1TdGF0dXNSZXF1ZXN0IrEBCg5TdGF0dXNSZXNwb25zZRIRCglhdmFpbGFibGUYASABKAgSDgoGb2xsYW1hGAIgASgIEg4KBnFkcmFudBgDIAEoCBIVCg1pbmRleGVkX2NvdW50GAQgASgFEhkKEWxhc3RfcmVjb25jaWxlX2F0GAUgASgJEh4KFmxhc3RfcmVjb25jaWxlX291dGNvbWUYBiABKAkSGgoSYmFja2VuZHNfcmVhY2hhYmxlGAcgASgIKjgKBE1vZGUSFAoQTU9ERV9VTlNQRUNJRklFRBAAEgsKB01PREVfQUkQARINCglNT0RFX1RFWFQQAirAAQoLU3VyZmFjZUtpbmQSHAoYU1VSRkFDRV9LSU5EX1VOU1BFQ0lGSUVEEAASGgoWU1VSRkFDRV9LSU5EX0NPTVBPTkVOVBABEhUKEVNVUkZBQ0VfS0lORF9QQUdFEAISGAoUU1VSRkFDRV9LSU5EX0ZFQVRVUkUQAxIVChFTVVJGQUNFX0tJTkRfSE9PSxAEEhcKE1NVUkZBQ0VfS0lORF9MQVlPVVQQBRIWChJTVVJGQUNFX0tJTkRfT1RIRVIQBjLRAQoNU2VhcmNoU2VydmljZRJfCgZTZWFyY2gSKS52cm9vbGkudWlfaGVhbHRoLnYxLnNlYXJjaC5TZWFyY2hSZXF1ZXN0GioudnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2guU2VhcmNoUmVzcG9uc2USXwoGU3RhdHVzEikudnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2guU3RhdHVzUmVxdWVzdBoqLnZyb29saS51aV9oZWFsdGgudjEuc2VhcmNoLlN0YXR1c1Jlc3BvbnNlQk5aTGdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vdWktaGVhbHRoL3YxL3NlYXJjaDtzZWFyY2hfdjFiBnByb3RvMw", [file_ui_health_v1_contracts_provenance_provenance, file_ui_health_v1_contracts_widget_widget]);
+  fileDesc("CiB1aS1oZWFsdGgvdjEvc2VhcmNoL3NlYXJjaC5wcm90bxIadnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2giXQoNU2VhcmNoUmVxdWVzdBINCgVxdWVyeRgBIAEoCRINCgVsaW1pdBgCIAEoBRIuCgRtb2RlGAMgASgOMiAudnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2guTW9kZSLcAwoMU2VhcmNoUmVzdWx0EhAKCHNjZW5hcmlvGAEgASgJEgwKBHNsb3QYAiABKAkSNQoEa2luZBgDIAEoDjInLnZyb29saS51aV9oZWFsdGgudjEuc2VhcmNoLlN1cmZhY2VLaW5kEhQKDGRpc3BsYXlfbmFtZRgEIAEoCRITCgtkZXNjcmlwdGlvbhgFIAEoCRIRCglmaWxlX3BhdGgYBiABKAkSDQoFc2NvcmUYByABKAESUQoKcHJvdmVuYW5jZRgIIAEoCzI9LnZyb29saS51aV9oZWFsdGgudjEuY29udHJhY3RzLnByb3ZlbmFuY2UuQ29tcG9uZW50UHJvdmVuYW5jZRJHCgZ3aWRnZXQYCSABKAsyNy52cm9vbGkudWlfaGVhbHRoLnYxLmNvbnRyYWN0cy53aWRnZXQuV2lkZ2V0RGVjbGFyYXRpb24SFgoOb2JzZXJ2ZWRfcm91dGUYCiABKAkSGgoSb2JzZXJ2ZWRfbGlua190ZXh0GAsgASgJEhsKE29ic2VydmVkX3BhZ2VfdGl0bGUYDCABKAkSEwoLb2JzZXJ2ZWRfYXQYDSABKAkSEQoJcmVhY2hhYmxlGA4gASgIEhMKC2h0dHBfc3RhdHVzGA8gASgFIpcBCg5TZWFyY2hSZXNwb25zZRI5CgdyZXN1bHRzGAEgAygLMigudnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2guU2VhcmNoUmVzdWx0EjMKCW1vZGVfdXNlZBgCIAEoDjIgLnZyb29saS51aV9oZWFsdGgudjEuc2VhcmNoLk1vZGUSFQoNaW5kZXhlZF9jb3VudBgDIAEoBSIPCg1TdGF0dXNSZXF1ZXN0IrEBCg5TdGF0dXNSZXNwb25zZRIRCglhdmFpbGFibGUYASABKAgSDgoGb2xsYW1hGAIgASgIEg4KBnFkcmFudBgDIAEoCBIVCg1pbmRleGVkX2NvdW50GAQgASgFEhkKEWxhc3RfcmVjb25jaWxlX2F0GAUgASgJEh4KFmxhc3RfcmVjb25jaWxlX291dGNvbWUYBiABKAkSGgoSYmFja2VuZHNfcmVhY2hhYmxlGAcgASgIIkoKGFNlYXJjaFVJU3Vic3RyYXRlUmVxdWVzdBINCgVxdWVyeRgBIAEoCRIQCghzY2VuYXJpbxgCIAEoCRINCgVsaW1pdBgDIAEoBSJPChNVSVN1YnN0cmF0ZUV2aWRlbmNlEgwKBHBhdGgYASABKAkSDAoEbGluZRgCIAEoBRIOCgZzaGEyNTYYAyABKAkSDAoEcm9sZRgEIAEoCSLDAQoRVUlTdWJzdHJhdGVSZXN1bHQSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkSDAoEdGV4dBgDIAEoCRIMCgRwYXRoGAQgASgJEhAKCGNhdGVnb3J5GAUgASgJEg0KBXNjb3JlGAYgASgBEhMKC2F0dGVzdGF0aW9uGAcgASgJEkEKCGV2aWRlbmNlGAggAygLMi8udnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2guVUlTdWJzdHJhdGVFdmlkZW5jZSI3ChZVSVN1YnN0cmF0ZURlZ3JhZGF0aW9uEgwKBGNvZGUYASABKAkSDwoHbWVzc2FnZRgCIAEoCSK0AQoZU2VhcmNoVUlTdWJzdHJhdGVSZXNwb25zZRI+CgdyZXN1bHRzGAEgAygLMi0udnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2guVUlTdWJzdHJhdGVSZXN1bHQSSAoMZGVncmFkYXRpb25zGAIgAygLMjIudnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2guVUlTdWJzdHJhdGVEZWdyYWRhdGlvbhINCgVzY29wZRgDIAEoCSo4CgRNb2RlEhQKEE1PREVfVU5TUEVDSUZJRUQQABILCgdNT0RFX0FJEAESDQoJTU9ERV9URVhUEAIqwAEKC1N1cmZhY2VLaW5kEhwKGFNVUkZBQ0VfS0lORF9VTlNQRUNJRklFRBAAEhoKFlNVUkZBQ0VfS0lORF9DT01QT05FTlQQARIVChFTVVJGQUNFX0tJTkRfUEFHRRACEhgKFFNVUkZBQ0VfS0lORF9GRUFUVVJFEAMSFQoRU1VSRkFDRV9LSU5EX0hPT0sQBBIXChNTVVJGQUNFX0tJTkRfTEFZT1VUEAUSFgoSU1VSRkFDRV9LSU5EX09USEVSEAYy0QEKDVNlYXJjaFNlcnZpY2USXwoGU2VhcmNoEikudnJvb2xpLnVpX2hlYWx0aC52MS5zZWFyY2guU2VhcmNoUmVxdWVzdBoqLnZyb29saS51aV9oZWFsdGgudjEuc2VhcmNoLlNlYXJjaFJlc3BvbnNlEl8KBlN0YXR1cxIpLnZyb29saS51aV9oZWFsdGgudjEuc2VhcmNoLlN0YXR1c1JlcXVlc3QaKi52cm9vbGkudWlfaGVhbHRoLnYxLnNlYXJjaC5TdGF0dXNSZXNwb25zZTKXAQoSVUlTdWJzdHJhdGVTZXJ2aWNlEoABChFTZWFyY2hVSVN1YnN0cmF0ZRI0LnZyb29saS51aV9oZWFsdGgudjEuc2VhcmNoLlNlYXJjaFVJU3Vic3RyYXRlUmVxdWVzdBo1LnZyb29saS51aV9oZWFsdGgudjEuc2VhcmNoLlNlYXJjaFVJU3Vic3RyYXRlUmVzcG9uc2VCTlpMZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby91aS1oZWFsdGgvdjEvc2VhcmNoO3NlYXJjaF92MWIGcHJvdG8z", [file_ui_health_v1_contracts_provenance_provenance, file_ui_health_v1_contracts_widget_widget]);
 
 /**
  * @generated from message vrooli.ui_health.v1.search.SearchRequest
@@ -233,6 +233,166 @@ export const StatusResponseSchema: GenMessage<StatusResponse> = /*@__PURE__*/
   messageDesc(file_ui_health_v1_search_search, 4);
 
 /**
+ * @generated from message vrooli.ui_health.v1.search.SearchUISubstrateRequest
+ */
+export type SearchUISubstrateRequest = Message<"vrooli.ui_health.v1.search.SearchUISubstrateRequest"> & {
+  /**
+   * @generated from field: string query = 1;
+   */
+  query: string;
+
+  /**
+   * @generated from field: string scenario = 2;
+   */
+  scenario: string;
+
+  /**
+   * @generated from field: int32 limit = 3;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message vrooli.ui_health.v1.search.SearchUISubstrateRequest.
+ * Use `create(SearchUISubstrateRequestSchema)` to create a new message.
+ */
+export const SearchUISubstrateRequestSchema: GenMessage<SearchUISubstrateRequest> = /*@__PURE__*/
+  messageDesc(file_ui_health_v1_search_search, 5);
+
+/**
+ * @generated from message vrooli.ui_health.v1.search.UISubstrateEvidence
+ */
+export type UISubstrateEvidence = Message<"vrooli.ui_health.v1.search.UISubstrateEvidence"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * @generated from field: int32 line = 2;
+   */
+  line: number;
+
+  /**
+   * @generated from field: string sha256 = 3;
+   */
+  sha256: string;
+
+  /**
+   * @generated from field: string role = 4;
+   */
+  role: string;
+};
+
+/**
+ * Describes the message vrooli.ui_health.v1.search.UISubstrateEvidence.
+ * Use `create(UISubstrateEvidenceSchema)` to create a new message.
+ */
+export const UISubstrateEvidenceSchema: GenMessage<UISubstrateEvidence> = /*@__PURE__*/
+  messageDesc(file_ui_health_v1_search_search, 6);
+
+/**
+ * @generated from message vrooli.ui_health.v1.search.UISubstrateResult
+ */
+export type UISubstrateResult = Message<"vrooli.ui_health.v1.search.UISubstrateResult"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string text = 3;
+   */
+  text: string;
+
+  /**
+   * @generated from field: string path = 4;
+   */
+  path: string;
+
+  /**
+   * @generated from field: string category = 5;
+   */
+  category: string;
+
+  /**
+   * @generated from field: double score = 6;
+   */
+  score: number;
+
+  /**
+   * @generated from field: string attestation = 7;
+   */
+  attestation: string;
+
+  /**
+   * @generated from field: repeated vrooli.ui_health.v1.search.UISubstrateEvidence evidence = 8;
+   */
+  evidence: UISubstrateEvidence[];
+};
+
+/**
+ * Describes the message vrooli.ui_health.v1.search.UISubstrateResult.
+ * Use `create(UISubstrateResultSchema)` to create a new message.
+ */
+export const UISubstrateResultSchema: GenMessage<UISubstrateResult> = /*@__PURE__*/
+  messageDesc(file_ui_health_v1_search_search, 7);
+
+/**
+ * @generated from message vrooli.ui_health.v1.search.UISubstrateDegradation
+ */
+export type UISubstrateDegradation = Message<"vrooli.ui_health.v1.search.UISubstrateDegradation"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * @generated from field: string message = 2;
+   */
+  message: string;
+};
+
+/**
+ * Describes the message vrooli.ui_health.v1.search.UISubstrateDegradation.
+ * Use `create(UISubstrateDegradationSchema)` to create a new message.
+ */
+export const UISubstrateDegradationSchema: GenMessage<UISubstrateDegradation> = /*@__PURE__*/
+  messageDesc(file_ui_health_v1_search_search, 8);
+
+/**
+ * @generated from message vrooli.ui_health.v1.search.SearchUISubstrateResponse
+ */
+export type SearchUISubstrateResponse = Message<"vrooli.ui_health.v1.search.SearchUISubstrateResponse"> & {
+  /**
+   * @generated from field: repeated vrooli.ui_health.v1.search.UISubstrateResult results = 1;
+   */
+  results: UISubstrateResult[];
+
+  /**
+   * @generated from field: repeated vrooli.ui_health.v1.search.UISubstrateDegradation degradations = 2;
+   */
+  degradations: UISubstrateDegradation[];
+
+  /**
+   * @generated from field: string scope = 3;
+   */
+  scope: string;
+};
+
+/**
+ * Describes the message vrooli.ui_health.v1.search.SearchUISubstrateResponse.
+ * Use `create(SearchUISubstrateResponseSchema)` to create a new message.
+ */
+export const SearchUISubstrateResponseSchema: GenMessage<SearchUISubstrateResponse> = /*@__PURE__*/
+  messageDesc(file_ui_health_v1_search_search, 9);
+
+/**
  * @generated from enum vrooli.ui_health.v1.search.Mode
  */
 export enum Mode {
@@ -330,4 +490,22 @@ export const SearchService: GenService<{
   },
 }> = /*@__PURE__*/
   serviceDesc(file_ui_health_v1_search_search, 0);
+
+/**
+ * UISubstrateService returns scoped source anatomy beyond the surface catalog.
+ * Static import edges are DERIVED evidence, not runtime reachability proof.
+ *
+ * @generated from service vrooli.ui_health.v1.search.UISubstrateService
+ */
+export const UISubstrateService: GenService<{
+  /**
+   * @generated from rpc vrooli.ui_health.v1.search.UISubstrateService.SearchUISubstrate
+   */
+  searchUISubstrate: {
+    methodKind: "unary";
+    input: typeof SearchUISubstrateRequestSchema;
+    output: typeof SearchUISubstrateResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_ui_health_v1_search_search, 1);
 

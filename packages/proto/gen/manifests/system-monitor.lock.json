@@ -20,7 +20,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -81,7 +81,7 @@
     "gen/python/system_monitor/v1/settings/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/system_monitor/v1/settings/settings_pb2.py": "sha256:e4d6a08e0e8714535a3d0eaf36418d6f893f1418cff4194e5d9535597361625a",
     "gen/python/system_monitor/v1/settings/settings_pb2.pyi": "sha256:f65be51b7305148f715d755a9a5290d698f12ad6699c75c8aaa0fd7542522b5b",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
     "gen/typescript/system-monitor/v1/alerts/alerts_pb.ts": "sha256:17cdc336d9fc35a42a1c8ab99858120d33372a9db78cecc9674914f8991d3e76",
     "gen/typescript/system-monitor/v1/capacity/capacity_pb.ts": "sha256:58084fc0e9985ee591ed5a7c164c777992575efac8e008407ff41e46bc48bc8c",
     "gen/typescript/system-monitor/v1/devicegraph/devicegraph_pb.ts": "sha256:fc1d4843759243faa1f5ce91d57280d33105ef1405f48dff794bf10038b2ede2",

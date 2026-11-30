@@ -2,6 +2,7 @@ package protogen
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -18,6 +19,68 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/descriptorpb"
 )
+
+func TestCanonicalTypeScriptPackageExportsConsumerArtifacts(t *testing.T) {
+	var manifest struct {
+		Name         string                       `json:"name"`
+		Version      string                       `json:"version"`
+		Type         string                       `json:"type"`
+		Files        []string                     `json:"files"`
+		Exports      map[string]map[string]string `json:"exports"`
+		Dependencies map[string]string            `json:"dependencies"`
+	}
+	if err := json.Unmarshal([]byte(defaultTypeScriptPackage), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	if manifest.Name != "@vrooli/proto-types" || manifest.Version != "1.0.3" || manifest.Type != "module" {
+		t.Fatalf("unexpected package identity: %+v", manifest)
+	}
+	hasGeneratedFiles := false
+	for _, pattern := range manifest.Files {
+		if pattern == "**/*.ts" {
+			hasGeneratedFiles = true
+			break
+		}
+	}
+	if !hasGeneratedFiles {
+		t.Fatalf("generated TypeScript files are not included in tarballs: %v", manifest.Files)
+	}
+	if got := manifest.Exports["./*"]; got["types"] != "./*.ts" || got["import"] != "./*.ts" {
+		t.Fatalf("generated subpath exports = %v, want TypeScript type and import exports", got)
+	}
+	if manifest.Dependencies["@bufbuild/protobuf"] != "^2.10.1" {
+		t.Fatalf("protobuf runtime dependency missing: %v", manifest.Dependencies)
+	}
+
+	consumerSymbols := []struct{ file, symbol string }{
+		{"../gen/typescript/vrooli-onboarding/v1/permissions/permissions_pb.ts", "PermissionRegistryService"},
+		{"../gen/typescript/common/v1/maturity_pb.ts", "LocalMaturityAssessmentSchema"},
+		{"../gen/typescript/agent-manager/v1/api/service_pb.ts", "AgentManagerService"},
+	}
+	for _, consumer := range consumerSymbols {
+		raw, err := os.ReadFile(consumer.file)
+		if err != nil {
+			t.Fatalf("read generated consumer artifact %s: %v", consumer.file, err)
+		}
+		if !strings.Contains(string(raw), "export const "+consumer.symbol) {
+			t.Errorf("generated consumer artifact %s does not export %s", consumer.file, consumer.symbol)
+		}
+	}
+
+	fixture, err := os.ReadFile("testdata/typescript-package/consumer.ts")
+	if err != nil {
+		t.Fatalf("read TypeScript package consumer fixture: %v", err)
+	}
+	for _, importPath := range []string{
+		"@vrooli/proto-types/vrooli-onboarding/v1/permissions/permissions_pb",
+		"@vrooli/proto-types/common/v1/maturity_pb",
+		"@vrooli/proto-types/agent-manager/v1/api/service_pb",
+	} {
+		if !strings.Contains(string(fixture), importPath) {
+			t.Errorf("TypeScript package consumer fixture does not import %s", importPath)
+		}
+	}
+}
 
 func TestProductionPipelineIsShellFree(t *testing.T) {
 	production, err := os.ReadFile("generator.go")

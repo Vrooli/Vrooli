@@ -203,12 +203,14 @@ class ListComponentsResponse(_message.Message):
     def __init__(self, components: _Optional[_Iterable[_Union[Component, _Mapping]]] = ...) -> None: ...
 
 class GetComponentRequest(_message.Message):
-    __slots__ = ("id", "include_experience")
+    __slots__ = ("id", "include_experience", "version")
     ID_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_EXPERIENCE_FIELD_NUMBER: _ClassVar[int]
+    VERSION_FIELD_NUMBER: _ClassVar[int]
     id: str
     include_experience: bool
-    def __init__(self, id: _Optional[str] = ..., include_experience: _Optional[bool] = ...) -> None: ...
+    version: str
+    def __init__(self, id: _Optional[str] = ..., include_experience: _Optional[bool] = ..., version: _Optional[str] = ...) -> None: ...
 
 class GetComponentResponse(_message.Message):
     __slots__ = ("component", "experience")
@@ -281,7 +283,7 @@ class ComponentExperienceClaim(_message.Message):
     def __init__(self, id: _Optional[str] = ..., type: _Optional[str] = ..., statement: _Optional[str] = ..., tier: _Optional[str] = ..., states: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class ComponentExperienceEvidence(_message.Message):
-    __slots__ = ("claim_id", "verdict", "state_id", "example_name", "capture_ref", "checked_at", "message", "viewport", "viewport_width", "viewport_height", "measurement")
+    __slots__ = ("claim_id", "verdict", "state_id", "example_name", "capture_ref", "checked_at", "message", "viewport", "viewport_width", "viewport_height", "measurement", "captured_version")
     CLAIM_ID_FIELD_NUMBER: _ClassVar[int]
     VERDICT_FIELD_NUMBER: _ClassVar[int]
     STATE_ID_FIELD_NUMBER: _ClassVar[int]
@@ -293,6 +295,7 @@ class ComponentExperienceEvidence(_message.Message):
     VIEWPORT_WIDTH_FIELD_NUMBER: _ClassVar[int]
     VIEWPORT_HEIGHT_FIELD_NUMBER: _ClassVar[int]
     MEASUREMENT_FIELD_NUMBER: _ClassVar[int]
+    CAPTURED_VERSION_FIELD_NUMBER: _ClassVar[int]
     claim_id: str
     verdict: str
     state_id: str
@@ -304,7 +307,8 @@ class ComponentExperienceEvidence(_message.Message):
     viewport_width: int
     viewport_height: int
     measurement: _contract_pb2.ClaimMeasurement
-    def __init__(self, claim_id: _Optional[str] = ..., verdict: _Optional[str] = ..., state_id: _Optional[str] = ..., example_name: _Optional[str] = ..., capture_ref: _Optional[str] = ..., checked_at: _Optional[str] = ..., message: _Optional[str] = ..., viewport: _Optional[str] = ..., viewport_width: _Optional[int] = ..., viewport_height: _Optional[int] = ..., measurement: _Optional[_Union[_contract_pb2.ClaimMeasurement, _Mapping]] = ...) -> None: ...
+    captured_version: str
+    def __init__(self, claim_id: _Optional[str] = ..., verdict: _Optional[str] = ..., state_id: _Optional[str] = ..., example_name: _Optional[str] = ..., capture_ref: _Optional[str] = ..., checked_at: _Optional[str] = ..., message: _Optional[str] = ..., viewport: _Optional[str] = ..., viewport_width: _Optional[int] = ..., viewport_height: _Optional[int] = ..., measurement: _Optional[_Union[_contract_pb2.ClaimMeasurement, _Mapping]] = ..., captured_version: _Optional[str] = ...) -> None: ...
 
 class IndexComponentsRequest(_message.Message):
     __slots__ = ("no_reconcile",)
@@ -531,18 +535,20 @@ class PublishComponentVersionRequest(_message.Message):
     def __init__(self, component: _Optional[str] = ..., draft_version: _Optional[str] = ..., version: _Optional[str] = ..., changelog_md: _Optional[str] = ..., acknowledge_parity_waiver: _Optional[bool] = ...) -> None: ...
 
 class PublishComponentVersionResponse(_message.Message):
-    __slots__ = ("component", "version", "source_path", "artifact_paths", "preview_path")
+    __slots__ = ("component", "version", "source_path", "artifact_paths", "preview_path", "already_published")
     COMPONENT_FIELD_NUMBER: _ClassVar[int]
     VERSION_FIELD_NUMBER: _ClassVar[int]
     SOURCE_PATH_FIELD_NUMBER: _ClassVar[int]
     ARTIFACT_PATHS_FIELD_NUMBER: _ClassVar[int]
     PREVIEW_PATH_FIELD_NUMBER: _ClassVar[int]
+    ALREADY_PUBLISHED_FIELD_NUMBER: _ClassVar[int]
     component: Component
     version: ComponentVersion
     source_path: str
     artifact_paths: _containers.RepeatedScalarFieldContainer[str]
     preview_path: str
-    def __init__(self, component: _Optional[_Union[Component, _Mapping]] = ..., version: _Optional[_Union[ComponentVersion, _Mapping]] = ..., source_path: _Optional[str] = ..., artifact_paths: _Optional[_Iterable[str]] = ..., preview_path: _Optional[str] = ...) -> None: ...
+    already_published: bool
+    def __init__(self, component: _Optional[_Union[Component, _Mapping]] = ..., version: _Optional[_Union[ComponentVersion, _Mapping]] = ..., source_path: _Optional[str] = ..., artifact_paths: _Optional[_Iterable[str]] = ..., preview_path: _Optional[str] = ..., already_published: _Optional[bool] = ...) -> None: ...
 
 class UpdateComponentManifestRequest(_message.Message):
     __slots__ = ("component_id", "display_name", "description", "tags", "latest_version", "draft_version", "deprecated_versions", "catalog_id", "replaced_by", "clear_supplemental_justification", "clear_catalog_id", "dependencies", "retired_major_aliases", "clear_retired_major_aliases", "entry")
@@ -657,6 +663,24 @@ class UpdateComponentContentResponse(_message.Message):
     sha256: str
     source_path: str
     def __init__(self, sha256: _Optional[str] = ..., source_path: _Optional[str] = ...) -> None: ...
+
+class DeleteComponentContentRequest(_message.Message):
+    __slots__ = ("id", "path", "expected_sha256")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_SHA256_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    path: str
+    expected_sha256: str
+    def __init__(self, id: _Optional[str] = ..., path: _Optional[str] = ..., expected_sha256: _Optional[str] = ...) -> None: ...
+
+class DeleteComponentContentResponse(_message.Message):
+    __slots__ = ("source_path", "sha256")
+    SOURCE_PATH_FIELD_NUMBER: _ClassVar[int]
+    SHA256_FIELD_NUMBER: _ClassVar[int]
+    source_path: str
+    sha256: str
+    def __init__(self, source_path: _Optional[str] = ..., sha256: _Optional[str] = ...) -> None: ...
 
 class ComponentVersion(_message.Message):
     __slots__ = ("id", "component_id", "library_id", "version", "status", "source_path", "content_sha256", "changelog_md", "indexed_at", "released_at", "files", "parity_report", "kit_compatibility")

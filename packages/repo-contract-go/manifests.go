@@ -80,8 +80,10 @@ func ScenarioWellKnownRel(repoRoot string, key ScenarioWellKnownPath) (string, e
 // ScenarioWellKnownRepoRel returns a slash-normalized repo-relative path for a
 // scenario well-known path key.
 func ScenarioWellKnownRepoRel(repoRoot, scenario string, key ScenarioWellKnownPath) (string, error) {
-	if strings.TrimSpace(scenario) == "" {
-		return "", &Error{Kind: ErrInvalidInput, Message: "scenario name is required"}
+	var err error
+	scenario, err = cleanIdentifier(scenario)
+	if err != nil {
+		return "", err
 	}
 	rel, err := ScenarioWellKnownRel(repoRoot, key)
 	if err != nil {
@@ -166,8 +168,10 @@ func SchemaPath(repoRoot, schemaName string) (string, error) {
 // scenarioManifestPath resolves an absolute scenario-relative manifest path
 // through the contract, falling back to <scenarioRoot>/<fallbackRel>.
 func scenarioManifestPath(repoRoot, scenario, key, fallbackRel string) (string, error) {
-	if strings.TrimSpace(scenario) == "" {
-		return "", &Error{Kind: ErrInvalidInput, Message: "scenario name is required"}
+	var err error
+	scenario, err = cleanIdentifier(scenario)
+	if err != nil {
+		return "", err
 	}
 	repoRoot = filepath.Clean(repoRoot)
 	if contract, err := LoadDefault(repoRoot); err == nil {

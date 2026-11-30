@@ -1,0 +1,271 @@
+syntax = "proto3";
+
+package vrooli.scenario_to_cloud.v1.data;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/data;datav1";
+
+// =============================================================================
+// DATA — recovery points, restores and schema-aware rollback admission
+// =============================================================================
+//
+// @stability beta
+//
+// A recovery point is a consistent, encrypted, checksummed capture of a
+// deployment's declared persistent-data bindings, bound to the release,
+// schema, configuration and credential-version references it was taken
+// under. It carries references only: recovery_key_ref is resolvable outside
+// the target failure domain and key material never appears on the wire.
+//
+// The on-disk format and the consistency/encryption rules are owned by
+// packages/recoverypoint and shared with the target-local verbs
+// `vrooli cloud-target data backup|restore|verify`; this service is the
+// cloud-side owner (api/backup) that records the points, the restore
+// receipts with measured RTO/RPO, protection and retention.
+//
+// USAGE CONTEXTS:
+//   - api/datasvc: Connect handler beside REST
+//     POST /api/v1/deployments/{id}/recovery-points,
+//     GET  /api/v1/deployments/{id}/recovery-points,
+//     POST /api/v1/deployments/{id}/recovery-points/{rp}/restore,
+//     GET  /api/v1/deployments/{id}/recovery-points/{rp}/verify,
+//     POST /api/v1/deployments/{id}/recovery-points/rollback-admission,
+//     POST /api/v1/deployments/{id}/recovery-points/prune.
+//
+// =============================================================================
+
+service DataService {
+  // CaptureRecoveryPoint captures (or returns the existing) recovery point.
+  rpc CaptureRecoveryPoint(CaptureRecoveryPointRequest) returns (CaptureRecoveryPointResponse);
+  // ListRecoveryPoints lists a deployment's recovery points, newest first.
+  rpc ListRecoveryPoints(ListRecoveryPointsRequest) returns (ListRecoveryPointsResponse);
+  // RestoreRecoveryPoint restores into clean targets and records a receipt.
+  rpc RestoreRecoveryPoint(RestoreRecoveryPointRequest) returns (RestoreRecoveryPointResponse);
+  // VerifyRecoveryPoint checks a recovery point without restoring it.
+  rpc VerifyRecoveryPoint(VerifyRecoveryPointRequest) returns (VerifyRecoveryPointResponse);
+  // EvaluateRollback decides whether a code rollback can run on the current
+  // schema and returns a typed plan when it cannot.
+  rpc EvaluateRollback(EvaluateRollbackRequest) returns (EvaluateRollbackResponse);
+  // PruneRecoveryPoints applies a retention policy; protected points are
+  // never deleted.
+  rpc PruneRecoveryPoints(PruneRecoveryPointsRequest) returns (PruneRecoveryPointsResponse);
+}
+
+// DataHook is a declared argv hook (never a shell string).
+message DataHook {
+  string tool = 1;
+  repeated string argv = 2;
+}
+
+// DataBinding is one declared persistent-data set resolved to its provider.
+message DataBinding {
+  string id = 1;
+  string owner = 2;
+  // sql | files | application
+  string kind = 3;
+  // postgres | sqlite | object_store | application_hooks
+  string provider = 4;
+  string locator = 5;
+  string migration_owner = 6;
+  DataHook quiesce = 7;
+  DataHook release = 8;
+  string provider_ref = 9;
+}
+
+// BindingChecksum is the count and content checksum of one binding.
+message BindingChecksum {
+  int64 count = 1;
+  string checksum = 2;
+  bool comparable = 3;
+}
+
+// ConsistencyRecord is what the consistency boundary reported.
+message ConsistencyRecord {
+  string binding = 1;
+  string mode = 2;
+  // quiesced | snapshot_safe | not_declared
+  string write_quiescence = 3;
+  string token = 4;
+}
+
+// RecoveryPoint is the stored record. All fields are references or digests.
+message RecoveryPoint {
+  string id = 1;
+  string deployment_id = 2;
+  string operation_id = 3;
+  repeated string binding_ids = 4;
+  repeated DataBinding bindings = 5;
+  string schema_version = 6;
+  string configuration_digest = 7;
+  string release_digest = 8;
+  repeated string credential_version_refs = 9;
+  string consistency_token = 10;
+  repeated ConsistencyRecord consistency = 11;
+  string captured_at = 12;
+  string provider = 13;
+  string provider_ref = 14;
+  map<string, BindingChecksum> checksums = 15;
+  bool encrypted = 16;
+  string recovery_key_ref = 17;
+  string retention_policy = 18;
+  bool protected = 19;
+  repeated string protected_by = 20;
+  // greenfield | greenfield_with_data | production_evolution
+  string migration_posture = 21;
+  string manifest_digest = 22;
+}
+
+// PredecessorState is the observed predecessor data the posture is chosen from.
+message PredecessorState {
+  bool exists = 1;
+  bool has_data = 2;
+  string schema_version = 3;
+  bool versioned = 4;
+}
+
+message CaptureRecoveryPointRequest {
+  string deployment_id = 1;
+  string operation_id = 2;
+  string step = 3;
+  string recovery_point_id = 4;
+  // Empty resolves the bindings from the deployment closure.
+  repeated DataBinding bindings = 5;
+  string release_digest = 6;
+  string schema_version = 7;
+  string configuration_digest = 8;
+  repeated string credential_version_refs = 9;
+  string recovery_key_ref = 10;
+  string retention_policy = 11;
+  string migration_posture = 12;
+  PredecessorState predecessor = 13;
+  repeated string protected_by = 14;
+}
+
+message CaptureRecoveryPointResponse {
+  // @default "1"
+  string schema_version = 1;
+  RecoveryPoint recovery_point = 2;
+}
+
+message ListRecoveryPointsRequest {
+  string deployment_id = 1;
+}
+
+message ListRecoveryPointsResponse {
+  string schema_version = 1;
+  repeated RecoveryPoint recovery_points = 2;
+}
+
+// InvariantResult is one inventory or application invariant checked after a
+// restore.
+message InvariantResult {
+  string binding = 1;
+  string check = 2;
+  string expected = 3;
+  string observed = 4;
+  bool passed = 5;
+}
+
+// RestoreReceipt records one restore attempt with measured RTO and
+// recovery-point age.
+message RestoreReceipt {
+  string id = 1;
+  string recovery_point_id = 2;
+  string deployment_id = 3;
+  string target_ref = 4;
+  string started_at = 5;
+  string completed_at = 6;
+  int64 measured_rto_ms = 7;
+  int64 recovery_point_age_ms = 8;
+  repeated InvariantResult invariant_results = 9;
+  // succeeded | failed | refused
+  string outcome = 10;
+  string error_code = 11;
+  string error_message = 12;
+  int64 rto_budget_seconds = 13;
+  int64 rpo_budget_seconds = 14;
+  bool within_budgets = 15;
+}
+
+message RestoreRecoveryPointRequest {
+  string deployment_id = 1;
+  string recovery_point_id = 2;
+  string target_ref = 3;
+  // binding id -> target locator on the replacement host
+  map<string, string> into = 4;
+  repeated string bindings = 5;
+  map<string, BindingChecksum> expect = 6;
+}
+
+message RestoreRecoveryPointResponse {
+  string schema_version = 1;
+  RestoreReceipt receipt = 2;
+}
+
+message VerifyRecoveryPointRequest {
+  string deployment_id = 1;
+  string recovery_point_id = 2;
+  bool open_artifacts = 3;
+  map<string, BindingChecksum> expect = 4;
+}
+
+message VerifyRecoveryPointResponse {
+  string schema_version = 1;
+  RecoveryPoint recovery_point = 2;
+  string verified_at = 3;
+  int64 recovery_point_age_ms = 4;
+  bool artifacts_intact = 5;
+  bool key_resolved = 6;
+  bool artifacts_opened = 7;
+  repeated InvariantResult invariants = 8;
+  string outcome = 9;
+}
+
+// RecoveryPlan is the typed alternative offered when rollback is refused.
+message RecoveryPlan {
+  // forward_repair | restore
+  string kind = 1;
+  string recovery_point_id = 2;
+  repeated string preconditions = 3;
+  repeated string steps = 4;
+}
+
+message EvaluateRollbackRequest {
+  string deployment_id = 1;
+  string current_schema = 2;
+  string target_schema = 3;
+  // Overrides the closure-declared strategy/rollback when set.
+  string schema_strategy = 4;
+  string code_rollback = 5;
+  repeated string readable_by = 6;
+}
+
+message EvaluateRollbackResponse {
+  string schema_version = 1;
+  bool compatible = 2;
+  string schema_strategy = 3;
+  string current_schema = 4;
+  string target_schema = 5;
+  string reason_code = 6;
+  string reason = 7;
+  RecoveryPlan plan = 8;
+}
+
+message PruneRecoveryPointsRequest {
+  string deployment_id = 1;
+  int32 keep_last = 2;
+  int64 max_age_seconds = 3;
+  repeated string active_releases = 4;
+  repeated string retained_releases = 5;
+  repeated string non_terminal_operations = 6;
+  repeated string pinned_recovery_points = 7;
+}
+
+message PruneRecoveryPointsResponse {
+  string schema_version = 1;
+  repeated string keep = 2;
+  repeated string delete = 3;
+  // recovery point id -> holders
+  google.protobuf.Struct protected = 4;
+}

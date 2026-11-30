@@ -171,6 +171,17 @@ message Node {
   string configuration_state = 27;
   google.protobuf.Timestamp configuration_at = 28;
   repeated string configuration_unmet = 29;
+
+  // Owner-managed deployment classification used for Bridge policy routing.
+  // This is registry metadata and is not physical node attestation.
+  string deployment_tier = 30;
+
+  // Bridge-assigned enrollment generation for the current machine lineage.
+  // Zero denotes an unbound/legacy node and must fail lifecycle binding.
+  int64 enrollment_generation = 31;
+
+  // Monotonic Bridge owner-state revision used by UpdateNode compare-and-set.
+  int64 owner_revision = 32;
 }
 
 // RegisterNodeRequest carries the durable identity of a node being registered.
@@ -184,6 +195,8 @@ message RegisterNodeRequest {
   NodeKind kind = 7;
   string machine_arch = 8;
   string binary_arch = 9;
+  // Owner-managed deployment classification; not physical node attestation.
+  string deployment_tier = 10;
 }
 
 message RegisterNodeResponse {
@@ -205,9 +218,9 @@ message GetNodeResponse {
   Node node = 1;
 }
 
-// UpdateNodeRequest mutates owner-editable fields. Only the fields the owner
-// intends to change need be set meaningfully; the service treats the message
-// as the desired post-state of the editable surface.
+// UpdateNodeRequest mutates owner-editable fields with an explicit revision
+// compare-and-set. request_id is an idempotency identity, not authority; the
+// Bridge derives actor identity from the authenticated owner context.
 message UpdateNodeRequest {
   string id = 1;
   string name = 2;
@@ -216,10 +229,32 @@ message UpdateNodeRequest {
   repeated string scopes = 5;
   string revision = 6;
   NodeKind kind = 7;
+  // Owner-managed deployment classification; omitted/empty preserves the
+  // current registry value. This is not physical node attestation.
+  string deployment_tier = 8;
+  // Must be present and match Node.owner_revision at the storage boundary.
+  optional int64 expected_revision = 9;
+  // Stable idempotency identity for retrying this exact actor/target/payload.
+  string request_id = 10;
+}
+
+// NodeUpdateReceipt is secret-free durable evidence of an accepted owner
+// mutation. The actor, target, subject, request identity, payload digest and
+// revision transition are all Bridge-derived or storage-verified.
+message NodeUpdateReceipt {
+  string request_id = 1;
+  string actor_id = 2;
+  string target_id = 3;
+  string subject = 4;
+  int64 expected_revision = 5;
+  int64 new_revision = 6;
+  string payload_digest = 7;
+  google.protobuf.Timestamp created_at = 8;
 }
 
 message UpdateNodeResponse {
   Node node = 1;
+  NodeUpdateReceipt receipt = 2;
 }
 
 message RevokeNodeRequest {

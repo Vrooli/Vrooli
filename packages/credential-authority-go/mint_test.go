@@ -16,34 +16,48 @@ const testIdentity Identity = "vrooli/test-scenario"
 type mintStore struct {
 	mu       sync.Mutex
 	value    string
+	values   map[string]string
 	getErr   error
 	putErr   error
 	putCount int
 }
 
-func (s *mintStore) Put(_, _, value string) error {
+func (s *mintStore) Put(service, key, value string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.putCount++
 	if s.putErr != nil {
 		return s.putErr
 	}
-	s.value = value
+	if s.values == nil {
+		s.values = map[string]string{}
+	}
+	s.values[service+"/"+key] = value
+	if strings.HasPrefix(key, "version/") {
+		s.putCount++
+	}
 	s.getErr = nil
 	return nil
 }
 
-func (s *mintStore) Get(_, _ string) (string, error) {
+func (s *mintStore) Get(service, key string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.value, s.getErr
+	if s.getErr != nil {
+		return "", s.getErr
+	}
+	if value, ok := s.values[service+"/"+key]; ok {
+		return value, nil
+	}
+	if s.value != "" && !strings.HasPrefix(key, "version/") && !strings.HasPrefix(key, "active-value/") && !strings.HasPrefix(key, "candidate/") {
+		return s.value, nil
+	}
+	return "", securestore.ErrNotFound
 }
 
-func (s *mintStore) Delete(_, _ string) error {
+func (s *mintStore) Delete(service, key string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.value = ""
-	s.getErr = securestore.ErrNotFound
+	delete(s.values, service+"/"+key)
 	return nil
 }
 
@@ -210,8 +224,9 @@ func TestResolveOrMintRetriesFailedWitnessRecordForStoredValue(t *testing.T) {
 	authority := newTestAuthority(t, store)
 
 	_, err := authority.ResolveOrMint(testIdentity, "secret", witness, func() (string, error) { return "generated", nil })
-	if err == nil || store.value != "generated" || witness.recordCount != 1 {
-		t.Fatalf("first ResolveOrMint() error=%v value=%q records=%d", err, store.value, witness.recordCount)
+	stored, resolveErr := authority.Resolve(testIdentity, "secret")
+	if err == nil || resolveErr != nil || stored != "generated" || witness.recordCount != 1 {
+		t.Fatalf("first ResolveOrMint() error=%v stored=%t resolveErr=%v records=%d", err, stored == "generated", resolveErr, witness.recordCount)
 	}
 	witness.recordErr = nil
 	got, err := authority.ResolveOrMint(testIdentity, "secret", witness, func() (string, error) {

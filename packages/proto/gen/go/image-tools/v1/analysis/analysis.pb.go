@@ -436,7 +436,12 @@ type NSFWResult struct {
 	// Threshold is the decision threshold applied to produce `nsfw`.
 	Threshold float64 `protobuf:"fixed64,4,opt,name=threshold,proto3" json:"threshold,omitempty"`
 	// Categories are the full per-label scores.
-	Categories    []*NSFWCategory `protobuf:"bytes,5,rep,name=categories,proto3" json:"categories,omitempty"`
+	Categories []*NSFWCategory `protobuf:"bytes,5,rep,name=categories,proto3" json:"categories,omitempty"`
+	// RecallScore is the high-recall classifier's score when the profile runs
+	// more than one classifier; 0 when the precise classifier decided alone.
+	RecallScore float64 `protobuf:"fixed64,6,opt,name=recall_score,json=recallScore,proto3" json:"recall_score,omitempty"`
+	// ReasonCode is the machine-readable why ("clean" / "sexual_adult").
+	ReasonCode    string `protobuf:"bytes,7,opt,name=reason_code,json=reasonCode,proto3" json:"reason_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -504,6 +509,20 @@ func (x *NSFWResult) GetCategories() []*NSFWCategory {
 		return x.Categories
 	}
 	return nil
+}
+
+func (x *NSFWResult) GetRecallScore() float64 {
+	if x != nil {
+		return x.RecallScore
+	}
+	return 0
+}
+
+func (x *NSFWResult) GetReasonCode() string {
+	if x != nil {
+		return x.ReasonCode
+	}
+	return ""
 }
 
 // DominantColor is one extracted palette swatch.
@@ -1060,7 +1079,7 @@ const file_image_tools_v1_analysis_analysis_proto_rawDesc = "" +
 	"\blanguage\x18\x03 \x01(\tR\blanguage\":\n" +
 	"\fNSFWCategory\x12\x14\n" +
 	"\x05label\x18\x01 \x01(\tR\x05label\x12\x14\n" +
-	"\x05score\x18\x02 \x01(\x01R\x05score\"\xb8\x01\n" +
+	"\x05score\x18\x02 \x01(\x01R\x05score\"\xfc\x01\n" +
 	"\n" +
 	"NSFWResult\x12\x12\n" +
 	"\x04nsfw\x18\x01 \x01(\bR\x04nsfw\x12\x14\n" +
@@ -1069,7 +1088,10 @@ const file_image_tools_v1_analysis_analysis_proto_rawDesc = "" +
 	"\tthreshold\x18\x04 \x01(\x01R\tthreshold\x12L\n" +
 	"\n" +
 	"categories\x18\x05 \x03(\v2,.vrooli.image_tools.v1.analysis.NSFWCategoryR\n" +
-	"categories\"=\n" +
+	"categories\x12!\n" +
+	"\frecall_score\x18\x06 \x01(\x01R\vrecallScore\x12\x1f\n" +
+	"\vreason_code\x18\a \x01(\tR\n" +
+	"reasonCode\"=\n" +
 	"\rDominantColor\x12\x10\n" +
 	"\x03hex\x18\x01 \x01(\tR\x03hex\x12\x1a\n" +
 	"\bfraction\x18\x02 \x01(\x01R\bfraction\"\x9f\x03\n" +

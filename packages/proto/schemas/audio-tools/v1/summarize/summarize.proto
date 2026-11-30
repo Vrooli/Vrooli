@@ -101,11 +101,12 @@ message ListSummarizeModelsResponse {
 message SummarizeRequest {
   string text = 1 [(buf.validate.field).string.min_len = 1];
   SummarizeLevel level = 2;
-  string model = 3; // optional override
+  string model = 3; // optional provider-specific model override
   int32 timeout_seconds = 4 [(buf.validate.field).int32 = {
     gte: 0
     lte: 600
   }];
+  string local_model_role = 5; // optional Audio Tools local policy role
 }
 
 message SummarizeResponse {

@@ -18,6 +18,7 @@ package models
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -112,11 +113,14 @@ type InventoryResult struct {
 
 // ToolProbeResult is the `models probe-tools` payload.
 type ToolProbeResult struct {
-	Model         string   `json:"model"`
-	SupportsTools bool     `json:"supports_tools"`
-	ToolCalls     []string `json:"tool_calls,omitempty"`
-	Evidence      string   `json:"evidence"`
-	Error         string   `json:"error,omitempty"`
+	Model                  string   `json:"model"`
+	SupportsTools          bool     `json:"supports_tools"`
+	SupportsMultiTurnTools bool     `json:"supports_multi_turn_tools"`
+	ToolCalls              []string `json:"tool_calls,omitempty"`
+	ToolArguments          string   `json:"tool_arguments,omitempty"`
+	FollowupToken          string   `json:"followup_token,omitempty"`
+	Evidence               string   `json:"evidence"`
+	Error                  string   `json:"error,omitempty"`
 }
 
 // VisionProbeResult is behavioral evidence for a model policy declaration
@@ -219,9 +223,9 @@ func Inventory(ctx context.Context, d Daemon, p policy.Policy) (InventoryResult,
 	return out, nil
 }
 
-// ProbeTools runs a live /api/chat write-file tool smoke against a model and
-// reports whether it emitted structured tool_calls. This is the behavioral
-// authority for "can this model tool-call".
+// ProbeTools runs a live /api/chat write-file tool call followed by a second
+// turn with the deterministic tool result. It reports success only when the
+// exact structured call is returned and the follow-up uses that result.
 func ProbeTools(ctx context.Context, d Daemon, model string, authorize func() error) (ToolProbeResult, error) {
 	model = strings.TrimSpace(model)
 	if model == "" {
@@ -234,7 +238,8 @@ func ProbeTools(ctx context.Context, d Daemon, model string, authorize func() er
 		rightsErr := &ModelRightsError{Err: err}
 		return ToolProbeResult{Model: model, Evidence: "model rights did not authorize the live tool probe", Error: err.Error()}, rightsErr
 	}
-	resp, err := d.Chat(ctx, toolSmokeRequest(model))
+	firstRequest := toolSmokeRequest(model)
+	resp, err := d.Chat(ctx, firstRequest)
 	if err != nil {
 		return ToolProbeResult{
 			Model:    model,
@@ -253,9 +258,51 @@ func ProbeTools(ctx context.Context, d Daemon, model string, authorize func() er
 		SupportsTools: len(calls) > 0,
 		ToolCalls:     calls,
 	}
-	if res.SupportsTools {
-		res.Evidence = fmt.Sprintf("model emitted %d structured tool_call(s): %s", len(calls), strings.Join(calls, ", "))
-	} else {
+	if len(resp.Message.ToolCalls) != 1 || len(calls) != 1 || calls[0] != "write_file" {
+		res.SupportsTools = false
+		res.Evidence = "model did not return exactly one structured write_file tool call"
+		return res, nil
+	}
+	arguments := resp.Message.ToolCalls[0].Function.Arguments
+	path, pathOK := arguments["path"].(string)
+	content, contentOK := arguments["content"].(string)
+	if !pathOK || !contentOK || path != "hello.txt" || content != "hi" {
+		res.SupportsTools = false
+		res.Evidence = "structured write_file arguments did not match the fixed local fixture"
+		return res, nil
+	}
+	argumentsJSON, err := json.Marshal(arguments)
+	if err != nil {
+		return res, fmt.Errorf("encode deterministic tool arguments: %w", err)
+	}
+	res.ToolArguments = string(argumentsJSON)
+	const followupToken = "local-model-tool-ready"
+	if err := authorize(); err != nil {
+		rightsErr := &ModelRightsError{Err: err}
+		res.Evidence = "model emitted a structured tool call, but exact model rights/digest could not be revalidated before the follow-up turn"
+		res.Error = err.Error()
+		return res, rightsErr
+	}
+	followupRequest := firstRequest
+	followupRequest.Messages = append(append([]ensure.ChatMessage(nil), firstRequest.Messages...),
+		ensure.ChatMessage{Role: "assistant", ToolCalls: resp.Message.ToolCalls},
+		ensure.ChatMessage{Role: "tool", ToolName: "write_file", Content: `{"written":true,"confirmation_token":"` + followupToken + `"}`},
+		ensure.ChatMessage{Role: "user", Content: "Read the tool result and include its confirmation_token exactly in your reply."},
+	)
+	followup, err := d.Chat(ctx, followupRequest)
+	if err != nil {
+		res.Evidence = "model emitted a structured tool call but the multi-turn tool-result follow-up failed"
+		res.Error = err.Error()
+		return res, err
+	}
+	if !strings.Contains(followup.Message.Content, followupToken) {
+		res.Evidence = "model emitted a structured tool call but did not use the deterministic tool result in its follow-up"
+		return res, nil
+	}
+	res.SupportsMultiTurnTools = true
+	res.FollowupToken = followupToken
+	res.Evidence = fmt.Sprintf("model emitted one exact structured write_file call and used its tool result in a follow-up: %s", strings.Join(calls, ", "))
+	if !res.SupportsTools {
 		res.Evidence = "model returned a chat response with no structured tool_calls (a tool call narrated as text would fail to execute)"
 	}
 	return res, nil
@@ -369,7 +416,8 @@ type DoctorOptions struct {
 }
 
 // Doctor validates roles against the live daemon: required-capability subset,
-// stub-template flag, and (for tool-requiring roles) the live tool-call smoke.
+// stub-template flag, and (for tool-requiring roles) a structured multi-turn
+// tool-result smoke.
 // The returned DoctorResult.Pass is the AND of every model's Pass.
 func Doctor(ctx context.Context, d Daemon, p policy.Policy, opts DoctorOptions, authorize ModelAuthorizer) (DoctorResult, error) {
 	roles := opts.Roles
@@ -501,7 +549,7 @@ func doctorRole(ctx context.Context, d Daemon, roleName string, role policy.Role
 			// Infra error reaching the daemon — skip, do not fail.
 			mr.Checks = append(mr.Checks, DoctorCheck{Name: "tool_smoke", Status: StatusSkip, Detail: probeErr.Error()})
 		}
-	case probe.SupportsTools:
+	case probe.SupportsTools && probe.SupportsMultiTurnTools:
 		mr.Checks = append(mr.Checks, DoctorCheck{Name: "tool_smoke", Status: StatusPass, Detail: probe.Evidence})
 	default:
 		mr.Pass = false

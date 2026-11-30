@@ -148,6 +148,58 @@ func (DimensionsPreset) EnumDescriptor() ([]byte, []int) {
 	return file_browser_automation_studio_v1_capture_capture_proto_rawDescGZIP(), []int{1}
 }
 
+type GetCaptureByRequestTokenResponse_State int32
+
+const (
+	GetCaptureByRequestTokenResponse_STATE_UNSPECIFIED GetCaptureByRequestTokenResponse_State = 0
+	GetCaptureByRequestTokenResponse_STATE_IN_PROGRESS GetCaptureByRequestTokenResponse_State = 1
+	GetCaptureByRequestTokenResponse_STATE_COMPLETED   GetCaptureByRequestTokenResponse_State = 2
+	GetCaptureByRequestTokenResponse_STATE_FAILED      GetCaptureByRequestTokenResponse_State = 3
+)
+
+// Enum value maps for GetCaptureByRequestTokenResponse_State.
+var (
+	GetCaptureByRequestTokenResponse_State_name = map[int32]string{
+		0: "STATE_UNSPECIFIED",
+		1: "STATE_IN_PROGRESS",
+		2: "STATE_COMPLETED",
+		3: "STATE_FAILED",
+	}
+	GetCaptureByRequestTokenResponse_State_value = map[string]int32{
+		"STATE_UNSPECIFIED": 0,
+		"STATE_IN_PROGRESS": 1,
+		"STATE_COMPLETED":   2,
+		"STATE_FAILED":      3,
+	}
+)
+
+func (x GetCaptureByRequestTokenResponse_State) Enum() *GetCaptureByRequestTokenResponse_State {
+	p := new(GetCaptureByRequestTokenResponse_State)
+	*p = x
+	return p
+}
+
+func (x GetCaptureByRequestTokenResponse_State) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (GetCaptureByRequestTokenResponse_State) Descriptor() protoreflect.EnumDescriptor {
+	return file_browser_automation_studio_v1_capture_capture_proto_enumTypes[2].Descriptor()
+}
+
+func (GetCaptureByRequestTokenResponse_State) Type() protoreflect.EnumType {
+	return &file_browser_automation_studio_v1_capture_capture_proto_enumTypes[2]
+}
+
+func (x GetCaptureByRequestTokenResponse_State) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use GetCaptureByRequestTokenResponse_State.Descriptor instead.
+func (GetCaptureByRequestTokenResponse_State) EnumDescriptor() ([]byte, []int) {
+	return file_browser_automation_studio_v1_capture_capture_proto_rawDescGZIP(), []int{4, 0}
+}
+
 // Dimensions specifies the browser viewport. A caller picks a preset OR
 // supplies width+height; if both are set, explicit values win. The
 // device_scale_factor field is optional and applies to either path.
@@ -374,7 +426,11 @@ type CaptureRequest struct {
 	// the rest of the evidence in the same browser session.
 	ScreenshotSelector string `protobuf:"bytes,13,opt,name=screenshot_selector,json=screenshotSelector,proto3" json:"screenshot_selector,omitempty"`
 	// Document direction applied after navigation and before artifacts.
-	Direction     string `protobuf:"bytes,15,opt,name=direction,proto3" json:"direction,omitempty"`
+	Direction string `protobuf:"bytes,15,opt,name=direction,proto3" json:"direction,omitempty"`
+	// Optional caller-owned idempotency token. When present, BAS durably binds
+	// the normalized token to the exact request and returns the original result
+	// on retries. Reusing a token with changed capture input is rejected.
+	RequestToken  string `protobuf:"bytes,16,opt,name=request_token,json=requestToken,proto3" json:"request_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -500,6 +556,128 @@ func (x *CaptureRequest) GetDirection() string {
 	return ""
 }
 
+func (x *CaptureRequest) GetRequestToken() string {
+	if x != nil {
+		return x.RequestToken
+	}
+	return ""
+}
+
+type GetCaptureByRequestTokenRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RequestToken  string                 `protobuf:"bytes,1,opt,name=request_token,json=requestToken,proto3" json:"request_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCaptureByRequestTokenRequest) Reset() {
+	*x = GetCaptureByRequestTokenRequest{}
+	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCaptureByRequestTokenRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCaptureByRequestTokenRequest) ProtoMessage() {}
+
+func (x *GetCaptureByRequestTokenRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCaptureByRequestTokenRequest.ProtoReflect.Descriptor instead.
+func (*GetCaptureByRequestTokenRequest) Descriptor() ([]byte, []int) {
+	return file_browser_automation_studio_v1_capture_capture_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetCaptureByRequestTokenRequest) GetRequestToken() string {
+	if x != nil {
+		return x.RequestToken
+	}
+	return ""
+}
+
+type GetCaptureByRequestTokenResponse struct {
+	state protoimpl.MessageState                 `protogen:"open.v1"`
+	State GetCaptureByRequestTokenResponse_State `protobuf:"varint,1,opt,name=state,proto3,enum=browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse_State" json:"state,omitempty"`
+	// Stable BAS execution identity when the workflow was admitted.
+	ExecutionId string `protobuf:"bytes,2,opt,name=execution_id,json=executionId,proto3" json:"execution_id,omitempty"`
+	// Present only after successful capture artifact materialization.
+	Capture *CaptureResponse `protobuf:"bytes,3,opt,name=capture,proto3" json:"capture,omitempty"`
+	// Bounded, non-sensitive terminal failure detail when state is FAILED.
+	Error         string `protobuf:"bytes,4,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetCaptureByRequestTokenResponse) Reset() {
+	*x = GetCaptureByRequestTokenResponse{}
+	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetCaptureByRequestTokenResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetCaptureByRequestTokenResponse) ProtoMessage() {}
+
+func (x *GetCaptureByRequestTokenResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetCaptureByRequestTokenResponse.ProtoReflect.Descriptor instead.
+func (*GetCaptureByRequestTokenResponse) Descriptor() ([]byte, []int) {
+	return file_browser_automation_studio_v1_capture_capture_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetCaptureByRequestTokenResponse) GetState() GetCaptureByRequestTokenResponse_State {
+	if x != nil {
+		return x.State
+	}
+	return GetCaptureByRequestTokenResponse_STATE_UNSPECIFIED
+}
+
+func (x *GetCaptureByRequestTokenResponse) GetExecutionId() string {
+	if x != nil {
+		return x.ExecutionId
+	}
+	return ""
+}
+
+func (x *GetCaptureByRequestTokenResponse) GetCapture() *CaptureResponse {
+	if x != nil {
+		return x.Capture
+	}
+	return nil
+}
+
+func (x *GetCaptureByRequestTokenResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 type CaptureArtifact struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Type  CaptureType            `protobuf:"varint,1,opt,name=type,proto3,enum=browser_automation_studio.v1.capture.CaptureType" json:"type,omitempty"`
@@ -523,7 +701,7 @@ type CaptureArtifact struct {
 
 func (x *CaptureArtifact) Reset() {
 	*x = CaptureArtifact{}
-	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[3]
+	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -535,7 +713,7 @@ func (x *CaptureArtifact) String() string {
 func (*CaptureArtifact) ProtoMessage() {}
 
 func (x *CaptureArtifact) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[3]
+	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -548,7 +726,7 @@ func (x *CaptureArtifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureArtifact.ProtoReflect.Descriptor instead.
 func (*CaptureArtifact) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_capture_capture_proto_rawDescGZIP(), []int{3}
+	return file_browser_automation_studio_v1_capture_capture_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CaptureArtifact) GetType() CaptureType {
@@ -623,7 +801,7 @@ type CaptureResponse struct {
 
 func (x *CaptureResponse) Reset() {
 	*x = CaptureResponse{}
-	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[4]
+	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -635,7 +813,7 @@ func (x *CaptureResponse) String() string {
 func (*CaptureResponse) ProtoMessage() {}
 
 func (x *CaptureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[4]
+	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -648,7 +826,7 @@ func (x *CaptureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureResponse.ProtoReflect.Descriptor instead.
 func (*CaptureResponse) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_capture_capture_proto_rawDescGZIP(), []int{4}
+	return file_browser_automation_studio_v1_capture_capture_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CaptureResponse) GetExecutionId() string {
@@ -723,7 +901,7 @@ type CaptureReadinessDiagnostics struct {
 
 func (x *CaptureReadinessDiagnostics) Reset() {
 	*x = CaptureReadinessDiagnostics{}
-	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[5]
+	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -735,7 +913,7 @@ func (x *CaptureReadinessDiagnostics) String() string {
 func (*CaptureReadinessDiagnostics) ProtoMessage() {}
 
 func (x *CaptureReadinessDiagnostics) ProtoReflect() protoreflect.Message {
-	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[5]
+	mi := &file_browser_automation_studio_v1_capture_capture_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -748,7 +926,7 @@ func (x *CaptureReadinessDiagnostics) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureReadinessDiagnostics.ProtoReflect.Descriptor instead.
 func (*CaptureReadinessDiagnostics) Descriptor() ([]byte, []int) {
-	return file_browser_automation_studio_v1_capture_capture_proto_rawDescGZIP(), []int{5}
+	return file_browser_automation_studio_v1_capture_capture_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CaptureReadinessDiagnostics) GetRequestedStrategy() string {
@@ -842,7 +1020,7 @@ const file_browser_automation_studio_v1_capture_capture_proto_rawDesc = "" +
 	"\vnetworkidle\x18\x02 \x01(\bH\x00R\vnetworkidle\x12\x1f\n" +
 	"\n" +
 	"timeout_ms\x18\x03 \x01(\x05H\x00R\ttimeoutMsB\x06\n" +
-	"\x04spec\"\xdc\x05\n" +
+	"\x04spec\"\xb3\x06\n" +
 	"\x0eCaptureRequest\x12\x19\n" +
 	"\x03url\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x03url\x12M\n" +
 	"\bcaptures\x18\x02 \x03(\x0e21.browser_automation_studio.v1.capture.CaptureTypeR\bcaptures\x12P\n" +
@@ -859,8 +1037,21 @@ const file_browser_automation_studio_v1_capture_capture_proto_rawDesc = "" +
 	"\x0fbrowser_profile\x18\v \x01(\v2,.browser_automation_studio.v1.BrowserProfileR\x0ebrowserProfile\x12+\n" +
 	"\x11interaction_state\x18\f \x01(\tR\x10interactionState\x12/\n" +
 	"\x13screenshot_selector\x18\r \x01(\tR\x12screenshotSelector\x12\x1c\n" +
-	"\tdirection\x18\x0f \x01(\tR\tdirectionJ\x04\b\a\x10\bJ\x04\b\x0e\x10\x0fR\n" +
-	"inline_domR\x0finline_dom_tree\"\xe1\x02\n" +
+	"\tdirection\x18\x0f \x01(\tR\tdirection\x12U\n" +
+	"\rrequest_token\x18\x10 \x01(\tB0\xbaH-\xd8\x01\x01r((\x80\x012#^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$R\frequestTokenJ\x04\b\a\x10\bJ\x04\b\x0e\x10\x0fR\n" +
+	"inline_domR\x0finline_dom_tree\"w\n" +
+	"\x1fGetCaptureByRequestTokenRequest\x12T\n" +
+	"\rrequest_token\x18\x01 \x01(\tB/\xbaH,r*\x10\x01(\x80\x012#^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$R\frequestToken\"\xee\x02\n" +
+	" GetCaptureByRequestTokenResponse\x12b\n" +
+	"\x05state\x18\x01 \x01(\x0e2L.browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse.StateR\x05state\x12!\n" +
+	"\fexecution_id\x18\x02 \x01(\tR\vexecutionId\x12O\n" +
+	"\acapture\x18\x03 \x01(\v25.browser_automation_studio.v1.capture.CaptureResponseR\acapture\x12\x14\n" +
+	"\x05error\x18\x04 \x01(\tR\x05error\"\\\n" +
+	"\x05State\x12\x15\n" +
+	"\x11STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11STATE_IN_PROGRESS\x10\x01\x12\x13\n" +
+	"\x0fSTATE_COMPLETED\x10\x02\x12\x10\n" +
+	"\fSTATE_FAILED\x10\x03\"\xe1\x02\n" +
 	"\x0fCaptureArtifact\x12E\n" +
 	"\x04type\x18\x01 \x01(\x0e21.browser_automation_studio.v1.capture.CaptureTypeR\x04type\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
@@ -907,9 +1098,10 @@ const file_browser_automation_studio_v1_capture_capture_proto_rawDesc = "" +
 	"\x1dDIMENSIONS_PRESET_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18DIMENSIONS_PRESET_MOBILE\x10\x01\x12\x1c\n" +
 	"\x18DIMENSIONS_PRESET_TABLET\x10\x02\x12\x1d\n" +
-	"\x19DIMENSIONS_PRESET_DESKTOP\x10\x032\x88\x01\n" +
+	"\x19DIMENSIONS_PRESET_DESKTOP\x10\x032\xb4\x02\n" +
 	"\x0eCaptureService\x12v\n" +
-	"\aCapture\x124.browser_automation_studio.v1.capture.CaptureRequest\x1a5.browser_automation_studio.v1.capture.CaptureResponseB]Z[github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/capture;captureb\x06proto3"
+	"\aCapture\x124.browser_automation_studio.v1.capture.CaptureRequest\x1a5.browser_automation_studio.v1.capture.CaptureResponse\x12\xa9\x01\n" +
+	"\x18GetCaptureByRequestToken\x12E.browser_automation_studio.v1.capture.GetCaptureByRequestTokenRequest\x1aF.browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponseB]Z[github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/capture;captureb\x06proto3"
 
 var (
 	file_browser_automation_studio_v1_capture_capture_proto_rawDescOnce sync.Once
@@ -923,37 +1115,44 @@ func file_browser_automation_studio_v1_capture_capture_proto_rawDescGZIP() []byt
 	return file_browser_automation_studio_v1_capture_capture_proto_rawDescData
 }
 
-var file_browser_automation_studio_v1_capture_capture_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_browser_automation_studio_v1_capture_capture_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_browser_automation_studio_v1_capture_capture_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_browser_automation_studio_v1_capture_capture_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_browser_automation_studio_v1_capture_capture_proto_goTypes = []any{
-	(CaptureType)(0),                    // 0: browser_automation_studio.v1.capture.CaptureType
-	(DimensionsPreset)(0),               // 1: browser_automation_studio.v1.capture.DimensionsPreset
-	(*Dimensions)(nil),                  // 2: browser_automation_studio.v1.capture.Dimensions
-	(*WaitFor)(nil),                     // 3: browser_automation_studio.v1.capture.WaitFor
-	(*CaptureRequest)(nil),              // 4: browser_automation_studio.v1.capture.CaptureRequest
-	(*CaptureArtifact)(nil),             // 5: browser_automation_studio.v1.capture.CaptureArtifact
-	(*CaptureResponse)(nil),             // 6: browser_automation_studio.v1.capture.CaptureResponse
-	(*CaptureReadinessDiagnostics)(nil), // 7: browser_automation_studio.v1.capture.CaptureReadinessDiagnostics
-	nil,                                 // 8: browser_automation_studio.v1.capture.CaptureArtifact.MetadataEntry
-	(*base.BrowserProfile)(nil),         // 9: browser_automation_studio.v1.BrowserProfile
+	(CaptureType)(0),                            // 0: browser_automation_studio.v1.capture.CaptureType
+	(DimensionsPreset)(0),                       // 1: browser_automation_studio.v1.capture.DimensionsPreset
+	(GetCaptureByRequestTokenResponse_State)(0), // 2: browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse.State
+	(*Dimensions)(nil),                          // 3: browser_automation_studio.v1.capture.Dimensions
+	(*WaitFor)(nil),                             // 4: browser_automation_studio.v1.capture.WaitFor
+	(*CaptureRequest)(nil),                      // 5: browser_automation_studio.v1.capture.CaptureRequest
+	(*GetCaptureByRequestTokenRequest)(nil),     // 6: browser_automation_studio.v1.capture.GetCaptureByRequestTokenRequest
+	(*GetCaptureByRequestTokenResponse)(nil),    // 7: browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse
+	(*CaptureArtifact)(nil),                     // 8: browser_automation_studio.v1.capture.CaptureArtifact
+	(*CaptureResponse)(nil),                     // 9: browser_automation_studio.v1.capture.CaptureResponse
+	(*CaptureReadinessDiagnostics)(nil),         // 10: browser_automation_studio.v1.capture.CaptureReadinessDiagnostics
+	nil,                                         // 11: browser_automation_studio.v1.capture.CaptureArtifact.MetadataEntry
+	(*base.BrowserProfile)(nil),                 // 12: browser_automation_studio.v1.BrowserProfile
 }
 var file_browser_automation_studio_v1_capture_capture_proto_depIdxs = []int32{
 	1,  // 0: browser_automation_studio.v1.capture.Dimensions.preset:type_name -> browser_automation_studio.v1.capture.DimensionsPreset
 	0,  // 1: browser_automation_studio.v1.capture.CaptureRequest.captures:type_name -> browser_automation_studio.v1.capture.CaptureType
-	2,  // 2: browser_automation_studio.v1.capture.CaptureRequest.dimensions:type_name -> browser_automation_studio.v1.capture.Dimensions
-	3,  // 3: browser_automation_studio.v1.capture.CaptureRequest.wait_for:type_name -> browser_automation_studio.v1.capture.WaitFor
-	9,  // 4: browser_automation_studio.v1.capture.CaptureRequest.browser_profile:type_name -> browser_automation_studio.v1.BrowserProfile
-	0,  // 5: browser_automation_studio.v1.capture.CaptureArtifact.type:type_name -> browser_automation_studio.v1.capture.CaptureType
-	8,  // 6: browser_automation_studio.v1.capture.CaptureArtifact.metadata:type_name -> browser_automation_studio.v1.capture.CaptureArtifact.MetadataEntry
-	5,  // 7: browser_automation_studio.v1.capture.CaptureResponse.artifacts:type_name -> browser_automation_studio.v1.capture.CaptureArtifact
-	7,  // 8: browser_automation_studio.v1.capture.CaptureResponse.readiness:type_name -> browser_automation_studio.v1.capture.CaptureReadinessDiagnostics
-	4,  // 9: browser_automation_studio.v1.capture.CaptureService.Capture:input_type -> browser_automation_studio.v1.capture.CaptureRequest
-	6,  // 10: browser_automation_studio.v1.capture.CaptureService.Capture:output_type -> browser_automation_studio.v1.capture.CaptureResponse
-	10, // [10:11] is the sub-list for method output_type
-	9,  // [9:10] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	3,  // 2: browser_automation_studio.v1.capture.CaptureRequest.dimensions:type_name -> browser_automation_studio.v1.capture.Dimensions
+	4,  // 3: browser_automation_studio.v1.capture.CaptureRequest.wait_for:type_name -> browser_automation_studio.v1.capture.WaitFor
+	12, // 4: browser_automation_studio.v1.capture.CaptureRequest.browser_profile:type_name -> browser_automation_studio.v1.BrowserProfile
+	2,  // 5: browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse.state:type_name -> browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse.State
+	9,  // 6: browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse.capture:type_name -> browser_automation_studio.v1.capture.CaptureResponse
+	0,  // 7: browser_automation_studio.v1.capture.CaptureArtifact.type:type_name -> browser_automation_studio.v1.capture.CaptureType
+	11, // 8: browser_automation_studio.v1.capture.CaptureArtifact.metadata:type_name -> browser_automation_studio.v1.capture.CaptureArtifact.MetadataEntry
+	8,  // 9: browser_automation_studio.v1.capture.CaptureResponse.artifacts:type_name -> browser_automation_studio.v1.capture.CaptureArtifact
+	10, // 10: browser_automation_studio.v1.capture.CaptureResponse.readiness:type_name -> browser_automation_studio.v1.capture.CaptureReadinessDiagnostics
+	5,  // 11: browser_automation_studio.v1.capture.CaptureService.Capture:input_type -> browser_automation_studio.v1.capture.CaptureRequest
+	6,  // 12: browser_automation_studio.v1.capture.CaptureService.GetCaptureByRequestToken:input_type -> browser_automation_studio.v1.capture.GetCaptureByRequestTokenRequest
+	9,  // 13: browser_automation_studio.v1.capture.CaptureService.Capture:output_type -> browser_automation_studio.v1.capture.CaptureResponse
+	7,  // 14: browser_automation_studio.v1.capture.CaptureService.GetCaptureByRequestToken:output_type -> browser_automation_studio.v1.capture.GetCaptureByRequestTokenResponse
+	13, // [13:15] is the sub-list for method output_type
+	11, // [11:13] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_browser_automation_studio_v1_capture_capture_proto_init() }
@@ -972,8 +1171,8 @@ func file_browser_automation_studio_v1_capture_capture_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_browser_automation_studio_v1_capture_capture_proto_rawDesc), len(file_browser_automation_studio_v1_capture_capture_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   7,
+			NumEnums:      3,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -873,26 +873,44 @@ func TestEmbedBatchSendsOnlyTheProfileVariantAndAdmissionTimings(t *testing.T) {
 		if !reflect.DeepEqual(options, wantOptions) {
 			t.Errorf("runtime options = %#v, want only the cpu-only variant %#v", options, wantOptions)
 		}
-		return ensure.EmbedResponse{Embeddings: [][]float64{{0.1, 0.2}, {0.3, 0.4}}, TotalDuration: 900, LoadDuration: 100, PromptEvalCount: 2}, nil
+		return ensure.EmbedResponse{Embeddings: [][]float64{{0.1, 0.2}, {0.3, 0.4}}, TotalDuration: 900, LoadDuration: 100, PromptEvalCount: 2, PromptEvalDuration: 150}, nil
 	}}
 	h, stdout, _ := newHandlers(t, client, policyEnv(t))
+	sampleCount := 0
+	h.HostPressureSnapshot = func() *HostPressureSample {
+		sampleCount++
+		free := int64(sampleCount * 1024)
+		return &HostPressureSample{ObservedAt: time.Unix(int64(sampleCount), 0).UTC().Format(time.RFC3339), MemAvailableBytes: &free}
+	}
 	h.Stdin = strings.NewReader(`{"inputs":["first document","second document"]}`)
 	if err := h.Embed([]string{"--role", "embedding.default", "--input-json-stdin", "--cpu-only", "--json"}); err != nil {
 		t.Fatalf("Embed batch: %v", err)
 	}
 	var got struct {
-		Embeddings             [][]float64 `json:"embeddings"`
-		AdmissionWaitNS        int64       `json:"admission_wait_ns"`
-		ProviderDurationNS     int64       `json:"provider_duration_ns"`
-		RuntimeTotalDurationNS int64       `json:"runtime_total_duration_ns"`
-		RuntimeLoadDurationNS  int64       `json:"runtime_load_duration_ns"`
-		RuntimePromptEvalCount int         `json:"runtime_prompt_eval_count"`
+		Embeddings                  [][]float64         `json:"embeddings"`
+		AdmissionWaitNS             int64               `json:"admission_wait_ns"`
+		ProviderDurationNS          int64               `json:"provider_duration_ns"`
+		RuntimeTotalDurationNS      int64               `json:"runtime_total_duration_ns"`
+		RuntimeLoadDurationNS       int64               `json:"runtime_load_duration_ns"`
+		RuntimePromptEvalCount      int                 `json:"runtime_prompt_eval_count"`
+		RuntimePromptEvalDurationNS int64               `json:"runtime_prompt_eval_duration_ns"`
+		HostPressureBefore          *HostPressureSample `json:"host_pressure_before"`
+		HostPressureAfter           *HostPressureSample `json:"host_pressure_after"`
+		TTFTAvailable               bool                `json:"ttft_available"`
+		TelemetryContractVersion    string              `json:"telemetry_contract_version"`
+		RequestTelemetry            RequestTelemetry    `json:"request_telemetry"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
 		t.Fatalf("decode stdout %q: %v", stdout.String(), err)
 	}
-	if len(got.Embeddings) != 2 || got.AdmissionWaitNS < 0 || got.ProviderDurationNS < 0 || got.RuntimeTotalDurationNS != 900 || got.RuntimeLoadDurationNS != 100 || got.RuntimePromptEvalCount != 2 {
+	if len(got.Embeddings) != 2 || got.AdmissionWaitNS < 0 || got.ProviderDurationNS <= 0 || got.RuntimeTotalDurationNS != 900 || got.RuntimeLoadDurationNS != 100 || got.RuntimePromptEvalCount != 2 || got.RuntimePromptEvalDurationNS != 150 {
 		t.Fatalf("unexpected batch output: %+v", got)
+	}
+	if got.HostPressureBefore == nil || got.HostPressureAfter == nil || *got.HostPressureBefore.MemAvailableBytes != 1024 || *got.HostPressureAfter.MemAvailableBytes != 2048 || got.TTFTAvailable || got.TelemetryContractVersion != "ollama.resource.gateway.v1" || sampleCount != 2 {
+		t.Fatalf("host/timing contract = %+v (%d samples)", got, sampleCount)
+	}
+	if got.RequestTelemetry.Operation != "embed" || got.RequestTelemetry.Role != "embedding.default" || got.RequestTelemetry.Model != "nomic-embed-text:latest" || got.RequestTelemetry.ContextWindowTokens <= 0 || got.RequestTelemetry.PromptEvalCount != 2 || got.RequestTelemetry.LoadDurationNS != 100 || got.RequestTelemetry.PromptEvalDurationNS != 150 || got.RequestTelemetry.TotalDurationNS != 900 || got.RequestTelemetry.TTFTAvailable || got.RequestTelemetry.TTFTStatus != "not_applicable_embedding" || got.RequestTelemetry.HostPressureBefore == nil || got.RequestTelemetry.HostPressureAfter == nil {
+		t.Fatalf("request telemetry did not preserve embedding identity/context/phases: %+v", got.RequestTelemetry)
 	}
 }
 
@@ -977,16 +995,34 @@ func TestGenerateJSONOutput(t *testing.T) {
 			if len(in.RuntimeOptions) != 0 {
 				t.Errorf("generate carried runner load options %#v; the daemon profile owns them", in.RuntimeOptions)
 			}
-			return ensure.GenerateResponse{Response: "hello!", EvalCount: 7}, nil
+			return ensure.GenerateResponse{Response: "hello!", EvalCount: 7, PromptEvalCount: 5, TotalDuration: 101, LoadDuration: 11, PromptEvalDuration: 31, EvalDuration: 41}, nil
 		},
 	}
 	h, stdout, _ := newHandlers(t, client, nil)
+	sampleCount := 0
+	h.HostPressureSnapshot = func() *HostPressureSample {
+		sampleCount++
+		free := int64(12_345 + sampleCount)
+		cpu := float64(sampleCount)
+		return &HostPressureSample{ObservedAt: time.Unix(int64(sampleCount), 0).UTC().Format(time.RFC3339), MemAvailableBytes: &free, CPUSomeAvg10: &cpu}
+	}
 	if err := h.Generate([]string{"--model", "llama3.2:1b", "--prompt", "hi", "--max-tokens", "123", "--temperature", "0.25", "--context-budget", "4096", "--json"}); err != nil {
 		t.Fatalf("Generate: %v", err)
 	}
 	var got struct {
-		Response  string `json:"response"`
-		EvalCount int    `json:"eval_count"`
+		Response                 string              `json:"response"`
+		EvalCount                int                 `json:"eval_count"`
+		AdmissionWaitNS          int64               `json:"admission_wait_ns"`
+		ProviderDurationNS       int64               `json:"provider_duration_ns"`
+		HostPressureBefore       *HostPressureSample `json:"host_pressure_before"`
+		HostPressureAfter        *HostPressureSample `json:"host_pressure_after"`
+		TelemetryContractVersion string              `json:"telemetry_contract_version"`
+		TTFTAvailable            bool                `json:"ttft_available"`
+		TotalDuration            int64               `json:"total_duration_ns"`
+		LoadDuration             int64               `json:"load_duration_ns"`
+		PromptEvalDuration       int64               `json:"prompt_eval_duration_ns"`
+		EvalDuration             int64               `json:"eval_duration_ns"`
+		RequestTelemetry         RequestTelemetry    `json:"request_telemetry"`
 	}
 	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
 		t.Fatalf("decode: %v (raw=%q)", err, stdout.String())
@@ -996,6 +1032,65 @@ func TestGenerateJSONOutput(t *testing.T) {
 	}
 	if got.EvalCount != 7 {
 		t.Fatalf("eval_count = %d, want 7", got.EvalCount)
+	}
+	if got.AdmissionWaitNS < 0 || got.ProviderDurationNS <= 0 {
+		t.Fatalf("resource timing = admission %d ns / provider %d ns", got.AdmissionWaitNS, got.ProviderDurationNS)
+	}
+	if got.HostPressureBefore == nil || got.HostPressureAfter == nil || *got.HostPressureBefore.MemAvailableBytes != 12_346 || *got.HostPressureAfter.MemAvailableBytes != 12_347 || got.TelemetryContractVersion != "ollama.resource.gateway.v1" || got.TTFTAvailable {
+		t.Fatalf("host/timing contract = %+v", got)
+	}
+	if got.TotalDuration == 0 || got.LoadDuration == 0 || got.PromptEvalDuration == 0 || got.EvalDuration == 0 {
+		t.Fatalf("runtime phase timing was lost: %+v", got)
+	}
+	if got.RequestTelemetry.Operation != "generate" || got.RequestTelemetry.Model != "llama3.2:1b" || got.RequestTelemetry.ContextWindowTokens != 4096 || got.RequestTelemetry.RequestedMaxTokens != 123 || got.RequestTelemetry.PromptEvalCount != 5 || got.RequestTelemetry.EvalCount != 7 || got.RequestTelemetry.LoadDurationNS != 11 || got.RequestTelemetry.PromptEvalDurationNS != 31 || got.RequestTelemetry.EvalDurationNS != 41 || got.RequestTelemetry.TotalDurationNS != 101 || got.RequestTelemetry.TTFTAvailable || got.RequestTelemetry.TTFTStatus != "unavailable_buffered" || got.RequestTelemetry.GatewayQueueStatus != "outside_resource_scope" || got.RequestTelemetry.RouteTotalStatus != "outside_resource_scope" || got.RequestTelemetry.VRAMStatus != "not_collected_by_resource" {
+		t.Fatalf("request telemetry did not preserve generation identity/context/phases: %+v", got.RequestTelemetry)
+	}
+}
+
+func TestGenerateJSONReportsSemaphoreWait(t *testing.T) {
+	lockDir := t.TempDir()
+	release := holdAdmissionPool(t, lockDir, "turnover")
+	var releaseOnce sync.Once
+	releaseHeldSlot := func() { releaseOnce.Do(release) }
+	defer releaseHeldSlot()
+	time.AfterFunc(50*time.Millisecond, releaseHeldSlot)
+
+	env := policyEnv(t)
+	env[envLockDir] = lockDir
+	env[envAcquireTO] = "2s"
+	client := &fakeClient{generate: func(context.Context, ensure.GenerateRequest) (ensure.GenerateResponse, error) {
+		return ensure.GenerateResponse{Response: "ok"}, nil
+	}}
+	h, stdout, _ := newHandlers(t, client, env)
+	if err := h.Generate([]string{"--model", "llama3.2:1b", "--prompt", "hello", "--json"}); err != nil {
+		t.Fatalf("Generate with a queued admission slot: %v", err)
+	}
+	var got struct {
+		AdmissionWaitNS int64 `json:"admission_wait_ns"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+		t.Fatalf("decode output: %v (%s)", err, stdout.String())
+	}
+	if got.AdmissionWaitNS < 20_000_000 {
+		t.Fatalf("admission wait = %d ns, want >= 20ms for the held semaphore", got.AdmissionWaitNS)
+	}
+}
+
+func TestGenerateSkipsHostSamplingWithoutJSON(t *testing.T) {
+	client := &fakeClient{generate: func(context.Context, ensure.GenerateRequest) (ensure.GenerateResponse, error) {
+		return ensure.GenerateResponse{Response: "visible"}, nil
+	}}
+	h, stdout, _ := newHandlers(t, client, nil)
+	sampleCount := 0
+	h.HostPressureSnapshot = func() *HostPressureSample {
+		sampleCount++
+		return &HostPressureSample{ObservedAt: "unexpected"}
+	}
+	if err := h.Generate([]string{"--model", "llama3.2:1b", "--prompt", "hello"}); err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if stdout.String() != "visible" || sampleCount != 0 {
+		t.Fatalf("plain output=%q host samples=%d; expected no telemetry sampling", stdout.String(), sampleCount)
 	}
 }
 
@@ -1374,6 +1469,50 @@ func TestChatRoleResolvesModelAndForwardsControls(t *testing.T) {
 	}
 	if got.Response != "summary" || got.DoneReason != "stop" || got.EvalCount != 7 {
 		t.Fatalf("unexpected JSON: %+v", got)
+	}
+}
+
+func TestChatJSONIncludesAdmissionProviderAndHostContext(t *testing.T) {
+	env := policyEnv(t)
+	client := &fakeClient{chat: func(context.Context, ensure.ChatRequest) (ensure.ChatResponse, error) {
+		var response ensure.ChatResponse
+		response.Message.Content = "ok"
+		response.TotalDuration = 101
+		response.LoadDuration = 11
+		response.PromptEvalCount = 3
+		response.PromptEvalDuration = 31
+		response.EvalCount = 2
+		response.EvalDuration = 41
+		return response, nil
+	}}
+	h, stdout, _ := newHandlers(t, client, env)
+	sampleCount := 0
+	h.HostPressureSnapshot = func() *HostPressureSample {
+		sampleCount++
+		free := int64(sampleCount * 1024)
+		return &HostPressureSample{ObservedAt: time.Unix(int64(sampleCount), 0).UTC().Format(time.RFC3339), MemAvailableBytes: &free}
+	}
+	if err := h.Chat([]string{"--role", "summarize.default", "--prompt", "hello", "--json"}); err != nil {
+		t.Fatalf("Chat: %v", err)
+	}
+	var got map[string]json.RawMessage
+	if err := json.Unmarshal(stdout.Bytes(), &got); err != nil {
+		t.Fatalf("decode chat output: %v (%s)", err, stdout.String())
+	}
+	for _, field := range []string{"admission_wait_ns", "provider_duration_ns", "host_pressure_before", "host_pressure_after", "total_duration_ns", "load_duration_ns", "prompt_eval_duration_ns", "eval_duration_ns", "ttft_available", "telemetry_contract_version"} {
+		if _, ok := got[field]; !ok {
+			t.Errorf("chat output missing %q: %s", field, stdout.String())
+		}
+	}
+	if string(got["ttft_available"]) != "false" || sampleCount != 2 {
+		t.Fatalf("chat TTFT/sample contract = %s / %d samples", got["ttft_available"], sampleCount)
+	}
+	var telemetry RequestTelemetry
+	if err := json.Unmarshal(got["request_telemetry"], &telemetry); err != nil {
+		t.Fatalf("decode request telemetry: %v", err)
+	}
+	if telemetry.Operation != "chat" || telemetry.Role != "summarize.default" || telemetry.Model == "" || telemetry.ContextWindowTokens <= 0 || telemetry.PromptEvalCount != 3 || telemetry.EvalCount != 2 || telemetry.LoadDurationNS != 11 || telemetry.PromptEvalDurationNS != 31 || telemetry.EvalDurationNS != 41 || telemetry.TotalDurationNS != 101 || telemetry.TTFTAvailable || telemetry.TTFTStatus != "unavailable_buffered" || telemetry.GatewayQueueStatus != "outside_resource_scope" || telemetry.RouteTotalStatus != "outside_resource_scope" || telemetry.VRAMStatus != "not_collected_by_resource" || telemetry.HostPressureBefore == nil || telemetry.HostPressureAfter == nil {
+		t.Fatalf("request telemetry did not preserve chat identity/context/phases: %+v", telemetry)
 	}
 }
 

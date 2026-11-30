@@ -24,7 +24,7 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n#content-desk/v1/review/review.proto\x12\x1dvrooli.content_desk.v1.review\"P\n\tReviewRun\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n\x08\x64raft_id\x18\x02 \x01(\tR\x07\x64raftId\x12\x18\n\x07outcome\x18\x03 \x01(\tR\x07outcome\"\x17\n\x15ListReviewRunsRequest\"c\n\x16ListReviewRunsResponse\x12I\n\x0breview_runs\x18\x01 \x03(\x0b\x32(.vrooli.content_desk.v1.review.ReviewRunR\nreviewRuns\"k\n\x07Verdict\x12\x12\n\x04mode\x18\x01 \x01(\tR\x04mode\x12\x16\n\x06passed\x18\x02 \x01(\x08R\x06passed\x12\x1a\n\x08\x65vidence\x18\x03 \x01(\tR\x08\x65vidence\x12\x18\n\x07\x66inding\x18\x04 \x01(\tR\x07\x66inding\"w\n\x16RecordReviewRunRequest\x12\x19\n\x08\x64raft_id\x18\x01 \x01(\tR\x07\x64raftId\x12\x42\n\x08verdicts\x18\x02 \x03(\x0b\x32&.vrooli.content_desk.v1.review.VerdictR\x08verdicts\"b\n\x17RecordReviewRunResponse\x12G\n\nreview_run\x18\x01 \x01(\x0b\x32(.vrooli.content_desk.v1.review.ReviewRunR\treviewRun2\x91\x02\n\rReviewService\x12}\n\x0eListReviewRuns\x12\x34.vrooli.content_desk.v1.review.ListReviewRunsRequest\x1a\x35.vrooli.content_desk.v1.review.ListReviewRunsResponse\x12\x80\x01\n\x0fRecordReviewRun\x12\x35.vrooli.content_desk.v1.review.RecordReviewRunRequest\x1a\x36.vrooli.content_desk.v1.review.RecordReviewRunResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/review;review_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n#content-desk/v1/review/review.proto\x12\x1dvrooli.content_desk.v1.review\"~\n\tReviewRun\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n\x08\x64raft_id\x18\x02 \x01(\tR\x07\x64raftId\x12\x18\n\x07outcome\x18\x03 \x01(\tR\x07outcome\x12,\n\x12source_revision_id\x18\x04 \x01(\tR\x10sourceRevisionId\"\x17\n\x15ListReviewRunsRequest\"c\n\x16ListReviewRunsResponse\x12I\n\x0breview_runs\x18\x01 \x03(\x0b\x32(.vrooli.content_desk.v1.review.ReviewRunR\nreviewRuns\"k\n\x07Verdict\x12\x12\n\x04mode\x18\x01 \x01(\tR\x04mode\x12\x16\n\x06passed\x18\x02 \x01(\x08R\x06passed\x12\x1a\n\x08\x65vidence\x18\x03 \x01(\tR\x08\x65vidence\x12\x18\n\x07\x66inding\x18\x04 \x01(\tR\x07\x66inding\"B\n\x1eListRequiredReviewModesRequest\x12 \n\x0cpost_type_id\x18\x01 \x01(\tR\npostTypeId\"7\n\x1fListRequiredReviewModesResponse\x12\x14\n\x05modes\x18\x01 \x03(\tR\x05modes\"\xce\x01\n\x16RecordReviewRunRequest\x12\x19\n\x08\x64raft_id\x18\x01 \x01(\tR\x07\x64raftId\x12\x42\n\x08verdicts\x18\x02 \x03(\x0b\x32&.vrooli.content_desk.v1.review.VerdictR\x08verdicts\x12\x30\n\x14\x65xpected_revision_id\x18\x03 \x01(\tR\x12\x65xpectedRevisionId\x12#\n\rexpected_body\x18\x04 \x01(\tR\x0c\x65xpectedBody\"b\n\x17RecordReviewRunResponse\x12G\n\nreview_run\x18\x01 \x01(\x0b\x32(.vrooli.content_desk.v1.review.ReviewRunR\treviewRun\"\xa1\x02\n\x10\x45\x64itorialPackage\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n\x08\x64raft_id\x18\x02 \x01(\tR\x07\x64raftId\x12,\n\x12source_revision_id\x18\x03 \x01(\tR\x10sourceRevisionId\x12\x14\n\x05scope\x18\x04 \x01(\tR\x05scope\x12\x12\n\x04\x62ody\x18\x05 \x01(\tR\x04\x62ody\x12\x1f\n\x0b\x62ody_sha256\x18\x06 \x01(\tR\nbodySha256\x12%\n\x0epackage_sha256\x18\x07 \x01(\tR\rpackageSha256\x12\x1d\n\ncreated_at\x18\x08 \x01(\tR\tcreatedAt\x12#\n\rmanifest_json\x18\t \x01(\tR\x0cmanifestJson\"\xba\x01\n\x1d\x43reateEditorialPackageRequest\x12\x19\n\x08\x64raft_id\x18\x01 \x01(\tR\x07\x64raftId\x12\x30\n\x14\x65xpected_revision_id\x18\x02 \x01(\tR\x12\x65xpectedRevisionId\x12\'\n\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\x12#\n\rexpected_body\x18\x04 \x01(\tR\x0c\x65xpectedBody\"~\n\x1e\x43reateEditorialPackageResponse\x12\\\n\x11\x65\x64itorial_package\x18\x01 \x01(\x0b\x32/.vrooli.content_desk.v1.review.EditorialPackageR\x10\x65\x64itorialPackage\",\n\x1aGetEditorialPackageRequest\x12\x0e\n\x02id\x18\x01 \x01(\tR\x02id\"{\n\x1bGetEditorialPackageResponse\x12\\\n\x11\x65\x64itorial_package\x18\x01 \x01(\x0b\x32/.vrooli.content_desk.v1.review.EditorialPackageR\x10\x65\x64itorialPackage2\xd3\x05\n\rReviewService\x12}\n\x0eListReviewRuns\x12\x34.vrooli.content_desk.v1.review.ListReviewRunsRequest\x1a\x35.vrooli.content_desk.v1.review.ListReviewRunsResponse\x12\x80\x01\n\x0fRecordReviewRun\x12\x35.vrooli.content_desk.v1.review.RecordReviewRunRequest\x1a\x36.vrooli.content_desk.v1.review.RecordReviewRunResponse\x12\x98\x01\n\x17ListRequiredReviewModes\x12=.vrooli.content_desk.v1.review.ListRequiredReviewModesRequest\x1a>.vrooli.content_desk.v1.review.ListRequiredReviewModesResponse\x12\x95\x01\n\x16\x43reateEditorialPackage\x12<.vrooli.content_desk.v1.review.CreateEditorialPackageRequest\x1a=.vrooli.content_desk.v1.review.CreateEditorialPackageResponse\x12\x8c\x01\n\x13GetEditorialPackage\x12\x39.vrooli.content_desk.v1.review.GetEditorialPackageRequest\x1a:.vrooli.content_desk.v1.review.GetEditorialPackageResponseBQZOgithub.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/review;review_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,17 +33,31 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZOgithub.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/review;review_v1'
   _globals['_REVIEWRUN']._serialized_start=70
-  _globals['_REVIEWRUN']._serialized_end=150
-  _globals['_LISTREVIEWRUNSREQUEST']._serialized_start=152
-  _globals['_LISTREVIEWRUNSREQUEST']._serialized_end=175
-  _globals['_LISTREVIEWRUNSRESPONSE']._serialized_start=177
-  _globals['_LISTREVIEWRUNSRESPONSE']._serialized_end=276
-  _globals['_VERDICT']._serialized_start=278
-  _globals['_VERDICT']._serialized_end=385
-  _globals['_RECORDREVIEWRUNREQUEST']._serialized_start=387
-  _globals['_RECORDREVIEWRUNREQUEST']._serialized_end=506
-  _globals['_RECORDREVIEWRUNRESPONSE']._serialized_start=508
-  _globals['_RECORDREVIEWRUNRESPONSE']._serialized_end=606
-  _globals['_REVIEWSERVICE']._serialized_start=609
-  _globals['_REVIEWSERVICE']._serialized_end=882
+  _globals['_REVIEWRUN']._serialized_end=196
+  _globals['_LISTREVIEWRUNSREQUEST']._serialized_start=198
+  _globals['_LISTREVIEWRUNSREQUEST']._serialized_end=221
+  _globals['_LISTREVIEWRUNSRESPONSE']._serialized_start=223
+  _globals['_LISTREVIEWRUNSRESPONSE']._serialized_end=322
+  _globals['_VERDICT']._serialized_start=324
+  _globals['_VERDICT']._serialized_end=431
+  _globals['_LISTREQUIREDREVIEWMODESREQUEST']._serialized_start=433
+  _globals['_LISTREQUIREDREVIEWMODESREQUEST']._serialized_end=499
+  _globals['_LISTREQUIREDREVIEWMODESRESPONSE']._serialized_start=501
+  _globals['_LISTREQUIREDREVIEWMODESRESPONSE']._serialized_end=556
+  _globals['_RECORDREVIEWRUNREQUEST']._serialized_start=559
+  _globals['_RECORDREVIEWRUNREQUEST']._serialized_end=765
+  _globals['_RECORDREVIEWRUNRESPONSE']._serialized_start=767
+  _globals['_RECORDREVIEWRUNRESPONSE']._serialized_end=865
+  _globals['_EDITORIALPACKAGE']._serialized_start=868
+  _globals['_EDITORIALPACKAGE']._serialized_end=1157
+  _globals['_CREATEEDITORIALPACKAGEREQUEST']._serialized_start=1160
+  _globals['_CREATEEDITORIALPACKAGEREQUEST']._serialized_end=1346
+  _globals['_CREATEEDITORIALPACKAGERESPONSE']._serialized_start=1348
+  _globals['_CREATEEDITORIALPACKAGERESPONSE']._serialized_end=1474
+  _globals['_GETEDITORIALPACKAGEREQUEST']._serialized_start=1476
+  _globals['_GETEDITORIALPACKAGEREQUEST']._serialized_end=1520
+  _globals['_GETEDITORIALPACKAGERESPONSE']._serialized_start=1522
+  _globals['_GETEDITORIALPACKAGERESPONSE']._serialized_end=1645
+  _globals['_REVIEWSERVICE']._serialized_start=1648
+  _globals['_REVIEWSERVICE']._serialized_end=2371
 # @@protoc_insertion_point(module_scope)

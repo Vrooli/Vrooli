@@ -45,6 +45,12 @@ const (
 	// ValidationServiceGetValidationProcedure is the fully-qualified name of the ValidationService's
 	// GetValidation RPC.
 	ValidationServiceGetValidationProcedure = "/vrooli.test_genie.v1.validation.ValidationService/GetValidation"
+	// ValidationServiceGetRepositoryTestEvidenceProcedure is the fully-qualified name of the
+	// ValidationService's GetRepositoryTestEvidence RPC.
+	ValidationServiceGetRepositoryTestEvidenceProcedure = "/vrooli.test_genie.v1.validation.ValidationService/GetRepositoryTestEvidence"
+	// ValidationServiceGetCandidateReceiptMatchProcedure is the fully-qualified name of the
+	// ValidationService's GetCandidateReceiptMatch RPC.
+	ValidationServiceGetCandidateReceiptMatchProcedure = "/vrooli.test_genie.v1.validation.ValidationService/GetCandidateReceiptMatch"
 	// ValidationServiceWaitValidationProcedure is the fully-qualified name of the ValidationService's
 	// WaitValidation RPC.
 	ValidationServiceWaitValidationProcedure = "/vrooli.test_genie.v1.validation.ValidationService/WaitValidation"
@@ -76,6 +82,11 @@ type ValidationServiceClient interface {
 	CreateEvidenceProduction(context.Context, *connect.Request[validation.CreateEvidenceProductionRequest]) (*connect.Response[validation.CreateEvidenceProductionResponse], error)
 	CreateValidation(context.Context, *connect.Request[validation.CreateValidationRequest]) (*connect.Response[validation.CreateValidationResponse], error)
 	GetValidation(context.Context, *connect.Request[validation.GetValidationRequest]) (*connect.Response[validation.GetValidationResponse], error)
+	// GetRepositoryTestEvidence returns the body-free, owner-verified projection
+	// used to bind objective repository outcomes to frozen corpus cases.
+	GetRepositoryTestEvidence(context.Context, *connect.Request[validation.GetRepositoryTestEvidenceRequest]) (*connect.Response[validation.GetRepositoryTestEvidenceResponse], error)
+	// GetCandidateReceiptMatch reports an exact source-to-receipt identity join; it does not claim invariant enforcement.
+	GetCandidateReceiptMatch(context.Context, *connect.Request[validation.GetCandidateReceiptMatchRequest]) (*connect.Response[validation.GetCandidateReceiptMatchResponse], error)
 	WaitValidation(context.Context, *connect.Request[validation.WaitValidationRequest]) (*connect.Response[validation.WaitValidationResponse], error)
 	ListValidations(context.Context, *connect.Request[validation.ListValidationsRequest]) (*connect.Response[validation.ListValidationsResponse], error)
 	// CancelValidationWait detaches one named observer. It never cancels work.
@@ -122,6 +133,18 @@ func NewValidationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 			connect.WithSchema(validationServiceMethods.ByName("GetValidation")),
 			connect.WithClientOptions(opts...),
 		),
+		getRepositoryTestEvidence: connect.NewClient[validation.GetRepositoryTestEvidenceRequest, validation.GetRepositoryTestEvidenceResponse](
+			httpClient,
+			baseURL+ValidationServiceGetRepositoryTestEvidenceProcedure,
+			connect.WithSchema(validationServiceMethods.ByName("GetRepositoryTestEvidence")),
+			connect.WithClientOptions(opts...),
+		),
+		getCandidateReceiptMatch: connect.NewClient[validation.GetCandidateReceiptMatchRequest, validation.GetCandidateReceiptMatchResponse](
+			httpClient,
+			baseURL+ValidationServiceGetCandidateReceiptMatchProcedure,
+			connect.WithSchema(validationServiceMethods.ByName("GetCandidateReceiptMatch")),
+			connect.WithClientOptions(opts...),
+		),
 		waitValidation: connect.NewClient[validation.WaitValidationRequest, validation.WaitValidationResponse](
 			httpClient,
 			baseURL+ValidationServiceWaitValidationProcedure,
@@ -163,16 +186,18 @@ func NewValidationServiceClient(httpClient connect.HTTPClient, baseURL string, o
 
 // validationServiceClient implements ValidationServiceClient.
 type validationServiceClient struct {
-	resolveSourceIdentity    *connect.Client[validation.ResolveSourceIdentityRequest, validation.ResolveSourceIdentityResponse]
-	createEvidenceProduction *connect.Client[validation.CreateEvidenceProductionRequest, validation.CreateEvidenceProductionResponse]
-	createValidation         *connect.Client[validation.CreateValidationRequest, validation.CreateValidationResponse]
-	getValidation            *connect.Client[validation.GetValidationRequest, validation.GetValidationResponse]
-	waitValidation           *connect.Client[validation.WaitValidationRequest, validation.WaitValidationResponse]
-	listValidations          *connect.Client[validation.ListValidationsRequest, validation.ListValidationsResponse]
-	cancelValidationWait     *connect.Client[validation.CancelValidationWaitRequest, validation.CancelValidationWaitResponse]
-	abortValidationWork      *connect.Client[validation.AbortValidationWorkRequest, validation.AbortValidationWorkResponse]
-	explainValidation        *connect.Client[validation.ExplainValidationRequest, validation.ExplainValidationResponse]
-	listValidationShadows    *connect.Client[validation.ListValidationShadowsRequest, validation.ListValidationShadowsResponse]
+	resolveSourceIdentity     *connect.Client[validation.ResolveSourceIdentityRequest, validation.ResolveSourceIdentityResponse]
+	createEvidenceProduction  *connect.Client[validation.CreateEvidenceProductionRequest, validation.CreateEvidenceProductionResponse]
+	createValidation          *connect.Client[validation.CreateValidationRequest, validation.CreateValidationResponse]
+	getValidation             *connect.Client[validation.GetValidationRequest, validation.GetValidationResponse]
+	getRepositoryTestEvidence *connect.Client[validation.GetRepositoryTestEvidenceRequest, validation.GetRepositoryTestEvidenceResponse]
+	getCandidateReceiptMatch  *connect.Client[validation.GetCandidateReceiptMatchRequest, validation.GetCandidateReceiptMatchResponse]
+	waitValidation            *connect.Client[validation.WaitValidationRequest, validation.WaitValidationResponse]
+	listValidations           *connect.Client[validation.ListValidationsRequest, validation.ListValidationsResponse]
+	cancelValidationWait      *connect.Client[validation.CancelValidationWaitRequest, validation.CancelValidationWaitResponse]
+	abortValidationWork       *connect.Client[validation.AbortValidationWorkRequest, validation.AbortValidationWorkResponse]
+	explainValidation         *connect.Client[validation.ExplainValidationRequest, validation.ExplainValidationResponse]
+	listValidationShadows     *connect.Client[validation.ListValidationShadowsRequest, validation.ListValidationShadowsResponse]
 }
 
 // ResolveSourceIdentity calls
@@ -195,6 +220,18 @@ func (c *validationServiceClient) CreateValidation(ctx context.Context, req *con
 // GetValidation calls vrooli.test_genie.v1.validation.ValidationService.GetValidation.
 func (c *validationServiceClient) GetValidation(ctx context.Context, req *connect.Request[validation.GetValidationRequest]) (*connect.Response[validation.GetValidationResponse], error) {
 	return c.getValidation.CallUnary(ctx, req)
+}
+
+// GetRepositoryTestEvidence calls
+// vrooli.test_genie.v1.validation.ValidationService.GetRepositoryTestEvidence.
+func (c *validationServiceClient) GetRepositoryTestEvidence(ctx context.Context, req *connect.Request[validation.GetRepositoryTestEvidenceRequest]) (*connect.Response[validation.GetRepositoryTestEvidenceResponse], error) {
+	return c.getRepositoryTestEvidence.CallUnary(ctx, req)
+}
+
+// GetCandidateReceiptMatch calls
+// vrooli.test_genie.v1.validation.ValidationService.GetCandidateReceiptMatch.
+func (c *validationServiceClient) GetCandidateReceiptMatch(ctx context.Context, req *connect.Request[validation.GetCandidateReceiptMatchRequest]) (*connect.Response[validation.GetCandidateReceiptMatchResponse], error) {
+	return c.getCandidateReceiptMatch.CallUnary(ctx, req)
 }
 
 // WaitValidation calls vrooli.test_genie.v1.validation.ValidationService.WaitValidation.
@@ -240,6 +277,11 @@ type ValidationServiceHandler interface {
 	CreateEvidenceProduction(context.Context, *connect.Request[validation.CreateEvidenceProductionRequest]) (*connect.Response[validation.CreateEvidenceProductionResponse], error)
 	CreateValidation(context.Context, *connect.Request[validation.CreateValidationRequest]) (*connect.Response[validation.CreateValidationResponse], error)
 	GetValidation(context.Context, *connect.Request[validation.GetValidationRequest]) (*connect.Response[validation.GetValidationResponse], error)
+	// GetRepositoryTestEvidence returns the body-free, owner-verified projection
+	// used to bind objective repository outcomes to frozen corpus cases.
+	GetRepositoryTestEvidence(context.Context, *connect.Request[validation.GetRepositoryTestEvidenceRequest]) (*connect.Response[validation.GetRepositoryTestEvidenceResponse], error)
+	// GetCandidateReceiptMatch reports an exact source-to-receipt identity join; it does not claim invariant enforcement.
+	GetCandidateReceiptMatch(context.Context, *connect.Request[validation.GetCandidateReceiptMatchRequest]) (*connect.Response[validation.GetCandidateReceiptMatchResponse], error)
 	WaitValidation(context.Context, *connect.Request[validation.WaitValidationRequest]) (*connect.Response[validation.WaitValidationResponse], error)
 	ListValidations(context.Context, *connect.Request[validation.ListValidationsRequest]) (*connect.Response[validation.ListValidationsResponse], error)
 	// CancelValidationWait detaches one named observer. It never cancels work.
@@ -279,6 +321,18 @@ func NewValidationServiceHandler(svc ValidationServiceHandler, opts ...connect.H
 		ValidationServiceGetValidationProcedure,
 		svc.GetValidation,
 		connect.WithSchema(validationServiceMethods.ByName("GetValidation")),
+		connect.WithHandlerOptions(opts...),
+	)
+	validationServiceGetRepositoryTestEvidenceHandler := connect.NewUnaryHandler(
+		ValidationServiceGetRepositoryTestEvidenceProcedure,
+		svc.GetRepositoryTestEvidence,
+		connect.WithSchema(validationServiceMethods.ByName("GetRepositoryTestEvidence")),
+		connect.WithHandlerOptions(opts...),
+	)
+	validationServiceGetCandidateReceiptMatchHandler := connect.NewUnaryHandler(
+		ValidationServiceGetCandidateReceiptMatchProcedure,
+		svc.GetCandidateReceiptMatch,
+		connect.WithSchema(validationServiceMethods.ByName("GetCandidateReceiptMatch")),
 		connect.WithHandlerOptions(opts...),
 	)
 	validationServiceWaitValidationHandler := connect.NewUnaryHandler(
@@ -327,6 +381,10 @@ func NewValidationServiceHandler(svc ValidationServiceHandler, opts ...connect.H
 			validationServiceCreateValidationHandler.ServeHTTP(w, r)
 		case ValidationServiceGetValidationProcedure:
 			validationServiceGetValidationHandler.ServeHTTP(w, r)
+		case ValidationServiceGetRepositoryTestEvidenceProcedure:
+			validationServiceGetRepositoryTestEvidenceHandler.ServeHTTP(w, r)
+		case ValidationServiceGetCandidateReceiptMatchProcedure:
+			validationServiceGetCandidateReceiptMatchHandler.ServeHTTP(w, r)
 		case ValidationServiceWaitValidationProcedure:
 			validationServiceWaitValidationHandler.ServeHTTP(w, r)
 		case ValidationServiceListValidationsProcedure:
@@ -362,6 +420,14 @@ func (UnimplementedValidationServiceHandler) CreateValidation(context.Context, *
 
 func (UnimplementedValidationServiceHandler) GetValidation(context.Context, *connect.Request[validation.GetValidationRequest]) (*connect.Response[validation.GetValidationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.test_genie.v1.validation.ValidationService.GetValidation is not implemented"))
+}
+
+func (UnimplementedValidationServiceHandler) GetRepositoryTestEvidence(context.Context, *connect.Request[validation.GetRepositoryTestEvidenceRequest]) (*connect.Response[validation.GetRepositoryTestEvidenceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.test_genie.v1.validation.ValidationService.GetRepositoryTestEvidence is not implemented"))
+}
+
+func (UnimplementedValidationServiceHandler) GetCandidateReceiptMatch(context.Context, *connect.Request[validation.GetCandidateReceiptMatchRequest]) (*connect.Response[validation.GetCandidateReceiptMatchResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.test_genie.v1.validation.ValidationService.GetCandidateReceiptMatch is not implemented"))
 }
 
 func (UnimplementedValidationServiceHandler) WaitValidation(context.Context, *connect.Request[validation.WaitValidationRequest]) (*connect.Response[validation.WaitValidationResponse], error) {

@@ -9,6 +9,7 @@ package conformance_v1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	wrapperspb "google.golang.org/protobuf/types/known/wrapperspb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -185,11 +186,207 @@ func (x *Finding) GetPath() string {
 	return ""
 }
 
+type GetHistoryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PackageId     string                 `protobuf:"bytes,1,opt,name=package_id,json=packageId,proto3" json:"package_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetHistoryRequest) Reset() {
+	*x = GetHistoryRequest{}
+	mi := &file_scenario_to_plugin_v1_conformance_conformance_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetHistoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetHistoryRequest) ProtoMessage() {}
+
+func (x *GetHistoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_plugin_v1_conformance_conformance_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetHistoryRequest.ProtoReflect.Descriptor instead.
+func (*GetHistoryRequest) Descriptor() ([]byte, []int) {
+	return file_scenario_to_plugin_v1_conformance_conformance_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *GetHistoryRequest) GetPackageId() string {
+	if x != nil {
+		return x.PackageId
+	}
+	return ""
+}
+
+type GetHistoryResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	PackageId     string                 `protobuf:"bytes,1,opt,name=package_id,json=packageId,proto3" json:"package_id,omitempty"`
+	Runs          []*ConformanceRun      `protobuf:"bytes,2,rep,name=runs,proto3" json:"runs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetHistoryResponse) Reset() {
+	*x = GetHistoryResponse{}
+	mi := &file_scenario_to_plugin_v1_conformance_conformance_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetHistoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetHistoryResponse) ProtoMessage() {}
+
+func (x *GetHistoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_plugin_v1_conformance_conformance_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetHistoryResponse.ProtoReflect.Descriptor instead.
+func (*GetHistoryResponse) Descriptor() ([]byte, []int) {
+	return file_scenario_to_plugin_v1_conformance_conformance_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *GetHistoryResponse) GetPackageId() string {
+	if x != nil {
+		return x.PackageId
+	}
+	return ""
+}
+
+func (x *GetHistoryResponse) GetRuns() []*ConformanceRun {
+	if x != nil {
+		return x.Runs
+	}
+	return nil
+}
+
+type ConformanceRun struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                int64                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	ArtifactDigest    string                 `protobuf:"bytes,2,opt,name=artifact_digest,json=artifactDigest,proto3" json:"artifact_digest,omitempty"`
+	ManifestRevision  string                 `protobuf:"bytes,3,opt,name=manifest_revision,json=manifestRevision,proto3" json:"manifest_revision,omitempty"`
+	Availability      string                 `protobuf:"bytes,4,opt,name=availability,proto3" json:"availability,omitempty"`
+	Passed            *wrapperspb.BoolValue  `protobuf:"bytes,5,opt,name=passed,proto3" json:"passed,omitempty"`
+	UnavailableReason string                 `protobuf:"bytes,6,opt,name=unavailable_reason,json=unavailableReason,proto3" json:"unavailable_reason,omitempty"`
+	CreatedAt         string                 `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Findings          []*Finding             `protobuf:"bytes,8,rep,name=findings,proto3" json:"findings,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ConformanceRun) Reset() {
+	*x = ConformanceRun{}
+	mi := &file_scenario_to_plugin_v1_conformance_conformance_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConformanceRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConformanceRun) ProtoMessage() {}
+
+func (x *ConformanceRun) ProtoReflect() protoreflect.Message {
+	mi := &file_scenario_to_plugin_v1_conformance_conformance_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConformanceRun.ProtoReflect.Descriptor instead.
+func (*ConformanceRun) Descriptor() ([]byte, []int) {
+	return file_scenario_to_plugin_v1_conformance_conformance_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ConformanceRun) GetId() int64 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *ConformanceRun) GetArtifactDigest() string {
+	if x != nil {
+		return x.ArtifactDigest
+	}
+	return ""
+}
+
+func (x *ConformanceRun) GetManifestRevision() string {
+	if x != nil {
+		return x.ManifestRevision
+	}
+	return ""
+}
+
+func (x *ConformanceRun) GetAvailability() string {
+	if x != nil {
+		return x.Availability
+	}
+	return ""
+}
+
+func (x *ConformanceRun) GetPassed() *wrapperspb.BoolValue {
+	if x != nil {
+		return x.Passed
+	}
+	return nil
+}
+
+func (x *ConformanceRun) GetUnavailableReason() string {
+	if x != nil {
+		return x.UnavailableReason
+	}
+	return ""
+}
+
+func (x *ConformanceRun) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *ConformanceRun) GetFindings() []*Finding {
+	if x != nil {
+		return x.Findings
+	}
+	return nil
+}
+
 var File_scenario_to_plugin_v1_conformance_conformance_proto protoreflect.FileDescriptor
 
 const file_scenario_to_plugin_v1_conformance_conformance_proto_rawDesc = "" +
 	"\n" +
-	"3scenario-to-plugin/v1/conformance/conformance.proto\x12(vrooli.scenario_to_plugin.v1.conformance\"-\n" +
+	"3scenario-to-plugin/v1/conformance/conformance.proto\x12(vrooli.scenario_to_plugin.v1.conformance\x1a\x1egoogle/protobuf/wrappers.proto\"-\n" +
 	"\fCheckRequest\x12\x1d\n" +
 	"\n" +
 	"package_id\x18\x01 \x01(\tR\tpackageId\"\xa3\x01\n" +
@@ -200,9 +397,28 @@ const file_scenario_to_plugin_v1_conformance_conformance_proto_rawDesc = "" +
 	"\aFinding\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x12\n" +
-	"\x04path\x18\x03 \x01(\tR\x04path2\x8e\x01\n" +
+	"\x04path\x18\x03 \x01(\tR\x04path\"2\n" +
+	"\x11GetHistoryRequest\x12\x1d\n" +
+	"\n" +
+	"package_id\x18\x01 \x01(\tR\tpackageId\"\x81\x01\n" +
+	"\x12GetHistoryResponse\x12\x1d\n" +
+	"\n" +
+	"package_id\x18\x01 \x01(\tR\tpackageId\x12L\n" +
+	"\x04runs\x18\x02 \x03(\v28.vrooli.scenario_to_plugin.v1.conformance.ConformanceRunR\x04runs\"\xeb\x02\n" +
+	"\x0eConformanceRun\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\x12'\n" +
+	"\x0fartifact_digest\x18\x02 \x01(\tR\x0eartifactDigest\x12+\n" +
+	"\x11manifest_revision\x18\x03 \x01(\tR\x10manifestRevision\x12\"\n" +
+	"\favailability\x18\x04 \x01(\tR\favailability\x122\n" +
+	"\x06passed\x18\x05 \x01(\v2\x1a.google.protobuf.BoolValueR\x06passed\x12-\n" +
+	"\x12unavailable_reason\x18\x06 \x01(\tR\x11unavailableReason\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\a \x01(\tR\tcreatedAt\x12M\n" +
+	"\bfindings\x18\b \x03(\v21.vrooli.scenario_to_plugin.v1.conformance.FindingR\bfindings2\x98\x02\n" +
 	"\x12ConformanceService\x12x\n" +
-	"\x05Check\x126.vrooli.scenario_to_plugin.v1.conformance.CheckRequest\x1a7.vrooli.scenario_to_plugin.v1.conformance.CheckResponseBaZ_github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/conformance;conformance_v1b\x06proto3"
+	"\x05Check\x126.vrooli.scenario_to_plugin.v1.conformance.CheckRequest\x1a7.vrooli.scenario_to_plugin.v1.conformance.CheckResponse\x12\x87\x01\n" +
+	"\n" +
+	"GetHistory\x12;.vrooli.scenario_to_plugin.v1.conformance.GetHistoryRequest\x1a<.vrooli.scenario_to_plugin.v1.conformance.GetHistoryResponseBaZ_github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-plugin/v1/conformance;conformance_v1b\x06proto3"
 
 var (
 	file_scenario_to_plugin_v1_conformance_conformance_proto_rawDescOnce sync.Once
@@ -216,21 +432,30 @@ func file_scenario_to_plugin_v1_conformance_conformance_proto_rawDescGZIP() []by
 	return file_scenario_to_plugin_v1_conformance_conformance_proto_rawDescData
 }
 
-var file_scenario_to_plugin_v1_conformance_conformance_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_scenario_to_plugin_v1_conformance_conformance_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_scenario_to_plugin_v1_conformance_conformance_proto_goTypes = []any{
-	(*CheckRequest)(nil),  // 0: vrooli.scenario_to_plugin.v1.conformance.CheckRequest
-	(*CheckResponse)(nil), // 1: vrooli.scenario_to_plugin.v1.conformance.CheckResponse
-	(*Finding)(nil),       // 2: vrooli.scenario_to_plugin.v1.conformance.Finding
+	(*CheckRequest)(nil),         // 0: vrooli.scenario_to_plugin.v1.conformance.CheckRequest
+	(*CheckResponse)(nil),        // 1: vrooli.scenario_to_plugin.v1.conformance.CheckResponse
+	(*Finding)(nil),              // 2: vrooli.scenario_to_plugin.v1.conformance.Finding
+	(*GetHistoryRequest)(nil),    // 3: vrooli.scenario_to_plugin.v1.conformance.GetHistoryRequest
+	(*GetHistoryResponse)(nil),   // 4: vrooli.scenario_to_plugin.v1.conformance.GetHistoryResponse
+	(*ConformanceRun)(nil),       // 5: vrooli.scenario_to_plugin.v1.conformance.ConformanceRun
+	(*wrapperspb.BoolValue)(nil), // 6: google.protobuf.BoolValue
 }
 var file_scenario_to_plugin_v1_conformance_conformance_proto_depIdxs = []int32{
 	2, // 0: vrooli.scenario_to_plugin.v1.conformance.CheckResponse.findings:type_name -> vrooli.scenario_to_plugin.v1.conformance.Finding
-	0, // 1: vrooli.scenario_to_plugin.v1.conformance.ConformanceService.Check:input_type -> vrooli.scenario_to_plugin.v1.conformance.CheckRequest
-	1, // 2: vrooli.scenario_to_plugin.v1.conformance.ConformanceService.Check:output_type -> vrooli.scenario_to_plugin.v1.conformance.CheckResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	5, // 1: vrooli.scenario_to_plugin.v1.conformance.GetHistoryResponse.runs:type_name -> vrooli.scenario_to_plugin.v1.conformance.ConformanceRun
+	6, // 2: vrooli.scenario_to_plugin.v1.conformance.ConformanceRun.passed:type_name -> google.protobuf.BoolValue
+	2, // 3: vrooli.scenario_to_plugin.v1.conformance.ConformanceRun.findings:type_name -> vrooli.scenario_to_plugin.v1.conformance.Finding
+	0, // 4: vrooli.scenario_to_plugin.v1.conformance.ConformanceService.Check:input_type -> vrooli.scenario_to_plugin.v1.conformance.CheckRequest
+	3, // 5: vrooli.scenario_to_plugin.v1.conformance.ConformanceService.GetHistory:input_type -> vrooli.scenario_to_plugin.v1.conformance.GetHistoryRequest
+	1, // 6: vrooli.scenario_to_plugin.v1.conformance.ConformanceService.Check:output_type -> vrooli.scenario_to_plugin.v1.conformance.CheckResponse
+	4, // 7: vrooli.scenario_to_plugin.v1.conformance.ConformanceService.GetHistory:output_type -> vrooli.scenario_to_plugin.v1.conformance.GetHistoryResponse
+	6, // [6:8] is the sub-list for method output_type
+	4, // [4:6] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_scenario_to_plugin_v1_conformance_conformance_proto_init() }
@@ -244,7 +469,7 @@ func file_scenario_to_plugin_v1_conformance_conformance_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_scenario_to_plugin_v1_conformance_conformance_proto_rawDesc), len(file_scenario_to_plugin_v1_conformance_conformance_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

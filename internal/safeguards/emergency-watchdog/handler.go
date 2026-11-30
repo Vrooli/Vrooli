@@ -481,9 +481,8 @@ func rootRecoveryArtifact(p paths) (platformgo.RenderedArtifact, error) {
 	return platformgo.RenderDefinition(d, "linux")
 }
 
-// definition builds the watchdog's one ServiceDefinition for a target. The
-// same argv renders on every platform; the interval comes from tuning so an
-// operator override reaches the native scheduler too.
+// definition builds the watchdog's ServiceDefinition for a target. The
+// shared definition owns native recovery arguments, and tuning owns cadence.
 func definition(target string, p paths) (platformgo.ServiceDefinition, error) {
 	setpoint := ""
 	if root, err := resolveWatchdogRootFn(); err == nil && strings.TrimSpace(root) != "" {

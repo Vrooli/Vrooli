@@ -1,6 +1,7 @@
 import datetime
 
 from buf.validate import validate_pb2 as _validate_pb2
+from compute_manager.v1.instance import instance_pb2 as _instance_pb2
 from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from google.protobuf.internal import containers as _containers
 from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
@@ -22,6 +23,23 @@ class ReceiptOutcome(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     RECEIPT_OUTCOME_AMBIGUOUS: _ClassVar[ReceiptOutcome]
     RECEIPT_OUTCOME_UNAVAILABLE: _ClassVar[ReceiptOutcome]
 
+class CloudTeardownState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CLOUD_TEARDOWN_STATE_UNSPECIFIED: _ClassVar[CloudTeardownState]
+    CLOUD_TEARDOWN_STATE_PENDING: _ClassVar[CloudTeardownState]
+    CLOUD_TEARDOWN_STATE_RELEASED: _ClassVar[CloudTeardownState]
+    CLOUD_TEARDOWN_STATE_REFUSED: _ClassVar[CloudTeardownState]
+    CLOUD_TEARDOWN_STATE_FAILED: _ClassVar[CloudTeardownState]
+    CLOUD_TEARDOWN_STATE_AMBIGUOUS: _ClassVar[CloudTeardownState]
+
+class CloudLeaseRenewalState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CLOUD_LEASE_RENEWAL_STATE_UNSPECIFIED: _ClassVar[CloudLeaseRenewalState]
+    CLOUD_LEASE_RENEWAL_STATE_DUE: _ClassVar[CloudLeaseRenewalState]
+    CLOUD_LEASE_RENEWAL_STATE_PENDING: _ClassVar[CloudLeaseRenewalState]
+    CLOUD_LEASE_RENEWAL_STATE_RENEWED: _ClassVar[CloudLeaseRenewalState]
+    CLOUD_LEASE_RENEWAL_STATE_BLOCKED: _ClassVar[CloudLeaseRenewalState]
+
 class ReleaseOperationStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     RELEASE_OPERATION_STATUS_UNSPECIFIED: _ClassVar[ReleaseOperationStatus]
@@ -39,6 +57,17 @@ RECEIPT_OUTCOME_VERIFIED: ReceiptOutcome
 RECEIPT_OUTCOME_FAILED: ReceiptOutcome
 RECEIPT_OUTCOME_AMBIGUOUS: ReceiptOutcome
 RECEIPT_OUTCOME_UNAVAILABLE: ReceiptOutcome
+CLOUD_TEARDOWN_STATE_UNSPECIFIED: CloudTeardownState
+CLOUD_TEARDOWN_STATE_PENDING: CloudTeardownState
+CLOUD_TEARDOWN_STATE_RELEASED: CloudTeardownState
+CLOUD_TEARDOWN_STATE_REFUSED: CloudTeardownState
+CLOUD_TEARDOWN_STATE_FAILED: CloudTeardownState
+CLOUD_TEARDOWN_STATE_AMBIGUOUS: CloudTeardownState
+CLOUD_LEASE_RENEWAL_STATE_UNSPECIFIED: CloudLeaseRenewalState
+CLOUD_LEASE_RENEWAL_STATE_DUE: CloudLeaseRenewalState
+CLOUD_LEASE_RENEWAL_STATE_PENDING: CloudLeaseRenewalState
+CLOUD_LEASE_RENEWAL_STATE_RENEWED: CloudLeaseRenewalState
+CLOUD_LEASE_RENEWAL_STATE_BLOCKED: CloudLeaseRenewalState
 RELEASE_OPERATION_STATUS_UNSPECIFIED: ReleaseOperationStatus
 RELEASE_OPERATION_STATUS_QUEUED: ReleaseOperationStatus
 RELEASE_OPERATION_STATUS_RUNNING: ReleaseOperationStatus
@@ -227,7 +256,7 @@ class RecoveryReceipt(_message.Message):
     def __init__(self, release_id: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., deployment_id: _Optional[str] = ..., action: _Optional[str] = ..., outcome: _Optional[str] = ..., health: _Optional[str] = ..., external_receipt: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., dry_run: _Optional[bool] = ..., bundle_sha256: _Optional[str] = ...) -> None: ...
 
 class ReleaseOperation(_message.Message):
-    __slots__ = ("operation_id", "release_id", "profile_id", "idempotency_key", "status", "active_stage", "error", "created_at", "updated_at", "completed_at")
+    __slots__ = ("operation_id", "release_id", "profile_id", "idempotency_key", "status", "active_stage", "error", "created_at", "updated_at", "completed_at", "cloud_step", "cloud_spend_quote_idempotency_key", "cloud_compute_manager_instance_id", "cloud_acquire_idempotency_key", "cloud_acquire_region", "cloud_acquire_receipt", "cloud_teardown_receipt", "cloud_lease_renewal_receipt")
     OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
     RELEASE_ID_FIELD_NUMBER: _ClassVar[int]
     PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
@@ -238,6 +267,14 @@ class ReleaseOperation(_message.Message):
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
     UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
     COMPLETED_AT_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_STEP_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_SPEND_QUOTE_IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_COMPUTE_MANAGER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_ACQUIRE_IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_ACQUIRE_REGION_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_ACQUIRE_RECEIPT_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_TEARDOWN_RECEIPT_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_LEASE_RENEWAL_RECEIPT_FIELD_NUMBER: _ClassVar[int]
     operation_id: str
     release_id: str
     profile_id: str
@@ -248,7 +285,171 @@ class ReleaseOperation(_message.Message):
     created_at: _timestamp_pb2.Timestamp
     updated_at: _timestamp_pb2.Timestamp
     completed_at: _timestamp_pb2.Timestamp
-    def __init__(self, operation_id: _Optional[str] = ..., release_id: _Optional[str] = ..., profile_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., status: _Optional[_Union[ReleaseOperationStatus, str]] = ..., active_stage: _Optional[str] = ..., error: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., completed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    cloud_step: ReleaseCloudStep
+    cloud_spend_quote_idempotency_key: str
+    cloud_compute_manager_instance_id: str
+    cloud_acquire_idempotency_key: str
+    cloud_acquire_region: str
+    cloud_acquire_receipt: CloudAcquireReceipt
+    cloud_teardown_receipt: CloudTeardownReceipt
+    cloud_lease_renewal_receipt: CloudLeaseRenewalReceipt
+    def __init__(self, operation_id: _Optional[str] = ..., release_id: _Optional[str] = ..., profile_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., status: _Optional[_Union[ReleaseOperationStatus, str]] = ..., active_stage: _Optional[str] = ..., error: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., completed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., cloud_step: _Optional[_Union[ReleaseCloudStep, _Mapping]] = ..., cloud_spend_quote_idempotency_key: _Optional[str] = ..., cloud_compute_manager_instance_id: _Optional[str] = ..., cloud_acquire_idempotency_key: _Optional[str] = ..., cloud_acquire_region: _Optional[str] = ..., cloud_acquire_receipt: _Optional[_Union[CloudAcquireReceipt, _Mapping]] = ..., cloud_teardown_receipt: _Optional[_Union[CloudTeardownReceipt, _Mapping]] = ..., cloud_lease_renewal_receipt: _Optional[_Union[CloudLeaseRenewalReceipt, _Mapping]] = ...) -> None: ...
+
+class CloudAcquireReceipt(_message.Message):
+    __slots__ = ("schema_version", "operation_id", "release_id", "profile_id", "acquisition_idempotency_key", "compute_manager_instance_id", "stored_target_sha256", "source_receipt_sha256", "persisted_at", "source_receipt")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    ACQUISITION_IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    COMPUTE_MANAGER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    STORED_TARGET_SHA256_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_RECEIPT_SHA256_FIELD_NUMBER: _ClassVar[int]
+    PERSISTED_AT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_RECEIPT_FIELD_NUMBER: _ClassVar[int]
+    schema_version: int
+    operation_id: str
+    release_id: str
+    profile_id: str
+    acquisition_idempotency_key: str
+    compute_manager_instance_id: str
+    stored_target_sha256: str
+    source_receipt_sha256: str
+    persisted_at: _timestamp_pb2.Timestamp
+    source_receipt: _instance_pb2.GetAcquireReceiptResponse
+    def __init__(self, schema_version: _Optional[int] = ..., operation_id: _Optional[str] = ..., release_id: _Optional[str] = ..., profile_id: _Optional[str] = ..., acquisition_idempotency_key: _Optional[str] = ..., compute_manager_instance_id: _Optional[str] = ..., stored_target_sha256: _Optional[str] = ..., source_receipt_sha256: _Optional[str] = ..., persisted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., source_receipt: _Optional[_Union[_instance_pb2.GetAcquireReceiptResponse, _Mapping]] = ...) -> None: ...
+
+class CloudTeardownReceipt(_message.Message):
+    __slots__ = ("schema_version", "operation_id", "release_id", "profile_id", "teardown_idempotency_key", "acquisition_receipt_sha256", "compute_manager_instance_id", "provider", "provider_instance_id", "stored_target_sha256", "state", "reason", "persisted_at", "owner_receipt")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    TEARDOWN_IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    ACQUISITION_RECEIPT_SHA256_FIELD_NUMBER: _ClassVar[int]
+    COMPUTE_MANAGER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    STORED_TARGET_SHA256_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    PERSISTED_AT_FIELD_NUMBER: _ClassVar[int]
+    OWNER_RECEIPT_FIELD_NUMBER: _ClassVar[int]
+    schema_version: int
+    operation_id: str
+    release_id: str
+    profile_id: str
+    teardown_idempotency_key: str
+    acquisition_receipt_sha256: str
+    compute_manager_instance_id: str
+    provider: str
+    provider_instance_id: str
+    stored_target_sha256: str
+    state: CloudTeardownState
+    reason: str
+    persisted_at: _timestamp_pb2.Timestamp
+    owner_receipt: _instance_pb2.ReleaseReceipt
+    def __init__(self, schema_version: _Optional[int] = ..., operation_id: _Optional[str] = ..., release_id: _Optional[str] = ..., profile_id: _Optional[str] = ..., teardown_idempotency_key: _Optional[str] = ..., acquisition_receipt_sha256: _Optional[str] = ..., compute_manager_instance_id: _Optional[str] = ..., provider: _Optional[str] = ..., provider_instance_id: _Optional[str] = ..., stored_target_sha256: _Optional[str] = ..., state: _Optional[_Union[CloudTeardownState, str]] = ..., reason: _Optional[str] = ..., persisted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., owner_receipt: _Optional[_Union[_instance_pb2.ReleaseReceipt, _Mapping]] = ...) -> None: ...
+
+class CloudLeaseRenewalReceipt(_message.Message):
+    __slots__ = ("schema_version", "operation_id", "release_id", "profile_id", "renewal_idempotency_key", "acquisition_receipt_sha256", "compute_manager_instance_id", "old_expires_at", "new_expires_at", "quote_idempotency_key", "quote_fingerprint", "authorization_fact", "state", "reason", "persisted_at", "compute_manager_provider", "compute_manager_provider_instance_id", "requested_until", "compute_manager_receipt")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    RELEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    RENEWAL_IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    ACQUISITION_RECEIPT_SHA256_FIELD_NUMBER: _ClassVar[int]
+    COMPUTE_MANAGER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    OLD_EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    NEW_EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
+    QUOTE_IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    QUOTE_FINGERPRINT_FIELD_NUMBER: _ClassVar[int]
+    AUTHORIZATION_FACT_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    PERSISTED_AT_FIELD_NUMBER: _ClassVar[int]
+    COMPUTE_MANAGER_PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    COMPUTE_MANAGER_PROVIDER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    REQUESTED_UNTIL_FIELD_NUMBER: _ClassVar[int]
+    COMPUTE_MANAGER_RECEIPT_FIELD_NUMBER: _ClassVar[int]
+    schema_version: int
+    operation_id: str
+    release_id: str
+    profile_id: str
+    renewal_idempotency_key: str
+    acquisition_receipt_sha256: str
+    compute_manager_instance_id: str
+    old_expires_at: _timestamp_pb2.Timestamp
+    new_expires_at: _timestamp_pb2.Timestamp
+    quote_idempotency_key: str
+    quote_fingerprint: str
+    authorization_fact: str
+    state: CloudLeaseRenewalState
+    reason: str
+    persisted_at: _timestamp_pb2.Timestamp
+    compute_manager_provider: str
+    compute_manager_provider_instance_id: str
+    requested_until: _timestamp_pb2.Timestamp
+    compute_manager_receipt: _instance_pb2.RenewalReceipt
+    def __init__(self, schema_version: _Optional[int] = ..., operation_id: _Optional[str] = ..., release_id: _Optional[str] = ..., profile_id: _Optional[str] = ..., renewal_idempotency_key: _Optional[str] = ..., acquisition_receipt_sha256: _Optional[str] = ..., compute_manager_instance_id: _Optional[str] = ..., old_expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., new_expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., quote_idempotency_key: _Optional[str] = ..., quote_fingerprint: _Optional[str] = ..., authorization_fact: _Optional[str] = ..., state: _Optional[_Union[CloudLeaseRenewalState, str]] = ..., reason: _Optional[str] = ..., persisted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., compute_manager_provider: _Optional[str] = ..., compute_manager_provider_instance_id: _Optional[str] = ..., requested_until: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., compute_manager_receipt: _Optional[_Union[_instance_pb2.RenewalReceipt, _Mapping]] = ...) -> None: ...
+
+class ReleaseCloudStep(_message.Message):
+    __slots__ = ("operation_id", "fence", "request_key", "request_digest", "state", "deployment_id", "owner_operation_id", "receipt_json", "reason", "updated_at", "verification_receipt_json", "recovery_idempotency_key", "recovery_owner_operation_id", "recovery_state", "recovery_preview_ref", "recovery_receipt_json", "recovery_reason", "verification_key", "verification_request_digest", "verification_state", "verification_attempted_at", "managed_dns_state", "managed_dns_reason", "managed_dns_evidence_sha256")
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    FENCE_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_KEY_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
+    OWNER_OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    RECEIPT_JSON_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    UPDATED_AT_FIELD_NUMBER: _ClassVar[int]
+    VERIFICATION_RECEIPT_JSON_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_OWNER_OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_STATE_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_PREVIEW_REF_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_RECEIPT_JSON_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_REASON_FIELD_NUMBER: _ClassVar[int]
+    VERIFICATION_KEY_FIELD_NUMBER: _ClassVar[int]
+    VERIFICATION_REQUEST_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    VERIFICATION_STATE_FIELD_NUMBER: _ClassVar[int]
+    VERIFICATION_ATTEMPTED_AT_FIELD_NUMBER: _ClassVar[int]
+    MANAGED_DNS_STATE_FIELD_NUMBER: _ClassVar[int]
+    MANAGED_DNS_REASON_FIELD_NUMBER: _ClassVar[int]
+    MANAGED_DNS_EVIDENCE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    fence: int
+    request_key: str
+    request_digest: str
+    state: str
+    deployment_id: str
+    owner_operation_id: str
+    receipt_json: str
+    reason: str
+    updated_at: _timestamp_pb2.Timestamp
+    verification_receipt_json: str
+    recovery_idempotency_key: str
+    recovery_owner_operation_id: str
+    recovery_state: str
+    recovery_preview_ref: str
+    recovery_receipt_json: str
+    recovery_reason: str
+    verification_key: str
+    verification_request_digest: str
+    verification_state: str
+    verification_attempted_at: _timestamp_pb2.Timestamp
+    managed_dns_state: str
+    managed_dns_reason: str
+    managed_dns_evidence_sha256: str
+    def __init__(self, operation_id: _Optional[str] = ..., fence: _Optional[int] = ..., request_key: _Optional[str] = ..., request_digest: _Optional[str] = ..., state: _Optional[str] = ..., deployment_id: _Optional[str] = ..., owner_operation_id: _Optional[str] = ..., receipt_json: _Optional[str] = ..., reason: _Optional[str] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., verification_receipt_json: _Optional[str] = ..., recovery_idempotency_key: _Optional[str] = ..., recovery_owner_operation_id: _Optional[str] = ..., recovery_state: _Optional[str] = ..., recovery_preview_ref: _Optional[str] = ..., recovery_receipt_json: _Optional[str] = ..., recovery_reason: _Optional[str] = ..., verification_key: _Optional[str] = ..., verification_request_digest: _Optional[str] = ..., verification_state: _Optional[str] = ..., verification_attempted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., managed_dns_state: _Optional[str] = ..., managed_dns_reason: _Optional[str] = ..., managed_dns_evidence_sha256: _Optional[str] = ...) -> None: ...
+
+class ReconcileCloudRecoveryOperationRequest(_message.Message):
+    __slots__ = ("operation_id",)
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    def __init__(self, operation_id: _Optional[str] = ...) -> None: ...
 
 class ReleasePlatformView(_message.Message):
     __slots__ = ("platform", "status", "error")
@@ -349,6 +550,48 @@ class GetReleaseOperationResponse(_message.Message):
     OPERATION_FIELD_NUMBER: _ClassVar[int]
     operation: ReleaseOperation
     def __init__(self, operation: _Optional[_Union[ReleaseOperation, _Mapping]] = ...) -> None: ...
+
+class ListReleaseOperationsByProfileRequest(_message.Message):
+    __slots__ = ("profile_id", "page_size", "page_token")
+    PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
+    PAGE_SIZE_FIELD_NUMBER: _ClassVar[int]
+    PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    profile_id: str
+    page_size: int
+    page_token: str
+    def __init__(self, profile_id: _Optional[str] = ..., page_size: _Optional[int] = ..., page_token: _Optional[str] = ...) -> None: ...
+
+class ListReleaseOperationsByProfileResponse(_message.Message):
+    __slots__ = ("operation_ids", "next_page_token")
+    OPERATION_IDS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_PAGE_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    operation_ids: _containers.RepeatedScalarFieldContainer[str]
+    next_page_token: str
+    def __init__(self, operation_ids: _Optional[_Iterable[str]] = ..., next_page_token: _Optional[str] = ...) -> None: ...
+
+class ResumeCloudOperationRequest(_message.Message):
+    __slots__ = ("operation_id",)
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    def __init__(self, operation_id: _Optional[str] = ...) -> None: ...
+
+class ResumeCloudVerificationRequest(_message.Message):
+    __slots__ = ("operation_id",)
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    def __init__(self, operation_id: _Optional[str] = ...) -> None: ...
+
+class RequestCloudTeardownRequest(_message.Message):
+    __slots__ = ("operation_id",)
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    def __init__(self, operation_id: _Optional[str] = ...) -> None: ...
+
+class RequestCloudLeaseRenewalRequest(_message.Message):
+    __slots__ = ("operation_id",)
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    def __init__(self, operation_id: _Optional[str] = ...) -> None: ...
 
 class ReleaseAlert(_message.Message):
     __slots__ = ("code", "severity", "target", "message", "next_action")
@@ -539,7 +782,7 @@ class RecoverReleaseResponse(_message.Message):
     def __init__(self, release_id: _Optional[str] = ..., dry_run: _Optional[bool] = ..., receipt: _Optional[_Union[RecoveryReceipt, _Mapping]] = ...) -> None: ...
 
 class StartReleaseRequest(_message.Message):
-    __slots__ = ("profile_id", "channel", "git_commit_hash", "artifact_digest", "candidate_id", "destination_revision_id", "authorization_epoch", "idempotency_key", "readiness_review_key", "release_version", "release_notes", "platforms", "cloud_manifest_json", "cloud_deployment_name", "cloud_bundle_path", "cloud_bundle_sha256", "cloud_bundle_size_bytes", "cloud_run_preflight")
+    __slots__ = ("profile_id", "channel", "git_commit_hash", "artifact_digest", "candidate_id", "destination_revision_id", "authorization_epoch", "idempotency_key", "readiness_review_key", "release_version", "release_notes", "platforms", "cloud_manifest_json", "cloud_deployment_name", "cloud_bundle_path", "cloud_bundle_sha256", "cloud_bundle_size_bytes", "cloud_run_preflight", "cloud_spend_quote_idempotency_key", "cloud_compute_manager_instance_id", "cloud_acquire_compute", "cloud_acquire_region")
     PROFILE_ID_FIELD_NUMBER: _ClassVar[int]
     CHANNEL_FIELD_NUMBER: _ClassVar[int]
     GIT_COMMIT_HASH_FIELD_NUMBER: _ClassVar[int]
@@ -558,6 +801,10 @@ class StartReleaseRequest(_message.Message):
     CLOUD_BUNDLE_SHA256_FIELD_NUMBER: _ClassVar[int]
     CLOUD_BUNDLE_SIZE_BYTES_FIELD_NUMBER: _ClassVar[int]
     CLOUD_RUN_PREFLIGHT_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_SPEND_QUOTE_IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_COMPUTE_MANAGER_INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_ACQUIRE_COMPUTE_FIELD_NUMBER: _ClassVar[int]
+    CLOUD_ACQUIRE_REGION_FIELD_NUMBER: _ClassVar[int]
     profile_id: str
     channel: str
     git_commit_hash: str
@@ -576,7 +823,11 @@ class StartReleaseRequest(_message.Message):
     cloud_bundle_sha256: str
     cloud_bundle_size_bytes: int
     cloud_run_preflight: bool
-    def __init__(self, profile_id: _Optional[str] = ..., channel: _Optional[str] = ..., git_commit_hash: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., idempotency_key: _Optional[str] = ..., readiness_review_key: _Optional[str] = ..., release_version: _Optional[str] = ..., release_notes: _Optional[str] = ..., platforms: _Optional[_Iterable[str]] = ..., cloud_manifest_json: _Optional[str] = ..., cloud_deployment_name: _Optional[str] = ..., cloud_bundle_path: _Optional[str] = ..., cloud_bundle_sha256: _Optional[str] = ..., cloud_bundle_size_bytes: _Optional[int] = ..., cloud_run_preflight: _Optional[bool] = ...) -> None: ...
+    cloud_spend_quote_idempotency_key: str
+    cloud_compute_manager_instance_id: str
+    cloud_acquire_compute: bool
+    cloud_acquire_region: str
+    def __init__(self, profile_id: _Optional[str] = ..., channel: _Optional[str] = ..., git_commit_hash: _Optional[str] = ..., artifact_digest: _Optional[str] = ..., candidate_id: _Optional[str] = ..., destination_revision_id: _Optional[str] = ..., authorization_epoch: _Optional[int] = ..., idempotency_key: _Optional[str] = ..., readiness_review_key: _Optional[str] = ..., release_version: _Optional[str] = ..., release_notes: _Optional[str] = ..., platforms: _Optional[_Iterable[str]] = ..., cloud_manifest_json: _Optional[str] = ..., cloud_deployment_name: _Optional[str] = ..., cloud_bundle_path: _Optional[str] = ..., cloud_bundle_sha256: _Optional[str] = ..., cloud_bundle_size_bytes: _Optional[int] = ..., cloud_run_preflight: _Optional[bool] = ..., cloud_spend_quote_idempotency_key: _Optional[str] = ..., cloud_compute_manager_instance_id: _Optional[str] = ..., cloud_acquire_compute: _Optional[bool] = ..., cloud_acquire_region: _Optional[str] = ...) -> None: ...
 
 class StartReleaseResponse(_message.Message):
     __slots__ = ("operation_id", "release_id", "status", "release", "operation")

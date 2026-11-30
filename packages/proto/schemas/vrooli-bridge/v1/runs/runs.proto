@@ -116,6 +116,11 @@ service RunsService {
   // run after a client disconnect is just calling GetRun again.
   rpc GetRun(GetRunRequest) returns (GetRunResponse);
 
+  // GetLocalTargetReceipt projects a terminal run and its persisted event
+  // history into explicitly local-only evidence. Owner-gated; the response
+  // always has lane_eligible=false and cannot certify a real target lane.
+  rpc GetLocalTargetReceipt(GetLocalTargetReceiptRequest) returns (GetLocalTargetReceiptResponse);
+
   // ListRuns returns runs newest-first, optionally filtered by node. Owner-gated.
   rpc ListRuns(ListRunsRequest) returns (ListRunsResponse);
 
@@ -152,6 +157,32 @@ message GetRunResponse {
 
   // The full persisted event history for the run, in sequence order.
   repeated vrooli.vrooli_bridge.v1.shared.RunEvent events = 2;
+}
+
+// GetLocalTargetReceiptRequest reattaches to a durable run by its server-owned
+// id. Only terminal local contract runs with consistent persisted exit events
+// can produce a receipt.
+message GetLocalTargetReceiptRequest {
+  string id = 1;
+}
+
+// GetLocalTargetReceiptResponse is a projection of Bridge's existing durable
+// run/event store. Its provenance and eligibility fields are pinned by the
+// local projector and must not be promoted into real target-lane evidence.
+message GetLocalTargetReceiptResponse {
+  int32 schema_version = 1;
+  string lane = 2;
+  string target_id = 3;
+  string target_class = 4;
+  string provenance = 5;
+  string run_id = 6;
+  string scenario = 7;
+  string verb = 8;
+  string status = 9;
+  int32 exit_code = 10;
+  repeated string evidence_refs = 11;
+  google.protobuf.Timestamp captured_at = 12;
+  bool lane_eligible = 13;
 }
 
 message ListRunsRequest {

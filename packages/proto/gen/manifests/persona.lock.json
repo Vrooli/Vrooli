@@ -17,7 +17,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -74,7 +74,7 @@
     "gen/python/persona/v1/shared/health_pb2.py": "sha256:cb0b537efd3b203ed045edaa02a5cdc6a814ddd4a57df740979cdf7280241ed3",
     "gen/python/persona/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
     "gen/python/persona/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
     "gen/typescript/persona/v1/access/access_pb.ts": "sha256:b8889fab06ac8fbf3ebf6fc4f16439b96cdc752bb86eee1f42af0a18e8ba473c",
     "gen/typescript/persona/v1/accounts/accounts_pb.ts": "sha256:b4a279efd4348acafedccdf5929808d3275f1fc0c38c02d6c7ab995129e656ab",
     "gen/typescript/persona/v1/capabilities/capabilities_pb.ts": "sha256:f06c73cce443cce85a537937fe2447e728f89b71d235eadb4d87da76edbaf7ff",

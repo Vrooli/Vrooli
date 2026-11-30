@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file scenario-to-cloud/v1/health/health.proto.
  */
 export const file_scenario_to_cloud_v1_health_health: GenFile = /*@__PURE__*/
-  fileDesc("CihzY2VuYXJpby10by1jbG91ZC92MS9oZWFsdGgvaGVhbHRoLnByb3RvEiJ2cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuaGVhbHRoIn8KC0hlYWx0aENoZWNrEgoKAmlkGAEgASgJEj8KBnN0YXR1cxgCIAEoDjIvLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5oZWFsdGguQ2hlY2tTdGF0dXMSEwoLcmVhc29uX2NvZGUYAyABKAkSDgoGZGV0YWlsGAQgASgJIoYEChFIZWFsdGhPYnNlcnZhdGlvbhIVCg1kZXBsb3ltZW50X2lkGAEgASgJEhEKCXRhcmdldF9pZBgCIAEoCRIfChdvYnNlcnZlZF9yZWxlYXNlX2RpZ2VzdBgDIAEoCRIlCh1vYnNlcnZlZF9jb25maWd1cmF0aW9uX2RpZ2VzdBgEIAEoCRIvCgtvYnNlcnZlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASQAoGc3RhdHVzGAYgASgOMjAudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmhlYWx0aC5IZWFsdGhTdGF0dXMSPwoGY2hlY2tzGAcgAygLMi8udnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmhlYWx0aC5IZWFsdGhDaGVjaxJACglmcmVzaG5lc3MYCCABKA4yLS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuaGVhbHRoLkZyZXNobmVzcxIUCgxwcm9kdWNlcl9yZWYYCSABKAkSDwoHcGFydGlhbBgKIAEoCBIcChRtaXNzaW5nX2RlcGVuZGVuY2llcxgLIAMoCRJECgxuZXh0X2FjdGlvbnMYDCADKAsyLi52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZXJyb3JzLk5leHRBY3Rpb24iNAobR2V0SGVhbHRoT2JzZXJ2YXRpb25SZXF1ZXN0EhUKDWRlcGxveW1lbnRfaWQYASABKAkiggEKHEdldEhlYWx0aE9ic2VydmF0aW9uUmVzcG9uc2USFgoOc2NoZW1hX3ZlcnNpb24YASABKAkSSgoLb2JzZXJ2YXRpb24YAiABKAsyNS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuaGVhbHRoLkhlYWx0aE9ic2VydmF0aW9uKpwBCgxIZWFsdGhTdGF0dXMSHQoZSEVBTFRIX1NUQVRVU19VTlNQRUNJRklFRBAAEhkKFUhFQUxUSF9TVEFUVVNfSEVBTFRIWRABEhoKFkhFQUxUSF9TVEFUVVNfREVHUkFERUQQAhIbChdIRUFMVEhfU1RBVFVTX1VOSEVBTFRIWRADEhkKFUhFQUxUSF9TVEFUVVNfVU5LTk9XThAEKmkKCUZyZXNobmVzcxIZChVGUkVTSE5FU1NfVU5TUEVDSUZJRUQQABIVChFGUkVTSE5FU1NfQ1VSUkVOVBABEhMKD0ZSRVNITkVTU19TVEFMRRACEhUKEUZSRVNITkVTU19VTktOT1dOEAMqrgEKC0NoZWNrU3RhdHVzEhwKGENIRUNLX1NUQVRVU19VTlNQRUNJRklFRBAAEhcKE0NIRUNLX1NUQVRVU19QQVNTRUQQARIXChNDSEVDS19TVEFUVVNfV0FSTkVEEAISFwoTQ0hFQ0tfU1RBVFVTX0ZBSUxFRBADEhgKFENIRUNLX1NUQVRVU19TS0lQUEVEEAQSHAoYQ0hFQ0tfU1RBVFVTX1VOQVZBSUxBQkxFEAUyqwEKDUhlYWx0aFNlcnZpY2USmQEKFEdldEhlYWx0aE9ic2VydmF0aW9uEj8udnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmhlYWx0aC5HZXRIZWFsdGhPYnNlcnZhdGlvblJlcXVlc3QaQC52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuaGVhbHRoLkdldEhlYWx0aE9ic2VydmF0aW9uUmVzcG9uc2VCVVpTZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9zY2VuYXJpby10by1jbG91ZC92MS9oZWFsdGg7aGVhbHRodjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_scenario_to_cloud_v1_errors_errors]);
+  fileDesc("CihzY2VuYXJpby10by1jbG91ZC92MS9oZWFsdGgvaGVhbHRoLnByb3RvEiJ2cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuaGVhbHRoIn8KC0hlYWx0aENoZWNrEgoKAmlkGAEgASgJEj8KBnN0YXR1cxgCIAEoDjIvLnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5oZWFsdGguQ2hlY2tTdGF0dXMSEwoLcmVhc29uX2NvZGUYAyABKAkSDgoGZGV0YWlsGAQgASgJIt8EChFIZWFsdGhPYnNlcnZhdGlvbhIVCg1kZXBsb3ltZW50X2lkGAEgASgJEhEKCXRhcmdldF9pZBgCIAEoCRIfChdvYnNlcnZlZF9yZWxlYXNlX2RpZ2VzdBgDIAEoCRIlCh1vYnNlcnZlZF9jb25maWd1cmF0aW9uX2RpZ2VzdBgEIAEoCRIvCgtvYnNlcnZlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASQAoGc3RhdHVzGAYgASgOMjAudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmhlYWx0aC5IZWFsdGhTdGF0dXMSPwoGY2hlY2tzGAcgAygLMi8udnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmhlYWx0aC5IZWFsdGhDaGVjaxJACglmcmVzaG5lc3MYCCABKA4yLS52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuaGVhbHRoLkZyZXNobmVzcxIUCgxwcm9kdWNlcl9yZWYYCSABKAkSDwoHcGFydGlhbBgKIAEoCBIcChRtaXNzaW5nX2RlcGVuZGVuY2llcxgLIAMoCRJECgxuZXh0X2FjdGlvbnMYDCADKAsyLi52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuZXJyb3JzLk5leHRBY3Rpb24SVwoVY2VydGlmaWNhdGVfbGlmZWN5Y2xlGA0gASgLMjgudnJvb2xpLnNjZW5hcmlvX3RvX2Nsb3VkLnYxLmhlYWx0aC5DZXJ0aWZpY2F0ZUxpZmVjeWNsZSK9AQoUQ2VydGlmaWNhdGVMaWZlY3ljbGUSLwoLb2JzZXJ2ZWRfYXQYASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCW5vdF9hZnRlchgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRY2VydGlmaWNhdGVfc3RhdGUYAyABKAkSFQoNcmVuZXdhbF9zdGF0ZRgEIAEoCRITCgtyZWFzb25fY29kZRgFIAEoCSI0ChtHZXRIZWFsdGhPYnNlcnZhdGlvblJlcXVlc3QSFQoNZGVwbG95bWVudF9pZBgBIAEoCSKCAQocR2V0SGVhbHRoT2JzZXJ2YXRpb25SZXNwb25zZRIWCg5zY2hlbWFfdmVyc2lvbhgBIAEoCRJKCgtvYnNlcnZhdGlvbhgCIAEoCzI1LnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5oZWFsdGguSGVhbHRoT2JzZXJ2YXRpb24qnAEKDEhlYWx0aFN0YXR1cxIdChlIRUFMVEhfU1RBVFVTX1VOU1BFQ0lGSUVEEAASGQoVSEVBTFRIX1NUQVRVU19IRUFMVEhZEAESGgoWSEVBTFRIX1NUQVRVU19ERUdSQURFRBACEhsKF0hFQUxUSF9TVEFUVVNfVU5IRUFMVEhZEAMSGQoVSEVBTFRIX1NUQVRVU19VTktOT1dOEAQqaQoJRnJlc2huZXNzEhkKFUZSRVNITkVTU19VTlNQRUNJRklFRBAAEhUKEUZSRVNITkVTU19DVVJSRU5UEAESEwoPRlJFU0hORVNTX1NUQUxFEAISFQoRRlJFU0hORVNTX1VOS05PV04QAyquAQoLQ2hlY2tTdGF0dXMSHAoYQ0hFQ0tfU1RBVFVTX1VOU1BFQ0lGSUVEEAASFwoTQ0hFQ0tfU1RBVFVTX1BBU1NFRBABEhcKE0NIRUNLX1NUQVRVU19XQVJORUQQAhIXChNDSEVDS19TVEFUVVNfRkFJTEVEEAMSGAoUQ0hFQ0tfU1RBVFVTX1NLSVBQRUQQBBIcChhDSEVDS19TVEFUVVNfVU5BVkFJTEFCTEUQBTKrAQoNSGVhbHRoU2VydmljZRKZAQoUR2V0SGVhbHRoT2JzZXJ2YXRpb24SPy52cm9vbGkuc2NlbmFyaW9fdG9fY2xvdWQudjEuaGVhbHRoLkdldEhlYWx0aE9ic2VydmF0aW9uUmVxdWVzdBpALnZyb29saS5zY2VuYXJpb190b19jbG91ZC52MS5oZWFsdGguR2V0SGVhbHRoT2JzZXJ2YXRpb25SZXNwb25zZUJVWlNnaXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3NjZW5hcmlvLXRvLWNsb3VkL3YxL2hlYWx0aDtoZWFsdGh2MWIGcHJvdG8z", [file_google_protobuf_timestamp, file_scenario_to_cloud_v1_errors_errors]);
 
 /**
  * HealthCheck is one named check. The stable ids are: host_presence,
@@ -144,6 +144,14 @@ export type HealthObservation = Message<"vrooli.scenario_to_cloud.v1.health.Heal
    * @generated from field: repeated vrooli.scenario_to_cloud.v1.errors.NextAction next_actions = 12;
    */
   nextActions: NextAction[];
+
+  /**
+   * Certificate facts sampled from the same tlsinfo probe as edge_tls. The
+   * containing observation binds them to deployment/target/release identity.
+   *
+   * @generated from field: vrooli.scenario_to_cloud.v1.health.CertificateLifecycle certificate_lifecycle = 13;
+   */
+  certificateLifecycle?: CertificateLifecycle | undefined;
 };
 
 /**
@@ -152,6 +160,51 @@ export type HealthObservation = Message<"vrooli.scenario_to_cloud.v1.health.Heal
  */
 export const HealthObservationSchema: GenMessage<HealthObservation> = /*@__PURE__*/
   messageDesc(file_scenario_to_cloud_v1_health_health, 1);
+
+/**
+ * @generated from message vrooli.scenario_to_cloud.v1.health.CertificateLifecycle
+ */
+export type CertificateLifecycle = Message<"vrooli.scenario_to_cloud.v1.health.CertificateLifecycle"> & {
+  /**
+   * Time at which this TLS probe completed (distinct from live-state observed_at).
+   *
+   * @generated from field: google.protobuf.Timestamp observed_at = 1;
+   */
+  observedAt?: Timestamp | undefined;
+
+  /**
+   * Exact leaf certificate expiry returned by tlsinfo; absent if unavailable.
+   *
+   * @generated from field: google.protobuf.Timestamp not_after = 2;
+   */
+  notAfter?: Timestamp | undefined;
+
+  /**
+   * valid/expired/unavailable. This describes certificate time validity only.
+   *
+   * @generated from field: string certificate_state = 3;
+   */
+  certificateState: string;
+
+  /**
+   * blocked while the source snapshot does not report renewal execution state.
+   *
+   * @generated from field: string renewal_state = 4;
+   */
+  renewalState: string;
+
+  /**
+   * @generated from field: string reason_code = 5;
+   */
+  reasonCode: string;
+};
+
+/**
+ * Describes the message vrooli.scenario_to_cloud.v1.health.CertificateLifecycle.
+ * Use `create(CertificateLifecycleSchema)` to create a new message.
+ */
+export const CertificateLifecycleSchema: GenMessage<CertificateLifecycle> = /*@__PURE__*/
+  messageDesc(file_scenario_to_cloud_v1_health_health, 2);
 
 /**
  * @generated from message vrooli.scenario_to_cloud.v1.health.GetHealthObservationRequest
@@ -170,7 +223,7 @@ export type GetHealthObservationRequest = Message<"vrooli.scenario_to_cloud.v1.h
  * Use `create(GetHealthObservationRequestSchema)` to create a new message.
  */
 export const GetHealthObservationRequestSchema: GenMessage<GetHealthObservationRequest> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_health_health, 2);
+  messageDesc(file_scenario_to_cloud_v1_health_health, 3);
 
 /**
  * @generated from message vrooli.scenario_to_cloud.v1.health.GetHealthObservationResponse
@@ -194,7 +247,7 @@ export type GetHealthObservationResponse = Message<"vrooli.scenario_to_cloud.v1.
  * Use `create(GetHealthObservationResponseSchema)` to create a new message.
  */
 export const GetHealthObservationResponseSchema: GenMessage<GetHealthObservationResponse> = /*@__PURE__*/
-  messageDesc(file_scenario_to_cloud_v1_health_health, 3);
+  messageDesc(file_scenario_to_cloud_v1_health_health, 4);
 
 /**
  * HealthStatus is the overall deployment verdict. UNKNOWN is a real answer:

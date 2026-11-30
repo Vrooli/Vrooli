@@ -36,12 +36,18 @@ const (
 	// WorkflowSearchServiceSearchWorkflowsProcedure is the fully-qualified name of the
 	// WorkflowSearchService's SearchWorkflows RPC.
 	WorkflowSearchServiceSearchWorkflowsProcedure = "/vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchWorkflows"
+	// WorkflowSearchServiceSearchTestSetupProcedure is the fully-qualified name of the
+	// WorkflowSearchService's SearchTestSetup RPC.
+	WorkflowSearchServiceSearchTestSetupProcedure = "/vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchTestSetup"
 )
 
 // WorkflowSearchServiceClient is a client for the
 // vrooli.workflow_health.v1.workflows.WorkflowSearchService service.
 type WorkflowSearchServiceClient interface {
 	SearchWorkflows(context.Context, *connect.Request[workflows.SearchWorkflowsRequest]) (*connect.Response[workflows.SearchWorkflowsResponse], error)
+	// SearchTestSetup returns static, source-attributed BAS setup anatomy. It
+	// does not report test health or runtime execution outcomes.
+	SearchTestSetup(context.Context, *connect.Request[workflows.SearchTestSetupRequest]) (*connect.Response[workflows.SearchTestSetupResponse], error)
 }
 
 // NewWorkflowSearchServiceClient constructs a client for the
@@ -62,12 +68,19 @@ func NewWorkflowSearchServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(workflowSearchServiceMethods.ByName("SearchWorkflows")),
 			connect.WithClientOptions(opts...),
 		),
+		searchTestSetup: connect.NewClient[workflows.SearchTestSetupRequest, workflows.SearchTestSetupResponse](
+			httpClient,
+			baseURL+WorkflowSearchServiceSearchTestSetupProcedure,
+			connect.WithSchema(workflowSearchServiceMethods.ByName("SearchTestSetup")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // workflowSearchServiceClient implements WorkflowSearchServiceClient.
 type workflowSearchServiceClient struct {
 	searchWorkflows *connect.Client[workflows.SearchWorkflowsRequest, workflows.SearchWorkflowsResponse]
+	searchTestSetup *connect.Client[workflows.SearchTestSetupRequest, workflows.SearchTestSetupResponse]
 }
 
 // SearchWorkflows calls vrooli.workflow_health.v1.workflows.WorkflowSearchService.SearchWorkflows.
@@ -75,10 +88,18 @@ func (c *workflowSearchServiceClient) SearchWorkflows(ctx context.Context, req *
 	return c.searchWorkflows.CallUnary(ctx, req)
 }
 
+// SearchTestSetup calls vrooli.workflow_health.v1.workflows.WorkflowSearchService.SearchTestSetup.
+func (c *workflowSearchServiceClient) SearchTestSetup(ctx context.Context, req *connect.Request[workflows.SearchTestSetupRequest]) (*connect.Response[workflows.SearchTestSetupResponse], error) {
+	return c.searchTestSetup.CallUnary(ctx, req)
+}
+
 // WorkflowSearchServiceHandler is an implementation of the
 // vrooli.workflow_health.v1.workflows.WorkflowSearchService service.
 type WorkflowSearchServiceHandler interface {
 	SearchWorkflows(context.Context, *connect.Request[workflows.SearchWorkflowsRequest]) (*connect.Response[workflows.SearchWorkflowsResponse], error)
+	// SearchTestSetup returns static, source-attributed BAS setup anatomy. It
+	// does not report test health or runtime execution outcomes.
+	SearchTestSetup(context.Context, *connect.Request[workflows.SearchTestSetupRequest]) (*connect.Response[workflows.SearchTestSetupResponse], error)
 }
 
 // NewWorkflowSearchServiceHandler builds an HTTP handler from the service implementation. It
@@ -94,10 +115,18 @@ func NewWorkflowSearchServiceHandler(svc WorkflowSearchServiceHandler, opts ...c
 		connect.WithSchema(workflowSearchServiceMethods.ByName("SearchWorkflows")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workflowSearchServiceSearchTestSetupHandler := connect.NewUnaryHandler(
+		WorkflowSearchServiceSearchTestSetupProcedure,
+		svc.SearchTestSetup,
+		connect.WithSchema(workflowSearchServiceMethods.ByName("SearchTestSetup")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.workflow_health.v1.workflows.WorkflowSearchService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case WorkflowSearchServiceSearchWorkflowsProcedure:
 			workflowSearchServiceSearchWorkflowsHandler.ServeHTTP(w, r)
+		case WorkflowSearchServiceSearchTestSetupProcedure:
+			workflowSearchServiceSearchTestSetupHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -109,4 +138,8 @@ type UnimplementedWorkflowSearchServiceHandler struct{}
 
 func (UnimplementedWorkflowSearchServiceHandler) SearchWorkflows(context.Context, *connect.Request[workflows.SearchWorkflowsRequest]) (*connect.Response[workflows.SearchWorkflowsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.workflow_health.v1.workflows.WorkflowSearchService.SearchWorkflows is not implemented"))
+}
+
+func (UnimplementedWorkflowSearchServiceHandler) SearchTestSetup(context.Context, *connect.Request[workflows.SearchTestSetupRequest]) (*connect.Response[workflows.SearchTestSetupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.workflow_health.v1.workflows.WorkflowSearchService.SearchTestSetup is not implemented"))
 }

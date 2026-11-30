@@ -532,28 +532,10 @@ Greenfield schemas should not create compatibility shims.
 
 ## Generation Workflow
 
-After any schema change:
-
-```bash
-cd packages/proto
-# For a routine focused schema edit:
-make generate SCENARIO=<scenario>
-# For several related edits, pass a space-separated scenario list:
-make generate SCENARIO="<scenario-a> <scenario-b>"
-# Use the full-fleet form deliberately after plugin or vendor changes:
-make generate
-make lint
-make breaking SCENARIO=<scenario>
-make verify-committed-gen
-```
-
-`gen/`, `gen/descriptor/image.binpb`, and `gen/manifests/*.lock.json` are
-committed artifacts. They must stay in sync with `schemas/`. Do not hand-edit
-generated code or manifests.
-
-`make verify-committed-gen` is the CI-style sync gate: it runs the same staged
-generation path as `make generate` and fails if committed generated artifacts,
-descriptors, or manifests drift from schema sources.
+Generation, verification, and artifact-refresh procedures are maintained in
+the [Proto Codegen Pipeline](../../docs/development/proto.md). Follow its
+routine scoped generation path and verify committed output there; do not
+hand-edit generated code or manifests.
 
 ---
 
@@ -603,7 +585,5 @@ Before committing proto changes:
 - [ ] Deprecated items include `@deprecated` and proto deprecation options where
       available.
 - [ ] Reserved fields explain what was removed and why.
-- [ ] `make lint` passes.
-- [ ] `make generate SCENARIO=<scenario>` and `make verify-committed-gen` leave
-      generated artifacts in sync. Use full `make generate` deliberately after
-      plugin or vendored-module changes.
+- [ ] Complete the canonical Proto lint, generation, and committed-artifact
+      checks in the [Proto Codegen Pipeline](../../docs/development/proto.md).

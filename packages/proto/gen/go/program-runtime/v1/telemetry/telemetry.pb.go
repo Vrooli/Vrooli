@@ -36,6 +36,7 @@ const (
 	EventKind_PROGRAM_CANCELLED      EventKind = 9
 	EventKind_NOMINATION             EventKind = 10
 	EventKind_COVERAGE_MISS          EventKind = 11
+	EventKind_BINDING_CALL_MEASURED  EventKind = 12
 )
 
 // Enum value maps for EventKind.
@@ -53,6 +54,7 @@ var (
 		9:  "PROGRAM_CANCELLED",
 		10: "NOMINATION",
 		11: "COVERAGE_MISS",
+		12: "BINDING_CALL_MEASURED",
 	}
 	EventKind_value = map[string]int32{
 		"EVENT_KIND_UNSPECIFIED": 0,
@@ -67,6 +69,7 @@ var (
 		"PROGRAM_CANCELLED":      9,
 		"NOMINATION":             10,
 		"COVERAGE_MISS":          11,
+		"BINDING_CALL_MEASURED":  12,
 	}
 )
 
@@ -125,8 +128,14 @@ type ProgramEvent struct {
 	CallerAgentProfile string `protobuf:"bytes,23,opt,name=caller_agent_profile,json=callerAgentProfile,proto3" json:"caller_agent_profile,omitempty"`
 	CallerSkillId      string `protobuf:"bytes,24,opt,name=caller_skill_id,json=callerSkillId,proto3" json:"caller_skill_id,omitempty"`
 	CallerHarness      string `protobuf:"bytes,25,opt,name=caller_harness,json=callerHarness,proto3" json:"caller_harness,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Present only on terminal lifecycle events that completed in the runtime.
+	ExecutionWallTimeMs *int64 `protobuf:"varint,26,opt,name=execution_wall_time_ms,json=executionWallTimeMs,proto3,oneof" json:"execution_wall_time_ms,omitempty"`
+	// Present on BINDING_CALL_MEASURED; links this event to the durable binding ledger.
+	BindingInvocationId  string `protobuf:"bytes,27,opt,name=binding_invocation_id,json=bindingInvocationId,proto3" json:"binding_invocation_id,omitempty"`
+	BindingCallLatencyMs *int64 `protobuf:"varint,28,opt,name=binding_call_latency_ms,json=bindingCallLatencyMs,proto3,oneof" json:"binding_call_latency_ms,omitempty"`
+	BindingCallOutcome   string `protobuf:"bytes,29,opt,name=binding_call_outcome,json=bindingCallOutcome,proto3" json:"binding_call_outcome,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *ProgramEvent) Reset() {
@@ -334,6 +343,34 @@ func (x *ProgramEvent) GetCallerHarness() string {
 	return ""
 }
 
+func (x *ProgramEvent) GetExecutionWallTimeMs() int64 {
+	if x != nil && x.ExecutionWallTimeMs != nil {
+		return *x.ExecutionWallTimeMs
+	}
+	return 0
+}
+
+func (x *ProgramEvent) GetBindingInvocationId() string {
+	if x != nil {
+		return x.BindingInvocationId
+	}
+	return ""
+}
+
+func (x *ProgramEvent) GetBindingCallLatencyMs() int64 {
+	if x != nil && x.BindingCallLatencyMs != nil {
+		return *x.BindingCallLatencyMs
+	}
+	return 0
+}
+
+func (x *ProgramEvent) GetBindingCallOutcome() string {
+	if x != nil {
+		return x.BindingCallOutcome
+	}
+	return ""
+}
+
 type ListEventsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionId     string                 `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -434,7 +471,7 @@ var File_program_runtime_v1_telemetry_telemetry_proto protoreflect.FileDescripto
 
 const file_program_runtime_v1_telemetry_telemetry_proto_rawDesc = "" +
 	"\n" +
-	",program-runtime/v1/telemetry/telemetry.proto\x12#vrooli.program_runtime.v1.telemetry\"\xb7\a\n" +
+	",program-runtime/v1/telemetry/telemetry.proto\x12#vrooli.program_runtime.v1.telemetry\"\xca\t\n" +
 	"\fProgramEvent\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1f\n" +
 	"\voccurred_at\x18\x02 \x01(\tR\n" +
@@ -467,13 +504,19 @@ const file_program_runtime_v1_telemetry_telemetry_proto_rawDesc = "" +
 	"\rcaller_run_id\x18\x16 \x01(\tR\vcallerRunId\x120\n" +
 	"\x14caller_agent_profile\x18\x17 \x01(\tR\x12callerAgentProfile\x12&\n" +
 	"\x0fcaller_skill_id\x18\x18 \x01(\tR\rcallerSkillId\x12%\n" +
-	"\x0ecaller_harness\x18\x19 \x01(\tR\rcallerHarness\"v\n" +
+	"\x0ecaller_harness\x18\x19 \x01(\tR\rcallerHarness\x128\n" +
+	"\x16execution_wall_time_ms\x18\x1a \x01(\x03H\x00R\x13executionWallTimeMs\x88\x01\x01\x122\n" +
+	"\x15binding_invocation_id\x18\x1b \x01(\tR\x13bindingInvocationId\x12:\n" +
+	"\x17binding_call_latency_ms\x18\x1c \x01(\x03H\x01R\x14bindingCallLatencyMs\x88\x01\x01\x120\n" +
+	"\x14binding_call_outcome\x18\x1d \x01(\tR\x12bindingCallOutcomeB\x19\n" +
+	"\x17_execution_wall_time_msB\x1a\n" +
+	"\x18_binding_call_latency_ms\"v\n" +
 	"\x11ListEventsRequest\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12B\n" +
 	"\x04kind\x18\x02 \x01(\x0e2..vrooli.program_runtime.v1.telemetry.EventKindR\x04kind\"_\n" +
 	"\x12ListEventsResponse\x12I\n" +
-	"\x06events\x18\x01 \x03(\v21.vrooli.program_runtime.v1.telemetry.ProgramEventR\x06events*\x8f\x02\n" +
+	"\x06events\x18\x01 \x03(\v21.vrooli.program_runtime.v1.telemetry.ProgramEventR\x06events*\xaa\x02\n" +
 	"\tEventKind\x12\x1a\n" +
 	"\x16EVENT_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11PROGRAM_SUBMITTED\x10\x01\x12\x15\n" +
@@ -488,7 +531,8 @@ const file_program_runtime_v1_telemetry_telemetry_proto_rawDesc = "" +
 	"\n" +
 	"NOMINATION\x10\n" +
 	"\x12\x11\n" +
-	"\rCOVERAGE_MISS\x10\v2\x91\x01\n" +
+	"\rCOVERAGE_MISS\x10\v\x12\x19\n" +
+	"\x15BINDING_CALL_MEASURED\x10\f2\x91\x01\n" +
 	"\x10TelemetryService\x12}\n" +
 	"\n" +
 	"ListEvents\x126.vrooli.program_runtime.v1.telemetry.ListEventsRequest\x1a7.vrooli.program_runtime.v1.telemetry.ListEventsResponseBZZXgithub.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/telemetry;telemetry_v1b\x06proto3"
@@ -531,6 +575,7 @@ func file_program_runtime_v1_telemetry_telemetry_proto_init() {
 	if File_program_runtime_v1_telemetry_telemetry_proto != nil {
 		return
 	}
+	file_program_runtime_v1_telemetry_telemetry_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

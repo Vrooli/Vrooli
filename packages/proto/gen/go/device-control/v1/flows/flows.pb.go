@@ -350,8 +350,12 @@ type RunBinding struct {
 	LeaseEpoch          uint64                 `protobuf:"varint,4,opt,name=lease_epoch,json=leaseEpoch,proto3" json:"lease_epoch,omitempty"`
 	ApplicationId       string                 `protobuf:"bytes,5,opt,name=application_id,json=applicationId,proto3" json:"application_id,omitempty"`
 	ApplicationRevision string                 `protobuf:"bytes,6,opt,name=application_revision,json=applicationRevision,proto3" json:"application_revision,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Saved revision identity is populated only by RunSavedFlow.
+	SavedFlowId      string `protobuf:"bytes,7,opt,name=saved_flow_id,json=savedFlowId,proto3" json:"saved_flow_id,omitempty"`
+	SavedFlowVersion int32  `protobuf:"varint,8,opt,name=saved_flow_version,json=savedFlowVersion,proto3" json:"saved_flow_version,omitempty"`
+	ContextKey       string `protobuf:"bytes,9,opt,name=context_key,json=contextKey,proto3" json:"context_key,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RunBinding) Reset() {
@@ -422,6 +426,27 @@ func (x *RunBinding) GetApplicationId() string {
 func (x *RunBinding) GetApplicationRevision() string {
 	if x != nil {
 		return x.ApplicationRevision
+	}
+	return ""
+}
+
+func (x *RunBinding) GetSavedFlowId() string {
+	if x != nil {
+		return x.SavedFlowId
+	}
+	return ""
+}
+
+func (x *RunBinding) GetSavedFlowVersion() int32 {
+	if x != nil {
+		return x.SavedFlowVersion
+	}
+	return 0
+}
+
+func (x *RunBinding) GetContextKey() string {
+	if x != nil {
+		return x.ContextKey
 	}
 	return ""
 }
@@ -1314,7 +1339,7 @@ const file_device_control_v1_flows_flows_proto_rawDesc = "" +
 	"incomplete\x12+\n" +
 	"\x11disconnect_reason\x18\a \x01(\tR\x10disconnectReason\x12'\n" +
 	"\x0fdisconnect_step\x18\b \x01(\tR\x0edisconnectStep\x12D\n" +
-	"\abinding\x18\t \x01(\v2*.vrooli.device_control.v1.flows.RunBindingR\abinding\"\xdd\x01\n" +
+	"\abinding\x18\t \x01(\v2*.vrooli.device_control.v1.flows.RunBindingR\abinding\"\xd0\x02\n" +
 	"\n" +
 	"RunBinding\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1c\n" +
@@ -1323,7 +1348,11 @@ const file_device_control_v1_flows_flows_proto_rawDesc = "" +
 	"\vlease_epoch\x18\x04 \x01(\x04R\n" +
 	"leaseEpoch\x12%\n" +
 	"\x0eapplication_id\x18\x05 \x01(\tR\rapplicationId\x121\n" +
-	"\x14application_revision\x18\x06 \x01(\tR\x13applicationRevision\"\xb0\x02\n" +
+	"\x14application_revision\x18\x06 \x01(\tR\x13applicationRevision\x12\"\n" +
+	"\rsaved_flow_id\x18\a \x01(\tR\vsavedFlowId\x12,\n" +
+	"\x12saved_flow_version\x18\b \x01(\x05R\x10savedFlowVersion\x12\x1f\n" +
+	"\vcontext_key\x18\t \x01(\tR\n" +
+	"contextKey\"\xb0\x02\n" +
 	"\aChapter\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +

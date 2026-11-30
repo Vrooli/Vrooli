@@ -457,6 +457,11 @@ func directoryBytes(root string) (int64, error) {
 	return total, err
 }
 
+// ModelRootBytes reports actual bytes in the verified model-root tree for
+// owner operations such as importing a locally produced GGUF. It rejects
+// symlinks and filesystem crossings just like pull accounting.
+func ModelRootBytes(root string) (int64, error) { return directoryBytes(root) }
+
 func fileDevice(info os.FileInfo) (uint64, error) {
 	sys := reflect.ValueOf(info.Sys())
 	if sys.Kind() == reflect.Pointer {

@@ -7,7 +7,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class Draft(_message.Message):
-    __slots__ = ("id", "campaign_id", "status", "post_type_id", "body", "channel", "format", "lane", "sku", "scenario_name")
+    __slots__ = ("id", "campaign_id", "status", "post_type_id", "body", "channel", "format", "lane", "sku", "scenario_name", "project_id")
     ID_FIELD_NUMBER: _ClassVar[int]
     CAMPAIGN_ID_FIELD_NUMBER: _ClassVar[int]
     STATUS_FIELD_NUMBER: _ClassVar[int]
@@ -18,6 +18,7 @@ class Draft(_message.Message):
     LANE_FIELD_NUMBER: _ClassVar[int]
     SKU_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_NAME_FIELD_NUMBER: _ClassVar[int]
+    PROJECT_ID_FIELD_NUMBER: _ClassVar[int]
     id: str
     campaign_id: str
     status: str
@@ -28,7 +29,8 @@ class Draft(_message.Message):
     lane: str
     sku: str
     scenario_name: str
-    def __init__(self, id: _Optional[str] = ..., campaign_id: _Optional[str] = ..., status: _Optional[str] = ..., post_type_id: _Optional[str] = ..., body: _Optional[str] = ..., channel: _Optional[str] = ..., format: _Optional[str] = ..., lane: _Optional[str] = ..., sku: _Optional[str] = ..., scenario_name: _Optional[str] = ...) -> None: ...
+    project_id: str
+    def __init__(self, id: _Optional[str] = ..., campaign_id: _Optional[str] = ..., status: _Optional[str] = ..., post_type_id: _Optional[str] = ..., body: _Optional[str] = ..., channel: _Optional[str] = ..., format: _Optional[str] = ..., lane: _Optional[str] = ..., sku: _Optional[str] = ..., scenario_name: _Optional[str] = ..., project_id: _Optional[str] = ...) -> None: ...
 
 class ListDraftsRequest(_message.Message):
     __slots__ = ()
@@ -41,7 +43,7 @@ class ListDraftsResponse(_message.Message):
     def __init__(self, drafts: _Optional[_Iterable[_Union[Draft, _Mapping]]] = ...) -> None: ...
 
 class CreateDraftRequest(_message.Message):
-    __slots__ = ("campaign_id", "post_type_id", "body", "channel", "format", "lane", "sku", "scenario_name")
+    __slots__ = ("campaign_id", "post_type_id", "body", "channel", "format", "lane", "sku", "scenario_name", "project_id", "idempotency_key")
     CAMPAIGN_ID_FIELD_NUMBER: _ClassVar[int]
     POST_TYPE_ID_FIELD_NUMBER: _ClassVar[int]
     BODY_FIELD_NUMBER: _ClassVar[int]
@@ -50,6 +52,8 @@ class CreateDraftRequest(_message.Message):
     LANE_FIELD_NUMBER: _ClassVar[int]
     SKU_FIELD_NUMBER: _ClassVar[int]
     SCENARIO_NAME_FIELD_NUMBER: _ClassVar[int]
+    PROJECT_ID_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     campaign_id: str
     post_type_id: str
     body: str
@@ -58,7 +62,9 @@ class CreateDraftRequest(_message.Message):
     lane: str
     sku: str
     scenario_name: str
-    def __init__(self, campaign_id: _Optional[str] = ..., post_type_id: _Optional[str] = ..., body: _Optional[str] = ..., channel: _Optional[str] = ..., format: _Optional[str] = ..., lane: _Optional[str] = ..., sku: _Optional[str] = ..., scenario_name: _Optional[str] = ...) -> None: ...
+    project_id: str
+    idempotency_key: str
+    def __init__(self, campaign_id: _Optional[str] = ..., post_type_id: _Optional[str] = ..., body: _Optional[str] = ..., channel: _Optional[str] = ..., format: _Optional[str] = ..., lane: _Optional[str] = ..., sku: _Optional[str] = ..., scenario_name: _Optional[str] = ..., project_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class CreateDraftResponse(_message.Message):
     __slots__ = ("draft",)
@@ -247,14 +253,18 @@ class TransitionDraftResponse(_message.Message):
     def __init__(self, draft: _Optional[_Union[Draft, _Mapping]] = ...) -> None: ...
 
 class ApproveDraftRequest(_message.Message):
-    __slots__ = ("id", "identity_id", "lane")
+    __slots__ = ("id", "identity_id", "lane", "expected_revision_id", "expected_body")
     ID_FIELD_NUMBER: _ClassVar[int]
     IDENTITY_ID_FIELD_NUMBER: _ClassVar[int]
     LANE_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_REVISION_ID_FIELD_NUMBER: _ClassVar[int]
+    EXPECTED_BODY_FIELD_NUMBER: _ClassVar[int]
     id: str
     identity_id: str
     lane: str
-    def __init__(self, id: _Optional[str] = ..., identity_id: _Optional[str] = ..., lane: _Optional[str] = ...) -> None: ...
+    expected_revision_id: str
+    expected_body: str
+    def __init__(self, id: _Optional[str] = ..., identity_id: _Optional[str] = ..., lane: _Optional[str] = ..., expected_revision_id: _Optional[str] = ..., expected_body: _Optional[str] = ...) -> None: ...
 
 class ApproveDraftResponse(_message.Message):
     __slots__ = ("draft",)
@@ -307,3 +317,33 @@ class GetDraftCurrentRevisionResponse(_message.Message):
     CURRENT_REVISION_FIELD_NUMBER: _ClassVar[int]
     current_revision: DraftCurrentRevision
     def __init__(self, current_revision: _Optional[_Union[DraftCurrentRevision, _Mapping]] = ...) -> None: ...
+
+class DraftRevisionSnapshot(_message.Message):
+    __slots__ = ("draft_id", "revision_id", "body", "actor_kind", "capacity", "created_at")
+    DRAFT_ID_FIELD_NUMBER: _ClassVar[int]
+    REVISION_ID_FIELD_NUMBER: _ClassVar[int]
+    BODY_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_KIND_FIELD_NUMBER: _ClassVar[int]
+    CAPACITY_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    draft_id: str
+    revision_id: str
+    body: str
+    actor_kind: str
+    capacity: str
+    created_at: str
+    def __init__(self, draft_id: _Optional[str] = ..., revision_id: _Optional[str] = ..., body: _Optional[str] = ..., actor_kind: _Optional[str] = ..., capacity: _Optional[str] = ..., created_at: _Optional[str] = ...) -> None: ...
+
+class GetDraftRevisionRequest(_message.Message):
+    __slots__ = ("draft_id", "revision_id")
+    DRAFT_ID_FIELD_NUMBER: _ClassVar[int]
+    REVISION_ID_FIELD_NUMBER: _ClassVar[int]
+    draft_id: str
+    revision_id: str
+    def __init__(self, draft_id: _Optional[str] = ..., revision_id: _Optional[str] = ...) -> None: ...
+
+class GetDraftRevisionResponse(_message.Message):
+    __slots__ = ("revision",)
+    REVISION_FIELD_NUMBER: _ClassVar[int]
+    revision: DraftRevisionSnapshot
+    def __init__(self, revision: _Optional[_Union[DraftRevisionSnapshot, _Mapping]] = ...) -> None: ...

@@ -1150,6 +1150,9 @@ type GetClosureResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Scenarios     []*ClosureMember       `protobuf:"bytes,1,rep,name=scenarios,proto3" json:"scenarios,omitempty"`
 	Resources     []*ClosureMember       `protobuf:"bytes,2,rep,name=resources,proto3" json:"resources,omitempty"`
+	ClosureDigest string                 `protobuf:"bytes,3,opt,name=closure_digest,json=closureDigest,proto3" json:"closure_digest,omitempty"`
+	HostTools     []*ClosureMember       `protobuf:"bytes,4,rep,name=host_tools,json=hostTools,proto3" json:"host_tools,omitempty"`
+	Safeguards    []*ClosureMember       `protobuf:"bytes,5,rep,name=safeguards,proto3" json:"safeguards,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1198,6 +1201,27 @@ func (x *GetClosureResponse) GetResources() []*ClosureMember {
 	return nil
 }
 
+func (x *GetClosureResponse) GetClosureDigest() string {
+	if x != nil {
+		return x.ClosureDigest
+	}
+	return ""
+}
+
+func (x *GetClosureResponse) GetHostTools() []*ClosureMember {
+	if x != nil {
+		return x.HostTools
+	}
+	return nil
+}
+
+func (x *GetClosureResponse) GetSafeguards() []*ClosureMember {
+	if x != nil {
+		return x.Safeguards
+	}
+	return nil
+}
+
 type GetUnionResponse struct {
 	state               protoimpl.MessageState `protogen:"open.v1"`
 	Scenarios           []*ClosureMember       `protobuf:"bytes,1,rep,name=scenarios,proto3" json:"scenarios,omitempty"`
@@ -1209,6 +1233,7 @@ type GetUnionResponse struct {
 	RequiredResources   []*Resource            `protobuf:"bytes,7,rep,name=required_resources,json=requiredResources,proto3" json:"required_resources,omitempty"`
 	OptionalResources   []*Resource            `protobuf:"bytes,8,rep,name=optional_resources,json=optionalResources,proto3" json:"optional_resources,omitempty"`
 	StandaloneResources []*Resource            `protobuf:"bytes,9,rep,name=standalone_resources,json=standaloneResources,proto3" json:"standalone_resources,omitempty"`
+	ClosureDigest       string                 `protobuf:"bytes,10,opt,name=closure_digest,json=closureDigest,proto3" json:"closure_digest,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -1304,6 +1329,13 @@ func (x *GetUnionResponse) GetStandaloneResources() []*Resource {
 		return x.StandaloneResources
 	}
 	return nil
+}
+
+func (x *GetUnionResponse) GetClosureDigest() string {
+	if x != nil {
+		return x.ClosureDigest
+	}
+	return ""
 }
 
 type Resource struct {
@@ -1407,8 +1439,10 @@ type Handoff struct {
 	State                string                 `protobuf:"bytes,13,opt,name=state,proto3" json:"state,omitempty"`
 	CreatedAt            string                 `protobuf:"bytes,14,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt            string                 `protobuf:"bytes,15,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// BR1 canonical api-core/coreset digest for this immutable selected graph closure.
+	ClosureDigest string `protobuf:"bytes,16,opt,name=closure_digest,json=closureDigest,proto3" json:"closure_digest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Handoff) Reset() {
@@ -1542,6 +1576,13 @@ func (x *Handoff) GetCreatedAt() string {
 func (x *Handoff) GetUpdatedAt() string {
 	if x != nil {
 		return x.UpdatedAt
+	}
+	return ""
+}
+
+func (x *Handoff) GetClosureDigest() string {
+	if x != nil {
+		return x.ClosureDigest
 	}
 	return ""
 }
@@ -1748,10 +1789,16 @@ const file_vrooli_onboarding_v1_selection_selection_proto_rawDesc = "" +
 	"\x06direct\x18\x04 \x01(\bR\x06direct\x12\x14\n" +
 	"\x05state\x18\x05 \x01(\tR\x05state\x12\x16\n" +
 	"\x06reason\x18\x06 \x01(\tR\x06reason\x12\x16\n" +
-	"\x06policy\x18\a \x01(\tR\x06policy\"\xbc\x01\n" +
+	"\x06policy\x18\a \x01(\tR\x06policy\"\x8e\x03\n" +
 	"\x12GetClosureResponse\x12R\n" +
 	"\tscenarios\x18\x01 \x03(\v24.vrooli.vrooli_onboarding.v1.selection.ClosureMemberR\tscenarios\x12R\n" +
-	"\tresources\x18\x02 \x03(\v24.vrooli.vrooli_onboarding.v1.selection.ClosureMemberR\tresources\"\x9c\x05\n" +
+	"\tresources\x18\x02 \x03(\v24.vrooli.vrooli_onboarding.v1.selection.ClosureMemberR\tresources\x12%\n" +
+	"\x0eclosure_digest\x18\x03 \x01(\tR\rclosureDigest\x12S\n" +
+	"\n" +
+	"host_tools\x18\x04 \x03(\v24.vrooli.vrooli_onboarding.v1.selection.ClosureMemberR\thostTools\x12T\n" +
+	"\n" +
+	"safeguards\x18\x05 \x03(\v24.vrooli.vrooli_onboarding.v1.selection.ClosureMemberR\n" +
+	"safeguards\"\xc3\x05\n" +
 	"\x10GetUnionResponse\x12R\n" +
 	"\tscenarios\x18\x01 \x03(\v24.vrooli.vrooli_onboarding.v1.selection.ClosureMemberR\tscenarios\x12R\n" +
 	"\tresources\x18\x02 \x03(\v24.vrooli.vrooli_onboarding.v1.selection.ClosureMemberR\tresources\x12\x1d\n" +
@@ -1764,14 +1811,16 @@ const file_vrooli_onboarding_v1_selection_selection_proto_rawDesc = "" +
 	"\x0fresource_models\x18\x06 \x03(\v2/.vrooli.vrooli_onboarding.v1.selection.ResourceR\x0eresourceModels\x12^\n" +
 	"\x12required_resources\x18\a \x03(\v2/.vrooli.vrooli_onboarding.v1.selection.ResourceR\x11requiredResources\x12^\n" +
 	"\x12optional_resources\x18\b \x03(\v2/.vrooli.vrooli_onboarding.v1.selection.ResourceR\x11optionalResources\x12b\n" +
-	"\x14standalone_resources\x18\t \x03(\v2/.vrooli.vrooli_onboarding.v1.selection.ResourceR\x13standaloneResources\"\xb7\x01\n" +
+	"\x14standalone_resources\x18\t \x03(\v2/.vrooli.vrooli_onboarding.v1.selection.ResourceR\x13standaloneResources\x12%\n" +
+	"\x0eclosure_digest\x18\n" +
+	" \x01(\tR\rclosureDigest\"\xb7\x01\n" +
 	"\bResource\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12!\n" +
 	"\fdisplay_name\x18\x02 \x01(\tR\vdisplayName\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x12\x1a\n" +
 	"\bcategory\x18\x04 \x01(\tR\bcategory\x12\x18\n" +
 	"\aenabled\x18\x05 \x01(\bR\aenabled\x12\x1c\n" +
-	"\tinstalled\x18\x06 \x01(\bR\tinstalled\"\xe3\x03\n" +
+	"\tinstalled\x18\x06 \x01(\bR\tinstalled\"\x8a\x04\n" +
 	"\aHandoff\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1c\n" +
 	"\treference\x18\x02 \x01(\tR\treference\x12#\n" +
@@ -1792,7 +1841,8 @@ const file_vrooli_onboarding_v1_selection_selection_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0e \x01(\tR\tcreatedAt\x12\x1d\n" +
 	"\n" +
-	"updated_at\x18\x0f \x01(\tR\tupdatedAt\"\x9b\x01\n" +
+	"updated_at\x18\x0f \x01(\tR\tupdatedAt\x12%\n" +
+	"\x0eclosure_digest\x18\x10 \x01(\tR\rclosureDigest\"\x9b\x01\n" +
 	"\x15CreateHandoffResponse\x128\n" +
 	"\tselection\x18\x01 \x01(\v2\x1a.vrooli.setup.v1.SelectionR\tselection\x12H\n" +
 	"\ahandoff\x18\x02 \x01(\v2..vrooli.vrooli_onboarding.v1.selection.HandoffR\ahandoff\"\x98\x01\n" +
@@ -1865,37 +1915,39 @@ var file_vrooli_onboarding_v1_selection_selection_proto_depIdxs = []int32{
 	15, // 8: vrooli.vrooli_onboarding.v1.selection.ClosureMember.provenance:type_name -> vrooli.vrooli_onboarding.v1.selection.ClosureProvenance
 	16, // 9: vrooli.vrooli_onboarding.v1.selection.GetClosureResponse.scenarios:type_name -> vrooli.vrooli_onboarding.v1.selection.ClosureMember
 	16, // 10: vrooli.vrooli_onboarding.v1.selection.GetClosureResponse.resources:type_name -> vrooli.vrooli_onboarding.v1.selection.ClosureMember
-	16, // 11: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.scenarios:type_name -> vrooli.vrooli_onboarding.v1.selection.ClosureMember
-	16, // 12: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.resources:type_name -> vrooli.vrooli_onboarding.v1.selection.ClosureMember
-	19, // 13: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.resource_models:type_name -> vrooli.vrooli_onboarding.v1.selection.Resource
-	19, // 14: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.required_resources:type_name -> vrooli.vrooli_onboarding.v1.selection.Resource
-	19, // 15: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.optional_resources:type_name -> vrooli.vrooli_onboarding.v1.selection.Resource
-	19, // 16: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.standalone_resources:type_name -> vrooli.vrooli_onboarding.v1.selection.Resource
-	25, // 17: vrooli.vrooli_onboarding.v1.selection.CreateHandoffResponse.selection:type_name -> vrooli.setup.v1.Selection
-	20, // 18: vrooli.vrooli_onboarding.v1.selection.CreateHandoffResponse.handoff:type_name -> vrooli.vrooli_onboarding.v1.selection.Handoff
-	20, // 19: vrooli.vrooli_onboarding.v1.selection.GetHandoffResponse.handoff:type_name -> vrooli.vrooli_onboarding.v1.selection.Handoff
-	25, // 20: vrooli.vrooli_onboarding.v1.selection.GetHandoffResponse.selection:type_name -> vrooli.setup.v1.Selection
-	0,  // 21: vrooli.vrooli_onboarding.v1.selection.SelectionService.ListScenarios:input_type -> vrooli.vrooli_onboarding.v1.selection.ListScenariosRequest
-	1,  // 22: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetCoreSet:input_type -> vrooli.vrooli_onboarding.v1.selection.GetCoreSetRequest
-	2,  // 23: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetRecommendation:input_type -> vrooli.vrooli_onboarding.v1.selection.GetRecommendationRequest
-	3,  // 24: vrooli.vrooli_onboarding.v1.selection.SelectionService.AcceptRecommendation:input_type -> vrooli.vrooli_onboarding.v1.selection.AcceptRecommendationRequest
-	4,  // 25: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetClosure:input_type -> vrooli.vrooli_onboarding.v1.selection.GetClosureRequest
-	5,  // 26: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetUnion:input_type -> vrooli.vrooli_onboarding.v1.selection.GetUnionRequest
-	6,  // 27: vrooli.vrooli_onboarding.v1.selection.SelectionService.CreateHandoff:input_type -> vrooli.vrooli_onboarding.v1.selection.CreateHandoffRequest
-	7,  // 28: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetHandoff:input_type -> vrooli.vrooli_onboarding.v1.selection.GetHandoffRequest
-	9,  // 29: vrooli.vrooli_onboarding.v1.selection.SelectionService.ListScenarios:output_type -> vrooli.vrooli_onboarding.v1.selection.ListScenariosResponse
-	12, // 30: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetCoreSet:output_type -> vrooli.vrooli_onboarding.v1.selection.GetCoreSetResponse
-	13, // 31: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetRecommendation:output_type -> vrooli.vrooli_onboarding.v1.selection.GetRecommendationResponse
-	14, // 32: vrooli.vrooli_onboarding.v1.selection.SelectionService.AcceptRecommendation:output_type -> vrooli.vrooli_onboarding.v1.selection.AcceptRecommendationResponse
-	17, // 33: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetClosure:output_type -> vrooli.vrooli_onboarding.v1.selection.GetClosureResponse
-	18, // 34: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetUnion:output_type -> vrooli.vrooli_onboarding.v1.selection.GetUnionResponse
-	21, // 35: vrooli.vrooli_onboarding.v1.selection.SelectionService.CreateHandoff:output_type -> vrooli.vrooli_onboarding.v1.selection.CreateHandoffResponse
-	22, // 36: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetHandoff:output_type -> vrooli.vrooli_onboarding.v1.selection.GetHandoffResponse
-	29, // [29:37] is the sub-list for method output_type
-	21, // [21:29] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	16, // 11: vrooli.vrooli_onboarding.v1.selection.GetClosureResponse.host_tools:type_name -> vrooli.vrooli_onboarding.v1.selection.ClosureMember
+	16, // 12: vrooli.vrooli_onboarding.v1.selection.GetClosureResponse.safeguards:type_name -> vrooli.vrooli_onboarding.v1.selection.ClosureMember
+	16, // 13: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.scenarios:type_name -> vrooli.vrooli_onboarding.v1.selection.ClosureMember
+	16, // 14: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.resources:type_name -> vrooli.vrooli_onboarding.v1.selection.ClosureMember
+	19, // 15: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.resource_models:type_name -> vrooli.vrooli_onboarding.v1.selection.Resource
+	19, // 16: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.required_resources:type_name -> vrooli.vrooli_onboarding.v1.selection.Resource
+	19, // 17: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.optional_resources:type_name -> vrooli.vrooli_onboarding.v1.selection.Resource
+	19, // 18: vrooli.vrooli_onboarding.v1.selection.GetUnionResponse.standalone_resources:type_name -> vrooli.vrooli_onboarding.v1.selection.Resource
+	25, // 19: vrooli.vrooli_onboarding.v1.selection.CreateHandoffResponse.selection:type_name -> vrooli.setup.v1.Selection
+	20, // 20: vrooli.vrooli_onboarding.v1.selection.CreateHandoffResponse.handoff:type_name -> vrooli.vrooli_onboarding.v1.selection.Handoff
+	20, // 21: vrooli.vrooli_onboarding.v1.selection.GetHandoffResponse.handoff:type_name -> vrooli.vrooli_onboarding.v1.selection.Handoff
+	25, // 22: vrooli.vrooli_onboarding.v1.selection.GetHandoffResponse.selection:type_name -> vrooli.setup.v1.Selection
+	0,  // 23: vrooli.vrooli_onboarding.v1.selection.SelectionService.ListScenarios:input_type -> vrooli.vrooli_onboarding.v1.selection.ListScenariosRequest
+	1,  // 24: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetCoreSet:input_type -> vrooli.vrooli_onboarding.v1.selection.GetCoreSetRequest
+	2,  // 25: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetRecommendation:input_type -> vrooli.vrooli_onboarding.v1.selection.GetRecommendationRequest
+	3,  // 26: vrooli.vrooli_onboarding.v1.selection.SelectionService.AcceptRecommendation:input_type -> vrooli.vrooli_onboarding.v1.selection.AcceptRecommendationRequest
+	4,  // 27: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetClosure:input_type -> vrooli.vrooli_onboarding.v1.selection.GetClosureRequest
+	5,  // 28: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetUnion:input_type -> vrooli.vrooli_onboarding.v1.selection.GetUnionRequest
+	6,  // 29: vrooli.vrooli_onboarding.v1.selection.SelectionService.CreateHandoff:input_type -> vrooli.vrooli_onboarding.v1.selection.CreateHandoffRequest
+	7,  // 30: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetHandoff:input_type -> vrooli.vrooli_onboarding.v1.selection.GetHandoffRequest
+	9,  // 31: vrooli.vrooli_onboarding.v1.selection.SelectionService.ListScenarios:output_type -> vrooli.vrooli_onboarding.v1.selection.ListScenariosResponse
+	12, // 32: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetCoreSet:output_type -> vrooli.vrooli_onboarding.v1.selection.GetCoreSetResponse
+	13, // 33: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetRecommendation:output_type -> vrooli.vrooli_onboarding.v1.selection.GetRecommendationResponse
+	14, // 34: vrooli.vrooli_onboarding.v1.selection.SelectionService.AcceptRecommendation:output_type -> vrooli.vrooli_onboarding.v1.selection.AcceptRecommendationResponse
+	17, // 35: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetClosure:output_type -> vrooli.vrooli_onboarding.v1.selection.GetClosureResponse
+	18, // 36: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetUnion:output_type -> vrooli.vrooli_onboarding.v1.selection.GetUnionResponse
+	21, // 37: vrooli.vrooli_onboarding.v1.selection.SelectionService.CreateHandoff:output_type -> vrooli.vrooli_onboarding.v1.selection.CreateHandoffResponse
+	22, // 38: vrooli.vrooli_onboarding.v1.selection.SelectionService.GetHandoff:output_type -> vrooli.vrooli_onboarding.v1.selection.GetHandoffResponse
+	31, // [31:39] is the sub-list for method output_type
+	23, // [23:31] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_onboarding_v1_selection_selection_proto_init() }

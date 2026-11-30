@@ -18,7 +18,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -90,6 +90,6 @@
     "gen/typescript/backdrop-studio/v1/shared/health_pb.ts": "sha256:d75e2997c69c7cb5686e2618b7ec301af529dd13e87b9c3fcbf430220e77ee9a",
     "gen/typescript/backdrop-studio/v1/shared/shared_pb.ts": "sha256:4c2e100579773d87594f440bf045a0503f30b116c7d623517f7d245ac8ad62ea",
     "gen/typescript/backdrop-studio/v1/surfaces/surfaces_pb.ts": "sha256:a58b3577fcebfe52737be219ac1e7ac49946190156df5f9fd91f831948a67bfb",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6"
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
   }
 }

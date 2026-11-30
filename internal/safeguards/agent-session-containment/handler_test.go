@@ -103,6 +103,7 @@ func (f *fixture) installRendered(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.files["/home/op/.config/systemd/user/vrooli-services.slice"] = services.Primary().Content
+	f.files["/home/op/"+scopeOOMRelPath] = scopeOOMContent
 }
 
 func TestRenderMatchesPlatformFixture(t *testing.T) {
@@ -111,10 +112,13 @@ func TestRenderMatchesPlatformFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	content := artifact.Primary().Content
-	for _, want := range []string{"[Slice]", "CPUWeight=50", "MemoryHigh=50%", "MemoryMax=60%", "TasksMax=16384", "ManagedOOMMemoryPressure=kill"} {
+	for _, want := range []string{"[Slice]", "CPUWeight=50", "MemoryHigh=50%", "MemoryMax=60%", "MemorySwapMax=25%", "TasksMax=16384"} {
 		if !strings.Contains(content, want) {
 			t.Errorf("rendered slice lacks %q:\n%s", want, content)
 		}
+	}
+	if strings.Contains(content, "ManagedOOMMemoryPressure=kill") {
+		t.Errorf("agent slice should not kill interactive sessions under pressure:\n%s", content)
 	}
 	if artifact.Primary().Name != "vrooli-agents.slice" {
 		t.Errorf("unit file name = %q", artifact.Primary().Name)
@@ -189,6 +193,9 @@ func TestApplyReverifiesLiveCgroup(t *testing.T) {
 	}
 	if _, ok := f.installed["/home/op/.config/systemd/user/vrooli-agents.slice"]; !ok {
 		t.Fatalf("slice not installed: %v", f.installed)
+	}
+	if got := f.installed["/home/op/"+scopeOOMRelPath]; got != "[Scope]\nManagedOOMPreference=omit\n" {
+		t.Fatalf("scope drop-in = %q", got)
 	}
 	joined := strings.Join(f.commands, "\n")
 	if !strings.Contains(joined, "daemon-reload") || !strings.Contains(joined, "start vrooli-agents.slice") {
@@ -324,7 +331,10 @@ func TestRenderServicesProducesItsOwnUnit(t *testing.T) {
 			t.Fatalf("rendered services slice is missing %q:\n%s", want, content)
 		}
 	}
-	for _, unwanted := range []string{"MemoryMax=", "ManagedOOMMemoryPressure=kill"} {
+	// Services keep no hard memory or swap ceiling: the kernel would kill the
+	// fleet (llama-server, qdrant) rather than throttle it. The asymmetry with
+	// the agent slice is deliberate.
+	for _, unwanted := range []string{"MemoryMax=", "MemorySwapMax=", "ManagedOOMMemoryPressure=kill"} {
 		if strings.Contains(content, unwanted) {
 			t.Fatalf("rendered services slice must not carry %q:\n%s", unwanted, content)
 		}

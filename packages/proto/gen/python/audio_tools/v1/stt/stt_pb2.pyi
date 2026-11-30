@@ -79,7 +79,7 @@ class TranscribeRequest(_message.Message):
     def __init__(self, audio: _Optional[bytes] = ..., format: _Optional[_Union[_common_pb2.AudioFormat, str]] = ..., language: _Optional[str] = ..., skip_speaker_verification: _Optional[bool] = ..., initial_prompt: _Optional[str] = ...) -> None: ...
 
 class TranscribeResponse(_message.Message):
-    __slots__ = ("text", "detected_language", "duration_seconds", "provider_tier", "provider_id", "model_id", "latency_ms", "filtered", "filter_reason", "policy_details")
+    __slots__ = ("text", "detected_language", "duration_seconds", "provider_tier", "provider_id", "model_id", "latency_ms", "filtered", "filter_reason", "policy_details", "word_timestamps")
     class PolicyDetailsEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -97,6 +97,7 @@ class TranscribeResponse(_message.Message):
     FILTERED_FIELD_NUMBER: _ClassVar[int]
     FILTER_REASON_FIELD_NUMBER: _ClassVar[int]
     POLICY_DETAILS_FIELD_NUMBER: _ClassVar[int]
+    WORD_TIMESTAMPS_FIELD_NUMBER: _ClassVar[int]
     text: str
     detected_language: str
     duration_seconds: float
@@ -107,7 +108,20 @@ class TranscribeResponse(_message.Message):
     filtered: bool
     filter_reason: str
     policy_details: _containers.ScalarMap[str, str]
-    def __init__(self, text: _Optional[str] = ..., detected_language: _Optional[str] = ..., duration_seconds: _Optional[float] = ..., provider_tier: _Optional[_Union[_common_pb2.ProviderTier, str]] = ..., provider_id: _Optional[str] = ..., model_id: _Optional[str] = ..., latency_ms: _Optional[float] = ..., filtered: _Optional[bool] = ..., filter_reason: _Optional[str] = ..., policy_details: _Optional[_Mapping[str, str]] = ...) -> None: ...
+    word_timestamps: _containers.RepeatedCompositeFieldContainer[WordTimestamp]
+    def __init__(self, text: _Optional[str] = ..., detected_language: _Optional[str] = ..., duration_seconds: _Optional[float] = ..., provider_tier: _Optional[_Union[_common_pb2.ProviderTier, str]] = ..., provider_id: _Optional[str] = ..., model_id: _Optional[str] = ..., latency_ms: _Optional[float] = ..., filtered: _Optional[bool] = ..., filter_reason: _Optional[str] = ..., policy_details: _Optional[_Mapping[str, str]] = ..., word_timestamps: _Optional[_Iterable[_Union[WordTimestamp, _Mapping]]] = ...) -> None: ...
+
+class WordTimestamp(_message.Message):
+    __slots__ = ("word", "start_seconds", "end_seconds", "probability")
+    WORD_FIELD_NUMBER: _ClassVar[int]
+    START_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    END_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    PROBABILITY_FIELD_NUMBER: _ClassVar[int]
+    word: str
+    start_seconds: float
+    end_seconds: float
+    probability: float
+    def __init__(self, word: _Optional[str] = ..., start_seconds: _Optional[float] = ..., end_seconds: _Optional[float] = ..., probability: _Optional[float] = ...) -> None: ...
 
 class StreamConfig(_message.Message):
     __slots__ = ("flush_interval_ms", "min_delta_bytes", "overlap_bytes", "persistent_mode", "wake_word_enabled", "wake_word_threshold", "segment_silence_ms", "streaming_mode", "strategy_preference", "vad_silence_ms", "overlap_window_ms", "overlap_commit_runs", "hallucination_filter_enabled", "vad_filter_enabled", "no_speech_threshold", "logprob_threshold", "engine_id", "denoise_enabled", "overlap_max_stall_rejects")
@@ -680,20 +694,26 @@ class StreamAcknowledgement(_message.Message):
     def __init__(self, received_sequence: _Optional[int] = ..., processed_sequence: _Optional[int] = ..., received_end_sample: _Optional[int] = ..., processed_end_sample: _Optional[int] = ..., delivery_class: _Optional[_Union[StreamDeliveryClass, str]] = ...) -> None: ...
 
 class StreamSessionStatus(_message.Message):
-    __slots__ = ("session_id", "generation", "state", "queue_position", "capability_outcome", "recovery_guidance")
+    __slots__ = ("session_id", "generation", "state", "queue_position", "capability_outcome", "recovery_guidance", "provider_id", "model_id", "provider_tier")
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     GENERATION_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     QUEUE_POSITION_FIELD_NUMBER: _ClassVar[int]
     CAPABILITY_OUTCOME_FIELD_NUMBER: _ClassVar[int]
     RECOVERY_GUIDANCE_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
+    MODEL_ID_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_TIER_FIELD_NUMBER: _ClassVar[int]
     session_id: str
     generation: int
     state: str
     queue_position: int
     capability_outcome: str
     recovery_guidance: str
-    def __init__(self, session_id: _Optional[str] = ..., generation: _Optional[int] = ..., state: _Optional[str] = ..., queue_position: _Optional[int] = ..., capability_outcome: _Optional[str] = ..., recovery_guidance: _Optional[str] = ...) -> None: ...
+    provider_id: str
+    model_id: str
+    provider_tier: _common_pb2.ProviderTier
+    def __init__(self, session_id: _Optional[str] = ..., generation: _Optional[int] = ..., state: _Optional[str] = ..., queue_position: _Optional[int] = ..., capability_outcome: _Optional[str] = ..., recovery_guidance: _Optional[str] = ..., provider_id: _Optional[str] = ..., model_id: _Optional[str] = ..., provider_tier: _Optional[_Union[_common_pb2.ProviderTier, str]] = ...) -> None: ...
 
 class StreamSegment(_message.Message):
     __slots__ = ("text", "start_ms", "end_ms", "detected_language", "provider_tier", "model_id", "latency_ms", "segment_id", "generation", "start_sample", "end_sample", "alignment_quality", "speaker_policy")

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -251,6 +252,11 @@ func (h *Handlers) Evict(args []string) error {
 	size := fs.Int64("size", -1, "Installed size in bytes the decision saw (required)")
 	reason := fs.String("reason", "", "Why the model is evicted (recorded in the receipt)")
 	requestedBy := fs.String("requested-by", "", "Who asked (recorded in the receipt)")
+	operationID := fs.String("operation-id", "", "Stable identifier for a retried eviction")
+	modelRoot := fs.String("model-root", "", "Expected managed model root")
+	var installedAt, idleBefore time.Time
+	fs.Func("installed-at", "Expected installed revision timestamp (RFC3339)", modelretention.TimestampValue(&installedAt))
+	fs.Func("idle-before", "Latest permitted activity timestamp (RFC3339)", modelretention.TimestampValue(&idleBefore))
 	asJSON := fs.Bool("json", false, "Emit JSON")
 	name, rest := splitPositional(args)
 	if err := fs.Parse(rest); err != nil {
@@ -264,7 +270,7 @@ func (h *Handlers) Evict(args []string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	result, err := evictModel(ctx, h.retentionDeps(), evictRequest{Name: name, Digest: *digest, Size: *size, Reason: *reason, RequestedBy: *requestedBy})
+	result, err := evictModel(ctx, h.retentionDeps(), evictRequest{Name: name, Digest: *digest, Size: *size, Reason: *reason, RequestedBy: *requestedBy, OperationID: *operationID, ModelRoot: *modelRoot, InstalledAt: installedAt, IdleBefore: idleBefore})
 	if *asJSON {
 		if writeErr := writeJSON(h.Stdout, result); writeErr != nil {
 			return writeErr
@@ -283,12 +289,40 @@ func (h *Handlers) Evict(args []string) error {
 	return nil
 }
 
-type evictRequest struct {
-	Name, Digest string
-	Size         int64
-	Reason       string
-	RequestedBy  string
+// ImportGGUFCommand installs a digest-pinned artifact through the managed
+// Ollama owner. It does not edit model policy or select the imported model.
+func (h *Handlers) ImportGGUFCommand(args []string) error {
+	fs := flag.NewFlagSet("models import-gguf", flag.ContinueOnError)
+	fs.SetOutput(h.Stderr)
+	file := fs.String("file", "", "Existing local GGUF path; source is preserved")
+	name := fs.String("name", "", "New simple repo:tag model name; existing tags are never overwritten")
+	sha256 := fs.String("sha256", "", "Expected lowercase SHA-256 of the exact source GGUF")
+	license := fs.String("license", "", "Preserved model license label from its cited rights source")
+	rightsSource := fs.String("rights-source", "", "URL or identifier for the exact rights evidence revision")
+	asJSON := fs.Bool("json", false, "Emit the complete import and disk-job receipt")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	if strings.TrimSpace(*file) == "" || strings.TrimSpace(*name) == "" || strings.TrimSpace(*sha256) == "" {
+		return errors.New("usage: resource-ollama models import-gguf --file <path> --name <repo:tag> --sha256 <digest> [--license <label> --rights-source <url-or-id>] [--json]")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Hour)
+	defer cancel()
+	receipt, err := ImportGGUF(ctx, *file, *name, *sha256, *license, *rightsSource, h.GGUFImport)
+	if *asJSON {
+		if writeErr := writeJSON(h.Stdout, receipt); writeErr != nil {
+			return writeErr
+		}
+	} else if err == nil {
+		fmt.Fprintf(h.Stdout, "Imported %s from sha256:%s; model policy and OpenCode selection were not changed\n", receipt.Model, receipt.ArtifactSHA256)
+	}
+	return err
 }
+
+type evictRequest = modelretention.EvictionRequest
 
 func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest) (modelretention.EvictResult, error) {
 	key := modelretention.CanonicalName(req.Name)
@@ -306,12 +340,24 @@ func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest) (mode
 	// already in flight refuses the eviction.
 	releaseFence, err := modelretention.Fence{Dir: paths.FenceDir}.AcquireEviction(key)
 	if errors.Is(err, modelretention.ErrModelInUse) {
+		result.Retryable = true
 		return refuse("%v", err)
 	}
 	if err != nil {
 		return result, err
 	}
 	defer releaseFence()
+	if prior, found, err := modelretention.ReplayEviction(paths.ReceiptsFile, retentionResource, req); err != nil || (found && prior.Evicted) {
+		return prior, err
+	}
+	idle, err := modelretention.CheckEvictionActivity(paths, key, req.IdleBefore)
+	if err != nil {
+		return result, err
+	}
+	if !idle {
+		result.Retryable = true
+		return refuse("recent or untracked model activity")
+	}
 	// An early pass through the public edge refuses a doomed eviction without
 	// taking the lifecycle lock; the pass under the lock below is authoritative.
 	public, err := deps.PublicStore()
@@ -322,6 +368,7 @@ func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest) (mode
 		if err != nil {
 			return result, err
 		}
+		result.Retryable = refusal == "model is loaded in memory"
 		return refuse("%s", refusal)
 	}
 	mutation, err := deps.PrepareMutation(ctx)
@@ -329,6 +376,9 @@ func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest) (mode
 		return result, err
 	}
 	defer mutation.Release()
+	if req.ModelRoot != "" && filepath.Clean(req.ModelRoot) != filepath.Clean(mutation.ModelRoot) {
+		return refuse("managed model root changed since selection")
+	}
 	if err := mutation.Verify(ctx); err != nil {
 		return result, err
 	}
@@ -342,6 +392,7 @@ func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest) (mode
 		result.Reacquire = reacquireArgv(installed.Name)
 	}
 	if refusal != "" {
+		result.Retryable = refusal == "model is loaded in memory"
 		return refuse("%s", refusal)
 	}
 	var unique int64
@@ -350,6 +401,7 @@ func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest) (mode
 	}
 	usage, _ := modelretention.ReadUsage(paths.UsageFile)
 	receipt := modelretention.Receipt{
+		OperationID: req.OperationID, ModelRoot: req.ModelRoot, InstalledAt: req.InstalledAt,
 		Resource: retentionResource, Model: installed.Name, Digest: installed.Digest, Bytes: installed.Size, UniqueBytes: unique,
 		Status: modelretention.ReceiptEvicting, At: deps.Now().UTC(), LastRequestAt: usage.Models[key].LastRequestAt,
 		Reacquire: result.Reacquire, ReacquireExact: false, Reason: req.Reason, RequestedBy: req.RequestedBy,
@@ -369,10 +421,11 @@ func evictModel(ctx context.Context, deps RetentionDeps, req evictRequest) (mode
 		}
 	}
 	receipt.At = deps.Now().UTC()
-	if deleteErr != nil || !gone {
+	if !gone {
 		receipt.Status = modelretention.ReceiptFailed
-		receipt.Error = errors.Join(deleteErr, listErr).Error()
-		if receipt.Error == "" {
+		if joined := errors.Join(deleteErr, listErr); joined != nil {
+			receipt.Error = joined.Error()
+		} else {
 			receipt.Error = "model still listed after delete"
 		}
 		_ = modelretention.AppendReceipt(ctx, paths.ReceiptsFile, receipt)
@@ -413,6 +466,9 @@ func checkEvictable(ctx context.Context, store *StoreClient, deps RetentionDeps,
 			continue
 		}
 		installed := tags[i]
+		if !req.InstalledAt.IsZero() && !installed.ModifiedAt.Equal(req.InstalledAt) {
+			return "installed model revision changed since the decision", &installed, nil
+		}
 		if installed.Digest != req.Digest || installed.Size != req.Size {
 			return fmt.Sprintf("model identity changed since the decision: installed digest %s size %d, decided digest %s size %d", installed.Digest, installed.Size, req.Digest, req.Size), &installed, nil
 		}

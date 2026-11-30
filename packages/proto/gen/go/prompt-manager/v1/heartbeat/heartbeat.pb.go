@@ -498,66 +498,6 @@ func (x *TaskMutationRequest) GetBody() *structpb.Value {
 	return nil
 }
 
-type BugMutationRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	TeamId        string                 `protobuf:"bytes,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
-	DraftId       string                 `protobuf:"bytes,2,opt,name=draft_id,json=draftId,proto3" json:"draft_id,omitempty"`
-	Body          *structpb.Value        `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *BugMutationRequest) Reset() {
-	*x = BugMutationRequest{}
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *BugMutationRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*BugMutationRequest) ProtoMessage() {}
-
-func (x *BugMutationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use BugMutationRequest.ProtoReflect.Descriptor instead.
-func (*BugMutationRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *BugMutationRequest) GetTeamId() string {
-	if x != nil {
-		return x.TeamId
-	}
-	return ""
-}
-
-func (x *BugMutationRequest) GetDraftId() string {
-	if x != nil {
-		return x.DraftId
-	}
-	return ""
-}
-
-func (x *BugMutationRequest) GetBody() *structpb.Value {
-	if x != nil {
-		return x.Body
-	}
-	return nil
-}
-
 type LogRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	TeamId        string                 `protobuf:"bytes,1,opt,name=team_id,json=teamId,proto3" json:"team_id,omitempty"`
@@ -569,7 +509,7 @@ type LogRequest struct {
 
 func (x *LogRequest) Reset() {
 	*x = LogRequest{}
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[10]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -581,7 +521,7 @@ func (x *LogRequest) String() string {
 func (*LogRequest) ProtoMessage() {}
 
 func (x *LogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[10]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -594,7 +534,7 @@ func (x *LogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogRequest.ProtoReflect.Descriptor instead.
 func (*LogRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{10}
+	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *LogRequest) GetTeamId() string {
@@ -627,7 +567,7 @@ type RunRequest struct {
 
 func (x *RunRequest) Reset() {
 	*x = RunRequest{}
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[11]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -639,7 +579,7 @@ func (x *RunRequest) String() string {
 func (*RunRequest) ProtoMessage() {}
 
 func (x *RunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[11]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -652,7 +592,7 @@ func (x *RunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunRequest.ProtoReflect.Descriptor instead.
 func (*RunRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{11}
+	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RunRequest) GetRunId() string {
@@ -672,7 +612,7 @@ type RunQueryRequest struct {
 
 func (x *RunQueryRequest) Reset() {
 	*x = RunQueryRequest{}
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[12]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -684,7 +624,7 @@ func (x *RunQueryRequest) String() string {
 func (*RunQueryRequest) ProtoMessage() {}
 
 func (x *RunQueryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[12]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -697,7 +637,7 @@ func (x *RunQueryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunQueryRequest.ProtoReflect.Descriptor instead.
 func (*RunQueryRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{12}
+	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *RunQueryRequest) GetRunId() string {
@@ -724,7 +664,7 @@ type RunMutationRequest struct {
 
 func (x *RunMutationRequest) Reset() {
 	*x = RunMutationRequest{}
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[13]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -736,7 +676,7 @@ func (x *RunMutationRequest) String() string {
 func (*RunMutationRequest) ProtoMessage() {}
 
 func (x *RunMutationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[13]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -749,7 +689,7 @@ func (x *RunMutationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunMutationRequest.ProtoReflect.Descriptor instead.
 func (*RunMutationRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{13}
+	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RunMutationRequest) GetRunId() string {
@@ -775,7 +715,7 @@ type JsonMutationRequest struct {
 
 func (x *JsonMutationRequest) Reset() {
 	*x = JsonMutationRequest{}
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[14]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -787,7 +727,7 @@ func (x *JsonMutationRequest) String() string {
 func (*JsonMutationRequest) ProtoMessage() {}
 
 func (x *JsonMutationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[14]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -800,7 +740,7 @@ func (x *JsonMutationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JsonMutationRequest.ProtoReflect.Descriptor instead.
 func (*JsonMutationRequest) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{14}
+	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *JsonMutationRequest) GetBody() *structpb.Value {
@@ -819,7 +759,7 @@ type JsonResponse struct {
 
 func (x *JsonResponse) Reset() {
 	*x = JsonResponse{}
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[15]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -831,7 +771,7 @@ func (x *JsonResponse) String() string {
 func (*JsonResponse) ProtoMessage() {}
 
 func (x *JsonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[15]
+	mi := &file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -844,7 +784,7 @@ func (x *JsonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JsonResponse.ProtoReflect.Descriptor instead.
 func (*JsonResponse) Descriptor() ([]byte, []int) {
-	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{15}
+	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *JsonResponse) GetData() *structpb.Value {
@@ -906,10 +846,6 @@ const file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDesc = "" +
 	"\x13TaskMutationRequest\x12\x17\n" +
 	"\ateam_id\x18\x01 \x01(\tR\x06teamId\x12\x17\n" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12*\n" +
-	"\x04body\x18\x03 \x01(\v2\x16.google.protobuf.ValueR\x04body\"t\n" +
-	"\x12BugMutationRequest\x12\x17\n" +
-	"\ateam_id\x18\x01 \x01(\tR\x06teamId\x12\x19\n" +
-	"\bdraft_id\x18\x02 \x01(\tR\adraftId\x12*\n" +
 	"\x04body\x18\x03 \x01(\v2\x16.google.protobuf.ValueR\x04body\"W\n" +
 	"\n" +
 	"LogRequest\x12\x17\n" +
@@ -932,7 +868,7 @@ const file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDesc = "" +
 	"\x13JsonMutationRequest\x12*\n" +
 	"\x04body\x18\x01 \x01(\v2\x16.google.protobuf.ValueR\x04body\":\n" +
 	"\fJsonResponse\x12*\n" +
-	"\x04data\x18\x01 \x01(\v2\x16.google.protobuf.ValueR\x04data2\xf24\n" +
+	"\x04data\x18\x01 \x01(\v2\x16.google.protobuf.ValueR\x04data2\x823\n" +
 	"\x10HeartbeatService\x12s\n" +
 	"\x0eListHeartbeats\x12/.vrooli.prompt_manager.v1.heartbeat.TeamRequest\x1a0.vrooli.prompt_manager.v1.heartbeat.JsonResponse\x12s\n" +
 	"\fGetHeartbeat\x121.vrooli.prompt_manager.v1.heartbeat.MemberRequest\x1a0.vrooli.prompt_manager.v1.heartbeat.JsonResponse\x12y\n" +
@@ -962,10 +898,7 @@ const file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDesc = "" +
 	"\n" +
 	"UpdateTask\x127.vrooli.prompt_manager.v1.heartbeat.TaskMutationRequest\x1a0.vrooli.prompt_manager.v1.heartbeat.JsonResponse\x12w\n" +
 	"\n" +
-	"DeleteTask\x127.vrooli.prompt_manager.v1.heartbeat.TaskMutationRequest\x1a0.vrooli.prompt_manager.v1.heartbeat.JsonResponse\x12w\n" +
-	"\n" +
-	"CaptureBug\x127.vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest\x1a0.vrooli.prompt_manager.v1.heartbeat.JsonResponse\x12u\n" +
-	"\tRepairBug\x126.vrooli.prompt_manager.v1.heartbeat.BugMutationRequest\x1a0.vrooli.prompt_manager.v1.heartbeat.JsonResponse\x12q\n" +
+	"DeleteTask\x127.vrooli.prompt_manager.v1.heartbeat.TaskMutationRequest\x1a0.vrooli.prompt_manager.v1.heartbeat.JsonResponse\x12q\n" +
 	"\fGetRetention\x12/.vrooli.prompt_manager.v1.heartbeat.TeamRequest\x1a0.vrooli.prompt_manager.v1.heartbeat.JsonResponse\x12}\n" +
 	"\x10PruneSharedState\x127.vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest\x1a0.vrooli.prompt_manager.v1.heartbeat.JsonResponse\x12w\n" +
 	"\n" +
@@ -1005,7 +938,7 @@ func file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescGZIP() []byte {
 	return file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDescData
 }
 
-var file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_prompt_manager_v1_heartbeat_heartbeat_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_prompt_manager_v1_heartbeat_heartbeat_proto_goTypes = []any{
 	(*EmptyRequest)(nil),          // 0: vrooli.prompt_manager.v1.heartbeat.EmptyRequest
 	(*QueryRequest)(nil),          // 1: vrooli.prompt_manager.v1.heartbeat.QueryRequest
@@ -1016,148 +949,142 @@ var file_prompt_manager_v1_heartbeat_heartbeat_proto_goTypes = []any{
 	(*MemberQueryRequest)(nil),    // 6: vrooli.prompt_manager.v1.heartbeat.MemberQueryRequest
 	(*MemberMutationRequest)(nil), // 7: vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
 	(*TaskMutationRequest)(nil),   // 8: vrooli.prompt_manager.v1.heartbeat.TaskMutationRequest
-	(*BugMutationRequest)(nil),    // 9: vrooli.prompt_manager.v1.heartbeat.BugMutationRequest
-	(*LogRequest)(nil),            // 10: vrooli.prompt_manager.v1.heartbeat.LogRequest
-	(*RunRequest)(nil),            // 11: vrooli.prompt_manager.v1.heartbeat.RunRequest
-	(*RunQueryRequest)(nil),       // 12: vrooli.prompt_manager.v1.heartbeat.RunQueryRequest
-	(*RunMutationRequest)(nil),    // 13: vrooli.prompt_manager.v1.heartbeat.RunMutationRequest
-	(*JsonMutationRequest)(nil),   // 14: vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
-	(*JsonResponse)(nil),          // 15: vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	nil,                           // 16: vrooli.prompt_manager.v1.heartbeat.QueryRequest.QueryEntry
-	nil,                           // 17: vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest.QueryEntry
-	nil,                           // 18: vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest.QueryEntry
-	nil,                           // 19: vrooli.prompt_manager.v1.heartbeat.MemberQueryRequest.QueryEntry
-	nil,                           // 20: vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest.QueryEntry
-	nil,                           // 21: vrooli.prompt_manager.v1.heartbeat.RunQueryRequest.QueryEntry
-	(*structpb.Value)(nil),        // 22: google.protobuf.Value
+	(*LogRequest)(nil),            // 9: vrooli.prompt_manager.v1.heartbeat.LogRequest
+	(*RunRequest)(nil),            // 10: vrooli.prompt_manager.v1.heartbeat.RunRequest
+	(*RunQueryRequest)(nil),       // 11: vrooli.prompt_manager.v1.heartbeat.RunQueryRequest
+	(*RunMutationRequest)(nil),    // 12: vrooli.prompt_manager.v1.heartbeat.RunMutationRequest
+	(*JsonMutationRequest)(nil),   // 13: vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
+	(*JsonResponse)(nil),          // 14: vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	nil,                           // 15: vrooli.prompt_manager.v1.heartbeat.QueryRequest.QueryEntry
+	nil,                           // 16: vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest.QueryEntry
+	nil,                           // 17: vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest.QueryEntry
+	nil,                           // 18: vrooli.prompt_manager.v1.heartbeat.MemberQueryRequest.QueryEntry
+	nil,                           // 19: vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest.QueryEntry
+	nil,                           // 20: vrooli.prompt_manager.v1.heartbeat.RunQueryRequest.QueryEntry
+	(*structpb.Value)(nil),        // 21: google.protobuf.Value
 }
 var file_prompt_manager_v1_heartbeat_heartbeat_proto_depIdxs = []int32{
-	16, // 0: vrooli.prompt_manager.v1.heartbeat.QueryRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.QueryRequest.QueryEntry
-	17, // 1: vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest.QueryEntry
-	22, // 2: vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest.body:type_name -> google.protobuf.Value
-	18, // 3: vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest.QueryEntry
-	19, // 4: vrooli.prompt_manager.v1.heartbeat.MemberQueryRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.MemberQueryRequest.QueryEntry
-	22, // 5: vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest.body:type_name -> google.protobuf.Value
-	20, // 6: vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest.QueryEntry
-	22, // 7: vrooli.prompt_manager.v1.heartbeat.TaskMutationRequest.body:type_name -> google.protobuf.Value
-	22, // 8: vrooli.prompt_manager.v1.heartbeat.BugMutationRequest.body:type_name -> google.protobuf.Value
-	21, // 9: vrooli.prompt_manager.v1.heartbeat.RunQueryRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.RunQueryRequest.QueryEntry
-	22, // 10: vrooli.prompt_manager.v1.heartbeat.RunMutationRequest.body:type_name -> google.protobuf.Value
-	22, // 11: vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest.body:type_name -> google.protobuf.Value
-	22, // 12: vrooli.prompt_manager.v1.heartbeat.JsonResponse.data:type_name -> google.protobuf.Value
-	2,  // 13: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListHeartbeats:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamRequest
-	5,  // 14: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeat:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
-	5,  // 15: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RefreshSupervision:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
-	7,  // 16: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ReconcileSupervision:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
-	7,  // 17: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateHeartbeat:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
-	7,  // 18: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateHeartbeat:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
-	5,  // 19: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.DeleteHeartbeat:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
-	7,  // 20: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.TriggerHeartbeat:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
-	4,  // 21: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.TriggerTeam:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
-	2,  // 22: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTeamExecutionStatus:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamRequest
-	7,  // 23: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearTeamQueueRunning:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
-	3,  // 24: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListTeamLogs:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest
-	6,  // 25: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListLogs:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberQueryRequest
-	10, // 26: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetLog:input_type -> vrooli.prompt_manager.v1.heartbeat.LogRequest
-	5,  // 27: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetResponsibilities:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
-	7,  // 28: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.SetResponsibilities:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
-	5,  // 29: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeatInstructions:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
-	7,  // 30: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.SetHeartbeatInstructions:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
-	5,  // 31: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetMemberContext:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
-	5,  // 32: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetLastHandoff:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
-	7,  // 33: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearLastHandoff:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
-	3,  // 34: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHandoffHistory:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest
-	4,  // 35: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearHandoffHistory:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
-	3,  // 36: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTaskBoard:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest
-	4,  // 37: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.AddTask:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
-	8,  // 38: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateTask:input_type -> vrooli.prompt_manager.v1.heartbeat.TaskMutationRequest
-	8,  // 39: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.DeleteTask:input_type -> vrooli.prompt_manager.v1.heartbeat.TaskMutationRequest
-	4,  // 40: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CaptureBug:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
-	9,  // 41: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RepairBug:input_type -> vrooli.prompt_manager.v1.heartbeat.BugMutationRequest
-	2,  // 42: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRetention:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamRequest
-	4,  // 43: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PruneSharedState:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
-	14, // 44: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateTask:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
-	14, // 45: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateRun:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
-	1,  // 46: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListRuns:input_type -> vrooli.prompt_manager.v1.heartbeat.QueryRequest
-	1,  // 47: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListHeartbeatAttempts:input_type -> vrooli.prompt_manager.v1.heartbeat.QueryRequest
-	14, // 48: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateInvestigationRun:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
-	14, // 49: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateInvestigationApplyRun:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
-	11, // 50: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRun:input_type -> vrooli.prompt_manager.v1.heartbeat.RunRequest
-	13, // 51: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RetryRun:input_type -> vrooli.prompt_manager.v1.heartbeat.RunMutationRequest
-	12, // 52: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRunEvents:input_type -> vrooli.prompt_manager.v1.heartbeat.RunQueryRequest
-	13, // 53: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ContinueRun:input_type -> vrooli.prompt_manager.v1.heartbeat.RunMutationRequest
-	0,  // 54: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.EmptyRequest
-	14, // 55: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateHeartbeatControlPolicy:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
-	14, // 56: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PauseHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
-	14, // 57: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ResumeHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
-	2,  // 58: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTeamHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamRequest
-	4,  // 59: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateTeamHeartbeatControlPolicy:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
-	4,  // 60: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PauseTeamHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
-	4,  // 61: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ResumeTeamHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
-	0,  // 62: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListRunning:input_type -> vrooli.prompt_manager.v1.heartbeat.EmptyRequest
-	7,  // 63: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.StopRunning:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
-	14, // 64: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPrompt:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
-	14, // 65: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPromptStructured:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
-	3,  // 66: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPromptMatrix:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest
-	15, // 67: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListHeartbeats:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 68: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeat:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 69: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RefreshSupervision:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 70: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ReconcileSupervision:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 71: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateHeartbeat:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 72: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateHeartbeat:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 73: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.DeleteHeartbeat:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 74: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.TriggerHeartbeat:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 75: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.TriggerTeam:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 76: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTeamExecutionStatus:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 77: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearTeamQueueRunning:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 78: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListTeamLogs:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 79: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListLogs:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 80: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetLog:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 81: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetResponsibilities:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 82: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.SetResponsibilities:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 83: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeatInstructions:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 84: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.SetHeartbeatInstructions:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 85: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetMemberContext:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 86: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetLastHandoff:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 87: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearLastHandoff:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 88: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHandoffHistory:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 89: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearHandoffHistory:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 90: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTaskBoard:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 91: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.AddTask:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 92: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateTask:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 93: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.DeleteTask:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 94: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CaptureBug:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 95: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RepairBug:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 96: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRetention:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 97: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PruneSharedState:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 98: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateTask:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 99: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 100: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListRuns:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 101: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListHeartbeatAttempts:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 102: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateInvestigationRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 103: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateInvestigationApplyRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 104: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 105: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RetryRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 106: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRunEvents:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 107: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ContinueRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 108: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 109: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateHeartbeatControlPolicy:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 110: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PauseHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 111: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ResumeHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 112: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTeamHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 113: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateTeamHeartbeatControlPolicy:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 114: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PauseTeamHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 115: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ResumeTeamHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 116: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListRunning:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 117: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.StopRunning:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 118: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPrompt:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 119: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPromptStructured:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	15, // 120: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPromptMatrix:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
-	67, // [67:121] is the sub-list for method output_type
-	13, // [13:67] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	15, // 0: vrooli.prompt_manager.v1.heartbeat.QueryRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.QueryRequest.QueryEntry
+	16, // 1: vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest.QueryEntry
+	21, // 2: vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest.body:type_name -> google.protobuf.Value
+	17, // 3: vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest.QueryEntry
+	18, // 4: vrooli.prompt_manager.v1.heartbeat.MemberQueryRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.MemberQueryRequest.QueryEntry
+	21, // 5: vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest.body:type_name -> google.protobuf.Value
+	19, // 6: vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest.QueryEntry
+	21, // 7: vrooli.prompt_manager.v1.heartbeat.TaskMutationRequest.body:type_name -> google.protobuf.Value
+	20, // 8: vrooli.prompt_manager.v1.heartbeat.RunQueryRequest.query:type_name -> vrooli.prompt_manager.v1.heartbeat.RunQueryRequest.QueryEntry
+	21, // 9: vrooli.prompt_manager.v1.heartbeat.RunMutationRequest.body:type_name -> google.protobuf.Value
+	21, // 10: vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest.body:type_name -> google.protobuf.Value
+	21, // 11: vrooli.prompt_manager.v1.heartbeat.JsonResponse.data:type_name -> google.protobuf.Value
+	2,  // 12: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListHeartbeats:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamRequest
+	5,  // 13: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeat:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
+	5,  // 14: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RefreshSupervision:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
+	7,  // 15: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ReconcileSupervision:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
+	7,  // 16: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateHeartbeat:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
+	7,  // 17: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateHeartbeat:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
+	5,  // 18: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.DeleteHeartbeat:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
+	7,  // 19: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.TriggerHeartbeat:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
+	4,  // 20: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.TriggerTeam:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
+	2,  // 21: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTeamExecutionStatus:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamRequest
+	7,  // 22: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearTeamQueueRunning:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
+	3,  // 23: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListTeamLogs:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest
+	6,  // 24: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListLogs:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberQueryRequest
+	9,  // 25: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetLog:input_type -> vrooli.prompt_manager.v1.heartbeat.LogRequest
+	5,  // 26: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetResponsibilities:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
+	7,  // 27: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.SetResponsibilities:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
+	5,  // 28: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeatInstructions:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
+	7,  // 29: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.SetHeartbeatInstructions:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
+	5,  // 30: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetMemberContext:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
+	5,  // 31: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetLastHandoff:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberRequest
+	7,  // 32: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearLastHandoff:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
+	3,  // 33: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHandoffHistory:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest
+	4,  // 34: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearHandoffHistory:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
+	3,  // 35: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTaskBoard:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest
+	4,  // 36: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.AddTask:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
+	8,  // 37: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateTask:input_type -> vrooli.prompt_manager.v1.heartbeat.TaskMutationRequest
+	8,  // 38: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.DeleteTask:input_type -> vrooli.prompt_manager.v1.heartbeat.TaskMutationRequest
+	2,  // 39: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRetention:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamRequest
+	4,  // 40: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PruneSharedState:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
+	13, // 41: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateTask:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
+	13, // 42: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateRun:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
+	1,  // 43: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListRuns:input_type -> vrooli.prompt_manager.v1.heartbeat.QueryRequest
+	1,  // 44: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListHeartbeatAttempts:input_type -> vrooli.prompt_manager.v1.heartbeat.QueryRequest
+	13, // 45: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateInvestigationRun:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
+	13, // 46: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateInvestigationApplyRun:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
+	10, // 47: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRun:input_type -> vrooli.prompt_manager.v1.heartbeat.RunRequest
+	12, // 48: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RetryRun:input_type -> vrooli.prompt_manager.v1.heartbeat.RunMutationRequest
+	11, // 49: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRunEvents:input_type -> vrooli.prompt_manager.v1.heartbeat.RunQueryRequest
+	12, // 50: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ContinueRun:input_type -> vrooli.prompt_manager.v1.heartbeat.RunMutationRequest
+	0,  // 51: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.EmptyRequest
+	13, // 52: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateHeartbeatControlPolicy:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
+	13, // 53: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PauseHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
+	13, // 54: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ResumeHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
+	2,  // 55: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTeamHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamRequest
+	4,  // 56: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateTeamHeartbeatControlPolicy:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
+	4,  // 57: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PauseTeamHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
+	4,  // 58: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ResumeTeamHeartbeatControl:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest
+	0,  // 59: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListRunning:input_type -> vrooli.prompt_manager.v1.heartbeat.EmptyRequest
+	7,  // 60: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.StopRunning:input_type -> vrooli.prompt_manager.v1.heartbeat.MemberMutationRequest
+	13, // 61: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPrompt:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
+	13, // 62: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPromptStructured:input_type -> vrooli.prompt_manager.v1.heartbeat.JsonMutationRequest
+	3,  // 63: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPromptMatrix:input_type -> vrooli.prompt_manager.v1.heartbeat.TeamQueryRequest
+	14, // 64: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListHeartbeats:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 65: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeat:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 66: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RefreshSupervision:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 67: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ReconcileSupervision:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 68: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateHeartbeat:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 69: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateHeartbeat:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 70: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.DeleteHeartbeat:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 71: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.TriggerHeartbeat:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 72: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.TriggerTeam:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 73: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTeamExecutionStatus:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 74: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearTeamQueueRunning:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 75: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListTeamLogs:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 76: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListLogs:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 77: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetLog:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 78: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetResponsibilities:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 79: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.SetResponsibilities:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 80: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeatInstructions:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 81: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.SetHeartbeatInstructions:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 82: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetMemberContext:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 83: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetLastHandoff:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 84: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearLastHandoff:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 85: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHandoffHistory:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 86: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ClearHandoffHistory:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 87: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTaskBoard:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 88: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.AddTask:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 89: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateTask:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 90: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.DeleteTask:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 91: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRetention:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 92: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PruneSharedState:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 93: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateTask:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 94: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 95: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListRuns:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 96: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListHeartbeatAttempts:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 97: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateInvestigationRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 98: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.CreateInvestigationApplyRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 99: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 100: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.RetryRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 101: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetRunEvents:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 102: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ContinueRun:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 103: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 104: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateHeartbeatControlPolicy:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 105: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PauseHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 106: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ResumeHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 107: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.GetTeamHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 108: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.UpdateTeamHeartbeatControlPolicy:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 109: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PauseTeamHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 110: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ResumeTeamHeartbeatControl:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 111: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.ListRunning:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 112: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.StopRunning:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 113: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPrompt:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 114: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPromptStructured:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	14, // 115: vrooli.prompt_manager.v1.heartbeat.HeartbeatService.PreviewPromptMatrix:output_type -> vrooli.prompt_manager.v1.heartbeat.JsonResponse
+	64, // [64:116] is the sub-list for method output_type
+	12, // [12:64] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_prompt_manager_v1_heartbeat_heartbeat_proto_init() }
@@ -1171,7 +1098,7 @@ func file_prompt_manager_v1_heartbeat_heartbeat_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDesc), len(file_prompt_manager_v1_heartbeat_heartbeat_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   22,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

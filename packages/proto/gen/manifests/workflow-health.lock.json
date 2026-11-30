@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "workflow-health",
-  "input_digest": "sha256:9b59bfc08083cdc101bf1784519d4236bb55ce903defe9f97a09866a9cdccc15",
+  "input_digest": "sha256:d6b0e872bfb00547ceb212114ef2446375e871da1f54ae5f42ada3152567ca9e",
   "input_files": [
     "schemas/workflow-health/v1/shared/errors.proto",
     "schemas/workflow-health/v1/shared/health.proto",
@@ -10,7 +10,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -21,8 +21,8 @@
   "outputs": {
     "gen/go/workflow-health/v1/shared/errors.pb.go": "sha256:ff5253278459a5014bb5042382e0c6efc1211706fb6cbed6de2c4af145567f56",
     "gen/go/workflow-health/v1/shared/health.pb.go": "sha256:9197468f056db9ea38283d0da0ff8626e8130d37c5693bd73a8e733b4bdd3aa1",
-    "gen/go/workflow-health/v1/workflows/workflows.pb.go": "sha256:cff8283e48cb81ffa1fb332e3c4f665838f9598f3f503ae1ae9a04996319a14a",
-    "gen/go/workflow-health/v1/workflows/workflows_v1connect/workflows.connect.go": "sha256:7924481ef3c00e8d4185ba5efd5c2a13f412f909c9088027f3da2a97fe7e0cf6",
+    "gen/go/workflow-health/v1/workflows/workflows.pb.go": "sha256:d3a05111b56b0237d0f3bd3e60097e1d00144c26e3377d9b52b23f113ffcc1f5",
+    "gen/go/workflow-health/v1/workflows/workflows_v1connect/workflows.connect.go": "sha256:56d4c0190bf494a81d268af8c95a34a71a64645fe2c49237b1dac6df3c903e59",
     "gen/python/workflow_health/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/workflow_health/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/workflow_health/v1/shared/errors_pb2.py": "sha256:bff82df6f8c5419c4ee79ac4ae8e8d29214acfa4f8edf5892cabb28e85062eac",
@@ -31,11 +31,11 @@
     "gen/python/workflow_health/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
     "gen/python/workflow_health/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "gen/python/workflow_health/v1/workflows/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    "gen/python/workflow_health/v1/workflows/workflows_pb2.py": "sha256:44c666471d1b2aea1dd90ddd49c3e3276c3b24360b7fca46f653a0e7b8fd1c3c",
-    "gen/python/workflow_health/v1/workflows/workflows_pb2.pyi": "sha256:ee29864995a825fbc18677670d002e82a40bc1aa3c043474e64938d352eec194",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6",
+    "gen/python/workflow_health/v1/workflows/workflows_pb2.py": "sha256:c396cf50603a983d628658d11afb2e8e0efeb7fd34b99fd91e81bd5332a3ba5d",
+    "gen/python/workflow_health/v1/workflows/workflows_pb2.pyi": "sha256:de10543b55d3d00f13cf2d2cdbf863f5b7be901b1aab45c03e5c9928cef46941",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331",
     "gen/typescript/workflow-health/v1/shared/errors_pb.ts": "sha256:bf7dd16848c170c5aac622c35a8a82564ec174954c070414810aa540ac1a1471",
     "gen/typescript/workflow-health/v1/shared/health_pb.ts": "sha256:3754365011da6a643ce7873b3ad99ebb0ddb9dc37819e21f6fff7276e6755c6d",
-    "gen/typescript/workflow-health/v1/workflows/workflows_pb.ts": "sha256:1e3f6f3494302f6afcc04f2cac60039143b42e689134a49d924713abb35e82d6"
+    "gen/typescript/workflow-health/v1/workflows/workflows_pb.ts": "sha256:6bc9212c93ff6b7677b63ce3a96ca8faf24b9384d3c96ee4d753fcafe5df732e"
   }
 }

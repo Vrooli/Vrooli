@@ -655,6 +655,94 @@ func (x *ReportArtifactReceiptResponse) GetAccepted() bool {
 	return false
 }
 
+type ReportClosureShipmentReceiptRequest struct {
+	state         protoimpl.MessageState          `protogen:"open.v1"`
+	Receipt       *channel.ClosureShipmentReceipt `protobuf:"bytes,1,opt,name=receipt,proto3" json:"receipt,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportClosureShipmentReceiptRequest) Reset() {
+	*x = ReportClosureShipmentReceiptRequest{}
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportClosureShipmentReceiptRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportClosureShipmentReceiptRequest) ProtoMessage() {}
+
+func (x *ReportClosureShipmentReceiptRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportClosureShipmentReceiptRequest.ProtoReflect.Descriptor instead.
+func (*ReportClosureShipmentReceiptRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ReportClosureShipmentReceiptRequest) GetReceipt() *channel.ClosureShipmentReceipt {
+	if x != nil {
+		return x.Receipt
+	}
+	return nil
+}
+
+type ReportClosureShipmentReceiptResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Accepted      bool                   `protobuf:"varint,1,opt,name=accepted,proto3" json:"accepted,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReportClosureShipmentReceiptResponse) Reset() {
+	*x = ReportClosureShipmentReceiptResponse{}
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReportClosureShipmentReceiptResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReportClosureShipmentReceiptResponse) ProtoMessage() {}
+
+func (x *ReportClosureShipmentReceiptResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReportClosureShipmentReceiptResponse.ProtoReflect.Descriptor instead.
+func (*ReportClosureShipmentReceiptResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ReportClosureShipmentReceiptResponse) GetAccepted() bool {
+	if x != nil {
+		return x.Accepted
+	}
+	return false
+}
+
 type ReportScenarioResponseRequest struct {
 	state         protoimpl.MessageState   `protogen:"open.v1"`
 	Response      *shared.ScenarioResponse `protobuf:"bytes,1,opt,name=response,proto3" json:"response,omitempty"`
@@ -664,7 +752,7 @@ type ReportScenarioResponseRequest struct {
 
 func (x *ReportScenarioResponseRequest) Reset() {
 	*x = ReportScenarioResponseRequest{}
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[13]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -676,7 +764,7 @@ func (x *ReportScenarioResponseRequest) String() string {
 func (*ReportScenarioResponseRequest) ProtoMessage() {}
 
 func (x *ReportScenarioResponseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[13]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -689,7 +777,7 @@ func (x *ReportScenarioResponseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportScenarioResponseRequest.ProtoReflect.Descriptor instead.
 func (*ReportScenarioResponseRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{13}
+	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ReportScenarioResponseRequest) GetResponse() *shared.ScenarioResponse {
@@ -708,7 +796,7 @@ type ReportScenarioResponseResponse struct {
 
 func (x *ReportScenarioResponseResponse) Reset() {
 	*x = ReportScenarioResponseResponse{}
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[14]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -720,7 +808,7 @@ func (x *ReportScenarioResponseResponse) String() string {
 func (*ReportScenarioResponseResponse) ProtoMessage() {}
 
 func (x *ReportScenarioResponseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[14]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -733,7 +821,7 @@ func (x *ReportScenarioResponseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportScenarioResponseResponse.ProtoReflect.Descriptor instead.
 func (*ReportScenarioResponseResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{14}
+	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ReportScenarioResponseResponse) GetAccepted() bool {
@@ -752,7 +840,7 @@ type ReportInteractiveSignalResponseRequest struct {
 
 func (x *ReportInteractiveSignalResponseRequest) Reset() {
 	*x = ReportInteractiveSignalResponseRequest{}
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[15]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -764,7 +852,7 @@ func (x *ReportInteractiveSignalResponseRequest) String() string {
 func (*ReportInteractiveSignalResponseRequest) ProtoMessage() {}
 
 func (x *ReportInteractiveSignalResponseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[15]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -777,7 +865,7 @@ func (x *ReportInteractiveSignalResponseRequest) ProtoReflect() protoreflect.Mes
 
 // Deprecated: Use ReportInteractiveSignalResponseRequest.ProtoReflect.Descriptor instead.
 func (*ReportInteractiveSignalResponseRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{15}
+	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ReportInteractiveSignalResponseRequest) GetResponse() *channel.InteractiveSignalResponse {
@@ -796,7 +884,7 @@ type ReportInteractiveSignalResponseResponse struct {
 
 func (x *ReportInteractiveSignalResponseResponse) Reset() {
 	*x = ReportInteractiveSignalResponseResponse{}
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[16]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -808,7 +896,7 @@ func (x *ReportInteractiveSignalResponseResponse) String() string {
 func (*ReportInteractiveSignalResponseResponse) ProtoMessage() {}
 
 func (x *ReportInteractiveSignalResponseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[16]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -821,7 +909,7 @@ func (x *ReportInteractiveSignalResponseResponse) ProtoReflect() protoreflect.Me
 
 // Deprecated: Use ReportInteractiveSignalResponseResponse.ProtoReflect.Descriptor instead.
 func (*ReportInteractiveSignalResponseResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{16}
+	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ReportInteractiveSignalResponseResponse) GetAccepted() bool {
@@ -840,7 +928,7 @@ type ReportCompanionResponseRequest struct {
 
 func (x *ReportCompanionResponseRequest) Reset() {
 	*x = ReportCompanionResponseRequest{}
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[17]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -852,7 +940,7 @@ func (x *ReportCompanionResponseRequest) String() string {
 func (*ReportCompanionResponseRequest) ProtoMessage() {}
 
 func (x *ReportCompanionResponseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[17]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -865,7 +953,7 @@ func (x *ReportCompanionResponseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportCompanionResponseRequest.ProtoReflect.Descriptor instead.
 func (*ReportCompanionResponseRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{17}
+	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ReportCompanionResponseRequest) GetResponse() *companion.CompanionResponse {
@@ -884,7 +972,7 @@ type ReportCompanionResponseResponse struct {
 
 func (x *ReportCompanionResponseResponse) Reset() {
 	*x = ReportCompanionResponseResponse{}
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[18]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -896,7 +984,7 @@ func (x *ReportCompanionResponseResponse) String() string {
 func (*ReportCompanionResponseResponse) ProtoMessage() {}
 
 func (x *ReportCompanionResponseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[18]
+	mi := &file_vrooli_bridge_v1_presence_presence_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -909,7 +997,7 @@ func (x *ReportCompanionResponseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReportCompanionResponseResponse.ProtoReflect.Descriptor instead.
 func (*ReportCompanionResponseResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{18}
+	return file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ReportCompanionResponseResponse) GetAccepted() bool {
@@ -959,6 +1047,10 @@ const file_vrooli_bridge_v1_presence_presence_proto_rawDesc = "" +
 	"\x1cReportArtifactReceiptRequest\x12I\n" +
 	"\areceipt\x18\x01 \x01(\v2/.vrooli.vrooli_bridge.v1.shared.ArtifactReceiptR\areceipt\";\n" +
 	"\x1dReportArtifactReceiptResponse\x12\x1a\n" +
+	"\baccepted\x18\x01 \x01(\bR\baccepted\"x\n" +
+	"#ReportClosureShipmentReceiptRequest\x12Q\n" +
+	"\areceipt\x18\x01 \x01(\v27.vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceiptR\areceipt\"B\n" +
+	"$ReportClosureShipmentReceiptResponse\x12\x1a\n" +
 	"\baccepted\x18\x01 \x01(\bR\baccepted\"m\n" +
 	"\x1dReportScenarioResponseRequest\x12L\n" +
 	"\bresponse\x18\x01 \x01(\v20.vrooli.vrooli_bridge.v1.shared.ScenarioResponseR\bresponse\"<\n" +
@@ -971,14 +1063,15 @@ const file_vrooli_bridge_v1_presence_presence_proto_rawDesc = "" +
 	"\x1eReportCompanionResponseRequest\x12P\n" +
 	"\bresponse\x18\x01 \x01(\v24.vrooli.vrooli_bridge.v1.companion.CompanionResponseR\bresponse\"=\n" +
 	"\x1fReportCompanionResponseResponse\x12\x1a\n" +
-	"\baccepted\x18\x01 \x01(\bR\baccepted2\x84\v\n" +
+	"\baccepted\x18\x01 \x01(\bR\baccepted2\xb4\f\n" +
 	"\x0fPresenceService\x12\x86\x01\n" +
 	"\x0fReportHeartbeat\x128.vrooli.vrooli_bridge.v1.presence.ReportHeartbeatRequest\x1a9.vrooli.vrooli_bridge.v1.presence.ReportHeartbeatResponse\x12\x8c\x01\n" +
 	"\x11ReportDeliveryAck\x12:.vrooli.vrooli_bridge.v1.presence.ReportDeliveryAckRequest\x1a;.vrooli.vrooli_bridge.v1.presence.ReportDeliveryAckResponse\x12\x8f\x01\n" +
 	"\x12ReportSessionFrame\x12;.vrooli.vrooli_bridge.v1.presence.ReportSessionFrameRequest\x1a<.vrooli.vrooli_bridge.v1.presence.ReportSessionFrameResponse\x12\x92\x01\n" +
 	"\x13ReportRelayResponse\x12<.vrooli.vrooli_bridge.v1.presence.ReportRelayResponseRequest\x1a=.vrooli.vrooli_bridge.v1.presence.ReportRelayResponseResponse\x12\x9e\x01\n" +
 	"\x17ReportCredentialReceipt\x12@.vrooli.vrooli_bridge.v1.presence.ReportCredentialReceiptRequest\x1aA.vrooli.vrooli_bridge.v1.presence.ReportCredentialReceiptResponse\x12\x98\x01\n" +
-	"\x15ReportArtifactReceipt\x12>.vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptRequest\x1a?.vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptResponse\x12\x9b\x01\n" +
+	"\x15ReportArtifactReceipt\x12>.vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptRequest\x1a?.vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptResponse\x12\xad\x01\n" +
+	"\x1cReportClosureShipmentReceipt\x12E.vrooli.vrooli_bridge.v1.presence.ReportClosureShipmentReceiptRequest\x1aF.vrooli.vrooli_bridge.v1.presence.ReportClosureShipmentReceiptResponse\x12\x9b\x01\n" +
 	"\x16ReportScenarioResponse\x12?.vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseRequest\x1a@.vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseResponse\x12\xb6\x01\n" +
 	"\x1fReportInteractiveSignalResponse\x12H.vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseRequest\x1aI.vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseResponse\x12\x9e\x01\n" +
 	"\x17ReportCompanionResponse\x12@.vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseRequest\x1aA.vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseResponseBVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/presence;presence_v1b\x06proto3"
@@ -995,7 +1088,7 @@ func file_vrooli_bridge_v1_presence_presence_proto_rawDescGZIP() []byte {
 	return file_vrooli_bridge_v1_presence_presence_proto_rawDescData
 }
 
-var file_vrooli_bridge_v1_presence_presence_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_vrooli_bridge_v1_presence_presence_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_vrooli_bridge_v1_presence_presence_proto_goTypes = []any{
 	(*ReportHeartbeatRequest)(nil),                  // 0: vrooli.vrooli_bridge.v1.presence.ReportHeartbeatRequest
 	(*ReportHeartbeatResponse)(nil),                 // 1: vrooli.vrooli_bridge.v1.presence.ReportHeartbeatResponse
@@ -1010,56 +1103,62 @@ var file_vrooli_bridge_v1_presence_presence_proto_goTypes = []any{
 	(*ReportCredentialReceiptResponse)(nil),         // 10: vrooli.vrooli_bridge.v1.presence.ReportCredentialReceiptResponse
 	(*ReportArtifactReceiptRequest)(nil),            // 11: vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptRequest
 	(*ReportArtifactReceiptResponse)(nil),           // 12: vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptResponse
-	(*ReportScenarioResponseRequest)(nil),           // 13: vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseRequest
-	(*ReportScenarioResponseResponse)(nil),          // 14: vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseResponse
-	(*ReportInteractiveSignalResponseRequest)(nil),  // 15: vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseRequest
-	(*ReportInteractiveSignalResponseResponse)(nil), // 16: vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseResponse
-	(*ReportCompanionResponseRequest)(nil),          // 17: vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseRequest
-	(*ReportCompanionResponseResponse)(nil),         // 18: vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseResponse
-	(*shared.Heartbeat)(nil),                        // 19: vrooli.vrooli_bridge.v1.shared.Heartbeat
-	(shared.CompatibilityStatus)(0),                 // 20: vrooli.vrooli_bridge.v1.shared.CompatibilityStatus
-	(*shared.DeliveryAck)(nil),                      // 21: vrooli.vrooli_bridge.v1.shared.DeliveryAck
-	(*shared.SessionFrame)(nil),                     // 22: vrooli.vrooli_bridge.v1.shared.SessionFrame
-	(*shared.RelayResponse)(nil),                    // 23: vrooli.vrooli_bridge.v1.shared.RelayResponse
-	(*shared.ArtifactReceipt)(nil),                  // 24: vrooli.vrooli_bridge.v1.shared.ArtifactReceipt
-	(*shared.ScenarioResponse)(nil),                 // 25: vrooli.vrooli_bridge.v1.shared.ScenarioResponse
-	(*channel.InteractiveSignalResponse)(nil),       // 26: vrooli.vrooli_bridge.v1.channel.InteractiveSignalResponse
-	(*companion.CompanionResponse)(nil),             // 27: vrooli.vrooli_bridge.v1.companion.CompanionResponse
+	(*ReportClosureShipmentReceiptRequest)(nil),     // 13: vrooli.vrooli_bridge.v1.presence.ReportClosureShipmentReceiptRequest
+	(*ReportClosureShipmentReceiptResponse)(nil),    // 14: vrooli.vrooli_bridge.v1.presence.ReportClosureShipmentReceiptResponse
+	(*ReportScenarioResponseRequest)(nil),           // 15: vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseRequest
+	(*ReportScenarioResponseResponse)(nil),          // 16: vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseResponse
+	(*ReportInteractiveSignalResponseRequest)(nil),  // 17: vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseRequest
+	(*ReportInteractiveSignalResponseResponse)(nil), // 18: vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseResponse
+	(*ReportCompanionResponseRequest)(nil),          // 19: vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseRequest
+	(*ReportCompanionResponseResponse)(nil),         // 20: vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseResponse
+	(*shared.Heartbeat)(nil),                        // 21: vrooli.vrooli_bridge.v1.shared.Heartbeat
+	(shared.CompatibilityStatus)(0),                 // 22: vrooli.vrooli_bridge.v1.shared.CompatibilityStatus
+	(*shared.DeliveryAck)(nil),                      // 23: vrooli.vrooli_bridge.v1.shared.DeliveryAck
+	(*shared.SessionFrame)(nil),                     // 24: vrooli.vrooli_bridge.v1.shared.SessionFrame
+	(*shared.RelayResponse)(nil),                    // 25: vrooli.vrooli_bridge.v1.shared.RelayResponse
+	(*shared.ArtifactReceipt)(nil),                  // 26: vrooli.vrooli_bridge.v1.shared.ArtifactReceipt
+	(*channel.ClosureShipmentReceipt)(nil),          // 27: vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt
+	(*shared.ScenarioResponse)(nil),                 // 28: vrooli.vrooli_bridge.v1.shared.ScenarioResponse
+	(*channel.InteractiveSignalResponse)(nil),       // 29: vrooli.vrooli_bridge.v1.channel.InteractiveSignalResponse
+	(*companion.CompanionResponse)(nil),             // 30: vrooli.vrooli_bridge.v1.companion.CompanionResponse
 }
 var file_vrooli_bridge_v1_presence_presence_proto_depIdxs = []int32{
-	19, // 0: vrooli.vrooli_bridge.v1.presence.ReportHeartbeatRequest.heartbeat:type_name -> vrooli.vrooli_bridge.v1.shared.Heartbeat
-	20, // 1: vrooli.vrooli_bridge.v1.presence.ReportHeartbeatResponse.compatibility:type_name -> vrooli.vrooli_bridge.v1.shared.CompatibilityStatus
-	21, // 2: vrooli.vrooli_bridge.v1.presence.ReportDeliveryAckRequest.ack:type_name -> vrooli.vrooli_bridge.v1.shared.DeliveryAck
-	22, // 3: vrooli.vrooli_bridge.v1.presence.ReportSessionFrameRequest.frame:type_name -> vrooli.vrooli_bridge.v1.shared.SessionFrame
-	23, // 4: vrooli.vrooli_bridge.v1.presence.ReportRelayResponseRequest.response:type_name -> vrooli.vrooli_bridge.v1.shared.RelayResponse
+	21, // 0: vrooli.vrooli_bridge.v1.presence.ReportHeartbeatRequest.heartbeat:type_name -> vrooli.vrooli_bridge.v1.shared.Heartbeat
+	22, // 1: vrooli.vrooli_bridge.v1.presence.ReportHeartbeatResponse.compatibility:type_name -> vrooli.vrooli_bridge.v1.shared.CompatibilityStatus
+	23, // 2: vrooli.vrooli_bridge.v1.presence.ReportDeliveryAckRequest.ack:type_name -> vrooli.vrooli_bridge.v1.shared.DeliveryAck
+	24, // 3: vrooli.vrooli_bridge.v1.presence.ReportSessionFrameRequest.frame:type_name -> vrooli.vrooli_bridge.v1.shared.SessionFrame
+	25, // 4: vrooli.vrooli_bridge.v1.presence.ReportRelayResponseRequest.response:type_name -> vrooli.vrooli_bridge.v1.shared.RelayResponse
 	9,  // 5: vrooli.vrooli_bridge.v1.presence.ReportCredentialReceiptRequest.receipt:type_name -> vrooli.vrooli_bridge.v1.presence.CredentialReceipt
-	24, // 6: vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptRequest.receipt:type_name -> vrooli.vrooli_bridge.v1.shared.ArtifactReceipt
-	25, // 7: vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseRequest.response:type_name -> vrooli.vrooli_bridge.v1.shared.ScenarioResponse
-	26, // 8: vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseRequest.response:type_name -> vrooli.vrooli_bridge.v1.channel.InteractiveSignalResponse
-	27, // 9: vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseRequest.response:type_name -> vrooli.vrooli_bridge.v1.companion.CompanionResponse
-	0,  // 10: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportHeartbeat:input_type -> vrooli.vrooli_bridge.v1.presence.ReportHeartbeatRequest
-	2,  // 11: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportDeliveryAck:input_type -> vrooli.vrooli_bridge.v1.presence.ReportDeliveryAckRequest
-	4,  // 12: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportSessionFrame:input_type -> vrooli.vrooli_bridge.v1.presence.ReportSessionFrameRequest
-	6,  // 13: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportRelayResponse:input_type -> vrooli.vrooli_bridge.v1.presence.ReportRelayResponseRequest
-	8,  // 14: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportCredentialReceipt:input_type -> vrooli.vrooli_bridge.v1.presence.ReportCredentialReceiptRequest
-	11, // 15: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportArtifactReceipt:input_type -> vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptRequest
-	13, // 16: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportScenarioResponse:input_type -> vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseRequest
-	15, // 17: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportInteractiveSignalResponse:input_type -> vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseRequest
-	17, // 18: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportCompanionResponse:input_type -> vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseRequest
-	1,  // 19: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportHeartbeat:output_type -> vrooli.vrooli_bridge.v1.presence.ReportHeartbeatResponse
-	3,  // 20: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportDeliveryAck:output_type -> vrooli.vrooli_bridge.v1.presence.ReportDeliveryAckResponse
-	5,  // 21: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportSessionFrame:output_type -> vrooli.vrooli_bridge.v1.presence.ReportSessionFrameResponse
-	7,  // 22: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportRelayResponse:output_type -> vrooli.vrooli_bridge.v1.presence.ReportRelayResponseResponse
-	10, // 23: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportCredentialReceipt:output_type -> vrooli.vrooli_bridge.v1.presence.ReportCredentialReceiptResponse
-	12, // 24: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportArtifactReceipt:output_type -> vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptResponse
-	14, // 25: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportScenarioResponse:output_type -> vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseResponse
-	16, // 26: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportInteractiveSignalResponse:output_type -> vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseResponse
-	18, // 27: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportCompanionResponse:output_type -> vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseResponse
-	19, // [19:28] is the sub-list for method output_type
-	10, // [10:19] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	26, // 6: vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptRequest.receipt:type_name -> vrooli.vrooli_bridge.v1.shared.ArtifactReceipt
+	27, // 7: vrooli.vrooli_bridge.v1.presence.ReportClosureShipmentReceiptRequest.receipt:type_name -> vrooli.vrooli_bridge.v1.channel.ClosureShipmentReceipt
+	28, // 8: vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseRequest.response:type_name -> vrooli.vrooli_bridge.v1.shared.ScenarioResponse
+	29, // 9: vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseRequest.response:type_name -> vrooli.vrooli_bridge.v1.channel.InteractiveSignalResponse
+	30, // 10: vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseRequest.response:type_name -> vrooli.vrooli_bridge.v1.companion.CompanionResponse
+	0,  // 11: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportHeartbeat:input_type -> vrooli.vrooli_bridge.v1.presence.ReportHeartbeatRequest
+	2,  // 12: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportDeliveryAck:input_type -> vrooli.vrooli_bridge.v1.presence.ReportDeliveryAckRequest
+	4,  // 13: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportSessionFrame:input_type -> vrooli.vrooli_bridge.v1.presence.ReportSessionFrameRequest
+	6,  // 14: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportRelayResponse:input_type -> vrooli.vrooli_bridge.v1.presence.ReportRelayResponseRequest
+	8,  // 15: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportCredentialReceipt:input_type -> vrooli.vrooli_bridge.v1.presence.ReportCredentialReceiptRequest
+	11, // 16: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportArtifactReceipt:input_type -> vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptRequest
+	13, // 17: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportClosureShipmentReceipt:input_type -> vrooli.vrooli_bridge.v1.presence.ReportClosureShipmentReceiptRequest
+	15, // 18: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportScenarioResponse:input_type -> vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseRequest
+	17, // 19: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportInteractiveSignalResponse:input_type -> vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseRequest
+	19, // 20: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportCompanionResponse:input_type -> vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseRequest
+	1,  // 21: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportHeartbeat:output_type -> vrooli.vrooli_bridge.v1.presence.ReportHeartbeatResponse
+	3,  // 22: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportDeliveryAck:output_type -> vrooli.vrooli_bridge.v1.presence.ReportDeliveryAckResponse
+	5,  // 23: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportSessionFrame:output_type -> vrooli.vrooli_bridge.v1.presence.ReportSessionFrameResponse
+	7,  // 24: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportRelayResponse:output_type -> vrooli.vrooli_bridge.v1.presence.ReportRelayResponseResponse
+	10, // 25: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportCredentialReceipt:output_type -> vrooli.vrooli_bridge.v1.presence.ReportCredentialReceiptResponse
+	12, // 26: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportArtifactReceipt:output_type -> vrooli.vrooli_bridge.v1.presence.ReportArtifactReceiptResponse
+	14, // 27: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportClosureShipmentReceipt:output_type -> vrooli.vrooli_bridge.v1.presence.ReportClosureShipmentReceiptResponse
+	16, // 28: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportScenarioResponse:output_type -> vrooli.vrooli_bridge.v1.presence.ReportScenarioResponseResponse
+	18, // 29: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportInteractiveSignalResponse:output_type -> vrooli.vrooli_bridge.v1.presence.ReportInteractiveSignalResponseResponse
+	20, // 30: vrooli.vrooli_bridge.v1.presence.PresenceService.ReportCompanionResponse:output_type -> vrooli.vrooli_bridge.v1.presence.ReportCompanionResponseResponse
+	21, // [21:31] is the sub-list for method output_type
+	11, // [11:21] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_bridge_v1_presence_presence_proto_init() }
@@ -1073,7 +1172,7 @@ func file_vrooli_bridge_v1_presence_presence_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_bridge_v1_presence_presence_proto_rawDesc), len(file_vrooli_bridge_v1_presence_presence_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   19,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

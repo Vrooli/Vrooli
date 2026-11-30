@@ -28,6 +28,8 @@ const (
 	// ApplicationCatalogServiceName is the fully-qualified name of the ApplicationCatalogService
 	// service.
 	ApplicationCatalogServiceName = "vrooli.portal.v1.surfaces.ApplicationCatalogService"
+	// ApplicationPinServiceName is the fully-qualified name of the ApplicationPinService service.
+	ApplicationPinServiceName = "vrooli.portal.v1.surfaces.ApplicationPinService"
 	// ApplicationLifecycleServiceName is the fully-qualified name of the ApplicationLifecycleService
 	// service.
 	ApplicationLifecycleServiceName = "vrooli.portal.v1.surfaces.ApplicationLifecycleService"
@@ -57,6 +59,12 @@ const (
 	// ApplicationCatalogServiceResolveApplicationProcedure is the fully-qualified name of the
 	// ApplicationCatalogService's ResolveApplication RPC.
 	ApplicationCatalogServiceResolveApplicationProcedure = "/vrooli.portal.v1.surfaces.ApplicationCatalogService/ResolveApplication"
+	// ApplicationPinServiceListPinnedApplicationsProcedure is the fully-qualified name of the
+	// ApplicationPinService's ListPinnedApplications RPC.
+	ApplicationPinServiceListPinnedApplicationsProcedure = "/vrooli.portal.v1.surfaces.ApplicationPinService/ListPinnedApplications"
+	// ApplicationPinServiceSetPinnedApplicationProcedure is the fully-qualified name of the
+	// ApplicationPinService's SetPinnedApplication RPC.
+	ApplicationPinServiceSetPinnedApplicationProcedure = "/vrooli.portal.v1.surfaces.ApplicationPinService/SetPinnedApplication"
 	// ApplicationLifecycleServiceActProcedure is the fully-qualified name of the
 	// ApplicationLifecycleService's Act RPC.
 	ApplicationLifecycleServiceActProcedure = "/vrooli.portal.v1.surfaces.ApplicationLifecycleService/Act"
@@ -309,6 +317,106 @@ func (UnimplementedApplicationCatalogServiceHandler) ListApplications(context.Co
 
 func (UnimplementedApplicationCatalogServiceHandler) ResolveApplication(context.Context, *connect.Request[surfaces.ResolveApplicationRequest]) (*connect.Response[surfaces.ResolveApplicationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.portal.v1.surfaces.ApplicationCatalogService.ResolveApplication is not implemented"))
+}
+
+// ApplicationPinServiceClient is a client for the vrooli.portal.v1.surfaces.ApplicationPinService
+// service.
+type ApplicationPinServiceClient interface {
+	ListPinnedApplications(context.Context, *connect.Request[surfaces.ListPinnedApplicationsRequest]) (*connect.Response[surfaces.ListPinnedApplicationsResponse], error)
+	SetPinnedApplication(context.Context, *connect.Request[surfaces.SetPinnedApplicationRequest]) (*connect.Response[surfaces.SetPinnedApplicationResponse], error)
+}
+
+// NewApplicationPinServiceClient constructs a client for the
+// vrooli.portal.v1.surfaces.ApplicationPinService service. By default, it uses the Connect protocol
+// with the binary Protobuf Codec, asks for gzipped responses, and sends uncompressed requests. To
+// use the gRPC or gRPC-Web protocols, supply the connect.WithGRPC() or connect.WithGRPCWeb()
+// options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewApplicationPinServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) ApplicationPinServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	applicationPinServiceMethods := surfaces.File_portal_v1_surfaces_surfaces_proto.Services().ByName("ApplicationPinService").Methods()
+	return &applicationPinServiceClient{
+		listPinnedApplications: connect.NewClient[surfaces.ListPinnedApplicationsRequest, surfaces.ListPinnedApplicationsResponse](
+			httpClient,
+			baseURL+ApplicationPinServiceListPinnedApplicationsProcedure,
+			connect.WithSchema(applicationPinServiceMethods.ByName("ListPinnedApplications")),
+			connect.WithClientOptions(opts...),
+		),
+		setPinnedApplication: connect.NewClient[surfaces.SetPinnedApplicationRequest, surfaces.SetPinnedApplicationResponse](
+			httpClient,
+			baseURL+ApplicationPinServiceSetPinnedApplicationProcedure,
+			connect.WithSchema(applicationPinServiceMethods.ByName("SetPinnedApplication")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// applicationPinServiceClient implements ApplicationPinServiceClient.
+type applicationPinServiceClient struct {
+	listPinnedApplications *connect.Client[surfaces.ListPinnedApplicationsRequest, surfaces.ListPinnedApplicationsResponse]
+	setPinnedApplication   *connect.Client[surfaces.SetPinnedApplicationRequest, surfaces.SetPinnedApplicationResponse]
+}
+
+// ListPinnedApplications calls
+// vrooli.portal.v1.surfaces.ApplicationPinService.ListPinnedApplications.
+func (c *applicationPinServiceClient) ListPinnedApplications(ctx context.Context, req *connect.Request[surfaces.ListPinnedApplicationsRequest]) (*connect.Response[surfaces.ListPinnedApplicationsResponse], error) {
+	return c.listPinnedApplications.CallUnary(ctx, req)
+}
+
+// SetPinnedApplication calls vrooli.portal.v1.surfaces.ApplicationPinService.SetPinnedApplication.
+func (c *applicationPinServiceClient) SetPinnedApplication(ctx context.Context, req *connect.Request[surfaces.SetPinnedApplicationRequest]) (*connect.Response[surfaces.SetPinnedApplicationResponse], error) {
+	return c.setPinnedApplication.CallUnary(ctx, req)
+}
+
+// ApplicationPinServiceHandler is an implementation of the
+// vrooli.portal.v1.surfaces.ApplicationPinService service.
+type ApplicationPinServiceHandler interface {
+	ListPinnedApplications(context.Context, *connect.Request[surfaces.ListPinnedApplicationsRequest]) (*connect.Response[surfaces.ListPinnedApplicationsResponse], error)
+	SetPinnedApplication(context.Context, *connect.Request[surfaces.SetPinnedApplicationRequest]) (*connect.Response[surfaces.SetPinnedApplicationResponse], error)
+}
+
+// NewApplicationPinServiceHandler builds an HTTP handler from the service implementation. It
+// returns the path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewApplicationPinServiceHandler(svc ApplicationPinServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	applicationPinServiceMethods := surfaces.File_portal_v1_surfaces_surfaces_proto.Services().ByName("ApplicationPinService").Methods()
+	applicationPinServiceListPinnedApplicationsHandler := connect.NewUnaryHandler(
+		ApplicationPinServiceListPinnedApplicationsProcedure,
+		svc.ListPinnedApplications,
+		connect.WithSchema(applicationPinServiceMethods.ByName("ListPinnedApplications")),
+		connect.WithHandlerOptions(opts...),
+	)
+	applicationPinServiceSetPinnedApplicationHandler := connect.NewUnaryHandler(
+		ApplicationPinServiceSetPinnedApplicationProcedure,
+		svc.SetPinnedApplication,
+		connect.WithSchema(applicationPinServiceMethods.ByName("SetPinnedApplication")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/vrooli.portal.v1.surfaces.ApplicationPinService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case ApplicationPinServiceListPinnedApplicationsProcedure:
+			applicationPinServiceListPinnedApplicationsHandler.ServeHTTP(w, r)
+		case ApplicationPinServiceSetPinnedApplicationProcedure:
+			applicationPinServiceSetPinnedApplicationHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedApplicationPinServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedApplicationPinServiceHandler struct{}
+
+func (UnimplementedApplicationPinServiceHandler) ListPinnedApplications(context.Context, *connect.Request[surfaces.ListPinnedApplicationsRequest]) (*connect.Response[surfaces.ListPinnedApplicationsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.portal.v1.surfaces.ApplicationPinService.ListPinnedApplications is not implemented"))
+}
+
+func (UnimplementedApplicationPinServiceHandler) SetPinnedApplication(context.Context, *connect.Request[surfaces.SetPinnedApplicationRequest]) (*connect.Response[surfaces.SetPinnedApplicationResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.portal.v1.surfaces.ApplicationPinService.SetPinnedApplication is not implemented"))
 }
 
 // ApplicationLifecycleServiceClient is a client for the

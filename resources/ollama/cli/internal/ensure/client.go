@@ -494,11 +494,12 @@ func (c *Client) modelMutation(ctx context.Context, method, path string, payload
 // EmbedResponse is Ollama's /api/embed response: one L2-normalized vector per
 // input plus runtime timings.
 type EmbedResponse struct {
-	Embeddings      [][]float64 `json:"embeddings,omitempty"`
-	Model           string      `json:"model,omitempty"`
-	TotalDuration   int64       `json:"total_duration,omitempty"`
-	LoadDuration    int64       `json:"load_duration,omitempty"`
-	PromptEvalCount int         `json:"prompt_eval_count,omitempty"`
+	Embeddings         [][]float64 `json:"embeddings,omitempty"`
+	Model              string      `json:"model,omitempty"`
+	TotalDuration      int64       `json:"total_duration,omitempty"`
+	LoadDuration       int64       `json:"load_duration,omitempty"`
+	PromptEvalCount    int         `json:"prompt_eval_count,omitempty"`
+	PromptEvalDuration int64       `json:"prompt_eval_duration,omitempty"`
 }
 
 // BatchEmbedRequest mirrors Ollama's /api/embed request surface. Truncate is
@@ -678,9 +679,11 @@ func (c *Client) Generate(ctx context.Context, in GenerateRequest) (GenerateResp
 
 // ChatMessage is one Ollama /api/chat message.
 type ChatMessage struct {
-	Role    string   `json:"role"`
-	Content string   `json:"content"`
-	Images  []string `json:"images,omitempty"`
+	Role      string         `json:"role"`
+	Content   string         `json:"content"`
+	Images    []string       `json:"images,omitempty"`
+	ToolName  string         `json:"tool_name,omitempty"`
+	ToolCalls []ChatToolCall `json:"tool_calls,omitempty"`
 }
 
 // ChatTool is one tool advertised to the model on a /api/chat request. Only

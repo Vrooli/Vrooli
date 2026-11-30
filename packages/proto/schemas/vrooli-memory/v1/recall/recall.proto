@@ -2,6 +2,8 @@ syntax = "proto3";
 package vrooli.vrooli_memory.v1.recall;
 
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-memory/v1/recall;recall_v1";
+import "source-ledger/v1/shared/degradation.proto";
+
 service RecallService {
   rpc Recall(RecallRequest) returns (RecallResponse);
   rpc Wake(WakeRequest) returns (WakeResponse);
@@ -17,6 +19,14 @@ message RecallHit {
   string node_id = 6;
   bool summary = 7;
   int32 span = 8;
+  string scope = 16;
+  repeated string category_ids = 17;
+  // Original evidence and routing hint are exposed when zooming a leaf.
+  string evidence = 18;
+  string routing_hint = 19;
+  string actor_id = 20;
+  string run_id = 21;
+  string source_runtime = 22;
   int32 supported = 9;
   int32 contradicted = 10;
   string created_at = 11;
@@ -29,9 +39,12 @@ message RecallRequest {
   string query = 1;
   int32 limit = 2;
   string scope = 3;
+  // Limits recall to a category by stable ID, name, or alias.
+  string category = 4;
 }
 message RecallResponse {
   repeated RecallHit hits = 1;
+  repeated vrooli.source_ledger.v1.shared.Degradation degradations = 2;
 }
 message WakeRequest {
   // Counts rendered text lines selected for the ambient view, not tokens.

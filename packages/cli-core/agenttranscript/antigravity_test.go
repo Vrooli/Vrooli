@@ -27,6 +27,15 @@ func TestParseAntigravityCLITranscriptCorpus(t *testing.T) {
 			role: "assistant", text: "sanitized assistant fixture", second: 1,
 		},
 		{
+			name: "generic model response",
+			line: `{"step_index":3,"type":"GENERIC","source":"MODEL","status":"DONE","created_at":"2026-11-24T10:00:02Z","content":"sanitized generic assistant fixture"}`,
+			role: "assistant", text: "sanitized generic assistant fixture", second: 2,
+		},
+		{
+			name: "generic non-model record",
+			line: `{"step_index":3,"type":"GENERIC","source":"SYSTEM","status":"DONE","created_at":"2026-11-24T10:00:02Z","content":"sanitized generic state"}`,
+		},
+		{
 			name: "tool result",
 			line: `{"step_index":3,"type":"RUN_COMMAND","source":"MODEL","status":"DONE","created_at":"2026-11-24T10:00:02Z","content":"sanitized tool output"}`,
 			role: "assistant", text: "[Tool result: RUN_COMMAND]\n\"sanitized tool output\"", second: 2,
@@ -70,8 +79,8 @@ func TestParseAntigravityCLITranscriptCorpus(t *testing.T) {
 			line: `{"step_index":10,"type":"CHECKPOINT","source":"SYSTEM","status":"DONE","created_at":"2026-11-24T10:00:09Z","content":"sanitized checkpoint state"}`,
 		},
 		{
-			name: "unclassified generic record",
-			line: `{"step_index":5,"type":"GENERIC","source":"MODEL","status":"DONE","created_at":"2026-11-24T10:00:03Z","content":"sanitized unclassified fixture"}`,
+			name: "unclassified record type",
+			line: `{"step_index":5,"type":"FUTURE_NATIVE_TYPE","source":"MODEL","status":"DONE","created_at":"2026-11-24T10:00:03Z","content":"sanitized unclassified fixture"}`,
 		},
 		{
 			name: "malformed native record",
@@ -99,11 +108,14 @@ func TestParseAntigravityCLITranscriptCorpus(t *testing.T) {
 }
 
 func TestParseAntigravityCLIPlannerToolCalls(t *testing.T) {
-	line := `{"type":"PLANNER_RESPONSE","source":"MODEL","created_at":"2026-11-24T10:00:01Z","tool_calls":[{"name":"RUN_COMMAND","args":{"command":"fixture"}}]}`
+	line := `{"step_index":7,"type":"PLANNER_RESPONSE","source":"MODEL","created_at":"2026-11-24T10:00:01Z","tool_calls":[{"name":"RUN_COMMAND","args":{"command":"fixture"}}]}`
 	got := ParseMessages("antigravity", []byte(line))
 	want := FormatToolEvent("RUN_COMMAND", "call", "", json.RawMessage(`{"command":"fixture"}`))
 	if len(got) != 1 || got[0].Role != "assistant" || got[0].Text != want {
 		t.Fatalf("Antigravity tool call messages = %+v, want assistant tool event %q", got, want)
+	}
+	if got[0].NativeRecordType != "PLANNER_RESPONSE" || got[0].NativeRecordSequence != 7 {
+		t.Fatalf("Antigravity tool call lost native source sequence: %+v", got[0])
 	}
 }
 

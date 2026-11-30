@@ -551,6 +551,346 @@ func (x *StatusResponse) GetBackendsReachable() bool {
 	return false
 }
 
+type SearchUISubstrateRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	Scenario      string                 `protobuf:"bytes,2,opt,name=scenario,proto3" json:"scenario,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchUISubstrateRequest) Reset() {
+	*x = SearchUISubstrateRequest{}
+	mi := &file_ui_health_v1_search_search_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchUISubstrateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchUISubstrateRequest) ProtoMessage() {}
+
+func (x *SearchUISubstrateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_ui_health_v1_search_search_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchUISubstrateRequest.ProtoReflect.Descriptor instead.
+func (*SearchUISubstrateRequest) Descriptor() ([]byte, []int) {
+	return file_ui_health_v1_search_search_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SearchUISubstrateRequest) GetQuery() string {
+	if x != nil {
+		return x.Query
+	}
+	return ""
+}
+
+func (x *SearchUISubstrateRequest) GetScenario() string {
+	if x != nil {
+		return x.Scenario
+	}
+	return ""
+}
+
+func (x *SearchUISubstrateRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type UISubstrateEvidence struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Line          int32                  `protobuf:"varint,2,opt,name=line,proto3" json:"line,omitempty"`
+	Sha256        string                 `protobuf:"bytes,3,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	Role          string                 `protobuf:"bytes,4,opt,name=role,proto3" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UISubstrateEvidence) Reset() {
+	*x = UISubstrateEvidence{}
+	mi := &file_ui_health_v1_search_search_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UISubstrateEvidence) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UISubstrateEvidence) ProtoMessage() {}
+
+func (x *UISubstrateEvidence) ProtoReflect() protoreflect.Message {
+	mi := &file_ui_health_v1_search_search_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UISubstrateEvidence.ProtoReflect.Descriptor instead.
+func (*UISubstrateEvidence) Descriptor() ([]byte, []int) {
+	return file_ui_health_v1_search_search_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UISubstrateEvidence) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *UISubstrateEvidence) GetLine() int32 {
+	if x != nil {
+		return x.Line
+	}
+	return 0
+}
+
+func (x *UISubstrateEvidence) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *UISubstrateEvidence) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
+}
+
+type UISubstrateResult struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Text          string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	Path          string                 `protobuf:"bytes,4,opt,name=path,proto3" json:"path,omitempty"`
+	Category      string                 `protobuf:"bytes,5,opt,name=category,proto3" json:"category,omitempty"`
+	Score         float64                `protobuf:"fixed64,6,opt,name=score,proto3" json:"score,omitempty"`
+	Attestation   string                 `protobuf:"bytes,7,opt,name=attestation,proto3" json:"attestation,omitempty"`
+	Evidence      []*UISubstrateEvidence `protobuf:"bytes,8,rep,name=evidence,proto3" json:"evidence,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UISubstrateResult) Reset() {
+	*x = UISubstrateResult{}
+	mi := &file_ui_health_v1_search_search_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UISubstrateResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UISubstrateResult) ProtoMessage() {}
+
+func (x *UISubstrateResult) ProtoReflect() protoreflect.Message {
+	mi := &file_ui_health_v1_search_search_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UISubstrateResult.ProtoReflect.Descriptor instead.
+func (*UISubstrateResult) Descriptor() ([]byte, []int) {
+	return file_ui_health_v1_search_search_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *UISubstrateResult) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *UISubstrateResult) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *UISubstrateResult) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *UISubstrateResult) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *UISubstrateResult) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *UISubstrateResult) GetScore() float64 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *UISubstrateResult) GetAttestation() string {
+	if x != nil {
+		return x.Attestation
+	}
+	return ""
+}
+
+func (x *UISubstrateResult) GetEvidence() []*UISubstrateEvidence {
+	if x != nil {
+		return x.Evidence
+	}
+	return nil
+}
+
+type UISubstrateDegradation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Code          string                 `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UISubstrateDegradation) Reset() {
+	*x = UISubstrateDegradation{}
+	mi := &file_ui_health_v1_search_search_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UISubstrateDegradation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UISubstrateDegradation) ProtoMessage() {}
+
+func (x *UISubstrateDegradation) ProtoReflect() protoreflect.Message {
+	mi := &file_ui_health_v1_search_search_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UISubstrateDegradation.ProtoReflect.Descriptor instead.
+func (*UISubstrateDegradation) Descriptor() ([]byte, []int) {
+	return file_ui_health_v1_search_search_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *UISubstrateDegradation) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *UISubstrateDegradation) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type SearchUISubstrateResponse struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Results       []*UISubstrateResult      `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	Degradations  []*UISubstrateDegradation `protobuf:"bytes,2,rep,name=degradations,proto3" json:"degradations,omitempty"`
+	Scope         string                    `protobuf:"bytes,3,opt,name=scope,proto3" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchUISubstrateResponse) Reset() {
+	*x = SearchUISubstrateResponse{}
+	mi := &file_ui_health_v1_search_search_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchUISubstrateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchUISubstrateResponse) ProtoMessage() {}
+
+func (x *SearchUISubstrateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_ui_health_v1_search_search_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchUISubstrateResponse.ProtoReflect.Descriptor instead.
+func (*SearchUISubstrateResponse) Descriptor() ([]byte, []int) {
+	return file_ui_health_v1_search_search_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SearchUISubstrateResponse) GetResults() []*UISubstrateResult {
+	if x != nil {
+		return x.Results
+	}
+	return nil
+}
+
+func (x *SearchUISubstrateResponse) GetDegradations() []*UISubstrateDegradation {
+	if x != nil {
+		return x.Degradations
+	}
+	return nil
+}
+
+func (x *SearchUISubstrateResponse) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
 var File_ui_health_v1_search_search_proto protoreflect.FileDescriptor
 
 const file_ui_health_v1_search_search_proto_rawDesc = "" +
@@ -593,7 +933,32 @@ const file_ui_health_v1_search_search_proto_rawDesc = "" +
 	"\rindexed_count\x18\x04 \x01(\x05R\findexedCount\x12*\n" +
 	"\x11last_reconcile_at\x18\x05 \x01(\tR\x0flastReconcileAt\x124\n" +
 	"\x16last_reconcile_outcome\x18\x06 \x01(\tR\x14lastReconcileOutcome\x12-\n" +
-	"\x12backends_reachable\x18\a \x01(\bR\x11backendsReachable*8\n" +
+	"\x12backends_reachable\x18\a \x01(\bR\x11backendsReachable\"b\n" +
+	"\x18SearchUISubstrateRequest\x12\x14\n" +
+	"\x05query\x18\x01 \x01(\tR\x05query\x12\x1a\n" +
+	"\bscenario\x18\x02 \x01(\tR\bscenario\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"i\n" +
+	"\x13UISubstrateEvidence\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
+	"\x04line\x18\x02 \x01(\x05R\x04line\x12\x16\n" +
+	"\x06sha256\x18\x03 \x01(\tR\x06sha256\x12\x12\n" +
+	"\x04role\x18\x04 \x01(\tR\x04role\"\x82\x02\n" +
+	"\x11UISubstrateResult\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x12\n" +
+	"\x04path\x18\x04 \x01(\tR\x04path\x12\x1a\n" +
+	"\bcategory\x18\x05 \x01(\tR\bcategory\x12\x14\n" +
+	"\x05score\x18\x06 \x01(\x01R\x05score\x12 \n" +
+	"\vattestation\x18\a \x01(\tR\vattestation\x12K\n" +
+	"\bevidence\x18\b \x03(\v2/.vrooli.ui_health.v1.search.UISubstrateEvidenceR\bevidence\"F\n" +
+	"\x16UISubstrateDegradation\x12\x12\n" +
+	"\x04code\x18\x01 \x01(\tR\x04code\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\xd2\x01\n" +
+	"\x19SearchUISubstrateResponse\x12G\n" +
+	"\aresults\x18\x01 \x03(\v2-.vrooli.ui_health.v1.search.UISubstrateResultR\aresults\x12V\n" +
+	"\fdegradations\x18\x02 \x03(\v22.vrooli.ui_health.v1.search.UISubstrateDegradationR\fdegradations\x12\x14\n" +
+	"\x05scope\x18\x03 \x01(\tR\x05scope*8\n" +
 	"\x04Mode\x12\x14\n" +
 	"\x10MODE_UNSPECIFIED\x10\x00\x12\v\n" +
 	"\aMODE_AI\x10\x01\x12\r\n" +
@@ -608,7 +973,9 @@ const file_ui_health_v1_search_search_proto_rawDesc = "" +
 	"\x12SURFACE_KIND_OTHER\x10\x062\xd1\x01\n" +
 	"\rSearchService\x12_\n" +
 	"\x06Search\x12).vrooli.ui_health.v1.search.SearchRequest\x1a*.vrooli.ui_health.v1.search.SearchResponse\x12_\n" +
-	"\x06Status\x12).vrooli.ui_health.v1.search.StatusRequest\x1a*.vrooli.ui_health.v1.search.StatusResponseBNZLgithub.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/search;search_v1b\x06proto3"
+	"\x06Status\x12).vrooli.ui_health.v1.search.StatusRequest\x1a*.vrooli.ui_health.v1.search.StatusResponse2\x97\x01\n" +
+	"\x12UISubstrateService\x12\x80\x01\n" +
+	"\x11SearchUISubstrate\x124.vrooli.ui_health.v1.search.SearchUISubstrateRequest\x1a5.vrooli.ui_health.v1.search.SearchUISubstrateResponseBNZLgithub.com/vrooli/vrooli/packages/proto/gen/go/ui-health/v1/search;search_v1b\x06proto3"
 
 var (
 	file_ui_health_v1_search_search_proto_rawDescOnce sync.Once
@@ -623,7 +990,7 @@ func file_ui_health_v1_search_search_proto_rawDescGZIP() []byte {
 }
 
 var file_ui_health_v1_search_search_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_ui_health_v1_search_search_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_ui_health_v1_search_search_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_ui_health_v1_search_search_proto_goTypes = []any{
 	(Mode)(0),                              // 0: vrooli.ui_health.v1.search.Mode
 	(SurfaceKind)(0),                       // 1: vrooli.ui_health.v1.search.SurfaceKind
@@ -632,25 +999,35 @@ var file_ui_health_v1_search_search_proto_goTypes = []any{
 	(*SearchResponse)(nil),                 // 4: vrooli.ui_health.v1.search.SearchResponse
 	(*StatusRequest)(nil),                  // 5: vrooli.ui_health.v1.search.StatusRequest
 	(*StatusResponse)(nil),                 // 6: vrooli.ui_health.v1.search.StatusResponse
-	(*provenance.ComponentProvenance)(nil), // 7: vrooli.ui_health.v1.contracts.provenance.ComponentProvenance
-	(*widget.WidgetDeclaration)(nil),       // 8: vrooli.ui_health.v1.contracts.widget.WidgetDeclaration
+	(*SearchUISubstrateRequest)(nil),       // 7: vrooli.ui_health.v1.search.SearchUISubstrateRequest
+	(*UISubstrateEvidence)(nil),            // 8: vrooli.ui_health.v1.search.UISubstrateEvidence
+	(*UISubstrateResult)(nil),              // 9: vrooli.ui_health.v1.search.UISubstrateResult
+	(*UISubstrateDegradation)(nil),         // 10: vrooli.ui_health.v1.search.UISubstrateDegradation
+	(*SearchUISubstrateResponse)(nil),      // 11: vrooli.ui_health.v1.search.SearchUISubstrateResponse
+	(*provenance.ComponentProvenance)(nil), // 12: vrooli.ui_health.v1.contracts.provenance.ComponentProvenance
+	(*widget.WidgetDeclaration)(nil),       // 13: vrooli.ui_health.v1.contracts.widget.WidgetDeclaration
 }
 var file_ui_health_v1_search_search_proto_depIdxs = []int32{
-	0, // 0: vrooli.ui_health.v1.search.SearchRequest.mode:type_name -> vrooli.ui_health.v1.search.Mode
-	1, // 1: vrooli.ui_health.v1.search.SearchResult.kind:type_name -> vrooli.ui_health.v1.search.SurfaceKind
-	7, // 2: vrooli.ui_health.v1.search.SearchResult.provenance:type_name -> vrooli.ui_health.v1.contracts.provenance.ComponentProvenance
-	8, // 3: vrooli.ui_health.v1.search.SearchResult.widget:type_name -> vrooli.ui_health.v1.contracts.widget.WidgetDeclaration
-	3, // 4: vrooli.ui_health.v1.search.SearchResponse.results:type_name -> vrooli.ui_health.v1.search.SearchResult
-	0, // 5: vrooli.ui_health.v1.search.SearchResponse.mode_used:type_name -> vrooli.ui_health.v1.search.Mode
-	2, // 6: vrooli.ui_health.v1.search.SearchService.Search:input_type -> vrooli.ui_health.v1.search.SearchRequest
-	5, // 7: vrooli.ui_health.v1.search.SearchService.Status:input_type -> vrooli.ui_health.v1.search.StatusRequest
-	4, // 8: vrooli.ui_health.v1.search.SearchService.Search:output_type -> vrooli.ui_health.v1.search.SearchResponse
-	6, // 9: vrooli.ui_health.v1.search.SearchService.Status:output_type -> vrooli.ui_health.v1.search.StatusResponse
-	8, // [8:10] is the sub-list for method output_type
-	6, // [6:8] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	0,  // 0: vrooli.ui_health.v1.search.SearchRequest.mode:type_name -> vrooli.ui_health.v1.search.Mode
+	1,  // 1: vrooli.ui_health.v1.search.SearchResult.kind:type_name -> vrooli.ui_health.v1.search.SurfaceKind
+	12, // 2: vrooli.ui_health.v1.search.SearchResult.provenance:type_name -> vrooli.ui_health.v1.contracts.provenance.ComponentProvenance
+	13, // 3: vrooli.ui_health.v1.search.SearchResult.widget:type_name -> vrooli.ui_health.v1.contracts.widget.WidgetDeclaration
+	3,  // 4: vrooli.ui_health.v1.search.SearchResponse.results:type_name -> vrooli.ui_health.v1.search.SearchResult
+	0,  // 5: vrooli.ui_health.v1.search.SearchResponse.mode_used:type_name -> vrooli.ui_health.v1.search.Mode
+	8,  // 6: vrooli.ui_health.v1.search.UISubstrateResult.evidence:type_name -> vrooli.ui_health.v1.search.UISubstrateEvidence
+	9,  // 7: vrooli.ui_health.v1.search.SearchUISubstrateResponse.results:type_name -> vrooli.ui_health.v1.search.UISubstrateResult
+	10, // 8: vrooli.ui_health.v1.search.SearchUISubstrateResponse.degradations:type_name -> vrooli.ui_health.v1.search.UISubstrateDegradation
+	2,  // 9: vrooli.ui_health.v1.search.SearchService.Search:input_type -> vrooli.ui_health.v1.search.SearchRequest
+	5,  // 10: vrooli.ui_health.v1.search.SearchService.Status:input_type -> vrooli.ui_health.v1.search.StatusRequest
+	7,  // 11: vrooli.ui_health.v1.search.UISubstrateService.SearchUISubstrate:input_type -> vrooli.ui_health.v1.search.SearchUISubstrateRequest
+	4,  // 12: vrooli.ui_health.v1.search.SearchService.Search:output_type -> vrooli.ui_health.v1.search.SearchResponse
+	6,  // 13: vrooli.ui_health.v1.search.SearchService.Status:output_type -> vrooli.ui_health.v1.search.StatusResponse
+	11, // 14: vrooli.ui_health.v1.search.UISubstrateService.SearchUISubstrate:output_type -> vrooli.ui_health.v1.search.SearchUISubstrateResponse
+	12, // [12:15] is the sub-list for method output_type
+	9,  // [9:12] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_ui_health_v1_search_search_proto_init() }
@@ -664,9 +1041,9 @@ func file_ui_health_v1_search_search_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ui_health_v1_search_search_proto_rawDesc), len(file_ui_health_v1_search_search_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   5,
+			NumMessages:   10,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_ui_health_v1_search_search_proto_goTypes,
 		DependencyIndexes: file_ui_health_v1_search_search_proto_depIdxs,

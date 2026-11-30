@@ -20,11 +20,11 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v
 // @stability beta
 //
 // Wire contract for RoutingService. Query fans out to the matching registered
-// providers (explicit --type tokens, --all, or classifier-routed when neither
-// is given), collects heterogeneous candidates with provenance, and returns
-// them. Until the cross-encoder rerank lands, results are grouped BY PROVIDER
-// (honest grouping, no false cross-provider score interleave); once rerank
-// exists it populates `ranked`. A down/stale provider is skipped with a
+// providers (explicit --type tokens, --all, or the active provider-selection
+// strategy when neither is given), collects heterogeneous candidates with
+// provenance, and returns them. When cross-provider reranking succeeds, it
+// populates `ranked`; otherwise results remain grouped by provider with an
+// explicit degradation signal. A down/stale provider is skipped with a
 // surfaced warning and never fails the whole query.
 //
 // See docs/plans/unified-search-hub-plan.md Appendix A for the full design.
@@ -33,12 +33,16 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v
 service RoutingService {
   rpc Query(QueryRequest) returns (QueryResponse);
   rpc Status(StatusRequest) returns (StatusResponse);
+  // Inspects only the exact active provider selected by the caller. Unlike
+  // Status, this operation never performs a federation-wide health sweep.
+  rpc ProviderStatus(ProviderStatusRequest) returns (ProviderStatusResponse);
   rpc Repromote(RepromoteRequest) returns (RepromoteResponse);
 }
 
 message QueryRequest {
   string query = 1;
-  // Explicit --type tokens; empty + all=false => the classifier routes.
+  // Explicit --type tokens; empty + all=false uses automatic routing:
+  // the active strategy selects eligible providers.
   repeated string types = 2;
   // --all: fan out to every active provider.
   bool all = 3;
@@ -254,9 +258,93 @@ message QueryResponse {
   // Populated for federated routing evaluation; ordinary interactive queries
   // omit this diagnostic payload.
   shared.RoutingTrace routing_trace = 14;
+  // Retrieval-level degradation details. These distinguish provider failures,
+  // selector/ranker fallback and query-budget partial results; `degraded`
+  // remains the compatibility summary.
+  repeated SearchDegradation degradations = 15;
+  // Per-request-part retrieval coverage. A query part and its returned hit
+  // candidates do not assert that the text was independently judged relevant.
+  repeated QueryPartEvidence query_parts = 16;
+  // Suggested identifiers are separate from the user's original wording and
+  // require concrete hit evidence. Multiple candidates preserve ambiguity.
+  repeated CorrectionCandidate correction_candidates = 17;
+}
+
+message SearchHitReference {
+  enum RetrievalSource {
+    RETRIEVAL_SOURCE_UNSPECIFIED = 0;
+    RETRIEVAL_SOURCE_USER_QUERY = 1;
+    RETRIEVAL_SOURCE_DERIVED_SEGMENT = 2;
+  }
+  string provider_id = 1;
+  // One of ranked_index or (group_index, hit_index) identifies the hit in this
+  // response. hit_id/type/path provide stable identity for consumers.
+  optional int32 ranked_index = 2;
+  optional int32 group_index = 3;
+  optional int32 hit_index = 4;
+  string hit_id = 5;
+  string type = 6;
+  string path = 7;
+  repeated RetrievalSource retrieval_sources = 8;
+}
+
+message QueryPartEvidence {
+  enum Source {
+    SOURCE_UNSPECIFIED = 0;
+    SOURCE_USER_QUERY = 1;
+    SOURCE_DERIVED_SEGMENT = 2;
+  }
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    STATUS_CANDIDATES_RETURNED = 1;
+    STATUS_SEARCHED_EMPTY = 2;
+    STATUS_PROVIDER_DEGRADED = 3;
+    STATUS_NOT_ROUTED = 4;
+  }
+  string part_id = 1;
+  string label = 2;
+  Source source = 3;
+  repeated string searched_provider_ids = 4;
+  repeated SearchHitReference evidence = 5;
+  Status status = 6;
+  string reason = 7;
+  // A provider can fail after other providers return candidates; the status
+  // remains candidate-bearing while these flags retain incomplete coverage.
+  bool degraded = 8;
+  bool partial = 9;
+}
+
+message CorrectionCandidate {
+  enum StrengthBand {
+    STRENGTH_BAND_UNSPECIFIED = 0;
+    STRENGTH_BAND_POSSIBLE = 1;
+    STRENGTH_BAND_STRONG = 2;
+  }
+  string submitted_value = 1;
+  string candidate_value = 2;
+  string provider_id = 3;
+  StrengthBand strength = 4;
+  SearchHitReference evidence = 5;
+}
+
+message SearchDegradation {
+  // Stable component values include provider, selector, reranker, and query.
+  string component = 1;
+  // Stable reason code (for example routing_index_unavailable or timeout).
+  string reason = 2;
+  string provider_id = 3;
+  string leg = 4;
+  string detail = 5;
+  bool retryable = 6;
+  bool fallback_active = 7;
 }
 
 message StatusRequest {}
+
+message ProviderStatusRequest {
+  // Exact registered provider ID selected for the pending action.
+  string provider_id = 1;
+}
 
 message RepromoteRequest {
   string provider_id = 1;
@@ -288,7 +376,7 @@ message ProviderHealth {
 	// unreported reason. These prefixes distinguish a provider that does not
 	// expose corpus-age telemetry from one whose telemetry could not be read.
   string index_age = 11;
-  // Whether automatic classifier routing may select this leaf.
+  // Whether the active provider-selection strategy may select this leaf.
   bool automatic_eligible = 12;
   // For a non-production lifecycle, explains why explicit selection is needed.
   string automatic_exclusion_reason = 13;
@@ -336,6 +424,8 @@ message StatusResponse {
   // Durable breaker/accounting rows with no current registry descriptor. They
   // remain visible for audit without being presented as active providers.
   repeated ProviderHealth audit_providers = 11;
+  // Retained for older clients. The interactive classifier is retired and
+  // production status reports false; use active_strategy for serving behavior.
   bool classifier_available = 2;
   // false => degraded ranking mode (by-provider grouping only).
   bool reranker_available = 3;
@@ -348,6 +438,14 @@ message StatusResponse {
   // Data-defined strategy catalog used by the router and comparison command.
   string active_strategy = 9;
   repeated RetrievalStrategyInfo strategies = 10;
+}
+
+message ProviderStatusResponse {
+  // Exact active provider inspected by this request.
+  string provider_id = 1;
+  ProviderHealth health = 2;
+  // Time when Search Hub performed the selected-provider health read.
+  google.protobuf.Timestamp observed_at = 3;
 }
 
 message RetrievalStrategyInfo {

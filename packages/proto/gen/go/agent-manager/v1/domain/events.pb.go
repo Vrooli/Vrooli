@@ -1392,7 +1392,13 @@ type MessageEventData struct {
 	// Who authored a user-role message: operator, injected_context, notification,
 	// teammate, goal_continuation, wake, hook, tool_output or unknown. Empty on
 	// events stored before the field existed; read it through domain.MessageSource.
-	Source        string `protobuf:"bytes,15,opt,name=source,proto3" json:"source,omitempty"`
+	Source string `protobuf:"bytes,15,opt,name=source,proto3" json:"source,omitempty"`
+	// Who delivered a user-role message through the API: person or agent, from
+	// the verified caller's identity. sender_id is that principal's subject.
+	// Both are empty for text no authenticated caller sent (an imported
+	// transcript, a wake, harness text).
+	Sender        string `protobuf:"bytes,16,opt,name=sender,proto3" json:"sender,omitempty"`
+	SenderId      string `protobuf:"bytes,17,opt,name=sender_id,json=senderId,proto3" json:"sender_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1528,6 +1534,20 @@ func (x *MessageEventData) GetEvidenceForEventId() string {
 func (x *MessageEventData) GetSource() string {
 	if x != nil {
 		return x.Source
+	}
+	return ""
+}
+
+func (x *MessageEventData) GetSender() string {
+	if x != nil {
+		return x.Sender
+	}
+	return ""
+}
+
+func (x *MessageEventData) GetSenderId() string {
+	if x != nil {
+		return x.SenderId
 	}
 	return ""
 }
@@ -2836,7 +2856,7 @@ const file_agent_manager_v1_domain_events_proto_rawDesc = "" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\">\n" +
 	"\fLogEventData\x12\x14\n" +
 	"\x05level\x18\x01 \x01(\tR\x05level\x12\x18\n" +
-	"\amessage\x18\x02 \x01(\tR\amessage\"\xd4\x04\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\"\x89\x05\n" +
 	"\x10MessageEventData\x12\x12\n" +
 	"\x04role\x18\x01 \x01(\tR\x04role\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12I\n" +
@@ -2854,7 +2874,9 @@ const file_agent_manager_v1_domain_events_proto_rawDesc = "" +
 	"\x10raw_evidence_ref\x18\f \x01(\tR\x0erawEvidenceRef\x12#\n" +
 	"\revidence_only\x18\r \x01(\bR\fevidenceOnly\x121\n" +
 	"\x15evidence_for_event_id\x18\x0e \x01(\tR\x12evidenceForEventId\x12\x16\n" +
-	"\x06source\x18\x0f \x01(\tR\x06source\"y\n" +
+	"\x06source\x18\x0f \x01(\tR\x06source\x12\x16\n" +
+	"\x06sender\x18\x10 \x01(\tR\x06sender\x12\x1b\n" +
+	"\tsender_id\x18\x11 \x01(\tR\bsenderId\"y\n" +
 	"\x15MessageAttachmentInfo\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tfile_name\x18\x02 \x01(\tR\bfileName\x12!\n" +

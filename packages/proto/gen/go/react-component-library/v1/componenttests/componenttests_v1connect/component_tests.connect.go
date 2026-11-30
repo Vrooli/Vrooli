@@ -48,6 +48,15 @@ const (
 	// ComponentTestsServiceSweepComponentTestsProcedure is the fully-qualified name of the
 	// ComponentTestsService's SweepComponentTests RPC.
 	ComponentTestsServiceSweepComponentTestsProcedure = "/vrooli.react_component_library.v1.componenttests.ComponentTestsService/SweepComponentTests"
+	// ComponentTestsServiceGetComponentTestSweepProcedure is the fully-qualified name of the
+	// ComponentTestsService's GetComponentTestSweep RPC.
+	ComponentTestsServiceGetComponentTestSweepProcedure = "/vrooli.react_component_library.v1.componenttests.ComponentTestsService/GetComponentTestSweep"
+	// ComponentTestsServiceCancelComponentTestSweepProcedure is the fully-qualified name of the
+	// ComponentTestsService's CancelComponentTestSweep RPC.
+	ComponentTestsServiceCancelComponentTestSweepProcedure = "/vrooli.react_component_library.v1.componenttests.ComponentTestsService/CancelComponentTestSweep"
+	// ComponentTestsServiceGetComponentTestQueueProcedure is the fully-qualified name of the
+	// ComponentTestsService's GetComponentTestQueue RPC.
+	ComponentTestsServiceGetComponentTestQueueProcedure = "/vrooli.react_component_library.v1.componenttests.ComponentTestsService/GetComponentTestQueue"
 )
 
 // ComponentTestsServiceClient is a client for the
@@ -57,7 +66,21 @@ type ComponentTestsServiceClient interface {
 	RerunComponentTest(context.Context, *connect.Request[componenttests.RerunComponentTestRequest]) (*connect.Response[componenttests.RerunComponentTestResponse], error)
 	GetComponentTestReport(context.Context, *connect.Request[componenttests.GetComponentTestReportRequest]) (*connect.Response[componenttests.GetComponentTestReportResponse], error)
 	ListComponentTestReports(context.Context, *connect.Request[componenttests.ListComponentTestReportsRequest]) (*connect.Response[componenttests.ListComponentTestReportsResponse], error)
+	// SweepComponentTests starts the corpus sweep on the server and returns at
+	// once with its status; the work outlives the request and is stopped only by
+	// CancelComponentTestSweep or a server restart. A sweep already running for
+	// the same component filter is joined, not duplicated.
 	SweepComponentTests(context.Context, *connect.Request[componenttests.SweepComponentTestsRequest]) (*connect.Response[componenttests.SweepComponentTestsResponse], error)
+	// GetComponentTestSweep reads a sweep's progress: the newest one when
+	// sweep_id is empty.
+	GetComponentTestSweep(context.Context, *connect.Request[componenttests.GetComponentTestSweepRequest]) (*connect.Response[componenttests.GetComponentTestSweepResponse], error)
+	// CancelComponentTestSweep stops a running sweep after the version in
+	// flight; the sweep stays resumable.
+	CancelComponentTestSweep(context.Context, *connect.Request[componenttests.CancelComponentTestSweepRequest]) (*connect.Response[componenttests.CancelComponentTestSweepResponse], error)
+	// GetComponentTestQueue reads the API's one queue in front of the browser:
+	// what is running and what waits, in service order. A caller whose run is
+	// outstanding polls it to say where it stands.
+	GetComponentTestQueue(context.Context, *connect.Request[componenttests.GetComponentTestQueueRequest]) (*connect.Response[componenttests.GetComponentTestQueueResponse], error)
 }
 
 // NewComponentTestsServiceClient constructs a client for the
@@ -102,6 +125,24 @@ func NewComponentTestsServiceClient(httpClient connect.HTTPClient, baseURL strin
 			connect.WithSchema(componentTestsServiceMethods.ByName("SweepComponentTests")),
 			connect.WithClientOptions(opts...),
 		),
+		getComponentTestSweep: connect.NewClient[componenttests.GetComponentTestSweepRequest, componenttests.GetComponentTestSweepResponse](
+			httpClient,
+			baseURL+ComponentTestsServiceGetComponentTestSweepProcedure,
+			connect.WithSchema(componentTestsServiceMethods.ByName("GetComponentTestSweep")),
+			connect.WithClientOptions(opts...),
+		),
+		cancelComponentTestSweep: connect.NewClient[componenttests.CancelComponentTestSweepRequest, componenttests.CancelComponentTestSweepResponse](
+			httpClient,
+			baseURL+ComponentTestsServiceCancelComponentTestSweepProcedure,
+			connect.WithSchema(componentTestsServiceMethods.ByName("CancelComponentTestSweep")),
+			connect.WithClientOptions(opts...),
+		),
+		getComponentTestQueue: connect.NewClient[componenttests.GetComponentTestQueueRequest, componenttests.GetComponentTestQueueResponse](
+			httpClient,
+			baseURL+ComponentTestsServiceGetComponentTestQueueProcedure,
+			connect.WithSchema(componentTestsServiceMethods.ByName("GetComponentTestQueue")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -112,6 +153,9 @@ type componentTestsServiceClient struct {
 	getComponentTestReport   *connect.Client[componenttests.GetComponentTestReportRequest, componenttests.GetComponentTestReportResponse]
 	listComponentTestReports *connect.Client[componenttests.ListComponentTestReportsRequest, componenttests.ListComponentTestReportsResponse]
 	sweepComponentTests      *connect.Client[componenttests.SweepComponentTestsRequest, componenttests.SweepComponentTestsResponse]
+	getComponentTestSweep    *connect.Client[componenttests.GetComponentTestSweepRequest, componenttests.GetComponentTestSweepResponse]
+	cancelComponentTestSweep *connect.Client[componenttests.CancelComponentTestSweepRequest, componenttests.CancelComponentTestSweepResponse]
+	getComponentTestQueue    *connect.Client[componenttests.GetComponentTestQueueRequest, componenttests.GetComponentTestQueueResponse]
 }
 
 // RunComponentTest calls
@@ -144,6 +188,24 @@ func (c *componentTestsServiceClient) SweepComponentTests(ctx context.Context, r
 	return c.sweepComponentTests.CallUnary(ctx, req)
 }
 
+// GetComponentTestSweep calls
+// vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestSweep.
+func (c *componentTestsServiceClient) GetComponentTestSweep(ctx context.Context, req *connect.Request[componenttests.GetComponentTestSweepRequest]) (*connect.Response[componenttests.GetComponentTestSweepResponse], error) {
+	return c.getComponentTestSweep.CallUnary(ctx, req)
+}
+
+// CancelComponentTestSweep calls
+// vrooli.react_component_library.v1.componenttests.ComponentTestsService.CancelComponentTestSweep.
+func (c *componentTestsServiceClient) CancelComponentTestSweep(ctx context.Context, req *connect.Request[componenttests.CancelComponentTestSweepRequest]) (*connect.Response[componenttests.CancelComponentTestSweepResponse], error) {
+	return c.cancelComponentTestSweep.CallUnary(ctx, req)
+}
+
+// GetComponentTestQueue calls
+// vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestQueue.
+func (c *componentTestsServiceClient) GetComponentTestQueue(ctx context.Context, req *connect.Request[componenttests.GetComponentTestQueueRequest]) (*connect.Response[componenttests.GetComponentTestQueueResponse], error) {
+	return c.getComponentTestQueue.CallUnary(ctx, req)
+}
+
 // ComponentTestsServiceHandler is an implementation of the
 // vrooli.react_component_library.v1.componenttests.ComponentTestsService service.
 type ComponentTestsServiceHandler interface {
@@ -151,7 +213,21 @@ type ComponentTestsServiceHandler interface {
 	RerunComponentTest(context.Context, *connect.Request[componenttests.RerunComponentTestRequest]) (*connect.Response[componenttests.RerunComponentTestResponse], error)
 	GetComponentTestReport(context.Context, *connect.Request[componenttests.GetComponentTestReportRequest]) (*connect.Response[componenttests.GetComponentTestReportResponse], error)
 	ListComponentTestReports(context.Context, *connect.Request[componenttests.ListComponentTestReportsRequest]) (*connect.Response[componenttests.ListComponentTestReportsResponse], error)
+	// SweepComponentTests starts the corpus sweep on the server and returns at
+	// once with its status; the work outlives the request and is stopped only by
+	// CancelComponentTestSweep or a server restart. A sweep already running for
+	// the same component filter is joined, not duplicated.
 	SweepComponentTests(context.Context, *connect.Request[componenttests.SweepComponentTestsRequest]) (*connect.Response[componenttests.SweepComponentTestsResponse], error)
+	// GetComponentTestSweep reads a sweep's progress: the newest one when
+	// sweep_id is empty.
+	GetComponentTestSweep(context.Context, *connect.Request[componenttests.GetComponentTestSweepRequest]) (*connect.Response[componenttests.GetComponentTestSweepResponse], error)
+	// CancelComponentTestSweep stops a running sweep after the version in
+	// flight; the sweep stays resumable.
+	CancelComponentTestSweep(context.Context, *connect.Request[componenttests.CancelComponentTestSweepRequest]) (*connect.Response[componenttests.CancelComponentTestSweepResponse], error)
+	// GetComponentTestQueue reads the API's one queue in front of the browser:
+	// what is running and what waits, in service order. A caller whose run is
+	// outstanding polls it to say where it stands.
+	GetComponentTestQueue(context.Context, *connect.Request[componenttests.GetComponentTestQueueRequest]) (*connect.Response[componenttests.GetComponentTestQueueResponse], error)
 }
 
 // NewComponentTestsServiceHandler builds an HTTP handler from the service implementation. It
@@ -191,6 +267,24 @@ func NewComponentTestsServiceHandler(svc ComponentTestsServiceHandler, opts ...c
 		connect.WithSchema(componentTestsServiceMethods.ByName("SweepComponentTests")),
 		connect.WithHandlerOptions(opts...),
 	)
+	componentTestsServiceGetComponentTestSweepHandler := connect.NewUnaryHandler(
+		ComponentTestsServiceGetComponentTestSweepProcedure,
+		svc.GetComponentTestSweep,
+		connect.WithSchema(componentTestsServiceMethods.ByName("GetComponentTestSweep")),
+		connect.WithHandlerOptions(opts...),
+	)
+	componentTestsServiceCancelComponentTestSweepHandler := connect.NewUnaryHandler(
+		ComponentTestsServiceCancelComponentTestSweepProcedure,
+		svc.CancelComponentTestSweep,
+		connect.WithSchema(componentTestsServiceMethods.ByName("CancelComponentTestSweep")),
+		connect.WithHandlerOptions(opts...),
+	)
+	componentTestsServiceGetComponentTestQueueHandler := connect.NewUnaryHandler(
+		ComponentTestsServiceGetComponentTestQueueProcedure,
+		svc.GetComponentTestQueue,
+		connect.WithSchema(componentTestsServiceMethods.ByName("GetComponentTestQueue")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.react_component_library.v1.componenttests.ComponentTestsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ComponentTestsServiceRunComponentTestProcedure:
@@ -203,6 +297,12 @@ func NewComponentTestsServiceHandler(svc ComponentTestsServiceHandler, opts ...c
 			componentTestsServiceListComponentTestReportsHandler.ServeHTTP(w, r)
 		case ComponentTestsServiceSweepComponentTestsProcedure:
 			componentTestsServiceSweepComponentTestsHandler.ServeHTTP(w, r)
+		case ComponentTestsServiceGetComponentTestSweepProcedure:
+			componentTestsServiceGetComponentTestSweepHandler.ServeHTTP(w, r)
+		case ComponentTestsServiceCancelComponentTestSweepProcedure:
+			componentTestsServiceCancelComponentTestSweepHandler.ServeHTTP(w, r)
+		case ComponentTestsServiceGetComponentTestQueueProcedure:
+			componentTestsServiceGetComponentTestQueueHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -230,4 +330,16 @@ func (UnimplementedComponentTestsServiceHandler) ListComponentTestReports(contex
 
 func (UnimplementedComponentTestsServiceHandler) SweepComponentTests(context.Context, *connect.Request[componenttests.SweepComponentTestsRequest]) (*connect.Response[componenttests.SweepComponentTestsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.componenttests.ComponentTestsService.SweepComponentTests is not implemented"))
+}
+
+func (UnimplementedComponentTestsServiceHandler) GetComponentTestSweep(context.Context, *connect.Request[componenttests.GetComponentTestSweepRequest]) (*connect.Response[componenttests.GetComponentTestSweepResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestSweep is not implemented"))
+}
+
+func (UnimplementedComponentTestsServiceHandler) CancelComponentTestSweep(context.Context, *connect.Request[componenttests.CancelComponentTestSweepRequest]) (*connect.Response[componenttests.CancelComponentTestSweepResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.componenttests.ComponentTestsService.CancelComponentTestSweep is not implemented"))
+}
+
+func (UnimplementedComponentTestsServiceHandler) GetComponentTestQueue(context.Context, *connect.Request[componenttests.GetComponentTestQueueRequest]) (*connect.Response[componenttests.GetComponentTestQueueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestQueue is not implemented"))
 }

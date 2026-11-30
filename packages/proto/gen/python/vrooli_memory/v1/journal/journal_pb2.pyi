@@ -9,6 +9,36 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
 
+class ListClassificationNoticesRequest(_message.Message):
+    __slots__ = ("scope", "category_id", "after_sequence", "limit")
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    CATEGORY_ID_FIELD_NUMBER: _ClassVar[int]
+    AFTER_SEQUENCE_FIELD_NUMBER: _ClassVar[int]
+    LIMIT_FIELD_NUMBER: _ClassVar[int]
+    scope: str
+    category_id: str
+    after_sequence: int
+    limit: int
+    def __init__(self, scope: _Optional[str] = ..., category_id: _Optional[str] = ..., after_sequence: _Optional[int] = ..., limit: _Optional[int] = ...) -> None: ...
+
+class ClassificationNotice(_message.Message):
+    __slots__ = ("sequence", "observation_id", "category_id", "scope")
+    SEQUENCE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVATION_ID_FIELD_NUMBER: _ClassVar[int]
+    CATEGORY_ID_FIELD_NUMBER: _ClassVar[int]
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    sequence: int
+    observation_id: str
+    category_id: str
+    scope: str
+    def __init__(self, sequence: _Optional[int] = ..., observation_id: _Optional[str] = ..., category_id: _Optional[str] = ..., scope: _Optional[str] = ...) -> None: ...
+
+class ListClassificationNoticesResponse(_message.Message):
+    __slots__ = ("notices",)
+    NOTICES_FIELD_NUMBER: _ClassVar[int]
+    notices: _containers.RepeatedCompositeFieldContainer[ClassificationNotice]
+    def __init__(self, notices: _Optional[_Iterable[_Union[ClassificationNotice, _Mapping]]] = ...) -> None: ...
+
 class FacetText(_message.Message):
     __slots__ = ("kind", "text", "embedding_ref")
     KIND_FIELD_NUMBER: _ClassVar[int]
@@ -56,7 +86,7 @@ class ImportProvenance(_message.Message):
     def __init__(self, runtime: _Optional[str] = ..., source_locator: _Optional[str] = ..., content_hash: _Optional[str] = ...) -> None: ...
 
 class Entry(_message.Message):
-    __slots__ = ("id", "body", "facet_id", "attribution", "correlation", "import_provenance", "facet_texts", "created_at", "superseded_at", "kind")
+    __slots__ = ("id", "body", "facet_id", "attribution", "correlation", "import_provenance", "facet_texts", "created_at", "superseded_at", "kind", "evidence", "routing_hint")
     ID_FIELD_NUMBER: _ClassVar[int]
     BODY_FIELD_NUMBER: _ClassVar[int]
     FACET_ID_FIELD_NUMBER: _ClassVar[int]
@@ -67,6 +97,8 @@ class Entry(_message.Message):
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
     SUPERSEDED_AT_FIELD_NUMBER: _ClassVar[int]
     KIND_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    ROUTING_HINT_FIELD_NUMBER: _ClassVar[int]
     id: str
     body: str
     facet_id: str
@@ -77,7 +109,29 @@ class Entry(_message.Message):
     created_at: _timestamp_pb2.Timestamp
     superseded_at: _timestamp_pb2.Timestamp
     kind: str
-    def __init__(self, id: _Optional[str] = ..., body: _Optional[str] = ..., facet_id: _Optional[str] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ..., correlation: _Optional[_Union[Correlation, _Mapping]] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ..., facet_texts: _Optional[_Iterable[_Union[FacetText, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., superseded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., kind: _Optional[str] = ...) -> None: ...
+    evidence: str
+    routing_hint: str
+    def __init__(self, id: _Optional[str] = ..., body: _Optional[str] = ..., facet_id: _Optional[str] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ..., correlation: _Optional[_Union[Correlation, _Mapping]] = ..., import_provenance: _Optional[_Union[ImportProvenance, _Mapping]] = ..., facet_texts: _Optional[_Iterable[_Union[FacetText, _Mapping]]] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., superseded_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., kind: _Optional[str] = ..., evidence: _Optional[str] = ..., routing_hint: _Optional[str] = ...) -> None: ...
+
+class RememberRequest(_message.Message):
+    __slots__ = ("observations", "scope", "evidence", "routing_hint", "request_key")
+    OBSERVATIONS_FIELD_NUMBER: _ClassVar[int]
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    ROUTING_HINT_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_KEY_FIELD_NUMBER: _ClassVar[int]
+    observations: _containers.RepeatedScalarFieldContainer[str]
+    scope: str
+    evidence: str
+    routing_hint: str
+    request_key: str
+    def __init__(self, observations: _Optional[_Iterable[str]] = ..., scope: _Optional[str] = ..., evidence: _Optional[str] = ..., routing_hint: _Optional[str] = ..., request_key: _Optional[str] = ...) -> None: ...
+
+class RememberResponse(_message.Message):
+    __slots__ = ("entries",)
+    ENTRIES_FIELD_NUMBER: _ClassVar[int]
+    entries: _containers.RepeatedCompositeFieldContainer[Entry]
+    def __init__(self, entries: _Optional[_Iterable[_Union[Entry, _Mapping]]] = ...) -> None: ...
 
 class AppendEntryRequest(_message.Message):
     __slots__ = ("body", "facet_id", "kind", "attribution", "correlation", "import_provenance", "trigger", "approach", "evidence", "outcome", "scope")

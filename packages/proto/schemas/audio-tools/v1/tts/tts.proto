@@ -10,7 +10,7 @@ import "google/protobuf/field_mask.proto";
 option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/tts;tts_v1";
 
 // =============================================================================
-// TTS DOMAIN — text-to-speech synthesis, voice catalog, content-addressable
+// TTS DOMAIN — text-to-speech synthesis, voice catalog, event-keyed
 //              cache, default TTS config, and pure text-preparation helpers
 //              (NormalizeForSpeech, SplitParagraphs).
 // =============================================================================
@@ -24,9 +24,10 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 // audio-tools/v1/auth/auth.proto for the typed Credentials envelope
 // shared by the server-side and client-side Connect interceptors.
 //
-// Cache is content-addressable: key = SHA256(voice|speed|format|text-content).
-// Web-console wraps this cache with an event->content-key map maintained in
-// conversation glue. The on-disk cache lives in audio-tools state scope.
+// Cache is event-keyed by event ID, runtime backend, voice, speed, format,
+// version, and chunk index. Callers must use immutable event/version snapshots
+// because the cache does not verify synthesis text. The on-disk cache lives in
+// audio-tools state scope.
 //
 // Voice IDs are canonical:
 //   voice.feminine.warm, voice.feminine.neutral,
@@ -99,7 +100,8 @@ message SynthesizeRequest {
   }];
   vrooli.audio_tools.v1.common.ResponseFormat response_format = 5;
   // Optional cache control. When event_id is set, the server stores the
-  // synthesized audio under a content-addressable + event index.
+  // synthesized audio under the event/version/runtime/voice/speed/format/chunk
+  // key. Reuse event/version only for an immutable content snapshot.
   string event_id = 6;
   string version = 7;
   // Paragraph index within the event. A spoken assistant message is
@@ -160,13 +162,15 @@ message ListVoicesResponse {
 // -----------------------------------------------------------------------------
 
 message GetCacheRequest {
-  // Either event_id + version (web-console glue path) OR content_hash
-  // (direct hit) are accepted. Voice + speed + format disambiguate event_id.
+  // Lookup identity is event_id + version + runtime + voice + speed + format
+  // + chunk_index. Runtime identity is selected server-side to match the
+  // configured synthesis route; an omitted format defaults to MP3. A
+  // content-hash-only lookup is not implemented.
   string event_id = 1;
   string voice = 2;
   double speed = 3;
   string version = 4; // defaults to "active"
-  string content_hash = 5; // direct content-addressable lookup
+  string content_hash = 5; // legacy correlation field; not a lookup selector
   vrooli.audio_tools.v1.common.ResponseFormat response_format = 6;
   // Paragraph index within the event (see SynthesizeRequest.chunk_index).
   // Part of the event_id-glue cache key; defaults to 0.

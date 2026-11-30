@@ -20,6 +20,26 @@ service DeviceService {
   rpc InstallApp(InstallAppRequest) returns (InstallAppResponse);
   // Read-only hardware/runtime qualification. No arbitrary device commands.
   rpc InspectDevice(InspectDeviceRequest) returns (InspectDeviceResponse);
+  // Lease-bound bounded system inventory. Returns facts only, never raw command output.
+  rpc InspectSystemInventory(InspectSystemInventoryRequest) returns (InspectSystemInventoryResponse);
+}
+message InspectSystemInventoryRequest { string device_id = 1; string actor = 2; string lease_token = 3; string transport = 4; }
+message InspectSystemInventoryResponse {
+  string device_id = 1;
+  string transport = 2;
+  google.protobuf.Timestamp observed_at = 3;
+  uint32 cpu_logical_cores = 4;
+  optional double load_1 = 5;
+  optional double load_5 = 6;
+  optional double load_15 = 7;
+  optional uint64 memory_total_bytes = 8;
+  optional uint64 memory_available_bytes = 9;
+  optional uint64 data_total_bytes = 10;
+  optional uint64 data_available_bytes = 11;
+  repeated string installed_packages = 12;
+  bool packages_truncated = 13;
+  map<string, string> unavailable = 14;
+  string audit_id = 15;
 }
 message InspectDeviceRequest { string device_id = 1; string transport = 2; }
 message InspectDeviceResponse {

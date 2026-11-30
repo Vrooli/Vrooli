@@ -44,6 +44,11 @@ message GetAudioToolsEndpointResponse {
   //   "discovery_failed"        — generic / unclassified resolver error
   // Empty when available=true.
   string unavailable_reason = 4;
+
+  // Independent audio-tools feature states (available, unavailable, unknown).
+  // These must not be inferred from scenario-level endpoint availability.
+  map<string, string> feature_status = 5;
+  map<string, string> feature_reason = 6;
 }
 
 service DiscoveryService {

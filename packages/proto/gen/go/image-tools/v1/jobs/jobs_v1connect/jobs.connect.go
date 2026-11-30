@@ -43,6 +43,14 @@ const (
 	JobsServiceCancelJobProcedure = "/vrooli.image_tools.v1.jobs.JobsService/CancelJob"
 	// JobsServiceWatchJobProcedure is the fully-qualified name of the JobsService's WatchJob RPC.
 	JobsServiceWatchJobProcedure = "/vrooli.image_tools.v1.jobs.JobsService/WatchJob"
+	// JobsServiceRateJobProcedure is the fully-qualified name of the JobsService's RateJob RPC.
+	JobsServiceRateJobProcedure = "/vrooli.image_tools.v1.jobs.JobsService/RateJob"
+	// JobsServiceClearJobRatingProcedure is the fully-qualified name of the JobsService's
+	// ClearJobRating RPC.
+	JobsServiceClearJobRatingProcedure = "/vrooli.image_tools.v1.jobs.JobsService/ClearJobRating"
+	// JobsServiceListJobRatingsProcedure is the fully-qualified name of the JobsService's
+	// ListJobRatings RPC.
+	JobsServiceListJobRatingsProcedure = "/vrooli.image_tools.v1.jobs.JobsService/ListJobRatings"
 )
 
 // JobsServiceClient is a client for the vrooli.image_tools.v1.jobs.JobsService service.
@@ -63,6 +71,15 @@ type JobsServiceClient interface {
 	// state. The latest known event is replayed first so a late subscriber is
 	// never blind. Backs SSE-style live progress in the UI.
 	WatchJob(context.Context, *connect.Request[jobs.WatchJobRequest]) (*connect.ServerStreamForClient[jobs.ProgressEvent], error)
+	// RateJob records the operator's 1-5 rating (and optional note) for a
+	// succeeded job's output, replacing an earlier rating. Ratings feed the model
+	// verdicts (api/internal/verdicts).
+	RateJob(context.Context, *connect.Request[jobs.RateJobRequest]) (*connect.Response[jobs.RateJobResponse], error)
+	// ClearJobRating removes a job's rating.
+	ClearJobRating(context.Context, *connect.Request[jobs.ClearJobRatingRequest]) (*connect.Response[jobs.ClearJobRatingResponse], error)
+	// ListJobRatings returns ratings newest first, optionally narrowed to a model
+	// and/or operation. It is the evidence behind a verdict's "operator rating".
+	ListJobRatings(context.Context, *connect.Request[jobs.ListJobRatingsRequest]) (*connect.Response[jobs.ListJobRatingsResponse], error)
 }
 
 // NewJobsServiceClient constructs a client for the vrooli.image_tools.v1.jobs.JobsService service.
@@ -106,16 +123,37 @@ func NewJobsServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(jobsServiceMethods.ByName("WatchJob")),
 			connect.WithClientOptions(opts...),
 		),
+		rateJob: connect.NewClient[jobs.RateJobRequest, jobs.RateJobResponse](
+			httpClient,
+			baseURL+JobsServiceRateJobProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("RateJob")),
+			connect.WithClientOptions(opts...),
+		),
+		clearJobRating: connect.NewClient[jobs.ClearJobRatingRequest, jobs.ClearJobRatingResponse](
+			httpClient,
+			baseURL+JobsServiceClearJobRatingProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("ClearJobRating")),
+			connect.WithClientOptions(opts...),
+		),
+		listJobRatings: connect.NewClient[jobs.ListJobRatingsRequest, jobs.ListJobRatingsResponse](
+			httpClient,
+			baseURL+JobsServiceListJobRatingsProcedure,
+			connect.WithSchema(jobsServiceMethods.ByName("ListJobRatings")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // jobsServiceClient implements JobsServiceClient.
 type jobsServiceClient struct {
-	getJob    *connect.Client[jobs.GetJobRequest, jobs.GetJobResponse]
-	waitJob   *connect.Client[jobs.WaitJobRequest, jobs.WaitJobResponse]
-	listJobs  *connect.Client[jobs.ListJobsRequest, jobs.ListJobsResponse]
-	cancelJob *connect.Client[jobs.CancelJobRequest, jobs.CancelJobResponse]
-	watchJob  *connect.Client[jobs.WatchJobRequest, jobs.ProgressEvent]
+	getJob         *connect.Client[jobs.GetJobRequest, jobs.GetJobResponse]
+	waitJob        *connect.Client[jobs.WaitJobRequest, jobs.WaitJobResponse]
+	listJobs       *connect.Client[jobs.ListJobsRequest, jobs.ListJobsResponse]
+	cancelJob      *connect.Client[jobs.CancelJobRequest, jobs.CancelJobResponse]
+	watchJob       *connect.Client[jobs.WatchJobRequest, jobs.ProgressEvent]
+	rateJob        *connect.Client[jobs.RateJobRequest, jobs.RateJobResponse]
+	clearJobRating *connect.Client[jobs.ClearJobRatingRequest, jobs.ClearJobRatingResponse]
+	listJobRatings *connect.Client[jobs.ListJobRatingsRequest, jobs.ListJobRatingsResponse]
 }
 
 // GetJob calls vrooli.image_tools.v1.jobs.JobsService.GetJob.
@@ -143,6 +181,21 @@ func (c *jobsServiceClient) WatchJob(ctx context.Context, req *connect.Request[j
 	return c.watchJob.CallServerStream(ctx, req)
 }
 
+// RateJob calls vrooli.image_tools.v1.jobs.JobsService.RateJob.
+func (c *jobsServiceClient) RateJob(ctx context.Context, req *connect.Request[jobs.RateJobRequest]) (*connect.Response[jobs.RateJobResponse], error) {
+	return c.rateJob.CallUnary(ctx, req)
+}
+
+// ClearJobRating calls vrooli.image_tools.v1.jobs.JobsService.ClearJobRating.
+func (c *jobsServiceClient) ClearJobRating(ctx context.Context, req *connect.Request[jobs.ClearJobRatingRequest]) (*connect.Response[jobs.ClearJobRatingResponse], error) {
+	return c.clearJobRating.CallUnary(ctx, req)
+}
+
+// ListJobRatings calls vrooli.image_tools.v1.jobs.JobsService.ListJobRatings.
+func (c *jobsServiceClient) ListJobRatings(ctx context.Context, req *connect.Request[jobs.ListJobRatingsRequest]) (*connect.Response[jobs.ListJobRatingsResponse], error) {
+	return c.listJobRatings.CallUnary(ctx, req)
+}
+
 // JobsServiceHandler is an implementation of the vrooli.image_tools.v1.jobs.JobsService service.
 type JobsServiceHandler interface {
 	// GetJob returns the current record for one job.
@@ -161,6 +214,15 @@ type JobsServiceHandler interface {
 	// state. The latest known event is replayed first so a late subscriber is
 	// never blind. Backs SSE-style live progress in the UI.
 	WatchJob(context.Context, *connect.Request[jobs.WatchJobRequest], *connect.ServerStream[jobs.ProgressEvent]) error
+	// RateJob records the operator's 1-5 rating (and optional note) for a
+	// succeeded job's output, replacing an earlier rating. Ratings feed the model
+	// verdicts (api/internal/verdicts).
+	RateJob(context.Context, *connect.Request[jobs.RateJobRequest]) (*connect.Response[jobs.RateJobResponse], error)
+	// ClearJobRating removes a job's rating.
+	ClearJobRating(context.Context, *connect.Request[jobs.ClearJobRatingRequest]) (*connect.Response[jobs.ClearJobRatingResponse], error)
+	// ListJobRatings returns ratings newest first, optionally narrowed to a model
+	// and/or operation. It is the evidence behind a verdict's "operator rating".
+	ListJobRatings(context.Context, *connect.Request[jobs.ListJobRatingsRequest]) (*connect.Response[jobs.ListJobRatingsResponse], error)
 }
 
 // NewJobsServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -200,6 +262,24 @@ func NewJobsServiceHandler(svc JobsServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(jobsServiceMethods.ByName("WatchJob")),
 		connect.WithHandlerOptions(opts...),
 	)
+	jobsServiceRateJobHandler := connect.NewUnaryHandler(
+		JobsServiceRateJobProcedure,
+		svc.RateJob,
+		connect.WithSchema(jobsServiceMethods.ByName("RateJob")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceClearJobRatingHandler := connect.NewUnaryHandler(
+		JobsServiceClearJobRatingProcedure,
+		svc.ClearJobRating,
+		connect.WithSchema(jobsServiceMethods.ByName("ClearJobRating")),
+		connect.WithHandlerOptions(opts...),
+	)
+	jobsServiceListJobRatingsHandler := connect.NewUnaryHandler(
+		JobsServiceListJobRatingsProcedure,
+		svc.ListJobRatings,
+		connect.WithSchema(jobsServiceMethods.ByName("ListJobRatings")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.image_tools.v1.jobs.JobsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case JobsServiceGetJobProcedure:
@@ -212,6 +292,12 @@ func NewJobsServiceHandler(svc JobsServiceHandler, opts ...connect.HandlerOption
 			jobsServiceCancelJobHandler.ServeHTTP(w, r)
 		case JobsServiceWatchJobProcedure:
 			jobsServiceWatchJobHandler.ServeHTTP(w, r)
+		case JobsServiceRateJobProcedure:
+			jobsServiceRateJobHandler.ServeHTTP(w, r)
+		case JobsServiceClearJobRatingProcedure:
+			jobsServiceClearJobRatingHandler.ServeHTTP(w, r)
+		case JobsServiceListJobRatingsProcedure:
+			jobsServiceListJobRatingsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -239,4 +325,16 @@ func (UnimplementedJobsServiceHandler) CancelJob(context.Context, *connect.Reque
 
 func (UnimplementedJobsServiceHandler) WatchJob(context.Context, *connect.Request[jobs.WatchJobRequest], *connect.ServerStream[jobs.ProgressEvent]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.jobs.JobsService.WatchJob is not implemented"))
+}
+
+func (UnimplementedJobsServiceHandler) RateJob(context.Context, *connect.Request[jobs.RateJobRequest]) (*connect.Response[jobs.RateJobResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.jobs.JobsService.RateJob is not implemented"))
+}
+
+func (UnimplementedJobsServiceHandler) ClearJobRating(context.Context, *connect.Request[jobs.ClearJobRatingRequest]) (*connect.Response[jobs.ClearJobRatingResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.jobs.JobsService.ClearJobRating is not implemented"))
+}
+
+func (UnimplementedJobsServiceHandler) ListJobRatings(context.Context, *connect.Request[jobs.ListJobRatingsRequest]) (*connect.Response[jobs.ListJobRatingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.jobs.JobsService.ListJobRatings is not implemented"))
 }

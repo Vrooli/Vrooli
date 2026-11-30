@@ -7,6 +7,7 @@
 package plans_v1
 
 import (
+	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	shared "github.com/vrooli/vrooli/packages/proto/gen/go/plan-manager/v1/shared"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -204,8 +205,12 @@ type ListPlansRequest struct {
 	// When true, archived plans are included in the result.
 	IncludeArchived bool            `protobuf:"varint,2,opt,name=include_archived,json=includeArchived,proto3" json:"include_archived,omitempty"`
 	Workspace       *WorkspaceScope `protobuf:"bytes,3,opt,name=workspace,proto3" json:"workspace,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Optional bounded page size (1-500); zero preserves the complete-list legacy behavior.
+	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Number of matching plans to skip before returning the page.
+	Offset        int32 `protobuf:"varint,5,opt,name=offset,proto3" json:"offset,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListPlansRequest) Reset() {
@@ -259,9 +264,27 @@ func (x *ListPlansRequest) GetWorkspace() *WorkspaceScope {
 	return nil
 }
 
+func (x *ListPlansRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListPlansRequest) GetOffset() int32 {
+	if x != nil {
+		return x.Offset
+	}
+	return 0
+}
+
 type ListPlansResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Plans         []*shared.Plan         `protobuf:"bytes,1,rep,name=plans,proto3" json:"plans,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Plans []*shared.Plan         `protobuf:"bytes,1,rep,name=plans,proto3" json:"plans,omitempty"`
+	// Total matching plans before pagination.
+	Total int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// True when a later offset has more rows.
+	HasMore       bool `protobuf:"varint,3,opt,name=has_more,json=hasMore,proto3" json:"has_more,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -301,6 +324,20 @@ func (x *ListPlansResponse) GetPlans() []*shared.Plan {
 		return x.Plans
 	}
 	return nil
+}
+
+func (x *ListPlansResponse) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListPlansResponse) GetHasMore() bool {
+	if x != nil {
+		return x.HasMore
+	}
+	return false
 }
 
 type GetPlanRequest struct {
@@ -4456,13 +4493,18 @@ var File_plan_manager_v1_plans_plans_proto protoreflect.FileDescriptor
 
 const file_plan_manager_v1_plans_plans_proto_rawDesc = "" +
 	"\n" +
-	"!plan-manager/v1/plans/plans.proto\x12\x1cvrooli.plan_manager.v1.plans\x1a google/protobuf/field_mask.proto\x1a\"plan-manager/v1/shared/model.proto\"\xcc\x01\n" +
+	"!plan-manager/v1/plans/plans.proto\x12\x1cvrooli.plan_manager.v1.plans\x1a\x1bbuf/validate/validate.proto\x1a google/protobuf/field_mask.proto\x1a\"plan-manager/v1/shared/model.proto\"\x8f\x02\n" +
 	"\x10ListPlansRequest\x12A\n" +
 	"\x06status\x18\x01 \x01(\x0e2).vrooli.plan_manager.v1.shared.PlanStatusR\x06status\x12)\n" +
 	"\x10include_archived\x18\x02 \x01(\bR\x0fincludeArchived\x12J\n" +
-	"\tworkspace\x18\x03 \x01(\v2,.vrooli.plan_manager.v1.plans.WorkspaceScopeR\tworkspace\"N\n" +
+	"\tworkspace\x18\x03 \x01(\v2,.vrooli.plan_manager.v1.plans.WorkspaceScopeR\tworkspace\x12 \n" +
+	"\x05limit\x18\x04 \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\xf4\x03(\x00R\x05limit\x12\x1f\n" +
+	"\x06offset\x18\x05 \x01(\x05B\a\xbaH\x04\x1a\x02(\x00R\x06offset\"\x7f\n" +
 	"\x11ListPlansResponse\x129\n" +
-	"\x05plans\x18\x01 \x03(\v2#.vrooli.plan_manager.v1.shared.PlanR\x05plans\"l\n" +
+	"\x05plans\x18\x01 \x03(\v2#.vrooli.plan_manager.v1.shared.PlanR\x05plans\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x19\n" +
+	"\bhas_more\x18\x03 \x01(\bR\ahasMore\"l\n" +
 	"\x0eGetPlanRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12J\n" +
 	"\tworkspace\x18\x02 \x01(\v2,.vrooli.plan_manager.v1.plans.WorkspaceScopeR\tworkspace\"J\n" +

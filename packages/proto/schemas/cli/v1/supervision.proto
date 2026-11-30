@@ -37,4 +37,7 @@ message SupervisionSetResponse {
   // Each value is a list of required scenario names outside the trusted base.
   // ListValue preserves the canonical report's JSON map-of-arrays shape.
   map<string, google.protobuf.ListValue> trusted_base_violations = 9;
+  // Digest of the supervision closure the report was computed from, so a
+  // consumer can tell two otherwise identical sets apart.
+  string closure_digest = 10;
 }

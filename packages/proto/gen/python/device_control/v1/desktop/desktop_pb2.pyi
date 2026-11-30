@@ -765,6 +765,24 @@ class OwnerCompanionActivationRequest(_message.Message):
     include_image: bool
     def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., companion_window: _Optional[int] = ..., include_image: _Optional[bool] = ...) -> None: ...
 
+class ReadFrameRequest(_message.Message):
+    __slots__ = ("session", "lease_id", "lease_epoch")
+    SESSION_FIELD_NUMBER: _ClassVar[int]
+    LEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    LEASE_EPOCH_FIELD_NUMBER: _ClassVar[int]
+    session: _surface_pb2.SessionRef
+    lease_id: str
+    lease_epoch: int
+    def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ...) -> None: ...
+
+class ReadFrameResponse(_message.Message):
+    __slots__ = ("jpeg", "captured_at")
+    JPEG_FIELD_NUMBER: _ClassVar[int]
+    CAPTURED_AT_FIELD_NUMBER: _ClassVar[int]
+    jpeg: bytes
+    captured_at: _timestamp_pb2.Timestamp
+    def __init__(self, jpeg: _Optional[bytes] = ..., captured_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+
 class DesktopSignalRequest(_message.Message):
     __slots__ = ("session", "lease_id", "lease_epoch", "kind", "generation", "payload", "ice_servers")
     SESSION_FIELD_NUMBER: _ClassVar[int]
@@ -844,7 +862,7 @@ class Display(_message.Message):
     def __init__(self, id: _Optional[str] = ..., name: _Optional[str] = ..., width: _Optional[int] = ..., height: _Optional[int] = ..., scale: _Optional[float] = ..., selected: _Optional[bool] = ...) -> None: ...
 
 class DesktopReadiness(_message.Message):
-    __slots__ = ("state", "reason_code", "recovery", "active_user", "session_type", "displays", "selected_display_id", "capture_allowed", "input_allowed", "clipboard_allowed", "companion_version", "evidence_id", "observed_at", "expires_at", "geometry_revision")
+    __slots__ = ("state", "reason_code", "recovery", "active_user", "session_type", "displays", "selected_display_id", "capture_allowed", "input_allowed", "clipboard_allowed", "companion_version", "evidence_id", "observed_at", "expires_at", "geometry_revision", "https_frames_allowed", "preview_privacy_allowed", "preview_paused")
     STATE_FIELD_NUMBER: _ClassVar[int]
     REASON_CODE_FIELD_NUMBER: _ClassVar[int]
     RECOVERY_FIELD_NUMBER: _ClassVar[int]
@@ -860,6 +878,9 @@ class DesktopReadiness(_message.Message):
     OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
     EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
     GEOMETRY_REVISION_FIELD_NUMBER: _ClassVar[int]
+    HTTPS_FRAMES_ALLOWED_FIELD_NUMBER: _ClassVar[int]
+    PREVIEW_PRIVACY_ALLOWED_FIELD_NUMBER: _ClassVar[int]
+    PREVIEW_PAUSED_FIELD_NUMBER: _ClassVar[int]
     state: ReadinessState
     reason_code: str
     recovery: str
@@ -875,7 +896,10 @@ class DesktopReadiness(_message.Message):
     observed_at: _timestamp_pb2.Timestamp
     expires_at: _timestamp_pb2.Timestamp
     geometry_revision: str
-    def __init__(self, state: _Optional[_Union[ReadinessState, str]] = ..., reason_code: _Optional[str] = ..., recovery: _Optional[str] = ..., active_user: _Optional[str] = ..., session_type: _Optional[str] = ..., displays: _Optional[_Iterable[_Union[Display, _Mapping]]] = ..., selected_display_id: _Optional[str] = ..., capture_allowed: _Optional[bool] = ..., input_allowed: _Optional[bool] = ..., clipboard_allowed: _Optional[bool] = ..., companion_version: _Optional[str] = ..., evidence_id: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., geometry_revision: _Optional[str] = ...) -> None: ...
+    https_frames_allowed: bool
+    preview_privacy_allowed: bool
+    preview_paused: bool
+    def __init__(self, state: _Optional[_Union[ReadinessState, str]] = ..., reason_code: _Optional[str] = ..., recovery: _Optional[str] = ..., active_user: _Optional[str] = ..., session_type: _Optional[str] = ..., displays: _Optional[_Iterable[_Union[Display, _Mapping]]] = ..., selected_display_id: _Optional[str] = ..., capture_allowed: _Optional[bool] = ..., input_allowed: _Optional[bool] = ..., clipboard_allowed: _Optional[bool] = ..., companion_version: _Optional[str] = ..., evidence_id: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., geometry_revision: _Optional[str] = ..., https_frames_allowed: _Optional[bool] = ..., preview_privacy_allowed: _Optional[bool] = ..., preview_paused: _Optional[bool] = ...) -> None: ...
 
 class GetReadinessRequest(_message.Message):
     __slots__ = ("surface", "display_id")
@@ -886,7 +910,7 @@ class GetReadinessRequest(_message.Message):
     def __init__(self, surface: _Optional[_Union[_surface_pb2.SurfaceRef, _Mapping]] = ..., display_id: _Optional[str] = ...) -> None: ...
 
 class DesktopSession(_message.Message):
-    __slots__ = ("ref", "channel_id", "lease_id", "lease_epoch", "selected_display_id", "codec", "connection_state", "viewer_count", "controller", "expires_at", "geometry_revision", "transport_stats")
+    __slots__ = ("ref", "channel_id", "lease_id", "lease_epoch", "selected_display_id", "codec", "connection_state", "viewer_count", "controller", "expires_at", "geometry_revision", "transport_stats", "preview_paused")
     REF_FIELD_NUMBER: _ClassVar[int]
     CHANNEL_ID_FIELD_NUMBER: _ClassVar[int]
     LEASE_ID_FIELD_NUMBER: _ClassVar[int]
@@ -899,6 +923,7 @@ class DesktopSession(_message.Message):
     EXPIRES_AT_FIELD_NUMBER: _ClassVar[int]
     GEOMETRY_REVISION_FIELD_NUMBER: _ClassVar[int]
     TRANSPORT_STATS_FIELD_NUMBER: _ClassVar[int]
+    PREVIEW_PAUSED_FIELD_NUMBER: _ClassVar[int]
     ref: _surface_pb2.SessionRef
     channel_id: str
     lease_id: str
@@ -911,7 +936,8 @@ class DesktopSession(_message.Message):
     expires_at: _timestamp_pb2.Timestamp
     geometry_revision: str
     transport_stats: DesktopTransportStats
-    def __init__(self, ref: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., channel_id: _Optional[str] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ..., selected_display_id: _Optional[str] = ..., codec: _Optional[str] = ..., connection_state: _Optional[str] = ..., viewer_count: _Optional[int] = ..., controller: _Optional[bool] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., geometry_revision: _Optional[str] = ..., transport_stats: _Optional[_Union[DesktopTransportStats, _Mapping]] = ...) -> None: ...
+    preview_paused: bool
+    def __init__(self, ref: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., channel_id: _Optional[str] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ..., selected_display_id: _Optional[str] = ..., codec: _Optional[str] = ..., connection_state: _Optional[str] = ..., viewer_count: _Optional[int] = ..., controller: _Optional[bool] = ..., expires_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., geometry_revision: _Optional[str] = ..., transport_stats: _Optional[_Union[DesktopTransportStats, _Mapping]] = ..., preview_paused: _Optional[bool] = ...) -> None: ...
 
 class OpenSessionRequest(_message.Message):
     __slots__ = ("surface", "display_id", "ttl_seconds", "control", "clipboard", "request_id")
@@ -944,6 +970,16 @@ class TakeControlRequest(_message.Message):
     session: _surface_pb2.SessionRef
     takeover: bool
     def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., takeover: _Optional[bool] = ...) -> None: ...
+
+class ReleaseControlRequest(_message.Message):
+    __slots__ = ("session", "lease_id", "lease_epoch")
+    SESSION_FIELD_NUMBER: _ClassVar[int]
+    LEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    LEASE_EPOCH_FIELD_NUMBER: _ClassVar[int]
+    session: _surface_pb2.SessionRef
+    lease_id: str
+    lease_epoch: int
+    def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ...) -> None: ...
 
 class InputRequest(_message.Message):
     __slots__ = ("session", "lease_id", "lease_epoch", "command_id", "display_id", "geometry_revision", "action")
@@ -1015,8 +1051,38 @@ class CloseSessionRequest(_message.Message):
     reason: str
     def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., reason: _Optional[str] = ...) -> None: ...
 
+class RevokeSessionRequest(_message.Message):
+    __slots__ = ("session", "reason", "lease_id", "lease_epoch")
+    SESSION_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    LEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    LEASE_EPOCH_FIELD_NUMBER: _ClassVar[int]
+    session: _surface_pb2.SessionRef
+    reason: str
+    lease_id: str
+    lease_epoch: int
+    def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., reason: _Optional[str] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ...) -> None: ...
+
 class CloseSessionResponse(_message.Message):
     __slots__ = ("closed",)
     CLOSED_FIELD_NUMBER: _ClassVar[int]
     closed: bool
     def __init__(self, closed: _Optional[bool] = ...) -> None: ...
+
+class SetPreviewPrivacyRequest(_message.Message):
+    __slots__ = ("session", "lease_id", "lease_epoch", "paused")
+    SESSION_FIELD_NUMBER: _ClassVar[int]
+    LEASE_ID_FIELD_NUMBER: _ClassVar[int]
+    LEASE_EPOCH_FIELD_NUMBER: _ClassVar[int]
+    PAUSED_FIELD_NUMBER: _ClassVar[int]
+    session: _surface_pb2.SessionRef
+    lease_id: str
+    lease_epoch: int
+    paused: bool
+    def __init__(self, session: _Optional[_Union[_surface_pb2.SessionRef, _Mapping]] = ..., lease_id: _Optional[str] = ..., lease_epoch: _Optional[int] = ..., paused: _Optional[bool] = ...) -> None: ...
+
+class SetPreviewPrivacyResponse(_message.Message):
+    __slots__ = ("paused",)
+    PAUSED_FIELD_NUMBER: _ClassVar[int]
+    paused: bool
+    def __init__(self, paused: _Optional[bool] = ...) -> None: ...

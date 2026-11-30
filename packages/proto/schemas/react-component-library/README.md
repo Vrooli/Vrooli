@@ -15,6 +15,12 @@ import generated Go and TypeScript types immediately.
 
 ## What's here
 
+- `v1/shared/shared.proto` — the canonical support-message package shared by
+  preview, sketch, review, experience, and workspace services. It owns the
+  recursive sketch model and candidate/proposal payload family, plus the
+  preview composition result family. Keep each message declared once here
+  when it is consumed across domains; domain files should import this contract.
+
 - `v1/health/health.proto` — wire contract for the `/health` endpoint.
   Mirrors `packages/api-core/health/health.go`'s `Response` and
   `DependencyStatus` types field-for-field with matching JSON names so
@@ -26,6 +32,13 @@ import generated Go and TypeScript types immediately.
   namespace comes from the relocation `to` path in `template.json`,
   not from a directory inside `proto/` — matching the convention used
   by every existing scenario in `packages/proto/schemas/`.
+
+Moving a message to `shared` preserves its field numbers, field types, JSON
+field names, and the existing Connect service paths. It changes its protobuf
+fully-qualified name and generated-language package path. RCL's first-party
+API and CLI consumers have been regenerated and migrated; external clients
+that depend on the previous message FQNs or descriptor identities must
+regenerate. No duplicate legacy message wrappers are retained.
 
 ## Adding a new schema
 

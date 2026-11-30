@@ -56,6 +56,9 @@ const (
 	// AdvisoryServiceQueueWorktreeSelectionProcedure is the fully-qualified name of the
 	// AdvisoryService's QueueWorktreeSelection RPC.
 	AdvisoryServiceQueueWorktreeSelectionProcedure = "/vrooli.git_control_tower.v1.advisory.AdvisoryService/QueueWorktreeSelection"
+	// AdvisoryServiceExtendQueuedSelectionProcedure is the fully-qualified name of the
+	// AdvisoryService's ExtendQueuedSelection RPC.
+	AdvisoryServiceExtendQueuedSelectionProcedure = "/vrooli.git_control_tower.v1.advisory.AdvisoryService/ExtendQueuedSelection"
 	// AdvisoryServiceFinalizeQueuedSelectionProcedure is the fully-qualified name of the
 	// AdvisoryService's FinalizeQueuedSelection RPC.
 	AdvisoryServiceFinalizeQueuedSelectionProcedure = "/vrooli.git_control_tower.v1.advisory.AdvisoryService/FinalizeQueuedSelection"
@@ -89,6 +92,9 @@ const (
 	// AdvisoryServiceRemoveWorktreeSuggestionQueueEntryProcedure is the fully-qualified name of the
 	// AdvisoryService's RemoveWorktreeSuggestionQueueEntry RPC.
 	AdvisoryServiceRemoveWorktreeSuggestionQueueEntryProcedure = "/vrooli.git_control_tower.v1.advisory.AdvisoryService/RemoveWorktreeSuggestionQueueEntry"
+	// AdvisoryServiceGetStagedMessageMetricsProcedure is the fully-qualified name of the
+	// AdvisoryService's GetStagedMessageMetrics RPC.
+	AdvisoryServiceGetStagedMessageMetricsProcedure = "/vrooli.git_control_tower.v1.advisory.AdvisoryService/GetStagedMessageMetrics"
 )
 
 // AdvisoryServiceClient is a client for the vrooli.git_control_tower.v1.advisory.AdvisoryService
@@ -102,6 +108,7 @@ type AdvisoryServiceClient interface {
 	GetStagedMessageProviderReadiness(context.Context, *connect.Request[advisory.StagedMessageProviderReadinessRequest]) (*connect.Response[advisory.StagedMessageProviderReadiness], error)
 	StartWorktreeStagedMessage(context.Context, *connect.Request[advisory.StartWorktreeStagedMessageRequest]) (*connect.Response[advisory.StagedMessageJob], error)
 	QueueWorktreeSelection(context.Context, *connect.Request[advisory.QueueWorktreeSelectionRequest]) (*connect.Response[advisory.QueuedWorktreeSelection], error)
+	ExtendQueuedSelection(context.Context, *connect.Request[advisory.ExtendQueuedSelectionRequest]) (*connect.Response[advisory.QueuedWorktreeSelection], error)
 	FinalizeQueuedSelection(context.Context, *connect.Request[advisory.FinalizeQueuedSelectionRequest]) (*connect.Response[advisory.QueuedWorktreeSelection], error)
 	StartQueuedSelection(context.Context, *connect.Request[advisory.StartQueuedSelectionRequest]) (*connect.Response[advisory.StagedMessageJob], error)
 	GetStagedMessageJob(context.Context, *connect.Request[advisory.StagedMessageJobRequest]) (*connect.Response[advisory.StagedMessageJob], error)
@@ -113,6 +120,7 @@ type AdvisoryServiceClient interface {
 	UpdateWorktreeSuggestionQueueEntry(context.Context, *connect.Request[advisory.UpdateWorktreeSuggestionQueueEntryRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueMutationResponse], error)
 	RetireWorktreeSuggestionQueueHead(context.Context, *connect.Request[advisory.RetireWorktreeSuggestionQueueHeadRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueMutationResponse], error)
 	RemoveWorktreeSuggestionQueueEntry(context.Context, *connect.Request[advisory.RemoveWorktreeSuggestionQueueEntryRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueMutationResponse], error)
+	GetStagedMessageMetrics(context.Context, *connect.Request[advisory.GetStagedMessageMetricsRequest]) (*connect.Response[advisory.StagedMessageMetrics], error)
 }
 
 // NewAdvisoryServiceClient constructs a client for the
@@ -173,6 +181,12 @@ func NewAdvisoryServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			httpClient,
 			baseURL+AdvisoryServiceQueueWorktreeSelectionProcedure,
 			connect.WithSchema(advisoryServiceMethods.ByName("QueueWorktreeSelection")),
+			connect.WithClientOptions(opts...),
+		),
+		extendQueuedSelection: connect.NewClient[advisory.ExtendQueuedSelectionRequest, advisory.QueuedWorktreeSelection](
+			httpClient,
+			baseURL+AdvisoryServiceExtendQueuedSelectionProcedure,
+			connect.WithSchema(advisoryServiceMethods.ByName("ExtendQueuedSelection")),
 			connect.WithClientOptions(opts...),
 		),
 		finalizeQueuedSelection: connect.NewClient[advisory.FinalizeQueuedSelectionRequest, advisory.QueuedWorktreeSelection](
@@ -241,6 +255,12 @@ func NewAdvisoryServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(advisoryServiceMethods.ByName("RemoveWorktreeSuggestionQueueEntry")),
 			connect.WithClientOptions(opts...),
 		),
+		getStagedMessageMetrics: connect.NewClient[advisory.GetStagedMessageMetricsRequest, advisory.StagedMessageMetrics](
+			httpClient,
+			baseURL+AdvisoryServiceGetStagedMessageMetricsProcedure,
+			connect.WithSchema(advisoryServiceMethods.ByName("GetStagedMessageMetrics")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -254,6 +274,7 @@ type advisoryServiceClient struct {
 	getStagedMessageProviderReadiness  *connect.Client[advisory.StagedMessageProviderReadinessRequest, advisory.StagedMessageProviderReadiness]
 	startWorktreeStagedMessage         *connect.Client[advisory.StartWorktreeStagedMessageRequest, advisory.StagedMessageJob]
 	queueWorktreeSelection             *connect.Client[advisory.QueueWorktreeSelectionRequest, advisory.QueuedWorktreeSelection]
+	extendQueuedSelection              *connect.Client[advisory.ExtendQueuedSelectionRequest, advisory.QueuedWorktreeSelection]
 	finalizeQueuedSelection            *connect.Client[advisory.FinalizeQueuedSelectionRequest, advisory.QueuedWorktreeSelection]
 	startQueuedSelection               *connect.Client[advisory.StartQueuedSelectionRequest, advisory.StagedMessageJob]
 	getStagedMessageJob                *connect.Client[advisory.StagedMessageJobRequest, advisory.StagedMessageJob]
@@ -265,6 +286,7 @@ type advisoryServiceClient struct {
 	updateWorktreeSuggestionQueueEntry *connect.Client[advisory.UpdateWorktreeSuggestionQueueEntryRequest, advisory.WorktreeSuggestionQueueMutationResponse]
 	retireWorktreeSuggestionQueueHead  *connect.Client[advisory.RetireWorktreeSuggestionQueueHeadRequest, advisory.WorktreeSuggestionQueueMutationResponse]
 	removeWorktreeSuggestionQueueEntry *connect.Client[advisory.RemoveWorktreeSuggestionQueueEntryRequest, advisory.WorktreeSuggestionQueueMutationResponse]
+	getStagedMessageMetrics            *connect.Client[advisory.GetStagedMessageMetricsRequest, advisory.StagedMessageMetrics]
 }
 
 // Draft calls vrooli.git_control_tower.v1.advisory.AdvisoryService.Draft.
@@ -309,6 +331,12 @@ func (c *advisoryServiceClient) StartWorktreeStagedMessage(ctx context.Context, 
 // vrooli.git_control_tower.v1.advisory.AdvisoryService.QueueWorktreeSelection.
 func (c *advisoryServiceClient) QueueWorktreeSelection(ctx context.Context, req *connect.Request[advisory.QueueWorktreeSelectionRequest]) (*connect.Response[advisory.QueuedWorktreeSelection], error) {
 	return c.queueWorktreeSelection.CallUnary(ctx, req)
+}
+
+// ExtendQueuedSelection calls
+// vrooli.git_control_tower.v1.advisory.AdvisoryService.ExtendQueuedSelection.
+func (c *advisoryServiceClient) ExtendQueuedSelection(ctx context.Context, req *connect.Request[advisory.ExtendQueuedSelectionRequest]) (*connect.Response[advisory.QueuedWorktreeSelection], error) {
+	return c.extendQueuedSelection.CallUnary(ctx, req)
 }
 
 // FinalizeQueuedSelection calls
@@ -377,6 +405,12 @@ func (c *advisoryServiceClient) RemoveWorktreeSuggestionQueueEntry(ctx context.C
 	return c.removeWorktreeSuggestionQueueEntry.CallUnary(ctx, req)
 }
 
+// GetStagedMessageMetrics calls
+// vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageMetrics.
+func (c *advisoryServiceClient) GetStagedMessageMetrics(ctx context.Context, req *connect.Request[advisory.GetStagedMessageMetricsRequest]) (*connect.Response[advisory.StagedMessageMetrics], error) {
+	return c.getStagedMessageMetrics.CallUnary(ctx, req)
+}
+
 // AdvisoryServiceHandler is an implementation of the
 // vrooli.git_control_tower.v1.advisory.AdvisoryService service.
 type AdvisoryServiceHandler interface {
@@ -388,6 +422,7 @@ type AdvisoryServiceHandler interface {
 	GetStagedMessageProviderReadiness(context.Context, *connect.Request[advisory.StagedMessageProviderReadinessRequest]) (*connect.Response[advisory.StagedMessageProviderReadiness], error)
 	StartWorktreeStagedMessage(context.Context, *connect.Request[advisory.StartWorktreeStagedMessageRequest]) (*connect.Response[advisory.StagedMessageJob], error)
 	QueueWorktreeSelection(context.Context, *connect.Request[advisory.QueueWorktreeSelectionRequest]) (*connect.Response[advisory.QueuedWorktreeSelection], error)
+	ExtendQueuedSelection(context.Context, *connect.Request[advisory.ExtendQueuedSelectionRequest]) (*connect.Response[advisory.QueuedWorktreeSelection], error)
 	FinalizeQueuedSelection(context.Context, *connect.Request[advisory.FinalizeQueuedSelectionRequest]) (*connect.Response[advisory.QueuedWorktreeSelection], error)
 	StartQueuedSelection(context.Context, *connect.Request[advisory.StartQueuedSelectionRequest]) (*connect.Response[advisory.StagedMessageJob], error)
 	GetStagedMessageJob(context.Context, *connect.Request[advisory.StagedMessageJobRequest]) (*connect.Response[advisory.StagedMessageJob], error)
@@ -399,6 +434,7 @@ type AdvisoryServiceHandler interface {
 	UpdateWorktreeSuggestionQueueEntry(context.Context, *connect.Request[advisory.UpdateWorktreeSuggestionQueueEntryRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueMutationResponse], error)
 	RetireWorktreeSuggestionQueueHead(context.Context, *connect.Request[advisory.RetireWorktreeSuggestionQueueHeadRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueMutationResponse], error)
 	RemoveWorktreeSuggestionQueueEntry(context.Context, *connect.Request[advisory.RemoveWorktreeSuggestionQueueEntryRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueMutationResponse], error)
+	GetStagedMessageMetrics(context.Context, *connect.Request[advisory.GetStagedMessageMetricsRequest]) (*connect.Response[advisory.StagedMessageMetrics], error)
 }
 
 // NewAdvisoryServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -454,6 +490,12 @@ func NewAdvisoryServiceHandler(svc AdvisoryServiceHandler, opts ...connect.Handl
 		AdvisoryServiceQueueWorktreeSelectionProcedure,
 		svc.QueueWorktreeSelection,
 		connect.WithSchema(advisoryServiceMethods.ByName("QueueWorktreeSelection")),
+		connect.WithHandlerOptions(opts...),
+	)
+	advisoryServiceExtendQueuedSelectionHandler := connect.NewUnaryHandler(
+		AdvisoryServiceExtendQueuedSelectionProcedure,
+		svc.ExtendQueuedSelection,
+		connect.WithSchema(advisoryServiceMethods.ByName("ExtendQueuedSelection")),
 		connect.WithHandlerOptions(opts...),
 	)
 	advisoryServiceFinalizeQueuedSelectionHandler := connect.NewUnaryHandler(
@@ -522,6 +564,12 @@ func NewAdvisoryServiceHandler(svc AdvisoryServiceHandler, opts ...connect.Handl
 		connect.WithSchema(advisoryServiceMethods.ByName("RemoveWorktreeSuggestionQueueEntry")),
 		connect.WithHandlerOptions(opts...),
 	)
+	advisoryServiceGetStagedMessageMetricsHandler := connect.NewUnaryHandler(
+		AdvisoryServiceGetStagedMessageMetricsProcedure,
+		svc.GetStagedMessageMetrics,
+		connect.WithSchema(advisoryServiceMethods.ByName("GetStagedMessageMetrics")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.git_control_tower.v1.advisory.AdvisoryService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AdvisoryServiceDraftProcedure:
@@ -540,6 +588,8 @@ func NewAdvisoryServiceHandler(svc AdvisoryServiceHandler, opts ...connect.Handl
 			advisoryServiceStartWorktreeStagedMessageHandler.ServeHTTP(w, r)
 		case AdvisoryServiceQueueWorktreeSelectionProcedure:
 			advisoryServiceQueueWorktreeSelectionHandler.ServeHTTP(w, r)
+		case AdvisoryServiceExtendQueuedSelectionProcedure:
+			advisoryServiceExtendQueuedSelectionHandler.ServeHTTP(w, r)
 		case AdvisoryServiceFinalizeQueuedSelectionProcedure:
 			advisoryServiceFinalizeQueuedSelectionHandler.ServeHTTP(w, r)
 		case AdvisoryServiceStartQueuedSelectionProcedure:
@@ -562,6 +612,8 @@ func NewAdvisoryServiceHandler(svc AdvisoryServiceHandler, opts ...connect.Handl
 			advisoryServiceRetireWorktreeSuggestionQueueHeadHandler.ServeHTTP(w, r)
 		case AdvisoryServiceRemoveWorktreeSuggestionQueueEntryProcedure:
 			advisoryServiceRemoveWorktreeSuggestionQueueEntryHandler.ServeHTTP(w, r)
+		case AdvisoryServiceGetStagedMessageMetricsProcedure:
+			advisoryServiceGetStagedMessageMetricsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -601,6 +653,10 @@ func (UnimplementedAdvisoryServiceHandler) StartWorktreeStagedMessage(context.Co
 
 func (UnimplementedAdvisoryServiceHandler) QueueWorktreeSelection(context.Context, *connect.Request[advisory.QueueWorktreeSelectionRequest]) (*connect.Response[advisory.QueuedWorktreeSelection], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.advisory.AdvisoryService.QueueWorktreeSelection is not implemented"))
+}
+
+func (UnimplementedAdvisoryServiceHandler) ExtendQueuedSelection(context.Context, *connect.Request[advisory.ExtendQueuedSelectionRequest]) (*connect.Response[advisory.QueuedWorktreeSelection], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.advisory.AdvisoryService.ExtendQueuedSelection is not implemented"))
 }
 
 func (UnimplementedAdvisoryServiceHandler) FinalizeQueuedSelection(context.Context, *connect.Request[advisory.FinalizeQueuedSelectionRequest]) (*connect.Response[advisory.QueuedWorktreeSelection], error) {
@@ -645,4 +701,8 @@ func (UnimplementedAdvisoryServiceHandler) RetireWorktreeSuggestionQueueHead(con
 
 func (UnimplementedAdvisoryServiceHandler) RemoveWorktreeSuggestionQueueEntry(context.Context, *connect.Request[advisory.RemoveWorktreeSuggestionQueueEntryRequest]) (*connect.Response[advisory.WorktreeSuggestionQueueMutationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.advisory.AdvisoryService.RemoveWorktreeSuggestionQueueEntry is not implemented"))
+}
+
+func (UnimplementedAdvisoryServiceHandler) GetStagedMessageMetrics(context.Context, *connect.Request[advisory.GetStagedMessageMetricsRequest]) (*connect.Response[advisory.StagedMessageMetrics], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.advisory.AdvisoryService.GetStagedMessageMetrics is not implemented"))
 }

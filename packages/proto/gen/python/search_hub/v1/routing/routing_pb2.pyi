@@ -7,6 +7,7 @@ from google.protobuf import timestamp_pb2 as _timestamp_pb2
 from search_hub.v1.registry import registry_pb2 as _registry_pb2
 from search_hub.v1.shared import routing_trace_pb2 as _routing_trace_pb2
 from google.protobuf.internal import containers as _containers
+from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
 from collections.abc import Iterable as _Iterable, Mapping as _Mapping
@@ -192,7 +193,7 @@ class ProviderResultGroup(_message.Message):
     def __init__(self, provider_id: _Optional[str] = ..., hits: _Optional[_Iterable[_Union[SearchHit, _Mapping]]] = ..., count: _Optional[int] = ..., degraded: _Optional[bool] = ..., note: _Optional[str] = ..., latency_ms: _Optional[int] = ..., coverage: _Optional[_Union[ProviderCoverage, _Mapping]] = ..., degradations: _Optional[_Iterable[_Union[ProviderDegradation, _Mapping]]] = ..., next_cursor: _Optional[str] = ...) -> None: ...
 
 class QueryResponse(_message.Message):
-    __slots__ = ("ranked", "groups", "corpora_searched", "routing_explanation", "reranked", "degraded", "latency_ms", "partial", "pending_providers", "reranker_leg", "routing_degrade_reason", "ordered_by", "selector_leg", "routing_trace")
+    __slots__ = ("ranked", "groups", "corpora_searched", "routing_explanation", "reranked", "degraded", "latency_ms", "partial", "pending_providers", "reranker_leg", "routing_degrade_reason", "ordered_by", "selector_leg", "routing_trace", "degradations", "query_parts", "correction_candidates")
     RANKED_FIELD_NUMBER: _ClassVar[int]
     GROUPS_FIELD_NUMBER: _ClassVar[int]
     CORPORA_SEARCHED_FIELD_NUMBER: _ClassVar[int]
@@ -207,6 +208,9 @@ class QueryResponse(_message.Message):
     ORDERED_BY_FIELD_NUMBER: _ClassVar[int]
     SELECTOR_LEG_FIELD_NUMBER: _ClassVar[int]
     ROUTING_TRACE_FIELD_NUMBER: _ClassVar[int]
+    DEGRADATIONS_FIELD_NUMBER: _ClassVar[int]
+    QUERY_PARTS_FIELD_NUMBER: _ClassVar[int]
+    CORRECTION_CANDIDATES_FIELD_NUMBER: _ClassVar[int]
     ranked: _containers.RepeatedCompositeFieldContainer[SearchHit]
     groups: _containers.RepeatedCompositeFieldContainer[ProviderResultGroup]
     corpora_searched: _containers.RepeatedScalarFieldContainer[str]
@@ -221,11 +225,130 @@ class QueryResponse(_message.Message):
     ordered_by: str
     selector_leg: str
     routing_trace: _routing_trace_pb2.RoutingTrace
-    def __init__(self, ranked: _Optional[_Iterable[_Union[SearchHit, _Mapping]]] = ..., groups: _Optional[_Iterable[_Union[ProviderResultGroup, _Mapping]]] = ..., corpora_searched: _Optional[_Iterable[str]] = ..., routing_explanation: _Optional[_Iterable[str]] = ..., reranked: _Optional[bool] = ..., degraded: _Optional[bool] = ..., latency_ms: _Optional[int] = ..., partial: _Optional[bool] = ..., pending_providers: _Optional[int] = ..., reranker_leg: _Optional[str] = ..., routing_degrade_reason: _Optional[str] = ..., ordered_by: _Optional[str] = ..., selector_leg: _Optional[str] = ..., routing_trace: _Optional[_Union[_routing_trace_pb2.RoutingTrace, _Mapping]] = ...) -> None: ...
+    degradations: _containers.RepeatedCompositeFieldContainer[SearchDegradation]
+    query_parts: _containers.RepeatedCompositeFieldContainer[QueryPartEvidence]
+    correction_candidates: _containers.RepeatedCompositeFieldContainer[CorrectionCandidate]
+    def __init__(self, ranked: _Optional[_Iterable[_Union[SearchHit, _Mapping]]] = ..., groups: _Optional[_Iterable[_Union[ProviderResultGroup, _Mapping]]] = ..., corpora_searched: _Optional[_Iterable[str]] = ..., routing_explanation: _Optional[_Iterable[str]] = ..., reranked: _Optional[bool] = ..., degraded: _Optional[bool] = ..., latency_ms: _Optional[int] = ..., partial: _Optional[bool] = ..., pending_providers: _Optional[int] = ..., reranker_leg: _Optional[str] = ..., routing_degrade_reason: _Optional[str] = ..., ordered_by: _Optional[str] = ..., selector_leg: _Optional[str] = ..., routing_trace: _Optional[_Union[_routing_trace_pb2.RoutingTrace, _Mapping]] = ..., degradations: _Optional[_Iterable[_Union[SearchDegradation, _Mapping]]] = ..., query_parts: _Optional[_Iterable[_Union[QueryPartEvidence, _Mapping]]] = ..., correction_candidates: _Optional[_Iterable[_Union[CorrectionCandidate, _Mapping]]] = ...) -> None: ...
+
+class SearchHitReference(_message.Message):
+    __slots__ = ("provider_id", "ranked_index", "group_index", "hit_index", "hit_id", "type", "path", "retrieval_sources")
+    class RetrievalSource(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+        __slots__ = ()
+        RETRIEVAL_SOURCE_UNSPECIFIED: _ClassVar[SearchHitReference.RetrievalSource]
+        RETRIEVAL_SOURCE_USER_QUERY: _ClassVar[SearchHitReference.RetrievalSource]
+        RETRIEVAL_SOURCE_DERIVED_SEGMENT: _ClassVar[SearchHitReference.RetrievalSource]
+    RETRIEVAL_SOURCE_UNSPECIFIED: SearchHitReference.RetrievalSource
+    RETRIEVAL_SOURCE_USER_QUERY: SearchHitReference.RetrievalSource
+    RETRIEVAL_SOURCE_DERIVED_SEGMENT: SearchHitReference.RetrievalSource
+    PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
+    RANKED_INDEX_FIELD_NUMBER: _ClassVar[int]
+    GROUP_INDEX_FIELD_NUMBER: _ClassVar[int]
+    HIT_INDEX_FIELD_NUMBER: _ClassVar[int]
+    HIT_ID_FIELD_NUMBER: _ClassVar[int]
+    TYPE_FIELD_NUMBER: _ClassVar[int]
+    PATH_FIELD_NUMBER: _ClassVar[int]
+    RETRIEVAL_SOURCES_FIELD_NUMBER: _ClassVar[int]
+    provider_id: str
+    ranked_index: int
+    group_index: int
+    hit_index: int
+    hit_id: str
+    type: str
+    path: str
+    retrieval_sources: _containers.RepeatedScalarFieldContainer[SearchHitReference.RetrievalSource]
+    def __init__(self, provider_id: _Optional[str] = ..., ranked_index: _Optional[int] = ..., group_index: _Optional[int] = ..., hit_index: _Optional[int] = ..., hit_id: _Optional[str] = ..., type: _Optional[str] = ..., path: _Optional[str] = ..., retrieval_sources: _Optional[_Iterable[_Union[SearchHitReference.RetrievalSource, str]]] = ...) -> None: ...
+
+class QueryPartEvidence(_message.Message):
+    __slots__ = ("part_id", "label", "source", "searched_provider_ids", "evidence", "status", "reason", "degraded", "partial")
+    class Source(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+        __slots__ = ()
+        SOURCE_UNSPECIFIED: _ClassVar[QueryPartEvidence.Source]
+        SOURCE_USER_QUERY: _ClassVar[QueryPartEvidence.Source]
+        SOURCE_DERIVED_SEGMENT: _ClassVar[QueryPartEvidence.Source]
+    SOURCE_UNSPECIFIED: QueryPartEvidence.Source
+    SOURCE_USER_QUERY: QueryPartEvidence.Source
+    SOURCE_DERIVED_SEGMENT: QueryPartEvidence.Source
+    class Status(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+        __slots__ = ()
+        STATUS_UNSPECIFIED: _ClassVar[QueryPartEvidence.Status]
+        STATUS_CANDIDATES_RETURNED: _ClassVar[QueryPartEvidence.Status]
+        STATUS_SEARCHED_EMPTY: _ClassVar[QueryPartEvidence.Status]
+        STATUS_PROVIDER_DEGRADED: _ClassVar[QueryPartEvidence.Status]
+        STATUS_NOT_ROUTED: _ClassVar[QueryPartEvidence.Status]
+    STATUS_UNSPECIFIED: QueryPartEvidence.Status
+    STATUS_CANDIDATES_RETURNED: QueryPartEvidence.Status
+    STATUS_SEARCHED_EMPTY: QueryPartEvidence.Status
+    STATUS_PROVIDER_DEGRADED: QueryPartEvidence.Status
+    STATUS_NOT_ROUTED: QueryPartEvidence.Status
+    PART_ID_FIELD_NUMBER: _ClassVar[int]
+    LABEL_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    SEARCHED_PROVIDER_IDS_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    DEGRADED_FIELD_NUMBER: _ClassVar[int]
+    PARTIAL_FIELD_NUMBER: _ClassVar[int]
+    part_id: str
+    label: str
+    source: QueryPartEvidence.Source
+    searched_provider_ids: _containers.RepeatedScalarFieldContainer[str]
+    evidence: _containers.RepeatedCompositeFieldContainer[SearchHitReference]
+    status: QueryPartEvidence.Status
+    reason: str
+    degraded: bool
+    partial: bool
+    def __init__(self, part_id: _Optional[str] = ..., label: _Optional[str] = ..., source: _Optional[_Union[QueryPartEvidence.Source, str]] = ..., searched_provider_ids: _Optional[_Iterable[str]] = ..., evidence: _Optional[_Iterable[_Union[SearchHitReference, _Mapping]]] = ..., status: _Optional[_Union[QueryPartEvidence.Status, str]] = ..., reason: _Optional[str] = ..., degraded: _Optional[bool] = ..., partial: _Optional[bool] = ...) -> None: ...
+
+class CorrectionCandidate(_message.Message):
+    __slots__ = ("submitted_value", "candidate_value", "provider_id", "strength", "evidence")
+    class StrengthBand(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+        __slots__ = ()
+        STRENGTH_BAND_UNSPECIFIED: _ClassVar[CorrectionCandidate.StrengthBand]
+        STRENGTH_BAND_POSSIBLE: _ClassVar[CorrectionCandidate.StrengthBand]
+        STRENGTH_BAND_STRONG: _ClassVar[CorrectionCandidate.StrengthBand]
+    STRENGTH_BAND_UNSPECIFIED: CorrectionCandidate.StrengthBand
+    STRENGTH_BAND_POSSIBLE: CorrectionCandidate.StrengthBand
+    STRENGTH_BAND_STRONG: CorrectionCandidate.StrengthBand
+    SUBMITTED_VALUE_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_VALUE_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
+    STRENGTH_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    submitted_value: str
+    candidate_value: str
+    provider_id: str
+    strength: CorrectionCandidate.StrengthBand
+    evidence: SearchHitReference
+    def __init__(self, submitted_value: _Optional[str] = ..., candidate_value: _Optional[str] = ..., provider_id: _Optional[str] = ..., strength: _Optional[_Union[CorrectionCandidate.StrengthBand, str]] = ..., evidence: _Optional[_Union[SearchHitReference, _Mapping]] = ...) -> None: ...
+
+class SearchDegradation(_message.Message):
+    __slots__ = ("component", "reason", "provider_id", "leg", "detail", "retryable", "fallback_active")
+    COMPONENT_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
+    LEG_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
+    RETRYABLE_FIELD_NUMBER: _ClassVar[int]
+    FALLBACK_ACTIVE_FIELD_NUMBER: _ClassVar[int]
+    component: str
+    reason: str
+    provider_id: str
+    leg: str
+    detail: str
+    retryable: bool
+    fallback_active: bool
+    def __init__(self, component: _Optional[str] = ..., reason: _Optional[str] = ..., provider_id: _Optional[str] = ..., leg: _Optional[str] = ..., detail: _Optional[str] = ..., retryable: _Optional[bool] = ..., fallback_active: _Optional[bool] = ...) -> None: ...
 
 class StatusRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
+
+class ProviderStatusRequest(_message.Message):
+    __slots__ = ("provider_id",)
+    PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
+    provider_id: str
+    def __init__(self, provider_id: _Optional[str] = ...) -> None: ...
 
 class RepromoteRequest(_message.Message):
     __slots__ = ("provider_id",)
@@ -336,6 +459,16 @@ class StatusResponse(_message.Message):
     active_strategy: str
     strategies: _containers.RepeatedCompositeFieldContainer[RetrievalStrategyInfo]
     def __init__(self, providers: _Optional[_Iterable[_Union[ProviderHealth, _Mapping]]] = ..., audit_providers: _Optional[_Iterable[_Union[ProviderHealth, _Mapping]]] = ..., classifier_available: _Optional[bool] = ..., reranker_available: _Optional[bool] = ..., circuit_open_share: _Optional[float] = ..., circuit_open_quorum: _Optional[float] = ..., federation_degraded: _Optional[bool] = ..., incubating: _Optional[_Iterable[_Union[_registry_pb2.IncubatingProvider, _Mapping]]] = ..., reranker_leg: _Optional[str] = ..., active_strategy: _Optional[str] = ..., strategies: _Optional[_Iterable[_Union[RetrievalStrategyInfo, _Mapping]]] = ...) -> None: ...
+
+class ProviderStatusResponse(_message.Message):
+    __slots__ = ("provider_id", "health", "observed_at")
+    PROVIDER_ID_FIELD_NUMBER: _ClassVar[int]
+    HEALTH_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    provider_id: str
+    health: ProviderHealth
+    observed_at: _timestamp_pb2.Timestamp
+    def __init__(self, provider_id: _Optional[str] = ..., health: _Optional[_Union[ProviderHealth, _Mapping]] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class RetrievalStrategyInfo(_message.Message):
     __slots__ = ("name", "description", "stages")

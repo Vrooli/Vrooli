@@ -181,6 +181,110 @@ func (x *IntegrityResponse) GetUncatalogedConversations() int64 {
 	return 0
 }
 
+type HealthRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HealthRequest) Reset() {
+	*x = HealthRequest{}
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HealthRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HealthRequest) ProtoMessage() {}
+
+func (x *HealthRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HealthRequest.ProtoReflect.Descriptor instead.
+func (*HealthRequest) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{2}
+}
+
+type HealthResponse struct {
+	state                    protoimpl.MessageState `protogen:"open.v1"`
+	OrphanConversations      int64                  `protobuf:"varint,1,opt,name=orphan_conversations,json=orphanConversations,proto3" json:"orphan_conversations,omitempty"`
+	OrphanCheckpoints        int64                  `protobuf:"varint,2,opt,name=orphan_checkpoints,json=orphanCheckpoints,proto3" json:"orphan_checkpoints,omitempty"`
+	OrphanWorkspacePanes     int64                  `protobuf:"varint,3,opt,name=orphan_workspace_panes,json=orphanWorkspacePanes,proto3" json:"orphan_workspace_panes,omitempty"`
+	UncatalogedConversations int64                  `protobuf:"varint,4,opt,name=uncataloged_conversations,json=uncatalogedConversations,proto3" json:"uncataloged_conversations,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
+}
+
+func (x *HealthResponse) Reset() {
+	*x = HealthResponse{}
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HealthResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HealthResponse) ProtoMessage() {}
+
+func (x *HealthResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HealthResponse.ProtoReflect.Descriptor instead.
+func (*HealthResponse) Descriptor() ([]byte, []int) {
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *HealthResponse) GetOrphanConversations() int64 {
+	if x != nil {
+		return x.OrphanConversations
+	}
+	return 0
+}
+
+func (x *HealthResponse) GetOrphanCheckpoints() int64 {
+	if x != nil {
+		return x.OrphanCheckpoints
+	}
+	return 0
+}
+
+func (x *HealthResponse) GetOrphanWorkspacePanes() int64 {
+	if x != nil {
+		return x.OrphanWorkspacePanes
+	}
+	return 0
+}
+
+func (x *HealthResponse) GetUncatalogedConversations() int64 {
+	if x != nil {
+		return x.UncatalogedConversations
+	}
+	return 0
+}
+
 type ReconcileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Apply         bool                   `protobuf:"varint,1,opt,name=apply,proto3" json:"apply,omitempty"`
@@ -195,7 +299,7 @@ type ReconcileRequest struct {
 
 func (x *ReconcileRequest) Reset() {
 	*x = ReconcileRequest{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[2]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -207,7 +311,7 @@ func (x *ReconcileRequest) String() string {
 func (*ReconcileRequest) ProtoMessage() {}
 
 func (x *ReconcileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[2]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -220,7 +324,7 @@ func (x *ReconcileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconcileRequest.ProtoReflect.Descriptor instead.
 func (*ReconcileRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{2}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ReconcileRequest) GetApply() bool {
@@ -278,7 +382,7 @@ type ReconcileItem struct {
 
 func (x *ReconcileItem) Reset() {
 	*x = ReconcileItem{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[3]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -290,7 +394,7 @@ func (x *ReconcileItem) String() string {
 func (*ReconcileItem) ProtoMessage() {}
 
 func (x *ReconcileItem) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[3]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -303,7 +407,7 @@ func (x *ReconcileItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconcileItem.ProtoReflect.Descriptor instead.
 func (*ReconcileItem) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{3}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ReconcileItem) GetAction() string {
@@ -352,13 +456,16 @@ type ReconcileResponse struct {
 	ManifestHash  string                 `protobuf:"bytes,7,opt,name=manifest_hash,json=manifestHash,proto3" json:"manifest_hash,omitempty"`
 	NextOffset    int32                  `protobuf:"varint,8,opt,name=next_offset,json=nextOffset,proto3" json:"next_offset,omitempty"`
 	Complete      bool                   `protobuf:"varint,9,opt,name=complete,proto3" json:"complete,omitempty"`
+	// The inventory generation the manifest is bound to. A preview sent without
+	// a generation observes one; an apply presents it with manifest_hash.
+	Generation    string `protobuf:"bytes,10,opt,name=generation,proto3" json:"generation,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReconcileResponse) Reset() {
 	*x = ReconcileResponse{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[4]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -370,7 +477,7 @@ func (x *ReconcileResponse) String() string {
 func (*ReconcileResponse) ProtoMessage() {}
 
 func (x *ReconcileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[4]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -383,7 +490,7 @@ func (x *ReconcileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconcileResponse.ProtoReflect.Descriptor instead.
 func (*ReconcileResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{4}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ReconcileResponse) GetApplied() bool {
@@ -449,6 +556,13 @@ func (x *ReconcileResponse) GetComplete() bool {
 	return false
 }
 
+func (x *ReconcileResponse) GetGeneration() string {
+	if x != nil {
+		return x.Generation
+	}
+	return ""
+}
+
 type ListCatalogRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	LifecycleState string                 `protobuf:"bytes,1,opt,name=lifecycle_state,json=lifecycleState,proto3" json:"lifecycle_state,omitempty"`
@@ -459,7 +573,7 @@ type ListCatalogRequest struct {
 
 func (x *ListCatalogRequest) Reset() {
 	*x = ListCatalogRequest{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[5]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -471,7 +585,7 @@ func (x *ListCatalogRequest) String() string {
 func (*ListCatalogRequest) ProtoMessage() {}
 
 func (x *ListCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[5]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -484,7 +598,7 @@ func (x *ListCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCatalogRequest.ProtoReflect.Descriptor instead.
 func (*ListCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{5}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListCatalogRequest) GetLifecycleState() string {
@@ -511,7 +625,7 @@ type CatalogAlias struct {
 
 func (x *CatalogAlias) Reset() {
 	*x = CatalogAlias{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[6]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -523,7 +637,7 @@ func (x *CatalogAlias) String() string {
 func (*CatalogAlias) ProtoMessage() {}
 
 func (x *CatalogAlias) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[6]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -536,7 +650,7 @@ func (x *CatalogAlias) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogAlias.ProtoReflect.Descriptor instead.
 func (*CatalogAlias) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{6}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CatalogAlias) GetKind() string {
@@ -576,7 +690,7 @@ type CatalogRecord struct {
 
 func (x *CatalogRecord) Reset() {
 	*x = CatalogRecord{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[7]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -588,7 +702,7 @@ func (x *CatalogRecord) String() string {
 func (*CatalogRecord) ProtoMessage() {}
 
 func (x *CatalogRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[7]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -601,7 +715,7 @@ func (x *CatalogRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogRecord.ProtoReflect.Descriptor instead.
 func (*CatalogRecord) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{7}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CatalogRecord) GetSessionId() string {
@@ -719,7 +833,7 @@ type ListCatalogResponse struct {
 
 func (x *ListCatalogResponse) Reset() {
 	*x = ListCatalogResponse{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[8]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -731,7 +845,7 @@ func (x *ListCatalogResponse) String() string {
 func (*ListCatalogResponse) ProtoMessage() {}
 
 func (x *ListCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[8]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -744,7 +858,7 @@ func (x *ListCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCatalogResponse.ProtoReflect.Descriptor instead.
 func (*ListCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{8}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListCatalogResponse) GetRecords() []*CatalogRecord {
@@ -779,7 +893,7 @@ type SearchRequest struct {
 
 func (x *SearchRequest) Reset() {
 	*x = SearchRequest{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[9]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -791,7 +905,7 @@ func (x *SearchRequest) String() string {
 func (*SearchRequest) ProtoMessage() {}
 
 func (x *SearchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[9]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -804,7 +918,7 @@ func (x *SearchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchRequest.ProtoReflect.Descriptor instead.
 func (*SearchRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{9}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SearchRequest) GetQuery() string {
@@ -886,13 +1000,14 @@ type SearchMatch struct {
 	CreatedAt      string                 `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	Excerpt        string                 `protobuf:"bytes,6,opt,name=excerpt,proto3" json:"excerpt,omitempty"`
 	LifecycleState string                 `protobuf:"bytes,7,opt,name=lifecycle_state,json=lifecycleState,proto3" json:"lifecycle_state,omitempty"`
+	OccurredAt     string                 `protobuf:"bytes,8,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SearchMatch) Reset() {
 	*x = SearchMatch{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[10]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -904,7 +1019,7 @@ func (x *SearchMatch) String() string {
 func (*SearchMatch) ProtoMessage() {}
 
 func (x *SearchMatch) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[10]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -917,7 +1032,7 @@ func (x *SearchMatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchMatch.ProtoReflect.Descriptor instead.
 func (*SearchMatch) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{10}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SearchMatch) GetEventId() string {
@@ -969,6 +1084,13 @@ func (x *SearchMatch) GetLifecycleState() string {
 	return ""
 }
 
+func (x *SearchMatch) GetOccurredAt() string {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return ""
+}
+
 type SearchResponse struct {
 	state            protoimpl.MessageState `protogen:"open.v1"`
 	Matches          []*SearchMatch         `protobuf:"bytes,1,rep,name=matches,proto3" json:"matches,omitempty"`
@@ -981,7 +1103,7 @@ type SearchResponse struct {
 
 func (x *SearchResponse) Reset() {
 	*x = SearchResponse{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[11]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -993,7 +1115,7 @@ func (x *SearchResponse) String() string {
 func (*SearchResponse) ProtoMessage() {}
 
 func (x *SearchResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[11]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1006,7 +1128,7 @@ func (x *SearchResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchResponse.ProtoReflect.Descriptor instead.
 func (*SearchResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{11}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SearchResponse) GetMatches() []*SearchMatch {
@@ -1046,7 +1168,7 @@ type GetReceiptRequest struct {
 
 func (x *GetReceiptRequest) Reset() {
 	*x = GetReceiptRequest{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[12]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1058,7 +1180,7 @@ func (x *GetReceiptRequest) String() string {
 func (*GetReceiptRequest) ProtoMessage() {}
 
 func (x *GetReceiptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[12]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1071,7 +1193,7 @@ func (x *GetReceiptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReceiptRequest.ProtoReflect.Descriptor instead.
 func (*GetReceiptRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{12}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetReceiptRequest) GetOperationId() string {
@@ -1098,7 +1220,7 @@ type GetReceiptResponse struct {
 
 func (x *GetReceiptResponse) Reset() {
 	*x = GetReceiptResponse{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[13]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1110,7 +1232,7 @@ func (x *GetReceiptResponse) String() string {
 func (*GetReceiptResponse) ProtoMessage() {}
 
 func (x *GetReceiptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[13]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1123,7 +1245,7 @@ func (x *GetReceiptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReceiptResponse.ProtoReflect.Descriptor instead.
 func (*GetReceiptResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{13}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetReceiptResponse) GetOperationId() string {
@@ -1199,7 +1321,7 @@ type RollbackRequest struct {
 
 func (x *RollbackRequest) Reset() {
 	*x = RollbackRequest{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[14]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1211,7 +1333,7 @@ func (x *RollbackRequest) String() string {
 func (*RollbackRequest) ProtoMessage() {}
 
 func (x *RollbackRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[14]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1224,7 +1346,7 @@ func (x *RollbackRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackRequest.ProtoReflect.Descriptor instead.
 func (*RollbackRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{14}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RollbackRequest) GetManifestHash() string {
@@ -1252,7 +1374,7 @@ type RollbackResponse struct {
 
 func (x *RollbackResponse) Reset() {
 	*x = RollbackResponse{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[15]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1264,7 +1386,7 @@ func (x *RollbackResponse) String() string {
 func (*RollbackResponse) ProtoMessage() {}
 
 func (x *RollbackResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[15]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1277,7 +1399,7 @@ func (x *RollbackResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackResponse.ProtoReflect.Descriptor instead.
 func (*RollbackResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{15}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RollbackResponse) GetManifestHash() string {
@@ -1310,7 +1432,7 @@ type PublishRequest struct {
 
 func (x *PublishRequest) Reset() {
 	*x = PublishRequest{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[16]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1322,7 +1444,7 @@ func (x *PublishRequest) String() string {
 func (*PublishRequest) ProtoMessage() {}
 
 func (x *PublishRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[16]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1335,7 +1457,7 @@ func (x *PublishRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishRequest.ProtoReflect.Descriptor instead.
 func (*PublishRequest) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{16}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *PublishRequest) GetLimit() int32 {
@@ -1357,7 +1479,7 @@ type PublishResponse struct {
 
 func (x *PublishResponse) Reset() {
 	*x = PublishResponse{}
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[17]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1369,7 +1491,7 @@ func (x *PublishResponse) String() string {
 func (*PublishResponse) ProtoMessage() {}
 
 func (x *PublishResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[17]
+	mi := &file_web_console_v1_continuity_continuity_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1382,7 +1504,7 @@ func (x *PublishResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishResponse.ProtoReflect.Descriptor instead.
 func (*PublishResponse) Descriptor() ([]byte, []int) {
-	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{17}
+	return file_web_console_v1_continuity_continuity_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *PublishResponse) GetAttempted() int32 {
@@ -1433,7 +1555,13 @@ const file_web_console_v1_continuity_continuity_proto_rawDesc = "" +
 	"generation\x12,\n" +
 	"\x12event_content_hash\x18\n" +
 	" \x01(\tR\x10eventContentHash\x12;\n" +
-	"\x19uncataloged_conversations\x18\v \x01(\x03R\x18uncatalogedConversations\"\xc7\x01\n" +
+	"\x19uncataloged_conversations\x18\v \x01(\x03R\x18uncatalogedConversations\"\x0f\n" +
+	"\rHealthRequest\"\xe5\x01\n" +
+	"\x0eHealthResponse\x121\n" +
+	"\x14orphan_conversations\x18\x01 \x01(\x03R\x13orphanConversations\x12-\n" +
+	"\x12orphan_checkpoints\x18\x02 \x01(\x03R\x11orphanCheckpoints\x124\n" +
+	"\x16orphan_workspace_panes\x18\x03 \x01(\x03R\x14orphanWorkspacePanes\x12;\n" +
+	"\x19uncataloged_conversations\x18\x04 \x01(\x03R\x18uncatalogedConversations\"\xc7\x01\n" +
 	"\x10ReconcileRequest\x12\x14\n" +
 	"\x05apply\x18\x01 \x01(\bR\x05apply\x12\x1e\n" +
 	"\n" +
@@ -1450,7 +1578,7 @@ const file_web_console_v1_continuity_continuity_proto_rawDesc = "" +
 	"session_id\x18\x02 \x01(\tR\tsessionId\x12\x16\n" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x12'\n" +
 	"\x0flifecycle_state\x18\x04 \x01(\tR\x0elifecycleState\x12-\n" +
-	"\x12source_fingerprint\x18\x05 \x01(\tR\x11sourceFingerprint\"\xde\x02\n" +
+	"\x12source_fingerprint\x18\x05 \x01(\tR\x11sourceFingerprint\"\xfe\x02\n" +
 	"\x11ReconcileResponse\x12\x18\n" +
 	"\aapplied\x18\x01 \x01(\bR\aapplied\x12\"\n" +
 	"\fobservations\x18\x02 \x01(\x05R\fobservations\x12\x1c\n" +
@@ -1462,7 +1590,11 @@ const file_web_console_v1_continuity_continuity_proto_rawDesc = "" +
 	"\rmanifest_hash\x18\a \x01(\tR\fmanifestHash\x12\x1f\n" +
 	"\vnext_offset\x18\b \x01(\x05R\n" +
 	"nextOffset\x12\x1a\n" +
-	"\bcomplete\x18\t \x01(\bR\bcomplete\"S\n" +
+	"\bcomplete\x18\t \x01(\bR\bcomplete\x12\x1e\n" +
+	"\n" +
+	"generation\x18\n" +
+	" \x01(\tR\n" +
+	"generation\"S\n" +
 	"\x12ListCatalogRequest\x12'\n" +
 	"\x0flifecycle_state\x18\x01 \x01(\tR\x0elifecycleState\x12\x14\n" +
 	"\x05limit\x18\x02 \x01(\x05R\x05limit\"8\n" +
@@ -1506,7 +1638,7 @@ const file_web_console_v1_continuity_continuity_proto_rawDesc = "" +
 	"\x10agent_session_id\x18\b \x01(\tR\x0eagentSessionId\x12\x14\n" +
 	"\x05title\x18\t \x01(\tR\x05title\x12#\n" +
 	"\rtopic_summary\x18\n" +
-	" \x01(\tR\ftopicSummary\"\xd9\x01\n" +
+	" \x01(\tR\ftopicSummary\"\xfa\x01\n" +
 	"\vSearchMatch\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\tR\aeventId\x12\x1d\n" +
 	"\n" +
@@ -1516,7 +1648,9 @@ const file_web_console_v1_continuity_continuity_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x05 \x01(\tR\tcreatedAt\x12\x18\n" +
 	"\aexcerpt\x18\x06 \x01(\tR\aexcerpt\x12'\n" +
-	"\x0flifecycle_state\x18\a \x01(\tR\x0elifecycleState\"\xc9\x01\n" +
+	"\x0flifecycle_state\x18\a \x01(\tR\x0elifecycleState\x12\x1f\n" +
+	"\voccurred_at\x18\b \x01(\tR\n" +
+	"occurredAt\"\xc9\x01\n" +
 	"\x0eSearchResponse\x12G\n" +
 	"\amatches\x18\x01 \x03(\v2-.vrooli.web_console.v1.continuity.SearchMatchR\amatches\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12#\n" +
@@ -1552,9 +1686,10 @@ const file_web_console_v1_continuity_continuity_proto_rawDesc = "" +
 	"\tattempted\x18\x01 \x01(\x05R\tattempted\x12\x1c\n" +
 	"\tpublished\x18\x02 \x01(\x05R\tpublished\x12\x16\n" +
 	"\x06failed\x18\x03 \x01(\x05R\x06failed\x12\x12\n" +
-	"\x04next\x18\x04 \x01(\x05R\x04next2\xc4\x06\n" +
+	"\x04next\x18\x04 \x01(\x05R\x04next2\xb1\a\n" +
 	"\x11ContinuityService\x12t\n" +
-	"\tIntegrity\x122.vrooli.web_console.v1.continuity.IntegrityRequest\x1a3.vrooli.web_console.v1.continuity.IntegrityResponse\x12t\n" +
+	"\tIntegrity\x122.vrooli.web_console.v1.continuity.IntegrityRequest\x1a3.vrooli.web_console.v1.continuity.IntegrityResponse\x12k\n" +
+	"\x06Health\x12/.vrooli.web_console.v1.continuity.HealthRequest\x1a0.vrooli.web_console.v1.continuity.HealthResponse\x12t\n" +
 	"\tReconcile\x122.vrooli.web_console.v1.continuity.ReconcileRequest\x1a3.vrooli.web_console.v1.continuity.ReconcileResponse\x12z\n" +
 	"\vListCatalog\x124.vrooli.web_console.v1.continuity.ListCatalogRequest\x1a5.vrooli.web_console.v1.continuity.ListCatalogResponse\x12k\n" +
 	"\x06Search\x12/.vrooli.web_console.v1.continuity.SearchRequest\x1a0.vrooli.web_console.v1.continuity.SearchResponse\x12w\n" +
@@ -1575,48 +1710,52 @@ func file_web_console_v1_continuity_continuity_proto_rawDescGZIP() []byte {
 	return file_web_console_v1_continuity_continuity_proto_rawDescData
 }
 
-var file_web_console_v1_continuity_continuity_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_web_console_v1_continuity_continuity_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_web_console_v1_continuity_continuity_proto_goTypes = []any{
 	(*IntegrityRequest)(nil),    // 0: vrooli.web_console.v1.continuity.IntegrityRequest
 	(*IntegrityResponse)(nil),   // 1: vrooli.web_console.v1.continuity.IntegrityResponse
-	(*ReconcileRequest)(nil),    // 2: vrooli.web_console.v1.continuity.ReconcileRequest
-	(*ReconcileItem)(nil),       // 3: vrooli.web_console.v1.continuity.ReconcileItem
-	(*ReconcileResponse)(nil),   // 4: vrooli.web_console.v1.continuity.ReconcileResponse
-	(*ListCatalogRequest)(nil),  // 5: vrooli.web_console.v1.continuity.ListCatalogRequest
-	(*CatalogAlias)(nil),        // 6: vrooli.web_console.v1.continuity.CatalogAlias
-	(*CatalogRecord)(nil),       // 7: vrooli.web_console.v1.continuity.CatalogRecord
-	(*ListCatalogResponse)(nil), // 8: vrooli.web_console.v1.continuity.ListCatalogResponse
-	(*SearchRequest)(nil),       // 9: vrooli.web_console.v1.continuity.SearchRequest
-	(*SearchMatch)(nil),         // 10: vrooli.web_console.v1.continuity.SearchMatch
-	(*SearchResponse)(nil),      // 11: vrooli.web_console.v1.continuity.SearchResponse
-	(*GetReceiptRequest)(nil),   // 12: vrooli.web_console.v1.continuity.GetReceiptRequest
-	(*GetReceiptResponse)(nil),  // 13: vrooli.web_console.v1.continuity.GetReceiptResponse
-	(*RollbackRequest)(nil),     // 14: vrooli.web_console.v1.continuity.RollbackRequest
-	(*RollbackResponse)(nil),    // 15: vrooli.web_console.v1.continuity.RollbackResponse
-	(*PublishRequest)(nil),      // 16: vrooli.web_console.v1.continuity.PublishRequest
-	(*PublishResponse)(nil),     // 17: vrooli.web_console.v1.continuity.PublishResponse
+	(*HealthRequest)(nil),       // 2: vrooli.web_console.v1.continuity.HealthRequest
+	(*HealthResponse)(nil),      // 3: vrooli.web_console.v1.continuity.HealthResponse
+	(*ReconcileRequest)(nil),    // 4: vrooli.web_console.v1.continuity.ReconcileRequest
+	(*ReconcileItem)(nil),       // 5: vrooli.web_console.v1.continuity.ReconcileItem
+	(*ReconcileResponse)(nil),   // 6: vrooli.web_console.v1.continuity.ReconcileResponse
+	(*ListCatalogRequest)(nil),  // 7: vrooli.web_console.v1.continuity.ListCatalogRequest
+	(*CatalogAlias)(nil),        // 8: vrooli.web_console.v1.continuity.CatalogAlias
+	(*CatalogRecord)(nil),       // 9: vrooli.web_console.v1.continuity.CatalogRecord
+	(*ListCatalogResponse)(nil), // 10: vrooli.web_console.v1.continuity.ListCatalogResponse
+	(*SearchRequest)(nil),       // 11: vrooli.web_console.v1.continuity.SearchRequest
+	(*SearchMatch)(nil),         // 12: vrooli.web_console.v1.continuity.SearchMatch
+	(*SearchResponse)(nil),      // 13: vrooli.web_console.v1.continuity.SearchResponse
+	(*GetReceiptRequest)(nil),   // 14: vrooli.web_console.v1.continuity.GetReceiptRequest
+	(*GetReceiptResponse)(nil),  // 15: vrooli.web_console.v1.continuity.GetReceiptResponse
+	(*RollbackRequest)(nil),     // 16: vrooli.web_console.v1.continuity.RollbackRequest
+	(*RollbackResponse)(nil),    // 17: vrooli.web_console.v1.continuity.RollbackResponse
+	(*PublishRequest)(nil),      // 18: vrooli.web_console.v1.continuity.PublishRequest
+	(*PublishResponse)(nil),     // 19: vrooli.web_console.v1.continuity.PublishResponse
 }
 var file_web_console_v1_continuity_continuity_proto_depIdxs = []int32{
-	3,  // 0: vrooli.web_console.v1.continuity.ReconcileResponse.items:type_name -> vrooli.web_console.v1.continuity.ReconcileItem
-	6,  // 1: vrooli.web_console.v1.continuity.CatalogRecord.aliases:type_name -> vrooli.web_console.v1.continuity.CatalogAlias
-	7,  // 2: vrooli.web_console.v1.continuity.ListCatalogResponse.records:type_name -> vrooli.web_console.v1.continuity.CatalogRecord
-	10, // 3: vrooli.web_console.v1.continuity.SearchResponse.matches:type_name -> vrooli.web_console.v1.continuity.SearchMatch
+	5,  // 0: vrooli.web_console.v1.continuity.ReconcileResponse.items:type_name -> vrooli.web_console.v1.continuity.ReconcileItem
+	8,  // 1: vrooli.web_console.v1.continuity.CatalogRecord.aliases:type_name -> vrooli.web_console.v1.continuity.CatalogAlias
+	9,  // 2: vrooli.web_console.v1.continuity.ListCatalogResponse.records:type_name -> vrooli.web_console.v1.continuity.CatalogRecord
+	12, // 3: vrooli.web_console.v1.continuity.SearchResponse.matches:type_name -> vrooli.web_console.v1.continuity.SearchMatch
 	0,  // 4: vrooli.web_console.v1.continuity.ContinuityService.Integrity:input_type -> vrooli.web_console.v1.continuity.IntegrityRequest
-	2,  // 5: vrooli.web_console.v1.continuity.ContinuityService.Reconcile:input_type -> vrooli.web_console.v1.continuity.ReconcileRequest
-	5,  // 6: vrooli.web_console.v1.continuity.ContinuityService.ListCatalog:input_type -> vrooli.web_console.v1.continuity.ListCatalogRequest
-	9,  // 7: vrooli.web_console.v1.continuity.ContinuityService.Search:input_type -> vrooli.web_console.v1.continuity.SearchRequest
-	12, // 8: vrooli.web_console.v1.continuity.ContinuityService.GetReceipt:input_type -> vrooli.web_console.v1.continuity.GetReceiptRequest
-	14, // 9: vrooli.web_console.v1.continuity.ContinuityService.Rollback:input_type -> vrooli.web_console.v1.continuity.RollbackRequest
-	16, // 10: vrooli.web_console.v1.continuity.ContinuityService.Publish:input_type -> vrooli.web_console.v1.continuity.PublishRequest
-	1,  // 11: vrooli.web_console.v1.continuity.ContinuityService.Integrity:output_type -> vrooli.web_console.v1.continuity.IntegrityResponse
-	4,  // 12: vrooli.web_console.v1.continuity.ContinuityService.Reconcile:output_type -> vrooli.web_console.v1.continuity.ReconcileResponse
-	8,  // 13: vrooli.web_console.v1.continuity.ContinuityService.ListCatalog:output_type -> vrooli.web_console.v1.continuity.ListCatalogResponse
-	11, // 14: vrooli.web_console.v1.continuity.ContinuityService.Search:output_type -> vrooli.web_console.v1.continuity.SearchResponse
-	13, // 15: vrooli.web_console.v1.continuity.ContinuityService.GetReceipt:output_type -> vrooli.web_console.v1.continuity.GetReceiptResponse
-	15, // 16: vrooli.web_console.v1.continuity.ContinuityService.Rollback:output_type -> vrooli.web_console.v1.continuity.RollbackResponse
-	17, // 17: vrooli.web_console.v1.continuity.ContinuityService.Publish:output_type -> vrooli.web_console.v1.continuity.PublishResponse
-	11, // [11:18] is the sub-list for method output_type
-	4,  // [4:11] is the sub-list for method input_type
+	2,  // 5: vrooli.web_console.v1.continuity.ContinuityService.Health:input_type -> vrooli.web_console.v1.continuity.HealthRequest
+	4,  // 6: vrooli.web_console.v1.continuity.ContinuityService.Reconcile:input_type -> vrooli.web_console.v1.continuity.ReconcileRequest
+	7,  // 7: vrooli.web_console.v1.continuity.ContinuityService.ListCatalog:input_type -> vrooli.web_console.v1.continuity.ListCatalogRequest
+	11, // 8: vrooli.web_console.v1.continuity.ContinuityService.Search:input_type -> vrooli.web_console.v1.continuity.SearchRequest
+	14, // 9: vrooli.web_console.v1.continuity.ContinuityService.GetReceipt:input_type -> vrooli.web_console.v1.continuity.GetReceiptRequest
+	16, // 10: vrooli.web_console.v1.continuity.ContinuityService.Rollback:input_type -> vrooli.web_console.v1.continuity.RollbackRequest
+	18, // 11: vrooli.web_console.v1.continuity.ContinuityService.Publish:input_type -> vrooli.web_console.v1.continuity.PublishRequest
+	1,  // 12: vrooli.web_console.v1.continuity.ContinuityService.Integrity:output_type -> vrooli.web_console.v1.continuity.IntegrityResponse
+	3,  // 13: vrooli.web_console.v1.continuity.ContinuityService.Health:output_type -> vrooli.web_console.v1.continuity.HealthResponse
+	6,  // 14: vrooli.web_console.v1.continuity.ContinuityService.Reconcile:output_type -> vrooli.web_console.v1.continuity.ReconcileResponse
+	10, // 15: vrooli.web_console.v1.continuity.ContinuityService.ListCatalog:output_type -> vrooli.web_console.v1.continuity.ListCatalogResponse
+	13, // 16: vrooli.web_console.v1.continuity.ContinuityService.Search:output_type -> vrooli.web_console.v1.continuity.SearchResponse
+	15, // 17: vrooli.web_console.v1.continuity.ContinuityService.GetReceipt:output_type -> vrooli.web_console.v1.continuity.GetReceiptResponse
+	17, // 18: vrooli.web_console.v1.continuity.ContinuityService.Rollback:output_type -> vrooli.web_console.v1.continuity.RollbackResponse
+	19, // 19: vrooli.web_console.v1.continuity.ContinuityService.Publish:output_type -> vrooli.web_console.v1.continuity.PublishResponse
+	12, // [12:20] is the sub-list for method output_type
+	4,  // [4:12] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -1633,7 +1772,7 @@ func file_web_console_v1_continuity_continuity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_web_console_v1_continuity_continuity_proto_rawDesc), len(file_web_console_v1_continuity_continuity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -46,6 +46,15 @@ const (
 	// CorpusServiceDeleteClipProcedure is the fully-qualified name of the CorpusService's DeleteClip
 	// RPC.
 	CorpusServiceDeleteClipProcedure = "/vrooli.audio_tools.v1.corpus.CorpusService/DeleteClip"
+	// CorpusServiceReviewReferenceProcedure is the fully-qualified name of the CorpusService's
+	// ReviewReference RPC.
+	CorpusServiceReviewReferenceProcedure = "/vrooli.audio_tools.v1.corpus.CorpusService/ReviewReference"
+	// CorpusServiceReviewReferenceGroupProcedure is the fully-qualified name of the CorpusService's
+	// ReviewReferenceGroup RPC.
+	CorpusServiceReviewReferenceGroupProcedure = "/vrooli.audio_tools.v1.corpus.CorpusService/ReviewReferenceGroup"
+	// CorpusServiceBackfillSourceLineageProcedure is the fully-qualified name of the CorpusService's
+	// BackfillSourceLineage RPC.
+	CorpusServiceBackfillSourceLineageProcedure = "/vrooli.audio_tools.v1.corpus.CorpusService/BackfillSourceLineage"
 )
 
 // CorpusServiceClient is a client for the vrooli.audio_tools.v1.corpus.CorpusService service.
@@ -61,6 +70,17 @@ type CorpusServiceClient interface {
 	GetClipAudio(context.Context, *connect.Request[corpus.GetClipAudioRequest]) (*connect.Response[corpus.GetClipAudioResponse], error)
 	// DeleteClip removes the metadata row and its blob.
 	DeleteClip(context.Context, *connect.Request[corpus.DeleteClipRequest]) (*connect.Response[corpus.DeleteClipResponse], error)
+	// ReviewReference updates a transcript and binds explicit review provenance
+	// to the exact saved text, conditional on the currently displayed digest.
+	ReviewReference(context.Context, *connect.Request[corpus.ReviewReferenceRequest]) (*connect.Response[corpus.ReviewReferenceResponse], error)
+	// ReviewReferenceGroup applies one corrected transcript to an explicit set
+	// of clips. Every member must have been reviewed directly and is guarded by
+	// its own digest from the reviewer's displayed version.
+	ReviewReferenceGroup(context.Context, *connect.Request[corpus.ReviewReferenceGroupRequest]) (*connect.Response[corpus.ReviewReferenceGroupResponse], error)
+	// BackfillSourceLineage applies curator metadata only to clips whose exact
+	// manifest identity still matches; dry_run reports eligible rows without
+	// writing them.
+	BackfillSourceLineage(context.Context, *connect.Request[corpus.BackfillSourceLineageRequest]) (*connect.Response[corpus.BackfillSourceLineageResponse], error)
 }
 
 // NewCorpusServiceClient constructs a client for the vrooli.audio_tools.v1.corpus.CorpusService
@@ -104,16 +124,37 @@ func NewCorpusServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(corpusServiceMethods.ByName("DeleteClip")),
 			connect.WithClientOptions(opts...),
 		),
+		reviewReference: connect.NewClient[corpus.ReviewReferenceRequest, corpus.ReviewReferenceResponse](
+			httpClient,
+			baseURL+CorpusServiceReviewReferenceProcedure,
+			connect.WithSchema(corpusServiceMethods.ByName("ReviewReference")),
+			connect.WithClientOptions(opts...),
+		),
+		reviewReferenceGroup: connect.NewClient[corpus.ReviewReferenceGroupRequest, corpus.ReviewReferenceGroupResponse](
+			httpClient,
+			baseURL+CorpusServiceReviewReferenceGroupProcedure,
+			connect.WithSchema(corpusServiceMethods.ByName("ReviewReferenceGroup")),
+			connect.WithClientOptions(opts...),
+		),
+		backfillSourceLineage: connect.NewClient[corpus.BackfillSourceLineageRequest, corpus.BackfillSourceLineageResponse](
+			httpClient,
+			baseURL+CorpusServiceBackfillSourceLineageProcedure,
+			connect.WithSchema(corpusServiceMethods.ByName("BackfillSourceLineage")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // corpusServiceClient implements CorpusServiceClient.
 type corpusServiceClient struct {
-	createClip   *connect.Client[corpus.CreateClipRequest, corpus.CreateClipResponse]
-	listClips    *connect.Client[corpus.ListClipsRequest, corpus.ListClipsResponse]
-	getClip      *connect.Client[corpus.GetClipRequest, corpus.GetClipResponse]
-	getClipAudio *connect.Client[corpus.GetClipAudioRequest, corpus.GetClipAudioResponse]
-	deleteClip   *connect.Client[corpus.DeleteClipRequest, corpus.DeleteClipResponse]
+	createClip            *connect.Client[corpus.CreateClipRequest, corpus.CreateClipResponse]
+	listClips             *connect.Client[corpus.ListClipsRequest, corpus.ListClipsResponse]
+	getClip               *connect.Client[corpus.GetClipRequest, corpus.GetClipResponse]
+	getClipAudio          *connect.Client[corpus.GetClipAudioRequest, corpus.GetClipAudioResponse]
+	deleteClip            *connect.Client[corpus.DeleteClipRequest, corpus.DeleteClipResponse]
+	reviewReference       *connect.Client[corpus.ReviewReferenceRequest, corpus.ReviewReferenceResponse]
+	reviewReferenceGroup  *connect.Client[corpus.ReviewReferenceGroupRequest, corpus.ReviewReferenceGroupResponse]
+	backfillSourceLineage *connect.Client[corpus.BackfillSourceLineageRequest, corpus.BackfillSourceLineageResponse]
 }
 
 // CreateClip calls vrooli.audio_tools.v1.corpus.CorpusService.CreateClip.
@@ -141,6 +182,21 @@ func (c *corpusServiceClient) DeleteClip(ctx context.Context, req *connect.Reque
 	return c.deleteClip.CallUnary(ctx, req)
 }
 
+// ReviewReference calls vrooli.audio_tools.v1.corpus.CorpusService.ReviewReference.
+func (c *corpusServiceClient) ReviewReference(ctx context.Context, req *connect.Request[corpus.ReviewReferenceRequest]) (*connect.Response[corpus.ReviewReferenceResponse], error) {
+	return c.reviewReference.CallUnary(ctx, req)
+}
+
+// ReviewReferenceGroup calls vrooli.audio_tools.v1.corpus.CorpusService.ReviewReferenceGroup.
+func (c *corpusServiceClient) ReviewReferenceGroup(ctx context.Context, req *connect.Request[corpus.ReviewReferenceGroupRequest]) (*connect.Response[corpus.ReviewReferenceGroupResponse], error) {
+	return c.reviewReferenceGroup.CallUnary(ctx, req)
+}
+
+// BackfillSourceLineage calls vrooli.audio_tools.v1.corpus.CorpusService.BackfillSourceLineage.
+func (c *corpusServiceClient) BackfillSourceLineage(ctx context.Context, req *connect.Request[corpus.BackfillSourceLineageRequest]) (*connect.Response[corpus.BackfillSourceLineageResponse], error) {
+	return c.backfillSourceLineage.CallUnary(ctx, req)
+}
+
 // CorpusServiceHandler is an implementation of the vrooli.audio_tools.v1.corpus.CorpusService
 // service.
 type CorpusServiceHandler interface {
@@ -155,6 +211,17 @@ type CorpusServiceHandler interface {
 	GetClipAudio(context.Context, *connect.Request[corpus.GetClipAudioRequest]) (*connect.Response[corpus.GetClipAudioResponse], error)
 	// DeleteClip removes the metadata row and its blob.
 	DeleteClip(context.Context, *connect.Request[corpus.DeleteClipRequest]) (*connect.Response[corpus.DeleteClipResponse], error)
+	// ReviewReference updates a transcript and binds explicit review provenance
+	// to the exact saved text, conditional on the currently displayed digest.
+	ReviewReference(context.Context, *connect.Request[corpus.ReviewReferenceRequest]) (*connect.Response[corpus.ReviewReferenceResponse], error)
+	// ReviewReferenceGroup applies one corrected transcript to an explicit set
+	// of clips. Every member must have been reviewed directly and is guarded by
+	// its own digest from the reviewer's displayed version.
+	ReviewReferenceGroup(context.Context, *connect.Request[corpus.ReviewReferenceGroupRequest]) (*connect.Response[corpus.ReviewReferenceGroupResponse], error)
+	// BackfillSourceLineage applies curator metadata only to clips whose exact
+	// manifest identity still matches; dry_run reports eligible rows without
+	// writing them.
+	BackfillSourceLineage(context.Context, *connect.Request[corpus.BackfillSourceLineageRequest]) (*connect.Response[corpus.BackfillSourceLineageResponse], error)
 }
 
 // NewCorpusServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -194,6 +261,24 @@ func NewCorpusServiceHandler(svc CorpusServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(corpusServiceMethods.ByName("DeleteClip")),
 		connect.WithHandlerOptions(opts...),
 	)
+	corpusServiceReviewReferenceHandler := connect.NewUnaryHandler(
+		CorpusServiceReviewReferenceProcedure,
+		svc.ReviewReference,
+		connect.WithSchema(corpusServiceMethods.ByName("ReviewReference")),
+		connect.WithHandlerOptions(opts...),
+	)
+	corpusServiceReviewReferenceGroupHandler := connect.NewUnaryHandler(
+		CorpusServiceReviewReferenceGroupProcedure,
+		svc.ReviewReferenceGroup,
+		connect.WithSchema(corpusServiceMethods.ByName("ReviewReferenceGroup")),
+		connect.WithHandlerOptions(opts...),
+	)
+	corpusServiceBackfillSourceLineageHandler := connect.NewUnaryHandler(
+		CorpusServiceBackfillSourceLineageProcedure,
+		svc.BackfillSourceLineage,
+		connect.WithSchema(corpusServiceMethods.ByName("BackfillSourceLineage")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.audio_tools.v1.corpus.CorpusService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case CorpusServiceCreateClipProcedure:
@@ -206,6 +291,12 @@ func NewCorpusServiceHandler(svc CorpusServiceHandler, opts ...connect.HandlerOp
 			corpusServiceGetClipAudioHandler.ServeHTTP(w, r)
 		case CorpusServiceDeleteClipProcedure:
 			corpusServiceDeleteClipHandler.ServeHTTP(w, r)
+		case CorpusServiceReviewReferenceProcedure:
+			corpusServiceReviewReferenceHandler.ServeHTTP(w, r)
+		case CorpusServiceReviewReferenceGroupProcedure:
+			corpusServiceReviewReferenceGroupHandler.ServeHTTP(w, r)
+		case CorpusServiceBackfillSourceLineageProcedure:
+			corpusServiceBackfillSourceLineageHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -233,4 +324,16 @@ func (UnimplementedCorpusServiceHandler) GetClipAudio(context.Context, *connect.
 
 func (UnimplementedCorpusServiceHandler) DeleteClip(context.Context, *connect.Request[corpus.DeleteClipRequest]) (*connect.Response[corpus.DeleteClipResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.audio_tools.v1.corpus.CorpusService.DeleteClip is not implemented"))
+}
+
+func (UnimplementedCorpusServiceHandler) ReviewReference(context.Context, *connect.Request[corpus.ReviewReferenceRequest]) (*connect.Response[corpus.ReviewReferenceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.audio_tools.v1.corpus.CorpusService.ReviewReference is not implemented"))
+}
+
+func (UnimplementedCorpusServiceHandler) ReviewReferenceGroup(context.Context, *connect.Request[corpus.ReviewReferenceGroupRequest]) (*connect.Response[corpus.ReviewReferenceGroupResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.audio_tools.v1.corpus.CorpusService.ReviewReferenceGroup is not implemented"))
+}
+
+func (UnimplementedCorpusServiceHandler) BackfillSourceLineage(context.Context, *connect.Request[corpus.BackfillSourceLineageRequest]) (*connect.Response[corpus.BackfillSourceLineageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.audio_tools.v1.corpus.CorpusService.BackfillSourceLineage is not implemented"))
 }

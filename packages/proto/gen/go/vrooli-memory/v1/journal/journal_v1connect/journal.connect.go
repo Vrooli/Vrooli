@@ -33,6 +33,8 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// JournalServiceRememberProcedure is the fully-qualified name of the JournalService's Remember RPC.
+	JournalServiceRememberProcedure = "/vrooli.vrooli_memory.v1.journal.JournalService/Remember"
 	// JournalServiceAppendEntryProcedure is the fully-qualified name of the JournalService's
 	// AppendEntry RPC.
 	JournalServiceAppendEntryProcedure = "/vrooli.vrooli_memory.v1.journal.JournalService/AppendEntry"
@@ -47,15 +49,20 @@ const (
 	// JournalServiceProcessEmbeddingRetriesProcedure is the fully-qualified name of the
 	// JournalService's ProcessEmbeddingRetries RPC.
 	JournalServiceProcessEmbeddingRetriesProcedure = "/vrooli.vrooli_memory.v1.journal.JournalService/ProcessEmbeddingRetries"
+	// JournalServiceListClassificationNoticesProcedure is the fully-qualified name of the
+	// JournalService's ListClassificationNotices RPC.
+	JournalServiceListClassificationNoticesProcedure = "/vrooli.vrooli_memory.v1.journal.JournalService/ListClassificationNotices"
 )
 
 // JournalServiceClient is a client for the vrooli.vrooli_memory.v1.journal.JournalService service.
 type JournalServiceClient interface {
+	Remember(context.Context, *connect.Request[journal.RememberRequest]) (*connect.Response[journal.RememberResponse], error)
 	AppendEntry(context.Context, *connect.Request[journal.AppendEntryRequest]) (*connect.Response[journal.AppendEntryResponse], error)
 	GetEntry(context.Context, *connect.Request[journal.GetEntryRequest]) (*connect.Response[journal.GetEntryResponse], error)
 	ListEntries(context.Context, *connect.Request[journal.ListEntriesRequest]) (*connect.Response[journal.ListEntriesResponse], error)
 	ProcessClassificationRetries(context.Context, *connect.Request[journal.ProcessClassificationRetriesRequest]) (*connect.Response[journal.ProcessClassificationRetriesResponse], error)
 	ProcessEmbeddingRetries(context.Context, *connect.Request[journal.ProcessEmbeddingRetriesRequest]) (*connect.Response[journal.ProcessEmbeddingRetriesResponse], error)
+	ListClassificationNotices(context.Context, *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error)
 }
 
 // NewJournalServiceClient constructs a client for the
@@ -70,6 +77,12 @@ func NewJournalServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 	baseURL = strings.TrimRight(baseURL, "/")
 	journalServiceMethods := journal.File_vrooli_memory_v1_journal_journal_proto.Services().ByName("JournalService").Methods()
 	return &journalServiceClient{
+		remember: connect.NewClient[journal.RememberRequest, journal.RememberResponse](
+			httpClient,
+			baseURL+JournalServiceRememberProcedure,
+			connect.WithSchema(journalServiceMethods.ByName("Remember")),
+			connect.WithClientOptions(opts...),
+		),
 		appendEntry: connect.NewClient[journal.AppendEntryRequest, journal.AppendEntryResponse](
 			httpClient,
 			baseURL+JournalServiceAppendEntryProcedure,
@@ -100,16 +113,29 @@ func NewJournalServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(journalServiceMethods.ByName("ProcessEmbeddingRetries")),
 			connect.WithClientOptions(opts...),
 		),
+		listClassificationNotices: connect.NewClient[journal.ListClassificationNoticesRequest, journal.ListClassificationNoticesResponse](
+			httpClient,
+			baseURL+JournalServiceListClassificationNoticesProcedure,
+			connect.WithSchema(journalServiceMethods.ByName("ListClassificationNotices")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // journalServiceClient implements JournalServiceClient.
 type journalServiceClient struct {
+	remember                     *connect.Client[journal.RememberRequest, journal.RememberResponse]
 	appendEntry                  *connect.Client[journal.AppendEntryRequest, journal.AppendEntryResponse]
 	getEntry                     *connect.Client[journal.GetEntryRequest, journal.GetEntryResponse]
 	listEntries                  *connect.Client[journal.ListEntriesRequest, journal.ListEntriesResponse]
 	processClassificationRetries *connect.Client[journal.ProcessClassificationRetriesRequest, journal.ProcessClassificationRetriesResponse]
 	processEmbeddingRetries      *connect.Client[journal.ProcessEmbeddingRetriesRequest, journal.ProcessEmbeddingRetriesResponse]
+	listClassificationNotices    *connect.Client[journal.ListClassificationNoticesRequest, journal.ListClassificationNoticesResponse]
+}
+
+// Remember calls vrooli.vrooli_memory.v1.journal.JournalService.Remember.
+func (c *journalServiceClient) Remember(ctx context.Context, req *connect.Request[journal.RememberRequest]) (*connect.Response[journal.RememberResponse], error) {
+	return c.remember.CallUnary(ctx, req)
 }
 
 // AppendEntry calls vrooli.vrooli_memory.v1.journal.JournalService.AppendEntry.
@@ -139,14 +165,22 @@ func (c *journalServiceClient) ProcessEmbeddingRetries(ctx context.Context, req 
 	return c.processEmbeddingRetries.CallUnary(ctx, req)
 }
 
+// ListClassificationNotices calls
+// vrooli.vrooli_memory.v1.journal.JournalService.ListClassificationNotices.
+func (c *journalServiceClient) ListClassificationNotices(ctx context.Context, req *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error) {
+	return c.listClassificationNotices.CallUnary(ctx, req)
+}
+
 // JournalServiceHandler is an implementation of the vrooli.vrooli_memory.v1.journal.JournalService
 // service.
 type JournalServiceHandler interface {
+	Remember(context.Context, *connect.Request[journal.RememberRequest]) (*connect.Response[journal.RememberResponse], error)
 	AppendEntry(context.Context, *connect.Request[journal.AppendEntryRequest]) (*connect.Response[journal.AppendEntryResponse], error)
 	GetEntry(context.Context, *connect.Request[journal.GetEntryRequest]) (*connect.Response[journal.GetEntryResponse], error)
 	ListEntries(context.Context, *connect.Request[journal.ListEntriesRequest]) (*connect.Response[journal.ListEntriesResponse], error)
 	ProcessClassificationRetries(context.Context, *connect.Request[journal.ProcessClassificationRetriesRequest]) (*connect.Response[journal.ProcessClassificationRetriesResponse], error)
 	ProcessEmbeddingRetries(context.Context, *connect.Request[journal.ProcessEmbeddingRetriesRequest]) (*connect.Response[journal.ProcessEmbeddingRetriesResponse], error)
+	ListClassificationNotices(context.Context, *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error)
 }
 
 // NewJournalServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -156,6 +190,12 @@ type JournalServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewJournalServiceHandler(svc JournalServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	journalServiceMethods := journal.File_vrooli_memory_v1_journal_journal_proto.Services().ByName("JournalService").Methods()
+	journalServiceRememberHandler := connect.NewUnaryHandler(
+		JournalServiceRememberProcedure,
+		svc.Remember,
+		connect.WithSchema(journalServiceMethods.ByName("Remember")),
+		connect.WithHandlerOptions(opts...),
+	)
 	journalServiceAppendEntryHandler := connect.NewUnaryHandler(
 		JournalServiceAppendEntryProcedure,
 		svc.AppendEntry,
@@ -186,8 +226,16 @@ func NewJournalServiceHandler(svc JournalServiceHandler, opts ...connect.Handler
 		connect.WithSchema(journalServiceMethods.ByName("ProcessEmbeddingRetries")),
 		connect.WithHandlerOptions(opts...),
 	)
+	journalServiceListClassificationNoticesHandler := connect.NewUnaryHandler(
+		JournalServiceListClassificationNoticesProcedure,
+		svc.ListClassificationNotices,
+		connect.WithSchema(journalServiceMethods.ByName("ListClassificationNotices")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.vrooli_memory.v1.journal.JournalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case JournalServiceRememberProcedure:
+			journalServiceRememberHandler.ServeHTTP(w, r)
 		case JournalServiceAppendEntryProcedure:
 			journalServiceAppendEntryHandler.ServeHTTP(w, r)
 		case JournalServiceGetEntryProcedure:
@@ -198,6 +246,8 @@ func NewJournalServiceHandler(svc JournalServiceHandler, opts ...connect.Handler
 			journalServiceProcessClassificationRetriesHandler.ServeHTTP(w, r)
 		case JournalServiceProcessEmbeddingRetriesProcedure:
 			journalServiceProcessEmbeddingRetriesHandler.ServeHTTP(w, r)
+		case JournalServiceListClassificationNoticesProcedure:
+			journalServiceListClassificationNoticesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -206,6 +256,10 @@ func NewJournalServiceHandler(svc JournalServiceHandler, opts ...connect.Handler
 
 // UnimplementedJournalServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedJournalServiceHandler struct{}
+
+func (UnimplementedJournalServiceHandler) Remember(context.Context, *connect.Request[journal.RememberRequest]) (*connect.Response[journal.RememberResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_memory.v1.journal.JournalService.Remember is not implemented"))
+}
 
 func (UnimplementedJournalServiceHandler) AppendEntry(context.Context, *connect.Request[journal.AppendEntryRequest]) (*connect.Response[journal.AppendEntryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_memory.v1.journal.JournalService.AppendEntry is not implemented"))
@@ -225,4 +279,8 @@ func (UnimplementedJournalServiceHandler) ProcessClassificationRetries(context.C
 
 func (UnimplementedJournalServiceHandler) ProcessEmbeddingRetries(context.Context, *connect.Request[journal.ProcessEmbeddingRetriesRequest]) (*connect.Response[journal.ProcessEmbeddingRetriesResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_memory.v1.journal.JournalService.ProcessEmbeddingRetries is not implemented"))
+}
+
+func (UnimplementedJournalServiceHandler) ListClassificationNotices(context.Context, *connect.Request[journal.ListClassificationNoticesRequest]) (*connect.Response[journal.ListClassificationNoticesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_memory.v1.journal.JournalService.ListClassificationNotices is not implemented"))
 }

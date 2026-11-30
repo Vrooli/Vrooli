@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package vrooli.plan_manager.v1.plans;
 
+import "buf/validate/validate.proto";
 import "google/protobuf/field_mask.proto";
 import "plan-manager/v1/shared/model.proto";
 
@@ -112,10 +113,18 @@ message ListPlansRequest {
   // When true, archived plans are included in the result.
   bool include_archived = 2;
   WorkspaceScope workspace = 3;
+  // Optional bounded page size (1-500); zero preserves the complete-list legacy behavior.
+  int32 limit = 4 [(buf.validate.field).int32 = {gte: 0, lte: 500}];
+  // Number of matching plans to skip before returning the page.
+  int32 offset = 5 [(buf.validate.field).int32.gte = 0];
 }
 
 message ListPlansResponse {
   repeated shared.Plan plans = 1;
+  // Total matching plans before pagination.
+  int32 total = 2;
+  // True when a later offset has more rows.
+  bool has_more = 3;
 }
 
 message GetPlanRequest {

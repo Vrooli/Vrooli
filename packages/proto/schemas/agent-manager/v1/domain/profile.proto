@@ -455,8 +455,17 @@ message ExecutionPolicySnapshot {
   PolicyResolutionExplanation explanation = 6;
   string role_ref = 7;
   string selection_reason = 8;
+  repeated ExecutionBrowserCandidate browser_candidates = 9;
   reserved 2;
   reserved "policy_ref";
+}
+
+message ExecutionBrowserCandidate {
+  RunnerType runner_type = 1;
+  string resource_role = 2;
+  bool available = 3;
+  string failure_code = 4;
+  string failure = 5;
 }
 
 message ExecutionPreferences {

@@ -8,7 +8,13 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/
 // projection reconciliation boundary. It never exposes provider transcript
 // contents or permits an integrity read to imply deletion.
 service ContinuityService {
+  // Integrity is the explicit conservation audit. Its event_content_hash
+  // reads every retained message body; the server caches it until the event
+  // inventory changes, but a first audit on a large archive takes minutes.
   rpc Integrity(IntegrityRequest) returns (IntegrityResponse);
+  // Health reports catalog-link drift from indexes alone, in milliseconds.
+  // Use it for probes and UI warnings; it is not a conservation receipt.
+  rpc Health(HealthRequest) returns (HealthResponse);
   rpc Reconcile(ReconcileRequest) returns (ReconcileResponse);
   rpc ListCatalog(ListCatalogRequest) returns (ListCatalogResponse);
   rpc Search(SearchRequest) returns (SearchResponse);
@@ -31,6 +37,15 @@ message IntegrityResponse {
   string generation = 9;
   string event_content_hash = 10;
   int64 uncataloged_conversations = 11;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  int64 orphan_conversations = 1;
+  int64 orphan_checkpoints = 2;
+  int64 orphan_workspace_panes = 3;
+  int64 uncataloged_conversations = 4;
 }
 
 message ReconcileRequest {
@@ -60,6 +75,9 @@ message ReconcileResponse {
 	string manifest_hash = 7;
 	int32 next_offset = 8;
 	bool complete = 9;
+	// The inventory generation the manifest is bound to. A preview sent without
+	// a generation observes one; an apply presents it with manifest_hash.
+	string generation = 10;
 }
 
 message ListCatalogRequest {
@@ -116,6 +134,7 @@ message SearchMatch {
   string created_at = 5;
   string excerpt = 6;
   string lifecycle_state = 7;
+  string occurred_at = 8;
 }
 
 message SearchResponse {

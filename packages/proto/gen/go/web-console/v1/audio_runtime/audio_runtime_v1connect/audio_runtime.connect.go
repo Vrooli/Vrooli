@@ -36,6 +36,9 @@ const (
 	// AudioRuntimeServiceTranscribeProcedure is the fully-qualified name of the AudioRuntimeService's
 	// Transcribe RPC.
 	AudioRuntimeServiceTranscribeProcedure = "/vrooli.web_console.v1.audio_runtime.AudioRuntimeService/Transcribe"
+	// AudioRuntimeServiceTranscribeStreamProcedure is the fully-qualified name of the
+	// AudioRuntimeService's TranscribeStream RPC.
+	AudioRuntimeServiceTranscribeStreamProcedure = "/vrooli.web_console.v1.audio_runtime.AudioRuntimeService/TranscribeStream"
 	// AudioRuntimeServiceSynthesizeProcedure is the fully-qualified name of the AudioRuntimeService's
 	// Synthesize RPC.
 	AudioRuntimeServiceSynthesizeProcedure = "/vrooli.web_console.v1.audio_runtime.AudioRuntimeService/Synthesize"
@@ -58,6 +61,9 @@ const (
 type AudioRuntimeServiceClient interface {
 	// --- STT batch ---
 	Transcribe(context.Context, *connect.Request[audio_runtime.TranscribeRequest]) (*connect.Response[audio_runtime.TranscribeResponse], error)
+	// Browser voice transport. This is a web-console-owned mirror of the
+	// audio-tools streaming wire contract; the API forwards it server-side.
+	TranscribeStream(context.Context) *connect.BidiStreamForClient[audio_runtime.TranscribeStreamRequest, audio_runtime.TranscribeStreamEvent]
 	// --- TTS ---
 	Synthesize(context.Context, *connect.Request[audio_runtime.SynthesizeRequest]) (*connect.Response[audio_runtime.SynthesizeResponse], error)
 	ListVoices(context.Context, *connect.Request[audio_runtime.ListVoicesRequest]) (*connect.Response[audio_runtime.ListVoicesResponse], error)
@@ -85,6 +91,12 @@ func NewAudioRuntimeServiceClient(httpClient connect.HTTPClient, baseURL string,
 			httpClient,
 			baseURL+AudioRuntimeServiceTranscribeProcedure,
 			connect.WithSchema(audioRuntimeServiceMethods.ByName("Transcribe")),
+			connect.WithClientOptions(opts...),
+		),
+		transcribeStream: connect.NewClient[audio_runtime.TranscribeStreamRequest, audio_runtime.TranscribeStreamEvent](
+			httpClient,
+			baseURL+AudioRuntimeServiceTranscribeStreamProcedure,
+			connect.WithSchema(audioRuntimeServiceMethods.ByName("TranscribeStream")),
 			connect.WithClientOptions(opts...),
 		),
 		synthesize: connect.NewClient[audio_runtime.SynthesizeRequest, audio_runtime.SynthesizeResponse](
@@ -123,6 +135,7 @@ func NewAudioRuntimeServiceClient(httpClient connect.HTTPClient, baseURL string,
 // audioRuntimeServiceClient implements AudioRuntimeServiceClient.
 type audioRuntimeServiceClient struct {
 	transcribe          *connect.Client[audio_runtime.TranscribeRequest, audio_runtime.TranscribeResponse]
+	transcribeStream    *connect.Client[audio_runtime.TranscribeStreamRequest, audio_runtime.TranscribeStreamEvent]
 	synthesize          *connect.Client[audio_runtime.SynthesizeRequest, audio_runtime.SynthesizeResponse]
 	listVoices          *connect.Client[audio_runtime.ListVoicesRequest, audio_runtime.ListVoicesResponse]
 	getTTSCache         *connect.Client[audio_runtime.GetTTSCacheRequest, audio_runtime.GetTTSCacheResponse]
@@ -133,6 +146,11 @@ type audioRuntimeServiceClient struct {
 // Transcribe calls vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Transcribe.
 func (c *audioRuntimeServiceClient) Transcribe(ctx context.Context, req *connect.Request[audio_runtime.TranscribeRequest]) (*connect.Response[audio_runtime.TranscribeResponse], error) {
 	return c.transcribe.CallUnary(ctx, req)
+}
+
+// TranscribeStream calls vrooli.web_console.v1.audio_runtime.AudioRuntimeService.TranscribeStream.
+func (c *audioRuntimeServiceClient) TranscribeStream(ctx context.Context) *connect.BidiStreamForClient[audio_runtime.TranscribeStreamRequest, audio_runtime.TranscribeStreamEvent] {
+	return c.transcribeStream.CallBidiStream(ctx)
 }
 
 // Synthesize calls vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Synthesize.
@@ -166,6 +184,9 @@ func (c *audioRuntimeServiceClient) Summarize(ctx context.Context, req *connect.
 type AudioRuntimeServiceHandler interface {
 	// --- STT batch ---
 	Transcribe(context.Context, *connect.Request[audio_runtime.TranscribeRequest]) (*connect.Response[audio_runtime.TranscribeResponse], error)
+	// Browser voice transport. This is a web-console-owned mirror of the
+	// audio-tools streaming wire contract; the API forwards it server-side.
+	TranscribeStream(context.Context, *connect.BidiStream[audio_runtime.TranscribeStreamRequest, audio_runtime.TranscribeStreamEvent]) error
 	// --- TTS ---
 	Synthesize(context.Context, *connect.Request[audio_runtime.SynthesizeRequest]) (*connect.Response[audio_runtime.SynthesizeResponse], error)
 	ListVoices(context.Context, *connect.Request[audio_runtime.ListVoicesRequest]) (*connect.Response[audio_runtime.ListVoicesResponse], error)
@@ -188,6 +209,12 @@ func NewAudioRuntimeServiceHandler(svc AudioRuntimeServiceHandler, opts ...conne
 		AudioRuntimeServiceTranscribeProcedure,
 		svc.Transcribe,
 		connect.WithSchema(audioRuntimeServiceMethods.ByName("Transcribe")),
+		connect.WithHandlerOptions(opts...),
+	)
+	audioRuntimeServiceTranscribeStreamHandler := connect.NewBidiStreamHandler(
+		AudioRuntimeServiceTranscribeStreamProcedure,
+		svc.TranscribeStream,
+		connect.WithSchema(audioRuntimeServiceMethods.ByName("TranscribeStream")),
 		connect.WithHandlerOptions(opts...),
 	)
 	audioRuntimeServiceSynthesizeHandler := connect.NewUnaryHandler(
@@ -224,6 +251,8 @@ func NewAudioRuntimeServiceHandler(svc AudioRuntimeServiceHandler, opts ...conne
 		switch r.URL.Path {
 		case AudioRuntimeServiceTranscribeProcedure:
 			audioRuntimeServiceTranscribeHandler.ServeHTTP(w, r)
+		case AudioRuntimeServiceTranscribeStreamProcedure:
+			audioRuntimeServiceTranscribeStreamHandler.ServeHTTP(w, r)
 		case AudioRuntimeServiceSynthesizeProcedure:
 			audioRuntimeServiceSynthesizeHandler.ServeHTTP(w, r)
 		case AudioRuntimeServiceListVoicesProcedure:
@@ -245,6 +274,10 @@ type UnimplementedAudioRuntimeServiceHandler struct{}
 
 func (UnimplementedAudioRuntimeServiceHandler) Transcribe(context.Context, *connect.Request[audio_runtime.TranscribeRequest]) (*connect.Response[audio_runtime.TranscribeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.audio_runtime.AudioRuntimeService.Transcribe is not implemented"))
+}
+
+func (UnimplementedAudioRuntimeServiceHandler) TranscribeStream(context.Context, *connect.BidiStream[audio_runtime.TranscribeStreamRequest, audio_runtime.TranscribeStreamEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.web_console.v1.audio_runtime.AudioRuntimeService.TranscribeStream is not implemented"))
 }
 
 func (UnimplementedAudioRuntimeServiceHandler) Synthesize(context.Context, *connect.Request[audio_runtime.SynthesizeRequest]) (*connect.Response[audio_runtime.SynthesizeResponse], error) {

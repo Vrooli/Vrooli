@@ -161,6 +161,7 @@ message TargetReceiptTarget {
   string node_id = 2;
   uint64 enrollment_generation = 3;
   string transport = 4;
+  string compute_manager_instance_id = 5;
 }
 
 message TargetOwnerReceipt {

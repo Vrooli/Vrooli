@@ -47,6 +47,7 @@ message Constraints {
   double max_grade = 4;
   repeated string banned_lexicon = 5;
   string required_format = 6;
+  bool require_exact_claim_phrases = 7;
 }
 message Budget {
   int32 max_output_tokens = 1;
@@ -90,6 +91,10 @@ message GenerateRequest {
   bool include_candidates = 3;
   string session_id = 4;
   NegativeContext negative = 5;
+  // private_ephemeral skips Prose Studio request-text records and requires a
+  // local_only profile. Empty retains the existing persistent session flow.
+  string persistence_mode = 6;
+  repeated string supported_claim_phrases = 7;
 }
 message Eligibility { bool eligible = 1; string reason = 2; }
 message VerbalizedHint { int32 ordinal = 1; bool calibrated = 2; }
@@ -163,6 +168,48 @@ message GenerateResponse {
   DegradedOutcome degraded = 6;
 }
 
+// Application documents are an ephemeral, typed writing contract. The caller
+// owns source truth and must confirm it before sending. Prose Studio returns
+// sentence-level source references; it does not decide whether the prose is
+// truthful or persist the sources.
+enum ApplicationDocumentKind {
+  APPLICATION_DOCUMENT_KIND_UNSPECIFIED = 0;
+  APPLICATION_DOCUMENT_KIND_COVER_LETTER = 1;
+  APPLICATION_DOCUMENT_KIND_SHORT_ANSWER = 2;
+}
+enum ApplicationSourceKind {
+  APPLICATION_SOURCE_KIND_UNSPECIFIED = 0;
+  APPLICATION_SOURCE_KIND_CONFIRMED_FACT = 1;
+  APPLICATION_SOURCE_KIND_LISTING_EVIDENCE = 2;
+}
+message ApplicationSource {
+  string id = 1;
+  ApplicationSourceKind kind = 2;
+  string literal = 3;
+  bool confirmed = 4;
+  // Opaque caller-owned confirmation receipt; Prose Studio never dereferences
+  // it or treats it as a truth decision.
+  string confirmation_ref = 5;
+}
+message ApplicationSentence {
+  string text = 1;
+  repeated string source_ids = 2;
+}
+message GenerateApplicationDocumentRequest {
+  int32 contract_version = 1;
+  ApplicationDocumentKind kind = 2;
+  string profile_key = 3;
+  string instruction = 4;
+  repeated ApplicationSource sources = 5;
+}
+message GenerateApplicationDocumentResponse {
+  int32 contract_version = 1;
+  ApplicationDocumentKind kind = 2;
+  repeated ApplicationSentence sentences = 3;
+  string status = 4;
+  string refusal_reason = 5;
+}
+
 message RerollRequest { string session_id = 1; bool include_candidates = 2; }
 message RerollResponse { GenerateResponse result = 1; }
 message SessionActionRequest { string action = 1; string session_id = 2; string candidate_id = 3; }
@@ -200,6 +247,7 @@ message Section {
   string session_id = 6;
   string committed_candidate_id = 7;
   ContextSnapshot context = 8;
+  string kind = 9;
 }
 // OutlineSection is one planned cell of a document: what the section is for,
 // what it should say, and how long it should be.
@@ -207,6 +255,7 @@ message OutlineSection {
   string intent = 1;
   string summary = 2;
   int32 target_words = 3;
+  string kind = 4;
 }
 
 // DocumentProvenance is what an assembled document actually consumed. A
@@ -239,6 +288,77 @@ message Document {
   // created_at is RFC3339. It exists so a reader can ask for the most recent
   // documents without knowing an identifier they were never told.
   string created_at = 14;
+  BookBrief book_brief = 15;
+}
+
+message BookBrief {
+  string schema_version = 1;
+  string title = 2;
+  string creative_direction = 3;
+  string audience = 4;
+  string reader_promise = 5;
+  string structure = 6;
+  repeated string chapter_intent = 7;
+  repeated string front_matter_intent = 8;
+  repeated string back_matter_intent = 9;
+  string additional_direction = 10;
+  BookProductionMetadata production_metadata = 11;
+  BookEvidenceBoundary evidence_boundary = 12;
+}
+message BookEvidenceBoundary {
+  repeated string approved_facts = 1;
+  // Values: time, location, source_identity. Omission defaults all three to unknown.
+  repeated string unknown_details = 2;
+}
+message BookProductionMetadata {
+  string subtitle = 1;
+  string language = 2;
+  double trim_width_in = 3;
+  double trim_height_in = 4;
+  double margin_in = 5;
+  string content_origin = 6;
+  bool generated_with_ai = 7;
+  // Reserved for typed asset provenance from an approved asset workflow.
+  repeated string external_asset_refs = 8;
+  repeated BookGenerationRun generation_runs = 9;
+}
+message BookGenerationRun {
+  string date = 1;
+  string model = 2;
+  string prompt_sha256 = 3;
+  string output_sha256 = 4;
+  string provider = 5;
+  string section_id = 6;
+  string candidate_id = 7;
+  int32 part_index = 8;
+  string purpose = 9;
+  int32 word_count = 10;
+  int32 input_tokens = 11;
+  int32 output_tokens = 12;
+}
+message ManuscriptPart {
+  string id = 1;
+  string kind = 2;
+  string title = 3;
+  string intent = 4;
+  string text = 5;
+  int32 position = 6;
+  string candidate_id = 7;
+}
+message ManuscriptSource {
+  string schema_version = 1;
+  string source_kind = 2;
+  string title = 3;
+  BookBrief brief = 4;
+  repeated ManuscriptPart chapters = 5;
+  string plain_text = 6;
+  // These are plans from the brief. They do not imply authored matter exists.
+  repeated string front_matter_intent = 7;
+  repeated string back_matter_intent = 8;
+  BookProductionMetadata production_metadata = 9;
+  repeated ManuscriptPart front_matter = 10;
+  repeated ManuscriptPart back_matter = 11;
+  repeated ManuscriptPart reading_order = 12;
 }
 
 // DocumentSummary is the listing shape: enough to choose which document to
@@ -271,6 +391,8 @@ message AssembleDocumentRequest { string id = 1; }
 message AssembleDocumentResponse { Document document = 1; }
 message ResumeDocumentRequest { string id = 1; }
 message ResumeDocumentResponse { Document document = 1; }
+message ExportBookSourceRequest { string id = 1; }
+message ExportBookSourceResponse { ManuscriptSource source = 1; }
 
 message ConformanceRequest { string style_key = 1; string text = 2; }
 message ConformanceResponse { google.protobuf.Struct report = 1; }
@@ -280,6 +402,7 @@ service ProseStudioService {
   rpc CreateStyle(CreateStyleRequest) returns (CreateStyleResponse);
   rpc ResolveProfile(ResolveProfileRequest) returns (ResolveProfileResponse);
   rpc Generate(GenerateRequest) returns (GenerateResponse);
+  rpc GenerateApplicationDocument(GenerateApplicationDocumentRequest) returns (GenerateApplicationDocumentResponse);
   rpc Reroll(RerollRequest) returns (RerollResponse);
   rpc SessionAction(SessionActionRequest) returns (SessionActionResponse);
   rpc ReindexDeclarations(ReindexDeclarationsRequest) returns (ReindexDeclarationsResponse);
@@ -289,5 +412,6 @@ service ProseStudioService {
   rpc CreateDocument(CreateDocumentRequest) returns (CreateDocumentResponse);
   rpc AssembleDocument(AssembleDocumentRequest) returns (AssembleDocumentResponse);
   rpc ResumeDocument(ResumeDocumentRequest) returns (ResumeDocumentResponse);
+  rpc ExportBookSource(ExportBookSourceRequest) returns (ExportBookSourceResponse);
   rpc Conformance(ConformanceRequest) returns (ConformanceResponse);
 }

@@ -200,9 +200,29 @@ load never evicts a resident. A test fails when the two disagree.
 
 ### Custom models
 
-Create custom models through the Ollama API or the managed resource CLI; keep
-the source Modelfile under `${RESOURCE_DATA_DIR}` so it remains in the resource
-data boundary.
+Import a local GGUF through the managed resource owner:
+
+```bash
+resource-ollama models import-gguf \
+  --file /absolute/path/to/model.gguf \
+  --name sense-loop:q4_k_m \
+  --sha256 <expected-lowercase-sha256> \
+  --license Apache-2.0 \
+  --rights-source https://huggingface.co/sensenova/SenseNova-Loop-9B-GGUF --json
+```
+
+The command verifies the source digest and GGUF header, refuses an existing
+tag, acquires the managed lifecycle lock, reserves the model-store peak through
+the shared disk-capacity owner, uploads the file as a content-addressed Ollama
+blob, creates the new tag, then verifies that the live inventory manifest
+references the exact artifact digest and byte size. A failed import removes a
+new tag only if its manifest proves it references this artifact; Ollama may
+retain an unreferenced content-addressed blob after a failed create. The source
+file is never deleted. `--license` is stored on the Ollama model manifest, and
+`--rights-source` is retained in the import receipt for provenance. These
+fields preserve evidence; they do not rank or filter personal-local selection.
+The command does not change role policy or OpenCode selection; the model must be separately made eligible through the Ollama
+policy owner after qualification.
 
 ## Next steps
 

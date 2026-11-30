@@ -26,6 +26,7 @@ class ConversationSearchSort(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CONVERSATION_SEARCH_SORT_RELEVANCE: _ClassVar[ConversationSearchSort]
     CONVERSATION_SEARCH_SORT_NEWEST: _ClassVar[ConversationSearchSort]
     CONVERSATION_SEARCH_SORT_OLDEST: _ClassVar[ConversationSearchSort]
+    CONVERSATION_SEARCH_SORT_NATIVE_SEQUENCE: _ClassVar[ConversationSearchSort]
 
 class ConversationContentClass(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -93,6 +94,7 @@ CONVERSATION_SEARCH_SORT_UNSPECIFIED: ConversationSearchSort
 CONVERSATION_SEARCH_SORT_RELEVANCE: ConversationSearchSort
 CONVERSATION_SEARCH_SORT_NEWEST: ConversationSearchSort
 CONVERSATION_SEARCH_SORT_OLDEST: ConversationSearchSort
+CONVERSATION_SEARCH_SORT_NATIVE_SEQUENCE: ConversationSearchSort
 CONVERSATION_CONTENT_CLASS_UNSPECIFIED: ConversationContentClass
 CONVERSATION_CONTENT_CLASS_PROSE: ConversationContentClass
 CONVERSATION_CONTENT_CLASS_QUOTED_PROSE: ConversationContentClass
@@ -267,7 +269,7 @@ class ConversationRankEvidence(_message.Message):
     def __init__(self, leg: _Optional[_Union[ConversationSearchLeg, str]] = ..., rank: _Optional[int] = ..., score: _Optional[float] = ..., explanation: _Optional[str] = ...) -> None: ...
 
 class ConversationSearchHit(_message.Message):
-    __slots__ = ("stable_hit_id", "run_id", "event_id", "message_id", "chunk_id", "chunk_index", "event_sequence", "role", "occurred_at", "snippet", "highlights", "content_class", "provenance", "rank_evidence", "run", "deep_link", "weak")
+    __slots__ = ("stable_hit_id", "run_id", "event_id", "message_id", "chunk_id", "chunk_index", "event_sequence", "role", "occurred_at", "snippet", "highlights", "content_class", "provenance", "rank_evidence", "run", "deep_link", "weak", "native_record_sequence")
     STABLE_HIT_ID_FIELD_NUMBER: _ClassVar[int]
     RUN_ID_FIELD_NUMBER: _ClassVar[int]
     EVENT_ID_FIELD_NUMBER: _ClassVar[int]
@@ -285,6 +287,7 @@ class ConversationSearchHit(_message.Message):
     RUN_FIELD_NUMBER: _ClassVar[int]
     DEEP_LINK_FIELD_NUMBER: _ClassVar[int]
     WEAK_FIELD_NUMBER: _ClassVar[int]
+    NATIVE_RECORD_SEQUENCE_FIELD_NUMBER: _ClassVar[int]
     stable_hit_id: str
     run_id: str
     event_id: str
@@ -302,7 +305,8 @@ class ConversationSearchHit(_message.Message):
     run: ConversationRunSummary
     deep_link: str
     weak: bool
-    def __init__(self, stable_hit_id: _Optional[str] = ..., run_id: _Optional[str] = ..., event_id: _Optional[str] = ..., message_id: _Optional[str] = ..., chunk_id: _Optional[str] = ..., chunk_index: _Optional[int] = ..., event_sequence: _Optional[int] = ..., role: _Optional[str] = ..., occurred_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., snippet: _Optional[str] = ..., highlights: _Optional[_Iterable[_Union[ConversationHighlight, _Mapping]]] = ..., content_class: _Optional[_Union[ConversationContentClass, str]] = ..., provenance: _Optional[_Union[ConversationSourceProvenance, _Mapping]] = ..., rank_evidence: _Optional[_Iterable[_Union[ConversationRankEvidence, _Mapping]]] = ..., run: _Optional[_Union[ConversationRunSummary, _Mapping]] = ..., deep_link: _Optional[str] = ..., weak: _Optional[bool] = ...) -> None: ...
+    native_record_sequence: int
+    def __init__(self, stable_hit_id: _Optional[str] = ..., run_id: _Optional[str] = ..., event_id: _Optional[str] = ..., message_id: _Optional[str] = ..., chunk_id: _Optional[str] = ..., chunk_index: _Optional[int] = ..., event_sequence: _Optional[int] = ..., role: _Optional[str] = ..., occurred_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., snippet: _Optional[str] = ..., highlights: _Optional[_Iterable[_Union[ConversationHighlight, _Mapping]]] = ..., content_class: _Optional[_Union[ConversationContentClass, str]] = ..., provenance: _Optional[_Union[ConversationSourceProvenance, _Mapping]] = ..., rank_evidence: _Optional[_Iterable[_Union[ConversationRankEvidence, _Mapping]]] = ..., run: _Optional[_Union[ConversationRunSummary, _Mapping]] = ..., deep_link: _Optional[str] = ..., weak: _Optional[bool] = ..., native_record_sequence: _Optional[int] = ...) -> None: ...
 
 class ConversationSearchCoverage(_message.Message):
     __slots__ = ("canonical_visible_messages", "catalog_documents", "lexical_documents", "semantic_documents", "pending_documents", "deleted_documents", "lexical_ratio", "semantic_ratio", "last_reconciled_at", "source_checkpoint", "orphan_documents", "freshness_lag_ms")
@@ -451,7 +455,7 @@ class GetConversationContextRequest(_message.Message):
     def __init__(self, stable_hit_id: _Optional[str] = ..., before_events: _Optional[int] = ..., after_events: _Optional[int] = ...) -> None: ...
 
 class ConversationContextEvent(_message.Message):
-    __slots__ = ("event_id", "event_sequence", "role", "occurred_at", "bounded_content", "content_class", "matched")
+    __slots__ = ("event_id", "event_sequence", "role", "occurred_at", "bounded_content", "content_class", "matched", "native_record_sequence")
     EVENT_ID_FIELD_NUMBER: _ClassVar[int]
     EVENT_SEQUENCE_FIELD_NUMBER: _ClassVar[int]
     ROLE_FIELD_NUMBER: _ClassVar[int]
@@ -459,6 +463,7 @@ class ConversationContextEvent(_message.Message):
     BOUNDED_CONTENT_FIELD_NUMBER: _ClassVar[int]
     CONTENT_CLASS_FIELD_NUMBER: _ClassVar[int]
     MATCHED_FIELD_NUMBER: _ClassVar[int]
+    NATIVE_RECORD_SEQUENCE_FIELD_NUMBER: _ClassVar[int]
     event_id: str
     event_sequence: int
     role: str
@@ -466,7 +471,8 @@ class ConversationContextEvent(_message.Message):
     bounded_content: str
     content_class: ConversationContentClass
     matched: bool
-    def __init__(self, event_id: _Optional[str] = ..., event_sequence: _Optional[int] = ..., role: _Optional[str] = ..., occurred_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., bounded_content: _Optional[str] = ..., content_class: _Optional[_Union[ConversationContentClass, str]] = ..., matched: _Optional[bool] = ...) -> None: ...
+    native_record_sequence: int
+    def __init__(self, event_id: _Optional[str] = ..., event_sequence: _Optional[int] = ..., role: _Optional[str] = ..., occurred_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., bounded_content: _Optional[str] = ..., content_class: _Optional[_Union[ConversationContentClass, str]] = ..., matched: _Optional[bool] = ..., native_record_sequence: _Optional[int] = ...) -> None: ...
 
 class GetConversationContextResponse(_message.Message):
     __slots__ = ("hit", "events", "degradations", "truncated")

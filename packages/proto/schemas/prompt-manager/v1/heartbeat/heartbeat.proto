@@ -40,8 +40,6 @@ service HeartbeatService {
   rpc AddTask(TeamMutationRequest) returns (JsonResponse);
   rpc UpdateTask(TaskMutationRequest) returns (JsonResponse);
   rpc DeleteTask(TaskMutationRequest) returns (JsonResponse);
-  rpc CaptureBug(TeamMutationRequest) returns (JsonResponse);
-  rpc RepairBug(BugMutationRequest) returns (JsonResponse);
   rpc GetRetention(TeamRequest) returns (JsonResponse);
   rpc PruneSharedState(TeamMutationRequest) returns (JsonResponse);
   rpc CreateTask(JsonMutationRequest) returns (JsonResponse);
@@ -78,7 +76,6 @@ message MemberRequest { string team_id = 1; string agent_id = 2; }
 message MemberQueryRequest { string team_id = 1; string agent_id = 2; map<string, string> query = 3; }
 message MemberMutationRequest { string team_id = 1; string agent_id = 2; google.protobuf.Value body = 3; map<string, string> query = 4; }
 message TaskMutationRequest { string team_id = 1; string task_id = 2; google.protobuf.Value body = 3; }
-message BugMutationRequest { string team_id = 1; string draft_id = 2; google.protobuf.Value body = 3; }
 message LogRequest { string team_id = 1; string agent_id = 2; string log_id = 3; }
 message RunRequest { string run_id = 1; }
 message RunQueryRequest { string run_id = 1; map<string, string> query = 2; }

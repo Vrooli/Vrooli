@@ -10,7 +10,93 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file ai-gateway/v1/inventory/inventory.proto.
  */
 export const file_ai_gateway_v1_inventory_inventory: GenFile = /*@__PURE__*/
-  fileDesc("CidhaS1nYXRld2F5L3YxL2ludmVudG9yeS9pbnZlbnRvcnkucHJvdG8SHnZyb29saS5haV9nYXRld2F5LnYxLmludmVudG9yeSKFAQoMUHJvdmlkZXJSb2xlEhAKCHByb3ZpZGVyGAEgASgJEgwKBHJvbGUYAiABKAkSFAoMY2FwYWJpbGl0aWVzGAMgAygJEhAKCGxvY2FsaXR5GAQgASgJEg4KBnN0YXR1cxgFIAEoCRIdChVwb2xpY3lfc2NoZW1hX3ZlcnNpb24YBiABKAkiLAoYTGlzdFByb3ZpZGVyUm9sZXNSZXF1ZXN0EhAKCHByb3ZpZGVyGAEgASgJImoKGUxpc3RQcm92aWRlclJvbGVzUmVzcG9uc2USOwoFcm9sZXMYASADKAsyLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbnZlbnRvcnkuUHJvdmlkZXJSb2xlEhAKCHdhcm5pbmdzGAIgAygJIigKFFNtb2tlUHJvdmlkZXJSZXF1ZXN0EhAKCHByb3ZpZGVyGAEgASgJIn0KFVNtb2tlUHJvdmlkZXJSZXNwb25zZRIQCghwcm92aWRlchgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDAoEY29kZRgDIAEoCRIPCgdtZXNzYWdlGAQgASgJEhEKCWV4aXRfY29kZRgFIAEoBRIQCgh3YXJuaW5ncxgGIAMoCTKbAgoQSW52ZW50b3J5U2VydmljZRKIAQoRTGlzdFByb3ZpZGVyUm9sZXMSOC52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbnZlbnRvcnkuTGlzdFByb3ZpZGVyUm9sZXNSZXF1ZXN0GjkudnJvb2xpLmFpX2dhdGV3YXkudjEuaW52ZW50b3J5Lkxpc3RQcm92aWRlclJvbGVzUmVzcG9uc2USfAoNU21va2VQcm92aWRlchI0LnZyb29saS5haV9nYXRld2F5LnYxLmludmVudG9yeS5TbW9rZVByb3ZpZGVyUmVxdWVzdBo1LnZyb29saS5haV9nYXRld2F5LnYxLmludmVudG9yeS5TbW9rZVByb3ZpZGVyUmVzcG9uc2VCVVpTZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9haS1nYXRld2F5L3YxL2ludmVudG9yeTtpbnZlbnRvcnlfdjFiBnByb3RvMw");
+  fileDesc("CidhaS1nYXRld2F5L3YxL2ludmVudG9yeS9pbnZlbnRvcnkucHJvdG8SHnZyb29saS5haV9nYXRld2F5LnYxLmludmVudG9yeSJqCg5EZWNpc2lvbkxpbWl0cxIWCg5jb250ZXh0X3Rva2VucxgBIAEoBRITCgttYXhfb3B0aW9ucxgCIAEoBRIUCgxzY29yZV9sZXZlbHMYAyABKAUSFQoNbWF4X3F1ZXN0aW9ucxgEIAEoBSJHCg5Nb2RlbFBsYWNlbWVudBIOCgZkZXZpY2UYASABKAkSEgoKdnJhbV9ieXRlcxgCIAEoAxIRCglyYW1fYnl0ZXMYAyABKAMilwIKDFByb3ZpZGVyUm9sZRIQCghwcm92aWRlchgBIAEoCRIMCgRyb2xlGAIgASgJEhQKDGNhcGFiaWxpdGllcxgDIAMoCRIQCghsb2NhbGl0eRgEIAEoCRIOCgZzdGF0dXMYBSABKAkSHQoVcG9saWN5X3NjaGVtYV92ZXJzaW9uGAYgASgJEg0KBW1vZGVsGAcgASgJEj4KBmxpbWl0cxgIIAEoCzIuLnZyb29saS5haV9nYXRld2F5LnYxLmludmVudG9yeS5EZWNpc2lvbkxpbWl0cxJBCglwbGFjZW1lbnQYCSABKAsyLi52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbnZlbnRvcnkuTW9kZWxQbGFjZW1lbnQiLAoYTGlzdFByb3ZpZGVyUm9sZXNSZXF1ZXN0EhAKCHByb3ZpZGVyGAEgASgJImoKGUxpc3RQcm92aWRlclJvbGVzUmVzcG9uc2USOwoFcm9sZXMYASADKAsyLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbnZlbnRvcnkuUHJvdmlkZXJSb2xlEhAKCHdhcm5pbmdzGAIgAygJIigKFFNtb2tlUHJvdmlkZXJSZXF1ZXN0EhAKCHByb3ZpZGVyGAEgASgJIn0KFVNtb2tlUHJvdmlkZXJSZXNwb25zZRIQCghwcm92aWRlchgBIAEoCRIOCgZzdGF0dXMYAiABKAkSDAoEY29kZRgDIAEoCRIPCgdtZXNzYWdlGAQgASgJEhEKCWV4aXRfY29kZRgFIAEoBRIQCgh3YXJuaW5ncxgGIAMoCTKbAgoQSW52ZW50b3J5U2VydmljZRKIAQoRTGlzdFByb3ZpZGVyUm9sZXMSOC52cm9vbGkuYWlfZ2F0ZXdheS52MS5pbnZlbnRvcnkuTGlzdFByb3ZpZGVyUm9sZXNSZXF1ZXN0GjkudnJvb2xpLmFpX2dhdGV3YXkudjEuaW52ZW50b3J5Lkxpc3RQcm92aWRlclJvbGVzUmVzcG9uc2USfAoNU21va2VQcm92aWRlchI0LnZyb29saS5haV9nYXRld2F5LnYxLmludmVudG9yeS5TbW9rZVByb3ZpZGVyUmVxdWVzdBo1LnZyb29saS5haV9nYXRld2F5LnYxLmludmVudG9yeS5TbW9rZVByb3ZpZGVyUmVzcG9uc2VCVVpTZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9haS1nYXRld2F5L3YxL2ludmVudG9yeTtpbnZlbnRvcnlfdjFiBnByb3RvMw");
+
+/**
+ * DecisionLimits are the hard bounds a decision model declares in its
+ * resource's policy. Callers size state digests and question batches from
+ * them instead of finding the bound by refusal. A zero field means the model
+ * declares no bound of that kind.
+ *
+ * @generated from message vrooli.ai_gateway.v1.inventory.DecisionLimits
+ */
+export type DecisionLimits = Message<"vrooli.ai_gateway.v1.inventory.DecisionLimits"> & {
+  /**
+   * context_tokens is the model's context window: the state, the question text
+   * and the options together must fit, or the decision is refused rather than
+   * made on a truncated state.
+   *
+   * @generated from field: int32 context_tokens = 1;
+   */
+  contextTokens: number;
+
+  /**
+   * max_options is the most options one choice question may carry. A model
+   * that budgets tokens for options may refuse fewer when labels and
+   * descriptions are long; the gateway then continues to the next candidate.
+   *
+   * @generated from field: int32 max_options = 2;
+   */
+  maxOptions: number;
+
+  /**
+   * score_levels is set only for a model that serves exactly that many score
+   * levels; zero means the usual 2 to 10.
+   *
+   * @generated from field: int32 score_levels = 3;
+   */
+  scoreLevels: number;
+
+  /**
+   * max_questions is set only when the model bounds one request's questions
+   * below the gateway's own cap.
+   *
+   * @generated from field: int32 max_questions = 4;
+   */
+  maxQuestions: number;
+};
+
+/**
+ * Describes the message vrooli.ai_gateway.v1.inventory.DecisionLimits.
+ * Use `create(DecisionLimitsSchema)` to create a new message.
+ */
+export const DecisionLimitsSchema: GenMessage<DecisionLimits> = /*@__PURE__*/
+  messageDesc(file_ai_gateway_v1_inventory_inventory, 0);
+
+/**
+ * ModelPlacement is where a local model runs and what it holds there.
+ *
+ * @generated from message vrooli.ai_gateway.v1.inventory.ModelPlacement
+ */
+export type ModelPlacement = Message<"vrooli.ai_gateway.v1.inventory.ModelPlacement"> & {
+  /**
+   * device is "gpu" (accelerator only), "cpu" (host memory only) or "any".
+   *
+   * @generated from field: string device = 1;
+   */
+  device: string;
+
+  /**
+   * @unit bytes
+   *
+   * @generated from field: int64 vram_bytes = 2;
+   */
+  vramBytes: bigint;
+
+  /**
+   * @unit bytes
+   *
+   * @generated from field: int64 ram_bytes = 3;
+   */
+  ramBytes: bigint;
+};
+
+/**
+ * Describes the message vrooli.ai_gateway.v1.inventory.ModelPlacement.
+ * Use `create(ModelPlacementSchema)` to create a new message.
+ */
+export const ModelPlacementSchema: GenMessage<ModelPlacement> = /*@__PURE__*/
+  messageDesc(file_ai_gateway_v1_inventory_inventory, 1);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inventory.ProviderRole
@@ -45,6 +131,25 @@ export type ProviderRole = Message<"vrooli.ai_gateway.v1.inventory.ProviderRole"
    * @generated from field: string policy_schema_version = 6;
    */
   policySchemaVersion: string;
+
+  /**
+   * model is the resource's model identity the role serves.
+   *
+   * @generated from field: string model = 7;
+   */
+  model: string;
+
+  /**
+   * limits and placement are present for local decision roles.
+   *
+   * @generated from field: vrooli.ai_gateway.v1.inventory.DecisionLimits limits = 8;
+   */
+  limits?: DecisionLimits | undefined;
+
+  /**
+   * @generated from field: vrooli.ai_gateway.v1.inventory.ModelPlacement placement = 9;
+   */
+  placement?: ModelPlacement | undefined;
 };
 
 /**
@@ -52,7 +157,7 @@ export type ProviderRole = Message<"vrooli.ai_gateway.v1.inventory.ProviderRole"
  * Use `create(ProviderRoleSchema)` to create a new message.
  */
 export const ProviderRoleSchema: GenMessage<ProviderRole> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inventory_inventory, 0);
+  messageDesc(file_ai_gateway_v1_inventory_inventory, 2);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inventory.ListProviderRolesRequest
@@ -69,7 +174,7 @@ export type ListProviderRolesRequest = Message<"vrooli.ai_gateway.v1.inventory.L
  * Use `create(ListProviderRolesRequestSchema)` to create a new message.
  */
 export const ListProviderRolesRequestSchema: GenMessage<ListProviderRolesRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inventory_inventory, 1);
+  messageDesc(file_ai_gateway_v1_inventory_inventory, 3);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inventory.ListProviderRolesResponse
@@ -91,7 +196,7 @@ export type ListProviderRolesResponse = Message<"vrooli.ai_gateway.v1.inventory.
  * Use `create(ListProviderRolesResponseSchema)` to create a new message.
  */
 export const ListProviderRolesResponseSchema: GenMessage<ListProviderRolesResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inventory_inventory, 2);
+  messageDesc(file_ai_gateway_v1_inventory_inventory, 4);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inventory.SmokeProviderRequest
@@ -108,7 +213,7 @@ export type SmokeProviderRequest = Message<"vrooli.ai_gateway.v1.inventory.Smoke
  * Use `create(SmokeProviderRequestSchema)` to create a new message.
  */
 export const SmokeProviderRequestSchema: GenMessage<SmokeProviderRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inventory_inventory, 3);
+  messageDesc(file_ai_gateway_v1_inventory_inventory, 5);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.inventory.SmokeProviderResponse
@@ -150,7 +255,7 @@ export type SmokeProviderResponse = Message<"vrooli.ai_gateway.v1.inventory.Smok
  * Use `create(SmokeProviderResponseSchema)` to create a new message.
  */
 export const SmokeProviderResponseSchema: GenMessage<SmokeProviderResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_inventory_inventory, 4);
+  messageDesc(file_ai_gateway_v1_inventory_inventory, 6);
 
 /**
  * @generated from service vrooli.ai_gateway.v1.inventory.InventoryService

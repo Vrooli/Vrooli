@@ -122,6 +122,14 @@ class WorkspaceSandboxSealRole(int, metaclass=_enum_type_wrapper.EnumTypeWrapper
     WORKSPACE_SANDBOX_SEAL_ROLE_CANDIDATE: _ClassVar[WorkspaceSandboxSealRole]
     WORKSPACE_SANDBOX_SEAL_ROLE_REFERENCE: _ClassVar[WorkspaceSandboxSealRole]
 
+class RepositoryTestOutcome(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    REPOSITORY_TEST_OUTCOME_UNSPECIFIED: _ClassVar[RepositoryTestOutcome]
+    REPOSITORY_TEST_OUTCOME_PASSED: _ClassVar[RepositoryTestOutcome]
+    REPOSITORY_TEST_OUTCOME_FAILED: _ClassVar[RepositoryTestOutcome]
+    REPOSITORY_TEST_OUTCOME_INFRASTRUCTURE_FAILED: _ClassVar[RepositoryTestOutcome]
+    REPOSITORY_TEST_OUTCOME_INTERRUPTED: _ClassVar[RepositoryTestOutcome]
+
 class FrozenReplayTestOutcome(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     FROZEN_REPLAY_TEST_OUTCOME_UNSPECIFIED: _ClassVar[FrozenReplayTestOutcome]
@@ -129,6 +137,11 @@ class FrozenReplayTestOutcome(int, metaclass=_enum_type_wrapper.EnumTypeWrapper)
     FROZEN_REPLAY_TEST_OUTCOME_ASSERTION_FAILED: _ClassVar[FrozenReplayTestOutcome]
     FROZEN_REPLAY_TEST_OUTCOME_INFRASTRUCTURE_FAILED: _ClassVar[FrozenReplayTestOutcome]
     FROZEN_REPLAY_TEST_OUTCOME_INTERRUPTED: _ClassVar[FrozenReplayTestOutcome]
+
+class CandidateReceiptMatchStatus(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    CANDIDATE_RECEIPT_MATCH_STATUS_UNKNOWN: _ClassVar[CandidateReceiptMatchStatus]
+    CANDIDATE_RECEIPT_MATCH_STATUS_EXACT_MATCH: _ClassVar[CandidateReceiptMatchStatus]
 VALIDATION_PURPOSE_UNSPECIFIED: ValidationPurpose
 VALIDATION_PURPOSE_PHASE: ValidationPurpose
 VALIDATION_PURPOSE_REGRESSION_BEFORE: ValidationPurpose
@@ -205,11 +218,18 @@ WORKSPACE_SANDBOX_SEAL_ROLE_UNSPECIFIED: WorkspaceSandboxSealRole
 WORKSPACE_SANDBOX_SEAL_ROLE_SOURCE: WorkspaceSandboxSealRole
 WORKSPACE_SANDBOX_SEAL_ROLE_CANDIDATE: WorkspaceSandboxSealRole
 WORKSPACE_SANDBOX_SEAL_ROLE_REFERENCE: WorkspaceSandboxSealRole
+REPOSITORY_TEST_OUTCOME_UNSPECIFIED: RepositoryTestOutcome
+REPOSITORY_TEST_OUTCOME_PASSED: RepositoryTestOutcome
+REPOSITORY_TEST_OUTCOME_FAILED: RepositoryTestOutcome
+REPOSITORY_TEST_OUTCOME_INFRASTRUCTURE_FAILED: RepositoryTestOutcome
+REPOSITORY_TEST_OUTCOME_INTERRUPTED: RepositoryTestOutcome
 FROZEN_REPLAY_TEST_OUTCOME_UNSPECIFIED: FrozenReplayTestOutcome
 FROZEN_REPLAY_TEST_OUTCOME_PASSED: FrozenReplayTestOutcome
 FROZEN_REPLAY_TEST_OUTCOME_ASSERTION_FAILED: FrozenReplayTestOutcome
 FROZEN_REPLAY_TEST_OUTCOME_INFRASTRUCTURE_FAILED: FrozenReplayTestOutcome
 FROZEN_REPLAY_TEST_OUTCOME_INTERRUPTED: FrozenReplayTestOutcome
+CANDIDATE_RECEIPT_MATCH_STATUS_UNKNOWN: CandidateReceiptMatchStatus
+CANDIDATE_RECEIPT_MATCH_STATUS_EXACT_MATCH: CandidateReceiptMatchStatus
 
 class ResolveSourceIdentityRequest(_message.Message):
     __slots__ = ("targets", "content_inputs")
@@ -378,7 +398,7 @@ class FrozenReplayExecution(_message.Message):
     def __init__(self, case_id: _Optional[str] = ..., role: _Optional[_Union[WorkspaceSandboxSealRole, str]] = ..., seal_digest: _Optional[str] = ..., evaluator_bundle_id: _Optional[str] = ..., evaluator_digest: _Optional[str] = ..., evaluator_entry_point: _Optional[str] = ...) -> None: ...
 
 class ValidationIntent(_message.Message):
-    __slots__ = ("schema_version", "intent_id", "idempotency_key", "caller_scenario", "caller_execution_id", "plan_id", "phase_id", "targets", "purpose", "required_strength", "reuse_policy", "concurrency_policy", "expected_identity", "evidence_policy", "deadline_policy", "caller_attributes", "content_inputs", "behavioral_prior", "phases", "pinned_evidence_producer", "retained_evidence_sets", "frozen_replay_execution")
+    __slots__ = ("schema_version", "intent_id", "idempotency_key", "caller_scenario", "caller_execution_id", "plan_id", "phase_id", "targets", "purpose", "required_strength", "reuse_policy", "concurrency_policy", "expected_identity", "evidence_policy", "deadline_policy", "caller_attributes", "content_inputs", "behavioral_prior", "phases", "pinned_evidence_producer", "retained_evidence_sets", "frozen_replay_execution", "candidate_evidence", "repository_test_execution")
     class CallerAttributesEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -408,6 +428,8 @@ class ValidationIntent(_message.Message):
     PINNED_EVIDENCE_PRODUCER_FIELD_NUMBER: _ClassVar[int]
     RETAINED_EVIDENCE_SETS_FIELD_NUMBER: _ClassVar[int]
     FROZEN_REPLAY_EXECUTION_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    REPOSITORY_TEST_EXECUTION_FIELD_NUMBER: _ClassVar[int]
     schema_version: int
     intent_id: str
     idempotency_key: str
@@ -430,7 +452,9 @@ class ValidationIntent(_message.Message):
     pinned_evidence_producer: PinnedEvidenceProducer
     retained_evidence_sets: _containers.RepeatedCompositeFieldContainer[_validation_pb2.RetainedEvidenceSet]
     frozen_replay_execution: FrozenReplayExecution
-    def __init__(self, schema_version: _Optional[int] = ..., intent_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., caller_scenario: _Optional[str] = ..., caller_execution_id: _Optional[str] = ..., plan_id: _Optional[str] = ..., phase_id: _Optional[str] = ..., targets: _Optional[_Iterable[_Union[_validation_target_pb2.ValidationTarget, _Mapping]]] = ..., purpose: _Optional[_Union[ValidationPurpose, str]] = ..., required_strength: _Optional[_Union[ValidationStrength, str]] = ..., reuse_policy: _Optional[_Union[ReusePolicy, _Mapping]] = ..., concurrency_policy: _Optional[_Union[ConcurrencyPolicy, _Mapping]] = ..., expected_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., evidence_policy: _Optional[_Union[EvidencePolicy, _Mapping]] = ..., deadline_policy: _Optional[_Union[DeadlinePolicy, _Mapping]] = ..., caller_attributes: _Optional[_Mapping[str, str]] = ..., content_inputs: _Optional[_Iterable[_Union[ContentInputRoot, _Mapping]]] = ..., behavioral_prior: _Optional[str] = ..., phases: _Optional[_Iterable[str]] = ..., pinned_evidence_producer: _Optional[_Union[PinnedEvidenceProducer, _Mapping]] = ..., retained_evidence_sets: _Optional[_Iterable[_Union[_validation_pb2.RetainedEvidenceSet, _Mapping]]] = ..., frozen_replay_execution: _Optional[_Union[FrozenReplayExecution, _Mapping]] = ...) -> None: ...
+    candidate_evidence: CandidateEvidenceReference
+    repository_test_execution: RepositoryTestExecution
+    def __init__(self, schema_version: _Optional[int] = ..., intent_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ..., caller_scenario: _Optional[str] = ..., caller_execution_id: _Optional[str] = ..., plan_id: _Optional[str] = ..., phase_id: _Optional[str] = ..., targets: _Optional[_Iterable[_Union[_validation_target_pb2.ValidationTarget, _Mapping]]] = ..., purpose: _Optional[_Union[ValidationPurpose, str]] = ..., required_strength: _Optional[_Union[ValidationStrength, str]] = ..., reuse_policy: _Optional[_Union[ReusePolicy, _Mapping]] = ..., concurrency_policy: _Optional[_Union[ConcurrencyPolicy, _Mapping]] = ..., expected_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., evidence_policy: _Optional[_Union[EvidencePolicy, _Mapping]] = ..., deadline_policy: _Optional[_Union[DeadlinePolicy, _Mapping]] = ..., caller_attributes: _Optional[_Mapping[str, str]] = ..., content_inputs: _Optional[_Iterable[_Union[ContentInputRoot, _Mapping]]] = ..., behavioral_prior: _Optional[str] = ..., phases: _Optional[_Iterable[str]] = ..., pinned_evidence_producer: _Optional[_Union[PinnedEvidenceProducer, _Mapping]] = ..., retained_evidence_sets: _Optional[_Iterable[_Union[_validation_pb2.RetainedEvidenceSet, _Mapping]]] = ..., frozen_replay_execution: _Optional[_Union[FrozenReplayExecution, _Mapping]] = ..., candidate_evidence: _Optional[_Union[CandidateEvidenceReference, _Mapping]] = ..., repository_test_execution: _Optional[_Union[RepositoryTestExecution, _Mapping]] = ...) -> None: ...
 
 class PinnedEvidenceProducer(_message.Message):
     __slots__ = ("provider", "producer", "argv", "working_directory", "output_root", "timeout_milliseconds", "maximum_output_bytes", "mutates_lifecycle", "descriptor_digest", "source_identity")
@@ -457,7 +481,7 @@ class PinnedEvidenceProducer(_message.Message):
     def __init__(self, provider: _Optional[str] = ..., producer: _Optional[str] = ..., argv: _Optional[_Iterable[str]] = ..., working_directory: _Optional[str] = ..., output_root: _Optional[str] = ..., timeout_milliseconds: _Optional[int] = ..., maximum_output_bytes: _Optional[int] = ..., mutates_lifecycle: _Optional[bool] = ..., descriptor_digest: _Optional[str] = ..., source_identity: _Optional[str] = ...) -> None: ...
 
 class CreateEvidenceProductionRequest(_message.Message):
-    __slots__ = ("idempotency_key", "provider", "producer", "candidate_scenario", "expected_candidate_identity", "caller_scenario", "caller_execution_id", "plan_id")
+    __slots__ = ("idempotency_key", "provider", "producer", "candidate_scenario", "expected_candidate_identity", "caller_scenario", "caller_execution_id", "plan_id", "candidate_evidence")
     IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_FIELD_NUMBER: _ClassVar[int]
     PRODUCER_FIELD_NUMBER: _ClassVar[int]
@@ -466,6 +490,7 @@ class CreateEvidenceProductionRequest(_message.Message):
     CALLER_SCENARIO_FIELD_NUMBER: _ClassVar[int]
     CALLER_EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
     PLAN_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_EVIDENCE_FIELD_NUMBER: _ClassVar[int]
     idempotency_key: str
     provider: str
     producer: str
@@ -474,7 +499,8 @@ class CreateEvidenceProductionRequest(_message.Message):
     caller_scenario: str
     caller_execution_id: str
     plan_id: str
-    def __init__(self, idempotency_key: _Optional[str] = ..., provider: _Optional[str] = ..., producer: _Optional[str] = ..., candidate_scenario: _Optional[str] = ..., expected_candidate_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., caller_scenario: _Optional[str] = ..., caller_execution_id: _Optional[str] = ..., plan_id: _Optional[str] = ...) -> None: ...
+    candidate_evidence: CandidateEvidenceReference
+    def __init__(self, idempotency_key: _Optional[str] = ..., provider: _Optional[str] = ..., producer: _Optional[str] = ..., candidate_scenario: _Optional[str] = ..., expected_candidate_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., caller_scenario: _Optional[str] = ..., caller_execution_id: _Optional[str] = ..., plan_id: _Optional[str] = ..., candidate_evidence: _Optional[_Union[CandidateEvidenceReference, _Mapping]] = ...) -> None: ...
 
 class CreateEvidenceProductionResponse(_message.Message):
     __slots__ = ("receipt",)
@@ -559,7 +585,7 @@ class Degradation(_message.Message):
     def __init__(self, authorized: _Optional[bool] = ..., authorized_by: _Optional[str] = ..., authorization_reason: _Optional[str] = ..., missing_evidence_kinds: _Optional[_Iterable[str]] = ..., reason_code: _Optional[_Union[ValidationReasonCode, str]] = ...) -> None: ...
 
 class ValidationReceipt(_message.Message):
-    __slots__ = ("schema_version", "receipt_id", "lineage_id", "intent_id", "state", "achieved_strength", "admitted_identity", "observed_identity", "evidence", "children", "compatibility", "retry", "degradation", "reason_code", "detail", "created_at", "updated_at", "terminal_at", "revision", "produced_evidence_set", "frozen_replay_result", "frozen_replay_attempts")
+    __slots__ = ("schema_version", "receipt_id", "lineage_id", "intent_id", "state", "achieved_strength", "admitted_identity", "observed_identity", "evidence", "children", "compatibility", "retry", "degradation", "reason_code", "detail", "created_at", "updated_at", "terminal_at", "revision", "produced_evidence_set", "frozen_replay_result", "frozen_replay_attempts", "candidate_evidence", "repository_test_result")
     SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
     RECEIPT_ID_FIELD_NUMBER: _ClassVar[int]
     LINEAGE_ID_FIELD_NUMBER: _ClassVar[int]
@@ -582,6 +608,8 @@ class ValidationReceipt(_message.Message):
     PRODUCED_EVIDENCE_SET_FIELD_NUMBER: _ClassVar[int]
     FROZEN_REPLAY_RESULT_FIELD_NUMBER: _ClassVar[int]
     FROZEN_REPLAY_ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    REPOSITORY_TEST_RESULT_FIELD_NUMBER: _ClassVar[int]
     schema_version: int
     receipt_id: str
     lineage_id: str
@@ -604,7 +632,51 @@ class ValidationReceipt(_message.Message):
     produced_evidence_set: _validation_pb2.RetainedEvidenceSet
     frozen_replay_result: FrozenReplayExecutionResult
     frozen_replay_attempts: _containers.RepeatedCompositeFieldContainer[FrozenReplayExecutionResult]
-    def __init__(self, schema_version: _Optional[int] = ..., receipt_id: _Optional[str] = ..., lineage_id: _Optional[str] = ..., intent_id: _Optional[str] = ..., state: _Optional[_Union[ReceiptState, str]] = ..., achieved_strength: _Optional[_Union[ValidationStrength, str]] = ..., admitted_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., observed_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., evidence: _Optional[_Iterable[_Union[EvidenceReference, _Mapping]]] = ..., children: _Optional[_Iterable[_Union[ChildOperation, _Mapping]]] = ..., compatibility: _Optional[_Union[CompatibilityDecision, _Mapping]] = ..., retry: _Optional[_Union[RetryDisposition, _Mapping]] = ..., degradation: _Optional[_Union[Degradation, _Mapping]] = ..., reason_code: _Optional[_Union[ValidationReasonCode, str]] = ..., detail: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., terminal_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., revision: _Optional[int] = ..., produced_evidence_set: _Optional[_Union[_validation_pb2.RetainedEvidenceSet, _Mapping]] = ..., frozen_replay_result: _Optional[_Union[FrozenReplayExecutionResult, _Mapping]] = ..., frozen_replay_attempts: _Optional[_Iterable[_Union[FrozenReplayExecutionResult, _Mapping]]] = ...) -> None: ...
+    candidate_evidence: CandidateEvidenceReference
+    repository_test_result: RepositoryTestExecutionResult
+    def __init__(self, schema_version: _Optional[int] = ..., receipt_id: _Optional[str] = ..., lineage_id: _Optional[str] = ..., intent_id: _Optional[str] = ..., state: _Optional[_Union[ReceiptState, str]] = ..., achieved_strength: _Optional[_Union[ValidationStrength, str]] = ..., admitted_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., observed_identity: _Optional[_Union[SourceIdentity, _Mapping]] = ..., evidence: _Optional[_Iterable[_Union[EvidenceReference, _Mapping]]] = ..., children: _Optional[_Iterable[_Union[ChildOperation, _Mapping]]] = ..., compatibility: _Optional[_Union[CompatibilityDecision, _Mapping]] = ..., retry: _Optional[_Union[RetryDisposition, _Mapping]] = ..., degradation: _Optional[_Union[Degradation, _Mapping]] = ..., reason_code: _Optional[_Union[ValidationReasonCode, str]] = ..., detail: _Optional[str] = ..., created_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., updated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., terminal_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., revision: _Optional[int] = ..., produced_evidence_set: _Optional[_Union[_validation_pb2.RetainedEvidenceSet, _Mapping]] = ..., frozen_replay_result: _Optional[_Union[FrozenReplayExecutionResult, _Mapping]] = ..., frozen_replay_attempts: _Optional[_Iterable[_Union[FrozenReplayExecutionResult, _Mapping]]] = ..., candidate_evidence: _Optional[_Union[CandidateEvidenceReference, _Mapping]] = ..., repository_test_result: _Optional[_Union[RepositoryTestExecutionResult, _Mapping]] = ...) -> None: ...
+
+class RepositoryTestExecution(_message.Message):
+    __slots__ = ("case_id", "base_tree_digest", "suite_id", "suite_digest", "timeout_seconds")
+    CASE_ID_FIELD_NUMBER: _ClassVar[int]
+    BASE_TREE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SUITE_ID_FIELD_NUMBER: _ClassVar[int]
+    SUITE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    TIMEOUT_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    case_id: str
+    base_tree_digest: str
+    suite_id: str
+    suite_digest: str
+    timeout_seconds: int
+    def __init__(self, case_id: _Optional[str] = ..., base_tree_digest: _Optional[str] = ..., suite_id: _Optional[str] = ..., suite_digest: _Optional[str] = ..., timeout_seconds: _Optional[int] = ...) -> None: ...
+
+class RepositoryTestExecutionResult(_message.Message):
+    __slots__ = ("operation_id", "case_id", "base_tree_digest", "suite_id", "suite_digest", "outcome", "result_digest", "source_intact_before", "source_intact_after", "cleanup_complete", "cleanup_digest", "detail")
+    OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    CASE_ID_FIELD_NUMBER: _ClassVar[int]
+    BASE_TREE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SUITE_ID_FIELD_NUMBER: _ClassVar[int]
+    SUITE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    RESULT_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_INTACT_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_INTACT_AFTER_FIELD_NUMBER: _ClassVar[int]
+    CLEANUP_COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    CLEANUP_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    DETAIL_FIELD_NUMBER: _ClassVar[int]
+    operation_id: str
+    case_id: str
+    base_tree_digest: str
+    suite_id: str
+    suite_digest: str
+    outcome: RepositoryTestOutcome
+    result_digest: str
+    source_intact_before: bool
+    source_intact_after: bool
+    cleanup_complete: bool
+    cleanup_digest: str
+    detail: str
+    def __init__(self, operation_id: _Optional[str] = ..., case_id: _Optional[str] = ..., base_tree_digest: _Optional[str] = ..., suite_id: _Optional[str] = ..., suite_digest: _Optional[str] = ..., outcome: _Optional[_Union[RepositoryTestOutcome, str]] = ..., result_digest: _Optional[str] = ..., source_intact_before: _Optional[bool] = ..., source_intact_after: _Optional[bool] = ..., cleanup_complete: _Optional[bool] = ..., cleanup_digest: _Optional[str] = ..., detail: _Optional[str] = ...) -> None: ...
 
 class FrozenReplayExecutionResult(_message.Message):
     __slots__ = ("run_id", "sandbox_operation_id", "outcome", "case_id", "role", "seal_digest", "source_identity", "evaluator_bundle_id", "evaluator_digest", "evaluator_entry_point", "result_digest", "seal_intact_before", "seal_intact_after", "detail")
@@ -661,6 +733,80 @@ class GetValidationResponse(_message.Message):
     RECEIPT_FIELD_NUMBER: _ClassVar[int]
     receipt: ValidationReceipt
     def __init__(self, receipt: _Optional[_Union[ValidationReceipt, _Mapping]] = ...) -> None: ...
+
+class GetRepositoryTestEvidenceRequest(_message.Message):
+    __slots__ = ("receipt_id",)
+    RECEIPT_ID_FIELD_NUMBER: _ClassVar[int]
+    receipt_id: str
+    def __init__(self, receipt_id: _Optional[str] = ...) -> None: ...
+
+class GetRepositoryTestEvidenceResponse(_message.Message):
+    __slots__ = ("receipt_id", "intent_digest", "receipt_digest", "admitted_source_tree", "observed_source_tree", "suite_id", "suite_digest", "outcome", "workspace_sandbox_operation_id", "result_digest", "cleanup_digest", "source_intact_before", "source_intact_after", "cleanup_complete", "receipt_state")
+    RECEIPT_ID_FIELD_NUMBER: _ClassVar[int]
+    INTENT_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    RECEIPT_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    ADMITTED_SOURCE_TREE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_SOURCE_TREE_FIELD_NUMBER: _ClassVar[int]
+    SUITE_ID_FIELD_NUMBER: _ClassVar[int]
+    SUITE_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    WORKSPACE_SANDBOX_OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    RESULT_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    CLEANUP_DIGEST_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_INTACT_BEFORE_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_INTACT_AFTER_FIELD_NUMBER: _ClassVar[int]
+    CLEANUP_COMPLETE_FIELD_NUMBER: _ClassVar[int]
+    RECEIPT_STATE_FIELD_NUMBER: _ClassVar[int]
+    receipt_id: str
+    intent_digest: str
+    receipt_digest: str
+    admitted_source_tree: str
+    observed_source_tree: str
+    suite_id: str
+    suite_digest: str
+    outcome: RepositoryTestOutcome
+    workspace_sandbox_operation_id: str
+    result_digest: str
+    cleanup_digest: str
+    source_intact_before: bool
+    source_intact_after: bool
+    cleanup_complete: bool
+    receipt_state: ReceiptState
+    def __init__(self, receipt_id: _Optional[str] = ..., intent_digest: _Optional[str] = ..., receipt_digest: _Optional[str] = ..., admitted_source_tree: _Optional[str] = ..., observed_source_tree: _Optional[str] = ..., suite_id: _Optional[str] = ..., suite_digest: _Optional[str] = ..., outcome: _Optional[_Union[RepositoryTestOutcome, str]] = ..., workspace_sandbox_operation_id: _Optional[str] = ..., result_digest: _Optional[str] = ..., cleanup_digest: _Optional[str] = ..., source_intact_before: _Optional[bool] = ..., source_intact_after: _Optional[bool] = ..., cleanup_complete: _Optional[bool] = ..., receipt_state: _Optional[_Union[ReceiptState, str]] = ...) -> None: ...
+
+class CandidateEvidenceReference(_message.Message):
+    __slots__ = ("candidate_id", "scenario", "relative_path", "source_line", "source_file_sha256")
+    CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    RELATIVE_PATH_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_LINE_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FILE_SHA256_FIELD_NUMBER: _ClassVar[int]
+    candidate_id: str
+    scenario: str
+    relative_path: str
+    source_line: int
+    source_file_sha256: str
+    def __init__(self, candidate_id: _Optional[str] = ..., scenario: _Optional[str] = ..., relative_path: _Optional[str] = ..., source_line: _Optional[int] = ..., source_file_sha256: _Optional[str] = ...) -> None: ...
+
+class GetCandidateReceiptMatchRequest(_message.Message):
+    __slots__ = ("receipt_id", "candidate")
+    RECEIPT_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_FIELD_NUMBER: _ClassVar[int]
+    receipt_id: str
+    candidate: CandidateEvidenceReference
+    def __init__(self, receipt_id: _Optional[str] = ..., candidate: _Optional[_Union[CandidateEvidenceReference, _Mapping]] = ...) -> None: ...
+
+class GetCandidateReceiptMatchResponse(_message.Message):
+    __slots__ = ("status", "receipt_id", "candidate", "reason")
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    RECEIPT_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    status: CandidateReceiptMatchStatus
+    receipt_id: str
+    candidate: CandidateEvidenceReference
+    reason: str
+    def __init__(self, status: _Optional[_Union[CandidateReceiptMatchStatus, str]] = ..., receipt_id: _Optional[str] = ..., candidate: _Optional[_Union[CandidateEvidenceReference, _Mapping]] = ..., reason: _Optional[str] = ...) -> None: ...
 
 class WaitValidationRequest(_message.Message):
     __slots__ = ("receipt_id", "wait_id", "timeout", "after_revision")

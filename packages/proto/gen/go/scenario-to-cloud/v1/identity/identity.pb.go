@@ -102,10 +102,13 @@ type TargetRef struct {
 	NodeId               string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	EnrollmentGeneration uint64                 `protobuf:"varint,3,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
 	// Transport selected for this target: "bridge" or "ssh".
-	Transport     string         `protobuf:"bytes,4,opt,name=transport,proto3" json:"transport,omitempty"`
-	Locator       *TargetLocator `protobuf:"bytes,5,opt,name=locator,proto3" json:"locator,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Transport string         `protobuf:"bytes,4,opt,name=transport,proto3" json:"transport,omitempty"`
+	Locator   *TargetLocator `protobuf:"bytes,5,opt,name=locator,proto3" json:"locator,omitempty"`
+	// Compute Manager-owned SSH-only instance identity. This is separate from
+	// Bridge MachineID and from the mutable host/port locator.
+	ComputeManagerInstanceId string `protobuf:"bytes,6,opt,name=compute_manager_instance_id,json=computeManagerInstanceId,proto3" json:"compute_manager_instance_id,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *TargetRef) Reset() {
@@ -171,6 +174,13 @@ func (x *TargetRef) GetLocator() *TargetLocator {
 		return x.Locator
 	}
 	return nil
+}
+
+func (x *TargetRef) GetComputeManagerInstanceId() string {
+	if x != nil {
+		return x.ComputeManagerInstanceId
+	}
+	return ""
 }
 
 // TargetLocator is mutable reachability metadata. It is never identity.
@@ -392,14 +402,15 @@ const file_scenario_to_cloud_v1_identity_identity_proto_rawDesc = "" +
 	"\vscenario_id\x18\x02 \x01(\tR\n" +
 	"scenarioId\x12 \n" +
 	"\venvironment\x18\x03 \x01(\tR\venvironment\x12G\n" +
-	"\x06target\x18\x04 \x01(\v2/.vrooli.scenario_to_cloud.v1.identity.TargetRefR\x06target\"\xe5\x01\n" +
+	"\x06target\x18\x04 \x01(\v2/.vrooli.scenario_to_cloud.v1.identity.TargetRefR\x06target\"\xa4\x02\n" +
 	"\tTargetRef\x12\x1d\n" +
 	"\n" +
 	"machine_id\x18\x01 \x01(\tR\tmachineId\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x123\n" +
 	"\x15enrollment_generation\x18\x03 \x01(\x04R\x14enrollmentGeneration\x12\x1c\n" +
 	"\ttransport\x18\x04 \x01(\tR\ttransport\x12M\n" +
-	"\alocator\x18\x05 \x01(\v23.vrooli.scenario_to_cloud.v1.identity.TargetLocatorR\alocator\"e\n" +
+	"\alocator\x18\x05 \x01(\v23.vrooli.scenario_to_cloud.v1.identity.TargetLocatorR\alocator\x12=\n" +
+	"\x1bcompute_manager_instance_id\x18\x06 \x01(\tR\x18computeManagerInstanceId\"e\n" +
 	"\rTargetLocator\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\x05R\x04port\x12\x12\n" +

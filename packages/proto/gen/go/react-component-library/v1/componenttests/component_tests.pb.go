@@ -22,6 +22,77 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ReportStaleReason names the input whose change made a stored report stale.
+// When more than one moved, the earliest in this order wins, because it is the
+// one the author acts on: a source edit before a change to how it is measured.
+type ReportStaleReason int32
+
+const (
+	ReportStaleReason_REPORT_STALE_REASON_UNSPECIFIED ReportStaleReason = 0
+	// The version's source revision (its files, manifest or dependency lock)
+	// moved on since the run.
+	ReportStaleReason_REPORT_STALE_REASON_SOURCE_CHANGED ReportStaleReason = 1
+	// The measurement itself changed: the harness, the rendering stack or the
+	// way a reading becomes a result row. A report taken before the executor's
+	// inputs were recorded can only be told apart from a policy change here.
+	ReportStaleReason_REPORT_STALE_REASON_MEASUREMENT_CHANGED ReportStaleReason = 2
+	// The capture policy version changed: what a run records or visits.
+	ReportStaleReason_REPORT_STALE_REASON_POLICY_CHANGED ReportStaleReason = 3
+	// The run was blocked because the browser executor was unavailable; it is
+	// retried, never reused.
+	ReportStaleReason_REPORT_STALE_REASON_EXECUTOR_UNAVAILABLE ReportStaleReason = 4
+	// There is nothing to compare against (a page story, or no revision
+	// source), so the report is never current.
+	ReportStaleReason_REPORT_STALE_REASON_NOT_COMPARABLE ReportStaleReason = 5
+)
+
+// Enum value maps for ReportStaleReason.
+var (
+	ReportStaleReason_name = map[int32]string{
+		0: "REPORT_STALE_REASON_UNSPECIFIED",
+		1: "REPORT_STALE_REASON_SOURCE_CHANGED",
+		2: "REPORT_STALE_REASON_MEASUREMENT_CHANGED",
+		3: "REPORT_STALE_REASON_POLICY_CHANGED",
+		4: "REPORT_STALE_REASON_EXECUTOR_UNAVAILABLE",
+		5: "REPORT_STALE_REASON_NOT_COMPARABLE",
+	}
+	ReportStaleReason_value = map[string]int32{
+		"REPORT_STALE_REASON_UNSPECIFIED":          0,
+		"REPORT_STALE_REASON_SOURCE_CHANGED":       1,
+		"REPORT_STALE_REASON_MEASUREMENT_CHANGED":  2,
+		"REPORT_STALE_REASON_POLICY_CHANGED":       3,
+		"REPORT_STALE_REASON_EXECUTOR_UNAVAILABLE": 4,
+		"REPORT_STALE_REASON_NOT_COMPARABLE":       5,
+	}
+)
+
+func (x ReportStaleReason) Enum() *ReportStaleReason {
+	p := new(ReportStaleReason)
+	*p = x
+	return p
+}
+
+func (x ReportStaleReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReportStaleReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_react_component_library_v1_componenttests_component_tests_proto_enumTypes[0].Descriptor()
+}
+
+func (ReportStaleReason) Type() protoreflect.EnumType {
+	return &file_react_component_library_v1_componenttests_component_tests_proto_enumTypes[0]
+}
+
+func (x ReportStaleReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReportStaleReason.Descriptor instead.
+func (ReportStaleReason) EnumDescriptor() ([]byte, []int) {
+	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescGZIP(), []int{0}
+}
+
 type RunComponentTestRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	ComponentId    string                 `protobuf:"bytes,1,opt,name=component_id,json=componentId,proto3" json:"component_id,omitempty"`
@@ -345,8 +416,18 @@ type ComponentTestReport struct {
 	Results        []*ComponentTestResult   `protobuf:"bytes,7,rep,name=results,proto3" json:"results,omitempty"`
 	Artifacts      []*ComponentTestArtifact `protobuf:"bytes,8,rep,name=artifacts,proto3" json:"artifacts,omitempty"`
 	SourceRevision string                   `protobuf:"bytes,9,opt,name=source_revision,json=sourceRevision,proto3" json:"source_revision,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// True when running the test now would reuse this report: the version's
+	// source revision and the harness measurement policy are unchanged since it
+	// was taken. False means the source (or the test policy) moved on, so the
+	// evidence describes an earlier state. Computed on read, never stored.
+	// Optional so an explicit false reaches JSON clients (proto3 JSON omits a
+	// plain false); absent means the server did not say.
+	Current *bool `protobuf:"varint,10,opt,name=current,proto3,oneof" json:"current,omitempty"`
+	// Why `current` is false, derived from the same reuse rule: the first input
+	// that no longer matches. Unspecified when the report is current.
+	StaleReason   ReportStaleReason `protobuf:"varint,11,opt,name=stale_reason,json=staleReason,proto3,enum=vrooli.react_component_library.v1.componenttests.ReportStaleReason" json:"stale_reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ComponentTestReport) Reset() {
@@ -440,6 +521,20 @@ func (x *ComponentTestReport) GetSourceRevision() string {
 		return x.SourceRevision
 	}
 	return ""
+}
+
+func (x *ComponentTestReport) GetCurrent() bool {
+	if x != nil && x.Current != nil {
+		return *x.Current
+	}
+	return false
+}
+
+func (x *ComponentTestReport) GetStaleReason() ReportStaleReason {
+	if x != nil {
+		return x.StaleReason
+	}
+	return ReportStaleReason_REPORT_STALE_REASON_UNSPECIFIED
 }
 
 type RunComponentTestResponse struct {
@@ -784,12 +879,12 @@ func (x *ListComponentTestReportsResponse) GetReports() []*ComponentTestReport {
 
 type SweepComponentTestsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Skip versions with a durable non-blocked report; blocked and untested
-	// versions are retried so a BAS outage cannot be mistaken for coverage.
+	// Continue the newest unfinished sweep for this filter, skipping versions
+	// with a durable non-blocked verdict; blocked and untested versions are
+	// retried so a BAS outage cannot be mistaken for coverage.
 	Resume         bool `protobuf:"varint,1,opt,name=resume,proto3" json:"resume,omitempty"`
 	IncludeClosure bool `protobuf:"varint,2,opt,name=include_closure,json=includeClosure,proto3" json:"include_closure,omitempty"`
-	// Optional component UUID. Supplying it keeps a large corpus sweep within
-	// one request deadline; callers can run one durable batch per component.
+	// Optional component UUID or library id: sweep one component only.
 	ComponentId   string `protobuf:"bytes,3,opt,name=component_id,json=componentId,proto3" json:"component_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -846,24 +941,174 @@ func (x *SweepComponentTestsRequest) GetComponentId() string {
 	return ""
 }
 
+// ComponentTestSweepStatus is one sweep's progress. The counts come from the
+// sweep's durable results, so they read the same after a restart.
+type ComponentTestSweepStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// running | complete | failed | blocked | cancelled | interrupted.
+	// `interrupted` is a sweep still marked running that no worker owns (the
+	// server restarted); `components sweep --resume` continues it.
+	State           string `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
+	ComponentFilter string `protobuf:"bytes,3,opt,name=component_filter,json=componentFilter,proto3" json:"component_filter,omitempty"`
+	IncludeClosure  bool   `protobuf:"varint,4,opt,name=include_closure,json=includeClosure,proto3" json:"include_closure,omitempty"`
+	// Versions the sweep covers, and how many already have a verdict in it.
+	Planned int32 `protobuf:"varint,5,opt,name=planned,proto3" json:"planned,omitempty"`
+	Done    int32 `protobuf:"varint,6,opt,name=done,proto3" json:"done,omitempty"`
+	Passed  int32 `protobuf:"varint,7,opt,name=passed,proto3" json:"passed,omitempty"`
+	Failed  int32 `protobuf:"varint,8,opt,name=failed,proto3" json:"failed,omitempty"`
+	Blocked int32 `protobuf:"varint,9,opt,name=blocked,proto3" json:"blocked,omitempty"`
+	// "<library id>@<version>" being tested now; empty when no worker runs.
+	Current string `protobuf:"bytes,10,opt,name=current,proto3" json:"current,omitempty"`
+	// "<library id>@<version>: <verdict>" for every failed or blocked version.
+	Failures      []string               `protobuf:"bytes,11,rep,name=failures,proto3" json:"failures,omitempty"`
+	Errors        []string               `protobuf:"bytes,12,rep,name=errors,proto3" json:"errors,omitempty"`
+	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	CompletedAt   *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ComponentTestSweepStatus) Reset() {
+	*x = ComponentTestSweepStatus{}
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ComponentTestSweepStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ComponentTestSweepStatus) ProtoMessage() {}
+
+func (x *ComponentTestSweepStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ComponentTestSweepStatus.ProtoReflect.Descriptor instead.
+func (*ComponentTestSweepStatus) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ComponentTestSweepStatus) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ComponentTestSweepStatus) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *ComponentTestSweepStatus) GetComponentFilter() string {
+	if x != nil {
+		return x.ComponentFilter
+	}
+	return ""
+}
+
+func (x *ComponentTestSweepStatus) GetIncludeClosure() bool {
+	if x != nil {
+		return x.IncludeClosure
+	}
+	return false
+}
+
+func (x *ComponentTestSweepStatus) GetPlanned() int32 {
+	if x != nil {
+		return x.Planned
+	}
+	return 0
+}
+
+func (x *ComponentTestSweepStatus) GetDone() int32 {
+	if x != nil {
+		return x.Done
+	}
+	return 0
+}
+
+func (x *ComponentTestSweepStatus) GetPassed() int32 {
+	if x != nil {
+		return x.Passed
+	}
+	return 0
+}
+
+func (x *ComponentTestSweepStatus) GetFailed() int32 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *ComponentTestSweepStatus) GetBlocked() int32 {
+	if x != nil {
+		return x.Blocked
+	}
+	return 0
+}
+
+func (x *ComponentTestSweepStatus) GetCurrent() string {
+	if x != nil {
+		return x.Current
+	}
+	return ""
+}
+
+func (x *ComponentTestSweepStatus) GetFailures() []string {
+	if x != nil {
+		return x.Failures
+	}
+	return nil
+}
+
+func (x *ComponentTestSweepStatus) GetErrors() []string {
+	if x != nil {
+		return x.Errors
+	}
+	return nil
+}
+
+func (x *ComponentTestSweepStatus) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *ComponentTestSweepStatus) GetCompletedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompletedAt
+	}
+	return nil
+}
+
 type SweepComponentTestsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Planned       int32                  `protobuf:"varint,1,opt,name=planned,proto3" json:"planned,omitempty"`
-	Started       int32                  `protobuf:"varint,2,opt,name=started,proto3" json:"started,omitempty"`
-	Skipped       int32                  `protobuf:"varint,3,opt,name=skipped,proto3" json:"skipped,omitempty"`
-	Passed        int32                  `protobuf:"varint,4,opt,name=passed,proto3" json:"passed,omitempty"`
-	Failed        int32                  `protobuf:"varint,5,opt,name=failed,proto3" json:"failed,omitempty"`
-	Blocked       int32                  `protobuf:"varint,6,opt,name=blocked,proto3" json:"blocked,omitempty"`
-	Complete      bool                   `protobuf:"varint,7,opt,name=complete,proto3" json:"complete,omitempty"`
-	Errors        []string               `protobuf:"bytes,8,rep,name=errors,proto3" json:"errors,omitempty"`
-	Reports       []*ComponentTestReport `protobuf:"bytes,9,rep,name=reports,proto3" json:"reports,omitempty"`
+	state protoimpl.MessageState    `protogen:"open.v1"`
+	Sweep *ComponentTestSweepStatus `protobuf:"bytes,1,opt,name=sweep,proto3" json:"sweep,omitempty"`
+	// True when a sweep for the same filter was already running and was joined.
+	Joined        bool `protobuf:"varint,2,opt,name=joined,proto3" json:"joined,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SweepComponentTestsResponse) Reset() {
 	*x = SweepComponentTestsResponse{}
-	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[13]
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -875,7 +1120,7 @@ func (x *SweepComponentTestsResponse) String() string {
 func (*SweepComponentTestsResponse) ProtoMessage() {}
 
 func (x *SweepComponentTestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[13]
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -888,68 +1133,389 @@ func (x *SweepComponentTestsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SweepComponentTestsResponse.ProtoReflect.Descriptor instead.
 func (*SweepComponentTestsResponse) Descriptor() ([]byte, []int) {
-	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescGZIP(), []int{13}
+	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescGZIP(), []int{14}
 }
 
-func (x *SweepComponentTestsResponse) GetPlanned() int32 {
+func (x *SweepComponentTestsResponse) GetSweep() *ComponentTestSweepStatus {
 	if x != nil {
-		return x.Planned
-	}
-	return 0
-}
-
-func (x *SweepComponentTestsResponse) GetStarted() int32 {
-	if x != nil {
-		return x.Started
-	}
-	return 0
-}
-
-func (x *SweepComponentTestsResponse) GetSkipped() int32 {
-	if x != nil {
-		return x.Skipped
-	}
-	return 0
-}
-
-func (x *SweepComponentTestsResponse) GetPassed() int32 {
-	if x != nil {
-		return x.Passed
-	}
-	return 0
-}
-
-func (x *SweepComponentTestsResponse) GetFailed() int32 {
-	if x != nil {
-		return x.Failed
-	}
-	return 0
-}
-
-func (x *SweepComponentTestsResponse) GetBlocked() int32 {
-	if x != nil {
-		return x.Blocked
-	}
-	return 0
-}
-
-func (x *SweepComponentTestsResponse) GetComplete() bool {
-	if x != nil {
-		return x.Complete
-	}
-	return false
-}
-
-func (x *SweepComponentTestsResponse) GetErrors() []string {
-	if x != nil {
-		return x.Errors
+		return x.Sweep
 	}
 	return nil
 }
 
-func (x *SweepComponentTestsResponse) GetReports() []*ComponentTestReport {
+func (x *SweepComponentTestsResponse) GetJoined() bool {
 	if x != nil {
-		return x.Reports
+		return x.Joined
+	}
+	return false
+}
+
+type GetComponentTestSweepRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SweepId       string                 `protobuf:"bytes,1,opt,name=sweep_id,json=sweepId,proto3" json:"sweep_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetComponentTestSweepRequest) Reset() {
+	*x = GetComponentTestSweepRequest{}
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetComponentTestSweepRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetComponentTestSweepRequest) ProtoMessage() {}
+
+func (x *GetComponentTestSweepRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetComponentTestSweepRequest.ProtoReflect.Descriptor instead.
+func (*GetComponentTestSweepRequest) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *GetComponentTestSweepRequest) GetSweepId() string {
+	if x != nil {
+		return x.SweepId
+	}
+	return ""
+}
+
+type GetComponentTestSweepResponse struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Sweep         *ComponentTestSweepStatus `protobuf:"bytes,1,opt,name=sweep,proto3" json:"sweep,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetComponentTestSweepResponse) Reset() {
+	*x = GetComponentTestSweepResponse{}
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetComponentTestSweepResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetComponentTestSweepResponse) ProtoMessage() {}
+
+func (x *GetComponentTestSweepResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetComponentTestSweepResponse.ProtoReflect.Descriptor instead.
+func (*GetComponentTestSweepResponse) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetComponentTestSweepResponse) GetSweep() *ComponentTestSweepStatus {
+	if x != nil {
+		return x.Sweep
+	}
+	return nil
+}
+
+type CancelComponentTestSweepRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SweepId       string                 `protobuf:"bytes,1,opt,name=sweep_id,json=sweepId,proto3" json:"sweep_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelComponentTestSweepRequest) Reset() {
+	*x = CancelComponentTestSweepRequest{}
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelComponentTestSweepRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelComponentTestSweepRequest) ProtoMessage() {}
+
+func (x *CancelComponentTestSweepRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelComponentTestSweepRequest.ProtoReflect.Descriptor instead.
+func (*CancelComponentTestSweepRequest) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *CancelComponentTestSweepRequest) GetSweepId() string {
+	if x != nil {
+		return x.SweepId
+	}
+	return ""
+}
+
+type CancelComponentTestSweepResponse struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Sweep         *ComponentTestSweepStatus `protobuf:"bytes,1,opt,name=sweep,proto3" json:"sweep,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelComponentTestSweepResponse) Reset() {
+	*x = CancelComponentTestSweepResponse{}
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelComponentTestSweepResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelComponentTestSweepResponse) ProtoMessage() {}
+
+func (x *CancelComponentTestSweepResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelComponentTestSweepResponse.ProtoReflect.Descriptor instead.
+func (*CancelComponentTestSweepResponse) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *CancelComponentTestSweepResponse) GetSweep() *ComponentTestSweepStatus {
+	if x != nil {
+		return x.Sweep
+	}
+	return nil
+}
+
+type GetComponentTestQueueRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional. With both set, entries for that component version are marked
+	// `yours`; the component is resolved as RunComponentTest resolves it.
+	ComponentId   string `protobuf:"bytes,1,opt,name=component_id,json=componentId,proto3" json:"component_id,omitempty"`
+	Version       string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetComponentTestQueueRequest) Reset() {
+	*x = GetComponentTestQueueRequest{}
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetComponentTestQueueRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetComponentTestQueueRequest) ProtoMessage() {}
+
+func (x *GetComponentTestQueueRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetComponentTestQueueRequest.ProtoReflect.Descriptor instead.
+func (*GetComponentTestQueueRequest) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GetComponentTestQueueRequest) GetComponentId() string {
+	if x != nil {
+		return x.ComponentId
+	}
+	return ""
+}
+
+func (x *GetComponentTestQueueRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+type ComponentTestQueueEntry struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The run or capture, as "<component>@<version>" or a capture route path.
+	Label   string `protobuf:"bytes,1,opt,name=label,proto3" json:"label,omitempty"`
+	Running bool   `protobuf:"varint,2,opt,name=running,proto3" json:"running,omitempty"`
+	// 1-based place among those waiting; 0 while running.
+	Position      int32                  `protobuf:"varint,3,opt,name=position,proto3" json:"position,omitempty"`
+	EnqueuedAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=enqueued_at,json=enqueuedAt,proto3" json:"enqueued_at,omitempty"`
+	StartedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	Yours         bool                   `protobuf:"varint,6,opt,name=yours,proto3" json:"yours,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ComponentTestQueueEntry) Reset() {
+	*x = ComponentTestQueueEntry{}
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ComponentTestQueueEntry) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ComponentTestQueueEntry) ProtoMessage() {}
+
+func (x *ComponentTestQueueEntry) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ComponentTestQueueEntry.ProtoReflect.Descriptor instead.
+func (*ComponentTestQueueEntry) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ComponentTestQueueEntry) GetLabel() string {
+	if x != nil {
+		return x.Label
+	}
+	return ""
+}
+
+func (x *ComponentTestQueueEntry) GetRunning() bool {
+	if x != nil {
+		return x.Running
+	}
+	return false
+}
+
+func (x *ComponentTestQueueEntry) GetPosition() int32 {
+	if x != nil {
+		return x.Position
+	}
+	return 0
+}
+
+func (x *ComponentTestQueueEntry) GetEnqueuedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EnqueuedAt
+	}
+	return nil
+}
+
+func (x *ComponentTestQueueEntry) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *ComponentTestQueueEntry) GetYours() bool {
+	if x != nil {
+		return x.Yours
+	}
+	return false
+}
+
+type GetComponentTestQueueResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// How many runs the API admits to the browser at once.
+	Limit int32 `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Running entries first, then waiting ones in the order they will be served.
+	Entries       []*ComponentTestQueueEntry `protobuf:"bytes,2,rep,name=entries,proto3" json:"entries,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetComponentTestQueueResponse) Reset() {
+	*x = GetComponentTestQueueResponse{}
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetComponentTestQueueResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetComponentTestQueueResponse) ProtoMessage() {}
+
+func (x *GetComponentTestQueueResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetComponentTestQueueResponse.ProtoReflect.Descriptor instead.
+func (*GetComponentTestQueueResponse) Descriptor() ([]byte, []int) {
+	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GetComponentTestQueueResponse) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *GetComponentTestQueueResponse) GetEntries() []*ComponentTestQueueEntry {
+	if x != nil {
+		return x.Entries
 	}
 	return nil
 }
@@ -985,7 +1551,7 @@ const file_react_component_library_v1_componenttests_component_tests_proto_rawDe
 	"\x10asset_library_id\x18\x03 \x01(\tR\x0eassetLibraryId\x12\x18\n" +
 	"\aversion\x18\x04 \x01(\tR\aversion\x12\x1c\n" +
 	"\treference\x18\x05 \x01(\tR\treference\x12\x19\n" +
-	"\bstory_id\x18\x06 \x01(\tR\astoryId\"\xdf\x03\n" +
+	"\bstory_id\x18\x06 \x01(\tR\astoryId\"\xf2\x04\n" +
 	"\x13ComponentTestReport\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12&\n" +
 	"\x0froot_library_id\x18\x02 \x01(\tR\rrootLibraryId\x12!\n" +
@@ -996,7 +1562,12 @@ const file_react_component_library_v1_componenttests_component_tests_proto_rawDe
 	"\averdict\x18\x06 \x01(\tR\averdict\x12_\n" +
 	"\aresults\x18\a \x03(\v2E.vrooli.react_component_library.v1.componenttests.ComponentTestResultR\aresults\x12e\n" +
 	"\tartifacts\x18\b \x03(\v2G.vrooli.react_component_library.v1.componenttests.ComponentTestArtifactR\tartifacts\x12'\n" +
-	"\x0fsource_revision\x18\t \x01(\tR\x0esourceRevision\"\xba\x01\n" +
+	"\x0fsource_revision\x18\t \x01(\tR\x0esourceRevision\x12\x1d\n" +
+	"\acurrent\x18\n" +
+	" \x01(\bH\x00R\acurrent\x88\x01\x01\x12f\n" +
+	"\fstale_reason\x18\v \x01(\x0e2C.vrooli.react_component_library.v1.componenttests.ReportStaleReasonR\vstaleReasonB\n" +
+	"\n" +
+	"\b_current\"\xba\x01\n" +
 	"\x18RunComponentTestResponse\x12]\n" +
 	"\x06report\x18\x01 \x01(\v2E.vrooli.react_component_library.v1.componenttests.ComponentTestReportR\x06report\x12\x16\n" +
 	"\x06reused\x18\x02 \x01(\bR\x06reused\x12'\n" +
@@ -1018,23 +1589,66 @@ const file_react_component_library_v1_componenttests_component_tests_proto_rawDe
 	"\x1aSweepComponentTestsRequest\x12\x16\n" +
 	"\x06resume\x18\x01 \x01(\bR\x06resume\x12'\n" +
 	"\x0finclude_closure\x18\x02 \x01(\bR\x0eincludeClosure\x12!\n" +
-	"\fcomponent_id\x18\x03 \x01(\tR\vcomponentId\"\xca\x02\n" +
-	"\x1bSweepComponentTestsResponse\x12\x18\n" +
-	"\aplanned\x18\x01 \x01(\x05R\aplanned\x12\x18\n" +
-	"\astarted\x18\x02 \x01(\x05R\astarted\x12\x18\n" +
-	"\askipped\x18\x03 \x01(\x05R\askipped\x12\x16\n" +
-	"\x06passed\x18\x04 \x01(\x05R\x06passed\x12\x16\n" +
-	"\x06failed\x18\x05 \x01(\x05R\x06failed\x12\x18\n" +
-	"\ablocked\x18\x06 \x01(\x05R\ablocked\x12\x1a\n" +
-	"\bcomplete\x18\a \x01(\bR\bcomplete\x12\x16\n" +
-	"\x06errors\x18\b \x03(\tR\x06errors\x12_\n" +
-	"\areports\x18\t \x03(\v2E.vrooli.react_component_library.v1.componenttests.ComponentTestReportR\areports2\xac\a\n" +
+	"\fcomponent_id\x18\x03 \x01(\tR\vcomponentId\"\xd4\x03\n" +
+	"\x18ComponentTestSweepStatus\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
+	"\x05state\x18\x02 \x01(\tR\x05state\x12)\n" +
+	"\x10component_filter\x18\x03 \x01(\tR\x0fcomponentFilter\x12'\n" +
+	"\x0finclude_closure\x18\x04 \x01(\bR\x0eincludeClosure\x12\x18\n" +
+	"\aplanned\x18\x05 \x01(\x05R\aplanned\x12\x12\n" +
+	"\x04done\x18\x06 \x01(\x05R\x04done\x12\x16\n" +
+	"\x06passed\x18\a \x01(\x05R\x06passed\x12\x16\n" +
+	"\x06failed\x18\b \x01(\x05R\x06failed\x12\x18\n" +
+	"\ablocked\x18\t \x01(\x05R\ablocked\x12\x18\n" +
+	"\acurrent\x18\n" +
+	" \x01(\tR\acurrent\x12\x1a\n" +
+	"\bfailures\x18\v \x03(\tR\bfailures\x12\x16\n" +
+	"\x06errors\x18\f \x03(\tR\x06errors\x129\n" +
+	"\n" +
+	"started_at\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12=\n" +
+	"\fcompleted_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\vcompletedAt\"\x97\x01\n" +
+	"\x1bSweepComponentTestsResponse\x12`\n" +
+	"\x05sweep\x18\x01 \x01(\v2J.vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatusR\x05sweep\x12\x16\n" +
+	"\x06joined\x18\x02 \x01(\bR\x06joined\"9\n" +
+	"\x1cGetComponentTestSweepRequest\x12\x19\n" +
+	"\bsweep_id\x18\x01 \x01(\tR\asweepId\"\x81\x01\n" +
+	"\x1dGetComponentTestSweepResponse\x12`\n" +
+	"\x05sweep\x18\x01 \x01(\v2J.vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatusR\x05sweep\"<\n" +
+	"\x1fCancelComponentTestSweepRequest\x12\x19\n" +
+	"\bsweep_id\x18\x01 \x01(\tR\asweepId\"\x84\x01\n" +
+	" CancelComponentTestSweepResponse\x12`\n" +
+	"\x05sweep\x18\x01 \x01(\v2J.vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatusR\x05sweep\"[\n" +
+	"\x1cGetComponentTestQueueRequest\x12!\n" +
+	"\fcomponent_id\x18\x01 \x01(\tR\vcomponentId\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\"\xf3\x01\n" +
+	"\x17ComponentTestQueueEntry\x12\x14\n" +
+	"\x05label\x18\x01 \x01(\tR\x05label\x12\x18\n" +
+	"\arunning\x18\x02 \x01(\bR\arunning\x12\x1a\n" +
+	"\bposition\x18\x03 \x01(\x05R\bposition\x12;\n" +
+	"\venqueued_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"enqueuedAt\x129\n" +
+	"\n" +
+	"started_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x12\x14\n" +
+	"\x05yours\x18\x06 \x01(\bR\x05yours\"\x9a\x01\n" +
+	"\x1dGetComponentTestQueueResponse\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12c\n" +
+	"\aentries\x18\x02 \x03(\v2I.vrooli.react_component_library.v1.componenttests.ComponentTestQueueEntryR\aentries*\x8b\x02\n" +
+	"\x11ReportStaleReason\x12#\n" +
+	"\x1fREPORT_STALE_REASON_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"REPORT_STALE_REASON_SOURCE_CHANGED\x10\x01\x12+\n" +
+	"'REPORT_STALE_REASON_MEASUREMENT_CHANGED\x10\x02\x12&\n" +
+	"\"REPORT_STALE_REASON_POLICY_CHANGED\x10\x03\x12,\n" +
+	"(REPORT_STALE_REASON_EXECUTOR_UNAVAILABLE\x10\x04\x12&\n" +
+	"\"REPORT_STALE_REASON_NOT_COMPARABLE\x10\x052\xe6\v\n" +
 	"\x15ComponentTestsService\x12\xa9\x01\n" +
 	"\x10RunComponentTest\x12I.vrooli.react_component_library.v1.componenttests.RunComponentTestRequest\x1aJ.vrooli.react_component_library.v1.componenttests.RunComponentTestResponse\x12\xaf\x01\n" +
 	"\x12RerunComponentTest\x12K.vrooli.react_component_library.v1.componenttests.RerunComponentTestRequest\x1aL.vrooli.react_component_library.v1.componenttests.RerunComponentTestResponse\x12\xbb\x01\n" +
 	"\x16GetComponentTestReport\x12O.vrooli.react_component_library.v1.componenttests.GetComponentTestReportRequest\x1aP.vrooli.react_component_library.v1.componenttests.GetComponentTestReportResponse\x12\xc1\x01\n" +
 	"\x18ListComponentTestReports\x12Q.vrooli.react_component_library.v1.componenttests.ListComponentTestReportsRequest\x1aR.vrooli.react_component_library.v1.componenttests.ListComponentTestReportsResponse\x12\xb2\x01\n" +
-	"\x13SweepComponentTests\x12L.vrooli.react_component_library.v1.componenttests.SweepComponentTestsRequest\x1aM.vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponseBlZjgithub.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/componenttests;componenttests_v1b\x06proto3"
+	"\x13SweepComponentTests\x12L.vrooli.react_component_library.v1.componenttests.SweepComponentTestsRequest\x1aM.vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse\x12\xb8\x01\n" +
+	"\x15GetComponentTestSweep\x12N.vrooli.react_component_library.v1.componenttests.GetComponentTestSweepRequest\x1aO.vrooli.react_component_library.v1.componenttests.GetComponentTestSweepResponse\x12\xc1\x01\n" +
+	"\x18CancelComponentTestSweep\x12Q.vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepRequest\x1aR.vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepResponse\x12\xb8\x01\n" +
+	"\x15GetComponentTestQueue\x12N.vrooli.react_component_library.v1.componenttests.GetComponentTestQueueRequest\x1aO.vrooli.react_component_library.v1.componenttests.GetComponentTestQueueResponseBlZjgithub.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/componenttests;componenttests_v1b\x06proto3"
 
 var (
 	file_react_component_library_v1_componenttests_component_tests_proto_rawDescOnce sync.Once
@@ -1048,49 +1662,73 @@ func file_react_component_library_v1_componenttests_component_tests_proto_rawDes
 	return file_react_component_library_v1_componenttests_component_tests_proto_rawDescData
 }
 
-var file_react_component_library_v1_componenttests_component_tests_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_react_component_library_v1_componenttests_component_tests_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_react_component_library_v1_componenttests_component_tests_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_react_component_library_v1_componenttests_component_tests_proto_goTypes = []any{
-	(*RunComponentTestRequest)(nil),          // 0: vrooli.react_component_library.v1.componenttests.RunComponentTestRequest
-	(*ComponentTestResult)(nil),              // 1: vrooli.react_component_library.v1.componenttests.ComponentTestResult
-	(*ComponentTestEvidence)(nil),            // 2: vrooli.react_component_library.v1.componenttests.ComponentTestEvidence
-	(*ComponentTestArtifact)(nil),            // 3: vrooli.react_component_library.v1.componenttests.ComponentTestArtifact
-	(*ComponentTestReport)(nil),              // 4: vrooli.react_component_library.v1.componenttests.ComponentTestReport
-	(*RunComponentTestResponse)(nil),         // 5: vrooli.react_component_library.v1.componenttests.RunComponentTestResponse
-	(*RerunComponentTestRequest)(nil),        // 6: vrooli.react_component_library.v1.componenttests.RerunComponentTestRequest
-	(*RerunComponentTestResponse)(nil),       // 7: vrooli.react_component_library.v1.componenttests.RerunComponentTestResponse
-	(*GetComponentTestReportRequest)(nil),    // 8: vrooli.react_component_library.v1.componenttests.GetComponentTestReportRequest
-	(*GetComponentTestReportResponse)(nil),   // 9: vrooli.react_component_library.v1.componenttests.GetComponentTestReportResponse
-	(*ListComponentTestReportsRequest)(nil),  // 10: vrooli.react_component_library.v1.componenttests.ListComponentTestReportsRequest
-	(*ListComponentTestReportsResponse)(nil), // 11: vrooli.react_component_library.v1.componenttests.ListComponentTestReportsResponse
-	(*SweepComponentTestsRequest)(nil),       // 12: vrooli.react_component_library.v1.componenttests.SweepComponentTestsRequest
-	(*SweepComponentTestsResponse)(nil),      // 13: vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse
-	(*timestamppb.Timestamp)(nil),            // 14: google.protobuf.Timestamp
+	(ReportStaleReason)(0),                   // 0: vrooli.react_component_library.v1.componenttests.ReportStaleReason
+	(*RunComponentTestRequest)(nil),          // 1: vrooli.react_component_library.v1.componenttests.RunComponentTestRequest
+	(*ComponentTestResult)(nil),              // 2: vrooli.react_component_library.v1.componenttests.ComponentTestResult
+	(*ComponentTestEvidence)(nil),            // 3: vrooli.react_component_library.v1.componenttests.ComponentTestEvidence
+	(*ComponentTestArtifact)(nil),            // 4: vrooli.react_component_library.v1.componenttests.ComponentTestArtifact
+	(*ComponentTestReport)(nil),              // 5: vrooli.react_component_library.v1.componenttests.ComponentTestReport
+	(*RunComponentTestResponse)(nil),         // 6: vrooli.react_component_library.v1.componenttests.RunComponentTestResponse
+	(*RerunComponentTestRequest)(nil),        // 7: vrooli.react_component_library.v1.componenttests.RerunComponentTestRequest
+	(*RerunComponentTestResponse)(nil),       // 8: vrooli.react_component_library.v1.componenttests.RerunComponentTestResponse
+	(*GetComponentTestReportRequest)(nil),    // 9: vrooli.react_component_library.v1.componenttests.GetComponentTestReportRequest
+	(*GetComponentTestReportResponse)(nil),   // 10: vrooli.react_component_library.v1.componenttests.GetComponentTestReportResponse
+	(*ListComponentTestReportsRequest)(nil),  // 11: vrooli.react_component_library.v1.componenttests.ListComponentTestReportsRequest
+	(*ListComponentTestReportsResponse)(nil), // 12: vrooli.react_component_library.v1.componenttests.ListComponentTestReportsResponse
+	(*SweepComponentTestsRequest)(nil),       // 13: vrooli.react_component_library.v1.componenttests.SweepComponentTestsRequest
+	(*ComponentTestSweepStatus)(nil),         // 14: vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus
+	(*SweepComponentTestsResponse)(nil),      // 15: vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse
+	(*GetComponentTestSweepRequest)(nil),     // 16: vrooli.react_component_library.v1.componenttests.GetComponentTestSweepRequest
+	(*GetComponentTestSweepResponse)(nil),    // 17: vrooli.react_component_library.v1.componenttests.GetComponentTestSweepResponse
+	(*CancelComponentTestSweepRequest)(nil),  // 18: vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepRequest
+	(*CancelComponentTestSweepResponse)(nil), // 19: vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepResponse
+	(*GetComponentTestQueueRequest)(nil),     // 20: vrooli.react_component_library.v1.componenttests.GetComponentTestQueueRequest
+	(*ComponentTestQueueEntry)(nil),          // 21: vrooli.react_component_library.v1.componenttests.ComponentTestQueueEntry
+	(*GetComponentTestQueueResponse)(nil),    // 22: vrooli.react_component_library.v1.componenttests.GetComponentTestQueueResponse
+	(*timestamppb.Timestamp)(nil),            // 23: google.protobuf.Timestamp
 }
 var file_react_component_library_v1_componenttests_component_tests_proto_depIdxs = []int32{
-	2,  // 0: vrooli.react_component_library.v1.componenttests.ComponentTestResult.evidence:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestEvidence
-	14, // 1: vrooli.react_component_library.v1.componenttests.ComponentTestReport.created_at:type_name -> google.protobuf.Timestamp
-	1,  // 2: vrooli.react_component_library.v1.componenttests.ComponentTestReport.results:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestResult
-	3,  // 3: vrooli.react_component_library.v1.componenttests.ComponentTestReport.artifacts:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestArtifact
-	4,  // 4: vrooli.react_component_library.v1.componenttests.RunComponentTestResponse.report:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestReport
-	4,  // 5: vrooli.react_component_library.v1.componenttests.RerunComponentTestResponse.report:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestReport
-	4,  // 6: vrooli.react_component_library.v1.componenttests.GetComponentTestReportResponse.report:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestReport
-	4,  // 7: vrooli.react_component_library.v1.componenttests.ListComponentTestReportsResponse.reports:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestReport
-	4,  // 8: vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse.reports:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestReport
-	0,  // 9: vrooli.react_component_library.v1.componenttests.ComponentTestsService.RunComponentTest:input_type -> vrooli.react_component_library.v1.componenttests.RunComponentTestRequest
-	6,  // 10: vrooli.react_component_library.v1.componenttests.ComponentTestsService.RerunComponentTest:input_type -> vrooli.react_component_library.v1.componenttests.RerunComponentTestRequest
-	8,  // 11: vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestReport:input_type -> vrooli.react_component_library.v1.componenttests.GetComponentTestReportRequest
-	10, // 12: vrooli.react_component_library.v1.componenttests.ComponentTestsService.ListComponentTestReports:input_type -> vrooli.react_component_library.v1.componenttests.ListComponentTestReportsRequest
-	12, // 13: vrooli.react_component_library.v1.componenttests.ComponentTestsService.SweepComponentTests:input_type -> vrooli.react_component_library.v1.componenttests.SweepComponentTestsRequest
-	5,  // 14: vrooli.react_component_library.v1.componenttests.ComponentTestsService.RunComponentTest:output_type -> vrooli.react_component_library.v1.componenttests.RunComponentTestResponse
-	7,  // 15: vrooli.react_component_library.v1.componenttests.ComponentTestsService.RerunComponentTest:output_type -> vrooli.react_component_library.v1.componenttests.RerunComponentTestResponse
-	9,  // 16: vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestReport:output_type -> vrooli.react_component_library.v1.componenttests.GetComponentTestReportResponse
-	11, // 17: vrooli.react_component_library.v1.componenttests.ComponentTestsService.ListComponentTestReports:output_type -> vrooli.react_component_library.v1.componenttests.ListComponentTestReportsResponse
-	13, // 18: vrooli.react_component_library.v1.componenttests.ComponentTestsService.SweepComponentTests:output_type -> vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse
-	14, // [14:19] is the sub-list for method output_type
-	9,  // [9:14] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	3,  // 0: vrooli.react_component_library.v1.componenttests.ComponentTestResult.evidence:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestEvidence
+	23, // 1: vrooli.react_component_library.v1.componenttests.ComponentTestReport.created_at:type_name -> google.protobuf.Timestamp
+	2,  // 2: vrooli.react_component_library.v1.componenttests.ComponentTestReport.results:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestResult
+	4,  // 3: vrooli.react_component_library.v1.componenttests.ComponentTestReport.artifacts:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestArtifact
+	0,  // 4: vrooli.react_component_library.v1.componenttests.ComponentTestReport.stale_reason:type_name -> vrooli.react_component_library.v1.componenttests.ReportStaleReason
+	5,  // 5: vrooli.react_component_library.v1.componenttests.RunComponentTestResponse.report:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestReport
+	5,  // 6: vrooli.react_component_library.v1.componenttests.RerunComponentTestResponse.report:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestReport
+	5,  // 7: vrooli.react_component_library.v1.componenttests.GetComponentTestReportResponse.report:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestReport
+	5,  // 8: vrooli.react_component_library.v1.componenttests.ListComponentTestReportsResponse.reports:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestReport
+	23, // 9: vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus.started_at:type_name -> google.protobuf.Timestamp
+	23, // 10: vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus.completed_at:type_name -> google.protobuf.Timestamp
+	14, // 11: vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse.sweep:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus
+	14, // 12: vrooli.react_component_library.v1.componenttests.GetComponentTestSweepResponse.sweep:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus
+	14, // 13: vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepResponse.sweep:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestSweepStatus
+	23, // 14: vrooli.react_component_library.v1.componenttests.ComponentTestQueueEntry.enqueued_at:type_name -> google.protobuf.Timestamp
+	23, // 15: vrooli.react_component_library.v1.componenttests.ComponentTestQueueEntry.started_at:type_name -> google.protobuf.Timestamp
+	21, // 16: vrooli.react_component_library.v1.componenttests.GetComponentTestQueueResponse.entries:type_name -> vrooli.react_component_library.v1.componenttests.ComponentTestQueueEntry
+	1,  // 17: vrooli.react_component_library.v1.componenttests.ComponentTestsService.RunComponentTest:input_type -> vrooli.react_component_library.v1.componenttests.RunComponentTestRequest
+	7,  // 18: vrooli.react_component_library.v1.componenttests.ComponentTestsService.RerunComponentTest:input_type -> vrooli.react_component_library.v1.componenttests.RerunComponentTestRequest
+	9,  // 19: vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestReport:input_type -> vrooli.react_component_library.v1.componenttests.GetComponentTestReportRequest
+	11, // 20: vrooli.react_component_library.v1.componenttests.ComponentTestsService.ListComponentTestReports:input_type -> vrooli.react_component_library.v1.componenttests.ListComponentTestReportsRequest
+	13, // 21: vrooli.react_component_library.v1.componenttests.ComponentTestsService.SweepComponentTests:input_type -> vrooli.react_component_library.v1.componenttests.SweepComponentTestsRequest
+	16, // 22: vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestSweep:input_type -> vrooli.react_component_library.v1.componenttests.GetComponentTestSweepRequest
+	18, // 23: vrooli.react_component_library.v1.componenttests.ComponentTestsService.CancelComponentTestSweep:input_type -> vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepRequest
+	20, // 24: vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestQueue:input_type -> vrooli.react_component_library.v1.componenttests.GetComponentTestQueueRequest
+	6,  // 25: vrooli.react_component_library.v1.componenttests.ComponentTestsService.RunComponentTest:output_type -> vrooli.react_component_library.v1.componenttests.RunComponentTestResponse
+	8,  // 26: vrooli.react_component_library.v1.componenttests.ComponentTestsService.RerunComponentTest:output_type -> vrooli.react_component_library.v1.componenttests.RerunComponentTestResponse
+	10, // 27: vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestReport:output_type -> vrooli.react_component_library.v1.componenttests.GetComponentTestReportResponse
+	12, // 28: vrooli.react_component_library.v1.componenttests.ComponentTestsService.ListComponentTestReports:output_type -> vrooli.react_component_library.v1.componenttests.ListComponentTestReportsResponse
+	15, // 29: vrooli.react_component_library.v1.componenttests.ComponentTestsService.SweepComponentTests:output_type -> vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse
+	17, // 30: vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestSweep:output_type -> vrooli.react_component_library.v1.componenttests.GetComponentTestSweepResponse
+	19, // 31: vrooli.react_component_library.v1.componenttests.ComponentTestsService.CancelComponentTestSweep:output_type -> vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepResponse
+	22, // 32: vrooli.react_component_library.v1.componenttests.ComponentTestsService.GetComponentTestQueue:output_type -> vrooli.react_component_library.v1.componenttests.GetComponentTestQueueResponse
+	25, // [25:33] is the sub-list for method output_type
+	17, // [17:25] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_react_component_library_v1_componenttests_component_tests_proto_init() }
@@ -1098,18 +1736,20 @@ func file_react_component_library_v1_componenttests_component_tests_proto_init()
 	if File_react_component_library_v1_componenttests_component_tests_proto != nil {
 		return
 	}
+	file_react_component_library_v1_componenttests_component_tests_proto_msgTypes[4].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_react_component_library_v1_componenttests_component_tests_proto_rawDesc), len(file_react_component_library_v1_componenttests_component_tests_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   14,
+			NumEnums:      1,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_react_component_library_v1_componenttests_component_tests_proto_goTypes,
 		DependencyIndexes: file_react_component_library_v1_componenttests_component_tests_proto_depIdxs,
+		EnumInfos:         file_react_component_library_v1_componenttests_component_tests_proto_enumTypes,
 		MessageInfos:      file_react_component_library_v1_componenttests_component_tests_proto_msgTypes,
 	}.Build()
 	File_react_component_library_v1_componenttests_component_tests_proto = out.File

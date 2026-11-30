@@ -21,6 +21,1014 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type GetReviewSummaryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RepositoryId  int64                  `protobuf:"varint,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	ScenarioName  string                 `protobuf:"bytes,2,opt,name=scenario_name,json=scenarioName,proto3" json:"scenario_name,omitempty"`
+	Details       int32                  `protobuf:"varint,3,opt,name=details,proto3" json:"details,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReviewSummaryRequest) Reset() {
+	*x = GetReviewSummaryRequest{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReviewSummaryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReviewSummaryRequest) ProtoMessage() {}
+
+func (x *GetReviewSummaryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReviewSummaryRequest.ProtoReflect.Descriptor instead.
+func (*GetReviewSummaryRequest) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *GetReviewSummaryRequest) GetRepositoryId() int64 {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return 0
+}
+
+func (x *GetReviewSummaryRequest) GetScenarioName() string {
+	if x != nil {
+		return x.ScenarioName
+	}
+	return ""
+}
+
+func (x *GetReviewSummaryRequest) GetDetails() int32 {
+	if x != nil {
+		return x.Details
+	}
+	return 0
+}
+
+type GetReviewJobStatusRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RepositoryId  int64                  `protobuf:"varint,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	JobId         string                 `protobuf:"bytes,2,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetReviewJobStatusRequest) Reset() {
+	*x = GetReviewJobStatusRequest{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetReviewJobStatusRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetReviewJobStatusRequest) ProtoMessage() {}
+
+func (x *GetReviewJobStatusRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetReviewJobStatusRequest.ProtoReflect.Descriptor instead.
+func (*GetReviewJobStatusRequest) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GetReviewJobStatusRequest) GetRepositoryId() int64 {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return 0
+}
+
+func (x *GetReviewJobStatusRequest) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+type ReviewSummary struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	ScenarioName      string                 `protobuf:"bytes,1,opt,name=scenario_name,json=scenarioName,proto3" json:"scenario_name,omitempty"`
+	Readiness         string                 `protobuf:"bytes,2,opt,name=readiness,proto3" json:"readiness,omitempty"`
+	Dimensions        *ReviewDimensions      `protobuf:"bytes,3,opt,name=dimensions,proto3" json:"dimensions,omitempty"`
+	DimensionStatuses map[string]string      `protobuf:"bytes,4,rep,name=dimension_statuses,json=dimensionStatuses,proto3" json:"dimension_statuses,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	CheckStatuses     map[string]string      `protobuf:"bytes,5,rep,name=check_statuses,json=checkStatuses,proto3" json:"check_statuses,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Capabilities      map[string]bool        `protobuf:"bytes,6,rep,name=capabilities,proto3" json:"capabilities,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	Timestamp         string                 `protobuf:"bytes,7,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ReviewSummary) Reset() {
+	*x = ReviewSummary{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewSummary) ProtoMessage() {}
+
+func (x *ReviewSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewSummary.ProtoReflect.Descriptor instead.
+func (*ReviewSummary) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReviewSummary) GetScenarioName() string {
+	if x != nil {
+		return x.ScenarioName
+	}
+	return ""
+}
+
+func (x *ReviewSummary) GetReadiness() string {
+	if x != nil {
+		return x.Readiness
+	}
+	return ""
+}
+
+func (x *ReviewSummary) GetDimensions() *ReviewDimensions {
+	if x != nil {
+		return x.Dimensions
+	}
+	return nil
+}
+
+func (x *ReviewSummary) GetDimensionStatuses() map[string]string {
+	if x != nil {
+		return x.DimensionStatuses
+	}
+	return nil
+}
+
+func (x *ReviewSummary) GetCheckStatuses() map[string]string {
+	if x != nil {
+		return x.CheckStatuses
+	}
+	return nil
+}
+
+func (x *ReviewSummary) GetCapabilities() map[string]bool {
+	if x != nil {
+		return x.Capabilities
+	}
+	return nil
+}
+
+func (x *ReviewSummary) GetTimestamp() string {
+	if x != nil {
+		return x.Timestamp
+	}
+	return ""
+}
+
+type ReviewDimensions struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CodeQuality   *CodeQualityDimension  `protobuf:"bytes,1,opt,name=code_quality,json=codeQuality,proto3" json:"code_quality,omitempty"`
+	Tests         *TestsDimension        `protobuf:"bytes,2,opt,name=tests,proto3" json:"tests,omitempty"`
+	Standards     *StandardsDimension    `protobuf:"bytes,3,opt,name=standards,proto3" json:"standards,omitempty"`
+	Visual        *VisualDimension       `protobuf:"bytes,4,opt,name=visual,proto3" json:"visual,omitempty"`
+	Provenance    *ProvenanceDimension   `protobuf:"bytes,5,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewDimensions) Reset() {
+	*x = ReviewDimensions{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewDimensions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewDimensions) ProtoMessage() {}
+
+func (x *ReviewDimensions) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewDimensions.ProtoReflect.Descriptor instead.
+func (*ReviewDimensions) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ReviewDimensions) GetCodeQuality() *CodeQualityDimension {
+	if x != nil {
+		return x.CodeQuality
+	}
+	return nil
+}
+
+func (x *ReviewDimensions) GetTests() *TestsDimension {
+	if x != nil {
+		return x.Tests
+	}
+	return nil
+}
+
+func (x *ReviewDimensions) GetStandards() *StandardsDimension {
+	if x != nil {
+		return x.Standards
+	}
+	return nil
+}
+
+func (x *ReviewDimensions) GetVisual() *VisualDimension {
+	if x != nil {
+		return x.Visual
+	}
+	return nil
+}
+
+func (x *ReviewDimensions) GetProvenance() *ProvenanceDimension {
+	if x != nil {
+		return x.Provenance
+	}
+	return nil
+}
+
+type CodeQualityDimension struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Available     bool                   `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
+	Score         float64                `protobuf:"fixed64,2,opt,name=score,proto3" json:"score,omitempty"`
+	Violations    int32                  `protobuf:"varint,3,opt,name=violations,proto3" json:"violations,omitempty"`
+	Stale         bool                   `protobuf:"varint,4,opt,name=stale,proto3" json:"stale,omitempty"`
+	LastScan      string                 `protobuf:"bytes,5,opt,name=last_scan,json=lastScan,proto3" json:"last_scan,omitempty"`
+	TopIssues     []*CodeQualityIssue    `protobuf:"bytes,6,rep,name=top_issues,json=topIssues,proto3" json:"top_issues,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CodeQualityDimension) Reset() {
+	*x = CodeQualityDimension{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CodeQualityDimension) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CodeQualityDimension) ProtoMessage() {}
+
+func (x *CodeQualityDimension) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CodeQualityDimension.ProtoReflect.Descriptor instead.
+func (*CodeQualityDimension) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *CodeQualityDimension) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *CodeQualityDimension) GetScore() float64 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *CodeQualityDimension) GetViolations() int32 {
+	if x != nil {
+		return x.Violations
+	}
+	return 0
+}
+
+func (x *CodeQualityDimension) GetStale() bool {
+	if x != nil {
+		return x.Stale
+	}
+	return false
+}
+
+func (x *CodeQualityDimension) GetLastScan() string {
+	if x != nil {
+		return x.LastScan
+	}
+	return ""
+}
+
+func (x *CodeQualityDimension) GetTopIssues() []*CodeQualityIssue {
+	if x != nil {
+		return x.TopIssues
+	}
+	return nil
+}
+
+type CodeQualityIssue struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Category      string                 `protobuf:"bytes,1,opt,name=category,proto3" json:"category,omitempty"`
+	Count         int32                  `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CodeQualityIssue) Reset() {
+	*x = CodeQualityIssue{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CodeQualityIssue) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CodeQualityIssue) ProtoMessage() {}
+
+func (x *CodeQualityIssue) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CodeQualityIssue.ProtoReflect.Descriptor instead.
+func (*CodeQualityIssue) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *CodeQualityIssue) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *CodeQualityIssue) GetCount() int32 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+type TestsDimension struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Available     bool                   `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
+	Passed        bool                   `protobuf:"varint,2,opt,name=passed,proto3" json:"passed,omitempty"`
+	Total         int32                  `protobuf:"varint,3,opt,name=total,proto3" json:"total,omitempty"`
+	PassedCount   int32                  `protobuf:"varint,4,opt,name=passed_count,json=passedCount,proto3" json:"passed_count,omitempty"`
+	FailedCount   int32                  `protobuf:"varint,5,opt,name=failed_count,json=failedCount,proto3" json:"failed_count,omitempty"`
+	LastRun       string                 `protobuf:"bytes,6,opt,name=last_run,json=lastRun,proto3" json:"last_run,omitempty"`
+	Failures      []*TestFailure         `protobuf:"bytes,7,rep,name=failures,proto3" json:"failures,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestsDimension) Reset() {
+	*x = TestsDimension{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestsDimension) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestsDimension) ProtoMessage() {}
+
+func (x *TestsDimension) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestsDimension.ProtoReflect.Descriptor instead.
+func (*TestsDimension) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *TestsDimension) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *TestsDimension) GetPassed() bool {
+	if x != nil {
+		return x.Passed
+	}
+	return false
+}
+
+func (x *TestsDimension) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *TestsDimension) GetPassedCount() int32 {
+	if x != nil {
+		return x.PassedCount
+	}
+	return 0
+}
+
+func (x *TestsDimension) GetFailedCount() int32 {
+	if x != nil {
+		return x.FailedCount
+	}
+	return 0
+}
+
+func (x *TestsDimension) GetLastRun() string {
+	if x != nil {
+		return x.LastRun
+	}
+	return ""
+}
+
+func (x *TestsDimension) GetFailures() []*TestFailure {
+	if x != nil {
+		return x.Failures
+	}
+	return nil
+}
+
+type TestFailure struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Phase          string                 `protobuf:"bytes,1,opt,name=phase,proto3" json:"phase,omitempty"`
+	Error          string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	Classification string                 `protobuf:"bytes,3,opt,name=classification,proto3" json:"classification,omitempty"`
+	Remediation    string                 `protobuf:"bytes,4,opt,name=remediation,proto3" json:"remediation,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *TestFailure) Reset() {
+	*x = TestFailure{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestFailure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestFailure) ProtoMessage() {}
+
+func (x *TestFailure) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestFailure.ProtoReflect.Descriptor instead.
+func (*TestFailure) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *TestFailure) GetPhase() string {
+	if x != nil {
+		return x.Phase
+	}
+	return ""
+}
+
+func (x *TestFailure) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+func (x *TestFailure) GetClassification() string {
+	if x != nil {
+		return x.Classification
+	}
+	return ""
+}
+
+func (x *TestFailure) GetRemediation() string {
+	if x != nil {
+		return x.Remediation
+	}
+	return ""
+}
+
+type StandardsDimension struct {
+	state              protoimpl.MessageState      `protogen:"open.v1"`
+	Available          bool                        `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
+	BlockingViolations int32                       `protobuf:"varint,2,opt,name=blocking_violations,json=blockingViolations,proto3" json:"blocking_violations,omitempty"`
+	Warnings           int32                       `protobuf:"varint,3,opt,name=warnings,proto3" json:"warnings,omitempty"`
+	TotalViolations    int32                       `protobuf:"varint,4,opt,name=total_violations,json=totalViolations,proto3" json:"total_violations,omitempty"`
+	TopViolations      []*StandardsViolationDetail `protobuf:"bytes,5,rep,name=top_violations,json=topViolations,proto3" json:"top_violations,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *StandardsDimension) Reset() {
+	*x = StandardsDimension{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StandardsDimension) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StandardsDimension) ProtoMessage() {}
+
+func (x *StandardsDimension) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StandardsDimension.ProtoReflect.Descriptor instead.
+func (*StandardsDimension) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *StandardsDimension) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *StandardsDimension) GetBlockingViolations() int32 {
+	if x != nil {
+		return x.BlockingViolations
+	}
+	return 0
+}
+
+func (x *StandardsDimension) GetWarnings() int32 {
+	if x != nil {
+		return x.Warnings
+	}
+	return 0
+}
+
+func (x *StandardsDimension) GetTotalViolations() int32 {
+	if x != nil {
+		return x.TotalViolations
+	}
+	return 0
+}
+
+func (x *StandardsDimension) GetTopViolations() []*StandardsViolationDetail {
+	if x != nil {
+		return x.TopViolations
+	}
+	return nil
+}
+
+type StandardsViolationDetail struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	FilePath       string                 `protobuf:"bytes,1,opt,name=file_path,json=filePath,proto3" json:"file_path,omitempty"`
+	LineNumber     int32                  `protobuf:"varint,2,opt,name=line_number,json=lineNumber,proto3" json:"line_number,omitempty"`
+	Title          string                 `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	Severity       string                 `protobuf:"bytes,4,opt,name=severity,proto3" json:"severity,omitempty"`
+	Recommendation string                 `protobuf:"bytes,5,opt,name=recommendation,proto3" json:"recommendation,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *StandardsViolationDetail) Reset() {
+	*x = StandardsViolationDetail{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StandardsViolationDetail) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StandardsViolationDetail) ProtoMessage() {}
+
+func (x *StandardsViolationDetail) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StandardsViolationDetail.ProtoReflect.Descriptor instead.
+func (*StandardsViolationDetail) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *StandardsViolationDetail) GetFilePath() string {
+	if x != nil {
+		return x.FilePath
+	}
+	return ""
+}
+
+func (x *StandardsViolationDetail) GetLineNumber() int32 {
+	if x != nil {
+		return x.LineNumber
+	}
+	return 0
+}
+
+func (x *StandardsViolationDetail) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *StandardsViolationDetail) GetSeverity() string {
+	if x != nil {
+		return x.Severity
+	}
+	return ""
+}
+
+func (x *StandardsViolationDetail) GetRecommendation() string {
+	if x != nil {
+		return x.Recommendation
+	}
+	return ""
+}
+
+type VisualDimension struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	Available       bool                   `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
+	ScreenshotCount int32                  `protobuf:"varint,2,opt,name=screenshot_count,json=screenshotCount,proto3" json:"screenshot_count,omitempty"`
+	Stale           bool                   `protobuf:"varint,3,opt,name=stale,proto3" json:"stale,omitempty"`
+	LatestCapture   *VisualCaptureMeta     `protobuf:"bytes,4,opt,name=latest_capture,json=latestCapture,proto3" json:"latest_capture,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *VisualDimension) Reset() {
+	*x = VisualDimension{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VisualDimension) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VisualDimension) ProtoMessage() {}
+
+func (x *VisualDimension) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VisualDimension.ProtoReflect.Descriptor instead.
+func (*VisualDimension) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *VisualDimension) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *VisualDimension) GetScreenshotCount() int32 {
+	if x != nil {
+		return x.ScreenshotCount
+	}
+	return 0
+}
+
+func (x *VisualDimension) GetStale() bool {
+	if x != nil {
+		return x.Stale
+	}
+	return false
+}
+
+func (x *VisualDimension) GetLatestCapture() *VisualCaptureMeta {
+	if x != nil {
+		return x.LatestCapture
+	}
+	return nil
+}
+
+type VisualCaptureMeta struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	CapturedAt      string                 `protobuf:"bytes,1,opt,name=captured_at,json=capturedAt,proto3" json:"captured_at,omitempty"`
+	CommitHash      string                 `protobuf:"bytes,2,opt,name=commit_hash,json=commitHash,proto3" json:"commit_hash,omitempty"`
+	ScreenshotCount int32                  `protobuf:"varint,3,opt,name=screenshot_count,json=screenshotCount,proto3" json:"screenshot_count,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *VisualCaptureMeta) Reset() {
+	*x = VisualCaptureMeta{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VisualCaptureMeta) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VisualCaptureMeta) ProtoMessage() {}
+
+func (x *VisualCaptureMeta) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VisualCaptureMeta.ProtoReflect.Descriptor instead.
+func (*VisualCaptureMeta) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *VisualCaptureMeta) GetCapturedAt() string {
+	if x != nil {
+		return x.CapturedAt
+	}
+	return ""
+}
+
+func (x *VisualCaptureMeta) GetCommitHash() string {
+	if x != nil {
+		return x.CommitHash
+	}
+	return ""
+}
+
+func (x *VisualCaptureMeta) GetScreenshotCount() int32 {
+	if x != nil {
+		return x.ScreenshotCount
+	}
+	return 0
+}
+
+type ProvenanceDimension struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Available     bool                   `protobuf:"varint,1,opt,name=available,proto3" json:"available,omitempty"`
+	TracedFiles   int32                  `protobuf:"varint,2,opt,name=traced_files,json=tracedFiles,proto3" json:"traced_files,omitempty"`
+	UntracedFiles []string               `protobuf:"bytes,3,rep,name=untraced_files,json=untracedFiles,proto3" json:"untraced_files,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProvenanceDimension) Reset() {
+	*x = ProvenanceDimension{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProvenanceDimension) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProvenanceDimension) ProtoMessage() {}
+
+func (x *ProvenanceDimension) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProvenanceDimension.ProtoReflect.Descriptor instead.
+func (*ProvenanceDimension) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ProvenanceDimension) GetAvailable() bool {
+	if x != nil {
+		return x.Available
+	}
+	return false
+}
+
+func (x *ProvenanceDimension) GetTracedFiles() int32 {
+	if x != nil {
+		return x.TracedFiles
+	}
+	return 0
+}
+
+func (x *ProvenanceDimension) GetUntracedFiles() []string {
+	if x != nil {
+		return x.UntracedFiles
+	}
+	return nil
+}
+
+type ReviewJobStatus struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	JobId             string                 `protobuf:"bytes,1,opt,name=job_id,json=jobId,proto3" json:"job_id,omitempty"`
+	Status            string                 `protobuf:"bytes,2,opt,name=status,proto3" json:"status,omitempty"`
+	Checks            map[string]string      `protobuf:"bytes,3,rep,name=checks,proto3" json:"checks,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	CheckExecutionIds map[string]string      `protobuf:"bytes,4,rep,name=check_execution_ids,json=checkExecutionIds,proto3" json:"check_execution_ids,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Summary           *ReviewSummary         `protobuf:"bytes,5,opt,name=summary,proto3" json:"summary,omitempty"`
+	StartedAt         string                 `protobuf:"bytes,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	Error             string                 `protobuf:"bytes,7,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ReviewJobStatus) Reset() {
+	*x = ReviewJobStatus{}
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewJobStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewJobStatus) ProtoMessage() {}
+
+func (x *ReviewJobStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewJobStatus.ProtoReflect.Descriptor instead.
+func (*ReviewJobStatus) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ReviewJobStatus) GetJobId() string {
+	if x != nil {
+		return x.JobId
+	}
+	return ""
+}
+
+func (x *ReviewJobStatus) GetStatus() string {
+	if x != nil {
+		return x.Status
+	}
+	return ""
+}
+
+func (x *ReviewJobStatus) GetChecks() map[string]string {
+	if x != nil {
+		return x.Checks
+	}
+	return nil
+}
+
+func (x *ReviewJobStatus) GetCheckExecutionIds() map[string]string {
+	if x != nil {
+		return x.CheckExecutionIds
+	}
+	return nil
+}
+
+func (x *ReviewJobStatus) GetSummary() *ReviewSummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+func (x *ReviewJobStatus) GetStartedAt() string {
+	if x != nil {
+		return x.StartedAt
+	}
+	return ""
+}
+
+func (x *ReviewJobStatus) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 type StartReviewRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RepositoryId  int64                  `protobuf:"varint,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
@@ -34,7 +1042,7 @@ type StartReviewRequest struct {
 
 func (x *StartReviewRequest) Reset() {
 	*x = StartReviewRequest{}
-	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[0]
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -46,7 +1054,7 @@ func (x *StartReviewRequest) String() string {
 func (*StartReviewRequest) ProtoMessage() {}
 
 func (x *StartReviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[0]
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -59,7 +1067,7 @@ func (x *StartReviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartReviewRequest.ProtoReflect.Descriptor instead.
 func (*StartReviewRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{0}
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *StartReviewRequest) GetRepositoryId() int64 {
@@ -111,7 +1119,7 @@ type ReadinessThresholds struct {
 
 func (x *ReadinessThresholds) Reset() {
 	*x = ReadinessThresholds{}
-	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[1]
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -123,7 +1131,7 @@ func (x *ReadinessThresholds) String() string {
 func (*ReadinessThresholds) ProtoMessage() {}
 
 func (x *ReadinessThresholds) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[1]
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -136,7 +1144,7 @@ func (x *ReadinessThresholds) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadinessThresholds.ProtoReflect.Descriptor instead.
 func (*ReadinessThresholds) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{1}
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ReadinessThresholds) GetCodeQualityMinScore() float64 {
@@ -190,7 +1198,7 @@ type StartReviewResponse struct {
 
 func (x *StartReviewResponse) Reset() {
 	*x = StartReviewResponse{}
-	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[2]
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -202,7 +1210,7 @@ func (x *StartReviewResponse) String() string {
 func (*StartReviewResponse) ProtoMessage() {}
 
 func (x *StartReviewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[2]
+	mi := &file_git_control_tower_v1_review_review_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -215,7 +1223,7 @@ func (x *StartReviewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartReviewResponse.ProtoReflect.Descriptor instead.
 func (*StartReviewResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{2}
+	return file_git_control_tower_v1_review_review_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *StartReviewResponse) GetJobId() string {
@@ -229,7 +1237,110 @@ var File_git_control_tower_v1_review_review_proto protoreflect.FileDescriptor
 
 const file_git_control_tower_v1_review_review_proto_rawDesc = "" +
 	"\n" +
-	"(git-control-tower/v1/review/review.proto\x12\"vrooli.git_control_tower.v1.review\"\xe9\x01\n" +
+	"(git-control-tower/v1/review/review.proto\x12\"vrooli.git_control_tower.v1.review\"}\n" +
+	"\x17GetReviewSummaryRequest\x12#\n" +
+	"\rrepository_id\x18\x01 \x01(\x03R\frepositoryId\x12#\n" +
+	"\rscenario_name\x18\x02 \x01(\tR\fscenarioName\x12\x18\n" +
+	"\adetails\x18\x03 \x01(\x05R\adetails\"W\n" +
+	"\x19GetReviewJobStatusRequest\x12#\n" +
+	"\rrepository_id\x18\x01 \x01(\x03R\frepositoryId\x12\x15\n" +
+	"\x06job_id\x18\x02 \x01(\tR\x05jobId\"\xde\x05\n" +
+	"\rReviewSummary\x12#\n" +
+	"\rscenario_name\x18\x01 \x01(\tR\fscenarioName\x12\x1c\n" +
+	"\treadiness\x18\x02 \x01(\tR\treadiness\x12T\n" +
+	"\n" +
+	"dimensions\x18\x03 \x01(\v24.vrooli.git_control_tower.v1.review.ReviewDimensionsR\n" +
+	"dimensions\x12w\n" +
+	"\x12dimension_statuses\x18\x04 \x03(\v2H.vrooli.git_control_tower.v1.review.ReviewSummary.DimensionStatusesEntryR\x11dimensionStatuses\x12k\n" +
+	"\x0echeck_statuses\x18\x05 \x03(\v2D.vrooli.git_control_tower.v1.review.ReviewSummary.CheckStatusesEntryR\rcheckStatuses\x12g\n" +
+	"\fcapabilities\x18\x06 \x03(\v2C.vrooli.git_control_tower.v1.review.ReviewSummary.CapabilitiesEntryR\fcapabilities\x12\x1c\n" +
+	"\ttimestamp\x18\a \x01(\tR\ttimestamp\x1aD\n" +
+	"\x16DimensionStatusesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a@\n" +
+	"\x12CheckStatusesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a?\n" +
+	"\x11CapabilitiesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\bR\x05value:\x028\x01\"\xb5\x03\n" +
+	"\x10ReviewDimensions\x12[\n" +
+	"\fcode_quality\x18\x01 \x01(\v28.vrooli.git_control_tower.v1.review.CodeQualityDimensionR\vcodeQuality\x12H\n" +
+	"\x05tests\x18\x02 \x01(\v22.vrooli.git_control_tower.v1.review.TestsDimensionR\x05tests\x12T\n" +
+	"\tstandards\x18\x03 \x01(\v26.vrooli.git_control_tower.v1.review.StandardsDimensionR\tstandards\x12K\n" +
+	"\x06visual\x18\x04 \x01(\v23.vrooli.git_control_tower.v1.review.VisualDimensionR\x06visual\x12W\n" +
+	"\n" +
+	"provenance\x18\x05 \x01(\v27.vrooli.git_control_tower.v1.review.ProvenanceDimensionR\n" +
+	"provenance\"\xf2\x01\n" +
+	"\x14CodeQualityDimension\x12\x1c\n" +
+	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x14\n" +
+	"\x05score\x18\x02 \x01(\x01R\x05score\x12\x1e\n" +
+	"\n" +
+	"violations\x18\x03 \x01(\x05R\n" +
+	"violations\x12\x14\n" +
+	"\x05stale\x18\x04 \x01(\bR\x05stale\x12\x1b\n" +
+	"\tlast_scan\x18\x05 \x01(\tR\blastScan\x12S\n" +
+	"\n" +
+	"top_issues\x18\x06 \x03(\v24.vrooli.git_control_tower.v1.review.CodeQualityIssueR\ttopIssues\"D\n" +
+	"\x10CodeQualityIssue\x12\x1a\n" +
+	"\bcategory\x18\x01 \x01(\tR\bcategory\x12\x14\n" +
+	"\x05count\x18\x02 \x01(\x05R\x05count\"\x8a\x02\n" +
+	"\x0eTestsDimension\x12\x1c\n" +
+	"\tavailable\x18\x01 \x01(\bR\tavailable\x12\x16\n" +
+	"\x06passed\x18\x02 \x01(\bR\x06passed\x12\x14\n" +
+	"\x05total\x18\x03 \x01(\x05R\x05total\x12!\n" +
+	"\fpassed_count\x18\x04 \x01(\x05R\vpassedCount\x12!\n" +
+	"\ffailed_count\x18\x05 \x01(\x05R\vfailedCount\x12\x19\n" +
+	"\blast_run\x18\x06 \x01(\tR\alastRun\x12K\n" +
+	"\bfailures\x18\a \x03(\v2/.vrooli.git_control_tower.v1.review.TestFailureR\bfailures\"\x83\x01\n" +
+	"\vTestFailure\x12\x14\n" +
+	"\x05phase\x18\x01 \x01(\tR\x05phase\x12\x14\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\x12&\n" +
+	"\x0eclassification\x18\x03 \x01(\tR\x0eclassification\x12 \n" +
+	"\vremediation\x18\x04 \x01(\tR\vremediation\"\x8f\x02\n" +
+	"\x12StandardsDimension\x12\x1c\n" +
+	"\tavailable\x18\x01 \x01(\bR\tavailable\x12/\n" +
+	"\x13blocking_violations\x18\x02 \x01(\x05R\x12blockingViolations\x12\x1a\n" +
+	"\bwarnings\x18\x03 \x01(\x05R\bwarnings\x12)\n" +
+	"\x10total_violations\x18\x04 \x01(\x05R\x0ftotalViolations\x12c\n" +
+	"\x0etop_violations\x18\x05 \x03(\v2<.vrooli.git_control_tower.v1.review.StandardsViolationDetailR\rtopViolations\"\xb2\x01\n" +
+	"\x18StandardsViolationDetail\x12\x1b\n" +
+	"\tfile_path\x18\x01 \x01(\tR\bfilePath\x12\x1f\n" +
+	"\vline_number\x18\x02 \x01(\x05R\n" +
+	"lineNumber\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x1a\n" +
+	"\bseverity\x18\x04 \x01(\tR\bseverity\x12&\n" +
+	"\x0erecommendation\x18\x05 \x01(\tR\x0erecommendation\"\xce\x01\n" +
+	"\x0fVisualDimension\x12\x1c\n" +
+	"\tavailable\x18\x01 \x01(\bR\tavailable\x12)\n" +
+	"\x10screenshot_count\x18\x02 \x01(\x05R\x0fscreenshotCount\x12\x14\n" +
+	"\x05stale\x18\x03 \x01(\bR\x05stale\x12\\\n" +
+	"\x0elatest_capture\x18\x04 \x01(\v25.vrooli.git_control_tower.v1.review.VisualCaptureMetaR\rlatestCapture\"\x80\x01\n" +
+	"\x11VisualCaptureMeta\x12\x1f\n" +
+	"\vcaptured_at\x18\x01 \x01(\tR\n" +
+	"capturedAt\x12\x1f\n" +
+	"\vcommit_hash\x18\x02 \x01(\tR\n" +
+	"commitHash\x12)\n" +
+	"\x10screenshot_count\x18\x03 \x01(\x05R\x0fscreenshotCount\"}\n" +
+	"\x13ProvenanceDimension\x12\x1c\n" +
+	"\tavailable\x18\x01 \x01(\bR\tavailable\x12!\n" +
+	"\ftraced_files\x18\x02 \x01(\x05R\vtracedFiles\x12%\n" +
+	"\x0euntraced_files\x18\x03 \x03(\tR\runtracedFiles\"\x98\x04\n" +
+	"\x0fReviewJobStatus\x12\x15\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId\x12\x16\n" +
+	"\x06status\x18\x02 \x01(\tR\x06status\x12W\n" +
+	"\x06checks\x18\x03 \x03(\v2?.vrooli.git_control_tower.v1.review.ReviewJobStatus.ChecksEntryR\x06checks\x12z\n" +
+	"\x13check_execution_ids\x18\x04 \x03(\v2J.vrooli.git_control_tower.v1.review.ReviewJobStatus.CheckExecutionIdsEntryR\x11checkExecutionIds\x12K\n" +
+	"\asummary\x18\x05 \x01(\v21.vrooli.git_control_tower.v1.review.ReviewSummaryR\asummary\x12\x1d\n" +
+	"\n" +
+	"started_at\x18\x06 \x01(\tR\tstartedAt\x12\x14\n" +
+	"\x05error\x18\a \x01(\tR\x05error\x1a9\n" +
+	"\vChecksEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aD\n" +
+	"\x16CheckExecutionIdsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe9\x01\n" +
 	"\x12StartReviewRequest\x12#\n" +
 	"\rrepository_id\x18\x01 \x01(\x03R\frepositoryId\x12#\n" +
 	"\rscenario_name\x18\x02 \x01(\tR\fscenarioName\x12\x16\n" +
@@ -246,9 +1357,12 @@ const file_git_control_tower_v1_review_review_proto_rawDesc = "" +
 	"\x13require_screenshots\x18\x05 \x01(\bR\x12requireScreenshots\x12#\n" +
 	"\rrequire_tests\x18\x06 \x01(\bR\frequireTests\",\n" +
 	"\x13StartReviewResponse\x12\x15\n" +
-	"\x06job_id\x18\x01 \x01(\tR\x05jobId2\x89\x01\n" +
+	"\x06job_id\x18\x01 \x01(\tR\x05jobId2\x8c\x03\n" +
 	"\rReviewService\x12x\n" +
-	"\x05Start\x126.vrooli.git_control_tower.v1.review.StartReviewRequest\x1a7.vrooli.git_control_tower.v1.review.StartReviewResponseBVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/review;review_v1b\x06proto3"
+	"\x05Start\x126.vrooli.git_control_tower.v1.review.StartReviewRequest\x1a7.vrooli.git_control_tower.v1.review.StartReviewResponse\x12|\n" +
+	"\n" +
+	"GetSummary\x12;.vrooli.git_control_tower.v1.review.GetReviewSummaryRequest\x1a1.vrooli.git_control_tower.v1.review.ReviewSummary\x12\x82\x01\n" +
+	"\fGetJobStatus\x12=.vrooli.git_control_tower.v1.review.GetReviewJobStatusRequest\x1a3.vrooli.git_control_tower.v1.review.ReviewJobStatusBVZTgithub.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/review;review_v1b\x06proto3"
 
 var (
 	file_git_control_tower_v1_review_review_proto_rawDescOnce sync.Once
@@ -262,21 +1376,60 @@ func file_git_control_tower_v1_review_review_proto_rawDescGZIP() []byte {
 	return file_git_control_tower_v1_review_review_proto_rawDescData
 }
 
-var file_git_control_tower_v1_review_review_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
+var file_git_control_tower_v1_review_review_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_git_control_tower_v1_review_review_proto_goTypes = []any{
-	(*StartReviewRequest)(nil),  // 0: vrooli.git_control_tower.v1.review.StartReviewRequest
-	(*ReadinessThresholds)(nil), // 1: vrooli.git_control_tower.v1.review.ReadinessThresholds
-	(*StartReviewResponse)(nil), // 2: vrooli.git_control_tower.v1.review.StartReviewResponse
+	(*GetReviewSummaryRequest)(nil),   // 0: vrooli.git_control_tower.v1.review.GetReviewSummaryRequest
+	(*GetReviewJobStatusRequest)(nil), // 1: vrooli.git_control_tower.v1.review.GetReviewJobStatusRequest
+	(*ReviewSummary)(nil),             // 2: vrooli.git_control_tower.v1.review.ReviewSummary
+	(*ReviewDimensions)(nil),          // 3: vrooli.git_control_tower.v1.review.ReviewDimensions
+	(*CodeQualityDimension)(nil),      // 4: vrooli.git_control_tower.v1.review.CodeQualityDimension
+	(*CodeQualityIssue)(nil),          // 5: vrooli.git_control_tower.v1.review.CodeQualityIssue
+	(*TestsDimension)(nil),            // 6: vrooli.git_control_tower.v1.review.TestsDimension
+	(*TestFailure)(nil),               // 7: vrooli.git_control_tower.v1.review.TestFailure
+	(*StandardsDimension)(nil),        // 8: vrooli.git_control_tower.v1.review.StandardsDimension
+	(*StandardsViolationDetail)(nil),  // 9: vrooli.git_control_tower.v1.review.StandardsViolationDetail
+	(*VisualDimension)(nil),           // 10: vrooli.git_control_tower.v1.review.VisualDimension
+	(*VisualCaptureMeta)(nil),         // 11: vrooli.git_control_tower.v1.review.VisualCaptureMeta
+	(*ProvenanceDimension)(nil),       // 12: vrooli.git_control_tower.v1.review.ProvenanceDimension
+	(*ReviewJobStatus)(nil),           // 13: vrooli.git_control_tower.v1.review.ReviewJobStatus
+	(*StartReviewRequest)(nil),        // 14: vrooli.git_control_tower.v1.review.StartReviewRequest
+	(*ReadinessThresholds)(nil),       // 15: vrooli.git_control_tower.v1.review.ReadinessThresholds
+	(*StartReviewResponse)(nil),       // 16: vrooli.git_control_tower.v1.review.StartReviewResponse
+	nil,                               // 17: vrooli.git_control_tower.v1.review.ReviewSummary.DimensionStatusesEntry
+	nil,                               // 18: vrooli.git_control_tower.v1.review.ReviewSummary.CheckStatusesEntry
+	nil,                               // 19: vrooli.git_control_tower.v1.review.ReviewSummary.CapabilitiesEntry
+	nil,                               // 20: vrooli.git_control_tower.v1.review.ReviewJobStatus.ChecksEntry
+	nil,                               // 21: vrooli.git_control_tower.v1.review.ReviewJobStatus.CheckExecutionIdsEntry
 }
 var file_git_control_tower_v1_review_review_proto_depIdxs = []int32{
-	1, // 0: vrooli.git_control_tower.v1.review.StartReviewRequest.thresholds:type_name -> vrooli.git_control_tower.v1.review.ReadinessThresholds
-	0, // 1: vrooli.git_control_tower.v1.review.ReviewService.Start:input_type -> vrooli.git_control_tower.v1.review.StartReviewRequest
-	2, // 2: vrooli.git_control_tower.v1.review.ReviewService.Start:output_type -> vrooli.git_control_tower.v1.review.StartReviewResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	1, // [1:1] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	3,  // 0: vrooli.git_control_tower.v1.review.ReviewSummary.dimensions:type_name -> vrooli.git_control_tower.v1.review.ReviewDimensions
+	17, // 1: vrooli.git_control_tower.v1.review.ReviewSummary.dimension_statuses:type_name -> vrooli.git_control_tower.v1.review.ReviewSummary.DimensionStatusesEntry
+	18, // 2: vrooli.git_control_tower.v1.review.ReviewSummary.check_statuses:type_name -> vrooli.git_control_tower.v1.review.ReviewSummary.CheckStatusesEntry
+	19, // 3: vrooli.git_control_tower.v1.review.ReviewSummary.capabilities:type_name -> vrooli.git_control_tower.v1.review.ReviewSummary.CapabilitiesEntry
+	4,  // 4: vrooli.git_control_tower.v1.review.ReviewDimensions.code_quality:type_name -> vrooli.git_control_tower.v1.review.CodeQualityDimension
+	6,  // 5: vrooli.git_control_tower.v1.review.ReviewDimensions.tests:type_name -> vrooli.git_control_tower.v1.review.TestsDimension
+	8,  // 6: vrooli.git_control_tower.v1.review.ReviewDimensions.standards:type_name -> vrooli.git_control_tower.v1.review.StandardsDimension
+	10, // 7: vrooli.git_control_tower.v1.review.ReviewDimensions.visual:type_name -> vrooli.git_control_tower.v1.review.VisualDimension
+	12, // 8: vrooli.git_control_tower.v1.review.ReviewDimensions.provenance:type_name -> vrooli.git_control_tower.v1.review.ProvenanceDimension
+	5,  // 9: vrooli.git_control_tower.v1.review.CodeQualityDimension.top_issues:type_name -> vrooli.git_control_tower.v1.review.CodeQualityIssue
+	7,  // 10: vrooli.git_control_tower.v1.review.TestsDimension.failures:type_name -> vrooli.git_control_tower.v1.review.TestFailure
+	9,  // 11: vrooli.git_control_tower.v1.review.StandardsDimension.top_violations:type_name -> vrooli.git_control_tower.v1.review.StandardsViolationDetail
+	11, // 12: vrooli.git_control_tower.v1.review.VisualDimension.latest_capture:type_name -> vrooli.git_control_tower.v1.review.VisualCaptureMeta
+	20, // 13: vrooli.git_control_tower.v1.review.ReviewJobStatus.checks:type_name -> vrooli.git_control_tower.v1.review.ReviewJobStatus.ChecksEntry
+	21, // 14: vrooli.git_control_tower.v1.review.ReviewJobStatus.check_execution_ids:type_name -> vrooli.git_control_tower.v1.review.ReviewJobStatus.CheckExecutionIdsEntry
+	2,  // 15: vrooli.git_control_tower.v1.review.ReviewJobStatus.summary:type_name -> vrooli.git_control_tower.v1.review.ReviewSummary
+	15, // 16: vrooli.git_control_tower.v1.review.StartReviewRequest.thresholds:type_name -> vrooli.git_control_tower.v1.review.ReadinessThresholds
+	14, // 17: vrooli.git_control_tower.v1.review.ReviewService.Start:input_type -> vrooli.git_control_tower.v1.review.StartReviewRequest
+	0,  // 18: vrooli.git_control_tower.v1.review.ReviewService.GetSummary:input_type -> vrooli.git_control_tower.v1.review.GetReviewSummaryRequest
+	1,  // 19: vrooli.git_control_tower.v1.review.ReviewService.GetJobStatus:input_type -> vrooli.git_control_tower.v1.review.GetReviewJobStatusRequest
+	16, // 20: vrooli.git_control_tower.v1.review.ReviewService.Start:output_type -> vrooli.git_control_tower.v1.review.StartReviewResponse
+	2,  // 21: vrooli.git_control_tower.v1.review.ReviewService.GetSummary:output_type -> vrooli.git_control_tower.v1.review.ReviewSummary
+	13, // 22: vrooli.git_control_tower.v1.review.ReviewService.GetJobStatus:output_type -> vrooli.git_control_tower.v1.review.ReviewJobStatus
+	20, // [20:23] is the sub-list for method output_type
+	17, // [17:20] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_git_control_tower_v1_review_review_proto_init() }
@@ -290,7 +1443,7 @@ func file_git_control_tower_v1_review_review_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_git_control_tower_v1_review_review_proto_rawDesc), len(file_git_control_tower_v1_review_review_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   3,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -56,6 +56,9 @@ const (
 	// DeviceServiceInspectDeviceProcedure is the fully-qualified name of the DeviceService's
 	// InspectDevice RPC.
 	DeviceServiceInspectDeviceProcedure = "/vrooli.device_control.v1.devices.DeviceService/InspectDevice"
+	// DeviceServiceInspectSystemInventoryProcedure is the fully-qualified name of the DeviceService's
+	// InspectSystemInventory RPC.
+	DeviceServiceInspectSystemInventoryProcedure = "/vrooli.device_control.v1.devices.DeviceService/InspectSystemInventory"
 )
 
 // DeviceServiceClient is a client for the vrooli.device_control.v1.devices.DeviceService service.
@@ -74,6 +77,8 @@ type DeviceServiceClient interface {
 	InstallApp(context.Context, *connect.Request[devices.InstallAppRequest]) (*connect.Response[devices.InstallAppResponse], error)
 	// Read-only hardware/runtime qualification. No arbitrary device commands.
 	InspectDevice(context.Context, *connect.Request[devices.InspectDeviceRequest]) (*connect.Response[devices.InspectDeviceResponse], error)
+	// Lease-bound bounded system inventory. Returns facts only, never raw command output.
+	InspectSystemInventory(context.Context, *connect.Request[devices.InspectSystemInventoryRequest]) (*connect.Response[devices.InspectSystemInventoryResponse], error)
 }
 
 // NewDeviceServiceClient constructs a client for the vrooli.device_control.v1.devices.DeviceService
@@ -135,19 +140,26 @@ func NewDeviceServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(deviceServiceMethods.ByName("InspectDevice")),
 			connect.WithClientOptions(opts...),
 		),
+		inspectSystemInventory: connect.NewClient[devices.InspectSystemInventoryRequest, devices.InspectSystemInventoryResponse](
+			httpClient,
+			baseURL+DeviceServiceInspectSystemInventoryProcedure,
+			connect.WithSchema(deviceServiceMethods.ByName("InspectSystemInventory")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // deviceServiceClient implements DeviceServiceClient.
 type deviceServiceClient struct {
-	listDevices     *connect.Client[devices.ListDevicesRequest, devices.ListDevicesResponse]
-	connectDevice   *connect.Client[devices.ConnectDeviceRequest, devices.ConnectDeviceResponse]
-	reconnectDevice *connect.Client[devices.ReconnectDeviceRequest, devices.ReconnectDeviceResponse]
-	executeVolume   *connect.Client[devices.ExecuteVolumeRequest, devices.ExecuteVolumeResponse]
-	captureDevice   *connect.Client[devices.CaptureDeviceRequest, devices.CaptureDeviceResponse]
-	launchApp       *connect.Client[devices.LaunchAppRequest, devices.LaunchAppResponse]
-	installApp      *connect.Client[devices.InstallAppRequest, devices.InstallAppResponse]
-	inspectDevice   *connect.Client[devices.InspectDeviceRequest, devices.InspectDeviceResponse]
+	listDevices            *connect.Client[devices.ListDevicesRequest, devices.ListDevicesResponse]
+	connectDevice          *connect.Client[devices.ConnectDeviceRequest, devices.ConnectDeviceResponse]
+	reconnectDevice        *connect.Client[devices.ReconnectDeviceRequest, devices.ReconnectDeviceResponse]
+	executeVolume          *connect.Client[devices.ExecuteVolumeRequest, devices.ExecuteVolumeResponse]
+	captureDevice          *connect.Client[devices.CaptureDeviceRequest, devices.CaptureDeviceResponse]
+	launchApp              *connect.Client[devices.LaunchAppRequest, devices.LaunchAppResponse]
+	installApp             *connect.Client[devices.InstallAppRequest, devices.InstallAppResponse]
+	inspectDevice          *connect.Client[devices.InspectDeviceRequest, devices.InspectDeviceResponse]
+	inspectSystemInventory *connect.Client[devices.InspectSystemInventoryRequest, devices.InspectSystemInventoryResponse]
 }
 
 // ListDevices calls vrooli.device_control.v1.devices.DeviceService.ListDevices.
@@ -190,6 +202,12 @@ func (c *deviceServiceClient) InspectDevice(ctx context.Context, req *connect.Re
 	return c.inspectDevice.CallUnary(ctx, req)
 }
 
+// InspectSystemInventory calls
+// vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory.
+func (c *deviceServiceClient) InspectSystemInventory(ctx context.Context, req *connect.Request[devices.InspectSystemInventoryRequest]) (*connect.Response[devices.InspectSystemInventoryResponse], error) {
+	return c.inspectSystemInventory.CallUnary(ctx, req)
+}
+
 // DeviceServiceHandler is an implementation of the vrooli.device_control.v1.devices.DeviceService
 // service.
 type DeviceServiceHandler interface {
@@ -207,6 +225,8 @@ type DeviceServiceHandler interface {
 	InstallApp(context.Context, *connect.Request[devices.InstallAppRequest]) (*connect.Response[devices.InstallAppResponse], error)
 	// Read-only hardware/runtime qualification. No arbitrary device commands.
 	InspectDevice(context.Context, *connect.Request[devices.InspectDeviceRequest]) (*connect.Response[devices.InspectDeviceResponse], error)
+	// Lease-bound bounded system inventory. Returns facts only, never raw command output.
+	InspectSystemInventory(context.Context, *connect.Request[devices.InspectSystemInventoryRequest]) (*connect.Response[devices.InspectSystemInventoryResponse], error)
 }
 
 // NewDeviceServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -264,6 +284,12 @@ func NewDeviceServiceHandler(svc DeviceServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(deviceServiceMethods.ByName("InspectDevice")),
 		connect.WithHandlerOptions(opts...),
 	)
+	deviceServiceInspectSystemInventoryHandler := connect.NewUnaryHandler(
+		DeviceServiceInspectSystemInventoryProcedure,
+		svc.InspectSystemInventory,
+		connect.WithSchema(deviceServiceMethods.ByName("InspectSystemInventory")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.device_control.v1.devices.DeviceService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DeviceServiceListDevicesProcedure:
@@ -282,6 +308,8 @@ func NewDeviceServiceHandler(svc DeviceServiceHandler, opts ...connect.HandlerOp
 			deviceServiceInstallAppHandler.ServeHTTP(w, r)
 		case DeviceServiceInspectDeviceProcedure:
 			deviceServiceInspectDeviceHandler.ServeHTTP(w, r)
+		case DeviceServiceInspectSystemInventoryProcedure:
+			deviceServiceInspectSystemInventoryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -321,4 +349,8 @@ func (UnimplementedDeviceServiceHandler) InstallApp(context.Context, *connect.Re
 
 func (UnimplementedDeviceServiceHandler) InspectDevice(context.Context, *connect.Request[devices.InspectDeviceRequest]) (*connect.Response[devices.InspectDeviceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.devices.DeviceService.InspectDevice is not implemented"))
+}
+
+func (UnimplementedDeviceServiceHandler) InspectSystemInventory(context.Context, *connect.Request[devices.InspectSystemInventoryRequest]) (*connect.Response[devices.InspectSystemInventoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory is not implemented"))
 }

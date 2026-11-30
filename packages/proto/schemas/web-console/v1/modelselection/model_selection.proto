@@ -20,6 +20,35 @@ message GetRoleModelChoicesRequest {
   string business_account_id = 4;
 }
 
+enum RouteKind {
+  ROUTE_KIND_UNSPECIFIED = 0;
+  ROUTE_KIND_LOCAL = 1;
+  ROUTE_KIND_OWN_KEY = 2;
+  ROUTE_KIND_VROOLI_CREDITS = 3;
+  ROUTE_KIND_HOSTED = 4;
+}
+
+enum LimitKind {
+  LIMIT_KIND_UNSPECIFIED = 0;
+  // This route does not make a per-use monetary charge.
+  LIMIT_KIND_NO_MONETARY_SPEND = 1;
+  // The operator selects a hard credits ceiling from owner-provided options.
+  LIMIT_KIND_SELECTABLE_CREDITS_CAP = 2;
+  // The source owner has not provided a hard per-run spend limit.
+  LIMIT_KIND_NOT_REPORTED = 3;
+  // The owner enforces the displayed maximum in the declared unit.
+  LIMIT_KIND_OWNER_ENFORCED_VALUE = 4;
+}
+
+message ApplicableLimit {
+  LimitKind kind = 1;
+  int64 max_value = 2;
+  string unit = 3;
+  string provenance = 4;
+  repeated int64 options = 5;
+  int64 default_value = 6;
+}
+
 message RoleModelChoice {
   string model = 1;
   string source = 2;
@@ -38,6 +67,13 @@ message RoleModelChoice {
   string display_name = 11;
   // Eligibility was checked with the billing authority for this response.
   bool policy_current = 12;
+  // Provenance for context_window_tokens, from the selected harness's verified reader.
+  // Empty means the window is unknown or its source has not been established.
+  string context_window_source = 13;
+  // Derived only from the owner-declared source contract; UNSPECIFIED stays unknown.
+  RouteKind route_kind = 14;
+  // Funding ceiling or explicit absence of an owner-reported hard limit.
+  ApplicableLimit applicable_limit = 15;
 }
 
 message GetRoleModelChoicesResponse {

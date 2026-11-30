@@ -35,6 +35,9 @@ const (
 const (
 	// RunsServiceGetRunProcedure is the fully-qualified name of the RunsService's GetRun RPC.
 	RunsServiceGetRunProcedure = "/vrooli.vrooli_bridge.v1.runs.RunsService/GetRun"
+	// RunsServiceGetLocalTargetReceiptProcedure is the fully-qualified name of the RunsService's
+	// GetLocalTargetReceipt RPC.
+	RunsServiceGetLocalTargetReceiptProcedure = "/vrooli.vrooli_bridge.v1.runs.RunsService/GetLocalTargetReceipt"
 	// RunsServiceListRunsProcedure is the fully-qualified name of the RunsService's ListRuns RPC.
 	RunsServiceListRunsProcedure = "/vrooli.vrooli_bridge.v1.runs.RunsService/ListRuns"
 	// RunsServiceWaitRunProcedure is the fully-qualified name of the RunsService's WaitRun RPC.
@@ -55,6 +58,10 @@ type RunsServiceClient interface {
 	// status transitions, exit, artifact refs). Owner-gated. Re-attaching to a
 	// run after a client disconnect is just calling GetRun again.
 	GetRun(context.Context, *connect.Request[runs.GetRunRequest]) (*connect.Response[runs.GetRunResponse], error)
+	// GetLocalTargetReceipt projects a terminal run and its persisted event
+	// history into explicitly local-only evidence. Owner-gated; the response
+	// always has lane_eligible=false and cannot certify a real target lane.
+	GetLocalTargetReceipt(context.Context, *connect.Request[runs.GetLocalTargetReceiptRequest]) (*connect.Response[runs.GetLocalTargetReceiptResponse], error)
 	// ListRuns returns runs newest-first, optionally filtered by node. Owner-gated.
 	ListRuns(context.Context, *connect.Request[runs.ListRunsRequest]) (*connect.Response[runs.ListRunsResponse], error)
 	// WaitRun blocks server-side and returns EXACTLY ONCE when the run reaches a
@@ -95,6 +102,12 @@ func NewRunsServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(runsServiceMethods.ByName("GetRun")),
 			connect.WithClientOptions(opts...),
 		),
+		getLocalTargetReceipt: connect.NewClient[runs.GetLocalTargetReceiptRequest, runs.GetLocalTargetReceiptResponse](
+			httpClient,
+			baseURL+RunsServiceGetLocalTargetReceiptProcedure,
+			connect.WithSchema(runsServiceMethods.ByName("GetLocalTargetReceipt")),
+			connect.WithClientOptions(opts...),
+		),
 		listRuns: connect.NewClient[runs.ListRunsRequest, runs.ListRunsResponse](
 			httpClient,
 			baseURL+RunsServiceListRunsProcedure,
@@ -130,17 +143,23 @@ func NewRunsServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 
 // runsServiceClient implements RunsServiceClient.
 type runsServiceClient struct {
-	getRun          *connect.Client[runs.GetRunRequest, runs.GetRunResponse]
-	listRuns        *connect.Client[runs.ListRunsRequest, runs.ListRunsResponse]
-	waitRun         *connect.Client[runs.WaitRunRequest, runs.WaitRunResponse]
-	abortRun        *connect.Client[runs.AbortRunRequest, runs.AbortRunResponse]
-	streamRunEvents *connect.Client[runs.StreamRunEventsRequest, runs.RunEventMessage]
-	reportRunEvent  *connect.Client[runs.ReportRunEventRequest, runs.ReportRunEventResponse]
+	getRun                *connect.Client[runs.GetRunRequest, runs.GetRunResponse]
+	getLocalTargetReceipt *connect.Client[runs.GetLocalTargetReceiptRequest, runs.GetLocalTargetReceiptResponse]
+	listRuns              *connect.Client[runs.ListRunsRequest, runs.ListRunsResponse]
+	waitRun               *connect.Client[runs.WaitRunRequest, runs.WaitRunResponse]
+	abortRun              *connect.Client[runs.AbortRunRequest, runs.AbortRunResponse]
+	streamRunEvents       *connect.Client[runs.StreamRunEventsRequest, runs.RunEventMessage]
+	reportRunEvent        *connect.Client[runs.ReportRunEventRequest, runs.ReportRunEventResponse]
 }
 
 // GetRun calls vrooli.vrooli_bridge.v1.runs.RunsService.GetRun.
 func (c *runsServiceClient) GetRun(ctx context.Context, req *connect.Request[runs.GetRunRequest]) (*connect.Response[runs.GetRunResponse], error) {
 	return c.getRun.CallUnary(ctx, req)
+}
+
+// GetLocalTargetReceipt calls vrooli.vrooli_bridge.v1.runs.RunsService.GetLocalTargetReceipt.
+func (c *runsServiceClient) GetLocalTargetReceipt(ctx context.Context, req *connect.Request[runs.GetLocalTargetReceiptRequest]) (*connect.Response[runs.GetLocalTargetReceiptResponse], error) {
+	return c.getLocalTargetReceipt.CallUnary(ctx, req)
 }
 
 // ListRuns calls vrooli.vrooli_bridge.v1.runs.RunsService.ListRuns.
@@ -174,6 +193,10 @@ type RunsServiceHandler interface {
 	// status transitions, exit, artifact refs). Owner-gated. Re-attaching to a
 	// run after a client disconnect is just calling GetRun again.
 	GetRun(context.Context, *connect.Request[runs.GetRunRequest]) (*connect.Response[runs.GetRunResponse], error)
+	// GetLocalTargetReceipt projects a terminal run and its persisted event
+	// history into explicitly local-only evidence. Owner-gated; the response
+	// always has lane_eligible=false and cannot certify a real target lane.
+	GetLocalTargetReceipt(context.Context, *connect.Request[runs.GetLocalTargetReceiptRequest]) (*connect.Response[runs.GetLocalTargetReceiptResponse], error)
 	// ListRuns returns runs newest-first, optionally filtered by node. Owner-gated.
 	ListRuns(context.Context, *connect.Request[runs.ListRunsRequest]) (*connect.Response[runs.ListRunsResponse], error)
 	// WaitRun blocks server-side and returns EXACTLY ONCE when the run reaches a
@@ -210,6 +233,12 @@ func NewRunsServiceHandler(svc RunsServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(runsServiceMethods.ByName("GetRun")),
 		connect.WithHandlerOptions(opts...),
 	)
+	runsServiceGetLocalTargetReceiptHandler := connect.NewUnaryHandler(
+		RunsServiceGetLocalTargetReceiptProcedure,
+		svc.GetLocalTargetReceipt,
+		connect.WithSchema(runsServiceMethods.ByName("GetLocalTargetReceipt")),
+		connect.WithHandlerOptions(opts...),
+	)
 	runsServiceListRunsHandler := connect.NewUnaryHandler(
 		RunsServiceListRunsProcedure,
 		svc.ListRuns,
@@ -244,6 +273,8 @@ func NewRunsServiceHandler(svc RunsServiceHandler, opts ...connect.HandlerOption
 		switch r.URL.Path {
 		case RunsServiceGetRunProcedure:
 			runsServiceGetRunHandler.ServeHTTP(w, r)
+		case RunsServiceGetLocalTargetReceiptProcedure:
+			runsServiceGetLocalTargetReceiptHandler.ServeHTTP(w, r)
 		case RunsServiceListRunsProcedure:
 			runsServiceListRunsHandler.ServeHTTP(w, r)
 		case RunsServiceWaitRunProcedure:
@@ -265,6 +296,10 @@ type UnimplementedRunsServiceHandler struct{}
 
 func (UnimplementedRunsServiceHandler) GetRun(context.Context, *connect.Request[runs.GetRunRequest]) (*connect.Response[runs.GetRunResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.runs.RunsService.GetRun is not implemented"))
+}
+
+func (UnimplementedRunsServiceHandler) GetLocalTargetReceipt(context.Context, *connect.Request[runs.GetLocalTargetReceiptRequest]) (*connect.Response[runs.GetLocalTargetReceiptResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.vrooli_bridge.v1.runs.RunsService.GetLocalTargetReceipt is not implemented"))
 }
 
 func (UnimplementedRunsServiceHandler) ListRuns(context.Context, *connect.Request[runs.ListRunsRequest]) (*connect.Response[runs.ListRunsResponse], error) {

@@ -23,6 +23,7 @@ class CommissionState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     COMMISSION_STATE_LIVE: _ClassVar[CommissionState]
     COMMISSION_STATE_PAUSED: _ClassVar[CommissionState]
     COMMISSION_STATE_LIMITED: _ClassVar[CommissionState]
+    COMMISSION_STATE_HALTED: _ClassVar[CommissionState]
 
 class MatchKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -63,6 +64,7 @@ COMMISSION_STATE_STOPPED: CommissionState
 COMMISSION_STATE_LIVE: CommissionState
 COMMISSION_STATE_PAUSED: CommissionState
 COMMISSION_STATE_LIMITED: CommissionState
+COMMISSION_STATE_HALTED: CommissionState
 MATCH_KIND_UNSPECIFIED: MatchKind
 MATCH_KIND_EXACT: MatchKind
 MATCH_KIND_RELATED: MatchKind
@@ -112,7 +114,7 @@ class TopicRef(_message.Message):
     def __init__(self, topic: _Optional[str] = ..., basis: _Optional[str] = ..., source: _Optional[str] = ...) -> None: ...
 
 class CommissionSummary(_message.Message):
-    __slots__ = ("id", "folder", "title", "state", "state_rule", "state_evidence", "stalled", "topics", "topics_evidence", "started", "allowance_end", "last_write", "claim", "session", "launched_by", "ended", "touched_after_end", "never_started", "entry_reading", "historical_settlement")
+    __slots__ = ("id", "folder", "title", "state", "state_rule", "state_evidence", "stalled", "topics", "topics_evidence", "started", "allowance_end", "last_write", "claim", "session", "launched_by", "ended", "touched_after_end", "never_started", "entry_reading", "historical_settlement", "flags", "halt")
     ID_FIELD_NUMBER: _ClassVar[int]
     FOLDER_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
@@ -133,6 +135,8 @@ class CommissionSummary(_message.Message):
     NEVER_STARTED_FIELD_NUMBER: _ClassVar[int]
     ENTRY_READING_FIELD_NUMBER: _ClassVar[int]
     HISTORICAL_SETTLEMENT_FIELD_NUMBER: _ClassVar[int]
+    FLAGS_FIELD_NUMBER: _ClassVar[int]
+    HALT_FIELD_NUMBER: _ClassVar[int]
     id: str
     folder: str
     title: _evidence_pb2.DerivedText
@@ -153,7 +157,45 @@ class CommissionSummary(_message.Message):
     never_started: _commission_pb2.NeverStarted
     entry_reading: _commission_pb2.EntryReading
     historical_settlement: HistoricalSettlement
-    def __init__(self, id: _Optional[str] = ..., folder: _Optional[str] = ..., title: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., state: _Optional[_Union[CommissionState, str]] = ..., state_rule: _Optional[str] = ..., state_evidence: _Optional[_Iterable[_Union[_evidence_pb2.Evidence, _Mapping]]] = ..., stalled: _Optional[bool] = ..., topics: _Optional[_Iterable[_Union[TopicRef, _Mapping]]] = ..., topics_evidence: _Optional[_Union[_evidence_pb2.Evidence, _Mapping]] = ..., started: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., allowance_end: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., last_write: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., claim: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., session: _Optional[_Union[SessionMatch, _Mapping]] = ..., launched_by: _Optional[str] = ..., ended: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., touched_after_end: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., never_started: _Optional[_Union[_commission_pb2.NeverStarted, _Mapping]] = ..., entry_reading: _Optional[_Union[_commission_pb2.EntryReading, _Mapping]] = ..., historical_settlement: _Optional[_Union[HistoricalSettlement, _Mapping]] = ...) -> None: ...
+    flags: _containers.RepeatedScalarFieldContainer[str]
+    halt: TurnHalt
+    def __init__(self, id: _Optional[str] = ..., folder: _Optional[str] = ..., title: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., state: _Optional[_Union[CommissionState, str]] = ..., state_rule: _Optional[str] = ..., state_evidence: _Optional[_Iterable[_Union[_evidence_pb2.Evidence, _Mapping]]] = ..., stalled: _Optional[bool] = ..., topics: _Optional[_Iterable[_Union[TopicRef, _Mapping]]] = ..., topics_evidence: _Optional[_Union[_evidence_pb2.Evidence, _Mapping]] = ..., started: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., allowance_end: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., last_write: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., claim: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., session: _Optional[_Union[SessionMatch, _Mapping]] = ..., launched_by: _Optional[str] = ..., ended: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., touched_after_end: _Optional[_Union[_evidence_pb2.DerivedTime, _Mapping]] = ..., never_started: _Optional[_Union[_commission_pb2.NeverStarted, _Mapping]] = ..., entry_reading: _Optional[_Union[_commission_pb2.EntryReading, _Mapping]] = ..., historical_settlement: _Optional[_Union[HistoricalSettlement, _Mapping]] = ..., flags: _Optional[_Iterable[str]] = ..., halt: _Optional[_Union[TurnHalt, _Mapping]] = ...) -> None: ...
+
+class TurnHalt(_message.Message):
+    __slots__ = ("at", "turn_id", "source", "message", "codex_error_info", "http_status", "error_class", "meaning", "rule", "recovery_action", "attempts", "max_attempts", "next_attempt_at", "escalation", "escalated", "last_outcome")
+    AT_FIELD_NUMBER: _ClassVar[int]
+    TURN_ID_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    CODEX_ERROR_INFO_FIELD_NUMBER: _ClassVar[int]
+    HTTP_STATUS_FIELD_NUMBER: _ClassVar[int]
+    ERROR_CLASS_FIELD_NUMBER: _ClassVar[int]
+    MEANING_FIELD_NUMBER: _ClassVar[int]
+    RULE_FIELD_NUMBER: _ClassVar[int]
+    RECOVERY_ACTION_FIELD_NUMBER: _ClassVar[int]
+    ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
+    MAX_ATTEMPTS_FIELD_NUMBER: _ClassVar[int]
+    NEXT_ATTEMPT_AT_FIELD_NUMBER: _ClassVar[int]
+    ESCALATION_FIELD_NUMBER: _ClassVar[int]
+    ESCALATED_FIELD_NUMBER: _ClassVar[int]
+    LAST_OUTCOME_FIELD_NUMBER: _ClassVar[int]
+    at: _timestamp_pb2.Timestamp
+    turn_id: str
+    source: str
+    message: str
+    codex_error_info: str
+    http_status: int
+    error_class: str
+    meaning: str
+    rule: str
+    recovery_action: str
+    attempts: int
+    max_attempts: int
+    next_attempt_at: _timestamp_pb2.Timestamp
+    escalation: str
+    escalated: bool
+    last_outcome: str
+    def __init__(self, at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., turn_id: _Optional[str] = ..., source: _Optional[str] = ..., message: _Optional[str] = ..., codex_error_info: _Optional[str] = ..., http_status: _Optional[int] = ..., error_class: _Optional[str] = ..., meaning: _Optional[str] = ..., rule: _Optional[str] = ..., recovery_action: _Optional[str] = ..., attempts: _Optional[int] = ..., max_attempts: _Optional[int] = ..., next_attempt_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., escalation: _Optional[str] = ..., escalated: _Optional[bool] = ..., last_outcome: _Optional[str] = ...) -> None: ...
 
 class HistoricalSettlement(_message.Message):
     __slots__ = ("status", "as_of", "recorded_at", "reason", "evidence_paths", "recorded_by", "activity_start", "activity_end")
@@ -260,7 +302,7 @@ class ReviewTouch(_message.Message):
     def __init__(self, review_id: _Optional[str] = ..., file: _Optional[_Union[_evidence_pb2.FileFact, _Mapping]] = ...) -> None: ...
 
 class TopicSummary(_message.Message):
-    __slots__ = ("topic", "title", "commission_ids", "mission", "mission_check", "live_commission_ids", "paused_commission_ids", "limited_commission_ids", "aliases", "last_research_write", "last_review", "workspace_files")
+    __slots__ = ("topic", "title", "commission_ids", "mission", "mission_check", "live_commission_ids", "paused_commission_ids", "limited_commission_ids", "halted_commission_ids", "aliases", "last_research_write", "last_review", "workspace_files", "landed_10d", "last_landed_at")
     TOPIC_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     COMMISSION_IDS_FIELD_NUMBER: _ClassVar[int]
@@ -269,10 +311,13 @@ class TopicSummary(_message.Message):
     LIVE_COMMISSION_IDS_FIELD_NUMBER: _ClassVar[int]
     PAUSED_COMMISSION_IDS_FIELD_NUMBER: _ClassVar[int]
     LIMITED_COMMISSION_IDS_FIELD_NUMBER: _ClassVar[int]
+    HALTED_COMMISSION_IDS_FIELD_NUMBER: _ClassVar[int]
     ALIASES_FIELD_NUMBER: _ClassVar[int]
     LAST_RESEARCH_WRITE_FIELD_NUMBER: _ClassVar[int]
     LAST_REVIEW_FIELD_NUMBER: _ClassVar[int]
     WORKSPACE_FILES_FIELD_NUMBER: _ClassVar[int]
+    LANDED_10D_FIELD_NUMBER: _ClassVar[int]
+    LAST_LANDED_AT_FIELD_NUMBER: _ClassVar[int]
     topic: str
     title: _evidence_pb2.DerivedText
     commission_ids: _containers.RepeatedScalarFieldContainer[str]
@@ -281,11 +326,14 @@ class TopicSummary(_message.Message):
     live_commission_ids: _containers.RepeatedScalarFieldContainer[str]
     paused_commission_ids: _containers.RepeatedScalarFieldContainer[str]
     limited_commission_ids: _containers.RepeatedScalarFieldContainer[str]
+    halted_commission_ids: _containers.RepeatedScalarFieldContainer[str]
     aliases: _containers.RepeatedScalarFieldContainer[str]
     last_research_write: ResearchWrite
     last_review: ReviewTouch
     workspace_files: TopicWorkspaceFiles
-    def __init__(self, topic: _Optional[str] = ..., title: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., commission_ids: _Optional[_Iterable[str]] = ..., mission: _Optional[_Union[_evidence_pb2.FileFact, _Mapping]] = ..., mission_check: _Optional[_Union[MissionCheck, _Mapping]] = ..., live_commission_ids: _Optional[_Iterable[str]] = ..., paused_commission_ids: _Optional[_Iterable[str]] = ..., limited_commission_ids: _Optional[_Iterable[str]] = ..., aliases: _Optional[_Iterable[str]] = ..., last_research_write: _Optional[_Union[ResearchWrite, _Mapping]] = ..., last_review: _Optional[_Union[ReviewTouch, _Mapping]] = ..., workspace_files: _Optional[_Union[TopicWorkspaceFiles, _Mapping]] = ...) -> None: ...
+    landed_10d: int
+    last_landed_at: str
+    def __init__(self, topic: _Optional[str] = ..., title: _Optional[_Union[_evidence_pb2.DerivedText, _Mapping]] = ..., commission_ids: _Optional[_Iterable[str]] = ..., mission: _Optional[_Union[_evidence_pb2.FileFact, _Mapping]] = ..., mission_check: _Optional[_Union[MissionCheck, _Mapping]] = ..., live_commission_ids: _Optional[_Iterable[str]] = ..., paused_commission_ids: _Optional[_Iterable[str]] = ..., limited_commission_ids: _Optional[_Iterable[str]] = ..., halted_commission_ids: _Optional[_Iterable[str]] = ..., aliases: _Optional[_Iterable[str]] = ..., last_research_write: _Optional[_Union[ResearchWrite, _Mapping]] = ..., last_review: _Optional[_Union[ReviewTouch, _Mapping]] = ..., workspace_files: _Optional[_Union[TopicWorkspaceFiles, _Mapping]] = ..., landed_10d: _Optional[int] = ..., last_landed_at: _Optional[str] = ...) -> None: ...
 
 class TopicOptionalFile(_message.Message):
     __slots__ = ("file", "evidence")
@@ -330,7 +378,7 @@ class GetOverviewRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class GetOverviewResponse(_message.Message):
-    __slots__ = ("generated_at", "research_home", "state_counts", "running", "overlaps", "lenses", "unreadable", "latest_research_write", "web_console_access_kind", "web_console_access", "open_overlaps")
+    __slots__ = ("generated_at", "research_home", "state_counts", "running", "overlaps", "lenses", "unreadable", "latest_research_write", "web_console_access_kind", "web_console_access", "open_overlaps", "answers_waiting")
     GENERATED_AT_FIELD_NUMBER: _ClassVar[int]
     RESEARCH_HOME_FIELD_NUMBER: _ClassVar[int]
     STATE_COUNTS_FIELD_NUMBER: _ClassVar[int]
@@ -342,6 +390,7 @@ class GetOverviewResponse(_message.Message):
     WEB_CONSOLE_ACCESS_KIND_FIELD_NUMBER: _ClassVar[int]
     WEB_CONSOLE_ACCESS_FIELD_NUMBER: _ClassVar[int]
     OPEN_OVERLAPS_FIELD_NUMBER: _ClassVar[int]
+    ANSWERS_WAITING_FIELD_NUMBER: _ClassVar[int]
     generated_at: _timestamp_pb2.Timestamp
     research_home: str
     state_counts: _containers.RepeatedCompositeFieldContainer[StateCount]
@@ -353,7 +402,24 @@ class GetOverviewResponse(_message.Message):
     web_console_access_kind: WebConsoleAccess
     web_console_access: str
     open_overlaps: _containers.RepeatedCompositeFieldContainer[Overlap]
-    def __init__(self, generated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., research_home: _Optional[str] = ..., state_counts: _Optional[_Iterable[_Union[StateCount, _Mapping]]] = ..., running: _Optional[_Iterable[_Union[CommissionSummary, _Mapping]]] = ..., overlaps: _Optional[_Iterable[_Union[Overlap, _Mapping]]] = ..., lenses: _Optional[_Iterable[_Union[Lens, _Mapping]]] = ..., unreadable: _Optional[_Iterable[_Union[_evidence_pb2.Evidence, _Mapping]]] = ..., latest_research_write: _Optional[_Union[ResearchWrite, _Mapping]] = ..., web_console_access_kind: _Optional[_Union[WebConsoleAccess, str]] = ..., web_console_access: _Optional[str] = ..., open_overlaps: _Optional[_Iterable[_Union[Overlap, _Mapping]]] = ...) -> None: ...
+    answers_waiting: _containers.RepeatedCompositeFieldContainer[AnswerWaiting]
+    def __init__(self, generated_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., research_home: _Optional[str] = ..., state_counts: _Optional[_Iterable[_Union[StateCount, _Mapping]]] = ..., running: _Optional[_Iterable[_Union[CommissionSummary, _Mapping]]] = ..., overlaps: _Optional[_Iterable[_Union[Overlap, _Mapping]]] = ..., lenses: _Optional[_Iterable[_Union[Lens, _Mapping]]] = ..., unreadable: _Optional[_Iterable[_Union[_evidence_pb2.Evidence, _Mapping]]] = ..., latest_research_write: _Optional[_Union[ResearchWrite, _Mapping]] = ..., web_console_access_kind: _Optional[_Union[WebConsoleAccess, str]] = ..., web_console_access: _Optional[str] = ..., open_overlaps: _Optional[_Iterable[_Union[Overlap, _Mapping]]] = ..., answers_waiting: _Optional[_Iterable[_Union[AnswerWaiting, _Mapping]]] = ...) -> None: ...
+
+class AnswerWaiting(_message.Message):
+    __slots__ = ("owner", "item_id", "answer", "answered_at", "inbox", "live_window_reads")
+    OWNER_FIELD_NUMBER: _ClassVar[int]
+    ITEM_ID_FIELD_NUMBER: _ClassVar[int]
+    ANSWER_FIELD_NUMBER: _ClassVar[int]
+    ANSWERED_AT_FIELD_NUMBER: _ClassVar[int]
+    INBOX_FIELD_NUMBER: _ClassVar[int]
+    LIVE_WINDOW_READS_FIELD_NUMBER: _ClassVar[int]
+    owner: str
+    item_id: str
+    answer: str
+    answered_at: _timestamp_pb2.Timestamp
+    inbox: str
+    live_window_reads: bool
+    def __init__(self, owner: _Optional[str] = ..., item_id: _Optional[str] = ..., answer: _Optional[str] = ..., answered_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., inbox: _Optional[str] = ..., live_window_reads: _Optional[bool] = ...) -> None: ...
 
 class ListCommissionsRequest(_message.Message):
     __slots__ = ("states",)

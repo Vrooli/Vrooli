@@ -177,3 +177,63 @@ func TestGPUCapacityIndexReorderReturnsClaimBeforeRefusing(t *testing.T) {
 		t.Fatalf("reordered GPU admitted or claim leaked: err=%v calls=%v", err, runner.calls)
 	}
 }
+
+func TestListActiveCapacityClaimsFiltersByOwnerAndReleaseTargetsTheClaim(t *testing.T) {
+	runner := &stubRunner{responses: []stubResponse{
+		{output: []byte(`{"claims":[{"claim_id":"c1","owner_id":"svc:resident:a","resource_kind":"ram","status":"granted"},{"claim_id":"c2","owner_id":"other:x","resource_kind":"vram","status":"granted"}]}`)},
+		{output: []byte(`{"claim_id":"c1"}`)},
+	}}
+	client := New(WithRunner(runner))
+	claims, err := client.ListActiveCapacityClaims(context.Background(), func(owner string) bool { return strings.HasPrefix(owner, "svc:resident:") })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(claims) != 1 || claims[0].ClaimID != "c1" || claims[0].ResourceKind != "ram" {
+		t.Fatalf("claims = %+v", claims)
+	}
+	if err := client.ReleaseCapacityClaim(context.Background(), claims[0].ClaimID); err != nil {
+		t.Fatal(err)
+	}
+	if !equalArgs(runner.calls[0].args, []string{"capacity", "list", "--active", "--json"}) || !equalArgs(runner.calls[1].args, []string{"capacity", "release", "--claim-id", "c1", "--json"}) {
+		t.Fatalf("calls = %+v", runner.calls)
+	}
+}
+
+func TestGPUCapacityActivityReportsAdoptTheNewGenerationSoHeartbeatsStayValid(t *testing.T) {
+	runner := &stubRunner{responses: []stubResponse{
+		{output: []byte(`{"gpus":[{"index":0,"uuid":"GPU-1"}]}`)},
+		{output: []byte(`{"verdict":{"kind":"grant"},"claim":{"claim_id":"claim-1","generation":4,"owner_id":"op","gpu_index":0,"resource_kind":"vram","amount_bytes":1,"status":"granted"}}`)},
+		{output: []byte(`{"gpus":[{"index":0,"uuid":"GPU-1"}]}`)},
+		{output: []byte(`{"claim_id":"claim-1","generation":5,"status":"granted","activity_state":"active"}`)},
+		{output: []byte(`{"claim_id":"claim-1","generation":5,"status":"granted"}`)},
+		{output: []byte(`{"claim_id":"claim-1","generation":6,"status":"granted","activity_state":"idle"}`)},
+		{output: []byte(`{"claim_id":"claim-1","generation":5,"status":"granted","activity_state":"active"}`)},
+	}}
+	lease, err := New(WithRunner(runner)).AcquireGPUCapacity(context.Background(), GPUCapacityRequest{OwnerID: "op", GPUUUID: "GPU-1", VRAMBytes: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.ReportActivity(context.Background(), true); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.Heartbeat(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := lease.ReportActivity(context.Background(), false); err != nil {
+		t.Fatal(err)
+	}
+	if !equalArgs(runner.calls[3].args, []string{"capacity", "activity", "--claim-id", "claim-1", "--generation", "4", "--state", "active", "--json"}) {
+		t.Fatalf("activity args = %v", runner.calls[3].args)
+	}
+	if !equalArgs(runner.calls[4].args, []string{"capacity", "heartbeat", "--claim-id", "claim-1", "--generation", "5", "--ttl", "15m0s", "--json"}) {
+		t.Fatalf("heartbeat after activity must use the new generation: %v", runner.calls[4].args)
+	}
+	if !equalArgs(runner.calls[5].args, []string{"capacity", "activity", "--claim-id", "claim-1", "--generation", "5", "--state", "idle", "--json"}) {
+		t.Fatalf("second activity args = %v", runner.calls[5].args)
+	}
+	// A reply that does not advance the generation or echo the requested state is
+	// not a confirmed report.
+	if err := lease.ReportActivity(context.Background(), true); err == nil {
+		t.Fatal("an activity report with a stale generation in the reply was accepted")
+	}
+}

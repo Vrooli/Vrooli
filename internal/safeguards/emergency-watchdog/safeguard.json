@@ -47,7 +47,7 @@
       }
     }
   },
-  "notes": "The watchdog's pressure thresholds are declared in infrastructure-manager/setpoint/reliability-setpoint.json; this manifest intentionally carries no private CPU deadband. The portable report-only decision binary reads hostpressure directly. Platform scheduling remains owned by each host's native scheduler.",
+  "notes": "The watchdog's pressure thresholds are declared in infrastructure-manager/setpoint/reliability-setpoint.json; this manifest intentionally carries no private CPU deadband. The portable watchdog reads hostpressure directly. On Linux it may queue a start for an enabled canonical core user unit after evidence of start-limit exhaustion, while holding the update fences. The native scheduler retains its rate limits.",
   "verificationCheck": {
     "files": [
       "$USER_HOME/.vrooli/libexec/vrooli-watchdog"

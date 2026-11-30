@@ -57,6 +57,16 @@ func TestRawProbeCommandsRequireCurrentRightsBeforeInference(t *testing.T) {
 	}
 }
 
+func TestModelCommandsExposeManagedGGUFImport(t *testing.T) {
+	group := Commands(&Handlers{})
+	for _, command := range group.Subcommands {
+		if command.Name == "import-gguf" {
+			return
+		}
+	}
+	t.Fatal("managed model command group does not expose import-gguf")
+}
+
 func TestRawModelInferenceCommandsRequireVerifiedLocalDaemon(t *testing.T) {
 	var normalDaemonUsed bool
 	h := &Handlers{

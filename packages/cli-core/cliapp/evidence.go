@@ -106,6 +106,9 @@ type PrimitiveEvidenceArtifact struct {
 	ManifestHash string `json:"manifest_hash,omitempty"`
 	// Commands is the per-command evidence, sorted by Path for stable diffs.
 	Commands []CommandPrimitiveEvidence `json:"commands"`
+	// OrphanBindings lists "group Binding" handlers registered with no manifest
+	// command, sorted. Empty for a consistent command tree.
+	OrphanBindings []string `json:"orphan_bindings,omitempty"`
 }
 
 // CommandPrimitiveEvidence records, for one command, both what the manifest
@@ -130,6 +133,10 @@ type CommandPrimitiveEvidence struct {
 	// ObservedPrimitive is the cli-core primitive class the handler was built
 	// from (Command.PrimitiveEvidence()). Empty means no primitive evidence.
 	ObservedPrimitive string `json:"observed_primitive,omitempty"`
+	// Unavailable is the binding key the manifest declares for this command
+	// when no handler is registered for it (Command.Unavailable()); the command
+	// fails when used. Empty for a command that can run.
+	Unavailable string `json:"unavailable,omitempty"`
 }
 
 // EvidenceExportInput carries the assembled command metadata the exporter reads.
@@ -177,6 +184,9 @@ func BuildPrimitiveEvidence(in EvidenceExportInput) (PrimitiveEvidenceArtifact, 
 
 	var entries []CommandPrimitiveEvidence
 	for _, g := range in.Groups {
+		for _, binding := range g.OrphanBindings {
+			artifact.OrphanBindings = append(artifact.OrphanBindings, g.Name+" "+binding)
+		}
 		for _, c := range g.Subcommands {
 			entry, err := commandEvidence(g.Name, c, bindings)
 			if err != nil {
@@ -193,6 +203,7 @@ func BuildPrimitiveEvidence(in EvidenceExportInput) (PrimitiveEvidenceArtifact, 
 		entries = append(entries, entry)
 	}
 
+	sort.Strings(artifact.OrphanBindings)
 	sort.Slice(entries, func(i, j int) bool { return entries[i].Path < entries[j].Path })
 	artifact.Commands = entries
 	return artifact, nil
@@ -222,6 +233,7 @@ func commandEvidence(group string, c Command, bindings map[string]string) (Comma
 		DeclaredPrimitive: string(declared.Primitive),
 		DeclaredException: string(declared.Exception),
 		ObservedPrimitive: string(observed),
+		Unavailable:       c.unavailable,
 	}, nil
 }
 
@@ -238,8 +250,12 @@ func manifestBindingIndex(raw []byte) map[string]string {
 		return out
 	}
 	for _, g := range m.Groups {
+		group := g.Name
+		if g.Flat {
+			group = ""
+		}
 		for _, c := range g.Commands {
-			path := normalizeEvidencePath(strings.TrimSpace(g.Name + " " + c.Name))
+			path := normalizeEvidencePath(group + " " + c.Name)
 			out[path] = c.Binding.BindingKey()
 		}
 	}
@@ -261,6 +277,19 @@ func (a PrimitiveEvidenceArtifact) ObservedPrimitives() map[string]PrimitiveClas
 			continue
 		}
 		out[c.Path] = PrimitiveClass(c.ObservedPrimitive)
+	}
+	return out
+}
+
+// UnavailableCommands projects the artifact to a command-path -> binding map of
+// the commands that are declared but have no registered handler (empty for a
+// consistent command tree).
+func (a PrimitiveEvidenceArtifact) UnavailableCommands() map[string]string {
+	out := map[string]string{}
+	for _, c := range a.Commands {
+		if c.Unavailable != "" {
+			out[c.Path] = c.Unavailable
+		}
 	}
 	return out
 }

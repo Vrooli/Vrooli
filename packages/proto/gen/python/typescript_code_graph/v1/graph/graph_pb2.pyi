@@ -47,24 +47,28 @@ TS_NODE_KIND_EXPORT: TsNodeKind
 TS_NODE_KIND_ROUTE_REGISTRATION: TsNodeKind
 
 class ExtractRequest(_message.Message):
-    __slots__ = ("project_path",)
+    __slots__ = ("project_path", "profile")
     PROJECT_PATH_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_FIELD_NUMBER: _ClassVar[int]
     project_path: str
-    def __init__(self, project_path: _Optional[str] = ...) -> None: ...
+    profile: str
+    def __init__(self, project_path: _Optional[str] = ..., profile: _Optional[str] = ...) -> None: ...
 
 class ExtractResponse(_message.Message):
-    __slots__ = ("graph", "warnings", "extraction_ms", "graph_hash", "sidecar_request_id")
+    __slots__ = ("graph", "warnings", "extraction_ms", "graph_hash", "sidecar_request_id", "extraction_profile")
     GRAPH_FIELD_NUMBER: _ClassVar[int]
     WARNINGS_FIELD_NUMBER: _ClassVar[int]
     EXTRACTION_MS_FIELD_NUMBER: _ClassVar[int]
     GRAPH_HASH_FIELD_NUMBER: _ClassVar[int]
     SIDECAR_REQUEST_ID_FIELD_NUMBER: _ClassVar[int]
+    EXTRACTION_PROFILE_FIELD_NUMBER: _ClassVar[int]
     graph: _code_graph_pb2.CodeGraph
     warnings: _containers.RepeatedCompositeFieldContainer[_code_graph_pb2.CodeGraphWarning]
     extraction_ms: int
     graph_hash: str
     sidecar_request_id: str
-    def __init__(self, graph: _Optional[_Union[_code_graph_pb2.CodeGraph, _Mapping]] = ..., warnings: _Optional[_Iterable[_Union[_code_graph_pb2.CodeGraphWarning, _Mapping]]] = ..., extraction_ms: _Optional[int] = ..., graph_hash: _Optional[str] = ..., sidecar_request_id: _Optional[str] = ...) -> None: ...
+    extraction_profile: str
+    def __init__(self, graph: _Optional[_Union[_code_graph_pb2.CodeGraph, _Mapping]] = ..., warnings: _Optional[_Iterable[_Union[_code_graph_pb2.CodeGraphWarning, _Mapping]]] = ..., extraction_ms: _Optional[int] = ..., graph_hash: _Optional[str] = ..., sidecar_request_id: _Optional[str] = ..., extraction_profile: _Optional[str] = ...) -> None: ...
 
 class RewritePlanRequest(_message.Message):
     __slots__ = ("project_path", "operations")

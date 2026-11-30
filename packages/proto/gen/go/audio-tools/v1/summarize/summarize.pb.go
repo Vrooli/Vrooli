@@ -551,8 +551,9 @@ type SummarizeRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Text           string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
 	Level          SummarizeLevel         `protobuf:"varint,2,opt,name=level,proto3,enum=vrooli.audio_tools.v1.summarize.SummarizeLevel" json:"level,omitempty"`
-	Model          string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"` // optional override
+	Model          string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"` // optional provider-specific model override
 	TimeoutSeconds int32                  `protobuf:"varint,4,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
+	LocalModelRole string                 `protobuf:"bytes,5,opt,name=local_model_role,json=localModelRole,proto3" json:"local_model_role,omitempty"` // optional Audio Tools local policy role
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -613,6 +614,13 @@ func (x *SummarizeRequest) GetTimeoutSeconds() int32 {
 		return x.TimeoutSeconds
 	}
 	return 0
+}
+
+func (x *SummarizeRequest) GetLocalModelRole() string {
+	if x != nil {
+		return x.LocalModelRole
+	}
+	return ""
 }
 
 type SummarizeResponse struct {
@@ -745,13 +753,14 @@ const file_audio_tools_v1_summarize_summarize_proto_rawDesc = "" +
 	"source_url\x18\v \x01(\tR\tsourceUrl\x12\x14\n" +
 	"\x05notes\x18\f \x01(\tR\x05notes\"f\n" +
 	"\x1bListSummarizeModelsResponse\x12G\n" +
-	"\x06models\x18\x01 \x03(\v2/.vrooli.audio_tools.v1.summarize.SummarizeModelR\x06models\"\xc1\x01\n" +
+	"\x06models\x18\x01 \x03(\v2/.vrooli.audio_tools.v1.summarize.SummarizeModelR\x06models\"\xeb\x01\n" +
 	"\x10SummarizeRequest\x12\x1b\n" +
 	"\x04text\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04text\x12E\n" +
 	"\x05level\x18\x02 \x01(\x0e2/.vrooli.audio_tools.v1.summarize.SummarizeLevelR\x05level\x12\x14\n" +
 	"\x05model\x18\x03 \x01(\tR\x05model\x123\n" +
 	"\x0ftimeout_seconds\x18\x04 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\xd8\x04(\x00R\x0etimeoutSeconds\"\x9d\x02\n" +
+	"\xbaH\a\x1a\x05\x18\xd8\x04(\x00R\x0etimeoutSeconds\x12(\n" +
+	"\x10local_model_role\x18\x05 \x01(\tR\x0elocalModelRole\"\x9d\x02\n" +
 	"\x11SummarizeResponse\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12#\n" +
 	"\rprompt_tokens\x18\x02 \x01(\x05R\fpromptTokens\x12#\n" +

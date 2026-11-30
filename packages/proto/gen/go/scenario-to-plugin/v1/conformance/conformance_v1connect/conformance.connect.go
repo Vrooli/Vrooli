@@ -36,6 +36,9 @@ const (
 	// ConformanceServiceCheckProcedure is the fully-qualified name of the ConformanceService's Check
 	// RPC.
 	ConformanceServiceCheckProcedure = "/vrooli.scenario_to_plugin.v1.conformance.ConformanceService/Check"
+	// ConformanceServiceGetHistoryProcedure is the fully-qualified name of the ConformanceService's
+	// GetHistory RPC.
+	ConformanceServiceGetHistoryProcedure = "/vrooli.scenario_to_plugin.v1.conformance.ConformanceService/GetHistory"
 )
 
 // ConformanceServiceClient is a client for the
@@ -43,6 +46,8 @@ const (
 type ConformanceServiceClient interface {
 	// Runs all fail-closed package conformance rules.
 	Check(context.Context, *connect.Request[conformance.CheckRequest]) (*connect.Response[conformance.CheckResponse], error)
+	// Reads the most recent bounded history for one package without running checks.
+	GetHistory(context.Context, *connect.Request[conformance.GetHistoryRequest]) (*connect.Response[conformance.GetHistoryResponse], error)
 }
 
 // NewConformanceServiceClient constructs a client for the
@@ -63,12 +68,19 @@ func NewConformanceServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(conformanceServiceMethods.ByName("Check")),
 			connect.WithClientOptions(opts...),
 		),
+		getHistory: connect.NewClient[conformance.GetHistoryRequest, conformance.GetHistoryResponse](
+			httpClient,
+			baseURL+ConformanceServiceGetHistoryProcedure,
+			connect.WithSchema(conformanceServiceMethods.ByName("GetHistory")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // conformanceServiceClient implements ConformanceServiceClient.
 type conformanceServiceClient struct {
-	check *connect.Client[conformance.CheckRequest, conformance.CheckResponse]
+	check      *connect.Client[conformance.CheckRequest, conformance.CheckResponse]
+	getHistory *connect.Client[conformance.GetHistoryRequest, conformance.GetHistoryResponse]
 }
 
 // Check calls vrooli.scenario_to_plugin.v1.conformance.ConformanceService.Check.
@@ -76,11 +88,18 @@ func (c *conformanceServiceClient) Check(ctx context.Context, req *connect.Reque
 	return c.check.CallUnary(ctx, req)
 }
 
+// GetHistory calls vrooli.scenario_to_plugin.v1.conformance.ConformanceService.GetHistory.
+func (c *conformanceServiceClient) GetHistory(ctx context.Context, req *connect.Request[conformance.GetHistoryRequest]) (*connect.Response[conformance.GetHistoryResponse], error) {
+	return c.getHistory.CallUnary(ctx, req)
+}
+
 // ConformanceServiceHandler is an implementation of the
 // vrooli.scenario_to_plugin.v1.conformance.ConformanceService service.
 type ConformanceServiceHandler interface {
 	// Runs all fail-closed package conformance rules.
 	Check(context.Context, *connect.Request[conformance.CheckRequest]) (*connect.Response[conformance.CheckResponse], error)
+	// Reads the most recent bounded history for one package without running checks.
+	GetHistory(context.Context, *connect.Request[conformance.GetHistoryRequest]) (*connect.Response[conformance.GetHistoryResponse], error)
 }
 
 // NewConformanceServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -96,10 +115,18 @@ func NewConformanceServiceHandler(svc ConformanceServiceHandler, opts ...connect
 		connect.WithSchema(conformanceServiceMethods.ByName("Check")),
 		connect.WithHandlerOptions(opts...),
 	)
+	conformanceServiceGetHistoryHandler := connect.NewUnaryHandler(
+		ConformanceServiceGetHistoryProcedure,
+		svc.GetHistory,
+		connect.WithSchema(conformanceServiceMethods.ByName("GetHistory")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.scenario_to_plugin.v1.conformance.ConformanceService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ConformanceServiceCheckProcedure:
 			conformanceServiceCheckHandler.ServeHTTP(w, r)
+		case ConformanceServiceGetHistoryProcedure:
+			conformanceServiceGetHistoryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -111,4 +138,8 @@ type UnimplementedConformanceServiceHandler struct{}
 
 func (UnimplementedConformanceServiceHandler) Check(context.Context, *connect.Request[conformance.CheckRequest]) (*connect.Response[conformance.CheckResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_plugin.v1.conformance.ConformanceService.Check is not implemented"))
+}
+
+func (UnimplementedConformanceServiceHandler) GetHistory(context.Context, *connect.Request[conformance.GetHistoryRequest]) (*connect.Response[conformance.GetHistoryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.scenario_to_plugin.v1.conformance.ConformanceService.GetHistory is not implemented"))
 }

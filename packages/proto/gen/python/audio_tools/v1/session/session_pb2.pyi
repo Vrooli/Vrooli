@@ -109,7 +109,7 @@ class SubscribeResponse(_message.Message):
     def __init__(self, event: _Optional[_Union[SessionEvent, _Mapping]] = ...) -> None: ...
 
 class SessionEvent(_message.Message):
-    __slots__ = ("event_id", "session_id", "emitted_at", "transcript_delta", "transcript_final", "assistant_delta", "assistant_final", "vad", "tool", "barge_in_cancel", "closed")
+    __slots__ = ("event_id", "session_id", "emitted_at", "transcript_delta", "transcript_final", "assistant_delta", "assistant_final", "vad", "tool", "barge_in_cancel", "closed", "audio_output", "provider_error")
     EVENT_ID_FIELD_NUMBER: _ClassVar[int]
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     EMITTED_AT_FIELD_NUMBER: _ClassVar[int]
@@ -121,6 +121,8 @@ class SessionEvent(_message.Message):
     TOOL_FIELD_NUMBER: _ClassVar[int]
     BARGE_IN_CANCEL_FIELD_NUMBER: _ClassVar[int]
     CLOSED_FIELD_NUMBER: _ClassVar[int]
+    AUDIO_OUTPUT_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_ERROR_FIELD_NUMBER: _ClassVar[int]
     event_id: str
     session_id: str
     emitted_at: _timestamp_pb2.Timestamp
@@ -132,7 +134,9 @@ class SessionEvent(_message.Message):
     tool: ToolEvent
     barge_in_cancel: BargeInCancel
     closed: SessionClosed
-    def __init__(self, event_id: _Optional[str] = ..., session_id: _Optional[str] = ..., emitted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., transcript_delta: _Optional[_Union[TranscriptDelta, _Mapping]] = ..., transcript_final: _Optional[_Union[TranscriptFinal, _Mapping]] = ..., assistant_delta: _Optional[_Union[AssistantDelta, _Mapping]] = ..., assistant_final: _Optional[_Union[AssistantFinal, _Mapping]] = ..., vad: _Optional[_Union[VadEvent, _Mapping]] = ..., tool: _Optional[_Union[ToolEvent, _Mapping]] = ..., barge_in_cancel: _Optional[_Union[BargeInCancel, _Mapping]] = ..., closed: _Optional[_Union[SessionClosed, _Mapping]] = ...) -> None: ...
+    audio_output: SessionAudioFrame
+    provider_error: ProviderError
+    def __init__(self, event_id: _Optional[str] = ..., session_id: _Optional[str] = ..., emitted_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., transcript_delta: _Optional[_Union[TranscriptDelta, _Mapping]] = ..., transcript_final: _Optional[_Union[TranscriptFinal, _Mapping]] = ..., assistant_delta: _Optional[_Union[AssistantDelta, _Mapping]] = ..., assistant_final: _Optional[_Union[AssistantFinal, _Mapping]] = ..., vad: _Optional[_Union[VadEvent, _Mapping]] = ..., tool: _Optional[_Union[ToolEvent, _Mapping]] = ..., barge_in_cancel: _Optional[_Union[BargeInCancel, _Mapping]] = ..., closed: _Optional[_Union[SessionClosed, _Mapping]] = ..., audio_output: _Optional[_Union[SessionAudioFrame, _Mapping]] = ..., provider_error: _Optional[_Union[ProviderError, _Mapping]] = ...) -> None: ...
 
 class TranscriptDelta(_message.Message):
     __slots__ = ("text", "from_seconds", "to_seconds")
@@ -191,7 +195,29 @@ class BargeInCancel(_message.Message):
     def __init__(self, reason: _Optional[_Union[BargeInReason, str]] = ..., canceled_event_id: _Optional[str] = ...) -> None: ...
 
 class SessionClosed(_message.Message):
-    __slots__ = ("reason",)
+    __slots__ = ("reason", "resume_from_event_id")
     REASON_FIELD_NUMBER: _ClassVar[int]
+    RESUME_FROM_EVENT_ID_FIELD_NUMBER: _ClassVar[int]
     reason: str
-    def __init__(self, reason: _Optional[str] = ...) -> None: ...
+    resume_from_event_id: str
+    def __init__(self, reason: _Optional[str] = ..., resume_from_event_id: _Optional[str] = ...) -> None: ...
+
+class SessionAudioFrame(_message.Message):
+    __slots__ = ("data", "format", "sample_rate", "sequence", "is_final")
+    DATA_FIELD_NUMBER: _ClassVar[int]
+    FORMAT_FIELD_NUMBER: _ClassVar[int]
+    SAMPLE_RATE_FIELD_NUMBER: _ClassVar[int]
+    SEQUENCE_FIELD_NUMBER: _ClassVar[int]
+    IS_FINAL_FIELD_NUMBER: _ClassVar[int]
+    data: bytes
+    format: str
+    sample_rate: int
+    sequence: int
+    is_final: bool
+    def __init__(self, data: _Optional[bytes] = ..., format: _Optional[str] = ..., sample_rate: _Optional[int] = ..., sequence: _Optional[int] = ..., is_final: _Optional[bool] = ...) -> None: ...
+
+class ProviderError(_message.Message):
+    __slots__ = ("message",)
+    MESSAGE_FIELD_NUMBER: _ClassVar[int]
+    message: str
+    def __init__(self, message: _Optional[str] = ...) -> None: ...

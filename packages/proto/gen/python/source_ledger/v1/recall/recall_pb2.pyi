@@ -8,7 +8,7 @@ from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 DESCRIPTOR: _descriptor.FileDescriptor
 
 class RecallHit(_message.Message):
-    __slots__ = ("entry_id", "facet_id", "text", "score", "depth", "node_id", "summary", "span")
+    __slots__ = ("entry_id", "facet_id", "text", "score", "depth", "node_id", "summary", "span", "created_at", "scope", "category_ids", "evidence", "routing_hint", "actor_id", "run_id", "source_runtime")
     ENTRY_ID_FIELD_NUMBER: _ClassVar[int]
     FACET_ID_FIELD_NUMBER: _ClassVar[int]
     TEXT_FIELD_NUMBER: _ClassVar[int]
@@ -17,6 +17,14 @@ class RecallHit(_message.Message):
     NODE_ID_FIELD_NUMBER: _ClassVar[int]
     SUMMARY_FIELD_NUMBER: _ClassVar[int]
     SPAN_FIELD_NUMBER: _ClassVar[int]
+    CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    SCOPE_FIELD_NUMBER: _ClassVar[int]
+    CATEGORY_IDS_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_FIELD_NUMBER: _ClassVar[int]
+    ROUTING_HINT_FIELD_NUMBER: _ClassVar[int]
+    ACTOR_ID_FIELD_NUMBER: _ClassVar[int]
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_RUNTIME_FIELD_NUMBER: _ClassVar[int]
     entry_id: str
     facet_id: str
     text: str
@@ -25,17 +33,27 @@ class RecallHit(_message.Message):
     node_id: str
     summary: bool
     span: int
-    def __init__(self, entry_id: _Optional[str] = ..., facet_id: _Optional[str] = ..., text: _Optional[str] = ..., score: _Optional[float] = ..., depth: _Optional[int] = ..., node_id: _Optional[str] = ..., summary: _Optional[bool] = ..., span: _Optional[int] = ...) -> None: ...
+    created_at: str
+    scope: str
+    category_ids: _containers.RepeatedScalarFieldContainer[str]
+    evidence: str
+    routing_hint: str
+    actor_id: str
+    run_id: str
+    source_runtime: str
+    def __init__(self, entry_id: _Optional[str] = ..., facet_id: _Optional[str] = ..., text: _Optional[str] = ..., score: _Optional[float] = ..., depth: _Optional[int] = ..., node_id: _Optional[str] = ..., summary: _Optional[bool] = ..., span: _Optional[int] = ..., created_at: _Optional[str] = ..., scope: _Optional[str] = ..., category_ids: _Optional[_Iterable[str]] = ..., evidence: _Optional[str] = ..., routing_hint: _Optional[str] = ..., actor_id: _Optional[str] = ..., run_id: _Optional[str] = ..., source_runtime: _Optional[str] = ...) -> None: ...
 
 class RecallRequest(_message.Message):
-    __slots__ = ("query", "limit", "scope")
+    __slots__ = ("query", "limit", "scope", "category")
     QUERY_FIELD_NUMBER: _ClassVar[int]
     LIMIT_FIELD_NUMBER: _ClassVar[int]
     SCOPE_FIELD_NUMBER: _ClassVar[int]
+    CATEGORY_FIELD_NUMBER: _ClassVar[int]
     query: str
     limit: int
     scope: str
-    def __init__(self, query: _Optional[str] = ..., limit: _Optional[int] = ..., scope: _Optional[str] = ...) -> None: ...
+    category: str
+    def __init__(self, query: _Optional[str] = ..., limit: _Optional[int] = ..., scope: _Optional[str] = ..., category: _Optional[str] = ...) -> None: ...
 
 class RecallResponse(_message.Message):
     __slots__ = ("hits", "degradations")

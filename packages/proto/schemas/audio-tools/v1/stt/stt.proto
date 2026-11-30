@@ -28,9 +28,10 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 //   POST /api/v1/voice/transcribe (RESTReason: multipart_upload) parses
 //   multipart form-data and calls the same Transcribe handler.
 //
-// The browser-voice WebSocket transport at /api/v1/voice/stream is documented
-// in session.proto + SEAMS.md; it is a TransportReason: websocket_transport
-// endpoint, not a REST exception.
+// Browser voice streaming uses /ws/stt/transcribe-stream-v2, a binary
+// WebSocket adapter over the TranscribeStream messages below. It is an
+// explicit stream-upgrade endpoint; the retired /api/v1/voice/stream route
+// is not mounted.
 // =============================================================================
 
 // STTService is the runtime transcription surface. Administrative
@@ -40,12 +41,10 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/
 service STTService {
   rpc Transcribe(TranscribeRequest) returns (TranscribeResponse);
 
-  // TranscribeStream is the Connect bidi-stream equivalent of the
-  // /api/v1/voice/stream WebSocket transport. It exists so non-browser
-  // consumers (other scenarios, CLIs) can call streaming STT through the
-  // same Connect-RPC surface as Transcribe. The browser path still uses
-  // the WebSocket transport for ecosystem-tooling reasons (recorded in
-  // SEAMS.md as TransportReason: websocket_transport).
+  // TranscribeStream defines the shared streaming request and event contract.
+  // Compatible clients use Connect bidi; browsers use the binary WebSocket
+  // adapter at /ws/stt/transcribe-stream-v2 because Connect-Web does not
+  // support client-streaming request bodies.
   rpc TranscribeStream(stream TranscribeStreamRequest) returns (stream TranscribeStreamEvent);
 
   // GetSupportedFormats reports the audio-format capability matrix for STT
@@ -135,6 +134,21 @@ message TranscribeResponse {
   bool filtered = 8;
   string filter_reason = 9;
   map<string, string> policy_details = 10;
+
+  // Provider-reported word boundaries relative to the original request audio
+  // start. Empty when the provider does not report timings or when an
+  // ingress transform makes source coordinates uncertain. Omitted when the
+  // transcript is filtered by egress policy.
+  repeated WordTimestamp word_timestamps = 11;
+}
+
+// WordTimestamp is a provider-reported word boundary in seconds. Probability
+// is omitted when the provider does not supply a word confidence value.
+message WordTimestamp {
+  string word = 1;
+  double start_seconds = 2;
+  double end_seconds = 3;
+  optional double probability = 4;
 }
 
 // -----------------------------------------------------------------------------
@@ -587,9 +601,8 @@ message DeleteSpeakerProfileClipResponse {
 }
 
 // -----------------------------------------------------------------------------
-// TranscribeStream — Connect bidi mirror of the /api/v1/voice/stream WS.
-// The browser still uses the WS transport (TransportReason: websocket_transport).
-// This RPC is the cross-scenario / non-browser path.
+// TranscribeStream — shared v2 streaming contract. Connect bidi and the
+// browser WebSocket adapter carry these same request and event messages.
 // -----------------------------------------------------------------------------
 
 message TranscribeStreamRequest {
@@ -673,6 +686,11 @@ message StreamSessionStatus {
   int32 queue_position = 4;
   string capability_outcome = 5;
   string recovery_guidance = 6;
+  // Route identity is populated as soon as the selected provider is ready,
+  // before it emits transcript text. Older clients safely ignore these fields.
+  string provider_id = 7;
+  string model_id = 8;
+  vrooli.audio_tools.v1.common.ProviderTier provider_tier = 9;
 }
 
 message StreamSegment {

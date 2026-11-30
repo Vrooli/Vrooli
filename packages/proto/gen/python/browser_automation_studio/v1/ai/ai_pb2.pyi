@@ -23,6 +23,52 @@ WAIT_UNTIL_LOAD: WaitUntil
 WAIT_UNTIL_DOMCONTENTLOADED: WaitUntil
 WAIT_UNTIL_NETWORKIDLE: WaitUntil
 
+class AIInferenceReceipt(_message.Message):
+    __slots__ = ("root_operation_id", "billing_operation_id", "source", "provider", "model", "provider_calls_made", "input_tokens", "output_tokens", "input_tokens_provenance", "output_tokens_provenance", "cost_micros", "cost_provenance", "credits_charged", "accounting_status", "applied")
+    ROOT_OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    BILLING_OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_CALLS_MADE_FIELD_NUMBER: _ClassVar[int]
+    INPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    OUTPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    INPUT_TOKENS_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    OUTPUT_TOKENS_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    COST_MICROS_FIELD_NUMBER: _ClassVar[int]
+    COST_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    CREDITS_CHARGED_FIELD_NUMBER: _ClassVar[int]
+    ACCOUNTING_STATUS_FIELD_NUMBER: _ClassVar[int]
+    APPLIED_FIELD_NUMBER: _ClassVar[int]
+    root_operation_id: str
+    billing_operation_id: str
+    source: str
+    provider: str
+    model: str
+    provider_calls_made: int
+    input_tokens: str
+    output_tokens: str
+    input_tokens_provenance: str
+    output_tokens_provenance: str
+    cost_micros: str
+    cost_provenance: str
+    credits_charged: str
+    accounting_status: str
+    applied: AIInferenceAppliedSettings
+    def __init__(self, root_operation_id: _Optional[str] = ..., billing_operation_id: _Optional[str] = ..., source: _Optional[str] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ..., provider_calls_made: _Optional[int] = ..., input_tokens: _Optional[str] = ..., output_tokens: _Optional[str] = ..., input_tokens_provenance: _Optional[str] = ..., output_tokens_provenance: _Optional[str] = ..., cost_micros: _Optional[str] = ..., cost_provenance: _Optional[str] = ..., credits_charged: _Optional[str] = ..., accounting_status: _Optional[str] = ..., applied: _Optional[_Union[AIInferenceAppliedSettings, _Mapping]] = ...) -> None: ...
+
+class AIInferenceAppliedSettings(_message.Message):
+    __slots__ = ("max_output_tokens_effective", "max_output_tokens_source", "temperature_sent", "temperature_support")
+    MAX_OUTPUT_TOKENS_EFFECTIVE_FIELD_NUMBER: _ClassVar[int]
+    MAX_OUTPUT_TOKENS_SOURCE_FIELD_NUMBER: _ClassVar[int]
+    TEMPERATURE_SENT_FIELD_NUMBER: _ClassVar[int]
+    TEMPERATURE_SUPPORT_FIELD_NUMBER: _ClassVar[int]
+    max_output_tokens_effective: int
+    max_output_tokens_source: str
+    temperature_sent: float
+    temperature_support: str
+    def __init__(self, max_output_tokens_effective: _Optional[int] = ..., max_output_tokens_source: _Optional[str] = ..., temperature_sent: _Optional[float] = ..., temperature_support: _Optional[str] = ...) -> None: ...
+
 class Viewport(_message.Message):
     __slots__ = ("width", "height", "device_scale_factor")
     WIDTH_FIELD_NUMBER: _ClassVar[int]
@@ -219,20 +265,22 @@ class AnalyzeElementsRequest(_message.Message):
     def __init__(self, url: _Optional[str] = ...) -> None: ...
 
 class AnalyzeElementsResponse(_message.Message):
-    __slots__ = ("success", "elements", "ai_suggestions", "page_context", "screenshot", "captured_at")
+    __slots__ = ("success", "elements", "ai_suggestions", "page_context", "screenshot", "captured_at", "inference_receipt")
     SUCCESS_FIELD_NUMBER: _ClassVar[int]
     ELEMENTS_FIELD_NUMBER: _ClassVar[int]
     AI_SUGGESTIONS_FIELD_NUMBER: _ClassVar[int]
     PAGE_CONTEXT_FIELD_NUMBER: _ClassVar[int]
     SCREENSHOT_FIELD_NUMBER: _ClassVar[int]
     CAPTURED_AT_FIELD_NUMBER: _ClassVar[int]
+    INFERENCE_RECEIPT_FIELD_NUMBER: _ClassVar[int]
     success: bool
     elements: _containers.RepeatedCompositeFieldContainer[ElementInfo]
     ai_suggestions: _containers.RepeatedCompositeFieldContainer[AISuggestion]
     page_context: PageContext
     screenshot: str
     captured_at: _timestamp_pb2.Timestamp
-    def __init__(self, success: _Optional[bool] = ..., elements: _Optional[_Iterable[_Union[ElementInfo, _Mapping]]] = ..., ai_suggestions: _Optional[_Iterable[_Union[AISuggestion, _Mapping]]] = ..., page_context: _Optional[_Union[PageContext, _Mapping]] = ..., screenshot: _Optional[str] = ..., captured_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    inference_receipt: AIInferenceReceipt
+    def __init__(self, success: _Optional[bool] = ..., elements: _Optional[_Iterable[_Union[ElementInfo, _Mapping]]] = ..., ai_suggestions: _Optional[_Iterable[_Union[AISuggestion, _Mapping]]] = ..., page_context: _Optional[_Union[PageContext, _Mapping]] = ..., screenshot: _Optional[str] = ..., captured_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., inference_receipt: _Optional[_Union[AIInferenceReceipt, _Mapping]] = ...) -> None: ...
 
 class GetElementAtCoordinateRequest(_message.Message):
     __slots__ = ("url", "x", "y")
@@ -261,10 +309,12 @@ class AIAnalyzeElementsRequest(_message.Message):
     def __init__(self, url: _Optional[str] = ..., intent: _Optional[str] = ..., screenshot: _Optional[str] = ...) -> None: ...
 
 class AIAnalyzeElementsResponse(_message.Message):
-    __slots__ = ("suggestions",)
+    __slots__ = ("suggestions", "inference_receipt")
     SUGGESTIONS_FIELD_NUMBER: _ClassVar[int]
+    INFERENCE_RECEIPT_FIELD_NUMBER: _ClassVar[int]
     suggestions: _containers.RepeatedCompositeFieldContainer[ElementInfo]
-    def __init__(self, suggestions: _Optional[_Iterable[_Union[ElementInfo, _Mapping]]] = ...) -> None: ...
+    inference_receipt: AIInferenceReceipt
+    def __init__(self, suggestions: _Optional[_Iterable[_Union[ElementInfo, _Mapping]]] = ..., inference_receipt: _Optional[_Union[AIInferenceReceipt, _Mapping]] = ...) -> None: ...
 
 class GetDOMTreeRequest(_message.Message):
     __slots__ = ("url", "wait_for", "wait_until", "settle_ms", "computed", "max_nodes")
@@ -397,7 +447,7 @@ class GetNavigationStatusRequest(_message.Message):
     def __init__(self, navigation_id: _Optional[str] = ..., wait_millis: _Optional[int] = ...) -> None: ...
 
 class NavigationStep(_message.Message):
-    __slots__ = ("index", "action_type", "selector", "value", "url", "description", "success", "error", "at")
+    __slots__ = ("index", "action_type", "selector", "value", "url", "description", "success", "error", "at", "inference_receipt")
     INDEX_FIELD_NUMBER: _ClassVar[int]
     ACTION_TYPE_FIELD_NUMBER: _ClassVar[int]
     SELECTOR_FIELD_NUMBER: _ClassVar[int]
@@ -407,6 +457,7 @@ class NavigationStep(_message.Message):
     SUCCESS_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
     AT_FIELD_NUMBER: _ClassVar[int]
+    INFERENCE_RECEIPT_FIELD_NUMBER: _ClassVar[int]
     index: int
     action_type: str
     selector: str
@@ -416,7 +467,8 @@ class NavigationStep(_message.Message):
     success: bool
     error: str
     at: _timestamp_pb2.Timestamp
-    def __init__(self, index: _Optional[int] = ..., action_type: _Optional[str] = ..., selector: _Optional[str] = ..., value: _Optional[str] = ..., url: _Optional[str] = ..., description: _Optional[str] = ..., success: _Optional[bool] = ..., error: _Optional[str] = ..., at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    inference_receipt: AIInferenceReceipt
+    def __init__(self, index: _Optional[int] = ..., action_type: _Optional[str] = ..., selector: _Optional[str] = ..., value: _Optional[str] = ..., url: _Optional[str] = ..., description: _Optional[str] = ..., success: _Optional[bool] = ..., error: _Optional[str] = ..., at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., inference_receipt: _Optional[_Union[AIInferenceReceipt, _Mapping]] = ...) -> None: ...
 
 class GetNavigationStatusResponse(_message.Message):
     __slots__ = ("navigation_id", "session_id", "status", "step_count", "total_tokens", "started_at", "navigator_type", "terminal", "steps", "verified_success", "extracted_data", "verification_error", "final_url", "error", "summary", "total_duration_ms")

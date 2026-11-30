@@ -21,6 +21,11 @@ service ValidationService {
   rpc CreateEvidenceProduction(CreateEvidenceProductionRequest) returns (CreateEvidenceProductionResponse);
   rpc CreateValidation(CreateValidationRequest) returns (CreateValidationResponse);
   rpc GetValidation(GetValidationRequest) returns (GetValidationResponse);
+  // GetRepositoryTestEvidence returns the body-free, owner-verified projection
+  // used to bind objective repository outcomes to frozen corpus cases.
+  rpc GetRepositoryTestEvidence(GetRepositoryTestEvidenceRequest) returns (GetRepositoryTestEvidenceResponse);
+  // GetCandidateReceiptMatch reports an exact source-to-receipt identity join; it does not claim invariant enforcement.
+  rpc GetCandidateReceiptMatch(GetCandidateReceiptMatchRequest) returns (GetCandidateReceiptMatchResponse);
   rpc WaitValidation(WaitValidationRequest) returns (WaitValidationResponse);
   rpc ListValidations(ListValidationsRequest) returns (ListValidationsResponse);
   // CancelValidationWait detaches one named observer. It never cancels work.
@@ -270,6 +275,9 @@ message ValidationIntent {
   // Exact retained producer outputs admitted for a provider validation.
   repeated vrooli.scenario_validation.v1.RetainedEvidenceSet retained_evidence_sets = 21;
   FrozenReplayExecution frozen_replay_execution = 22;
+  // Optional Code Facts candidate identity and exact source observation. Missing remains UNKNOWN.
+  CandidateEvidenceReference candidate_evidence = 23;
+  RepositoryTestExecution repository_test_execution = 24;
 }
 
 message PinnedEvidenceProducer {
@@ -294,6 +302,7 @@ message CreateEvidenceProductionRequest {
   string caller_scenario = 6;
   string caller_execution_id = 7;
   string plan_id = 8;
+  CandidateEvidenceReference candidate_evidence = 9;
 }
 message CreateEvidenceProductionResponse { ValidationReceipt receipt = 1; }
 
@@ -367,6 +376,44 @@ message ValidationReceipt {
   // Every Sandbox attempt, including interruption observations, is retained
   // in order so a recovered retry does not erase its prior operation proof.
   repeated FrozenReplayExecutionResult frozen_replay_attempts = 22;
+  // The exact source candidate bound to this durable run; absent on legacy receipts.
+  CandidateEvidenceReference candidate_evidence = 23;
+  RepositoryTestExecutionResult repository_test_result = 24;
+}
+
+// RepositoryTestExecution binds one LM22 source seal to one Workspace
+// Sandbox allowlisted objective suite. The command remains owner-defined.
+message RepositoryTestExecution {
+  string case_id = 1;
+  string base_tree_digest = 2;
+  string suite_id = 3;
+  string suite_digest = 4;
+  uint32 timeout_seconds = 5;
+}
+
+enum RepositoryTestOutcome {
+  REPOSITORY_TEST_OUTCOME_UNSPECIFIED = 0;
+  REPOSITORY_TEST_OUTCOME_PASSED = 1;
+  REPOSITORY_TEST_OUTCOME_FAILED = 2;
+  REPOSITORY_TEST_OUTCOME_INFRASTRUCTURE_FAILED = 3;
+  REPOSITORY_TEST_OUTCOME_INTERRUPTED = 4;
+}
+
+// Test Genie persists the Sandbox owner result on the immutable validation
+// receipt so downstream consumers never have to reconstruct it from logs.
+message RepositoryTestExecutionResult {
+  string operation_id = 1;
+  string case_id = 2;
+  string base_tree_digest = 3;
+  string suite_id = 4;
+  string suite_digest = 5;
+  RepositoryTestOutcome outcome = 6;
+  string result_digest = 7;
+  bool source_intact_before = 8;
+  bool source_intact_after = 9;
+  bool cleanup_complete = 10;
+  string cleanup_digest = 11;
+  string detail = 12;
 }
 
 enum FrozenReplayTestOutcome {
@@ -405,6 +452,54 @@ message GetValidationRequest {
 }
 message GetValidationResponse {
   ValidationReceipt receipt = 1;
+}
+message GetRepositoryTestEvidenceRequest {
+  string receipt_id = 1;
+}
+message GetRepositoryTestEvidenceResponse {
+  string receipt_id = 1;
+  string intent_digest = 2;
+  string receipt_digest = 3;
+  string admitted_source_tree = 4;
+  string observed_source_tree = 5;
+  string suite_id = 6;
+  string suite_digest = 7;
+  RepositoryTestOutcome outcome = 8;
+  string workspace_sandbox_operation_id = 9;
+  string result_digest = 10;
+  string cleanup_digest = 11;
+  bool source_intact_before = 12;
+  bool source_intact_after = 13;
+  bool cleanup_complete = 14;
+  ReceiptState receipt_state = 15;
+}
+
+// CandidateEvidenceReference binds one Code Facts lexical candidate to its
+// scenario-relative source observation. It is attribution, not proof of a pass.
+message CandidateEvidenceReference {
+  string candidate_id = 1; // Exact Code Facts invariant-candidate ID.
+  string scenario = 2;
+  string relative_path = 3;
+  uint32 source_line = 4;
+  string source_file_sha256 = 5; // 64 lowercase or uppercase hexadecimal digits, without prefix.
+}
+
+// EXACT_MATCH confirms source identity only; it does not establish that an
+// invariant is enforced or that the candidate has matching requirement tags.
+enum CandidateReceiptMatchStatus {
+  CANDIDATE_RECEIPT_MATCH_STATUS_UNKNOWN = 0;
+  CANDIDATE_RECEIPT_MATCH_STATUS_EXACT_MATCH = 1;
+}
+
+message GetCandidateReceiptMatchRequest {
+  string receipt_id = 1;
+  CandidateEvidenceReference candidate = 2;
+}
+message GetCandidateReceiptMatchResponse {
+  CandidateReceiptMatchStatus status = 1;
+  string receipt_id = 2;
+  CandidateEvidenceReference candidate = 3;
+  string reason = 4;
 }
 
 message WaitValidationRequest {

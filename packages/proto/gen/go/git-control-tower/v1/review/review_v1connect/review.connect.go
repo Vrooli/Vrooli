@@ -35,11 +35,19 @@ const (
 const (
 	// ReviewServiceStartProcedure is the fully-qualified name of the ReviewService's Start RPC.
 	ReviewServiceStartProcedure = "/vrooli.git_control_tower.v1.review.ReviewService/Start"
+	// ReviewServiceGetSummaryProcedure is the fully-qualified name of the ReviewService's GetSummary
+	// RPC.
+	ReviewServiceGetSummaryProcedure = "/vrooli.git_control_tower.v1.review.ReviewService/GetSummary"
+	// ReviewServiceGetJobStatusProcedure is the fully-qualified name of the ReviewService's
+	// GetJobStatus RPC.
+	ReviewServiceGetJobStatusProcedure = "/vrooli.git_control_tower.v1.review.ReviewService/GetJobStatus"
 )
 
 // ReviewServiceClient is a client for the vrooli.git_control_tower.v1.review.ReviewService service.
 type ReviewServiceClient interface {
 	Start(context.Context, *connect.Request[review.StartReviewRequest]) (*connect.Response[review.StartReviewResponse], error)
+	GetSummary(context.Context, *connect.Request[review.GetReviewSummaryRequest]) (*connect.Response[review.ReviewSummary], error)
+	GetJobStatus(context.Context, *connect.Request[review.GetReviewJobStatusRequest]) (*connect.Response[review.ReviewJobStatus], error)
 }
 
 // NewReviewServiceClient constructs a client for the
@@ -60,12 +68,26 @@ func NewReviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(reviewServiceMethods.ByName("Start")),
 			connect.WithClientOptions(opts...),
 		),
+		getSummary: connect.NewClient[review.GetReviewSummaryRequest, review.ReviewSummary](
+			httpClient,
+			baseURL+ReviewServiceGetSummaryProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("GetSummary")),
+			connect.WithClientOptions(opts...),
+		),
+		getJobStatus: connect.NewClient[review.GetReviewJobStatusRequest, review.ReviewJobStatus](
+			httpClient,
+			baseURL+ReviewServiceGetJobStatusProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("GetJobStatus")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // reviewServiceClient implements ReviewServiceClient.
 type reviewServiceClient struct {
-	start *connect.Client[review.StartReviewRequest, review.StartReviewResponse]
+	start        *connect.Client[review.StartReviewRequest, review.StartReviewResponse]
+	getSummary   *connect.Client[review.GetReviewSummaryRequest, review.ReviewSummary]
+	getJobStatus *connect.Client[review.GetReviewJobStatusRequest, review.ReviewJobStatus]
 }
 
 // Start calls vrooli.git_control_tower.v1.review.ReviewService.Start.
@@ -73,10 +95,22 @@ func (c *reviewServiceClient) Start(ctx context.Context, req *connect.Request[re
 	return c.start.CallUnary(ctx, req)
 }
 
+// GetSummary calls vrooli.git_control_tower.v1.review.ReviewService.GetSummary.
+func (c *reviewServiceClient) GetSummary(ctx context.Context, req *connect.Request[review.GetReviewSummaryRequest]) (*connect.Response[review.ReviewSummary], error) {
+	return c.getSummary.CallUnary(ctx, req)
+}
+
+// GetJobStatus calls vrooli.git_control_tower.v1.review.ReviewService.GetJobStatus.
+func (c *reviewServiceClient) GetJobStatus(ctx context.Context, req *connect.Request[review.GetReviewJobStatusRequest]) (*connect.Response[review.ReviewJobStatus], error) {
+	return c.getJobStatus.CallUnary(ctx, req)
+}
+
 // ReviewServiceHandler is an implementation of the vrooli.git_control_tower.v1.review.ReviewService
 // service.
 type ReviewServiceHandler interface {
 	Start(context.Context, *connect.Request[review.StartReviewRequest]) (*connect.Response[review.StartReviewResponse], error)
+	GetSummary(context.Context, *connect.Request[review.GetReviewSummaryRequest]) (*connect.Response[review.ReviewSummary], error)
+	GetJobStatus(context.Context, *connect.Request[review.GetReviewJobStatusRequest]) (*connect.Response[review.ReviewJobStatus], error)
 }
 
 // NewReviewServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -92,10 +126,26 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(reviewServiceMethods.ByName("Start")),
 		connect.WithHandlerOptions(opts...),
 	)
+	reviewServiceGetSummaryHandler := connect.NewUnaryHandler(
+		ReviewServiceGetSummaryProcedure,
+		svc.GetSummary,
+		connect.WithSchema(reviewServiceMethods.ByName("GetSummary")),
+		connect.WithHandlerOptions(opts...),
+	)
+	reviewServiceGetJobStatusHandler := connect.NewUnaryHandler(
+		ReviewServiceGetJobStatusProcedure,
+		svc.GetJobStatus,
+		connect.WithSchema(reviewServiceMethods.ByName("GetJobStatus")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.git_control_tower.v1.review.ReviewService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ReviewServiceStartProcedure:
 			reviewServiceStartHandler.ServeHTTP(w, r)
+		case ReviewServiceGetSummaryProcedure:
+			reviewServiceGetSummaryHandler.ServeHTTP(w, r)
+		case ReviewServiceGetJobStatusProcedure:
+			reviewServiceGetJobStatusHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -107,4 +157,12 @@ type UnimplementedReviewServiceHandler struct{}
 
 func (UnimplementedReviewServiceHandler) Start(context.Context, *connect.Request[review.StartReviewRequest]) (*connect.Response[review.StartReviewResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.review.ReviewService.Start is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) GetSummary(context.Context, *connect.Request[review.GetReviewSummaryRequest]) (*connect.Response[review.ReviewSummary], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.review.ReviewService.GetSummary is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) GetJobStatus(context.Context, *connect.Request[review.GetReviewJobStatusRequest]) (*connect.Response[review.ReviewJobStatus], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.git_control_tower.v1.review.ReviewService.GetJobStatus is not implemented"))
 }

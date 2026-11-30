@@ -238,7 +238,7 @@ func (x ListAsksRequest_Order) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ListAsksRequest_Order.Descriptor instead.
 func (ListAsksRequest_Order) EnumDescriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{41, 0}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{44, 0}
 }
 
 // AskOption is one structured answer. key is what the requester receives;
@@ -474,7 +474,13 @@ type AskRequest struct {
 	Kind string `protobuf:"bytes,47,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The sender has reviewed the related-decision collision and determined
 	// this is a distinct decision. Does not grant access to the other ask.
-	AllowRelated  bool `protobuf:"varint,48,opt,name=allow_related,json=allowRelated,proto3" json:"allow_related,omitempty"`
+	AllowRelated bool `protobuf:"varint,48,opt,name=allow_related,json=allowRelated,proto3" json:"allow_related,omitempty"`
+	// Stable producer-defined family key used to group decisions with a common cause.
+	DecisionFamily *string `protobuf:"bytes,49,opt,name=decision_family,json=decisionFamily,proto3,oneof" json:"decision_family,omitempty"`
+	// Plain-language reason these related decisions exist.
+	DecisionCause *string `protobuf:"bytes,50,opt,name=decision_cause,json=decisionCause,proto3,oneof" json:"decision_cause,omitempty"`
+	// Operator work type: judge, approve, review, or do.
+	DecisionKind  *string `protobuf:"bytes,51,opt,name=decision_kind,json=decisionKind,proto3,oneof" json:"decision_kind,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -731,6 +737,27 @@ func (x *AskRequest) GetAllowRelated() bool {
 		return x.AllowRelated
 	}
 	return false
+}
+
+func (x *AskRequest) GetDecisionFamily() string {
+	if x != nil && x.DecisionFamily != nil {
+		return *x.DecisionFamily
+	}
+	return ""
+}
+
+func (x *AskRequest) GetDecisionCause() string {
+	if x != nil && x.DecisionCause != nil {
+		return *x.DecisionCause
+	}
+	return ""
+}
+
+func (x *AskRequest) GetDecisionKind() string {
+	if x != nil && x.DecisionKind != nil {
+		return *x.DecisionKind
+	}
+	return ""
 }
 
 type AskResponse struct {
@@ -2376,7 +2403,9 @@ type AnswerRequest struct {
 	// Arbitrary answer state collected by a sealed Hub page.
 	Changes *structpb.Struct `protobuf:"bytes,6,opt,name=changes,proto3" json:"changes,omitempty"`
 	// Images uploaded to the Hub's content addressed blob store before Send.
-	Images        []*AnswerImage `protobuf:"bytes,7,rep,name=images,proto3" json:"images,omitempty"`
+	Images []*AnswerImage `protobuf:"bytes,7,rep,name=images,proto3" json:"images,omitempty"`
+	// Files uploaded to the Hub's content addressed blob store before Send.
+	Attachments   []*AnswerAttachment `protobuf:"bytes,8,rep,name=attachments,proto3" json:"attachments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2460,15 +2489,23 @@ func (x *AnswerRequest) GetImages() []*AnswerImage {
 	return nil
 }
 
+func (x *AnswerRequest) GetAttachments() []*AnswerAttachment {
+	if x != nil {
+		return x.Attachments
+	}
+	return nil
+}
+
 type AnswerResponse struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	AskId      string                 `protobuf:"bytes,1,opt,name=ask_id,json=askId,proto3" json:"ask_id,omitempty"`
 	Answer     string                 `protobuf:"bytes,2,opt,name=answer,proto3" json:"answer,omitempty"`
 	AnsweredAt string                 `protobuf:"bytes,3,opt,name=answered_at,json=answeredAt,proto3" json:"answered_at,omitempty"`
 	// True when this answer supersedes an applied default.
-	Late          bool             `protobuf:"varint,4,opt,name=late,proto3" json:"late,omitempty"`
-	Changes       *structpb.Struct `protobuf:"bytes,5,opt,name=changes,proto3" json:"changes,omitempty"`
-	Images        []*AnswerImage   `protobuf:"bytes,6,rep,name=images,proto3" json:"images,omitempty"`
+	Late          bool                `protobuf:"varint,4,opt,name=late,proto3" json:"late,omitempty"`
+	Changes       *structpb.Struct    `protobuf:"bytes,5,opt,name=changes,proto3" json:"changes,omitempty"`
+	Images        []*AnswerImage      `protobuf:"bytes,6,rep,name=images,proto3" json:"images,omitempty"`
+	Attachments   []*AnswerAttachment `protobuf:"bytes,7,rep,name=attachments,proto3" json:"attachments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2545,6 +2582,81 @@ func (x *AnswerResponse) GetImages() []*AnswerImage {
 	return nil
 }
 
+func (x *AnswerResponse) GetAttachments() []*AnswerAttachment {
+	if x != nil {
+		return x.Attachments
+	}
+	return nil
+}
+
+type AnswerAttachment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Sha256        string                 `protobuf:"bytes,2,opt,name=sha256,proto3" json:"sha256,omitempty"`
+	MediaType     string                 `protobuf:"bytes,3,opt,name=media_type,json=mediaType,proto3" json:"media_type,omitempty"`
+	SizeBytes     int64                  `protobuf:"varint,4,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AnswerAttachment) Reset() {
+	*x = AnswerAttachment{}
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AnswerAttachment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AnswerAttachment) ProtoMessage() {}
+
+func (x *AnswerAttachment) ProtoReflect() protoreflect.Message {
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AnswerAttachment.ProtoReflect.Descriptor instead.
+func (*AnswerAttachment) Descriptor() ([]byte, []int) {
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *AnswerAttachment) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *AnswerAttachment) GetSha256() string {
+	if x != nil {
+		return x.Sha256
+	}
+	return ""
+}
+
+func (x *AnswerAttachment) GetMediaType() string {
+	if x != nil {
+		return x.MediaType
+	}
+	return ""
+}
+
+func (x *AnswerAttachment) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
 type AnswerImage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -2557,7 +2669,7 @@ type AnswerImage struct {
 
 func (x *AnswerImage) Reset() {
 	*x = AnswerImage{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[26]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2569,7 +2681,7 @@ func (x *AnswerImage) String() string {
 func (*AnswerImage) ProtoMessage() {}
 
 func (x *AnswerImage) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[26]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2582,7 +2694,7 @@ func (x *AnswerImage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerImage.ProtoReflect.Descriptor instead.
 func (*AnswerImage) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{26}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *AnswerImage) GetName() string {
@@ -2622,7 +2734,7 @@ type MarkReadRequest struct {
 
 func (x *MarkReadRequest) Reset() {
 	*x = MarkReadRequest{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[27]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2634,7 +2746,7 @@ func (x *MarkReadRequest) String() string {
 func (*MarkReadRequest) ProtoMessage() {}
 
 func (x *MarkReadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[27]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2647,7 +2759,7 @@ func (x *MarkReadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkReadRequest.ProtoReflect.Descriptor instead.
 func (*MarkReadRequest) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{27}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *MarkReadRequest) GetAskId() string {
@@ -2667,7 +2779,7 @@ type MarkReadResponse struct {
 
 func (x *MarkReadResponse) Reset() {
 	*x = MarkReadResponse{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[28]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2679,7 +2791,7 @@ func (x *MarkReadResponse) String() string {
 func (*MarkReadResponse) ProtoMessage() {}
 
 func (x *MarkReadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[28]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2692,7 +2804,7 @@ func (x *MarkReadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkReadResponse.ProtoReflect.Descriptor instead.
 func (*MarkReadResponse) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{28}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *MarkReadResponse) GetAskId() string {
@@ -2720,7 +2832,7 @@ type DismissRequest struct {
 
 func (x *DismissRequest) Reset() {
 	*x = DismissRequest{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[29]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2732,7 +2844,7 @@ func (x *DismissRequest) String() string {
 func (*DismissRequest) ProtoMessage() {}
 
 func (x *DismissRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[29]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2745,7 +2857,7 @@ func (x *DismissRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissRequest.ProtoReflect.Descriptor instead.
 func (*DismissRequest) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{29}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *DismissRequest) GetAskId() string {
@@ -2772,7 +2884,7 @@ type DismissResponse struct {
 
 func (x *DismissResponse) Reset() {
 	*x = DismissResponse{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[30]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2784,7 +2896,7 @@ func (x *DismissResponse) String() string {
 func (*DismissResponse) ProtoMessage() {}
 
 func (x *DismissResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[30]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2797,7 +2909,7 @@ func (x *DismissResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DismissResponse.ProtoReflect.Descriptor instead.
 func (*DismissResponse) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{30}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DismissResponse) GetAskId() string {
@@ -2828,7 +2940,7 @@ type WithdrawRequest struct {
 
 func (x *WithdrawRequest) Reset() {
 	*x = WithdrawRequest{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[31]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2840,7 +2952,7 @@ func (x *WithdrawRequest) String() string {
 func (*WithdrawRequest) ProtoMessage() {}
 
 func (x *WithdrawRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[31]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2853,7 +2965,7 @@ func (x *WithdrawRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawRequest.ProtoReflect.Descriptor instead.
 func (*WithdrawRequest) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{31}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *WithdrawRequest) GetAskId() string {
@@ -2887,7 +2999,7 @@ type WithdrawResponse struct {
 
 func (x *WithdrawResponse) Reset() {
 	*x = WithdrawResponse{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[32]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2899,7 +3011,7 @@ func (x *WithdrawResponse) String() string {
 func (*WithdrawResponse) ProtoMessage() {}
 
 func (x *WithdrawResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[32]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2912,7 +3024,7 @@ func (x *WithdrawResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WithdrawResponse.ProtoReflect.Descriptor instead.
 func (*WithdrawResponse) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{32}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *WithdrawResponse) GetAskId() string {
@@ -2946,7 +3058,7 @@ type WaitRequest struct {
 
 func (x *WaitRequest) Reset() {
 	*x = WaitRequest{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[33]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2958,7 +3070,7 @@ func (x *WaitRequest) String() string {
 func (*WaitRequest) ProtoMessage() {}
 
 func (x *WaitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[33]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2971,7 +3083,7 @@ func (x *WaitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitRequest.ProtoReflect.Descriptor instead.
 func (*WaitRequest) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{33}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *WaitRequest) GetAskId() string {
@@ -3017,16 +3129,17 @@ type WaitResponse struct {
 	AttachmentNotes []*AskAttachmentNote `protobuf:"bytes,9,rep,name=attachment_notes,json=attachmentNotes,proto3" json:"attachment_notes,omitempty"`
 	// The decision's ready-to-run packet (AskRequest.packet); empty for none.
 	// On an answer, the executing agent starts from it.
-	Packet        string           `protobuf:"bytes,10,opt,name=packet,proto3" json:"packet,omitempty"`
-	Changes       *structpb.Struct `protobuf:"bytes,11,opt,name=changes,proto3" json:"changes,omitempty"`
-	Images        []*AnswerImage   `protobuf:"bytes,12,rep,name=images,proto3" json:"images,omitempty"`
+	Packet        string              `protobuf:"bytes,10,opt,name=packet,proto3" json:"packet,omitempty"`
+	Changes       *structpb.Struct    `protobuf:"bytes,11,opt,name=changes,proto3" json:"changes,omitempty"`
+	Images        []*AnswerImage      `protobuf:"bytes,12,rep,name=images,proto3" json:"images,omitempty"`
+	Attachments   []*AnswerAttachment `protobuf:"bytes,13,rep,name=attachments,proto3" json:"attachments,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WaitResponse) Reset() {
 	*x = WaitResponse{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[34]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3038,7 +3151,7 @@ func (x *WaitResponse) String() string {
 func (*WaitResponse) ProtoMessage() {}
 
 func (x *WaitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[34]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3051,7 +3164,7 @@ func (x *WaitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitResponse.ProtoReflect.Descriptor instead.
 func (*WaitResponse) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{34}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *WaitResponse) GetAskId() string {
@@ -3134,6 +3247,13 @@ func (x *WaitResponse) GetChanges() *structpb.Struct {
 func (x *WaitResponse) GetImages() []*AnswerImage {
 	if x != nil {
 		return x.Images
+	}
+	return nil
+}
+
+func (x *WaitResponse) GetAttachments() []*AnswerAttachment {
+	if x != nil {
+		return x.Attachments
 	}
 	return nil
 }
@@ -3233,19 +3353,47 @@ type Ask struct {
 	// "approve" option opens this page, and AnswerAsk refuses "approve".
 	ApprovalUrl string `protobuf:"bytes,55,opt,name=approval_url,json=approvalUrl,proto3" json:"approval_url,omitempty"`
 	// decision or status. Legacy records are decisions.
-	Kind          string             `protobuf:"bytes,56,opt,name=kind,proto3" json:"kind,omitempty"`
-	AnswerChanges *structpb.Struct   `protobuf:"bytes,57,opt,name=answer_changes,json=answerChanges,proto3" json:"answer_changes,omitempty"`
-	AnswerImages  []*AnswerImage     `protobuf:"bytes,58,rep,name=answer_images,json=answerImages,proto3" json:"answer_images,omitempty"`
-	Recurrence    *SubjectRecurrence `protobuf:"bytes,59,opt,name=recurrence,proto3" json:"recurrence,omitempty"`
-	TemplateName  string             `protobuf:"bytes,60,opt,name=template_name,json=templateName,proto3" json:"template_name,omitempty"`
-	TemplateData  *structpb.Struct   `protobuf:"bytes,61,opt,name=template_data,json=templateData,proto3" json:"template_data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Kind              string              `protobuf:"bytes,56,opt,name=kind,proto3" json:"kind,omitempty"`
+	AnswerChanges     *structpb.Struct    `protobuf:"bytes,57,opt,name=answer_changes,json=answerChanges,proto3" json:"answer_changes,omitempty"`
+	AnswerImages      []*AnswerImage      `protobuf:"bytes,58,rep,name=answer_images,json=answerImages,proto3" json:"answer_images,omitempty"`
+	AnswerAttachments []*AnswerAttachment `protobuf:"bytes,62,rep,name=answer_attachments,json=answerAttachments,proto3" json:"answer_attachments,omitempty"`
+	Recurrence        *SubjectRecurrence  `protobuf:"bytes,59,opt,name=recurrence,proto3" json:"recurrence,omitempty"`
+	TemplateName      string              `protobuf:"bytes,60,opt,name=template_name,json=templateName,proto3" json:"template_name,omitempty"`
+	TemplateData      *structpb.Struct    `protobuf:"bytes,61,opt,name=template_data,json=templateData,proto3" json:"template_data,omitempty"`
+	// Stable family key used to group related decisions in the inbox.
+	DecisionFamily string `protobuf:"bytes,63,opt,name=decision_family,json=decisionFamily,proto3" json:"decision_family,omitempty"`
+	// Plain-language cause shared by the family.
+	DecisionCause string `protobuf:"bytes,64,opt,name=decision_cause,json=decisionCause,proto3" json:"decision_cause,omitempty"`
+	// Operator work type: judge, approve, review, or do.
+	DecisionKind string `protobuf:"bytes,65,opt,name=decision_kind,json=decisionKind,proto3" json:"decision_kind,omitempty"`
+	// Readiness of the decision as the operator would receive it: ready,
+	// needs_work, refused, or empty when it was never assessed. Filled by
+	// GetAsk and ListAsks. The Hub never hides an ask because of this field.
+	QualityGrade string `protobuf:"bytes,66,opt,name=quality_grade,json=qualityGrade,proto3" json:"quality_grade,omitempty"`
+	// The readiness report as JSON: {"findings":[...],"basis":[...]}.
+	// Filled by GetAsk only.
+	QualityReport string `protobuf:"bytes,67,opt,name=quality_report,json=qualityReport,proto3" json:"quality_report,omitempty"`
+	// Decisions the Hub suggests reading together, strongest first. A suggestion
+	// never merges or authorises; decision_family is the producer's claim.
+	// Filled by GetAsk only, and only with asks this reader may already see.
+	Related []*RelatedAsk `protobuf:"bytes,68,rep,name=related,proto3" json:"related,omitempty"`
+	// What the answer started, reported by its owner. Empty when no owner has
+	// reported. Filled by GetAsk only.
+	Followthrough *Followthrough `protobuf:"bytes,69,opt,name=followthrough,proto3" json:"followthrough,omitempty"`
+	// What can start once the decision is answered; producer-supplied.
+	Unblocks string `protobuf:"bytes,70,opt,name=unblocks,proto3" json:"unblocks,omitempty"`
+	// What degrades while the decision waits; producer-supplied.
+	CostOfWaiting string `protobuf:"bytes,71,opt,name=cost_of_waiting,json=costOfWaiting,proto3" json:"cost_of_waiting,omitempty"`
+	// One plain line naming the first readiness findings, for a list row. Empty
+	// when the ask is ready or was never assessed. Filled by GetAsk and ListAsks.
+	QualitySummary string `protobuf:"bytes,72,opt,name=quality_summary,json=qualitySummary,proto3" json:"quality_summary,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Ask) Reset() {
 	*x = Ask{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[35]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3257,7 +3405,7 @@ func (x *Ask) String() string {
 func (*Ask) ProtoMessage() {}
 
 func (x *Ask) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[35]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3270,7 +3418,7 @@ func (x *Ask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ask.ProtoReflect.Descriptor instead.
 func (*Ask) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{35}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *Ask) GetId() string {
@@ -3679,6 +3827,13 @@ func (x *Ask) GetAnswerImages() []*AnswerImage {
 	return nil
 }
 
+func (x *Ask) GetAnswerAttachments() []*AnswerAttachment {
+	if x != nil {
+		return x.AnswerAttachments
+	}
+	return nil
+}
+
 func (x *Ask) GetRecurrence() *SubjectRecurrence {
 	if x != nil {
 		return x.Recurrence
@@ -3700,6 +3855,280 @@ func (x *Ask) GetTemplateData() *structpb.Struct {
 	return nil
 }
 
+func (x *Ask) GetDecisionFamily() string {
+	if x != nil {
+		return x.DecisionFamily
+	}
+	return ""
+}
+
+func (x *Ask) GetDecisionCause() string {
+	if x != nil {
+		return x.DecisionCause
+	}
+	return ""
+}
+
+func (x *Ask) GetDecisionKind() string {
+	if x != nil {
+		return x.DecisionKind
+	}
+	return ""
+}
+
+func (x *Ask) GetQualityGrade() string {
+	if x != nil {
+		return x.QualityGrade
+	}
+	return ""
+}
+
+func (x *Ask) GetQualityReport() string {
+	if x != nil {
+		return x.QualityReport
+	}
+	return ""
+}
+
+func (x *Ask) GetRelated() []*RelatedAsk {
+	if x != nil {
+		return x.Related
+	}
+	return nil
+}
+
+func (x *Ask) GetFollowthrough() *Followthrough {
+	if x != nil {
+		return x.Followthrough
+	}
+	return nil
+}
+
+func (x *Ask) GetUnblocks() string {
+	if x != nil {
+		return x.Unblocks
+	}
+	return ""
+}
+
+func (x *Ask) GetCostOfWaiting() string {
+	if x != nil {
+		return x.CostOfWaiting
+	}
+	return ""
+}
+
+func (x *Ask) GetQualitySummary() string {
+	if x != nil {
+		return x.QualitySummary
+	}
+	return ""
+}
+
+// RelatedAsk is one suggestion from the Hub's relatedness read. Basis is the
+// strongest evidence it has: family, subject, lexical, or semantic.
+type RelatedAsk struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	AskId         string                 `protobuf:"bytes,1,opt,name=ask_id,json=askId,proto3" json:"ask_id,omitempty"`
+	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Question      string                 `protobuf:"bytes,3,opt,name=question,proto3" json:"question,omitempty"`
+	Score         float64                `protobuf:"fixed64,4,opt,name=score,proto3" json:"score,omitempty"`
+	Basis         string                 `protobuf:"bytes,5,opt,name=basis,proto3" json:"basis,omitempty"`
+	State         string                 `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
+	Sender        string                 `protobuf:"bytes,7,opt,name=sender,proto3" json:"sender,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RelatedAsk) Reset() {
+	*x = RelatedAsk{}
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RelatedAsk) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RelatedAsk) ProtoMessage() {}
+
+func (x *RelatedAsk) ProtoReflect() protoreflect.Message {
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RelatedAsk.ProtoReflect.Descriptor instead.
+func (*RelatedAsk) Descriptor() ([]byte, []int) {
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *RelatedAsk) GetAskId() string {
+	if x != nil {
+		return x.AskId
+	}
+	return ""
+}
+
+func (x *RelatedAsk) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *RelatedAsk) GetQuestion() string {
+	if x != nil {
+		return x.Question
+	}
+	return ""
+}
+
+func (x *RelatedAsk) GetScore() float64 {
+	if x != nil {
+		return x.Score
+	}
+	return 0
+}
+
+func (x *RelatedAsk) GetBasis() string {
+	if x != nil {
+		return x.Basis
+	}
+	return ""
+}
+
+func (x *RelatedAsk) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *RelatedAsk) GetSender() string {
+	if x != nil {
+		return x.Sender
+	}
+	return ""
+}
+
+// Followthrough is the owner's report on what the answer started.
+type Followthrough struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// queued, running, done, stalled, failed. Empty means no owner reported.
+	State         string `protobuf:"bytes,1,opt,name=state,proto3" json:"state,omitempty"`
+	Owner         string `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
+	RunRef        string `protobuf:"bytes,3,opt,name=run_ref,json=runRef,proto3" json:"run_ref,omitempty"`
+	StartedAt     string `protobuf:"bytes,4,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	FinishedAt    string `protobuf:"bytes,5,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	BoundSeconds  int32  `protobuf:"varint,6,opt,name=bound_seconds,json=boundSeconds,proto3" json:"bound_seconds,omitempty"`
+	ResultUrl     string `protobuf:"bytes,7,opt,name=result_url,json=resultUrl,proto3" json:"result_url,omitempty"`
+	Summary       string `protobuf:"bytes,8,opt,name=summary,proto3" json:"summary,omitempty"`
+	ReportedAt    string `protobuf:"bytes,9,opt,name=reported_at,json=reportedAt,proto3" json:"reported_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Followthrough) Reset() {
+	*x = Followthrough{}
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Followthrough) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Followthrough) ProtoMessage() {}
+
+func (x *Followthrough) ProtoReflect() protoreflect.Message {
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Followthrough.ProtoReflect.Descriptor instead.
+func (*Followthrough) Descriptor() ([]byte, []int) {
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *Followthrough) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *Followthrough) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
+}
+
+func (x *Followthrough) GetRunRef() string {
+	if x != nil {
+		return x.RunRef
+	}
+	return ""
+}
+
+func (x *Followthrough) GetStartedAt() string {
+	if x != nil {
+		return x.StartedAt
+	}
+	return ""
+}
+
+func (x *Followthrough) GetFinishedAt() string {
+	if x != nil {
+		return x.FinishedAt
+	}
+	return ""
+}
+
+func (x *Followthrough) GetBoundSeconds() int32 {
+	if x != nil {
+		return x.BoundSeconds
+	}
+	return 0
+}
+
+func (x *Followthrough) GetResultUrl() string {
+	if x != nil {
+		return x.ResultUrl
+	}
+	return ""
+}
+
+func (x *Followthrough) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *Followthrough) GetReportedAt() string {
+	if x != nil {
+		return x.ReportedAt
+	}
+	return ""
+}
+
 type HistoricalAnswer struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Answer        string                 `protobuf:"bytes,1,opt,name=answer,proto3" json:"answer,omitempty"`
@@ -3712,7 +4141,7 @@ type HistoricalAnswer struct {
 
 func (x *HistoricalAnswer) Reset() {
 	*x = HistoricalAnswer{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[36]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3724,7 +4153,7 @@ func (x *HistoricalAnswer) String() string {
 func (*HistoricalAnswer) ProtoMessage() {}
 
 func (x *HistoricalAnswer) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[36]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3737,7 +4166,7 @@ func (x *HistoricalAnswer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoricalAnswer.ProtoReflect.Descriptor instead.
 func (*HistoricalAnswer) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{36}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *HistoricalAnswer) GetAnswer() string {
@@ -3779,7 +4208,7 @@ type SubjectRecurrence struct {
 
 func (x *SubjectRecurrence) Reset() {
 	*x = SubjectRecurrence{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[37]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3791,7 +4220,7 @@ func (x *SubjectRecurrence) String() string {
 func (*SubjectRecurrence) ProtoMessage() {}
 
 func (x *SubjectRecurrence) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[37]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3804,7 +4233,7 @@ func (x *SubjectRecurrence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubjectRecurrence.ProtoReflect.Descriptor instead.
 func (*SubjectRecurrence) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{37}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SubjectRecurrence) GetCount() int32 {
@@ -3841,13 +4270,15 @@ type AskRevision struct {
 	Options              []*AskOption           `protobuf:"bytes,8,rep,name=options,proto3" json:"options,omitempty"`
 	Deadline             string                 `protobuf:"bytes,9,opt,name=deadline,proto3" json:"deadline,omitempty"`
 	RevisedAt            string                 `protobuf:"bytes,10,opt,name=revised_at,json=revisedAt,proto3" json:"revised_at,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Fixed field names for presentation changes without a text comparison.
+	PresentationChanges []string `protobuf:"bytes,11,rep,name=presentation_changes,json=presentationChanges,proto3" json:"presentation_changes,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *AskRevision) Reset() {
 	*x = AskRevision{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[38]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3859,7 +4290,7 @@ func (x *AskRevision) String() string {
 func (*AskRevision) ProtoMessage() {}
 
 func (x *AskRevision) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[38]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3872,7 +4303,7 @@ func (x *AskRevision) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskRevision.ProtoReflect.Descriptor instead.
 func (*AskRevision) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{38}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *AskRevision) GetRevision() int32 {
@@ -3945,6 +4376,13 @@ func (x *AskRevision) GetRevisedAt() string {
 	return ""
 }
 
+func (x *AskRevision) GetPresentationChanges() []string {
+	if x != nil {
+		return x.PresentationChanges
+	}
+	return nil
+}
+
 type GetAskRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	AskId string                 `protobuf:"bytes,1,opt,name=ask_id,json=askId,proto3" json:"ask_id,omitempty"`
@@ -3958,7 +4396,7 @@ type GetAskRequest struct {
 
 func (x *GetAskRequest) Reset() {
 	*x = GetAskRequest{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[39]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3970,7 +4408,7 @@ func (x *GetAskRequest) String() string {
 func (*GetAskRequest) ProtoMessage() {}
 
 func (x *GetAskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[39]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3983,7 +4421,7 @@ func (x *GetAskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAskRequest.ProtoReflect.Descriptor instead.
 func (*GetAskRequest) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{39}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetAskRequest) GetAskId() string {
@@ -4009,7 +4447,7 @@ type GetAskResponse struct {
 
 func (x *GetAskResponse) Reset() {
 	*x = GetAskResponse{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[40]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4021,7 +4459,7 @@ func (x *GetAskResponse) String() string {
 func (*GetAskResponse) ProtoMessage() {}
 
 func (x *GetAskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[40]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4034,7 +4472,7 @@ func (x *GetAskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAskResponse.ProtoReflect.Descriptor instead.
 func (*GetAskResponse) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{40}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *GetAskResponse) GetAsk() *Ask {
@@ -4071,7 +4509,7 @@ type ListAsksRequest struct {
 
 func (x *ListAsksRequest) Reset() {
 	*x = ListAsksRequest{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[41]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4083,7 +4521,7 @@ func (x *ListAsksRequest) String() string {
 func (*ListAsksRequest) ProtoMessage() {}
 
 func (x *ListAsksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[41]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4096,7 +4534,7 @@ func (x *ListAsksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAsksRequest.ProtoReflect.Descriptor instead.
 func (*ListAsksRequest) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{41}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ListAsksRequest) GetOpenOnly() bool {
@@ -4180,7 +4618,7 @@ type ListAsksResponse struct {
 
 func (x *ListAsksResponse) Reset() {
 	*x = ListAsksResponse{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[42]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4192,7 +4630,7 @@ func (x *ListAsksResponse) String() string {
 func (*ListAsksResponse) ProtoMessage() {}
 
 func (x *ListAsksResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[42]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4205,7 +4643,7 @@ func (x *ListAsksResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAsksResponse.ProtoReflect.Descriptor instead.
 func (*ListAsksResponse) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{42}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ListAsksResponse) GetAsks() []*Ask {
@@ -4243,6 +4681,322 @@ func (x *ListAsksResponse) GetClosingWindowSeconds() int32 {
 	return 0
 }
 
+type PendingDecisionReference struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	DecisionRef     string                 `protobuf:"bytes,1,opt,name=decision_ref,json=decisionRef,proto3" json:"decision_ref,omitempty"`
+	OwnerId         string                 `protobuf:"bytes,2,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	Source          string                 `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	SourceEventType string                 `protobuf:"bytes,4,opt,name=source_event_type,json=sourceEventType,proto3" json:"source_event_type,omitempty"`
+	Revision        string                 `protobuf:"bytes,5,opt,name=revision,proto3" json:"revision,omitempty"`
+	State           string                 `protobuf:"bytes,6,opt,name=state,proto3" json:"state,omitempty"`
+	CreatedAt       string                 `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt       string                 `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Deadline        string                 `protobuf:"bytes,9,opt,name=deadline,proto3" json:"deadline,omitempty"`
+	Urgency         string                 `protobuf:"bytes,10,opt,name=urgency,proto3" json:"urgency,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *PendingDecisionReference) Reset() {
+	*x = PendingDecisionReference{}
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[46]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PendingDecisionReference) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PendingDecisionReference) ProtoMessage() {}
+
+func (x *PendingDecisionReference) ProtoReflect() protoreflect.Message {
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[46]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PendingDecisionReference.ProtoReflect.Descriptor instead.
+func (*PendingDecisionReference) Descriptor() ([]byte, []int) {
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{46}
+}
+
+func (x *PendingDecisionReference) GetDecisionRef() string {
+	if x != nil {
+		return x.DecisionRef
+	}
+	return ""
+}
+
+func (x *PendingDecisionReference) GetOwnerId() string {
+	if x != nil {
+		return x.OwnerId
+	}
+	return ""
+}
+
+func (x *PendingDecisionReference) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
+}
+
+func (x *PendingDecisionReference) GetSourceEventType() string {
+	if x != nil {
+		return x.SourceEventType
+	}
+	return ""
+}
+
+func (x *PendingDecisionReference) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *PendingDecisionReference) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+func (x *PendingDecisionReference) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
+}
+
+func (x *PendingDecisionReference) GetUpdatedAt() string {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return ""
+}
+
+func (x *PendingDecisionReference) GetDeadline() string {
+	if x != nil {
+		return x.Deadline
+	}
+	return ""
+}
+
+func (x *PendingDecisionReference) GetUrgency() string {
+	if x != nil {
+		return x.Urgency
+	}
+	return ""
+}
+
+type ListPendingDecisionReferencesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Limit         int32                  `protobuf:"varint,1,opt,name=limit,proto3" json:"limit,omitempty"`
+	Cursor        string                 `protobuf:"bytes,2,opt,name=cursor,proto3" json:"cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPendingDecisionReferencesRequest) Reset() {
+	*x = ListPendingDecisionReferencesRequest{}
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPendingDecisionReferencesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPendingDecisionReferencesRequest) ProtoMessage() {}
+
+func (x *ListPendingDecisionReferencesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPendingDecisionReferencesRequest.ProtoReflect.Descriptor instead.
+func (*ListPendingDecisionReferencesRequest) Descriptor() ([]byte, []int) {
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *ListPendingDecisionReferencesRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+func (x *ListPendingDecisionReferencesRequest) GetCursor() string {
+	if x != nil {
+		return x.Cursor
+	}
+	return ""
+}
+
+type ListPendingDecisionReferencesResponse struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Decisions     []*PendingDecisionReference `protobuf:"bytes,1,rep,name=decisions,proto3" json:"decisions,omitempty"`
+	NextCursor    string                      `protobuf:"bytes,2,opt,name=next_cursor,json=nextCursor,proto3" json:"next_cursor,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPendingDecisionReferencesResponse) Reset() {
+	*x = ListPendingDecisionReferencesResponse{}
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPendingDecisionReferencesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPendingDecisionReferencesResponse) ProtoMessage() {}
+
+func (x *ListPendingDecisionReferencesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPendingDecisionReferencesResponse.ProtoReflect.Descriptor instead.
+func (*ListPendingDecisionReferencesResponse) Descriptor() ([]byte, []int) {
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *ListPendingDecisionReferencesResponse) GetDecisions() []*PendingDecisionReference {
+	if x != nil {
+		return x.Decisions
+	}
+	return nil
+}
+
+func (x *ListPendingDecisionReferencesResponse) GetNextCursor() string {
+	if x != nil {
+		return x.NextCursor
+	}
+	return ""
+}
+
+type ReadPendingDecisionReferenceRequest struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	DecisionRef      string                 `protobuf:"bytes,1,opt,name=decision_ref,json=decisionRef,proto3" json:"decision_ref,omitempty"`
+	ExpectedRevision string                 `protobuf:"bytes,2,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *ReadPendingDecisionReferenceRequest) Reset() {
+	*x = ReadPendingDecisionReferenceRequest{}
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadPendingDecisionReferenceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadPendingDecisionReferenceRequest) ProtoMessage() {}
+
+func (x *ReadPendingDecisionReferenceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadPendingDecisionReferenceRequest.ProtoReflect.Descriptor instead.
+func (*ReadPendingDecisionReferenceRequest) Descriptor() ([]byte, []int) {
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *ReadPendingDecisionReferenceRequest) GetDecisionRef() string {
+	if x != nil {
+		return x.DecisionRef
+	}
+	return ""
+}
+
+func (x *ReadPendingDecisionReferenceRequest) GetExpectedRevision() string {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return ""
+}
+
+type ReadPendingDecisionReferenceResponse struct {
+	state         protoimpl.MessageState    `protogen:"open.v1"`
+	Decision      *PendingDecisionReference `protobuf:"bytes,1,opt,name=decision,proto3" json:"decision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadPendingDecisionReferenceResponse) Reset() {
+	*x = ReadPendingDecisionReferenceResponse{}
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[50]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadPendingDecisionReferenceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadPendingDecisionReferenceResponse) ProtoMessage() {}
+
+func (x *ReadPendingDecisionReferenceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[50]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadPendingDecisionReferenceResponse.ProtoReflect.Descriptor instead.
+func (*ReadPendingDecisionReferenceResponse) Descriptor() ([]byte, []int) {
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{50}
+}
+
+func (x *ReadPendingDecisionReferenceResponse) GetDecision() *PendingDecisionReference {
+	if x != nil {
+		return x.Decision
+	}
+	return nil
+}
+
 // AskFacets are the filter choices a list offers, with the number of asks each
 // would show.
 type AskFacets struct {
@@ -4258,7 +5012,7 @@ type AskFacets struct {
 
 func (x *AskFacets) Reset() {
 	*x = AskFacets{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[43]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4270,7 +5024,7 @@ func (x *AskFacets) String() string {
 func (*AskFacets) ProtoMessage() {}
 
 func (x *AskFacets) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[43]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4283,7 +5037,7 @@ func (x *AskFacets) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskFacets.ProtoReflect.Descriptor instead.
 func (*AskFacets) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{43}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *AskFacets) GetUrgencies() []*AskFacetCount {
@@ -4311,7 +5065,7 @@ type AskFacetCount struct {
 
 func (x *AskFacetCount) Reset() {
 	*x = AskFacetCount{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[44]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4323,7 +5077,7 @@ func (x *AskFacetCount) String() string {
 func (*AskFacetCount) ProtoMessage() {}
 
 func (x *AskFacetCount) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[44]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4336,7 +5090,7 @@ func (x *AskFacetCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskFacetCount.ProtoReflect.Descriptor instead.
 func (*AskFacetCount) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{44}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *AskFacetCount) GetValue() string {
@@ -4373,7 +5127,7 @@ type NativeConsent struct {
 
 func (x *NativeConsent) Reset() {
 	*x = NativeConsent{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[45]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4385,7 +5139,7 @@ func (x *NativeConsent) String() string {
 func (*NativeConsent) ProtoMessage() {}
 
 func (x *NativeConsent) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[45]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4398,7 +5152,7 @@ func (x *NativeConsent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NativeConsent.ProtoReflect.Descriptor instead.
 func (*NativeConsent) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{45}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *NativeConsent) GetAuthorizationId() string {
@@ -4482,7 +5236,7 @@ type ListNativeConsentsRequest struct {
 
 func (x *ListNativeConsentsRequest) Reset() {
 	*x = ListNativeConsentsRequest{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[46]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4494,7 +5248,7 @@ func (x *ListNativeConsentsRequest) String() string {
 func (*ListNativeConsentsRequest) ProtoMessage() {}
 
 func (x *ListNativeConsentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[46]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4507,7 +5261,7 @@ func (x *ListNativeConsentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNativeConsentsRequest.ProtoReflect.Descriptor instead.
 func (*ListNativeConsentsRequest) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{46}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *ListNativeConsentsRequest) GetLimit() uint32 {
@@ -4542,7 +5296,7 @@ type ListNativeConsentsResponse struct {
 
 func (x *ListNativeConsentsResponse) Reset() {
 	*x = ListNativeConsentsResponse{}
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[47]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4554,7 +5308,7 @@ func (x *ListNativeConsentsResponse) String() string {
 func (*ListNativeConsentsResponse) ProtoMessage() {}
 
 func (x *ListNativeConsentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[47]
+	mi := &file_notification_hub_v1_conversations_conversations_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4567,7 +5321,7 @@ func (x *ListNativeConsentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNativeConsentsResponse.ProtoReflect.Descriptor instead.
 func (*ListNativeConsentsResponse) Descriptor() ([]byte, []int) {
-	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{47}
+	return file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ListNativeConsentsResponse) GetConsents() []*NativeConsent {
@@ -4599,7 +5353,7 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\x05Scope\x12\x15\n" +
 	"\x11SCOPE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SCOPE_PROVIDER_RULE\x10\x01\x12\x1c\n" +
-	"\x18SCOPE_PROVIDER_AGREEMENT\x10\x02\"\xfa\r\n" +
+	"\x18SCOPE_PROVIDER_AGREEMENT\x10\x02\"\xb7\x0f\n" +
 	"\n" +
 	"AskRequest\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12'\n" +
@@ -4640,7 +5394,10 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\rtemplate_name\x18- \x01(\tR\ftemplateName\x12<\n" +
 	"\rtemplate_data\x18. \x01(\v2\x17.google.protobuf.StructR\ftemplateData\x12\x12\n" +
 	"\x04kind\x18/ \x01(\tR\x04kind\x12#\n" +
-	"\rallow_related\x180 \x01(\bR\fallowRelatedB\x0e\n" +
+	"\rallow_related\x180 \x01(\bR\fallowRelated\x12,\n" +
+	"\x0fdecision_family\x181 \x01(\tH\rR\x0edecisionFamily\x88\x01\x01\x12*\n" +
+	"\x0edecision_cause\x182 \x01(\tH\x0eR\rdecisionCause\x88\x01\x01\x12(\n" +
+	"\rdecision_kind\x183 \x01(\tH\x0fR\fdecisionKind\x88\x01\x01B\x0e\n" +
 	"\f_recommendedB\x18\n" +
 	"\x16_recommendation_reasonB\x11\n" +
 	"\x0f_default_answerB\r\n" +
@@ -4654,7 +5411,10 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\x19_accepts_context_requestsB\t\n" +
 	"\a_senderB\x11\n" +
 	"\x0f_default_senderB\t\n" +
-	"\a_packet\"\x92\x02\n" +
+	"\a_packetB\x12\n" +
+	"\x10_decision_familyB\x11\n" +
+	"\x0f_decision_causeB\x10\n" +
+	"\x0e_decision_kind\"\x92\x02\n" +
 	"\vAskResponse\x12\x15\n" +
 	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12S\n" +
 	"\fnotification\x18\x02 \x01(\v2/.vrooli.notification_hub.v1.shared.NotificationR\fnotification\x12\x18\n" +
@@ -4804,7 +5564,7 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\fmfa_required\x18\x01 \x01(\bR\vmfaRequired\x12#\n" +
 	"\rmfa_challenge\x18\x02 \x01(\tR\fmfaChallenge\x12\x1f\n" +
 	"\vanswered_at\x18\x03 \x01(\tR\n" +
-	"answeredAt\"\x99\x03\n" +
+	"answeredAt\"\xf7\x03\n" +
 	"\rAnswerRequest\x12\x15\n" +
 	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12\x16\n" +
 	"\x06answer\x18\x02 \x01(\tR\x06answer\x12\x12\n" +
@@ -4812,7 +5572,8 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\tresponses\x18\x04 \x03(\v2=.vrooli.notification_hub.v1.conversations.AskQuestionResponseR\tresponses\x12f\n" +
 	"\x10attachment_notes\x18\x05 \x03(\v2;.vrooli.notification_hub.v1.conversations.AskAttachmentNoteR\x0fattachmentNotes\x121\n" +
 	"\achanges\x18\x06 \x01(\v2\x17.google.protobuf.StructR\achanges\x12M\n" +
-	"\x06images\x18\a \x03(\v25.vrooli.notification_hub.v1.conversations.AnswerImageR\x06images\"\xf6\x01\n" +
+	"\x06images\x18\a \x03(\v25.vrooli.notification_hub.v1.conversations.AnswerImageR\x06images\x12\\\n" +
+	"\vattachments\x18\b \x03(\v2:.vrooli.notification_hub.v1.conversations.AnswerAttachmentR\vattachments\"\xd4\x02\n" +
 	"\x0eAnswerResponse\x12\x15\n" +
 	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12\x16\n" +
 	"\x06answer\x18\x02 \x01(\tR\x06answer\x12\x1f\n" +
@@ -4820,7 +5581,15 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"answeredAt\x12\x12\n" +
 	"\x04late\x18\x04 \x01(\bR\x04late\x121\n" +
 	"\achanges\x18\x05 \x01(\v2\x17.google.protobuf.StructR\achanges\x12M\n" +
-	"\x06images\x18\x06 \x03(\v25.vrooli.notification_hub.v1.conversations.AnswerImageR\x06images\"w\n" +
+	"\x06images\x18\x06 \x03(\v25.vrooli.notification_hub.v1.conversations.AnswerImageR\x06images\x12\\\n" +
+	"\vattachments\x18\a \x03(\v2:.vrooli.notification_hub.v1.conversations.AnswerAttachmentR\vattachments\"|\n" +
+	"\x10AnswerAttachment\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
+	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x1d\n" +
+	"\n" +
+	"media_type\x18\x03 \x01(\tR\tmediaType\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x04 \x01(\x03R\tsizeBytes\"w\n" +
 	"\vAnswerImage\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06sha256\x18\x02 \x01(\tR\x06sha256\x12\x1d\n" +
@@ -4852,7 +5621,7 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\bdeadline\x18\x02 \x01(\tR\bdeadline\x129\n" +
 	"\x19return_on_context_request\x18\x03 \x01(\bR\x16returnOnContextRequest\x12\x1f\n" +
 	"\vsubject_key\x18\x04 \x01(\tR\n" +
-	"subjectKey\"\xeb\x04\n" +
+	"subjectKey\"\xc9\x05\n" +
 	"\fWaitResponse\x12\x15\n" +
 	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12\x14\n" +
 	"\x05state\x18\x02 \x01(\tR\x05state\x12\x16\n" +
@@ -4866,7 +5635,8 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\x06packet\x18\n" +
 	" \x01(\tR\x06packet\x121\n" +
 	"\achanges\x18\v \x01(\v2\x17.google.protobuf.StructR\achanges\x12M\n" +
-	"\x06images\x18\f \x03(\v25.vrooli.notification_hub.v1.conversations.AnswerImageR\x06images\"\x9d\x17\n" +
+	"\x06images\x18\f \x03(\v25.vrooli.notification_hub.v1.conversations.AnswerImageR\x06images\x12\\\n" +
+	"\vattachments\x18\r \x03(\v2:.vrooli.notification_hub.v1.conversations.AnswerAttachmentR\vattachments\"\xe5\x1b\n" +
 	"\x03Ask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0fnotification_id\x18\x02 \x01(\tR\x0enotificationId\x12\x1a\n" +
@@ -4936,15 +5706,49 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\fapproval_url\x187 \x01(\tR\vapprovalUrl\x12\x12\n" +
 	"\x04kind\x188 \x01(\tR\x04kind\x12>\n" +
 	"\x0eanswer_changes\x189 \x01(\v2\x17.google.protobuf.StructR\ranswerChanges\x12Z\n" +
-	"\ranswer_images\x18: \x03(\v25.vrooli.notification_hub.v1.conversations.AnswerImageR\fanswerImages\x12[\n" +
+	"\ranswer_images\x18: \x03(\v25.vrooli.notification_hub.v1.conversations.AnswerImageR\fanswerImages\x12i\n" +
+	"\x12answer_attachments\x18> \x03(\v2:.vrooli.notification_hub.v1.conversations.AnswerAttachmentR\x11answerAttachments\x12[\n" +
 	"\n" +
 	"recurrence\x18; \x01(\v2;.vrooli.notification_hub.v1.conversations.SubjectRecurrenceR\n" +
 	"recurrence\x12#\n" +
 	"\rtemplate_name\x18< \x01(\tR\ftemplateName\x12<\n" +
-	"\rtemplate_data\x18= \x01(\v2\x17.google.protobuf.StructR\ftemplateData\x1a>\n" +
+	"\rtemplate_data\x18= \x01(\v2\x17.google.protobuf.StructR\ftemplateData\x12'\n" +
+	"\x0fdecision_family\x18? \x01(\tR\x0edecisionFamily\x12%\n" +
+	"\x0edecision_cause\x18@ \x01(\tR\rdecisionCause\x12#\n" +
+	"\rdecision_kind\x18A \x01(\tR\fdecisionKind\x12#\n" +
+	"\rquality_grade\x18B \x01(\tR\fqualityGrade\x12%\n" +
+	"\x0equality_report\x18C \x01(\tR\rqualityReport\x12N\n" +
+	"\arelated\x18D \x03(\v24.vrooli.notification_hub.v1.conversations.RelatedAskR\arelated\x12]\n" +
+	"\rfollowthrough\x18E \x01(\v27.vrooli.notification_hub.v1.conversations.FollowthroughR\rfollowthrough\x12\x1a\n" +
+	"\bunblocks\x18F \x01(\tR\bunblocks\x12&\n" +
+	"\x0fcost_of_waiting\x18G \x01(\tR\rcostOfWaiting\x12'\n" +
+	"\x0fquality_summary\x18H \x01(\tR\x0equalitySummary\x1a>\n" +
 	"\x10CorrelationEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x92\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xaf\x01\n" +
+	"\n" +
+	"RelatedAsk\x12\x15\n" +
+	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1a\n" +
+	"\bquestion\x18\x03 \x01(\tR\bquestion\x12\x14\n" +
+	"\x05score\x18\x04 \x01(\x01R\x05score\x12\x14\n" +
+	"\x05basis\x18\x05 \x01(\tR\x05basis\x12\x14\n" +
+	"\x05state\x18\x06 \x01(\tR\x05state\x12\x16\n" +
+	"\x06sender\x18\a \x01(\tR\x06sender\"\x93\x02\n" +
+	"\rFollowthrough\x12\x14\n" +
+	"\x05state\x18\x01 \x01(\tR\x05state\x12\x14\n" +
+	"\x05owner\x18\x02 \x01(\tR\x05owner\x12\x17\n" +
+	"\arun_ref\x18\x03 \x01(\tR\x06runRef\x12\x1d\n" +
+	"\n" +
+	"started_at\x18\x04 \x01(\tR\tstartedAt\x12\x1f\n" +
+	"\vfinished_at\x18\x05 \x01(\tR\n" +
+	"finishedAt\x12#\n" +
+	"\rbound_seconds\x18\x06 \x01(\x05R\fboundSeconds\x12\x1d\n" +
+	"\n" +
+	"result_url\x18\a \x01(\tR\tresultUrl\x12\x18\n" +
+	"\asummary\x18\b \x01(\tR\asummary\x12\x1f\n" +
+	"\vreported_at\x18\t \x01(\tR\n" +
+	"reportedAt\"\x92\x01\n" +
 	"\x10HistoricalAnswer\x12\x16\n" +
 	"\x06answer\x18\x01 \x01(\tR\x06answer\x12\x12\n" +
 	"\x04note\x18\x02 \x01(\tR\x04note\x12\x1f\n" +
@@ -4954,7 +5758,7 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\x11SubjectRecurrence\x12\x14\n" +
 	"\x05count\x18\x01 \x01(\x05R\x05count\x12\x14\n" +
 	"\x05dates\x18\x02 \x03(\tR\x05dates\x12e\n" +
-	"\x10previous_answers\x18\x03 \x03(\v2:.vrooli.notification_hub.v1.conversations.HistoricalAnswerR\x0fpreviousAnswers\"\x89\x03\n" +
+	"\x10previous_answers\x18\x03 \x03(\v2:.vrooli.notification_hub.v1.conversations.HistoricalAnswerR\x0fpreviousAnswers\"\xbc\x03\n" +
 	"\vAskRevision\x12\x1a\n" +
 	"\brevision\x18\x01 \x01(\x05R\brevision\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1a\n" +
@@ -4969,7 +5773,8 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\bdeadline\x18\t \x01(\tR\bdeadline\x12\x1d\n" +
 	"\n" +
 	"revised_at\x18\n" +
-	" \x01(\tR\trevisedAt\"G\n" +
+	" \x01(\tR\trevisedAt\x121\n" +
+	"\x14presentation_changes\x18\v \x03(\tR\x13presentationChanges\"G\n" +
 	"\rGetAskRequest\x12\x15\n" +
 	"\x06ask_id\x18\x01 \x01(\tR\x05askId\x12\x1f\n" +
 	"\vsubject_key\x18\x02 \x01(\tR\n" +
@@ -4997,7 +5802,33 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"nextCursor\x12%\n" +
 	"\x0etotal_awaiting\x18\x03 \x01(\x05R\rtotalAwaiting\x12K\n" +
 	"\x06facets\x18\x04 \x01(\v23.vrooli.notification_hub.v1.conversations.AskFacetsR\x06facets\x124\n" +
-	"\x16closing_window_seconds\x18\x05 \x01(\x05R\x14closingWindowSeconds\"\xb5\x01\n" +
+	"\x16closing_window_seconds\x18\x05 \x01(\x05R\x14closingWindowSeconds\"\xc2\x02\n" +
+	"\x18PendingDecisionReference\x12!\n" +
+	"\fdecision_ref\x18\x01 \x01(\tR\vdecisionRef\x12\x19\n" +
+	"\bowner_id\x18\x02 \x01(\tR\aownerId\x12\x16\n" +
+	"\x06source\x18\x03 \x01(\tR\x06source\x12*\n" +
+	"\x11source_event_type\x18\x04 \x01(\tR\x0fsourceEventType\x12\x1a\n" +
+	"\brevision\x18\x05 \x01(\tR\brevision\x12\x14\n" +
+	"\x05state\x18\x06 \x01(\tR\x05state\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\a \x01(\tR\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"updated_at\x18\b \x01(\tR\tupdatedAt\x12\x1a\n" +
+	"\bdeadline\x18\t \x01(\tR\bdeadline\x12\x18\n" +
+	"\aurgency\x18\n" +
+	" \x01(\tR\aurgency\"T\n" +
+	"$ListPendingDecisionReferencesRequest\x12\x14\n" +
+	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x16\n" +
+	"\x06cursor\x18\x02 \x01(\tR\x06cursor\"\xaa\x01\n" +
+	"%ListPendingDecisionReferencesResponse\x12`\n" +
+	"\tdecisions\x18\x01 \x03(\v2B.vrooli.notification_hub.v1.conversations.PendingDecisionReferenceR\tdecisions\x12\x1f\n" +
+	"\vnext_cursor\x18\x02 \x01(\tR\n" +
+	"nextCursor\"u\n" +
+	"#ReadPendingDecisionReferenceRequest\x12!\n" +
+	"\fdecision_ref\x18\x01 \x01(\tR\vdecisionRef\x12+\n" +
+	"\x11expected_revision\x18\x02 \x01(\tR\x10expectedRevision\"\x86\x01\n" +
+	"$ReadPendingDecisionReferenceResponse\x12^\n" +
+	"\bdecision\x18\x01 \x01(\v2B.vrooli.notification_hub.v1.conversations.PendingDecisionReferenceR\bdecision\"\xb5\x01\n" +
 	"\tAskFacets\x12U\n" +
 	"\turgencies\x18\x01 \x03(\v27.vrooli.notification_hub.v1.conversations.AskFacetCountR\turgencies\x12Q\n" +
 	"\asenders\x18\x02 \x03(\v27.vrooli.notification_hub.v1.conversations.AskFacetCountR\asenders\";\n" +
@@ -5026,7 +5857,7 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\x1aListNativeConsentsResponse\x12S\n" +
 	"\bconsents\x18\x01 \x03(\v27.vrooli.notification_hub.v1.conversations.NativeConsentR\bconsents\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
-	"nextCursor2\xb5\x0f\n" +
+	"nextCursor2\xb8\x12\n" +
 	"\x14ConversationsService\x12r\n" +
 	"\x03Ask\x124.vrooli.notification_hub.v1.conversations.AskRequest\x1a5.vrooli.notification_hub.v1.conversations.AskResponse\x12\x81\x01\n" +
 	"\bCheckAsk\x129.vrooli.notification_hub.v1.conversations.CheckAskRequest\x1a:.vrooli.notification_hub.v1.conversations.CheckAskResponse\x12{\n" +
@@ -5037,7 +5868,9 @@ const file_notification_hub_v1_conversations_conversations_proto_rawDesc = "" +
 	"\aDismiss\x128.vrooli.notification_hub.v1.conversations.DismissRequest\x1a9.vrooli.notification_hub.v1.conversations.DismissResponse\x12\x81\x01\n" +
 	"\bWithdraw\x129.vrooli.notification_hub.v1.conversations.WithdrawRequest\x1a:.vrooli.notification_hub.v1.conversations.WithdrawResponse\x12{\n" +
 	"\x06GetAsk\x127.vrooli.notification_hub.v1.conversations.GetAskRequest\x1a8.vrooli.notification_hub.v1.conversations.GetAskResponse\x12\x81\x01\n" +
-	"\bListAsks\x129.vrooli.notification_hub.v1.conversations.ListAsksRequest\x1a:.vrooli.notification_hub.v1.conversations.ListAsksResponse\x12\x9f\x01\n" +
+	"\bListAsks\x129.vrooli.notification_hub.v1.conversations.ListAsksRequest\x1a:.vrooli.notification_hub.v1.conversations.ListAsksResponse\x12\xc0\x01\n" +
+	"\x1dListPendingDecisionReferences\x12N.vrooli.notification_hub.v1.conversations.ListPendingDecisionReferencesRequest\x1aO.vrooli.notification_hub.v1.conversations.ListPendingDecisionReferencesResponse\x12\xbd\x01\n" +
+	"\x1cReadPendingDecisionReference\x12M.vrooli.notification_hub.v1.conversations.ReadPendingDecisionReferenceRequest\x1aN.vrooli.notification_hub.v1.conversations.ReadPendingDecisionReferenceResponse\x12\x9f\x01\n" +
 	"\x12ListNativeConsents\x12C.vrooli.notification_hub.v1.conversations.ListNativeConsentsRequest\x1aD.vrooli.notification_hub.v1.conversations.ListNativeConsentsResponse\x12\x93\x01\n" +
 	"\x0eRequestContext\x12?.vrooli.notification_hub.v1.conversations.RequestContextRequest\x1a@.vrooli.notification_hub.v1.conversations.RequestContextResponse\x12\xa2\x01\n" +
 	"\x13StatAttachmentBlobs\x12D.vrooli.notification_hub.v1.conversations.StatAttachmentBlobsRequest\x1aE.vrooli.notification_hub.v1.conversations.StatAttachmentBlobsResponse\x12\x9c\x01\n" +
@@ -5056,64 +5889,72 @@ func file_notification_hub_v1_conversations_conversations_proto_rawDescGZIP() []
 }
 
 var file_notification_hub_v1_conversations_conversations_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_notification_hub_v1_conversations_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 50)
+var file_notification_hub_v1_conversations_conversations_proto_msgTypes = make([]protoimpl.MessageInfo, 58)
 var file_notification_hub_v1_conversations_conversations_proto_goTypes = []any{
-	(ProviderDecisionContext_Scope)(0),     // 0: vrooli.notification_hub.v1.conversations.ProviderDecisionContext.Scope
-	(AskAttachment_Kind)(0),                // 1: vrooli.notification_hub.v1.conversations.AskAttachment.Kind
-	(AskAttachment_Role)(0),                // 2: vrooli.notification_hub.v1.conversations.AskAttachment.Role
-	(ListAsksRequest_Order)(0),             // 3: vrooli.notification_hub.v1.conversations.ListAsksRequest.Order
-	(*AskOption)(nil),                      // 4: vrooli.notification_hub.v1.conversations.AskOption
-	(*ProviderDecisionContext)(nil),        // 5: vrooli.notification_hub.v1.conversations.ProviderDecisionContext
-	(*AskRequest)(nil),                     // 6: vrooli.notification_hub.v1.conversations.AskRequest
-	(*AskResponse)(nil),                    // 7: vrooli.notification_hub.v1.conversations.AskResponse
-	(*CheckAskRequest)(nil),                // 8: vrooli.notification_hub.v1.conversations.CheckAskRequest
-	(*CheckAskResponse)(nil),               // 9: vrooli.notification_hub.v1.conversations.CheckAskResponse
-	(*PacketWarning)(nil),                  // 10: vrooli.notification_hub.v1.conversations.PacketWarning
-	(*AskAttachment)(nil),                  // 11: vrooli.notification_hub.v1.conversations.AskAttachment
-	(*AskAttachmentEntry)(nil),             // 12: vrooli.notification_hub.v1.conversations.AskAttachmentEntry
-	(*AskQuestion)(nil),                    // 13: vrooli.notification_hub.v1.conversations.AskQuestion
-	(*AskQuestionChoice)(nil),              // 14: vrooli.notification_hub.v1.conversations.AskQuestionChoice
-	(*AskQuestionSection)(nil),             // 15: vrooli.notification_hub.v1.conversations.AskQuestionSection
-	(*AskQuestionResponse)(nil),            // 16: vrooli.notification_hub.v1.conversations.AskQuestionResponse
-	(*AskAttachmentNote)(nil),              // 17: vrooli.notification_hub.v1.conversations.AskAttachmentNote
-	(*AskSectionVerdict)(nil),              // 18: vrooli.notification_hub.v1.conversations.AskSectionVerdict
-	(*AskContextRequest)(nil),              // 19: vrooli.notification_hub.v1.conversations.AskContextRequest
-	(*RequestContextRequest)(nil),          // 20: vrooli.notification_hub.v1.conversations.RequestContextRequest
-	(*RequestContextResponse)(nil),         // 21: vrooli.notification_hub.v1.conversations.RequestContextResponse
-	(*StatAttachmentBlobsRequest)(nil),     // 22: vrooli.notification_hub.v1.conversations.StatAttachmentBlobsRequest
-	(*StatAttachmentBlobsResponse)(nil),    // 23: vrooli.notification_hub.v1.conversations.StatAttachmentBlobsResponse
-	(*PutAttachmentBlobRequest)(nil),       // 24: vrooli.notification_hub.v1.conversations.PutAttachmentBlobRequest
-	(*PutAttachmentBlobResponse)(nil),      // 25: vrooli.notification_hub.v1.conversations.PutAttachmentBlobResponse
-	(*AnswerRootWithPasswordRequest)(nil),  // 26: vrooli.notification_hub.v1.conversations.AnswerRootWithPasswordRequest
-	(*AnswerRootWithPasswordResponse)(nil), // 27: vrooli.notification_hub.v1.conversations.AnswerRootWithPasswordResponse
-	(*AnswerRequest)(nil),                  // 28: vrooli.notification_hub.v1.conversations.AnswerRequest
-	(*AnswerResponse)(nil),                 // 29: vrooli.notification_hub.v1.conversations.AnswerResponse
-	(*AnswerImage)(nil),                    // 30: vrooli.notification_hub.v1.conversations.AnswerImage
-	(*MarkReadRequest)(nil),                // 31: vrooli.notification_hub.v1.conversations.MarkReadRequest
-	(*MarkReadResponse)(nil),               // 32: vrooli.notification_hub.v1.conversations.MarkReadResponse
-	(*DismissRequest)(nil),                 // 33: vrooli.notification_hub.v1.conversations.DismissRequest
-	(*DismissResponse)(nil),                // 34: vrooli.notification_hub.v1.conversations.DismissResponse
-	(*WithdrawRequest)(nil),                // 35: vrooli.notification_hub.v1.conversations.WithdrawRequest
-	(*WithdrawResponse)(nil),               // 36: vrooli.notification_hub.v1.conversations.WithdrawResponse
-	(*WaitRequest)(nil),                    // 37: vrooli.notification_hub.v1.conversations.WaitRequest
-	(*WaitResponse)(nil),                   // 38: vrooli.notification_hub.v1.conversations.WaitResponse
-	(*Ask)(nil),                            // 39: vrooli.notification_hub.v1.conversations.Ask
-	(*HistoricalAnswer)(nil),               // 40: vrooli.notification_hub.v1.conversations.HistoricalAnswer
-	(*SubjectRecurrence)(nil),              // 41: vrooli.notification_hub.v1.conversations.SubjectRecurrence
-	(*AskRevision)(nil),                    // 42: vrooli.notification_hub.v1.conversations.AskRevision
-	(*GetAskRequest)(nil),                  // 43: vrooli.notification_hub.v1.conversations.GetAskRequest
-	(*GetAskResponse)(nil),                 // 44: vrooli.notification_hub.v1.conversations.GetAskResponse
-	(*ListAsksRequest)(nil),                // 45: vrooli.notification_hub.v1.conversations.ListAsksRequest
-	(*ListAsksResponse)(nil),               // 46: vrooli.notification_hub.v1.conversations.ListAsksResponse
-	(*AskFacets)(nil),                      // 47: vrooli.notification_hub.v1.conversations.AskFacets
-	(*AskFacetCount)(nil),                  // 48: vrooli.notification_hub.v1.conversations.AskFacetCount
-	(*NativeConsent)(nil),                  // 49: vrooli.notification_hub.v1.conversations.NativeConsent
-	(*ListNativeConsentsRequest)(nil),      // 50: vrooli.notification_hub.v1.conversations.ListNativeConsentsRequest
-	(*ListNativeConsentsResponse)(nil),     // 51: vrooli.notification_hub.v1.conversations.ListNativeConsentsResponse
-	nil,                                    // 52: vrooli.notification_hub.v1.conversations.CheckAskRequest.FileContentsEntry
-	nil,                                    // 53: vrooli.notification_hub.v1.conversations.Ask.CorrelationEntry
-	(*structpb.Struct)(nil),                // 54: google.protobuf.Struct
-	(*shared.Notification)(nil),            // 55: vrooli.notification_hub.v1.shared.Notification
+	(ProviderDecisionContext_Scope)(0),            // 0: vrooli.notification_hub.v1.conversations.ProviderDecisionContext.Scope
+	(AskAttachment_Kind)(0),                       // 1: vrooli.notification_hub.v1.conversations.AskAttachment.Kind
+	(AskAttachment_Role)(0),                       // 2: vrooli.notification_hub.v1.conversations.AskAttachment.Role
+	(ListAsksRequest_Order)(0),                    // 3: vrooli.notification_hub.v1.conversations.ListAsksRequest.Order
+	(*AskOption)(nil),                             // 4: vrooli.notification_hub.v1.conversations.AskOption
+	(*ProviderDecisionContext)(nil),               // 5: vrooli.notification_hub.v1.conversations.ProviderDecisionContext
+	(*AskRequest)(nil),                            // 6: vrooli.notification_hub.v1.conversations.AskRequest
+	(*AskResponse)(nil),                           // 7: vrooli.notification_hub.v1.conversations.AskResponse
+	(*CheckAskRequest)(nil),                       // 8: vrooli.notification_hub.v1.conversations.CheckAskRequest
+	(*CheckAskResponse)(nil),                      // 9: vrooli.notification_hub.v1.conversations.CheckAskResponse
+	(*PacketWarning)(nil),                         // 10: vrooli.notification_hub.v1.conversations.PacketWarning
+	(*AskAttachment)(nil),                         // 11: vrooli.notification_hub.v1.conversations.AskAttachment
+	(*AskAttachmentEntry)(nil),                    // 12: vrooli.notification_hub.v1.conversations.AskAttachmentEntry
+	(*AskQuestion)(nil),                           // 13: vrooli.notification_hub.v1.conversations.AskQuestion
+	(*AskQuestionChoice)(nil),                     // 14: vrooli.notification_hub.v1.conversations.AskQuestionChoice
+	(*AskQuestionSection)(nil),                    // 15: vrooli.notification_hub.v1.conversations.AskQuestionSection
+	(*AskQuestionResponse)(nil),                   // 16: vrooli.notification_hub.v1.conversations.AskQuestionResponse
+	(*AskAttachmentNote)(nil),                     // 17: vrooli.notification_hub.v1.conversations.AskAttachmentNote
+	(*AskSectionVerdict)(nil),                     // 18: vrooli.notification_hub.v1.conversations.AskSectionVerdict
+	(*AskContextRequest)(nil),                     // 19: vrooli.notification_hub.v1.conversations.AskContextRequest
+	(*RequestContextRequest)(nil),                 // 20: vrooli.notification_hub.v1.conversations.RequestContextRequest
+	(*RequestContextResponse)(nil),                // 21: vrooli.notification_hub.v1.conversations.RequestContextResponse
+	(*StatAttachmentBlobsRequest)(nil),            // 22: vrooli.notification_hub.v1.conversations.StatAttachmentBlobsRequest
+	(*StatAttachmentBlobsResponse)(nil),           // 23: vrooli.notification_hub.v1.conversations.StatAttachmentBlobsResponse
+	(*PutAttachmentBlobRequest)(nil),              // 24: vrooli.notification_hub.v1.conversations.PutAttachmentBlobRequest
+	(*PutAttachmentBlobResponse)(nil),             // 25: vrooli.notification_hub.v1.conversations.PutAttachmentBlobResponse
+	(*AnswerRootWithPasswordRequest)(nil),         // 26: vrooli.notification_hub.v1.conversations.AnswerRootWithPasswordRequest
+	(*AnswerRootWithPasswordResponse)(nil),        // 27: vrooli.notification_hub.v1.conversations.AnswerRootWithPasswordResponse
+	(*AnswerRequest)(nil),                         // 28: vrooli.notification_hub.v1.conversations.AnswerRequest
+	(*AnswerResponse)(nil),                        // 29: vrooli.notification_hub.v1.conversations.AnswerResponse
+	(*AnswerAttachment)(nil),                      // 30: vrooli.notification_hub.v1.conversations.AnswerAttachment
+	(*AnswerImage)(nil),                           // 31: vrooli.notification_hub.v1.conversations.AnswerImage
+	(*MarkReadRequest)(nil),                       // 32: vrooli.notification_hub.v1.conversations.MarkReadRequest
+	(*MarkReadResponse)(nil),                      // 33: vrooli.notification_hub.v1.conversations.MarkReadResponse
+	(*DismissRequest)(nil),                        // 34: vrooli.notification_hub.v1.conversations.DismissRequest
+	(*DismissResponse)(nil),                       // 35: vrooli.notification_hub.v1.conversations.DismissResponse
+	(*WithdrawRequest)(nil),                       // 36: vrooli.notification_hub.v1.conversations.WithdrawRequest
+	(*WithdrawResponse)(nil),                      // 37: vrooli.notification_hub.v1.conversations.WithdrawResponse
+	(*WaitRequest)(nil),                           // 38: vrooli.notification_hub.v1.conversations.WaitRequest
+	(*WaitResponse)(nil),                          // 39: vrooli.notification_hub.v1.conversations.WaitResponse
+	(*Ask)(nil),                                   // 40: vrooli.notification_hub.v1.conversations.Ask
+	(*RelatedAsk)(nil),                            // 41: vrooli.notification_hub.v1.conversations.RelatedAsk
+	(*Followthrough)(nil),                         // 42: vrooli.notification_hub.v1.conversations.Followthrough
+	(*HistoricalAnswer)(nil),                      // 43: vrooli.notification_hub.v1.conversations.HistoricalAnswer
+	(*SubjectRecurrence)(nil),                     // 44: vrooli.notification_hub.v1.conversations.SubjectRecurrence
+	(*AskRevision)(nil),                           // 45: vrooli.notification_hub.v1.conversations.AskRevision
+	(*GetAskRequest)(nil),                         // 46: vrooli.notification_hub.v1.conversations.GetAskRequest
+	(*GetAskResponse)(nil),                        // 47: vrooli.notification_hub.v1.conversations.GetAskResponse
+	(*ListAsksRequest)(nil),                       // 48: vrooli.notification_hub.v1.conversations.ListAsksRequest
+	(*ListAsksResponse)(nil),                      // 49: vrooli.notification_hub.v1.conversations.ListAsksResponse
+	(*PendingDecisionReference)(nil),              // 50: vrooli.notification_hub.v1.conversations.PendingDecisionReference
+	(*ListPendingDecisionReferencesRequest)(nil),  // 51: vrooli.notification_hub.v1.conversations.ListPendingDecisionReferencesRequest
+	(*ListPendingDecisionReferencesResponse)(nil), // 52: vrooli.notification_hub.v1.conversations.ListPendingDecisionReferencesResponse
+	(*ReadPendingDecisionReferenceRequest)(nil),   // 53: vrooli.notification_hub.v1.conversations.ReadPendingDecisionReferenceRequest
+	(*ReadPendingDecisionReferenceResponse)(nil),  // 54: vrooli.notification_hub.v1.conversations.ReadPendingDecisionReferenceResponse
+	(*AskFacets)(nil),                             // 55: vrooli.notification_hub.v1.conversations.AskFacets
+	(*AskFacetCount)(nil),                         // 56: vrooli.notification_hub.v1.conversations.AskFacetCount
+	(*NativeConsent)(nil),                         // 57: vrooli.notification_hub.v1.conversations.NativeConsent
+	(*ListNativeConsentsRequest)(nil),             // 58: vrooli.notification_hub.v1.conversations.ListNativeConsentsRequest
+	(*ListNativeConsentsResponse)(nil),            // 59: vrooli.notification_hub.v1.conversations.ListNativeConsentsResponse
+	nil,                                           // 60: vrooli.notification_hub.v1.conversations.CheckAskRequest.FileContentsEntry
+	nil,                                           // 61: vrooli.notification_hub.v1.conversations.Ask.CorrelationEntry
+	(*structpb.Struct)(nil),                       // 62: google.protobuf.Struct
+	(*shared.Notification)(nil),                   // 63: vrooli.notification_hub.v1.shared.Notification
 }
 var file_notification_hub_v1_conversations_conversations_proto_depIdxs = []int32{
 	0,  // 0: vrooli.notification_hub.v1.conversations.ProviderDecisionContext.scope:type_name -> vrooli.notification_hub.v1.conversations.ProviderDecisionContext.Scope
@@ -5121,11 +5962,11 @@ var file_notification_hub_v1_conversations_conversations_proto_depIdxs = []int32
 	5,  // 2: vrooli.notification_hub.v1.conversations.AskRequest.provider_decision_context:type_name -> vrooli.notification_hub.v1.conversations.ProviderDecisionContext
 	11, // 3: vrooli.notification_hub.v1.conversations.AskRequest.attachments:type_name -> vrooli.notification_hub.v1.conversations.AskAttachment
 	13, // 4: vrooli.notification_hub.v1.conversations.AskRequest.questions:type_name -> vrooli.notification_hub.v1.conversations.AskQuestion
-	54, // 5: vrooli.notification_hub.v1.conversations.AskRequest.template_data:type_name -> google.protobuf.Struct
-	55, // 6: vrooli.notification_hub.v1.conversations.AskResponse.notification:type_name -> vrooli.notification_hub.v1.shared.Notification
+	62, // 5: vrooli.notification_hub.v1.conversations.AskRequest.template_data:type_name -> google.protobuf.Struct
+	63, // 6: vrooli.notification_hub.v1.conversations.AskResponse.notification:type_name -> vrooli.notification_hub.v1.shared.Notification
 	10, // 7: vrooli.notification_hub.v1.conversations.AskResponse.warnings:type_name -> vrooli.notification_hub.v1.conversations.PacketWarning
 	6,  // 8: vrooli.notification_hub.v1.conversations.CheckAskRequest.ask:type_name -> vrooli.notification_hub.v1.conversations.AskRequest
-	52, // 9: vrooli.notification_hub.v1.conversations.CheckAskRequest.file_contents:type_name -> vrooli.notification_hub.v1.conversations.CheckAskRequest.FileContentsEntry
+	60, // 9: vrooli.notification_hub.v1.conversations.CheckAskRequest.file_contents:type_name -> vrooli.notification_hub.v1.conversations.CheckAskRequest.FileContentsEntry
 	10, // 10: vrooli.notification_hub.v1.conversations.CheckAskResponse.warnings:type_name -> vrooli.notification_hub.v1.conversations.PacketWarning
 	1,  // 11: vrooli.notification_hub.v1.conversations.AskAttachment.kind:type_name -> vrooli.notification_hub.v1.conversations.AskAttachment.Kind
 	2,  // 12: vrooli.notification_hub.v1.conversations.AskAttachment.role:type_name -> vrooli.notification_hub.v1.conversations.AskAttachment.Role
@@ -5137,71 +5978,83 @@ var file_notification_hub_v1_conversations_conversations_proto_depIdxs = []int32
 	19, // 18: vrooli.notification_hub.v1.conversations.RequestContextResponse.request:type_name -> vrooli.notification_hub.v1.conversations.AskContextRequest
 	16, // 19: vrooli.notification_hub.v1.conversations.AnswerRequest.responses:type_name -> vrooli.notification_hub.v1.conversations.AskQuestionResponse
 	17, // 20: vrooli.notification_hub.v1.conversations.AnswerRequest.attachment_notes:type_name -> vrooli.notification_hub.v1.conversations.AskAttachmentNote
-	54, // 21: vrooli.notification_hub.v1.conversations.AnswerRequest.changes:type_name -> google.protobuf.Struct
-	30, // 22: vrooli.notification_hub.v1.conversations.AnswerRequest.images:type_name -> vrooli.notification_hub.v1.conversations.AnswerImage
-	54, // 23: vrooli.notification_hub.v1.conversations.AnswerResponse.changes:type_name -> google.protobuf.Struct
-	30, // 24: vrooli.notification_hub.v1.conversations.AnswerResponse.images:type_name -> vrooli.notification_hub.v1.conversations.AnswerImage
-	16, // 25: vrooli.notification_hub.v1.conversations.WaitResponse.responses:type_name -> vrooli.notification_hub.v1.conversations.AskQuestionResponse
-	19, // 26: vrooli.notification_hub.v1.conversations.WaitResponse.context_request:type_name -> vrooli.notification_hub.v1.conversations.AskContextRequest
-	17, // 27: vrooli.notification_hub.v1.conversations.WaitResponse.attachment_notes:type_name -> vrooli.notification_hub.v1.conversations.AskAttachmentNote
-	54, // 28: vrooli.notification_hub.v1.conversations.WaitResponse.changes:type_name -> google.protobuf.Struct
-	30, // 29: vrooli.notification_hub.v1.conversations.WaitResponse.images:type_name -> vrooli.notification_hub.v1.conversations.AnswerImage
-	4,  // 30: vrooli.notification_hub.v1.conversations.Ask.options:type_name -> vrooli.notification_hub.v1.conversations.AskOption
-	5,  // 31: vrooli.notification_hub.v1.conversations.Ask.provider_decision_context:type_name -> vrooli.notification_hub.v1.conversations.ProviderDecisionContext
-	42, // 32: vrooli.notification_hub.v1.conversations.Ask.revisions:type_name -> vrooli.notification_hub.v1.conversations.AskRevision
-	11, // 33: vrooli.notification_hub.v1.conversations.Ask.attachments:type_name -> vrooli.notification_hub.v1.conversations.AskAttachment
-	13, // 34: vrooli.notification_hub.v1.conversations.Ask.questions:type_name -> vrooli.notification_hub.v1.conversations.AskQuestion
-	16, // 35: vrooli.notification_hub.v1.conversations.Ask.responses:type_name -> vrooli.notification_hub.v1.conversations.AskQuestionResponse
-	19, // 36: vrooli.notification_hub.v1.conversations.Ask.context_requests:type_name -> vrooli.notification_hub.v1.conversations.AskContextRequest
-	17, // 37: vrooli.notification_hub.v1.conversations.Ask.attachment_notes:type_name -> vrooli.notification_hub.v1.conversations.AskAttachmentNote
-	53, // 38: vrooli.notification_hub.v1.conversations.Ask.correlation:type_name -> vrooli.notification_hub.v1.conversations.Ask.CorrelationEntry
-	54, // 39: vrooli.notification_hub.v1.conversations.Ask.answer_changes:type_name -> google.protobuf.Struct
-	30, // 40: vrooli.notification_hub.v1.conversations.Ask.answer_images:type_name -> vrooli.notification_hub.v1.conversations.AnswerImage
-	41, // 41: vrooli.notification_hub.v1.conversations.Ask.recurrence:type_name -> vrooli.notification_hub.v1.conversations.SubjectRecurrence
-	54, // 42: vrooli.notification_hub.v1.conversations.Ask.template_data:type_name -> google.protobuf.Struct
-	54, // 43: vrooli.notification_hub.v1.conversations.HistoricalAnswer.changes:type_name -> google.protobuf.Struct
-	40, // 44: vrooli.notification_hub.v1.conversations.SubjectRecurrence.previous_answers:type_name -> vrooli.notification_hub.v1.conversations.HistoricalAnswer
-	4,  // 45: vrooli.notification_hub.v1.conversations.AskRevision.options:type_name -> vrooli.notification_hub.v1.conversations.AskOption
-	39, // 46: vrooli.notification_hub.v1.conversations.GetAskResponse.ask:type_name -> vrooli.notification_hub.v1.conversations.Ask
-	3,  // 47: vrooli.notification_hub.v1.conversations.ListAsksRequest.order:type_name -> vrooli.notification_hub.v1.conversations.ListAsksRequest.Order
-	39, // 48: vrooli.notification_hub.v1.conversations.ListAsksResponse.asks:type_name -> vrooli.notification_hub.v1.conversations.Ask
-	47, // 49: vrooli.notification_hub.v1.conversations.ListAsksResponse.facets:type_name -> vrooli.notification_hub.v1.conversations.AskFacets
-	48, // 50: vrooli.notification_hub.v1.conversations.AskFacets.urgencies:type_name -> vrooli.notification_hub.v1.conversations.AskFacetCount
-	48, // 51: vrooli.notification_hub.v1.conversations.AskFacets.senders:type_name -> vrooli.notification_hub.v1.conversations.AskFacetCount
-	49, // 52: vrooli.notification_hub.v1.conversations.ListNativeConsentsResponse.consents:type_name -> vrooli.notification_hub.v1.conversations.NativeConsent
-	6,  // 53: vrooli.notification_hub.v1.conversations.ConversationsService.Ask:input_type -> vrooli.notification_hub.v1.conversations.AskRequest
-	8,  // 54: vrooli.notification_hub.v1.conversations.ConversationsService.CheckAsk:input_type -> vrooli.notification_hub.v1.conversations.CheckAskRequest
-	28, // 55: vrooli.notification_hub.v1.conversations.ConversationsService.Answer:input_type -> vrooli.notification_hub.v1.conversations.AnswerRequest
-	26, // 56: vrooli.notification_hub.v1.conversations.ConversationsService.AnswerRootWithPassword:input_type -> vrooli.notification_hub.v1.conversations.AnswerRootWithPasswordRequest
-	31, // 57: vrooli.notification_hub.v1.conversations.ConversationsService.MarkRead:input_type -> vrooli.notification_hub.v1.conversations.MarkReadRequest
-	37, // 58: vrooli.notification_hub.v1.conversations.ConversationsService.Wait:input_type -> vrooli.notification_hub.v1.conversations.WaitRequest
-	33, // 59: vrooli.notification_hub.v1.conversations.ConversationsService.Dismiss:input_type -> vrooli.notification_hub.v1.conversations.DismissRequest
-	35, // 60: vrooli.notification_hub.v1.conversations.ConversationsService.Withdraw:input_type -> vrooli.notification_hub.v1.conversations.WithdrawRequest
-	43, // 61: vrooli.notification_hub.v1.conversations.ConversationsService.GetAsk:input_type -> vrooli.notification_hub.v1.conversations.GetAskRequest
-	45, // 62: vrooli.notification_hub.v1.conversations.ConversationsService.ListAsks:input_type -> vrooli.notification_hub.v1.conversations.ListAsksRequest
-	50, // 63: vrooli.notification_hub.v1.conversations.ConversationsService.ListNativeConsents:input_type -> vrooli.notification_hub.v1.conversations.ListNativeConsentsRequest
-	20, // 64: vrooli.notification_hub.v1.conversations.ConversationsService.RequestContext:input_type -> vrooli.notification_hub.v1.conversations.RequestContextRequest
-	22, // 65: vrooli.notification_hub.v1.conversations.ConversationsService.StatAttachmentBlobs:input_type -> vrooli.notification_hub.v1.conversations.StatAttachmentBlobsRequest
-	24, // 66: vrooli.notification_hub.v1.conversations.ConversationsService.PutAttachmentBlob:input_type -> vrooli.notification_hub.v1.conversations.PutAttachmentBlobRequest
-	7,  // 67: vrooli.notification_hub.v1.conversations.ConversationsService.Ask:output_type -> vrooli.notification_hub.v1.conversations.AskResponse
-	9,  // 68: vrooli.notification_hub.v1.conversations.ConversationsService.CheckAsk:output_type -> vrooli.notification_hub.v1.conversations.CheckAskResponse
-	29, // 69: vrooli.notification_hub.v1.conversations.ConversationsService.Answer:output_type -> vrooli.notification_hub.v1.conversations.AnswerResponse
-	27, // 70: vrooli.notification_hub.v1.conversations.ConversationsService.AnswerRootWithPassword:output_type -> vrooli.notification_hub.v1.conversations.AnswerRootWithPasswordResponse
-	32, // 71: vrooli.notification_hub.v1.conversations.ConversationsService.MarkRead:output_type -> vrooli.notification_hub.v1.conversations.MarkReadResponse
-	38, // 72: vrooli.notification_hub.v1.conversations.ConversationsService.Wait:output_type -> vrooli.notification_hub.v1.conversations.WaitResponse
-	34, // 73: vrooli.notification_hub.v1.conversations.ConversationsService.Dismiss:output_type -> vrooli.notification_hub.v1.conversations.DismissResponse
-	36, // 74: vrooli.notification_hub.v1.conversations.ConversationsService.Withdraw:output_type -> vrooli.notification_hub.v1.conversations.WithdrawResponse
-	44, // 75: vrooli.notification_hub.v1.conversations.ConversationsService.GetAsk:output_type -> vrooli.notification_hub.v1.conversations.GetAskResponse
-	46, // 76: vrooli.notification_hub.v1.conversations.ConversationsService.ListAsks:output_type -> vrooli.notification_hub.v1.conversations.ListAsksResponse
-	51, // 77: vrooli.notification_hub.v1.conversations.ConversationsService.ListNativeConsents:output_type -> vrooli.notification_hub.v1.conversations.ListNativeConsentsResponse
-	21, // 78: vrooli.notification_hub.v1.conversations.ConversationsService.RequestContext:output_type -> vrooli.notification_hub.v1.conversations.RequestContextResponse
-	23, // 79: vrooli.notification_hub.v1.conversations.ConversationsService.StatAttachmentBlobs:output_type -> vrooli.notification_hub.v1.conversations.StatAttachmentBlobsResponse
-	25, // 80: vrooli.notification_hub.v1.conversations.ConversationsService.PutAttachmentBlob:output_type -> vrooli.notification_hub.v1.conversations.PutAttachmentBlobResponse
-	67, // [67:81] is the sub-list for method output_type
-	53, // [53:67] is the sub-list for method input_type
-	53, // [53:53] is the sub-list for extension type_name
-	53, // [53:53] is the sub-list for extension extendee
-	0,  // [0:53] is the sub-list for field type_name
+	62, // 21: vrooli.notification_hub.v1.conversations.AnswerRequest.changes:type_name -> google.protobuf.Struct
+	31, // 22: vrooli.notification_hub.v1.conversations.AnswerRequest.images:type_name -> vrooli.notification_hub.v1.conversations.AnswerImage
+	30, // 23: vrooli.notification_hub.v1.conversations.AnswerRequest.attachments:type_name -> vrooli.notification_hub.v1.conversations.AnswerAttachment
+	62, // 24: vrooli.notification_hub.v1.conversations.AnswerResponse.changes:type_name -> google.protobuf.Struct
+	31, // 25: vrooli.notification_hub.v1.conversations.AnswerResponse.images:type_name -> vrooli.notification_hub.v1.conversations.AnswerImage
+	30, // 26: vrooli.notification_hub.v1.conversations.AnswerResponse.attachments:type_name -> vrooli.notification_hub.v1.conversations.AnswerAttachment
+	16, // 27: vrooli.notification_hub.v1.conversations.WaitResponse.responses:type_name -> vrooli.notification_hub.v1.conversations.AskQuestionResponse
+	19, // 28: vrooli.notification_hub.v1.conversations.WaitResponse.context_request:type_name -> vrooli.notification_hub.v1.conversations.AskContextRequest
+	17, // 29: vrooli.notification_hub.v1.conversations.WaitResponse.attachment_notes:type_name -> vrooli.notification_hub.v1.conversations.AskAttachmentNote
+	62, // 30: vrooli.notification_hub.v1.conversations.WaitResponse.changes:type_name -> google.protobuf.Struct
+	31, // 31: vrooli.notification_hub.v1.conversations.WaitResponse.images:type_name -> vrooli.notification_hub.v1.conversations.AnswerImage
+	30, // 32: vrooli.notification_hub.v1.conversations.WaitResponse.attachments:type_name -> vrooli.notification_hub.v1.conversations.AnswerAttachment
+	4,  // 33: vrooli.notification_hub.v1.conversations.Ask.options:type_name -> vrooli.notification_hub.v1.conversations.AskOption
+	5,  // 34: vrooli.notification_hub.v1.conversations.Ask.provider_decision_context:type_name -> vrooli.notification_hub.v1.conversations.ProviderDecisionContext
+	45, // 35: vrooli.notification_hub.v1.conversations.Ask.revisions:type_name -> vrooli.notification_hub.v1.conversations.AskRevision
+	11, // 36: vrooli.notification_hub.v1.conversations.Ask.attachments:type_name -> vrooli.notification_hub.v1.conversations.AskAttachment
+	13, // 37: vrooli.notification_hub.v1.conversations.Ask.questions:type_name -> vrooli.notification_hub.v1.conversations.AskQuestion
+	16, // 38: vrooli.notification_hub.v1.conversations.Ask.responses:type_name -> vrooli.notification_hub.v1.conversations.AskQuestionResponse
+	19, // 39: vrooli.notification_hub.v1.conversations.Ask.context_requests:type_name -> vrooli.notification_hub.v1.conversations.AskContextRequest
+	17, // 40: vrooli.notification_hub.v1.conversations.Ask.attachment_notes:type_name -> vrooli.notification_hub.v1.conversations.AskAttachmentNote
+	61, // 41: vrooli.notification_hub.v1.conversations.Ask.correlation:type_name -> vrooli.notification_hub.v1.conversations.Ask.CorrelationEntry
+	62, // 42: vrooli.notification_hub.v1.conversations.Ask.answer_changes:type_name -> google.protobuf.Struct
+	31, // 43: vrooli.notification_hub.v1.conversations.Ask.answer_images:type_name -> vrooli.notification_hub.v1.conversations.AnswerImage
+	30, // 44: vrooli.notification_hub.v1.conversations.Ask.answer_attachments:type_name -> vrooli.notification_hub.v1.conversations.AnswerAttachment
+	44, // 45: vrooli.notification_hub.v1.conversations.Ask.recurrence:type_name -> vrooli.notification_hub.v1.conversations.SubjectRecurrence
+	62, // 46: vrooli.notification_hub.v1.conversations.Ask.template_data:type_name -> google.protobuf.Struct
+	41, // 47: vrooli.notification_hub.v1.conversations.Ask.related:type_name -> vrooli.notification_hub.v1.conversations.RelatedAsk
+	42, // 48: vrooli.notification_hub.v1.conversations.Ask.followthrough:type_name -> vrooli.notification_hub.v1.conversations.Followthrough
+	62, // 49: vrooli.notification_hub.v1.conversations.HistoricalAnswer.changes:type_name -> google.protobuf.Struct
+	43, // 50: vrooli.notification_hub.v1.conversations.SubjectRecurrence.previous_answers:type_name -> vrooli.notification_hub.v1.conversations.HistoricalAnswer
+	4,  // 51: vrooli.notification_hub.v1.conversations.AskRevision.options:type_name -> vrooli.notification_hub.v1.conversations.AskOption
+	40, // 52: vrooli.notification_hub.v1.conversations.GetAskResponse.ask:type_name -> vrooli.notification_hub.v1.conversations.Ask
+	3,  // 53: vrooli.notification_hub.v1.conversations.ListAsksRequest.order:type_name -> vrooli.notification_hub.v1.conversations.ListAsksRequest.Order
+	40, // 54: vrooli.notification_hub.v1.conversations.ListAsksResponse.asks:type_name -> vrooli.notification_hub.v1.conversations.Ask
+	55, // 55: vrooli.notification_hub.v1.conversations.ListAsksResponse.facets:type_name -> vrooli.notification_hub.v1.conversations.AskFacets
+	50, // 56: vrooli.notification_hub.v1.conversations.ListPendingDecisionReferencesResponse.decisions:type_name -> vrooli.notification_hub.v1.conversations.PendingDecisionReference
+	50, // 57: vrooli.notification_hub.v1.conversations.ReadPendingDecisionReferenceResponse.decision:type_name -> vrooli.notification_hub.v1.conversations.PendingDecisionReference
+	56, // 58: vrooli.notification_hub.v1.conversations.AskFacets.urgencies:type_name -> vrooli.notification_hub.v1.conversations.AskFacetCount
+	56, // 59: vrooli.notification_hub.v1.conversations.AskFacets.senders:type_name -> vrooli.notification_hub.v1.conversations.AskFacetCount
+	57, // 60: vrooli.notification_hub.v1.conversations.ListNativeConsentsResponse.consents:type_name -> vrooli.notification_hub.v1.conversations.NativeConsent
+	6,  // 61: vrooli.notification_hub.v1.conversations.ConversationsService.Ask:input_type -> vrooli.notification_hub.v1.conversations.AskRequest
+	8,  // 62: vrooli.notification_hub.v1.conversations.ConversationsService.CheckAsk:input_type -> vrooli.notification_hub.v1.conversations.CheckAskRequest
+	28, // 63: vrooli.notification_hub.v1.conversations.ConversationsService.Answer:input_type -> vrooli.notification_hub.v1.conversations.AnswerRequest
+	26, // 64: vrooli.notification_hub.v1.conversations.ConversationsService.AnswerRootWithPassword:input_type -> vrooli.notification_hub.v1.conversations.AnswerRootWithPasswordRequest
+	32, // 65: vrooli.notification_hub.v1.conversations.ConversationsService.MarkRead:input_type -> vrooli.notification_hub.v1.conversations.MarkReadRequest
+	38, // 66: vrooli.notification_hub.v1.conversations.ConversationsService.Wait:input_type -> vrooli.notification_hub.v1.conversations.WaitRequest
+	34, // 67: vrooli.notification_hub.v1.conversations.ConversationsService.Dismiss:input_type -> vrooli.notification_hub.v1.conversations.DismissRequest
+	36, // 68: vrooli.notification_hub.v1.conversations.ConversationsService.Withdraw:input_type -> vrooli.notification_hub.v1.conversations.WithdrawRequest
+	46, // 69: vrooli.notification_hub.v1.conversations.ConversationsService.GetAsk:input_type -> vrooli.notification_hub.v1.conversations.GetAskRequest
+	48, // 70: vrooli.notification_hub.v1.conversations.ConversationsService.ListAsks:input_type -> vrooli.notification_hub.v1.conversations.ListAsksRequest
+	51, // 71: vrooli.notification_hub.v1.conversations.ConversationsService.ListPendingDecisionReferences:input_type -> vrooli.notification_hub.v1.conversations.ListPendingDecisionReferencesRequest
+	53, // 72: vrooli.notification_hub.v1.conversations.ConversationsService.ReadPendingDecisionReference:input_type -> vrooli.notification_hub.v1.conversations.ReadPendingDecisionReferenceRequest
+	58, // 73: vrooli.notification_hub.v1.conversations.ConversationsService.ListNativeConsents:input_type -> vrooli.notification_hub.v1.conversations.ListNativeConsentsRequest
+	20, // 74: vrooli.notification_hub.v1.conversations.ConversationsService.RequestContext:input_type -> vrooli.notification_hub.v1.conversations.RequestContextRequest
+	22, // 75: vrooli.notification_hub.v1.conversations.ConversationsService.StatAttachmentBlobs:input_type -> vrooli.notification_hub.v1.conversations.StatAttachmentBlobsRequest
+	24, // 76: vrooli.notification_hub.v1.conversations.ConversationsService.PutAttachmentBlob:input_type -> vrooli.notification_hub.v1.conversations.PutAttachmentBlobRequest
+	7,  // 77: vrooli.notification_hub.v1.conversations.ConversationsService.Ask:output_type -> vrooli.notification_hub.v1.conversations.AskResponse
+	9,  // 78: vrooli.notification_hub.v1.conversations.ConversationsService.CheckAsk:output_type -> vrooli.notification_hub.v1.conversations.CheckAskResponse
+	29, // 79: vrooli.notification_hub.v1.conversations.ConversationsService.Answer:output_type -> vrooli.notification_hub.v1.conversations.AnswerResponse
+	27, // 80: vrooli.notification_hub.v1.conversations.ConversationsService.AnswerRootWithPassword:output_type -> vrooli.notification_hub.v1.conversations.AnswerRootWithPasswordResponse
+	33, // 81: vrooli.notification_hub.v1.conversations.ConversationsService.MarkRead:output_type -> vrooli.notification_hub.v1.conversations.MarkReadResponse
+	39, // 82: vrooli.notification_hub.v1.conversations.ConversationsService.Wait:output_type -> vrooli.notification_hub.v1.conversations.WaitResponse
+	35, // 83: vrooli.notification_hub.v1.conversations.ConversationsService.Dismiss:output_type -> vrooli.notification_hub.v1.conversations.DismissResponse
+	37, // 84: vrooli.notification_hub.v1.conversations.ConversationsService.Withdraw:output_type -> vrooli.notification_hub.v1.conversations.WithdrawResponse
+	47, // 85: vrooli.notification_hub.v1.conversations.ConversationsService.GetAsk:output_type -> vrooli.notification_hub.v1.conversations.GetAskResponse
+	49, // 86: vrooli.notification_hub.v1.conversations.ConversationsService.ListAsks:output_type -> vrooli.notification_hub.v1.conversations.ListAsksResponse
+	52, // 87: vrooli.notification_hub.v1.conversations.ConversationsService.ListPendingDecisionReferences:output_type -> vrooli.notification_hub.v1.conversations.ListPendingDecisionReferencesResponse
+	54, // 88: vrooli.notification_hub.v1.conversations.ConversationsService.ReadPendingDecisionReference:output_type -> vrooli.notification_hub.v1.conversations.ReadPendingDecisionReferenceResponse
+	59, // 89: vrooli.notification_hub.v1.conversations.ConversationsService.ListNativeConsents:output_type -> vrooli.notification_hub.v1.conversations.ListNativeConsentsResponse
+	21, // 90: vrooli.notification_hub.v1.conversations.ConversationsService.RequestContext:output_type -> vrooli.notification_hub.v1.conversations.RequestContextResponse
+	23, // 91: vrooli.notification_hub.v1.conversations.ConversationsService.StatAttachmentBlobs:output_type -> vrooli.notification_hub.v1.conversations.StatAttachmentBlobsResponse
+	25, // 92: vrooli.notification_hub.v1.conversations.ConversationsService.PutAttachmentBlob:output_type -> vrooli.notification_hub.v1.conversations.PutAttachmentBlobResponse
+	77, // [77:93] is the sub-list for method output_type
+	61, // [61:77] is the sub-list for method input_type
+	61, // [61:61] is the sub-list for extension type_name
+	61, // [61:61] is the sub-list for extension extendee
+	0,  // [0:61] is the sub-list for field type_name
 }
 
 func init() { file_notification_hub_v1_conversations_conversations_proto_init() }
@@ -5216,7 +6069,7 @@ func file_notification_hub_v1_conversations_conversations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_notification_hub_v1_conversations_conversations_proto_rawDesc), len(file_notification_hub_v1_conversations_conversations_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   50,
+			NumMessages:   58,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -328,6 +328,13 @@ message MessageEventData {
   // teammate, goal_continuation, wake, hook, tool_output or unknown. Empty on
   // events stored before the field existed; read it through domain.MessageSource.
   string source = 15;
+
+  // Who delivered a user-role message through the API: person or agent, from
+  // the verified caller's identity. sender_id is that principal's subject.
+  // Both are empty for text no authenticated caller sent (an imported
+  // transcript, a wake, harness text).
+  string sender = 16;
+  string sender_id = 17;
 }
 
 // MessageAttachmentInfo stores metadata about an attachment included with a message.

@@ -60,6 +60,12 @@ const (
 	// WorkspaceSandboxServiceWaitReplayTestProcedure is the fully-qualified name of the
 	// WorkspaceSandboxService's WaitReplayTest RPC.
 	WorkspaceSandboxServiceWaitReplayTestProcedure = "/workspace_sandbox.v1.workspace.WorkspaceSandboxService/WaitReplayTest"
+	// WorkspaceSandboxServiceStartRepositoryTestProcedure is the fully-qualified name of the
+	// WorkspaceSandboxService's StartRepositoryTest RPC.
+	WorkspaceSandboxServiceStartRepositoryTestProcedure = "/workspace_sandbox.v1.workspace.WorkspaceSandboxService/StartRepositoryTest"
+	// WorkspaceSandboxServiceWaitRepositoryTestProcedure is the fully-qualified name of the
+	// WorkspaceSandboxService's WaitRepositoryTest RPC.
+	WorkspaceSandboxServiceWaitRepositoryTestProcedure = "/workspace_sandbox.v1.workspace.WorkspaceSandboxService/WaitRepositoryTest"
 )
 
 // WorkspaceSandboxServiceClient is a client for the
@@ -83,6 +89,10 @@ type WorkspaceSandboxServiceClient interface {
 	// shell command; Workspace Sandbox owns containment and execution identity.
 	StartReplayTest(context.Context, *connect.Request[workspace.StartReplayTestRequest]) (*connect.Response[workspace.StartReplayTestResponse], error)
 	WaitReplayTest(context.Context, *connect.Request[workspace.WaitReplayTestRequest]) (*connect.Response[workspace.WaitReplayTestResponse], error)
+	// Start/Wait execute one owner-allowlisted objective repository suite against
+	// an immutable source seal. The caller pins both source tree and suite.
+	StartRepositoryTest(context.Context, *connect.Request[workspace.StartRepositoryTestRequest]) (*connect.Response[workspace.StartRepositoryTestResponse], error)
+	WaitRepositoryTest(context.Context, *connect.Request[workspace.WaitRepositoryTestRequest]) (*connect.Response[workspace.WaitRepositoryTestResponse], error)
 }
 
 // NewWorkspaceSandboxServiceClient constructs a client for the
@@ -151,20 +161,34 @@ func NewWorkspaceSandboxServiceClient(httpClient connect.HTTPClient, baseURL str
 			connect.WithSchema(workspaceSandboxServiceMethods.ByName("WaitReplayTest")),
 			connect.WithClientOptions(opts...),
 		),
+		startRepositoryTest: connect.NewClient[workspace.StartRepositoryTestRequest, workspace.StartRepositoryTestResponse](
+			httpClient,
+			baseURL+WorkspaceSandboxServiceStartRepositoryTestProcedure,
+			connect.WithSchema(workspaceSandboxServiceMethods.ByName("StartRepositoryTest")),
+			connect.WithClientOptions(opts...),
+		),
+		waitRepositoryTest: connect.NewClient[workspace.WaitRepositoryTestRequest, workspace.WaitRepositoryTestResponse](
+			httpClient,
+			baseURL+WorkspaceSandboxServiceWaitRepositoryTestProcedure,
+			connect.WithSchema(workspaceSandboxServiceMethods.ByName("WaitRepositoryTest")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // workspaceSandboxServiceClient implements WorkspaceSandboxServiceClient.
 type workspaceSandboxServiceClient struct {
-	resolveWorkspace  *connect.Client[workspace.ResolveWorkspaceRequest, workspace.ResolveWorkspaceResponse]
-	createSandbox     *connect.Client[workspace.CreateSandboxRequest, workspace.CreateSandboxResponse]
-	getSandboxDiff    *connect.Client[workspace.GetSandboxDiffRequest, workspace.GetSandboxDiffResponse]
-	promoteSandbox    *connect.Client[workspace.PromoteSandboxRequest, workspace.PromoteSandboxResponse]
-	createReplaySeal  *connect.Client[workspace.CreateReplaySealRequest, workspace.CreateReplaySealResponse]
-	resolveReplaySeal *connect.Client[workspace.ResolveReplaySealRequest, workspace.ResolveReplaySealResponse]
-	verifyReplaySeal  *connect.Client[workspace.VerifyReplaySealRequest, workspace.VerifyReplaySealResponse]
-	startReplayTest   *connect.Client[workspace.StartReplayTestRequest, workspace.StartReplayTestResponse]
-	waitReplayTest    *connect.Client[workspace.WaitReplayTestRequest, workspace.WaitReplayTestResponse]
+	resolveWorkspace    *connect.Client[workspace.ResolveWorkspaceRequest, workspace.ResolveWorkspaceResponse]
+	createSandbox       *connect.Client[workspace.CreateSandboxRequest, workspace.CreateSandboxResponse]
+	getSandboxDiff      *connect.Client[workspace.GetSandboxDiffRequest, workspace.GetSandboxDiffResponse]
+	promoteSandbox      *connect.Client[workspace.PromoteSandboxRequest, workspace.PromoteSandboxResponse]
+	createReplaySeal    *connect.Client[workspace.CreateReplaySealRequest, workspace.CreateReplaySealResponse]
+	resolveReplaySeal   *connect.Client[workspace.ResolveReplaySealRequest, workspace.ResolveReplaySealResponse]
+	verifyReplaySeal    *connect.Client[workspace.VerifyReplaySealRequest, workspace.VerifyReplaySealResponse]
+	startReplayTest     *connect.Client[workspace.StartReplayTestRequest, workspace.StartReplayTestResponse]
+	waitReplayTest      *connect.Client[workspace.WaitReplayTestRequest, workspace.WaitReplayTestResponse]
+	startRepositoryTest *connect.Client[workspace.StartRepositoryTestRequest, workspace.StartRepositoryTestResponse]
+	waitRepositoryTest  *connect.Client[workspace.WaitRepositoryTestRequest, workspace.WaitRepositoryTestResponse]
 }
 
 // ResolveWorkspace calls workspace_sandbox.v1.workspace.WorkspaceSandboxService.ResolveWorkspace.
@@ -212,6 +236,18 @@ func (c *workspaceSandboxServiceClient) WaitReplayTest(ctx context.Context, req 
 	return c.waitReplayTest.CallUnary(ctx, req)
 }
 
+// StartRepositoryTest calls
+// workspace_sandbox.v1.workspace.WorkspaceSandboxService.StartRepositoryTest.
+func (c *workspaceSandboxServiceClient) StartRepositoryTest(ctx context.Context, req *connect.Request[workspace.StartRepositoryTestRequest]) (*connect.Response[workspace.StartRepositoryTestResponse], error) {
+	return c.startRepositoryTest.CallUnary(ctx, req)
+}
+
+// WaitRepositoryTest calls
+// workspace_sandbox.v1.workspace.WorkspaceSandboxService.WaitRepositoryTest.
+func (c *workspaceSandboxServiceClient) WaitRepositoryTest(ctx context.Context, req *connect.Request[workspace.WaitRepositoryTestRequest]) (*connect.Response[workspace.WaitRepositoryTestResponse], error) {
+	return c.waitRepositoryTest.CallUnary(ctx, req)
+}
+
 // WorkspaceSandboxServiceHandler is an implementation of the
 // workspace_sandbox.v1.workspace.WorkspaceSandboxService service.
 type WorkspaceSandboxServiceHandler interface {
@@ -233,6 +269,10 @@ type WorkspaceSandboxServiceHandler interface {
 	// shell command; Workspace Sandbox owns containment and execution identity.
 	StartReplayTest(context.Context, *connect.Request[workspace.StartReplayTestRequest]) (*connect.Response[workspace.StartReplayTestResponse], error)
 	WaitReplayTest(context.Context, *connect.Request[workspace.WaitReplayTestRequest]) (*connect.Response[workspace.WaitReplayTestResponse], error)
+	// Start/Wait execute one owner-allowlisted objective repository suite against
+	// an immutable source seal. The caller pins both source tree and suite.
+	StartRepositoryTest(context.Context, *connect.Request[workspace.StartRepositoryTestRequest]) (*connect.Response[workspace.StartRepositoryTestResponse], error)
+	WaitRepositoryTest(context.Context, *connect.Request[workspace.WaitRepositoryTestRequest]) (*connect.Response[workspace.WaitRepositoryTestResponse], error)
 }
 
 // NewWorkspaceSandboxServiceHandler builds an HTTP handler from the service implementation. It
@@ -296,6 +336,18 @@ func NewWorkspaceSandboxServiceHandler(svc WorkspaceSandboxServiceHandler, opts 
 		connect.WithSchema(workspaceSandboxServiceMethods.ByName("WaitReplayTest")),
 		connect.WithHandlerOptions(opts...),
 	)
+	workspaceSandboxServiceStartRepositoryTestHandler := connect.NewUnaryHandler(
+		WorkspaceSandboxServiceStartRepositoryTestProcedure,
+		svc.StartRepositoryTest,
+		connect.WithSchema(workspaceSandboxServiceMethods.ByName("StartRepositoryTest")),
+		connect.WithHandlerOptions(opts...),
+	)
+	workspaceSandboxServiceWaitRepositoryTestHandler := connect.NewUnaryHandler(
+		WorkspaceSandboxServiceWaitRepositoryTestProcedure,
+		svc.WaitRepositoryTest,
+		connect.WithSchema(workspaceSandboxServiceMethods.ByName("WaitRepositoryTest")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/workspace_sandbox.v1.workspace.WorkspaceSandboxService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case WorkspaceSandboxServiceResolveWorkspaceProcedure:
@@ -316,6 +368,10 @@ func NewWorkspaceSandboxServiceHandler(svc WorkspaceSandboxServiceHandler, opts 
 			workspaceSandboxServiceStartReplayTestHandler.ServeHTTP(w, r)
 		case WorkspaceSandboxServiceWaitReplayTestProcedure:
 			workspaceSandboxServiceWaitReplayTestHandler.ServeHTTP(w, r)
+		case WorkspaceSandboxServiceStartRepositoryTestProcedure:
+			workspaceSandboxServiceStartRepositoryTestHandler.ServeHTTP(w, r)
+		case WorkspaceSandboxServiceWaitRepositoryTestProcedure:
+			workspaceSandboxServiceWaitRepositoryTestHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -359,4 +415,12 @@ func (UnimplementedWorkspaceSandboxServiceHandler) StartReplayTest(context.Conte
 
 func (UnimplementedWorkspaceSandboxServiceHandler) WaitReplayTest(context.Context, *connect.Request[workspace.WaitReplayTestRequest]) (*connect.Response[workspace.WaitReplayTestResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workspace_sandbox.v1.workspace.WorkspaceSandboxService.WaitReplayTest is not implemented"))
+}
+
+func (UnimplementedWorkspaceSandboxServiceHandler) StartRepositoryTest(context.Context, *connect.Request[workspace.StartRepositoryTestRequest]) (*connect.Response[workspace.StartRepositoryTestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workspace_sandbox.v1.workspace.WorkspaceSandboxService.StartRepositoryTest is not implemented"))
+}
+
+func (UnimplementedWorkspaceSandboxServiceHandler) WaitRepositoryTest(context.Context, *connect.Request[workspace.WaitRepositoryTestRequest]) (*connect.Response[workspace.WaitRepositoryTestResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("workspace_sandbox.v1.workspace.WorkspaceSandboxService.WaitRepositoryTest is not implemented"))
 }

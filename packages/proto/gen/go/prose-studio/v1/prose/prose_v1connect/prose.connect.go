@@ -45,6 +45,9 @@ const (
 	// ProseStudioServiceGenerateProcedure is the fully-qualified name of the ProseStudioService's
 	// Generate RPC.
 	ProseStudioServiceGenerateProcedure = "/vrooli.prose_studio.v1.prose.ProseStudioService/Generate"
+	// ProseStudioServiceGenerateApplicationDocumentProcedure is the fully-qualified name of the
+	// ProseStudioService's GenerateApplicationDocument RPC.
+	ProseStudioServiceGenerateApplicationDocumentProcedure = "/vrooli.prose_studio.v1.prose.ProseStudioService/GenerateApplicationDocument"
 	// ProseStudioServiceRerollProcedure is the fully-qualified name of the ProseStudioService's Reroll
 	// RPC.
 	ProseStudioServiceRerollProcedure = "/vrooli.prose_studio.v1.prose.ProseStudioService/Reroll"
@@ -72,6 +75,9 @@ const (
 	// ProseStudioServiceResumeDocumentProcedure is the fully-qualified name of the ProseStudioService's
 	// ResumeDocument RPC.
 	ProseStudioServiceResumeDocumentProcedure = "/vrooli.prose_studio.v1.prose.ProseStudioService/ResumeDocument"
+	// ProseStudioServiceExportBookSourceProcedure is the fully-qualified name of the
+	// ProseStudioService's ExportBookSource RPC.
+	ProseStudioServiceExportBookSourceProcedure = "/vrooli.prose_studio.v1.prose.ProseStudioService/ExportBookSource"
 	// ProseStudioServiceConformanceProcedure is the fully-qualified name of the ProseStudioService's
 	// Conformance RPC.
 	ProseStudioServiceConformanceProcedure = "/vrooli.prose_studio.v1.prose.ProseStudioService/Conformance"
@@ -84,6 +90,7 @@ type ProseStudioServiceClient interface {
 	CreateStyle(context.Context, *connect.Request[prose.CreateStyleRequest]) (*connect.Response[prose.CreateStyleResponse], error)
 	ResolveProfile(context.Context, *connect.Request[prose.ResolveProfileRequest]) (*connect.Response[prose.ResolveProfileResponse], error)
 	Generate(context.Context, *connect.Request[prose.GenerateRequest]) (*connect.Response[prose.GenerateResponse], error)
+	GenerateApplicationDocument(context.Context, *connect.Request[prose.GenerateApplicationDocumentRequest]) (*connect.Response[prose.GenerateApplicationDocumentResponse], error)
 	Reroll(context.Context, *connect.Request[prose.RerollRequest]) (*connect.Response[prose.RerollResponse], error)
 	SessionAction(context.Context, *connect.Request[prose.SessionActionRequest]) (*connect.Response[prose.SessionActionResponse], error)
 	ReindexDeclarations(context.Context, *connect.Request[prose.ReindexDeclarationsRequest]) (*connect.Response[prose.ReindexDeclarationsResponse], error)
@@ -93,6 +100,7 @@ type ProseStudioServiceClient interface {
 	CreateDocument(context.Context, *connect.Request[prose.CreateDocumentRequest]) (*connect.Response[prose.CreateDocumentResponse], error)
 	AssembleDocument(context.Context, *connect.Request[prose.AssembleDocumentRequest]) (*connect.Response[prose.AssembleDocumentResponse], error)
 	ResumeDocument(context.Context, *connect.Request[prose.ResumeDocumentRequest]) (*connect.Response[prose.ResumeDocumentResponse], error)
+	ExportBookSource(context.Context, *connect.Request[prose.ExportBookSourceRequest]) (*connect.Response[prose.ExportBookSourceResponse], error)
 	Conformance(context.Context, *connect.Request[prose.ConformanceRequest]) (*connect.Response[prose.ConformanceResponse], error)
 }
 
@@ -130,6 +138,12 @@ func NewProseStudioServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			httpClient,
 			baseURL+ProseStudioServiceGenerateProcedure,
 			connect.WithSchema(proseStudioServiceMethods.ByName("Generate")),
+			connect.WithClientOptions(opts...),
+		),
+		generateApplicationDocument: connect.NewClient[prose.GenerateApplicationDocumentRequest, prose.GenerateApplicationDocumentResponse](
+			httpClient,
+			baseURL+ProseStudioServiceGenerateApplicationDocumentProcedure,
+			connect.WithSchema(proseStudioServiceMethods.ByName("GenerateApplicationDocument")),
 			connect.WithClientOptions(opts...),
 		),
 		reroll: connect.NewClient[prose.RerollRequest, prose.RerollResponse](
@@ -186,6 +200,12 @@ func NewProseStudioServiceClient(httpClient connect.HTTPClient, baseURL string, 
 			connect.WithSchema(proseStudioServiceMethods.ByName("ResumeDocument")),
 			connect.WithClientOptions(opts...),
 		),
+		exportBookSource: connect.NewClient[prose.ExportBookSourceRequest, prose.ExportBookSourceResponse](
+			httpClient,
+			baseURL+ProseStudioServiceExportBookSourceProcedure,
+			connect.WithSchema(proseStudioServiceMethods.ByName("ExportBookSource")),
+			connect.WithClientOptions(opts...),
+		),
 		conformance: connect.NewClient[prose.ConformanceRequest, prose.ConformanceResponse](
 			httpClient,
 			baseURL+ProseStudioServiceConformanceProcedure,
@@ -197,20 +217,22 @@ func NewProseStudioServiceClient(httpClient connect.HTTPClient, baseURL string, 
 
 // proseStudioServiceClient implements ProseStudioServiceClient.
 type proseStudioServiceClient struct {
-	registry             *connect.Client[prose.RegistryRequest, prose.RegistryResponse]
-	createStyle          *connect.Client[prose.CreateStyleRequest, prose.CreateStyleResponse]
-	resolveProfile       *connect.Client[prose.ResolveProfileRequest, prose.ResolveProfileResponse]
-	generate             *connect.Client[prose.GenerateRequest, prose.GenerateResponse]
-	reroll               *connect.Client[prose.RerollRequest, prose.RerollResponse]
-	sessionAction        *connect.Client[prose.SessionActionRequest, prose.SessionActionResponse]
-	reindexDeclarations  *connect.Client[prose.ReindexDeclarationsRequest, prose.ReindexDeclarationsResponse]
-	validateDeclarations *connect.Client[prose.ValidateDeclarationsRequest, prose.ValidateDeclarationsResponse]
-	listDocuments        *connect.Client[prose.ListDocumentsRequest, prose.ListDocumentsResponse]
-	getDocument          *connect.Client[prose.GetDocumentRequest, prose.GetDocumentResponse]
-	createDocument       *connect.Client[prose.CreateDocumentRequest, prose.CreateDocumentResponse]
-	assembleDocument     *connect.Client[prose.AssembleDocumentRequest, prose.AssembleDocumentResponse]
-	resumeDocument       *connect.Client[prose.ResumeDocumentRequest, prose.ResumeDocumentResponse]
-	conformance          *connect.Client[prose.ConformanceRequest, prose.ConformanceResponse]
+	registry                    *connect.Client[prose.RegistryRequest, prose.RegistryResponse]
+	createStyle                 *connect.Client[prose.CreateStyleRequest, prose.CreateStyleResponse]
+	resolveProfile              *connect.Client[prose.ResolveProfileRequest, prose.ResolveProfileResponse]
+	generate                    *connect.Client[prose.GenerateRequest, prose.GenerateResponse]
+	generateApplicationDocument *connect.Client[prose.GenerateApplicationDocumentRequest, prose.GenerateApplicationDocumentResponse]
+	reroll                      *connect.Client[prose.RerollRequest, prose.RerollResponse]
+	sessionAction               *connect.Client[prose.SessionActionRequest, prose.SessionActionResponse]
+	reindexDeclarations         *connect.Client[prose.ReindexDeclarationsRequest, prose.ReindexDeclarationsResponse]
+	validateDeclarations        *connect.Client[prose.ValidateDeclarationsRequest, prose.ValidateDeclarationsResponse]
+	listDocuments               *connect.Client[prose.ListDocumentsRequest, prose.ListDocumentsResponse]
+	getDocument                 *connect.Client[prose.GetDocumentRequest, prose.GetDocumentResponse]
+	createDocument              *connect.Client[prose.CreateDocumentRequest, prose.CreateDocumentResponse]
+	assembleDocument            *connect.Client[prose.AssembleDocumentRequest, prose.AssembleDocumentResponse]
+	resumeDocument              *connect.Client[prose.ResumeDocumentRequest, prose.ResumeDocumentResponse]
+	exportBookSource            *connect.Client[prose.ExportBookSourceRequest, prose.ExportBookSourceResponse]
+	conformance                 *connect.Client[prose.ConformanceRequest, prose.ConformanceResponse]
 }
 
 // Registry calls vrooli.prose_studio.v1.prose.ProseStudioService.Registry.
@@ -231,6 +253,12 @@ func (c *proseStudioServiceClient) ResolveProfile(ctx context.Context, req *conn
 // Generate calls vrooli.prose_studio.v1.prose.ProseStudioService.Generate.
 func (c *proseStudioServiceClient) Generate(ctx context.Context, req *connect.Request[prose.GenerateRequest]) (*connect.Response[prose.GenerateResponse], error) {
 	return c.generate.CallUnary(ctx, req)
+}
+
+// GenerateApplicationDocument calls
+// vrooli.prose_studio.v1.prose.ProseStudioService.GenerateApplicationDocument.
+func (c *proseStudioServiceClient) GenerateApplicationDocument(ctx context.Context, req *connect.Request[prose.GenerateApplicationDocumentRequest]) (*connect.Response[prose.GenerateApplicationDocumentResponse], error) {
+	return c.generateApplicationDocument.CallUnary(ctx, req)
 }
 
 // Reroll calls vrooli.prose_studio.v1.prose.ProseStudioService.Reroll.
@@ -278,6 +306,11 @@ func (c *proseStudioServiceClient) ResumeDocument(ctx context.Context, req *conn
 	return c.resumeDocument.CallUnary(ctx, req)
 }
 
+// ExportBookSource calls vrooli.prose_studio.v1.prose.ProseStudioService.ExportBookSource.
+func (c *proseStudioServiceClient) ExportBookSource(ctx context.Context, req *connect.Request[prose.ExportBookSourceRequest]) (*connect.Response[prose.ExportBookSourceResponse], error) {
+	return c.exportBookSource.CallUnary(ctx, req)
+}
+
 // Conformance calls vrooli.prose_studio.v1.prose.ProseStudioService.Conformance.
 func (c *proseStudioServiceClient) Conformance(ctx context.Context, req *connect.Request[prose.ConformanceRequest]) (*connect.Response[prose.ConformanceResponse], error) {
 	return c.conformance.CallUnary(ctx, req)
@@ -290,6 +323,7 @@ type ProseStudioServiceHandler interface {
 	CreateStyle(context.Context, *connect.Request[prose.CreateStyleRequest]) (*connect.Response[prose.CreateStyleResponse], error)
 	ResolveProfile(context.Context, *connect.Request[prose.ResolveProfileRequest]) (*connect.Response[prose.ResolveProfileResponse], error)
 	Generate(context.Context, *connect.Request[prose.GenerateRequest]) (*connect.Response[prose.GenerateResponse], error)
+	GenerateApplicationDocument(context.Context, *connect.Request[prose.GenerateApplicationDocumentRequest]) (*connect.Response[prose.GenerateApplicationDocumentResponse], error)
 	Reroll(context.Context, *connect.Request[prose.RerollRequest]) (*connect.Response[prose.RerollResponse], error)
 	SessionAction(context.Context, *connect.Request[prose.SessionActionRequest]) (*connect.Response[prose.SessionActionResponse], error)
 	ReindexDeclarations(context.Context, *connect.Request[prose.ReindexDeclarationsRequest]) (*connect.Response[prose.ReindexDeclarationsResponse], error)
@@ -299,6 +333,7 @@ type ProseStudioServiceHandler interface {
 	CreateDocument(context.Context, *connect.Request[prose.CreateDocumentRequest]) (*connect.Response[prose.CreateDocumentResponse], error)
 	AssembleDocument(context.Context, *connect.Request[prose.AssembleDocumentRequest]) (*connect.Response[prose.AssembleDocumentResponse], error)
 	ResumeDocument(context.Context, *connect.Request[prose.ResumeDocumentRequest]) (*connect.Response[prose.ResumeDocumentResponse], error)
+	ExportBookSource(context.Context, *connect.Request[prose.ExportBookSourceRequest]) (*connect.Response[prose.ExportBookSourceResponse], error)
 	Conformance(context.Context, *connect.Request[prose.ConformanceRequest]) (*connect.Response[prose.ConformanceResponse], error)
 }
 
@@ -331,6 +366,12 @@ func NewProseStudioServiceHandler(svc ProseStudioServiceHandler, opts ...connect
 		ProseStudioServiceGenerateProcedure,
 		svc.Generate,
 		connect.WithSchema(proseStudioServiceMethods.ByName("Generate")),
+		connect.WithHandlerOptions(opts...),
+	)
+	proseStudioServiceGenerateApplicationDocumentHandler := connect.NewUnaryHandler(
+		ProseStudioServiceGenerateApplicationDocumentProcedure,
+		svc.GenerateApplicationDocument,
+		connect.WithSchema(proseStudioServiceMethods.ByName("GenerateApplicationDocument")),
 		connect.WithHandlerOptions(opts...),
 	)
 	proseStudioServiceRerollHandler := connect.NewUnaryHandler(
@@ -387,6 +428,12 @@ func NewProseStudioServiceHandler(svc ProseStudioServiceHandler, opts ...connect
 		connect.WithSchema(proseStudioServiceMethods.ByName("ResumeDocument")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proseStudioServiceExportBookSourceHandler := connect.NewUnaryHandler(
+		ProseStudioServiceExportBookSourceProcedure,
+		svc.ExportBookSource,
+		connect.WithSchema(proseStudioServiceMethods.ByName("ExportBookSource")),
+		connect.WithHandlerOptions(opts...),
+	)
 	proseStudioServiceConformanceHandler := connect.NewUnaryHandler(
 		ProseStudioServiceConformanceProcedure,
 		svc.Conformance,
@@ -403,6 +450,8 @@ func NewProseStudioServiceHandler(svc ProseStudioServiceHandler, opts ...connect
 			proseStudioServiceResolveProfileHandler.ServeHTTP(w, r)
 		case ProseStudioServiceGenerateProcedure:
 			proseStudioServiceGenerateHandler.ServeHTTP(w, r)
+		case ProseStudioServiceGenerateApplicationDocumentProcedure:
+			proseStudioServiceGenerateApplicationDocumentHandler.ServeHTTP(w, r)
 		case ProseStudioServiceRerollProcedure:
 			proseStudioServiceRerollHandler.ServeHTTP(w, r)
 		case ProseStudioServiceSessionActionProcedure:
@@ -421,6 +470,8 @@ func NewProseStudioServiceHandler(svc ProseStudioServiceHandler, opts ...connect
 			proseStudioServiceAssembleDocumentHandler.ServeHTTP(w, r)
 		case ProseStudioServiceResumeDocumentProcedure:
 			proseStudioServiceResumeDocumentHandler.ServeHTTP(w, r)
+		case ProseStudioServiceExportBookSourceProcedure:
+			proseStudioServiceExportBookSourceHandler.ServeHTTP(w, r)
 		case ProseStudioServiceConformanceProcedure:
 			proseStudioServiceConformanceHandler.ServeHTTP(w, r)
 		default:
@@ -446,6 +497,10 @@ func (UnimplementedProseStudioServiceHandler) ResolveProfile(context.Context, *c
 
 func (UnimplementedProseStudioServiceHandler) Generate(context.Context, *connect.Request[prose.GenerateRequest]) (*connect.Response[prose.GenerateResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prose_studio.v1.prose.ProseStudioService.Generate is not implemented"))
+}
+
+func (UnimplementedProseStudioServiceHandler) GenerateApplicationDocument(context.Context, *connect.Request[prose.GenerateApplicationDocumentRequest]) (*connect.Response[prose.GenerateApplicationDocumentResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prose_studio.v1.prose.ProseStudioService.GenerateApplicationDocument is not implemented"))
 }
 
 func (UnimplementedProseStudioServiceHandler) Reroll(context.Context, *connect.Request[prose.RerollRequest]) (*connect.Response[prose.RerollResponse], error) {
@@ -482,6 +537,10 @@ func (UnimplementedProseStudioServiceHandler) AssembleDocument(context.Context, 
 
 func (UnimplementedProseStudioServiceHandler) ResumeDocument(context.Context, *connect.Request[prose.ResumeDocumentRequest]) (*connect.Response[prose.ResumeDocumentResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prose_studio.v1.prose.ProseStudioService.ResumeDocument is not implemented"))
+}
+
+func (UnimplementedProseStudioServiceHandler) ExportBookSource(context.Context, *connect.Request[prose.ExportBookSourceRequest]) (*connect.Response[prose.ExportBookSourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.prose_studio.v1.prose.ProseStudioService.ExportBookSource is not implemented"))
 }
 
 func (UnimplementedProseStudioServiceHandler) Conformance(context.Context, *connect.Request[prose.ConformanceRequest]) (*connect.Response[prose.ConformanceResponse], error) {

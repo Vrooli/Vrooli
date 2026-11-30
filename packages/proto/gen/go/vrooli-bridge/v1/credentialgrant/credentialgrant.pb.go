@@ -406,6 +406,681 @@ func (x *ListGrantsRequest) GetNodeId() string {
 	return ""
 }
 
+type ListGrantMetadataRequest struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	NodeId               string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	EnrollmentGeneration int64                  `protobuf:"varint,2,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *ListGrantMetadataRequest) Reset() {
+	*x = ListGrantMetadataRequest{}
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGrantMetadataRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGrantMetadataRequest) ProtoMessage() {}
+
+func (x *ListGrantMetadataRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGrantMetadataRequest.ProtoReflect.Descriptor instead.
+func (*ListGrantMetadataRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListGrantMetadataRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *ListGrantMetadataRequest) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
+}
+
+type ListGrantMetadataResponse struct {
+	state                protoimpl.MessageState     `protogen:"open.v1"`
+	NodeId               string                     `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	EnrollmentGeneration int64                      `protobuf:"varint,2,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	Grants               []*CredentialGrantMetadata `protobuf:"bytes,3,rep,name=grants,proto3" json:"grants,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *ListGrantMetadataResponse) Reset() {
+	*x = ListGrantMetadataResponse{}
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGrantMetadataResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGrantMetadataResponse) ProtoMessage() {}
+
+func (x *ListGrantMetadataResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGrantMetadataResponse.ProtoReflect.Descriptor instead.
+func (*ListGrantMetadataResponse) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListGrantMetadataResponse) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *ListGrantMetadataResponse) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
+}
+
+func (x *ListGrantMetadataResponse) GetGrants() []*CredentialGrantMetadata {
+	if x != nil {
+		return x.Grants
+	}
+	return nil
+}
+
+type GetGrantMetadataRequest struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	NodeId               string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	EnrollmentGeneration int64                  `protobuf:"varint,3,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *GetGrantMetadataRequest) Reset() {
+	*x = GetGrantMetadataRequest{}
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetGrantMetadataRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetGrantMetadataRequest) ProtoMessage() {}
+
+func (x *GetGrantMetadataRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetGrantMetadataRequest.ProtoReflect.Descriptor instead.
+func (*GetGrantMetadataRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GetGrantMetadataRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *GetGrantMetadataRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *GetGrantMetadataRequest) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
+}
+
+type CreateGrantWithReceiptRequest struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	NodeId               string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	EnrollmentGeneration int64                  `protobuf:"varint,2,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	LogicalId            string                 `protobuf:"bytes,3,opt,name=logical_id,json=logicalId,proto3" json:"logical_id,omitempty"`
+	Field                string                 `protobuf:"bytes,4,opt,name=field,proto3" json:"field,omitempty"`
+	Class                string                 `protobuf:"bytes,5,opt,name=class,proto3" json:"class,omitempty"`
+	Retention            string                 `protobuf:"bytes,6,opt,name=retention,proto3" json:"retention,omitempty"`
+	Generation           int64                  `protobuf:"varint,7,opt,name=generation,proto3" json:"generation,omitempty"`
+	ExpectedRevision     int64                  `protobuf:"varint,8,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	RequestId            string                 `protobuf:"bytes,9,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *CreateGrantWithReceiptRequest) Reset() {
+	*x = CreateGrantWithReceiptRequest{}
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateGrantWithReceiptRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateGrantWithReceiptRequest) ProtoMessage() {}
+
+func (x *CreateGrantWithReceiptRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateGrantWithReceiptRequest.ProtoReflect.Descriptor instead.
+func (*CreateGrantWithReceiptRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *CreateGrantWithReceiptRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *CreateGrantWithReceiptRequest) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
+}
+
+func (x *CreateGrantWithReceiptRequest) GetLogicalId() string {
+	if x != nil {
+		return x.LogicalId
+	}
+	return ""
+}
+
+func (x *CreateGrantWithReceiptRequest) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *CreateGrantWithReceiptRequest) GetClass() string {
+	if x != nil {
+		return x.Class
+	}
+	return ""
+}
+
+func (x *CreateGrantWithReceiptRequest) GetRetention() string {
+	if x != nil {
+		return x.Retention
+	}
+	return ""
+}
+
+func (x *CreateGrantWithReceiptRequest) GetGeneration() int64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *CreateGrantWithReceiptRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *CreateGrantWithReceiptRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+type RevokeGrantWithReceiptRequest struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	NodeId               string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	EnrollmentGeneration int64                  `protobuf:"varint,3,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	ExpectedRevision     int64                  `protobuf:"varint,4,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	RequestId            string                 `protobuf:"bytes,5,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *RevokeGrantWithReceiptRequest) Reset() {
+	*x = RevokeGrantWithReceiptRequest{}
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RevokeGrantWithReceiptRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RevokeGrantWithReceiptRequest) ProtoMessage() {}
+
+func (x *RevokeGrantWithReceiptRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RevokeGrantWithReceiptRequest.ProtoReflect.Descriptor instead.
+func (*RevokeGrantWithReceiptRequest) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *RevokeGrantWithReceiptRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RevokeGrantWithReceiptRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *RevokeGrantWithReceiptRequest) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
+}
+
+func (x *RevokeGrantWithReceiptRequest) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *RevokeGrantWithReceiptRequest) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+// Secret-free durable evidence for exactly one owner-authorized grant
+// mutation. Request IDs are globally unique at the Bridge control plane.
+type CredentialGrantMutationReceipt struct {
+	state                protoimpl.MessageState   `protogen:"open.v1"`
+	Id                   string                   `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Operation            string                   `protobuf:"bytes,2,opt,name=operation,proto3" json:"operation,omitempty"`
+	RequestId            string                   `protobuf:"bytes,3,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	ActorId              string                   `protobuf:"bytes,4,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	TargetNodeId         string                   `protobuf:"bytes,5,opt,name=target_node_id,json=targetNodeId,proto3" json:"target_node_id,omitempty"`
+	EnrollmentGeneration int64                    `protobuf:"varint,6,opt,name=enrollment_generation,json=enrollmentGeneration,proto3" json:"enrollment_generation,omitempty"`
+	Subject              string                   `protobuf:"bytes,7,opt,name=subject,proto3" json:"subject,omitempty"`
+	ExpectedRevision     int64                    `protobuf:"varint,8,opt,name=expected_revision,json=expectedRevision,proto3" json:"expected_revision,omitempty"`
+	ResultRevision       int64                    `protobuf:"varint,9,opt,name=result_revision,json=resultRevision,proto3" json:"result_revision,omitempty"`
+	PayloadDigest        string                   `protobuf:"bytes,10,opt,name=payload_digest,json=payloadDigest,proto3" json:"payload_digest,omitempty"`
+	Outcome              string                   `protobuf:"bytes,11,opt,name=outcome,proto3" json:"outcome,omitempty"`
+	CreatedAt            *timestamppb.Timestamp   `protobuf:"bytes,12,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Grant                *CredentialGrantMetadata `protobuf:"bytes,13,opt,name=grant,proto3" json:"grant,omitempty"`
+	// Delivery progresses independently of mutation acceptance. `pending` and
+	// `retryable` are not target completion; only `confirmed` or `refused` is a
+	// terminal target receipt persisted by Bridge.
+	DeliveryState string `protobuf:"bytes,14,opt,name=delivery_state,json=deliveryState,proto3" json:"delivery_state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CredentialGrantMutationReceipt) Reset() {
+	*x = CredentialGrantMutationReceipt{}
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CredentialGrantMutationReceipt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CredentialGrantMutationReceipt) ProtoMessage() {}
+
+func (x *CredentialGrantMutationReceipt) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CredentialGrantMutationReceipt.ProtoReflect.Descriptor instead.
+func (*CredentialGrantMutationReceipt) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *CredentialGrantMutationReceipt) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CredentialGrantMutationReceipt) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *CredentialGrantMutationReceipt) GetRequestId() string {
+	if x != nil {
+		return x.RequestId
+	}
+	return ""
+}
+
+func (x *CredentialGrantMutationReceipt) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *CredentialGrantMutationReceipt) GetTargetNodeId() string {
+	if x != nil {
+		return x.TargetNodeId
+	}
+	return ""
+}
+
+func (x *CredentialGrantMutationReceipt) GetEnrollmentGeneration() int64 {
+	if x != nil {
+		return x.EnrollmentGeneration
+	}
+	return 0
+}
+
+func (x *CredentialGrantMutationReceipt) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *CredentialGrantMutationReceipt) GetExpectedRevision() int64 {
+	if x != nil {
+		return x.ExpectedRevision
+	}
+	return 0
+}
+
+func (x *CredentialGrantMutationReceipt) GetResultRevision() int64 {
+	if x != nil {
+		return x.ResultRevision
+	}
+	return 0
+}
+
+func (x *CredentialGrantMutationReceipt) GetPayloadDigest() string {
+	if x != nil {
+		return x.PayloadDigest
+	}
+	return ""
+}
+
+func (x *CredentialGrantMutationReceipt) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
+}
+
+func (x *CredentialGrantMutationReceipt) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *CredentialGrantMutationReceipt) GetGrant() *CredentialGrantMetadata {
+	if x != nil {
+		return x.Grant
+	}
+	return nil
+}
+
+func (x *CredentialGrantMutationReceipt) GetDeliveryState() string {
+	if x != nil {
+		return x.DeliveryState
+	}
+	return ""
+}
+
+// CredentialGrantMetadata is a strictly allowlisted status projection. It
+// intentionally has no value, sealed payload, or free-form receipt reason.
+type CredentialGrantMetadata struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	Id                   string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	NodeId               string                 `protobuf:"bytes,2,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	LogicalId            string                 `protobuf:"bytes,3,opt,name=logical_id,json=logicalId,proto3" json:"logical_id,omitempty"`
+	Field                string                 `protobuf:"bytes,4,opt,name=field,proto3" json:"field,omitempty"`
+	Class                string                 `protobuf:"bytes,5,opt,name=class,proto3" json:"class,omitempty"`
+	Retention            string                 `protobuf:"bytes,6,opt,name=retention,proto3" json:"retention,omitempty"`
+	Generation           int64                  `protobuf:"varint,7,opt,name=generation,proto3" json:"generation,omitempty"`
+	AckedGeneration      int64                  `protobuf:"varint,8,opt,name=acked_generation,json=ackedGeneration,proto3" json:"acked_generation,omitempty"`
+	GrantedAt            *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=granted_at,json=grantedAt,proto3" json:"granted_at,omitempty"`
+	RevokedAt            *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=revoked_at,json=revokedAt,proto3" json:"revoked_at,omitempty"`
+	ReceiptAt            *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=receipt_at,json=receiptAt,proto3" json:"receipt_at,omitempty"`
+	ReceiptAccepted      bool                   `protobuf:"varint,12,opt,name=receipt_accepted,json=receiptAccepted,proto3" json:"receipt_accepted,omitempty"`
+	PurgeState           string                 `protobuf:"bytes,13,opt,name=purge_state,json=purgeState,proto3" json:"purge_state,omitempty"`
+	PurgeReceiptAt       *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=purge_receipt_at,json=purgeReceiptAt,proto3" json:"purge_receipt_at,omitempty"`
+	PurgeReceiptAccepted bool                   `protobuf:"varint,15,opt,name=purge_receipt_accepted,json=purgeReceiptAccepted,proto3" json:"purge_receipt_accepted,omitempty"`
+	Version              string                 `protobuf:"bytes,16,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *CredentialGrantMetadata) Reset() {
+	*x = CredentialGrantMetadata{}
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CredentialGrantMetadata) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CredentialGrantMetadata) ProtoMessage() {}
+
+func (x *CredentialGrantMetadata) ProtoReflect() protoreflect.Message {
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CredentialGrantMetadata.ProtoReflect.Descriptor instead.
+func (*CredentialGrantMetadata) Descriptor() ([]byte, []int) {
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *CredentialGrantMetadata) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CredentialGrantMetadata) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *CredentialGrantMetadata) GetLogicalId() string {
+	if x != nil {
+		return x.LogicalId
+	}
+	return ""
+}
+
+func (x *CredentialGrantMetadata) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *CredentialGrantMetadata) GetClass() string {
+	if x != nil {
+		return x.Class
+	}
+	return ""
+}
+
+func (x *CredentialGrantMetadata) GetRetention() string {
+	if x != nil {
+		return x.Retention
+	}
+	return ""
+}
+
+func (x *CredentialGrantMetadata) GetGeneration() int64 {
+	if x != nil {
+		return x.Generation
+	}
+	return 0
+}
+
+func (x *CredentialGrantMetadata) GetAckedGeneration() int64 {
+	if x != nil {
+		return x.AckedGeneration
+	}
+	return 0
+}
+
+func (x *CredentialGrantMetadata) GetGrantedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.GrantedAt
+	}
+	return nil
+}
+
+func (x *CredentialGrantMetadata) GetRevokedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RevokedAt
+	}
+	return nil
+}
+
+func (x *CredentialGrantMetadata) GetReceiptAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReceiptAt
+	}
+	return nil
+}
+
+func (x *CredentialGrantMetadata) GetReceiptAccepted() bool {
+	if x != nil {
+		return x.ReceiptAccepted
+	}
+	return false
+}
+
+func (x *CredentialGrantMetadata) GetPurgeState() string {
+	if x != nil {
+		return x.PurgeState
+	}
+	return ""
+}
+
+func (x *CredentialGrantMetadata) GetPurgeReceiptAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PurgeReceiptAt
+	}
+	return nil
+}
+
+func (x *CredentialGrantMetadata) GetPurgeReceiptAccepted() bool {
+	if x != nil {
+		return x.PurgeReceiptAccepted
+	}
+	return false
+}
+
+func (x *CredentialGrantMetadata) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
 type ListGrantsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Grants        []*CredentialGrant     `protobuf:"bytes,1,rep,name=grants,proto3" json:"grants,omitempty"`
@@ -415,7 +1090,7 @@ type ListGrantsResponse struct {
 
 func (x *ListGrantsResponse) Reset() {
 	*x = ListGrantsResponse{}
-	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[4]
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -427,7 +1102,7 @@ func (x *ListGrantsResponse) String() string {
 func (*ListGrantsResponse) ProtoMessage() {}
 
 func (x *ListGrantsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[4]
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -440,7 +1115,7 @@ func (x *ListGrantsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListGrantsResponse.ProtoReflect.Descriptor instead.
 func (*ListGrantsResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{4}
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListGrantsResponse) GetGrants() []*CredentialGrant {
@@ -459,7 +1134,7 @@ type RevokeGrantRequest struct {
 
 func (x *RevokeGrantRequest) Reset() {
 	*x = RevokeGrantRequest{}
-	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[5]
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -471,7 +1146,7 @@ func (x *RevokeGrantRequest) String() string {
 func (*RevokeGrantRequest) ProtoMessage() {}
 
 func (x *RevokeGrantRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[5]
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -484,7 +1159,7 @@ func (x *RevokeGrantRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeGrantRequest.ProtoReflect.Descriptor instead.
 func (*RevokeGrantRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{5}
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RevokeGrantRequest) GetId() string {
@@ -503,7 +1178,7 @@ type SyncNodeGrantsRequest struct {
 
 func (x *SyncNodeGrantsRequest) Reset() {
 	*x = SyncNodeGrantsRequest{}
-	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[6]
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -515,7 +1190,7 @@ func (x *SyncNodeGrantsRequest) String() string {
 func (*SyncNodeGrantsRequest) ProtoMessage() {}
 
 func (x *SyncNodeGrantsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[6]
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -528,7 +1203,7 @@ func (x *SyncNodeGrantsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncNodeGrantsRequest.ProtoReflect.Descriptor instead.
 func (*SyncNodeGrantsRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{6}
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SyncNodeGrantsRequest) GetNodeId() string {
@@ -548,7 +1223,7 @@ type RotateAddressRequest struct {
 
 func (x *RotateAddressRequest) Reset() {
 	*x = RotateAddressRequest{}
-	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[7]
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -560,7 +1235,7 @@ func (x *RotateAddressRequest) String() string {
 func (*RotateAddressRequest) ProtoMessage() {}
 
 func (x *RotateAddressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[7]
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -573,7 +1248,7 @@ func (x *RotateAddressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotateAddressRequest.ProtoReflect.Descriptor instead.
 func (*RotateAddressRequest) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{7}
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RotateAddressRequest) GetLogicalId() string {
@@ -605,7 +1280,7 @@ type RotationResponse struct {
 
 func (x *RotationResponse) Reset() {
 	*x = RotationResponse{}
-	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -617,7 +1292,7 @@ func (x *RotationResponse) String() string {
 func (*RotationResponse) ProtoMessage() {}
 
 func (x *RotationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[8]
+	mi := &file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -630,7 +1305,7 @@ func (x *RotationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RotationResponse.ProtoReflect.Descriptor instead.
 func (*RotationResponse) Descriptor() ([]byte, []int) {
-	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{8}
+	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RotationResponse) GetLogicalId() string {
@@ -718,7 +1393,82 @@ const file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDesc = "" +
 	"\tretention\x18\x05 \x01(\tR\tretention\x12\x14\n" +
 	"\x05value\x18\x06 \x01(\tR\x05value\",\n" +
 	"\x11ListGrantsRequest\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"f\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"h\n" +
+	"\x18ListGrantMetadataRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x123\n" +
+	"\x15enrollment_generation\x18\x02 \x01(\x03R\x14enrollmentGeneration\"\xc3\x01\n" +
+	"\x19ListGrantMetadataResponse\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x123\n" +
+	"\x15enrollment_generation\x18\x02 \x01(\x03R\x14enrollmentGeneration\x12X\n" +
+	"\x06grants\x18\x03 \x03(\v2@.vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadataR\x06grants\"w\n" +
+	"\x17GetGrantMetadataRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x123\n" +
+	"\x15enrollment_generation\x18\x03 \x01(\x03R\x14enrollmentGeneration\"\xc2\x02\n" +
+	"\x1dCreateGrantWithReceiptRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x123\n" +
+	"\x15enrollment_generation\x18\x02 \x01(\x03R\x14enrollmentGeneration\x12\x1d\n" +
+	"\n" +
+	"logical_id\x18\x03 \x01(\tR\tlogicalId\x12\x14\n" +
+	"\x05field\x18\x04 \x01(\tR\x05field\x12\x14\n" +
+	"\x05class\x18\x05 \x01(\tR\x05class\x12\x1c\n" +
+	"\tretention\x18\x06 \x01(\tR\tretention\x12\x1e\n" +
+	"\n" +
+	"generation\x18\a \x01(\x03R\n" +
+	"generation\x12+\n" +
+	"\x11expected_revision\x18\b \x01(\x03R\x10expectedRevision\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\t \x01(\tR\trequestId\"\xc9\x01\n" +
+	"\x1dRevokeGrantWithReceiptRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x123\n" +
+	"\x15enrollment_generation\x18\x03 \x01(\x03R\x14enrollmentGeneration\x12+\n" +
+	"\x11expected_revision\x18\x04 \x01(\x03R\x10expectedRevision\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x05 \x01(\tR\trequestId\"\xce\x04\n" +
+	"\x1eCredentialGrantMutationReceipt\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1c\n" +
+	"\toperation\x18\x02 \x01(\tR\toperation\x12\x1d\n" +
+	"\n" +
+	"request_id\x18\x03 \x01(\tR\trequestId\x12\x19\n" +
+	"\bactor_id\x18\x04 \x01(\tR\aactorId\x12$\n" +
+	"\x0etarget_node_id\x18\x05 \x01(\tR\ftargetNodeId\x123\n" +
+	"\x15enrollment_generation\x18\x06 \x01(\x03R\x14enrollmentGeneration\x12\x18\n" +
+	"\asubject\x18\a \x01(\tR\asubject\x12+\n" +
+	"\x11expected_revision\x18\b \x01(\x03R\x10expectedRevision\x12'\n" +
+	"\x0fresult_revision\x18\t \x01(\x03R\x0eresultRevision\x12%\n" +
+	"\x0epayload_digest\x18\n" +
+	" \x01(\tR\rpayloadDigest\x12\x18\n" +
+	"\aoutcome\x18\v \x01(\tR\aoutcome\x129\n" +
+	"\n" +
+	"created_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12V\n" +
+	"\x05grant\x18\r \x01(\v2@.vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadataR\x05grant\x12%\n" +
+	"\x0edelivery_state\x18\x0e \x01(\tR\rdeliveryState\"\x89\x05\n" +
+	"\x17CredentialGrantMetadata\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
+	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x1d\n" +
+	"\n" +
+	"logical_id\x18\x03 \x01(\tR\tlogicalId\x12\x14\n" +
+	"\x05field\x18\x04 \x01(\tR\x05field\x12\x14\n" +
+	"\x05class\x18\x05 \x01(\tR\x05class\x12\x1c\n" +
+	"\tretention\x18\x06 \x01(\tR\tretention\x12\x1e\n" +
+	"\n" +
+	"generation\x18\a \x01(\x03R\n" +
+	"generation\x12)\n" +
+	"\x10acked_generation\x18\b \x01(\x03R\x0fackedGeneration\x129\n" +
+	"\n" +
+	"granted_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tgrantedAt\x129\n" +
+	"\n" +
+	"revoked_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\trevokedAt\x129\n" +
+	"\n" +
+	"receipt_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\treceiptAt\x12)\n" +
+	"\x10receipt_accepted\x18\f \x01(\bR\x0freceiptAccepted\x12\x1f\n" +
+	"\vpurge_state\x18\r \x01(\tR\n" +
+	"purgeState\x12D\n" +
+	"\x10purge_receipt_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x0epurgeReceiptAt\x124\n" +
+	"\x16purge_receipt_accepted\x18\x0f \x01(\bR\x14purgeReceiptAccepted\x12\x18\n" +
+	"\aversion\x18\x10 \x01(\tR\aversion\"f\n" +
 	"\x12ListGrantsResponse\x12P\n" +
 	"\x06grants\x18\x01 \x03(\v28.vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantR\x06grants\"$\n" +
 	"\x12RevokeGrantRequest\x12\x0e\n" +
@@ -737,12 +1487,16 @@ const file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDesc = "" +
 	"generation\x18\x03 \x01(\x03R\n" +
 	"generation\x12P\n" +
 	"\x06grants\x18\x04 \x03(\v28.vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantR\x06grants\x12%\n" +
-	"\x0erotation_scope\x18\x05 \x01(\tR\rrotationScope2\xd3\x06\n" +
+	"\x0erotation_scope\x18\x05 \x01(\tR\rrotationScope2\xe1\v\n" +
 	"\x16CredentialGrantService\x12\x84\x01\n" +
 	"\vCreateGrant\x12;.vrooli.vrooli_bridge.v1.credentialgrant.CreateGrantRequest\x1a8.vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant\x12\x86\x01\n" +
 	"\fAnswerSecret\x12<.vrooli.vrooli_bridge.v1.credentialgrant.AnswerSecretRequest\x1a8.vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant\x12\x85\x01\n" +
 	"\n" +
-	"ListGrants\x12:.vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsRequest\x1a;.vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse\x12\x84\x01\n" +
+	"ListGrants\x12:.vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsRequest\x1a;.vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse\x12\x9a\x01\n" +
+	"\x11ListGrantMetadata\x12A.vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataRequest\x1aB.vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataResponse\x12\x96\x01\n" +
+	"\x10GetGrantMetadata\x12@.vrooli.vrooli_bridge.v1.credentialgrant.GetGrantMetadataRequest\x1a@.vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata\x12\xa9\x01\n" +
+	"\x16CreateGrantWithReceipt\x12F.vrooli.vrooli_bridge.v1.credentialgrant.CreateGrantWithReceiptRequest\x1aG.vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMutationReceipt\x12\xa9\x01\n" +
+	"\x16RevokeGrantWithReceipt\x12F.vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantWithReceiptRequest\x1aG.vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMutationReceipt\x12\x84\x01\n" +
 	"\vRevokeGrant\x12;.vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantRequest\x1a8.vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant\x12\x89\x01\n" +
 	"\rRotateAddress\x12=.vrooli.vrooli_bridge.v1.credentialgrant.RotateAddressRequest\x1a9.vrooli.vrooli_bridge.v1.credentialgrant.RotationResponse\x12\x8d\x01\n" +
 	"\x0eSyncNodeGrants\x12>.vrooli.vrooli_bridge.v1.credentialgrant.SyncNodeGrantsRequest\x1a;.vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponseBdZbgithub.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/credentialgrant;credentialgrant_v1b\x06proto3"
@@ -759,43 +1513,65 @@ func file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescGZIP() [
 	return file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDescData
 }
 
-var file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_goTypes = []any{
-	(*CredentialGrant)(nil),       // 0: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
-	(*CreateGrantRequest)(nil),    // 1: vrooli.vrooli_bridge.v1.credentialgrant.CreateGrantRequest
-	(*AnswerSecretRequest)(nil),   // 2: vrooli.vrooli_bridge.v1.credentialgrant.AnswerSecretRequest
-	(*ListGrantsRequest)(nil),     // 3: vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsRequest
-	(*ListGrantsResponse)(nil),    // 4: vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse
-	(*RevokeGrantRequest)(nil),    // 5: vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantRequest
-	(*SyncNodeGrantsRequest)(nil), // 6: vrooli.vrooli_bridge.v1.credentialgrant.SyncNodeGrantsRequest
-	(*RotateAddressRequest)(nil),  // 7: vrooli.vrooli_bridge.v1.credentialgrant.RotateAddressRequest
-	(*RotationResponse)(nil),      // 8: vrooli.vrooli_bridge.v1.credentialgrant.RotationResponse
-	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
+	(*CredentialGrant)(nil),                // 0: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
+	(*CreateGrantRequest)(nil),             // 1: vrooli.vrooli_bridge.v1.credentialgrant.CreateGrantRequest
+	(*AnswerSecretRequest)(nil),            // 2: vrooli.vrooli_bridge.v1.credentialgrant.AnswerSecretRequest
+	(*ListGrantsRequest)(nil),              // 3: vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsRequest
+	(*ListGrantMetadataRequest)(nil),       // 4: vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataRequest
+	(*ListGrantMetadataResponse)(nil),      // 5: vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataResponse
+	(*GetGrantMetadataRequest)(nil),        // 6: vrooli.vrooli_bridge.v1.credentialgrant.GetGrantMetadataRequest
+	(*CreateGrantWithReceiptRequest)(nil),  // 7: vrooli.vrooli_bridge.v1.credentialgrant.CreateGrantWithReceiptRequest
+	(*RevokeGrantWithReceiptRequest)(nil),  // 8: vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantWithReceiptRequest
+	(*CredentialGrantMutationReceipt)(nil), // 9: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMutationReceipt
+	(*CredentialGrantMetadata)(nil),        // 10: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata
+	(*ListGrantsResponse)(nil),             // 11: vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse
+	(*RevokeGrantRequest)(nil),             // 12: vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantRequest
+	(*SyncNodeGrantsRequest)(nil),          // 13: vrooli.vrooli_bridge.v1.credentialgrant.SyncNodeGrantsRequest
+	(*RotateAddressRequest)(nil),           // 14: vrooli.vrooli_bridge.v1.credentialgrant.RotateAddressRequest
+	(*RotationResponse)(nil),               // 15: vrooli.vrooli_bridge.v1.credentialgrant.RotationResponse
+	(*timestamppb.Timestamp)(nil),          // 16: google.protobuf.Timestamp
 }
 var file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_depIdxs = []int32{
-	9,  // 0: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant.granted_at:type_name -> google.protobuf.Timestamp
-	9,  // 1: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant.revoked_at:type_name -> google.protobuf.Timestamp
-	9,  // 2: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant.receipt_at:type_name -> google.protobuf.Timestamp
-	9,  // 3: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant.purge_receipt_at:type_name -> google.protobuf.Timestamp
-	0,  // 4: vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse.grants:type_name -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
-	0,  // 5: vrooli.vrooli_bridge.v1.credentialgrant.RotationResponse.grants:type_name -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
-	1,  // 6: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.CreateGrant:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.CreateGrantRequest
-	2,  // 7: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.AnswerSecret:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.AnswerSecretRequest
-	3,  // 8: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrants:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsRequest
-	5,  // 9: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RevokeGrant:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantRequest
-	7,  // 10: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RotateAddress:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.RotateAddressRequest
-	6,  // 11: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.SyncNodeGrants:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.SyncNodeGrantsRequest
-	0,  // 12: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.CreateGrant:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
-	0,  // 13: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.AnswerSecret:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
-	4,  // 14: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrants:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse
-	0,  // 15: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RevokeGrant:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
-	8,  // 16: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RotateAddress:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.RotationResponse
-	4,  // 17: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.SyncNodeGrants:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse
-	12, // [12:18] is the sub-list for method output_type
-	6,  // [6:12] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	16, // 0: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant.granted_at:type_name -> google.protobuf.Timestamp
+	16, // 1: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant.revoked_at:type_name -> google.protobuf.Timestamp
+	16, // 2: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant.receipt_at:type_name -> google.protobuf.Timestamp
+	16, // 3: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant.purge_receipt_at:type_name -> google.protobuf.Timestamp
+	10, // 4: vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataResponse.grants:type_name -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata
+	16, // 5: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMutationReceipt.created_at:type_name -> google.protobuf.Timestamp
+	10, // 6: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMutationReceipt.grant:type_name -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata
+	16, // 7: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata.granted_at:type_name -> google.protobuf.Timestamp
+	16, // 8: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata.revoked_at:type_name -> google.protobuf.Timestamp
+	16, // 9: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata.receipt_at:type_name -> google.protobuf.Timestamp
+	16, // 10: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata.purge_receipt_at:type_name -> google.protobuf.Timestamp
+	0,  // 11: vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse.grants:type_name -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
+	0,  // 12: vrooli.vrooli_bridge.v1.credentialgrant.RotationResponse.grants:type_name -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
+	1,  // 13: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.CreateGrant:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.CreateGrantRequest
+	2,  // 14: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.AnswerSecret:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.AnswerSecretRequest
+	3,  // 15: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrants:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsRequest
+	4,  // 16: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrantMetadata:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataRequest
+	6,  // 17: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.GetGrantMetadata:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.GetGrantMetadataRequest
+	7,  // 18: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.CreateGrantWithReceipt:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.CreateGrantWithReceiptRequest
+	8,  // 19: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RevokeGrantWithReceipt:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantWithReceiptRequest
+	12, // 20: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RevokeGrant:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.RevokeGrantRequest
+	14, // 21: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RotateAddress:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.RotateAddressRequest
+	13, // 22: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.SyncNodeGrants:input_type -> vrooli.vrooli_bridge.v1.credentialgrant.SyncNodeGrantsRequest
+	0,  // 23: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.CreateGrant:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
+	0,  // 24: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.AnswerSecret:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
+	11, // 25: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrants:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse
+	5,  // 26: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.ListGrantMetadata:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.ListGrantMetadataResponse
+	10, // 27: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.GetGrantMetadata:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMetadata
+	9,  // 28: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.CreateGrantWithReceipt:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMutationReceipt
+	9,  // 29: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RevokeGrantWithReceipt:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantMutationReceipt
+	0,  // 30: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RevokeGrant:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrant
+	15, // 31: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.RotateAddress:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.RotationResponse
+	11, // 32: vrooli.vrooli_bridge.v1.credentialgrant.CredentialGrantService.SyncNodeGrants:output_type -> vrooli.vrooli_bridge.v1.credentialgrant.ListGrantsResponse
+	23, // [23:33] is the sub-list for method output_type
+	13, // [13:23] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_init() }
@@ -809,7 +1585,7 @@ func file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDesc), len(file_vrooli_bridge_v1_credentialgrant_credentialgrant_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

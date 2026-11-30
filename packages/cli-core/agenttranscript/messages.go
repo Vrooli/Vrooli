@@ -8,12 +8,26 @@ import (
 )
 
 // Message is the portable conversational portion of a native transcript line.
-// Tool calls are represented as assistant text blocks so selection and search
-// can retain them without teaching consumers each harness wire format.
+// Tool calls keep a portable assistant text form (FormatToolEvent) so search
+// and selection can retain them, and Kind says structurally what each row is
+// so consumers never have to sniff text to tell a tool call from a reply.
 type Message struct {
 	Role      string
 	Text      string
 	SessionID string
+	// Kind, Author, AuthorName and Label classify the row (see
+	// message_class.go). ParseMessages always sets Kind and Author.
+	Kind       MessageKind
+	Author     MessageAuthor
+	AuthorName string
+	Label      string
+	// Thread is the agent thread the row belongs to; zero is the main thread.
+	Thread ThreadRef
+	// NativeRecordType and NativeRecordSequence retain source ordering metadata
+	// when a harness defines records inside a native transcript. Zero values
+	// mean the format did not expose these fields.
+	NativeRecordType     string
+	NativeRecordSequence int64
 	// OccurredAt is source-native message time. It remains zero when the
 	// format does not provide a valid occurrence timestamp; ingestion time is
 	// deliberately owned by the consuming store.
@@ -133,7 +147,11 @@ func ParseMessages(harness string, line []byte) []Message {
 	if !ok {
 		return nil
 	}
-	switch format.MessageDialect {
+	return classifyMessages(harness, parseDialectMessages(format.MessageDialect, line))
+}
+
+func parseDialectMessages(dialect string, line []byte) []Message {
+	switch dialect {
 	case "claude-jsonl":
 		return addRecordOccurrenceTime(parseClaudeMessages(line), ParseTimestamp(line))
 	case "codex-rollout":
@@ -273,6 +291,7 @@ func parseAntigravityMessages(line []byte) []Message {
 	var payload struct {
 		Type           string          `json:"type"`
 		Source         string          `json:"source"`
+		StepIndex      int64           `json:"step_index"`
 		Text           string          `json:"text"`
 		Content        string          `json:"content"`
 		Message        string          `json:"message"`
@@ -293,7 +312,7 @@ func parseAntigravityMessages(line []byte) []Message {
 		return []Message{{Role: "assistant", Text: text}}
 	}
 	if payload.Type != "" {
-		return parseAntigravityCLITranscript(payload.Type, payload.Content, payload.ToolCalls, payload.CreatedAt)
+		return parseAntigravityCLITranscript(payload.Type, payload.Source, payload.StepIndex, payload.Content, payload.ToolCalls, payload.CreatedAt)
 	}
 	for _, candidate := range []string{payload.Text, payload.Content, payload.Message, payload.Output} {
 		if strings.TrimSpace(candidate) != "" {
@@ -320,7 +339,7 @@ func parseAntigravityMessages(line []byte) []Message {
 	return nil
 }
 
-func parseAntigravityCLITranscript(recordType, content string, toolCalls []struct {
+func parseAntigravityCLITranscript(recordType, source string, stepIndex int64, content string, toolCalls []struct {
 	Name string          `json:"name"`
 	Args json.RawMessage `json:"args"`
 }, createdAt json.RawMessage) []Message {
@@ -329,6 +348,11 @@ func parseAntigravityCLITranscript(recordType, content string, toolCalls []struc
 	case "USER_INPUT":
 		role = "user"
 	case "PLANNER_RESPONSE":
+		role = "assistant"
+	case "GENERIC":
+		if source != "MODEL" {
+			return nil
+		}
 		role = "assistant"
 	case "RUN_COMMAND", "VIEW_FILE", "GREP_SEARCH", "SEARCH_WEB", "READ_URL_CONTENT", "LIST_DIRECTORY", "ASK_QUESTION":
 		role = "assistant"
@@ -339,11 +363,11 @@ func parseAntigravityCLITranscript(recordType, content string, toolCalls []struc
 	var messages []Message
 	if strings.TrimSpace(content) != "" {
 		text := content
-		if recordType != "USER_INPUT" && recordType != "PLANNER_RESPONSE" {
+		if recordType != "USER_INPUT" && recordType != "PLANNER_RESPONSE" && recordType != "GENERIC" {
 			encoded, _ := json.Marshal(content)
 			text = FormatToolEvent(recordType, "result", "", encoded)
 		}
-		messages = append(messages, Message{Role: role, Text: text, OccurredAt: occurredAt})
+		messages = append(messages, Message{Role: role, Text: text, OccurredAt: occurredAt, NativeRecordType: recordType, NativeRecordSequence: stepIndex})
 	}
 	if recordType == "PLANNER_RESPONSE" {
 		for _, call := range toolCalls {
@@ -352,6 +376,7 @@ func parseAntigravityCLITranscript(recordType, content string, toolCalls []struc
 			}
 			messages = append(messages, Message{
 				Role: "assistant", Text: FormatToolEvent(call.Name, "call", "", call.Args), OccurredAt: occurredAt,
+				NativeRecordType: recordType, NativeRecordSequence: stepIndex,
 			})
 		}
 	}
@@ -361,8 +386,9 @@ func parseAntigravityCLITranscript(recordType, content string, toolCalls []struc
 func parseOpenCodeMessages(line []byte) []Message {
 	var record struct {
 		Info struct {
-			Role string `json:"role"`
-			Time struct {
+			Role      string `json:"role"`
+			SessionID string `json:"sessionID"`
+			Time      struct {
 				Created json.RawMessage `json:"created"`
 			} `json:"time"`
 		} `json:"info"`
@@ -389,20 +415,84 @@ func parseOpenCodeMessages(line []byte) []Message {
 			continue
 		}
 		if part.Type == "text" && strings.TrimSpace(part.Text) != "" {
-			out = append(out, Message{Role: record.Info.Role, Text: part.Text, OccurredAt: occurredAt})
+			out = append(out, Message{Role: record.Info.Role, Text: part.Text, SessionID: record.Info.SessionID, OccurredAt: occurredAt})
 		} else if part.Type == "tool" {
 			payload := part.Input
 			if len(payload) == 0 {
 				payload = part.State
 			}
-			out = append(out, Message{Role: "assistant", Text: FormatToolEvent(part.Tool, "call", part.CallID, payload), OccurredAt: occurredAt})
+			out = append(out, Message{Role: "assistant", Text: FormatToolEvent(part.Tool, "call", part.CallID, payload), SessionID: record.Info.SessionID, OccurredAt: occurredAt})
 		}
 	}
 	return out
 }
 
+// claudeRecordHints are the native fields Claude Code writes beside a user
+// record to say where it came from. They outrank nothing a text recogniser
+// matched, but decide every record no recogniser knows.
+type claudeRecordHints struct {
+	IsMeta           bool   `json:"isMeta"`
+	IsCompactSummary bool   `json:"isCompactSummary"`
+	IsSidechain      bool   `json:"isSidechain"`
+	AgentID          string `json:"agentId"`
+	TurnOrigin       string `json:"turnOrigin"`
+	Origin           struct {
+		Kind         string `json:"kind"`
+		From         string `json:"from"`
+		Name         string `json:"name"`
+		SenderTaskID string `json:"senderTaskId"`
+	} `json:"origin"`
+}
+
+func (h claudeRecordHints) classify(text string) Classification {
+	// A peer record names its sender's agent id natively; the text form
+	// only carries a display name, so the native origin goes first.
+	if h.Origin.Kind == "peer" {
+		name := firstNonEmpty(h.Origin.Name, h.Origin.From)
+		class := Classification{Kind: KindMessage, Author: AuthorPeer, AuthorName: name, Label: "peer_message"}
+		class.Thread = peerThread(firstNonEmpty(h.Origin.SenderTaskID, h.Origin.From), name)
+		return class
+	}
+	if class, ok := matchClassRule(HarnessClaude, "user", strings.TrimSpace(text)); ok {
+		return class
+	}
+	switch {
+	case h.IsCompactSummary:
+		return Classification{Kind: KindContext, Author: AuthorHarness, Label: "compaction_summary"}
+	case h.Origin.Kind == "task-notification":
+		return Classification{Kind: KindNotice, Author: AuthorHarness, Label: "task_notification"}
+	case h.Origin.Kind == "auto-continuation":
+		return Classification{Kind: KindNotice, Author: AuthorAutomation, Label: "auto_continuation"}
+	case h.TurnOrigin == "scheduled":
+		return Classification{Kind: KindMessage, Author: AuthorAutomation, Label: "scheduled"}
+	case h.IsMeta:
+		return Classification{Kind: KindContext, Author: AuthorHarness, Label: "injected"}
+	}
+	return defaultClassification("user")
+}
+
+// thread is the subagent thread a sidechain record belongs to. Claude writes
+// subagent transcripts to their own files; the consumer that reads those files
+// adds the name and description from the agent's meta file.
+func (h claudeRecordHints) thread() ThreadRef {
+	if !h.IsSidechain || strings.TrimSpace(h.AgentID) == "" {
+		return ThreadRef{}
+	}
+	return ThreadRef{ID: strings.TrimSpace(h.AgentID), Kind: ThreadSubagent}
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if trimmed := strings.TrimSpace(value); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
+}
+
 func parseClaudeMessages(line []byte) []Message {
 	var entry struct {
+		claudeRecordHints
 		Type    string `json:"type"`
 		Message struct {
 			Content json.RawMessage `json:"content"`
@@ -411,6 +501,7 @@ func parseClaudeMessages(line []byte) []Message {
 	if json.Unmarshal(line, &entry) != nil || (entry.Type != "user" && entry.Type != "assistant") {
 		return nil
 	}
+	var out []Message
 	blocks, ok := ClaudeContentParts(entry.Message.Content)
 	if ok {
 		for _, block := range blocks {
@@ -418,22 +509,28 @@ func parseClaudeMessages(line []byte) []Message {
 				return nil
 			}
 		}
-		out := make([]Message, 0, len(blocks))
+		out = make([]Message, 0, len(blocks))
 		for _, block := range blocks {
 			if block.Type == "text" && strings.TrimSpace(block.Text) != "" {
 				out = append(out, Message{Role: entry.Type, Text: block.Text})
 			} else if entry.Type == "assistant" && block.Type == "tool_use" &&
 				strings.TrimSpace(block.ID) != "" && strings.TrimSpace(block.Name) != "" {
-				out = append(out, Message{Role: "assistant", Text: FormatToolEvent(block.Name, "call", block.ID, block.Input)})
+				out = append(out, ToolMessage(block.Name, "call", block.ID, block.Input))
 			}
 		}
-		return out
 	}
-	var text string
-	if json.Unmarshal(entry.Message.Content, &text) == nil && strings.TrimSpace(text) != "" {
-		return []Message{{Role: entry.Type, Text: text}}
+	thread := entry.thread()
+	for index := range out {
+		message := &out[index]
+		if message.Role == "user" {
+			class := entry.classify(message.Text)
+			message.Kind, message.Author, message.AuthorName, message.Label, message.Thread = class.Kind, class.Author, class.AuthorName, class.Label, class.Thread
+		}
+		// A sidechain record belongs to its subagent's thread whatever its
+		// text says: a teammate's brief names the lead, not the thread.
+		message.InThread(thread)
 	}
-	return nil
+	return out
 }
 
 func parseCodexMessages(line []byte) []Message {
@@ -463,9 +560,9 @@ func parseCodexMessages(line []byte) []Message {
 			if len(input) == 0 {
 				input = payload.Arguments
 			}
-			return []Message{{Role: "assistant", Text: FormatToolEvent(payload.Name, "call", payload.CallID, input)}}
+			return []Message{ToolMessage(payload.Name, "call", payload.CallID, input)}
 		case "function_call_output", "custom_tool_call_output":
-			return []Message{{Role: "assistant", Text: FormatToolEvent(payload.Name, "result", payload.CallID, payload.Output)}}
+			return []Message{ToolMessage(payload.Name, "result", payload.CallID, payload.Output)}
 		case "user_message":
 			text := payload.Text
 			if text == "" {

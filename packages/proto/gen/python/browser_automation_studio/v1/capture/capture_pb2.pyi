@@ -60,7 +60,7 @@ class WaitFor(_message.Message):
     def __init__(self, selector: _Optional[str] = ..., networkidle: _Optional[bool] = ..., timeout_ms: _Optional[int] = ...) -> None: ...
 
 class CaptureRequest(_message.Message):
-    __slots__ = ("url", "captures", "dimensions", "wait_for", "out_dir", "label", "interaction_flow_json", "inline_accessibility", "inline_computed_style", "browser_profile", "interaction_state", "screenshot_selector", "direction")
+    __slots__ = ("url", "captures", "dimensions", "wait_for", "out_dir", "label", "interaction_flow_json", "inline_accessibility", "inline_computed_style", "browser_profile", "interaction_state", "screenshot_selector", "direction", "request_token")
     URL_FIELD_NUMBER: _ClassVar[int]
     CAPTURES_FIELD_NUMBER: _ClassVar[int]
     DIMENSIONS_FIELD_NUMBER: _ClassVar[int]
@@ -74,6 +74,7 @@ class CaptureRequest(_message.Message):
     INTERACTION_STATE_FIELD_NUMBER: _ClassVar[int]
     SCREENSHOT_SELECTOR_FIELD_NUMBER: _ClassVar[int]
     DIRECTION_FIELD_NUMBER: _ClassVar[int]
+    REQUEST_TOKEN_FIELD_NUMBER: _ClassVar[int]
     url: str
     captures: _containers.RepeatedScalarFieldContainer[CaptureType]
     dimensions: Dimensions
@@ -87,7 +88,36 @@ class CaptureRequest(_message.Message):
     interaction_state: str
     screenshot_selector: str
     direction: str
-    def __init__(self, url: _Optional[str] = ..., captures: _Optional[_Iterable[_Union[CaptureType, str]]] = ..., dimensions: _Optional[_Union[Dimensions, _Mapping]] = ..., wait_for: _Optional[_Union[WaitFor, _Mapping]] = ..., out_dir: _Optional[str] = ..., label: _Optional[str] = ..., interaction_flow_json: _Optional[str] = ..., inline_accessibility: _Optional[bool] = ..., inline_computed_style: _Optional[bool] = ..., browser_profile: _Optional[_Union[_browser_profile_pb2.BrowserProfile, _Mapping]] = ..., interaction_state: _Optional[str] = ..., screenshot_selector: _Optional[str] = ..., direction: _Optional[str] = ...) -> None: ...
+    request_token: str
+    def __init__(self, url: _Optional[str] = ..., captures: _Optional[_Iterable[_Union[CaptureType, str]]] = ..., dimensions: _Optional[_Union[Dimensions, _Mapping]] = ..., wait_for: _Optional[_Union[WaitFor, _Mapping]] = ..., out_dir: _Optional[str] = ..., label: _Optional[str] = ..., interaction_flow_json: _Optional[str] = ..., inline_accessibility: _Optional[bool] = ..., inline_computed_style: _Optional[bool] = ..., browser_profile: _Optional[_Union[_browser_profile_pb2.BrowserProfile, _Mapping]] = ..., interaction_state: _Optional[str] = ..., screenshot_selector: _Optional[str] = ..., direction: _Optional[str] = ..., request_token: _Optional[str] = ...) -> None: ...
+
+class GetCaptureByRequestTokenRequest(_message.Message):
+    __slots__ = ("request_token",)
+    REQUEST_TOKEN_FIELD_NUMBER: _ClassVar[int]
+    request_token: str
+    def __init__(self, request_token: _Optional[str] = ...) -> None: ...
+
+class GetCaptureByRequestTokenResponse(_message.Message):
+    __slots__ = ("state", "execution_id", "capture", "error")
+    class State(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+        __slots__ = ()
+        STATE_UNSPECIFIED: _ClassVar[GetCaptureByRequestTokenResponse.State]
+        STATE_IN_PROGRESS: _ClassVar[GetCaptureByRequestTokenResponse.State]
+        STATE_COMPLETED: _ClassVar[GetCaptureByRequestTokenResponse.State]
+        STATE_FAILED: _ClassVar[GetCaptureByRequestTokenResponse.State]
+    STATE_UNSPECIFIED: GetCaptureByRequestTokenResponse.State
+    STATE_IN_PROGRESS: GetCaptureByRequestTokenResponse.State
+    STATE_COMPLETED: GetCaptureByRequestTokenResponse.State
+    STATE_FAILED: GetCaptureByRequestTokenResponse.State
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    EXECUTION_ID_FIELD_NUMBER: _ClassVar[int]
+    CAPTURE_FIELD_NUMBER: _ClassVar[int]
+    ERROR_FIELD_NUMBER: _ClassVar[int]
+    state: GetCaptureByRequestTokenResponse.State
+    execution_id: str
+    capture: CaptureResponse
+    error: str
+    def __init__(self, state: _Optional[_Union[GetCaptureByRequestTokenResponse.State, str]] = ..., execution_id: _Optional[str] = ..., capture: _Optional[_Union[CaptureResponse, _Mapping]] = ..., error: _Optional[str] = ...) -> None: ...
 
 class CaptureArtifact(_message.Message):
     __slots__ = ("type", "path", "size_bytes", "metadata", "primary", "reference")

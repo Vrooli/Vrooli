@@ -13,7 +13,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -51,6 +51,6 @@
     "gen/typescript/lighting-control/v1/setup/setup_pb.ts": "sha256:8dbf26b5666f8eaf993a2aa68044b7416eeaa2770d74cbda1f91aafba1c92762",
     "gen/typescript/lighting-control/v1/shared/errors_pb.ts": "sha256:d6183423ba46bbb86008db459e3adcd90821b8642097831a645ecfe9356a92b7",
     "gen/typescript/lighting-control/v1/shared/health_pb.ts": "sha256:5b598e46780c259660481846834be98053f4428e0c9530f5cc35e6a62b768e6f",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6"
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
   }
 }

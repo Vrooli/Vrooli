@@ -228,6 +228,9 @@ message FeatureFlags {
   // Claude Code: maps to --chrome flag.
   // Other runners: silently ignored.
   bool enable_browser = 1;
+  // Serialized browser capability contract for compatibility with clients
+  // predating the typed capability message.
+  string browser_capability_json = 2;
 }
 
 // ExtraFlagList wraps a repeated string for use in map values.

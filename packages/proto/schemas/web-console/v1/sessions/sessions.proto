@@ -156,8 +156,10 @@ enum SessionOrigin {
 }
 
 // ExpirationPolicy controls when a session ends. mode is one of
-// "never" | "preset" | "custom"; duration is Go-style "1h30m" only when
-// mode is "custom".
+// "never" | "preset" | "custom" | "idle". duration is a preset key ("1h",
+// "8h", "24h") for "preset", a Go duration ("1h30m") for "custom", and for
+// "idle" the Go duration the agent must go without work (and with no goal or
+// turn running) before the session is archived.
 message ExpirationPolicy {
   string mode = 1;
   string duration = 2;
@@ -387,6 +389,10 @@ message ArchivedSession {
   string restore_state_reason = 12;
   // True when this entry is a crash orphan awaiting an explicit recovery decision.
   bool awaiting_recovery = 13;
+  // Why a policy archived the session (idle or expired) and what it left:
+  // goal state, a prompt it was waiting on, memory held. Empty when the
+  // operator archived it by hand.
+  string archive_note = 14;
 }
 
 message ListArchivedRequest {}
@@ -516,7 +522,7 @@ message PruneArchiveRequest {
 
 message ArchivePruneAction {
   string session_id = 1;
-  // "agent_home" or "transcript".
+  // "agent_home", "transcript" or "agent_daemon" (bytes are then memory freed, not disk).
   string kind = 2;
   int64 bytes = 3;
   bool applied = 4;

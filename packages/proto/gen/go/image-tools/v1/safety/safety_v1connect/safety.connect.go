@@ -35,6 +35,24 @@ const (
 const (
 	// SafetyServiceGetPolicyProcedure is the fully-qualified name of the SafetyService's GetPolicy RPC.
 	SafetyServiceGetPolicyProcedure = "/vrooli.image_tools.v1.safety.SafetyService/GetPolicy"
+	// SafetyServiceRecordSafetyFeedbackProcedure is the fully-qualified name of the SafetyService's
+	// RecordSafetyFeedback RPC.
+	SafetyServiceRecordSafetyFeedbackProcedure = "/vrooli.image_tools.v1.safety.SafetyService/RecordSafetyFeedback"
+	// SafetyServiceClearSafetyFeedbackProcedure is the fully-qualified name of the SafetyService's
+	// ClearSafetyFeedback RPC.
+	SafetyServiceClearSafetyFeedbackProcedure = "/vrooli.image_tools.v1.safety.SafetyService/ClearSafetyFeedback"
+	// SafetyServiceListSafetyFeedbackProcedure is the fully-qualified name of the SafetyService's
+	// ListSafetyFeedback RPC.
+	SafetyServiceListSafetyFeedbackProcedure = "/vrooli.image_tools.v1.safety.SafetyService/ListSafetyFeedback"
+	// SafetyServiceGetSafetyFeedbackStatsProcedure is the fully-qualified name of the SafetyService's
+	// GetSafetyFeedbackStats RPC.
+	SafetyServiceGetSafetyFeedbackStatsProcedure = "/vrooli.image_tools.v1.safety.SafetyService/GetSafetyFeedbackStats"
+	// SafetyServiceExportSafetyCorpusProcedure is the fully-qualified name of the SafetyService's
+	// ExportSafetyCorpus RPC.
+	SafetyServiceExportSafetyCorpusProcedure = "/vrooli.image_tools.v1.safety.SafetyService/ExportSafetyCorpus"
+	// SafetyServiceListQuarantinedOutputsProcedure is the fully-qualified name of the SafetyService's
+	// ListQuarantinedOutputs RPC.
+	SafetyServiceListQuarantinedOutputsProcedure = "/vrooli.image_tools.v1.safety.SafetyService/ListQuarantinedOutputs"
 )
 
 // SafetyServiceClient is a client for the vrooli.image_tools.v1.safety.SafetyService service.
@@ -42,6 +60,31 @@ type SafetyServiceClient interface {
 	// GetPolicy returns the resolved Responsible-Use policy for the running
 	// deployment tier, plus the per-operation consent weights. Pure.
 	GetPolicy(context.Context, *connect.Request[safety.GetPolicyRequest]) (*connect.Response[safety.SafetyPolicy], error)
+	// RecordSafetyFeedback attaches one operator judgement to an output the
+	// safety reviewer refused or flagged. The server snapshots the reviewer's
+	// evidence with the judgement, so the case stays readable after the job row
+	// is pruned. Re-recording the same job/output replaces the earlier label.
+	//
+	// This is calibration data, not an enforcement override: it never restores a
+	// deleted output, unblurs a sensitive result, or changes a job's verdict.
+	RecordSafetyFeedback(context.Context, *connect.Request[safety.RecordSafetyFeedbackRequest]) (*connect.Response[safety.SafetyFeedbackCase], error)
+	// ClearSafetyFeedback removes the judgement for one job output.
+	ClearSafetyFeedback(context.Context, *connect.Request[safety.ClearSafetyFeedbackRequest]) (*connect.Response[safety.ClearSafetyFeedbackResponse], error)
+	// ListSafetyFeedback returns recorded judgements newest first, optionally
+	// narrowed by label, reason code, model or operation.
+	ListSafetyFeedback(context.Context, *connect.Request[safety.ListSafetyFeedbackRequest]) (*connect.Response[safety.ListSafetyFeedbackResponse], error)
+	// GetSafetyFeedbackStats aggregates the labelled corpus: false-positive rate
+	// overall, by reason code and by reviewer profile.
+	GetSafetyFeedbackStats(context.Context, *connect.Request[safety.GetSafetyFeedbackStatsRequest]) (*connect.Response[safety.SafetyFeedbackStats], error)
+	// ExportSafetyCorpus renders the labelled corpus as JSON Lines (one case per
+	// line) for offline calibration. The line schema is documented in
+	// docs/internal/SECURITY.md and scripts/safety-corpus-replay.py reads it.
+	ExportSafetyCorpus(context.Context, *connect.Request[safety.ExportSafetyCorpusRequest]) (*connect.Response[safety.SafetyCorpus], error)
+	// ListQuarantinedOutputs returns refused outputs retained for bounded admin
+	// review. The bytes are served by GET /api/v1/safety/quarantine/{id}, never
+	// by the ordinary blob route. Local deployments are ungated; a public
+	// deployment must configure an admin token to enable the route at all.
+	ListQuarantinedOutputs(context.Context, *connect.Request[safety.ListQuarantinedOutputsRequest]) (*connect.Response[safety.ListQuarantinedOutputsResponse], error)
 }
 
 // NewSafetyServiceClient constructs a client for the vrooli.image_tools.v1.safety.SafetyService
@@ -61,17 +104,89 @@ func NewSafetyServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(safetyServiceMethods.ByName("GetPolicy")),
 			connect.WithClientOptions(opts...),
 		),
+		recordSafetyFeedback: connect.NewClient[safety.RecordSafetyFeedbackRequest, safety.SafetyFeedbackCase](
+			httpClient,
+			baseURL+SafetyServiceRecordSafetyFeedbackProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("RecordSafetyFeedback")),
+			connect.WithClientOptions(opts...),
+		),
+		clearSafetyFeedback: connect.NewClient[safety.ClearSafetyFeedbackRequest, safety.ClearSafetyFeedbackResponse](
+			httpClient,
+			baseURL+SafetyServiceClearSafetyFeedbackProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("ClearSafetyFeedback")),
+			connect.WithClientOptions(opts...),
+		),
+		listSafetyFeedback: connect.NewClient[safety.ListSafetyFeedbackRequest, safety.ListSafetyFeedbackResponse](
+			httpClient,
+			baseURL+SafetyServiceListSafetyFeedbackProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("ListSafetyFeedback")),
+			connect.WithClientOptions(opts...),
+		),
+		getSafetyFeedbackStats: connect.NewClient[safety.GetSafetyFeedbackStatsRequest, safety.SafetyFeedbackStats](
+			httpClient,
+			baseURL+SafetyServiceGetSafetyFeedbackStatsProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("GetSafetyFeedbackStats")),
+			connect.WithClientOptions(opts...),
+		),
+		exportSafetyCorpus: connect.NewClient[safety.ExportSafetyCorpusRequest, safety.SafetyCorpus](
+			httpClient,
+			baseURL+SafetyServiceExportSafetyCorpusProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("ExportSafetyCorpus")),
+			connect.WithClientOptions(opts...),
+		),
+		listQuarantinedOutputs: connect.NewClient[safety.ListQuarantinedOutputsRequest, safety.ListQuarantinedOutputsResponse](
+			httpClient,
+			baseURL+SafetyServiceListQuarantinedOutputsProcedure,
+			connect.WithSchema(safetyServiceMethods.ByName("ListQuarantinedOutputs")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // safetyServiceClient implements SafetyServiceClient.
 type safetyServiceClient struct {
-	getPolicy *connect.Client[safety.GetPolicyRequest, safety.SafetyPolicy]
+	getPolicy              *connect.Client[safety.GetPolicyRequest, safety.SafetyPolicy]
+	recordSafetyFeedback   *connect.Client[safety.RecordSafetyFeedbackRequest, safety.SafetyFeedbackCase]
+	clearSafetyFeedback    *connect.Client[safety.ClearSafetyFeedbackRequest, safety.ClearSafetyFeedbackResponse]
+	listSafetyFeedback     *connect.Client[safety.ListSafetyFeedbackRequest, safety.ListSafetyFeedbackResponse]
+	getSafetyFeedbackStats *connect.Client[safety.GetSafetyFeedbackStatsRequest, safety.SafetyFeedbackStats]
+	exportSafetyCorpus     *connect.Client[safety.ExportSafetyCorpusRequest, safety.SafetyCorpus]
+	listQuarantinedOutputs *connect.Client[safety.ListQuarantinedOutputsRequest, safety.ListQuarantinedOutputsResponse]
 }
 
 // GetPolicy calls vrooli.image_tools.v1.safety.SafetyService.GetPolicy.
 func (c *safetyServiceClient) GetPolicy(ctx context.Context, req *connect.Request[safety.GetPolicyRequest]) (*connect.Response[safety.SafetyPolicy], error) {
 	return c.getPolicy.CallUnary(ctx, req)
+}
+
+// RecordSafetyFeedback calls vrooli.image_tools.v1.safety.SafetyService.RecordSafetyFeedback.
+func (c *safetyServiceClient) RecordSafetyFeedback(ctx context.Context, req *connect.Request[safety.RecordSafetyFeedbackRequest]) (*connect.Response[safety.SafetyFeedbackCase], error) {
+	return c.recordSafetyFeedback.CallUnary(ctx, req)
+}
+
+// ClearSafetyFeedback calls vrooli.image_tools.v1.safety.SafetyService.ClearSafetyFeedback.
+func (c *safetyServiceClient) ClearSafetyFeedback(ctx context.Context, req *connect.Request[safety.ClearSafetyFeedbackRequest]) (*connect.Response[safety.ClearSafetyFeedbackResponse], error) {
+	return c.clearSafetyFeedback.CallUnary(ctx, req)
+}
+
+// ListSafetyFeedback calls vrooli.image_tools.v1.safety.SafetyService.ListSafetyFeedback.
+func (c *safetyServiceClient) ListSafetyFeedback(ctx context.Context, req *connect.Request[safety.ListSafetyFeedbackRequest]) (*connect.Response[safety.ListSafetyFeedbackResponse], error) {
+	return c.listSafetyFeedback.CallUnary(ctx, req)
+}
+
+// GetSafetyFeedbackStats calls vrooli.image_tools.v1.safety.SafetyService.GetSafetyFeedbackStats.
+func (c *safetyServiceClient) GetSafetyFeedbackStats(ctx context.Context, req *connect.Request[safety.GetSafetyFeedbackStatsRequest]) (*connect.Response[safety.SafetyFeedbackStats], error) {
+	return c.getSafetyFeedbackStats.CallUnary(ctx, req)
+}
+
+// ExportSafetyCorpus calls vrooli.image_tools.v1.safety.SafetyService.ExportSafetyCorpus.
+func (c *safetyServiceClient) ExportSafetyCorpus(ctx context.Context, req *connect.Request[safety.ExportSafetyCorpusRequest]) (*connect.Response[safety.SafetyCorpus], error) {
+	return c.exportSafetyCorpus.CallUnary(ctx, req)
+}
+
+// ListQuarantinedOutputs calls vrooli.image_tools.v1.safety.SafetyService.ListQuarantinedOutputs.
+func (c *safetyServiceClient) ListQuarantinedOutputs(ctx context.Context, req *connect.Request[safety.ListQuarantinedOutputsRequest]) (*connect.Response[safety.ListQuarantinedOutputsResponse], error) {
+	return c.listQuarantinedOutputs.CallUnary(ctx, req)
 }
 
 // SafetyServiceHandler is an implementation of the vrooli.image_tools.v1.safety.SafetyService
@@ -80,6 +195,31 @@ type SafetyServiceHandler interface {
 	// GetPolicy returns the resolved Responsible-Use policy for the running
 	// deployment tier, plus the per-operation consent weights. Pure.
 	GetPolicy(context.Context, *connect.Request[safety.GetPolicyRequest]) (*connect.Response[safety.SafetyPolicy], error)
+	// RecordSafetyFeedback attaches one operator judgement to an output the
+	// safety reviewer refused or flagged. The server snapshots the reviewer's
+	// evidence with the judgement, so the case stays readable after the job row
+	// is pruned. Re-recording the same job/output replaces the earlier label.
+	//
+	// This is calibration data, not an enforcement override: it never restores a
+	// deleted output, unblurs a sensitive result, or changes a job's verdict.
+	RecordSafetyFeedback(context.Context, *connect.Request[safety.RecordSafetyFeedbackRequest]) (*connect.Response[safety.SafetyFeedbackCase], error)
+	// ClearSafetyFeedback removes the judgement for one job output.
+	ClearSafetyFeedback(context.Context, *connect.Request[safety.ClearSafetyFeedbackRequest]) (*connect.Response[safety.ClearSafetyFeedbackResponse], error)
+	// ListSafetyFeedback returns recorded judgements newest first, optionally
+	// narrowed by label, reason code, model or operation.
+	ListSafetyFeedback(context.Context, *connect.Request[safety.ListSafetyFeedbackRequest]) (*connect.Response[safety.ListSafetyFeedbackResponse], error)
+	// GetSafetyFeedbackStats aggregates the labelled corpus: false-positive rate
+	// overall, by reason code and by reviewer profile.
+	GetSafetyFeedbackStats(context.Context, *connect.Request[safety.GetSafetyFeedbackStatsRequest]) (*connect.Response[safety.SafetyFeedbackStats], error)
+	// ExportSafetyCorpus renders the labelled corpus as JSON Lines (one case per
+	// line) for offline calibration. The line schema is documented in
+	// docs/internal/SECURITY.md and scripts/safety-corpus-replay.py reads it.
+	ExportSafetyCorpus(context.Context, *connect.Request[safety.ExportSafetyCorpusRequest]) (*connect.Response[safety.SafetyCorpus], error)
+	// ListQuarantinedOutputs returns refused outputs retained for bounded admin
+	// review. The bytes are served by GET /api/v1/safety/quarantine/{id}, never
+	// by the ordinary blob route. Local deployments are ungated; a public
+	// deployment must configure an admin token to enable the route at all.
+	ListQuarantinedOutputs(context.Context, *connect.Request[safety.ListQuarantinedOutputsRequest]) (*connect.Response[safety.ListQuarantinedOutputsResponse], error)
 }
 
 // NewSafetyServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -95,10 +235,58 @@ func NewSafetyServiceHandler(svc SafetyServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(safetyServiceMethods.ByName("GetPolicy")),
 		connect.WithHandlerOptions(opts...),
 	)
+	safetyServiceRecordSafetyFeedbackHandler := connect.NewUnaryHandler(
+		SafetyServiceRecordSafetyFeedbackProcedure,
+		svc.RecordSafetyFeedback,
+		connect.WithSchema(safetyServiceMethods.ByName("RecordSafetyFeedback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceClearSafetyFeedbackHandler := connect.NewUnaryHandler(
+		SafetyServiceClearSafetyFeedbackProcedure,
+		svc.ClearSafetyFeedback,
+		connect.WithSchema(safetyServiceMethods.ByName("ClearSafetyFeedback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceListSafetyFeedbackHandler := connect.NewUnaryHandler(
+		SafetyServiceListSafetyFeedbackProcedure,
+		svc.ListSafetyFeedback,
+		connect.WithSchema(safetyServiceMethods.ByName("ListSafetyFeedback")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceGetSafetyFeedbackStatsHandler := connect.NewUnaryHandler(
+		SafetyServiceGetSafetyFeedbackStatsProcedure,
+		svc.GetSafetyFeedbackStats,
+		connect.WithSchema(safetyServiceMethods.ByName("GetSafetyFeedbackStats")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceExportSafetyCorpusHandler := connect.NewUnaryHandler(
+		SafetyServiceExportSafetyCorpusProcedure,
+		svc.ExportSafetyCorpus,
+		connect.WithSchema(safetyServiceMethods.ByName("ExportSafetyCorpus")),
+		connect.WithHandlerOptions(opts...),
+	)
+	safetyServiceListQuarantinedOutputsHandler := connect.NewUnaryHandler(
+		SafetyServiceListQuarantinedOutputsProcedure,
+		svc.ListQuarantinedOutputs,
+		connect.WithSchema(safetyServiceMethods.ByName("ListQuarantinedOutputs")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.image_tools.v1.safety.SafetyService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SafetyServiceGetPolicyProcedure:
 			safetyServiceGetPolicyHandler.ServeHTTP(w, r)
+		case SafetyServiceRecordSafetyFeedbackProcedure:
+			safetyServiceRecordSafetyFeedbackHandler.ServeHTTP(w, r)
+		case SafetyServiceClearSafetyFeedbackProcedure:
+			safetyServiceClearSafetyFeedbackHandler.ServeHTTP(w, r)
+		case SafetyServiceListSafetyFeedbackProcedure:
+			safetyServiceListSafetyFeedbackHandler.ServeHTTP(w, r)
+		case SafetyServiceGetSafetyFeedbackStatsProcedure:
+			safetyServiceGetSafetyFeedbackStatsHandler.ServeHTTP(w, r)
+		case SafetyServiceExportSafetyCorpusProcedure:
+			safetyServiceExportSafetyCorpusHandler.ServeHTTP(w, r)
+		case SafetyServiceListQuarantinedOutputsProcedure:
+			safetyServiceListQuarantinedOutputsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -110,4 +298,28 @@ type UnimplementedSafetyServiceHandler struct{}
 
 func (UnimplementedSafetyServiceHandler) GetPolicy(context.Context, *connect.Request[safety.GetPolicyRequest]) (*connect.Response[safety.SafetyPolicy], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.safety.SafetyService.GetPolicy is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) RecordSafetyFeedback(context.Context, *connect.Request[safety.RecordSafetyFeedbackRequest]) (*connect.Response[safety.SafetyFeedbackCase], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.safety.SafetyService.RecordSafetyFeedback is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) ClearSafetyFeedback(context.Context, *connect.Request[safety.ClearSafetyFeedbackRequest]) (*connect.Response[safety.ClearSafetyFeedbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.safety.SafetyService.ClearSafetyFeedback is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) ListSafetyFeedback(context.Context, *connect.Request[safety.ListSafetyFeedbackRequest]) (*connect.Response[safety.ListSafetyFeedbackResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.safety.SafetyService.ListSafetyFeedback is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) GetSafetyFeedbackStats(context.Context, *connect.Request[safety.GetSafetyFeedbackStatsRequest]) (*connect.Response[safety.SafetyFeedbackStats], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.safety.SafetyService.GetSafetyFeedbackStats is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) ExportSafetyCorpus(context.Context, *connect.Request[safety.ExportSafetyCorpusRequest]) (*connect.Response[safety.SafetyCorpus], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.safety.SafetyService.ExportSafetyCorpus is not implemented"))
+}
+
+func (UnimplementedSafetyServiceHandler) ListQuarantinedOutputs(context.Context, *connect.Request[safety.ListQuarantinedOutputsRequest]) (*connect.Response[safety.ListQuarantinedOutputsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.safety.SafetyService.ListQuarantinedOutputs is not implemented"))
 }

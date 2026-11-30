@@ -160,16 +160,18 @@ class AgentUpdateCheck(_message.Message):
     def __init__(self, id: _Optional[str] = ..., passed: _Optional[bool] = ..., message: _Optional[str] = ...) -> None: ...
 
 class RunAgentUpdateActionRequest(_message.Message):
-    __slots__ = ("target_id", "agent_id", "action", "cleanup_plan_id")
+    __slots__ = ("target_id", "agent_id", "action", "cleanup_plan_id", "idempotency_key")
     TARGET_ID_FIELD_NUMBER: _ClassVar[int]
     AGENT_ID_FIELD_NUMBER: _ClassVar[int]
     ACTION_FIELD_NUMBER: _ClassVar[int]
     CLEANUP_PLAN_ID_FIELD_NUMBER: _ClassVar[int]
+    IDEMPOTENCY_KEY_FIELD_NUMBER: _ClassVar[int]
     target_id: str
     agent_id: str
     action: str
     cleanup_plan_id: str
-    def __init__(self, target_id: _Optional[str] = ..., agent_id: _Optional[str] = ..., action: _Optional[str] = ..., cleanup_plan_id: _Optional[str] = ...) -> None: ...
+    idempotency_key: str
+    def __init__(self, target_id: _Optional[str] = ..., agent_id: _Optional[str] = ..., action: _Optional[str] = ..., cleanup_plan_id: _Optional[str] = ..., idempotency_key: _Optional[str] = ...) -> None: ...
 
 class RunAgentUpdateActionResponse(_message.Message):
     __slots__ = ("success", "message", "update", "operation_id", "cleanup_plan")

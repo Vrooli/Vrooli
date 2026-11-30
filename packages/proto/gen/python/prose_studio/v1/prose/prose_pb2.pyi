@@ -1,11 +1,30 @@
 from google.protobuf import struct_pb2 as _struct_pb2
 from google.protobuf.internal import containers as _containers
+from google.protobuf.internal import enum_type_wrapper as _enum_type_wrapper
 from google.protobuf import descriptor as _descriptor
 from google.protobuf import message as _message
 from collections.abc import Iterable as _Iterable, Mapping as _Mapping
 from typing import ClassVar as _ClassVar, Optional as _Optional, Union as _Union
 
 DESCRIPTOR: _descriptor.FileDescriptor
+
+class ApplicationDocumentKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    APPLICATION_DOCUMENT_KIND_UNSPECIFIED: _ClassVar[ApplicationDocumentKind]
+    APPLICATION_DOCUMENT_KIND_COVER_LETTER: _ClassVar[ApplicationDocumentKind]
+    APPLICATION_DOCUMENT_KIND_SHORT_ANSWER: _ClassVar[ApplicationDocumentKind]
+
+class ApplicationSourceKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    APPLICATION_SOURCE_KIND_UNSPECIFIED: _ClassVar[ApplicationSourceKind]
+    APPLICATION_SOURCE_KIND_CONFIRMED_FACT: _ClassVar[ApplicationSourceKind]
+    APPLICATION_SOURCE_KIND_LISTING_EVIDENCE: _ClassVar[ApplicationSourceKind]
+APPLICATION_DOCUMENT_KIND_UNSPECIFIED: ApplicationDocumentKind
+APPLICATION_DOCUMENT_KIND_COVER_LETTER: ApplicationDocumentKind
+APPLICATION_DOCUMENT_KIND_SHORT_ANSWER: ApplicationDocumentKind
+APPLICATION_SOURCE_KIND_UNSPECIFIED: ApplicationSourceKind
+APPLICATION_SOURCE_KIND_CONFIRMED_FACT: ApplicationSourceKind
+APPLICATION_SOURCE_KIND_LISTING_EVIDENCE: ApplicationSourceKind
 
 class RegistryRequest(_message.Message):
     __slots__ = ()
@@ -96,20 +115,22 @@ class Sampler(_message.Message):
     def __init__(self, kind: _Optional[str] = ..., k: _Optional[int] = ..., tau: _Optional[float] = ..., temperature_stance: _Optional[str] = ..., max_output_tokens: _Optional[int] = ...) -> None: ...
 
 class Constraints(_message.Message):
-    __slots__ = ("min_words", "max_words", "min_grade", "max_grade", "banned_lexicon", "required_format")
+    __slots__ = ("min_words", "max_words", "min_grade", "max_grade", "banned_lexicon", "required_format", "require_exact_claim_phrases")
     MIN_WORDS_FIELD_NUMBER: _ClassVar[int]
     MAX_WORDS_FIELD_NUMBER: _ClassVar[int]
     MIN_GRADE_FIELD_NUMBER: _ClassVar[int]
     MAX_GRADE_FIELD_NUMBER: _ClassVar[int]
     BANNED_LEXICON_FIELD_NUMBER: _ClassVar[int]
     REQUIRED_FORMAT_FIELD_NUMBER: _ClassVar[int]
+    REQUIRE_EXACT_CLAIM_PHRASES_FIELD_NUMBER: _ClassVar[int]
     min_words: int
     max_words: int
     min_grade: float
     max_grade: float
     banned_lexicon: _containers.RepeatedScalarFieldContainer[str]
     required_format: str
-    def __init__(self, min_words: _Optional[int] = ..., max_words: _Optional[int] = ..., min_grade: _Optional[float] = ..., max_grade: _Optional[float] = ..., banned_lexicon: _Optional[_Iterable[str]] = ..., required_format: _Optional[str] = ...) -> None: ...
+    require_exact_claim_phrases: bool
+    def __init__(self, min_words: _Optional[int] = ..., max_words: _Optional[int] = ..., min_grade: _Optional[float] = ..., max_grade: _Optional[float] = ..., banned_lexicon: _Optional[_Iterable[str]] = ..., required_format: _Optional[str] = ..., require_exact_claim_phrases: _Optional[bool] = ...) -> None: ...
 
 class Budget(_message.Message):
     __slots__ = ("max_output_tokens", "max_session_cost_micros")
@@ -193,18 +214,22 @@ class NegativeContext(_message.Message):
     def __init__(self, pinned: _Optional[_Iterable[str]] = ..., rejected: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class GenerateRequest(_message.Message):
-    __slots__ = ("profile_key", "query", "include_candidates", "session_id", "negative")
+    __slots__ = ("profile_key", "query", "include_candidates", "session_id", "negative", "persistence_mode", "supported_claim_phrases")
     PROFILE_KEY_FIELD_NUMBER: _ClassVar[int]
     QUERY_FIELD_NUMBER: _ClassVar[int]
     INCLUDE_CANDIDATES_FIELD_NUMBER: _ClassVar[int]
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     NEGATIVE_FIELD_NUMBER: _ClassVar[int]
+    PERSISTENCE_MODE_FIELD_NUMBER: _ClassVar[int]
+    SUPPORTED_CLAIM_PHRASES_FIELD_NUMBER: _ClassVar[int]
     profile_key: str
     query: str
     include_candidates: bool
     session_id: str
     negative: NegativeContext
-    def __init__(self, profile_key: _Optional[str] = ..., query: _Optional[str] = ..., include_candidates: _Optional[bool] = ..., session_id: _Optional[str] = ..., negative: _Optional[_Union[NegativeContext, _Mapping]] = ...) -> None: ...
+    persistence_mode: str
+    supported_claim_phrases: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, profile_key: _Optional[str] = ..., query: _Optional[str] = ..., include_candidates: _Optional[bool] = ..., session_id: _Optional[str] = ..., negative: _Optional[_Union[NegativeContext, _Mapping]] = ..., persistence_mode: _Optional[str] = ..., supported_claim_phrases: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class Eligibility(_message.Message):
     __slots__ = ("eligible", "reason")
@@ -360,6 +385,56 @@ class GenerateResponse(_message.Message):
     degraded: DegradedOutcome
     def __init__(self, session: _Optional[_Union[Session, _Mapping]] = ..., round: _Optional[_Union[Round, _Mapping]] = ..., selected: _Optional[_Union[Candidate, _Mapping]] = ..., candidates: _Optional[_Iterable[_Union[Candidate, _Mapping]]] = ..., selected_candidates: _Optional[_Iterable[_Union[Candidate, _Mapping]]] = ..., degraded: _Optional[_Union[DegradedOutcome, _Mapping]] = ...) -> None: ...
 
+class ApplicationSource(_message.Message):
+    __slots__ = ("id", "kind", "literal", "confirmed", "confirmation_ref")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    LITERAL_FIELD_NUMBER: _ClassVar[int]
+    CONFIRMED_FIELD_NUMBER: _ClassVar[int]
+    CONFIRMATION_REF_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    kind: ApplicationSourceKind
+    literal: str
+    confirmed: bool
+    confirmation_ref: str
+    def __init__(self, id: _Optional[str] = ..., kind: _Optional[_Union[ApplicationSourceKind, str]] = ..., literal: _Optional[str] = ..., confirmed: _Optional[bool] = ..., confirmation_ref: _Optional[str] = ...) -> None: ...
+
+class ApplicationSentence(_message.Message):
+    __slots__ = ("text", "source_ids")
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_IDS_FIELD_NUMBER: _ClassVar[int]
+    text: str
+    source_ids: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, text: _Optional[str] = ..., source_ids: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class GenerateApplicationDocumentRequest(_message.Message):
+    __slots__ = ("contract_version", "kind", "profile_key", "instruction", "sources")
+    CONTRACT_VERSION_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    PROFILE_KEY_FIELD_NUMBER: _ClassVar[int]
+    INSTRUCTION_FIELD_NUMBER: _ClassVar[int]
+    SOURCES_FIELD_NUMBER: _ClassVar[int]
+    contract_version: int
+    kind: ApplicationDocumentKind
+    profile_key: str
+    instruction: str
+    sources: _containers.RepeatedCompositeFieldContainer[ApplicationSource]
+    def __init__(self, contract_version: _Optional[int] = ..., kind: _Optional[_Union[ApplicationDocumentKind, str]] = ..., profile_key: _Optional[str] = ..., instruction: _Optional[str] = ..., sources: _Optional[_Iterable[_Union[ApplicationSource, _Mapping]]] = ...) -> None: ...
+
+class GenerateApplicationDocumentResponse(_message.Message):
+    __slots__ = ("contract_version", "kind", "sentences", "status", "refusal_reason")
+    CONTRACT_VERSION_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    SENTENCES_FIELD_NUMBER: _ClassVar[int]
+    STATUS_FIELD_NUMBER: _ClassVar[int]
+    REFUSAL_REASON_FIELD_NUMBER: _ClassVar[int]
+    contract_version: int
+    kind: ApplicationDocumentKind
+    sentences: _containers.RepeatedCompositeFieldContainer[ApplicationSentence]
+    status: str
+    refusal_reason: str
+    def __init__(self, contract_version: _Optional[int] = ..., kind: _Optional[_Union[ApplicationDocumentKind, str]] = ..., sentences: _Optional[_Iterable[_Union[ApplicationSentence, _Mapping]]] = ..., status: _Optional[str] = ..., refusal_reason: _Optional[str] = ...) -> None: ...
+
 class RerollRequest(_message.Message):
     __slots__ = ("session_id", "include_candidates")
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
@@ -451,7 +526,7 @@ class ContextSnapshot(_message.Message):
     def __init__(self, outline_ref: _Optional[str] = ..., prior_section_refs: _Optional[_Iterable[str]] = ..., following_intents: _Optional[_Iterable[str]] = ..., summarized_section_refs: _Optional[_Iterable[str]] = ..., estimated_tokens: _Optional[int] = ...) -> None: ...
 
 class Section(_message.Message):
-    __slots__ = ("id", "document_id", "position", "intent", "profile_key", "session_id", "committed_candidate_id", "context")
+    __slots__ = ("id", "document_id", "position", "intent", "profile_key", "session_id", "committed_candidate_id", "context", "kind")
     ID_FIELD_NUMBER: _ClassVar[int]
     DOCUMENT_ID_FIELD_NUMBER: _ClassVar[int]
     POSITION_FIELD_NUMBER: _ClassVar[int]
@@ -460,6 +535,7 @@ class Section(_message.Message):
     SESSION_ID_FIELD_NUMBER: _ClassVar[int]
     COMMITTED_CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
     CONTEXT_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
     id: str
     document_id: str
     position: int
@@ -468,17 +544,20 @@ class Section(_message.Message):
     session_id: str
     committed_candidate_id: str
     context: ContextSnapshot
-    def __init__(self, id: _Optional[str] = ..., document_id: _Optional[str] = ..., position: _Optional[int] = ..., intent: _Optional[str] = ..., profile_key: _Optional[str] = ..., session_id: _Optional[str] = ..., committed_candidate_id: _Optional[str] = ..., context: _Optional[_Union[ContextSnapshot, _Mapping]] = ...) -> None: ...
+    kind: str
+    def __init__(self, id: _Optional[str] = ..., document_id: _Optional[str] = ..., position: _Optional[int] = ..., intent: _Optional[str] = ..., profile_key: _Optional[str] = ..., session_id: _Optional[str] = ..., committed_candidate_id: _Optional[str] = ..., context: _Optional[_Union[ContextSnapshot, _Mapping]] = ..., kind: _Optional[str] = ...) -> None: ...
 
 class OutlineSection(_message.Message):
-    __slots__ = ("intent", "summary", "target_words")
+    __slots__ = ("intent", "summary", "target_words", "kind")
     INTENT_FIELD_NUMBER: _ClassVar[int]
     SUMMARY_FIELD_NUMBER: _ClassVar[int]
     TARGET_WORDS_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
     intent: str
     summary: str
     target_words: int
-    def __init__(self, intent: _Optional[str] = ..., summary: _Optional[str] = ..., target_words: _Optional[int] = ...) -> None: ...
+    kind: str
+    def __init__(self, intent: _Optional[str] = ..., summary: _Optional[str] = ..., target_words: _Optional[int] = ..., kind: _Optional[str] = ...) -> None: ...
 
 class DocumentProvenance(_message.Message):
     __slots__ = ("section_count", "word_count", "total_cost_micros", "input_tokens", "output_tokens", "providers", "models")
@@ -499,7 +578,7 @@ class DocumentProvenance(_message.Message):
     def __init__(self, section_count: _Optional[int] = ..., word_count: _Optional[int] = ..., total_cost_micros: _Optional[int] = ..., input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ..., providers: _Optional[_Iterable[str]] = ..., models: _Optional[_Iterable[str]] = ...) -> None: ...
 
 class Document(_message.Message):
-    __slots__ = ("id", "title", "profile_key", "style_key", "outline_id", "section_ids", "status", "assembled_text", "coherence", "sections", "outline_text", "outline", "document_provenance", "created_at")
+    __slots__ = ("id", "title", "profile_key", "style_key", "outline_id", "section_ids", "status", "assembled_text", "coherence", "sections", "outline_text", "outline", "document_provenance", "created_at", "book_brief")
     ID_FIELD_NUMBER: _ClassVar[int]
     TITLE_FIELD_NUMBER: _ClassVar[int]
     PROFILE_KEY_FIELD_NUMBER: _ClassVar[int]
@@ -514,6 +593,7 @@ class Document(_message.Message):
     OUTLINE_FIELD_NUMBER: _ClassVar[int]
     DOCUMENT_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     CREATED_AT_FIELD_NUMBER: _ClassVar[int]
+    BOOK_BRIEF_FIELD_NUMBER: _ClassVar[int]
     id: str
     title: str
     profile_key: str
@@ -528,7 +608,140 @@ class Document(_message.Message):
     outline: _containers.RepeatedCompositeFieldContainer[OutlineSection]
     document_provenance: DocumentProvenance
     created_at: str
-    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., profile_key: _Optional[str] = ..., style_key: _Optional[str] = ..., outline_id: _Optional[str] = ..., section_ids: _Optional[_Iterable[str]] = ..., status: _Optional[str] = ..., assembled_text: _Optional[str] = ..., coherence: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., sections: _Optional[_Iterable[_Union[Section, _Mapping]]] = ..., outline_text: _Optional[str] = ..., outline: _Optional[_Iterable[_Union[OutlineSection, _Mapping]]] = ..., document_provenance: _Optional[_Union[DocumentProvenance, _Mapping]] = ..., created_at: _Optional[str] = ...) -> None: ...
+    book_brief: BookBrief
+    def __init__(self, id: _Optional[str] = ..., title: _Optional[str] = ..., profile_key: _Optional[str] = ..., style_key: _Optional[str] = ..., outline_id: _Optional[str] = ..., section_ids: _Optional[_Iterable[str]] = ..., status: _Optional[str] = ..., assembled_text: _Optional[str] = ..., coherence: _Optional[_Union[_struct_pb2.Struct, _Mapping]] = ..., sections: _Optional[_Iterable[_Union[Section, _Mapping]]] = ..., outline_text: _Optional[str] = ..., outline: _Optional[_Iterable[_Union[OutlineSection, _Mapping]]] = ..., document_provenance: _Optional[_Union[DocumentProvenance, _Mapping]] = ..., created_at: _Optional[str] = ..., book_brief: _Optional[_Union[BookBrief, _Mapping]] = ...) -> None: ...
+
+class BookBrief(_message.Message):
+    __slots__ = ("schema_version", "title", "creative_direction", "audience", "reader_promise", "structure", "chapter_intent", "front_matter_intent", "back_matter_intent", "additional_direction", "production_metadata", "evidence_boundary")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    CREATIVE_DIRECTION_FIELD_NUMBER: _ClassVar[int]
+    AUDIENCE_FIELD_NUMBER: _ClassVar[int]
+    READER_PROMISE_FIELD_NUMBER: _ClassVar[int]
+    STRUCTURE_FIELD_NUMBER: _ClassVar[int]
+    CHAPTER_INTENT_FIELD_NUMBER: _ClassVar[int]
+    FRONT_MATTER_INTENT_FIELD_NUMBER: _ClassVar[int]
+    BACK_MATTER_INTENT_FIELD_NUMBER: _ClassVar[int]
+    ADDITIONAL_DIRECTION_FIELD_NUMBER: _ClassVar[int]
+    PRODUCTION_METADATA_FIELD_NUMBER: _ClassVar[int]
+    EVIDENCE_BOUNDARY_FIELD_NUMBER: _ClassVar[int]
+    schema_version: str
+    title: str
+    creative_direction: str
+    audience: str
+    reader_promise: str
+    structure: str
+    chapter_intent: _containers.RepeatedScalarFieldContainer[str]
+    front_matter_intent: _containers.RepeatedScalarFieldContainer[str]
+    back_matter_intent: _containers.RepeatedScalarFieldContainer[str]
+    additional_direction: str
+    production_metadata: BookProductionMetadata
+    evidence_boundary: BookEvidenceBoundary
+    def __init__(self, schema_version: _Optional[str] = ..., title: _Optional[str] = ..., creative_direction: _Optional[str] = ..., audience: _Optional[str] = ..., reader_promise: _Optional[str] = ..., structure: _Optional[str] = ..., chapter_intent: _Optional[_Iterable[str]] = ..., front_matter_intent: _Optional[_Iterable[str]] = ..., back_matter_intent: _Optional[_Iterable[str]] = ..., additional_direction: _Optional[str] = ..., production_metadata: _Optional[_Union[BookProductionMetadata, _Mapping]] = ..., evidence_boundary: _Optional[_Union[BookEvidenceBoundary, _Mapping]] = ...) -> None: ...
+
+class BookEvidenceBoundary(_message.Message):
+    __slots__ = ("approved_facts", "unknown_details")
+    APPROVED_FACTS_FIELD_NUMBER: _ClassVar[int]
+    UNKNOWN_DETAILS_FIELD_NUMBER: _ClassVar[int]
+    approved_facts: _containers.RepeatedScalarFieldContainer[str]
+    unknown_details: _containers.RepeatedScalarFieldContainer[str]
+    def __init__(self, approved_facts: _Optional[_Iterable[str]] = ..., unknown_details: _Optional[_Iterable[str]] = ...) -> None: ...
+
+class BookProductionMetadata(_message.Message):
+    __slots__ = ("subtitle", "language", "trim_width_in", "trim_height_in", "margin_in", "content_origin", "generated_with_ai", "external_asset_refs", "generation_runs")
+    SUBTITLE_FIELD_NUMBER: _ClassVar[int]
+    LANGUAGE_FIELD_NUMBER: _ClassVar[int]
+    TRIM_WIDTH_IN_FIELD_NUMBER: _ClassVar[int]
+    TRIM_HEIGHT_IN_FIELD_NUMBER: _ClassVar[int]
+    MARGIN_IN_FIELD_NUMBER: _ClassVar[int]
+    CONTENT_ORIGIN_FIELD_NUMBER: _ClassVar[int]
+    GENERATED_WITH_AI_FIELD_NUMBER: _ClassVar[int]
+    EXTERNAL_ASSET_REFS_FIELD_NUMBER: _ClassVar[int]
+    GENERATION_RUNS_FIELD_NUMBER: _ClassVar[int]
+    subtitle: str
+    language: str
+    trim_width_in: float
+    trim_height_in: float
+    margin_in: float
+    content_origin: str
+    generated_with_ai: bool
+    external_asset_refs: _containers.RepeatedScalarFieldContainer[str]
+    generation_runs: _containers.RepeatedCompositeFieldContainer[BookGenerationRun]
+    def __init__(self, subtitle: _Optional[str] = ..., language: _Optional[str] = ..., trim_width_in: _Optional[float] = ..., trim_height_in: _Optional[float] = ..., margin_in: _Optional[float] = ..., content_origin: _Optional[str] = ..., generated_with_ai: _Optional[bool] = ..., external_asset_refs: _Optional[_Iterable[str]] = ..., generation_runs: _Optional[_Iterable[_Union[BookGenerationRun, _Mapping]]] = ...) -> None: ...
+
+class BookGenerationRun(_message.Message):
+    __slots__ = ("date", "model", "prompt_sha256", "output_sha256", "provider", "section_id", "candidate_id", "part_index", "purpose", "word_count", "input_tokens", "output_tokens")
+    DATE_FIELD_NUMBER: _ClassVar[int]
+    MODEL_FIELD_NUMBER: _ClassVar[int]
+    PROMPT_SHA256_FIELD_NUMBER: _ClassVar[int]
+    OUTPUT_SHA256_FIELD_NUMBER: _ClassVar[int]
+    PROVIDER_FIELD_NUMBER: _ClassVar[int]
+    SECTION_ID_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
+    PART_INDEX_FIELD_NUMBER: _ClassVar[int]
+    PURPOSE_FIELD_NUMBER: _ClassVar[int]
+    WORD_COUNT_FIELD_NUMBER: _ClassVar[int]
+    INPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    OUTPUT_TOKENS_FIELD_NUMBER: _ClassVar[int]
+    date: str
+    model: str
+    prompt_sha256: str
+    output_sha256: str
+    provider: str
+    section_id: str
+    candidate_id: str
+    part_index: int
+    purpose: str
+    word_count: int
+    input_tokens: int
+    output_tokens: int
+    def __init__(self, date: _Optional[str] = ..., model: _Optional[str] = ..., prompt_sha256: _Optional[str] = ..., output_sha256: _Optional[str] = ..., provider: _Optional[str] = ..., section_id: _Optional[str] = ..., candidate_id: _Optional[str] = ..., part_index: _Optional[int] = ..., purpose: _Optional[str] = ..., word_count: _Optional[int] = ..., input_tokens: _Optional[int] = ..., output_tokens: _Optional[int] = ...) -> None: ...
+
+class ManuscriptPart(_message.Message):
+    __slots__ = ("id", "kind", "title", "intent", "text", "position", "candidate_id")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    KIND_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    INTENT_FIELD_NUMBER: _ClassVar[int]
+    TEXT_FIELD_NUMBER: _ClassVar[int]
+    POSITION_FIELD_NUMBER: _ClassVar[int]
+    CANDIDATE_ID_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    kind: str
+    title: str
+    intent: str
+    text: str
+    position: int
+    candidate_id: str
+    def __init__(self, id: _Optional[str] = ..., kind: _Optional[str] = ..., title: _Optional[str] = ..., intent: _Optional[str] = ..., text: _Optional[str] = ..., position: _Optional[int] = ..., candidate_id: _Optional[str] = ...) -> None: ...
+
+class ManuscriptSource(_message.Message):
+    __slots__ = ("schema_version", "source_kind", "title", "brief", "chapters", "plain_text", "front_matter_intent", "back_matter_intent", "production_metadata", "front_matter", "back_matter", "reading_order")
+    SCHEMA_VERSION_FIELD_NUMBER: _ClassVar[int]
+    SOURCE_KIND_FIELD_NUMBER: _ClassVar[int]
+    TITLE_FIELD_NUMBER: _ClassVar[int]
+    BRIEF_FIELD_NUMBER: _ClassVar[int]
+    CHAPTERS_FIELD_NUMBER: _ClassVar[int]
+    PLAIN_TEXT_FIELD_NUMBER: _ClassVar[int]
+    FRONT_MATTER_INTENT_FIELD_NUMBER: _ClassVar[int]
+    BACK_MATTER_INTENT_FIELD_NUMBER: _ClassVar[int]
+    PRODUCTION_METADATA_FIELD_NUMBER: _ClassVar[int]
+    FRONT_MATTER_FIELD_NUMBER: _ClassVar[int]
+    BACK_MATTER_FIELD_NUMBER: _ClassVar[int]
+    READING_ORDER_FIELD_NUMBER: _ClassVar[int]
+    schema_version: str
+    source_kind: str
+    title: str
+    brief: BookBrief
+    chapters: _containers.RepeatedCompositeFieldContainer[ManuscriptPart]
+    plain_text: str
+    front_matter_intent: _containers.RepeatedScalarFieldContainer[str]
+    back_matter_intent: _containers.RepeatedScalarFieldContainer[str]
+    production_metadata: BookProductionMetadata
+    front_matter: _containers.RepeatedCompositeFieldContainer[ManuscriptPart]
+    back_matter: _containers.RepeatedCompositeFieldContainer[ManuscriptPart]
+    reading_order: _containers.RepeatedCompositeFieldContainer[ManuscriptPart]
+    def __init__(self, schema_version: _Optional[str] = ..., source_kind: _Optional[str] = ..., title: _Optional[str] = ..., brief: _Optional[_Union[BookBrief, _Mapping]] = ..., chapters: _Optional[_Iterable[_Union[ManuscriptPart, _Mapping]]] = ..., plain_text: _Optional[str] = ..., front_matter_intent: _Optional[_Iterable[str]] = ..., back_matter_intent: _Optional[_Iterable[str]] = ..., production_metadata: _Optional[_Union[BookProductionMetadata, _Mapping]] = ..., front_matter: _Optional[_Iterable[_Union[ManuscriptPart, _Mapping]]] = ..., back_matter: _Optional[_Iterable[_Union[ManuscriptPart, _Mapping]]] = ..., reading_order: _Optional[_Iterable[_Union[ManuscriptPart, _Mapping]]] = ...) -> None: ...
 
 class DocumentSummary(_message.Message):
     __slots__ = ("id", "title", "profile_key", "status", "word_count", "section_count", "total_cost_micros", "created_at", "coherent")
@@ -615,6 +828,18 @@ class ResumeDocumentResponse(_message.Message):
     DOCUMENT_FIELD_NUMBER: _ClassVar[int]
     document: Document
     def __init__(self, document: _Optional[_Union[Document, _Mapping]] = ...) -> None: ...
+
+class ExportBookSourceRequest(_message.Message):
+    __slots__ = ("id",)
+    ID_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    def __init__(self, id: _Optional[str] = ...) -> None: ...
+
+class ExportBookSourceResponse(_message.Message):
+    __slots__ = ("source",)
+    SOURCE_FIELD_NUMBER: _ClassVar[int]
+    source: ManuscriptSource
+    def __init__(self, source: _Optional[_Union[ManuscriptSource, _Mapping]] = ...) -> None: ...
 
 class ConformanceRequest(_message.Message):
     __slots__ = ("style_key", "text")

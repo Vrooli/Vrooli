@@ -345,6 +345,13 @@ group, err := cliapp.LoadFromManifestPrimitives(manifestBytes, "search", binding
   `cliapptest.RequirePrimitiveEvidence` (`UPDATE_CLI_EVIDENCE=1` regenerates). CLI
   Health reads this file statically to award verified L4 — it must never execute
   the scenario's commands to collect evidence.
+
+  A manifest command with no registered handler does not fail startup (an
+  installed binary that cannot start cannot rebuild itself): it stays listed and
+  returns `UnavailableCommandError` when used, and a handler no command binds is
+  listed in `SubcommandGroup.OrphanBindings`. Both are recorded in the evidence
+  (`unavailable`, `orphan_bindings`), reported by CLI Health, and refused at test
+  time by `cliapptest.RequireAllHandlers`, which `RequirePrimitiveEvidence` calls.
 - The full maturity ladder, exception taxonomy, and rollout policy live in
   `scenarios/cli-health/docs/reference/cli-architecture-maturity.md`.
 - Test renderer separation with `cliapptest.RunPrimitiveModes`, which drives a

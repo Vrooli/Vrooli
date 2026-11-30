@@ -27,6 +27,7 @@ class InferenceErrorCode(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     INFERENCE_ERROR_CODE_UNSUPPORTED_SAMPLING: _ClassVar[InferenceErrorCode]
     INFERENCE_ERROR_CODE_CONTEXT_OVERFLOW: _ClassVar[InferenceErrorCode]
     INFERENCE_ERROR_CODE_OUTCOME_UNCERTAIN: _ClassVar[InferenceErrorCode]
+    INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE: _ClassVar[InferenceErrorCode]
 
 class RecoveryReceiptState(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
@@ -71,6 +72,7 @@ INFERENCE_ERROR_CODE_PROVIDER_FAILED: InferenceErrorCode
 INFERENCE_ERROR_CODE_UNSUPPORTED_SAMPLING: InferenceErrorCode
 INFERENCE_ERROR_CODE_CONTEXT_OVERFLOW: InferenceErrorCode
 INFERENCE_ERROR_CODE_OUTCOME_UNCERTAIN: InferenceErrorCode
+INFERENCE_ERROR_CODE_NO_ELIGIBLE_ROUTE: InferenceErrorCode
 RECOVERY_RECEIPT_STATE_UNSPECIFIED: RecoveryReceiptState
 RECOVERY_RECEIPT_STATE_UNCERTAIN: RecoveryReceiptState
 RECOVERY_RECEIPT_STATE_PENDING: RecoveryReceiptState
@@ -192,8 +194,20 @@ class RecoveryReceipt(_message.Message):
     charged_credits: int
     def __init__(self, attempt_reference: _Optional[str] = ..., state: _Optional[_Union[RecoveryReceiptState, str]] = ..., accounting_status: _Optional[str] = ..., charged_credits: _Optional[int] = ...) -> None: ...
 
+class BrowserSessionBinding(_message.Message):
+    __slots__ = ("run_id", "session_id", "grant_receipt", "reservation_id")
+    RUN_ID_FIELD_NUMBER: _ClassVar[int]
+    SESSION_ID_FIELD_NUMBER: _ClassVar[int]
+    GRANT_RECEIPT_FIELD_NUMBER: _ClassVar[int]
+    RESERVATION_ID_FIELD_NUMBER: _ClassVar[int]
+    run_id: str
+    session_id: str
+    grant_receipt: str
+    reservation_id: str
+    def __init__(self, run_id: _Optional[str] = ..., session_id: _Optional[str] = ..., grant_receipt: _Optional[str] = ..., reservation_id: _Optional[str] = ...) -> None: ...
+
 class RunRequest(_message.Message):
-    __slots__ = ("source", "schema_json", "instruction", "role", "turns", "attachments", "profile", "sampling", "max_output_tokens", "max_provider_calls", "spend_limit", "root_operation_id", "privacy_class", "privacy_provenance", "allow_semantic_escalation")
+    __slots__ = ("source", "schema_json", "instruction", "role", "turns", "attachments", "profile", "sampling", "max_output_tokens", "max_provider_calls", "spend_limit", "root_operation_id", "privacy_class", "privacy_provenance", "allow_semantic_escalation", "browser_session")
     SOURCE_FIELD_NUMBER: _ClassVar[int]
     SCHEMA_JSON_FIELD_NUMBER: _ClassVar[int]
     INSTRUCTION_FIELD_NUMBER: _ClassVar[int]
@@ -209,6 +223,7 @@ class RunRequest(_message.Message):
     PRIVACY_CLASS_FIELD_NUMBER: _ClassVar[int]
     PRIVACY_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
     ALLOW_SEMANTIC_ESCALATION_FIELD_NUMBER: _ClassVar[int]
+    BROWSER_SESSION_FIELD_NUMBER: _ClassVar[int]
     source: str
     schema_json: str
     instruction: str
@@ -224,10 +239,11 @@ class RunRequest(_message.Message):
     privacy_class: _gateway_pb2.PrivacyClass
     privacy_provenance: str
     allow_semantic_escalation: bool
-    def __init__(self, source: _Optional[str] = ..., schema_json: _Optional[str] = ..., instruction: _Optional[str] = ..., role: _Optional[str] = ..., turns: _Optional[_Iterable[_Union[Turn, _Mapping]]] = ..., attachments: _Optional[_Iterable[_Union[_gateway_pb2.Attachment, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., sampling: _Optional[_Union[_gateway_pb2.SamplingControls, _Mapping]] = ..., max_output_tokens: _Optional[int] = ..., max_provider_calls: _Optional[int] = ..., spend_limit: _Optional[_Union[SpendLimit, _Mapping]] = ..., root_operation_id: _Optional[str] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ..., allow_semantic_escalation: _Optional[bool] = ...) -> None: ...
+    browser_session: BrowserSessionBinding
+    def __init__(self, source: _Optional[str] = ..., schema_json: _Optional[str] = ..., instruction: _Optional[str] = ..., role: _Optional[str] = ..., turns: _Optional[_Iterable[_Union[Turn, _Mapping]]] = ..., attachments: _Optional[_Iterable[_Union[_gateway_pb2.Attachment, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., sampling: _Optional[_Union[_gateway_pb2.SamplingControls, _Mapping]] = ..., max_output_tokens: _Optional[int] = ..., max_provider_calls: _Optional[int] = ..., spend_limit: _Optional[_Union[SpendLimit, _Mapping]] = ..., root_operation_id: _Optional[str] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ..., allow_semantic_escalation: _Optional[bool] = ..., browser_session: _Optional[_Union[BrowserSessionBinding, _Mapping]] = ...) -> None: ...
 
 class RunResponse(_message.Message):
-    __slots__ = ("value_json", "provider", "model", "validated", "usage", "error", "applied", "provider_calls_made", "spend_authorization", "recovery")
+    __slots__ = ("value_json", "provider", "model", "validated", "usage", "error", "applied", "provider_calls_made", "spend_authorization", "recovery", "billing_operation_id")
     VALUE_JSON_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
@@ -238,6 +254,7 @@ class RunResponse(_message.Message):
     PROVIDER_CALLS_MADE_FIELD_NUMBER: _ClassVar[int]
     SPEND_AUTHORIZATION_FIELD_NUMBER: _ClassVar[int]
     RECOVERY_FIELD_NUMBER: _ClassVar[int]
+    BILLING_OPERATION_ID_FIELD_NUMBER: _ClassVar[int]
     value_json: str
     provider: str
     model: str
@@ -248,7 +265,8 @@ class RunResponse(_message.Message):
     provider_calls_made: int
     spend_authorization: SpendAuthorization
     recovery: RecoveryReceipt
-    def __init__(self, value_json: _Optional[str] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ..., validated: _Optional[bool] = ..., usage: _Optional[_Union[Usage, _Mapping]] = ..., error: _Optional[_Union[InferenceError, _Mapping]] = ..., applied: _Optional[_Union[_gateway_pb2.AppliedSettings, _Mapping]] = ..., provider_calls_made: _Optional[int] = ..., spend_authorization: _Optional[_Union[SpendAuthorization, _Mapping]] = ..., recovery: _Optional[_Union[RecoveryReceipt, _Mapping]] = ...) -> None: ...
+    billing_operation_id: str
+    def __init__(self, value_json: _Optional[str] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ..., validated: _Optional[bool] = ..., usage: _Optional[_Union[Usage, _Mapping]] = ..., error: _Optional[_Union[InferenceError, _Mapping]] = ..., applied: _Optional[_Union[_gateway_pb2.AppliedSettings, _Mapping]] = ..., provider_calls_made: _Optional[int] = ..., spend_authorization: _Optional[_Union[SpendAuthorization, _Mapping]] = ..., recovery: _Optional[_Union[RecoveryReceipt, _Mapping]] = ..., billing_operation_id: _Optional[str] = ...) -> None: ...
 
 class RunBatchItem(_message.Message):
     __slots__ = ("source",)
@@ -299,20 +317,22 @@ class EmbedRequest(_message.Message):
     def __init__(self, texts: _Optional[_Iterable[str]] = ..., role: _Optional[str] = ..., sampling: _Optional[_Union[_gateway_pb2.SamplingControls, _Mapping]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ...) -> None: ...
 
 class EmbedResponse(_message.Message):
-    __slots__ = ("vectors", "provider", "model", "dimension", "usage", "error")
+    __slots__ = ("vectors", "provider", "model", "dimension", "usage", "error", "normalization")
     VECTORS_FIELD_NUMBER: _ClassVar[int]
     PROVIDER_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
     DIMENSION_FIELD_NUMBER: _ClassVar[int]
     USAGE_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
+    NORMALIZATION_FIELD_NUMBER: _ClassVar[int]
     vectors: _containers.RepeatedCompositeFieldContainer[EmbeddingVector]
     provider: str
     model: str
     dimension: int
     usage: Usage
     error: InferenceError
-    def __init__(self, vectors: _Optional[_Iterable[_Union[EmbeddingVector, _Mapping]]] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ..., dimension: _Optional[int] = ..., usage: _Optional[_Union[Usage, _Mapping]] = ..., error: _Optional[_Union[InferenceError, _Mapping]] = ...) -> None: ...
+    normalization: str
+    def __init__(self, vectors: _Optional[_Iterable[_Union[EmbeddingVector, _Mapping]]] = ..., provider: _Optional[str] = ..., model: _Optional[str] = ..., dimension: _Optional[int] = ..., usage: _Optional[_Union[Usage, _Mapping]] = ..., error: _Optional[_Union[InferenceError, _Mapping]] = ..., normalization: _Optional[str] = ...) -> None: ...
 
 class EmbeddingVector(_message.Message):
     __slots__ = ("values",)
@@ -347,7 +367,7 @@ class DecisionQuestion(_message.Message):
     def __init__(self, id: _Optional[str] = ..., type: _Optional[_Union[DecisionQuestionType, str]] = ..., instructions: _Optional[str] = ..., options: _Optional[_Iterable[_Union[DecisionOption, _Mapping]]] = ..., levels: _Optional[_Iterable[str]] = ..., true_description: _Optional[str] = ..., false_description: _Optional[str] = ...) -> None: ...
 
 class DecideRequest(_message.Message):
-    __slots__ = ("role", "state", "state_json", "questions", "profile", "privacy_class", "privacy_provenance")
+    __slots__ = ("role", "state", "state_json", "questions", "profile", "privacy_class", "privacy_provenance", "pin_resource_role")
     ROLE_FIELD_NUMBER: _ClassVar[int]
     STATE_FIELD_NUMBER: _ClassVar[int]
     STATE_JSON_FIELD_NUMBER: _ClassVar[int]
@@ -355,6 +375,7 @@ class DecideRequest(_message.Message):
     PROFILE_FIELD_NUMBER: _ClassVar[int]
     PRIVACY_CLASS_FIELD_NUMBER: _ClassVar[int]
     PRIVACY_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    PIN_RESOURCE_ROLE_FIELD_NUMBER: _ClassVar[int]
     role: str
     state: str
     state_json: str
@@ -362,7 +383,8 @@ class DecideRequest(_message.Message):
     profile: _gateway_pb2.Profile
     privacy_class: _gateway_pb2.PrivacyClass
     privacy_provenance: str
-    def __init__(self, role: _Optional[str] = ..., state: _Optional[str] = ..., state_json: _Optional[str] = ..., questions: _Optional[_Iterable[_Union[DecisionQuestion, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ...) -> None: ...
+    pin_resource_role: str
+    def __init__(self, role: _Optional[str] = ..., state: _Optional[str] = ..., state_json: _Optional[str] = ..., questions: _Optional[_Iterable[_Union[DecisionQuestion, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ..., pin_resource_role: _Optional[str] = ...) -> None: ...
 
 class DecisionProbability(_message.Message):
     __slots__ = ("option", "probability")
@@ -441,20 +463,22 @@ class DecideBatchItem(_message.Message):
     def __init__(self, state: _Optional[str] = ..., state_json: _Optional[str] = ...) -> None: ...
 
 class DecideBatchRequest(_message.Message):
-    __slots__ = ("role", "questions", "items", "profile", "privacy_class", "privacy_provenance")
+    __slots__ = ("role", "questions", "items", "profile", "privacy_class", "privacy_provenance", "pin_resource_role")
     ROLE_FIELD_NUMBER: _ClassVar[int]
     QUESTIONS_FIELD_NUMBER: _ClassVar[int]
     ITEMS_FIELD_NUMBER: _ClassVar[int]
     PROFILE_FIELD_NUMBER: _ClassVar[int]
     PRIVACY_CLASS_FIELD_NUMBER: _ClassVar[int]
     PRIVACY_PROVENANCE_FIELD_NUMBER: _ClassVar[int]
+    PIN_RESOURCE_ROLE_FIELD_NUMBER: _ClassVar[int]
     role: str
     questions: _containers.RepeatedCompositeFieldContainer[DecisionQuestion]
     items: _containers.RepeatedCompositeFieldContainer[DecideBatchItem]
     profile: _gateway_pb2.Profile
     privacy_class: _gateway_pb2.PrivacyClass
     privacy_provenance: str
-    def __init__(self, role: _Optional[str] = ..., questions: _Optional[_Iterable[_Union[DecisionQuestion, _Mapping]]] = ..., items: _Optional[_Iterable[_Union[DecideBatchItem, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ...) -> None: ...
+    pin_resource_role: str
+    def __init__(self, role: _Optional[str] = ..., questions: _Optional[_Iterable[_Union[DecisionQuestion, _Mapping]]] = ..., items: _Optional[_Iterable[_Union[DecideBatchItem, _Mapping]]] = ..., profile: _Optional[_Union[_gateway_pb2.Profile, str]] = ..., privacy_class: _Optional[_Union[_gateway_pb2.PrivacyClass, str]] = ..., privacy_provenance: _Optional[str] = ..., pin_resource_role: _Optional[str] = ...) -> None: ...
 
 class DecideBatchResponse(_message.Message):
     __slots__ = ("results", "usage")

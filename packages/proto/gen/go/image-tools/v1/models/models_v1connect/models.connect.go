@@ -47,6 +47,9 @@ const (
 	// ModelsServiceSetModelEnabledProcedure is the fully-qualified name of the ModelsService's
 	// SetModelEnabled RPC.
 	ModelsServiceSetModelEnabledProcedure = "/vrooli.image_tools.v1.models.ModelsService/SetModelEnabled"
+	// ModelsServiceClearModelOverrideProcedure is the fully-qualified name of the ModelsService's
+	// ClearModelOverride RPC.
+	ModelsServiceClearModelOverrideProcedure = "/vrooli.image_tools.v1.models.ModelsService/ClearModelOverride"
 	// ModelsServiceListBlocklistProcedure is the fully-qualified name of the ModelsService's
 	// ListBlocklist RPC.
 	ModelsServiceListBlocklistProcedure = "/vrooli.image_tools.v1.models.ModelsService/ListBlocklist"
@@ -59,6 +62,15 @@ const (
 	// ModelsServiceRemoveModelProcedure is the fully-qualified name of the ModelsService's RemoveModel
 	// RPC.
 	ModelsServiceRemoveModelProcedure = "/vrooli.image_tools.v1.models.ModelsService/RemoveModel"
+	// ModelsServiceGetModelStorageProcedure is the fully-qualified name of the ModelsService's
+	// GetModelStorage RPC.
+	ModelsServiceGetModelStorageProcedure = "/vrooli.image_tools.v1.models.ModelsService/GetModelStorage"
+	// ModelsServiceOffloadModelsProcedure is the fully-qualified name of the ModelsService's
+	// OffloadModels RPC.
+	ModelsServiceOffloadModelsProcedure = "/vrooli.image_tools.v1.models.ModelsService/OffloadModels"
+	// ModelsServiceSetModelKeepProcedure is the fully-qualified name of the ModelsService's
+	// SetModelKeep RPC.
+	ModelsServiceSetModelKeepProcedure = "/vrooli.image_tools.v1.models.ModelsService/SetModelKeep"
 	// ModelsServiceAddCustomModelProcedure is the fully-qualified name of the ModelsService's
 	// AddCustomModel RPC.
 	ModelsServiceAddCustomModelProcedure = "/vrooli.image_tools.v1.models.ModelsService/AddCustomModel"
@@ -110,8 +122,13 @@ type ModelsServiceClient interface {
 	// SetModelEnabled toggles a model's runtime-enabled state (persisted in the
 	// SQLite overlay) and returns the updated entry.
 	SetModelEnabled(context.Context, *connect.Request[models.SetModelEnabledRequest]) (*connect.Response[models.SetModelEnabledResponse], error)
-	// ListBlocklist returns the license-encumbered models that must never be
-	// seeded or adopted, with the reason each is excluded.
+	// ClearModelOverride deletes a model's enabled-state override so it follows
+	// the seed again. Returns the updated entry.
+	ClearModelOverride(context.Context, *connect.Request[models.ClearModelOverrideRequest]) (*connect.Response[models.ClearModelOverrideResponse], error)
+	// ListBlocklist returns every catalog gate: license gates, which restrict
+	// only monetized, hosted and redistributed use (normal local use is never
+	// license-gated), and exclusions, which keep a model out of the catalog for a
+	// safety, technical or hardware-fit reason.
 	ListBlocklist(context.Context, *connect.Request[models.ListBlocklistRequest]) (*connect.Response[models.ListBlocklistResponse], error)
 	// InstallModel downloads a model's weights as a durable job (checksum pinned
 	// on first download, disk space checked first). Returns the job id + ETA; the
@@ -127,6 +144,20 @@ type ModelsServiceClient interface {
 	// record. A custom local model is unlinked; its referenced path is never
 	// deleted.
 	RemoveModel(context.Context, *connect.Request[models.RemoveModelRequest]) (*connect.Response[models.RemoveModelResponse], error)
+	// GetModelStorage reports model-weight storage: free-disk headroom above the
+	// shared disk floor, the adaptive idle threshold it implies, every installed
+	// weight-backed model ranked by offload value with its protections, and the
+	// most recent offload receipts. Read-only.
+	GetModelStorage(context.Context, *connect.Request[models.GetModelStorageRequest]) (*connect.Response[models.GetModelStorageResponse], error)
+	// OffloadModels evaluates the adaptive offload policy. Without apply it is a
+	// dry-run that returns the plan; with apply it removes the selected weights
+	// through the installer and writes one durable receipt per attempt. model_ids
+	// restricts the pass to named models (bypassing the idle threshold, never a
+	// protection). Offloaded governed weights are re-acquired on next use.
+	OffloadModels(context.Context, *connect.Request[models.OffloadModelsRequest]) (*connect.Response[models.OffloadModelsResponse], error)
+	// SetModelKeep pins (keep=true) or unpins a model. A kept model is never
+	// offloaded automatically or by a targeted offload.
+	SetModelKeep(context.Context, *connect.Request[models.SetModelKeepRequest]) (*connect.Response[models.SetModelKeepResponse], error)
 	// AddCustomModel registers a custom/fine-tuned local model entry merged on top
 	// of the read-only seed. The id must not collide with a seed model.
 	AddCustomModel(context.Context, *connect.Request[models.AddCustomModelRequest]) (*connect.Response[models.AddCustomModelResponse], error)
@@ -227,6 +258,12 @@ func NewModelsServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(modelsServiceMethods.ByName("SetModelEnabled")),
 			connect.WithClientOptions(opts...),
 		),
+		clearModelOverride: connect.NewClient[models.ClearModelOverrideRequest, models.ClearModelOverrideResponse](
+			httpClient,
+			baseURL+ModelsServiceClearModelOverrideProcedure,
+			connect.WithSchema(modelsServiceMethods.ByName("ClearModelOverride")),
+			connect.WithClientOptions(opts...),
+		),
 		listBlocklist: connect.NewClient[models.ListBlocklistRequest, models.ListBlocklistResponse](
 			httpClient,
 			baseURL+ModelsServiceListBlocklistProcedure,
@@ -249,6 +286,24 @@ func NewModelsServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+ModelsServiceRemoveModelProcedure,
 			connect.WithSchema(modelsServiceMethods.ByName("RemoveModel")),
+			connect.WithClientOptions(opts...),
+		),
+		getModelStorage: connect.NewClient[models.GetModelStorageRequest, models.GetModelStorageResponse](
+			httpClient,
+			baseURL+ModelsServiceGetModelStorageProcedure,
+			connect.WithSchema(modelsServiceMethods.ByName("GetModelStorage")),
+			connect.WithClientOptions(opts...),
+		),
+		offloadModels: connect.NewClient[models.OffloadModelsRequest, models.OffloadModelsResponse](
+			httpClient,
+			baseURL+ModelsServiceOffloadModelsProcedure,
+			connect.WithSchema(modelsServiceMethods.ByName("OffloadModels")),
+			connect.WithClientOptions(opts...),
+		),
+		setModelKeep: connect.NewClient[models.SetModelKeepRequest, models.SetModelKeepResponse](
+			httpClient,
+			baseURL+ModelsServiceSetModelKeepProcedure,
+			connect.WithSchema(modelsServiceMethods.ByName("SetModelKeep")),
 			connect.WithClientOptions(opts...),
 		),
 		addCustomModel: connect.NewClient[models.AddCustomModelRequest, models.AddCustomModelResponse](
@@ -327,10 +382,14 @@ type modelsServiceClient struct {
 	listOperations      *connect.Client[models.ListOperationsRequest, models.ListOperationsResponse]
 	selectModel         *connect.Client[models.SelectModelRequest, models.SelectModelResponse]
 	setModelEnabled     *connect.Client[models.SetModelEnabledRequest, models.SetModelEnabledResponse]
+	clearModelOverride  *connect.Client[models.ClearModelOverrideRequest, models.ClearModelOverrideResponse]
 	listBlocklist       *connect.Client[models.ListBlocklistRequest, models.ListBlocklistResponse]
 	installModel        *connect.Client[models.InstallModelRequest, models.InstallModelResponse]
 	provisionModels     *connect.Client[models.ProvisionModelsRequest, models.ProvisionModelsResponse]
 	removeModel         *connect.Client[models.RemoveModelRequest, models.RemoveModelResponse]
+	getModelStorage     *connect.Client[models.GetModelStorageRequest, models.GetModelStorageResponse]
+	offloadModels       *connect.Client[models.OffloadModelsRequest, models.OffloadModelsResponse]
+	setModelKeep        *connect.Client[models.SetModelKeepRequest, models.SetModelKeepResponse]
 	addCustomModel      *connect.Client[models.AddCustomModelRequest, models.AddCustomModelResponse]
 	inspectModelSource  *connect.Client[models.InspectModelSourceRequest, models.InspectModelSourceResponse]
 	importModel         *connect.Client[models.ImportModelRequest, models.ImportModelResponse]
@@ -369,6 +428,11 @@ func (c *modelsServiceClient) SetModelEnabled(ctx context.Context, req *connect.
 	return c.setModelEnabled.CallUnary(ctx, req)
 }
 
+// ClearModelOverride calls vrooli.image_tools.v1.models.ModelsService.ClearModelOverride.
+func (c *modelsServiceClient) ClearModelOverride(ctx context.Context, req *connect.Request[models.ClearModelOverrideRequest]) (*connect.Response[models.ClearModelOverrideResponse], error) {
+	return c.clearModelOverride.CallUnary(ctx, req)
+}
+
 // ListBlocklist calls vrooli.image_tools.v1.models.ModelsService.ListBlocklist.
 func (c *modelsServiceClient) ListBlocklist(ctx context.Context, req *connect.Request[models.ListBlocklistRequest]) (*connect.Response[models.ListBlocklistResponse], error) {
 	return c.listBlocklist.CallUnary(ctx, req)
@@ -387,6 +451,21 @@ func (c *modelsServiceClient) ProvisionModels(ctx context.Context, req *connect.
 // RemoveModel calls vrooli.image_tools.v1.models.ModelsService.RemoveModel.
 func (c *modelsServiceClient) RemoveModel(ctx context.Context, req *connect.Request[models.RemoveModelRequest]) (*connect.Response[models.RemoveModelResponse], error) {
 	return c.removeModel.CallUnary(ctx, req)
+}
+
+// GetModelStorage calls vrooli.image_tools.v1.models.ModelsService.GetModelStorage.
+func (c *modelsServiceClient) GetModelStorage(ctx context.Context, req *connect.Request[models.GetModelStorageRequest]) (*connect.Response[models.GetModelStorageResponse], error) {
+	return c.getModelStorage.CallUnary(ctx, req)
+}
+
+// OffloadModels calls vrooli.image_tools.v1.models.ModelsService.OffloadModels.
+func (c *modelsServiceClient) OffloadModels(ctx context.Context, req *connect.Request[models.OffloadModelsRequest]) (*connect.Response[models.OffloadModelsResponse], error) {
+	return c.offloadModels.CallUnary(ctx, req)
+}
+
+// SetModelKeep calls vrooli.image_tools.v1.models.ModelsService.SetModelKeep.
+func (c *modelsServiceClient) SetModelKeep(ctx context.Context, req *connect.Request[models.SetModelKeepRequest]) (*connect.Response[models.SetModelKeepResponse], error) {
+	return c.setModelKeep.CallUnary(ctx, req)
 }
 
 // AddCustomModel calls vrooli.image_tools.v1.models.ModelsService.AddCustomModel.
@@ -461,8 +540,13 @@ type ModelsServiceHandler interface {
 	// SetModelEnabled toggles a model's runtime-enabled state (persisted in the
 	// SQLite overlay) and returns the updated entry.
 	SetModelEnabled(context.Context, *connect.Request[models.SetModelEnabledRequest]) (*connect.Response[models.SetModelEnabledResponse], error)
-	// ListBlocklist returns the license-encumbered models that must never be
-	// seeded or adopted, with the reason each is excluded.
+	// ClearModelOverride deletes a model's enabled-state override so it follows
+	// the seed again. Returns the updated entry.
+	ClearModelOverride(context.Context, *connect.Request[models.ClearModelOverrideRequest]) (*connect.Response[models.ClearModelOverrideResponse], error)
+	// ListBlocklist returns every catalog gate: license gates, which restrict
+	// only monetized, hosted and redistributed use (normal local use is never
+	// license-gated), and exclusions, which keep a model out of the catalog for a
+	// safety, technical or hardware-fit reason.
 	ListBlocklist(context.Context, *connect.Request[models.ListBlocklistRequest]) (*connect.Response[models.ListBlocklistResponse], error)
 	// InstallModel downloads a model's weights as a durable job (checksum pinned
 	// on first download, disk space checked first). Returns the job id + ETA; the
@@ -478,6 +562,20 @@ type ModelsServiceHandler interface {
 	// record. A custom local model is unlinked; its referenced path is never
 	// deleted.
 	RemoveModel(context.Context, *connect.Request[models.RemoveModelRequest]) (*connect.Response[models.RemoveModelResponse], error)
+	// GetModelStorage reports model-weight storage: free-disk headroom above the
+	// shared disk floor, the adaptive idle threshold it implies, every installed
+	// weight-backed model ranked by offload value with its protections, and the
+	// most recent offload receipts. Read-only.
+	GetModelStorage(context.Context, *connect.Request[models.GetModelStorageRequest]) (*connect.Response[models.GetModelStorageResponse], error)
+	// OffloadModels evaluates the adaptive offload policy. Without apply it is a
+	// dry-run that returns the plan; with apply it removes the selected weights
+	// through the installer and writes one durable receipt per attempt. model_ids
+	// restricts the pass to named models (bypassing the idle threshold, never a
+	// protection). Offloaded governed weights are re-acquired on next use.
+	OffloadModels(context.Context, *connect.Request[models.OffloadModelsRequest]) (*connect.Response[models.OffloadModelsResponse], error)
+	// SetModelKeep pins (keep=true) or unpins a model. A kept model is never
+	// offloaded automatically or by a targeted offload.
+	SetModelKeep(context.Context, *connect.Request[models.SetModelKeepRequest]) (*connect.Response[models.SetModelKeepResponse], error)
 	// AddCustomModel registers a custom/fine-tuned local model entry merged on top
 	// of the read-only seed. The id must not collide with a seed model.
 	AddCustomModel(context.Context, *connect.Request[models.AddCustomModelRequest]) (*connect.Response[models.AddCustomModelResponse], error)
@@ -574,6 +672,12 @@ func NewModelsServiceHandler(svc ModelsServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(modelsServiceMethods.ByName("SetModelEnabled")),
 		connect.WithHandlerOptions(opts...),
 	)
+	modelsServiceClearModelOverrideHandler := connect.NewUnaryHandler(
+		ModelsServiceClearModelOverrideProcedure,
+		svc.ClearModelOverride,
+		connect.WithSchema(modelsServiceMethods.ByName("ClearModelOverride")),
+		connect.WithHandlerOptions(opts...),
+	)
 	modelsServiceListBlocklistHandler := connect.NewUnaryHandler(
 		ModelsServiceListBlocklistProcedure,
 		svc.ListBlocklist,
@@ -596,6 +700,24 @@ func NewModelsServiceHandler(svc ModelsServiceHandler, opts ...connect.HandlerOp
 		ModelsServiceRemoveModelProcedure,
 		svc.RemoveModel,
 		connect.WithSchema(modelsServiceMethods.ByName("RemoveModel")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelsServiceGetModelStorageHandler := connect.NewUnaryHandler(
+		ModelsServiceGetModelStorageProcedure,
+		svc.GetModelStorage,
+		connect.WithSchema(modelsServiceMethods.ByName("GetModelStorage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelsServiceOffloadModelsHandler := connect.NewUnaryHandler(
+		ModelsServiceOffloadModelsProcedure,
+		svc.OffloadModels,
+		connect.WithSchema(modelsServiceMethods.ByName("OffloadModels")),
+		connect.WithHandlerOptions(opts...),
+	)
+	modelsServiceSetModelKeepHandler := connect.NewUnaryHandler(
+		ModelsServiceSetModelKeepProcedure,
+		svc.SetModelKeep,
+		connect.WithSchema(modelsServiceMethods.ByName("SetModelKeep")),
 		connect.WithHandlerOptions(opts...),
 	)
 	modelsServiceAddCustomModelHandler := connect.NewUnaryHandler(
@@ -676,6 +798,8 @@ func NewModelsServiceHandler(svc ModelsServiceHandler, opts ...connect.HandlerOp
 			modelsServiceSelectModelHandler.ServeHTTP(w, r)
 		case ModelsServiceSetModelEnabledProcedure:
 			modelsServiceSetModelEnabledHandler.ServeHTTP(w, r)
+		case ModelsServiceClearModelOverrideProcedure:
+			modelsServiceClearModelOverrideHandler.ServeHTTP(w, r)
 		case ModelsServiceListBlocklistProcedure:
 			modelsServiceListBlocklistHandler.ServeHTTP(w, r)
 		case ModelsServiceInstallModelProcedure:
@@ -684,6 +808,12 @@ func NewModelsServiceHandler(svc ModelsServiceHandler, opts ...connect.HandlerOp
 			modelsServiceProvisionModelsHandler.ServeHTTP(w, r)
 		case ModelsServiceRemoveModelProcedure:
 			modelsServiceRemoveModelHandler.ServeHTTP(w, r)
+		case ModelsServiceGetModelStorageProcedure:
+			modelsServiceGetModelStorageHandler.ServeHTTP(w, r)
+		case ModelsServiceOffloadModelsProcedure:
+			modelsServiceOffloadModelsHandler.ServeHTTP(w, r)
+		case ModelsServiceSetModelKeepProcedure:
+			modelsServiceSetModelKeepHandler.ServeHTTP(w, r)
 		case ModelsServiceAddCustomModelProcedure:
 			modelsServiceAddCustomModelHandler.ServeHTTP(w, r)
 		case ModelsServiceInspectModelSourceProcedure:
@@ -735,6 +865,10 @@ func (UnimplementedModelsServiceHandler) SetModelEnabled(context.Context, *conne
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.models.ModelsService.SetModelEnabled is not implemented"))
 }
 
+func (UnimplementedModelsServiceHandler) ClearModelOverride(context.Context, *connect.Request[models.ClearModelOverrideRequest]) (*connect.Response[models.ClearModelOverrideResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.models.ModelsService.ClearModelOverride is not implemented"))
+}
+
 func (UnimplementedModelsServiceHandler) ListBlocklist(context.Context, *connect.Request[models.ListBlocklistRequest]) (*connect.Response[models.ListBlocklistResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.models.ModelsService.ListBlocklist is not implemented"))
 }
@@ -749,6 +883,18 @@ func (UnimplementedModelsServiceHandler) ProvisionModels(context.Context, *conne
 
 func (UnimplementedModelsServiceHandler) RemoveModel(context.Context, *connect.Request[models.RemoveModelRequest]) (*connect.Response[models.RemoveModelResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.models.ModelsService.RemoveModel is not implemented"))
+}
+
+func (UnimplementedModelsServiceHandler) GetModelStorage(context.Context, *connect.Request[models.GetModelStorageRequest]) (*connect.Response[models.GetModelStorageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.models.ModelsService.GetModelStorage is not implemented"))
+}
+
+func (UnimplementedModelsServiceHandler) OffloadModels(context.Context, *connect.Request[models.OffloadModelsRequest]) (*connect.Response[models.OffloadModelsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.models.ModelsService.OffloadModels is not implemented"))
+}
+
+func (UnimplementedModelsServiceHandler) SetModelKeep(context.Context, *connect.Request[models.SetModelKeepRequest]) (*connect.Response[models.SetModelKeepResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.image_tools.v1.models.ModelsService.SetModelKeep is not implemented"))
 }
 
 func (UnimplementedModelsServiceHandler) AddCustomModel(context.Context, *connect.Request[models.AddCustomModelRequest]) (*connect.Response[models.AddCustomModelResponse], error) {

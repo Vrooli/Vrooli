@@ -19,6 +19,7 @@ class CatalogFindingSeverity(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     CATALOG_FINDING_SEVERITY_UNSPECIFIED: _ClassVar[CatalogFindingSeverity]
     CATALOG_FINDING_SEVERITY_ERROR: _ClassVar[CatalogFindingSeverity]
     CATALOG_FINDING_SEVERITY_WARNING: _ClassVar[CatalogFindingSeverity]
+    CATALOG_FINDING_SEVERITY_INFO: _ClassVar[CatalogFindingSeverity]
 COMMERCIAL_USE_UNSPECIFIED: CommercialUse
 COMMERCIAL_USE_YES: CommercialUse
 COMMERCIAL_USE_NO: CommercialUse
@@ -26,6 +27,7 @@ COMMERCIAL_USE_CONDITIONAL: CommercialUse
 CATALOG_FINDING_SEVERITY_UNSPECIFIED: CatalogFindingSeverity
 CATALOG_FINDING_SEVERITY_ERROR: CatalogFindingSeverity
 CATALOG_FINDING_SEVERITY_WARNING: CatalogFindingSeverity
+CATALOG_FINDING_SEVERITY_INFO: CatalogFindingSeverity
 
 class CapabilityLabels(_message.Message):
     __slots__ = ("nsfw_capable", "license", "commercial_use", "commercial_use_notes", "base_model_lineage", "known_risks", "provenance")

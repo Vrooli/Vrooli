@@ -24,6 +24,36 @@ APPLICATION_LIFECYCLE_ACTION_START: ApplicationLifecycleAction
 APPLICATION_LIFECYCLE_ACTION_RESTART: ApplicationLifecycleAction
 APPLICATION_LIFECYCLE_ACTION_STOP: ApplicationLifecycleAction
 
+class ListPinnedApplicationsRequest(_message.Message):
+    __slots__ = ()
+    def __init__(self) -> None: ...
+
+class PinnedApplication(_message.Message):
+    __slots__ = ("scenario",)
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    scenario: str
+    def __init__(self, scenario: _Optional[str] = ...) -> None: ...
+
+class ListPinnedApplicationsResponse(_message.Message):
+    __slots__ = ("applications",)
+    APPLICATIONS_FIELD_NUMBER: _ClassVar[int]
+    applications: _containers.RepeatedCompositeFieldContainer[PinnedApplication]
+    def __init__(self, applications: _Optional[_Iterable[_Union[PinnedApplication, _Mapping]]] = ...) -> None: ...
+
+class SetPinnedApplicationRequest(_message.Message):
+    __slots__ = ("scenario", "pinned")
+    SCENARIO_FIELD_NUMBER: _ClassVar[int]
+    PINNED_FIELD_NUMBER: _ClassVar[int]
+    scenario: str
+    pinned: bool
+    def __init__(self, scenario: _Optional[str] = ..., pinned: _Optional[bool] = ...) -> None: ...
+
+class SetPinnedApplicationResponse(_message.Message):
+    __slots__ = ("applications",)
+    APPLICATIONS_FIELD_NUMBER: _ClassVar[int]
+    applications: _containers.RepeatedCompositeFieldContainer[PinnedApplication]
+    def __init__(self, applications: _Optional[_Iterable[_Union[PinnedApplication, _Mapping]]] = ...) -> None: ...
+
 class ListApplicationsRequest(_message.Message):
     __slots__ = ()
     def __init__(self) -> None: ...
@@ -53,22 +83,28 @@ class ListApplicationsResponse(_message.Message):
     def __init__(self, applications: _Optional[_Iterable[_Union[Application, _Mapping]]] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
 
 class ResolveApplicationRequest(_message.Message):
-    __slots__ = ("scenario", "use_gateway")
+    __slots__ = ("scenario", "use_gateway", "instance_variant")
     SCENARIO_FIELD_NUMBER: _ClassVar[int]
     USE_GATEWAY_FIELD_NUMBER: _ClassVar[int]
+    INSTANCE_VARIANT_FIELD_NUMBER: _ClassVar[int]
     scenario: str
     use_gateway: bool
-    def __init__(self, scenario: _Optional[str] = ..., use_gateway: _Optional[bool] = ...) -> None: ...
+    instance_variant: str
+    def __init__(self, scenario: _Optional[str] = ..., use_gateway: _Optional[bool] = ..., instance_variant: _Optional[str] = ...) -> None: ...
 
 class ResolveApplicationResponse(_message.Message):
-    __slots__ = ("application", "url", "observed_at")
+    __slots__ = ("application", "url", "observed_at", "instance_variant", "shadow_available")
     APPLICATION_FIELD_NUMBER: _ClassVar[int]
     URL_FIELD_NUMBER: _ClassVar[int]
     OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    INSTANCE_VARIANT_FIELD_NUMBER: _ClassVar[int]
+    SHADOW_AVAILABLE_FIELD_NUMBER: _ClassVar[int]
     application: Application
     url: str
     observed_at: _timestamp_pb2.Timestamp
-    def __init__(self, application: _Optional[_Union[Application, _Mapping]] = ..., url: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ...) -> None: ...
+    instance_variant: str
+    shadow_available: bool
+    def __init__(self, application: _Optional[_Union[Application, _Mapping]] = ..., url: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., instance_variant: _Optional[str] = ..., shadow_available: _Optional[bool] = ...) -> None: ...
 
 class ApplicationLifecycleRequest(_message.Message):
     __slots__ = ("scenario", "action")

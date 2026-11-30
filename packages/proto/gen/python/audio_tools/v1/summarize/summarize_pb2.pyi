@@ -98,16 +98,18 @@ class ListSummarizeModelsResponse(_message.Message):
     def __init__(self, models: _Optional[_Iterable[_Union[SummarizeModel, _Mapping]]] = ...) -> None: ...
 
 class SummarizeRequest(_message.Message):
-    __slots__ = ("text", "level", "model", "timeout_seconds")
+    __slots__ = ("text", "level", "model", "timeout_seconds", "local_model_role")
     TEXT_FIELD_NUMBER: _ClassVar[int]
     LEVEL_FIELD_NUMBER: _ClassVar[int]
     MODEL_FIELD_NUMBER: _ClassVar[int]
     TIMEOUT_SECONDS_FIELD_NUMBER: _ClassVar[int]
+    LOCAL_MODEL_ROLE_FIELD_NUMBER: _ClassVar[int]
     text: str
     level: SummarizeLevel
     model: str
     timeout_seconds: int
-    def __init__(self, text: _Optional[str] = ..., level: _Optional[_Union[SummarizeLevel, str]] = ..., model: _Optional[str] = ..., timeout_seconds: _Optional[int] = ...) -> None: ...
+    local_model_role: str
+    def __init__(self, text: _Optional[str] = ..., level: _Optional[_Union[SummarizeLevel, str]] = ..., model: _Optional[str] = ..., timeout_seconds: _Optional[int] = ..., local_model_role: _Optional[str] = ...) -> None: ...
 
 class SummarizeResponse(_message.Message):
     __slots__ = ("text", "prompt_tokens", "output_tokens", "provider_tier", "provider_id", "model_id", "latency_ms")

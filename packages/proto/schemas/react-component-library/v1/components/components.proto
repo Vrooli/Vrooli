@@ -31,16 +31,6 @@ service ComponentsService {
   rpc GetComponent(GetComponentRequest) returns (GetComponentResponse);
   rpc GetComponentByLibraryId(GetComponentByLibraryIdRequest) returns (GetComponentByLibraryIdResponse);
   rpc IndexComponents(IndexComponentsRequest) returns (IndexComponentsResponse);
-  rpc InitializeComponent(InitializeComponentRequest) returns (InitializeComponentResponse);
-  rpc IngestComponent(IngestComponentRequest) returns (IngestComponentResponse);
-  rpc BeginComponentVersion(BeginComponentVersionRequest) returns (BeginComponentVersionResponse);
-  rpc CheckComponentVersion(CheckComponentVersionRequest) returns (CheckComponentVersionResponse);
-  rpc PublishComponentVersion(PublishComponentVersionRequest) returns (PublishComponentVersionResponse);
-  rpc CreateComponentVersion(CreateComponentVersionRequest) returns (CreateComponentVersionResponse);
-  rpc UpdateComponentManifest(UpdateComponentManifestRequest) returns (UpdateComponentManifestResponse);
-  rpc RetireComponent(RetireComponentRequest) returns (RetireComponentResponse);
-  rpc GetComponentContent(GetComponentContentRequest) returns (GetComponentContentResponse);
-  rpc UpdateComponentContent(UpdateComponentContentRequest) returns (UpdateComponentContentResponse);
   rpc ListComponentVersions(ListComponentVersionsRequest) returns (ListComponentVersionsResponse);
   rpc GetComponentVersionContent(GetComponentVersionContentRequest) returns (GetComponentVersionContentResponse);
   rpc ResolveLibraryImport(ResolveLibraryImportRequest) returns (ResolveLibraryImportResponse);
@@ -223,6 +213,10 @@ message GetComponentRequest {
   // Opt-in because ordinary catalog reads do not require a cross-scenario
   // evidence lookup.
   bool include_experience = 2;
+  // The published version or open draft the experience snapshot describes.
+  // Empty means the component's latest. A version that does not exist for the
+  // component is an invalid argument.
+  string version = 3;
 }
 
 message GetComponentResponse {
@@ -278,6 +272,10 @@ message ComponentExperienceEvidence {
   int32 viewport_width = 9;
   int32 viewport_height = 10;
   vrooli.experience_manager.v1.contract.ClaimMeasurement measurement = 11;
+  // The library version this capture was taken on, read from the capture
+  // reference. Empty when the capture does not record one; such a capture
+  // never counts toward the requested version's coverage.
+  string captured_version = 12;
 }
 
 // IndexComponentsRequest triggers a re-walk of the configured source root.
@@ -456,6 +454,9 @@ message PublishComponentVersionResponse {
   string source_path = 3;
   repeated string artifact_paths = 4;
   string preview_path = 5;
+  // True when the request found its release already published (a retry after
+  // success): nothing was changed and the fields describe the existing release.
+  bool already_published = 6;
 }
 
 message UpdateComponentManifestRequest {
@@ -556,6 +557,29 @@ message UpdateComponentContentResponse {
 
   // Echoed source_path of the file just written.
   string source_path = 2;
+}
+
+// DeleteComponentContentRequest removes one companion file from the component's
+// open draft. Released versions are immutable, so it fails when the component
+// has no draft; the entry source file cannot be deleted.
+message DeleteComponentContentRequest {
+  // Stable libraryId or catalog UUID of the component whose draft is edited.
+  string id = 1;
+
+  // File name inside the draft's version folder (for example selectors.json).
+  string path = 2;
+
+  // Optional optimistic-concurrency guard: must equal the SHA-256 of the file
+  // being deleted, or the server returns FailedPrecondition.
+  string expected_sha256 = 3;
+}
+
+message DeleteComponentContentResponse {
+  // Echoed source_path of the file just removed.
+  string source_path = 1;
+
+  // SHA-256 hex digest of the content that was removed.
+  string sha256 = 2;
 }
 
 enum ComponentVersionStatus {

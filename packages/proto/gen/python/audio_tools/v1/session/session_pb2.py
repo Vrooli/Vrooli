@@ -25,7 +25,7 @@ _sym_db = _symbol_database.Default()
 from google.protobuf import timestamp_pb2 as google_dot_protobuf_dot_timestamp__pb2
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$audio-tools/v1/session/session.proto\x12\x1dvrooli.audio_tools.v1.session\x1a\x1fgoogle/protobuf/timestamp.proto\"\x95\x01\n\x12OpenSessionRequest\x12M\n\ttransport\x18\x01 \x01(\x0e\x32/.vrooli.audio_tools.v1.session.SessionTransportR\ttransport\x12\x14\n\x05voice\x18\x02 \x01(\tR\x05voice\x12\x1a\n\x08language\x18\x03 \x01(\tR\x08language\"\x83\x01\n\x13OpenSessionResponse\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\x12M\n\ttransport\x18\x02 \x01(\x0e\x32/.vrooli.audio_tools.v1.session.SessionTransportR\ttransport\"L\n\x13\x43loseSessionRequest\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n\x06reason\x18\x02 \x01(\tR\x06reason\"\x16\n\x14\x43loseSessionResponse\"m\n\x0fSendTextRequest\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n\x04text\x18\x02 \x01(\tR\x04text\x12\'\n\x0f\x63\x61ncel_inflight\x18\x03 \x01(\x08R\x0e\x63\x61ncelInflight\"-\n\x10SendTextResponse\x12\x19\n\x08\x65vent_id\x18\x01 \x01(\tR\x07\x65ventId\"J\n\x11SendCancelRequest\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n\x06reason\x18\x02 \x01(\tR\x06reason\"\x14\n\x12SendCancelResponse\"U\n\x10SubscribeRequest\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\x12\"\n\rfrom_event_id\x18\x02 \x01(\tR\x0b\x66romEventId\"V\n\x11SubscribeResponse\x12\x41\n\x05\x65vent\x18\x01 \x01(\x0b\x32+.vrooli.audio_tools.v1.session.SessionEventR\x05\x65vent\"\x99\x06\n\x0cSessionEvent\x12\x19\n\x08\x65vent_id\x18\x01 \x01(\tR\x07\x65ventId\x12\x1d\n\nsession_id\x18\x02 \x01(\tR\tsessionId\x12\x39\n\nemitted_at\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\temittedAt\x12[\n\x10transcript_delta\x18\n \x01(\x0b\x32..vrooli.audio_tools.v1.session.TranscriptDeltaH\x00R\x0ftranscriptDelta\x12[\n\x10transcript_final\x18\x0b \x01(\x0b\x32..vrooli.audio_tools.v1.session.TranscriptFinalH\x00R\x0ftranscriptFinal\x12X\n\x0f\x61ssistant_delta\x18\x0c \x01(\x0b\x32-.vrooli.audio_tools.v1.session.AssistantDeltaH\x00R\x0e\x61ssistantDelta\x12X\n\x0f\x61ssistant_final\x18\r \x01(\x0b\x32-.vrooli.audio_tools.v1.session.AssistantFinalH\x00R\x0e\x61ssistantFinal\x12;\n\x03vad\x18\x0e \x01(\x0b\x32\'.vrooli.audio_tools.v1.session.VadEventH\x00R\x03vad\x12>\n\x04tool\x18\x0f \x01(\x0b\x32(.vrooli.audio_tools.v1.session.ToolEventH\x00R\x04tool\x12V\n\x0f\x62\x61rge_in_cancel\x18\x10 \x01(\x0b\x32,.vrooli.audio_tools.v1.session.BargeInCancelH\x00R\rbargeInCancel\x12\x46\n\x06\x63losed\x18\x11 \x01(\x0b\x32,.vrooli.audio_tools.v1.session.SessionClosedH\x00R\x06\x63losedB\t\n\x07payload\"g\n\x0fTranscriptDelta\x12\x12\n\x04text\x18\x01 \x01(\tR\x04text\x12!\n\x0c\x66rom_seconds\x18\x02 \x01(\x01R\x0b\x66romSeconds\x12\x1d\n\nto_seconds\x18\x03 \x01(\x01R\ttoSeconds\"{\n\x0fTranscriptFinal\x12\x12\n\x04text\x18\x01 \x01(\tR\x04text\x12)\n\x10\x64uration_seconds\x18\x02 \x01(\x01R\x0f\x64urationSeconds\x12)\n\x10speaker_verified\x18\x03 \x01(\x08R\x0fspeakerVerified\"$\n\x0e\x41ssistantDelta\x12\x12\n\x04text\x18\x01 \x01(\tR\x04text\"A\n\x0e\x41ssistantFinal\x12\x12\n\x04text\x18\x01 \x01(\tR\x04text\x12\x1b\n\thad_audio\x18\x02 \x01(\x08R\x08hadAudio\"I\n\x08VadEvent\x12=\n\x05state\x18\x01 \x01(\x0e\x32\'.vrooli.audio_tools.v1.session.VadStateR\x05state\"B\n\tToolEvent\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12!\n\x0cpayload_json\x18\x02 \x01(\tR\x0bpayloadJson\"\x81\x01\n\rBargeInCancel\x12\x44\n\x06reason\x18\x01 \x01(\x0e\x32,.vrooli.audio_tools.v1.session.BargeInReasonR\x06reason\x12*\n\x11\x63\x61nceled_event_id\x18\x02 \x01(\tR\x0f\x63\x61nceledEventId\"\'\n\rSessionClosed\x12\x16\n\x06reason\x18\x01 \x01(\tR\x06reason*v\n\x10SessionTransport\x12!\n\x1dSESSION_TRANSPORT_UNSPECIFIED\x10\x00\x12#\n\x1fSESSION_TRANSPORT_BROWSER_VOICE\x10\x01\x12\x1a\n\x16SESSION_TRANSPORT_FAKE\x10\x02*[\n\x08VadState\x12\x19\n\x15VAD_STATE_UNSPECIFIED\x10\x00\x12\x1a\n\x16VAD_STATE_SPEECH_START\x10\x01\x12\x18\n\x14VAD_STATE_SPEECH_END\x10\x02*g\n\rBargeInReason\x12\x1f\n\x1b\x42\x41RGE_IN_REASON_UNSPECIFIED\x10\x00\x12\x17\n\x13\x42\x41RGE_IN_REASON_VAD\x10\x01\x12\x1c\n\x18\x42\x41RGE_IN_REASON_EXPLICIT\x10\x02\x32\xd1\x04\n\x0eSessionService\x12t\n\x0bOpenSession\x12\x31.vrooli.audio_tools.v1.session.OpenSessionRequest\x1a\x32.vrooli.audio_tools.v1.session.OpenSessionResponse\x12w\n\x0c\x43loseSession\x12\x32.vrooli.audio_tools.v1.session.CloseSessionRequest\x1a\x33.vrooli.audio_tools.v1.session.CloseSessionResponse\x12k\n\x08SendText\x12..vrooli.audio_tools.v1.session.SendTextRequest\x1a/.vrooli.audio_tools.v1.session.SendTextResponse\x12q\n\nSendCancel\x12\x30.vrooli.audio_tools.v1.session.SendCancelRequest\x1a\x31.vrooli.audio_tools.v1.session.SendCancelResponse\x12p\n\tSubscribe\x12/.vrooli.audio_tools.v1.session.SubscribeRequest\x1a\x30.vrooli.audio_tools.v1.session.SubscribeResponse0\x01\x42RZPgithub.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/session;session_v1b\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n$audio-tools/v1/session/session.proto\x12\x1dvrooli.audio_tools.v1.session\x1a\x1fgoogle/protobuf/timestamp.proto\"\x95\x01\n\x12OpenSessionRequest\x12M\n\ttransport\x18\x01 \x01(\x0e\x32/.vrooli.audio_tools.v1.session.SessionTransportR\ttransport\x12\x14\n\x05voice\x18\x02 \x01(\tR\x05voice\x12\x1a\n\x08language\x18\x03 \x01(\tR\x08language\"\x83\x01\n\x13OpenSessionResponse\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\x12M\n\ttransport\x18\x02 \x01(\x0e\x32/.vrooli.audio_tools.v1.session.SessionTransportR\ttransport\"L\n\x13\x43loseSessionRequest\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n\x06reason\x18\x02 \x01(\tR\x06reason\"\x16\n\x14\x43loseSessionResponse\"m\n\x0fSendTextRequest\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\x12\x12\n\x04text\x18\x02 \x01(\tR\x04text\x12\'\n\x0f\x63\x61ncel_inflight\x18\x03 \x01(\x08R\x0e\x63\x61ncelInflight\"-\n\x10SendTextResponse\x12\x19\n\x08\x65vent_id\x18\x01 \x01(\tR\x07\x65ventId\"J\n\x11SendCancelRequest\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\x12\x16\n\x06reason\x18\x02 \x01(\tR\x06reason\"\x14\n\x12SendCancelResponse\"U\n\x10SubscribeRequest\x12\x1d\n\nsession_id\x18\x01 \x01(\tR\tsessionId\x12\"\n\rfrom_event_id\x18\x02 \x01(\tR\x0b\x66romEventId\"V\n\x11SubscribeResponse\x12\x41\n\x05\x65vent\x18\x01 \x01(\x0b\x32+.vrooli.audio_tools.v1.session.SessionEventR\x05\x65vent\"\xc7\x07\n\x0cSessionEvent\x12\x19\n\x08\x65vent_id\x18\x01 \x01(\tR\x07\x65ventId\x12\x1d\n\nsession_id\x18\x02 \x01(\tR\tsessionId\x12\x39\n\nemitted_at\x18\x03 \x01(\x0b\x32\x1a.google.protobuf.TimestampR\temittedAt\x12[\n\x10transcript_delta\x18\n \x01(\x0b\x32..vrooli.audio_tools.v1.session.TranscriptDeltaH\x00R\x0ftranscriptDelta\x12[\n\x10transcript_final\x18\x0b \x01(\x0b\x32..vrooli.audio_tools.v1.session.TranscriptFinalH\x00R\x0ftranscriptFinal\x12X\n\x0f\x61ssistant_delta\x18\x0c \x01(\x0b\x32-.vrooli.audio_tools.v1.session.AssistantDeltaH\x00R\x0e\x61ssistantDelta\x12X\n\x0f\x61ssistant_final\x18\r \x01(\x0b\x32-.vrooli.audio_tools.v1.session.AssistantFinalH\x00R\x0e\x61ssistantFinal\x12;\n\x03vad\x18\x0e \x01(\x0b\x32\'.vrooli.audio_tools.v1.session.VadEventH\x00R\x03vad\x12>\n\x04tool\x18\x0f \x01(\x0b\x32(.vrooli.audio_tools.v1.session.ToolEventH\x00R\x04tool\x12V\n\x0f\x62\x61rge_in_cancel\x18\x10 \x01(\x0b\x32,.vrooli.audio_tools.v1.session.BargeInCancelH\x00R\rbargeInCancel\x12\x46\n\x06\x63losed\x18\x11 \x01(\x0b\x32,.vrooli.audio_tools.v1.session.SessionClosedH\x00R\x06\x63losed\x12U\n\x0c\x61udio_output\x18\x12 \x01(\x0b\x32\x30.vrooli.audio_tools.v1.session.SessionAudioFrameH\x00R\x0b\x61udioOutput\x12U\n\x0eprovider_error\x18\x13 \x01(\x0b\x32,.vrooli.audio_tools.v1.session.ProviderErrorH\x00R\rproviderErrorB\t\n\x07payload\"g\n\x0fTranscriptDelta\x12\x12\n\x04text\x18\x01 \x01(\tR\x04text\x12!\n\x0c\x66rom_seconds\x18\x02 \x01(\x01R\x0b\x66romSeconds\x12\x1d\n\nto_seconds\x18\x03 \x01(\x01R\ttoSeconds\"{\n\x0fTranscriptFinal\x12\x12\n\x04text\x18\x01 \x01(\tR\x04text\x12)\n\x10\x64uration_seconds\x18\x02 \x01(\x01R\x0f\x64urationSeconds\x12)\n\x10speaker_verified\x18\x03 \x01(\x08R\x0fspeakerVerified\"$\n\x0e\x41ssistantDelta\x12\x12\n\x04text\x18\x01 \x01(\tR\x04text\"A\n\x0e\x41ssistantFinal\x12\x12\n\x04text\x18\x01 \x01(\tR\x04text\x12\x1b\n\thad_audio\x18\x02 \x01(\x08R\x08hadAudio\"I\n\x08VadEvent\x12=\n\x05state\x18\x01 \x01(\x0e\x32\'.vrooli.audio_tools.v1.session.VadStateR\x05state\"B\n\tToolEvent\x12\x12\n\x04name\x18\x01 \x01(\tR\x04name\x12!\n\x0cpayload_json\x18\x02 \x01(\tR\x0bpayloadJson\"\x81\x01\n\rBargeInCancel\x12\x44\n\x06reason\x18\x01 \x01(\x0e\x32,.vrooli.audio_tools.v1.session.BargeInReasonR\x06reason\x12*\n\x11\x63\x61nceled_event_id\x18\x02 \x01(\tR\x0f\x63\x61nceledEventId\"X\n\rSessionClosed\x12\x16\n\x06reason\x18\x01 \x01(\tR\x06reason\x12/\n\x14resume_from_event_id\x18\x02 \x01(\tR\x11resumeFromEventId\"\x97\x01\n\x11SessionAudioFrame\x12\x12\n\x04\x64\x61ta\x18\x01 \x01(\x0cR\x04\x64\x61ta\x12\x16\n\x06\x66ormat\x18\x02 \x01(\tR\x06\x66ormat\x12\x1f\n\x0bsample_rate\x18\x03 \x01(\x05R\nsampleRate\x12\x1a\n\x08sequence\x18\x04 \x01(\x04R\x08sequence\x12\x19\n\x08is_final\x18\x05 \x01(\x08R\x07isFinal\")\n\rProviderError\x12\x18\n\x07message\x18\x01 \x01(\tR\x07message*v\n\x10SessionTransport\x12!\n\x1dSESSION_TRANSPORT_UNSPECIFIED\x10\x00\x12#\n\x1fSESSION_TRANSPORT_BROWSER_VOICE\x10\x01\x12\x1a\n\x16SESSION_TRANSPORT_FAKE\x10\x02*[\n\x08VadState\x12\x19\n\x15VAD_STATE_UNSPECIFIED\x10\x00\x12\x1a\n\x16VAD_STATE_SPEECH_START\x10\x01\x12\x18\n\x14VAD_STATE_SPEECH_END\x10\x02*g\n\rBargeInReason\x12\x1f\n\x1b\x42\x41RGE_IN_REASON_UNSPECIFIED\x10\x00\x12\x17\n\x13\x42\x41RGE_IN_REASON_VAD\x10\x01\x12\x1c\n\x18\x42\x41RGE_IN_REASON_EXPLICIT\x10\x02\x32\xd1\x04\n\x0eSessionService\x12t\n\x0bOpenSession\x12\x31.vrooli.audio_tools.v1.session.OpenSessionRequest\x1a\x32.vrooli.audio_tools.v1.session.OpenSessionResponse\x12w\n\x0c\x43loseSession\x12\x32.vrooli.audio_tools.v1.session.CloseSessionRequest\x1a\x33.vrooli.audio_tools.v1.session.CloseSessionResponse\x12k\n\x08SendText\x12..vrooli.audio_tools.v1.session.SendTextRequest\x1a/.vrooli.audio_tools.v1.session.SendTextResponse\x12q\n\nSendCancel\x12\x30.vrooli.audio_tools.v1.session.SendCancelRequest\x1a\x31.vrooli.audio_tools.v1.session.SendCancelResponse\x12p\n\tSubscribe\x12/.vrooli.audio_tools.v1.session.SubscribeRequest\x1a\x30.vrooli.audio_tools.v1.session.SubscribeResponse0\x01\x42RZPgithub.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/session;session_v1b\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
@@ -33,12 +33,12 @@ _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'audio_tools.v1.session.sess
 if not _descriptor._USE_C_DESCRIPTORS:
   _globals['DESCRIPTOR']._loaded_options = None
   _globals['DESCRIPTOR']._serialized_options = b'ZPgithub.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/session;session_v1'
-  _globals['_SESSIONTRANSPORT']._serialized_start=2370
-  _globals['_SESSIONTRANSPORT']._serialized_end=2488
-  _globals['_VADSTATE']._serialized_start=2490
-  _globals['_VADSTATE']._serialized_end=2581
-  _globals['_BARGEINREASON']._serialized_start=2583
-  _globals['_BARGEINREASON']._serialized_end=2686
+  _globals['_SESSIONTRANSPORT']._serialized_start=2790
+  _globals['_SESSIONTRANSPORT']._serialized_end=2908
+  _globals['_VADSTATE']._serialized_start=2910
+  _globals['_VADSTATE']._serialized_end=3001
+  _globals['_BARGEINREASON']._serialized_start=3003
+  _globals['_BARGEINREASON']._serialized_end=3106
   _globals['_OPENSESSIONREQUEST']._serialized_start=105
   _globals['_OPENSESSIONREQUEST']._serialized_end=254
   _globals['_OPENSESSIONRESPONSE']._serialized_start=257
@@ -60,23 +60,27 @@ if not _descriptor._USE_C_DESCRIPTORS:
   _globals['_SUBSCRIBERESPONSE']._serialized_start=835
   _globals['_SUBSCRIBERESPONSE']._serialized_end=921
   _globals['_SESSIONEVENT']._serialized_start=924
-  _globals['_SESSIONEVENT']._serialized_end=1717
-  _globals['_TRANSCRIPTDELTA']._serialized_start=1719
-  _globals['_TRANSCRIPTDELTA']._serialized_end=1822
-  _globals['_TRANSCRIPTFINAL']._serialized_start=1824
-  _globals['_TRANSCRIPTFINAL']._serialized_end=1947
-  _globals['_ASSISTANTDELTA']._serialized_start=1949
-  _globals['_ASSISTANTDELTA']._serialized_end=1985
-  _globals['_ASSISTANTFINAL']._serialized_start=1987
-  _globals['_ASSISTANTFINAL']._serialized_end=2052
-  _globals['_VADEVENT']._serialized_start=2054
-  _globals['_VADEVENT']._serialized_end=2127
-  _globals['_TOOLEVENT']._serialized_start=2129
-  _globals['_TOOLEVENT']._serialized_end=2195
-  _globals['_BARGEINCANCEL']._serialized_start=2198
-  _globals['_BARGEINCANCEL']._serialized_end=2327
-  _globals['_SESSIONCLOSED']._serialized_start=2329
-  _globals['_SESSIONCLOSED']._serialized_end=2368
-  _globals['_SESSIONSERVICE']._serialized_start=2689
-  _globals['_SESSIONSERVICE']._serialized_end=3282
+  _globals['_SESSIONEVENT']._serialized_end=1891
+  _globals['_TRANSCRIPTDELTA']._serialized_start=1893
+  _globals['_TRANSCRIPTDELTA']._serialized_end=1996
+  _globals['_TRANSCRIPTFINAL']._serialized_start=1998
+  _globals['_TRANSCRIPTFINAL']._serialized_end=2121
+  _globals['_ASSISTANTDELTA']._serialized_start=2123
+  _globals['_ASSISTANTDELTA']._serialized_end=2159
+  _globals['_ASSISTANTFINAL']._serialized_start=2161
+  _globals['_ASSISTANTFINAL']._serialized_end=2226
+  _globals['_VADEVENT']._serialized_start=2228
+  _globals['_VADEVENT']._serialized_end=2301
+  _globals['_TOOLEVENT']._serialized_start=2303
+  _globals['_TOOLEVENT']._serialized_end=2369
+  _globals['_BARGEINCANCEL']._serialized_start=2372
+  _globals['_BARGEINCANCEL']._serialized_end=2501
+  _globals['_SESSIONCLOSED']._serialized_start=2503
+  _globals['_SESSIONCLOSED']._serialized_end=2591
+  _globals['_SESSIONAUDIOFRAME']._serialized_start=2594
+  _globals['_SESSIONAUDIOFRAME']._serialized_end=2745
+  _globals['_PROVIDERERROR']._serialized_start=2747
+  _globals['_PROVIDERERROR']._serialized_end=2788
+  _globals['_SESSIONSERVICE']._serialized_start=3109
+  _globals['_SESSIONSERVICE']._serialized_end=3702
 # @@protoc_insertion_point(module_scope)

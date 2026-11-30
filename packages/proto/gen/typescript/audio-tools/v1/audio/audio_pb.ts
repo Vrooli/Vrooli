@@ -78,6 +78,8 @@ export type TranscodeResponse = Message<"vrooli.audio_tools.v1.audio.TranscodeRe
   contentType: string;
 
   /**
+   * Best-effort duration of the produced audio; 0 means unknown/unavailable.
+   *
    * @generated from field: double duration_seconds = 3;
    */
   durationSeconds: number;
@@ -139,6 +141,8 @@ export type TrimResponse = Message<"vrooli.audio_tools.v1.audio.TrimResponse"> &
   contentType: string;
 
   /**
+   * Best-effort duration of the produced audio; 0 means unknown/unavailable.
+   *
    * @generated from field: double duration_seconds = 3;
    */
   durationSeconds: number;
@@ -217,6 +221,8 @@ export type MergeResponse = Message<"vrooli.audio_tools.v1.audio.MergeResponse">
   contentType: string;
 
   /**
+   * Best-effort duration of the produced audio; 0 means unknown/unavailable.
+   *
    * @generated from field: double duration_seconds = 3;
    */
   durationSeconds: number;
@@ -288,6 +294,8 @@ export type SplitChunk = Message<"vrooli.audio_tools.v1.audio.SplitChunk"> & {
   startSeconds: number;
 
   /**
+   * Duration of the produced chunk; 0 means unknown/unavailable.
+   *
    * @generated from field: double duration_seconds = 4;
    */
   durationSeconds: number;
@@ -484,6 +492,8 @@ export type NormalizeResponse = Message<"vrooli.audio_tools.v1.audio.NormalizeRe
   contentType: string;
 
   /**
+   * Measured integrated loudness of the output; 0 means unknown/unavailable.
+   *
    * @generated from field: double measured_lufs = 3;
    */
   measuredLufs: number;

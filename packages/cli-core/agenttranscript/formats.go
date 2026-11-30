@@ -75,6 +75,11 @@ func BuildNativeResumeInvocation(harness, sessionID, prompt string) (ResumeInvoc
 			return ResumeInvocation{}, fmt.Errorf("native resume prompt is not described for %q", harness)
 		}
 		args = []string{format.ResumePromptFlag, prompt, format.ResumeFlag, sessionID}
+	case "command-prompt-session":
+		if strings.TrimSpace(format.ResumeCommand) == "" {
+			return ResumeInvocation{}, fmt.Errorf("native resume command is not described for %q", harness)
+		}
+		args = []string{format.ResumeCommand, prompt, format.ResumeFlag, sessionID}
 	default:
 		return ResumeInvocation{}, fmt.Errorf("unsupported native resume layout %q for %q", format.ResumeLayout, harness)
 	}

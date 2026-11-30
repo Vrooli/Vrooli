@@ -13,23 +13,21 @@ option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-compon
 // @layer 5  (api surface)
 // @stability stable
 //
-// Wire contract for the AdoptionsService Connect-RPC service. An
+// Wire contract for AdoptionsService and AdoptionIntakeService Connect-RPC
+// services. An
 // adoption record is a soft link from a registry component (by id) to a
 // concrete copy of its source under a target scenario's tree. Refresh
 // compares the adopted bytes against the library's current snapshot to
 // compute a drift status: current / behind / modified / unknown.
 //
 // Consumed by:
-//   - API: handlers/adoptions/connect_handler.go implements
-//          AdoptionsServiceHandler.
-//   - UI:  ui/src/api/adoptions.ts (Connect-Web client).
+//   - API: handlers/adoptions/connect_handler.go implements AdoptionsService
+//          and AdoptionIntakeService handlers.
+//   - UI:  ui/src/api/adoptions.ts and ui/src/api/adoptionIntake.ts.
 //   - CLI: cli/domains/adoptions/handlers.go (Connect-Go client).
 // =============================================================================
 
 service AdoptionsService {
-  // ListScenarios exposes the scenario-root inventory for typed workflow and
-  // adoption pickers. It is read-only and returns a stable lexical ordering.
-  rpc ListScenarios(ListScenariosRequest) returns (ListScenariosResponse);
   rpc ListAdoptions(ListAdoptionsRequest) returns (ListAdoptionsResponse);
   rpc ListEffectiveAdoptions(ListEffectiveAdoptionsRequest) returns (ListEffectiveAdoptionsResponse);
   rpc PreflightAdoption(PreflightAdoptionRequest) returns (PreflightAdoptionResponse);
@@ -49,7 +47,6 @@ service AdoptionsService {
   // ForkReportAdoptions classifies the full registry without rewriting source
   // files. apply=true persists only the observed fork metadata.
   rpc ForkReportAdoptions(RefreshAdoptionsRequest) returns (RefreshAdoptionsResponse);
-  rpc ReconcileAdoptions(ReconcileAdoptionsRequest) returns (ReconcileAdoptionsResponse);
   // ReconvergeAdoptions closes the fleet drift loop: it batch-reconverges
   // BEHIND adoptions to the current library version. A copy that is still
   // CLEAN (unmodified vs its recorded snapshot) is re-applied through the same
@@ -61,19 +58,6 @@ service AdoptionsService {
   // component, computed from the target scenario's UI manifest (or a
   // heuristic / fallback when the manifest is missing). Read-only.
   rpc ResolveAdoptionPath(ResolveAdoptionPathRequest) returns (ResolveAdoptionPathResponse);
-  // SuggestAdoptions ranks catalog components against scenario UI inventory.
-  // Results are explainable and exclude pairs already present in the adoption registry.
-  rpc SuggestAdoptions(SuggestAdoptionsRequest) returns (SuggestAdoptionsResponse);
-  // DiscoverAdoptions finds header-less scenario UI files whose content is
-  // content-similar to a library component version, surfacing them as
-  // candidates for provenance backfill. Read-only: it never writes. The
-  // signal is a Sørensen–Dice line-similarity score with a threshold; the
-  // operator confirms a candidate with ConfirmDiscovery.
-  rpc DiscoverAdoptions(DiscoverAdoptionsRequest) returns (DiscoverAdoptionsResponse);
-  // ConfirmDiscovery injects an @vrooliComponentSource provenance header into a
-  // header-less scenario file and creates its adoption record, attributed to
-  // the exact component + version echoed from a DiscoverAdoptions candidate.
-  rpc ConfirmDiscovery(ConfirmDiscoveryRequest) returns (ConfirmDiscoveryResponse);
 }
 
 message ListScenariosRequest {}

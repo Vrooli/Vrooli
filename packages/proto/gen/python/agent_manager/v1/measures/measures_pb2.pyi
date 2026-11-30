@@ -1953,8 +1953,74 @@ class UsageOperatorCorrections(_message.Message):
     examples: _containers.RepeatedCompositeFieldContainer[UsageInterventionExample]
     def __init__(self, count: _Optional[int] = ..., classified: _Optional[int] = ..., per_agent_hour: _Optional[float] = ..., precision: _Optional[float] = ..., recall: _Optional[float] = ..., classifier_version: _Optional[str] = ..., examples: _Optional[_Iterable[_Union[UsageInterventionExample, _Mapping]]] = ...) -> None: ...
 
+class UsageInferredAnnotations(_message.Message):
+    __slots__ = ("pack_name", "pack_version", "eligible_runs", "observed_runs", "coverage", "labels", "note")
+    PACK_NAME_FIELD_NUMBER: _ClassVar[int]
+    PACK_VERSION_FIELD_NUMBER: _ClassVar[int]
+    ELIGIBLE_RUNS_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_RUNS_FIELD_NUMBER: _ClassVar[int]
+    COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    LABELS_FIELD_NUMBER: _ClassVar[int]
+    NOTE_FIELD_NUMBER: _ClassVar[int]
+    pack_name: str
+    pack_version: str
+    eligible_runs: int
+    observed_runs: int
+    coverage: float
+    labels: _containers.RepeatedCompositeFieldContainer[UsageInferredAnnotation]
+    note: str
+    def __init__(self, pack_name: _Optional[str] = ..., pack_version: _Optional[str] = ..., eligible_runs: _Optional[int] = ..., observed_runs: _Optional[int] = ..., coverage: _Optional[float] = ..., labels: _Optional[_Iterable[_Union[UsageInferredAnnotation, _Mapping]]] = ..., note: _Optional[str] = ...) -> None: ...
+
+class UsageInferredAnnotation(_message.Message):
+    __slots__ = ("id", "group", "state", "observed", "eligible", "gate_state", "gold", "precision", "recall", "target_precision", "target_recall", "friction", "search_facet", "rate", "min_probability", "coverage", "proven_observed", "gate_model", "gate_role", "ece", "calibration", "temperature")
+    ID_FIELD_NUMBER: _ClassVar[int]
+    GROUP_FIELD_NUMBER: _ClassVar[int]
+    STATE_FIELD_NUMBER: _ClassVar[int]
+    OBSERVED_FIELD_NUMBER: _ClassVar[int]
+    ELIGIBLE_FIELD_NUMBER: _ClassVar[int]
+    GATE_STATE_FIELD_NUMBER: _ClassVar[int]
+    GOLD_FIELD_NUMBER: _ClassVar[int]
+    PRECISION_FIELD_NUMBER: _ClassVar[int]
+    RECALL_FIELD_NUMBER: _ClassVar[int]
+    TARGET_PRECISION_FIELD_NUMBER: _ClassVar[int]
+    TARGET_RECALL_FIELD_NUMBER: _ClassVar[int]
+    FRICTION_FIELD_NUMBER: _ClassVar[int]
+    SEARCH_FACET_FIELD_NUMBER: _ClassVar[int]
+    RATE_FIELD_NUMBER: _ClassVar[int]
+    MIN_PROBABILITY_FIELD_NUMBER: _ClassVar[int]
+    COVERAGE_FIELD_NUMBER: _ClassVar[int]
+    PROVEN_OBSERVED_FIELD_NUMBER: _ClassVar[int]
+    GATE_MODEL_FIELD_NUMBER: _ClassVar[int]
+    GATE_ROLE_FIELD_NUMBER: _ClassVar[int]
+    ECE_FIELD_NUMBER: _ClassVar[int]
+    CALIBRATION_FIELD_NUMBER: _ClassVar[int]
+    TEMPERATURE_FIELD_NUMBER: _ClassVar[int]
+    id: str
+    group: str
+    state: str
+    observed: int
+    eligible: int
+    gate_state: str
+    gold: int
+    precision: float
+    recall: float
+    target_precision: float
+    target_recall: float
+    friction: bool
+    search_facet: str
+    rate: float
+    min_probability: float
+    coverage: float
+    proven_observed: int
+    gate_model: str
+    gate_role: str
+    ece: float
+    calibration: str
+    temperature: float
+    def __init__(self, id: _Optional[str] = ..., group: _Optional[str] = ..., state: _Optional[str] = ..., observed: _Optional[int] = ..., eligible: _Optional[int] = ..., gate_state: _Optional[str] = ..., gold: _Optional[int] = ..., precision: _Optional[float] = ..., recall: _Optional[float] = ..., target_precision: _Optional[float] = ..., target_recall: _Optional[float] = ..., friction: _Optional[bool] = ..., search_facet: _Optional[str] = ..., rate: _Optional[float] = ..., min_probability: _Optional[float] = ..., coverage: _Optional[float] = ..., proven_observed: _Optional[int] = ..., gate_model: _Optional[str] = ..., gate_role: _Optional[str] = ..., ece: _Optional[float] = ..., calibration: _Optional[str] = ..., temperature: _Optional[float] = ...) -> None: ...
+
 class UsageFrictionResponse(_message.Message):
-    __slots__ = ("interventions", "tool_findings", "below_floor", "beyond_limit", "materiality_score", "coverage", "window_start", "open", "reported", "dismissed", "generated_at", "validity", "provenance", "definition_id", "owner_profile_count", "owner_call_count")
+    __slots__ = ("interventions", "tool_findings", "below_floor", "beyond_limit", "materiality_score", "coverage", "window_start", "open", "reported", "dismissed", "generated_at", "validity", "provenance", "definition_id", "owner_profile_count", "owner_call_count", "inferred_annotations")
     INTERVENTIONS_FIELD_NUMBER: _ClassVar[int]
     TOOL_FINDINGS_FIELD_NUMBER: _ClassVar[int]
     BELOW_FLOOR_FIELD_NUMBER: _ClassVar[int]
@@ -1971,6 +2037,7 @@ class UsageFrictionResponse(_message.Message):
     DEFINITION_ID_FIELD_NUMBER: _ClassVar[int]
     OWNER_PROFILE_COUNT_FIELD_NUMBER: _ClassVar[int]
     OWNER_CALL_COUNT_FIELD_NUMBER: _ClassVar[int]
+    INFERRED_ANNOTATIONS_FIELD_NUMBER: _ClassVar[int]
     interventions: UsageInterventions
     tool_findings: _containers.RepeatedCompositeFieldContainer[UsageToolFinding]
     below_floor: int
@@ -1987,7 +2054,8 @@ class UsageFrictionResponse(_message.Message):
     definition_id: str
     owner_profile_count: int
     owner_call_count: int
-    def __init__(self, interventions: _Optional[_Union[UsageInterventions, _Mapping]] = ..., tool_findings: _Optional[_Iterable[_Union[UsageToolFinding, _Mapping]]] = ..., below_floor: _Optional[int] = ..., beyond_limit: _Optional[int] = ..., materiality_score: _Optional[float] = ..., coverage: _Optional[_Union[ToolFrictionCoverage, _Mapping]] = ..., window_start: _Optional[str] = ..., open: _Optional[int] = ..., reported: _Optional[int] = ..., dismissed: _Optional[int] = ..., generated_at: _Optional[str] = ..., validity: _Optional[_Union[MeasureValidity, _Mapping]] = ..., provenance: _Optional[_Union[MeasureProvenance, _Mapping]] = ..., definition_id: _Optional[str] = ..., owner_profile_count: _Optional[int] = ..., owner_call_count: _Optional[int] = ...) -> None: ...
+    inferred_annotations: UsageInferredAnnotations
+    def __init__(self, interventions: _Optional[_Union[UsageInterventions, _Mapping]] = ..., tool_findings: _Optional[_Iterable[_Union[UsageToolFinding, _Mapping]]] = ..., below_floor: _Optional[int] = ..., beyond_limit: _Optional[int] = ..., materiality_score: _Optional[float] = ..., coverage: _Optional[_Union[ToolFrictionCoverage, _Mapping]] = ..., window_start: _Optional[str] = ..., open: _Optional[int] = ..., reported: _Optional[int] = ..., dismissed: _Optional[int] = ..., generated_at: _Optional[str] = ..., validity: _Optional[_Union[MeasureValidity, _Mapping]] = ..., provenance: _Optional[_Union[MeasureProvenance, _Mapping]] = ..., definition_id: _Optional[str] = ..., owner_profile_count: _Optional[int] = ..., owner_call_count: _Optional[int] = ..., inferred_annotations: _Optional[_Union[UsageInferredAnnotations, _Mapping]] = ...) -> None: ...
 
 class UsageCoverageRequest(_message.Message):
     __slots__ = ("since",)

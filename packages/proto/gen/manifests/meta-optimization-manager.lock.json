@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scenario": "meta-optimization-manager",
-  "input_digest": "sha256:f2efbf885e92ad06f8a4194dd17e25a09610649fd653967ce237a985bb3c9c87",
+  "input_digest": "sha256:d7fe1911741edea7e2b71fb83229ddab712f696edcf136b17520ac78c8836235",
   "input_files": [
     "schemas/common/v1/attestation.proto",
     "schemas/meta-optimization-manager/v1/convergence/convergence.proto",
@@ -15,7 +15,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -63,6 +63,6 @@
     "gen/typescript/meta-optimization-manager/v1/shared/health_pb.ts": "sha256:47d6618f77376f1fcd7187aefcb192f4fd634d001093d23f31b74bd641f98f08",
     "gen/typescript/meta-optimization-manager/v1/shared/model_pb.ts": "sha256:bfac1e581ef31d01cd0a30e4968151feba567b4c6af1aaf293b50ad17f4ea656",
     "gen/typescript/meta-optimization-manager/v1/trials/trials_pb.ts": "sha256:a6df084bc7cef8620d9dfcd10bc18cd75d748167e2dc618c10059d71df1bf6c9",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6"
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
   }
 }

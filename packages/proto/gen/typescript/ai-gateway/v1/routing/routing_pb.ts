@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file ai-gateway/v1/routing/routing.proto.
  */
 export const file_ai_gateway_v1_routing_routing: GenFile = /*@__PURE__*/
-  fileDesc("CiNhaS1nYXRld2F5L3YxL3JvdXRpbmcvcm91dGluZy5wcm90bxIcdnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZyLkAQoOUm91dGVDYW5kaWRhdGUSEAoIcHJvdmlkZXIYASABKAkSDAoEcm9sZRgCIAEoCRIQCghsb2NhbGl0eRgDIAEoCRIQCghzZWxlY3RlZBgEIAEoCBIPCgdyZWFzb25zGAUgAygJEhkKEWZhbGxiYWNrX2VsaWdpYmxlGAYgASgIEhUKDWJyZWFrZXJfc3RhdGUYByABKAkSFwoPaGFsZl9vcGVuX3Byb2JlGAggASgIEhgKEHJlamVjdGlvbl9yZWFzb24YCSABKAkSGAoQY2FwYWNpdHlfdmVyZGljdBgKIAEoCSJTChNQcmV2aWV3Um91dGVSZXF1ZXN0EjwKB3JlcXVlc3QYASABKAsyKy52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuR2F0ZXdheVJlcXVlc3QiiQIKFFByZXZpZXdSb3V0ZVJlc3BvbnNlEg0KBXZhbGlkGAEgASgIEjwKBmlzc3VlcxgCIAMoCzIsLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5WYWxpZGF0aW9uSXNzdWUSQAoKY2FuZGlkYXRlcxgDIAMoCzIsLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuUm91dGVDYW5kaWRhdGUSGQoRc2VsZWN0ZWRfcHJvdmlkZXIYBCABKAkSFgoOcG9saWN5X3JlYXNvbnMYBSADKAkSGAoQZmFsbGJhY2tfYWxsb3dlZBgGIAEoCBIVCg1yb3V0ZV9wbGFuX2lkGAcgASgJImcKE0V4ZWN1dGVSb3V0ZVJlcXVlc3QSPAoHcmVxdWVzdBgBIAEoCzIrLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5HYXRld2F5UmVxdWVzdBISCgppbnB1dF90ZXh0GAIgASgJIqEJCg1Sb3V0ZUV2aWRlbmNlEhAKCGV2ZW50X2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSEAoIc2NlbmFyaW8YAyABKAkSEQoJb3BlcmF0aW9uGAQgASgJEgwKBHJvbGUYBSABKAkSNQoHcHJvZmlsZRgGIAEoDjIkLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5Qcm9maWxlEkAKDXByaXZhY3lfY2xhc3MYByABKA4yKS52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuUHJpdmFjeUNsYXNzEhkKEXNlbGVjdGVkX3Byb3ZpZGVyGAggASgJEhkKEXNlbGVjdGVkX2xvY2FsaXR5GAkgASgJEg4KBnN0YXR1cxgKIAEoCRIWCg5wb2xpY3lfcmVhc29ucxgLIAMoCRIXCg9mYWlsdXJlX3JlYXNvbnMYDCADKAkSFQoNZmFsbGJhY2tfdXNlZBgNIAEoCBIXCg9wcm9tcHRfcmVkYWN0ZWQYDiABKAgSGQoRcmVzcG9uc2VfcmVkYWN0ZWQYDyABKAgSEgoKbGF0ZW5jeV9tcxgQIAEoAxISCgpjcmVhdGVkX2F0GBEgASgJEhUKDWJyZWFrZXJfc3RhdGUYEiABKAkSFQoNZmFpbHVyZV9jbGFzcxgTIAEoCRIYChByZWplY3Rpb25fcmVhc29uGBQgASgJEhgKEGNhcGFjaXR5X3ZlcmRpY3QYFSABKAkSGQoRY2FwYWNpdHlfY2xhaW1faWQYFiABKAkSHwoXY2FwYWNpdHlfcmVxdWlyZWRfYnl0ZXMYFyABKAMSHgoWY2FwYWNpdHlfZ3JhbnRlZF9ieXRlcxgYIAEoAxIhChljYXBhY2l0eV9yZWNsYWltX3JlcXVpcmVkGBkgASgIEhQKDGlucHV0X3Rva2VucxgaIAEoAxIVCg1vdXRwdXRfdG9rZW5zGBsgASgDEhUKDWNvc3RfZXN0aW1hdGUYHCABKAESFgoOc2VsZWN0ZWRfbW9kZWwYHSABKAkSEwoLaW1hZ2VfY291bnQYHiABKAUSGAoQYXR0YWNobWVudF9ieXRlcxgfIAEoAxIZChFhdHRhY2htZW50X3NoYTI1NhggIAEoCRIcChRhdHRhY2htZW50c19yZWRhY3RlZBghIAEoCBJQChVhdHRhY2htZW50X2RpbWVuc2lvbnMYIiADKAsyMS52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkF0dGFjaG1lbnREaW1lbnNpb24SIQoUc2FtcGxpbmdfdGVtcGVyYXR1cmUYIyABKAFIAIgBARJSChxzYW1wbGluZ190ZW1wZXJhdHVyZV9zdXBwb3J0GCQgASgOMiwudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlNhbXBsaW5nU3VwcG9ydBIaChJwcml2YWN5X3Byb3ZlbmFuY2UYJSABKAkSEQoJdGFza19yb2xlGCYgASgJEh4KFnNlbGVjdGVkX3Jlc291cmNlX3JvbGUYJyABKAlCFwoVX3NhbXBsaW5nX3RlbXBlcmF0dXJlIpABChNBdHRhY2htZW50RGltZW5zaW9uEjcKCG1vZGFsaXR5GAEgASgOMiUudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLk1vZGFsaXR5EhIKCm1lZGlhX3R5cGUYAiABKAkSDQoFd2lkdGgYAyABKA0SDgoGaGVpZ2h0GAQgASgNEg0KBWJ5dGVzGAUgASgEIo4CChRFeGVjdXRlUm91dGVSZXNwb25zZRINCgV2YWxpZBgBIAEoCBI8CgZpc3N1ZXMYAiADKAsyLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuVmFsaWRhdGlvbklzc3VlEj0KCGV2aWRlbmNlGAMgASgLMisudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5Sb3V0ZUV2aWRlbmNlEhMKC291dHB1dF90ZXh0GAQgASgJEhYKDnBvbGljeV9yZWFzb25zGAUgAygJEj0KB2FwcGxpZWQYBiABKAsyLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuQXBwbGllZFNldHRpbmdzIjMKCk1lZGlhSW5wdXQSEQoJcmVmZXJlbmNlGAEgASgJEhIKCm1lZGlhX3R5cGUYAiABKAkiVQoLTWVkaWFPdXRwdXQSEQoJcmVmZXJlbmNlGAEgASgJEhIKCm1lZGlhX3R5cGUYAiABKAkSDQoFYnl0ZXMYAyABKAMSEAoIY2hlY2tzdW0YBCABKAki5QEKElN1Ym1pdE1lZGlhUmVxdWVzdBI8CgdyZXF1ZXN0GAEgASgLMisudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLkdhdGV3YXlSZXF1ZXN0Eg4KBnByb21wdBgCIAEoCRI4CgZpbnB1dHMYAyADKAsyKC52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLk1lZGlhSW5wdXQSFAoMb3V0cHV0X2NvdW50GAQgASgFEhcKD2lkZW1wb3RlbmN5X2tleRgFIAEoCRIYChBvdXRwdXRfcmVmZXJlbmNlGAYgASgJItcDCg5NZWRpYUV4ZWN1dGlvbhIUCgxleGVjdXRpb25faWQYASABKAkSFwoPaWRlbXBvdGVuY3lfa2V5GAIgASgJEkIKBnN0YXR1cxgDIAEoDjIyLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuTWVkaWFFeGVjdXRpb25TdGF0dXMSEgoKY3JlYXRlZF9hdBgEIAEoCRISCgpzdGFydGVkX2F0GAUgASgJEhQKDGNvbXBsZXRlZF9hdBgGIAEoCRJDCg5yb3V0ZV9ldmlkZW5jZRgHIAEoCzIrLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuUm91dGVFdmlkZW5jZRI6CgdvdXRwdXRzGAggAygLMikudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5NZWRpYU91dHB1dBIcCg9hY3R1YWxfY29zdF91c2QYCSABKAFIAIgBARIWCg5yZXNvbHZlZF9tb2RlbBgKIAEoCRIMCgRzZWVkGAsgASgJEhAKCHdhcm5pbmdzGAwgAygJEhIKCmVycm9yX2NvZGUYDSABKAkSFQoNZXJyb3JfbWVzc2FnZRgOIAEoCUISChBfYWN0dWFsX2Nvc3RfdXNkIlYKE1N1Ym1pdE1lZGlhUmVzcG9uc2USPwoJZXhlY3V0aW9uGAEgASgLMiwudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5NZWRpYUV4ZWN1dGlvbiIwChhHZXRNZWRpYUV4ZWN1dGlvblJlcXVlc3QSFAoMZXhlY3V0aW9uX2lkGAEgASgJIlwKGUdldE1lZGlhRXhlY3V0aW9uUmVzcG9uc2USPwoJZXhlY3V0aW9uGAEgASgLMiwudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5NZWRpYUV4ZWN1dGlvbiIxChlXYWl0TWVkaWFFeGVjdXRpb25SZXF1ZXN0EhQKDGV4ZWN1dGlvbl9pZBgBIAEoCSJdChpXYWl0TWVkaWFFeGVjdXRpb25SZXNwb25zZRI/CglleGVjdXRpb24YASABKAsyLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLk1lZGlhRXhlY3V0aW9uIjMKG0NhbmNlbE1lZGlhRXhlY3V0aW9uUmVxdWVzdBIUCgxleGVjdXRpb25faWQYASABKAkiXwocQ2FuY2VsTWVkaWFFeGVjdXRpb25SZXNwb25zZRI/CglleGVjdXRpb24YASABKAsyLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLk1lZGlhRXhlY3V0aW9uIksKGlJldHJ5TWVkaWFFeGVjdXRpb25SZXF1ZXN0EhQKDGV4ZWN1dGlvbl9pZBgBIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYAiABKAkiXgobUmV0cnlNZWRpYUV4ZWN1dGlvblJlc3BvbnNlEj8KCWV4ZWN1dGlvbhgBIAEoCzIsLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuTWVkaWFFeGVjdXRpb24iOwoYTGlzdFJvdXRlRXZpZGVuY2VSZXF1ZXN0Eg0KBWxpbWl0GAEgASgFEhAKCHNjZW5hcmlvGAIgASgJIlgKGUxpc3RSb3V0ZUV2aWRlbmNlUmVzcG9uc2USOwoGZXZlbnRzGAEgAygLMisudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5Sb3V0ZUV2aWRlbmNlIisKF0dldFJvdXRlRXZpZGVuY2VSZXF1ZXN0EhAKCGV2ZW50X2lkGAEgASgJIlYKGEdldFJvdXRlRXZpZGVuY2VSZXNwb25zZRI6CgVldmVudBgBIAEoCzIrLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuUm91dGVFdmlkZW5jZSLPAgoOUHJvdmlkZXJIZWFsdGgSEAoIcHJvdmlkZXIYASABKAkSDAoEcm9sZRgCIAEoCRI2CgRraW5kGAMgASgOMigudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlJlcXVlc3RLaW5kEg0KBXN0YXRlGAQgASgJEhcKD2VmZmVjdGl2ZV9zdGF0ZRgFIAEoCRIcChRjb25zZWN1dGl2ZV9mYWlsdXJlcxgGIAEoAxIaChJsYXN0X2ZhaWx1cmVfY2xhc3MYByABKAkSFwoPbGFzdF9zdWNjZXNzX2F0GAggASgJEhcKD2xhc3RfZmFpbHVyZV9hdBgJIAEoCRIWCg5jb29sZG93bl91bnRpbBgKIAEoCRIRCglvcGVuZWRfYXQYCyABKAkSEgoKZ2VuZXJhdGlvbhgMIAEoAxISCgp1cGRhdGVkX2F0GA0gASgJIhsKGUxpc3RQcm92aWRlckhlYWx0aFJlcXVlc3QiWQoaTGlzdFByb3ZpZGVySGVhbHRoUmVzcG9uc2USOwoFaXRlbXMYASADKAsyLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLlByb3ZpZGVySGVhbHRoKvQBChRNZWRpYUV4ZWN1dGlvblN0YXR1cxImCiJNRURJQV9FWEVDVVRJT05fU1RBVFVTX1VOU1BFQ0lGSUVEEAASIQodTUVESUFfRVhFQ1VUSU9OX1NUQVRVU19RVUVVRUQQARIiCh5NRURJQV9FWEVDVVRJT05fU1RBVFVTX1JVTk5JTkcQAhIkCiBNRURJQV9FWEVDVVRJT05fU1RBVFVTX1NVQ0NFRURFRBADEiEKHU1FRElBX0VYRUNVVElPTl9TVEFUVVNfRkFJTEVEEAQSJAogTUVESUFfRVhFQ1VUSU9OX1NUQVRVU19DQU5DRUxMRUQQBTK1CgoOUm91dGluZ1NlcnZpY2USdQoMUHJldmlld1JvdXRlEjEudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5QcmV2aWV3Um91dGVSZXF1ZXN0GjIudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5QcmV2aWV3Um91dGVSZXNwb25zZRJ1CgxFeGVjdXRlUm91dGUSMS52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkV4ZWN1dGVSb3V0ZVJlcXVlc3QaMi52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkV4ZWN1dGVSb3V0ZVJlc3BvbnNlEnIKC1N1Ym1pdE1lZGlhEjAudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5TdWJtaXRNZWRpYVJlcXVlc3QaMS52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLlN1Ym1pdE1lZGlhUmVzcG9uc2UShAEKEUdldE1lZGlhRXhlY3V0aW9uEjYudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5HZXRNZWRpYUV4ZWN1dGlvblJlcXVlc3QaNy52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkdldE1lZGlhRXhlY3V0aW9uUmVzcG9uc2UShwEKEldhaXRNZWRpYUV4ZWN1dGlvbhI3LnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuV2FpdE1lZGlhRXhlY3V0aW9uUmVxdWVzdBo4LnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuV2FpdE1lZGlhRXhlY3V0aW9uUmVzcG9uc2USjQEKFENhbmNlbE1lZGlhRXhlY3V0aW9uEjkudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5DYW5jZWxNZWRpYUV4ZWN1dGlvblJlcXVlc3QaOi52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkNhbmNlbE1lZGlhRXhlY3V0aW9uUmVzcG9uc2USigEKE1JldHJ5TWVkaWFFeGVjdXRpb24SOC52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLlJldHJ5TWVkaWFFeGVjdXRpb25SZXF1ZXN0GjkudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5SZXRyeU1lZGlhRXhlY3V0aW9uUmVzcG9uc2UShAEKEUxpc3RSb3V0ZUV2aWRlbmNlEjYudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5MaXN0Um91dGVFdmlkZW5jZVJlcXVlc3QaNy52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkxpc3RSb3V0ZUV2aWRlbmNlUmVzcG9uc2USgQEKEEdldFJvdXRlRXZpZGVuY2USNS52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkdldFJvdXRlRXZpZGVuY2VSZXF1ZXN0GjYudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5HZXRSb3V0ZUV2aWRlbmNlUmVzcG9uc2UShwEKEkxpc3RQcm92aWRlckhlYWx0aBI3LnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuTGlzdFByb3ZpZGVySGVhbHRoUmVxdWVzdBo4LnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuTGlzdFByb3ZpZGVySGVhbHRoUmVzcG9uc2VCUVpPZ2l0aHViLmNvbS92cm9vbGkvdnJvb2xpL3BhY2thZ2VzL3Byb3RvL2dlbi9nby9haS1nYXRld2F5L3YxL3JvdXRpbmc7cm91dGluZ192MWIGcHJvdG8z", [file_ai_gateway_v1_shared_gateway]);
+  fileDesc("CiNhaS1nYXRld2F5L3YxL3JvdXRpbmcvcm91dGluZy5wcm90bxIcdnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZyLkAQoOUm91dGVDYW5kaWRhdGUSEAoIcHJvdmlkZXIYASABKAkSDAoEcm9sZRgCIAEoCRIQCghsb2NhbGl0eRgDIAEoCRIQCghzZWxlY3RlZBgEIAEoCBIPCgdyZWFzb25zGAUgAygJEhkKEWZhbGxiYWNrX2VsaWdpYmxlGAYgASgIEhUKDWJyZWFrZXJfc3RhdGUYByABKAkSFwoPaGFsZl9vcGVuX3Byb2JlGAggASgIEhgKEHJlamVjdGlvbl9yZWFzb24YCSABKAkSGAoQY2FwYWNpdHlfdmVyZGljdBgKIAEoCSJTChNQcmV2aWV3Um91dGVSZXF1ZXN0EjwKB3JlcXVlc3QYASABKAsyKy52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuR2F0ZXdheVJlcXVlc3QiiQIKFFByZXZpZXdSb3V0ZVJlc3BvbnNlEg0KBXZhbGlkGAEgASgIEjwKBmlzc3VlcxgCIAMoCzIsLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5WYWxpZGF0aW9uSXNzdWUSQAoKY2FuZGlkYXRlcxgDIAMoCzIsLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuUm91dGVDYW5kaWRhdGUSGQoRc2VsZWN0ZWRfcHJvdmlkZXIYBCABKAkSFgoOcG9saWN5X3JlYXNvbnMYBSADKAkSGAoQZmFsbGJhY2tfYWxsb3dlZBgGIAEoCBIVCg1yb3V0ZV9wbGFuX2lkGAcgASgJImcKE0V4ZWN1dGVSb3V0ZVJlcXVlc3QSPAoHcmVxdWVzdBgBIAEoCzIrLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5HYXRld2F5UmVxdWVzdBISCgppbnB1dF90ZXh0GAIgASgJIt4MCg1Sb3V0ZUV2aWRlbmNlEhAKCGV2ZW50X2lkGAEgASgJEhIKCnJlcXVlc3RfaWQYAiABKAkSEAoIc2NlbmFyaW8YAyABKAkSEQoJb3BlcmF0aW9uGAQgASgJEgwKBHJvbGUYBSABKAkSNQoHcHJvZmlsZRgGIAEoDjIkLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5Qcm9maWxlEkAKDXByaXZhY3lfY2xhc3MYByABKA4yKS52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuUHJpdmFjeUNsYXNzEhkKEXNlbGVjdGVkX3Byb3ZpZGVyGAggASgJEhkKEXNlbGVjdGVkX2xvY2FsaXR5GAkgASgJEg4KBnN0YXR1cxgKIAEoCRIWCg5wb2xpY3lfcmVhc29ucxgLIAMoCRIXCg9mYWlsdXJlX3JlYXNvbnMYDCADKAkSFQoNZmFsbGJhY2tfdXNlZBgNIAEoCBIXCg9wcm9tcHRfcmVkYWN0ZWQYDiABKAgSGQoRcmVzcG9uc2VfcmVkYWN0ZWQYDyABKAgSEgoKbGF0ZW5jeV9tcxgQIAEoAxISCgpjcmVhdGVkX2F0GBEgASgJEhUKDWJyZWFrZXJfc3RhdGUYEiABKAkSFQoNZmFpbHVyZV9jbGFzcxgTIAEoCRIYChByZWplY3Rpb25fcmVhc29uGBQgASgJEhgKEGNhcGFjaXR5X3ZlcmRpY3QYFSABKAkSGQoRY2FwYWNpdHlfY2xhaW1faWQYFiABKAkSHwoXY2FwYWNpdHlfcmVxdWlyZWRfYnl0ZXMYFyABKAMSHgoWY2FwYWNpdHlfZ3JhbnRlZF9ieXRlcxgYIAEoAxIhChljYXBhY2l0eV9yZWNsYWltX3JlcXVpcmVkGBkgASgIEhQKDGlucHV0X3Rva2VucxgaIAEoAxIVCg1vdXRwdXRfdG9rZW5zGBsgASgDEhUKDWNvc3RfZXN0aW1hdGUYHCABKAESFgoOc2VsZWN0ZWRfbW9kZWwYHSABKAkSEwoLaW1hZ2VfY291bnQYHiABKAUSGAoQYXR0YWNobWVudF9ieXRlcxgfIAEoAxIZChFhdHRhY2htZW50X3NoYTI1NhggIAEoCRIcChRhdHRhY2htZW50c19yZWRhY3RlZBghIAEoCBJQChVhdHRhY2htZW50X2RpbWVuc2lvbnMYIiADKAsyMS52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkF0dGFjaG1lbnREaW1lbnNpb24SIQoUc2FtcGxpbmdfdGVtcGVyYXR1cmUYIyABKAFIAIgBARJSChxzYW1wbGluZ190ZW1wZXJhdHVyZV9zdXBwb3J0GCQgASgOMiwudnJvb2xpLmFpX2dhdGV3YXkudjEuc2hhcmVkLlNhbXBsaW5nU3VwcG9ydBIaChJwcml2YWN5X3Byb3ZlbmFuY2UYJSABKAkSEQoJdGFza19yb2xlGCYgASgJEh4KFnNlbGVjdGVkX3Jlc291cmNlX3JvbGUYJyABKAkSHwoXcHJlcGFyYXRpb25fZHVyYXRpb25fbnMYKCABKAMSHgoWcm91dGVfcGxhbl9kdXJhdGlvbl9ucxgpIAEoAxIjChtyb2xlX3Jlc29sdXRpb25fZHVyYXRpb25fbnMYKiABKAMSHwoXZWxpZ2liaWxpdHlfZHVyYXRpb25fbnMYKyABKAMSJgoeY2FwYWNpdHlfYWRtaXNzaW9uX2R1cmF0aW9uX25zGCwgASgDEiYKHnByb3ZpZGVyX2V4ZWN1dGlvbl9kdXJhdGlvbl9ucxgtIAEoAxIkChxwcm92aWRlcl9ydW50aW1lX2R1cmF0aW9uX25zGC4gASgDEiIKGnByb3ZpZGVyX2FkbWlzc2lvbl93YWl0X25zGC8gASgDEhkKEXRvdGFsX2R1cmF0aW9uX25zGDAgASgDEhwKFG92ZXJoZWFkX2R1cmF0aW9uX25zGDEgASgDEg4KBmNhbGxlchgyIAEoCRJRChFyZXNvdXJjZV9hdHRlbXB0cxgzIAMoCzI2LnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuUmVzb3VyY2VBdHRlbXB0VGVsZW1ldHJ5QhcKFV9zYW1wbGluZ190ZW1wZXJhdHVyZSKfBgoYUmVzb3VyY2VBdHRlbXB0VGVsZW1ldHJ5Eg8KB2F0dGVtcHQYASABKAUSEAoIcHJvdmlkZXIYAiABKAkSFQoNcmVzb3VyY2Vfcm9sZRgDIAEoCRIRCglvcGVyYXRpb24YBCABKAkSDAoEcm9sZRgFIAEoCRINCgVtb2RlbBgGIAEoCRIfChdydW50aW1lX3Byb2ZpbGVfdmVyc2lvbhgHIAEoBRIdChVjb250ZXh0X3dpbmRvd190b2tlbnMYCCABKAUSHAoUcmVxdWVzdGVkX21heF90b2tlbnMYCSABKAUSGQoRYWRtaXNzaW9uX3dhaXRfbnMYCiABKAMSHAoUcHJvdmlkZXJfZHVyYXRpb25fbnMYCyABKAMSGAoQbG9hZF9kdXJhdGlvbl9ucxgMIAEoAxIZChFwcm9tcHRfZXZhbF9jb3VudBgNIAEoBRIfChdwcm9tcHRfZXZhbF9kdXJhdGlvbl9ucxgOIAEoAxISCgpldmFsX2NvdW50GA8gASgFEhgKEGV2YWxfZHVyYXRpb25fbnMYECABKAMSGQoRdG90YWxfZHVyYXRpb25fbnMYESABKAMSFgoOdHRmdF9hdmFpbGFibGUYEiABKAgSEwoLdHRmdF9zdGF0dXMYEyABKAkSHAoUZ2F0ZXdheV9xdWV1ZV9zdGF0dXMYFCABKAkSGgoScm91dGVfdG90YWxfc3RhdHVzGBUgASgJEhMKC3ZyYW1fc3RhdHVzGBYgASgJElkKFGhvc3RfcHJlc3N1cmVfYmVmb3JlGBcgASgLMjsudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5SZXNvdXJjZUhvc3RQcmVzc3VyZVRlbGVtZXRyeRJYChNob3N0X3ByZXNzdXJlX2FmdGVyGBggASgLMjsudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5SZXNvdXJjZUhvc3RQcmVzc3VyZVRlbGVtZXRyeRIYChBjb250cmFjdF92ZXJzaW9uGBkgASgJEhgKEHR0ZnRfZHVyYXRpb25fbnMYGiABKAMi/gMKHVJlc291cmNlSG9zdFByZXNzdXJlVGVsZW1ldHJ5EhMKC29ic2VydmVkX2F0GAEgASgJEhwKD21lbV90b3RhbF9ieXRlcxgCIAEoA0gAiAEBEiAKE21lbV9hdmFpbGFibGVfYnl0ZXMYAyABKANIAYgBARIdChBzd2FwX3RvdGFsX2J5dGVzGAQgASgDSAKIAQESHAoPc3dhcF9mcmVlX2J5dGVzGAUgASgDSAOIAQESGwoOY3B1X3NvbWVfYXZnMTAYBiABKAFIBIgBARIeChFtZW1vcnlfc29tZV9hdmcxMBgHIAEoAUgFiAEBEh4KEW1lbW9yeV9mdWxsX2F2ZzEwGAggASgBSAaIAQESGgoNaW9fc29tZV9hdmcxMBgJIAEoAUgHiAEBEhoKDWlvX2Z1bGxfYXZnMTAYCiABKAFICIgBAUISChBfbWVtX3RvdGFsX2J5dGVzQhYKFF9tZW1fYXZhaWxhYmxlX2J5dGVzQhMKEV9zd2FwX3RvdGFsX2J5dGVzQhIKEF9zd2FwX2ZyZWVfYnl0ZXNCEQoPX2NwdV9zb21lX2F2ZzEwQhQKEl9tZW1vcnlfc29tZV9hdmcxMEIUChJfbWVtb3J5X2Z1bGxfYXZnMTBCEAoOX2lvX3NvbWVfYXZnMTBCEAoOX2lvX2Z1bGxfYXZnMTAikAEKE0F0dGFjaG1lbnREaW1lbnNpb24SNwoIbW9kYWxpdHkYASABKA4yJS52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuTW9kYWxpdHkSEgoKbWVkaWFfdHlwZRgCIAEoCRINCgV3aWR0aBgDIAEoDRIOCgZoZWlnaHQYBCABKA0SDQoFYnl0ZXMYBSABKAQijgIKFEV4ZWN1dGVSb3V0ZVJlc3BvbnNlEg0KBXZhbGlkGAEgASgIEjwKBmlzc3VlcxgCIAMoCzIsLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5WYWxpZGF0aW9uSXNzdWUSPQoIZXZpZGVuY2UYAyABKAsyKy52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLlJvdXRlRXZpZGVuY2USEwoLb3V0cHV0X3RleHQYBCABKAkSFgoOcG9saWN5X3JlYXNvbnMYBSADKAkSPQoHYXBwbGllZBgGIAEoCzIsLnZyb29saS5haV9nYXRld2F5LnYxLnNoYXJlZC5BcHBsaWVkU2V0dGluZ3MiMwoKTWVkaWFJbnB1dBIRCglyZWZlcmVuY2UYASABKAkSEgoKbWVkaWFfdHlwZRgCIAEoCSJVCgtNZWRpYU91dHB1dBIRCglyZWZlcmVuY2UYASABKAkSEgoKbWVkaWFfdHlwZRgCIAEoCRINCgVieXRlcxgDIAEoAxIQCghjaGVja3N1bRgEIAEoCSLlAQoSU3VibWl0TWVkaWFSZXF1ZXN0EjwKB3JlcXVlc3QYASABKAsyKy52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuR2F0ZXdheVJlcXVlc3QSDgoGcHJvbXB0GAIgASgJEjgKBmlucHV0cxgDIAMoCzIoLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuTWVkaWFJbnB1dBIUCgxvdXRwdXRfY291bnQYBCABKAUSFwoPaWRlbXBvdGVuY3lfa2V5GAUgASgJEhgKEG91dHB1dF9yZWZlcmVuY2UYBiABKAki1wMKDk1lZGlhRXhlY3V0aW9uEhQKDGV4ZWN1dGlvbl9pZBgBIAEoCRIXCg9pZGVtcG90ZW5jeV9rZXkYAiABKAkSQgoGc3RhdHVzGAMgASgOMjIudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5NZWRpYUV4ZWN1dGlvblN0YXR1cxISCgpjcmVhdGVkX2F0GAQgASgJEhIKCnN0YXJ0ZWRfYXQYBSABKAkSFAoMY29tcGxldGVkX2F0GAYgASgJEkMKDnJvdXRlX2V2aWRlbmNlGAcgASgLMisudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5Sb3V0ZUV2aWRlbmNlEjoKB291dHB1dHMYCCADKAsyKS52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLk1lZGlhT3V0cHV0EhwKD2FjdHVhbF9jb3N0X3VzZBgJIAEoAUgAiAEBEhYKDnJlc29sdmVkX21vZGVsGAogASgJEgwKBHNlZWQYCyABKAkSEAoId2FybmluZ3MYDCADKAkSEgoKZXJyb3JfY29kZRgNIAEoCRIVCg1lcnJvcl9tZXNzYWdlGA4gASgJQhIKEF9hY3R1YWxfY29zdF91c2QiVgoTU3VibWl0TWVkaWFSZXNwb25zZRI/CglleGVjdXRpb24YASABKAsyLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLk1lZGlhRXhlY3V0aW9uIjAKGEdldE1lZGlhRXhlY3V0aW9uUmVxdWVzdBIUCgxleGVjdXRpb25faWQYASABKAkiXAoZR2V0TWVkaWFFeGVjdXRpb25SZXNwb25zZRI/CglleGVjdXRpb24YASABKAsyLC52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLk1lZGlhRXhlY3V0aW9uIjEKGVdhaXRNZWRpYUV4ZWN1dGlvblJlcXVlc3QSFAoMZXhlY3V0aW9uX2lkGAEgASgJIl0KGldhaXRNZWRpYUV4ZWN1dGlvblJlc3BvbnNlEj8KCWV4ZWN1dGlvbhgBIAEoCzIsLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuTWVkaWFFeGVjdXRpb24iMwobQ2FuY2VsTWVkaWFFeGVjdXRpb25SZXF1ZXN0EhQKDGV4ZWN1dGlvbl9pZBgBIAEoCSJfChxDYW5jZWxNZWRpYUV4ZWN1dGlvblJlc3BvbnNlEj8KCWV4ZWN1dGlvbhgBIAEoCzIsLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuTWVkaWFFeGVjdXRpb24iSwoaUmV0cnlNZWRpYUV4ZWN1dGlvblJlcXVlc3QSFAoMZXhlY3V0aW9uX2lkGAEgASgJEhcKD2lkZW1wb3RlbmN5X2tleRgCIAEoCSJeChtSZXRyeU1lZGlhRXhlY3V0aW9uUmVzcG9uc2USPwoJZXhlY3V0aW9uGAEgASgLMiwudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5NZWRpYUV4ZWN1dGlvbiI7ChhMaXN0Um91dGVFdmlkZW5jZVJlcXVlc3QSDQoFbGltaXQYASABKAUSEAoIc2NlbmFyaW8YAiABKAkiWAoZTGlzdFJvdXRlRXZpZGVuY2VSZXNwb25zZRI7CgZldmVudHMYASADKAsyKy52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLlJvdXRlRXZpZGVuY2UiKwoXR2V0Um91dGVFdmlkZW5jZVJlcXVlc3QSEAoIZXZlbnRfaWQYASABKAkiVgoYR2V0Um91dGVFdmlkZW5jZVJlc3BvbnNlEjoKBWV2ZW50GAEgASgLMisudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5Sb3V0ZUV2aWRlbmNlIs8CCg5Qcm92aWRlckhlYWx0aBIQCghwcm92aWRlchgBIAEoCRIMCgRyb2xlGAIgASgJEjYKBGtpbmQYAyABKA4yKC52cm9vbGkuYWlfZ2F0ZXdheS52MS5zaGFyZWQuUmVxdWVzdEtpbmQSDQoFc3RhdGUYBCABKAkSFwoPZWZmZWN0aXZlX3N0YXRlGAUgASgJEhwKFGNvbnNlY3V0aXZlX2ZhaWx1cmVzGAYgASgDEhoKEmxhc3RfZmFpbHVyZV9jbGFzcxgHIAEoCRIXCg9sYXN0X3N1Y2Nlc3NfYXQYCCABKAkSFwoPbGFzdF9mYWlsdXJlX2F0GAkgASgJEhYKDmNvb2xkb3duX3VudGlsGAogASgJEhEKCW9wZW5lZF9hdBgLIAEoCRISCgpnZW5lcmF0aW9uGAwgASgDEhIKCnVwZGF0ZWRfYXQYDSABKAkiGwoZTGlzdFByb3ZpZGVySGVhbHRoUmVxdWVzdCJZChpMaXN0UHJvdmlkZXJIZWFsdGhSZXNwb25zZRI7CgVpdGVtcxgBIAMoCzIsLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuUHJvdmlkZXJIZWFsdGgq9AEKFE1lZGlhRXhlY3V0aW9uU3RhdHVzEiYKIk1FRElBX0VYRUNVVElPTl9TVEFUVVNfVU5TUEVDSUZJRUQQABIhCh1NRURJQV9FWEVDVVRJT05fU1RBVFVTX1FVRVVFRBABEiIKHk1FRElBX0VYRUNVVElPTl9TVEFUVVNfUlVOTklORxACEiQKIE1FRElBX0VYRUNVVElPTl9TVEFUVVNfU1VDQ0VFREVEEAMSIQodTUVESUFfRVhFQ1VUSU9OX1NUQVRVU19GQUlMRUQQBBIkCiBNRURJQV9FWEVDVVRJT05fU1RBVFVTX0NBTkNFTExFRBAFMrUKCg5Sb3V0aW5nU2VydmljZRJ1CgxQcmV2aWV3Um91dGUSMS52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLlByZXZpZXdSb3V0ZVJlcXVlc3QaMi52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLlByZXZpZXdSb3V0ZVJlc3BvbnNlEnUKDEV4ZWN1dGVSb3V0ZRIxLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuRXhlY3V0ZVJvdXRlUmVxdWVzdBoyLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuRXhlY3V0ZVJvdXRlUmVzcG9uc2UScgoLU3VibWl0TWVkaWESMC52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLlN1Ym1pdE1lZGlhUmVxdWVzdBoxLnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuU3VibWl0TWVkaWFSZXNwb25zZRKEAQoRR2V0TWVkaWFFeGVjdXRpb24SNi52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkdldE1lZGlhRXhlY3V0aW9uUmVxdWVzdBo3LnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuR2V0TWVkaWFFeGVjdXRpb25SZXNwb25zZRKHAQoSV2FpdE1lZGlhRXhlY3V0aW9uEjcudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5XYWl0TWVkaWFFeGVjdXRpb25SZXF1ZXN0GjgudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5XYWl0TWVkaWFFeGVjdXRpb25SZXNwb25zZRKNAQoUQ2FuY2VsTWVkaWFFeGVjdXRpb24SOS52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkNhbmNlbE1lZGlhRXhlY3V0aW9uUmVxdWVzdBo6LnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuQ2FuY2VsTWVkaWFFeGVjdXRpb25SZXNwb25zZRKKAQoTUmV0cnlNZWRpYUV4ZWN1dGlvbhI4LnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuUmV0cnlNZWRpYUV4ZWN1dGlvblJlcXVlc3QaOS52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLlJldHJ5TWVkaWFFeGVjdXRpb25SZXNwb25zZRKEAQoRTGlzdFJvdXRlRXZpZGVuY2USNi52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkxpc3RSb3V0ZUV2aWRlbmNlUmVxdWVzdBo3LnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuTGlzdFJvdXRlRXZpZGVuY2VSZXNwb25zZRKBAQoQR2V0Um91dGVFdmlkZW5jZRI1LnZyb29saS5haV9nYXRld2F5LnYxLnJvdXRpbmcuR2V0Um91dGVFdmlkZW5jZVJlcXVlc3QaNi52cm9vbGkuYWlfZ2F0ZXdheS52MS5yb3V0aW5nLkdldFJvdXRlRXZpZGVuY2VSZXNwb25zZRKHAQoSTGlzdFByb3ZpZGVySGVhbHRoEjcudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5MaXN0UHJvdmlkZXJIZWFsdGhSZXF1ZXN0GjgudnJvb2xpLmFpX2dhdGV3YXkudjEucm91dGluZy5MaXN0UHJvdmlkZXJIZWFsdGhSZXNwb25zZUJRWk9naXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL2FpLWdhdGV3YXkvdjEvcm91dGluZztyb3V0aW5nX3YxYgZwcm90bzM", [file_ai_gateway_v1_shared_gateway]);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.RouteCandidate
@@ -420,6 +420,105 @@ export type RouteEvidence = Message<"vrooli.ai_gateway.v1.routing.RouteEvidence"
    * @generated from field: string selected_resource_role = 39;
    */
   selectedResourceRole: string;
+
+  /**
+   * Runtime-independent gateway stage timings. Zero means the stage was not
+   * observed, not zero cost. These are service-side wall durations beginning
+   * when RoutingService.Execute enters the gateway; they exclude Connect/HTTP
+   * time before service dispatch and do not claim provider-internal queue or
+   * first-token timing. Attempt-stage values sum sequential attempts, including
+   * failed candidates and fallbacks, for the complete route operation.
+   *
+   * @generated from field: int64 preparation_duration_ns = 40;
+   */
+  preparationDurationNs: bigint;
+
+  /**
+   * @generated from field: int64 route_plan_duration_ns = 41;
+   */
+  routePlanDurationNs: bigint;
+
+  /**
+   * @generated from field: int64 role_resolution_duration_ns = 42;
+   */
+  roleResolutionDurationNs: bigint;
+
+  /**
+   * @generated from field: int64 eligibility_duration_ns = 43;
+   */
+  eligibilityDurationNs: bigint;
+
+  /**
+   * @generated from field: int64 capacity_admission_duration_ns = 44;
+   */
+  capacityAdmissionDurationNs: bigint;
+
+  /**
+   * @generated from field: int64 provider_execution_duration_ns = 45;
+   */
+  providerExecutionDurationNs: bigint;
+
+  /**
+   * Provider-reported timings from inside the resource command, summed over
+   * dispatched attempts. provider_runtime_duration_ns is the provider call
+   * itself (for Ollama, the /api/embed or generate request);
+   * provider_admission_wait_ns is the time the resource waited for its host
+   * admission slot before calling the provider. Zero means the resource did
+   * not report the value.
+   *
+   * @generated from field: int64 provider_runtime_duration_ns = 46;
+   */
+  providerRuntimeDurationNs: bigint;
+
+  /**
+   * @generated from field: int64 provider_admission_wait_ns = 47;
+   */
+  providerAdmissionWaitNs: bigint;
+
+  /**
+   * total_duration_ns is the service-side wall duration of the route
+   * operation up to recording its evidence (latency_ms at nanosecond
+   * precision).
+   *
+   * @generated from field: int64 total_duration_ns = 48;
+   */
+  totalDurationNs: bigint;
+
+  /**
+   * overhead_duration_ns is the part of total_duration_ns that was neither
+   * provider work nor waiting for provider admission: gateway preparation,
+   * planning, resolution and eligibility, plus the resource command's own
+   * start-up and verification. When the resource reported its provider
+   * runtime it is total - provider_runtime - provider_admission_wait;
+   * otherwise the whole resource command counts as provider time and it is
+   * total - provider_execution_duration_ns.
+   *
+   * @generated from field: int64 overhead_duration_ns = 49;
+   */
+  overheadDurationNs: bigint;
+
+  /**
+   * caller is the process that sent the request, observed by the gateway from
+   * the loopback connection rather than declared by the caller: its Vrooli
+   * scope and executable, for example
+   * "scenario:agent-manager-start-api/agent-manager-api" or
+   * "agent:codex/ai-gateway". "unknown" means the peer was not on loopback or
+   * had gone before it was identified. scenario stays what the caller
+   * declared; for typed inference, which declares none, it is the scenario
+   * this caller's scope belongs to.
+   *
+   * @generated from field: string caller = 50;
+   */
+  caller: string;
+
+  /**
+   * resource_attempts retains each resource-reported provider attempt in
+   * order. Failed candidates and fallback attempts remain separate records;
+   * values are never collapsed into a partial aggregate.
+   *
+   * @generated from field: repeated vrooli.ai_gateway.v1.routing.ResourceAttemptTelemetry resource_attempts = 51;
+   */
+  resourceAttempts: ResourceAttemptTelemetry[];
 };
 
 /**
@@ -428,6 +527,218 @@ export type RouteEvidence = Message<"vrooli.ai_gateway.v1.routing.RouteEvidence"
  */
 export const RouteEvidenceSchema: GenMessage<RouteEvidence> = /*@__PURE__*/
   messageDesc(file_ai_gateway_v1_routing_routing, 4);
+
+/**
+ * ResourceAttemptTelemetry is the typed, privacy-safe subset of a resource's
+ * versioned request telemetry that the Gateway may retain with route evidence.
+ * Zero numeric values remain ambiguous unless their status/availability says
+ * otherwise, matching the resource contract.
+ *
+ * @generated from message vrooli.ai_gateway.v1.routing.ResourceAttemptTelemetry
+ */
+export type ResourceAttemptTelemetry = Message<"vrooli.ai_gateway.v1.routing.ResourceAttemptTelemetry"> & {
+  /**
+   * @generated from field: int32 attempt = 1;
+   */
+  attempt: number;
+
+  /**
+   * @generated from field: string provider = 2;
+   */
+  provider: string;
+
+  /**
+   * @generated from field: string resource_role = 3;
+   */
+  resourceRole: string;
+
+  /**
+   * @generated from field: string operation = 4;
+   */
+  operation: string;
+
+  /**
+   * @generated from field: string role = 5;
+   */
+  role: string;
+
+  /**
+   * @generated from field: string model = 6;
+   */
+  model: string;
+
+  /**
+   * @generated from field: int32 runtime_profile_version = 7;
+   */
+  runtimeProfileVersion: number;
+
+  /**
+   * @generated from field: int32 context_window_tokens = 8;
+   */
+  contextWindowTokens: number;
+
+  /**
+   * @generated from field: int32 requested_max_tokens = 9;
+   */
+  requestedMaxTokens: number;
+
+  /**
+   * @generated from field: int64 admission_wait_ns = 10;
+   */
+  admissionWaitNs: bigint;
+
+  /**
+   * @generated from field: int64 provider_duration_ns = 11;
+   */
+  providerDurationNs: bigint;
+
+  /**
+   * @generated from field: int64 load_duration_ns = 12;
+   */
+  loadDurationNs: bigint;
+
+  /**
+   * @generated from field: int32 prompt_eval_count = 13;
+   */
+  promptEvalCount: number;
+
+  /**
+   * @generated from field: int64 prompt_eval_duration_ns = 14;
+   */
+  promptEvalDurationNs: bigint;
+
+  /**
+   * @generated from field: int32 eval_count = 15;
+   */
+  evalCount: number;
+
+  /**
+   * @generated from field: int64 eval_duration_ns = 16;
+   */
+  evalDurationNs: bigint;
+
+  /**
+   * @generated from field: int64 total_duration_ns = 17;
+   */
+  totalDurationNs: bigint;
+
+  /**
+   * @generated from field: bool ttft_available = 18;
+   */
+  ttftAvailable: boolean;
+
+  /**
+   * @generated from field: string ttft_status = 19;
+   */
+  ttftStatus: string;
+
+  /**
+   * @generated from field: string gateway_queue_status = 20;
+   */
+  gatewayQueueStatus: string;
+
+  /**
+   * @generated from field: string route_total_status = 21;
+   */
+  routeTotalStatus: string;
+
+  /**
+   * @generated from field: string vram_status = 22;
+   */
+  vramStatus: string;
+
+  /**
+   * @generated from field: vrooli.ai_gateway.v1.routing.ResourceHostPressureTelemetry host_pressure_before = 23;
+   */
+  hostPressureBefore?: ResourceHostPressureTelemetry | undefined;
+
+  /**
+   * @generated from field: vrooli.ai_gateway.v1.routing.ResourceHostPressureTelemetry host_pressure_after = 24;
+   */
+  hostPressureAfter?: ResourceHostPressureTelemetry | undefined;
+
+  /**
+   * @generated from field: string contract_version = 25;
+   */
+  contractVersion: string;
+
+  /**
+   * @generated from field: int64 ttft_duration_ns = 26;
+   */
+  ttftDurationNs: bigint;
+};
+
+/**
+ * Describes the message vrooli.ai_gateway.v1.routing.ResourceAttemptTelemetry.
+ * Use `create(ResourceAttemptTelemetrySchema)` to create a new message.
+ */
+export const ResourceAttemptTelemetrySchema: GenMessage<ResourceAttemptTelemetry> = /*@__PURE__*/
+  messageDesc(file_ai_gateway_v1_routing_routing, 5);
+
+/**
+ * Optional scalar metrics distinguish an absent platform signal from a real
+ * measured zero. Timestamps are RFC3339 UTC values from the resource.
+ *
+ * @generated from message vrooli.ai_gateway.v1.routing.ResourceHostPressureTelemetry
+ */
+export type ResourceHostPressureTelemetry = Message<"vrooli.ai_gateway.v1.routing.ResourceHostPressureTelemetry"> & {
+  /**
+   * @generated from field: string observed_at = 1;
+   */
+  observedAt: string;
+
+  /**
+   * @generated from field: optional int64 mem_total_bytes = 2;
+   */
+  memTotalBytes?: bigint | undefined;
+
+  /**
+   * @generated from field: optional int64 mem_available_bytes = 3;
+   */
+  memAvailableBytes?: bigint | undefined;
+
+  /**
+   * @generated from field: optional int64 swap_total_bytes = 4;
+   */
+  swapTotalBytes?: bigint | undefined;
+
+  /**
+   * @generated from field: optional int64 swap_free_bytes = 5;
+   */
+  swapFreeBytes?: bigint | undefined;
+
+  /**
+   * @generated from field: optional double cpu_some_avg10 = 6;
+   */
+  cpuSomeAvg10?: number | undefined;
+
+  /**
+   * @generated from field: optional double memory_some_avg10 = 7;
+   */
+  memorySomeAvg10?: number | undefined;
+
+  /**
+   * @generated from field: optional double memory_full_avg10 = 8;
+   */
+  memoryFullAvg10?: number | undefined;
+
+  /**
+   * @generated from field: optional double io_some_avg10 = 9;
+   */
+  ioSomeAvg10?: number | undefined;
+
+  /**
+   * @generated from field: optional double io_full_avg10 = 10;
+   */
+  ioFullAvg10?: number | undefined;
+};
+
+/**
+ * Describes the message vrooli.ai_gateway.v1.routing.ResourceHostPressureTelemetry.
+ * Use `create(ResourceHostPressureTelemetrySchema)` to create a new message.
+ */
+export const ResourceHostPressureTelemetrySchema: GenMessage<ResourceHostPressureTelemetry> = /*@__PURE__*/
+  messageDesc(file_ai_gateway_v1_routing_routing, 6);
 
 /**
  * AttachmentDimension is the metadata retained for evidence. It deliberately
@@ -467,7 +778,7 @@ export type AttachmentDimension = Message<"vrooli.ai_gateway.v1.routing.Attachme
  * Use `create(AttachmentDimensionSchema)` to create a new message.
  */
 export const AttachmentDimensionSchema: GenMessage<AttachmentDimension> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 5);
+  messageDesc(file_ai_gateway_v1_routing_routing, 7);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.ExecuteRouteResponse
@@ -513,7 +824,7 @@ export type ExecuteRouteResponse = Message<"vrooli.ai_gateway.v1.routing.Execute
  * Use `create(ExecuteRouteResponseSchema)` to create a new message.
  */
 export const ExecuteRouteResponseSchema: GenMessage<ExecuteRouteResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 6);
+  messageDesc(file_ai_gateway_v1_routing_routing, 8);
 
 /**
  * MediaInput is an opaque caller-controlled reference to an input artifact.
@@ -538,7 +849,7 @@ export type MediaInput = Message<"vrooli.ai_gateway.v1.routing.MediaInput"> & {
  * Use `create(MediaInputSchema)` to create a new message.
  */
 export const MediaInputSchema: GenMessage<MediaInput> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 7);
+  messageDesc(file_ai_gateway_v1_routing_routing, 9);
 
 /**
  * MediaOutput is a durable reference to one produced artifact. Its location is
@@ -573,7 +884,7 @@ export type MediaOutput = Message<"vrooli.ai_gateway.v1.routing.MediaOutput"> & 
  * Use `create(MediaOutputSchema)` to create a new message.
  */
 export const MediaOutputSchema: GenMessage<MediaOutput> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 8);
+  messageDesc(file_ai_gateway_v1_routing_routing, 10);
 
 /**
  * SubmitMediaRequest starts a provider-neutral asynchronous image or video
@@ -622,7 +933,7 @@ export type SubmitMediaRequest = Message<"vrooli.ai_gateway.v1.routing.SubmitMed
  * Use `create(SubmitMediaRequestSchema)` to create a new message.
  */
 export const SubmitMediaRequestSchema: GenMessage<SubmitMediaRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 9);
+  messageDesc(file_ai_gateway_v1_routing_routing, 11);
 
 /**
  * MediaExecution is the durable receipt and terminal result. It records route
@@ -707,7 +1018,7 @@ export type MediaExecution = Message<"vrooli.ai_gateway.v1.routing.MediaExecutio
  * Use `create(MediaExecutionSchema)` to create a new message.
  */
 export const MediaExecutionSchema: GenMessage<MediaExecution> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 10);
+  messageDesc(file_ai_gateway_v1_routing_routing, 12);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.SubmitMediaResponse
@@ -724,7 +1035,7 @@ export type SubmitMediaResponse = Message<"vrooli.ai_gateway.v1.routing.SubmitMe
  * Use `create(SubmitMediaResponseSchema)` to create a new message.
  */
 export const SubmitMediaResponseSchema: GenMessage<SubmitMediaResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 11);
+  messageDesc(file_ai_gateway_v1_routing_routing, 13);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.GetMediaExecutionRequest
@@ -741,7 +1052,7 @@ export type GetMediaExecutionRequest = Message<"vrooli.ai_gateway.v1.routing.Get
  * Use `create(GetMediaExecutionRequestSchema)` to create a new message.
  */
 export const GetMediaExecutionRequestSchema: GenMessage<GetMediaExecutionRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 12);
+  messageDesc(file_ai_gateway_v1_routing_routing, 14);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.GetMediaExecutionResponse
@@ -758,7 +1069,7 @@ export type GetMediaExecutionResponse = Message<"vrooli.ai_gateway.v1.routing.Ge
  * Use `create(GetMediaExecutionResponseSchema)` to create a new message.
  */
 export const GetMediaExecutionResponseSchema: GenMessage<GetMediaExecutionResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 13);
+  messageDesc(file_ai_gateway_v1_routing_routing, 15);
 
 /**
  * WaitMediaExecution blocks server-side until the receipt becomes terminal.
@@ -778,7 +1089,7 @@ export type WaitMediaExecutionRequest = Message<"vrooli.ai_gateway.v1.routing.Wa
  * Use `create(WaitMediaExecutionRequestSchema)` to create a new message.
  */
 export const WaitMediaExecutionRequestSchema: GenMessage<WaitMediaExecutionRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 14);
+  messageDesc(file_ai_gateway_v1_routing_routing, 16);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.WaitMediaExecutionResponse
@@ -795,7 +1106,7 @@ export type WaitMediaExecutionResponse = Message<"vrooli.ai_gateway.v1.routing.W
  * Use `create(WaitMediaExecutionResponseSchema)` to create a new message.
  */
 export const WaitMediaExecutionResponseSchema: GenMessage<WaitMediaExecutionResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 15);
+  messageDesc(file_ai_gateway_v1_routing_routing, 17);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.CancelMediaExecutionRequest
@@ -812,7 +1123,7 @@ export type CancelMediaExecutionRequest = Message<"vrooli.ai_gateway.v1.routing.
  * Use `create(CancelMediaExecutionRequestSchema)` to create a new message.
  */
 export const CancelMediaExecutionRequestSchema: GenMessage<CancelMediaExecutionRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 16);
+  messageDesc(file_ai_gateway_v1_routing_routing, 18);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.CancelMediaExecutionResponse
@@ -829,7 +1140,7 @@ export type CancelMediaExecutionResponse = Message<"vrooli.ai_gateway.v1.routing
  * Use `create(CancelMediaExecutionResponseSchema)` to create a new message.
  */
 export const CancelMediaExecutionResponseSchema: GenMessage<CancelMediaExecutionResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 17);
+  messageDesc(file_ai_gateway_v1_routing_routing, 19);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.RetryMediaExecutionRequest
@@ -851,7 +1162,7 @@ export type RetryMediaExecutionRequest = Message<"vrooli.ai_gateway.v1.routing.R
  * Use `create(RetryMediaExecutionRequestSchema)` to create a new message.
  */
 export const RetryMediaExecutionRequestSchema: GenMessage<RetryMediaExecutionRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 18);
+  messageDesc(file_ai_gateway_v1_routing_routing, 20);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.RetryMediaExecutionResponse
@@ -868,7 +1179,7 @@ export type RetryMediaExecutionResponse = Message<"vrooli.ai_gateway.v1.routing.
  * Use `create(RetryMediaExecutionResponseSchema)` to create a new message.
  */
 export const RetryMediaExecutionResponseSchema: GenMessage<RetryMediaExecutionResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 19);
+  messageDesc(file_ai_gateway_v1_routing_routing, 21);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.ListRouteEvidenceRequest
@@ -890,7 +1201,7 @@ export type ListRouteEvidenceRequest = Message<"vrooli.ai_gateway.v1.routing.Lis
  * Use `create(ListRouteEvidenceRequestSchema)` to create a new message.
  */
 export const ListRouteEvidenceRequestSchema: GenMessage<ListRouteEvidenceRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 20);
+  messageDesc(file_ai_gateway_v1_routing_routing, 22);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.ListRouteEvidenceResponse
@@ -907,7 +1218,7 @@ export type ListRouteEvidenceResponse = Message<"vrooli.ai_gateway.v1.routing.Li
  * Use `create(ListRouteEvidenceResponseSchema)` to create a new message.
  */
 export const ListRouteEvidenceResponseSchema: GenMessage<ListRouteEvidenceResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 21);
+  messageDesc(file_ai_gateway_v1_routing_routing, 23);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.GetRouteEvidenceRequest
@@ -924,7 +1235,7 @@ export type GetRouteEvidenceRequest = Message<"vrooli.ai_gateway.v1.routing.GetR
  * Use `create(GetRouteEvidenceRequestSchema)` to create a new message.
  */
 export const GetRouteEvidenceRequestSchema: GenMessage<GetRouteEvidenceRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 22);
+  messageDesc(file_ai_gateway_v1_routing_routing, 24);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.GetRouteEvidenceResponse
@@ -941,7 +1252,7 @@ export type GetRouteEvidenceResponse = Message<"vrooli.ai_gateway.v1.routing.Get
  * Use `create(GetRouteEvidenceResponseSchema)` to create a new message.
  */
 export const GetRouteEvidenceResponseSchema: GenMessage<GetRouteEvidenceResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 23);
+  messageDesc(file_ai_gateway_v1_routing_routing, 25);
 
 /**
  * ProviderHealth is the persisted circuit-breaker record for one
@@ -1024,7 +1335,7 @@ export type ProviderHealth = Message<"vrooli.ai_gateway.v1.routing.ProviderHealt
  * Use `create(ProviderHealthSchema)` to create a new message.
  */
 export const ProviderHealthSchema: GenMessage<ProviderHealth> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 24);
+  messageDesc(file_ai_gateway_v1_routing_routing, 26);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.ListProviderHealthRequest
@@ -1037,7 +1348,7 @@ export type ListProviderHealthRequest = Message<"vrooli.ai_gateway.v1.routing.Li
  * Use `create(ListProviderHealthRequestSchema)` to create a new message.
  */
 export const ListProviderHealthRequestSchema: GenMessage<ListProviderHealthRequest> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 25);
+  messageDesc(file_ai_gateway_v1_routing_routing, 27);
 
 /**
  * @generated from message vrooli.ai_gateway.v1.routing.ListProviderHealthResponse
@@ -1054,7 +1365,7 @@ export type ListProviderHealthResponse = Message<"vrooli.ai_gateway.v1.routing.L
  * Use `create(ListProviderHealthResponseSchema)` to create a new message.
  */
 export const ListProviderHealthResponseSchema: GenMessage<ListProviderHealthResponse> = /*@__PURE__*/
-  messageDesc(file_ai_gateway_v1_routing_routing, 26);
+  messageDesc(file_ai_gateway_v1_routing_routing, 28);
 
 /**
  * MediaExecutionStatus is the durable lifecycle of a provider-neutral media

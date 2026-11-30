@@ -2,15 +2,15 @@
 // @generated from file web-console/v1/modelselection/model_selection.proto (package vrooli.web_console.v1.modelselection, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file web-console/v1/modelselection/model_selection.proto.
  */
 export const file_web_console_v1_modelselection_model_selection: GenFile = /*@__PURE__*/
-  fileDesc("CjN3ZWItY29uc29sZS92MS9tb2RlbHNlbGVjdGlvbi9tb2RlbF9zZWxlY3Rpb24ucHJvdG8SJHZyb29saS53ZWJfY29uc29sZS52MS5tb2RlbHNlbGVjdGlvbiJ2ChpHZXRSb2xlTW9kZWxDaG9pY2VzUmVxdWVzdBIQCghhZ2VudF9pZBgBIAEoCRIRCgl0YXJnZXRfaWQYAiABKAkSFgoObGF1bmNoX2NvbW1hbmQYAyABKAkSGwoTYnVzaW5lc3NfYWNjb3VudF9pZBgEIAEoCSKOAgoPUm9sZU1vZGVsQ2hvaWNlEg0KBW1vZGVsGAEgASgJEg4KBnNvdXJjZRgCIAEoCRIQCghwcm92aWRlchgDIAEoCRIUCgxsYXVuY2hfbW9kZWwYBCABKAkSDgoGZWZmb3J0GAUgASgJEhQKDHNvdXJjZV9sYWJlbBgGIAEoCRISCgppc19kZWZhdWx0GAcgASgIEh0KFWNvbnRleHRfd2luZG93X3Rva2VucxgIIAEoAxIcChRjb250ZXh0X2xpbWl0X3Rva2VucxgJIAMoAxIPCgdtZXRlcmVkGAogASgIEhQKDGRpc3BsYXlfbmFtZRgLIAEoCRIWCg5wb2xpY3lfY3VycmVudBgMIAEoCCKGAwobR2V0Um9sZU1vZGVsQ2hvaWNlc1Jlc3BvbnNlEhUKDXBvbGljeV9zdGF0dXMYASABKAkSFAoMYXZhaWxhYmlsaXR5GAIgASgJEg4KBnJ1bm5lchgDIAEoCRIMCgRyb2xlGAQgASgJEhIKCnByb3ZlbmFuY2UYBSABKAkSEwoLb2JzZXJ2ZWRfYXQYBiABKAkSFQoNcG9saWN5X2RpZ2VzdBgHIAEoCRJGCgdjaG9pY2VzGAggAygLMjUudnJvb2xpLndlYl9jb25zb2xlLnYxLm1vZGVsc2VsZWN0aW9uLlJvbGVNb2RlbENob2ljZRIOCgZkZXRhaWwYCSABKAkSEgoKbW9kZWxfZmxhZxgKIAEoCRIVCg1jYXRhbG9nX3N0YWxlGAsgASgIEhgKEG9wZXJhdG9yX2NvbW1hbmQYDCABKAkSFwoPY29tbWFuZF9saXRlcmFsGA0gASgIEiYKHnNvdXJjZV9jb25maWd1cmF0aW9uX3N1cHBvcnRlZBgOIAEoCDK0AQoVTW9kZWxTZWxlY3Rpb25TZXJ2aWNlEpoBChNHZXRSb2xlTW9kZWxDaG9pY2VzEkAudnJvb2xpLndlYl9jb25zb2xlLnYxLm1vZGVsc2VsZWN0aW9uLkdldFJvbGVNb2RlbENob2ljZXNSZXF1ZXN0GkEudnJvb2xpLndlYl9jb25zb2xlLnYxLm1vZGVsc2VsZWN0aW9uLkdldFJvbGVNb2RlbENob2ljZXNSZXNwb25zZUJgWl5naXRodWIuY29tL3Zyb29saS92cm9vbGkvcGFja2FnZXMvcHJvdG8vZ2VuL2dvL3dlYi1jb25zb2xlL3YxL21vZGVsc2VsZWN0aW9uO21vZGVsc2VsZWN0aW9uX3YxYgZwcm90bzM");
+  fileDesc("CjN3ZWItY29uc29sZS92MS9tb2RlbHNlbGVjdGlvbi9tb2RlbF9zZWxlY3Rpb24ucHJvdG8SJHZyb29saS53ZWJfY29uc29sZS52MS5tb2RlbHNlbGVjdGlvbiJ2ChpHZXRSb2xlTW9kZWxDaG9pY2VzUmVxdWVzdBIQCghhZ2VudF9pZBgBIAEoCRIRCgl0YXJnZXRfaWQYAiABKAkSFgoObGF1bmNoX2NvbW1hbmQYAyABKAkSGwoTYnVzaW5lc3NfYWNjb3VudF9pZBgEIAEoCSKtAQoPQXBwbGljYWJsZUxpbWl0Ej0KBGtpbmQYASABKA4yLy52cm9vbGkud2ViX2NvbnNvbGUudjEubW9kZWxzZWxlY3Rpb24uTGltaXRLaW5kEhEKCW1heF92YWx1ZRgCIAEoAxIMCgR1bml0GAMgASgJEhIKCnByb3ZlbmFuY2UYBCABKAkSDwoHb3B0aW9ucxgFIAMoAxIVCg1kZWZhdWx0X3ZhbHVlGAYgASgDIsMDCg9Sb2xlTW9kZWxDaG9pY2USDQoFbW9kZWwYASABKAkSDgoGc291cmNlGAIgASgJEhAKCHByb3ZpZGVyGAMgASgJEhQKDGxhdW5jaF9tb2RlbBgEIAEoCRIOCgZlZmZvcnQYBSABKAkSFAoMc291cmNlX2xhYmVsGAYgASgJEhIKCmlzX2RlZmF1bHQYByABKAgSHQoVY29udGV4dF93aW5kb3dfdG9rZW5zGAggASgDEhwKFGNvbnRleHRfbGltaXRfdG9rZW5zGAkgAygDEg8KB21ldGVyZWQYCiABKAgSFAoMZGlzcGxheV9uYW1lGAsgASgJEhYKDnBvbGljeV9jdXJyZW50GAwgASgIEh0KFWNvbnRleHRfd2luZG93X3NvdXJjZRgNIAEoCRJDCgpyb3V0ZV9raW5kGA4gASgOMi8udnJvb2xpLndlYl9jb25zb2xlLnYxLm1vZGVsc2VsZWN0aW9uLlJvdXRlS2luZBJPChBhcHBsaWNhYmxlX2xpbWl0GA8gASgLMjUudnJvb2xpLndlYl9jb25zb2xlLnYxLm1vZGVsc2VsZWN0aW9uLkFwcGxpY2FibGVMaW1pdCKGAwobR2V0Um9sZU1vZGVsQ2hvaWNlc1Jlc3BvbnNlEhUKDXBvbGljeV9zdGF0dXMYASABKAkSFAoMYXZhaWxhYmlsaXR5GAIgASgJEg4KBnJ1bm5lchgDIAEoCRIMCgRyb2xlGAQgASgJEhIKCnByb3ZlbmFuY2UYBSABKAkSEwoLb2JzZXJ2ZWRfYXQYBiABKAkSFQoNcG9saWN5X2RpZ2VzdBgHIAEoCRJGCgdjaG9pY2VzGAggAygLMjUudnJvb2xpLndlYl9jb25zb2xlLnYxLm1vZGVsc2VsZWN0aW9uLlJvbGVNb2RlbENob2ljZRIOCgZkZXRhaWwYCSABKAkSEgoKbW9kZWxfZmxhZxgKIAEoCRIVCg1jYXRhbG9nX3N0YWxlGAsgASgIEhgKEG9wZXJhdG9yX2NvbW1hbmQYDCABKAkSFwoPY29tbWFuZF9saXRlcmFsGA0gASgIEiYKHnNvdXJjZV9jb25maWd1cmF0aW9uX3N1cHBvcnRlZBgOIAEoCCqLAQoJUm91dGVLaW5kEhoKFlJPVVRFX0tJTkRfVU5TUEVDSUZJRUQQABIUChBST1VURV9LSU5EX0xPQ0FMEAESFgoSUk9VVEVfS0lORF9PV05fS0VZEAISHQoZUk9VVEVfS0lORF9WUk9PTElfQ1JFRElUUxADEhUKEVJPVVRFX0tJTkRfSE9TVEVEEAQqsgEKCUxpbWl0S2luZBIaChZMSU1JVF9LSU5EX1VOU1BFQ0lGSUVEEAASIAocTElNSVRfS0lORF9OT19NT05FVEFSWV9TUEVORBABEiUKIUxJTUlUX0tJTkRfU0VMRUNUQUJMRV9DUkVESVRTX0NBUBACEhsKF0xJTUlUX0tJTkRfTk9UX1JFUE9SVEVEEAMSIwofTElNSVRfS0lORF9PV05FUl9FTkZPUkNFRF9WQUxVRRAEMrQBChVNb2RlbFNlbGVjdGlvblNlcnZpY2USmgEKE0dldFJvbGVNb2RlbENob2ljZXMSQC52cm9vbGkud2ViX2NvbnNvbGUudjEubW9kZWxzZWxlY3Rpb24uR2V0Um9sZU1vZGVsQ2hvaWNlc1JlcXVlc3QaQS52cm9vbGkud2ViX2NvbnNvbGUudjEubW9kZWxzZWxlY3Rpb24uR2V0Um9sZU1vZGVsQ2hvaWNlc1Jlc3BvbnNlQmBaXmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vd2ViLWNvbnNvbGUvdjEvbW9kZWxzZWxlY3Rpb247bW9kZWxzZWxlY3Rpb25fdjFiBnByb3RvMw");
 
 /**
  * @generated from message vrooli.web_console.v1.modelselection.GetRoleModelChoicesRequest
@@ -49,6 +49,48 @@ export type GetRoleModelChoicesRequest = Message<"vrooli.web_console.v1.modelsel
  */
 export const GetRoleModelChoicesRequestSchema: GenMessage<GetRoleModelChoicesRequest> = /*@__PURE__*/
   messageDesc(file_web_console_v1_modelselection_model_selection, 0);
+
+/**
+ * @generated from message vrooli.web_console.v1.modelselection.ApplicableLimit
+ */
+export type ApplicableLimit = Message<"vrooli.web_console.v1.modelselection.ApplicableLimit"> & {
+  /**
+   * @generated from field: vrooli.web_console.v1.modelselection.LimitKind kind = 1;
+   */
+  kind: LimitKind;
+
+  /**
+   * @generated from field: int64 max_value = 2;
+   */
+  maxValue: bigint;
+
+  /**
+   * @generated from field: string unit = 3;
+   */
+  unit: string;
+
+  /**
+   * @generated from field: string provenance = 4;
+   */
+  provenance: string;
+
+  /**
+   * @generated from field: repeated int64 options = 5;
+   */
+  options: bigint[];
+
+  /**
+   * @generated from field: int64 default_value = 6;
+   */
+  defaultValue: bigint;
+};
+
+/**
+ * Describes the message vrooli.web_console.v1.modelselection.ApplicableLimit.
+ * Use `create(ApplicableLimitSchema)` to create a new message.
+ */
+export const ApplicableLimitSchema: GenMessage<ApplicableLimit> = /*@__PURE__*/
+  messageDesc(file_web_console_v1_modelselection_model_selection, 1);
 
 /**
  * @generated from message vrooli.web_console.v1.modelselection.RoleModelChoice
@@ -123,6 +165,28 @@ export type RoleModelChoice = Message<"vrooli.web_console.v1.modelselection.Role
    * @generated from field: bool policy_current = 12;
    */
   policyCurrent: boolean;
+
+  /**
+   * Provenance for context_window_tokens, from the selected harness's verified reader.
+   * Empty means the window is unknown or its source has not been established.
+   *
+   * @generated from field: string context_window_source = 13;
+   */
+  contextWindowSource: string;
+
+  /**
+   * Derived only from the owner-declared source contract; UNSPECIFIED stays unknown.
+   *
+   * @generated from field: vrooli.web_console.v1.modelselection.RouteKind route_kind = 14;
+   */
+  routeKind: RouteKind;
+
+  /**
+   * Funding ceiling or explicit absence of an owner-reported hard limit.
+   *
+   * @generated from field: vrooli.web_console.v1.modelselection.ApplicableLimit applicable_limit = 15;
+   */
+  applicableLimit?: ApplicableLimit | undefined;
 };
 
 /**
@@ -130,7 +194,7 @@ export type RoleModelChoice = Message<"vrooli.web_console.v1.modelselection.Role
  * Use `create(RoleModelChoiceSchema)` to create a new message.
  */
 export const RoleModelChoiceSchema: GenMessage<RoleModelChoice> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_modelselection_model_selection, 1);
+  messageDesc(file_web_console_v1_modelselection_model_selection, 2);
 
 /**
  * @generated from message vrooli.web_console.v1.modelselection.GetRoleModelChoicesResponse
@@ -226,7 +290,87 @@ export type GetRoleModelChoicesResponse = Message<"vrooli.web_console.v1.modelse
  * Use `create(GetRoleModelChoicesResponseSchema)` to create a new message.
  */
 export const GetRoleModelChoicesResponseSchema: GenMessage<GetRoleModelChoicesResponse> = /*@__PURE__*/
-  messageDesc(file_web_console_v1_modelselection_model_selection, 2);
+  messageDesc(file_web_console_v1_modelselection_model_selection, 3);
+
+/**
+ * @generated from enum vrooli.web_console.v1.modelselection.RouteKind
+ */
+export enum RouteKind {
+  /**
+   * @generated from enum value: ROUTE_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: ROUTE_KIND_LOCAL = 1;
+   */
+  LOCAL = 1,
+
+  /**
+   * @generated from enum value: ROUTE_KIND_OWN_KEY = 2;
+   */
+  OWN_KEY = 2,
+
+  /**
+   * @generated from enum value: ROUTE_KIND_VROOLI_CREDITS = 3;
+   */
+  VROOLI_CREDITS = 3,
+
+  /**
+   * @generated from enum value: ROUTE_KIND_HOSTED = 4;
+   */
+  HOSTED = 4,
+}
+
+/**
+ * Describes the enum vrooli.web_console.v1.modelselection.RouteKind.
+ */
+export const RouteKindSchema: GenEnum<RouteKind> = /*@__PURE__*/
+  enumDesc(file_web_console_v1_modelselection_model_selection, 0);
+
+/**
+ * @generated from enum vrooli.web_console.v1.modelselection.LimitKind
+ */
+export enum LimitKind {
+  /**
+   * @generated from enum value: LIMIT_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * This route does not make a per-use monetary charge.
+   *
+   * @generated from enum value: LIMIT_KIND_NO_MONETARY_SPEND = 1;
+   */
+  NO_MONETARY_SPEND = 1,
+
+  /**
+   * The operator selects a hard credits ceiling from owner-provided options.
+   *
+   * @generated from enum value: LIMIT_KIND_SELECTABLE_CREDITS_CAP = 2;
+   */
+  SELECTABLE_CREDITS_CAP = 2,
+
+  /**
+   * The source owner has not provided a hard per-run spend limit.
+   *
+   * @generated from enum value: LIMIT_KIND_NOT_REPORTED = 3;
+   */
+  NOT_REPORTED = 3,
+
+  /**
+   * The owner enforces the displayed maximum in the declared unit.
+   *
+   * @generated from enum value: LIMIT_KIND_OWNER_ENFORCED_VALUE = 4;
+   */
+  OWNER_ENFORCED_VALUE = 4,
+}
+
+/**
+ * Describes the enum vrooli.web_console.v1.modelselection.LimitKind.
+ */
+export const LimitKindSchema: GenEnum<LimitKind> = /*@__PURE__*/
+  enumDesc(file_web_console_v1_modelselection_model_selection, 1);
 
 /**
  * Read-only view of a local coding runner's resource-owned role policy.

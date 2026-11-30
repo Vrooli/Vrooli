@@ -21,6 +21,64 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type RepositoryTestOutcome int32
+
+const (
+	RepositoryTestOutcome_REPOSITORY_TEST_OUTCOME_UNSPECIFIED           RepositoryTestOutcome = 0
+	RepositoryTestOutcome_REPOSITORY_TEST_OUTCOME_RUNNING               RepositoryTestOutcome = 1
+	RepositoryTestOutcome_REPOSITORY_TEST_OUTCOME_PASSED                RepositoryTestOutcome = 2
+	RepositoryTestOutcome_REPOSITORY_TEST_OUTCOME_FAILED                RepositoryTestOutcome = 3
+	RepositoryTestOutcome_REPOSITORY_TEST_OUTCOME_INFRASTRUCTURE_FAILED RepositoryTestOutcome = 4
+	RepositoryTestOutcome_REPOSITORY_TEST_OUTCOME_INTERRUPTED           RepositoryTestOutcome = 5
+)
+
+// Enum value maps for RepositoryTestOutcome.
+var (
+	RepositoryTestOutcome_name = map[int32]string{
+		0: "REPOSITORY_TEST_OUTCOME_UNSPECIFIED",
+		1: "REPOSITORY_TEST_OUTCOME_RUNNING",
+		2: "REPOSITORY_TEST_OUTCOME_PASSED",
+		3: "REPOSITORY_TEST_OUTCOME_FAILED",
+		4: "REPOSITORY_TEST_OUTCOME_INFRASTRUCTURE_FAILED",
+		5: "REPOSITORY_TEST_OUTCOME_INTERRUPTED",
+	}
+	RepositoryTestOutcome_value = map[string]int32{
+		"REPOSITORY_TEST_OUTCOME_UNSPECIFIED":           0,
+		"REPOSITORY_TEST_OUTCOME_RUNNING":               1,
+		"REPOSITORY_TEST_OUTCOME_PASSED":                2,
+		"REPOSITORY_TEST_OUTCOME_FAILED":                3,
+		"REPOSITORY_TEST_OUTCOME_INFRASTRUCTURE_FAILED": 4,
+		"REPOSITORY_TEST_OUTCOME_INTERRUPTED":           5,
+	}
+)
+
+func (x RepositoryTestOutcome) Enum() *RepositoryTestOutcome {
+	p := new(RepositoryTestOutcome)
+	*p = x
+	return p
+}
+
+func (x RepositoryTestOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (RepositoryTestOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes[0].Descriptor()
+}
+
+func (RepositoryTestOutcome) Type() protoreflect.EnumType {
+	return &file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes[0]
+}
+
+func (x RepositoryTestOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use RepositoryTestOutcome.Descriptor instead.
+func (RepositoryTestOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{0}
+}
+
 type ReplayTestOutcome int32
 
 const (
@@ -63,11 +121,11 @@ func (x ReplayTestOutcome) String() string {
 }
 
 func (ReplayTestOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes[0].Descriptor()
+	return file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes[1].Descriptor()
 }
 
 func (ReplayTestOutcome) Type() protoreflect.EnumType {
-	return &file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes[0]
+	return &file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes[1]
 }
 
 func (x ReplayTestOutcome) Number() protoreflect.EnumNumber {
@@ -76,7 +134,7 @@ func (x ReplayTestOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReplayTestOutcome.Descriptor instead.
 func (ReplayTestOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{0}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{1}
 }
 
 type ReplaySealRole int32
@@ -115,11 +173,11 @@ func (x ReplaySealRole) String() string {
 }
 
 func (ReplaySealRole) Descriptor() protoreflect.EnumDescriptor {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes[1].Descriptor()
+	return file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes[2].Descriptor()
 }
 
 func (ReplaySealRole) Type() protoreflect.EnumType {
-	return &file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes[1]
+	return &file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes[2]
 }
 
 func (x ReplaySealRole) Number() protoreflect.EnumNumber {
@@ -128,7 +186,455 @@ func (x ReplaySealRole) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReplaySealRole.Descriptor instead.
 func (ReplaySealRole) EnumDescriptor() ([]byte, []int) {
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{2}
+}
+
+type StartRepositoryTestRequest struct {
+	state                   protoimpl.MessageState `protogen:"open.v1"`
+	OperationIdempotencyKey string                 `protobuf:"bytes,1,opt,name=operation_idempotency_key,json=operationIdempotencyKey,proto3" json:"operation_idempotency_key,omitempty"`
+	CaseId                  string                 `protobuf:"bytes,2,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	SealDigest              string                 `protobuf:"bytes,3,opt,name=seal_digest,json=sealDigest,proto3" json:"seal_digest,omitempty"`
+	BaseTreeDigest          string                 `protobuf:"bytes,4,opt,name=base_tree_digest,json=baseTreeDigest,proto3" json:"base_tree_digest,omitempty"`
+	SuiteId                 string                 `protobuf:"bytes,5,opt,name=suite_id,json=suiteId,proto3" json:"suite_id,omitempty"`
+	SuiteDigest             string                 `protobuf:"bytes,6,opt,name=suite_digest,json=suiteDigest,proto3" json:"suite_digest,omitempty"`
+	TimeoutSeconds          uint32                 `protobuf:"varint,7,opt,name=timeout_seconds,json=timeoutSeconds,proto3" json:"timeout_seconds,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
+}
+
+func (x *StartRepositoryTestRequest) Reset() {
+	*x = StartRepositoryTestRequest{}
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartRepositoryTestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartRepositoryTestRequest) ProtoMessage() {}
+
+func (x *StartRepositoryTestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartRepositoryTestRequest.ProtoReflect.Descriptor instead.
+func (*StartRepositoryTestRequest) Descriptor() ([]byte, []int) {
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *StartRepositoryTestRequest) GetOperationIdempotencyKey() string {
+	if x != nil {
+		return x.OperationIdempotencyKey
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestRequest) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestRequest) GetSealDigest() string {
+	if x != nil {
+		return x.SealDigest
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestRequest) GetBaseTreeDigest() string {
+	if x != nil {
+		return x.BaseTreeDigest
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestRequest) GetSuiteId() string {
+	if x != nil {
+		return x.SuiteId
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestRequest) GetSuiteDigest() string {
+	if x != nil {
+		return x.SuiteDigest
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestRequest) GetTimeoutSeconds() uint32 {
+	if x != nil {
+		return x.TimeoutSeconds
+	}
+	return 0
+}
+
+type StartRepositoryTestResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Success            bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	OperationId        string                 `protobuf:"bytes,2,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	CaseId             string                 `protobuf:"bytes,3,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	BaseTreeDigest     string                 `protobuf:"bytes,4,opt,name=base_tree_digest,json=baseTreeDigest,proto3" json:"base_tree_digest,omitempty"`
+	SuiteId            string                 `protobuf:"bytes,5,opt,name=suite_id,json=suiteId,proto3" json:"suite_id,omitempty"`
+	SuiteDigest        string                 `protobuf:"bytes,6,opt,name=suite_digest,json=suiteDigest,proto3" json:"suite_digest,omitempty"`
+	Outcome            RepositoryTestOutcome  `protobuf:"varint,7,opt,name=outcome,proto3,enum=workspace_sandbox.v1.workspace.RepositoryTestOutcome" json:"outcome,omitempty"`
+	ResultDigest       string                 `protobuf:"bytes,8,opt,name=result_digest,json=resultDigest,proto3" json:"result_digest,omitempty"`
+	SourceIntactBefore bool                   `protobuf:"varint,9,opt,name=source_intact_before,json=sourceIntactBefore,proto3" json:"source_intact_before,omitempty"`
+	SourceIntactAfter  bool                   `protobuf:"varint,10,opt,name=source_intact_after,json=sourceIntactAfter,proto3" json:"source_intact_after,omitempty"`
+	CleanupComplete    bool                   `protobuf:"varint,11,opt,name=cleanup_complete,json=cleanupComplete,proto3" json:"cleanup_complete,omitempty"`
+	CleanupDigest      string                 `protobuf:"bytes,12,opt,name=cleanup_digest,json=cleanupDigest,proto3" json:"cleanup_digest,omitempty"`
+	Detail             string                 `protobuf:"bytes,13,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *StartRepositoryTestResponse) Reset() {
+	*x = StartRepositoryTestResponse{}
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartRepositoryTestResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartRepositoryTestResponse) ProtoMessage() {}
+
+func (x *StartRepositoryTestResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartRepositoryTestResponse.ProtoReflect.Descriptor instead.
+func (*StartRepositoryTestResponse) Descriptor() ([]byte, []int) {
 	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *StartRepositoryTestResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+func (x *StartRepositoryTestResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestResponse) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestResponse) GetBaseTreeDigest() string {
+	if x != nil {
+		return x.BaseTreeDigest
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestResponse) GetSuiteId() string {
+	if x != nil {
+		return x.SuiteId
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestResponse) GetSuiteDigest() string {
+	if x != nil {
+		return x.SuiteDigest
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestResponse) GetOutcome() RepositoryTestOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return RepositoryTestOutcome_REPOSITORY_TEST_OUTCOME_UNSPECIFIED
+}
+
+func (x *StartRepositoryTestResponse) GetResultDigest() string {
+	if x != nil {
+		return x.ResultDigest
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestResponse) GetSourceIntactBefore() bool {
+	if x != nil {
+		return x.SourceIntactBefore
+	}
+	return false
+}
+
+func (x *StartRepositoryTestResponse) GetSourceIntactAfter() bool {
+	if x != nil {
+		return x.SourceIntactAfter
+	}
+	return false
+}
+
+func (x *StartRepositoryTestResponse) GetCleanupComplete() bool {
+	if x != nil {
+		return x.CleanupComplete
+	}
+	return false
+}
+
+func (x *StartRepositoryTestResponse) GetCleanupDigest() string {
+	if x != nil {
+		return x.CleanupDigest
+	}
+	return ""
+}
+
+func (x *StartRepositoryTestResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+type WaitRepositoryTestRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	OperationId    string                 `protobuf:"bytes,1,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	CaseId         string                 `protobuf:"bytes,2,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	BaseTreeDigest string                 `protobuf:"bytes,3,opt,name=base_tree_digest,json=baseTreeDigest,proto3" json:"base_tree_digest,omitempty"`
+	SuiteDigest    string                 `protobuf:"bytes,4,opt,name=suite_digest,json=suiteDigest,proto3" json:"suite_digest,omitempty"`
+	WaitSeconds    uint32                 `protobuf:"varint,5,opt,name=wait_seconds,json=waitSeconds,proto3" json:"wait_seconds,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *WaitRepositoryTestRequest) Reset() {
+	*x = WaitRepositoryTestRequest{}
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitRepositoryTestRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitRepositoryTestRequest) ProtoMessage() {}
+
+func (x *WaitRepositoryTestRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitRepositoryTestRequest.ProtoReflect.Descriptor instead.
+func (*WaitRepositoryTestRequest) Descriptor() ([]byte, []int) {
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *WaitRepositoryTestRequest) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *WaitRepositoryTestRequest) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *WaitRepositoryTestRequest) GetBaseTreeDigest() string {
+	if x != nil {
+		return x.BaseTreeDigest
+	}
+	return ""
+}
+
+func (x *WaitRepositoryTestRequest) GetSuiteDigest() string {
+	if x != nil {
+		return x.SuiteDigest
+	}
+	return ""
+}
+
+func (x *WaitRepositoryTestRequest) GetWaitSeconds() uint32 {
+	if x != nil {
+		return x.WaitSeconds
+	}
+	return 0
+}
+
+type WaitRepositoryTestResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Success            bool                   `protobuf:"varint,1,opt,name=success,proto3" json:"success,omitempty"`
+	OperationId        string                 `protobuf:"bytes,2,opt,name=operation_id,json=operationId,proto3" json:"operation_id,omitempty"`
+	CaseId             string                 `protobuf:"bytes,3,opt,name=case_id,json=caseId,proto3" json:"case_id,omitempty"`
+	BaseTreeDigest     string                 `protobuf:"bytes,4,opt,name=base_tree_digest,json=baseTreeDigest,proto3" json:"base_tree_digest,omitempty"`
+	SuiteId            string                 `protobuf:"bytes,5,opt,name=suite_id,json=suiteId,proto3" json:"suite_id,omitempty"`
+	SuiteDigest        string                 `protobuf:"bytes,6,opt,name=suite_digest,json=suiteDigest,proto3" json:"suite_digest,omitempty"`
+	Outcome            RepositoryTestOutcome  `protobuf:"varint,7,opt,name=outcome,proto3,enum=workspace_sandbox.v1.workspace.RepositoryTestOutcome" json:"outcome,omitempty"`
+	ResultDigest       string                 `protobuf:"bytes,8,opt,name=result_digest,json=resultDigest,proto3" json:"result_digest,omitempty"`
+	SourceIntactBefore bool                   `protobuf:"varint,9,opt,name=source_intact_before,json=sourceIntactBefore,proto3" json:"source_intact_before,omitempty"`
+	SourceIntactAfter  bool                   `protobuf:"varint,10,opt,name=source_intact_after,json=sourceIntactAfter,proto3" json:"source_intact_after,omitempty"`
+	CleanupComplete    bool                   `protobuf:"varint,11,opt,name=cleanup_complete,json=cleanupComplete,proto3" json:"cleanup_complete,omitempty"`
+	CleanupDigest      string                 `protobuf:"bytes,12,opt,name=cleanup_digest,json=cleanupDigest,proto3" json:"cleanup_digest,omitempty"`
+	Detail             string                 `protobuf:"bytes,13,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *WaitRepositoryTestResponse) Reset() {
+	*x = WaitRepositoryTestResponse{}
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WaitRepositoryTestResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WaitRepositoryTestResponse) ProtoMessage() {}
+
+func (x *WaitRepositoryTestResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WaitRepositoryTestResponse.ProtoReflect.Descriptor instead.
+func (*WaitRepositoryTestResponse) Descriptor() ([]byte, []int) {
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *WaitRepositoryTestResponse) GetSuccess() bool {
+	if x != nil {
+		return x.Success
+	}
+	return false
+}
+
+func (x *WaitRepositoryTestResponse) GetOperationId() string {
+	if x != nil {
+		return x.OperationId
+	}
+	return ""
+}
+
+func (x *WaitRepositoryTestResponse) GetCaseId() string {
+	if x != nil {
+		return x.CaseId
+	}
+	return ""
+}
+
+func (x *WaitRepositoryTestResponse) GetBaseTreeDigest() string {
+	if x != nil {
+		return x.BaseTreeDigest
+	}
+	return ""
+}
+
+func (x *WaitRepositoryTestResponse) GetSuiteId() string {
+	if x != nil {
+		return x.SuiteId
+	}
+	return ""
+}
+
+func (x *WaitRepositoryTestResponse) GetSuiteDigest() string {
+	if x != nil {
+		return x.SuiteDigest
+	}
+	return ""
+}
+
+func (x *WaitRepositoryTestResponse) GetOutcome() RepositoryTestOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return RepositoryTestOutcome_REPOSITORY_TEST_OUTCOME_UNSPECIFIED
+}
+
+func (x *WaitRepositoryTestResponse) GetResultDigest() string {
+	if x != nil {
+		return x.ResultDigest
+	}
+	return ""
+}
+
+func (x *WaitRepositoryTestResponse) GetSourceIntactBefore() bool {
+	if x != nil {
+		return x.SourceIntactBefore
+	}
+	return false
+}
+
+func (x *WaitRepositoryTestResponse) GetSourceIntactAfter() bool {
+	if x != nil {
+		return x.SourceIntactAfter
+	}
+	return false
+}
+
+func (x *WaitRepositoryTestResponse) GetCleanupComplete() bool {
+	if x != nil {
+		return x.CleanupComplete
+	}
+	return false
+}
+
+func (x *WaitRepositoryTestResponse) GetCleanupDigest() string {
+	if x != nil {
+		return x.CleanupDigest
+	}
+	return ""
+}
+
+func (x *WaitRepositoryTestResponse) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
 }
 
 type ReplayTestFile struct {
@@ -142,7 +648,7 @@ type ReplayTestFile struct {
 
 func (x *ReplayTestFile) Reset() {
 	*x = ReplayTestFile{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[0]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -154,7 +660,7 @@ func (x *ReplayTestFile) String() string {
 func (*ReplayTestFile) ProtoMessage() {}
 
 func (x *ReplayTestFile) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[0]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -167,7 +673,7 @@ func (x *ReplayTestFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayTestFile.ProtoReflect.Descriptor instead.
 func (*ReplayTestFile) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{0}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ReplayTestFile) GetRelativePath() string {
@@ -208,7 +714,7 @@ type StartReplayTestRequest struct {
 
 func (x *StartReplayTestRequest) Reset() {
 	*x = StartReplayTestRequest{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[1]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -220,7 +726,7 @@ func (x *StartReplayTestRequest) String() string {
 func (*StartReplayTestRequest) ProtoMessage() {}
 
 func (x *StartReplayTestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[1]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -233,7 +739,7 @@ func (x *StartReplayTestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartReplayTestRequest.ProtoReflect.Descriptor instead.
 func (*StartReplayTestRequest) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{1}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *StartReplayTestRequest) GetOperationIdempotencyKey() string {
@@ -320,7 +826,7 @@ type StartReplayTestResponse struct {
 
 func (x *StartReplayTestResponse) Reset() {
 	*x = StartReplayTestResponse{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[2]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -332,7 +838,7 @@ func (x *StartReplayTestResponse) String() string {
 func (*StartReplayTestResponse) ProtoMessage() {}
 
 func (x *StartReplayTestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[2]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -345,7 +851,7 @@ func (x *StartReplayTestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartReplayTestResponse.ProtoReflect.Descriptor instead.
 func (*StartReplayTestResponse) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{2}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *StartReplayTestResponse) GetSuccess() bool {
@@ -451,7 +957,7 @@ type WaitReplayTestRequest struct {
 
 func (x *WaitReplayTestRequest) Reset() {
 	*x = WaitReplayTestRequest{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[3]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -463,7 +969,7 @@ func (x *WaitReplayTestRequest) String() string {
 func (*WaitReplayTestRequest) ProtoMessage() {}
 
 func (x *WaitReplayTestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[3]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -476,7 +982,7 @@ func (x *WaitReplayTestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitReplayTestRequest.ProtoReflect.Descriptor instead.
 func (*WaitReplayTestRequest) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{3}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *WaitReplayTestRequest) GetOperationId() string {
@@ -528,7 +1034,7 @@ type WaitReplayTestResponse struct {
 
 func (x *WaitReplayTestResponse) Reset() {
 	*x = WaitReplayTestResponse{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[4]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -540,7 +1046,7 @@ func (x *WaitReplayTestResponse) String() string {
 func (*WaitReplayTestResponse) ProtoMessage() {}
 
 func (x *WaitReplayTestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[4]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -553,7 +1059,7 @@ func (x *WaitReplayTestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WaitReplayTestResponse.ProtoReflect.Descriptor instead.
 func (*WaitReplayTestResponse) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{4}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *WaitReplayTestResponse) GetSuccess() bool {
@@ -658,7 +1164,7 @@ type CreateReplaySealRequest struct {
 
 func (x *CreateReplaySealRequest) Reset() {
 	*x = CreateReplaySealRequest{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[5]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -670,7 +1176,7 @@ func (x *CreateReplaySealRequest) String() string {
 func (*CreateReplaySealRequest) ProtoMessage() {}
 
 func (x *CreateReplaySealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[5]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -683,7 +1189,7 @@ func (x *CreateReplaySealRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateReplaySealRequest.ProtoReflect.Descriptor instead.
 func (*CreateReplaySealRequest) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{5}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CreateReplaySealRequest) GetSandboxId() string {
@@ -721,7 +1227,7 @@ type CreateReplaySealResponse struct {
 
 func (x *CreateReplaySealResponse) Reset() {
 	*x = CreateReplaySealResponse{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[6]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -733,7 +1239,7 @@ func (x *CreateReplaySealResponse) String() string {
 func (*CreateReplaySealResponse) ProtoMessage() {}
 
 func (x *CreateReplaySealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[6]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -746,7 +1252,7 @@ func (x *CreateReplaySealResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateReplaySealResponse.ProtoReflect.Descriptor instead.
 func (*CreateReplaySealResponse) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{6}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateReplaySealResponse) GetSuccess() bool {
@@ -802,7 +1308,7 @@ type ResolveReplaySealRequest struct {
 
 func (x *ResolveReplaySealRequest) Reset() {
 	*x = ResolveReplaySealRequest{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[7]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -814,7 +1320,7 @@ func (x *ResolveReplaySealRequest) String() string {
 func (*ResolveReplaySealRequest) ProtoMessage() {}
 
 func (x *ResolveReplaySealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[7]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -827,7 +1333,7 @@ func (x *ResolveReplaySealRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveReplaySealRequest.ProtoReflect.Descriptor instead.
 func (*ResolveReplaySealRequest) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{7}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ResolveReplaySealRequest) GetCaseId() string {
@@ -864,7 +1370,7 @@ type ResolveReplaySealResponse struct {
 
 func (x *ResolveReplaySealResponse) Reset() {
 	*x = ResolveReplaySealResponse{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[8]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -876,7 +1382,7 @@ func (x *ResolveReplaySealResponse) String() string {
 func (*ResolveReplaySealResponse) ProtoMessage() {}
 
 func (x *ResolveReplaySealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[8]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -889,7 +1395,7 @@ func (x *ResolveReplaySealResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveReplaySealResponse.ProtoReflect.Descriptor instead.
 func (*ResolveReplaySealResponse) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{8}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ResolveReplaySealResponse) GetSuccess() bool {
@@ -938,7 +1444,7 @@ type VerifyReplaySealRequest struct {
 
 func (x *VerifyReplaySealRequest) Reset() {
 	*x = VerifyReplaySealRequest{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[9]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -950,7 +1456,7 @@ func (x *VerifyReplaySealRequest) String() string {
 func (*VerifyReplaySealRequest) ProtoMessage() {}
 
 func (x *VerifyReplaySealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[9]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -963,7 +1469,7 @@ func (x *VerifyReplaySealRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyReplaySealRequest.ProtoReflect.Descriptor instead.
 func (*VerifyReplaySealRequest) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{9}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *VerifyReplaySealRequest) GetCaseId() string {
@@ -1001,7 +1507,7 @@ type VerifyReplaySealResponse struct {
 
 func (x *VerifyReplaySealResponse) Reset() {
 	*x = VerifyReplaySealResponse{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[10]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1013,7 +1519,7 @@ func (x *VerifyReplaySealResponse) String() string {
 func (*VerifyReplaySealResponse) ProtoMessage() {}
 
 func (x *VerifyReplaySealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[10]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1026,7 +1532,7 @@ func (x *VerifyReplaySealResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VerifyReplaySealResponse.ProtoReflect.Descriptor instead.
 func (*VerifyReplaySealResponse) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{10}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *VerifyReplaySealResponse) GetSuccess() bool {
@@ -1080,7 +1586,7 @@ type ResolveWorkspaceRequest struct {
 
 func (x *ResolveWorkspaceRequest) Reset() {
 	*x = ResolveWorkspaceRequest{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[11]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1092,7 +1598,7 @@ func (x *ResolveWorkspaceRequest) String() string {
 func (*ResolveWorkspaceRequest) ProtoMessage() {}
 
 func (x *ResolveWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[11]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1105,7 +1611,7 @@ func (x *ResolveWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*ResolveWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{11}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ResolveWorkspaceRequest) GetSandboxId() string {
@@ -1127,7 +1633,7 @@ type ResolveWorkspaceResponse struct {
 
 func (x *ResolveWorkspaceResponse) Reset() {
 	*x = ResolveWorkspaceResponse{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[12]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1139,7 +1645,7 @@ func (x *ResolveWorkspaceResponse) String() string {
 func (*ResolveWorkspaceResponse) ProtoMessage() {}
 
 func (x *ResolveWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[12]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1152,7 +1658,7 @@ func (x *ResolveWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*ResolveWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{12}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ResolveWorkspaceResponse) GetSuccess() bool {
@@ -1197,7 +1703,7 @@ type CreateSandboxRequest struct {
 
 func (x *CreateSandboxRequest) Reset() {
 	*x = CreateSandboxRequest{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[13]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1209,7 +1715,7 @@ func (x *CreateSandboxRequest) String() string {
 func (*CreateSandboxRequest) ProtoMessage() {}
 
 func (x *CreateSandboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[13]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1222,7 +1728,7 @@ func (x *CreateSandboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSandboxRequest.ProtoReflect.Descriptor instead.
 func (*CreateSandboxRequest) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{13}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *CreateSandboxRequest) GetName() string {
@@ -1281,7 +1787,7 @@ type SandboxSummary struct {
 
 func (x *SandboxSummary) Reset() {
 	*x = SandboxSummary{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[14]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1293,7 +1799,7 @@ func (x *SandboxSummary) String() string {
 func (*SandboxSummary) ProtoMessage() {}
 
 func (x *SandboxSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[14]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1306,7 +1812,7 @@ func (x *SandboxSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SandboxSummary.ProtoReflect.Descriptor instead.
 func (*SandboxSummary) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{14}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SandboxSummary) GetSandboxId() string {
@@ -1361,7 +1867,7 @@ type CreateSandboxResponse struct {
 
 func (x *CreateSandboxResponse) Reset() {
 	*x = CreateSandboxResponse{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[15]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1373,7 +1879,7 @@ func (x *CreateSandboxResponse) String() string {
 func (*CreateSandboxResponse) ProtoMessage() {}
 
 func (x *CreateSandboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[15]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1386,7 +1892,7 @@ func (x *CreateSandboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateSandboxResponse.ProtoReflect.Descriptor instead.
 func (*CreateSandboxResponse) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{15}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreateSandboxResponse) GetSuccess() bool {
@@ -1412,7 +1918,7 @@ type GetSandboxDiffRequest struct {
 
 func (x *GetSandboxDiffRequest) Reset() {
 	*x = GetSandboxDiffRequest{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[16]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1424,7 +1930,7 @@ func (x *GetSandboxDiffRequest) String() string {
 func (*GetSandboxDiffRequest) ProtoMessage() {}
 
 func (x *GetSandboxDiffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[16]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1437,7 +1943,7 @@ func (x *GetSandboxDiffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSandboxDiffRequest.ProtoReflect.Descriptor instead.
 func (*GetSandboxDiffRequest) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{16}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetSandboxDiffRequest) GetSandboxId() string {
@@ -1459,7 +1965,7 @@ type DiffFile struct {
 
 func (x *DiffFile) Reset() {
 	*x = DiffFile{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[17]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1471,7 +1977,7 @@ func (x *DiffFile) String() string {
 func (*DiffFile) ProtoMessage() {}
 
 func (x *DiffFile) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[17]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1484,7 +1990,7 @@ func (x *DiffFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffFile.ProtoReflect.Descriptor instead.
 func (*DiffFile) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{17}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DiffFile) GetPath() string {
@@ -1530,7 +2036,7 @@ type DiffStats struct {
 
 func (x *DiffStats) Reset() {
 	*x = DiffStats{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[18]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1542,7 +2048,7 @@ func (x *DiffStats) String() string {
 func (*DiffStats) ProtoMessage() {}
 
 func (x *DiffStats) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[18]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1555,7 +2061,7 @@ func (x *DiffStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffStats.ProtoReflect.Descriptor instead.
 func (*DiffStats) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{18}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DiffStats) GetFilesChanged() int32 {
@@ -1623,7 +2129,7 @@ type GetSandboxDiffResponse struct {
 
 func (x *GetSandboxDiffResponse) Reset() {
 	*x = GetSandboxDiffResponse{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[19]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1635,7 +2141,7 @@ func (x *GetSandboxDiffResponse) String() string {
 func (*GetSandboxDiffResponse) ProtoMessage() {}
 
 func (x *GetSandboxDiffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[19]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1648,7 +2154,7 @@ func (x *GetSandboxDiffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSandboxDiffResponse.ProtoReflect.Descriptor instead.
 func (*GetSandboxDiffResponse) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{19}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetSandboxDiffResponse) GetSuccess() bool {
@@ -1718,7 +2224,7 @@ type PromoteSandboxRequest struct {
 
 func (x *PromoteSandboxRequest) Reset() {
 	*x = PromoteSandboxRequest{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[20]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1730,7 +2236,7 @@ func (x *PromoteSandboxRequest) String() string {
 func (*PromoteSandboxRequest) ProtoMessage() {}
 
 func (x *PromoteSandboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[20]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1743,7 +2249,7 @@ func (x *PromoteSandboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromoteSandboxRequest.ProtoReflect.Descriptor instead.
 func (*PromoteSandboxRequest) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{20}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *PromoteSandboxRequest) GetSandboxId() string {
@@ -1827,7 +2333,7 @@ type PromoteSandboxResponse struct {
 
 func (x *PromoteSandboxResponse) Reset() {
 	*x = PromoteSandboxResponse{}
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[21]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1839,7 +2345,7 @@ func (x *PromoteSandboxResponse) String() string {
 func (*PromoteSandboxResponse) ProtoMessage() {}
 
 func (x *PromoteSandboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[21]
+	mi := &file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1852,7 +2358,7 @@ func (x *PromoteSandboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PromoteSandboxResponse.ProtoReflect.Descriptor instead.
 func (*PromoteSandboxResponse) Descriptor() ([]byte, []int) {
-	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{21}
+	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *PromoteSandboxResponse) GetSuccess() bool {
@@ -1929,7 +2435,52 @@ var File_workspace_sandbox_v1_workspace_workspace_proto protoreflect.FileDescrip
 
 const file_workspace_sandbox_v1_workspace_workspace_proto_rawDesc = "" +
 	"\n" +
-	".workspace-sandbox/v1/workspace/workspace.proto\x12\x1eworkspace_sandbox.v1.workspace\"g\n" +
+	".workspace-sandbox/v1/workspace/workspace.proto\x12\x1eworkspace_sandbox.v1.workspace\"\xa3\x02\n" +
+	"\x1aStartRepositoryTestRequest\x12:\n" +
+	"\x19operation_idempotency_key\x18\x01 \x01(\tR\x17operationIdempotencyKey\x12\x17\n" +
+	"\acase_id\x18\x02 \x01(\tR\x06caseId\x12\x1f\n" +
+	"\vseal_digest\x18\x03 \x01(\tR\n" +
+	"sealDigest\x12(\n" +
+	"\x10base_tree_digest\x18\x04 \x01(\tR\x0ebaseTreeDigest\x12\x19\n" +
+	"\bsuite_id\x18\x05 \x01(\tR\asuiteId\x12!\n" +
+	"\fsuite_digest\x18\x06 \x01(\tR\vsuiteDigest\x12'\n" +
+	"\x0ftimeout_seconds\x18\a \x01(\rR\x0etimeoutSeconds\"\x9d\x04\n" +
+	"\x1bStartRepositoryTestResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\x12!\n" +
+	"\foperation_id\x18\x02 \x01(\tR\voperationId\x12\x17\n" +
+	"\acase_id\x18\x03 \x01(\tR\x06caseId\x12(\n" +
+	"\x10base_tree_digest\x18\x04 \x01(\tR\x0ebaseTreeDigest\x12\x19\n" +
+	"\bsuite_id\x18\x05 \x01(\tR\asuiteId\x12!\n" +
+	"\fsuite_digest\x18\x06 \x01(\tR\vsuiteDigest\x12O\n" +
+	"\aoutcome\x18\a \x01(\x0e25.workspace_sandbox.v1.workspace.RepositoryTestOutcomeR\aoutcome\x12#\n" +
+	"\rresult_digest\x18\b \x01(\tR\fresultDigest\x120\n" +
+	"\x14source_intact_before\x18\t \x01(\bR\x12sourceIntactBefore\x12.\n" +
+	"\x13source_intact_after\x18\n" +
+	" \x01(\bR\x11sourceIntactAfter\x12)\n" +
+	"\x10cleanup_complete\x18\v \x01(\bR\x0fcleanupComplete\x12%\n" +
+	"\x0ecleanup_digest\x18\f \x01(\tR\rcleanupDigest\x12\x16\n" +
+	"\x06detail\x18\r \x01(\tR\x06detail\"\xc7\x01\n" +
+	"\x19WaitRepositoryTestRequest\x12!\n" +
+	"\foperation_id\x18\x01 \x01(\tR\voperationId\x12\x17\n" +
+	"\acase_id\x18\x02 \x01(\tR\x06caseId\x12(\n" +
+	"\x10base_tree_digest\x18\x03 \x01(\tR\x0ebaseTreeDigest\x12!\n" +
+	"\fsuite_digest\x18\x04 \x01(\tR\vsuiteDigest\x12!\n" +
+	"\fwait_seconds\x18\x05 \x01(\rR\vwaitSeconds\"\x9c\x04\n" +
+	"\x1aWaitRepositoryTestResponse\x12\x18\n" +
+	"\asuccess\x18\x01 \x01(\bR\asuccess\x12!\n" +
+	"\foperation_id\x18\x02 \x01(\tR\voperationId\x12\x17\n" +
+	"\acase_id\x18\x03 \x01(\tR\x06caseId\x12(\n" +
+	"\x10base_tree_digest\x18\x04 \x01(\tR\x0ebaseTreeDigest\x12\x19\n" +
+	"\bsuite_id\x18\x05 \x01(\tR\asuiteId\x12!\n" +
+	"\fsuite_digest\x18\x06 \x01(\tR\vsuiteDigest\x12O\n" +
+	"\aoutcome\x18\a \x01(\x0e25.workspace_sandbox.v1.workspace.RepositoryTestOutcomeR\aoutcome\x12#\n" +
+	"\rresult_digest\x18\b \x01(\tR\fresultDigest\x120\n" +
+	"\x14source_intact_before\x18\t \x01(\bR\x12sourceIntactBefore\x12.\n" +
+	"\x13source_intact_after\x18\n" +
+	" \x01(\bR\x11sourceIntactAfter\x12)\n" +
+	"\x10cleanup_complete\x18\v \x01(\bR\x0fcleanupComplete\x12%\n" +
+	"\x0ecleanup_digest\x18\f \x01(\tR\rcleanupDigest\x12\x16\n" +
+	"\x06detail\x18\r \x01(\tR\x06detail\"g\n" +
 	"\x0eReplayTestFile\x12#\n" +
 	"\rrelative_path\x18\x01 \x01(\tR\frelativePath\x12\x18\n" +
 	"\acontent\x18\x02 \x01(\fR\acontent\x12\x16\n" +
@@ -2110,7 +2661,14 @@ const file_workspace_sandbox_v1_workspace_workspace_proto_rawDesc = "" +
 	"\x05error\x18\b \x01(\tR\x05error\x12\x1b\n" +
 	"\tdiff_path\x18\t \x01(\tR\bdiffPath\x120\n" +
 	"\x14applied_patch_sha256\x18\n" +
-	" \x01(\tR\x12appliedPatchSha256*\xf7\x01\n" +
+	" \x01(\tR\x12appliedPatchSha256*\x89\x02\n" +
+	"\x15RepositoryTestOutcome\x12'\n" +
+	"#REPOSITORY_TEST_OUTCOME_UNSPECIFIED\x10\x00\x12#\n" +
+	"\x1fREPOSITORY_TEST_OUTCOME_RUNNING\x10\x01\x12\"\n" +
+	"\x1eREPOSITORY_TEST_OUTCOME_PASSED\x10\x02\x12\"\n" +
+	"\x1eREPOSITORY_TEST_OUTCOME_FAILED\x10\x03\x121\n" +
+	"-REPOSITORY_TEST_OUTCOME_INFRASTRUCTURE_FAILED\x10\x04\x12'\n" +
+	"#REPOSITORY_TEST_OUTCOME_INTERRUPTED\x10\x05*\xf7\x01\n" +
 	"\x11ReplayTestOutcome\x12#\n" +
 	"\x1fREPLAY_TEST_OUTCOME_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bREPLAY_TEST_OUTCOME_RUNNING\x10\x01\x12\x1e\n" +
@@ -2122,7 +2680,7 @@ const file_workspace_sandbox_v1_workspace_workspace_proto_rawDesc = "" +
 	"\x1cREPLAY_SEAL_ROLE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17REPLAY_SEAL_ROLE_SOURCE\x10\x01\x12\x1e\n" +
 	"\x1aREPLAY_SEAL_ROLE_CANDIDATE\x10\x02\x12\x1e\n" +
-	"\x1aREPLAY_SEAL_ROLE_REFERENCE\x10\x032\xc2\t\n" +
+	"\x1aREPLAY_SEAL_ROLE_REFERENCE\x10\x032\xe1\v\n" +
 	"\x17WorkspaceSandboxService\x12\x85\x01\n" +
 	"\x10ResolveWorkspace\x127.workspace_sandbox.v1.workspace.ResolveWorkspaceRequest\x1a8.workspace_sandbox.v1.workspace.ResolveWorkspaceResponse\x12|\n" +
 	"\rCreateSandbox\x124.workspace_sandbox.v1.workspace.CreateSandboxRequest\x1a5.workspace_sandbox.v1.workspace.CreateSandboxResponse\x12\x7f\n" +
@@ -2132,7 +2690,9 @@ const file_workspace_sandbox_v1_workspace_workspace_proto_rawDesc = "" +
 	"\x11ResolveReplaySeal\x128.workspace_sandbox.v1.workspace.ResolveReplaySealRequest\x1a9.workspace_sandbox.v1.workspace.ResolveReplaySealResponse\x12\x85\x01\n" +
 	"\x10VerifyReplaySeal\x127.workspace_sandbox.v1.workspace.VerifyReplaySealRequest\x1a8.workspace_sandbox.v1.workspace.VerifyReplaySealResponse\x12\x82\x01\n" +
 	"\x0fStartReplayTest\x126.workspace_sandbox.v1.workspace.StartReplayTestRequest\x1a7.workspace_sandbox.v1.workspace.StartReplayTestResponse\x12\x7f\n" +
-	"\x0eWaitReplayTest\x125.workspace_sandbox.v1.workspace.WaitReplayTestRequest\x1a6.workspace_sandbox.v1.workspace.WaitReplayTestResponseBYZWgithub.com/vrooli/vrooli/packages/proto/gen/go/workspace-sandbox/v1/workspace;workspaceb\x06proto3"
+	"\x0eWaitReplayTest\x125.workspace_sandbox.v1.workspace.WaitReplayTestRequest\x1a6.workspace_sandbox.v1.workspace.WaitReplayTestResponse\x12\x8e\x01\n" +
+	"\x13StartRepositoryTest\x12:.workspace_sandbox.v1.workspace.StartRepositoryTestRequest\x1a;.workspace_sandbox.v1.workspace.StartRepositoryTestResponse\x12\x8b\x01\n" +
+	"\x12WaitRepositoryTest\x129.workspace_sandbox.v1.workspace.WaitRepositoryTestRequest\x1a:.workspace_sandbox.v1.workspace.WaitRepositoryTestResponseBYZWgithub.com/vrooli/vrooli/packages/proto/gen/go/workspace-sandbox/v1/workspace;workspaceb\x06proto3"
 
 var (
 	file_workspace_sandbox_v1_workspace_workspace_proto_rawDescOnce sync.Once
@@ -2146,73 +2706,84 @@ func file_workspace_sandbox_v1_workspace_workspace_proto_rawDescGZIP() []byte {
 	return file_workspace_sandbox_v1_workspace_workspace_proto_rawDescData
 }
 
-var file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_workspace_sandbox_v1_workspace_workspace_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_workspace_sandbox_v1_workspace_workspace_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_workspace_sandbox_v1_workspace_workspace_proto_goTypes = []any{
-	(ReplayTestOutcome)(0),            // 0: workspace_sandbox.v1.workspace.ReplayTestOutcome
-	(ReplaySealRole)(0),               // 1: workspace_sandbox.v1.workspace.ReplaySealRole
-	(*ReplayTestFile)(nil),            // 2: workspace_sandbox.v1.workspace.ReplayTestFile
-	(*StartReplayTestRequest)(nil),    // 3: workspace_sandbox.v1.workspace.StartReplayTestRequest
-	(*StartReplayTestResponse)(nil),   // 4: workspace_sandbox.v1.workspace.StartReplayTestResponse
-	(*WaitReplayTestRequest)(nil),     // 5: workspace_sandbox.v1.workspace.WaitReplayTestRequest
-	(*WaitReplayTestResponse)(nil),    // 6: workspace_sandbox.v1.workspace.WaitReplayTestResponse
-	(*CreateReplaySealRequest)(nil),   // 7: workspace_sandbox.v1.workspace.CreateReplaySealRequest
-	(*CreateReplaySealResponse)(nil),  // 8: workspace_sandbox.v1.workspace.CreateReplaySealResponse
-	(*ResolveReplaySealRequest)(nil),  // 9: workspace_sandbox.v1.workspace.ResolveReplaySealRequest
-	(*ResolveReplaySealResponse)(nil), // 10: workspace_sandbox.v1.workspace.ResolveReplaySealResponse
-	(*VerifyReplaySealRequest)(nil),   // 11: workspace_sandbox.v1.workspace.VerifyReplaySealRequest
-	(*VerifyReplaySealResponse)(nil),  // 12: workspace_sandbox.v1.workspace.VerifyReplaySealResponse
-	(*ResolveWorkspaceRequest)(nil),   // 13: workspace_sandbox.v1.workspace.ResolveWorkspaceRequest
-	(*ResolveWorkspaceResponse)(nil),  // 14: workspace_sandbox.v1.workspace.ResolveWorkspaceResponse
-	(*CreateSandboxRequest)(nil),      // 15: workspace_sandbox.v1.workspace.CreateSandboxRequest
-	(*SandboxSummary)(nil),            // 16: workspace_sandbox.v1.workspace.SandboxSummary
-	(*CreateSandboxResponse)(nil),     // 17: workspace_sandbox.v1.workspace.CreateSandboxResponse
-	(*GetSandboxDiffRequest)(nil),     // 18: workspace_sandbox.v1.workspace.GetSandboxDiffRequest
-	(*DiffFile)(nil),                  // 19: workspace_sandbox.v1.workspace.DiffFile
-	(*DiffStats)(nil),                 // 20: workspace_sandbox.v1.workspace.DiffStats
-	(*GetSandboxDiffResponse)(nil),    // 21: workspace_sandbox.v1.workspace.GetSandboxDiffResponse
-	(*PromoteSandboxRequest)(nil),     // 22: workspace_sandbox.v1.workspace.PromoteSandboxRequest
-	(*PromoteSandboxResponse)(nil),    // 23: workspace_sandbox.v1.workspace.PromoteSandboxResponse
+	(RepositoryTestOutcome)(0),          // 0: workspace_sandbox.v1.workspace.RepositoryTestOutcome
+	(ReplayTestOutcome)(0),              // 1: workspace_sandbox.v1.workspace.ReplayTestOutcome
+	(ReplaySealRole)(0),                 // 2: workspace_sandbox.v1.workspace.ReplaySealRole
+	(*StartRepositoryTestRequest)(nil),  // 3: workspace_sandbox.v1.workspace.StartRepositoryTestRequest
+	(*StartRepositoryTestResponse)(nil), // 4: workspace_sandbox.v1.workspace.StartRepositoryTestResponse
+	(*WaitRepositoryTestRequest)(nil),   // 5: workspace_sandbox.v1.workspace.WaitRepositoryTestRequest
+	(*WaitRepositoryTestResponse)(nil),  // 6: workspace_sandbox.v1.workspace.WaitRepositoryTestResponse
+	(*ReplayTestFile)(nil),              // 7: workspace_sandbox.v1.workspace.ReplayTestFile
+	(*StartReplayTestRequest)(nil),      // 8: workspace_sandbox.v1.workspace.StartReplayTestRequest
+	(*StartReplayTestResponse)(nil),     // 9: workspace_sandbox.v1.workspace.StartReplayTestResponse
+	(*WaitReplayTestRequest)(nil),       // 10: workspace_sandbox.v1.workspace.WaitReplayTestRequest
+	(*WaitReplayTestResponse)(nil),      // 11: workspace_sandbox.v1.workspace.WaitReplayTestResponse
+	(*CreateReplaySealRequest)(nil),     // 12: workspace_sandbox.v1.workspace.CreateReplaySealRequest
+	(*CreateReplaySealResponse)(nil),    // 13: workspace_sandbox.v1.workspace.CreateReplaySealResponse
+	(*ResolveReplaySealRequest)(nil),    // 14: workspace_sandbox.v1.workspace.ResolveReplaySealRequest
+	(*ResolveReplaySealResponse)(nil),   // 15: workspace_sandbox.v1.workspace.ResolveReplaySealResponse
+	(*VerifyReplaySealRequest)(nil),     // 16: workspace_sandbox.v1.workspace.VerifyReplaySealRequest
+	(*VerifyReplaySealResponse)(nil),    // 17: workspace_sandbox.v1.workspace.VerifyReplaySealResponse
+	(*ResolveWorkspaceRequest)(nil),     // 18: workspace_sandbox.v1.workspace.ResolveWorkspaceRequest
+	(*ResolveWorkspaceResponse)(nil),    // 19: workspace_sandbox.v1.workspace.ResolveWorkspaceResponse
+	(*CreateSandboxRequest)(nil),        // 20: workspace_sandbox.v1.workspace.CreateSandboxRequest
+	(*SandboxSummary)(nil),              // 21: workspace_sandbox.v1.workspace.SandboxSummary
+	(*CreateSandboxResponse)(nil),       // 22: workspace_sandbox.v1.workspace.CreateSandboxResponse
+	(*GetSandboxDiffRequest)(nil),       // 23: workspace_sandbox.v1.workspace.GetSandboxDiffRequest
+	(*DiffFile)(nil),                    // 24: workspace_sandbox.v1.workspace.DiffFile
+	(*DiffStats)(nil),                   // 25: workspace_sandbox.v1.workspace.DiffStats
+	(*GetSandboxDiffResponse)(nil),      // 26: workspace_sandbox.v1.workspace.GetSandboxDiffResponse
+	(*PromoteSandboxRequest)(nil),       // 27: workspace_sandbox.v1.workspace.PromoteSandboxRequest
+	(*PromoteSandboxResponse)(nil),      // 28: workspace_sandbox.v1.workspace.PromoteSandboxResponse
 }
 var file_workspace_sandbox_v1_workspace_workspace_proto_depIdxs = []int32{
-	1,  // 0: workspace_sandbox.v1.workspace.StartReplayTestRequest.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
-	2,  // 1: workspace_sandbox.v1.workspace.StartReplayTestRequest.files:type_name -> workspace_sandbox.v1.workspace.ReplayTestFile
-	1,  // 2: workspace_sandbox.v1.workspace.StartReplayTestResponse.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
-	0,  // 3: workspace_sandbox.v1.workspace.StartReplayTestResponse.outcome:type_name -> workspace_sandbox.v1.workspace.ReplayTestOutcome
-	1,  // 4: workspace_sandbox.v1.workspace.WaitReplayTestResponse.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
-	0,  // 5: workspace_sandbox.v1.workspace.WaitReplayTestResponse.outcome:type_name -> workspace_sandbox.v1.workspace.ReplayTestOutcome
-	1,  // 6: workspace_sandbox.v1.workspace.CreateReplaySealRequest.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
-	1,  // 7: workspace_sandbox.v1.workspace.CreateReplaySealResponse.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
-	1,  // 8: workspace_sandbox.v1.workspace.ResolveReplaySealRequest.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
-	1,  // 9: workspace_sandbox.v1.workspace.ResolveReplaySealResponse.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
-	1,  // 10: workspace_sandbox.v1.workspace.VerifyReplaySealRequest.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
-	1,  // 11: workspace_sandbox.v1.workspace.VerifyReplaySealResponse.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
-	16, // 12: workspace_sandbox.v1.workspace.CreateSandboxResponse.sandbox:type_name -> workspace_sandbox.v1.workspace.SandboxSummary
-	19, // 13: workspace_sandbox.v1.workspace.GetSandboxDiffResponse.files:type_name -> workspace_sandbox.v1.workspace.DiffFile
-	20, // 14: workspace_sandbox.v1.workspace.GetSandboxDiffResponse.stats:type_name -> workspace_sandbox.v1.workspace.DiffStats
-	13, // 15: workspace_sandbox.v1.workspace.WorkspaceSandboxService.ResolveWorkspace:input_type -> workspace_sandbox.v1.workspace.ResolveWorkspaceRequest
-	15, // 16: workspace_sandbox.v1.workspace.WorkspaceSandboxService.CreateSandbox:input_type -> workspace_sandbox.v1.workspace.CreateSandboxRequest
-	18, // 17: workspace_sandbox.v1.workspace.WorkspaceSandboxService.GetSandboxDiff:input_type -> workspace_sandbox.v1.workspace.GetSandboxDiffRequest
-	22, // 18: workspace_sandbox.v1.workspace.WorkspaceSandboxService.PromoteSandbox:input_type -> workspace_sandbox.v1.workspace.PromoteSandboxRequest
-	7,  // 19: workspace_sandbox.v1.workspace.WorkspaceSandboxService.CreateReplaySeal:input_type -> workspace_sandbox.v1.workspace.CreateReplaySealRequest
-	9,  // 20: workspace_sandbox.v1.workspace.WorkspaceSandboxService.ResolveReplaySeal:input_type -> workspace_sandbox.v1.workspace.ResolveReplaySealRequest
-	11, // 21: workspace_sandbox.v1.workspace.WorkspaceSandboxService.VerifyReplaySeal:input_type -> workspace_sandbox.v1.workspace.VerifyReplaySealRequest
-	3,  // 22: workspace_sandbox.v1.workspace.WorkspaceSandboxService.StartReplayTest:input_type -> workspace_sandbox.v1.workspace.StartReplayTestRequest
-	5,  // 23: workspace_sandbox.v1.workspace.WorkspaceSandboxService.WaitReplayTest:input_type -> workspace_sandbox.v1.workspace.WaitReplayTestRequest
-	14, // 24: workspace_sandbox.v1.workspace.WorkspaceSandboxService.ResolveWorkspace:output_type -> workspace_sandbox.v1.workspace.ResolveWorkspaceResponse
-	17, // 25: workspace_sandbox.v1.workspace.WorkspaceSandboxService.CreateSandbox:output_type -> workspace_sandbox.v1.workspace.CreateSandboxResponse
-	21, // 26: workspace_sandbox.v1.workspace.WorkspaceSandboxService.GetSandboxDiff:output_type -> workspace_sandbox.v1.workspace.GetSandboxDiffResponse
-	23, // 27: workspace_sandbox.v1.workspace.WorkspaceSandboxService.PromoteSandbox:output_type -> workspace_sandbox.v1.workspace.PromoteSandboxResponse
-	8,  // 28: workspace_sandbox.v1.workspace.WorkspaceSandboxService.CreateReplaySeal:output_type -> workspace_sandbox.v1.workspace.CreateReplaySealResponse
-	10, // 29: workspace_sandbox.v1.workspace.WorkspaceSandboxService.ResolveReplaySeal:output_type -> workspace_sandbox.v1.workspace.ResolveReplaySealResponse
-	12, // 30: workspace_sandbox.v1.workspace.WorkspaceSandboxService.VerifyReplaySeal:output_type -> workspace_sandbox.v1.workspace.VerifyReplaySealResponse
-	4,  // 31: workspace_sandbox.v1.workspace.WorkspaceSandboxService.StartReplayTest:output_type -> workspace_sandbox.v1.workspace.StartReplayTestResponse
-	6,  // 32: workspace_sandbox.v1.workspace.WorkspaceSandboxService.WaitReplayTest:output_type -> workspace_sandbox.v1.workspace.WaitReplayTestResponse
-	24, // [24:33] is the sub-list for method output_type
-	15, // [15:24] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	0,  // 0: workspace_sandbox.v1.workspace.StartRepositoryTestResponse.outcome:type_name -> workspace_sandbox.v1.workspace.RepositoryTestOutcome
+	0,  // 1: workspace_sandbox.v1.workspace.WaitRepositoryTestResponse.outcome:type_name -> workspace_sandbox.v1.workspace.RepositoryTestOutcome
+	2,  // 2: workspace_sandbox.v1.workspace.StartReplayTestRequest.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
+	7,  // 3: workspace_sandbox.v1.workspace.StartReplayTestRequest.files:type_name -> workspace_sandbox.v1.workspace.ReplayTestFile
+	2,  // 4: workspace_sandbox.v1.workspace.StartReplayTestResponse.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
+	1,  // 5: workspace_sandbox.v1.workspace.StartReplayTestResponse.outcome:type_name -> workspace_sandbox.v1.workspace.ReplayTestOutcome
+	2,  // 6: workspace_sandbox.v1.workspace.WaitReplayTestResponse.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
+	1,  // 7: workspace_sandbox.v1.workspace.WaitReplayTestResponse.outcome:type_name -> workspace_sandbox.v1.workspace.ReplayTestOutcome
+	2,  // 8: workspace_sandbox.v1.workspace.CreateReplaySealRequest.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
+	2,  // 9: workspace_sandbox.v1.workspace.CreateReplaySealResponse.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
+	2,  // 10: workspace_sandbox.v1.workspace.ResolveReplaySealRequest.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
+	2,  // 11: workspace_sandbox.v1.workspace.ResolveReplaySealResponse.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
+	2,  // 12: workspace_sandbox.v1.workspace.VerifyReplaySealRequest.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
+	2,  // 13: workspace_sandbox.v1.workspace.VerifyReplaySealResponse.role:type_name -> workspace_sandbox.v1.workspace.ReplaySealRole
+	21, // 14: workspace_sandbox.v1.workspace.CreateSandboxResponse.sandbox:type_name -> workspace_sandbox.v1.workspace.SandboxSummary
+	24, // 15: workspace_sandbox.v1.workspace.GetSandboxDiffResponse.files:type_name -> workspace_sandbox.v1.workspace.DiffFile
+	25, // 16: workspace_sandbox.v1.workspace.GetSandboxDiffResponse.stats:type_name -> workspace_sandbox.v1.workspace.DiffStats
+	18, // 17: workspace_sandbox.v1.workspace.WorkspaceSandboxService.ResolveWorkspace:input_type -> workspace_sandbox.v1.workspace.ResolveWorkspaceRequest
+	20, // 18: workspace_sandbox.v1.workspace.WorkspaceSandboxService.CreateSandbox:input_type -> workspace_sandbox.v1.workspace.CreateSandboxRequest
+	23, // 19: workspace_sandbox.v1.workspace.WorkspaceSandboxService.GetSandboxDiff:input_type -> workspace_sandbox.v1.workspace.GetSandboxDiffRequest
+	27, // 20: workspace_sandbox.v1.workspace.WorkspaceSandboxService.PromoteSandbox:input_type -> workspace_sandbox.v1.workspace.PromoteSandboxRequest
+	12, // 21: workspace_sandbox.v1.workspace.WorkspaceSandboxService.CreateReplaySeal:input_type -> workspace_sandbox.v1.workspace.CreateReplaySealRequest
+	14, // 22: workspace_sandbox.v1.workspace.WorkspaceSandboxService.ResolveReplaySeal:input_type -> workspace_sandbox.v1.workspace.ResolveReplaySealRequest
+	16, // 23: workspace_sandbox.v1.workspace.WorkspaceSandboxService.VerifyReplaySeal:input_type -> workspace_sandbox.v1.workspace.VerifyReplaySealRequest
+	8,  // 24: workspace_sandbox.v1.workspace.WorkspaceSandboxService.StartReplayTest:input_type -> workspace_sandbox.v1.workspace.StartReplayTestRequest
+	10, // 25: workspace_sandbox.v1.workspace.WorkspaceSandboxService.WaitReplayTest:input_type -> workspace_sandbox.v1.workspace.WaitReplayTestRequest
+	3,  // 26: workspace_sandbox.v1.workspace.WorkspaceSandboxService.StartRepositoryTest:input_type -> workspace_sandbox.v1.workspace.StartRepositoryTestRequest
+	5,  // 27: workspace_sandbox.v1.workspace.WorkspaceSandboxService.WaitRepositoryTest:input_type -> workspace_sandbox.v1.workspace.WaitRepositoryTestRequest
+	19, // 28: workspace_sandbox.v1.workspace.WorkspaceSandboxService.ResolveWorkspace:output_type -> workspace_sandbox.v1.workspace.ResolveWorkspaceResponse
+	22, // 29: workspace_sandbox.v1.workspace.WorkspaceSandboxService.CreateSandbox:output_type -> workspace_sandbox.v1.workspace.CreateSandboxResponse
+	26, // 30: workspace_sandbox.v1.workspace.WorkspaceSandboxService.GetSandboxDiff:output_type -> workspace_sandbox.v1.workspace.GetSandboxDiffResponse
+	28, // 31: workspace_sandbox.v1.workspace.WorkspaceSandboxService.PromoteSandbox:output_type -> workspace_sandbox.v1.workspace.PromoteSandboxResponse
+	13, // 32: workspace_sandbox.v1.workspace.WorkspaceSandboxService.CreateReplaySeal:output_type -> workspace_sandbox.v1.workspace.CreateReplaySealResponse
+	15, // 33: workspace_sandbox.v1.workspace.WorkspaceSandboxService.ResolveReplaySeal:output_type -> workspace_sandbox.v1.workspace.ResolveReplaySealResponse
+	17, // 34: workspace_sandbox.v1.workspace.WorkspaceSandboxService.VerifyReplaySeal:output_type -> workspace_sandbox.v1.workspace.VerifyReplaySealResponse
+	9,  // 35: workspace_sandbox.v1.workspace.WorkspaceSandboxService.StartReplayTest:output_type -> workspace_sandbox.v1.workspace.StartReplayTestResponse
+	11, // 36: workspace_sandbox.v1.workspace.WorkspaceSandboxService.WaitReplayTest:output_type -> workspace_sandbox.v1.workspace.WaitReplayTestResponse
+	4,  // 37: workspace_sandbox.v1.workspace.WorkspaceSandboxService.StartRepositoryTest:output_type -> workspace_sandbox.v1.workspace.StartRepositoryTestResponse
+	6,  // 38: workspace_sandbox.v1.workspace.WorkspaceSandboxService.WaitRepositoryTest:output_type -> workspace_sandbox.v1.workspace.WaitRepositoryTestResponse
+	28, // [28:39] is the sub-list for method output_type
+	17, // [17:28] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_workspace_sandbox_v1_workspace_workspace_proto_init() }
@@ -2225,8 +2796,8 @@ func file_workspace_sandbox_v1_workspace_workspace_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_workspace_sandbox_v1_workspace_workspace_proto_rawDesc), len(file_workspace_sandbox_v1_workspace_workspace_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   22,
+			NumEnums:      3,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

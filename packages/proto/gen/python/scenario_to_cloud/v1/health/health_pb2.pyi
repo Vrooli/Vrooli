@@ -63,7 +63,7 @@ class HealthCheck(_message.Message):
     def __init__(self, id: _Optional[str] = ..., status: _Optional[_Union[CheckStatus, str]] = ..., reason_code: _Optional[str] = ..., detail: _Optional[str] = ...) -> None: ...
 
 class HealthObservation(_message.Message):
-    __slots__ = ("deployment_id", "target_id", "observed_release_digest", "observed_configuration_digest", "observed_at", "status", "checks", "freshness", "producer_ref", "partial", "missing_dependencies", "next_actions")
+    __slots__ = ("deployment_id", "target_id", "observed_release_digest", "observed_configuration_digest", "observed_at", "status", "checks", "freshness", "producer_ref", "partial", "missing_dependencies", "next_actions", "certificate_lifecycle")
     DEPLOYMENT_ID_FIELD_NUMBER: _ClassVar[int]
     TARGET_ID_FIELD_NUMBER: _ClassVar[int]
     OBSERVED_RELEASE_DIGEST_FIELD_NUMBER: _ClassVar[int]
@@ -76,6 +76,7 @@ class HealthObservation(_message.Message):
     PARTIAL_FIELD_NUMBER: _ClassVar[int]
     MISSING_DEPENDENCIES_FIELD_NUMBER: _ClassVar[int]
     NEXT_ACTIONS_FIELD_NUMBER: _ClassVar[int]
+    CERTIFICATE_LIFECYCLE_FIELD_NUMBER: _ClassVar[int]
     deployment_id: str
     target_id: str
     observed_release_digest: str
@@ -88,7 +89,22 @@ class HealthObservation(_message.Message):
     partial: bool
     missing_dependencies: _containers.RepeatedScalarFieldContainer[str]
     next_actions: _containers.RepeatedCompositeFieldContainer[_errors_pb2.NextAction]
-    def __init__(self, deployment_id: _Optional[str] = ..., target_id: _Optional[str] = ..., observed_release_digest: _Optional[str] = ..., observed_configuration_digest: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., status: _Optional[_Union[HealthStatus, str]] = ..., checks: _Optional[_Iterable[_Union[HealthCheck, _Mapping]]] = ..., freshness: _Optional[_Union[Freshness, str]] = ..., producer_ref: _Optional[str] = ..., partial: _Optional[bool] = ..., missing_dependencies: _Optional[_Iterable[str]] = ..., next_actions: _Optional[_Iterable[_Union[_errors_pb2.NextAction, _Mapping]]] = ...) -> None: ...
+    certificate_lifecycle: CertificateLifecycle
+    def __init__(self, deployment_id: _Optional[str] = ..., target_id: _Optional[str] = ..., observed_release_digest: _Optional[str] = ..., observed_configuration_digest: _Optional[str] = ..., observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., status: _Optional[_Union[HealthStatus, str]] = ..., checks: _Optional[_Iterable[_Union[HealthCheck, _Mapping]]] = ..., freshness: _Optional[_Union[Freshness, str]] = ..., producer_ref: _Optional[str] = ..., partial: _Optional[bool] = ..., missing_dependencies: _Optional[_Iterable[str]] = ..., next_actions: _Optional[_Iterable[_Union[_errors_pb2.NextAction, _Mapping]]] = ..., certificate_lifecycle: _Optional[_Union[CertificateLifecycle, _Mapping]] = ...) -> None: ...
+
+class CertificateLifecycle(_message.Message):
+    __slots__ = ("observed_at", "not_after", "certificate_state", "renewal_state", "reason_code")
+    OBSERVED_AT_FIELD_NUMBER: _ClassVar[int]
+    NOT_AFTER_FIELD_NUMBER: _ClassVar[int]
+    CERTIFICATE_STATE_FIELD_NUMBER: _ClassVar[int]
+    RENEWAL_STATE_FIELD_NUMBER: _ClassVar[int]
+    REASON_CODE_FIELD_NUMBER: _ClassVar[int]
+    observed_at: _timestamp_pb2.Timestamp
+    not_after: _timestamp_pb2.Timestamp
+    certificate_state: str
+    renewal_state: str
+    reason_code: str
+    def __init__(self, observed_at: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., not_after: _Optional[_Union[datetime.datetime, _timestamp_pb2.Timestamp, _Mapping]] = ..., certificate_state: _Optional[str] = ..., renewal_state: _Optional[str] = ..., reason_code: _Optional[str] = ...) -> None: ...
 
 class GetHealthObservationRequest(_message.Message):
     __slots__ = ("deployment_id",)

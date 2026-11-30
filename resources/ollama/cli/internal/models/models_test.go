@@ -17,8 +17,11 @@ type fakeDaemon struct {
 	shows                map[string]ensure.ShowResponse
 	showErr              map[string]error
 	toolNames            map[string][]string // model -> tool_call names to return
+	toolArguments        map[string]map[string]any
+	followupText         map[string]string
 	chatErr              map[string]error
 	chatImages           []string
+	chatRequests         []ensure.ChatRequest
 	chatCalls            int
 	generateCalls        int
 	emptyChat            bool
@@ -55,6 +58,7 @@ func (f *fakeDaemon) ShowModel(ctx context.Context, model string) (ensure.ShowRe
 
 func (f *fakeDaemon) Chat(ctx context.Context, in ensure.ChatRequest) (ensure.ChatResponse, error) {
 	f.chatCalls++
+	f.chatRequests = append(f.chatRequests, in)
 	for _, message := range in.Messages {
 		f.chatImages = append(f.chatImages, message.Images...)
 	}
@@ -64,9 +68,21 @@ func (f *fakeDaemon) Chat(ctx context.Context, in ensure.ChatRequest) (ensure.Ch
 		}
 	}
 	var resp ensure.ChatResponse
+	if len(in.Messages) > 0 && in.Messages[len(in.Messages)-1].Role == "user" && strings.Contains(in.Messages[len(in.Messages)-1].Content, "confirmation_token") {
+		resp.Message.Content = "The tool result was written; confirmation_token=local-model-tool-ready"
+		if f.followupText != nil && f.followupText[in.Model] != "" {
+			resp.Message.Content = f.followupText[in.Model]
+		}
+		return resp, nil
+	}
 	for _, name := range f.toolNames[in.Model] {
 		var tc ensure.ChatToolCall
 		tc.Function.Name = name
+		if f.toolArguments != nil && f.toolArguments[in.Model] != nil {
+			tc.Function.Arguments = f.toolArguments[in.Model]
+		} else {
+			tc.Function.Arguments = map[string]any{"path": "hello.txt", "content": "hi"}
+		}
 		resp.Message.ToolCalls = append(resp.Message.ToolCalls, tc)
 	}
 	if len(resp.Message.ToolCalls) == 0 {
@@ -171,11 +187,50 @@ func TestProbeTools_StructuredCallsPass(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !res.SupportsTools {
+	if !res.SupportsTools || !res.SupportsMultiTurnTools || res.FollowupToken != "local-model-tool-ready" {
 		t.Errorf("expected supports_tools, got %+v", res)
 	}
 	if len(res.ToolCalls) != 1 || res.ToolCalls[0] != "write_file" {
 		t.Errorf("tool calls = %v", res.ToolCalls)
+	}
+	if len(d.chatRequests) != 2 || d.chatRequests[0].Model != "gemma4:12b" || d.chatRequests[1].Model != d.chatRequests[0].Model {
+		t.Fatalf("tool probe did not make two calls against the exact same model: %+v", d.chatRequests)
+	}
+	conversation := d.chatRequests[1].Messages
+	if len(conversation) < 5 || conversation[len(conversation)-3].Role != "assistant" || len(conversation[len(conversation)-3].ToolCalls) != 1 || conversation[len(conversation)-2].Role != "tool" || conversation[len(conversation)-2].ToolName != "write_file" {
+		t.Fatalf("follow-up omitted the exact structured tool exchange: %+v", conversation)
+	}
+}
+
+func TestProbeToolsRejectsWrongArgumentsAndFollowupThatIgnoresToolResult(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		d    *fakeDaemon
+	}{
+		{name: "wrong arguments", d: &fakeDaemon{toolNames: map[string][]string{"m": {"write_file"}}, toolArguments: map[string]map[string]any{"m": {"path": "other.txt", "content": "hi"}}}},
+		{name: "ignored tool result", d: &fakeDaemon{toolNames: map[string][]string{"m": {"write_file"}}, followupText: map[string]string{"m": "done"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res, err := ProbeTools(context.Background(), tc.d, "m", testProbeAuthorization(nil))
+			if err != nil || res.SupportsMultiTurnTools {
+				t.Fatalf("ProbeTools = %+v, %v; weak multi-turn result must fail closed", res, err)
+			}
+		})
+	}
+}
+
+func TestProbeToolsReauthorizesExactModelBeforeFollowup(t *testing.T) {
+	d := &fakeDaemon{toolNames: map[string][]string{"m": {"write_file"}}}
+	checks := 0
+	res, err := ProbeTools(context.Background(), d, "m", func() error {
+		checks++
+		if checks == 2 {
+			return errors.New("model digest changed after structured tool call")
+		}
+		return nil
+	})
+	if err == nil || checks != 2 || d.chatCalls != 1 || res.SupportsMultiTurnTools {
+		t.Fatalf("ProbeTools=%+v err=%v checks=%d chatCalls=%d; follow-up must be withheld after rights/digest drift", res, err, checks, d.chatCalls)
 	}
 }
 
@@ -320,6 +375,22 @@ func TestDoctor_ToolSmokeFailureFails(t *testing.T) {
 	}
 	if !hasCheck(res.Models[0], "tool_smoke", StatusFail) {
 		t.Error("expected a failing tool_smoke check")
+	}
+}
+
+func TestDoctor_ToolResultIgnoredFails(t *testing.T) {
+	d := &fakeDaemon{
+		models:       []string{"gemma4:12b"},
+		shows:        map[string]ensure.ShowResponse{"gemma4:12b": {Template: "{{ .Messages }}", Capabilities: []string{"completion", "tools"}}},
+		toolNames:    map[string][]string{"gemma4:12b": {"write_file"}},
+		followupText: map[string]string{"gemma4:12b": "I did not use the tool result."},
+	}
+	res, err := Doctor(context.Background(), d, testPolicy(), DoctorOptions{Roles: []string{"code.local"}}, testModelAuthorizer(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Pass || !hasCheck(res.Models[0], "tool_smoke", StatusFail) {
+		t.Fatalf("doctor accepted a model that ignored the tool result: %+v", res.Models)
 	}
 }
 

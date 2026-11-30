@@ -52,6 +52,7 @@ message Message {
   repeated SearchAttachment search_attachments = 10;
   repeated string context_document_ids = 11;
   string brief_id = 12;
+  string finish_reason = 13;
 }
 
 message SearchAttachment {

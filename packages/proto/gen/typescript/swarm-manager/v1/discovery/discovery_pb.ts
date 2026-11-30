@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file swarm-manager/v1/discovery/discovery.proto.
  */
 export const file_swarm_manager_v1_discovery_discovery: GenFile = /*@__PURE__*/
-  fileDesc("Cipzd2FybS1tYW5hZ2VyL3YxL2Rpc2NvdmVyeS9kaXNjb3ZlcnkucHJvdG8SIXZyb29saS5zd2FybV9tYW5hZ2VyLnYxLmRpc2NvdmVyeSIeChxHZXRBdWRpb1Rvb2xzRW5kcG9pbnRSZXF1ZXN0InUKHUdldEF1ZGlvVG9vbHNFbmRwb2ludFJlc3BvbnNlEhEKCWF2YWlsYWJsZRgBIAEoCBIQCghiYXNlX3VybBgCIAEoCRITCgt3c19iYXNlX3VybBgDIAEoCRIaChJ1bmF2YWlsYWJsZV9yZWFzb24YBCABKAkyrwEKEERpc2NvdmVyeVNlcnZpY2USmgEKFUdldEF1ZGlvVG9vbHNFbmRwb2ludBI/LnZyb29saS5zd2FybV9tYW5hZ2VyLnYxLmRpc2NvdmVyeS5HZXRBdWRpb1Rvb2xzRW5kcG9pbnRSZXF1ZXN0GkAudnJvb2xpLnN3YXJtX21hbmFnZXIudjEuZGlzY292ZXJ5LkdldEF1ZGlvVG9vbHNFbmRwb2ludFJlc3BvbnNlQlhaVmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vc3dhcm0tbWFuYWdlci92MS9kaXNjb3Zlcnk7ZGlzY292ZXJ5X3YxYgZwcm90bzM");
+  fileDesc("Cipzd2FybS1tYW5hZ2VyL3YxL2Rpc2NvdmVyeS9kaXNjb3ZlcnkucHJvdG8SIXZyb29saS5zd2FybV9tYW5hZ2VyLnYxLmRpc2NvdmVyeSIeChxHZXRBdWRpb1Rvb2xzRW5kcG9pbnRSZXF1ZXN0IrsDCh1HZXRBdWRpb1Rvb2xzRW5kcG9pbnRSZXNwb25zZRIRCglhdmFpbGFibGUYASABKAgSEAoIYmFzZV91cmwYAiABKAkSEwoLd3NfYmFzZV91cmwYAyABKAkSGgoSdW5hdmFpbGFibGVfcmVhc29uGAQgASgJEmsKDmZlYXR1cmVfc3RhdHVzGAUgAygLMlMudnJvb2xpLnN3YXJtX21hbmFnZXIudjEuZGlzY292ZXJ5LkdldEF1ZGlvVG9vbHNFbmRwb2ludFJlc3BvbnNlLkZlYXR1cmVTdGF0dXNFbnRyeRJrCg5mZWF0dXJlX3JlYXNvbhgGIAMoCzJTLnZyb29saS5zd2FybV9tYW5hZ2VyLnYxLmRpc2NvdmVyeS5HZXRBdWRpb1Rvb2xzRW5kcG9pbnRSZXNwb25zZS5GZWF0dXJlUmVhc29uRW50cnkaNAoSRmVhdHVyZVN0YXR1c0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaNAoSRmVhdHVyZVJlYXNvbkVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEyrwEKEERpc2NvdmVyeVNlcnZpY2USmgEKFUdldEF1ZGlvVG9vbHNFbmRwb2ludBI/LnZyb29saS5zd2FybV9tYW5hZ2VyLnYxLmRpc2NvdmVyeS5HZXRBdWRpb1Rvb2xzRW5kcG9pbnRSZXF1ZXN0GkAudnJvb2xpLnN3YXJtX21hbmFnZXIudjEuZGlzY292ZXJ5LkdldEF1ZGlvVG9vbHNFbmRwb2ludFJlc3BvbnNlQlhaVmdpdGh1Yi5jb20vdnJvb2xpL3Zyb29saS9wYWNrYWdlcy9wcm90by9nZW4vZ28vc3dhcm0tbWFuYWdlci92MS9kaXNjb3Zlcnk7ZGlzY292ZXJ5X3YxYgZwcm90bzM");
 
 /**
  * @generated from message vrooli.swarm_manager.v1.discovery.GetAudioToolsEndpointRequest
@@ -65,6 +65,19 @@ export type GetAudioToolsEndpointResponse = Message<"vrooli.swarm_manager.v1.dis
    * @generated from field: string unavailable_reason = 4;
    */
   unavailableReason: string;
+
+  /**
+   * Independent audio-tools feature states (available, unavailable, unknown).
+   * These must not be inferred from scenario-level endpoint availability.
+   *
+   * @generated from field: map<string, string> feature_status = 5;
+   */
+  featureStatus: { [key: string]: string };
+
+  /**
+   * @generated from field: map<string, string> feature_reason = 6;
+   */
+  featureReason: { [key: string]: string };
 };
 
 /**

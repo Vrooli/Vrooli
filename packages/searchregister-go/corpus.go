@@ -30,17 +30,18 @@ func SuiteToProto(providerID string, ts aisearch.TestSuite) *evalv1.EvalSuite {
 	cases := make([]*evalv1.EvalCase, 0, len(ts.Cases))
 	for _, c := range ts.Cases {
 		cases = append(cases, &evalv1.EvalCase{
-			CaseId:            c.ID,
-			Query:             c.Query,
-			Scope:             c.Scope,
-			Status:            c.Status,
-			Tags:              cloneStrings(c.Tags),
-			ExpectIds:         cloneStrings(c.ExpectIDs),
-			ExpectWithinTopK:  int32(c.ExpectWithinTopK),
-			ExpectMinScore:    c.ExpectMinScore,
-			ExpectMaxScore:    c.ExpectMaxScore,
-			ExpectNoStrongHit: c.ExpectNoStrongHit,
-			Note:              c.Note,
+			CaseId:                c.ID,
+			Query:                 c.Query,
+			Scope:                 c.Scope,
+			Status:                c.Status,
+			Tags:                  cloneStrings(c.Tags),
+			ExpectIds:             cloneStrings(c.ExpectIDs),
+			ExpectedIdentityField: c.ExpectedIdentityField,
+			ExpectWithinTopK:      int32(c.ExpectWithinTopK),
+			ExpectMinScore:        c.ExpectMinScore,
+			ExpectMaxScore:        c.ExpectMaxScore,
+			ExpectNoStrongHit:     c.ExpectNoStrongHit,
+			Note:                  c.Note,
 		})
 	}
 	var minimum *evalv1.EvalMinimum
@@ -97,17 +98,18 @@ func SuiteFromProto(s *evalv1.EvalSuite) aisearch.TestSuite {
 	}
 	for _, c := range s.GetCases() {
 		cases = append(cases, aisearch.TestCase{
-			ID:                c.GetCaseId(),
-			Query:             c.GetQuery(),
-			Scope:             c.GetScope(),
-			Status:            c.GetStatus(),
-			Tags:              cloneStrings(c.GetTags()),
-			ExpectIDs:         cloneStrings(c.GetExpectIds()),
-			ExpectWithinTopK:  int(c.GetExpectWithinTopK()),
-			ExpectMinScore:    c.GetExpectMinScore(),
-			ExpectMaxScore:    c.GetExpectMaxScore(),
-			ExpectNoStrongHit: c.GetExpectNoStrongHit(),
-			Note:              c.GetNote(),
+			ID:                    c.GetCaseId(),
+			Query:                 c.GetQuery(),
+			Scope:                 c.GetScope(),
+			Status:                c.GetStatus(),
+			Tags:                  cloneStrings(c.GetTags()),
+			ExpectIDs:             cloneStrings(c.GetExpectIds()),
+			ExpectedIdentityField: c.GetExpectedIdentityField(),
+			ExpectWithinTopK:      int(c.GetExpectWithinTopK()),
+			ExpectMinScore:        c.GetExpectMinScore(),
+			ExpectMaxScore:        c.GetExpectMaxScore(),
+			ExpectNoStrongHit:     c.GetExpectNoStrongHit(),
+			Note:                  c.GetNote(),
 		})
 	}
 	ts := aisearch.TestSuite{

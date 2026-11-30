@@ -2400,8 +2400,13 @@ type GetRepoStatusRequest struct {
 	RepoPath string `protobuf:"bytes,2,opt,name=repo_path,json=repoPath,proto3" json:"repo_path,omitempty"`
 	// Include the more expensive per-file log-frequency map.
 	IncludeHotspots bool `protobuf:"varint,3,opt,name=include_hotspots,json=includeHotspots,proto3" json:"include_hotspots,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Optional page size. When unset, the server returns the legacy full result
+	// only if it fits the response budget; otherwise it returns ResourceExhausted.
+	PageSize uint32 `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// Opaque continuation token returned by the previous page.
+	PageToken     string `protobuf:"bytes,5,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetRepoStatusRequest) Reset() {
@@ -2453,6 +2458,20 @@ func (x *GetRepoStatusRequest) GetIncludeHotspots() bool {
 		return x.IncludeHotspots
 	}
 	return false
+}
+
+func (x *GetRepoStatusRequest) GetPageSize() uint32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *GetRepoStatusRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
 }
 
 // WorktreeIdentity captures the Tier-1 passive-awareness fields about
@@ -2556,6 +2575,7 @@ type GetRepoStatusResponse struct {
 	Author        *AuthorStatus          `protobuf:"bytes,10,opt,name=author,proto3" json:"author,omitempty"`
 	RepoDir       string                 `protobuf:"bytes,11,opt,name=repo_dir,json=repoDir,proto3" json:"repo_dir,omitempty"`
 	Timestamp     string                 `protobuf:"bytes,12,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
+	Page          *RepoStatusPage        `protobuf:"bytes,13,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2674,6 +2694,209 @@ func (x *GetRepoStatusResponse) GetTimestamp() string {
 	return ""
 }
 
+func (x *GetRepoStatusResponse) GetPage() *RepoStatusPage {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+// Line-level change metrics are presentation enrichment. Fetch them separately
+// from the path/status snapshot so large diffs never delay the Changes list.
+type GetRepoChangeMetricsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Registered repository id. When empty, resolve the active repository.
+	RepositoryId string `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	// Snapshot id from the complete GetRepoStatus page sequence.
+	StatusSnapshotId string `protobuf:"bytes,2,opt,name=status_snapshot_id,json=statusSnapshotId,proto3" json:"status_snapshot_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetRepoChangeMetricsRequest) Reset() {
+	*x = GetRepoChangeMetricsRequest{}
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRepoChangeMetricsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRepoChangeMetricsRequest) ProtoMessage() {}
+
+func (x *GetRepoChangeMetricsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRepoChangeMetricsRequest.ProtoReflect.Descriptor instead.
+func (*GetRepoChangeMetricsRequest) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *GetRepoChangeMetricsRequest) GetRepositoryId() string {
+	if x != nil {
+		return x.RepositoryId
+	}
+	return ""
+}
+
+func (x *GetRepoChangeMetricsRequest) GetStatusSnapshotId() string {
+	if x != nil {
+		return x.StatusSnapshotId
+	}
+	return ""
+}
+
+type GetRepoChangeMetricsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Echo of the requested status snapshot, checked against current Git status.
+	StatusSnapshotId string     `protobuf:"bytes,1,opt,name=status_snapshot_id,json=statusSnapshotId,proto3" json:"status_snapshot_id,omitempty"`
+	FileStats        *FileStats `protobuf:"bytes,2,opt,name=file_stats,json=fileStats,proto3" json:"file_stats,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetRepoChangeMetricsResponse) Reset() {
+	*x = GetRepoChangeMetricsResponse{}
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRepoChangeMetricsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRepoChangeMetricsResponse) ProtoMessage() {}
+
+func (x *GetRepoChangeMetricsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRepoChangeMetricsResponse.ProtoReflect.Descriptor instead.
+func (*GetRepoChangeMetricsResponse) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *GetRepoChangeMetricsResponse) GetStatusSnapshotId() string {
+	if x != nil {
+		return x.StatusSnapshotId
+	}
+	return ""
+}
+
+func (x *GetRepoChangeMetricsResponse) GetFileStats() *FileStats {
+	if x != nil {
+		return x.FileStats
+	}
+	return nil
+}
+
+// Page metadata counts category entries (a path staged and unstaged is two
+// entries). Totals remain global and exact on every page. Tokens are valid
+// only while the underlying status snapshot remains unchanged.
+type RepoStatusPage struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	ReturnedEntries uint32                 `protobuf:"varint,1,opt,name=returned_entries,json=returnedEntries,proto3" json:"returned_entries,omitempty"`
+	TotalEntries    uint32                 `protobuf:"varint,2,opt,name=total_entries,json=totalEntries,proto3" json:"total_entries,omitempty"`
+	SnapshotId      string                 `protobuf:"bytes,3,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty"`
+	NextPageToken   string                 `protobuf:"bytes,4,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	Complete        bool                   `protobuf:"varint,5,opt,name=complete,proto3" json:"complete,omitempty"`
+	ResponseBytes   uint32                 `protobuf:"varint,6,opt,name=response_bytes,json=responseBytes,proto3" json:"response_bytes,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *RepoStatusPage) Reset() {
+	*x = RepoStatusPage{}
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RepoStatusPage) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RepoStatusPage) ProtoMessage() {}
+
+func (x *RepoStatusPage) ProtoReflect() protoreflect.Message {
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RepoStatusPage.ProtoReflect.Descriptor instead.
+func (*RepoStatusPage) Descriptor() ([]byte, []int) {
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *RepoStatusPage) GetReturnedEntries() uint32 {
+	if x != nil {
+		return x.ReturnedEntries
+	}
+	return 0
+}
+
+func (x *RepoStatusPage) GetTotalEntries() uint32 {
+	if x != nil {
+		return x.TotalEntries
+	}
+	return 0
+}
+
+func (x *RepoStatusPage) GetSnapshotId() string {
+	if x != nil {
+		return x.SnapshotId
+	}
+	return ""
+}
+
+func (x *RepoStatusPage) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+func (x *RepoStatusPage) GetComplete() bool {
+	if x != nil {
+		return x.Complete
+	}
+	return false
+}
+
+func (x *RepoStatusPage) GetResponseBytes() uint32 {
+	if x != nil {
+		return x.ResponseBytes
+	}
+	return 0
+}
+
 type BranchStatus struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Head          string                 `protobuf:"bytes,1,opt,name=head,proto3" json:"head,omitempty"`
@@ -2687,7 +2910,7 @@ type BranchStatus struct {
 
 func (x *BranchStatus) Reset() {
 	*x = BranchStatus{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[35]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2699,7 +2922,7 @@ func (x *BranchStatus) String() string {
 func (*BranchStatus) ProtoMessage() {}
 
 func (x *BranchStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[35]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2712,7 +2935,7 @@ func (x *BranchStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BranchStatus.ProtoReflect.Descriptor instead.
 func (*BranchStatus) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{35}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *BranchStatus) GetHead() string {
@@ -2766,7 +2989,7 @@ type FilesStatus struct {
 
 func (x *FilesStatus) Reset() {
 	*x = FilesStatus{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[36]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2778,7 +3001,7 @@ func (x *FilesStatus) String() string {
 func (*FilesStatus) ProtoMessage() {}
 
 func (x *FilesStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[36]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2791,7 +3014,7 @@ func (x *FilesStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FilesStatus.ProtoReflect.Descriptor instead.
 func (*FilesStatus) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{36}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *FilesStatus) GetStaged() []string {
@@ -2861,7 +3084,7 @@ type FileStats struct {
 
 func (x *FileStats) Reset() {
 	*x = FileStats{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[37]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2873,7 +3096,7 @@ func (x *FileStats) String() string {
 func (*FileStats) ProtoMessage() {}
 
 func (x *FileStats) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[37]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2886,7 +3109,7 @@ func (x *FileStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileStats.ProtoReflect.Descriptor instead.
 func (*FileStats) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{37}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *FileStats) GetStaged() map[string]*DiffStats {
@@ -2932,7 +3155,7 @@ type DiffStats struct {
 
 func (x *DiffStats) Reset() {
 	*x = DiffStats{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[38]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2944,7 +3167,7 @@ func (x *DiffStats) String() string {
 func (*DiffStats) ProtoMessage() {}
 
 func (x *DiffStats) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[38]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2957,7 +3180,7 @@ func (x *DiffStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffStats.ProtoReflect.Descriptor instead.
 func (*DiffStats) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{38}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *DiffStats) GetAdditions() int32 {
@@ -3067,7 +3290,7 @@ type StringList struct {
 
 func (x *StringList) Reset() {
 	*x = StringList{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[39]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3079,7 +3302,7 @@ func (x *StringList) String() string {
 func (*StringList) ProtoMessage() {}
 
 func (x *StringList) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[39]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3092,7 +3315,7 @@ func (x *StringList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StringList.ProtoReflect.Descriptor instead.
 func (*StringList) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{39}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *StringList) GetValues() []string {
@@ -3115,7 +3338,7 @@ type StatusSummary struct {
 
 func (x *StatusSummary) Reset() {
 	*x = StatusSummary{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[40]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3127,7 +3350,7 @@ func (x *StatusSummary) String() string {
 func (*StatusSummary) ProtoMessage() {}
 
 func (x *StatusSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[40]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3140,7 +3363,7 @@ func (x *StatusSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StatusSummary.ProtoReflect.Descriptor instead.
 func (*StatusSummary) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{40}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *StatusSummary) GetStaged() int32 {
@@ -3188,7 +3411,7 @@ type AuthorStatus struct {
 
 func (x *AuthorStatus) Reset() {
 	*x = AuthorStatus{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[41]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3200,7 +3423,7 @@ func (x *AuthorStatus) String() string {
 func (*AuthorStatus) ProtoMessage() {}
 
 func (x *AuthorStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[41]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3213,7 +3436,7 @@ func (x *AuthorStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorStatus.ProtoReflect.Descriptor instead.
 func (*AuthorStatus) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{41}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *AuthorStatus) GetName() string {
@@ -3253,7 +3476,7 @@ type GetRepoDiffRequest struct {
 
 func (x *GetRepoDiffRequest) Reset() {
 	*x = GetRepoDiffRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[42]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3265,7 +3488,7 @@ func (x *GetRepoDiffRequest) String() string {
 func (*GetRepoDiffRequest) ProtoMessage() {}
 
 func (x *GetRepoDiffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[42]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3278,7 +3501,7 @@ func (x *GetRepoDiffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRepoDiffRequest.ProtoReflect.Descriptor instead.
 func (*GetRepoDiffRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{42}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *GetRepoDiffRequest) GetRepositoryId() string {
@@ -3387,7 +3610,7 @@ type GetRepoDiffResponse struct {
 
 func (x *GetRepoDiffResponse) Reset() {
 	*x = GetRepoDiffResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[43]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3399,7 +3622,7 @@ func (x *GetRepoDiffResponse) String() string {
 func (*GetRepoDiffResponse) ProtoMessage() {}
 
 func (x *GetRepoDiffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[43]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3412,7 +3635,7 @@ func (x *GetRepoDiffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRepoDiffResponse.ProtoReflect.Descriptor instead.
 func (*GetRepoDiffResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{43}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *GetRepoDiffResponse) GetRepoDir() string {
@@ -3527,7 +3750,7 @@ type DiffHunk struct {
 
 func (x *DiffHunk) Reset() {
 	*x = DiffHunk{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[44]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3539,7 +3762,7 @@ func (x *DiffHunk) String() string {
 func (*DiffHunk) ProtoMessage() {}
 
 func (x *DiffHunk) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[44]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3552,7 +3775,7 @@ func (x *DiffHunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffHunk.ProtoReflect.Descriptor instead.
 func (*DiffHunk) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{44}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *DiffHunk) GetOldStart() int32 {
@@ -3609,7 +3832,7 @@ type AnnotatedLine struct {
 
 func (x *AnnotatedLine) Reset() {
 	*x = AnnotatedLine{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[45]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3621,7 +3844,7 @@ func (x *AnnotatedLine) String() string {
 func (*AnnotatedLine) ProtoMessage() {}
 
 func (x *AnnotatedLine) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[45]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3634,7 +3857,7 @@ func (x *AnnotatedLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnnotatedLine.ProtoReflect.Descriptor instead.
 func (*AnnotatedLine) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{45}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *AnnotatedLine) GetNumber() int32 {
@@ -3666,16 +3889,19 @@ func (x *AnnotatedLine) GetOldNumber() int32 {
 }
 
 type GetRepoGroupsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	RepositoryId  string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
-	RepoPath      string                 `protobuf:"bytes,2,opt,name=repo_path,json=repoPath,proto3" json:"repo_path,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	RepositoryId string                 `protobuf:"bytes,1,opt,name=repository_id,json=repositoryId,proto3" json:"repository_id,omitempty"`
+	RepoPath     string                 `protobuf:"bytes,2,opt,name=repo_path,json=repoPath,proto3" json:"repo_path,omitempty"`
+	// Resolve groups against the immutable GetRepoStatus snapshot already shown
+	// by the caller, avoiding a second Git status read and cross-snapshot drift.
+	StatusSnapshotId string `protobuf:"bytes,3,opt,name=status_snapshot_id,json=statusSnapshotId,proto3" json:"status_snapshot_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *GetRepoGroupsRequest) Reset() {
 	*x = GetRepoGroupsRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[46]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3687,7 +3913,7 @@ func (x *GetRepoGroupsRequest) String() string {
 func (*GetRepoGroupsRequest) ProtoMessage() {}
 
 func (x *GetRepoGroupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[46]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3700,7 +3926,7 @@ func (x *GetRepoGroupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRepoGroupsRequest.ProtoReflect.Descriptor instead.
 func (*GetRepoGroupsRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{46}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetRepoGroupsRequest) GetRepositoryId() string {
@@ -3717,6 +3943,13 @@ func (x *GetRepoGroupsRequest) GetRepoPath() string {
 	return ""
 }
 
+func (x *GetRepoGroupsRequest) GetStatusSnapshotId() string {
+	if x != nil {
+		return x.StatusSnapshotId
+	}
+	return ""
+}
+
 type GetRepoGroupsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Groups        []*ChangeGroup         `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
@@ -3726,7 +3959,7 @@ type GetRepoGroupsResponse struct {
 
 func (x *GetRepoGroupsResponse) Reset() {
 	*x = GetRepoGroupsResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[47]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3738,7 +3971,7 @@ func (x *GetRepoGroupsResponse) String() string {
 func (*GetRepoGroupsResponse) ProtoMessage() {}
 
 func (x *GetRepoGroupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[47]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3751,7 +3984,7 @@ func (x *GetRepoGroupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRepoGroupsResponse.ProtoReflect.Descriptor instead.
 func (*GetRepoGroupsResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{47}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetRepoGroupsResponse) GetGroups() []*ChangeGroup {
@@ -3776,7 +4009,7 @@ type ChangeGroup struct {
 
 func (x *ChangeGroup) Reset() {
 	*x = ChangeGroup{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[48]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3788,7 +4021,7 @@ func (x *ChangeGroup) String() string {
 func (*ChangeGroup) ProtoMessage() {}
 
 func (x *ChangeGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[48]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3801,7 +4034,7 @@ func (x *ChangeGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeGroup.ProtoReflect.Descriptor instead.
 func (*ChangeGroup) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{48}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ChangeGroup) GetKey() string {
@@ -3865,7 +4098,7 @@ type GetSyncStatusRequest struct {
 
 func (x *GetSyncStatusRequest) Reset() {
 	*x = GetSyncStatusRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[49]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3877,7 +4110,7 @@ func (x *GetSyncStatusRequest) String() string {
 func (*GetSyncStatusRequest) ProtoMessage() {}
 
 func (x *GetSyncStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[49]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3890,7 +4123,7 @@ func (x *GetSyncStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSyncStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetSyncStatusRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{49}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *GetSyncStatusRequest) GetRepositoryId() string {
@@ -3945,7 +4178,7 @@ type GetSyncStatusResponse struct {
 
 func (x *GetSyncStatusResponse) Reset() {
 	*x = GetSyncStatusResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[50]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3957,7 +4190,7 @@ func (x *GetSyncStatusResponse) String() string {
 func (*GetSyncStatusResponse) ProtoMessage() {}
 
 func (x *GetSyncStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[50]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3970,7 +4203,7 @@ func (x *GetSyncStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSyncStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetSyncStatusResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{50}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *GetSyncStatusResponse) GetBranch() string {
@@ -4098,7 +4331,7 @@ type GetFilesRequest struct {
 
 func (x *GetFilesRequest) Reset() {
 	*x = GetFilesRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[51]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4110,7 +4343,7 @@ func (x *GetFilesRequest) String() string {
 func (*GetFilesRequest) ProtoMessage() {}
 
 func (x *GetFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[51]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4123,7 +4356,7 @@ func (x *GetFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFilesRequest.ProtoReflect.Descriptor instead.
 func (*GetFilesRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{51}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *GetFilesRequest) GetRepositoryId() string {
@@ -4172,7 +4405,7 @@ type RepoFileInfo struct {
 
 func (x *RepoFileInfo) Reset() {
 	*x = RepoFileInfo{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[52]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4184,7 +4417,7 @@ func (x *RepoFileInfo) String() string {
 func (*RepoFileInfo) ProtoMessage() {}
 
 func (x *RepoFileInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[52]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4197,7 +4430,7 @@ func (x *RepoFileInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepoFileInfo.ProtoReflect.Descriptor instead.
 func (*RepoFileInfo) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{52}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *RepoFileInfo) GetPath() string {
@@ -4234,7 +4467,7 @@ type GetFilesResponse struct {
 
 func (x *GetFilesResponse) Reset() {
 	*x = GetFilesResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[53]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4246,7 +4479,7 @@ func (x *GetFilesResponse) String() string {
 func (*GetFilesResponse) ProtoMessage() {}
 
 func (x *GetFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[53]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4259,7 +4492,7 @@ func (x *GetFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFilesResponse.ProtoReflect.Descriptor instead.
 func (*GetFilesResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{53}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *GetFilesResponse) GetFiles() []*RepoFileInfo {
@@ -4307,7 +4540,7 @@ type GetDirectoryContentsRequest struct {
 
 func (x *GetDirectoryContentsRequest) Reset() {
 	*x = GetDirectoryContentsRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[54]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4319,7 +4552,7 @@ func (x *GetDirectoryContentsRequest) String() string {
 func (*GetDirectoryContentsRequest) ProtoMessage() {}
 
 func (x *GetDirectoryContentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[54]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4332,7 +4565,7 @@ func (x *GetDirectoryContentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDirectoryContentsRequest.ProtoReflect.Descriptor instead.
 func (*GetDirectoryContentsRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{54}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *GetDirectoryContentsRequest) GetRepositoryId() string {
@@ -4362,7 +4595,7 @@ type DirectoryEntry struct {
 
 func (x *DirectoryEntry) Reset() {
 	*x = DirectoryEntry{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[55]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4374,7 +4607,7 @@ func (x *DirectoryEntry) String() string {
 func (*DirectoryEntry) ProtoMessage() {}
 
 func (x *DirectoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[55]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4387,7 +4620,7 @@ func (x *DirectoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DirectoryEntry.ProtoReflect.Descriptor instead.
 func (*DirectoryEntry) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{55}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *DirectoryEntry) GetName() string {
@@ -4436,7 +4669,7 @@ type GetDirectoryContentsResponse struct {
 
 func (x *GetDirectoryContentsResponse) Reset() {
 	*x = GetDirectoryContentsResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[56]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4448,7 +4681,7 @@ func (x *GetDirectoryContentsResponse) String() string {
 func (*GetDirectoryContentsResponse) ProtoMessage() {}
 
 func (x *GetDirectoryContentsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[56]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4461,7 +4694,7 @@ func (x *GetDirectoryContentsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDirectoryContentsResponse.ProtoReflect.Descriptor instead.
 func (*GetDirectoryContentsResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{56}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *GetDirectoryContentsResponse) GetPath() string {
@@ -4495,7 +4728,7 @@ type GetRelatedFilesRequest struct {
 
 func (x *GetRelatedFilesRequest) Reset() {
 	*x = GetRelatedFilesRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[57]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4507,7 +4740,7 @@ func (x *GetRelatedFilesRequest) String() string {
 func (*GetRelatedFilesRequest) ProtoMessage() {}
 
 func (x *GetRelatedFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[57]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4520,7 +4753,7 @@ func (x *GetRelatedFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRelatedFilesRequest.ProtoReflect.Descriptor instead.
 func (*GetRelatedFilesRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{57}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetRelatedFilesRequest) GetRepositoryId() string {
@@ -4547,7 +4780,7 @@ type RelatedFile struct {
 
 func (x *RelatedFile) Reset() {
 	*x = RelatedFile{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[58]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4559,7 +4792,7 @@ func (x *RelatedFile) String() string {
 func (*RelatedFile) ProtoMessage() {}
 
 func (x *RelatedFile) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[58]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4572,7 +4805,7 @@ func (x *RelatedFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelatedFile.ProtoReflect.Descriptor instead.
 func (*RelatedFile) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{58}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *RelatedFile) GetPath() string {
@@ -4600,7 +4833,7 @@ type GetRelatedFilesResponse struct {
 
 func (x *GetRelatedFilesResponse) Reset() {
 	*x = GetRelatedFilesResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[59]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4612,7 +4845,7 @@ func (x *GetRelatedFilesResponse) String() string {
 func (*GetRelatedFilesResponse) ProtoMessage() {}
 
 func (x *GetRelatedFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[59]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4625,7 +4858,7 @@ func (x *GetRelatedFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRelatedFilesResponse.ProtoReflect.Descriptor instead.
 func (*GetRelatedFilesResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{59}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *GetRelatedFilesResponse) GetPath() string {
@@ -4667,7 +4900,7 @@ type SearchContentRequest struct {
 
 func (x *SearchContentRequest) Reset() {
 	*x = SearchContentRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[60]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4679,7 +4912,7 @@ func (x *SearchContentRequest) String() string {
 func (*SearchContentRequest) ProtoMessage() {}
 
 func (x *SearchContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[60]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4692,7 +4925,7 @@ func (x *SearchContentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchContentRequest.ProtoReflect.Descriptor instead.
 func (*SearchContentRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{60}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *SearchContentRequest) GetRepositoryId() string {
@@ -4778,7 +5011,7 @@ type ContentMatch struct {
 
 func (x *ContentMatch) Reset() {
 	*x = ContentMatch{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[61]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4790,7 +5023,7 @@ func (x *ContentMatch) String() string {
 func (*ContentMatch) ProtoMessage() {}
 
 func (x *ContentMatch) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[61]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4803,7 +5036,7 @@ func (x *ContentMatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContentMatch.ProtoReflect.Descriptor instead.
 func (*ContentMatch) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{61}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ContentMatch) GetPath() string {
@@ -4855,7 +5088,7 @@ type SearchContentResponse struct {
 
 func (x *SearchContentResponse) Reset() {
 	*x = SearchContentResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[62]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4867,7 +5100,7 @@ func (x *SearchContentResponse) String() string {
 func (*SearchContentResponse) ProtoMessage() {}
 
 func (x *SearchContentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[62]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4880,7 +5113,7 @@ func (x *SearchContentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchContentResponse.ProtoReflect.Descriptor instead.
 func (*SearchContentResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{62}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *SearchContentResponse) GetMatches() []*ContentMatch {
@@ -4936,7 +5169,7 @@ type DeletePathRequest struct {
 
 func (x *DeletePathRequest) Reset() {
 	*x = DeletePathRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[63]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4948,7 +5181,7 @@ func (x *DeletePathRequest) String() string {
 func (*DeletePathRequest) ProtoMessage() {}
 
 func (x *DeletePathRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[63]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4961,7 +5194,7 @@ func (x *DeletePathRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePathRequest.ProtoReflect.Descriptor instead.
 func (*DeletePathRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{63}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *DeletePathRequest) GetRepositoryId() string {
@@ -4998,7 +5231,7 @@ type DeletePathResponse struct {
 
 func (x *DeletePathResponse) Reset() {
 	*x = DeletePathResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[64]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5010,7 +5243,7 @@ func (x *DeletePathResponse) String() string {
 func (*DeletePathResponse) ProtoMessage() {}
 
 func (x *DeletePathResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[64]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5023,7 +5256,7 @@ func (x *DeletePathResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePathResponse.ProtoReflect.Descriptor instead.
 func (*DeletePathResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{64}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *DeletePathResponse) GetSuccess() bool {
@@ -5074,7 +5307,7 @@ type SaveFileContentRequest struct {
 
 func (x *SaveFileContentRequest) Reset() {
 	*x = SaveFileContentRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[65]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5086,7 +5319,7 @@ func (x *SaveFileContentRequest) String() string {
 func (*SaveFileContentRequest) ProtoMessage() {}
 
 func (x *SaveFileContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[65]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5099,7 +5332,7 @@ func (x *SaveFileContentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveFileContentRequest.ProtoReflect.Descriptor instead.
 func (*SaveFileContentRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{65}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *SaveFileContentRequest) GetRepositoryId() string {
@@ -5150,7 +5383,7 @@ type SaveFileContentResponse struct {
 
 func (x *SaveFileContentResponse) Reset() {
 	*x = SaveFileContentResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[66]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5162,7 +5395,7 @@ func (x *SaveFileContentResponse) String() string {
 func (*SaveFileContentResponse) ProtoMessage() {}
 
 func (x *SaveFileContentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[66]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5175,7 +5408,7 @@ func (x *SaveFileContentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveFileContentResponse.ProtoReflect.Descriptor instead.
 func (*SaveFileContentResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{66}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *SaveFileContentResponse) GetSuccess() bool {
@@ -5225,7 +5458,7 @@ type DiscardFilesRequest struct {
 
 func (x *DiscardFilesRequest) Reset() {
 	*x = DiscardFilesRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[67]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5237,7 +5470,7 @@ func (x *DiscardFilesRequest) String() string {
 func (*DiscardFilesRequest) ProtoMessage() {}
 
 func (x *DiscardFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[67]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5250,7 +5483,7 @@ func (x *DiscardFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscardFilesRequest.ProtoReflect.Descriptor instead.
 func (*DiscardFilesRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{67}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *DiscardFilesRequest) GetRepositoryId() string {
@@ -5294,7 +5527,7 @@ type DiscardFilesResponse struct {
 
 func (x *DiscardFilesResponse) Reset() {
 	*x = DiscardFilesResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[68]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5306,7 +5539,7 @@ func (x *DiscardFilesResponse) String() string {
 func (*DiscardFilesResponse) ProtoMessage() {}
 
 func (x *DiscardFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[68]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5319,7 +5552,7 @@ func (x *DiscardFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiscardFilesResponse.ProtoReflect.Descriptor instead.
 func (*DiscardFilesResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{68}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *DiscardFilesResponse) GetSuccess() bool {
@@ -5370,7 +5603,7 @@ type IgnorePathRequest struct {
 
 func (x *IgnorePathRequest) Reset() {
 	*x = IgnorePathRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[69]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5382,7 +5615,7 @@ func (x *IgnorePathRequest) String() string {
 func (*IgnorePathRequest) ProtoMessage() {}
 
 func (x *IgnorePathRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[69]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5395,7 +5628,7 @@ func (x *IgnorePathRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IgnorePathRequest.ProtoReflect.Descriptor instead.
 func (*IgnorePathRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{69}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *IgnorePathRequest) GetRepositoryId() string {
@@ -5447,7 +5680,7 @@ type IgnorePathResponse struct {
 
 func (x *IgnorePathResponse) Reset() {
 	*x = IgnorePathResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[70]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5459,7 +5692,7 @@ func (x *IgnorePathResponse) String() string {
 func (*IgnorePathResponse) ProtoMessage() {}
 
 func (x *IgnorePathResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[70]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5472,7 +5705,7 @@ func (x *IgnorePathResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IgnorePathResponse.ProtoReflect.Descriptor instead.
 func (*IgnorePathResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{70}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *IgnorePathResponse) GetSuccess() bool {
@@ -5530,7 +5763,7 @@ type PushToRemoteRequest struct {
 
 func (x *PushToRemoteRequest) Reset() {
 	*x = PushToRemoteRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[71]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5542,7 +5775,7 @@ func (x *PushToRemoteRequest) String() string {
 func (*PushToRemoteRequest) ProtoMessage() {}
 
 func (x *PushToRemoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[71]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5555,7 +5788,7 @@ func (x *PushToRemoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushToRemoteRequest.ProtoReflect.Descriptor instead.
 func (*PushToRemoteRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{71}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *PushToRemoteRequest) GetRepositoryId() string {
@@ -5610,7 +5843,7 @@ type PushToRemoteResponse struct {
 
 func (x *PushToRemoteResponse) Reset() {
 	*x = PushToRemoteResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[72]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5622,7 +5855,7 @@ func (x *PushToRemoteResponse) String() string {
 func (*PushToRemoteResponse) ProtoMessage() {}
 
 func (x *PushToRemoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[72]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5635,7 +5868,7 @@ func (x *PushToRemoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushToRemoteResponse.ProtoReflect.Descriptor instead.
 func (*PushToRemoteResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{72}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *PushToRemoteResponse) GetSuccess() bool {
@@ -5713,7 +5946,7 @@ type PullFromRemoteRequest struct {
 
 func (x *PullFromRemoteRequest) Reset() {
 	*x = PullFromRemoteRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[73]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5725,7 +5958,7 @@ func (x *PullFromRemoteRequest) String() string {
 func (*PullFromRemoteRequest) ProtoMessage() {}
 
 func (x *PullFromRemoteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[73]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5738,7 +5971,7 @@ func (x *PullFromRemoteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PullFromRemoteRequest.ProtoReflect.Descriptor instead.
 func (*PullFromRemoteRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{73}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *PullFromRemoteRequest) GetRepositoryId() string {
@@ -5783,7 +6016,7 @@ type PullFromRemoteResponse struct {
 
 func (x *PullFromRemoteResponse) Reset() {
 	*x = PullFromRemoteResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[74]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5795,7 +6028,7 @@ func (x *PullFromRemoteResponse) String() string {
 func (*PullFromRemoteResponse) ProtoMessage() {}
 
 func (x *PullFromRemoteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[74]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5808,7 +6041,7 @@ func (x *PullFromRemoteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PullFromRemoteResponse.ProtoReflect.Descriptor instead.
 func (*PullFromRemoteResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{74}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *PullFromRemoteResponse) GetSuccess() bool {
@@ -5867,7 +6100,7 @@ type RunUpstreamActionRequest struct {
 
 func (x *RunUpstreamActionRequest) Reset() {
 	*x = RunUpstreamActionRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[75]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5879,7 +6112,7 @@ func (x *RunUpstreamActionRequest) String() string {
 func (*RunUpstreamActionRequest) ProtoMessage() {}
 
 func (x *RunUpstreamActionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[75]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5892,7 +6125,7 @@ func (x *RunUpstreamActionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunUpstreamActionRequest.ProtoReflect.Descriptor instead.
 func (*RunUpstreamActionRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{75}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *RunUpstreamActionRequest) GetRepositoryId() string {
@@ -5952,7 +6185,7 @@ type RunUpstreamActionResponse struct {
 
 func (x *RunUpstreamActionResponse) Reset() {
 	*x = RunUpstreamActionResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[76]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5964,7 +6197,7 @@ func (x *RunUpstreamActionResponse) String() string {
 func (*RunUpstreamActionResponse) ProtoMessage() {}
 
 func (x *RunUpstreamActionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[76]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5977,7 +6210,7 @@ func (x *RunUpstreamActionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunUpstreamActionResponse.ProtoReflect.Descriptor instead.
 func (*RunUpstreamActionResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{76}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *RunUpstreamActionResponse) GetSuccess() bool {
@@ -6038,7 +6271,7 @@ type GetGroupingRulesRequest struct {
 
 func (x *GetGroupingRulesRequest) Reset() {
 	*x = GetGroupingRulesRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[77]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6050,7 +6283,7 @@ func (x *GetGroupingRulesRequest) String() string {
 func (*GetGroupingRulesRequest) ProtoMessage() {}
 
 func (x *GetGroupingRulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[77]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6063,7 +6296,7 @@ func (x *GetGroupingRulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGroupingRulesRequest.ProtoReflect.Descriptor instead.
 func (*GetGroupingRulesRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{77}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *GetGroupingRulesRequest) GetRepositoryId() string {
@@ -6085,7 +6318,7 @@ type GroupingRule struct {
 
 func (x *GroupingRule) Reset() {
 	*x = GroupingRule{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[78]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6097,7 +6330,7 @@ func (x *GroupingRule) String() string {
 func (*GroupingRule) ProtoMessage() {}
 
 func (x *GroupingRule) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[78]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6110,7 +6343,7 @@ func (x *GroupingRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupingRule.ProtoReflect.Descriptor instead.
 func (*GroupingRule) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{78}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *GroupingRule) GetId() string {
@@ -6151,7 +6384,7 @@ type GroupingRulesResponse struct {
 
 func (x *GroupingRulesResponse) Reset() {
 	*x = GroupingRulesResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[79]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6163,7 +6396,7 @@ func (x *GroupingRulesResponse) String() string {
 func (*GroupingRulesResponse) ProtoMessage() {}
 
 func (x *GroupingRulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[79]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6176,7 +6409,7 @@ func (x *GroupingRulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GroupingRulesResponse.ProtoReflect.Descriptor instead.
 func (*GroupingRulesResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{79}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *GroupingRulesResponse) GetEnabled() bool {
@@ -6205,7 +6438,7 @@ type SaveGroupingRulesRequest struct {
 
 func (x *SaveGroupingRulesRequest) Reset() {
 	*x = SaveGroupingRulesRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[80]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6217,7 +6450,7 @@ func (x *SaveGroupingRulesRequest) String() string {
 func (*SaveGroupingRulesRequest) ProtoMessage() {}
 
 func (x *SaveGroupingRulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[80]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6230,7 +6463,7 @@ func (x *SaveGroupingRulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveGroupingRulesRequest.ProtoReflect.Descriptor instead.
 func (*SaveGroupingRulesRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{80}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *SaveGroupingRulesRequest) GetRepositoryId() string {
@@ -6270,7 +6503,7 @@ type GetGitignoreHealthRequest struct {
 
 func (x *GetGitignoreHealthRequest) Reset() {
 	*x = GetGitignoreHealthRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[81]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6282,7 +6515,7 @@ func (x *GetGitignoreHealthRequest) String() string {
 func (*GetGitignoreHealthRequest) ProtoMessage() {}
 
 func (x *GetGitignoreHealthRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[81]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6295,7 +6528,7 @@ func (x *GetGitignoreHealthRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGitignoreHealthRequest.ProtoReflect.Descriptor instead.
 func (*GetGitignoreHealthRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{81}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *GetGitignoreHealthRequest) GetRepositoryId() string {
@@ -6320,7 +6553,7 @@ type GitignoreSuggestion struct {
 
 func (x *GitignoreSuggestion) Reset() {
 	*x = GitignoreSuggestion{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[82]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6332,7 +6565,7 @@ func (x *GitignoreSuggestion) String() string {
 func (*GitignoreSuggestion) ProtoMessage() {}
 
 func (x *GitignoreSuggestion) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[82]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6345,7 +6578,7 @@ func (x *GitignoreSuggestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitignoreSuggestion.ProtoReflect.Descriptor instead.
 func (*GitignoreSuggestion) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{82}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *GitignoreSuggestion) GetLine() int32 {
@@ -6407,7 +6640,7 @@ type GitignoreHealthResponse struct {
 
 func (x *GitignoreHealthResponse) Reset() {
 	*x = GitignoreHealthResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[83]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6419,7 +6652,7 @@ func (x *GitignoreHealthResponse) String() string {
 func (*GitignoreHealthResponse) ProtoMessage() {}
 
 func (x *GitignoreHealthResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[83]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6432,7 +6665,7 @@ func (x *GitignoreHealthResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitignoreHealthResponse.ProtoReflect.Descriptor instead.
 func (*GitignoreHealthResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{83}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *GitignoreHealthResponse) GetRootEntryCount() int32 {
@@ -6463,7 +6696,7 @@ type MoveGitignoreEntryRequest struct {
 
 func (x *MoveGitignoreEntryRequest) Reset() {
 	*x = MoveGitignoreEntryRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[84]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6475,7 +6708,7 @@ func (x *MoveGitignoreEntryRequest) String() string {
 func (*MoveGitignoreEntryRequest) ProtoMessage() {}
 
 func (x *MoveGitignoreEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[84]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6488,7 +6721,7 @@ func (x *MoveGitignoreEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveGitignoreEntryRequest.ProtoReflect.Descriptor instead.
 func (*MoveGitignoreEntryRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{84}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *MoveGitignoreEntryRequest) GetRepositoryId() string {
@@ -6545,7 +6778,7 @@ type MoveGitignoreEntryResponse struct {
 
 func (x *MoveGitignoreEntryResponse) Reset() {
 	*x = MoveGitignoreEntryResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[85]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6557,7 +6790,7 @@ func (x *MoveGitignoreEntryResponse) String() string {
 func (*MoveGitignoreEntryResponse) ProtoMessage() {}
 
 func (x *MoveGitignoreEntryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[85]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6570,7 +6803,7 @@ func (x *MoveGitignoreEntryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveGitignoreEntryResponse.ProtoReflect.Descriptor instead.
 func (*MoveGitignoreEntryResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{85}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *MoveGitignoreEntryResponse) GetSuccess() bool {
@@ -6610,7 +6843,7 @@ type GetTrackedBinariesRequest struct {
 
 func (x *GetTrackedBinariesRequest) Reset() {
 	*x = GetTrackedBinariesRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[86]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6622,7 +6855,7 @@ func (x *GetTrackedBinariesRequest) String() string {
 func (*GetTrackedBinariesRequest) ProtoMessage() {}
 
 func (x *GetTrackedBinariesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[86]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6635,7 +6868,7 @@ func (x *GetTrackedBinariesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTrackedBinariesRequest.ProtoReflect.Descriptor instead.
 func (*GetTrackedBinariesRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{86}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *GetTrackedBinariesRequest) GetRepositoryId() string {
@@ -6659,7 +6892,7 @@ type TrackedBinary struct {
 
 func (x *TrackedBinary) Reset() {
 	*x = TrackedBinary{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[87]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6671,7 +6904,7 @@ func (x *TrackedBinary) String() string {
 func (*TrackedBinary) ProtoMessage() {}
 
 func (x *TrackedBinary) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[87]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6684,7 +6917,7 @@ func (x *TrackedBinary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrackedBinary.ProtoReflect.Descriptor instead.
 func (*TrackedBinary) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{87}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *TrackedBinary) GetPath() string {
@@ -6740,7 +6973,7 @@ type TrackedBinariesResponse struct {
 
 func (x *TrackedBinariesResponse) Reset() {
 	*x = TrackedBinariesResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[88]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6752,7 +6985,7 @@ func (x *TrackedBinariesResponse) String() string {
 func (*TrackedBinariesResponse) ProtoMessage() {}
 
 func (x *TrackedBinariesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[88]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6765,7 +6998,7 @@ func (x *TrackedBinariesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrackedBinariesResponse.ProtoReflect.Descriptor instead.
 func (*TrackedBinariesResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{88}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *TrackedBinariesResponse) GetBinaries() []*TrackedBinary {
@@ -6802,7 +7035,7 @@ type UntrackBinaryRequest struct {
 
 func (x *UntrackBinaryRequest) Reset() {
 	*x = UntrackBinaryRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[89]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6814,7 +7047,7 @@ func (x *UntrackBinaryRequest) String() string {
 func (*UntrackBinaryRequest) ProtoMessage() {}
 
 func (x *UntrackBinaryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[89]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6827,7 +7060,7 @@ func (x *UntrackBinaryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UntrackBinaryRequest.ProtoReflect.Descriptor instead.
 func (*UntrackBinaryRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{89}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *UntrackBinaryRequest) GetRepositoryId() string {
@@ -6877,7 +7110,7 @@ type UntrackBinaryResponse struct {
 
 func (x *UntrackBinaryResponse) Reset() {
 	*x = UntrackBinaryResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[90]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6889,7 +7122,7 @@ func (x *UntrackBinaryResponse) String() string {
 func (*UntrackBinaryResponse) ProtoMessage() {}
 
 func (x *UntrackBinaryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[90]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6902,7 +7135,7 @@ func (x *UntrackBinaryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UntrackBinaryResponse.ProtoReflect.Descriptor instead.
 func (*UntrackBinaryResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{90}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *UntrackBinaryResponse) GetSuccess() bool {
@@ -6942,7 +7175,7 @@ type GetPrecommitConfigRequest struct {
 
 func (x *GetPrecommitConfigRequest) Reset() {
 	*x = GetPrecommitConfigRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[91]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6954,7 +7187,7 @@ func (x *GetPrecommitConfigRequest) String() string {
 func (*GetPrecommitConfigRequest) ProtoMessage() {}
 
 func (x *GetPrecommitConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[91]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6967,7 +7200,7 @@ func (x *GetPrecommitConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPrecommitConfigRequest.ProtoReflect.Descriptor instead.
 func (*GetPrecommitConfigRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{91}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *GetPrecommitConfigRequest) GetRepositoryId() string {
@@ -6992,7 +7225,7 @@ type PrecommitHookState struct {
 
 func (x *PrecommitHookState) Reset() {
 	*x = PrecommitHookState{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[92]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7004,7 +7237,7 @@ func (x *PrecommitHookState) String() string {
 func (*PrecommitHookState) ProtoMessage() {}
 
 func (x *PrecommitHookState) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[92]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7017,7 +7250,7 @@ func (x *PrecommitHookState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrecommitHookState.ProtoReflect.Descriptor instead.
 func (*PrecommitHookState) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{92}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *PrecommitHookState) GetStatus() string {
@@ -7086,7 +7319,7 @@ type PrecommitConfigResponse struct {
 
 func (x *PrecommitConfigResponse) Reset() {
 	*x = PrecommitConfigResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[93]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7098,7 +7331,7 @@ func (x *PrecommitConfigResponse) String() string {
 func (*PrecommitConfigResponse) ProtoMessage() {}
 
 func (x *PrecommitConfigResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[93]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7111,7 +7344,7 @@ func (x *PrecommitConfigResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrecommitConfigResponse.ProtoReflect.Descriptor instead.
 func (*PrecommitConfigResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{93}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *PrecommitConfigResponse) GetEnabled() bool {
@@ -7194,7 +7427,7 @@ type SavePrecommitConfigRequest struct {
 
 func (x *SavePrecommitConfigRequest) Reset() {
 	*x = SavePrecommitConfigRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[94]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7206,7 +7439,7 @@ func (x *SavePrecommitConfigRequest) String() string {
 func (*SavePrecommitConfigRequest) ProtoMessage() {}
 
 func (x *SavePrecommitConfigRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[94]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7219,7 +7452,7 @@ func (x *SavePrecommitConfigRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SavePrecommitConfigRequest.ProtoReflect.Descriptor instead.
 func (*SavePrecommitConfigRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{94}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *SavePrecommitConfigRequest) GetRepositoryId() string {
@@ -7297,7 +7530,7 @@ type RunPrecommitRequest struct {
 
 func (x *RunPrecommitRequest) Reset() {
 	*x = RunPrecommitRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[95]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7309,7 +7542,7 @@ func (x *RunPrecommitRequest) String() string {
 func (*RunPrecommitRequest) ProtoMessage() {}
 
 func (x *RunPrecommitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[95]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7322,7 +7555,7 @@ func (x *RunPrecommitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunPrecommitRequest.ProtoReflect.Descriptor instead.
 func (*RunPrecommitRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{95}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *RunPrecommitRequest) GetRepositoryId() string {
@@ -7363,7 +7596,7 @@ type PrecommitRunResponse struct {
 
 func (x *PrecommitRunResponse) Reset() {
 	*x = PrecommitRunResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[96]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7375,7 +7608,7 @@ func (x *PrecommitRunResponse) String() string {
 func (*PrecommitRunResponse) ProtoMessage() {}
 
 func (x *PrecommitRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[96]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7388,7 +7621,7 @@ func (x *PrecommitRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrecommitRunResponse.ProtoReflect.Descriptor instead.
 func (*PrecommitRunResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{96}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *PrecommitRunResponse) GetSuccess() bool {
@@ -7415,7 +7648,7 @@ type StartPrecommitCandidateCheckRequest struct {
 
 func (x *StartPrecommitCandidateCheckRequest) Reset() {
 	*x = StartPrecommitCandidateCheckRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[97]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7427,7 +7660,7 @@ func (x *StartPrecommitCandidateCheckRequest) String() string {
 func (*StartPrecommitCandidateCheckRequest) ProtoMessage() {}
 
 func (x *StartPrecommitCandidateCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[97]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7440,7 +7673,7 @@ func (x *StartPrecommitCandidateCheckRequest) ProtoReflect() protoreflect.Messag
 
 // Deprecated: Use StartPrecommitCandidateCheckRequest.ProtoReflect.Descriptor instead.
 func (*StartPrecommitCandidateCheckRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{97}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *StartPrecommitCandidateCheckRequest) GetRepositoryId() string {
@@ -7467,7 +7700,7 @@ type GetPrecommitCandidateCheckRequest struct {
 
 func (x *GetPrecommitCandidateCheckRequest) Reset() {
 	*x = GetPrecommitCandidateCheckRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[98]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7479,7 +7712,7 @@ func (x *GetPrecommitCandidateCheckRequest) String() string {
 func (*GetPrecommitCandidateCheckRequest) ProtoMessage() {}
 
 func (x *GetPrecommitCandidateCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[98]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7492,7 +7725,7 @@ func (x *GetPrecommitCandidateCheckRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use GetPrecommitCandidateCheckRequest.ProtoReflect.Descriptor instead.
 func (*GetPrecommitCandidateCheckRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{98}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *GetPrecommitCandidateCheckRequest) GetRepositoryId() string {
@@ -7519,7 +7752,7 @@ type CancelPrecommitCandidateCheckRequest struct {
 
 func (x *CancelPrecommitCandidateCheckRequest) Reset() {
 	*x = CancelPrecommitCandidateCheckRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[99]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7531,7 +7764,7 @@ func (x *CancelPrecommitCandidateCheckRequest) String() string {
 func (*CancelPrecommitCandidateCheckRequest) ProtoMessage() {}
 
 func (x *CancelPrecommitCandidateCheckRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[99]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7544,7 +7777,7 @@ func (x *CancelPrecommitCandidateCheckRequest) ProtoReflect() protoreflect.Messa
 
 // Deprecated: Use CancelPrecommitCandidateCheckRequest.ProtoReflect.Descriptor instead.
 func (*CancelPrecommitCandidateCheckRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{99}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *CancelPrecommitCandidateCheckRequest) GetRepositoryId() string {
@@ -7574,7 +7807,7 @@ type PrecommitCandidateCheckResponse struct {
 
 func (x *PrecommitCandidateCheckResponse) Reset() {
 	*x = PrecommitCandidateCheckResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[100]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7586,7 +7819,7 @@ func (x *PrecommitCandidateCheckResponse) String() string {
 func (*PrecommitCandidateCheckResponse) ProtoMessage() {}
 
 func (x *PrecommitCandidateCheckResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[100]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7599,7 +7832,7 @@ func (x *PrecommitCandidateCheckResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrecommitCandidateCheckResponse.ProtoReflect.Descriptor instead.
 func (*PrecommitCandidateCheckResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{100}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *PrecommitCandidateCheckResponse) GetJobId() string {
@@ -7649,7 +7882,7 @@ type StageFilesRequest struct {
 
 func (x *StageFilesRequest) Reset() {
 	*x = StageFilesRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[101]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7661,7 +7894,7 @@ func (x *StageFilesRequest) String() string {
 func (*StageFilesRequest) ProtoMessage() {}
 
 func (x *StageFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[101]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7674,7 +7907,7 @@ func (x *StageFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StageFilesRequest.ProtoReflect.Descriptor instead.
 func (*StageFilesRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{101}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *StageFilesRequest) GetRepositoryId() string {
@@ -7720,7 +7953,7 @@ type StageFilesResponse struct {
 
 func (x *StageFilesResponse) Reset() {
 	*x = StageFilesResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[102]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7732,7 +7965,7 @@ func (x *StageFilesResponse) String() string {
 func (*StageFilesResponse) ProtoMessage() {}
 
 func (x *StageFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[102]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7745,7 +7978,7 @@ func (x *StageFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StageFilesResponse.ProtoReflect.Descriptor instead.
 func (*StageFilesResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{102}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *StageFilesResponse) GetSuccess() bool {
@@ -7809,7 +8042,7 @@ type UnstageFilesRequest struct {
 
 func (x *UnstageFilesRequest) Reset() {
 	*x = UnstageFilesRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[103]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7821,7 +8054,7 @@ func (x *UnstageFilesRequest) String() string {
 func (*UnstageFilesRequest) ProtoMessage() {}
 
 func (x *UnstageFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[103]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7834,7 +8067,7 @@ func (x *UnstageFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnstageFilesRequest.ProtoReflect.Descriptor instead.
 func (*UnstageFilesRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{103}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *UnstageFilesRequest) GetRepositoryId() string {
@@ -7878,7 +8111,7 @@ type UnstageFilesResponse struct {
 
 func (x *UnstageFilesResponse) Reset() {
 	*x = UnstageFilesResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[104]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7890,7 +8123,7 @@ func (x *UnstageFilesResponse) String() string {
 func (*UnstageFilesResponse) ProtoMessage() {}
 
 func (x *UnstageFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[104]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7903,7 +8136,7 @@ func (x *UnstageFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnstageFilesResponse.ProtoReflect.Descriptor instead.
 func (*UnstageFilesResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{104}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *UnstageFilesResponse) GetSuccess() bool {
@@ -7957,7 +8190,7 @@ type CreateCommitRequest struct {
 
 func (x *CreateCommitRequest) Reset() {
 	*x = CreateCommitRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[105]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7969,7 +8202,7 @@ func (x *CreateCommitRequest) String() string {
 func (*CreateCommitRequest) ProtoMessage() {}
 
 func (x *CreateCommitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[105]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7982,7 +8215,7 @@ func (x *CreateCommitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCommitRequest.ProtoReflect.Descriptor instead.
 func (*CreateCommitRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{105}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *CreateCommitRequest) GetRepositoryId() string {
@@ -8058,7 +8291,7 @@ type PrecommitRunResult struct {
 
 func (x *PrecommitRunResult) Reset() {
 	*x = PrecommitRunResult{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[106]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8070,7 +8303,7 @@ func (x *PrecommitRunResult) String() string {
 func (*PrecommitRunResult) ProtoMessage() {}
 
 func (x *PrecommitRunResult) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[106]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8083,7 +8316,7 @@ func (x *PrecommitRunResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PrecommitRunResult.ProtoReflect.Descriptor instead.
 func (*PrecommitRunResult) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{106}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *PrecommitRunResult) GetStatus() string {
@@ -8165,7 +8398,7 @@ type CreateCommitResponse struct {
 
 func (x *CreateCommitResponse) Reset() {
 	*x = CreateCommitResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[107]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8177,7 +8410,7 @@ func (x *CreateCommitResponse) String() string {
 func (*CreateCommitResponse) ProtoMessage() {}
 
 func (x *CreateCommitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[107]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8190,7 +8423,7 @@ func (x *CreateCommitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateCommitResponse.ProtoReflect.Descriptor instead.
 func (*CreateCommitResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{107}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *CreateCommitResponse) GetSuccess() bool {
@@ -8267,7 +8500,7 @@ type Credential struct {
 
 func (x *Credential) Reset() {
 	*x = Credential{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[108]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8279,7 +8512,7 @@ func (x *Credential) String() string {
 func (*Credential) ProtoMessage() {}
 
 func (x *Credential) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[108]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8292,7 +8525,7 @@ func (x *Credential) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Credential.ProtoReflect.Descriptor instead.
 func (*Credential) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{108}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *Credential) GetId() string {
@@ -8374,7 +8607,7 @@ type ListCredentialsRequest struct {
 
 func (x *ListCredentialsRequest) Reset() {
 	*x = ListCredentialsRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[109]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8386,7 +8619,7 @@ func (x *ListCredentialsRequest) String() string {
 func (*ListCredentialsRequest) ProtoMessage() {}
 
 func (x *ListCredentialsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[109]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8399,7 +8632,7 @@ func (x *ListCredentialsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCredentialsRequest.ProtoReflect.Descriptor instead.
 func (*ListCredentialsRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{109}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *ListCredentialsRequest) GetRepositoryId() string {
@@ -8419,7 +8652,7 @@ type CredentialsListResponse struct {
 
 func (x *CredentialsListResponse) Reset() {
 	*x = CredentialsListResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[110]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8431,7 +8664,7 @@ func (x *CredentialsListResponse) String() string {
 func (*CredentialsListResponse) ProtoMessage() {}
 
 func (x *CredentialsListResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[110]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8444,7 +8677,7 @@ func (x *CredentialsListResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialsListResponse.ProtoReflect.Descriptor instead.
 func (*CredentialsListResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{110}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *CredentialsListResponse) GetCredentials() []*Credential {
@@ -8476,7 +8709,7 @@ type SaveCredentialRequest struct {
 
 func (x *SaveCredentialRequest) Reset() {
 	*x = SaveCredentialRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[111]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8488,7 +8721,7 @@ func (x *SaveCredentialRequest) String() string {
 func (*SaveCredentialRequest) ProtoMessage() {}
 
 func (x *SaveCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[111]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8501,7 +8734,7 @@ func (x *SaveCredentialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveCredentialRequest.ProtoReflect.Descriptor instead.
 func (*SaveCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{111}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *SaveCredentialRequest) GetRepositoryId() string {
@@ -8565,7 +8798,7 @@ type CredentialSaveResponse struct {
 
 func (x *CredentialSaveResponse) Reset() {
 	*x = CredentialSaveResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[112]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8577,7 +8810,7 @@ func (x *CredentialSaveResponse) String() string {
 func (*CredentialSaveResponse) ProtoMessage() {}
 
 func (x *CredentialSaveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[112]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8590,7 +8823,7 @@ func (x *CredentialSaveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialSaveResponse.ProtoReflect.Descriptor instead.
 func (*CredentialSaveResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{112}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *CredentialSaveResponse) GetSuccess() bool {
@@ -8632,7 +8865,7 @@ type DeleteCredentialRequest struct {
 
 func (x *DeleteCredentialRequest) Reset() {
 	*x = DeleteCredentialRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[113]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8644,7 +8877,7 @@ func (x *DeleteCredentialRequest) String() string {
 func (*DeleteCredentialRequest) ProtoMessage() {}
 
 func (x *DeleteCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[113]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8657,7 +8890,7 @@ func (x *DeleteCredentialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteCredentialRequest.ProtoReflect.Descriptor instead.
 func (*DeleteCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{113}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *DeleteCredentialRequest) GetRepositoryId() string {
@@ -8692,7 +8925,7 @@ type CredentialDeleteResponse struct {
 
 func (x *CredentialDeleteResponse) Reset() {
 	*x = CredentialDeleteResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[114]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8704,7 +8937,7 @@ func (x *CredentialDeleteResponse) String() string {
 func (*CredentialDeleteResponse) ProtoMessage() {}
 
 func (x *CredentialDeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[114]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8717,7 +8950,7 @@ func (x *CredentialDeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialDeleteResponse.ProtoReflect.Descriptor instead.
 func (*CredentialDeleteResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{114}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *CredentialDeleteResponse) GetSuccess() bool {
@@ -8752,7 +8985,7 @@ type TestCredentialRequest struct {
 
 func (x *TestCredentialRequest) Reset() {
 	*x = TestCredentialRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[115]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8764,7 +8997,7 @@ func (x *TestCredentialRequest) String() string {
 func (*TestCredentialRequest) ProtoMessage() {}
 
 func (x *TestCredentialRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[115]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8777,7 +9010,7 @@ func (x *TestCredentialRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestCredentialRequest.ProtoReflect.Descriptor instead.
 func (*TestCredentialRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{115}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *TestCredentialRequest) GetRepositoryId() string {
@@ -8814,7 +9047,7 @@ type CredentialTestResponse struct {
 
 func (x *CredentialTestResponse) Reset() {
 	*x = CredentialTestResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[116]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8826,7 +9059,7 @@ func (x *CredentialTestResponse) String() string {
 func (*CredentialTestResponse) ProtoMessage() {}
 
 func (x *CredentialTestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[116]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8839,7 +9072,7 @@ func (x *CredentialTestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CredentialTestResponse.ProtoReflect.Descriptor instead.
 func (*CredentialTestResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{116}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *CredentialTestResponse) GetSuccess() bool {
@@ -8889,7 +9122,7 @@ type UpdateRemoteURLRequest struct {
 
 func (x *UpdateRemoteURLRequest) Reset() {
 	*x = UpdateRemoteURLRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[117]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8901,7 +9134,7 @@ func (x *UpdateRemoteURLRequest) String() string {
 func (*UpdateRemoteURLRequest) ProtoMessage() {}
 
 func (x *UpdateRemoteURLRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[117]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8914,7 +9147,7 @@ func (x *UpdateRemoteURLRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRemoteURLRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRemoteURLRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{117}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *UpdateRemoteURLRequest) GetRepositoryId() string {
@@ -8958,7 +9191,7 @@ type RemoteURLUpdateResponse struct {
 
 func (x *RemoteURLUpdateResponse) Reset() {
 	*x = RemoteURLUpdateResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[118]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8970,7 +9203,7 @@ func (x *RemoteURLUpdateResponse) String() string {
 func (*RemoteURLUpdateResponse) ProtoMessage() {}
 
 func (x *RemoteURLUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[118]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8983,7 +9216,7 @@ func (x *RemoteURLUpdateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoteURLUpdateResponse.ProtoReflect.Descriptor instead.
 func (*RemoteURLUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{118}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *RemoteURLUpdateResponse) GetSuccess() bool {
@@ -9037,7 +9270,7 @@ type SSHKeyInfo struct {
 
 func (x *SSHKeyInfo) Reset() {
 	*x = SSHKeyInfo{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[119]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9049,7 +9282,7 @@ func (x *SSHKeyInfo) String() string {
 func (*SSHKeyInfo) ProtoMessage() {}
 
 func (x *SSHKeyInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[119]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9062,7 +9295,7 @@ func (x *SSHKeyInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHKeyInfo.ProtoReflect.Descriptor instead.
 func (*SSHKeyInfo) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{119}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *SSHKeyInfo) GetPath() string {
@@ -9129,7 +9362,7 @@ type ListSSHKeysRequest struct {
 
 func (x *ListSSHKeysRequest) Reset() {
 	*x = ListSSHKeysRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[120]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9141,7 +9374,7 @@ func (x *ListSSHKeysRequest) String() string {
 func (*ListSSHKeysRequest) ProtoMessage() {}
 
 func (x *ListSSHKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[120]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9154,7 +9387,7 @@ func (x *ListSSHKeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSSHKeysRequest.ProtoReflect.Descriptor instead.
 func (*ListSSHKeysRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{120}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{123}
 }
 
 type SSHListKeysResponse struct {
@@ -9168,7 +9401,7 @@ type SSHListKeysResponse struct {
 
 func (x *SSHListKeysResponse) Reset() {
 	*x = SSHListKeysResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[121]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9180,7 +9413,7 @@ func (x *SSHListKeysResponse) String() string {
 func (*SSHListKeysResponse) ProtoMessage() {}
 
 func (x *SSHListKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[121]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9193,7 +9426,7 @@ func (x *SSHListKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHListKeysResponse.ProtoReflect.Descriptor instead.
 func (*SSHListKeysResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{121}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *SSHListKeysResponse) GetKeys() []*SSHKeyInfo {
@@ -9231,7 +9464,7 @@ type GenerateSSHKeyRequest struct {
 
 func (x *GenerateSSHKeyRequest) Reset() {
 	*x = GenerateSSHKeyRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[122]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9243,7 +9476,7 @@ func (x *GenerateSSHKeyRequest) String() string {
 func (*GenerateSSHKeyRequest) ProtoMessage() {}
 
 func (x *GenerateSSHKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[122]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9256,7 +9489,7 @@ func (x *GenerateSSHKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GenerateSSHKeyRequest.ProtoReflect.Descriptor instead.
 func (*GenerateSSHKeyRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{122}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *GenerateSSHKeyRequest) GetRepositoryId() string {
@@ -9314,7 +9547,7 @@ type SSHGenerateKeyResponse struct {
 
 func (x *SSHGenerateKeyResponse) Reset() {
 	*x = SSHGenerateKeyResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[123]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9326,7 +9559,7 @@ func (x *SSHGenerateKeyResponse) String() string {
 func (*SSHGenerateKeyResponse) ProtoMessage() {}
 
 func (x *SSHGenerateKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[123]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9339,7 +9572,7 @@ func (x *SSHGenerateKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHGenerateKeyResponse.ProtoReflect.Descriptor instead.
 func (*SSHGenerateKeyResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{123}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *SSHGenerateKeyResponse) GetSuccess() bool {
@@ -9386,7 +9619,7 @@ type GetSSHPublicKeyRequest struct {
 
 func (x *GetSSHPublicKeyRequest) Reset() {
 	*x = GetSSHPublicKeyRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[124]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[127]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9398,7 +9631,7 @@ func (x *GetSSHPublicKeyRequest) String() string {
 func (*GetSSHPublicKeyRequest) ProtoMessage() {}
 
 func (x *GetSSHPublicKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[124]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[127]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9411,7 +9644,7 @@ func (x *GetSSHPublicKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSSHPublicKeyRequest.ProtoReflect.Descriptor instead.
 func (*GetSSHPublicKeyRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{124}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{127}
 }
 
 func (x *GetSSHPublicKeyRequest) GetKeyPath() string {
@@ -9434,7 +9667,7 @@ type SSHGetPublicKeyResponse struct {
 
 func (x *SSHGetPublicKeyResponse) Reset() {
 	*x = SSHGetPublicKeyResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[125]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[128]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9446,7 +9679,7 @@ func (x *SSHGetPublicKeyResponse) String() string {
 func (*SSHGetPublicKeyResponse) ProtoMessage() {}
 
 func (x *SSHGetPublicKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[125]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[128]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9459,7 +9692,7 @@ func (x *SSHGetPublicKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHGetPublicKeyResponse.ProtoReflect.Descriptor instead.
 func (*SSHGetPublicKeyResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{125}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{128}
 }
 
 func (x *SSHGetPublicKeyResponse) GetSuccess() bool {
@@ -9506,7 +9739,7 @@ type TestSSHConnectionRequest struct {
 
 func (x *TestSSHConnectionRequest) Reset() {
 	*x = TestSSHConnectionRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[126]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[129]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9518,7 +9751,7 @@ func (x *TestSSHConnectionRequest) String() string {
 func (*TestSSHConnectionRequest) ProtoMessage() {}
 
 func (x *TestSSHConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[126]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[129]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9531,7 +9764,7 @@ func (x *TestSSHConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestSSHConnectionRequest.ProtoReflect.Descriptor instead.
 func (*TestSSHConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{126}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{129}
 }
 
 func (x *TestSSHConnectionRequest) GetKeyPath() string {
@@ -9557,7 +9790,7 @@ type SSHTestConnectionResponse struct {
 
 func (x *SSHTestConnectionResponse) Reset() {
 	*x = SSHTestConnectionResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[127]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[130]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9569,7 +9802,7 @@ func (x *SSHTestConnectionResponse) String() string {
 func (*SSHTestConnectionResponse) ProtoMessage() {}
 
 func (x *SSHTestConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[127]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[130]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9582,7 +9815,7 @@ func (x *SSHTestConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHTestConnectionResponse.ProtoReflect.Descriptor instead.
 func (*SSHTestConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{127}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{130}
 }
 
 func (x *SSHTestConnectionResponse) GetSuccess() bool {
@@ -9652,7 +9885,7 @@ type DeleteSSHKeyRequest struct {
 
 func (x *DeleteSSHKeyRequest) Reset() {
 	*x = DeleteSSHKeyRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[128]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[131]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9664,7 +9897,7 @@ func (x *DeleteSSHKeyRequest) String() string {
 func (*DeleteSSHKeyRequest) ProtoMessage() {}
 
 func (x *DeleteSSHKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[128]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[131]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9677,7 +9910,7 @@ func (x *DeleteSSHKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteSSHKeyRequest.ProtoReflect.Descriptor instead.
 func (*DeleteSSHKeyRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{128}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{131}
 }
 
 func (x *DeleteSSHKeyRequest) GetRepositoryId() string {
@@ -9715,7 +9948,7 @@ type SSHDeleteKeyResponse struct {
 
 func (x *SSHDeleteKeyResponse) Reset() {
 	*x = SSHDeleteKeyResponse{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[129]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[132]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9727,7 +9960,7 @@ func (x *SSHDeleteKeyResponse) String() string {
 func (*SSHDeleteKeyResponse) ProtoMessage() {}
 
 func (x *SSHDeleteKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[129]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[132]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9740,7 +9973,7 @@ func (x *SSHDeleteKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SSHDeleteKeyResponse.ProtoReflect.Descriptor instead.
 func (*SSHDeleteKeyResponse) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{129}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{132}
 }
 
 func (x *SSHDeleteKeyResponse) GetSuccess() bool {
@@ -9797,7 +10030,7 @@ type InspectPushSafetyRequest struct {
 
 func (x *InspectPushSafetyRequest) Reset() {
 	*x = InspectPushSafetyRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[130]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[133]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9809,7 +10042,7 @@ func (x *InspectPushSafetyRequest) String() string {
 func (*InspectPushSafetyRequest) ProtoMessage() {}
 
 func (x *InspectPushSafetyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[130]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[133]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9822,7 +10055,7 @@ func (x *InspectPushSafetyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectPushSafetyRequest.ProtoReflect.Descriptor instead.
 func (*InspectPushSafetyRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{130}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{133}
 }
 
 func (x *InspectPushSafetyRequest) GetRepositoryId() string {
@@ -9859,7 +10092,7 @@ type PushSafetyFile struct {
 
 func (x *PushSafetyFile) Reset() {
 	*x = PushSafetyFile{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[131]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[134]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9871,7 +10104,7 @@ func (x *PushSafetyFile) String() string {
 func (*PushSafetyFile) ProtoMessage() {}
 
 func (x *PushSafetyFile) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[131]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[134]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9884,7 +10117,7 @@ func (x *PushSafetyFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushSafetyFile.ProtoReflect.Descriptor instead.
 func (*PushSafetyFile) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{131}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{134}
 }
 
 func (x *PushSafetyFile) GetOid() string {
@@ -9952,7 +10185,7 @@ type PushSafetyReport struct {
 
 func (x *PushSafetyReport) Reset() {
 	*x = PushSafetyReport{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[132]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[135]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9964,7 +10197,7 @@ func (x *PushSafetyReport) String() string {
 func (*PushSafetyReport) ProtoMessage() {}
 
 func (x *PushSafetyReport) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[132]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[135]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9977,7 +10210,7 @@ func (x *PushSafetyReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushSafetyReport.ProtoReflect.Descriptor instead.
 func (*PushSafetyReport) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{132}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{135}
 }
 
 func (x *PushSafetyReport) GetComplete() bool {
@@ -10120,7 +10353,7 @@ type PreparePushRecoveryRequest struct {
 
 func (x *PreparePushRecoveryRequest) Reset() {
 	*x = PreparePushRecoveryRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[133]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[136]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10132,7 +10365,7 @@ func (x *PreparePushRecoveryRequest) String() string {
 func (*PreparePushRecoveryRequest) ProtoMessage() {}
 
 func (x *PreparePushRecoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[133]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[136]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10145,7 +10378,7 @@ func (x *PreparePushRecoveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreparePushRecoveryRequest.ProtoReflect.Descriptor instead.
 func (*PreparePushRecoveryRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{133}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{136}
 }
 
 func (x *PreparePushRecoveryRequest) GetRepositoryId() string {
@@ -10193,7 +10426,7 @@ type RecoveryCommitMapping struct {
 
 func (x *RecoveryCommitMapping) Reset() {
 	*x = RecoveryCommitMapping{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[134]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[137]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10205,7 +10438,7 @@ func (x *RecoveryCommitMapping) String() string {
 func (*RecoveryCommitMapping) ProtoMessage() {}
 
 func (x *RecoveryCommitMapping) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[134]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[137]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10218,7 +10451,7 @@ func (x *RecoveryCommitMapping) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoveryCommitMapping.ProtoReflect.Descriptor instead.
 func (*RecoveryCommitMapping) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{134}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{137}
 }
 
 func (x *RecoveryCommitMapping) GetOriginal() string {
@@ -10254,7 +10487,7 @@ type PushRecoveryArtifact struct {
 
 func (x *PushRecoveryArtifact) Reset() {
 	*x = PushRecoveryArtifact{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[135]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[138]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10266,7 +10499,7 @@ func (x *PushRecoveryArtifact) String() string {
 func (*PushRecoveryArtifact) ProtoMessage() {}
 
 func (x *PushRecoveryArtifact) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[135]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[138]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10279,7 +10512,7 @@ func (x *PushRecoveryArtifact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PushRecoveryArtifact.ProtoReflect.Descriptor instead.
 func (*PushRecoveryArtifact) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{135}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{138}
 }
 
 func (x *PushRecoveryArtifact) GetState() string {
@@ -10369,7 +10602,7 @@ type GetPushRecoveryRequest struct {
 
 func (x *GetPushRecoveryRequest) Reset() {
 	*x = GetPushRecoveryRequest{}
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[136]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[139]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10381,7 +10614,7 @@ func (x *GetPushRecoveryRequest) String() string {
 func (*GetPushRecoveryRequest) ProtoMessage() {}
 
 func (x *GetPushRecoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[136]
+	mi := &file_git_control_tower_v1_repo_repo_proto_msgTypes[139]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10394,7 +10627,7 @@ func (x *GetPushRecoveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPushRecoveryRequest.ProtoReflect.Descriptor instead.
 func (*GetPushRecoveryRequest) Descriptor() ([]byte, []int) {
-	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{136}
+	return file_git_control_tower_v1_repo_repo_proto_rawDescGZIP(), []int{139}
 }
 
 func (x *GetPushRecoveryRequest) GetRepositoryId() string {
@@ -10623,17 +10856,20 @@ const file_git_control_tower_v1_repo_repo_proto_rawDesc = "" +
 	"\rrepository_id\x18\x01 \x01(\x03R\frepositoryId\"R\n" +
 	"\x18RemoveRepositoryResponse\x12\x18\n" +
 	"\aremoved\x18\x01 \x01(\bR\aremoved\x12\x1c\n" +
-	"\ttimestamp\x18\x02 \x01(\tR\ttimestamp\"\x83\x01\n" +
+	"\ttimestamp\x18\x02 \x01(\tR\ttimestamp\"\xbf\x01\n" +
 	"\x14GetRepoStatusRequest\x12#\n" +
 	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12\x1b\n" +
 	"\trepo_path\x18\x02 \x01(\tR\brepoPath\x12)\n" +
-	"\x10include_hotspots\x18\x03 \x01(\bR\x0fincludeHotspots\"\xe8\x01\n" +
+	"\x10include_hotspots\x18\x03 \x01(\bR\x0fincludeHotspots\x12\x1b\n" +
+	"\tpage_size\x18\x04 \x01(\rR\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x05 \x01(\tR\tpageToken\"\xe8\x01\n" +
 	"\x10WorktreeIdentity\x12,\n" +
 	"\x12is_linked_worktree\x18\x01 \x01(\bR\x10isLinkedWorktree\x12(\n" +
 	"\x10common_repo_root\x18\x02 \x01(\tR\x0ecommonRepoRoot\x12#\n" +
 	"\rworktree_name\x18\x03 \x01(\tR\fworktreeName\x12#\n" +
 	"\rworktree_head\x18\x04 \x01(\tR\fworktreeHead\x122\n" +
-	"\x15linked_worktree_count\x18\x05 \x01(\x05R\x13linkedWorktreeCount\"\xc4\a\n" +
+	"\x15linked_worktree_count\x18\x05 \x01(\x05R\x13linkedWorktreeCount\"\x8a\b\n" +
 	"\x15GetRepoStatusResponse\x12\x16\n" +
 	"\x06branch\x18\x01 \x01(\tR\x06branch\x12\x1a\n" +
 	"\bdetached\x18\x02 \x01(\bR\bdetached\x12N\n" +
@@ -10648,13 +10884,29 @@ const file_git_control_tower_v1_repo_repo_proto_rawDesc = "" +
 	"\x06author\x18\n" +
 	" \x01(\v2..vrooli.git_control_tower.v1.repo.AuthorStatusR\x06author\x12\x19\n" +
 	"\brepo_dir\x18\v \x01(\tR\arepoDir\x12\x1c\n" +
-	"\ttimestamp\x18\f \x01(\tR\ttimestamp\x1a?\n" +
+	"\ttimestamp\x18\f \x01(\tR\ttimestamp\x12D\n" +
+	"\x04page\x18\r \x01(\v20.vrooli.git_control_tower.v1.repo.RepoStatusPageR\x04page\x1a?\n" +
 	"\x11FileHotspotsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\x05R\x05value:\x028\x01\x1ag\n" +
 	"\vScopesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12B\n" +
-	"\x05value\x18\x02 \x01(\v2,.vrooli.git_control_tower.v1.repo.StringListR\x05value:\x028\x01\"~\n" +
+	"\x05value\x18\x02 \x01(\v2,.vrooli.git_control_tower.v1.repo.StringListR\x05value:\x028\x01\"p\n" +
+	"\x1bGetRepoChangeMetricsRequest\x12#\n" +
+	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12,\n" +
+	"\x12status_snapshot_id\x18\x02 \x01(\tR\x10statusSnapshotId\"\x98\x01\n" +
+	"\x1cGetRepoChangeMetricsResponse\x12,\n" +
+	"\x12status_snapshot_id\x18\x01 \x01(\tR\x10statusSnapshotId\x12J\n" +
+	"\n" +
+	"file_stats\x18\x02 \x01(\v2+.vrooli.git_control_tower.v1.repo.FileStatsR\tfileStats\"\xec\x01\n" +
+	"\x0eRepoStatusPage\x12)\n" +
+	"\x10returned_entries\x18\x01 \x01(\rR\x0freturnedEntries\x12#\n" +
+	"\rtotal_entries\x18\x02 \x01(\rR\ftotalEntries\x12\x1f\n" +
+	"\vsnapshot_id\x18\x03 \x01(\tR\n" +
+	"snapshotId\x12&\n" +
+	"\x0fnext_page_token\x18\x04 \x01(\tR\rnextPageToken\x12\x1a\n" +
+	"\bcomplete\x18\x05 \x01(\bR\bcomplete\x12%\n" +
+	"\x0eresponse_bytes\x18\x06 \x01(\rR\rresponseBytes\"~\n" +
 	"\fBranchStatus\x12\x12\n" +
 	"\x04head\x18\x01 \x01(\tR\x04head\x12\x1a\n" +
 	"\bupstream\x18\x02 \x01(\tR\bupstream\x12\x14\n" +
@@ -10761,10 +11013,11 @@ const file_git_control_tower_v1_repo_repo_proto_rawDesc = "" +
 	"\acontent\x18\x02 \x01(\tR\acontent\x12\x16\n" +
 	"\x06change\x18\x03 \x01(\tR\x06change\x12\x1d\n" +
 	"\n" +
-	"old_number\x18\x04 \x01(\x05R\toldNumber\"X\n" +
+	"old_number\x18\x04 \x01(\x05R\toldNumber\"\x86\x01\n" +
 	"\x14GetRepoGroupsRequest\x12#\n" +
 	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12\x1b\n" +
-	"\trepo_path\x18\x02 \x01(\tR\brepoPath\"^\n" +
+	"\trepo_path\x18\x02 \x01(\tR\brepoPath\x12,\n" +
+	"\x12status_snapshot_id\x18\x03 \x01(\tR\x10statusSnapshotId\"^\n" +
 	"\x15GetRepoGroupsResponse\x12E\n" +
 	"\x06groups\x18\x01 \x03(\v2-.vrooli.git_control_tower.v1.repo.ChangeGroupR\x06groups\"\x9b\x01\n" +
 	"\vChangeGroup\x12\x10\n" +
@@ -11324,7 +11577,7 @@ const file_git_control_tower_v1_repo_repo_proto_rawDesc = "" +
 	"\x12signatures_removed\x18\v \x01(\bR\x11signaturesRemoved\"_\n" +
 	"\x16GetPushRecoveryRequest\x12#\n" +
 	"\rrepository_id\x18\x01 \x01(\tR\frepositoryId\x12 \n" +
-	"\vfingerprint\x18\x02 \x01(\tR\vfingerprint2\xcf9\n" +
+	"\vfingerprint\x18\x02 \x01(\tR\vfingerprint2\xe7:\n" +
 	"\vRepoService\x12\x89\x01\n" +
 	"\x10ListRepositories\x129.vrooli.git_control_tower.v1.repo.ListRepositoriesRequest\x1a:.vrooli.git_control_tower.v1.repo.ListRepositoriesResponse\x12\x92\x01\n" +
 	"\x13GetActiveRepository\x12<.vrooli.git_control_tower.v1.repo.GetActiveRepositoryRequest\x1a=.vrooli.git_control_tower.v1.repo.GetActiveRepositoryResponse\x12\x8b\x01\n" +
@@ -11332,7 +11585,8 @@ const file_git_control_tower_v1_repo_repo_proto_rawDesc = "" +
 	"\x0eOpenRepository\x127.vrooli.git_control_tower.v1.repo.OpenRepositoryRequest\x1a6.vrooli.git_control_tower.v1.repo.RepoMutationResponse\x12\x83\x01\n" +
 	"\x0fCloneRepository\x128.vrooli.git_control_tower.v1.repo.CloneRepositoryRequest\x1a6.vrooli.git_control_tower.v1.repo.RepoMutationResponse\x12\x89\x01\n" +
 	"\x10RemoveRepository\x129.vrooli.git_control_tower.v1.repo.RemoveRepositoryRequest\x1a:.vrooli.git_control_tower.v1.repo.RemoveRepositoryResponse\x12\x80\x01\n" +
-	"\rGetRepoStatus\x126.vrooli.git_control_tower.v1.repo.GetRepoStatusRequest\x1a7.vrooli.git_control_tower.v1.repo.GetRepoStatusResponse\x12z\n" +
+	"\rGetRepoStatus\x126.vrooli.git_control_tower.v1.repo.GetRepoStatusRequest\x1a7.vrooli.git_control_tower.v1.repo.GetRepoStatusResponse\x12\x95\x01\n" +
+	"\x14GetRepoChangeMetrics\x12=.vrooli.git_control_tower.v1.repo.GetRepoChangeMetricsRequest\x1a>.vrooli.git_control_tower.v1.repo.GetRepoChangeMetricsResponse\x12z\n" +
 	"\vGetRepoDiff\x124.vrooli.git_control_tower.v1.repo.GetRepoDiffRequest\x1a5.vrooli.git_control_tower.v1.repo.GetRepoDiffResponse\x12\x80\x01\n" +
 	"\rGetRepoGroups\x126.vrooli.git_control_tower.v1.repo.GetRepoGroupsRequest\x1a7.vrooli.git_control_tower.v1.repo.GetRepoGroupsResponse\x12\x80\x01\n" +
 	"\rGetSyncStatus\x126.vrooli.git_control_tower.v1.repo.GetSyncStatusRequest\x1a7.vrooli.git_control_tower.v1.repo.GetSyncStatusResponse\x12\x83\x01\n" +
@@ -11396,7 +11650,7 @@ func file_git_control_tower_v1_repo_repo_proto_rawDescGZIP() []byte {
 	return file_git_control_tower_v1_repo_repo_proto_rawDescData
 }
 
-var file_git_control_tower_v1_repo_repo_proto_msgTypes = make([]protoimpl.MessageInfo, 144)
+var file_git_control_tower_v1_repo_repo_proto_msgTypes = make([]protoimpl.MessageInfo, 147)
 var file_git_control_tower_v1_repo_repo_proto_goTypes = []any{
 	(*RepoRecord)(nil),                           // 0: vrooli.git_control_tower.v1.repo.RepoRecord
 	(*ListRepositoriesRequest)(nil),              // 1: vrooli.git_control_tower.v1.repo.ListRepositoriesRequest
@@ -11433,122 +11687,125 @@ var file_git_control_tower_v1_repo_repo_proto_goTypes = []any{
 	(*GetRepoStatusRequest)(nil),                 // 32: vrooli.git_control_tower.v1.repo.GetRepoStatusRequest
 	(*WorktreeIdentity)(nil),                     // 33: vrooli.git_control_tower.v1.repo.WorktreeIdentity
 	(*GetRepoStatusResponse)(nil),                // 34: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse
-	(*BranchStatus)(nil),                         // 35: vrooli.git_control_tower.v1.repo.BranchStatus
-	(*FilesStatus)(nil),                          // 36: vrooli.git_control_tower.v1.repo.FilesStatus
-	(*FileStats)(nil),                            // 37: vrooli.git_control_tower.v1.repo.FileStats
-	(*DiffStats)(nil),                            // 38: vrooli.git_control_tower.v1.repo.DiffStats
-	(*StringList)(nil),                           // 39: vrooli.git_control_tower.v1.repo.StringList
-	(*StatusSummary)(nil),                        // 40: vrooli.git_control_tower.v1.repo.StatusSummary
-	(*AuthorStatus)(nil),                         // 41: vrooli.git_control_tower.v1.repo.AuthorStatus
-	(*GetRepoDiffRequest)(nil),                   // 42: vrooli.git_control_tower.v1.repo.GetRepoDiffRequest
-	(*GetRepoDiffResponse)(nil),                  // 43: vrooli.git_control_tower.v1.repo.GetRepoDiffResponse
-	(*DiffHunk)(nil),                             // 44: vrooli.git_control_tower.v1.repo.DiffHunk
-	(*AnnotatedLine)(nil),                        // 45: vrooli.git_control_tower.v1.repo.AnnotatedLine
-	(*GetRepoGroupsRequest)(nil),                 // 46: vrooli.git_control_tower.v1.repo.GetRepoGroupsRequest
-	(*GetRepoGroupsResponse)(nil),                // 47: vrooli.git_control_tower.v1.repo.GetRepoGroupsResponse
-	(*ChangeGroup)(nil),                          // 48: vrooli.git_control_tower.v1.repo.ChangeGroup
-	(*GetSyncStatusRequest)(nil),                 // 49: vrooli.git_control_tower.v1.repo.GetSyncStatusRequest
-	(*GetSyncStatusResponse)(nil),                // 50: vrooli.git_control_tower.v1.repo.GetSyncStatusResponse
-	(*GetFilesRequest)(nil),                      // 51: vrooli.git_control_tower.v1.repo.GetFilesRequest
-	(*RepoFileInfo)(nil),                         // 52: vrooli.git_control_tower.v1.repo.RepoFileInfo
-	(*GetFilesResponse)(nil),                     // 53: vrooli.git_control_tower.v1.repo.GetFilesResponse
-	(*GetDirectoryContentsRequest)(nil),          // 54: vrooli.git_control_tower.v1.repo.GetDirectoryContentsRequest
-	(*DirectoryEntry)(nil),                       // 55: vrooli.git_control_tower.v1.repo.DirectoryEntry
-	(*GetDirectoryContentsResponse)(nil),         // 56: vrooli.git_control_tower.v1.repo.GetDirectoryContentsResponse
-	(*GetRelatedFilesRequest)(nil),               // 57: vrooli.git_control_tower.v1.repo.GetRelatedFilesRequest
-	(*RelatedFile)(nil),                          // 58: vrooli.git_control_tower.v1.repo.RelatedFile
-	(*GetRelatedFilesResponse)(nil),              // 59: vrooli.git_control_tower.v1.repo.GetRelatedFilesResponse
-	(*SearchContentRequest)(nil),                 // 60: vrooli.git_control_tower.v1.repo.SearchContentRequest
-	(*ContentMatch)(nil),                         // 61: vrooli.git_control_tower.v1.repo.ContentMatch
-	(*SearchContentResponse)(nil),                // 62: vrooli.git_control_tower.v1.repo.SearchContentResponse
-	(*DeletePathRequest)(nil),                    // 63: vrooli.git_control_tower.v1.repo.DeletePathRequest
-	(*DeletePathResponse)(nil),                   // 64: vrooli.git_control_tower.v1.repo.DeletePathResponse
-	(*SaveFileContentRequest)(nil),               // 65: vrooli.git_control_tower.v1.repo.SaveFileContentRequest
-	(*SaveFileContentResponse)(nil),              // 66: vrooli.git_control_tower.v1.repo.SaveFileContentResponse
-	(*DiscardFilesRequest)(nil),                  // 67: vrooli.git_control_tower.v1.repo.DiscardFilesRequest
-	(*DiscardFilesResponse)(nil),                 // 68: vrooli.git_control_tower.v1.repo.DiscardFilesResponse
-	(*IgnorePathRequest)(nil),                    // 69: vrooli.git_control_tower.v1.repo.IgnorePathRequest
-	(*IgnorePathResponse)(nil),                   // 70: vrooli.git_control_tower.v1.repo.IgnorePathResponse
-	(*PushToRemoteRequest)(nil),                  // 71: vrooli.git_control_tower.v1.repo.PushToRemoteRequest
-	(*PushToRemoteResponse)(nil),                 // 72: vrooli.git_control_tower.v1.repo.PushToRemoteResponse
-	(*PullFromRemoteRequest)(nil),                // 73: vrooli.git_control_tower.v1.repo.PullFromRemoteRequest
-	(*PullFromRemoteResponse)(nil),               // 74: vrooli.git_control_tower.v1.repo.PullFromRemoteResponse
-	(*RunUpstreamActionRequest)(nil),             // 75: vrooli.git_control_tower.v1.repo.RunUpstreamActionRequest
-	(*RunUpstreamActionResponse)(nil),            // 76: vrooli.git_control_tower.v1.repo.RunUpstreamActionResponse
-	(*GetGroupingRulesRequest)(nil),              // 77: vrooli.git_control_tower.v1.repo.GetGroupingRulesRequest
-	(*GroupingRule)(nil),                         // 78: vrooli.git_control_tower.v1.repo.GroupingRule
-	(*GroupingRulesResponse)(nil),                // 79: vrooli.git_control_tower.v1.repo.GroupingRulesResponse
-	(*SaveGroupingRulesRequest)(nil),             // 80: vrooli.git_control_tower.v1.repo.SaveGroupingRulesRequest
-	(*GetGitignoreHealthRequest)(nil),            // 81: vrooli.git_control_tower.v1.repo.GetGitignoreHealthRequest
-	(*GitignoreSuggestion)(nil),                  // 82: vrooli.git_control_tower.v1.repo.GitignoreSuggestion
-	(*GitignoreHealthResponse)(nil),              // 83: vrooli.git_control_tower.v1.repo.GitignoreHealthResponse
-	(*MoveGitignoreEntryRequest)(nil),            // 84: vrooli.git_control_tower.v1.repo.MoveGitignoreEntryRequest
-	(*MoveGitignoreEntryResponse)(nil),           // 85: vrooli.git_control_tower.v1.repo.MoveGitignoreEntryResponse
-	(*GetTrackedBinariesRequest)(nil),            // 86: vrooli.git_control_tower.v1.repo.GetTrackedBinariesRequest
-	(*TrackedBinary)(nil),                        // 87: vrooli.git_control_tower.v1.repo.TrackedBinary
-	(*TrackedBinariesResponse)(nil),              // 88: vrooli.git_control_tower.v1.repo.TrackedBinariesResponse
-	(*UntrackBinaryRequest)(nil),                 // 89: vrooli.git_control_tower.v1.repo.UntrackBinaryRequest
-	(*UntrackBinaryResponse)(nil),                // 90: vrooli.git_control_tower.v1.repo.UntrackBinaryResponse
-	(*GetPrecommitConfigRequest)(nil),            // 91: vrooli.git_control_tower.v1.repo.GetPrecommitConfigRequest
-	(*PrecommitHookState)(nil),                   // 92: vrooli.git_control_tower.v1.repo.PrecommitHookState
-	(*PrecommitConfigResponse)(nil),              // 93: vrooli.git_control_tower.v1.repo.PrecommitConfigResponse
-	(*SavePrecommitConfigRequest)(nil),           // 94: vrooli.git_control_tower.v1.repo.SavePrecommitConfigRequest
-	(*RunPrecommitRequest)(nil),                  // 95: vrooli.git_control_tower.v1.repo.RunPrecommitRequest
-	(*PrecommitRunResponse)(nil),                 // 96: vrooli.git_control_tower.v1.repo.PrecommitRunResponse
-	(*StartPrecommitCandidateCheckRequest)(nil),  // 97: vrooli.git_control_tower.v1.repo.StartPrecommitCandidateCheckRequest
-	(*GetPrecommitCandidateCheckRequest)(nil),    // 98: vrooli.git_control_tower.v1.repo.GetPrecommitCandidateCheckRequest
-	(*CancelPrecommitCandidateCheckRequest)(nil), // 99: vrooli.git_control_tower.v1.repo.CancelPrecommitCandidateCheckRequest
-	(*PrecommitCandidateCheckResponse)(nil),      // 100: vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
-	(*StageFilesRequest)(nil),                    // 101: vrooli.git_control_tower.v1.repo.StageFilesRequest
-	(*StageFilesResponse)(nil),                   // 102: vrooli.git_control_tower.v1.repo.StageFilesResponse
-	(*UnstageFilesRequest)(nil),                  // 103: vrooli.git_control_tower.v1.repo.UnstageFilesRequest
-	(*UnstageFilesResponse)(nil),                 // 104: vrooli.git_control_tower.v1.repo.UnstageFilesResponse
-	(*CreateCommitRequest)(nil),                  // 105: vrooli.git_control_tower.v1.repo.CreateCommitRequest
-	(*PrecommitRunResult)(nil),                   // 106: vrooli.git_control_tower.v1.repo.PrecommitRunResult
-	(*CreateCommitResponse)(nil),                 // 107: vrooli.git_control_tower.v1.repo.CreateCommitResponse
-	(*Credential)(nil),                           // 108: vrooli.git_control_tower.v1.repo.Credential
-	(*ListCredentialsRequest)(nil),               // 109: vrooli.git_control_tower.v1.repo.ListCredentialsRequest
-	(*CredentialsListResponse)(nil),              // 110: vrooli.git_control_tower.v1.repo.CredentialsListResponse
-	(*SaveCredentialRequest)(nil),                // 111: vrooli.git_control_tower.v1.repo.SaveCredentialRequest
-	(*CredentialSaveResponse)(nil),               // 112: vrooli.git_control_tower.v1.repo.CredentialSaveResponse
-	(*DeleteCredentialRequest)(nil),              // 113: vrooli.git_control_tower.v1.repo.DeleteCredentialRequest
-	(*CredentialDeleteResponse)(nil),             // 114: vrooli.git_control_tower.v1.repo.CredentialDeleteResponse
-	(*TestCredentialRequest)(nil),                // 115: vrooli.git_control_tower.v1.repo.TestCredentialRequest
-	(*CredentialTestResponse)(nil),               // 116: vrooli.git_control_tower.v1.repo.CredentialTestResponse
-	(*UpdateRemoteURLRequest)(nil),               // 117: vrooli.git_control_tower.v1.repo.UpdateRemoteURLRequest
-	(*RemoteURLUpdateResponse)(nil),              // 118: vrooli.git_control_tower.v1.repo.RemoteURLUpdateResponse
-	(*SSHKeyInfo)(nil),                           // 119: vrooli.git_control_tower.v1.repo.SSHKeyInfo
-	(*ListSSHKeysRequest)(nil),                   // 120: vrooli.git_control_tower.v1.repo.ListSSHKeysRequest
-	(*SSHListKeysResponse)(nil),                  // 121: vrooli.git_control_tower.v1.repo.SSHListKeysResponse
-	(*GenerateSSHKeyRequest)(nil),                // 122: vrooli.git_control_tower.v1.repo.GenerateSSHKeyRequest
-	(*SSHGenerateKeyResponse)(nil),               // 123: vrooli.git_control_tower.v1.repo.SSHGenerateKeyResponse
-	(*GetSSHPublicKeyRequest)(nil),               // 124: vrooli.git_control_tower.v1.repo.GetSSHPublicKeyRequest
-	(*SSHGetPublicKeyResponse)(nil),              // 125: vrooli.git_control_tower.v1.repo.SSHGetPublicKeyResponse
-	(*TestSSHConnectionRequest)(nil),             // 126: vrooli.git_control_tower.v1.repo.TestSSHConnectionRequest
-	(*SSHTestConnectionResponse)(nil),            // 127: vrooli.git_control_tower.v1.repo.SSHTestConnectionResponse
-	(*DeleteSSHKeyRequest)(nil),                  // 128: vrooli.git_control_tower.v1.repo.DeleteSSHKeyRequest
-	(*SSHDeleteKeyResponse)(nil),                 // 129: vrooli.git_control_tower.v1.repo.SSHDeleteKeyResponse
-	(*InspectPushSafetyRequest)(nil),             // 130: vrooli.git_control_tower.v1.repo.InspectPushSafetyRequest
-	(*PushSafetyFile)(nil),                       // 131: vrooli.git_control_tower.v1.repo.PushSafetyFile
-	(*PushSafetyReport)(nil),                     // 132: vrooli.git_control_tower.v1.repo.PushSafetyReport
-	(*PreparePushRecoveryRequest)(nil),           // 133: vrooli.git_control_tower.v1.repo.PreparePushRecoveryRequest
-	(*RecoveryCommitMapping)(nil),                // 134: vrooli.git_control_tower.v1.repo.RecoveryCommitMapping
-	(*PushRecoveryArtifact)(nil),                 // 135: vrooli.git_control_tower.v1.repo.PushRecoveryArtifact
-	(*GetPushRecoveryRequest)(nil),               // 136: vrooli.git_control_tower.v1.repo.GetPushRecoveryRequest
-	nil,                                          // 137: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.FileHotspotsEntry
-	nil,                                          // 138: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry
-	nil,                                          // 139: vrooli.git_control_tower.v1.repo.FilesStatus.StatusesEntry
-	nil,                                          // 140: vrooli.git_control_tower.v1.repo.FilesStatus.RenamesEntry
-	nil,                                          // 141: vrooli.git_control_tower.v1.repo.FileStats.StagedEntry
-	nil,                                          // 142: vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry
-	nil,                                          // 143: vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry
-	(*proposals.ProposalTrailer)(nil),            // 144: vrooli.git_control_tower.v1.proposals.ProposalTrailer
+	(*GetRepoChangeMetricsRequest)(nil),          // 35: vrooli.git_control_tower.v1.repo.GetRepoChangeMetricsRequest
+	(*GetRepoChangeMetricsResponse)(nil),         // 36: vrooli.git_control_tower.v1.repo.GetRepoChangeMetricsResponse
+	(*RepoStatusPage)(nil),                       // 37: vrooli.git_control_tower.v1.repo.RepoStatusPage
+	(*BranchStatus)(nil),                         // 38: vrooli.git_control_tower.v1.repo.BranchStatus
+	(*FilesStatus)(nil),                          // 39: vrooli.git_control_tower.v1.repo.FilesStatus
+	(*FileStats)(nil),                            // 40: vrooli.git_control_tower.v1.repo.FileStats
+	(*DiffStats)(nil),                            // 41: vrooli.git_control_tower.v1.repo.DiffStats
+	(*StringList)(nil),                           // 42: vrooli.git_control_tower.v1.repo.StringList
+	(*StatusSummary)(nil),                        // 43: vrooli.git_control_tower.v1.repo.StatusSummary
+	(*AuthorStatus)(nil),                         // 44: vrooli.git_control_tower.v1.repo.AuthorStatus
+	(*GetRepoDiffRequest)(nil),                   // 45: vrooli.git_control_tower.v1.repo.GetRepoDiffRequest
+	(*GetRepoDiffResponse)(nil),                  // 46: vrooli.git_control_tower.v1.repo.GetRepoDiffResponse
+	(*DiffHunk)(nil),                             // 47: vrooli.git_control_tower.v1.repo.DiffHunk
+	(*AnnotatedLine)(nil),                        // 48: vrooli.git_control_tower.v1.repo.AnnotatedLine
+	(*GetRepoGroupsRequest)(nil),                 // 49: vrooli.git_control_tower.v1.repo.GetRepoGroupsRequest
+	(*GetRepoGroupsResponse)(nil),                // 50: vrooli.git_control_tower.v1.repo.GetRepoGroupsResponse
+	(*ChangeGroup)(nil),                          // 51: vrooli.git_control_tower.v1.repo.ChangeGroup
+	(*GetSyncStatusRequest)(nil),                 // 52: vrooli.git_control_tower.v1.repo.GetSyncStatusRequest
+	(*GetSyncStatusResponse)(nil),                // 53: vrooli.git_control_tower.v1.repo.GetSyncStatusResponse
+	(*GetFilesRequest)(nil),                      // 54: vrooli.git_control_tower.v1.repo.GetFilesRequest
+	(*RepoFileInfo)(nil),                         // 55: vrooli.git_control_tower.v1.repo.RepoFileInfo
+	(*GetFilesResponse)(nil),                     // 56: vrooli.git_control_tower.v1.repo.GetFilesResponse
+	(*GetDirectoryContentsRequest)(nil),          // 57: vrooli.git_control_tower.v1.repo.GetDirectoryContentsRequest
+	(*DirectoryEntry)(nil),                       // 58: vrooli.git_control_tower.v1.repo.DirectoryEntry
+	(*GetDirectoryContentsResponse)(nil),         // 59: vrooli.git_control_tower.v1.repo.GetDirectoryContentsResponse
+	(*GetRelatedFilesRequest)(nil),               // 60: vrooli.git_control_tower.v1.repo.GetRelatedFilesRequest
+	(*RelatedFile)(nil),                          // 61: vrooli.git_control_tower.v1.repo.RelatedFile
+	(*GetRelatedFilesResponse)(nil),              // 62: vrooli.git_control_tower.v1.repo.GetRelatedFilesResponse
+	(*SearchContentRequest)(nil),                 // 63: vrooli.git_control_tower.v1.repo.SearchContentRequest
+	(*ContentMatch)(nil),                         // 64: vrooli.git_control_tower.v1.repo.ContentMatch
+	(*SearchContentResponse)(nil),                // 65: vrooli.git_control_tower.v1.repo.SearchContentResponse
+	(*DeletePathRequest)(nil),                    // 66: vrooli.git_control_tower.v1.repo.DeletePathRequest
+	(*DeletePathResponse)(nil),                   // 67: vrooli.git_control_tower.v1.repo.DeletePathResponse
+	(*SaveFileContentRequest)(nil),               // 68: vrooli.git_control_tower.v1.repo.SaveFileContentRequest
+	(*SaveFileContentResponse)(nil),              // 69: vrooli.git_control_tower.v1.repo.SaveFileContentResponse
+	(*DiscardFilesRequest)(nil),                  // 70: vrooli.git_control_tower.v1.repo.DiscardFilesRequest
+	(*DiscardFilesResponse)(nil),                 // 71: vrooli.git_control_tower.v1.repo.DiscardFilesResponse
+	(*IgnorePathRequest)(nil),                    // 72: vrooli.git_control_tower.v1.repo.IgnorePathRequest
+	(*IgnorePathResponse)(nil),                   // 73: vrooli.git_control_tower.v1.repo.IgnorePathResponse
+	(*PushToRemoteRequest)(nil),                  // 74: vrooli.git_control_tower.v1.repo.PushToRemoteRequest
+	(*PushToRemoteResponse)(nil),                 // 75: vrooli.git_control_tower.v1.repo.PushToRemoteResponse
+	(*PullFromRemoteRequest)(nil),                // 76: vrooli.git_control_tower.v1.repo.PullFromRemoteRequest
+	(*PullFromRemoteResponse)(nil),               // 77: vrooli.git_control_tower.v1.repo.PullFromRemoteResponse
+	(*RunUpstreamActionRequest)(nil),             // 78: vrooli.git_control_tower.v1.repo.RunUpstreamActionRequest
+	(*RunUpstreamActionResponse)(nil),            // 79: vrooli.git_control_tower.v1.repo.RunUpstreamActionResponse
+	(*GetGroupingRulesRequest)(nil),              // 80: vrooli.git_control_tower.v1.repo.GetGroupingRulesRequest
+	(*GroupingRule)(nil),                         // 81: vrooli.git_control_tower.v1.repo.GroupingRule
+	(*GroupingRulesResponse)(nil),                // 82: vrooli.git_control_tower.v1.repo.GroupingRulesResponse
+	(*SaveGroupingRulesRequest)(nil),             // 83: vrooli.git_control_tower.v1.repo.SaveGroupingRulesRequest
+	(*GetGitignoreHealthRequest)(nil),            // 84: vrooli.git_control_tower.v1.repo.GetGitignoreHealthRequest
+	(*GitignoreSuggestion)(nil),                  // 85: vrooli.git_control_tower.v1.repo.GitignoreSuggestion
+	(*GitignoreHealthResponse)(nil),              // 86: vrooli.git_control_tower.v1.repo.GitignoreHealthResponse
+	(*MoveGitignoreEntryRequest)(nil),            // 87: vrooli.git_control_tower.v1.repo.MoveGitignoreEntryRequest
+	(*MoveGitignoreEntryResponse)(nil),           // 88: vrooli.git_control_tower.v1.repo.MoveGitignoreEntryResponse
+	(*GetTrackedBinariesRequest)(nil),            // 89: vrooli.git_control_tower.v1.repo.GetTrackedBinariesRequest
+	(*TrackedBinary)(nil),                        // 90: vrooli.git_control_tower.v1.repo.TrackedBinary
+	(*TrackedBinariesResponse)(nil),              // 91: vrooli.git_control_tower.v1.repo.TrackedBinariesResponse
+	(*UntrackBinaryRequest)(nil),                 // 92: vrooli.git_control_tower.v1.repo.UntrackBinaryRequest
+	(*UntrackBinaryResponse)(nil),                // 93: vrooli.git_control_tower.v1.repo.UntrackBinaryResponse
+	(*GetPrecommitConfigRequest)(nil),            // 94: vrooli.git_control_tower.v1.repo.GetPrecommitConfigRequest
+	(*PrecommitHookState)(nil),                   // 95: vrooli.git_control_tower.v1.repo.PrecommitHookState
+	(*PrecommitConfigResponse)(nil),              // 96: vrooli.git_control_tower.v1.repo.PrecommitConfigResponse
+	(*SavePrecommitConfigRequest)(nil),           // 97: vrooli.git_control_tower.v1.repo.SavePrecommitConfigRequest
+	(*RunPrecommitRequest)(nil),                  // 98: vrooli.git_control_tower.v1.repo.RunPrecommitRequest
+	(*PrecommitRunResponse)(nil),                 // 99: vrooli.git_control_tower.v1.repo.PrecommitRunResponse
+	(*StartPrecommitCandidateCheckRequest)(nil),  // 100: vrooli.git_control_tower.v1.repo.StartPrecommitCandidateCheckRequest
+	(*GetPrecommitCandidateCheckRequest)(nil),    // 101: vrooli.git_control_tower.v1.repo.GetPrecommitCandidateCheckRequest
+	(*CancelPrecommitCandidateCheckRequest)(nil), // 102: vrooli.git_control_tower.v1.repo.CancelPrecommitCandidateCheckRequest
+	(*PrecommitCandidateCheckResponse)(nil),      // 103: vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
+	(*StageFilesRequest)(nil),                    // 104: vrooli.git_control_tower.v1.repo.StageFilesRequest
+	(*StageFilesResponse)(nil),                   // 105: vrooli.git_control_tower.v1.repo.StageFilesResponse
+	(*UnstageFilesRequest)(nil),                  // 106: vrooli.git_control_tower.v1.repo.UnstageFilesRequest
+	(*UnstageFilesResponse)(nil),                 // 107: vrooli.git_control_tower.v1.repo.UnstageFilesResponse
+	(*CreateCommitRequest)(nil),                  // 108: vrooli.git_control_tower.v1.repo.CreateCommitRequest
+	(*PrecommitRunResult)(nil),                   // 109: vrooli.git_control_tower.v1.repo.PrecommitRunResult
+	(*CreateCommitResponse)(nil),                 // 110: vrooli.git_control_tower.v1.repo.CreateCommitResponse
+	(*Credential)(nil),                           // 111: vrooli.git_control_tower.v1.repo.Credential
+	(*ListCredentialsRequest)(nil),               // 112: vrooli.git_control_tower.v1.repo.ListCredentialsRequest
+	(*CredentialsListResponse)(nil),              // 113: vrooli.git_control_tower.v1.repo.CredentialsListResponse
+	(*SaveCredentialRequest)(nil),                // 114: vrooli.git_control_tower.v1.repo.SaveCredentialRequest
+	(*CredentialSaveResponse)(nil),               // 115: vrooli.git_control_tower.v1.repo.CredentialSaveResponse
+	(*DeleteCredentialRequest)(nil),              // 116: vrooli.git_control_tower.v1.repo.DeleteCredentialRequest
+	(*CredentialDeleteResponse)(nil),             // 117: vrooli.git_control_tower.v1.repo.CredentialDeleteResponse
+	(*TestCredentialRequest)(nil),                // 118: vrooli.git_control_tower.v1.repo.TestCredentialRequest
+	(*CredentialTestResponse)(nil),               // 119: vrooli.git_control_tower.v1.repo.CredentialTestResponse
+	(*UpdateRemoteURLRequest)(nil),               // 120: vrooli.git_control_tower.v1.repo.UpdateRemoteURLRequest
+	(*RemoteURLUpdateResponse)(nil),              // 121: vrooli.git_control_tower.v1.repo.RemoteURLUpdateResponse
+	(*SSHKeyInfo)(nil),                           // 122: vrooli.git_control_tower.v1.repo.SSHKeyInfo
+	(*ListSSHKeysRequest)(nil),                   // 123: vrooli.git_control_tower.v1.repo.ListSSHKeysRequest
+	(*SSHListKeysResponse)(nil),                  // 124: vrooli.git_control_tower.v1.repo.SSHListKeysResponse
+	(*GenerateSSHKeyRequest)(nil),                // 125: vrooli.git_control_tower.v1.repo.GenerateSSHKeyRequest
+	(*SSHGenerateKeyResponse)(nil),               // 126: vrooli.git_control_tower.v1.repo.SSHGenerateKeyResponse
+	(*GetSSHPublicKeyRequest)(nil),               // 127: vrooli.git_control_tower.v1.repo.GetSSHPublicKeyRequest
+	(*SSHGetPublicKeyResponse)(nil),              // 128: vrooli.git_control_tower.v1.repo.SSHGetPublicKeyResponse
+	(*TestSSHConnectionRequest)(nil),             // 129: vrooli.git_control_tower.v1.repo.TestSSHConnectionRequest
+	(*SSHTestConnectionResponse)(nil),            // 130: vrooli.git_control_tower.v1.repo.SSHTestConnectionResponse
+	(*DeleteSSHKeyRequest)(nil),                  // 131: vrooli.git_control_tower.v1.repo.DeleteSSHKeyRequest
+	(*SSHDeleteKeyResponse)(nil),                 // 132: vrooli.git_control_tower.v1.repo.SSHDeleteKeyResponse
+	(*InspectPushSafetyRequest)(nil),             // 133: vrooli.git_control_tower.v1.repo.InspectPushSafetyRequest
+	(*PushSafetyFile)(nil),                       // 134: vrooli.git_control_tower.v1.repo.PushSafetyFile
+	(*PushSafetyReport)(nil),                     // 135: vrooli.git_control_tower.v1.repo.PushSafetyReport
+	(*PreparePushRecoveryRequest)(nil),           // 136: vrooli.git_control_tower.v1.repo.PreparePushRecoveryRequest
+	(*RecoveryCommitMapping)(nil),                // 137: vrooli.git_control_tower.v1.repo.RecoveryCommitMapping
+	(*PushRecoveryArtifact)(nil),                 // 138: vrooli.git_control_tower.v1.repo.PushRecoveryArtifact
+	(*GetPushRecoveryRequest)(nil),               // 139: vrooli.git_control_tower.v1.repo.GetPushRecoveryRequest
+	nil,                                          // 140: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.FileHotspotsEntry
+	nil,                                          // 141: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry
+	nil,                                          // 142: vrooli.git_control_tower.v1.repo.FilesStatus.StatusesEntry
+	nil,                                          // 143: vrooli.git_control_tower.v1.repo.FilesStatus.RenamesEntry
+	nil,                                          // 144: vrooli.git_control_tower.v1.repo.FileStats.StagedEntry
+	nil,                                          // 145: vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry
+	nil,                                          // 146: vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry
+	(*proposals.ProposalTrailer)(nil),            // 147: vrooli.git_control_tower.v1.proposals.ProposalTrailer
 }
 var file_git_control_tower_v1_repo_repo_proto_depIdxs = []int32{
 	0,   // 0: vrooli.git_control_tower.v1.repo.ListRepositoriesResponse.repos:type_name -> vrooli.git_control_tower.v1.repo.RepoRecord
 	0,   // 1: vrooli.git_control_tower.v1.repo.GetActiveRepositoryResponse.repo:type_name -> vrooli.git_control_tower.v1.repo.RepoRecord
 	6,   // 2: vrooli.git_control_tower.v1.repo.RepoHistoryEntry.checks:type_name -> vrooli.git_control_tower.v1.repo.CommitCheckRun
-	144, // 3: vrooli.git_control_tower.v1.repo.RepoHistoryEntry.trailers:type_name -> vrooli.git_control_tower.v1.proposals.ProposalTrailer
+	147, // 3: vrooli.git_control_tower.v1.repo.RepoHistoryEntry.trailers:type_name -> vrooli.git_control_tower.v1.proposals.ProposalTrailer
 	7,   // 4: vrooli.git_control_tower.v1.repo.GetRepoHistoryResponse.entries:type_name -> vrooli.git_control_tower.v1.repo.RepoHistoryEntry
 	10,  // 5: vrooli.git_control_tower.v1.repo.GetApprovedChangesResponse.files:type_name -> vrooli.git_control_tower.v1.repo.ApprovedChangeFile
 	13,  // 6: vrooli.git_control_tower.v1.repo.ProvenanceRunGroup.files:type_name -> vrooli.git_control_tower.v1.repo.ProvenanceFile
@@ -11562,159 +11819,163 @@ var file_git_control_tower_v1_repo_repo_proto_depIdxs = []int32{
 	24,  // 14: vrooli.git_control_tower.v1.repo.SearchProvenanceResponse.results:type_name -> vrooli.git_control_tower.v1.repo.ProvenanceSearchHit
 	0,   // 15: vrooli.git_control_tower.v1.repo.RepoMutationResponse.repo:type_name -> vrooli.git_control_tower.v1.repo.RepoRecord
 	33,  // 16: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.worktree:type_name -> vrooli.git_control_tower.v1.repo.WorktreeIdentity
-	35,  // 17: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.branch_status:type_name -> vrooli.git_control_tower.v1.repo.BranchStatus
-	36,  // 18: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.files:type_name -> vrooli.git_control_tower.v1.repo.FilesStatus
-	37,  // 19: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.file_stats:type_name -> vrooli.git_control_tower.v1.repo.FileStats
-	137, // 20: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.file_hotspots:type_name -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.FileHotspotsEntry
-	138, // 21: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.scopes:type_name -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry
-	40,  // 22: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.summary:type_name -> vrooli.git_control_tower.v1.repo.StatusSummary
-	41,  // 23: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.author:type_name -> vrooli.git_control_tower.v1.repo.AuthorStatus
-	139, // 24: vrooli.git_control_tower.v1.repo.FilesStatus.statuses:type_name -> vrooli.git_control_tower.v1.repo.FilesStatus.StatusesEntry
-	140, // 25: vrooli.git_control_tower.v1.repo.FilesStatus.renames:type_name -> vrooli.git_control_tower.v1.repo.FilesStatus.RenamesEntry
-	141, // 26: vrooli.git_control_tower.v1.repo.FileStats.staged:type_name -> vrooli.git_control_tower.v1.repo.FileStats.StagedEntry
-	142, // 27: vrooli.git_control_tower.v1.repo.FileStats.unstaged:type_name -> vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry
-	143, // 28: vrooli.git_control_tower.v1.repo.FileStats.untracked:type_name -> vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry
-	44,  // 29: vrooli.git_control_tower.v1.repo.GetRepoDiffResponse.hunks:type_name -> vrooli.git_control_tower.v1.repo.DiffHunk
-	38,  // 30: vrooli.git_control_tower.v1.repo.GetRepoDiffResponse.stats:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
-	45,  // 31: vrooli.git_control_tower.v1.repo.GetRepoDiffResponse.annotated_lines:type_name -> vrooli.git_control_tower.v1.repo.AnnotatedLine
-	48,  // 32: vrooli.git_control_tower.v1.repo.GetRepoGroupsResponse.groups:type_name -> vrooli.git_control_tower.v1.repo.ChangeGroup
-	52,  // 33: vrooli.git_control_tower.v1.repo.GetFilesResponse.files:type_name -> vrooli.git_control_tower.v1.repo.RepoFileInfo
-	55,  // 34: vrooli.git_control_tower.v1.repo.GetDirectoryContentsResponse.entries:type_name -> vrooli.git_control_tower.v1.repo.DirectoryEntry
-	58,  // 35: vrooli.git_control_tower.v1.repo.GetRelatedFilesResponse.related:type_name -> vrooli.git_control_tower.v1.repo.RelatedFile
-	61,  // 36: vrooli.git_control_tower.v1.repo.SearchContentResponse.matches:type_name -> vrooli.git_control_tower.v1.repo.ContentMatch
-	78,  // 37: vrooli.git_control_tower.v1.repo.GroupingRulesResponse.rules:type_name -> vrooli.git_control_tower.v1.repo.GroupingRule
-	78,  // 38: vrooli.git_control_tower.v1.repo.SaveGroupingRulesRequest.rules:type_name -> vrooli.git_control_tower.v1.repo.GroupingRule
-	82,  // 39: vrooli.git_control_tower.v1.repo.GitignoreHealthResponse.suggestions:type_name -> vrooli.git_control_tower.v1.repo.GitignoreSuggestion
-	87,  // 40: vrooli.git_control_tower.v1.repo.TrackedBinariesResponse.binaries:type_name -> vrooli.git_control_tower.v1.repo.TrackedBinary
-	106, // 41: vrooli.git_control_tower.v1.repo.PrecommitConfigResponse.last_result:type_name -> vrooli.git_control_tower.v1.repo.PrecommitRunResult
-	92,  // 42: vrooli.git_control_tower.v1.repo.PrecommitConfigResponse.hook:type_name -> vrooli.git_control_tower.v1.repo.PrecommitHookState
-	106, // 43: vrooli.git_control_tower.v1.repo.PrecommitRunResponse.result:type_name -> vrooli.git_control_tower.v1.repo.PrecommitRunResult
-	106, // 44: vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse.result:type_name -> vrooli.git_control_tower.v1.repo.PrecommitRunResult
-	106, // 45: vrooli.git_control_tower.v1.repo.CreateCommitResponse.precommit:type_name -> vrooli.git_control_tower.v1.repo.PrecommitRunResult
-	108, // 46: vrooli.git_control_tower.v1.repo.CredentialsListResponse.credentials:type_name -> vrooli.git_control_tower.v1.repo.Credential
-	108, // 47: vrooli.git_control_tower.v1.repo.CredentialSaveResponse.credential:type_name -> vrooli.git_control_tower.v1.repo.Credential
-	119, // 48: vrooli.git_control_tower.v1.repo.SSHListKeysResponse.keys:type_name -> vrooli.git_control_tower.v1.repo.SSHKeyInfo
-	119, // 49: vrooli.git_control_tower.v1.repo.SSHGenerateKeyResponse.key:type_name -> vrooli.git_control_tower.v1.repo.SSHKeyInfo
-	131, // 50: vrooli.git_control_tower.v1.repo.PushSafetyReport.files:type_name -> vrooli.git_control_tower.v1.repo.PushSafetyFile
-	131, // 51: vrooli.git_control_tower.v1.repo.PushSafetyReport.staged_files:type_name -> vrooli.git_control_tower.v1.repo.PushSafetyFile
-	134, // 52: vrooli.git_control_tower.v1.repo.PushRecoveryArtifact.mappings:type_name -> vrooli.git_control_tower.v1.repo.RecoveryCommitMapping
-	39,  // 53: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry.value:type_name -> vrooli.git_control_tower.v1.repo.StringList
-	38,  // 54: vrooli.git_control_tower.v1.repo.FileStats.StagedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
-	38,  // 55: vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
-	38,  // 56: vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
-	1,   // 57: vrooli.git_control_tower.v1.repo.RepoService.ListRepositories:input_type -> vrooli.git_control_tower.v1.repo.ListRepositoriesRequest
-	3,   // 58: vrooli.git_control_tower.v1.repo.RepoService.GetActiveRepository:input_type -> vrooli.git_control_tower.v1.repo.GetActiveRepositoryRequest
-	26,  // 59: vrooli.git_control_tower.v1.repo.RepoService.SetActiveRepository:input_type -> vrooli.git_control_tower.v1.repo.SetActiveRepositoryRequest
-	27,  // 60: vrooli.git_control_tower.v1.repo.RepoService.OpenRepository:input_type -> vrooli.git_control_tower.v1.repo.OpenRepositoryRequest
-	28,  // 61: vrooli.git_control_tower.v1.repo.RepoService.CloneRepository:input_type -> vrooli.git_control_tower.v1.repo.CloneRepositoryRequest
-	30,  // 62: vrooli.git_control_tower.v1.repo.RepoService.RemoveRepository:input_type -> vrooli.git_control_tower.v1.repo.RemoveRepositoryRequest
-	32,  // 63: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatus:input_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusRequest
-	42,  // 64: vrooli.git_control_tower.v1.repo.RepoService.GetRepoDiff:input_type -> vrooli.git_control_tower.v1.repo.GetRepoDiffRequest
-	46,  // 65: vrooli.git_control_tower.v1.repo.RepoService.GetRepoGroups:input_type -> vrooli.git_control_tower.v1.repo.GetRepoGroupsRequest
-	49,  // 66: vrooli.git_control_tower.v1.repo.RepoService.GetSyncStatus:input_type -> vrooli.git_control_tower.v1.repo.GetSyncStatusRequest
-	5,   // 67: vrooli.git_control_tower.v1.repo.RepoService.GetRepoHistory:input_type -> vrooli.git_control_tower.v1.repo.GetRepoHistoryRequest
-	9,   // 68: vrooli.git_control_tower.v1.repo.RepoService.GetApprovedChanges:input_type -> vrooli.git_control_tower.v1.repo.GetApprovedChangesRequest
-	12,  // 69: vrooli.git_control_tower.v1.repo.RepoService.GetProvenance:input_type -> vrooli.git_control_tower.v1.repo.GetProvenanceRequest
-	16,  // 70: vrooli.git_control_tower.v1.repo.RepoService.GetBlame:input_type -> vrooli.git_control_tower.v1.repo.GetBlameRequest
-	23,  // 71: vrooli.git_control_tower.v1.repo.RepoService.SearchProvenance:input_type -> vrooli.git_control_tower.v1.repo.SearchProvenanceRequest
-	51,  // 72: vrooli.git_control_tower.v1.repo.RepoService.GetFiles:input_type -> vrooli.git_control_tower.v1.repo.GetFilesRequest
-	54,  // 73: vrooli.git_control_tower.v1.repo.RepoService.GetDirectoryContents:input_type -> vrooli.git_control_tower.v1.repo.GetDirectoryContentsRequest
-	57,  // 74: vrooli.git_control_tower.v1.repo.RepoService.GetRelatedFiles:input_type -> vrooli.git_control_tower.v1.repo.GetRelatedFilesRequest
-	60,  // 75: vrooli.git_control_tower.v1.repo.RepoService.SearchContent:input_type -> vrooli.git_control_tower.v1.repo.SearchContentRequest
-	63,  // 76: vrooli.git_control_tower.v1.repo.RepoService.DeletePath:input_type -> vrooli.git_control_tower.v1.repo.DeletePathRequest
-	65,  // 77: vrooli.git_control_tower.v1.repo.RepoService.SaveFileContent:input_type -> vrooli.git_control_tower.v1.repo.SaveFileContentRequest
-	67,  // 78: vrooli.git_control_tower.v1.repo.RepoService.DiscardFiles:input_type -> vrooli.git_control_tower.v1.repo.DiscardFilesRequest
-	69,  // 79: vrooli.git_control_tower.v1.repo.RepoService.IgnorePath:input_type -> vrooli.git_control_tower.v1.repo.IgnorePathRequest
-	130, // 80: vrooli.git_control_tower.v1.repo.RepoService.InspectPushSafety:input_type -> vrooli.git_control_tower.v1.repo.InspectPushSafetyRequest
-	136, // 81: vrooli.git_control_tower.v1.repo.RepoService.GetPushRecovery:input_type -> vrooli.git_control_tower.v1.repo.GetPushRecoveryRequest
-	133, // 82: vrooli.git_control_tower.v1.repo.RepoService.PreparePushRecovery:input_type -> vrooli.git_control_tower.v1.repo.PreparePushRecoveryRequest
-	71,  // 83: vrooli.git_control_tower.v1.repo.RepoService.PushToRemote:input_type -> vrooli.git_control_tower.v1.repo.PushToRemoteRequest
-	73,  // 84: vrooli.git_control_tower.v1.repo.RepoService.PullFromRemote:input_type -> vrooli.git_control_tower.v1.repo.PullFromRemoteRequest
-	75,  // 85: vrooli.git_control_tower.v1.repo.RepoService.RunUpstreamAction:input_type -> vrooli.git_control_tower.v1.repo.RunUpstreamActionRequest
-	77,  // 86: vrooli.git_control_tower.v1.repo.RepoService.GetGroupingRules:input_type -> vrooli.git_control_tower.v1.repo.GetGroupingRulesRequest
-	80,  // 87: vrooli.git_control_tower.v1.repo.RepoService.SaveGroupingRules:input_type -> vrooli.git_control_tower.v1.repo.SaveGroupingRulesRequest
-	81,  // 88: vrooli.git_control_tower.v1.repo.RepoService.GetGitignoreHealth:input_type -> vrooli.git_control_tower.v1.repo.GetGitignoreHealthRequest
-	84,  // 89: vrooli.git_control_tower.v1.repo.RepoService.MoveGitignoreEntry:input_type -> vrooli.git_control_tower.v1.repo.MoveGitignoreEntryRequest
-	86,  // 90: vrooli.git_control_tower.v1.repo.RepoService.GetTrackedBinaries:input_type -> vrooli.git_control_tower.v1.repo.GetTrackedBinariesRequest
-	89,  // 91: vrooli.git_control_tower.v1.repo.RepoService.UntrackBinary:input_type -> vrooli.git_control_tower.v1.repo.UntrackBinaryRequest
-	91,  // 92: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitConfig:input_type -> vrooli.git_control_tower.v1.repo.GetPrecommitConfigRequest
-	94,  // 93: vrooli.git_control_tower.v1.repo.RepoService.SavePrecommitConfig:input_type -> vrooli.git_control_tower.v1.repo.SavePrecommitConfigRequest
-	95,  // 94: vrooli.git_control_tower.v1.repo.RepoService.RunPrecommit:input_type -> vrooli.git_control_tower.v1.repo.RunPrecommitRequest
-	97,  // 95: vrooli.git_control_tower.v1.repo.RepoService.StartPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.StartPrecommitCandidateCheckRequest
-	98,  // 96: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.GetPrecommitCandidateCheckRequest
-	99,  // 97: vrooli.git_control_tower.v1.repo.RepoService.CancelPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.CancelPrecommitCandidateCheckRequest
-	101, // 98: vrooli.git_control_tower.v1.repo.RepoService.StageFiles:input_type -> vrooli.git_control_tower.v1.repo.StageFilesRequest
-	103, // 99: vrooli.git_control_tower.v1.repo.RepoService.UnstageFiles:input_type -> vrooli.git_control_tower.v1.repo.UnstageFilesRequest
-	105, // 100: vrooli.git_control_tower.v1.repo.RepoService.CreateCommit:input_type -> vrooli.git_control_tower.v1.repo.CreateCommitRequest
-	109, // 101: vrooli.git_control_tower.v1.repo.RepoService.ListCredentials:input_type -> vrooli.git_control_tower.v1.repo.ListCredentialsRequest
-	111, // 102: vrooli.git_control_tower.v1.repo.RepoService.SaveCredential:input_type -> vrooli.git_control_tower.v1.repo.SaveCredentialRequest
-	113, // 103: vrooli.git_control_tower.v1.repo.RepoService.DeleteCredential:input_type -> vrooli.git_control_tower.v1.repo.DeleteCredentialRequest
-	115, // 104: vrooli.git_control_tower.v1.repo.RepoService.TestCredential:input_type -> vrooli.git_control_tower.v1.repo.TestCredentialRequest
-	117, // 105: vrooli.git_control_tower.v1.repo.RepoService.UpdateRemoteURL:input_type -> vrooli.git_control_tower.v1.repo.UpdateRemoteURLRequest
-	120, // 106: vrooli.git_control_tower.v1.repo.RepoService.ListSSHKeys:input_type -> vrooli.git_control_tower.v1.repo.ListSSHKeysRequest
-	122, // 107: vrooli.git_control_tower.v1.repo.RepoService.GenerateSSHKey:input_type -> vrooli.git_control_tower.v1.repo.GenerateSSHKeyRequest
-	124, // 108: vrooli.git_control_tower.v1.repo.RepoService.GetSSHPublicKey:input_type -> vrooli.git_control_tower.v1.repo.GetSSHPublicKeyRequest
-	126, // 109: vrooli.git_control_tower.v1.repo.RepoService.TestSSHConnection:input_type -> vrooli.git_control_tower.v1.repo.TestSSHConnectionRequest
-	128, // 110: vrooli.git_control_tower.v1.repo.RepoService.DeleteSSHKey:input_type -> vrooli.git_control_tower.v1.repo.DeleteSSHKeyRequest
-	2,   // 111: vrooli.git_control_tower.v1.repo.RepoService.ListRepositories:output_type -> vrooli.git_control_tower.v1.repo.ListRepositoriesResponse
-	4,   // 112: vrooli.git_control_tower.v1.repo.RepoService.GetActiveRepository:output_type -> vrooli.git_control_tower.v1.repo.GetActiveRepositoryResponse
-	29,  // 113: vrooli.git_control_tower.v1.repo.RepoService.SetActiveRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
-	29,  // 114: vrooli.git_control_tower.v1.repo.RepoService.OpenRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
-	29,  // 115: vrooli.git_control_tower.v1.repo.RepoService.CloneRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
-	31,  // 116: vrooli.git_control_tower.v1.repo.RepoService.RemoveRepository:output_type -> vrooli.git_control_tower.v1.repo.RemoveRepositoryResponse
-	34,  // 117: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatus:output_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse
-	43,  // 118: vrooli.git_control_tower.v1.repo.RepoService.GetRepoDiff:output_type -> vrooli.git_control_tower.v1.repo.GetRepoDiffResponse
-	47,  // 119: vrooli.git_control_tower.v1.repo.RepoService.GetRepoGroups:output_type -> vrooli.git_control_tower.v1.repo.GetRepoGroupsResponse
-	50,  // 120: vrooli.git_control_tower.v1.repo.RepoService.GetSyncStatus:output_type -> vrooli.git_control_tower.v1.repo.GetSyncStatusResponse
-	8,   // 121: vrooli.git_control_tower.v1.repo.RepoService.GetRepoHistory:output_type -> vrooli.git_control_tower.v1.repo.GetRepoHistoryResponse
-	11,  // 122: vrooli.git_control_tower.v1.repo.RepoService.GetApprovedChanges:output_type -> vrooli.git_control_tower.v1.repo.GetApprovedChangesResponse
-	15,  // 123: vrooli.git_control_tower.v1.repo.RepoService.GetProvenance:output_type -> vrooli.git_control_tower.v1.repo.GetProvenanceResponse
-	22,  // 124: vrooli.git_control_tower.v1.repo.RepoService.GetBlame:output_type -> vrooli.git_control_tower.v1.repo.GetBlameResponse
-	25,  // 125: vrooli.git_control_tower.v1.repo.RepoService.SearchProvenance:output_type -> vrooli.git_control_tower.v1.repo.SearchProvenanceResponse
-	53,  // 126: vrooli.git_control_tower.v1.repo.RepoService.GetFiles:output_type -> vrooli.git_control_tower.v1.repo.GetFilesResponse
-	56,  // 127: vrooli.git_control_tower.v1.repo.RepoService.GetDirectoryContents:output_type -> vrooli.git_control_tower.v1.repo.GetDirectoryContentsResponse
-	59,  // 128: vrooli.git_control_tower.v1.repo.RepoService.GetRelatedFiles:output_type -> vrooli.git_control_tower.v1.repo.GetRelatedFilesResponse
-	62,  // 129: vrooli.git_control_tower.v1.repo.RepoService.SearchContent:output_type -> vrooli.git_control_tower.v1.repo.SearchContentResponse
-	64,  // 130: vrooli.git_control_tower.v1.repo.RepoService.DeletePath:output_type -> vrooli.git_control_tower.v1.repo.DeletePathResponse
-	66,  // 131: vrooli.git_control_tower.v1.repo.RepoService.SaveFileContent:output_type -> vrooli.git_control_tower.v1.repo.SaveFileContentResponse
-	68,  // 132: vrooli.git_control_tower.v1.repo.RepoService.DiscardFiles:output_type -> vrooli.git_control_tower.v1.repo.DiscardFilesResponse
-	70,  // 133: vrooli.git_control_tower.v1.repo.RepoService.IgnorePath:output_type -> vrooli.git_control_tower.v1.repo.IgnorePathResponse
-	132, // 134: vrooli.git_control_tower.v1.repo.RepoService.InspectPushSafety:output_type -> vrooli.git_control_tower.v1.repo.PushSafetyReport
-	135, // 135: vrooli.git_control_tower.v1.repo.RepoService.GetPushRecovery:output_type -> vrooli.git_control_tower.v1.repo.PushRecoveryArtifact
-	135, // 136: vrooli.git_control_tower.v1.repo.RepoService.PreparePushRecovery:output_type -> vrooli.git_control_tower.v1.repo.PushRecoveryArtifact
-	72,  // 137: vrooli.git_control_tower.v1.repo.RepoService.PushToRemote:output_type -> vrooli.git_control_tower.v1.repo.PushToRemoteResponse
-	74,  // 138: vrooli.git_control_tower.v1.repo.RepoService.PullFromRemote:output_type -> vrooli.git_control_tower.v1.repo.PullFromRemoteResponse
-	76,  // 139: vrooli.git_control_tower.v1.repo.RepoService.RunUpstreamAction:output_type -> vrooli.git_control_tower.v1.repo.RunUpstreamActionResponse
-	79,  // 140: vrooli.git_control_tower.v1.repo.RepoService.GetGroupingRules:output_type -> vrooli.git_control_tower.v1.repo.GroupingRulesResponse
-	79,  // 141: vrooli.git_control_tower.v1.repo.RepoService.SaveGroupingRules:output_type -> vrooli.git_control_tower.v1.repo.GroupingRulesResponse
-	83,  // 142: vrooli.git_control_tower.v1.repo.RepoService.GetGitignoreHealth:output_type -> vrooli.git_control_tower.v1.repo.GitignoreHealthResponse
-	85,  // 143: vrooli.git_control_tower.v1.repo.RepoService.MoveGitignoreEntry:output_type -> vrooli.git_control_tower.v1.repo.MoveGitignoreEntryResponse
-	88,  // 144: vrooli.git_control_tower.v1.repo.RepoService.GetTrackedBinaries:output_type -> vrooli.git_control_tower.v1.repo.TrackedBinariesResponse
-	90,  // 145: vrooli.git_control_tower.v1.repo.RepoService.UntrackBinary:output_type -> vrooli.git_control_tower.v1.repo.UntrackBinaryResponse
-	93,  // 146: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitConfig:output_type -> vrooli.git_control_tower.v1.repo.PrecommitConfigResponse
-	93,  // 147: vrooli.git_control_tower.v1.repo.RepoService.SavePrecommitConfig:output_type -> vrooli.git_control_tower.v1.repo.PrecommitConfigResponse
-	96,  // 148: vrooli.git_control_tower.v1.repo.RepoService.RunPrecommit:output_type -> vrooli.git_control_tower.v1.repo.PrecommitRunResponse
-	100, // 149: vrooli.git_control_tower.v1.repo.RepoService.StartPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
-	100, // 150: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
-	100, // 151: vrooli.git_control_tower.v1.repo.RepoService.CancelPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
-	102, // 152: vrooli.git_control_tower.v1.repo.RepoService.StageFiles:output_type -> vrooli.git_control_tower.v1.repo.StageFilesResponse
-	104, // 153: vrooli.git_control_tower.v1.repo.RepoService.UnstageFiles:output_type -> vrooli.git_control_tower.v1.repo.UnstageFilesResponse
-	107, // 154: vrooli.git_control_tower.v1.repo.RepoService.CreateCommit:output_type -> vrooli.git_control_tower.v1.repo.CreateCommitResponse
-	110, // 155: vrooli.git_control_tower.v1.repo.RepoService.ListCredentials:output_type -> vrooli.git_control_tower.v1.repo.CredentialsListResponse
-	112, // 156: vrooli.git_control_tower.v1.repo.RepoService.SaveCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialSaveResponse
-	114, // 157: vrooli.git_control_tower.v1.repo.RepoService.DeleteCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialDeleteResponse
-	116, // 158: vrooli.git_control_tower.v1.repo.RepoService.TestCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialTestResponse
-	118, // 159: vrooli.git_control_tower.v1.repo.RepoService.UpdateRemoteURL:output_type -> vrooli.git_control_tower.v1.repo.RemoteURLUpdateResponse
-	121, // 160: vrooli.git_control_tower.v1.repo.RepoService.ListSSHKeys:output_type -> vrooli.git_control_tower.v1.repo.SSHListKeysResponse
-	123, // 161: vrooli.git_control_tower.v1.repo.RepoService.GenerateSSHKey:output_type -> vrooli.git_control_tower.v1.repo.SSHGenerateKeyResponse
-	125, // 162: vrooli.git_control_tower.v1.repo.RepoService.GetSSHPublicKey:output_type -> vrooli.git_control_tower.v1.repo.SSHGetPublicKeyResponse
-	127, // 163: vrooli.git_control_tower.v1.repo.RepoService.TestSSHConnection:output_type -> vrooli.git_control_tower.v1.repo.SSHTestConnectionResponse
-	129, // 164: vrooli.git_control_tower.v1.repo.RepoService.DeleteSSHKey:output_type -> vrooli.git_control_tower.v1.repo.SSHDeleteKeyResponse
-	111, // [111:165] is the sub-list for method output_type
-	57,  // [57:111] is the sub-list for method input_type
-	57,  // [57:57] is the sub-list for extension type_name
-	57,  // [57:57] is the sub-list for extension extendee
-	0,   // [0:57] is the sub-list for field type_name
+	38,  // 17: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.branch_status:type_name -> vrooli.git_control_tower.v1.repo.BranchStatus
+	39,  // 18: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.files:type_name -> vrooli.git_control_tower.v1.repo.FilesStatus
+	40,  // 19: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.file_stats:type_name -> vrooli.git_control_tower.v1.repo.FileStats
+	140, // 20: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.file_hotspots:type_name -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.FileHotspotsEntry
+	141, // 21: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.scopes:type_name -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry
+	43,  // 22: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.summary:type_name -> vrooli.git_control_tower.v1.repo.StatusSummary
+	44,  // 23: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.author:type_name -> vrooli.git_control_tower.v1.repo.AuthorStatus
+	37,  // 24: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.page:type_name -> vrooli.git_control_tower.v1.repo.RepoStatusPage
+	40,  // 25: vrooli.git_control_tower.v1.repo.GetRepoChangeMetricsResponse.file_stats:type_name -> vrooli.git_control_tower.v1.repo.FileStats
+	142, // 26: vrooli.git_control_tower.v1.repo.FilesStatus.statuses:type_name -> vrooli.git_control_tower.v1.repo.FilesStatus.StatusesEntry
+	143, // 27: vrooli.git_control_tower.v1.repo.FilesStatus.renames:type_name -> vrooli.git_control_tower.v1.repo.FilesStatus.RenamesEntry
+	144, // 28: vrooli.git_control_tower.v1.repo.FileStats.staged:type_name -> vrooli.git_control_tower.v1.repo.FileStats.StagedEntry
+	145, // 29: vrooli.git_control_tower.v1.repo.FileStats.unstaged:type_name -> vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry
+	146, // 30: vrooli.git_control_tower.v1.repo.FileStats.untracked:type_name -> vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry
+	47,  // 31: vrooli.git_control_tower.v1.repo.GetRepoDiffResponse.hunks:type_name -> vrooli.git_control_tower.v1.repo.DiffHunk
+	41,  // 32: vrooli.git_control_tower.v1.repo.GetRepoDiffResponse.stats:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
+	48,  // 33: vrooli.git_control_tower.v1.repo.GetRepoDiffResponse.annotated_lines:type_name -> vrooli.git_control_tower.v1.repo.AnnotatedLine
+	51,  // 34: vrooli.git_control_tower.v1.repo.GetRepoGroupsResponse.groups:type_name -> vrooli.git_control_tower.v1.repo.ChangeGroup
+	55,  // 35: vrooli.git_control_tower.v1.repo.GetFilesResponse.files:type_name -> vrooli.git_control_tower.v1.repo.RepoFileInfo
+	58,  // 36: vrooli.git_control_tower.v1.repo.GetDirectoryContentsResponse.entries:type_name -> vrooli.git_control_tower.v1.repo.DirectoryEntry
+	61,  // 37: vrooli.git_control_tower.v1.repo.GetRelatedFilesResponse.related:type_name -> vrooli.git_control_tower.v1.repo.RelatedFile
+	64,  // 38: vrooli.git_control_tower.v1.repo.SearchContentResponse.matches:type_name -> vrooli.git_control_tower.v1.repo.ContentMatch
+	81,  // 39: vrooli.git_control_tower.v1.repo.GroupingRulesResponse.rules:type_name -> vrooli.git_control_tower.v1.repo.GroupingRule
+	81,  // 40: vrooli.git_control_tower.v1.repo.SaveGroupingRulesRequest.rules:type_name -> vrooli.git_control_tower.v1.repo.GroupingRule
+	85,  // 41: vrooli.git_control_tower.v1.repo.GitignoreHealthResponse.suggestions:type_name -> vrooli.git_control_tower.v1.repo.GitignoreSuggestion
+	90,  // 42: vrooli.git_control_tower.v1.repo.TrackedBinariesResponse.binaries:type_name -> vrooli.git_control_tower.v1.repo.TrackedBinary
+	109, // 43: vrooli.git_control_tower.v1.repo.PrecommitConfigResponse.last_result:type_name -> vrooli.git_control_tower.v1.repo.PrecommitRunResult
+	95,  // 44: vrooli.git_control_tower.v1.repo.PrecommitConfigResponse.hook:type_name -> vrooli.git_control_tower.v1.repo.PrecommitHookState
+	109, // 45: vrooli.git_control_tower.v1.repo.PrecommitRunResponse.result:type_name -> vrooli.git_control_tower.v1.repo.PrecommitRunResult
+	109, // 46: vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse.result:type_name -> vrooli.git_control_tower.v1.repo.PrecommitRunResult
+	109, // 47: vrooli.git_control_tower.v1.repo.CreateCommitResponse.precommit:type_name -> vrooli.git_control_tower.v1.repo.PrecommitRunResult
+	111, // 48: vrooli.git_control_tower.v1.repo.CredentialsListResponse.credentials:type_name -> vrooli.git_control_tower.v1.repo.Credential
+	111, // 49: vrooli.git_control_tower.v1.repo.CredentialSaveResponse.credential:type_name -> vrooli.git_control_tower.v1.repo.Credential
+	122, // 50: vrooli.git_control_tower.v1.repo.SSHListKeysResponse.keys:type_name -> vrooli.git_control_tower.v1.repo.SSHKeyInfo
+	122, // 51: vrooli.git_control_tower.v1.repo.SSHGenerateKeyResponse.key:type_name -> vrooli.git_control_tower.v1.repo.SSHKeyInfo
+	134, // 52: vrooli.git_control_tower.v1.repo.PushSafetyReport.files:type_name -> vrooli.git_control_tower.v1.repo.PushSafetyFile
+	134, // 53: vrooli.git_control_tower.v1.repo.PushSafetyReport.staged_files:type_name -> vrooli.git_control_tower.v1.repo.PushSafetyFile
+	137, // 54: vrooli.git_control_tower.v1.repo.PushRecoveryArtifact.mappings:type_name -> vrooli.git_control_tower.v1.repo.RecoveryCommitMapping
+	42,  // 55: vrooli.git_control_tower.v1.repo.GetRepoStatusResponse.ScopesEntry.value:type_name -> vrooli.git_control_tower.v1.repo.StringList
+	41,  // 56: vrooli.git_control_tower.v1.repo.FileStats.StagedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
+	41,  // 57: vrooli.git_control_tower.v1.repo.FileStats.UnstagedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
+	41,  // 58: vrooli.git_control_tower.v1.repo.FileStats.UntrackedEntry.value:type_name -> vrooli.git_control_tower.v1.repo.DiffStats
+	1,   // 59: vrooli.git_control_tower.v1.repo.RepoService.ListRepositories:input_type -> vrooli.git_control_tower.v1.repo.ListRepositoriesRequest
+	3,   // 60: vrooli.git_control_tower.v1.repo.RepoService.GetActiveRepository:input_type -> vrooli.git_control_tower.v1.repo.GetActiveRepositoryRequest
+	26,  // 61: vrooli.git_control_tower.v1.repo.RepoService.SetActiveRepository:input_type -> vrooli.git_control_tower.v1.repo.SetActiveRepositoryRequest
+	27,  // 62: vrooli.git_control_tower.v1.repo.RepoService.OpenRepository:input_type -> vrooli.git_control_tower.v1.repo.OpenRepositoryRequest
+	28,  // 63: vrooli.git_control_tower.v1.repo.RepoService.CloneRepository:input_type -> vrooli.git_control_tower.v1.repo.CloneRepositoryRequest
+	30,  // 64: vrooli.git_control_tower.v1.repo.RepoService.RemoveRepository:input_type -> vrooli.git_control_tower.v1.repo.RemoveRepositoryRequest
+	32,  // 65: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatus:input_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusRequest
+	35,  // 66: vrooli.git_control_tower.v1.repo.RepoService.GetRepoChangeMetrics:input_type -> vrooli.git_control_tower.v1.repo.GetRepoChangeMetricsRequest
+	45,  // 67: vrooli.git_control_tower.v1.repo.RepoService.GetRepoDiff:input_type -> vrooli.git_control_tower.v1.repo.GetRepoDiffRequest
+	49,  // 68: vrooli.git_control_tower.v1.repo.RepoService.GetRepoGroups:input_type -> vrooli.git_control_tower.v1.repo.GetRepoGroupsRequest
+	52,  // 69: vrooli.git_control_tower.v1.repo.RepoService.GetSyncStatus:input_type -> vrooli.git_control_tower.v1.repo.GetSyncStatusRequest
+	5,   // 70: vrooli.git_control_tower.v1.repo.RepoService.GetRepoHistory:input_type -> vrooli.git_control_tower.v1.repo.GetRepoHistoryRequest
+	9,   // 71: vrooli.git_control_tower.v1.repo.RepoService.GetApprovedChanges:input_type -> vrooli.git_control_tower.v1.repo.GetApprovedChangesRequest
+	12,  // 72: vrooli.git_control_tower.v1.repo.RepoService.GetProvenance:input_type -> vrooli.git_control_tower.v1.repo.GetProvenanceRequest
+	16,  // 73: vrooli.git_control_tower.v1.repo.RepoService.GetBlame:input_type -> vrooli.git_control_tower.v1.repo.GetBlameRequest
+	23,  // 74: vrooli.git_control_tower.v1.repo.RepoService.SearchProvenance:input_type -> vrooli.git_control_tower.v1.repo.SearchProvenanceRequest
+	54,  // 75: vrooli.git_control_tower.v1.repo.RepoService.GetFiles:input_type -> vrooli.git_control_tower.v1.repo.GetFilesRequest
+	57,  // 76: vrooli.git_control_tower.v1.repo.RepoService.GetDirectoryContents:input_type -> vrooli.git_control_tower.v1.repo.GetDirectoryContentsRequest
+	60,  // 77: vrooli.git_control_tower.v1.repo.RepoService.GetRelatedFiles:input_type -> vrooli.git_control_tower.v1.repo.GetRelatedFilesRequest
+	63,  // 78: vrooli.git_control_tower.v1.repo.RepoService.SearchContent:input_type -> vrooli.git_control_tower.v1.repo.SearchContentRequest
+	66,  // 79: vrooli.git_control_tower.v1.repo.RepoService.DeletePath:input_type -> vrooli.git_control_tower.v1.repo.DeletePathRequest
+	68,  // 80: vrooli.git_control_tower.v1.repo.RepoService.SaveFileContent:input_type -> vrooli.git_control_tower.v1.repo.SaveFileContentRequest
+	70,  // 81: vrooli.git_control_tower.v1.repo.RepoService.DiscardFiles:input_type -> vrooli.git_control_tower.v1.repo.DiscardFilesRequest
+	72,  // 82: vrooli.git_control_tower.v1.repo.RepoService.IgnorePath:input_type -> vrooli.git_control_tower.v1.repo.IgnorePathRequest
+	133, // 83: vrooli.git_control_tower.v1.repo.RepoService.InspectPushSafety:input_type -> vrooli.git_control_tower.v1.repo.InspectPushSafetyRequest
+	139, // 84: vrooli.git_control_tower.v1.repo.RepoService.GetPushRecovery:input_type -> vrooli.git_control_tower.v1.repo.GetPushRecoveryRequest
+	136, // 85: vrooli.git_control_tower.v1.repo.RepoService.PreparePushRecovery:input_type -> vrooli.git_control_tower.v1.repo.PreparePushRecoveryRequest
+	74,  // 86: vrooli.git_control_tower.v1.repo.RepoService.PushToRemote:input_type -> vrooli.git_control_tower.v1.repo.PushToRemoteRequest
+	76,  // 87: vrooli.git_control_tower.v1.repo.RepoService.PullFromRemote:input_type -> vrooli.git_control_tower.v1.repo.PullFromRemoteRequest
+	78,  // 88: vrooli.git_control_tower.v1.repo.RepoService.RunUpstreamAction:input_type -> vrooli.git_control_tower.v1.repo.RunUpstreamActionRequest
+	80,  // 89: vrooli.git_control_tower.v1.repo.RepoService.GetGroupingRules:input_type -> vrooli.git_control_tower.v1.repo.GetGroupingRulesRequest
+	83,  // 90: vrooli.git_control_tower.v1.repo.RepoService.SaveGroupingRules:input_type -> vrooli.git_control_tower.v1.repo.SaveGroupingRulesRequest
+	84,  // 91: vrooli.git_control_tower.v1.repo.RepoService.GetGitignoreHealth:input_type -> vrooli.git_control_tower.v1.repo.GetGitignoreHealthRequest
+	87,  // 92: vrooli.git_control_tower.v1.repo.RepoService.MoveGitignoreEntry:input_type -> vrooli.git_control_tower.v1.repo.MoveGitignoreEntryRequest
+	89,  // 93: vrooli.git_control_tower.v1.repo.RepoService.GetTrackedBinaries:input_type -> vrooli.git_control_tower.v1.repo.GetTrackedBinariesRequest
+	92,  // 94: vrooli.git_control_tower.v1.repo.RepoService.UntrackBinary:input_type -> vrooli.git_control_tower.v1.repo.UntrackBinaryRequest
+	94,  // 95: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitConfig:input_type -> vrooli.git_control_tower.v1.repo.GetPrecommitConfigRequest
+	97,  // 96: vrooli.git_control_tower.v1.repo.RepoService.SavePrecommitConfig:input_type -> vrooli.git_control_tower.v1.repo.SavePrecommitConfigRequest
+	98,  // 97: vrooli.git_control_tower.v1.repo.RepoService.RunPrecommit:input_type -> vrooli.git_control_tower.v1.repo.RunPrecommitRequest
+	100, // 98: vrooli.git_control_tower.v1.repo.RepoService.StartPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.StartPrecommitCandidateCheckRequest
+	101, // 99: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.GetPrecommitCandidateCheckRequest
+	102, // 100: vrooli.git_control_tower.v1.repo.RepoService.CancelPrecommitCandidateCheck:input_type -> vrooli.git_control_tower.v1.repo.CancelPrecommitCandidateCheckRequest
+	104, // 101: vrooli.git_control_tower.v1.repo.RepoService.StageFiles:input_type -> vrooli.git_control_tower.v1.repo.StageFilesRequest
+	106, // 102: vrooli.git_control_tower.v1.repo.RepoService.UnstageFiles:input_type -> vrooli.git_control_tower.v1.repo.UnstageFilesRequest
+	108, // 103: vrooli.git_control_tower.v1.repo.RepoService.CreateCommit:input_type -> vrooli.git_control_tower.v1.repo.CreateCommitRequest
+	112, // 104: vrooli.git_control_tower.v1.repo.RepoService.ListCredentials:input_type -> vrooli.git_control_tower.v1.repo.ListCredentialsRequest
+	114, // 105: vrooli.git_control_tower.v1.repo.RepoService.SaveCredential:input_type -> vrooli.git_control_tower.v1.repo.SaveCredentialRequest
+	116, // 106: vrooli.git_control_tower.v1.repo.RepoService.DeleteCredential:input_type -> vrooli.git_control_tower.v1.repo.DeleteCredentialRequest
+	118, // 107: vrooli.git_control_tower.v1.repo.RepoService.TestCredential:input_type -> vrooli.git_control_tower.v1.repo.TestCredentialRequest
+	120, // 108: vrooli.git_control_tower.v1.repo.RepoService.UpdateRemoteURL:input_type -> vrooli.git_control_tower.v1.repo.UpdateRemoteURLRequest
+	123, // 109: vrooli.git_control_tower.v1.repo.RepoService.ListSSHKeys:input_type -> vrooli.git_control_tower.v1.repo.ListSSHKeysRequest
+	125, // 110: vrooli.git_control_tower.v1.repo.RepoService.GenerateSSHKey:input_type -> vrooli.git_control_tower.v1.repo.GenerateSSHKeyRequest
+	127, // 111: vrooli.git_control_tower.v1.repo.RepoService.GetSSHPublicKey:input_type -> vrooli.git_control_tower.v1.repo.GetSSHPublicKeyRequest
+	129, // 112: vrooli.git_control_tower.v1.repo.RepoService.TestSSHConnection:input_type -> vrooli.git_control_tower.v1.repo.TestSSHConnectionRequest
+	131, // 113: vrooli.git_control_tower.v1.repo.RepoService.DeleteSSHKey:input_type -> vrooli.git_control_tower.v1.repo.DeleteSSHKeyRequest
+	2,   // 114: vrooli.git_control_tower.v1.repo.RepoService.ListRepositories:output_type -> vrooli.git_control_tower.v1.repo.ListRepositoriesResponse
+	4,   // 115: vrooli.git_control_tower.v1.repo.RepoService.GetActiveRepository:output_type -> vrooli.git_control_tower.v1.repo.GetActiveRepositoryResponse
+	29,  // 116: vrooli.git_control_tower.v1.repo.RepoService.SetActiveRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
+	29,  // 117: vrooli.git_control_tower.v1.repo.RepoService.OpenRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
+	29,  // 118: vrooli.git_control_tower.v1.repo.RepoService.CloneRepository:output_type -> vrooli.git_control_tower.v1.repo.RepoMutationResponse
+	31,  // 119: vrooli.git_control_tower.v1.repo.RepoService.RemoveRepository:output_type -> vrooli.git_control_tower.v1.repo.RemoveRepositoryResponse
+	34,  // 120: vrooli.git_control_tower.v1.repo.RepoService.GetRepoStatus:output_type -> vrooli.git_control_tower.v1.repo.GetRepoStatusResponse
+	36,  // 121: vrooli.git_control_tower.v1.repo.RepoService.GetRepoChangeMetrics:output_type -> vrooli.git_control_tower.v1.repo.GetRepoChangeMetricsResponse
+	46,  // 122: vrooli.git_control_tower.v1.repo.RepoService.GetRepoDiff:output_type -> vrooli.git_control_tower.v1.repo.GetRepoDiffResponse
+	50,  // 123: vrooli.git_control_tower.v1.repo.RepoService.GetRepoGroups:output_type -> vrooli.git_control_tower.v1.repo.GetRepoGroupsResponse
+	53,  // 124: vrooli.git_control_tower.v1.repo.RepoService.GetSyncStatus:output_type -> vrooli.git_control_tower.v1.repo.GetSyncStatusResponse
+	8,   // 125: vrooli.git_control_tower.v1.repo.RepoService.GetRepoHistory:output_type -> vrooli.git_control_tower.v1.repo.GetRepoHistoryResponse
+	11,  // 126: vrooli.git_control_tower.v1.repo.RepoService.GetApprovedChanges:output_type -> vrooli.git_control_tower.v1.repo.GetApprovedChangesResponse
+	15,  // 127: vrooli.git_control_tower.v1.repo.RepoService.GetProvenance:output_type -> vrooli.git_control_tower.v1.repo.GetProvenanceResponse
+	22,  // 128: vrooli.git_control_tower.v1.repo.RepoService.GetBlame:output_type -> vrooli.git_control_tower.v1.repo.GetBlameResponse
+	25,  // 129: vrooli.git_control_tower.v1.repo.RepoService.SearchProvenance:output_type -> vrooli.git_control_tower.v1.repo.SearchProvenanceResponse
+	56,  // 130: vrooli.git_control_tower.v1.repo.RepoService.GetFiles:output_type -> vrooli.git_control_tower.v1.repo.GetFilesResponse
+	59,  // 131: vrooli.git_control_tower.v1.repo.RepoService.GetDirectoryContents:output_type -> vrooli.git_control_tower.v1.repo.GetDirectoryContentsResponse
+	62,  // 132: vrooli.git_control_tower.v1.repo.RepoService.GetRelatedFiles:output_type -> vrooli.git_control_tower.v1.repo.GetRelatedFilesResponse
+	65,  // 133: vrooli.git_control_tower.v1.repo.RepoService.SearchContent:output_type -> vrooli.git_control_tower.v1.repo.SearchContentResponse
+	67,  // 134: vrooli.git_control_tower.v1.repo.RepoService.DeletePath:output_type -> vrooli.git_control_tower.v1.repo.DeletePathResponse
+	69,  // 135: vrooli.git_control_tower.v1.repo.RepoService.SaveFileContent:output_type -> vrooli.git_control_tower.v1.repo.SaveFileContentResponse
+	71,  // 136: vrooli.git_control_tower.v1.repo.RepoService.DiscardFiles:output_type -> vrooli.git_control_tower.v1.repo.DiscardFilesResponse
+	73,  // 137: vrooli.git_control_tower.v1.repo.RepoService.IgnorePath:output_type -> vrooli.git_control_tower.v1.repo.IgnorePathResponse
+	135, // 138: vrooli.git_control_tower.v1.repo.RepoService.InspectPushSafety:output_type -> vrooli.git_control_tower.v1.repo.PushSafetyReport
+	138, // 139: vrooli.git_control_tower.v1.repo.RepoService.GetPushRecovery:output_type -> vrooli.git_control_tower.v1.repo.PushRecoveryArtifact
+	138, // 140: vrooli.git_control_tower.v1.repo.RepoService.PreparePushRecovery:output_type -> vrooli.git_control_tower.v1.repo.PushRecoveryArtifact
+	75,  // 141: vrooli.git_control_tower.v1.repo.RepoService.PushToRemote:output_type -> vrooli.git_control_tower.v1.repo.PushToRemoteResponse
+	77,  // 142: vrooli.git_control_tower.v1.repo.RepoService.PullFromRemote:output_type -> vrooli.git_control_tower.v1.repo.PullFromRemoteResponse
+	79,  // 143: vrooli.git_control_tower.v1.repo.RepoService.RunUpstreamAction:output_type -> vrooli.git_control_tower.v1.repo.RunUpstreamActionResponse
+	82,  // 144: vrooli.git_control_tower.v1.repo.RepoService.GetGroupingRules:output_type -> vrooli.git_control_tower.v1.repo.GroupingRulesResponse
+	82,  // 145: vrooli.git_control_tower.v1.repo.RepoService.SaveGroupingRules:output_type -> vrooli.git_control_tower.v1.repo.GroupingRulesResponse
+	86,  // 146: vrooli.git_control_tower.v1.repo.RepoService.GetGitignoreHealth:output_type -> vrooli.git_control_tower.v1.repo.GitignoreHealthResponse
+	88,  // 147: vrooli.git_control_tower.v1.repo.RepoService.MoveGitignoreEntry:output_type -> vrooli.git_control_tower.v1.repo.MoveGitignoreEntryResponse
+	91,  // 148: vrooli.git_control_tower.v1.repo.RepoService.GetTrackedBinaries:output_type -> vrooli.git_control_tower.v1.repo.TrackedBinariesResponse
+	93,  // 149: vrooli.git_control_tower.v1.repo.RepoService.UntrackBinary:output_type -> vrooli.git_control_tower.v1.repo.UntrackBinaryResponse
+	96,  // 150: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitConfig:output_type -> vrooli.git_control_tower.v1.repo.PrecommitConfigResponse
+	96,  // 151: vrooli.git_control_tower.v1.repo.RepoService.SavePrecommitConfig:output_type -> vrooli.git_control_tower.v1.repo.PrecommitConfigResponse
+	99,  // 152: vrooli.git_control_tower.v1.repo.RepoService.RunPrecommit:output_type -> vrooli.git_control_tower.v1.repo.PrecommitRunResponse
+	103, // 153: vrooli.git_control_tower.v1.repo.RepoService.StartPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
+	103, // 154: vrooli.git_control_tower.v1.repo.RepoService.GetPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
+	103, // 155: vrooli.git_control_tower.v1.repo.RepoService.CancelPrecommitCandidateCheck:output_type -> vrooli.git_control_tower.v1.repo.PrecommitCandidateCheckResponse
+	105, // 156: vrooli.git_control_tower.v1.repo.RepoService.StageFiles:output_type -> vrooli.git_control_tower.v1.repo.StageFilesResponse
+	107, // 157: vrooli.git_control_tower.v1.repo.RepoService.UnstageFiles:output_type -> vrooli.git_control_tower.v1.repo.UnstageFilesResponse
+	110, // 158: vrooli.git_control_tower.v1.repo.RepoService.CreateCommit:output_type -> vrooli.git_control_tower.v1.repo.CreateCommitResponse
+	113, // 159: vrooli.git_control_tower.v1.repo.RepoService.ListCredentials:output_type -> vrooli.git_control_tower.v1.repo.CredentialsListResponse
+	115, // 160: vrooli.git_control_tower.v1.repo.RepoService.SaveCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialSaveResponse
+	117, // 161: vrooli.git_control_tower.v1.repo.RepoService.DeleteCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialDeleteResponse
+	119, // 162: vrooli.git_control_tower.v1.repo.RepoService.TestCredential:output_type -> vrooli.git_control_tower.v1.repo.CredentialTestResponse
+	121, // 163: vrooli.git_control_tower.v1.repo.RepoService.UpdateRemoteURL:output_type -> vrooli.git_control_tower.v1.repo.RemoteURLUpdateResponse
+	124, // 164: vrooli.git_control_tower.v1.repo.RepoService.ListSSHKeys:output_type -> vrooli.git_control_tower.v1.repo.SSHListKeysResponse
+	126, // 165: vrooli.git_control_tower.v1.repo.RepoService.GenerateSSHKey:output_type -> vrooli.git_control_tower.v1.repo.SSHGenerateKeyResponse
+	128, // 166: vrooli.git_control_tower.v1.repo.RepoService.GetSSHPublicKey:output_type -> vrooli.git_control_tower.v1.repo.SSHGetPublicKeyResponse
+	130, // 167: vrooli.git_control_tower.v1.repo.RepoService.TestSSHConnection:output_type -> vrooli.git_control_tower.v1.repo.SSHTestConnectionResponse
+	132, // 168: vrooli.git_control_tower.v1.repo.RepoService.DeleteSSHKey:output_type -> vrooli.git_control_tower.v1.repo.SSHDeleteKeyResponse
+	114, // [114:169] is the sub-list for method output_type
+	59,  // [59:114] is the sub-list for method input_type
+	59,  // [59:59] is the sub-list for extension type_name
+	59,  // [59:59] is the sub-list for extension extendee
+	0,   // [0:59] is the sub-list for field type_name
 }
 
 func init() { file_git_control_tower_v1_repo_repo_proto_init() }
@@ -11728,7 +11989,7 @@ func file_git_control_tower_v1_repo_repo_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_git_control_tower_v1_repo_repo_proto_rawDesc), len(file_git_control_tower_v1_repo_repo_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   144,
+			NumMessages:   147,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

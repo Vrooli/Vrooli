@@ -82,6 +82,9 @@ const (
 	CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_UNSPECIFIED CatalogFindingSeverity = 0
 	CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_ERROR       CatalogFindingSeverity = 1
 	CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_WARNING     CatalogFindingSeverity = 2
+	// Needs no action for normal use (for example, which uses a license keeps
+	// refused).
+	CatalogFindingSeverity_CATALOG_FINDING_SEVERITY_INFO CatalogFindingSeverity = 3
 )
 
 // Enum value maps for CatalogFindingSeverity.
@@ -90,11 +93,13 @@ var (
 		0: "CATALOG_FINDING_SEVERITY_UNSPECIFIED",
 		1: "CATALOG_FINDING_SEVERITY_ERROR",
 		2: "CATALOG_FINDING_SEVERITY_WARNING",
+		3: "CATALOG_FINDING_SEVERITY_INFO",
 	}
 	CatalogFindingSeverity_value = map[string]int32{
 		"CATALOG_FINDING_SEVERITY_UNSPECIFIED": 0,
 		"CATALOG_FINDING_SEVERITY_ERROR":       1,
 		"CATALOG_FINDING_SEVERITY_WARNING":     2,
+		"CATALOG_FINDING_SEVERITY_INFO":        3,
 	}
 )
 
@@ -1842,11 +1847,12 @@ const file_image_tools_v1_adapters_adapters_proto_rawDesc = "" +
 	"\x1aCOMMERCIAL_USE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12COMMERCIAL_USE_YES\x10\x01\x12\x15\n" +
 	"\x11COMMERCIAL_USE_NO\x10\x02\x12\x1e\n" +
-	"\x1aCOMMERCIAL_USE_CONDITIONAL\x10\x03*\x8c\x01\n" +
+	"\x1aCOMMERCIAL_USE_CONDITIONAL\x10\x03*\xaf\x01\n" +
 	"\x16CatalogFindingSeverity\x12(\n" +
 	"$CATALOG_FINDING_SEVERITY_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCATALOG_FINDING_SEVERITY_ERROR\x10\x01\x12$\n" +
-	" CATALOG_FINDING_SEVERITY_WARNING\x10\x022\xb5\t\n" +
+	" CATALOG_FINDING_SEVERITY_WARNING\x10\x02\x12!\n" +
+	"\x1dCATALOG_FINDING_SEVERITY_INFO\x10\x032\xb5\t\n" +
 	"\x0fAdaptersService\x12y\n" +
 	"\fListAdapters\x123.vrooli.image_tools.v1.adapters.ListAdaptersRequest\x1a4.vrooli.image_tools.v1.adapters.ListAdaptersResponse\x12s\n" +
 	"\n" +

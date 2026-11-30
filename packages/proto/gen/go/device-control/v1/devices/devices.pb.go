@@ -23,6 +23,230 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type InspectSystemInventoryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId      string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	Actor         string                 `protobuf:"bytes,2,opt,name=actor,proto3" json:"actor,omitempty"`
+	LeaseToken    string                 `protobuf:"bytes,3,opt,name=lease_token,json=leaseToken,proto3" json:"lease_token,omitempty"`
+	Transport     string                 `protobuf:"bytes,4,opt,name=transport,proto3" json:"transport,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InspectSystemInventoryRequest) Reset() {
+	*x = InspectSystemInventoryRequest{}
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InspectSystemInventoryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InspectSystemInventoryRequest) ProtoMessage() {}
+
+func (x *InspectSystemInventoryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InspectSystemInventoryRequest.ProtoReflect.Descriptor instead.
+func (*InspectSystemInventoryRequest) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *InspectSystemInventoryRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *InspectSystemInventoryRequest) GetActor() string {
+	if x != nil {
+		return x.Actor
+	}
+	return ""
+}
+
+func (x *InspectSystemInventoryRequest) GetLeaseToken() string {
+	if x != nil {
+		return x.LeaseToken
+	}
+	return ""
+}
+
+func (x *InspectSystemInventoryRequest) GetTransport() string {
+	if x != nil {
+		return x.Transport
+	}
+	return ""
+}
+
+type InspectSystemInventoryResponse struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	DeviceId             string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	Transport            string                 `protobuf:"bytes,2,opt,name=transport,proto3" json:"transport,omitempty"`
+	ObservedAt           *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=observed_at,json=observedAt,proto3" json:"observed_at,omitempty"`
+	CpuLogicalCores      uint32                 `protobuf:"varint,4,opt,name=cpu_logical_cores,json=cpuLogicalCores,proto3" json:"cpu_logical_cores,omitempty"`
+	Load_1               *float64               `protobuf:"fixed64,5,opt,name=load_1,json=load1,proto3,oneof" json:"load_1,omitempty"`
+	Load_5               *float64               `protobuf:"fixed64,6,opt,name=load_5,json=load5,proto3,oneof" json:"load_5,omitempty"`
+	Load_15              *float64               `protobuf:"fixed64,7,opt,name=load_15,json=load15,proto3,oneof" json:"load_15,omitempty"`
+	MemoryTotalBytes     *uint64                `protobuf:"varint,8,opt,name=memory_total_bytes,json=memoryTotalBytes,proto3,oneof" json:"memory_total_bytes,omitempty"`
+	MemoryAvailableBytes *uint64                `protobuf:"varint,9,opt,name=memory_available_bytes,json=memoryAvailableBytes,proto3,oneof" json:"memory_available_bytes,omitempty"`
+	DataTotalBytes       *uint64                `protobuf:"varint,10,opt,name=data_total_bytes,json=dataTotalBytes,proto3,oneof" json:"data_total_bytes,omitempty"`
+	DataAvailableBytes   *uint64                `protobuf:"varint,11,opt,name=data_available_bytes,json=dataAvailableBytes,proto3,oneof" json:"data_available_bytes,omitempty"`
+	InstalledPackages    []string               `protobuf:"bytes,12,rep,name=installed_packages,json=installedPackages,proto3" json:"installed_packages,omitempty"`
+	PackagesTruncated    bool                   `protobuf:"varint,13,opt,name=packages_truncated,json=packagesTruncated,proto3" json:"packages_truncated,omitempty"`
+	Unavailable          map[string]string      `protobuf:"bytes,14,rep,name=unavailable,proto3" json:"unavailable,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	AuditId              string                 `protobuf:"bytes,15,opt,name=audit_id,json=auditId,proto3" json:"audit_id,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *InspectSystemInventoryResponse) Reset() {
+	*x = InspectSystemInventoryResponse{}
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InspectSystemInventoryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InspectSystemInventoryResponse) ProtoMessage() {}
+
+func (x *InspectSystemInventoryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InspectSystemInventoryResponse.ProtoReflect.Descriptor instead.
+func (*InspectSystemInventoryResponse) Descriptor() ([]byte, []int) {
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *InspectSystemInventoryResponse) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *InspectSystemInventoryResponse) GetTransport() string {
+	if x != nil {
+		return x.Transport
+	}
+	return ""
+}
+
+func (x *InspectSystemInventoryResponse) GetObservedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedAt
+	}
+	return nil
+}
+
+func (x *InspectSystemInventoryResponse) GetCpuLogicalCores() uint32 {
+	if x != nil {
+		return x.CpuLogicalCores
+	}
+	return 0
+}
+
+func (x *InspectSystemInventoryResponse) GetLoad_1() float64 {
+	if x != nil && x.Load_1 != nil {
+		return *x.Load_1
+	}
+	return 0
+}
+
+func (x *InspectSystemInventoryResponse) GetLoad_5() float64 {
+	if x != nil && x.Load_5 != nil {
+		return *x.Load_5
+	}
+	return 0
+}
+
+func (x *InspectSystemInventoryResponse) GetLoad_15() float64 {
+	if x != nil && x.Load_15 != nil {
+		return *x.Load_15
+	}
+	return 0
+}
+
+func (x *InspectSystemInventoryResponse) GetMemoryTotalBytes() uint64 {
+	if x != nil && x.MemoryTotalBytes != nil {
+		return *x.MemoryTotalBytes
+	}
+	return 0
+}
+
+func (x *InspectSystemInventoryResponse) GetMemoryAvailableBytes() uint64 {
+	if x != nil && x.MemoryAvailableBytes != nil {
+		return *x.MemoryAvailableBytes
+	}
+	return 0
+}
+
+func (x *InspectSystemInventoryResponse) GetDataTotalBytes() uint64 {
+	if x != nil && x.DataTotalBytes != nil {
+		return *x.DataTotalBytes
+	}
+	return 0
+}
+
+func (x *InspectSystemInventoryResponse) GetDataAvailableBytes() uint64 {
+	if x != nil && x.DataAvailableBytes != nil {
+		return *x.DataAvailableBytes
+	}
+	return 0
+}
+
+func (x *InspectSystemInventoryResponse) GetInstalledPackages() []string {
+	if x != nil {
+		return x.InstalledPackages
+	}
+	return nil
+}
+
+func (x *InspectSystemInventoryResponse) GetPackagesTruncated() bool {
+	if x != nil {
+		return x.PackagesTruncated
+	}
+	return false
+}
+
+func (x *InspectSystemInventoryResponse) GetUnavailable() map[string]string {
+	if x != nil {
+		return x.Unavailable
+	}
+	return nil
+}
+
+func (x *InspectSystemInventoryResponse) GetAuditId() string {
+	if x != nil {
+		return x.AuditId
+	}
+	return ""
+}
+
 type InspectDeviceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	DeviceId      string                 `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
@@ -33,7 +257,7 @@ type InspectDeviceRequest struct {
 
 func (x *InspectDeviceRequest) Reset() {
 	*x = InspectDeviceRequest{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[0]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -45,7 +269,7 @@ func (x *InspectDeviceRequest) String() string {
 func (*InspectDeviceRequest) ProtoMessage() {}
 
 func (x *InspectDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[0]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -58,7 +282,7 @@ func (x *InspectDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectDeviceRequest.ProtoReflect.Descriptor instead.
 func (*InspectDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{0}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *InspectDeviceRequest) GetDeviceId() string {
@@ -99,7 +323,7 @@ type InspectDeviceResponse struct {
 
 func (x *InspectDeviceResponse) Reset() {
 	*x = InspectDeviceResponse{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[1]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -111,7 +335,7 @@ func (x *InspectDeviceResponse) String() string {
 func (*InspectDeviceResponse) ProtoMessage() {}
 
 func (x *InspectDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[1]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -124,7 +348,7 @@ func (x *InspectDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectDeviceResponse.ProtoReflect.Descriptor instead.
 func (*InspectDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{1}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *InspectDeviceResponse) GetDeviceId() string {
@@ -237,7 +461,7 @@ type VideoEncoder struct {
 
 func (x *VideoEncoder) Reset() {
 	*x = VideoEncoder{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[2]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -249,7 +473,7 @@ func (x *VideoEncoder) String() string {
 func (*VideoEncoder) ProtoMessage() {}
 
 func (x *VideoEncoder) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[2]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -262,7 +486,7 @@ func (x *VideoEncoder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VideoEncoder.ProtoReflect.Descriptor instead.
 func (*VideoEncoder) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{2}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *VideoEncoder) GetMimeType() string {
@@ -310,7 +534,7 @@ type VoiceInspection struct {
 
 func (x *VoiceInspection) Reset() {
 	*x = VoiceInspection{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[3]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -322,7 +546,7 @@ func (x *VoiceInspection) String() string {
 func (*VoiceInspection) ProtoMessage() {}
 
 func (x *VoiceInspection) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[3]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -335,7 +559,7 @@ func (x *VoiceInspection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VoiceInspection.ProtoReflect.Descriptor instead.
 func (*VoiceInspection) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{3}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *VoiceInspection) GetMicrophoneFeature() bool {
@@ -395,7 +619,7 @@ type ListDevicesRequest struct {
 
 func (x *ListDevicesRequest) Reset() {
 	*x = ListDevicesRequest{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[4]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -407,7 +631,7 @@ func (x *ListDevicesRequest) String() string {
 func (*ListDevicesRequest) ProtoMessage() {}
 
 func (x *ListDevicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[4]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -420,7 +644,7 @@ func (x *ListDevicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDevicesRequest.ProtoReflect.Descriptor instead.
 func (*ListDevicesRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{4}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{6}
 }
 
 type ListDevicesResponse struct {
@@ -432,7 +656,7 @@ type ListDevicesResponse struct {
 
 func (x *ListDevicesResponse) Reset() {
 	*x = ListDevicesResponse{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[5]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -444,7 +668,7 @@ func (x *ListDevicesResponse) String() string {
 func (*ListDevicesResponse) ProtoMessage() {}
 
 func (x *ListDevicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[5]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -457,7 +681,7 @@ func (x *ListDevicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDevicesResponse.ProtoReflect.Descriptor instead.
 func (*ListDevicesResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{5}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListDevicesResponse) GetDevices() []*Device {
@@ -476,7 +700,7 @@ type ConnectDeviceRequest struct {
 
 func (x *ConnectDeviceRequest) Reset() {
 	*x = ConnectDeviceRequest{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[6]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -488,7 +712,7 @@ func (x *ConnectDeviceRequest) String() string {
 func (*ConnectDeviceRequest) ProtoMessage() {}
 
 func (x *ConnectDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[6]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -501,7 +725,7 @@ func (x *ConnectDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectDeviceRequest.ProtoReflect.Descriptor instead.
 func (*ConnectDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{6}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ConnectDeviceRequest) GetKind() string {
@@ -521,7 +745,7 @@ type ConnectDeviceResponse struct {
 
 func (x *ConnectDeviceResponse) Reset() {
 	*x = ConnectDeviceResponse{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[7]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -533,7 +757,7 @@ func (x *ConnectDeviceResponse) String() string {
 func (*ConnectDeviceResponse) ProtoMessage() {}
 
 func (x *ConnectDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[7]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -546,7 +770,7 @@ func (x *ConnectDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectDeviceResponse.ProtoReflect.Descriptor instead.
 func (*ConnectDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{7}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ConnectDeviceResponse) GetRungs() []*OnboardingRung {
@@ -572,7 +796,7 @@ type ReconnectDeviceRequest struct {
 
 func (x *ReconnectDeviceRequest) Reset() {
 	*x = ReconnectDeviceRequest{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[8]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -584,7 +808,7 @@ func (x *ReconnectDeviceRequest) String() string {
 func (*ReconnectDeviceRequest) ProtoMessage() {}
 
 func (x *ReconnectDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[8]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -597,7 +821,7 @@ func (x *ReconnectDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconnectDeviceRequest.ProtoReflect.Descriptor instead.
 func (*ReconnectDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{8}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ReconnectDeviceRequest) GetDeviceId() string {
@@ -616,7 +840,7 @@ type ReconnectDeviceResponse struct {
 
 func (x *ReconnectDeviceResponse) Reset() {
 	*x = ReconnectDeviceResponse{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[9]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -628,7 +852,7 @@ func (x *ReconnectDeviceResponse) String() string {
 func (*ReconnectDeviceResponse) ProtoMessage() {}
 
 func (x *ReconnectDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[9]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -641,7 +865,7 @@ func (x *ReconnectDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReconnectDeviceResponse.ProtoReflect.Descriptor instead.
 func (*ReconnectDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{9}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReconnectDeviceResponse) GetDevice() *Device {
@@ -667,7 +891,7 @@ type ExecuteVolumeRequest struct {
 
 func (x *ExecuteVolumeRequest) Reset() {
 	*x = ExecuteVolumeRequest{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[10]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -679,7 +903,7 @@ func (x *ExecuteVolumeRequest) String() string {
 func (*ExecuteVolumeRequest) ProtoMessage() {}
 
 func (x *ExecuteVolumeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[10]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -692,7 +916,7 @@ func (x *ExecuteVolumeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteVolumeRequest.ProtoReflect.Descriptor instead.
 func (*ExecuteVolumeRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{10}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ExecuteVolumeRequest) GetDevice() string {
@@ -770,7 +994,7 @@ type ExecuteVolumeResponse struct {
 
 func (x *ExecuteVolumeResponse) Reset() {
 	*x = ExecuteVolumeResponse{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[11]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -782,7 +1006,7 @@ func (x *ExecuteVolumeResponse) String() string {
 func (*ExecuteVolumeResponse) ProtoMessage() {}
 
 func (x *ExecuteVolumeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[11]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -795,7 +1019,7 @@ func (x *ExecuteVolumeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExecuteVolumeResponse.ProtoReflect.Descriptor instead.
 func (*ExecuteVolumeResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{11}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ExecuteVolumeResponse) GetStatus() string {
@@ -891,7 +1115,7 @@ type CaptureDeviceRequest struct {
 
 func (x *CaptureDeviceRequest) Reset() {
 	*x = CaptureDeviceRequest{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[12]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -903,7 +1127,7 @@ func (x *CaptureDeviceRequest) String() string {
 func (*CaptureDeviceRequest) ProtoMessage() {}
 
 func (x *CaptureDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[12]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -916,7 +1140,7 @@ func (x *CaptureDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureDeviceRequest.ProtoReflect.Descriptor instead.
 func (*CaptureDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{12}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CaptureDeviceRequest) GetDevice() string {
@@ -986,7 +1210,7 @@ type CaptureDeviceResponse struct {
 
 func (x *CaptureDeviceResponse) Reset() {
 	*x = CaptureDeviceResponse{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[13]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -998,7 +1222,7 @@ func (x *CaptureDeviceResponse) String() string {
 func (*CaptureDeviceResponse) ProtoMessage() {}
 
 func (x *CaptureDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[13]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1011,7 +1235,7 @@ func (x *CaptureDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CaptureDeviceResponse.ProtoReflect.Descriptor instead.
 func (*CaptureDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{13}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CaptureDeviceResponse) GetDisposition() string {
@@ -1069,7 +1293,7 @@ type LaunchAppRequest struct {
 
 func (x *LaunchAppRequest) Reset() {
 	*x = LaunchAppRequest{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[14]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1081,7 +1305,7 @@ func (x *LaunchAppRequest) String() string {
 func (*LaunchAppRequest) ProtoMessage() {}
 
 func (x *LaunchAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[14]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1094,7 +1318,7 @@ func (x *LaunchAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchAppRequest.ProtoReflect.Descriptor instead.
 func (*LaunchAppRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{14}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *LaunchAppRequest) GetDevice() string {
@@ -1141,7 +1365,7 @@ type LaunchAppResponse struct {
 
 func (x *LaunchAppResponse) Reset() {
 	*x = LaunchAppResponse{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[15]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1153,7 +1377,7 @@ func (x *LaunchAppResponse) String() string {
 func (*LaunchAppResponse) ProtoMessage() {}
 
 func (x *LaunchAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[15]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1166,7 +1390,7 @@ func (x *LaunchAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LaunchAppResponse.ProtoReflect.Descriptor instead.
 func (*LaunchAppResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{15}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *LaunchAppResponse) GetStatus() string {
@@ -1227,7 +1451,7 @@ type InstallAppRequest struct {
 
 func (x *InstallAppRequest) Reset() {
 	*x = InstallAppRequest{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[16]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1239,7 +1463,7 @@ func (x *InstallAppRequest) String() string {
 func (*InstallAppRequest) ProtoMessage() {}
 
 func (x *InstallAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[16]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1252,7 +1476,7 @@ func (x *InstallAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallAppRequest.ProtoReflect.Descriptor instead.
 func (*InstallAppRequest) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{16}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *InstallAppRequest) GetDevice() string {
@@ -1312,7 +1536,7 @@ type InstallAppResponse struct {
 
 func (x *InstallAppResponse) Reset() {
 	*x = InstallAppResponse{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[17]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1324,7 +1548,7 @@ func (x *InstallAppResponse) String() string {
 func (*InstallAppResponse) ProtoMessage() {}
 
 func (x *InstallAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[17]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1337,7 +1561,7 @@ func (x *InstallAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallAppResponse.ProtoReflect.Descriptor instead.
 func (*InstallAppResponse) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{17}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *InstallAppResponse) GetStatus() string {
@@ -1437,7 +1661,7 @@ type Device struct {
 
 func (x *Device) Reset() {
 	*x = Device{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[18]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +1673,7 @@ func (x *Device) String() string {
 func (*Device) ProtoMessage() {}
 
 func (x *Device) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[18]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +1686,7 @@ func (x *Device) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Device.ProtoReflect.Descriptor instead.
 func (*Device) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{18}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *Device) GetId() string {
@@ -1610,7 +1834,7 @@ type CapabilitySnapshot struct {
 
 func (x *CapabilitySnapshot) Reset() {
 	*x = CapabilitySnapshot{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[19]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1622,7 +1846,7 @@ func (x *CapabilitySnapshot) String() string {
 func (*CapabilitySnapshot) ProtoMessage() {}
 
 func (x *CapabilitySnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[19]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1635,7 +1859,7 @@ func (x *CapabilitySnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CapabilitySnapshot.ProtoReflect.Descriptor instead.
 func (*CapabilitySnapshot) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{19}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CapabilitySnapshot) GetName() string {
@@ -1683,7 +1907,7 @@ type TransportProfile struct {
 
 func (x *TransportProfile) Reset() {
 	*x = TransportProfile{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[20]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1695,7 +1919,7 @@ func (x *TransportProfile) String() string {
 func (*TransportProfile) ProtoMessage() {}
 
 func (x *TransportProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[20]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1708,7 +1932,7 @@ func (x *TransportProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransportProfile.ProtoReflect.Descriptor instead.
 func (*TransportProfile) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{20}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *TransportProfile) GetStrategyId() string {
@@ -1787,7 +2011,7 @@ type OnboardingRung struct {
 
 func (x *OnboardingRung) Reset() {
 	*x = OnboardingRung{}
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[21]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1799,7 +2023,7 @@ func (x *OnboardingRung) String() string {
 func (*OnboardingRung) ProtoMessage() {}
 
 func (x *OnboardingRung) ProtoReflect() protoreflect.Message {
-	mi := &file_device_control_v1_devices_devices_proto_msgTypes[21]
+	mi := &file_device_control_v1_devices_devices_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1812,7 +2036,7 @@ func (x *OnboardingRung) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OnboardingRung.ProtoReflect.Descriptor instead.
 func (*OnboardingRung) Descriptor() ([]byte, []int) {
-	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{21}
+	return file_device_control_v1_devices_devices_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *OnboardingRung) GetId() string {
@@ -1854,7 +2078,42 @@ var File_device_control_v1_devices_devices_proto protoreflect.FileDescriptor
 
 const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\n" +
-	"'device-control/v1/devices/devices.proto\x12 vrooli.device_control.v1.devices\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/protobuf/struct.proto\"Q\n" +
+	"'device-control/v1/devices/devices.proto\x12 vrooli.device_control.v1.devices\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cgoogle/protobuf/struct.proto\"\x91\x01\n" +
+	"\x1dInspectSystemInventoryRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x14\n" +
+	"\x05actor\x18\x02 \x01(\tR\x05actor\x12\x1f\n" +
+	"\vlease_token\x18\x03 \x01(\tR\n" +
+	"leaseToken\x12\x1c\n" +
+	"\ttransport\x18\x04 \x01(\tR\ttransport\"\x9e\a\n" +
+	"\x1eInspectSystemInventoryResponse\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1c\n" +
+	"\ttransport\x18\x02 \x01(\tR\ttransport\x12;\n" +
+	"\vobserved_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"observedAt\x12*\n" +
+	"\x11cpu_logical_cores\x18\x04 \x01(\rR\x0fcpuLogicalCores\x12\x1a\n" +
+	"\x06load_1\x18\x05 \x01(\x01H\x00R\x05load1\x88\x01\x01\x12\x1a\n" +
+	"\x06load_5\x18\x06 \x01(\x01H\x01R\x05load5\x88\x01\x01\x12\x1c\n" +
+	"\aload_15\x18\a \x01(\x01H\x02R\x06load15\x88\x01\x01\x121\n" +
+	"\x12memory_total_bytes\x18\b \x01(\x04H\x03R\x10memoryTotalBytes\x88\x01\x01\x129\n" +
+	"\x16memory_available_bytes\x18\t \x01(\x04H\x04R\x14memoryAvailableBytes\x88\x01\x01\x12-\n" +
+	"\x10data_total_bytes\x18\n" +
+	" \x01(\x04H\x05R\x0edataTotalBytes\x88\x01\x01\x125\n" +
+	"\x14data_available_bytes\x18\v \x01(\x04H\x06R\x12dataAvailableBytes\x88\x01\x01\x12-\n" +
+	"\x12installed_packages\x18\f \x03(\tR\x11installedPackages\x12-\n" +
+	"\x12packages_truncated\x18\r \x01(\bR\x11packagesTruncated\x12s\n" +
+	"\vunavailable\x18\x0e \x03(\v2Q.vrooli.device_control.v1.devices.InspectSystemInventoryResponse.UnavailableEntryR\vunavailable\x12\x19\n" +
+	"\baudit_id\x18\x0f \x01(\tR\aauditId\x1a>\n" +
+	"\x10UnavailableEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\t\n" +
+	"\a_load_1B\t\n" +
+	"\a_load_5B\n" +
+	"\n" +
+	"\b_load_15B\x15\n" +
+	"\x13_memory_total_bytesB\x19\n" +
+	"\x17_memory_available_bytesB\x13\n" +
+	"\x11_data_total_bytesB\x17\n" +
+	"\x15_data_available_bytes\"Q\n" +
 	"\x14InspectDeviceRequest\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x1c\n" +
 	"\ttransport\x18\x02 \x01(\tR\ttransport\"\xf0\x06\n" +
@@ -2044,7 +2303,7 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\x05owner\x18\x03 \x01(\tR\x05owner\x12\x16\n" +
 	"\x06status\x18\x04 \x01(\tR\x06status\x12\x1f\n" +
 	"\vnext_action\x18\x05 \x01(\tR\n" +
-	"nextAction2\x8f\b\n" +
+	"nextAction2\xad\t\n" +
 	"\rDeviceService\x12z\n" +
 	"\vListDevices\x124.vrooli.device_control.v1.devices.ListDevicesRequest\x1a5.vrooli.device_control.v1.devices.ListDevicesResponse\x12\x80\x01\n" +
 	"\rConnectDevice\x126.vrooli.device_control.v1.devices.ConnectDeviceRequest\x1a7.vrooli.device_control.v1.devices.ConnectDeviceResponse\x12\x86\x01\n" +
@@ -2054,7 +2313,8 @@ const file_device_control_v1_devices_devices_proto_rawDesc = "" +
 	"\tLaunchApp\x122.vrooli.device_control.v1.devices.LaunchAppRequest\x1a3.vrooli.device_control.v1.devices.LaunchAppResponse\x12w\n" +
 	"\n" +
 	"InstallApp\x123.vrooli.device_control.v1.devices.InstallAppRequest\x1a4.vrooli.device_control.v1.devices.InstallAppResponse\x12\x80\x01\n" +
-	"\rInspectDevice\x126.vrooli.device_control.v1.devices.InspectDeviceRequest\x1a7.vrooli.device_control.v1.devices.InspectDeviceResponseBUZSgithub.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices;devices_v1b\x06proto3"
+	"\rInspectDevice\x126.vrooli.device_control.v1.devices.InspectDeviceRequest\x1a7.vrooli.device_control.v1.devices.InspectDeviceResponse\x12\x9b\x01\n" +
+	"\x16InspectSystemInventory\x12?.vrooli.device_control.v1.devices.InspectSystemInventoryRequest\x1a@.vrooli.device_control.v1.devices.InspectSystemInventoryResponseBUZSgithub.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/devices;devices_v1b\x06proto3"
 
 var (
 	file_device_control_v1_devices_devices_proto_rawDescOnce sync.Once
@@ -2068,72 +2328,79 @@ func file_device_control_v1_devices_devices_proto_rawDescGZIP() []byte {
 	return file_device_control_v1_devices_devices_proto_rawDescData
 }
 
-var file_device_control_v1_devices_devices_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_device_control_v1_devices_devices_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_device_control_v1_devices_devices_proto_goTypes = []any{
-	(*InspectDeviceRequest)(nil),    // 0: vrooli.device_control.v1.devices.InspectDeviceRequest
-	(*InspectDeviceResponse)(nil),   // 1: vrooli.device_control.v1.devices.InspectDeviceResponse
-	(*VideoEncoder)(nil),            // 2: vrooli.device_control.v1.devices.VideoEncoder
-	(*VoiceInspection)(nil),         // 3: vrooli.device_control.v1.devices.VoiceInspection
-	(*ListDevicesRequest)(nil),      // 4: vrooli.device_control.v1.devices.ListDevicesRequest
-	(*ListDevicesResponse)(nil),     // 5: vrooli.device_control.v1.devices.ListDevicesResponse
-	(*ConnectDeviceRequest)(nil),    // 6: vrooli.device_control.v1.devices.ConnectDeviceRequest
-	(*ConnectDeviceResponse)(nil),   // 7: vrooli.device_control.v1.devices.ConnectDeviceResponse
-	(*ReconnectDeviceRequest)(nil),  // 8: vrooli.device_control.v1.devices.ReconnectDeviceRequest
-	(*ReconnectDeviceResponse)(nil), // 9: vrooli.device_control.v1.devices.ReconnectDeviceResponse
-	(*ExecuteVolumeRequest)(nil),    // 10: vrooli.device_control.v1.devices.ExecuteVolumeRequest
-	(*ExecuteVolumeResponse)(nil),   // 11: vrooli.device_control.v1.devices.ExecuteVolumeResponse
-	(*CaptureDeviceRequest)(nil),    // 12: vrooli.device_control.v1.devices.CaptureDeviceRequest
-	(*CaptureDeviceResponse)(nil),   // 13: vrooli.device_control.v1.devices.CaptureDeviceResponse
-	(*LaunchAppRequest)(nil),        // 14: vrooli.device_control.v1.devices.LaunchAppRequest
-	(*LaunchAppResponse)(nil),       // 15: vrooli.device_control.v1.devices.LaunchAppResponse
-	(*InstallAppRequest)(nil),       // 16: vrooli.device_control.v1.devices.InstallAppRequest
-	(*InstallAppResponse)(nil),      // 17: vrooli.device_control.v1.devices.InstallAppResponse
-	(*Device)(nil),                  // 18: vrooli.device_control.v1.devices.Device
-	(*CapabilitySnapshot)(nil),      // 19: vrooli.device_control.v1.devices.CapabilitySnapshot
-	(*TransportProfile)(nil),        // 20: vrooli.device_control.v1.devices.TransportProfile
-	(*OnboardingRung)(nil),          // 21: vrooli.device_control.v1.devices.OnboardingRung
-	nil,                             // 22: vrooli.device_control.v1.devices.InspectDeviceResponse.UnavailableEntry
-	nil,                             // 23: vrooli.device_control.v1.devices.VoiceInspection.UnavailableEntry
-	(*timestamppb.Timestamp)(nil),   // 24: google.protobuf.Timestamp
-	(*structpb.Struct)(nil),         // 25: google.protobuf.Struct
+	(*InspectSystemInventoryRequest)(nil),  // 0: vrooli.device_control.v1.devices.InspectSystemInventoryRequest
+	(*InspectSystemInventoryResponse)(nil), // 1: vrooli.device_control.v1.devices.InspectSystemInventoryResponse
+	(*InspectDeviceRequest)(nil),           // 2: vrooli.device_control.v1.devices.InspectDeviceRequest
+	(*InspectDeviceResponse)(nil),          // 3: vrooli.device_control.v1.devices.InspectDeviceResponse
+	(*VideoEncoder)(nil),                   // 4: vrooli.device_control.v1.devices.VideoEncoder
+	(*VoiceInspection)(nil),                // 5: vrooli.device_control.v1.devices.VoiceInspection
+	(*ListDevicesRequest)(nil),             // 6: vrooli.device_control.v1.devices.ListDevicesRequest
+	(*ListDevicesResponse)(nil),            // 7: vrooli.device_control.v1.devices.ListDevicesResponse
+	(*ConnectDeviceRequest)(nil),           // 8: vrooli.device_control.v1.devices.ConnectDeviceRequest
+	(*ConnectDeviceResponse)(nil),          // 9: vrooli.device_control.v1.devices.ConnectDeviceResponse
+	(*ReconnectDeviceRequest)(nil),         // 10: vrooli.device_control.v1.devices.ReconnectDeviceRequest
+	(*ReconnectDeviceResponse)(nil),        // 11: vrooli.device_control.v1.devices.ReconnectDeviceResponse
+	(*ExecuteVolumeRequest)(nil),           // 12: vrooli.device_control.v1.devices.ExecuteVolumeRequest
+	(*ExecuteVolumeResponse)(nil),          // 13: vrooli.device_control.v1.devices.ExecuteVolumeResponse
+	(*CaptureDeviceRequest)(nil),           // 14: vrooli.device_control.v1.devices.CaptureDeviceRequest
+	(*CaptureDeviceResponse)(nil),          // 15: vrooli.device_control.v1.devices.CaptureDeviceResponse
+	(*LaunchAppRequest)(nil),               // 16: vrooli.device_control.v1.devices.LaunchAppRequest
+	(*LaunchAppResponse)(nil),              // 17: vrooli.device_control.v1.devices.LaunchAppResponse
+	(*InstallAppRequest)(nil),              // 18: vrooli.device_control.v1.devices.InstallAppRequest
+	(*InstallAppResponse)(nil),             // 19: vrooli.device_control.v1.devices.InstallAppResponse
+	(*Device)(nil),                         // 20: vrooli.device_control.v1.devices.Device
+	(*CapabilitySnapshot)(nil),             // 21: vrooli.device_control.v1.devices.CapabilitySnapshot
+	(*TransportProfile)(nil),               // 22: vrooli.device_control.v1.devices.TransportProfile
+	(*OnboardingRung)(nil),                 // 23: vrooli.device_control.v1.devices.OnboardingRung
+	nil,                                    // 24: vrooli.device_control.v1.devices.InspectSystemInventoryResponse.UnavailableEntry
+	nil,                                    // 25: vrooli.device_control.v1.devices.InspectDeviceResponse.UnavailableEntry
+	nil,                                    // 26: vrooli.device_control.v1.devices.VoiceInspection.UnavailableEntry
+	(*timestamppb.Timestamp)(nil),          // 27: google.protobuf.Timestamp
+	(*structpb.Struct)(nil),                // 28: google.protobuf.Struct
 }
 var file_device_control_v1_devices_devices_proto_depIdxs = []int32{
-	24, // 0: vrooli.device_control.v1.devices.InspectDeviceResponse.observed_at:type_name -> google.protobuf.Timestamp
-	22, // 1: vrooli.device_control.v1.devices.InspectDeviceResponse.unavailable:type_name -> vrooli.device_control.v1.devices.InspectDeviceResponse.UnavailableEntry
-	3,  // 2: vrooli.device_control.v1.devices.InspectDeviceResponse.voice:type_name -> vrooli.device_control.v1.devices.VoiceInspection
-	2,  // 3: vrooli.device_control.v1.devices.InspectDeviceResponse.video_encoders:type_name -> vrooli.device_control.v1.devices.VideoEncoder
-	23, // 4: vrooli.device_control.v1.devices.VoiceInspection.unavailable:type_name -> vrooli.device_control.v1.devices.VoiceInspection.UnavailableEntry
-	18, // 5: vrooli.device_control.v1.devices.ListDevicesResponse.devices:type_name -> vrooli.device_control.v1.devices.Device
-	21, // 6: vrooli.device_control.v1.devices.ConnectDeviceResponse.rungs:type_name -> vrooli.device_control.v1.devices.OnboardingRung
-	18, // 7: vrooli.device_control.v1.devices.ReconnectDeviceResponse.device:type_name -> vrooli.device_control.v1.devices.Device
-	25, // 8: vrooli.device_control.v1.devices.ExecuteVolumeResponse.plan:type_name -> google.protobuf.Struct
-	25, // 9: vrooli.device_control.v1.devices.ExecuteVolumeResponse.before:type_name -> google.protobuf.Struct
-	25, // 10: vrooli.device_control.v1.devices.ExecuteVolumeResponse.after:type_name -> google.protobuf.Struct
-	19, // 11: vrooli.device_control.v1.devices.Device.capabilities:type_name -> vrooli.device_control.v1.devices.CapabilitySnapshot
-	24, // 12: vrooli.device_control.v1.devices.Device.observed_at:type_name -> google.protobuf.Timestamp
-	20, // 13: vrooli.device_control.v1.devices.Device.transports:type_name -> vrooli.device_control.v1.devices.TransportProfile
-	19, // 14: vrooli.device_control.v1.devices.TransportProfile.capabilities:type_name -> vrooli.device_control.v1.devices.CapabilitySnapshot
-	4,  // 15: vrooli.device_control.v1.devices.DeviceService.ListDevices:input_type -> vrooli.device_control.v1.devices.ListDevicesRequest
-	6,  // 16: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:input_type -> vrooli.device_control.v1.devices.ConnectDeviceRequest
-	8,  // 17: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:input_type -> vrooli.device_control.v1.devices.ReconnectDeviceRequest
-	10, // 18: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:input_type -> vrooli.device_control.v1.devices.ExecuteVolumeRequest
-	12, // 19: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:input_type -> vrooli.device_control.v1.devices.CaptureDeviceRequest
-	14, // 20: vrooli.device_control.v1.devices.DeviceService.LaunchApp:input_type -> vrooli.device_control.v1.devices.LaunchAppRequest
-	16, // 21: vrooli.device_control.v1.devices.DeviceService.InstallApp:input_type -> vrooli.device_control.v1.devices.InstallAppRequest
-	0,  // 22: vrooli.device_control.v1.devices.DeviceService.InspectDevice:input_type -> vrooli.device_control.v1.devices.InspectDeviceRequest
-	5,  // 23: vrooli.device_control.v1.devices.DeviceService.ListDevices:output_type -> vrooli.device_control.v1.devices.ListDevicesResponse
-	7,  // 24: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:output_type -> vrooli.device_control.v1.devices.ConnectDeviceResponse
-	9,  // 25: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:output_type -> vrooli.device_control.v1.devices.ReconnectDeviceResponse
-	11, // 26: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:output_type -> vrooli.device_control.v1.devices.ExecuteVolumeResponse
-	13, // 27: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:output_type -> vrooli.device_control.v1.devices.CaptureDeviceResponse
-	15, // 28: vrooli.device_control.v1.devices.DeviceService.LaunchApp:output_type -> vrooli.device_control.v1.devices.LaunchAppResponse
-	17, // 29: vrooli.device_control.v1.devices.DeviceService.InstallApp:output_type -> vrooli.device_control.v1.devices.InstallAppResponse
-	1,  // 30: vrooli.device_control.v1.devices.DeviceService.InspectDevice:output_type -> vrooli.device_control.v1.devices.InspectDeviceResponse
-	23, // [23:31] is the sub-list for method output_type
-	15, // [15:23] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	27, // 0: vrooli.device_control.v1.devices.InspectSystemInventoryResponse.observed_at:type_name -> google.protobuf.Timestamp
+	24, // 1: vrooli.device_control.v1.devices.InspectSystemInventoryResponse.unavailable:type_name -> vrooli.device_control.v1.devices.InspectSystemInventoryResponse.UnavailableEntry
+	27, // 2: vrooli.device_control.v1.devices.InspectDeviceResponse.observed_at:type_name -> google.protobuf.Timestamp
+	25, // 3: vrooli.device_control.v1.devices.InspectDeviceResponse.unavailable:type_name -> vrooli.device_control.v1.devices.InspectDeviceResponse.UnavailableEntry
+	5,  // 4: vrooli.device_control.v1.devices.InspectDeviceResponse.voice:type_name -> vrooli.device_control.v1.devices.VoiceInspection
+	4,  // 5: vrooli.device_control.v1.devices.InspectDeviceResponse.video_encoders:type_name -> vrooli.device_control.v1.devices.VideoEncoder
+	26, // 6: vrooli.device_control.v1.devices.VoiceInspection.unavailable:type_name -> vrooli.device_control.v1.devices.VoiceInspection.UnavailableEntry
+	20, // 7: vrooli.device_control.v1.devices.ListDevicesResponse.devices:type_name -> vrooli.device_control.v1.devices.Device
+	23, // 8: vrooli.device_control.v1.devices.ConnectDeviceResponse.rungs:type_name -> vrooli.device_control.v1.devices.OnboardingRung
+	20, // 9: vrooli.device_control.v1.devices.ReconnectDeviceResponse.device:type_name -> vrooli.device_control.v1.devices.Device
+	28, // 10: vrooli.device_control.v1.devices.ExecuteVolumeResponse.plan:type_name -> google.protobuf.Struct
+	28, // 11: vrooli.device_control.v1.devices.ExecuteVolumeResponse.before:type_name -> google.protobuf.Struct
+	28, // 12: vrooli.device_control.v1.devices.ExecuteVolumeResponse.after:type_name -> google.protobuf.Struct
+	21, // 13: vrooli.device_control.v1.devices.Device.capabilities:type_name -> vrooli.device_control.v1.devices.CapabilitySnapshot
+	27, // 14: vrooli.device_control.v1.devices.Device.observed_at:type_name -> google.protobuf.Timestamp
+	22, // 15: vrooli.device_control.v1.devices.Device.transports:type_name -> vrooli.device_control.v1.devices.TransportProfile
+	21, // 16: vrooli.device_control.v1.devices.TransportProfile.capabilities:type_name -> vrooli.device_control.v1.devices.CapabilitySnapshot
+	6,  // 17: vrooli.device_control.v1.devices.DeviceService.ListDevices:input_type -> vrooli.device_control.v1.devices.ListDevicesRequest
+	8,  // 18: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:input_type -> vrooli.device_control.v1.devices.ConnectDeviceRequest
+	10, // 19: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:input_type -> vrooli.device_control.v1.devices.ReconnectDeviceRequest
+	12, // 20: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:input_type -> vrooli.device_control.v1.devices.ExecuteVolumeRequest
+	14, // 21: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:input_type -> vrooli.device_control.v1.devices.CaptureDeviceRequest
+	16, // 22: vrooli.device_control.v1.devices.DeviceService.LaunchApp:input_type -> vrooli.device_control.v1.devices.LaunchAppRequest
+	18, // 23: vrooli.device_control.v1.devices.DeviceService.InstallApp:input_type -> vrooli.device_control.v1.devices.InstallAppRequest
+	2,  // 24: vrooli.device_control.v1.devices.DeviceService.InspectDevice:input_type -> vrooli.device_control.v1.devices.InspectDeviceRequest
+	0,  // 25: vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory:input_type -> vrooli.device_control.v1.devices.InspectSystemInventoryRequest
+	7,  // 26: vrooli.device_control.v1.devices.DeviceService.ListDevices:output_type -> vrooli.device_control.v1.devices.ListDevicesResponse
+	9,  // 27: vrooli.device_control.v1.devices.DeviceService.ConnectDevice:output_type -> vrooli.device_control.v1.devices.ConnectDeviceResponse
+	11, // 28: vrooli.device_control.v1.devices.DeviceService.ReconnectDevice:output_type -> vrooli.device_control.v1.devices.ReconnectDeviceResponse
+	13, // 29: vrooli.device_control.v1.devices.DeviceService.ExecuteVolume:output_type -> vrooli.device_control.v1.devices.ExecuteVolumeResponse
+	15, // 30: vrooli.device_control.v1.devices.DeviceService.CaptureDevice:output_type -> vrooli.device_control.v1.devices.CaptureDeviceResponse
+	17, // 31: vrooli.device_control.v1.devices.DeviceService.LaunchApp:output_type -> vrooli.device_control.v1.devices.LaunchAppResponse
+	19, // 32: vrooli.device_control.v1.devices.DeviceService.InstallApp:output_type -> vrooli.device_control.v1.devices.InstallAppResponse
+	3,  // 33: vrooli.device_control.v1.devices.DeviceService.InspectDevice:output_type -> vrooli.device_control.v1.devices.InspectDeviceResponse
+	1,  // 34: vrooli.device_control.v1.devices.DeviceService.InspectSystemInventory:output_type -> vrooli.device_control.v1.devices.InspectSystemInventoryResponse
+	26, // [26:35] is the sub-list for method output_type
+	17, // [17:26] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_device_control_v1_devices_devices_proto_init() }
@@ -2142,16 +2409,17 @@ func file_device_control_v1_devices_devices_proto_init() {
 		return
 	}
 	file_device_control_v1_devices_devices_proto_msgTypes[1].OneofWrappers = []any{}
-	file_device_control_v1_devices_devices_proto_msgTypes[2].OneofWrappers = []any{}
 	file_device_control_v1_devices_devices_proto_msgTypes[3].OneofWrappers = []any{}
-	file_device_control_v1_devices_devices_proto_msgTypes[10].OneofWrappers = []any{}
+	file_device_control_v1_devices_devices_proto_msgTypes[4].OneofWrappers = []any{}
+	file_device_control_v1_devices_devices_proto_msgTypes[5].OneofWrappers = []any{}
+	file_device_control_v1_devices_devices_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_device_control_v1_devices_devices_proto_rawDesc), len(file_device_control_v1_devices_devices_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

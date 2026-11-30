@@ -19,8 +19,14 @@
 // platform-go's slice definition with four typed settings: CPUWeight (default
 // 50, half the neutral share), MemoryHigh (50% of physical memory, throttling),
 // MemoryMax (60%, the kernel kills inside the slice before the host swaps) and
-// TasksMax (16384, a fork storm stops at the ceiling). ManagedOOMMemoryPressure=
-// kill lets systemd-oomd reclaim in the slice first. Inspect renders the unit,
+// TasksMax (16384, a fork storm stops at the ceiling). Interactive agent scopes
+// carry ManagedOOMPreference=omit. The launcher requests it on the transient
+// scope, and a user-manager prefix drop-in also applies it to already-running
+// scopes and scopes from older launchers. The scope preference is effective
+// for pressure monitoring at a same-owner ancestor such as user@1000.service.
+// The kernel still enforces MemoryMax, MemorySwapMax and TasksMax, and can
+// kill processes during a kernel OOM.
+// Inspect renders the unit,
 // compares the file, runs it through systemd-analyze, then reads the LIVE slice
 // (ActiveState, ControlGroup and the cgroup's memory.max, pids.max, cpu.weight):
 // a file that is written but not loaded, or loaded with other values, is
@@ -56,9 +62,9 @@ package agentsessioncontainment
 //
 // The services slice carries the opposite policy to the agent slice on
 // purpose: CPUWeight above agents, MemoryHigh to throttle, and deliberately no
-// MemoryMax and no ManagedOOMMemoryPressure=kill. An agent session is worth
-// killing to save the host; a scenario or resource service is the thing being
-// saved. This disables monitoring at that slice; it does not protect its
+// MemoryMax and no ManagedOOMMemoryPressure=kill. Interactive agent scopes are
+// omitted from oomd selection so scenario or resource services can be reclaimed
+// first. This disables monitoring at that slice; it does not protect its
 // descendants from a monitored ancestor. Lifecycle placement adds an explicit
 // ManagedOOMPreference=avoid to live minimum recovery-plane service scopes;
 // ordinary workloads retain the normal selection policy. Avoid is a last-resort

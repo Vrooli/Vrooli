@@ -11,7 +11,7 @@
   "toolchain": {
     "buf": "1.37.0",
     "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
-    "generator_digest": "sha256:47bbfc74c5d2c0e0172be6ac47ec939b6b4678e8ca51fa8202f7056c8fc16447",
+    "generator_digest": "sha256:6b33b785a7552987fa54d6a7762549bd8f4d2d08d46bbbbd1153d0f8d615d8f3",
     "plugins": {
       "protoc": "34.1",
       "protoc-gen-connect-go": "v1.19.2",
@@ -44,6 +44,6 @@
     "gen/typescript/cli-health/v1/errors/errors_pb.ts": "sha256:7672b67cf6058d4c5ba1709e24305376d125bf2740c020c37e2671f249dc1376",
     "gen/typescript/cli-health/v1/health/health_pb.ts": "sha256:9bdb2533304d743ef1242e2aece6604246fb9817b0c51d6355c6d38b89d7525a",
     "gen/typescript/cli-health/v1/search/search_pb.ts": "sha256:a0cafb30a63db9e42f7788c01fc0e7ea75deddd15e6e8c098a3490af501e9727",
-    "gen/typescript/package.json": "sha256:d7210c69e0b4e8eb72d65b1503ce8ea1eeb61aa893b5442e16d0ab4a9980e5d6"
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
   }
 }

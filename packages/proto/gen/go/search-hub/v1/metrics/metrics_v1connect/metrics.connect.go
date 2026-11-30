@@ -35,11 +35,15 @@ const (
 const (
 	// MetricsServiceInsightsProcedure is the fully-qualified name of the MetricsService's Insights RPC.
 	MetricsServiceInsightsProcedure = "/vrooli.search_hub.v1.metrics.MetricsService/Insights"
+	// MetricsServiceEmbeddingTelemetryProcedure is the fully-qualified name of the MetricsService's
+	// EmbeddingTelemetry RPC.
+	MetricsServiceEmbeddingTelemetryProcedure = "/vrooli.search_hub.v1.metrics.MetricsService/EmbeddingTelemetry"
 )
 
 // MetricsServiceClient is a client for the vrooli.search_hub.v1.metrics.MetricsService service.
 type MetricsServiceClient interface {
 	Insights(context.Context, *connect.Request[metrics.InsightsRequest]) (*connect.Response[metrics.InsightsResponse], error)
+	EmbeddingTelemetry(context.Context, *connect.Request[metrics.EmbeddingTelemetryRequest]) (*connect.Response[metrics.EmbeddingTelemetryResponse], error)
 }
 
 // NewMetricsServiceClient constructs a client for the vrooli.search_hub.v1.metrics.MetricsService
@@ -59,12 +63,19 @@ func NewMetricsServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(metricsServiceMethods.ByName("Insights")),
 			connect.WithClientOptions(opts...),
 		),
+		embeddingTelemetry: connect.NewClient[metrics.EmbeddingTelemetryRequest, metrics.EmbeddingTelemetryResponse](
+			httpClient,
+			baseURL+MetricsServiceEmbeddingTelemetryProcedure,
+			connect.WithSchema(metricsServiceMethods.ByName("EmbeddingTelemetry")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // metricsServiceClient implements MetricsServiceClient.
 type metricsServiceClient struct {
-	insights *connect.Client[metrics.InsightsRequest, metrics.InsightsResponse]
+	insights           *connect.Client[metrics.InsightsRequest, metrics.InsightsResponse]
+	embeddingTelemetry *connect.Client[metrics.EmbeddingTelemetryRequest, metrics.EmbeddingTelemetryResponse]
 }
 
 // Insights calls vrooli.search_hub.v1.metrics.MetricsService.Insights.
@@ -72,10 +83,16 @@ func (c *metricsServiceClient) Insights(ctx context.Context, req *connect.Reques
 	return c.insights.CallUnary(ctx, req)
 }
 
+// EmbeddingTelemetry calls vrooli.search_hub.v1.metrics.MetricsService.EmbeddingTelemetry.
+func (c *metricsServiceClient) EmbeddingTelemetry(ctx context.Context, req *connect.Request[metrics.EmbeddingTelemetryRequest]) (*connect.Response[metrics.EmbeddingTelemetryResponse], error) {
+	return c.embeddingTelemetry.CallUnary(ctx, req)
+}
+
 // MetricsServiceHandler is an implementation of the vrooli.search_hub.v1.metrics.MetricsService
 // service.
 type MetricsServiceHandler interface {
 	Insights(context.Context, *connect.Request[metrics.InsightsRequest]) (*connect.Response[metrics.InsightsResponse], error)
+	EmbeddingTelemetry(context.Context, *connect.Request[metrics.EmbeddingTelemetryRequest]) (*connect.Response[metrics.EmbeddingTelemetryResponse], error)
 }
 
 // NewMetricsServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -91,10 +108,18 @@ func NewMetricsServiceHandler(svc MetricsServiceHandler, opts ...connect.Handler
 		connect.WithSchema(metricsServiceMethods.ByName("Insights")),
 		connect.WithHandlerOptions(opts...),
 	)
+	metricsServiceEmbeddingTelemetryHandler := connect.NewUnaryHandler(
+		MetricsServiceEmbeddingTelemetryProcedure,
+		svc.EmbeddingTelemetry,
+		connect.WithSchema(metricsServiceMethods.ByName("EmbeddingTelemetry")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/vrooli.search_hub.v1.metrics.MetricsService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MetricsServiceInsightsProcedure:
 			metricsServiceInsightsHandler.ServeHTTP(w, r)
+		case MetricsServiceEmbeddingTelemetryProcedure:
+			metricsServiceEmbeddingTelemetryHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -106,4 +131,8 @@ type UnimplementedMetricsServiceHandler struct{}
 
 func (UnimplementedMetricsServiceHandler) Insights(context.Context, *connect.Request[metrics.InsightsRequest]) (*connect.Response[metrics.InsightsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.search_hub.v1.metrics.MetricsService.Insights is not implemented"))
+}
+
+func (UnimplementedMetricsServiceHandler) EmbeddingTelemetry(context.Context, *connect.Request[metrics.EmbeddingTelemetryRequest]) (*connect.Response[metrics.EmbeddingTelemetryResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("vrooli.search_hub.v1.metrics.MetricsService.EmbeddingTelemetry is not implemented"))
 }

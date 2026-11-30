@@ -31,6 +31,7 @@ service RepoService {
   rpc CloneRepository(CloneRepositoryRequest) returns (RepoMutationResponse);
   rpc RemoveRepository(RemoveRepositoryRequest) returns (RemoveRepositoryResponse);
   rpc GetRepoStatus(GetRepoStatusRequest) returns (GetRepoStatusResponse);
+  rpc GetRepoChangeMetrics(GetRepoChangeMetricsRequest) returns (GetRepoChangeMetricsResponse);
   rpc GetRepoDiff(GetRepoDiffRequest) returns (GetRepoDiffResponse);
   rpc GetRepoGroups(GetRepoGroupsRequest) returns (GetRepoGroupsResponse);
   rpc GetSyncStatus(GetSyncStatusRequest) returns (GetSyncStatusResponse);
@@ -338,6 +339,12 @@ message GetRepoStatusRequest {
 
   // Include the more expensive per-file log-frequency map.
   bool include_hotspots = 3;
+
+  // Optional page size. When unset, the server returns the legacy full result
+  // only if it fits the response budget; otherwise it returns ResourceExhausted.
+  uint32 page_size = 4;
+  // Opaque continuation token returned by the previous page.
+  string page_token = 5;
 }
 
 // WorktreeIdentity captures the Tier-1 passive-awareness fields about
@@ -379,6 +386,34 @@ message GetRepoStatusResponse {
   AuthorStatus author = 10;
   string repo_dir = 11;
   string timestamp = 12;
+  RepoStatusPage page = 13;
+}
+
+// Line-level change metrics are presentation enrichment. Fetch them separately
+// from the path/status snapshot so large diffs never delay the Changes list.
+message GetRepoChangeMetricsRequest {
+  // Registered repository id. When empty, resolve the active repository.
+  string repository_id = 1;
+  // Snapshot id from the complete GetRepoStatus page sequence.
+  string status_snapshot_id = 2;
+}
+
+message GetRepoChangeMetricsResponse {
+  // Echo of the requested status snapshot, checked against current Git status.
+  string status_snapshot_id = 1;
+  FileStats file_stats = 2;
+}
+
+// Page metadata counts category entries (a path staged and unstaged is two
+// entries). Totals remain global and exact on every page. Tokens are valid
+// only while the underlying status snapshot remains unchanged.
+message RepoStatusPage {
+  uint32 returned_entries = 1;
+  uint32 total_entries = 2;
+  string snapshot_id = 3;
+  string next_page_token = 4;
+  bool complete = 5;
+  uint32 response_bytes = 6;
 }
 
 message BranchStatus {
@@ -494,6 +529,9 @@ message AnnotatedLine {
 message GetRepoGroupsRequest {
   string repository_id = 1;
   string repo_path = 2;
+  // Resolve groups against the immutable GetRepoStatus snapshot already shown
+  // by the caller, avoiding a second Git status read and cross-snapshot drift.
+  string status_snapshot_id = 3;
 }
 
 message GetRepoGroupsResponse {

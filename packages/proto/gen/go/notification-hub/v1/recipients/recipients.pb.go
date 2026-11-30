@@ -326,9 +326,11 @@ func (*RemovePushSubscriptionResponse) Descriptor() ([]byte, []int) {
 }
 
 type ListDevicesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional owner-authenticated lookup for this browser's exact endpoint.
+	CurrentPushEndpoint string `protobuf:"bytes,1,opt,name=current_push_endpoint,json=currentPushEndpoint,proto3" json:"current_push_endpoint,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ListDevicesRequest) Reset() {
@@ -359,6 +361,13 @@ func (x *ListDevicesRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListDevicesRequest.ProtoReflect.Descriptor instead.
 func (*ListDevicesRequest) Descriptor() ([]byte, []int) {
 	return file_notification_hub_v1_recipients_recipients_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListDevicesRequest) GetCurrentPushEndpoint() string {
+	if x != nil {
+		return x.CurrentPushEndpoint
+	}
+	return ""
 }
 
 type Device struct {
@@ -435,8 +444,10 @@ type ListDevicesResponse struct {
 	// Public half of the scenario-owned VAPID key. It is safe to return to the
 	// authenticated UI; the private half never leaves scenario state storage.
 	VapidPublicKey string `protobuf:"bytes,2,opt,name=vapid_public_key,json=vapidPublicKey,proto3" json:"vapid_public_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Device owning current_push_endpoint, empty if that subscription is absent.
+	CurrentPushDeviceId string `protobuf:"bytes,3,opt,name=current_push_device_id,json=currentPushDeviceId,proto3" json:"current_push_device_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ListDevicesResponse) Reset() {
@@ -479,6 +490,13 @@ func (x *ListDevicesResponse) GetDevices() []*Device {
 func (x *ListDevicesResponse) GetVapidPublicKey() string {
 	if x != nil {
 		return x.VapidPublicKey
+	}
+	return ""
+}
+
+func (x *ListDevicesResponse) GetCurrentPushDeviceId() string {
+	if x != nil {
+		return x.CurrentPushDeviceId
 	}
 	return ""
 }
@@ -1600,17 +1618,19 @@ const file_notification_hub_v1_recipients_recipients_proto_rawDesc = "" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\";\n" +
 	"\x1dRemovePushSubscriptionRequest\x12\x1a\n" +
 	"\bendpoint\x18\x01 \x01(\tR\bendpoint\" \n" +
-	"\x1eRemovePushSubscriptionResponse\"\x14\n" +
-	"\x12ListDevicesRequest\"g\n" +
+	"\x1eRemovePushSubscriptionResponse\"H\n" +
+	"\x12ListDevicesRequest\x122\n" +
+	"\x15current_push_endpoint\x18\x01 \x01(\tR\x13currentPushEndpoint\"g\n" +
 	"\x06Device\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
 	"machine_id\x18\x03 \x01(\tR\tmachineId\x12\x1a\n" +
-	"\bchannels\x18\x04 \x03(\tR\bchannels\"\x88\x01\n" +
+	"\bchannels\x18\x04 \x03(\tR\bchannels\"\xbd\x01\n" +
 	"\x13ListDevicesResponse\x12G\n" +
 	"\adevices\x18\x01 \x03(\v2-.vrooli.notification_hub.v1.recipients.DeviceR\adevices\x12(\n" +
-	"\x10vapid_public_key\x18\x02 \x01(\tR\x0evapidPublicKey\"X\n" +
+	"\x10vapid_public_key\x18\x02 \x01(\tR\x0evapidPublicKey\x123\n" +
+	"\x16current_push_device_id\x18\x03 \x01(\tR\x13currentPushDeviceId\"X\n" +
 	"\x13UpsertDeviceRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +

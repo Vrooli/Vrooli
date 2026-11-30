@@ -49,6 +49,10 @@ message RunBinding {
  uint64 lease_epoch = 4;
  string application_id = 5;
  string application_revision = 6;
+ // Saved revision identity is populated only by RunSavedFlow.
+ string saved_flow_id = 7;
+ int32 saved_flow_version = 8;
+ string context_key = 9;
 }
 message Chapter {
  string id = 1;

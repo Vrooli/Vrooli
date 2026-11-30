@@ -44,6 +44,9 @@ message EvalReport {
   NormalizationPolicy normalization_policy = 6;
   string latency_honesty = 7;
   repeated PromotionVerdict promotion_verdicts = 8;
+  // Empty for historic/full reports; metrics_only marks the transcript-free
+  // persistence view selected by ExperimentRecipe.report_retention_mode.
+  string retention_mode = 9;
 }
 
 // PromotionVerdict is a provider-cell-scoped trust-floor result. A non-stable
@@ -125,6 +128,43 @@ message ClipReport {
   int32 speaker_rejection_count = 24;
   int64 audio_duration_ms = 25;
   SafetyGateReport safety = 26;
+  // Timing measurements are present only when a human-reviewed reference and
+  // provider-reported intervals supported scoring. A missing metric must be
+  // distinguished from a measured zero; timestamp_drift_skip_reason explains
+  // why scoring was unavailable.
+  TimestampDrift timestamp_drift = 27;
+  string timestamp_drift_skip_reason = 28;
+  TimingReferenceProvenance timestamp_reference = 29;
+}
+
+// TimestampDrift summarizes boundary error for exact lexical matches. It is
+// descriptive evidence, not a model qualification verdict.
+message TimestampDrift {
+  int32 reference_words = 1;
+  int32 matched_words = 2;
+  double coverage = 3;
+  double start_abs_p50_ms = 4;
+  double start_abs_p95_ms = 5;
+  double end_abs_p50_ms = 6;
+  double end_abs_p95_ms = 7;
+  double start_bias_ms = 8;
+  double end_bias_ms = 9;
+  double max_start_abs_ms = 10;
+  double max_end_abs_ms = 11;
+  bool drift_rate_observed = 12;
+  double start_drift_ms_per_hour = 13;
+  double end_drift_ms_per_hour = 14;
+}
+
+// TimingReferenceProvenance records why reference intervals were admissible.
+message TimingReferenceProvenance {
+  string status = 1;
+  string source_reference = 2;
+  string alignment_tool = 3;
+  string alignment_model = 4;
+  string reviewer = 5;
+  string review_method = 6;
+  string reviewed_at = 7;
 }
 
 message EvalReportSummary {
