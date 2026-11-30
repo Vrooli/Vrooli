@@ -1,6 +1,6 @@
 # Web Search
 
-Web-search provides live web results, cited research, and a persistent findings ledger. Search Hub federates its live and stored-finding providers. The API, CLI, and UI share generated Connect-RPC contracts.
+Web Search provides live web results, scholarly retrieval, cited research, and a persistent findings ledger. Search Hub federates its live, scholarly, and stored-finding providers. The API, CLI, and UI share generated Connect-RPC contracts.
 
 ## Start and validate
 
@@ -52,6 +52,10 @@ Current evidence is the default: a request with zero maximum age bypasses the li
 `source_domains` permits matching hosts and their subdomains. `minimum_sources` counts distinct hostnames; the skill must still judge publisher independence. Responses distinguish stored findings, cited synthesis, raw hits, and unresolved evidence. Source outages, insufficient support, capture failures, and oversized output remain explicit. L0/L1 never capture; L2 capture is opt-in.
 
 L3 IDs identify declared workflow executions, replacing legacy raw Agent Manager run IDs. A wait timeout preserves the same execution; reattach without starting a replacement. Agent Manager owns budgets and terminal state. Successful agent completion is separate from an answered, partial, or abstained research result. Structural checks reject unsupported success-shaped output; factual correctness still requires source review.
+
+## Scholarly retrieval
+
+Use `web-search scholarly papers` to search arXiv, OpenAlex, and Delphi for prior-work leads. Use `web-search scholarly paper` for an exact arXiv version or DOI, and `web-search scholarly lemmas` for public theorem retrieval. See the [scholarly retrieval reference](docs/reference/scholarly.md) for date and category controls and coverage states.
 
 ## Learning and improvement
 

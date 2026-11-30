@@ -126,6 +126,13 @@ func (r Repository) Get(ctx context.Context, id string) (Record, error) {
 	return r.scan(r.DB.QueryRowContext(ctx, selectRun+" WHERE id = ?", id))
 }
 
+// LatestForScenario returns the most recently accepted validation record for
+// one exact scenario. It intentionally does not fall back to an older terminal
+// run when the latest record is queued or running.
+func (r Repository) LatestForScenario(ctx context.Context, scenario string) (Record, error) {
+	return r.scan(r.DB.QueryRowContext(ctx, selectRun+" WHERE scenario = ? ORDER BY created_at DESC, id DESC LIMIT 1", scenario))
+}
+
 func (r Repository) Create(ctx context.Context, record Record) error {
 	if err := record.Run.Validate(); err != nil {
 		return err

@@ -31,6 +31,7 @@ import (
 	healthH "web-search/handlers/health"
 	livesearchH "web-search/handlers/livesearch"
 	researchH "web-search/handlers/research"
+	scholarlyH "web-search/handlers/scholarly"
 	internalcapture "web-search/internal/capture"
 	internalevaluation "web-search/internal/evaluation"
 	internalevidence "web-search/internal/evidence"
@@ -39,6 +40,7 @@ import (
 	internalresearch "web-search/internal/research"
 	researchagent "web-search/internal/research/agentmanager"
 	researchfetch "web-search/internal/research/fetch"
+	"web-search/internal/scholarly"
 )
 
 // findingsProviderID is the search-hub provider id whose tuning block in
@@ -244,6 +246,7 @@ func main() {
 		findingsH.Module(db, schedule.System(), searcher, usageRecorder, syncLoop.Kick, logger),
 		livesearchH.Module(liveService, logger),
 		researchH.Module(researchService, logger, methodRegistry),
+		scholarlyH.Module(scholarly.NewService(nil)),
 	)
 
 	// Top-level mux that mounts the API handler plus, when in development

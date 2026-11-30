@@ -28,7 +28,8 @@
     ]
   },
   "applicability": {
-    "default": "applies"
+    "default": "not_applicable",
+    "any": [{"hasUI": true}]
   },
   "policy": {
     "selection": "default_when_applicable",

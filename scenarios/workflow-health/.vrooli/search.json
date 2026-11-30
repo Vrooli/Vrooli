@@ -296,6 +296,109 @@
           ]
         }
       }
+    },
+    {
+      "provider_id": "workflow-health.test-setup",
+      "lifecycle": "experimental",
+      "provider_group": "workflow-health",
+      "bucket": "BUCKET_DO",
+      "type": "test.setup",
+      "description": "Bounded, static Workflow Health BAS test-setup anatomy: case and registry declarations, fixture/action dependencies, and scenario-level fixture/seed/testdata/mock/fake inventory with source hashes. It does not report test pass health or runtime use.",
+      "routing_profile": {
+        "answer_spaces": ["test_setup", "workflow_test_anatomy"],
+        "intents": ["find_test_fixture", "inspect_test_setup", "understand_test_phase"],
+        "positive_examples": ["inspect the observer test fixture and setup evidence", "which test case checks the workflow health overview"],
+        "exclusions": ["current test pass status", "runtime fixture usage", "coverage or test health"]
+      },
+      "scope": "SCOPE_PROJECT",
+      "class": "local_live",
+      "index_timestamp_field": "metrics.last_indexed_at",
+      "performance": {"p95_ms": 1500, "degraded_rate_max": 0.05, "telemetry_required": true, "minimum_samples": 8},
+      "endpoint": {
+        "http_json": {
+          "scenario_id": "workflow-health",
+          "path": "/vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchTestSetup",
+          "method": "HTTP_METHOD_POST",
+          "body_template": "{\"scenario\":\"web-console\",\"query\":\"{{query}}\",\"limit\":{{limit}}}",
+          "headers": {"Content-Type": "application/json"}
+        }
+      },
+      "result_mapping": {
+        "results_path": "results",
+        "id_field": "id",
+        "title_field": "title",
+        "score_field": "score",
+        "snippet_field": "summary",
+        "path_field": "path",
+        "score_scale": "SCORE_SCALE_RAW"
+      },
+      "tuning": {"engine": "dense", "embed_model": "nomic-embed-text", "rerank_enabled": false},
+      "status_endpoint": {
+        "http_json": {
+          "scenario_id": "workflow-health",
+          "path": "/health",
+          "method": "HTTP_METHOD_GET",
+          "headers": {"Content-Type": "application/json"}
+        }
+      },
+      "tests": {
+        "minimum": {"reviewed_positive": 1, "negative": 1},
+        "name": "workflow-health static test setup anatomy",
+        "description": "Contract cases over authored BAS setup declarations only; expected matches are not test-health or runtime-use claims.",
+        "cases": [
+          {"id":"restore-display-mode-case","query":"restore display mode fixture","tags":["strong","test.setup","reviewed-source"],"expect_ids":["web-console:bas/cases/01-foundation/01-terminal/continuity-catalog-orphan-mobile.json"],"expect_within_top_k":3},
+          {"id":"setup-gibberish","query":"florbnax qwop zxcv setup nonsense","tags":["gibberish","test.setup"],"expect_no_strong_hit":true,"expect_max_score":0.1}
+        ],
+        "coverage": {"required_tags":["test.setup"]}
+      }
+    },
+    {
+      "provider_id": "workflow-health.phase-evidence",
+      "lifecycle": "experimental",
+      "provider_group": "workflow-health",
+      "bucket": "BUCKET_STATE",
+      "type": "validation_phase",
+      "class": "local_live",
+      "scope": "SCOPE_PROJECT",
+      "description": "Searches only the latest durable Workflow Health validation run for one explicit scenario. Returns phase/status/findings with completion time and captured/current Test Genie source identity; stale or absent identity remains UNKNOWN. It never substitutes inventory or an older passing run for the latest state.",
+      "routing_profile": {
+        "answer_spaces": ["workflow_validation", "scenario_test_state", "validation_findings"],
+        "intents": ["check_state", "inspect_finding", "verify_phase"],
+        "positive_examples": ["show the latest workflow validation phase and current errors for search-hub", "what freshness-backed validation findings exist for workflow-health"],
+        "exclusions": ["BAS inventory as proof of test pass", "old passing run as current health", "fleet-wide phase status"]
+      },
+      "endpoint": {
+        "http_json": {
+          "scenario_id": "workflow-health",
+          "path": "/api/v1/search/scenario-phase-evidence",
+          "method": "HTTP_METHOD_POST",
+          "body_template": "{\"scenario\":\"{{scope_value}}\",\"query\":\"{{query}}\",\"limit\":{{limit}}}",
+          "headers": {"Content-Type": "application/json"}
+        }
+      },
+      "result_mapping": {
+        "results_path": "results",
+        "id_field": "id",
+        "title_field": "title",
+        "score_field": "score",
+        "snippet_field": "snippet",
+        "path_field": "path",
+        "score_scale": "SCORE_SCALE_RAW",
+        "metadata_fields": {"scenario":"scenario","run_id":"runId","run_state":"runState","phase":"phase","phase_status":"phaseStatus","created_at":"createdAt","completed_at":"completedAt","spec_version":"specVersion","freshness":"freshness","findings":"findings","source":"source","basis":"basis"},
+        "degradations_field": "degradations"
+      },
+      "performance": {"p95_ms": 1500, "degraded_rate_max": 0.2, "minimum_samples": 1, "telemetry_required": false},
+      "tests": {
+        "minimum": {"reviewed_positive": 1, "negative": 2},
+        "suite_id": "workflow-health.phase-evidence.primary",
+        "name": "Scenario-scoped durable phase and finding evidence",
+        "description": "Contract distinguishes the latest durable provider result from source-current evidence and from BAS test inventory; no historical passing run is promoted.",
+        "cases": [
+          {"id":"workflow-health-latest-phase","query":"latest workflow validation phase findings for workflow-health","scope":"scenario:workflow-health","expect_ids":["workflow-health:phase-evidence:workflow-health"],"expect_within_top_k":1,"status":"reviewed","tags":["reviewed","phase","freshness"]},
+          {"id":"phase-evidence-gibberish-one","query":"lunar penguin xyzq","scope":"scenario:workflow-health","expect_no_strong_hit":true,"expect_max_score":0.2,"status":"reviewed","tags":["reviewed","negative"]},
+          {"id":"phase-evidence-gibberish-two","query":"qwvz nebula ttrex","scope":"scenario:workflow-health","expect_no_strong_hit":true,"expect_max_score":0.2,"status":"reviewed","tags":["reviewed","negative"]}
+        ]
+      }
     }
   ]
 }

@@ -20,6 +20,42 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
+func mustConnectClient(t *testing.T, baseURL string, httpClient *http.Client) *ConnectClient {
+	t.Helper()
+	client, err := NewConnectClient(baseURL, httpClient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client
+}
+
+func TestNewConnectClientNormalizesSupportedBASBaseURL(t *testing.T) {
+	got, err := normalizeConnectBaseURL("  https://bas.example.test/api/v1/  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "https://bas.example.test" {
+		t.Fatalf("normalized workflows base = %q", got)
+	}
+}
+
+func TestNewConnectClientRejectsUnsupportedBASBaseURLs(t *testing.T) {
+	for _, raw := range []string{
+		"",
+		"bas.example.test",
+		"ftp://bas.example.test",
+		"http://user:password@bas.example.test",
+		"http://bas.example.test?tenant=other",
+		"http://bas.example.test#fragment",
+	} {
+		t.Run(raw, func(t *testing.T) {
+			if _, err := NewConnectClient(raw, http.DefaultClient); err == nil {
+				t.Fatalf("NewConnectClient(%q) unexpectedly accepted unsupported endpoint", raw)
+			}
+		})
+	}
+}
+
 func TestWorkflowTimeoutHonorsLongFormSettingsWithBound(t *testing.T) {
 	fallback := 5 * time.Minute
 	if got := workflowTimeout(map[string]any{"settings": map[string]any{"timeout_ms": float64(3900000)}}, fallback); got != 65*time.Minute {
@@ -126,7 +162,7 @@ func TestExecuteAdhocStartsAsyncThenReturnsTerminalExecutionDetails(t *testing.T
 	server := httptest.NewServer(mux)
 	defer server.Close()
 
-	client := NewConnectClient(server.URL, server.Client())
+	client := mustConnectClient(t, server.URL, server.Client())
 	client.timeout = time.Second
 	result, err := client.ExecuteAdhoc(context.Background(), ExecuteRequest{Definition: map[string]any{
 		"metadata": map[string]any{"name": "async-test", "execution_mode": "observer"},
@@ -172,7 +208,7 @@ func TestExecuteAdhocCarriesAppTargetAndValidationContext(t *testing.T) {
 	))
 	server := httptest.NewServer(mux)
 	defer server.Close()
-	client := NewConnectClient(server.URL, server.Client())
+	client := mustConnectClient(t, server.URL, server.Client())
 	client.timeout = time.Second
 	_, err := client.ExecuteAdhoc(context.Background(), ExecuteRequest{
 		Definition: map[string]any{"metadata": map[string]any{"name": "electron", "execution_mode": "observer"}, "nodes": []any{}},
@@ -200,7 +236,7 @@ func TestTimelinePropagatesIsolationHeaders(t *testing.T) {
 	server := httptest.NewServer(mux)
 	defer server.Close()
 
-	client := NewConnectClient(server.URL, server.Client())
+	client := mustConnectClient(t, server.URL, server.Client())
 	if _, err := client.Timeline(context.Background(), "execution-1", map[string]string{"X-Vrooli-Test-Mode": "1"}); err != nil {
 		t.Fatalf("Timeline: %v", err)
 	}
@@ -246,7 +282,7 @@ func TestExecuteAdhocRetainsOneChildAcrossObservationWindowsAndTransientRead(t *
 	}))
 	server := httptest.NewServer(mux)
 	defer server.Close()
-	client := NewConnectClient(server.URL, server.Client())
+	client := mustConnectClient(t, server.URL, server.Client())
 	client.timeout = 40 * time.Millisecond
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -288,7 +324,7 @@ func TestExecuteAdhocOwnerAbortJoinsBrowserCleanupAndPreservesChildIdentity(t *t
 	}))
 	server := httptest.NewServer(mux)
 	defer server.Close()
-	client := NewConnectClient(server.URL, server.Client())
+	client := mustConnectClient(t, server.URL, server.Client())
 	client.timeout = 10 * time.Second
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -343,7 +379,7 @@ func TestOwnerAbortDoesNotMistakeTerminalStatusForCleanupAfterStopTimeout(t *tes
 	}))
 	server := httptest.NewServer(mux)
 	defer server.Close()
-	client := NewConnectClient(server.URL, server.Client())
+	client := mustConnectClient(t, server.URL, server.Client())
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	type outcome struct {

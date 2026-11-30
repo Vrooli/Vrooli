@@ -4,6 +4,7 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { searchResults, uiText } from "./workflowData";
+import { ScenarioTestEvidencePanel } from "./ScenarioTestEvidencePanel";
 
 export function SearchPage() {
   const { t } = useTranslation();
@@ -82,6 +83,7 @@ export function SearchPage() {
           </article>
         ))}
       </div>
+      <ScenarioTestEvidencePanel />
     </section>
   );
 }

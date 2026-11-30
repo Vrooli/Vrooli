@@ -4,8 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -95,8 +93,8 @@ func (w *Writer) WriteWorkflow(assetID, assetPath string, timeline *bastimeline.
 			return out, fmt.Errorf("marshal timeline: %w", err)
 		}
 		path := filepath.Join(dir, "timeline.json")
-		if err := os.WriteFile(path, prettyJSON(data), 0o644); err != nil {
-			return out, fmt.Errorf("write timeline: %w", err)
+		if err := corestorage.WriteFileAtomic(path, prettyJSON(data), 0o644); err != nil {
+			return out, fmt.Errorf("publish timeline: %w", err)
 		}
 		out.Timeline = filepath.ToSlash(path)
 	}
@@ -105,36 +103,20 @@ func (w *Writer) WriteWorkflow(assetID, assetPath string, timeline *bastimeline.
 	if err != nil {
 		return out, fmt.Errorf("marshal latest: %w", err)
 	}
-	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
-		return out, fmt.Errorf("write latest: %w", err)
+	data = append(data, '\n')
+	if err := corestorage.WriteFileAtomic(path, data, 0o644); err != nil {
+		return out, fmt.Errorf("publish latest: %w", err)
 	}
 	out.Latest = filepath.ToSlash(path)
-	checksum, err := checksumFile(path)
-	if err != nil {
-		return out, fmt.Errorf("checksum latest: %w", err)
-	}
 	out.References = []Reference{{
 		ID:        assetID + ":latest",
 		Kind:      "workflow-summary",
 		URI:       out.Latest,
 		MediaType: "application/json",
-		Checksum:  "sha256:" + checksum,
+		Checksum:  fmt.Sprintf("sha256:%x", sha256.Sum256(data)),
 		Redacted:  true,
 	}}
 	return out, nil
-}
-
-func checksumFile(path string) (string, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	h := sha256.New()
-	if _, err := io.Copy(h, f); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }
 
 func Counts(timeline *bastimeline.ExecutionTimeline) TimelineCounts {

@@ -261,6 +261,14 @@
       "category": "research"
     },
     {
+      "id": "research_pin_source",
+      "path": "/vrooli.web_search.v1.research.ResearchService/PinSourcePassages",
+      "method": "POST",
+      "summary": "Pin evidence from one public source URL",
+      "description": "Observes one selected source over HTTP and returns access status, its receipt, and a bounded passage at the requested HTML fragment when provided.",
+      "category": "research"
+    },
+    {
       "id": "research_evidence_assessment",
       "path": "/vrooli.web_search.v1.research.ResearchService/GetEvidenceAssessment",
       "method": "POST",
@@ -299,6 +307,30 @@
       "summary": "Suspend research method",
       "description": "Suspends a method revision while retaining its release history.",
       "category": "research"
+    },
+    {
+      "id": "scholarly_search_papers",
+      "path": "/vrooli.web_search.v1.scholarly.ScholarlyService/SearchPapers",
+      "method": "POST",
+      "summary": "Search public scholarly sources for prior-work candidates",
+      "description": "Retrieve bounded bibliographic leads and per-provider coverage from arXiv, OpenAlex, and Delphi.",
+      "category": "scholarly"
+    },
+    {
+      "id": "scholarly_lookup_paper",
+      "path": "/vrooli.web_search.v1.scholarly.ScholarlyService/LookupPaper",
+      "method": "POST",
+      "summary": "Look up a specific arXiv version or DOI",
+      "description": "Retrieve metadata for one exact arXiv version, latest unversioned arXiv entry, or DOI.",
+      "category": "scholarly"
+    },
+    {
+      "id": "scholarly_search_lemmas",
+      "path": "/vrooli.web_search.v1.scholarly.ScholarlyService/SearchLemmas",
+      "method": "POST",
+      "summary": "Retrieve reusable theorem statements",
+      "description": "Find bounded theorem and lemma candidates with TheoremSearch or explicit Matlas coverage.",
+      "category": "scholarly"
     }
   ]
 }

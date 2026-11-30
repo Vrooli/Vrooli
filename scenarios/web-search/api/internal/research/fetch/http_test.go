@@ -2,11 +2,14 @@ package fetch_test
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
+	internalresearch "web-search/internal/research"
 	"web-search/internal/research/fetch"
 
 	"github.com/stretchr/testify/require"
@@ -189,4 +192,40 @@ func TestHTTPFetcherRejectsPrivateHostnameResolutionByDefault(t *testing.T) {
 	_, err := f.Fetch(context.Background(), "http://localhost:9/private")
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "private address")
+}
+
+type redirectTransport func(*http.Request) (*http.Response, error)
+
+func (f redirectTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestHTTPFetcherBlocksPrivateRedirectBeforeTransport(t *testing.T) {
+	f := fetch.NewHTTPFetcher(0, 0)
+	var calls int
+	f.Doer = &http.Client{Transport: redirectTransport(func(req *http.Request) (*http.Response, error) {
+		calls++
+		require.Equal(t, "1.1.1.1", req.URL.Hostname())
+		return &http.Response{
+			StatusCode: http.StatusFound,
+			Header:     http.Header{"Location": {"http://127.0.0.1/papers/v1"}},
+			Body:       io.NopCloser(strings.NewReader("")),
+			Request:    req,
+		}, nil
+	})}
+	got := f.FetchExactSource(t.Context(), "https://1.1.1.1/papers/v1", "")
+	require.Equal(t, 1, calls)
+	require.Equal(t, internalresearch.SourceDestinationBlocked, got.Access)
+	require.Equal(t, "https://1.1.1.1/papers/v1", got.Observation.FinalURL)
+	require.Empty(t, got.Observation.RedirectURLs)
+}
+
+func TestHTTPFetcherBoundsRedirectChain(t *testing.T) {
+	f, server, done := httpTestFetcher(func(w http.ResponseWriter, r *http.Request) {
+		hop, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/"))
+		http.Redirect(w, r, "/"+strconv.Itoa(hop+1), http.StatusFound)
+	})
+	defer done()
+	got := f.FetchExactSource(t.Context(), server.URL+"/0", "")
+	require.Equal(t, internalresearch.SourceUnreachable, got.Access)
+	require.Len(t, got.Observation.RedirectURLs, 10)
+	require.Equal(t, server.URL+"/10", got.Observation.FinalURL)
 }

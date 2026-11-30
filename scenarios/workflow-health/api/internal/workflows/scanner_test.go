@@ -1,10 +1,11 @@
 package workflows
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"workflow-health/internal/testutil"
 
 	"github.com/stretchr/testify/require"
 )
@@ -108,7 +109,7 @@ func TestScanScenarioToleratesMissingRegistryAndInvalidWorkflowJSON(t *testing.T
 
 func TestScanScenarioUsesEnvelopeMetadataAndNestedWorkflowGraph(t *testing.T) {
 	scenarioDir := t.TempDir()
-	writeJSON(t, filepath.Join(scenarioDir, "bas", "cases", "enveloped.json"), map[string]any{
+	testutil.WriteJSON(t, filepath.Join(scenarioDir, "bas", "cases", "enveloped.json"), map[string]any{
 		"id":         "workflow-1",
 		"project_id": "project-1",
 		"created_at": "2026-07-23T12:00:00Z",
@@ -143,7 +144,7 @@ func makeScenarioFixture(t *testing.T) string {
 	t.Helper()
 
 	root := filepath.Join(t.TempDir(), "sample-scenario")
-	writeJSON(t, filepath.Join(root, "bas", "registry.json"), map[string]any{
+	testutil.WriteJSON(t, filepath.Join(root, "bas", "registry.json"), map[string]any{
 		"scenario":     "sample-scenario",
 		"generated_at": "2026-07-02T12:00:00Z",
 		"playbooks": []map[string]any{
@@ -166,10 +167,10 @@ func makeScenarioFixture(t *testing.T) string {
 		},
 		"metadata": map[string]any{"execution_mode": "observer"},
 	})
-	writeJSON(t, filepath.Join(root, "requirements", "index.json"), map[string]any{
+	testutil.WriteJSON(t, filepath.Join(root, "requirements", "index.json"), map[string]any{
 		"imports": []string{"module.json"},
 	})
-	writeJSON(t, filepath.Join(root, "requirements", "module.json"), map[string]any{
+	testutil.WriteJSON(t, filepath.Join(root, "requirements", "module.json"), map[string]any{
 		"requirements": []map[string]any{
 			{
 				"id": "REQ-CREATE",
@@ -179,7 +180,7 @@ func makeScenarioFixture(t *testing.T) string {
 			},
 		},
 	})
-	writeJSON(t, filepath.Join(root, "bas", "cases", "01-foundation", "create-project.json"), map[string]any{
+	testutil.WriteJSON(t, filepath.Join(root, "bas", "cases", "01-foundation", "create-project.json"), map[string]any{
 		"metadata": map[string]any{
 			"name":           "Create project",
 			"description":    "Creates a project through the UI.",
@@ -211,7 +212,7 @@ func makeScenarioFixture(t *testing.T) string {
 			},
 		},
 	})
-	writeJSON(t, filepath.Join(root, "bas", "cases", "02-admin", "delete-project.json"), map[string]any{
+	testutil.WriteJSON(t, filepath.Join(root, "bas", "cases", "02-admin", "delete-project.json"), map[string]any{
 		"metadata": map[string]any{
 			"name":           "Delete project",
 			"execution_mode": "mutating",
@@ -224,7 +225,7 @@ func makeScenarioFixture(t *testing.T) string {
 		},
 		"nodes": []map[string]any{},
 	})
-	writeJSON(t, filepath.Join(root, "bas", "cases", "03-admin", "destroy-project.json"), map[string]any{
+	testutil.WriteJSON(t, filepath.Join(root, "bas", "cases", "03-admin", "destroy-project.json"), map[string]any{
 		"metadata": map[string]any{
 			"name":           "Destroy project",
 			"description":    "Destroys a project through an irreversible admin path.",
@@ -233,7 +234,7 @@ func makeScenarioFixture(t *testing.T) string {
 		},
 		"nodes": []map[string]any{},
 	})
-	writeJSON(t, filepath.Join(root, "bas", "flows", "01-user", "onboarding.json"), map[string]any{
+	testutil.WriteJSON(t, filepath.Join(root, "bas", "flows", "01-user", "onboarding.json"), map[string]any{
 		"metadata": map[string]any{
 			"name":           "Onboarding",
 			"execution_mode": "observer",
@@ -248,11 +249,11 @@ func makeScenarioFixture(t *testing.T) string {
 			},
 		},
 	})
-	writeJSON(t, filepath.Join(root, "bas", "actions", "open-demo-project.json"), map[string]any{
+	testutil.WriteJSON(t, filepath.Join(root, "bas", "actions", "open-demo-project.json"), map[string]any{
 		"metadata": map[string]any{"name": "Open demo project", "execution_mode": "observer"},
 		"nodes":    []map[string]any{},
 	})
-	writeJSON(t, filepath.Join(root, "bas", "actions", "load-seed-state.json"), map[string]any{
+	testutil.WriteJSON(t, filepath.Join(root, "bas", "actions", "load-seed-state.json"), map[string]any{
 		"metadata": map[string]any{"name": "Load seed state", "execution_mode": "observer"},
 		"nodes":    []map[string]any{},
 	})
@@ -260,15 +261,6 @@ func makeScenarioFixture(t *testing.T) string {
 	require.NoError(t, os.WriteFile(filepath.Join(root, "bas", "seeds", "seed.go"), []byte("package main\n"), 0o644))
 
 	return root
-}
-
-func writeJSON(t *testing.T, path string, value any) {
-	t.Helper()
-
-	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
-	data, err := json.MarshalIndent(value, "", "  ")
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(path, data, 0o644))
 }
 
 func findAsset(t *testing.T, assets []WorkflowAsset, path string) WorkflowAsset {

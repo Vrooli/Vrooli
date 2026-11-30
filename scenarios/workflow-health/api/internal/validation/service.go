@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -15,6 +16,32 @@ import (
 type Engine struct {
 	Fixers           *FixRegistry
 	ReadinessFetcher ReadinessProfileFetcher
+}
+
+var setupScenarioSlug = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
+
+// ScanTestSetupCatalog resolves one scenario and scans only its authored BAS
+// and requirements roots. It skips readiness and execution evaluation.
+func (e *Engine) ScanTestSetupCatalog(_ context.Context, scenario string) (*workflows.ScenarioWorkflowCatalog, error) {
+	scenario = strings.TrimSpace(scenario)
+	if !setupScenarioSlug.MatchString(scenario) {
+		return nil, fmt.Errorf("scenario must be one valid scenario slug")
+	}
+	target, err := resolveTarget(scenario, "")
+	if err != nil {
+		return nil, err
+	}
+	realTarget, err := filepath.EvalSymlinks(target)
+	if err != nil {
+		return nil, err
+	}
+	if filepath.Base(realTarget) != scenario || filepath.Base(filepath.Dir(realTarget)) != "scenarios" {
+		return nil, fmt.Errorf("scenario resolves outside the repository scenarios directory")
+	}
+	if err := workflows.CheckTestSetupBudget(realTarget); err != nil {
+		return nil, err
+	}
+	return workflows.ScanScenario(realTarget)
 }
 
 func NewEngine() *Engine {

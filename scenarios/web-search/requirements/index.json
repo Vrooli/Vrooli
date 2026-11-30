@@ -25,7 +25,8 @@
     "17-classifier-auto-routing-to-live-web/module.json",
     "18-periodic-full-store-consistency-gc-run/module.json",
     "19-research-maturity/module.json",
-    "20-research-assurance/module.json"
+    "20-research-assurance/module.json",
+    "21-scholarly-discovery/module.json"
   ],
   "modules": [
     {
@@ -147,6 +148,12 @@
       "path": "20-research-assurance",
       "priority": "P1",
       "title": "Research Assurance"
+    },
+    {
+      "id": "MOD-P1-021",
+      "path": "21-scholarly-discovery",
+      "priority": "P1",
+      "title": "Scholarly Discovery"
     }
   ]
 }

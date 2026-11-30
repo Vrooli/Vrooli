@@ -28,6 +28,7 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		"ResearchService.GetCaptureStatus":      h.captureStatus,
 		"ResearchService.GetEvidenceReceipt":    h.evidenceReceipt,
 		"ResearchService.GetEvidencePassage":    h.evidencePassage,
+		"ResearchService.PinSourcePassages":     h.pinSource,
 		"ResearchService.GetEvidenceAssessment": h.evidenceAssessment,
 		"ResearchService.GetMethodRelease":      h.methodCurrent,
 		"ResearchService.PromoteMethod":         h.methodPromote,

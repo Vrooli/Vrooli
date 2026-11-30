@@ -229,6 +229,13 @@ func browserAutomationStudioAddress(variant string) (string, error) {
 }
 
 func (h *connectHandler) basClient(ctx context.Context, variant string) (execution.BASClient, error) {
+	clientForBase := func(base string) (execution.BASClient, error) {
+		client, err := execution.NewConnectClient(base, nil)
+		if err != nil {
+			return nil, fmt.Errorf("invalid Browser Automation Studio API base: %w", err)
+		}
+		return client, nil
+	}
 	if strings.TrimSpace(variant) != "" {
 		address, err := browserAutomationStudioAddress(variant)
 		if err != nil {
@@ -242,19 +249,19 @@ func (h *connectHandler) basClient(ctx context.Context, variant string) (executi
 		if err != nil {
 			return nil, fmt.Errorf("resolve %s URL for workflow execution: %w", address, err)
 		}
-		return execution.NewConnectClient(base, nil), nil
+		return clientForBase(base)
 	}
 	if h.deps.BASClient != nil {
 		return h.deps.BASClient, nil
 	}
 	if base := strings.TrimSpace(os.Getenv("BROWSER_AUTOMATION_STUDIO_API_BASE")); base != "" {
-		return execution.NewConnectClient(base, nil), nil
+		return clientForBase(base)
 	}
 	base, err := discovery.ResolveScenarioURLDefault(ctx, basScenario)
 	if err != nil {
 		return nil, fmt.Errorf("resolve %s URL for workflow execution: %w", basScenario, err)
 	}
-	return execution.NewConnectClient(base, nil), nil
+	return clientForBase(base)
 }
 
 type scenarioURLResolver struct{}

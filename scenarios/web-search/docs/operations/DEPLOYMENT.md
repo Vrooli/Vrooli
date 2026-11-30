@@ -69,7 +69,7 @@ degraded-behavior matrix.
 | UI | Vite production bundle served by `ui/server.js`. |
 | CLI | Go CLI (`web-search`) installed through scenario manifest install hooks. |
 | Proto | Schemas live under `packages/proto/schemas/web-search/`; generated clients are shared artifacts. |
-| Search providers | `web-search.live` (SCOPE_EXTERNAL) and `web-search.learnings` (SCOPE_PROJECT) declared in `.vrooli/search.json`, self-registered with search-hub at boot. |
+| Search providers | Live web and scholarly providers use SCOPE_EXTERNAL and stored findings use SCOPE_PROJECT. Web Search registers all providers declared in `.vrooli/search.json` at boot. |
 
 ## Deploy / Lifecycle
 

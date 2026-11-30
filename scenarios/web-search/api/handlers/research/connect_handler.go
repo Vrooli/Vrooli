@@ -18,7 +18,6 @@ import (
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-search/v1/shared"
 
 	"web-search/internal/evaluation"
-	"web-search/internal/evidence"
 	internalresearch "web-search/internal/research"
 	"web-search/internal/research/agentmanager"
 )
@@ -296,7 +295,7 @@ func (h *connectHandler) GetEvidenceReceipt(ctx context.Context, req *connect.Re
 		}
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
-	return connect.NewResponse(&researchv1.GetEvidenceReceiptResponse{ReceiptId: r.ReceiptID, ObservationId: r.ObservationID, ProducerExecutionId: r.ProducerExecutionID, OriginalUrl: r.URL, FinalUrl: r.FinalURL, RedirectUrls: r.RedirectURLs, RetrievedAt: r.RetrievedAt.UTC().Format(time.RFC3339Nano), ContentSha256: r.ContentHash, ArtifactId: r.ArtifactID, ExtractionRevision: r.ExtractionRevision, Retention: r.Retention, FailureCode: r.FailureCode}), nil
+	return connect.NewResponse(receiptToProto(r)), nil
 }
 
 func (h *connectHandler) GetEvidencePassage(ctx context.Context, req *connect.Request[researchv1.GetEvidencePassageRequest]) (*connect.Response[researchv1.GetEvidencePassageResponse], error) {
@@ -310,10 +309,11 @@ func (h *connectHandler) GetEvidencePassage(ctx context.Context, req *connect.Re
 		}
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
-	if p.StartByte < 0 || p.EndByte < p.StartByte || len(p.Content) > evidence.MaxPassageBytes {
-		return nil, connect.NewError(connect.CodeInternal, errors.New("stored evidence passage violates bounds"))
+	passage, err := passageToProto(p)
+	if err != nil {
+		return nil, err
 	}
-	return connect.NewResponse(&researchv1.GetEvidencePassageResponse{PassageId: p.PassageID, ReceiptId: p.ReceiptID, StartByte: int32(p.StartByte), EndByte: int32(p.EndByte), Content: p.Content, ContentSha256: p.Hash}), nil
+	return connect.NewResponse(passage), nil
 }
 
 func (h *connectHandler) GetEvidenceAssessment(ctx context.Context, req *connect.Request[researchv1.GetEvidenceAssessmentRequest]) (*connect.Response[researchv1.GetEvidenceAssessmentResponse], error) {

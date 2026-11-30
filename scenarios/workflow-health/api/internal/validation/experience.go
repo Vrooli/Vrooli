@@ -2,18 +2,12 @@ package validation
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"net/http"
 	"strings"
-	"time"
 
 	"workflow-health/internal/workflows"
 
-	"connectrpc.com/connect"
-	"github.com/vrooli/api-core/discovery"
-	readinessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/readiness"
-	readinessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/readiness/readinessconnect"
+	"github.com/vrooli/api-core/readinessprofile"
 )
 
 // ReadinessProfileFetcher reads the single BAS-owned profile boundary.
@@ -22,48 +16,12 @@ import (
 // parallel readiness registry.
 type ReadinessProfileFetcher func(ctx context.Context, scenario, scenarioPath string) (*readinessProfile, error)
 
-type readinessProfile struct {
-	Version string          `json:"version"`
-	Pages   []readinessPage `json:"pages"`
-}
-
-type readinessPage struct {
-	ID      string            `json:"id"`
-	Routes  []string          `json:"routes"`
-	Regions []readinessRegion `json:"regions"`
-}
-
-type readinessRegion struct {
-	ID       string `json:"id"`
-	Required bool   `json:"required"`
-	Binding  struct {
-		TestID   string `json:"testid"`
-		Selector string `json:"selector"`
-	} `json:"binding"`
-	Lifecycle struct {
-		Kind   string   `json:"kind"`
-		States []string `json:"states"`
-	} `json:"lifecycle"`
-}
+type readinessProfile = readinessprofile.Profile
+type readinessPage = readinessprofile.Page
+type readinessRegion = readinessprofile.Region
 
 func newExperienceManagerFetcher() ReadinessProfileFetcher {
-	resolver := discovery.NewResolver(discovery.ResolverConfig{})
-	client := &http.Client{Timeout: 15 * time.Second}
-	return func(ctx context.Context, scenario, scenarioPath string) (*readinessProfile, error) {
-		base, err := resolver.ResolveScenarioURLDefault(ctx, "browser-automation-studio")
-		if err != nil {
-			return nil, err
-		}
-		resp, err := readinessconnect.NewReadinessServiceClient(client, base).GetReadinessProfile(ctx, connect.NewRequest(&readinessv1.GetReadinessProfileRequest{Scenario: scenario, Path: scenarioPath}))
-		if err != nil {
-			return nil, err
-		}
-		var profile readinessProfile
-		if err := json.Unmarshal([]byte(resp.Msg.GetProfileJson()), &profile); err != nil {
-			return nil, fmt.Errorf("decode readiness profile: %w", err)
-		}
-		return &profile, nil
-	}
+	return readinessprofile.NewClient().GetReadinessProfile
 }
 
 func experienceCoverageFindings(catalog *workflows.ScenarioWorkflowCatalog, profile *readinessProfile) []Finding {
@@ -117,49 +75,16 @@ func experienceCoverageFindings(catalog *workflows.ScenarioWorkflowCatalog, prof
 // route declarations. Experience contracts permit :params, while workflow URLs
 // commonly include query-only state such as an example or active tab.
 func matchingReadinessPage(rawPath string, pages map[string]readinessPage) (string, readinessPage, bool) {
-	path := rawPath
-	if before, _, found := strings.Cut(path, "?"); found {
-		path = before
-	}
-	if before, _, found := strings.Cut(path, "#"); found {
-		path = before
-	}
+	path := readinessprofile.RoutePath(rawPath)
 	if page, ok := pages[path]; ok {
 		return path, page, true
 	}
 	for route, page := range pages {
-		if readinessRouteMatches(route, path) {
+		if readinessprofile.RouteTemplateMatches(route, rawPath) {
 			return route, page, true
 		}
 	}
 	return "", readinessPage{}, false
-}
-
-func readinessRouteMatches(pattern, path string) bool {
-	patternParts := splitRoute(pattern)
-	pathParts := splitRoute(path)
-	if len(patternParts) != len(pathParts) {
-		return false
-	}
-	for index, part := range patternParts {
-		if strings.HasPrefix(part, ":") {
-			if pathParts[index] == "" {
-				return false
-			}
-			continue
-		}
-		if part != pathParts[index] {
-			return false
-		}
-	}
-	return true
-}
-
-func splitRoute(route string) []string {
-	if route == "/" {
-		return nil
-	}
-	return strings.Split(strings.Trim(route, "/"), "/")
 }
 
 func assetsCoverRegion(assets []workflows.WorkflowAsset, region readinessRegion) bool {

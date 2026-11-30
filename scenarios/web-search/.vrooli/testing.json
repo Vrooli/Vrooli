@@ -226,6 +226,15 @@
     }
   },
   "phases": {
+    "launch-video-media": {
+      "enabled": false
+    },
+    "stripe-test-outcomes": {
+      "enabled": false
+    },
+    "credential-leak-proof": {
+      "enabled": false
+    },
     "tidiness": {
       "budgets": {
         "ratchet": true,

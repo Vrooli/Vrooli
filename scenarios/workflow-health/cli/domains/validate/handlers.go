@@ -130,6 +130,9 @@ func (h *handlers) get(ctx cliapp.RunContext) error {
 	if err != nil {
 		return cliapp.WrapAPIError("get workflow validation run", err, nil)
 	}
+	if resp == nil || resp.Msg == nil {
+		return fmt.Errorf("server returned no validation run response")
+	}
 	return h.renderRun(ctx, resp.Msg.GetRun())
 }
 
@@ -146,6 +149,9 @@ func (h *handlers) wait(ctx cliapp.RunContext) error {
 	if err != nil {
 		return cliapp.WrapAPIError("wait for workflow validation run", err, nil)
 	}
+	if resp == nil || resp.Msg == nil {
+		return fmt.Errorf("server returned no validation run response")
+	}
 	return h.renderRun(ctx, resp.Msg.GetRun())
 }
 
@@ -153,6 +159,9 @@ func (h *handlers) abort(ctx cliapp.RunContext) error {
 	resp, err := h.durable.AbortValidationRun(context.Background(), connect.NewRequest(&scenariovalidationv1.AbortValidationRunRequest{RunId: ctx.Positional("run-id"), Reason: ctx.Flag("reason")}))
 	if err != nil {
 		return cliapp.WrapAPIError("abort workflow validation run", err, nil)
+	}
+	if resp == nil || resp.Msg == nil {
+		return fmt.Errorf("server returned no validation run response")
 	}
 	return h.renderRun(ctx, resp.Msg.GetRun())
 }

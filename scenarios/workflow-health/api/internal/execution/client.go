@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -29,16 +30,34 @@ type ConnectClient struct {
 	timeout    time.Duration
 }
 
-func NewConnectClient(baseURL string, httpClient *http.Client) *ConnectClient {
+func NewConnectClient(baseURL string, httpClient *http.Client) (*ConnectClient, error) {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
-	baseURL = strings.TrimRight(strings.TrimSuffix(strings.TrimRight(baseURL, "/"), "/api/v1"), "/")
-	return &ConnectClient{
-		workflows:  apiconnect.NewWorkflowsServiceClient(httpClient, baseURL),
-		executions: apiconnect.NewExecutionsServiceClient(httpClient, baseURL),
-		timeout:    5 * time.Minute,
+	base, err := normalizeConnectBaseURL(baseURL)
+	if err != nil {
+		return nil, err
 	}
+	return &ConnectClient{
+		workflows:  apiconnect.NewWorkflowsServiceClient(httpClient, base),
+		executions: apiconnect.NewExecutionsServiceClient(httpClient, base),
+		timeout:    5 * time.Minute,
+	}, nil
+}
+
+func normalizeConnectBaseURL(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	u, err := url.Parse(raw)
+	if err != nil || !u.IsAbs() || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+		return "", fmt.Errorf("BAS API base must be an absolute HTTP(S) URL without user information, query, or fragment")
+	}
+	path := strings.TrimRight(u.Path, "/")
+	if strings.HasSuffix(path, "/api/v1") {
+		path = strings.TrimSuffix(path, "/api/v1")
+	}
+	u.Path = strings.TrimRight(path, "/")
+	u.RawPath = ""
+	return strings.TrimRight(u.String(), "/"), nil
 }
 
 func (c *ConnectClient) ValidateResolved(ctx context.Context, definition map[string]any) (*ValidationResult, error) {

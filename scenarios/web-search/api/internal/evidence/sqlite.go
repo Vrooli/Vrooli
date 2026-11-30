@@ -52,19 +52,15 @@ func (r *sqliteRepository) CreateReceipt(ctx context.Context, in NewObservation)
 		return Receipt{}, fmt.Errorf("begin evidence receipt: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	var existingArtifact string
-	err = tx.QueryRowContext(ctx, `SELECT artifact_id FROM evidence_artifacts WHERE content_hash = ?`, hash).Scan(&existingArtifact)
-	switch {
-	case err == nil:
-		// Content-addressed storage is shared, while the receipt below remains a
-		// distinct observation with its own URL and retrieval timestamp.
-		artifactID = existingArtifact
-	case errors.Is(err, sql.ErrNoRows):
-		_, err = tx.ExecContext(ctx, `INSERT INTO evidence_artifacts (artifact_id, content_hash, content, created_at) VALUES (?, ?, ?, ?)`, artifactID, hash, in.Content, r.now().UTC().Format(time.RFC3339Nano))
-		if err != nil {
-			return Receipt{}, fmt.Errorf("insert evidence artifact: %w", err)
-		}
-	default:
+	// Insert before reading to acquire SQLite's write lock before a competing
+	// receipt can race this transaction. Fresh content can restore expired bytes.
+	_, err = tx.ExecContext(ctx, `INSERT INTO evidence_artifacts (artifact_id, content_hash, content, created_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT(content_hash) DO UPDATE SET content = excluded.content, created_at = excluded.created_at
+		WHERE evidence_artifacts.content IS NULL AND length(excluded.content) > 0`, artifactID, hash, in.Content, r.now().UTC().Format(time.RFC3339Nano))
+	if err != nil {
+		return Receipt{}, fmt.Errorf("insert evidence artifact: %w", err)
+	}
+	if err = tx.QueryRowContext(ctx, `SELECT artifact_id FROM evidence_artifacts WHERE content_hash = ?`, hash).Scan(&receipt.ArtifactID); err != nil {
 		return Receipt{}, fmt.Errorf("find evidence artifact: %w", err)
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO evidence_receipts (receipt_id, observation_id, producer_execution_id, url, final_url, redirect_urls, retrieved_at, content_hash, artifact_id, extraction_revision, retention, failure_code, etag, last_modified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, receipt.ReceiptID, receipt.ObservationID, receipt.ProducerExecutionID, receipt.URL, receipt.FinalURL, string(redirectJSON), receipt.RetrievedAt.Format(time.RFC3339Nano), receipt.ContentHash, receipt.ArtifactID, receipt.ExtractionRevision, receipt.Retention, receipt.FailureCode, receipt.ETag, receipt.LastModified)
@@ -81,7 +77,11 @@ func (r *sqliteRepository) GetReceipt(ctx context.Context, id string) (Receipt, 
 	var out Receipt
 	var retrieved string
 	var redirects string
-	err := r.db.QueryRowContext(ctx, `SELECT receipt_id, observation_id, producer_execution_id, url, final_url, redirect_urls, retrieved_at, content_hash, artifact_id, extraction_revision, retention, failure_code, etag, last_modified FROM evidence_receipts WHERE receipt_id = ?`, id).Scan(&out.ReceiptID, &out.ObservationID, &out.ProducerExecutionID, &out.URL, &out.FinalURL, &redirects, &retrieved, &out.ContentHash, &out.ArtifactID, &out.ExtractionRevision, &out.Retention, &out.FailureCode, &out.ETag, &out.LastModified)
+	// Older duplicate-content receipts could store a generated ID in place of
+	// the existing artifact ID. Resolve those observations by their exact hash.
+	err := r.db.QueryRowContext(ctx, `SELECT r.receipt_id, r.observation_id, r.producer_execution_id, r.url, r.final_url, r.redirect_urls, r.retrieved_at, r.content_hash,
+		COALESCE(a.artifact_id, r.artifact_id), r.extraction_revision, r.retention, r.failure_code, r.etag, r.last_modified
+		FROM evidence_receipts r LEFT JOIN evidence_artifacts a ON a.content_hash = r.content_hash WHERE r.receipt_id = ?`, id).Scan(&out.ReceiptID, &out.ObservationID, &out.ProducerExecutionID, &out.URL, &out.FinalURL, &redirects, &retrieved, &out.ContentHash, &out.ArtifactID, &out.ExtractionRevision, &out.Retention, &out.FailureCode, &out.ETag, &out.LastModified)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Receipt{}, fmt.Errorf("evidence receipt %q not found", id)
 	}
@@ -179,11 +179,14 @@ func (r *sqliteRepository) GetPassage(ctx context.Context, id string) (Passage, 
 	if content == nil {
 		return Passage{}, fmt.Errorf("evidence content unavailable after retention expiry")
 	}
-	if ContentHash(content) != receipt.ContentHash || p.StartByte < 0 || p.EndByte > len(content) {
+	if ContentHash(content) != receipt.ContentHash {
 		return Passage{}, fmt.Errorf("evidence artifact integrity failure")
 	}
+	if err = validateSpan(content, p.StartByte, p.EndByte); err != nil {
+		return Passage{}, fmt.Errorf("evidence passage integrity failure: %w", err)
+	}
 	span := content[p.StartByte:p.EndByte]
-	if err = validateSpan(content, p.StartByte, p.EndByte); err != nil || ContentHash(span) != p.Hash {
+	if ContentHash(span) != p.Hash {
 		return Passage{}, fmt.Errorf("evidence passage integrity failure")
 	}
 	p.Content = string(span)

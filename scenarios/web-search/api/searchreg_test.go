@@ -1,9 +1,9 @@
 package main
 
-// Requirements coverage for MOD-P0-003 (dual search-hub provider registration).
+// Requirements coverage for Search Hub provider registration.
 //
 // The scenario's half of the registration contract is: (a) the committed
-// .vrooli/search.json SSOT declares both providers with the correct scopes,
+// .vrooli/search.json declares providers with the correct scopes,
 // (b) the descriptors it yields conform to search-hub's registry proto
 // contract, and (c) main() initiates self-registration before the HTTP
 // listener opens. The hub's half (persisting the descriptors and routing by
@@ -27,6 +27,7 @@ import (
 	"github.com/vrooli/api-core/scheduletest"
 	searchregister "github.com/vrooli/searchregister-go"
 	registryv1 "github.com/vrooli/vrooli/packages/proto/gen/go/search-hub/v1/registry"
+	scholarlyconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-search/v1/scholarly/scholarly_v1connect"
 )
 
 // committedSearchJSON is the scenario's SSOT, relative to the api/ test
@@ -53,8 +54,8 @@ func loadCommittedDescriptors(t *testing.T) map[string]*registryv1.ProviderDescr
 // TestSearchJSONLiveDescriptorIsExternalScope: web-search.live must declare
 // SCOPE_EXTERNAL. That scope IS the explicit-only routing constraint: the
 // search-hub router (partitionByScope) withholds SCOPE_EXTERNAL providers from
-// every automatic/default route, so they are reachable only via an explicit
-// --type web / --all selector or operator-enabled fallback escalation. A
+// the automatic path. Fixture lifecycle keeps it explicit even when external
+// routing is enabled. A
 // regression to SCOPE_PROJECT (or an unset scope, which defaults to
 // project-routable) would silently put the rate-limited live-web corpus on the
 // default federated path.
@@ -78,21 +79,23 @@ func TestSearchJSONLearningsDescriptorIsProjectScope(t *testing.T) {
 		"web-search.learnings must be SCOPE_PROJECT so default federated routing includes it")
 }
 
-// TestSearchJSONDescriptorsConformToRegistryContract: both committed provider
-// blocks must map losslessly onto search-hub's registry ProviderDescriptor
-// proto. The mapping is strict protojson — an unknown field, a misspelled enum
-// value, or a malformed endpoint/result_mapping sub-object fails the load —
-// so this is the operative schema-conformance gate for the descriptor halves
-// of .vrooli/search.json. It then asserts the contract fields registration
-// and fan-out depend on are populated for both providers.
+func TestSearchJSONScholarlyDescriptorIsExplicitExternal(t *testing.T) {
+	d, ok := loadCommittedDescriptors(t)["web-search.scholarly"]
+	require.True(t, ok)
+	require.Equal(t, registryv1.Scope_SCOPE_EXTERNAL, d.GetScope())
+	require.Equal(t, registryv1.Lifecycle_LIFECYCLE_EXPERIMENTAL, d.GetLifecycle())
+	require.Equal(t, "paper", d.GetType())
+	require.Equal(t, scholarlyconnect.ScholarlyServiceSearchPapersProcedure, d.GetEndpoint().GetHttpJson().GetPath())
+	require.Equal(t, "papers", d.GetResultMapping().GetResultsPath())
+	require.Equal(t, "degradations", d.GetResultMapping().GetDegradationsField())
+}
+
+// Verify every provider descriptor parsed from the owner configuration.
 func TestSearchJSONDescriptorsConformToRegistryContract(t *testing.T) {
 	descriptors := loadCommittedDescriptors(t)
-	require.Len(t, descriptors, 2, "exactly the two web-search providers are declared")
+	require.NotEmpty(t, descriptors)
 
-	for _, id := range []string{"web-search.learnings", "web-search.live"} {
-		d, ok := descriptors[id]
-		require.True(t, ok, "missing provider %s", id)
-
+	for id, d := range descriptors {
 		require.Equal(t, "web-search", d.GetProviderGroup(), "%s: provider_group", id)
 		require.NotEqual(t, registryv1.Bucket_BUCKET_UNSPECIFIED, d.GetBucket(), "%s: bucket required", id)
 		require.NotEmpty(t, d.GetDescription(), "%s: description drives routing/classification", id)
@@ -179,53 +182,45 @@ func registerConfig(client *fakeRegistryClient, tokens *tokenHolder) searchregis
 	}
 }
 
-// TestRegisterUpsertsBothProvidersWithFakeHub drives the production
-// registration path (committed search.json → searchregister.Register) against
-// a fake hub and asserts BOTH providers are upserted with correct scope
-// metadata — the request payloads are exactly what search-hub's registry
-// persists and later returns to registry queries (hub-side persistence has its
-// own round-trip coverage in search-hub's registry store tests).
-func TestRegisterUpsertsBothProvidersWithFakeHub(t *testing.T) {
+func TestRegisterUpsertsConfiguredProvidersWithFakeHub(t *testing.T) {
+	descriptors := loadCommittedDescriptors(t)
 	client := &fakeRegistryClient{}
 	results := searchregister.Register(context.Background(), registerConfig(client, newTokenHolder()))
 
-	require.Len(t, results, 2)
-	scopes := map[string]registryv1.Scope{}
+	require.Len(t, results, len(descriptors))
+	require.Len(t, client.calls, len(descriptors))
 	for i, res := range results {
 		require.NoError(t, res.Err, "registration of %s must succeed", res.ProviderID)
-		scopes[client.calls[i].GetProviderId()] = client.calls[i].GetScope()
+		require.Equal(t, res.ProviderID, client.calls[i].GetProviderId())
+		require.Equal(t, descriptors[res.ProviderID].GetScope(), client.calls[i].GetScope())
 	}
-	require.Equal(t, registryv1.Scope_SCOPE_PROJECT, scopes["web-search.learnings"],
-		"learnings registers as project scope (default-routable)")
-	require.Equal(t, registryv1.Scope_SCOPE_EXTERNAL, scopes["web-search.live"],
-		"live registers as external scope (explicit-only)")
 }
 
 // TestControlTokenEchoedOnReRegistration covers the tokenHolder wiring in
 // searchreg.go: the token minted by the hub on first registration is cached
 // per provider and presented again on re-registration as the ownership proof.
 func TestControlTokenEchoedOnReRegistration(t *testing.T) {
+	count := len(loadCommittedDescriptors(t))
 	client := &fakeRegistryClient{}
 	tokens := newTokenHolder()
 	cfg := registerConfig(client, tokens)
 
 	first := searchregister.Register(context.Background(), cfg)
-	require.Len(t, first, 2)
-	for _, res := range first {
+	require.Len(t, first, count)
+	require.Len(t, client.presented, count)
+	for i, res := range first {
 		require.NoError(t, res.Err)
+		require.Empty(t, client.presented[i], "first registration presents no token")
+		require.Equal(t, "tok-"+res.ProviderID, tokens.get(res.ProviderID))
 	}
-	require.Equal(t, []string{"", ""}, client.presented[:2],
-		"first boot presents no token (the holder starts empty)")
-	require.Equal(t, "tok-web-search.learnings", tokens.get("web-search.learnings"))
-	require.Equal(t, "tok-web-search.live", tokens.get("web-search.live"))
 
 	second := searchregister.Register(context.Background(), cfg)
-	require.Len(t, second, 2)
+	require.Len(t, second, count)
 	for _, res := range second {
 		require.NoError(t, res.Err)
 	}
-	require.Len(t, client.presented, 4)
-	for i := 2; i < 4; i++ {
+	require.Len(t, client.presented, 2*count)
+	for i := count; i < 2*count; i++ {
 		wantToken := "tok-" + client.calls[i].GetProviderId()
 		require.Equal(t, wantToken, client.presented[i],
 			"re-registration echoes the cached control token for %s", client.calls[i].GetProviderId())

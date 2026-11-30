@@ -26,6 +26,7 @@ import (
 	healthH "web-search/handlers/health"
 	livesearchH "web-search/handlers/livesearch"
 	researchH "web-search/handlers/research"
+	scholarlyH "web-search/handlers/scholarly"
 	"web-search/internal/capture"
 	localdb "web-search/internal/database"
 	"web-search/internal/evaluation"
@@ -34,6 +35,7 @@ import (
 	findingsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-search/v1/findings"
 	livesearchv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-search/v1/livesearch"
 	researchv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-search/v1/research"
+	scholarlyv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-search/v1/scholarly"
 )
 
 // AllEndpoints returns every domain's static endpoint descriptors in a
@@ -46,6 +48,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, findingsH.Endpoints...)
 	out = append(out, livesearchH.Endpoints...)
 	out = append(out, researchH.Endpoints...)
+	out = append(out, scholarlyH.Endpoints...)
 	return out
 }
 
@@ -75,6 +78,7 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "findings", File: findingsv1.File_web_search_v1_findings_findings_proto},
 		{Module: "livesearch", File: livesearchv1.File_web_search_v1_livesearch_livesearch_proto},
 		{Module: "research", File: researchv1.File_web_search_v1_research_research_proto},
+		{Module: "scholarly", File: scholarlyv1.File_web_search_v1_scholarly_scholarly_proto},
 	}
 }
 

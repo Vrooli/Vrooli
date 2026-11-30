@@ -172,7 +172,7 @@
         "enabled": true,
         "required": false,
         "startup_policy": "try_start",
-        "description": "Federated search router. web-search self-registers two providers from .vrooli/search.json at boot: web-search.live (SCOPE_EXTERNAL, rate-limited, reached only on explicit --type web/--all or fallback escalation) and web-search.learnings (SCOPE_PROJECT, local findings corpus, joins default routing). Registration is an idempotent upsert.",
+        "description": "Federated search router. web-search self-registers the providers declared in .vrooli/search.json at boot. Local findings are available to default routing and public web and scholarly retrieval are external routes. Registration is an idempotent upsert.",
         "degraded_behavior": "If search-hub is down at boot, self-registration retries briefly then gives up; web-search serves its own search/research endpoints normally and re-registers on its next boot."
       },
       "agent-manager": {

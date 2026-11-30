@@ -94,6 +94,12 @@ BAS proto timeline JSON when available. Later phases can add screenshots,
 video, trace, HAR, console/network/page-error projections, and SQLite indexes
 without changing the safety gate.
 
+Each file is published with the shared atomic storage writer, so an interrupted
+same-run replacement keeps the previous complete file instead of truncating
+it. The `latest.json` reference checksum is computed from the exact serialized
+bytes that were published. The two files are atomic individually; their pair
+is not a transaction.
+
 ## Search Leaf Model
 
 `api/internal/search` turns the catalog into deterministic typed leaves:

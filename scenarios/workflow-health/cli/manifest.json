@@ -342,6 +342,29 @@
               "filesystem:read"
             ]
           }
+        },
+        {
+          "name": "test-setup",
+          "description": "Search static fixture, seed, phase and fake/mock setup evidence without claiming test health",
+          "positionals": [
+            {"name":"scenario","required":true,"description":"One scenario slug"},
+            {"name":"query","required":true,"description":"Fixture, test-data or setup question"}
+          ],
+          "flags": [{"name":"limit","description":"Maximum results (1–10)"}],
+          "binding": {"kind":"connect-rpc","service":"WorkflowSearchService","method":"SearchTestSetup"},
+          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal","filesystem:read"]}
+        },
+        {
+          "name": "phase-evidence",
+          "description": "Search one scenario's latest durable validation phase and findings; current test health stays UNKNOWN, and an active latest run never falls back to an older run",
+          "positionals": [
+            {"name":"scenario","required":true,"description":"One exact scenario slug"},
+            {"name":"query","required":true,"description":"Phase or finding terms"}
+          ],
+          "flags": [{"name":"limit","description":"Maximum findings (1–10)"}],
+          "needs_api": true,
+          "binding": {"kind":"local"},
+          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal","filesystem:read"]}
         }
       ]
     }

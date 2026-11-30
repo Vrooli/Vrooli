@@ -4,7 +4,7 @@
  * in the per-page tests; this file only verifies the shell composes correctly.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { renderWithProviders } from "../test-utils";
@@ -38,12 +38,19 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.getByTestId(selectors.locale.toggle({ code: "ar" }))).toBeInTheDocument();
   });
 
-  it("renders the canonical nav links in desktop and mobile navigation", async () => {
+  it("keeps the dashboard in mobile tabs and exposes settings through the menu", async () => {
+    const user = userEvent.setup();
     renderShell();
-    for (const key of ["dashboard", "settings"] as const) {
-      expect(await screen.findByTestId(selectors.layout.navLink({ key }))).toBeInTheDocument();
-      expect(screen.getByTestId(`${selectors.layout.navLink({ key })}-tab`)).toBeInTheDocument();
-    }
+    const dashboard = selectors.layout.navLink({ key: "dashboard" });
+    const settings = selectors.layout.navLink({ key: "settings" });
+    expect(await screen.findByTestId(dashboard)).toHaveAttribute("href", "/");
+    expect(screen.getByTestId(settings)).toHaveAttribute("href", "/settings");
+    expect(screen.getByTestId(`${dashboard}-tab`)).toBeInTheDocument();
+    expect(screen.queryByTestId(`${settings}-tab`)).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId(`${selectors.layout.shell}-menu`));
+    const menu = screen.getByTestId(`${selectors.layout.shell}-menu-panel`);
+    expect(within(menu).getByTestId(settings)).toHaveAttribute("href", "/settings");
   });
 });
 

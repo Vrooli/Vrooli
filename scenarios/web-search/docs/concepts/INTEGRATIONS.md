@@ -49,7 +49,7 @@ dependency. The browser leg is supplied by browser-automation-studio.
 | Scenario | Status | Reason | Contract |
 |---|---|---|---|
 | browser-automation-studio | enabled (`try_start`) | Browser escalation for HTTP failures and JS-shell pages in L2. | Web-search resolves the scenario URL, requests `/ux-capture/public`, validates and reads the frozen-page artifact, then removes the ephemeral bundle. |
-| search-hub | enabled (try_start) | Federated routing. web-search self-registers `web-search.live` (SCOPE_EXTERNAL) and `web-search.learnings` (SCOPE_PROJECT). | Idempotent `RegisterProvider` upsert from `.vrooli/search.json`; control-token handshake gates mutations (overrides/reindex/config). |
+| search-hub | enabled (try_start) | Federated routing. Web Search self-registers live web and scholarly discovery (SCOPE_EXTERNAL) and stored findings (SCOPE_PROJECT). | Idempotent `RegisterProvider` upsert from `.vrooli/search.json`; control-token handshake gates mutations (overrides/reindex/config). |
 | agent-manager | enabled (`try_start`) | Owns iterative L3 research-and-reconcile runs. | Starts a durable run using L2 tools; when unavailable, L3 is unavailable while L0–L2 remain usable. |
 | vrooli-memory | enabled (`try_start`) | Optional attempt capture and learning-read advice. | When unavailable, web-search operates without advice and program-runtime queues captures for delivery. |
 

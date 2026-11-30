@@ -28,6 +28,31 @@ For OT-P0-012, run the versioned comparison method against recorded independent 
 
 For the historical REQ-P2-002 warm routing budget, warm Search Hub and its configured routing model, then measure representative natural-language external-intent queries end to end. Retain timing samples and routing provenance. A p95 above two seconds fails the historical budget; cold-start and provider-unavailable observations are separate. No current evidence is claimed by this protocol.
 
+## Scholarly discovery acceptance
+
+Use public, fixed statements in this acceptance run. Save the results from the
+owner operations and the explicit Search Hub query.
+
+```bash
+web-search scholarly paper 2607.07851v1 --provider arxiv --json
+web-search scholarly paper 2607.04365v2 --provider arxiv --json
+web-search scholarly papers 'Conjecture 268 total domination' --provider delphi --limit 10 --json
+web-search scholarly lemmas 'A tree has one center or two adjacent centers' --limit 5 --json
+search-hub query 'Conjecture 268 total domination' --type paper --limit 10 --json
+```
+
+Check that the exact lookup preserves each arXiv version and marks the withdrawn
+one. For the conjecture search, trace the Palomar candidate to its registered
+theorem and pinned sources. Record related work and duplicate index entries
+separately from exact matches. For the lemma query, open any cited theorem and
+compare its hypotheses with the query before counting it as supporting evidence.
+
+Confirm provider status is present even when a direct lookup returns zero rows.
+The federated result shows degraded legs when a source fails. Verify the
+experimental provider remains excluded from automatic queries, including when
+external opt-in is enabled. Use the deterministic failure tests for timeouts and
+rate limiting so the live acceptance does not depend on causing an outage.
+
 The 2026-09-05 bounded PostgreSQL smoke produced a valid structured child result but exhausted the original 40,000 aggregate-token workflow budget (146,328 reported tokens). Revision 1.0.2 scopes the task to this scenario and allocates 250,000 aggregate tokens, retaining the 600-second, 30-turn, one-child, one-attempt limits. This is an observed execution-envelope correction, not a quality improvement; the failed execution remains in the evidence.
 
 Revision 1.0.3 explicitly records new findings with `--source l3`. Live execution artifacts `web-search-maturity-smoke-v103-20260905` show a completed answered result and finding `7a229205-c2a7-4475-b3b3-3f90508b8004` with `FINDING_SOURCE_L3`. Revision 1.0.2 had inherited the findings CLI L2 default; that observation is retained rather than relabelled.

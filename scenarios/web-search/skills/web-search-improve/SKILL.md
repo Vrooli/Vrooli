@@ -23,7 +23,7 @@ metadata:
 
 Improve research quality and task completion before optimizing effort. Skills carry judgment, governed programs carry stable sequences, and web-search owns evidence rules and findings. Repeated friction should move to the owning operation and remove work from the layers above.
 
-Read `web-search`, `improvement-do-and-dont`, and `scenario-work-ladder` before a cycle. Read `measures-adoption` when adding an owner measure. Execute repairs within the session's authorized scope; report defects outside it through `report-bug`.
+Read `web-search`, `improvement-do-and-dont`, and `scenario-work-ladder` before a cycle. Read `measures-adoption` when adding an owner measure. Execute repairs within the session's authorized scope; report defects outside it with `vrooli-memory remember`.
 
 ### Observe
 

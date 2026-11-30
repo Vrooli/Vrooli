@@ -1,0 +1,221 @@
+{
+  "version": "scholarly-discovery-v1",
+  "cases": [
+    {
+      "id": "wowii-268-prior-resolution", "split": "development", "kind": "search",
+      "query": "\"Conjecture 268\" \"total domination\"",
+      "queries": {"palomar": "Conjecture 268"},
+      "sources": ["delphi", "palomar"],
+      "exact": [{
+        "label": "proof of the floor inequality",
+        "keys": ["palomar:palomar-2026-11-28-000041", "hexagon:2611.01277", "repo:ari-gilchrist/wowii-conjecture-268", "url:github.com/derekblair/math-proofs/blob/e49cbaf4d0033c7354193b3d1a923b040220d365/research/lean-verified-2026-11-25/graffiti-268/result.lean", "url:github.com/vjdad4m/maths/blob/e1521756a2201c926a9b59775d43717c9deed526/graffiti-268/proof268.lean"]
+      }],
+      "neighbors": [{
+        "label": "269 ceiling refutation",
+        "keys": ["url:github.com/derekblair/math-proofs/blob/e49cbaf4d0033c7354193b3d1a923b040220d365/research/lean-verified-2026-11-25/graffiti-269/answer269.lean", "formal-conjectures:written-on-the-wall-ii/269"]
+      }],
+      "support": [{
+        "label": "2007 total domination paper",
+        "keys": ["url:www.uhd.edu/documents/academics/sciences/total-dom-2007.pdf"]
+      }],
+      "evidence": ["https://www.uhd.edu/academics/sciences/mathematics-statistics/wowii/index.html", "https://data.palomar-registry.org/entries/PALOMAR-2026-11-28-000041-v1.json", "https://hexagonmath.org/abs/2611.01277v1"]
+    },
+    {
+      "id": "wowii-268-immutable-registry-record", "split": "development", "kind": "lookup",
+      "query": "PALOMAR-2026-11-28-000041", "identifier": "PALOMAR-2026-11-28-000041-v1",
+      "queries": {"delphi": "id:palomar/PALOMAR-2026-11-28-000041"},
+      "sources": ["delphi", "palomar", "palomar-index"],
+      "exact": [{"label": "Palomar registration", "keys": ["palomar:palomar-2026-11-28-000041"]}],
+      "version": "1",
+      "evidence": ["https://data.palomar-registry.org/entries/PALOMAR-2026-11-28-000041-v1.json"]
+    },
+    {
+      "id": "wowii-269-ceiling-refutation", "split": "development", "kind": "search",
+      "query": "\"Conjecture 269\" \"total domination\"",
+      "sources": ["delphi", "palomar"],
+      "exact": [{
+        "label": "refutation of the ceiling inequality",
+        "keys": ["hexagon:2611.01277", "url:github.com/derekblair/math-proofs/blob/e49cbaf4d0033c7354193b3d1a923b040220d365/research/lean-verified-2026-11-25/graffiti-269/answer269.lean"]
+      }],
+      "neighbors": [{
+        "label": "268 floor proof and unrelated Palomar 269 number hit",
+        "keys": ["palomar:palomar-2026-11-28-000041", "palomar:palomar-2026-10-21-000019", "repo:ari-gilchrist/wowii-conjecture-268"]
+      }],
+      "evidence": ["https://hexagonmath.org/abs/2611.01277v1", "https://github.com/derekblair/math-proofs/blob/e49cbaf4d0033c7354193b3d1a923b040220d365/research/lean-verified-2026-11-25/graffiti-269/Answer269.lean"]
+    },
+    {
+      "id": "wowii-434a-statement-variant", "split": "development", "kind": "search",
+      "query": "Written on the Wall II Conjecture 434a Szekeres Wilf independent domination",
+      "sources": ["delphi", "palomar", "theoremsearch", "matlas"],
+      "exact": [],
+      "neighbors": [{
+        "label": "earlier proof uses complement degeneracy plus one",
+        "keys": ["url:github.com/kiankyars/math/blob/ec03fc8984b3d19dd6f969d73792877a53f3d504/openproblem/wowii434.lean", "url:github.com/kiankyars/math/blob/29b94dd75b06bb7099ecf9ec49645ff63214b65c/openproblem/wowii434.lean"]
+      }],
+      "evidence": ["https://www.uhd.edu/academics/sciences/mathematics-statistics/wowii/files/conjectures.json", "https://github.com/kiankyars/math/blob/ec03fc8984b3d19dd6f969d73792877a53f3d504/OpenProblem/WOWII434.lean#L175-L213"]
+    },
+    {
+      "id": "wowii-434b-statement-variant", "split": "development", "kind": "search",
+      "query": "Written on the Wall II Conjecture 434b diameter exceeds two independent domination",
+      "sources": ["delphi", "palomar", "theoremsearch", "matlas"],
+      "exact": [],
+      "neighbors": [{
+        "label": "earlier proof loses a unit in the diameter clause",
+        "keys": ["url:github.com/kiankyars/math/blob/29b94dd75b06bb7099ecf9ec49645ff63214b65c/openproblem/wowii434.lean", "url:github.com/kiankyars/math/blob/ec03fc8984b3d19dd6f969d73792877a53f3d504/openproblem/wowii434.lean"]
+      }],
+      "evidence": ["https://www.uhd.edu/academics/sciences/mathematics-statistics/wowii/files/conjectures.json", "https://github.com/kiankyars/math/blob/29b94dd75b06bb7099ecf9ec49645ff63214b65c/OpenProblem/WOWII434.lean#L147-L155"]
+    },
+    {
+      "id": "dinov-3-12-problem-specific-lead", "split": "development", "kind": "search",
+      "query": "ARXP-30076 Dinov Problem 3.12 expected Poisson bracket counterexample",
+      "queries": {"github": "repo:Okidoki9903/unsolved-science is:pr \"ARXP-30076\""},
+      "sources": ["delphi", "github", "theoremsearch", "matlas"],
+      "exact": [{
+        "label": "Problem 3.12 contribution",
+        "keys": ["github:okidoki9903/unsolved-science#1838", "url:github.com/matthalloran/unsolved-science/blob/d918d6bfc02aba0906b3f1584b1d55828f0a5b03/submissions/solutions/arxp-30076/artifacts/expected-bracket/manuscript.pdf"]
+      }],
+      "neighbors": [{
+        "label": "3.17 and 3.22 address distinct assertions in the same manuscript",
+        "keys": ["github:okidoki9903/unsolved-science#1307", "github:okidoki9903/unsolved-science#1538", "github:okidoki9903/unsolved-science#2073"]
+      }],
+      "support": [{"label": "finite-branch entropy identity", "keys": ["doi:10.3390/e18110410"]}],
+      "context": [{"label": "source preprint or umbrella catalog entry", "keys": ["arxiv:2607.07851", "url:unsolvedscience.org/problems#arxp-30076"]}],
+      "evidence": ["https://arxiv.org/html/2607.07851v1#S3.Thmtheorem12", "https://github.com/Okidoki9903/unsolved-science/pull/1838", "https://doi.org/10.3390/e18110410"]
+    },
+    {
+      "id": "dinov-3-17-ab-prior-lead", "split": "development", "kind": "search",
+      "query": "ARXP-30076 Dinov Problem 3.17 Bhatia Jain symplectic interlacing per degree of freedom",
+      "queries": {"github": "repo:Okidoki9903/unsolved-science is:pr \"ARXP-30076\""},
+      "sources": ["delphi", "github", "theoremsearch", "matlas"],
+      "exact": [{
+        "label": "specific coverage of 3.17(a,b)",
+        "keys": ["github:okidoki9903/unsolved-science#1307", "github:okidoki9903/unsolved-science#1538"]
+      }],
+      "neighbors": [{
+        "label": "3.12 and 3.22 are distinct assertions",
+        "keys": ["github:okidoki9903/unsolved-science#1838", "github:okidoki9903/unsolved-science#2073"]
+      }],
+      "support": [{"label": "Bhatia–Jain interlacing theorem source", "keys": ["arxiv:1803.04647", "doi:10.1063/1.4935852"]}],
+      "context": [{"label": "source preprint or umbrella catalog entry", "keys": ["arxiv:2607.07851", "url:unsolvedscience.org/problems#arxp-30076"]}],
+      "evidence": ["https://github.com/Okidoki9903/unsolved-science/pull/1307", "https://github.com/Okidoki9903/unsolved-science/pull/1538", "https://arxiv.org/abs/1803.04647"],
+      "note": "The gold lead covers (a,b). A hit gives no evidence that (c) was resolved or the contribution accepted."
+    },
+    {
+      "id": "dinov-versioned-source", "split": "development", "kind": "lookup",
+      "query": "arXiv:2607.07851v1", "identifier": "2607.07851v1",
+      "queries": {"delphi": "id:arxiv/2607.07851"},
+      "sources": ["arxiv", "delphi", "openalex", "semantic-scholar"],
+      "exact": [{"label": "Dinov author preprint", "keys": ["arxiv:2607.07851"]}],
+      "version": "1",
+      "evidence": ["https://arxiv.org/abs/2607.07851v1"]
+    },
+    {
+      "id": "geiger-kubin-entropy-identity", "split": "development", "kind": "lemma",
+      "query": "Geiger Kubin Proposition 5 information loss for a piecewise bijective deterministic map equals input entropy minus output entropy plus expected log absolute Jacobian determinant",
+      "sources": ["theoremsearch", "matlas"],
+      "exact": [{
+        "label": "Proposition 5 in the cited Entropy paper",
+        "keys": ["doi:10.3390/e18110410", "url:www.mdpi.com/1099-4300/18/11/410"],
+        "statement_name": "proposition 5"
+      }],
+      "context": [{"label": "paper-level source only", "keys": ["doi:10.3390/e18110410", "url:www.mdpi.com/1099-4300/18/11/410"]}],
+      "evidence": ["https://doi.org/10.3390/e18110410"],
+      "note": "This identity supports one step of the 3.12 analysis."
+    },
+    {
+      "id": "geiger-kubin-doi", "split": "development", "kind": "lookup",
+      "query": "10.3390/e18110410", "identifier": "10.3390/e18110410",
+      "sources": ["crossref", "openalex", "semantic-scholar"],
+      "exact": [{"label": "journal work containing Proposition 5", "keys": ["doi:10.3390/e18110410", "url:www.mdpi.com/1099-4300/18/11/410"]}],
+      "evidence": ["https://doi.org/10.3390/e18110410"]
+    },
+    {
+      "id": "arxiv-withdrawal", "split": "development", "kind": "lookup",
+      "query": "arXiv:2607.04365v2", "identifier": "2607.04365v2",
+      "queries": {"delphi": "id:arxiv/2607.04365"},
+      "sources": ["arxiv", "delphi", "openalex", "semantic-scholar"],
+      "exact": [{"label": "withdrawn preprint work", "keys": ["arxiv:2607.04365"]}],
+      "version": "2", "publication_status": "withdrawn",
+      "evidence": ["https://arxiv.org/abs/2607.04365v2"]
+    },
+    {
+      "id": "arxiv-historical-revision", "split": "development", "kind": "lookup",
+      "query": "arXiv:2607.04365v1", "identifier": "2607.04365v1",
+      "queries": {"delphi": "id:arxiv/2607.04365"},
+      "sources": ["arxiv", "delphi", "openalex", "semantic-scholar"],
+      "exact": [{"label": "historical work identity", "keys": ["arxiv:2607.04365"]}],
+      "version": "1",
+      "evidence": ["https://arxiv.org/abs/2607.04365v1", "https://arxiv.org/abs/2607.04365v2"],
+      "note": "The work was subsequently withdrawn at v2. Only the requested version identity is scored here."
+    },
+    {
+      "id": "missing-arxiv-identifier", "split": "development", "kind": "lookup",
+      "query": "arXiv:2607.99999", "identifier": "2607.99999",
+      "queries": {"delphi": "id:arxiv/2607.99999"},
+      "sources": ["arxiv", "delphi", "openalex", "semantic-scholar"],
+      "exact": [], "expect_empty": true,
+      "evidence": ["https://export.arxiv.org/api/query?id_list=2607.99999"],
+      "note": "The absent ID is a control for the surveyed sources at the recorded date."
+    },
+    {
+      "id": "viazovska-eight-dimensions", "split": "holdout", "kind": "search",
+      "query": "The sphere packing problem in dimension 8 Viazovska",
+      "queries": {"arxiv": "ti:\"The sphere packing problem in dimension 8\" AND au:Viazovska"},
+      "sources": ["arxiv", "crossref", "delphi", "openalex", "semantic-scholar"],
+      "exact": [{"label": "eight-dimensional proof", "keys": ["arxiv:1603.04246", "doi:10.4007/annals.2017.185.3.7", "url:annals.math.princeton.edu/2017/185-3/p07"]}],
+      "neighbors": [{"label": "24-dimensional companion paper", "keys": ["arxiv:1603.06518", "doi:10.4007/annals.2017.185.3.8"]}],
+      "evidence": ["https://arxiv.org/abs/1603.04246", "https://doi.org/10.4007/annals.2017.185.3.7", "https://arxiv.org/abs/1603.06518"]
+    },
+    {
+      "id": "ligo-first-observation", "split": "holdout", "kind": "search",
+      "query": "Observation of Gravitational Waves from a Binary Black Hole Merger GW150914",
+      "queries": {"arxiv": "ti:\"Observation of Gravitational Waves from a Binary Black Hole Merger\""},
+      "sources": ["arxiv", "crossref", "delphi", "openalex", "semantic-scholar"],
+      "exact": [{"label": "GW150914 discovery paper", "keys": ["arxiv:1602.03837", "doi:10.1103/physrevlett.116.061102"]}],
+      "neighbors": [{"label": "GW151226 distinct observation", "keys": ["arxiv:1606.04855", "doi:10.1103/physrevlett.116.241103"]}],
+      "evidence": ["https://arxiv.org/abs/1602.03837", "https://doi.org/10.1103/PhysRevLett.116.061102", "https://arxiv.org/abs/1606.04855"]
+    },
+    {
+      "id": "casini-relative-entropy", "split": "holdout", "kind": "search",
+      "query": "Relative entropy and the Bekenstein bound Casini",
+      "queries": {"arxiv": "ti:\"Relative entropy and the Bekenstein bound\" AND au:Casini"},
+      "sources": ["arxiv", "crossref", "delphi", "openalex", "semantic-scholar"],
+      "exact": [{"label": "Casini 2008 work", "keys": ["arxiv:0804.2182", "doi:10.1088/0264-9381/25/20/205021"]}],
+      "neighbors": [{"label": "2013 localization and bound reformulation", "keys": ["arxiv:1309.1121", "doi:10.1103/physrevlett.111.221601"]}],
+      "evidence": ["https://arxiv.org/abs/0804.2182", "https://doi.org/10.1088/0264-9381/25/20/205021", "https://arxiv.org/abs/1309.1121"]
+    },
+    {
+      "id": "stacks-proper-monomorphism", "split": "holdout", "kind": "lemma",
+      "query": "A proper monomorphism of schemes is a closed immersion",
+      "sources": ["theoremsearch", "matlas"],
+      "exact": [{"label": "Stacks project Lemma 41.7.2", "keys": ["url:stacks.math.columbia.edu/tag/04xv"]}],
+      "neighbors": [{"label": "converse implication alone", "keys": ["arxiv:1910.14450"], "statement_name": "proposition 3.3"}],
+      "evidence": ["https://stacks.math.columbia.edu/tag/04xv", "https://arxiv.org/abs/1910.14450"],
+      "note": "This checks the specified citation. An equivalent theorem from another source needs a separate mathematical review."
+    },
+    {
+      "id": "bhatia-jain-symplectic-interlacing", "split": "holdout", "kind": "lemma",
+      "query": "Bhatia Jain the symplectic eigenvalues of a positive definite matrix interlace after deletion of one canonical coordinate pair",
+      "sources": ["theoremsearch", "matlas"],
+      "exact": [{
+        "label": "Bhatia–Jain interlacing theorem",
+        "keys": ["arxiv:1803.04647", "doi:10.1063/1.4935852"],
+        "statement_contains": "interlac"
+      }],
+      "context": [{"label": "paper-level hit", "keys": ["arxiv:1803.04647", "doi:10.1063/1.4935852"]}],
+      "evidence": ["https://arxiv.org/abs/1803.04647", "https://doi.org/10.1063/1.4935852"]
+    },
+    {
+      "id": "viazovska-eight-dimensions-statement", "split": "holdout", "kind": "lemma",
+      "query": "No packing of unit balls in eight dimensional Euclidean space is denser than the E8 lattice packing",
+      "sources": ["theoremsearch", "matlas"],
+      "exact": [{
+        "label": "Viazovska Theorem 1",
+        "keys": ["arxiv:1603.04246", "doi:10.4007/annals.2017.185.3.7"],
+        "statement_name": "theorem 1"
+      }],
+      "context": [{"label": "paper-level or different theorem from the same paper", "keys": ["arxiv:1603.04246", "doi:10.4007/annals.2017.185.3.7", "url:annals.math.princeton.edu/2017/185-3/p07"]}],
+      "evidence": ["https://arxiv.org/html/1603.04246", "https://annals.math.princeton.edu/2017/185-3/p07"]
+    }
+  ]
+}

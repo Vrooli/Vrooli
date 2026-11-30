@@ -284,6 +284,49 @@ func (h *handlers) evidencePassage(ctx cliapp.RunContext) error {
 	return cliapp.RenderProtoList(ctx, m, cliapp.ListReport{Summary: []string{fmt.Sprintf("Evidence passage %s (%d..%d).", m.PassageId, m.StartByte, m.EndByte), "Receipt: " + m.ReceiptId}, ResultsHeading: "Passage", Results: []string{m.Content}})
 }
 
+func (h *handlers) pinSource(ctx cliapp.RunContext) error {
+	var maxBytes int32
+	if flag := ctx.Flag("max-passage-bytes"); flag != "" {
+		value, err := strconv.ParseInt(flag, 10, 32)
+		if err != nil {
+			return fmt.Errorf("max-passage-bytes must be an integer: %w", err)
+		}
+		maxBytes = int32(value)
+	}
+	resp, err := h.client.PinSourcePassages(context.Background(), connect.NewRequest(&researchv1.PinSourcePassagesRequest{
+		Url: ctx.Positional("url"), MaxPassageBytes: maxBytes,
+	}))
+	if err != nil {
+		return cliapp.WrapAPIError("pin source passage", err, nil)
+	}
+	if resp == nil || resp.Msg == nil {
+		return fmt.Errorf("server returned no source evidence response")
+	}
+	m := resp.Msg
+	status := strings.ToLower(strings.TrimPrefix(m.AccessStatus.String(), "SOURCE_ACCESS_STATUS_"))
+	summary := []string{"Access: " + status, "Requested: " + m.RequestedUrl}
+	if m.FetchedUrl != "" {
+		summary = append(summary, "Fetched: "+m.FetchedUrl)
+	}
+	if m.Locator != "" {
+		summary = append(summary, "Locator: "+m.Locator)
+	}
+	if r := m.Receipt; r != nil {
+		summary = append(summary, "Receipt: "+r.ReceiptId)
+		if r.Retention == "metadata-and-extracted-content" {
+			summary = append(summary, "Extracted content SHA-256: "+r.ContentSha256)
+		}
+	}
+	var passages []string
+	for _, passage := range m.Passages {
+		passages = append(passages, fmt.Sprintf("%s (%s)\n%s", passage.PassageId, passage.ContentSha256, passage.Content))
+	}
+	if m.PassageTruncated {
+		summary = append(summary, "The passage reached the excerpt limit.")
+	}
+	return cliapp.RenderProtoList(ctx, m, cliapp.ListReport{Summary: summary, ResultsHeading: "Pinned passages", Results: passages})
+}
+
 func (h *handlers) evidenceAssessment(ctx cliapp.RunContext) error {
 	resp, err := h.client.GetEvidenceAssessment(context.Background(), connect.NewRequest(&researchv1.GetEvidenceAssessmentRequest{AssessmentId: ctx.Positional("assessment-id")}))
 	if err != nil {

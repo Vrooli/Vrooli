@@ -4,6 +4,159 @@
   "description": "web-search CLI surface. Single source of truth for the scenario's command groups: schema-validated against cli-manifest/v1 and cross-validated against the proto descriptors at test time. Loaded by cli/main.go via cliapp.LoadFromManifest.",
   "groups": [
     {
+      "name": "scholarly",
+      "description": "Query public scholarly indexes for papers and theorem statements",
+      "commands": [
+        {
+          "name": "papers",
+          "description": "Search prior-work leads across arXiv, OpenAlex, and Delphi",
+          "positionals": [
+            {
+              "name": "query",
+              "required": true,
+              "description": "Public search phrase"
+            }
+          ],
+          "flags": [
+            {
+              "name": "provider",
+              "description": "Search only this provider",
+              "values": [
+                "arxiv",
+                "openalex",
+                "delphi"
+              ]
+            },
+            {
+              "name": "limit",
+              "description": "Maximum results (1–20, default 10)"
+            },
+            {
+              "name": "published-from",
+              "description": "Earliest publication day, YYYY-MM-DD"
+            },
+            {
+              "name": "published-to",
+              "description": "Latest publication day, YYYY-MM-DD"
+            },
+            {
+              "name": "arxiv-category",
+              "description": "Scope the search to an arXiv category, for example math.NT"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ScholarlyService",
+            "method": "SearchPapers"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:external"
+            ]
+          },
+          "architecture": {
+            "primary_field": "papers"
+          },
+          "semantics": {
+            "kind": "query"
+          }
+        },
+        {
+          "name": "paper",
+          "description": "Look up an exact arXiv version or DOI",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "arXiv identifier (with optional version) or DOI"
+            }
+          ],
+          "flags": [
+            {
+              "name": "provider",
+              "description": "Force the identifier-specific provider",
+              "values": [
+                "arxiv",
+                "openalex"
+              ]
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ScholarlyService",
+            "method": "LookupPaper"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:external"
+            ]
+          },
+          "architecture": {
+            "primary_field": "papers"
+          },
+          "semantics": {
+            "kind": "query"
+          }
+        },
+        {
+          "name": "lemmas",
+          "description": "Find reusable theorem statements in TheoremSearch or Matlas",
+          "positionals": [
+            {
+              "name": "query",
+              "required": true,
+              "description": "Public search phrase"
+            }
+          ],
+          "flags": [
+            {
+              "name": "provider",
+              "description": "Theorem provider (default TheoremSearch)",
+              "values": [
+                "theoremsearch",
+                "matlas"
+              ]
+            },
+            {
+              "name": "limit",
+              "description": "Maximum results (1–20, default 10)"
+            },
+            {
+              "name": "formality",
+              "description": "Use the formal or mixed TheoremSearch graph index",
+              "values": [
+                "informal",
+                "formal",
+                "both"
+              ]
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "ScholarlyService",
+            "method": "SearchLemmas"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:external"
+            ]
+          },
+          "architecture": {
+            "primary_field": "lemmas"
+          },
+          "semantics": {
+            "kind": "query"
+          }
+        }
+      ]
+    },
+    {
       "name": "findings",
       "description": "Manage the self-curating findings knowledge store",
       "commands": [
@@ -692,6 +845,14 @@
           "positionals": [{"name": "passage-id", "required": true, "description": "Passage id"}],
           "binding": {"kind": "connect-rpc", "service": "ResearchService", "method": "GetEvidencePassage"},
           "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]}
+        },
+        {
+          "name": "pin-source",
+          "description": "Fetch one public source URL and pin a bounded evidence passage",
+          "positionals": [{"name": "url", "required": true, "description": "Exact versioned source URL, optionally with an HTML fragment"}],
+          "flags": [{"name": "max-passage-bytes", "description": "Excerpt byte limit, default 4096 and maximum 16384"}],
+          "binding": {"kind": "connect-rpc", "service": "ResearchService", "method": "PinSourcePassages"},
+          "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:external"]}
         },
         {
           "name": "evidence-assessment",

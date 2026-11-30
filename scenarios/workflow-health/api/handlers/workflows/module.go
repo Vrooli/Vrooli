@@ -47,4 +47,12 @@ var Endpoints = []module.EndpointDescriptor{
 			{Name: "Search safe flows", Curl: "curl http://localhost:${API_PORT}/vrooli.workflow_health.v1.workflows.WorkflowSearchService/SearchWorkflows -H 'Content-Type: application/json' -d '{\"scenario\":\"workflow-health\",\"query\":\"run workflow\",\"types\":[\"" + internalsearch.LeafTypeFlow + "\"]}'"},
 		},
 	},
+	{
+		ID: "workflows_test_setup", Path: workflowsconnect.WorkflowSearchServiceSearchTestSetupProcedure, Method: "POST",
+		Summary:     "Search static BAS test setup anatomy",
+		Description: "Returns bounded source-attributed fixture, seed, testdata, mock/fake inventory and explicit registry/case setup declarations for one scenario. Phase, test health and runtime execution stay unknown unless declared or independently observed.", Category: "workflows",
+		Request:  &module.Schema{Type: "object", Properties: map[string]string{"scenario": "one scenario slug", "query": "string (required)", "limit": "int32 (default 10, max 10)"}},
+		Response: &module.Schema{Type: "object", Properties: map[string]string{"results": "array<TestSetupCandidate>", "inventory": "array<TestSetupEvidence>", "inventory_status": "array<TestSetupInventoryStatus>", "degradations": "array<TestSetupDegradation>", "scope": "string"}},
+		Errors:   []module.ErrorDesc{{Status: 400, Code: "invalid_argument", Description: "Scenario slug or query is invalid"}, {Status: 503, Code: "unavailable", Description: "BAS source exceeds bounded scan or is unavailable"}},
+	},
 }

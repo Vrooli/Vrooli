@@ -877,6 +877,18 @@
       "extensionPolicy": "Add reference docs for stable lookup tables, wire contracts, configuration keys, schemas, webhooks, or external protocol details. Do not place narrative design or implementation rationale here.",
       "documents": [
         {
+          "path": "reference/scholarly.md",
+          "docType": "scholarly-reference",
+          "title": "Scholarly retrieval",
+          "aliases": ["scholarly", "papers", "lemmas"],
+          "description": "Public scholarly sources, operations, and coverage states",
+          "audience": ["operators", "developers", "agents"],
+          "canonicalFor": ["scholarly-retrieval"],
+          "maturity": "active",
+          "requiredBy": ["implemented"],
+          "completion": "required"
+        },
+        {
           "path": "reference/api-endpoints.md",
           "docType": "api-reference",
           "title": "API Endpoints",

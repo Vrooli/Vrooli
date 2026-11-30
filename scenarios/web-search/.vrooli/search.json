@@ -160,6 +160,73 @@
           }
         ]
       }
+    },
+    {
+      "provider_id": "web-search.scholarly",
+      "lifecycle": "experimental",
+      "provider_group": "web-search",
+      "bucket": "BUCKET_KNOW",
+      "type": "paper",
+      "description": "Public scientific papers, preprints, and exact proof or submission leads from scholarly sources. Use an explicit paper query for public research topics, named conjectures, arXiv identifiers, and published results. Results are candidates with source provenance. A source match alone does not establish mathematical equivalence.",
+      "scope": "SCOPE_EXTERNAL",
+      "class": "external",
+      "performance": {
+        "p95_ms": 12000,
+        "degraded_rate_max": 0.25,
+        "telemetry_required": true,
+        "minimum_samples": 1
+      },
+      "endpoint": {
+        "http_json": {
+          "scenario_id": "web-search",
+          "path": "/vrooli.web_search.v1.scholarly.ScholarlyService/SearchPapers",
+          "method": "HTTP_METHOD_POST",
+          "body_template": "{\"query\":\"{{query}}\",\"limit\":{{limit}}}",
+          "headers": {
+            "Content-Type": "application/json"
+          }
+        }
+      },
+      "result_mapping": {
+        "results_path": "papers",
+        "id_field": "id",
+        "title_field": "title",
+        "snippet_field": "abstract",
+        "path_field": "canonicalUrl",
+        "score_field": "score",
+          "score_scale": "SCORE_SCALE_RAW",
+        "degradations_field": "degradations",
+        "metadata_fields": {
+          "provider": "provider",
+          "providerId": "providerId",
+          "source": "source",
+          "kind": "kind",
+          "rank": "rank",
+          "doi": "doi",
+          "arxivId": "arxivId",
+          "version": "version",
+          "publishedAt": "publishedAt",
+          "updatedAt": "updatedAt",
+          "retrievedAt": "retrievedAt",
+          "withdrawn": "withdrawn"
+        }
+      },
+      "tests": {
+        "name": "Scholarly discovery reachability",
+        "description": "Bounded public-input smoke cases. Exact claim retrieval and related-result controls live in the scholarly evaluation suite.",
+        "cases": [
+          {
+            "id": "wow-ii-268-public-search",
+            "query": "Written on the Wall II Conjecture 268 total domination",
+            "tags": ["smoke", "reachability"]
+          },
+          {
+            "id": "dinov-expected-bracket-public-search",
+            "query": "2607.07851 expected-bracket form Poisson bracket",
+            "tags": ["smoke", "reachability"]
+          }
+        ]
+      }
     }
   ]
 }

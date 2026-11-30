@@ -2,33 +2,61 @@
 import contextlib
 import io
 import json
+import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace as NS
 
-ROOT=Path(__file__).parents[1]
-class Handle:
-    def __init__(self,rows=None,meta=None):self.rows=rows or [];self.metadata=meta or {}
-    def head(self,n):return self.rows[:n]
-    def count(self):return len(self.rows)
-    def meta(self):return self.metadata
+ROOT = Path(__file__).resolve().parents[1]
+SCENARIOS = ROOT.parents[2]
+KERNEL = SCENARIOS / "program-runtime/kernel"
+sys.path.insert(0, str(KERNEL))
+sys.path.insert(0, str(KERNEL / "host"))
 
-def run(name,inputs,**scope):
-    if name=='record-attempt' and 'lib' not in scope:
-        def finish(**request):
-            shared={'inputs':request,'vrooli_memory':scope.get('vrooli_memory')}
-            path=ROOT.parents[2]/'vrooli-memory/.vrooli/program-runtime/finish-attempt.py'
-            with contextlib.redirect_stdout(io.StringIO()):
-                exec(compile(path.read_text(),str(path),'exec'),shared)
-            return Handle([shared['envelope']])
-        scope['lib']=NS(vrooli_memory=NS(finish_attempt=finish))
-    scope.update(inputs=inputs)
+from host.program_helper import ProgramHelper  # noqa: E402
+
+
+class Handle:
+    def __init__(self, rows=None, meta=None):
+        self.rows = rows or []
+        self.metadata = meta or {}
+
+    def head(self, n):
+        return self.rows[:n]
+
+    def count(self):
+        return len(self.rows)
+
+    def meta(self):
+        return self.metadata
+
+
+def execute(path, inputs, bindings, contract):
+    scope = dict(bindings, inputs=inputs)
+    helper = ProgramHelper(contract["helpers"]["program"], contract["outputs"])
+    helper._bind(scope)
+    scope["program"] = helper
     with contextlib.redirect_stdout(io.StringIO()) as stream:
-        exec(compile((ROOT/(name+'.py')).read_text(),name,'exec'),scope)
-    assert len(stream.getvalue().splitlines())==1
-    parsed=json.loads(stream.getvalue())
-    assert parsed==scope['envelope']
+        exec(compile(path.read_text(), str(path), "exec"), scope)
+    assert len(stream.getvalue().splitlines()) == 1
+    parsed = json.loads(stream.getvalue())
+    assert parsed == scope["envelope"]
     return parsed
+
+
+def run(name, inputs, **bindings):
+    if name == "record-attempt" and "lib" not in bindings:
+        child_path = SCENARIOS / "vrooli-memory/.vrooli/program-runtime/finish-attempt.py"
+        child_contract = json.loads(child_path.with_suffix(".json").read_text())
+
+        def finish(**request):
+            envelope = execute(child_path, request, {"vrooli_memory": bindings.get("vrooli_memory")}, child_contract)
+            return Handle([envelope], {"output_contract": child_contract["outputs"]})
+
+        bindings["lib"] = NS(vrooli_memory=NS(finish_attempt=finish))
+
+    path = ROOT / (name + ".py")
+    return execute(path, inputs, bindings, json.loads(path.with_suffix(".json").read_text()))
 
 class Research(unittest.TestCase):
     def attempt(self,identity):
@@ -126,7 +154,9 @@ class Research(unittest.TestCase):
             r=run('record-attempt',inputs,vrooli_memory=NS(learning=NS(record=record,observe=observe)))
             self.assertEqual('ok',r['status']);self.assertEqual(['f1'],r['signals']['contributing_finding_ids'])
         self.assertEqual(calls[0],calls[1]);self.assertEqual(calls[0]['attempt']['approach'],'compare');self.assertEqual(observations[0],observations[1]);self.assertTrue(r['signals']['existing']);self.assertTrue(r['signals']['observation_existing'])
-        assessment=json.loads(observations[0]['observation']['correction'])
+        note_kind, assessment_json = observations[0]['observation']['correction'].split(' ', 1)
+        self.assertEqual('correction/v1', note_kind)
+        assessment = json.loads(assessment_json)
         self.assertEqual(inputs['quality'],assessment['quality'])
         self.assertEqual(['f1'],assessment['contributing_finding_ids'])
         self.assertEqual('complete',r['signals']['capture_status'])
@@ -164,7 +194,9 @@ class Research(unittest.TestCase):
                        vrooli_memory=NS(learning=NS(record=record,observe=observe)))
             self.assertEqual('ok',result['status'])
             self.assertEqual(expected,observations[-1]['disposition'])
-            self.assertEqual(quality,json.loads(observations[-1]['correction'])['quality'])
+            note_kind, assessment_json = observations[-1]['correction'].split(' ', 1)
+            self.assertEqual('correction/v1', note_kind)
+            self.assertEqual(quality, json.loads(assessment_json)['quality'])
 
     def test_malformed_optional_inputs_do_not_reach_capture(self):
         def forbidden(**kw):self.fail('Malformed input reached capture')

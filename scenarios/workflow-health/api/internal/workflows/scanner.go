@@ -159,8 +159,10 @@ func (s scanner) scanWorkflowAsset(absPath string, typ AssetType, role AssetRole
 		if asset.Reset == "" {
 			asset.Reset = normalizeReset(entry.Reset)
 		}
-		if len(asset.Dependencies) == 0 {
-			asset.Dependencies = s.fixtureEdges(asset.ID, relPath, entry.Fixtures, "registry.fixtures")
+		for _, fixture := range s.fixtureEdges(asset.ID, relPath, entry.Fixtures, "registry.fixtures") {
+			if !hasDependencyEdge(asset.Dependencies, fixture) {
+				asset.Dependencies = append(asset.Dependencies, fixture)
+			}
 		}
 	}
 
@@ -174,6 +176,15 @@ func (s scanner) scanWorkflowAsset(absPath string, typ AssetType, role AssetRole
 	sortDependencyEdges(asset.Dependencies)
 
 	return asset
+}
+
+func hasDependencyEdge(edges []DependencyEdge, candidate DependencyEdge) bool {
+	for _, edge := range edges {
+		if edge.FromAssetID == candidate.FromAssetID && edge.FromPath == candidate.FromPath && edge.ToPath == candidate.ToPath && edge.Kind == candidate.Kind && edge.Source == candidate.Source {
+			return true
+		}
+	}
+	return false
 }
 
 func (s scanner) scanRegistry() (RegistrySnapshot, error) {

@@ -5,6 +5,7 @@ import (
 	"web-search/cli/domains/findings"
 	"web-search/cli/domains/livesearch"
 	"web-search/cli/domains/research"
+	"web-search/cli/domains/scholarly"
 
 	"github.com/vrooli/cli-core/cliapp"
 )
@@ -54,5 +55,9 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 	if err != nil {
 		return nil, err
 	}
-	return []cliapp.SubcommandGroup{findingsGroup, livesearchGroup, researchGroup, disputesGroup}, nil
+	scholarlyGroup, err := scholarly.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	return []cliapp.SubcommandGroup{findingsGroup, livesearchGroup, researchGroup, disputesGroup, scholarlyGroup}, nil
 }

@@ -30,7 +30,18 @@ try:
         dispositions=["supported" if quality.get(key) is True else "contradicted" if quality.get(key) is False else "unknown"
                       for key in ("citation_support","freshness","coverage","contradictions_resolved")]
         disposition="contradicted" if "contradicted" in dispositions else "unknown" if "unknown" in dispositions else "supported"
-        observation={"observation_id":str(attempt.get("attempt_id",""))+"-quality","attempt_id":attempt.get("attempt_id",""),"disposition":disposition,"evidence_refs":list(attempt.get("evidence_refs",[]))[:20],"method_revision":attempt.get("context_key",""),"correction":json.dumps({"schema":"web-search-quality/v1","quality":quality,"contributing_finding_ids":used},sort_keys=True,separators=(",",":")),"provenance":attempt.get("provenance",""),"observed_at":attempt.get("finished_at","")}
+        assessment = {"schema": "web-search-quality/v1", "quality": quality, "contributing_finding_ids": used}
+        correction = "correction/v1 " + json.dumps(assessment, sort_keys=True, separators=(",", ":"))
+        observation = {
+            "observation_id": str(attempt.get("attempt_id", "")) + "-quality",
+            "attempt_id": attempt.get("attempt_id", ""),
+            "disposition": disposition,
+            "evidence_refs": list(attempt.get("evidence_refs", []))[:20],
+            "method_revision": attempt.get("context_key", ""),
+            "correction": correction,
+            "provenance": attempt.get("provenance", ""),
+            "observed_at": attempt.get("finished_at", ""),
+        }
         # Let the shared owner assign stable IDs when the caller omitted an attempt ID.
         if not attempt.get("attempt_id"):
             observation.pop("attempt_id")

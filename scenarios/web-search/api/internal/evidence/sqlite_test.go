@@ -112,7 +112,8 @@ func TestPassageInsideMultibyteRuneRejected(t *testing.T) {
 }
 
 func TestReceiptUsesDistinctObservationIdentityForSameContent(t *testing.T) {
-	repo, _ := newRepo(t)
+	ctx := context.Background()
+	repo, db := newRepo(t)
 	in := evidence.NewObservation{URL: "https://example.test/page", Content: []byte("same"), ExtractionRevision: "extract-v1"}
 	a, err := repo.CreateReceipt(context.Background(), in)
 	require.NoError(t, err)
@@ -121,6 +122,36 @@ func TestReceiptUsesDistinctObservationIdentityForSameContent(t *testing.T) {
 	require.NotEqual(t, a.ReceiptID, b.ReceiptID)
 	require.NotEqual(t, a.ObservationID, b.ObservationID)
 	require.Equal(t, a.ContentHash, b.ContentHash)
+	require.Equal(t, a.ArtifactID, b.ArtifactID)
+	// A duplicate observation emitted by older code may have a dangling
+	// artifact ID. Its exact hash still identifies the retained bytes.
+	_, err = db.ExecContext(ctx, `UPDATE evidence_receipts SET artifact_id = 'legacy-dangling-id' WHERE receipt_id = ?`, b.ReceiptID)
+	require.NoError(t, err)
+	readback, err := repo.GetReceipt(ctx, b.ReceiptID)
+	require.NoError(t, err)
+	require.Equal(t, b, readback)
+	passage, err := repo.CreatePassage(ctx, b.ReceiptID, 0, len(in.Content))
+	require.NoError(t, err)
+	require.Equal(t, string(in.Content), passage.Content)
+}
+
+func TestRefetchRestoresExpiredArtifactForNewPassage(t *testing.T) {
+	ctx := context.Background()
+	repo, db := newRepo(t)
+	in := evidence.NewObservation{URL: "https://example.test/paper/v1", Content: []byte("proof"), ExtractionRevision: "extract-v1"}
+	first, err := repo.CreateReceipt(ctx, in)
+	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, `UPDATE evidence_artifacts SET created_at = '2000-01-01T00:00:00Z' WHERE artifact_id = ?`, first.ArtifactID)
+	require.NoError(t, err)
+	count, err := repo.ExpireContent(ctx, time.Now().UTC().Add(-time.Hour))
+	require.NoError(t, err)
+	require.Equal(t, 1, count)
+	second, err := repo.CreateReceipt(ctx, in)
+	require.NoError(t, err)
+	require.Equal(t, first.ArtifactID, second.ArtifactID)
+	passage, err := repo.CreatePassage(ctx, second.ReceiptID, 0, len(in.Content))
+	require.NoError(t, err)
+	require.Equal(t, "proof", passage.Content)
 }
 
 func TestInterruptedReceiptPersistenceRollsBackArtifactAndReceipt(t *testing.T) {

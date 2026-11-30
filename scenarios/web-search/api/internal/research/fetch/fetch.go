@@ -26,7 +26,16 @@ import (
 	"time"
 
 	"web-search/internal/evidence"
+	internalresearch "web-search/internal/research"
 )
+
+// FetchExactSource uses the HTTP leg for direct, bounded evidence collection.
+func (f *EscalatingFetcher) FetchExactSource(ctx context.Context, url, locator string) internalresearch.ExactSourceObservation {
+	if exact, ok := f.HTTP.(internalresearch.ExactSourceFetcher); ok {
+		return exact.FetchExactSource(ctx, url, locator)
+	}
+	return internalresearch.ExactSourceObservation{}
+}
 
 // Fetcher mirrors research.Fetcher so this package stays import-cycle-free;
 // satisfaction of the research seam is asserted where the legs are wired

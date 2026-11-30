@@ -1,0 +1,2746 @@
+{
+  "benchmark": "scholarly-discovery-arxp-30034-2026-11-30",
+  "corpus_sha256": "bf7c94d89833836a08774e4130a21c2a55842e1d7e9c3b6c4a36a974df67a9a3",
+  "started_at": "2026-11-30T15:13:05+00:00",
+  "ended_at": "2026-11-30T15:13:28+00:00",
+  "limit": 10,
+  "cutoffs": [
+    1,
+    3,
+    5,
+    10
+  ],
+  "elapsed_ms": 22212,
+  "request_timeout_seconds": 12,
+  "selected_cases": [
+    "arxp-30034-parent-source",
+    "arxp-30034-path-mixing-prior-work",
+    "arxp-30034-xy-chain-alias",
+    "arxp-30034-p11-obstruction",
+    "arxp-30034-random-time-paths-pr"
+  ],
+  "summary": {
+    "vrooli-scholarly": {
+      "overall": {
+        "cases": 5,
+        "attempted_requests": 5,
+        "available_cases": 5,
+        "complete_cases": 5,
+        "partial_cases": 0,
+        "statuses": {
+          "ok": 4,
+          "empty": 1
+        },
+        "provider_coverage": {
+          "arxiv:ok": 2,
+          "arxiv:empty": 3,
+          "openalex:ok": 3,
+          "delphi:empty": 3,
+          "delphi:ok": 1,
+          "openalex:empty": 1
+        },
+        "gold_targets": 5,
+        "available_gold_targets": 5,
+        "exact_recall_at_k": {
+          "1": 0.4,
+          "3": 0.4,
+          "5": 0.4,
+          "10": 0.4
+        },
+        "available_exact_recall_at_k": {
+          "1": 0.4,
+          "3": 0.4,
+          "5": 0.4,
+          "10": 0.4
+        },
+        "exact_version_cases": 1,
+        "exact_publication_status_cases": 0,
+        "mislabeled_candidates": 0,
+        "candidate_counts": {
+          "exact": 2,
+          "unjudged": 29
+        },
+        "latency_ms": {
+          "median": 2997,
+          "p95": 3150
+        },
+        "response_bytes": 58817,
+        "reported_quota_credits_used": null,
+        "reported_cost_usd": null
+      },
+      "by_split": {
+        "regression": {
+          "cases": 5,
+          "attempted_requests": 5,
+          "available_cases": 5,
+          "complete_cases": 5,
+          "partial_cases": 0,
+          "statuses": {
+            "ok": 4,
+            "empty": 1
+          },
+          "provider_coverage": {
+            "arxiv:ok": 2,
+            "arxiv:empty": 3,
+            "openalex:ok": 3,
+            "delphi:empty": 3,
+            "delphi:ok": 1,
+            "openalex:empty": 1
+          },
+          "gold_targets": 5,
+          "available_gold_targets": 5,
+          "exact_recall_at_k": {
+            "1": 0.4,
+            "3": 0.4,
+            "5": 0.4,
+            "10": 0.4
+          },
+          "available_exact_recall_at_k": {
+            "1": 0.4,
+            "3": 0.4,
+            "5": 0.4,
+            "10": 0.4
+          },
+          "exact_version_cases": 1,
+          "exact_publication_status_cases": 0,
+          "mislabeled_candidates": 0,
+          "candidate_counts": {
+            "exact": 2,
+            "unjudged": 29
+          },
+          "latency_ms": {
+            "median": 2997,
+            "p95": 3150
+          },
+          "response_bytes": 58817,
+          "reported_quota_credits_used": null,
+          "reported_cost_usd": null
+        }
+      }
+    },
+    "general-web": {
+      "overall": {
+        "cases": 5,
+        "attempted_requests": 5,
+        "available_cases": 5,
+        "complete_cases": 0,
+        "partial_cases": 5,
+        "statuses": {
+          "partial_empty": 5
+        },
+        "provider_coverage": {},
+        "gold_targets": 5,
+        "available_gold_targets": 5,
+        "exact_recall_at_k": {
+          "1": 0.0,
+          "3": 0.0,
+          "5": 0.0,
+          "10": 0.0
+        },
+        "available_exact_recall_at_k": {
+          "1": 0.0,
+          "3": 0.0,
+          "5": 0.0,
+          "10": 0.0
+        },
+        "exact_version_cases": 0,
+        "exact_publication_status_cases": 0,
+        "mislabeled_candidates": 0,
+        "candidate_counts": {},
+        "latency_ms": {
+          "median": 56,
+          "p95": 347
+        },
+        "response_bytes": 1469,
+        "reported_quota_credits_used": null,
+        "reported_cost_usd": null
+      },
+      "by_split": {
+        "regression": {
+          "cases": 5,
+          "attempted_requests": 5,
+          "available_cases": 5,
+          "complete_cases": 0,
+          "partial_cases": 5,
+          "statuses": {
+            "partial_empty": 5
+          },
+          "provider_coverage": {},
+          "gold_targets": 5,
+          "available_gold_targets": 5,
+          "exact_recall_at_k": {
+            "1": 0.0,
+            "3": 0.0,
+            "5": 0.0,
+            "10": 0.0
+          },
+          "available_exact_recall_at_k": {
+            "1": 0.0,
+            "3": 0.0,
+            "5": 0.0,
+            "10": 0.0
+          },
+          "exact_version_cases": 0,
+          "exact_publication_status_cases": 0,
+          "mislabeled_candidates": 0,
+          "candidate_counts": {},
+          "latency_ms": {
+            "median": 56,
+            "p95": 347
+          },
+          "response_bytes": 1469,
+          "reported_quota_credits_used": null,
+          "reported_cost_usd": null
+        }
+      }
+    },
+    "arxiv": {
+      "overall": {
+        "cases": 4,
+        "attempted_requests": 4,
+        "available_cases": 4,
+        "complete_cases": 4,
+        "partial_cases": 0,
+        "statuses": {
+          "ok": 4
+        },
+        "provider_coverage": {},
+        "gold_targets": 4,
+        "available_gold_targets": 4,
+        "exact_recall_at_k": {
+          "1": 0.75,
+          "3": 0.75,
+          "5": 0.75,
+          "10": 0.75
+        },
+        "available_exact_recall_at_k": {
+          "1": 0.75,
+          "3": 0.75,
+          "5": 0.75,
+          "10": 0.75
+        },
+        "exact_version_cases": 1,
+        "exact_publication_status_cases": 0,
+        "mislabeled_candidates": 0,
+        "candidate_counts": {
+          "exact": 3,
+          "support": 1,
+          "unjudged": 1
+        },
+        "latency_ms": {
+          "median": 227.0,
+          "p95": 449
+        },
+        "response_bytes": 9740,
+        "reported_quota_credits_used": null,
+        "reported_cost_usd": null
+      },
+      "by_split": {
+        "regression": {
+          "cases": 4,
+          "attempted_requests": 4,
+          "available_cases": 4,
+          "complete_cases": 4,
+          "partial_cases": 0,
+          "statuses": {
+            "ok": 4
+          },
+          "provider_coverage": {},
+          "gold_targets": 4,
+          "available_gold_targets": 4,
+          "exact_recall_at_k": {
+            "1": 0.75,
+            "3": 0.75,
+            "5": 0.75,
+            "10": 0.75
+          },
+          "available_exact_recall_at_k": {
+            "1": 0.75,
+            "3": 0.75,
+            "5": 0.75,
+            "10": 0.75
+          },
+          "exact_version_cases": 1,
+          "exact_publication_status_cases": 0,
+          "mislabeled_candidates": 0,
+          "candidate_counts": {
+            "exact": 3,
+            "support": 1,
+            "unjudged": 1
+          },
+          "latency_ms": {
+            "median": 227.0,
+            "p95": 449
+          },
+          "response_bytes": 9740,
+          "reported_quota_credits_used": null,
+          "reported_cost_usd": null
+        }
+      }
+    },
+    "openalex": {
+      "overall": {
+        "cases": 4,
+        "attempted_requests": 4,
+        "available_cases": 4,
+        "complete_cases": 4,
+        "partial_cases": 0,
+        "statuses": {
+          "ok": 4
+        },
+        "provider_coverage": {},
+        "gold_targets": 4,
+        "available_gold_targets": 4,
+        "exact_recall_at_k": {
+          "1": 0.5,
+          "3": 0.5,
+          "5": 0.5,
+          "10": 0.5
+        },
+        "available_exact_recall_at_k": {
+          "1": 0.5,
+          "3": 0.5,
+          "5": 0.5,
+          "10": 0.5
+        },
+        "exact_version_cases": 0,
+        "exact_publication_status_cases": 0,
+        "mislabeled_candidates": 0,
+        "candidate_counts": {
+          "exact": 2,
+          "unjudged": 29
+        },
+        "latency_ms": {
+          "median": 369.0,
+          "p95": 488
+        },
+        "response_bytes": 788166,
+        "reported_quota_credits_used": 30,
+        "reported_cost_usd": null
+      },
+      "by_split": {
+        "regression": {
+          "cases": 4,
+          "attempted_requests": 4,
+          "available_cases": 4,
+          "complete_cases": 4,
+          "partial_cases": 0,
+          "statuses": {
+            "ok": 4
+          },
+          "provider_coverage": {},
+          "gold_targets": 4,
+          "available_gold_targets": 4,
+          "exact_recall_at_k": {
+            "1": 0.5,
+            "3": 0.5,
+            "5": 0.5,
+            "10": 0.5
+          },
+          "available_exact_recall_at_k": {
+            "1": 0.5,
+            "3": 0.5,
+            "5": 0.5,
+            "10": 0.5
+          },
+          "exact_version_cases": 0,
+          "exact_publication_status_cases": 0,
+          "mislabeled_candidates": 0,
+          "candidate_counts": {
+            "exact": 2,
+            "unjudged": 29
+          },
+          "latency_ms": {
+            "median": 369.0,
+            "p95": 488
+          },
+          "response_bytes": 788166,
+          "reported_quota_credits_used": 30,
+          "reported_cost_usd": null
+        }
+      }
+    },
+    "delphi": {
+      "overall": {
+        "cases": 5,
+        "attempted_requests": 5,
+        "available_cases": 5,
+        "complete_cases": 5,
+        "partial_cases": 0,
+        "statuses": {
+          "empty": 4,
+          "ok": 1
+        },
+        "provider_coverage": {},
+        "gold_targets": 5,
+        "available_gold_targets": 5,
+        "exact_recall_at_k": {
+          "1": 0.2,
+          "3": 0.2,
+          "5": 0.2,
+          "10": 0.2
+        },
+        "available_exact_recall_at_k": {
+          "1": 0.2,
+          "3": 0.2,
+          "5": 0.2,
+          "10": 0.2
+        },
+        "exact_version_cases": 0,
+        "exact_publication_status_cases": 0,
+        "mislabeled_candidates": 0,
+        "candidate_counts": {
+          "exact": 1
+        },
+        "latency_ms": {
+          "median": 131,
+          "p95": 186
+        },
+        "response_bytes": 1368,
+        "reported_quota_credits_used": null,
+        "reported_cost_usd": null
+      },
+      "by_split": {
+        "regression": {
+          "cases": 5,
+          "attempted_requests": 5,
+          "available_cases": 5,
+          "complete_cases": 5,
+          "partial_cases": 0,
+          "statuses": {
+            "empty": 4,
+            "ok": 1
+          },
+          "provider_coverage": {},
+          "gold_targets": 5,
+          "available_gold_targets": 5,
+          "exact_recall_at_k": {
+            "1": 0.2,
+            "3": 0.2,
+            "5": 0.2,
+            "10": 0.2
+          },
+          "available_exact_recall_at_k": {
+            "1": 0.2,
+            "3": 0.2,
+            "5": 0.2,
+            "10": 0.2
+          },
+          "exact_version_cases": 0,
+          "exact_publication_status_cases": 0,
+          "mislabeled_candidates": 0,
+          "candidate_counts": {
+            "exact": 1
+          },
+          "latency_ms": {
+            "median": 131,
+            "p95": 186
+          },
+          "response_bytes": 1368,
+          "reported_quota_credits_used": null,
+          "reported_cost_usd": null
+        }
+      }
+    },
+    "github": {
+      "overall": {
+        "cases": 1,
+        "attempted_requests": 1,
+        "available_cases": 1,
+        "complete_cases": 1,
+        "partial_cases": 0,
+        "statuses": {
+          "ok": 1
+        },
+        "provider_coverage": {},
+        "gold_targets": 1,
+        "available_gold_targets": 1,
+        "exact_recall_at_k": {
+          "1": 0.0,
+          "3": 1.0,
+          "5": 1.0,
+          "10": 1.0
+        },
+        "available_exact_recall_at_k": {
+          "1": 0.0,
+          "3": 1.0,
+          "5": 1.0,
+          "10": 1.0
+        },
+        "exact_version_cases": 0,
+        "exact_publication_status_cases": 0,
+        "mislabeled_candidates": 0,
+        "candidate_counts": {
+          "neighbors": 3,
+          "exact": 1
+        },
+        "latency_ms": {
+          "median": 384,
+          "p95": 384
+        },
+        "response_bytes": 15715,
+        "reported_quota_credits_used": null,
+        "reported_cost_usd": null
+      },
+      "by_split": {
+        "regression": {
+          "cases": 1,
+          "attempted_requests": 1,
+          "available_cases": 1,
+          "complete_cases": 1,
+          "partial_cases": 0,
+          "statuses": {
+            "ok": 1
+          },
+          "provider_coverage": {},
+          "gold_targets": 1,
+          "available_gold_targets": 1,
+          "exact_recall_at_k": {
+            "1": 0.0,
+            "3": 1.0,
+            "5": 1.0,
+            "10": 1.0
+          },
+          "available_exact_recall_at_k": {
+            "1": 0.0,
+            "3": 1.0,
+            "5": 1.0,
+            "10": 1.0
+          },
+          "exact_version_cases": 0,
+          "exact_publication_status_cases": 0,
+          "mislabeled_candidates": 0,
+          "candidate_counts": {
+            "neighbors": 3,
+            "exact": 1
+          },
+          "latency_ms": {
+            "median": 384,
+            "p95": 384
+          },
+          "response_bytes": 15715,
+          "reported_quota_credits_used": null,
+          "reported_cost_usd": null
+        }
+      }
+    }
+  },
+  "observations": [
+    {
+      "case": "arxp-30034-parent-source",
+      "split": "regression",
+      "kind": "lookup",
+      "route": "vrooli-scholarly",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "10": 1
+        },
+        "first_exact_rank": 1,
+        "first_version_exact_rank": 1,
+        "first_status_exact_rank": null,
+        "counts": {
+          "exact": 1
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "POST",
+        "url": "http://127.0.0.1:15477/vrooli.web_search.v1.scholarly.ScholarlyService/LookupPaper",
+        "body": {
+          "id": "2404.02236v1"
+        },
+        "http_status": 200,
+        "response_bytes": 1165,
+        "status": "ok",
+        "duration_ms": 235,
+        "coverage": [
+          {
+            "provider": "arxiv",
+            "status": "ok",
+            "retrievedAt": "2026-11-30T15:13:06.071176072Z",
+            "count": 1,
+            "detail": "",
+            "arxivCategory": ""
+          }
+        ],
+        "partial": false
+      },
+      "candidates": [
+        {
+          "id": "2404.02236v1",
+          "url": "https://arxiv.org/abs/2404.02236v1",
+          "title": "Selected Open Problems in Continuous-Time Quantum Walks",
+          "arxiv": "2404.02236",
+          "version": 1,
+          "source": "arxiv",
+          "provider": "arxiv",
+          "score": 1,
+          "rank": 1,
+          "position": 1,
+          "category": "exact",
+          "normalized_keys": [
+            "arxiv:2404.02236",
+            "url:arxiv.org/abs/2404.02236v1"
+          ],
+          "labels": [
+            "Coutinho–Guo survey containing the path mixing question in arXiv v1 §4.2"
+          ],
+          "effective_version": "1"
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-path-mixing-prior-work",
+      "split": "regression",
+      "kind": "search",
+      "route": "vrooli-scholarly",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "unjudged": 10
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "POST",
+        "url": "http://127.0.0.1:15477/vrooli.web_search.v1.scholarly.ScholarlyService/SearchPapers",
+        "body": {
+          "query": "continuous time quantum walk uniform average mixing path graphs random time",
+          "limit": 10
+        },
+        "http_status": 200,
+        "response_bytes": 11467,
+        "status": "ok",
+        "duration_ms": 3049,
+        "coverage": [
+          {
+            "provider": "arxiv",
+            "status": "empty",
+            "retrievedAt": "2026-11-30T15:13:09.120507898Z",
+            "count": 0,
+            "detail": "",
+            "arxivCategory": ""
+          },
+          {
+            "provider": "openalex",
+            "status": "ok",
+            "retrievedAt": "2026-11-30T15:13:06.869956733Z",
+            "count": 10,
+            "detail": "",
+            "arxivCategory": ""
+          },
+          {
+            "provider": "delphi",
+            "status": "empty",
+            "retrievedAt": "2026-11-30T15:13:06.498550061Z",
+            "count": 0,
+            "detail": "",
+            "arxivCategory": ""
+          }
+        ],
+        "partial": false
+      },
+      "candidates": [
+        {
+          "id": "W2069076235",
+          "url": "https://doi.org/10.1016/j.jcta.2013.05.006",
+          "title": "Average mixing of continuous quantum walks",
+          "doi": "10.1016/j.jcta.2013.05.006",
+          "arxiv": "1103.2578",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 1,
+          "rank": 1,
+          "position": 1,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1103.2578",
+            "doi:10.1016/j.jcta.2013.05.006",
+            "url:doi.org/10.1016/j.jcta.2013.05.006"
+          ]
+        },
+        {
+          "id": "W1620555868",
+          "url": "https://doi.org/10.26421/qic7.8-4",
+          "title": "Universal Mixing of Quantum Walk on Graphs",
+          "doi": "10.26421/qic7.8-4",
+          "arxiv": "quant-ph/0608044",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.5,
+          "rank": 2,
+          "position": 2,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:quant-ph/0608044",
+            "doi:10.26421/qic7.8-4",
+            "url:doi.org/10.26421/qic7.8-4"
+          ]
+        },
+        {
+          "id": "W2160185408",
+          "url": "https://doi.org/10.1080/00107151031000110776",
+          "title": "Quantum random walks: An introductory overview",
+          "doi": "10.1080/00107151031000110776",
+          "arxiv": "quant-ph/0303081",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.3333333333333333,
+          "rank": 3,
+          "position": 3,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:quant-ph/0303081",
+            "doi:10.1080/00107151031000110776",
+            "url:doi.org/10.1080/00107151031000110776"
+          ]
+        },
+        {
+          "id": "W2963671227",
+          "url": "https://doi.org/10.1016/j.jcta.2019.05.003",
+          "title": "Discrete-time quantum walks and graph structures",
+          "doi": "10.1016/j.jcta.2019.05.003",
+          "arxiv": "1701.04474",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.25,
+          "rank": 4,
+          "position": 4,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1701.04474",
+            "doi:10.1016/j.jcta.2019.05.003",
+            "url:doi.org/10.1016/j.jcta.2019.05.003"
+          ]
+        },
+        {
+          "id": "W2145752668",
+          "url": "https://doi.org/10.1007/s11128-012-0424-5",
+          "title": "Time averaged distribution of a discrete-time quantum walk on the path",
+          "doi": "10.1007/s11128-012-0424-5",
+          "arxiv": "1112.4036",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.2,
+          "rank": 5,
+          "position": 5,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1112.4036",
+            "doi:10.1007/s11128-012-0424-5",
+            "url:doi.org/10.1007/s11128-012-0424-5"
+          ]
+        },
+        {
+          "id": "W1499230364",
+          "url": "https://arxiv.org/abs/quant-ph/0308073",
+          "title": "A note on graphs resistant to quantum uniform mixing",
+          "doi": "10.48550/arxiv.quant-ph/0308073",
+          "arxiv": "quant-ph/0308073",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.16666666666666666,
+          "rank": 6,
+          "position": 6,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:quant-ph/0308073",
+            "doi:10.48550/arxiv.quant-ph/0308073",
+            "url:arxiv.org/abs/quant-ph/0308073"
+          ]
+        },
+        {
+          "id": "W2004855787",
+          "url": "https://doi.org/10.1016/j.physrep.2011.01.002",
+          "title": "Continuous-time quantum walks: Models for coherent transport on complex networks",
+          "doi": "10.1016/j.physrep.2011.01.002",
+          "arxiv": "1101.2572",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.14285714285714285,
+          "rank": 7,
+          "position": 7,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1101.2572",
+            "doi:10.1016/j.physrep.2011.01.002",
+            "url:doi.org/10.1016/j.physrep.2011.01.002"
+          ]
+        },
+        {
+          "id": "W2077767282",
+          "url": "https://doi.org/10.1007/s11128-012-0432-5",
+          "title": "Quantum walks: a comprehensive review",
+          "doi": "10.1007/s11128-012-0432-5",
+          "arxiv": "1201.4780",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.125,
+          "rank": 8,
+          "position": 8,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1201.4780",
+            "doi:10.1007/s11128-012-0432-5",
+            "url:doi.org/10.1007/s11128-012-0432-5"
+          ]
+        },
+        {
+          "id": "W7204593218",
+          "url": "https://doi.org/10.1088/1402-4896/aea02d",
+          "title": "Self-trapping bounds for continuous-time nonlinear quantum walks on path and cycle graphs",
+          "doi": "10.1088/1402-4896/aea02d",
+          "arxiv": "2605.20464",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.1111111111111111,
+          "rank": 9,
+          "position": 9,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2605.20464",
+            "doi:10.1088/1402-4896/aea02d",
+            "url:doi.org/10.1088/1402-4896/aea02d"
+          ]
+        },
+        {
+          "id": "W2137776315",
+          "url": "https://doi.org/10.1140/epjp/i2014-14103-6",
+          "title": "Discrete time quantum walks on percolation graphs",
+          "doi": "10.1140/epjp/i2014-14103-6",
+          "arxiv": "1404.4509",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.1,
+          "rank": 10,
+          "position": 10,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1404.4509",
+            "doi:10.1140/epjp/i2014-14103-6",
+            "url:doi.org/10.1140/epjp/i2014-14103-6"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-xy-chain-alias",
+      "split": "regression",
+      "kind": "search",
+      "route": "vrooli-scholarly",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "10": 1
+        },
+        "first_exact_rank": 1,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "exact": 1,
+          "unjudged": 9
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "POST",
+        "url": "http://127.0.0.1:15477/vrooli.web_search.v1.scholarly.ScholarlyService/SearchPapers",
+        "body": {
+          "query": "readout time XY chain Bohr frequencies uniform mixing",
+          "limit": 10
+        },
+        "http_status": 200,
+        "response_bytes": 25496,
+        "status": "ok",
+        "duration_ms": 2976,
+        "coverage": [
+          {
+            "provider": "arxiv",
+            "status": "ok",
+            "retrievedAt": "2026-11-30T15:13:12.094091697Z",
+            "count": 1,
+            "detail": "",
+            "arxivCategory": ""
+          },
+          {
+            "provider": "openalex",
+            "status": "ok",
+            "retrievedAt": "2026-11-30T15:13:09.858006464Z",
+            "count": 10,
+            "detail": "",
+            "arxivCategory": ""
+          },
+          {
+            "provider": "delphi",
+            "status": "ok",
+            "retrievedAt": "2026-11-30T15:13:09.435947786Z",
+            "count": 1,
+            "detail": "",
+            "arxivCategory": ""
+          }
+        ],
+        "partial": false
+      },
+      "candidates": [
+        {
+          "id": "2609.14463v1",
+          "url": "https://arxiv.org/abs/2609.14463v1",
+          "title": "Arithmetic of Bohr Frequencies Governs Uniform Mixing in Randomly Timed Quantum Spin Chains",
+          "arxiv": "2609.14463",
+          "version": 1,
+          "source": "arxiv",
+          "provider": "arxiv",
+          "score": 1,
+          "rank": 1,
+          "position": 1,
+          "category": "exact",
+          "normalized_keys": [
+            "arxiv:2609.14463",
+            "url:arxiv.org/abs/2609.14463v1"
+          ],
+          "labels": [
+            "Same Kang paper found via XY chain and readout-time terminology"
+          ],
+          "effective_version": "1"
+        },
+        {
+          "id": "W2765581744",
+          "url": "https://hdl.handle.net/2123/17366",
+          "title": "Integrated Readout at the Quantum-Classical Interface of Semiconductor Qubits",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.5,
+          "rank": 2,
+          "position": 2,
+          "category": "unjudged",
+          "normalized_keys": [
+            "url:hdl.handle.net/2123/17366"
+          ]
+        },
+        {
+          "id": "W7135331159",
+          "url": "https://kops.uni-konstanz.de/handle/123456789/67745",
+          "title": "NMR spectroscopy of ubiquitin chains : Linkage chemistry and chain behavior",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.3333333333333333,
+          "rank": 3,
+          "position": 3,
+          "category": "unjudged",
+          "normalized_keys": [
+            "url:kops.uni-konstanz.de/handle/123456789/67745"
+          ]
+        },
+        {
+          "id": "W7223373209",
+          "url": "https://arxiv.org/abs/2610.30398",
+          "title": "QuDPy-FDGF: A Python-Based Tool for Computing Ultrafast Nonlinear Optical Responses Using Frequency Domain Green's Functions",
+          "doi": "10.48550/arxiv.2610.30398",
+          "arxiv": "2610.30398",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.25,
+          "rank": 4,
+          "position": 4,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2610.30398",
+            "doi:10.48550/arxiv.2610.30398",
+            "url:arxiv.org/abs/2610.30398"
+          ]
+        },
+        {
+          "id": "W4383533486",
+          "url": "https://doi.org/10.1103/revmodphys.95.031001",
+          "title": "Colloquium: Quantum and classical discrete time crystals",
+          "doi": "10.1103/revmodphys.95.031001",
+          "arxiv": "2305.08904",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.2,
+          "rank": 5,
+          "position": 5,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2305.08904",
+            "doi:10.1103/revmodphys.95.031001",
+            "url:doi.org/10.1103/revmodphys.95.031001"
+          ]
+        },
+        {
+          "id": "W1918021998",
+          "url": "https://cds.cern.ch/record/1354254",
+          "title": "Charm production in the OPERA experiment and the study of a high temperature superconducting solenoid for a liquid argon time projection chamber",
+          "doi": "10.3929/ethz-a-006250635",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.16666666666666666,
+          "rank": 6,
+          "position": 6,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.3929/ethz-a-006250635",
+            "url:cds.cern.ch/record/1354254"
+          ]
+        },
+        {
+          "id": "W1859829334",
+          "url": "https://dissertations.umi.com/gsas.harvard:10208",
+          "title": "Time-Dependent Density Functional Theory for Open Quantum Systems and Quantum Computation",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.14285714285714285,
+          "rank": 7,
+          "position": 7,
+          "category": "unjudged",
+          "normalized_keys": [
+            "url:dissertations.umi.com/gsas.harvard:10208"
+          ]
+        },
+        {
+          "id": "W7239374975",
+          "url": "https://arxiv.org/abs/2611.28906",
+          "title": "Long-time dynamics of open quantum systems: mathematical and physical aspects",
+          "doi": "10.48550/arxiv.2611.28906",
+          "arxiv": "2611.28906",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.125,
+          "rank": 8,
+          "position": 8,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2611.28906",
+            "doi:10.48550/arxiv.2611.28906",
+            "url:arxiv.org/abs/2611.28906"
+          ]
+        },
+        {
+          "id": "W3142777183",
+          "url": "https://doi.org/10.1103/physreva.103.042208",
+          "title": "Magnetic-field measurement and analysis for the Muon g − 2 Experiment at Fermilab",
+          "doi": "10.1103/physreva.103.042208",
+          "arxiv": "2104.03201",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.1111111111111111,
+          "rank": 9,
+          "position": 9,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2104.03201",
+            "doi:10.1103/physreva.103.042208",
+            "url:doi.org/10.1103/physreva.103.042208"
+          ]
+        },
+        {
+          "id": "W7128999893",
+          "url": "https://arxiv.org/abs/2602.12539",
+          "title": "Predicting properties of quantum thermal states from a single trajectory",
+          "doi": "10.48550/arxiv.2602.12539",
+          "arxiv": "2602.12539",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.1,
+          "rank": 10,
+          "position": 10,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2602.12539",
+            "doi:10.48550/arxiv.2602.12539",
+            "url:arxiv.org/abs/2602.12539"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-p11-obstruction",
+      "split": "regression",
+      "kind": "search",
+      "route": "vrooli-scholarly",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "unjudged": 10
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "POST",
+        "url": "http://127.0.0.1:15477/vrooli.web_search.v1.scholarly.ScholarlyService/SearchPapers",
+        "body": {
+          "query": "uniform average mixing path P11 exact obstruction random observation time",
+          "limit": 10
+        },
+        "http_status": 200,
+        "response_bytes": 20263,
+        "status": "ok",
+        "duration_ms": 3150,
+        "coverage": [
+          {
+            "provider": "arxiv",
+            "status": "empty",
+            "retrievedAt": "2026-11-30T15:13:15.248280078Z",
+            "count": 0,
+            "detail": "",
+            "arxivCategory": ""
+          },
+          {
+            "provider": "openalex",
+            "status": "ok",
+            "retrievedAt": "2026-11-30T15:13:12.481243956Z",
+            "count": 10,
+            "detail": "",
+            "arxivCategory": ""
+          },
+          {
+            "provider": "delphi",
+            "status": "empty",
+            "retrievedAt": "2026-11-30T15:13:12.196331427Z",
+            "count": 0,
+            "detail": "",
+            "arxivCategory": ""
+          }
+        ],
+        "partial": false
+      },
+      "candidates": [
+        {
+          "id": "W7220464529",
+          "url": "https://doi.org/10.24108/preprints-3116542",
+          "title": "Asymptotic Filamentary Universality in Universal Modular Dynamics",
+          "doi": "10.24108/preprints-3116542",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 1,
+          "rank": 1,
+          "position": 1,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.24108/preprints-3116542",
+            "url:doi.org/10.24108/preprints-3116542"
+          ]
+        },
+        {
+          "id": "W7214806507",
+          "url": "https://arxiv.org/abs/2609.35055",
+          "title": "Universality and Generalization of Causal Transformers Across Context Lengths",
+          "doi": "10.48550/arxiv.2609.35055",
+          "arxiv": "2609.35055",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.5,
+          "rank": 2,
+          "position": 2,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2609.35055",
+            "doi:10.48550/arxiv.2609.35055",
+            "url:arxiv.org/abs/2609.35055"
+          ]
+        },
+        {
+          "id": "W2505487656",
+          "url": "https://doi.org/10.2172/1191125",
+          "title": "LLE Review Quarterly Report (July - September 2004). Volume 100",
+          "doi": "10.2172/1191125",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.3333333333333333,
+          "rank": 3,
+          "position": 3,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.2172/1191125",
+            "url:doi.org/10.2172/1191125"
+          ]
+        },
+        {
+          "id": "W7223787710",
+          "url": "https://arxiv.org/abs/2610.33835",
+          "title": "Hessian-Similar Optimization with Capped Participation: Lower Bounds and Virtual Masters",
+          "doi": "10.48550/arxiv.2610.33835",
+          "arxiv": "2610.33835",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.25,
+          "rank": 4,
+          "position": 4,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2610.33835",
+            "doi:10.48550/arxiv.2610.33835",
+            "url:arxiv.org/abs/2610.33835"
+          ]
+        },
+        {
+          "id": "W7220466733",
+          "url": "https://arxiv.org/abs/2610.03670",
+          "title": "Classical Algorithms for Bipartite Quantum Max-Cut on Dense Expanders",
+          "doi": "10.48550/arxiv.2610.03670",
+          "arxiv": "2610.03670",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.2,
+          "rank": 5,
+          "position": 5,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2610.03670",
+            "doi:10.48550/arxiv.2610.03670",
+            "url:arxiv.org/abs/2610.03670"
+          ]
+        },
+        {
+          "id": "W7223106824",
+          "url": "https://doi.org/10.5281/zenodo.23541901",
+          "title": "Crystals, quasicrystals and autocrystals. Aperiodic order from local rules: Markov-field types, self-assembly and a route to Turing-complete matter",
+          "doi": "10.5281/zenodo.23541901",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.16666666666666666,
+          "rank": 6,
+          "position": 6,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.5281/zenodo.23541901",
+            "url:doi.org/10.5281/zenodo.23541901"
+          ]
+        },
+        {
+          "id": "W2225868030",
+          "url": "https://hdl.handle.net/10852/9014",
+          "title": "Simulation and design of MIMO algorithms for correlated wireless channels",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.14285714285714285,
+          "rank": 7,
+          "position": 7,
+          "category": "unjudged",
+          "normalized_keys": [
+            "url:hdl.handle.net/10852/9014"
+          ]
+        },
+        {
+          "id": "W4234627521",
+          "url": "https://doi.org/10.36263/nijest.2017.01",
+          "title": "March 2017",
+          "doi": "10.36263/nijest.2017.01",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.125,
+          "rank": 8,
+          "position": 8,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.36263/nijest.2017.01",
+            "url:doi.org/10.36263/nijest.2017.01"
+          ]
+        },
+        {
+          "id": "W116190544",
+          "url": "https://etheses.durham.ac.uk/id/eprint/2526/1/2526_537.pdf",
+          "title": "Characterisation of MIMO radio propagation channels",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.1111111111111111,
+          "rank": 9,
+          "position": 9,
+          "category": "unjudged",
+          "normalized_keys": [
+            "url:etheses.durham.ac.uk/id/eprint/2526/1/2526_537.pdf"
+          ]
+        },
+        {
+          "id": "W4229890499",
+          "url": "https://doi.org/10.1007/s12028-012-9775-0",
+          "title": "Neurocritical Care Society 10th Annual Meeting: October 4 - 7, 2012 Sheraton Denver Downtown Hotel Denver, Colorado",
+          "doi": "10.1007/s12028-012-9775-0",
+          "version": 0,
+          "source": "openalex",
+          "provider": "openalex",
+          "score": 0.1,
+          "rank": 10,
+          "position": 10,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.1007/s12028-012-9775-0",
+            "url:doi.org/10.1007/s12028-012-9775-0"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-random-time-paths-pr",
+      "split": "regression",
+      "kind": "search",
+      "route": "vrooli-scholarly",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {},
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "POST",
+        "url": "http://127.0.0.1:15477/vrooli.web_search.v1.scholarly.ScholarlyService/SearchPapers",
+        "body": {
+          "query": "ARXP-30034 exact uniform random-time quantum mixing on paths Unsolved Science",
+          "limit": 10
+        },
+        "http_status": 200,
+        "response_bytes": 426,
+        "status": "empty",
+        "duration_ms": 2997,
+        "coverage": [
+          {
+            "provider": "arxiv",
+            "status": "empty",
+            "retrievedAt": "2026-11-30T15:13:18.245798295Z",
+            "count": 0,
+            "detail": "",
+            "arxivCategory": ""
+          },
+          {
+            "provider": "openalex",
+            "status": "empty",
+            "retrievedAt": "2026-11-30T15:13:15.523179655Z",
+            "count": 0,
+            "detail": "",
+            "arxivCategory": ""
+          },
+          {
+            "provider": "delphi",
+            "status": "empty",
+            "retrievedAt": "2026-11-30T15:13:15.322115507Z",
+            "count": 0,
+            "detail": "",
+            "arxivCategory": ""
+          }
+        ],
+        "partial": false
+      },
+      "candidates": []
+    },
+    {
+      "case": "arxp-30034-parent-source",
+      "split": "regression",
+      "kind": "lookup",
+      "route": "general-web",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {},
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "POST",
+        "url": "http://127.0.0.1:15477/vrooli.web_search.v1.livesearch.LiveSearchService/Search",
+        "body": {
+          "query": "arXiv:2404.02236v1",
+          "limit": 10,
+          "synthesize": false
+        },
+        "http_status": 200,
+        "response_bytes": 285,
+        "status": "partial_empty",
+        "duration_ms": 347,
+        "partial": true,
+        "engine_issues": [
+          {
+            "engine": "brave",
+            "reason": "Suspended: too many requests"
+          },
+          {
+            "engine": "duckduckgo",
+            "reason": "CAPTCHA"
+          },
+          {
+            "engine": "google cse",
+            "reason": "Suspended: too many requests"
+          },
+          {
+            "engine": "startpage",
+            "reason": "Suspended: CAPTCHA"
+          },
+          {
+            "engine": "wikipedia",
+            "reason": "HTTP error"
+          }
+        ],
+        "cached": false
+      },
+      "candidates": []
+    },
+    {
+      "case": "arxp-30034-path-mixing-prior-work",
+      "split": "regression",
+      "kind": "search",
+      "route": "general-web",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {},
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "POST",
+        "url": "http://127.0.0.1:15477/vrooli.web_search.v1.livesearch.LiveSearchService/Search",
+        "body": {
+          "query": "continuous time quantum walk uniform average mixing path graphs random time",
+          "limit": 10,
+          "synthesize": false
+        },
+        "http_status": 200,
+        "response_bytes": 296,
+        "status": "partial_empty",
+        "duration_ms": 56,
+        "partial": true,
+        "engine_issues": [
+          {
+            "engine": "brave",
+            "reason": "Suspended: too many requests"
+          },
+          {
+            "engine": "duckduckgo",
+            "reason": "CAPTCHA"
+          },
+          {
+            "engine": "google cse",
+            "reason": "Suspended: too many requests"
+          },
+          {
+            "engine": "startpage",
+            "reason": "Suspended: CAPTCHA"
+          },
+          {
+            "engine": "wikipedia",
+            "reason": "Suspended: HTTP error"
+          }
+        ],
+        "cached": false
+      },
+      "candidates": []
+    },
+    {
+      "case": "arxp-30034-xy-chain-alias",
+      "split": "regression",
+      "kind": "search",
+      "route": "general-web",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {},
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "POST",
+        "url": "http://127.0.0.1:15477/vrooli.web_search.v1.livesearch.LiveSearchService/Search",
+        "body": {
+          "query": "readout time XY chain Bohr frequencies uniform mixing",
+          "limit": 10,
+          "synthesize": false
+        },
+        "http_status": 200,
+        "response_bytes": 296,
+        "status": "partial_empty",
+        "duration_ms": 65,
+        "partial": true,
+        "engine_issues": [
+          {
+            "engine": "brave",
+            "reason": "Suspended: too many requests"
+          },
+          {
+            "engine": "duckduckgo",
+            "reason": "CAPTCHA"
+          },
+          {
+            "engine": "google cse",
+            "reason": "Suspended: too many requests"
+          },
+          {
+            "engine": "startpage",
+            "reason": "Suspended: CAPTCHA"
+          },
+          {
+            "engine": "wikipedia",
+            "reason": "Suspended: HTTP error"
+          }
+        ],
+        "cached": false
+      },
+      "candidates": []
+    },
+    {
+      "case": "arxp-30034-p11-obstruction",
+      "split": "regression",
+      "kind": "search",
+      "route": "general-web",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {},
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "POST",
+        "url": "http://127.0.0.1:15477/vrooli.web_search.v1.livesearch.LiveSearchService/Search",
+        "body": {
+          "query": "uniform average mixing path P11 exact obstruction random observation time",
+          "limit": 10,
+          "synthesize": false
+        },
+        "http_status": 200,
+        "response_bytes": 296,
+        "status": "partial_empty",
+        "duration_ms": 49,
+        "partial": true,
+        "engine_issues": [
+          {
+            "engine": "brave",
+            "reason": "Suspended: too many requests"
+          },
+          {
+            "engine": "duckduckgo",
+            "reason": "CAPTCHA"
+          },
+          {
+            "engine": "google cse",
+            "reason": "Suspended: too many requests"
+          },
+          {
+            "engine": "startpage",
+            "reason": "Suspended: CAPTCHA"
+          },
+          {
+            "engine": "wikipedia",
+            "reason": "Suspended: HTTP error"
+          }
+        ],
+        "cached": false
+      },
+      "candidates": []
+    },
+    {
+      "case": "arxp-30034-random-time-paths-pr",
+      "split": "regression",
+      "kind": "search",
+      "route": "general-web",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {},
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "POST",
+        "url": "http://127.0.0.1:15477/vrooli.web_search.v1.livesearch.LiveSearchService/Search",
+        "body": {
+          "query": "ARXP-30034 exact uniform random-time quantum mixing on paths Unsolved Science",
+          "limit": 10,
+          "synthesize": false
+        },
+        "http_status": 200,
+        "response_bytes": 296,
+        "status": "partial_empty",
+        "duration_ms": 54,
+        "partial": true,
+        "engine_issues": [
+          {
+            "engine": "brave",
+            "reason": "Suspended: too many requests"
+          },
+          {
+            "engine": "duckduckgo",
+            "reason": "CAPTCHA"
+          },
+          {
+            "engine": "google cse",
+            "reason": "Suspended: too many requests"
+          },
+          {
+            "engine": "startpage",
+            "reason": "Suspended: CAPTCHA"
+          },
+          {
+            "engine": "wikipedia",
+            "reason": "Suspended: HTTP error"
+          }
+        ],
+        "cached": false
+      },
+      "candidates": []
+    },
+    {
+      "case": "arxp-30034-parent-source",
+      "split": "regression",
+      "kind": "lookup",
+      "route": "arxiv",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "10": 1
+        },
+        "first_exact_rank": 1,
+        "first_version_exact_rank": 1,
+        "first_status_exact_rank": null,
+        "counts": {
+          "exact": 1
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://export.arxiv.org/api/query?id_list=2404.02236v1",
+        "http_status": 200,
+        "response_bytes": 1934,
+        "status": "ok",
+        "duration_ms": 209
+      },
+      "candidates": [
+        {
+          "url": "http://arxiv.org/abs/2404.02236v1",
+          "title": "Selected Open Problems in Continuous-Time Quantum Walks",
+          "arxiv": "2404.02236v1",
+          "position": 1,
+          "category": "exact",
+          "normalized_keys": [
+            "arxiv:2404.02236",
+            "url:arxiv.org/abs/2404.02236v1"
+          ],
+          "labels": [
+            "Coutinho–Guo survey containing the path mixing question in arXiv v1 §4.2"
+          ],
+          "effective_version": "1"
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-path-mixing-prior-work",
+      "split": "regression",
+      "kind": "search",
+      "route": "arxiv",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "support": 1,
+          "unjudged": 1
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://export.arxiv.org/api/query?search_query=all%3A%22uniform+average+mixing%22+AND+all%3Apath&max_results=10",
+        "http_status": 200,
+        "response_bytes": 3742,
+        "status": "ok",
+        "duration_ms": 449
+      },
+      "candidates": [
+        {
+          "url": "http://arxiv.org/abs/2607.25490v1",
+          "title": "An Exact Obstruction to Uniform Average Mixing on $P_{11}$",
+          "arxiv": "2607.25490v1",
+          "position": 1,
+          "category": "support",
+          "normalized_keys": [
+            "arxiv:2607.25490",
+            "url:arxiv.org/abs/2607.25490v1"
+          ],
+          "labels": [
+            "Kang obstruction for P11 only"
+          ],
+          "effective_version": "1"
+        },
+        {
+          "url": "http://arxiv.org/abs/quant-ph/0308073v1",
+          "title": "A note on graphs resistant to quantum uniform mixing",
+          "arxiv": "quant-ph/0308073v1",
+          "position": 2,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:quant-ph/0308073",
+            "url:arxiv.org/abs/quant-ph/0308073v1"
+          ],
+          "effective_version": "1"
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-xy-chain-alias",
+      "split": "regression",
+      "kind": "search",
+      "route": "arxiv",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "10": 1
+        },
+        "first_exact_rank": 1,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "exact": 1
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://export.arxiv.org/api/query?search_query=all%3A%22readout+time%22+AND+all%3A%22Bohr+frequencies%22&max_results=10",
+        "http_status": 200,
+        "response_bytes": 2251,
+        "status": "ok",
+        "duration_ms": 222
+      },
+      "candidates": [
+        {
+          "url": "http://arxiv.org/abs/2609.14463v1",
+          "title": "Arithmetic of Bohr Frequencies Governs Uniform Mixing in Randomly Timed Quantum Spin Chains",
+          "arxiv": "2609.14463v1",
+          "position": 1,
+          "category": "exact",
+          "normalized_keys": [
+            "arxiv:2609.14463",
+            "url:arxiv.org/abs/2609.14463v1"
+          ],
+          "labels": [
+            "Same Kang paper found via XY chain and readout-time terminology"
+          ],
+          "effective_version": "1"
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-p11-obstruction",
+      "split": "regression",
+      "kind": "search",
+      "route": "arxiv",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "10": 1
+        },
+        "first_exact_rank": 1,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "exact": 1
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://export.arxiv.org/api/query?search_query=ti%3A%22uniform+average+mixing%22+AND+all%3Aobstruction&max_results=10",
+        "http_status": 200,
+        "response_bytes": 1813,
+        "status": "ok",
+        "duration_ms": 232
+      },
+      "candidates": [
+        {
+          "url": "http://arxiv.org/abs/2607.25490v1",
+          "title": "An Exact Obstruction to Uniform Average Mixing on $P_{11}$",
+          "arxiv": "2607.25490v1",
+          "position": 1,
+          "category": "exact",
+          "normalized_keys": [
+            "arxiv:2607.25490",
+            "url:arxiv.org/abs/2607.25490v1"
+          ],
+          "labels": [
+            "Kang exact obstruction to uniform average mixing on P11"
+          ],
+          "effective_version": "1"
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-parent-source",
+      "split": "regression",
+      "kind": "lookup",
+      "route": "openalex",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "10": 1
+        },
+        "first_exact_rank": 1,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "exact": 1
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://api.openalex.org/works/https://doi.org/10.48550/arxiv.2404.02236",
+        "http_status": 200,
+        "response_bytes": 16543,
+        "usage_headers": {
+          "x-ratelimit-limit": "1000",
+          "x-ratelimit-remaining": "468",
+          "x-ratelimit-credits-used": "0"
+        },
+        "status": "ok",
+        "duration_ms": 144
+      },
+      "candidates": [
+        {
+          "id": "https://openalex.org/W4402789272",
+          "url": "http://dx.doi.org/10.1515/spma-2024-0025",
+          "title": "Selected open problems in continuous-time quantum walks",
+          "doi": "https://doi.org/10.1515/spma-2024-0025",
+          "arxiv": "https://arxiv.org/abs/2404.02236",
+          "position": 1,
+          "category": "exact",
+          "normalized_keys": [
+            "arxiv:2404.02236",
+            "doi:10.1515/spma-2024-0025",
+            "url:arxiv.org/abs/2404.02236",
+            "url:doi.org/10.1515/spma-2024-0025",
+            "url:dx.doi.org/10.1515/spma-2024-0025",
+            "url:openalex.org/w4402789272"
+          ],
+          "labels": [
+            "Coutinho–Guo survey containing the path mixing question in arXiv v1 §4.2"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-path-mixing-prior-work",
+      "split": "regression",
+      "kind": "search",
+      "route": "openalex",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "unjudged": 10
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://api.openalex.org/works?search=continuous+time+quantum+walk+uniform+average+mixing+path+graphs+random+time&per_page=10",
+        "http_status": 200,
+        "response_bytes": 204212,
+        "usage_headers": {
+          "x-ratelimit-limit": "1000",
+          "x-ratelimit-remaining": "458",
+          "x-ratelimit-credits-used": "10"
+        },
+        "status": "ok",
+        "duration_ms": 488
+      },
+      "candidates": [
+        {
+          "id": "https://openalex.org/W2069076235",
+          "url": "https://doi.org/10.1016/j.jcta.2013.05.006",
+          "title": "Average mixing of continuous quantum walks",
+          "doi": "https://doi.org/10.1016/j.jcta.2013.05.006",
+          "arxiv": "https://arxiv.org/abs/1103.2578",
+          "position": 1,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1103.2578",
+            "doi:10.1016/j.jcta.2013.05.006",
+            "url:arxiv.org/abs/1103.2578",
+            "url:doi.org/10.1016/j.jcta.2013.05.006",
+            "url:openalex.org/w2069076235"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W1620555868",
+          "url": "https://doi.org/10.26421/qic7.8-4",
+          "title": "Universal Mixing of Quantum Walk on Graphs",
+          "doi": "https://doi.org/10.26421/qic7.8-4",
+          "arxiv": "https://arxiv.org/abs/quant-ph/0608044",
+          "position": 2,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:quant-ph/0608044",
+            "doi:10.26421/qic7.8-4",
+            "url:arxiv.org/abs/quant-ph/0608044",
+            "url:doi.org/10.26421/qic7.8-4",
+            "url:openalex.org/w1620555868"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W2160185408",
+          "url": "https://doi.org/10.1080/00107151031000110776",
+          "title": "Quantum random walks: An introductory overview",
+          "doi": "https://doi.org/10.1080/00107151031000110776",
+          "arxiv": "https://arxiv.org/abs/quant-ph/0303081",
+          "position": 3,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:quant-ph/0303081",
+            "doi:10.1080/00107151031000110776",
+            "url:arxiv.org/abs/quant-ph/0303081",
+            "url:doi.org/10.1080/00107151031000110776",
+            "url:openalex.org/w2160185408"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W2963671227",
+          "url": "https://doi.org/10.1016/j.jcta.2019.05.003",
+          "title": "Discrete-time quantum walks and graph structures",
+          "doi": "https://doi.org/10.1016/j.jcta.2019.05.003",
+          "arxiv": "https://arxiv.org/abs/1701.04474",
+          "position": 4,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1701.04474",
+            "doi:10.1016/j.jcta.2019.05.003",
+            "url:arxiv.org/abs/1701.04474",
+            "url:doi.org/10.1016/j.jcta.2019.05.003",
+            "url:openalex.org/w2963671227"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W2145752668",
+          "url": "https://doi.org/10.1007/s11128-012-0424-5",
+          "title": "Time averaged distribution of a discrete-time quantum walk on the path",
+          "doi": "https://doi.org/10.1007/s11128-012-0424-5",
+          "arxiv": "https://arxiv.org/abs/1112.4036",
+          "position": 5,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1112.4036",
+            "doi:10.1007/s11128-012-0424-5",
+            "url:arxiv.org/abs/1112.4036",
+            "url:doi.org/10.1007/s11128-012-0424-5",
+            "url:openalex.org/w2145752668"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W1499230364",
+          "url": "http://arxiv.org/abs/quant-ph/0308073",
+          "title": "A note on graphs resistant to quantum uniform mixing",
+          "doi": "https://doi.org/10.48550/arxiv.quant-ph/0308073",
+          "arxiv": "https://arxiv.org/abs/quant-ph/0308073",
+          "position": 6,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:quant-ph/0308073",
+            "doi:10.48550/arxiv.quant-ph/0308073",
+            "url:arxiv.org/abs/quant-ph/0308073",
+            "url:doi.org/10.48550/arxiv.quant-ph/0308073",
+            "url:openalex.org/w1499230364"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W2004855787",
+          "url": "https://doi.org/10.1016/j.physrep.2011.01.002",
+          "title": "Continuous-time quantum walks: Models for coherent transport on complex networks",
+          "doi": "https://doi.org/10.1016/j.physrep.2011.01.002",
+          "arxiv": "https://arxiv.org/abs/1101.2572",
+          "position": 7,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1101.2572",
+            "doi:10.1016/j.physrep.2011.01.002",
+            "url:arxiv.org/abs/1101.2572",
+            "url:doi.org/10.1016/j.physrep.2011.01.002",
+            "url:openalex.org/w2004855787"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W2077767282",
+          "url": "https://doi.org/10.1007/s11128-012-0432-5",
+          "title": "Quantum walks: a comprehensive review",
+          "doi": "https://doi.org/10.1007/s11128-012-0432-5",
+          "arxiv": "https://arxiv.org/abs/1201.4780",
+          "position": 8,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1201.4780",
+            "doi:10.1007/s11128-012-0432-5",
+            "url:arxiv.org/abs/1201.4780",
+            "url:doi.org/10.1007/s11128-012-0432-5",
+            "url:openalex.org/w2077767282"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W7204593218",
+          "url": "https://doi.org/10.1088/1402-4896/aea02d",
+          "title": "Self-trapping bounds for continuous-time nonlinear quantum walks on path and cycle graphs",
+          "doi": "https://doi.org/10.1088/1402-4896/aea02d",
+          "arxiv": "https://arxiv.org/abs/2605.20464",
+          "position": 9,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2605.20464",
+            "doi:10.1088/1402-4896/aea02d",
+            "url:arxiv.org/abs/2605.20464",
+            "url:doi.org/10.1088/1402-4896/aea02d",
+            "url:openalex.org/w7204593218"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W2137776315",
+          "url": "https://doi.org/10.1140/epjp/i2014-14103-6",
+          "title": "Discrete time quantum walks on percolation graphs",
+          "doi": "https://doi.org/10.1140/epjp/i2014-14103-6",
+          "arxiv": "https://arxiv.org/abs/1404.4509",
+          "position": 10,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:1404.4509",
+            "doi:10.1140/epjp/i2014-14103-6",
+            "url:arxiv.org/abs/1404.4509",
+            "url:doi.org/10.1140/epjp/i2014-14103-6",
+            "url:openalex.org/w2137776315"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-xy-chain-alias",
+      "split": "regression",
+      "kind": "search",
+      "route": "openalex",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "10": 1
+        },
+        "first_exact_rank": 1,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "exact": 1,
+          "unjudged": 9
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://api.openalex.org/works?search=readout+time+XY+chain+Bohr+frequencies+uniform+mixing&per_page=10",
+        "http_status": 200,
+        "response_bytes": 377637,
+        "usage_headers": {
+          "x-ratelimit-limit": "1000",
+          "x-ratelimit-remaining": "448",
+          "x-ratelimit-credits-used": "10"
+        },
+        "status": "ok",
+        "duration_ms": 424
+      },
+      "candidates": [
+        {
+          "id": "https://openalex.org/W7213365389",
+          "url": "https://arxiv.org/abs/2609.14463",
+          "title": "Arithmetic of Bohr Frequencies Governs Uniform Mixing in Randomly Timed Quantum Spin Chains",
+          "doi": "https://doi.org/10.48550/arxiv.2609.14463",
+          "arxiv": "https://arxiv.org/abs/2609.14463",
+          "position": 1,
+          "category": "exact",
+          "normalized_keys": [
+            "arxiv:2609.14463",
+            "doi:10.48550/arxiv.2609.14463",
+            "url:arxiv.org/abs/2609.14463",
+            "url:doi.org/10.48550/arxiv.2609.14463",
+            "url:openalex.org/w7213365389"
+          ],
+          "labels": [
+            "Same Kang paper found via XY chain and readout-time terminology"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W2765581744",
+          "url": "http://hdl.handle.net/2123/17366",
+          "title": "Integrated Readout at the Quantum-Classical Interface of Semiconductor Qubits",
+          "position": 2,
+          "category": "unjudged",
+          "normalized_keys": [
+            "url:hdl.handle.net/2123/17366",
+            "url:openalex.org/w2765581744"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W7135331159",
+          "url": "https://kops.uni-konstanz.de/handle/123456789/67745",
+          "title": "NMR spectroscopy of ubiquitin chains : Linkage chemistry and chain behavior",
+          "position": 3,
+          "category": "unjudged",
+          "normalized_keys": [
+            "url:kops.uni-konstanz.de/handle/123456789/67745",
+            "url:openalex.org/w7135331159"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W7223373209",
+          "url": "https://arxiv.org/abs/2610.30398",
+          "title": "QuDPy-FDGF: A Python-Based Tool for Computing Ultrafast Nonlinear Optical Responses Using Frequency Domain Green's Functions",
+          "doi": "https://doi.org/10.48550/arxiv.2610.30398",
+          "arxiv": "https://arxiv.org/abs/2610.30398",
+          "position": 4,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2610.30398",
+            "doi:10.48550/arxiv.2610.30398",
+            "url:arxiv.org/abs/2610.30398",
+            "url:doi.org/10.48550/arxiv.2610.30398",
+            "url:openalex.org/w7223373209"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W4383533486",
+          "url": "https://doi.org/10.1103/revmodphys.95.031001",
+          "title": "Colloquium: Quantum and classical discrete time crystals",
+          "doi": "https://doi.org/10.1103/revmodphys.95.031001",
+          "arxiv": "https://arxiv.org/abs/2305.08904",
+          "position": 5,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2305.08904",
+            "doi:10.1103/revmodphys.95.031001",
+            "url:arxiv.org/abs/2305.08904",
+            "url:doi.org/10.1103/revmodphys.95.031001",
+            "url:openalex.org/w4383533486"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W1918021998",
+          "url": "http://cds.cern.ch/record/1354254",
+          "title": "Charm production in the OPERA experiment and the study of a high temperature superconducting solenoid for a liquid argon time projection chamber",
+          "doi": "https://doi.org/10.3929/ethz-a-006250635",
+          "position": 6,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.3929/ethz-a-006250635",
+            "url:cds.cern.ch/record/1354254",
+            "url:doi.org/10.3929/ethz-a-006250635",
+            "url:openalex.org/w1918021998"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W1859829334",
+          "url": "http://dissertations.umi.com/gsas.harvard:10208",
+          "title": "Time-Dependent Density Functional Theory for Open Quantum Systems and Quantum Computation",
+          "position": 7,
+          "category": "unjudged",
+          "normalized_keys": [
+            "url:dissertations.umi.com/gsas.harvard:10208",
+            "url:openalex.org/w1859829334"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W7239374975",
+          "url": "https://arxiv.org/abs/2611.28906",
+          "title": "Long-time dynamics of open quantum systems: mathematical and physical aspects",
+          "doi": "https://doi.org/10.48550/arxiv.2611.28906",
+          "arxiv": "https://arxiv.org/abs/2611.28906",
+          "position": 8,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2611.28906",
+            "doi:10.48550/arxiv.2611.28906",
+            "url:arxiv.org/abs/2611.28906",
+            "url:doi.org/10.48550/arxiv.2611.28906",
+            "url:openalex.org/w7239374975"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W3142777183",
+          "url": "https://doi.org/10.1103/physreva.103.042208",
+          "title": "Magnetic-field measurement and analysis for the Muon g − 2 Experiment at Fermilab",
+          "doi": "https://doi.org/10.1103/physreva.103.042208",
+          "arxiv": "https://arxiv.org/abs/2104.03201",
+          "position": 9,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2104.03201",
+            "doi:10.1103/physreva.103.042208",
+            "url:arxiv.org/abs/2104.03201",
+            "url:doi.org/10.1103/physreva.103.042208",
+            "url:openalex.org/w3142777183"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W7128999893",
+          "url": "https://arxiv.org/abs/2602.12539",
+          "title": "Predicting properties of quantum thermal states from a single trajectory",
+          "doi": "https://doi.org/10.48550/arxiv.2602.12539",
+          "arxiv": "https://arxiv.org/abs/2602.12539",
+          "position": 10,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2602.12539",
+            "doi:10.48550/arxiv.2602.12539",
+            "url:arxiv.org/abs/2602.12539",
+            "url:doi.org/10.48550/arxiv.2602.12539",
+            "url:openalex.org/w7128999893"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-p11-obstruction",
+      "split": "regression",
+      "kind": "search",
+      "route": "openalex",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "unjudged": 10
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://api.openalex.org/works?search=uniform+average+mixing+path+P11+exact+obstruction+random+observation+time&per_page=10",
+        "http_status": 200,
+        "response_bytes": 189774,
+        "usage_headers": {
+          "x-ratelimit-limit": "1000",
+          "x-ratelimit-remaining": "438",
+          "x-ratelimit-credits-used": "10"
+        },
+        "status": "ok",
+        "duration_ms": 314
+      },
+      "candidates": [
+        {
+          "id": "https://openalex.org/W7220464529",
+          "url": "https://doi.org/10.24108/preprints-3116542",
+          "title": "Asymptotic Filamentary Universality in Universal Modular Dynamics",
+          "doi": "https://doi.org/10.24108/preprints-3116542",
+          "position": 1,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.24108/preprints-3116542",
+            "url:doi.org/10.24108/preprints-3116542",
+            "url:openalex.org/w7220464529"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W7214806507",
+          "url": "https://arxiv.org/abs/2609.35055",
+          "title": "Universality and Generalization of Causal Transformers Across Context Lengths",
+          "doi": "https://doi.org/10.48550/arxiv.2609.35055",
+          "arxiv": "https://arxiv.org/abs/2609.35055",
+          "position": 2,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2609.35055",
+            "doi:10.48550/arxiv.2609.35055",
+            "url:arxiv.org/abs/2609.35055",
+            "url:doi.org/10.48550/arxiv.2609.35055",
+            "url:openalex.org/w7214806507"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W2505487656",
+          "url": "https://doi.org/10.2172/1191125",
+          "title": "LLE Review Quarterly Report (July - September 2004). Volume 100",
+          "doi": "https://doi.org/10.2172/1191125",
+          "position": 3,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.2172/1191125",
+            "url:doi.org/10.2172/1191125",
+            "url:openalex.org/w2505487656"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W7223787710",
+          "url": "https://arxiv.org/abs/2610.33835",
+          "title": "Hessian-Similar Optimization with Capped Participation: Lower Bounds and Virtual Masters",
+          "doi": "https://doi.org/10.48550/arxiv.2610.33835",
+          "arxiv": "https://arxiv.org/abs/2610.33835",
+          "position": 4,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2610.33835",
+            "doi:10.48550/arxiv.2610.33835",
+            "url:arxiv.org/abs/2610.33835",
+            "url:doi.org/10.48550/arxiv.2610.33835",
+            "url:openalex.org/w7223787710"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W7220466733",
+          "url": "https://arxiv.org/abs/2610.03670",
+          "title": "Classical Algorithms for Bipartite Quantum Max-Cut on Dense Expanders",
+          "doi": "https://doi.org/10.48550/arxiv.2610.03670",
+          "arxiv": "https://arxiv.org/abs/2610.03670",
+          "position": 5,
+          "category": "unjudged",
+          "normalized_keys": [
+            "arxiv:2610.03670",
+            "doi:10.48550/arxiv.2610.03670",
+            "url:arxiv.org/abs/2610.03670",
+            "url:doi.org/10.48550/arxiv.2610.03670",
+            "url:openalex.org/w7220466733"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W7223106824",
+          "url": "https://doi.org/10.5281/zenodo.23541901",
+          "title": "Crystals, quasicrystals and autocrystals. Aperiodic order from local rules: Markov-field types, self-assembly and a route to Turing-complete matter",
+          "doi": "https://doi.org/10.5281/zenodo.23541901",
+          "position": 6,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.5281/zenodo.23541901",
+            "url:doi.org/10.5281/zenodo.23541901",
+            "url:openalex.org/w7223106824"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W2225868030",
+          "url": "https://hdl.handle.net/10852/9014",
+          "title": "Simulation and design of MIMO algorithms for correlated wireless channels",
+          "position": 7,
+          "category": "unjudged",
+          "normalized_keys": [
+            "url:hdl.handle.net/10852/9014",
+            "url:openalex.org/w2225868030"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W4234627521",
+          "url": "https://doi.org/10.36263/nijest.2017.01",
+          "title": "March 2017",
+          "doi": "https://doi.org/10.36263/nijest.2017.01",
+          "position": 8,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.36263/nijest.2017.01",
+            "url:doi.org/10.36263/nijest.2017.01",
+            "url:openalex.org/w4234627521"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W116190544",
+          "url": "https://etheses.durham.ac.uk/id/eprint/2526/1/2526_537.pdf",
+          "title": "Characterisation of MIMO radio propagation channels",
+          "position": 9,
+          "category": "unjudged",
+          "normalized_keys": [
+            "url:etheses.durham.ac.uk/id/eprint/2526/1/2526_537.pdf",
+            "url:openalex.org/w116190544"
+          ]
+        },
+        {
+          "id": "https://openalex.org/W4229890499",
+          "url": "https://doi.org/10.1007/s12028-012-9775-0",
+          "title": "Neurocritical Care Society 10th Annual Meeting: October 4 - 7, 2012 Sheraton Denver Downtown Hotel Denver, Colorado",
+          "doi": "https://doi.org/10.1007/s12028-012-9775-0",
+          "position": 10,
+          "category": "unjudged",
+          "normalized_keys": [
+            "doi:10.1007/s12028-012-9775-0",
+            "url:doi.org/10.1007/s12028-012-9775-0",
+            "url:openalex.org/w4229890499"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-parent-source",
+      "split": "regression",
+      "kind": "lookup",
+      "route": "delphi",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {},
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://delphi.science/api/v1/get/arxiv/2404.02236",
+        "http_status": 404,
+        "detail": "HTTP 404",
+        "status": "empty",
+        "duration_ms": 143
+      },
+      "candidates": []
+    },
+    {
+      "case": "arxp-30034-path-mixing-prior-work",
+      "split": "regression",
+      "kind": "search",
+      "route": "delphi",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {},
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://delphi.science/api/v1/find?q=continuous+time+quantum+walk+uniform+average+mixing+path+graphs+random+time&limit=10",
+        "http_status": 200,
+        "response_bytes": 177,
+        "status": "empty",
+        "duration_ms": 186
+      },
+      "candidates": []
+    },
+    {
+      "case": "arxp-30034-xy-chain-alias",
+      "split": "regression",
+      "kind": "search",
+      "route": "delphi",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 1,
+          "3": 1,
+          "5": 1,
+          "10": 1
+        },
+        "first_exact_rank": 1,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "exact": 1
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://delphi.science/api/v1/find?q=readout+time+XY+chain+Bohr+frequencies+uniform+mixing&limit=10",
+        "http_status": 200,
+        "response_bytes": 837,
+        "status": "ok",
+        "duration_ms": 131
+      },
+      "candidates": [
+        {
+          "id": "arxiv/2609.14463",
+          "url": "https://arxiv.org/abs/2609.14463",
+          "title": "Arithmetic of Bohr Frequencies Governs Uniform Mixing in Randomly Timed Quantum Spin Chains",
+          "page": "https://delphi.science/r/arxiv/2609.14463",
+          "source": "arxiv",
+          "position": 1,
+          "category": "exact",
+          "normalized_keys": [
+            "arxiv:2609.14463",
+            "url:arxiv.org/abs/2609.14463",
+            "url:delphi.science/r/arxiv/2609.14463"
+          ],
+          "labels": [
+            "Same Kang paper found via XY chain and readout-time terminology"
+          ]
+        }
+      ]
+    },
+    {
+      "case": "arxp-30034-p11-obstruction",
+      "split": "regression",
+      "kind": "search",
+      "route": "delphi",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {},
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://delphi.science/api/v1/find?q=uniform+average+mixing+path+P11+exact+obstruction+random+observation+time&limit=10",
+        "http_status": 200,
+        "response_bytes": 175,
+        "status": "empty",
+        "duration_ms": 109
+      },
+      "candidates": []
+    },
+    {
+      "case": "arxp-30034-random-time-paths-pr",
+      "split": "regression",
+      "kind": "search",
+      "route": "delphi",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 0,
+          "5": 0,
+          "10": 0
+        },
+        "first_exact_rank": null,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {},
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://delphi.science/api/v1/find?q=ARXP-30034+exact+uniform+random-time+quantum+mixing+on+paths+Unsolved+Science&limit=10",
+        "http_status": 200,
+        "response_bytes": 179,
+        "status": "empty",
+        "duration_ms": 113
+      },
+      "candidates": []
+    },
+    {
+      "case": "arxp-30034-random-time-paths-pr",
+      "split": "regression",
+      "kind": "search",
+      "route": "github",
+      "metrics": {
+        "gold_targets": 1,
+        "exact_hits": {
+          "1": 0,
+          "3": 1,
+          "5": 1,
+          "10": 1
+        },
+        "first_exact_rank": 3,
+        "first_version_exact_rank": null,
+        "first_status_exact_rank": null,
+        "counts": {
+          "neighbors": 3,
+          "exact": 1
+        },
+        "mislabeled_candidates": 0
+      },
+      "receipt": {
+        "method": "GET",
+        "url": "https://api.github.com/search/issues?q=repo%3AOkidoki9903%2Funsolved-science+is%3Apr+%22ARXP-30034%22&per_page=10",
+        "http_status": 200,
+        "response_bytes": 15715,
+        "usage_headers": {
+          "x-ratelimit-limit": "10",
+          "x-ratelimit-remaining": "9"
+        },
+        "status": "ok",
+        "duration_ms": 384
+      },
+      "candidates": [
+        {
+          "url": "https://github.com/Okidoki9903/unsolved-science/pull/1224",
+          "title": "[ARXP-30034] Solution: Explicit infinite family of connected graphs with rank-2 average mixing matrix resol...",
+          "position": 1,
+          "category": "neighbors",
+          "normalized_keys": [
+            "github:okidoki9903/unsolved-science#1224",
+            "repo:okidoki9903/unsolved-science",
+            "url:github.com/okidoki9903/unsolved-science/pull/1224"
+          ],
+          "labels": [
+            "ARXP-30034 work on rank of the Cesàro average or the instantaneous nine-cycle"
+          ]
+        },
+        {
+          "url": "https://github.com/Okidoki9903/unsolved-science/pull/1219",
+          "title": "[ARXP-30034] Exclude an infinite family of quantum-walk rank counterexamples",
+          "position": 2,
+          "category": "neighbors",
+          "normalized_keys": [
+            "github:okidoki9903/unsolved-science#1219",
+            "repo:okidoki9903/unsolved-science",
+            "url:github.com/okidoki9903/unsolved-science/pull/1219"
+          ],
+          "labels": [
+            "ARXP-30034 work on rank of the Cesàro average or the instantaneous nine-cycle"
+          ]
+        },
+        {
+          "url": "https://github.com/Okidoki9903/unsolved-science/pull/1963",
+          "title": "[ARXP-30034] Exact uniform random-time quantum mixing on infinitely many paths",
+          "position": 3,
+          "category": "exact",
+          "normalized_keys": [
+            "github:okidoki9903/unsolved-science#1963",
+            "repo:okidoki9903/unsolved-science",
+            "url:github.com/okidoki9903/unsolved-science/pull/1963"
+          ],
+          "labels": [
+            "Open PR #1963 reporting partial positive families and the P8 construction"
+          ]
+        },
+        {
+          "url": "https://github.com/Okidoki9903/unsolved-science/pull/1185",
+          "title": "[ARXP-30034] Separate the nine-cycle result from the average-mixing rank problem",
+          "position": 4,
+          "category": "neighbors",
+          "normalized_keys": [
+            "github:okidoki9903/unsolved-science#1185",
+            "repo:okidoki9903/unsolved-science",
+            "url:github.com/okidoki9903/unsolved-science/pull/1185"
+          ],
+          "labels": [
+            "ARXP-30034 work on rank of the Cesàro average or the instantaneous nine-cycle"
+          ]
+        }
+      ]
+    }
+  ]
+}

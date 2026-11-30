@@ -51,6 +51,7 @@ func Module(logger *log.Logger, repoRoot string, db *database.RoutedDB) module.M
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: connectPath, Handler: connectHandler}, connectx.ServiceMount{Path: durablePath, Handler: durableHandler}, connectx.ServiceMount{Path: selectedPath, Handler: selectedHandler})
 			connectx.RegisterServices(r, connectx.ServiceMount{Path: lifecyclePath, Handler: lifecycle.LoopbackOnly(lifecycleHandler)})
 			r.HandleFunc("/api/v1/validation/catalog", handler.CatalogHTTP).Methods("GET")
+			r.HandleFunc("/api/v1/search/scenario-phase-evidence", handler.SearchScenarioPhaseEvidence).Methods("POST")
 		},
 		Endpoints: Endpoints,
 	}
@@ -178,5 +179,14 @@ var Endpoints = []module.EndpointDescriptor{
 		Request:     &module.Schema{Type: "object", Properties: map[string]string{"scenario": "string", "path": "string", "rule_ids": "[]string"}},
 		Response:    &module.Schema{Type: "object", Properties: map[string]string{"scenario": "string", "applied": "bool", "candidates": "[]scenario_validation.v1.FixCandidate", "messages": "[]string"}},
 		Errors:      []module.ErrorDesc{{Status: 400, Code: "invalid_argument", Description: "Scenario/path is missing or cannot be resolved"}},
+	},
+	{
+		ID: "search_scenario_phase_evidence", Path: "/api/v1/search/scenario-phase-evidence", Method: "POST",
+		Summary:     "Search one scenario's latest durable validation phase and findings",
+		Description: "Reads only the latest durable Workflow Health validation run for an exact scenario. Returns historical phase/findings, captured/current Test Genie source identity scopes, and freshness. Identity mismatch is STALE; missing or unqualified evidence is UNKNOWN. Current test health is always UNKNOWN because this response is not an independent current test result; an active latest run never falls back to an older run.",
+		Category:    "search",
+		Request:     &module.Schema{Type: "object", Properties: map[string]string{"scenario": "exact scenario slug (required)", "query": "string (required)", "limit": "integer (default 5, max 10)"}},
+		Response:    &module.Schema{Type: "object", Properties: map[string]string{"currentTestHealth": "string (always UNKNOWN)", "results": "array<latest durable phase and finding evidence with per-scope captured/current identities>", "degradations": "array<{code,reason}>"}},
+		Errors:      []module.ErrorDesc{{Status: 400, Code: "invalid_argument", Description: "Scenario scope, query, limit, or request body is invalid"}},
 	},
 }

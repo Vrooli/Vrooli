@@ -115,6 +115,40 @@ func TestRepositoryFreezesBrowserSelectionAcrossCASAndReopen(t *testing.T) {
 	require.Equal(t, retained.BrowserCasePaths, interrupted[0].BrowserCasePaths)
 }
 
+func TestLatestForScenarioKeepsActiveLatestInsteadOfOlderTerminalAndDoesNotCrossScenario(t *testing.T) {
+	database := db.NewSQLite(t)
+	require.NoError(t, apidb.EnsureSchemas(context.Background(), database, apidb.SchemaProviderFunc(Schema)))
+	repo := Repository{DB: database}
+	base := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
+	for _, record := range []Record{
+		{Run: core.Run{ID: "demo-old", Target: core.Target{Scenario: "demo", Path: "/repo/scenarios/demo"}, IdempotencyKey: "demo-old", State: core.StateQueued, CreatedAt: base, Version: 1}},
+		{Run: core.Run{ID: "other-new", Target: core.Target{Scenario: "other", Path: "/repo/scenarios/other"}, IdempotencyKey: "other-new", State: core.StateQueued, CreatedAt: base.Add(time.Hour), Version: 1}},
+		{Run: core.Run{ID: "demo-new", Target: core.Target{Scenario: "demo", Path: "/repo/scenarios/demo"}, IdempotencyKey: "demo-new", State: core.StateQueued, CreatedAt: base.Add(2 * time.Hour), Version: 1}},
+	} {
+		require.NoError(t, repo.Create(context.Background(), record))
+	}
+	older, err := repo.Get(context.Background(), "demo-old")
+	require.NoError(t, err)
+	running, err := core.Transition(older.Run, core.EventClaim, base.Add(15*time.Minute))
+	require.NoError(t, err)
+	running.Version++
+	older.Run = running
+	require.NoError(t, repo.Update(context.Background(), older, 1))
+	older, err = repo.Get(context.Background(), "demo-old")
+	require.NoError(t, err)
+	completed, err := core.Transition(older.Run, core.EventSucceed, base.Add(30*time.Minute))
+	require.NoError(t, err)
+	completed.Version++
+	older.Run = completed
+	require.NoError(t, repo.Update(context.Background(), older, 2))
+	latest, err := repo.LatestForScenario(context.Background(), "demo")
+	require.NoError(t, err)
+	require.Equal(t, "demo-new", latest.Run.ID)
+	require.Equal(t, core.StateQueued, latest.Run.State, "the active latest run is returned despite an older terminal result")
+	_, err = repo.LatestForScenario(context.Background(), "missing")
+	require.Error(t, err)
+}
+
 func TestRepositoryOldRowsRemainDefaultAndEmptySelectionNeverWrites(t *testing.T) {
 	database := db.NewSQLite(t)
 	require.NoError(t, apidb.EnsureSchemas(context.Background(), database, apidb.SchemaProviderFunc(Schema)))
