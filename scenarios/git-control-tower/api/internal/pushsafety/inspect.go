@@ -3,6 +3,7 @@
 package pushsafety
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -17,6 +18,13 @@ import (
 const WarningBytes int64 = 50 * 1024 * 1024
 const GitHubLimitBytes int64 = 100 * 1024 * 1024
 const MaxCommits = 100
+
+// MaxTreeScanBytes bounds aggregate output when attributing oversized blobs
+// across every outgoing commit snapshot. Each Git command is already bounded,
+// but without an aggregate budget a 100-commit range could still scan and
+// return the same large trees repeatedly. Exceeding this limit leaves the
+// safety report unknown instead of presenting partial provenance as complete.
+const MaxTreeScanBytes = 256 * 1024 * 1024
 
 // Commands is the process boundary. Tests inject a recording fake; production
 // supplies a bounded runner with credential handling and sanitized Git env.
@@ -175,22 +183,35 @@ func Inspect(ctx context.Context, c Commands, repo, remote, branch string) Repor
 	// Tree records use NUL delimiters, so tabs/newlines and pathspec characters
 	// in filenames remain literal. Scan every commit, including later deletions.
 	if len(large) > 0 {
+		var scannedTreeBytes int
 		for _, commit := range r.Commits {
 			tree, e := c.Run(ctx, repo, nil, "ls-tree", "-r", "-z", commit)
 			if e != nil {
 				return fail("Affected file paths could not be completely inspected.")
 			}
-			for _, record := range strings.Split(string(tree), "\x00") {
-				if record == "" {
+			if len(tree) > MaxTreeScanBytes-scannedTreeBytes {
+				return fail("Affected file paths exceed the push-safety inspection budget; no complete safety result is available.")
+			}
+			scannedTreeBytes += len(tree)
+			records := tree
+			for len(records) > 0 {
+				recordEnd := bytes.IndexByte(records, 0)
+				record := records
+				if recordEnd >= 0 {
+					record, records = records[:recordEnd], records[recordEnd+1:]
+				} else {
+					records = nil
+				}
+				if len(record) == 0 {
 					continue
 				}
-				meta, path, ok := strings.Cut(record, "\t")
-				f := strings.Fields(meta)
+				meta, path, ok := bytes.Cut(record, []byte{'\t'})
+				f := bytes.Fields(meta)
 				if !ok || len(f) != 3 {
 					return fail("Affected tree metadata is incomplete.")
 				}
-				if i, ok := large[f[2]]; ok {
-					r.Files[i].Paths = appendUnique(r.Files[i].Paths, path)
+				if i, ok := large[string(f[2])]; ok {
+					r.Files[i].Paths = appendUnique(r.Files[i].Paths, string(path))
 					r.Files[i].Commits = appendUnique(r.Files[i].Commits, commit)
 				}
 			}

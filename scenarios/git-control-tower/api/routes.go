@@ -49,6 +49,7 @@ func (s *Server) setupRoutes() {
 
 	// Agent-manager endpoints
 	s.router.HandleFunc("/api/v1/agent/attachments/upload", s.handleAttachmentUpload).Methods("POST")
+	s.router.HandleFunc("/api/v1/agent/attachments/{id}", s.handleAttachmentDelete).Methods("DELETE")
 	s.router.HandleFunc("/api/v1/agent/run", s.handleAgentRunCreate).Methods("POST")
 	s.router.HandleFunc("/api/v1/agent/runs/{id}/continue", s.handleAgentRunContinue).Methods("POST")
 	s.router.HandleFunc("/api/v1/agent/runs/{id}/approve", s.handleAgentRunApprove).Methods("POST")

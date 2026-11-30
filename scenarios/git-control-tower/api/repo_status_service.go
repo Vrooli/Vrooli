@@ -57,7 +57,22 @@ func readRepoStatusSnapshot(ctx context.Context, git GitRunner, repoDir string) 
 	if err != nil {
 		return nil, err
 	}
-	return ParsePorcelainV2Status(out)
+	status, err := ParsePorcelainV2Status(out)
+	if err != nil {
+		return nil, err
+	}
+	status.Summary = summarizeRepoFiles(status.Files)
+	return status, nil
+}
+
+func summarizeRepoFiles(files RepoFilesStatus) RepoStatusSummary {
+	return RepoStatusSummary{
+		Staged:    len(files.Staged),
+		Unstaged:  len(files.Unstaged),
+		Untracked: len(files.Untracked),
+		Conflicts: len(files.Conflicts),
+		Ignored:   len(files.Ignored),
+	}
 }
 
 func getRepoStatus(ctx context.Context, deps RepoStatusDeps) (*RepoStatus, error) {
@@ -79,13 +94,7 @@ func getRepoStatus(ctx context.Context, deps RepoStatusDeps) (*RepoStatus, error
 	parsed.RepoDir = repoDir
 	parsed.Timestamp = time.Now().UTC()
 
-	parsed.Summary = RepoStatusSummary{
-		Staged:    len(parsed.Files.Staged),
-		Unstaged:  len(parsed.Files.Unstaged),
-		Untracked: len(parsed.Files.Untracked),
-		Conflicts: len(parsed.Files.Conflicts),
-		Ignored:   len(parsed.Files.Ignored),
-	}
+	parsed.Summary = summarizeRepoFiles(parsed.Files)
 	parsed.Scopes = detectScopes(repoDir, parsed.Files)
 	if deps.FastStatus {
 		// The Changes panel needs paths and status categories immediately. Diff

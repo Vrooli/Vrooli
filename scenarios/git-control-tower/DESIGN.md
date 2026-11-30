@@ -760,3 +760,41 @@ This ratifies the repository-contextual ledger direction above and authorizes
 desktop and mobile concept mockups for the separate review checkpoint. It does
 not authorize product UI code. The mockups are in
 `docs/mockups/worktree-ledger-concept.html`.
+
+## Commit surface options — proposal awaiting decision (2026-11-26)
+
+The operator asked for design options only: the live Commit section feels messy,
+inconsistent and unprofessional; it shifts too much and displays too much text.
+No product UI, data shape or authority rule changed in this proposal.
+
+Captured on the running app at a 319px rail and a 390px phone. The audit found
+three labels for one idea, two competing primary actions, seven status-container
+shapes, a failed-check block taking about three quarters of the visible card,
+an action label that truncates to "Commit…" at 96 files, four repeated count
+locations and four unrelated disclosure systems.
+
+Three directions were mocked across eight states (ready, checks running, checks
+failed, drafting + queue, options open, committing, nothing staged, history
+read-only), on desktop and phone:
+
+- **A — Quiet rail.** Keep Commit in the rail; one-line status, pinned footer,
+  popover options, compact scope summary. Lowest risk; still constrained by
+  319px.
+- **B — Commit desk (recommended).** A compact rail card keeps a one-click
+  commit; the main pane becomes a two-column desk for message and readiness.
+  Fixes the width root cause and gives checks, queue and options a stable home.
+- **C — Commit dock.** A never-moving status dock owns the action; a tabbed
+  sheet owns message, checks, queue and options. Most stable and most
+  context-preserving; the composer is one tap away.
+
+All options keep Title, optional Description, trailers, Suggest, checks,
+authority, queue, push, amend/conventional/skip-hooks, explicit override
+actions and a read-only history variant. Applying a suggestion still fills
+fields only; committing remains separate.
+
+Artifact: `docs/mockups/commit-section-options.html` (self-contained; source
+captures under `docs/mockups/commit-audit/`). Verified in Chrome at 1600, 1440,
+390 and 320px with no page overflow; images and state switching loaded from the
+self-contained file. This is a proposal, not a ratified concept or implemented
+UI. The next decision is the direction, and whether the composer may become a
+separate mode (B) or a docked sheet (C).

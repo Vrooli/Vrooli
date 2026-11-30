@@ -38,7 +38,7 @@ func (s *Server) createCommitConnect(ctx context.Context, req *repov1.CreateComm
 	}
 	// The write budget covers the configured pre-commit check; a fixed 30
 	// seconds cut off any slower check.
-	writeCtx, cancel := context.WithTimeout(ctx, s.commitWriteTimeout(ctx, repo.Path, req.GetSkipPrecommitOnce()))
+	writeCtx, cancel := context.WithTimeout(ctx, s.commitWriteTimeout(ctx, repo.Path, req.GetSkipPrecommitOnce(), commitGitTimeout))
 	defer cancel()
 	cleanStaleLock(repo.Path)
 	unlock, err := s.repoLock.Acquire(writeCtx, repo.Path)

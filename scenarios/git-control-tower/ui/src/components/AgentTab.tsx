@@ -45,20 +45,14 @@ import {
   RUN_STATUS,
   ACTIVE_STATUSES,
   uploadAgentAttachment,
+  deleteAgentAttachment,
   type AgentContextItem,
-  type AgentRunEvent,
   type RepoFileStats,
 } from "../lib/api";
 import { fetchExternalUrl } from "../lib/api-internals";
 import { buildChatMessages } from "./AgentTabTypes";
 
 const AGENT_PROFILE_KEY = "gct.agent.defaultProfileId";
-
-interface RunEventState {
-  runId: string | null | undefined;
-  events: AgentRunEvent[];
-  lastSequence: number;
-}
 
 // ── Props ───────────────────────────────────────────────────────────
 
@@ -112,16 +106,6 @@ export function AgentTab({
       setInternalRunId(id);
     }
   }, [onActiveRunIdChange]);
-  const [runEventState, setRunEventState] = useState<RunEventState>(() => ({
-    runId: activeRunId,
-    events: [],
-    lastSequence: -1,
-  }));
-  // Run identity and its transcript move as one cache value. If a parent
-  // restores a different run, the old events disappear during that render,
-  // before an effect can clear state.
-  const events = runEventState.runId === activeRunId ? runEventState.events : [];
-  const lastEventSequence = runEventState.runId === activeRunId ? runEventState.lastSequence : -1;
   const [showRunHistory, setShowRunHistory] = useState(false);
 
   // Scroll tracking
@@ -167,7 +151,11 @@ export function AgentTab({
     async (file: File) => uploadAgentAttachment(file, repoId ?? undefined),
     [repoId]
   );
-  const { attachments, addAttachment, removeAttachment, clearAttachments, isUploading, getUploadedIds } = useAttachments(uploadAttachment);
+  const deleteAttachment = useCallback(
+    async (id: string) => deleteAgentAttachment(id, repoId ?? undefined),
+    [repoId]
+  );
+  const { attachments, addAttachment, removeAttachment, clearAttachments, isUploading, getUploadedIds } = useAttachments(uploadAttachment, deleteAttachment);
   const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) addAttachment(file);
@@ -181,7 +169,8 @@ export function AgentTab({
 
   const isActiveRun = activeRun.data && ([...ACTIVE_STATUSES, RUN_STATUS.NEEDS_REVIEW] as string[]).includes(activeRun.data.status);
   const shouldPollDiff = activeRun.data?.status === RUN_STATUS.NEEDS_REVIEW && agentManagerAvailable;
-  const runEvents = useAgentRunEvents(activeRunId, scenarioSlug, lastEventSequence, agentManagerAvailable && !!activeRunId, repoId, activeRun.data?.status);
+  const runEvents = useAgentRunEvents(activeRunId, scenarioSlug, -1, agentManagerAvailable && !!activeRunId, repoId, activeRun.data?.status);
+  const events = runEvents.data?.events ?? [];
   const runDiff = useAgentRunDiff(activeRunId, scenarioSlug, shouldPollDiff, repoId);
 
   const createRun = useCreateAgentRun(repoId);
@@ -199,27 +188,6 @@ export function AgentTab({
       if (active) setActiveRunId(active.id);
     }
   }, [activeRunId, runs.data, setActiveRunId]);
-
-  // Accumulate events
-  useEffect(() => {
-    if (activeRunId && runEvents.data?.events?.length) {
-      const incoming = runEvents.data.events;
-      // Guard: ignore events from a different run
-      if (incoming.some((event) => event.runId && event.runId !== activeRunId)) return;
-      setRunEventState((previous) => {
-        const current = previous.runId === activeRunId ? previous.events : [];
-        const seen = new Set(current.map((event) => event.id));
-        const additions = incoming.filter((event) => !seen.has(event.id));
-        if (additions.length === 0 && previous.runId === activeRunId) return previous;
-        const merged = [...current, ...additions].sort((a, b) => a.sequence - b.sequence);
-        return {
-          runId: activeRunId,
-          events: merged,
-          lastSequence: merged[merged.length - 1]?.sequence ?? -1,
-        };
-      });
-    }
-  }, [runEvents.data, activeRunId]);
 
   // Scroll tracking
   const handleScroll = useCallback(() => {
@@ -283,10 +251,9 @@ export function AgentTab({
       {
         onSuccess: (resp) => {
           setActiveRunId(resp.runId);
-          setRunEventState({ runId: resp.runId, events: [], lastSequence: -1 });
           setMessage("");
           onClearContext();
-          clearAttachments();
+          clearAttachments({ preserveIds: uploadedIds });
         },
       }
     );
@@ -301,7 +268,7 @@ export function AgentTab({
       {
         onSuccess: () => {
           setMessage("");
-          clearAttachments();
+          clearAttachments({ preserveIds: uploadedIds });
         },
       }
     );
@@ -403,7 +370,6 @@ export function AgentTab({
                       type="button"
                       onClick={() => {
                         setActiveRunId(run.id);
-                        setRunEventState({ runId: run.id, events: [], lastSequence: -1 });
                         setShowRunHistory(false);
                       }}
                       className={`w-full flex items-center gap-2 px-3 py-2 text-xs hover:bg-slate-800/60 ${
@@ -456,7 +422,6 @@ export function AgentTab({
               size="sm"
               onClick={() => {
                 setActiveRunId(null);
-                setRunEventState({ runId: null, events: [], lastSequence: -1 });
               }}
               className="h-6 text-[11px] gap-1"
               style={{ background: "transparent" }}
@@ -670,7 +635,6 @@ export function AgentTab({
             size="sm"
             onClick={() => {
               setActiveRunId(null);
-              setRunEventState({ runId: null, events: [], lastSequence: -1 });
             }}
             className="h-8 text-xs gap-1"
             style={{ background: "transparent" }}

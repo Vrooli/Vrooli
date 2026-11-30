@@ -331,6 +331,7 @@ export {
   ACTIVE_STATUSES,
   TERMINAL_STATUSES,
   uploadAgentAttachment,
+  deleteAgentAttachment,
   fetchAgentProfiles,
   createAgentRun,
   fetchAgentRuns,

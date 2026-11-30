@@ -8,6 +8,86 @@ type Safety = { stagedFilesByPath?: ReadonlyMap<string, PushSafetyReport["staged
 const Context = createContext<Safety>({ label: "" });
 export const usePushSafety = () => useContext(Context);
 
+type CommitMatch = { hash: string; ambiguous: boolean };
+type PushSafetyIndex = {
+  commitPrefixes: Map<string, CommitMatch>;
+  fullCommitCounts: Map<string, number>;
+  firstBlockedCommits: Set<string>;
+  blockedFilesByPath: Map<string, PushSafetyReport["files"][number][]>;
+  stagedFilesByPath: Map<string, PushSafetyReport["stagedFiles"][number]>;
+  blockedPathCount: number;
+  outgoingPathCount: number;
+  stagedPathCount: number;
+};
+
+const pushSafetyIndexes = new WeakMap<PushSafetyReport, PushSafetyIndex>();
+
+function pushSafetyIndex(report: PushSafetyReport): PushSafetyIndex {
+  const cached = pushSafetyIndexes.get(report);
+  if (cached) return cached;
+
+  const commitPrefixes = new Map<string, CommitMatch>();
+  const fullCommitCounts = new Map<string, number>();
+  for (const hash of report.commits) {
+    fullCommitCounts.set(hash, (fullCommitCounts.get(hash) ?? 0) + 1);
+    for (let length = 7; length <= hash.length; length++) {
+      const prefix = hash.slice(0, length);
+      const existing = commitPrefixes.get(prefix);
+      if (existing) {
+        existing.ambiguous = true;
+      } else {
+        commitPrefixes.set(prefix, { hash, ambiguous: false });
+      }
+    }
+  }
+
+  const firstBlockedCommits = new Set<string>();
+  const blockedFilesByPath = new Map<string, PushSafetyReport["files"][number][]>();
+  const stagedFilesByPath = new Map<string, PushSafetyReport["stagedFiles"][number]>();
+  const outgoingPaths = new Set<string>();
+  const blockedPaths = new Set<string>();
+  const stagedPaths = new Set<string>();
+
+  for (const file of report.files) {
+    if (file.blocked && file.commits[0]) firstBlockedCommits.add(file.commits[0]);
+    for (const path of file.paths) {
+      outgoingPaths.add(path);
+      if (!file.blocked) continue;
+      blockedPaths.add(path);
+      const matching = blockedFilesByPath.get(path);
+      if (matching) matching.push(file);
+      else blockedFilesByPath.set(path, [file]);
+    }
+  }
+  for (const file of report.stagedFiles) {
+    for (const path of file.paths) {
+      stagedPaths.add(path);
+      if (!stagedFilesByPath.has(path)) stagedFilesByPath.set(path, file);
+    }
+  }
+
+  const index: PushSafetyIndex = {
+    commitPrefixes,
+    fullCommitCounts,
+    firstBlockedCommits,
+    blockedFilesByPath,
+    stagedFilesByPath,
+    blockedPathCount: blockedPaths.size,
+    outgoingPathCount: outgoingPaths.size,
+    stagedPathCount: stagedPaths.size,
+  };
+  pushSafetyIndexes.set(report, index);
+  return index;
+}
+
+function resolveUniqueCommit(index: PushSafetyIndex, hash: string): string | undefined {
+  const exactCount = index.fullCommitCounts.get(hash) ?? 0;
+  if (exactCount > 0) return exactCount === 1 ? hash : undefined;
+  if (hash.length < 7) return undefined;
+  const match = index.commitPrefixes.get(hash);
+  return match && !match.ambiguous ? match.hash : undefined;
+}
+
 const mib = (n: bigint) => `${(Number(n) / 1048576).toFixed(2)} MiB`;
 const basename = (path: string) => path.split("/").pop() || path;
 
@@ -19,23 +99,19 @@ export function PushSafetyProvider({ repoId, revision, review, paused = false, c
   const query = useQuery({ queryKey: ["push-safety-indicators", repoId, settled], queryFn: ({ signal }) => inspectPushSafety(repoId, signal), enabled: !paused, retry: false, staleTime: 60000, refetchInterval: paused ? false : 60000, gcTime: 60000 });
   const stale = paused || revision !== settled || now - query.dataUpdatedAt >= 60000;
   const report = !stale && !query.isFetching && !query.isError ? query.data : undefined;
-  const count = new Set(report?.files.filter(f => f.blocked).flatMap(f => f.paths)).size;
-  const largeCount = new Set(report?.files.flatMap(f => f.paths)).size;
+  const index = report ? pushSafetyIndex(report) : undefined;
+  const count = index?.blockedPathCount ?? 0;
+  const largeCount = index?.outgoingPathCount ?? 0;
   // Routine refreshes and successful checks stay silent. Unknown evidence is
   // surfaced once near Push; individual rows only identify actual findings.
   const label = query.isFetching || (stale && !query.isError) ? "" : query.isError || !report?.complete || report.state === "unknown"
     ? "Couldn’t verify push file sizes"
     : report.state === "blocked" ? `Push blocked: ${count} oversized file${count === 1 ? "" : "s"}`
     : largeCount ? `${largeCount} large file${largeCount === 1 ? "" : "s"} in outgoing commits` : "";
-  const stagedFilesByPath = useMemo(() => {
-    const index = new Map<string, PushSafetyReport["stagedFiles"][number]>();
-    if (report?.stagedComplete) {
-      for (const file of report.stagedFiles) {
-        for (const path of file.paths) if (!index.has(path)) index.set(path, file);
-      }
-    }
-    return index;
-  }, [report]);
+  const stagedFilesByPath = useMemo(
+    () => report?.stagedComplete ? pushSafetyIndex(report).stagedFilesByPath : new Map(),
+    [report],
+  );
   const checking = query.isFetching;
   const value = useMemo(() => ({ report, label, review, checking, stagedFilesByPath }), [report, label, review, checking, stagedFilesByPath]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
@@ -50,7 +126,7 @@ export function PushSafetyNotice() {
 export function StagedSafetyNotice() {
   const { report, review } = usePushSafety();
   if (!review || !report?.stagedComplete || !report.stagedFiles.length) return null;
-  const count = new Set(report.stagedFiles.flatMap(file => file.paths)).size;
+  const count = pushSafetyIndex(report).stagedPathCount;
   const blocked = report.stagedFiles.filter(file => file.blocked);
   // Name the single largest file and its size against the limit so the operator
   // can identify and act on the offender without opening the drawer.
@@ -71,10 +147,10 @@ export function StagedSafetyNotice() {
 
 export function historySafetyLabel(report: PushSafetyReport | undefined, hash: string, unpushed: boolean) {
   if (!unpushed || !report?.complete || report.state === "unknown") return undefined;
-  const matches = report.commits.filter(commit => commit === hash || (hash.length >= 7 && commit.startsWith(hash)));
-  if (matches.length !== 1) return undefined;
-  const commit = matches[0];
-  if (report.files.some(file => file.blocked && file.commits[0] === commit)) return "Introduces push blocker";
+  const index = pushSafetyIndex(report);
+  const commit = resolveUniqueCommit(index, hash);
+  if (!commit) return undefined;
+  if (index.firstBlockedCommits.has(commit)) return "Introduces push blocker";
   // The push summary explains inherited blockers once, rather than repeating
   // the same warning on every descendant commit.
   return undefined;
@@ -99,8 +175,9 @@ export function StagedSafetyBadge({ path }: { path: string }) {
 // in the selected tree. Identify its association with outgoing history instead.
 export function historyPathBlockers(report: PushSafetyReport | undefined, hash: string, path: string) {
   if (!report?.complete || report.state !== "blocked" || hash.length < 7) return [];
-  if (report.commits.filter(commit => commit === hash || commit.startsWith(hash)).length !== 1) return [];
-  return report.files.filter(file => file.blocked && file.paths.includes(path));
+  const index = pushSafetyIndex(report);
+  if (!resolveUniqueCommit(index, hash)) return [];
+  return [...(index.blockedFilesByPath.get(path) ?? [])];
 }
 
 export function HistoryFileSafetyBadge({ hash, path }: { hash: string; path: string }) {

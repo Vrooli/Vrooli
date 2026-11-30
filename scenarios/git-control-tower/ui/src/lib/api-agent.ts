@@ -197,6 +197,14 @@ export async function uploadAgentAttachment(
   return handleResponse<AttachmentUploadResponse>(res);
 }
 
+export async function deleteAgentAttachment(id: string, repoId?: string): Promise<void> {
+  const url = buildApiUrl(`/agent/attachments/${encodeURIComponent(id)}`, { baseUrl: API_BASE });
+  const headers: Record<string, string> = {};
+  if (repoId) headers[REPO_HEADER] = repoId;
+  const res = await fetch(url, { method: "DELETE", headers });
+  await handleResponse<{ deleted: boolean }>(res);
+}
+
 export async function fetchAgentProfiles(repoId?: string, signal?: AbortSignal): Promise<AgentProfileListResponse> {
   const response = await agentReadClient.listProfiles(create(ListProfilesRequestSchema, { repositoryId: repoId ?? "" }), { signal });
   return {

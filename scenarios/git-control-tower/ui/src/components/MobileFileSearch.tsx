@@ -24,8 +24,7 @@ import {
   addToFileHistory,
   getSavedSearchMode,
   saveSearchMode,
-  fuzzyMatch,
-  fuzzyScore,
+  rankFileSearch,
   getFileIconColor,
   groupMatchesByFile,
   highlightContent,
@@ -108,17 +107,7 @@ export function MobileFileSearch({
   const filteredFiles = useMemo(() => {
     if (searchMode !== "files" || !fileData?.files) return [];
 
-    const matched = fileData.files
-      .filter((file) => fuzzyMatch(file.path, debouncedQuery))
-      .map((file) => ({
-        file,
-        score: fuzzyScore(file.path, debouncedQuery)
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 100)
-      .map((item) => item.file);
-
-    return matched;
+    return rankFileSearch(fileData.files, debouncedQuery);
   }, [fileData?.files, debouncedQuery, searchMode]);
 
   // Group content search results

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gorilla/mux"
 	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	ampb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 )
@@ -35,6 +36,29 @@ func (s *Server) handleAttachmentUpload(w http.ResponseWriter, r *http.Request) 
 		ContentType: wireResp.ContentType,
 		FileSize:    wireResp.FileSize,
 	})
+}
+
+func (s *Server) handleAttachmentDelete(w http.ResponseWriter, r *http.Request) {
+	hctx := RepoRead(w, r, s.git, s.repos, 30*time.Second)
+	if hctx == nil {
+		return
+	}
+	defer hctx.Cancel()
+
+	if !s.capabilities.IsAvailable(hctx.Ctx, "agent-manager") {
+		hctx.Resp.ServiceUnavailable("agent-manager is not available")
+		return
+	}
+	id := strings.TrimSpace(mux.Vars(r)["id"])
+	if id == "" || strings.ContainsAny(id, "/\\") {
+		hctx.Resp.BadRequest("attachment id is required")
+		return
+	}
+	if err := s.agentManagerClient.DeleteAttachment(hctx.Ctx, id); err != nil {
+		hctx.Resp.InternalError(err.Error())
+		return
+	}
+	hctx.Resp.OK(map[string]bool{"deleted": true})
 }
 
 // handleAgentRunCreate handles POST /api/v1/agent/run.

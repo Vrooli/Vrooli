@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -262,6 +263,37 @@ func (c *AgentManagerClient) UploadAttachment(ctx context.Context, body io.Reade
 		return nil, fmt.Errorf("decode upload response: %w", err)
 	}
 	return &result, nil
+}
+
+// DeleteAttachment removes an attachment through Agent Manager's owner-scoped
+// upload lifecycle endpoint.
+func (c *AgentManagerClient) DeleteAttachment(ctx context.Context, id string) error {
+	baseURL, err := c.resolveBaseURL(ctx)
+	if err != nil {
+		return fmt.Errorf("resolve agent-manager url: %w", err)
+	}
+	httpClient := c.httpClient
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: 30 * time.Second}
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodDelete, baseURL+"/api/v1/attachments/"+url.PathEscape(id), nil)
+	if err != nil {
+		return fmt.Errorf("create attachment delete request: %w", err)
+	}
+	request.Header.Set("Accept", "application/json")
+	for name, values := range policygate.VerifiedOwnerHeaders(ctx) {
+		request.Header[name] = append([]string(nil), values...)
+	}
+	response, err := httpClient.Do(request)
+	if err != nil {
+		c.clearCachedURL()
+		return fmt.Errorf("agent-manager attachment delete failed: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusNoContent && response.StatusCode != http.StatusOK {
+		return c.parseError(response)
+	}
+	return nil
 }
 
 func optionalString(value string) *string {

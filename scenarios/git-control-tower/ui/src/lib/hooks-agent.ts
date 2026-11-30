@@ -122,16 +122,22 @@ export function useAgentRunEvents(
   return useQuery<AgentRunEventsResponse, Error>({
 		queryKey,
 		queryFn: async ({ signal }) => {
-			const page = await fetchAgentRunEvents(runId as string, scenarioSlug, afterSequence, repoId ?? undefined, signal);
-			const events = new Map(
-				(queryClient.getQueryData<AgentRunEventsResponse>(queryKey)?.events ?? [])
-					.filter((event) => !event.runId || event.runId === runId)
-					.map((event) => [event.id, event]),
-			);
-			for (const event of page.events) {
-				if (!event.runId || event.runId === runId) events.set(event.id, event);
+			const currentEvents: AgentRunEventsResponse["events"] = [];
+			let cachedSequence = -1;
+			for (const event of queryClient.getQueryData<AgentRunEventsResponse>(queryKey)?.events ?? []) {
+				if (event.runId && event.runId !== runId) continue;
+				currentEvents.push(event);
+				cachedSequence = Math.max(cachedSequence, event.sequence);
 			}
-			return { events: Array.from(events.values()).sort((a, b) => a.sequence - b.sequence) };
+			const cursor = Math.max(afterSequence, cachedSequence);
+			const page = await fetchAgentRunEvents(runId as string, scenarioSlug, cursor, repoId ?? undefined, signal);
+			// The owner endpoint guarantees sequence > cursor. Keep its bounded page
+			// incremental and ordered, instead of cloning and sorting the entire
+			// accumulated transcript on every poll.
+			const additions = page.events
+				.filter((event) => (!event.runId || event.runId === runId) && event.sequence > cursor)
+				.sort((a, b) => a.sequence - b.sequence);
+			return { events: [...currentEvents, ...additions] };
 		},
     enabled: enabled && Boolean(runId) && Boolean(scenarioSlug),
     refetchInterval: agentPollingInterval(status),

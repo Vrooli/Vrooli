@@ -18,7 +18,7 @@ func PublishBranch(ctx context.Context, deps BranchDeps, req PublishBranchReques
 		return nil, err
 	}
 
-	status, err := GetRepoStatus(ctx, RepoStatusDeps{Git: deps.Git, RepoDir: repoDir})
+	status, err := readRepoStatusSnapshot(ctx, deps.Git, repoDir)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +35,7 @@ func PublishBranch(ctx context.Context, deps BranchDeps, req PublishBranchReques
 		remote = resolveBranchRemote(ctx, deps, branch, status.Branch.Upstream)
 	}
 
-	warning, sync, err := checkBehindRemote(ctx, deps, repoDir, remote, req.Fetch)
+	warning, sync, err := checkBehindRemote(ctx, deps, repoDir, remote, req.Fetch, status)
 	if err != nil {
 		return nil, err
 	} else if warning != nil {
@@ -84,11 +84,11 @@ func resolvePublishBranch(reqBranch, headBranch string) (string, string) {
 }
 
 // checkBehindRemote checks if the branch is behind the remote and returns a warning if so.
-func checkBehindRemote(ctx context.Context, deps BranchDeps, repoDir, remote string, fetch bool) (*BranchWarning, *SyncStatusResponse, error) {
-	sync, err := GetSyncStatus(ctx, SyncStatusDeps{Git: deps.Git, RepoDir: repoDir}, SyncStatusRequest{
+func checkBehindRemote(ctx context.Context, deps BranchDeps, repoDir, remote string, fetch bool, status *RepoStatus) (*BranchWarning, *SyncStatusResponse, error) {
+	sync, err := getSyncStatus(ctx, SyncStatusDeps{Git: deps.Git, RepoDir: repoDir}, SyncStatusRequest{
 		Remote: remote,
 		Fetch:  fetch,
-	})
+	}, status)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -134,7 +134,7 @@ func splitRemoteBranch(remoteName string) (string, string, error) {
 }
 
 func populateSwitchBranch(ctx context.Context, deps BranchDeps, resp *BranchSwitchResponse) (*BranchSwitchResponse, error) {
-	status, err := GetRepoStatus(ctx, RepoStatusDeps{Git: deps.Git, RepoDir: deps.RepoDir})
+	status, err := readRepoStatusSnapshot(ctx, deps.Git, deps.RepoDir)
 	if err != nil {
 		return nil, err
 	}
@@ -173,12 +173,12 @@ func fetchStatusIfNeeded(ctx context.Context, deps BranchDeps, repoDir string, c
 	if !checkout && !fromEmpty {
 		return nil, nil
 	}
-	return GetRepoStatus(ctx, RepoStatusDeps{Git: deps.Git, RepoDir: repoDir})
+	return readRepoStatusSnapshot(ctx, deps.Git, repoDir)
 }
 
 // checkDirtyWorktree returns a warning if the worktree is dirty and allowDirty is false.
 func checkDirtyWorktree(ctx context.Context, deps BranchDeps, repoDir string, allowDirty bool) (*BranchWarning, error) {
-	status, err := GetRepoStatus(ctx, RepoStatusDeps{Git: deps.Git, RepoDir: repoDir})
+	status, err := readRepoStatusSnapshot(ctx, deps.Git, repoDir)
 	if err != nil {
 		return nil, err
 	}

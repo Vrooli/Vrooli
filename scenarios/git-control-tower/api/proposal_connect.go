@@ -23,31 +23,28 @@ import (
 // audit log.
 const AuditOpApplyProposal AuditOperation = "apply_proposal"
 
-// Commit write budget. The exact staged-candidate scan and pre-commit checks
-// can run before Git commit invokes a GCT-managed hook, so reserve time for
-// each operation plus Git work within the server write timeout.
 const (
-	commitBaseTimeout = 30 * time.Second
-	commitMaxTimeout  = 30 * time.Minute
+	commitGitTimeout   = 30 * time.Second
+	proposalGitTimeout = 2 * time.Minute
+	commitMaxTimeout   = 30 * time.Minute
 )
 
-// commitWriteTimeout returns the write deadline for a commit that may run the
-// configured pre-commit check. A fixed 30 seconds failed any check slower
-// than that.
-func (s *Server) commitWriteTimeout(ctx context.Context, repoPath string, skipPrecommit bool) time.Duration {
+// commitWriteTimeout includes the applicable Git work, candidate scan, and
+// configured pre-commit checks within the server write timeout.
+func (s *Server) commitWriteTimeout(ctx context.Context, repoPath string, skipPrecommit bool, gitTimeout time.Duration) time.Duration {
 	candidateCheck := time.Duration(0)
 	if s.candidateSecurity != nil {
 		candidateCheck = candidateSecurityTimeout
 	}
 	if skipPrecommit || s.precommit == nil {
-		return min(commitBaseTimeout+candidateCheck, commitMaxTimeout)
+		return min(gitTimeout+candidateCheck, commitMaxTimeout)
 	}
 	cfg, err := s.precommit.Get(ctx, repoPath)
 	if err != nil || !cfg.Enabled || !cfg.RunBeforeCommit {
-		return min(commitBaseTimeout+candidateCheck, commitMaxTimeout)
+		return min(gitTimeout+candidateCheck, commitMaxTimeout)
 	}
 	check := time.Duration(normalizePrecommitConfig(repoPath, cfg).TimeoutSeconds) * time.Second
-	return min(commitBaseTimeout+candidateCheck+2*check, commitMaxTimeout)
+	return min(gitTimeout+candidateCheck+2*check, commitMaxTimeout)
 }
 
 // initProposalService opens the proposal store. Without it the proposal
@@ -313,7 +310,10 @@ func (h proposalConnectServer) ApplyProposal(ctx context.Context, req *connect.R
 	if err != nil {
 		return nil, err
 	}
-	writeCtx, cancel := context.WithTimeout(ctx, s.commitWriteTimeout(ctx, record.Path, msg.GetSkipPrecommitOnce()))
+	// Applying a proposal clones and checks out a candidate, revalidates the
+	// staged inputs, and imports the commit before advancing the destination.
+	// This Git work is needed even when the operator skips pre-commit checks.
+	writeCtx, cancel := context.WithTimeout(ctx, s.commitWriteTimeout(ctx, record.Path, msg.GetSkipPrecommitOnce(), proposalGitTimeout))
 	defer cancel()
 	cleanStaleLock(record.Path)
 	unlock, err := s.repoLock.Acquire(writeCtx, record.Path)

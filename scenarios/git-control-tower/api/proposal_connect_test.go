@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,6 +29,53 @@ type proposalTransport struct {
 	git     *proposals.MemoryGit
 	client  proposalsconnect.ProposalServiceClient
 	clock   *time.Time
+}
+
+type proposalGitWithDeadline struct {
+	*proposals.MemoryGit
+	remaining chan time.Duration
+}
+
+func (g *proposalGitWithDeadline) Stage(ctx context.Context, paths []string) error {
+	deadline, _ := ctx.Deadline()
+	g.remaining <- time.Until(deadline)
+	return g.MemoryGit.Stage(ctx, paths)
+}
+
+func TestApplyProposalReservesGitTimeWhenSkippingPrecommit(t *testing.T) {
+	transport := newProposalTransport(t)
+	proposal := transport.createViaAgent(t)
+	intent := transport.issueApplyIntent(t, proposal)
+	git := &proposalGitWithDeadline{MemoryGit: transport.git, remaining: make(chan time.Duration, 1)}
+	proposalGitFor = func(GitRunner, string) proposals.Git { return git }
+
+	response, err := transport.client.ApplyProposal(context.Background(), asPrincipal(&proposalsv1.ApplyProposalRequest{
+		IntentId: intent, Id: proposal.GetId(), Revision: proposal.GetRevision(), AcknowledgePriorWork: true, SkipPrecommitOnce: true,
+	}, "human"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !response.Msg.GetSuccess() {
+		t.Fatalf("proposal failed: %s", response.Msg.GetError())
+	}
+	select {
+	case remaining := <-git.remaining:
+		if remaining <= 30*time.Second || remaining > 2*time.Minute {
+			t.Fatalf("remaining Git budget = %v", remaining)
+		}
+	default:
+		t.Fatal("proposal did not stage the reviewed paths")
+	}
+}
+
+func TestProposalGitWriteReportsElapsedDeadline(t *testing.T) {
+	git := newProposalGit(&ExecGitRunner{}, t.TempDir())
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	err := git.write(ctx, nil, "fetch")
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "git fetch interrupted") {
+		t.Fatalf("write returned %v", err)
+	}
 }
 
 // newProposalTransport serves ProposalService behind the production policy

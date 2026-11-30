@@ -25,7 +25,7 @@ func ListBranches(ctx context.Context, deps BranchDeps) (*RepoBranchesResponse, 
 		return nil, err
 	}
 
-	status, err := GetRepoStatus(ctx, RepoStatusDeps{Git: deps.Git, RepoDir: repoDir})
+	status, err := readRepoStatusSnapshot(ctx, deps.Git, repoDir)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +168,7 @@ func finalizeCreateBranch(ctx context.Context, deps BranchDeps, resp *BranchCrea
 		resp.Error = err.Error()
 		return resp, nil
 	}
-	if st, err := GetRepoStatus(ctx, RepoStatusDeps{Git: deps.Git, RepoDir: repoDir}); err == nil {
+	if st, err := readRepoStatusSnapshot(ctx, deps.Git, repoDir); err == nil {
 		resp.Branch = branchInfoFromStatus(st)
 	}
 	resp.Success = true

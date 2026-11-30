@@ -75,6 +75,9 @@ func (g *proposalGit) write(ctx context.Context, stdin []byte, args ...string) e
 	}
 	out, err := execWithIndexLockRetry(ctx, build, runCombined)
 	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return fmt.Errorf("git %s interrupted: %w", args[0], ctxErr)
+		}
 		return fmt.Errorf("git %s failed: %w (%s)", args[0], err, strings.TrimSpace(string(out)))
 	}
 	return nil

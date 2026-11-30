@@ -1,4 +1,5 @@
 import type { ContentSearchMatch } from "./api";
+import type { FileInfo } from "./api-types-operations";
 
 export type SearchMode = "files" | "content";
 
@@ -106,6 +107,17 @@ export function fuzzyScore(path: string, query: string): number {
   }
 
   return score;
+}
+
+/** Return the highest-scoring file paths, evaluating each path only once. */
+export function rankFileSearch(files: readonly FileInfo[], query: string, limit = 100): FileInfo[] {
+  const ranked: Array<{ file: FileInfo; score: number }> = [];
+  for (const file of files) {
+    const score = fuzzyScore(file.path, query);
+    if (score >= 0) ranked.push({ file, score });
+  }
+  ranked.sort((left, right) => right.score - left.score);
+  return ranked.slice(0, limit).map(({ file }) => file);
 }
 
 // Get file icon color based on language
