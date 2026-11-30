@@ -820,7 +820,7 @@ func (s *Service) PortfolioStats(ctx context.Context, req *programsv1.PortfolioS
 	if err != nil {
 		return nil, err
 	}
-	aggregate, err := s.repo.PortfolioStats(ctx, PortfolioFilter{Since: start, Until: end, Scenario: strings.TrimSpace(req.GetScenario()), Provenance: provenance, IncludeAdHoc: req.GetIncludeAdHoc()})
+	aggregate, err := s.repo.PortfolioStats(ctx, PortfolioFilter{Since: start, Until: end, Scenario: strings.TrimSpace(req.GetScenario()), ProgramName: strings.TrimSpace(req.GetProgramName()), Provenance: provenance, IncludeAdHoc: req.GetIncludeAdHoc()})
 	if err != nil {
 		return nil, err
 	}
@@ -832,7 +832,7 @@ func (s *Service) PortfolioStats(ctx context.Context, req *programsv1.PortfolioS
 		AgentIdentityPresentUnverifiedRuns: aggregate.AgentIdentityPresentUnverifiedRuns,
 		AgentIdentityVerifiedRuns:          aggregate.AgentIdentityVerifiedRuns,
 		AgentIdentityInconsistentRuns:      aggregate.AgentIdentityInconsistentRuns,
-		EligibilityScope:                   "Invocation rows in the time window and optional scenario, independent of provenance and ad-hoc filters. Eligible means a named agent or operator invocation. Identity-deficient agent rows remain in the denominator and not the numerator. Ad-hoc rows cannot be assigned to a selected scenario; scenario-filtered counts cover named rows only.",
+		EligibilityScope:                   "Invocation rows in the time window and optional scenario/program name, independent of provenance and ad-hoc filters. Eligible means a named agent or operator invocation. Identity-deficient agent rows remain in the denominator and not the numerator. Ad-hoc rows cannot be assigned to a selected scenario or program; filtered counts cover named rows only.",
 	}
 	for reason, count := range aggregate.EligibilityExclusions {
 		response.EligibilityExclusions = append(response.EligibilityExclusions, &programsv1.PortfolioEligibilityExclusion{Reason: reason, Runs: count})

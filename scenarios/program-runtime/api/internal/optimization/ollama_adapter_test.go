@@ -2,10 +2,13 @@ package optimization
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -62,8 +65,8 @@ func TestOllamaRoleAdapterAcquireRefusesUnconfirmedDigest(t *testing.T) {
 
 func TestOllamaRoleAdapterDoesNotInventEvaluationEvidence(t *testing.T) {
 	adapter := NewOllamaRoleAdapterWithClient(http.DefaultClient, func(context.Context, string) (string, error) { return "", nil })
-	if _, err := adapter.Evaluate(context.Background(), "run-1", ollamaRoleRequest(), nil); !errors.Is(err, ErrOwnerUnavailable) {
-		t.Fatal("Evaluate() must remain unavailable until an evaluation owner exists")
+	if _, err := adapter.Evaluate(context.Background(), "run-1", ollamaRoleRequest(), nil); err == nil || !strings.Contains(err.Error(), "acquisition receipt") {
+		t.Fatal("Evaluate() must require the immutable owner acquisition receipt")
 	}
 	for name, operation := range map[string]func() error{
 		"disk": func() error {
@@ -88,6 +91,88 @@ func TestOllamaRoleAdapterDoesNotInventEvaluationEvidence(t *testing.T) {
 	missingInspectOwner := NewOllamaRoleAdapterWithClient(nil, nil)
 	if _, err := missingInspectOwner.Acquire(context.Background(), "run-1", ollamaRoleRequest()); !errors.Is(err, ErrOwnerUnavailable) {
 		t.Fatalf("Acquire() error = %v; want ErrOwnerUnavailable when no inspection owner is configured", err)
+	}
+}
+
+func TestOllamaRoleAdapterForwardsBoundCandidateRequestAndPersistsOwnerReceiptShape(t *testing.T) {
+	request := ollamaRoleRequest()
+	digests := map[string]string{"m1": strings.Repeat("1", 64), "m2": strings.Repeat("2", 64), "m3": strings.Repeat("3", 64)}
+	var got candidateEvaluationRequest
+	readiness, readinessSHA := candidateGatewayReadinessFixture(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/model-eval/candidates" {
+			t.Fatalf("path=%s", r.URL.Path)
+		}
+		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+			t.Fatal(err)
+		}
+		qualities := make([]candidateEvaluationReceiptCandidate, 0, 3)
+		for _, candidate := range request.Candidates {
+			qualities = append(qualities, candidateEvaluationReceiptCandidate{CandidateID: candidate.ID, EvaluationID: got.EvaluationID, RequestSHA256: strings.Repeat("a", 64), ArtifactSHA256: digests[candidate.ID], SuiteID: request.SuiteID, CaseSetSHA256: digestCases(request.CaseIDs), Denominator: len(request.CaseIDs), Succeeded: len(request.CaseIDs), State: "succeeded"})
+		}
+		_ = json.NewEncoder(w).Encode(candidateEvaluationResponse{State: "succeeded", Receipt: &candidateEvaluationReceipt{RunID: request.RunID, EvaluationID: got.EvaluationID, RequestSHA256: strings.Repeat("a", 64), State: "succeeded", GatewayReadiness: readiness, GatewayReadinessSHA256: readinessSHA, Candidates: qualities}, Readiness: readiness, ReadinessSHA256: readinessSHA})
+	}))
+	defer server.Close()
+	adapter := NewOllamaRoleAdapterWithClient(server.Client(), func(context.Context, string) (string, error) { return server.URL, nil })
+	adapter.resolveGatewayURL = func(context.Context) (string, error) { return server.URL, nil }
+	prior := []Evidence{{Stage: StageAcquire, ReceiptID: "acq-44", Details: map[string]any{"candidate_artifact_digests": digests}}}
+	evidence, err := adapter.Evaluate(context.Background(), request.RunID, request, prior)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.RunID != request.RunID || got.EvaluationID != request.RunID+":evaluate" || got.AcquisitionID != "acq-44" || got.SuiteID != request.SuiteID || got.CaseSetSHA256 != digestCases(request.CaseIDs) || len(got.Artifacts) != 3 || got.Artifacts["m2"] != digests["m2"] {
+		t.Fatalf("forwarded request identity/evidence changed: %#v", got)
+	}
+	if evidence.Stage != StageEvaluate || evidence.Details["agent_manager_receipt"] == nil || evidence.Details["evaluation_attempt"] == nil || evidence.Details["candidate_results"] == nil || evidence.Details["readiness"] == nil || evidence.Details["readiness_sha256"] != readinessSHA {
+		t.Fatalf("Program Runtime evaluation evidence missing owner receipt/bindings: %#v", evidence)
+	}
+}
+
+func candidateGatewayReadinessFixture(t *testing.T) (json.RawMessage, string) {
+	t.Helper()
+	corpus := make([]any, 35)
+	for i := range corpus {
+		corpus[i] = map[string]any{"suite_id": "suite-" + strconv.Itoa(i), "validated_at": time.Now().UTC().Format(time.RFC3339Nano), "positives": 1, "live": 1, "hard": 0, "stale": 0, "inconclusive": 0, "provider_errors": 0}
+	}
+	coverage := func(name string) []any {
+		return []any{map[string]any{name: "fixture", "accepted_cases": 20, "required_cases": 20, "deficient": false}}
+	}
+	report := map[string]any{
+		"schema_version": "1.0.0", "ready": true, "registered_suites": 35, "required_retrieval_suites": 35, "suite_inventory_deficit": 0,
+		"fixed_denominator_set_sha256": strings.Repeat("a", 64), "missing_denominator_suite_ids": []any{}, "invalid_denominator_suite_ids": []any{},
+		"missing_corpus_validation_suite_ids": []any{}, "invalid_corpus_validation_suite_ids": []any{}, "missing_coverage_inventories": []any{},
+		"corpus_validation": corpus, "role_coverage": coverage("role"), "task_role_coverage": coverage("task_role"), "consumer_coverage": coverage("consumer"),
+		"caller_shape_coverage": []any{map[string]any{"shape_id": "shape-1", "accepted_cases": 20}},
+	}
+	encoded, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(encoded)
+	return encoded, hex.EncodeToString(sum[:])
+}
+
+func TestOllamaRoleAdapterRejectsCrossCandidateQualityBinding(t *testing.T) {
+	request := ollamaRoleRequest()
+	digests := map[string]string{"m1": strings.Repeat("1", 64), "m2": strings.Repeat("2", 64), "m3": strings.Repeat("3", 64)}
+	readiness, readinessSHA := candidateGatewayReadinessFixture(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		qualities := []candidateEvaluationReceiptCandidate{
+			{CandidateID: "m1", EvaluationID: request.RunID + ":evaluate", RequestSHA256: strings.Repeat("a", 64), ArtifactSHA256: digests["m2"], SuiteID: request.SuiteID, CaseSetSHA256: digestCases(request.CaseIDs), Denominator: len(request.CaseIDs), Succeeded: len(request.CaseIDs), State: "succeeded"},
+			{CandidateID: "m2", EvaluationID: request.RunID + ":evaluate", RequestSHA256: strings.Repeat("a", 64), ArtifactSHA256: digests["m1"], SuiteID: request.SuiteID, CaseSetSHA256: digestCases(request.CaseIDs), Denominator: len(request.CaseIDs), Succeeded: len(request.CaseIDs), State: "succeeded"},
+			{CandidateID: "m3", EvaluationID: request.RunID + ":evaluate", RequestSHA256: strings.Repeat("a", 64), ArtifactSHA256: digests["m3"], SuiteID: request.SuiteID, CaseSetSHA256: digestCases(request.CaseIDs), Denominator: len(request.CaseIDs), Succeeded: len(request.CaseIDs), State: "succeeded"},
+		}
+		_ = json.NewEncoder(w).Encode(candidateEvaluationResponse{
+			State: "succeeded", Readiness: readiness, ReadinessSHA256: readinessSHA,
+			Receipt: &candidateEvaluationReceipt{RunID: request.RunID, EvaluationID: request.RunID + ":evaluate", RequestSHA256: strings.Repeat("a", 64), State: "succeeded", GatewayReadiness: readiness, GatewayReadinessSHA256: readinessSHA, Candidates: qualities},
+		})
+	}))
+	defer server.Close()
+	adapter := NewOllamaRoleAdapterWithClient(server.Client(), func(context.Context, string) (string, error) { return server.URL, nil })
+	adapter.resolveGatewayURL = func(context.Context) (string, error) { return server.URL, nil }
+	prior := []Evidence{{Stage: StageAcquire, ReceiptID: "acq-cross", Details: map[string]any{"candidate_artifact_digests": digests}}}
+	if _, err := adapter.Evaluate(context.Background(), request.RunID, request, prior); err == nil || !strings.Contains(err.Error(), "does not cover candidate") {
+		t.Fatalf("cross-candidate quality receipt was accepted: %v", err)
 	}
 }
 

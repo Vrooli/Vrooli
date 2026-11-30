@@ -68,11 +68,11 @@ Floors: `evals/discovery.primary.json` 43 of 45 positive cases (one below the ob
 
 ### 5. Actuators and ladder routing
 
-Actuator rows are in-cycle curation moves; Filing rows hand off as a work-ladder rung or `report-bug`. Codes: W0 contract, W1 obligation, W2 evidence or drift, W3 runtime, W9 placement. `unexercised-contracts` and `governance-share` start as in-cycle curation, then file; every other row files.
+Actuator rows are in-cycle curation moves; Filing rows hand off as a work-ladder rung or `vrooli-memory remember`. Codes: W0 contract, W1 obligation, W2 evidence or drift, W3 runtime, W9 placement. `unexercised-contracts` and `governance-share` start as in-cycle curation, then file; every other row files.
 
 | Row out of band | Route |
 |---|---|
-| discovery-floor, `wrong_selection` | Read the cases' `selected_binding_ids`; `report-bug` against the owning scenario to tighten the binding's descriptor, quoting case ids; an ambiguous case is a suite change with a new derivation |
+| discovery-floor, `wrong_selection` | Read the cases' `selected_binding_ids`; `vrooli-memory remember` for the owning scenario to tighten the binding's descriptor, quoting case ids; an ambiguous case is a suite change with a new derivation |
 | discovery-floor, `null_verdict` | `bindings unbound` for the expected id; W1 against the owner |
 | authoring-floor below floor | Read `missed`: a rule in `api/internal/harness/contract.json` absent from skill or guide is W2 (drift check), a missing rule is W0 |
 | authoring-floor wall time over bound | W3: run the eval asynchronously or shard it |
@@ -83,11 +83,11 @@ Actuator rows are in-cycle curation moves; Filing rows hand off as a work-ladder
 | unexercised-contracts above 0 | Run each never-executed declaration's fixture, or file its retirement |
 | governance-share below 1.0 | `programs mine-unresolved` per observed name: a typo of a governed name is a W3 preflight suggestion, a real capability with no binding is W1 against its owner |
 | act-coverage with an AUTHORED cell | Read `unresolved_operations`: W1 if the scenario exists, else record the cell blocked, dated, in `docs/spaces/act-space.md` notes |
-| binding-condition degraded-sustained above 0 | `report-bug` against the binding's scenario |
-| delegation-live at 0 | W3 for the bridge (`schema_mismatch` on workflow input); `report-bug` against development-toolchain-validator for the three workflow files still carrying the removed `budgets.maxCostUsd` |
-| uncovered-recurring-shapes or coverage-miss telemetry | W1 against the dominant scenario in `shapes list`; for a covered shape, `report-bug` naming the failed intent query and the covering contract |
+| binding-condition degraded-sustained above 0 | `vrooli-memory remember` for the binding's scenario |
+| delegation-live at 0 | W3 for the bridge (`schema_mismatch` on workflow input); `vrooli-memory remember` for development-toolchain-validator for the three workflow files still carrying the removed `budgets.maxCostUsd` |
+| uncovered-recurring-shapes or coverage-miss telemetry | W1 against the dominant scenario in `shapes list`; for a covered shape, `vrooli-memory remember` naming the failed intent query and the covering contract |
 | promotable-fragments above 0 | Run the fragment-promotion route per verified candidate, preserving a fixture |
-| attribution pending | `report-bug` against agent-manager: subscribe to program-runtime and ai-gateway events, carry `program_id` on invocation facts |
+| attribution pending | `vrooli-memory remember` for agent-manager: subscribe to program-runtime and ai-gateway events, carry `program_id` on invocation facts |
 | external-friction recurring fingerprint | Read the finding (`agent-manager usage friction`): a program-runtime command is W3 here, skill prose is `skill-validation` on the usage skill |
 | fleet-improve-coverage below band | File one `scenario-skill-setup` run per scenario missing a role, citing its invocation count; never author there from here |
 
@@ -101,7 +101,7 @@ Read `program-runtime.learning-maintain` before selecting a new repair; the serv
 
 ### 7. Evidence
 
-One `vrooli-memory journal note --kind work-record` per cycle: `--trigger "<goal> cycle <n>: <row> <reading> vs <band>"`, `--approach "<route row text>"`, `--evidence "<before> -> <after> on <sensor command>"`, `--outcome "<in band | filed <ref> | reverted | unavailable: <reason>>"`. A sensor unavailable for three cycles is a `docs/internal/PROBLEMS.md` entry with the three dated readings; filings against other owners use `report-bug` with the sensor row as the observation.
+One `vrooli-memory journal note --kind work-record` per cycle: `--trigger "<goal> cycle <n>: <row> <reading> vs <band>"`, `--approach "<route row text>"`, `--evidence "<before> -> <after> on <sensor command>"`, `--outcome "<in band | filed <ref> | reverted | unavailable: <reason>>"`. A sensor unavailable for three cycles is a `docs/internal/PROBLEMS.md` entry with the three dated readings; filings against other owners use `vrooli-memory remember` with the sensor row as the observation.
 
 ### 8. Stop rules
 

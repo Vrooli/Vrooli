@@ -1,17 +1,5 @@
 # Integrations — Program Runtime
 
-This document is the canonical dependency contract for resources,
-other scenarios, and third-party services used by the scenario.
-
-
-Use this document to answer:
-
-- What does the scenario depend on?
-- Which dependencies are required versus optional?
-- Which domain uses each dependency?
-- What is the failure or degradation behavior?
-- Where is the dependency declared or configured?
-
 ## Dependency Inventory
 
 | Dependency | Type | Required? | Used By | Contract | Failure Behavior |
@@ -38,16 +26,30 @@ through **Scenario Dependency Analyzer**. No raw `pip`, `pnpm add`, or
 |---|---|---|---|
 | None | deliberate | SQLite is embedded; the kernel interpreter is a host requirement, not a resource. | A domain needs shared, cross-scenario state or a service with its own lifecycle. |
 
-## Scenario Dependencies
+## Scenario Dependencies (declared in `.vrooli/service.json`)
 
-| Scenario | Status | Reason | Contract |
-|---|---|---|---|
-| `ai-gateway` | required (P1) | Typed inference (`classify`, `extract`, `judge`) inside programs. The single inference front door; this scenario never contacts a provider directly. | Connect RPC via `api-core/discovery`; usage accounting feeds the separate inference budget target OT-P1-010. |
-| `agent-manager` | required (P1) | Delegated agent runs spawned from a program, and the consumer of this scenario's friction events. | Connect RPC. agent-manager must also **subscribe** to this scenario's events; it is currently the only event subscriber in the fleet. |
-| `vrooli-events` | required (P0) | Typed telemetry for submissions, invocations, and failures. | `packages/api-core/eventbus`. Emission is automatic for every scenario; subscription is opt-in by the reader. |
-| `search-hub` | required (P1) | In-kernel capability discovery so the callable surface is not preloaded into agent context. | Connect RPC; degrades to a stated reason. |
-| `workspace-sandbox` | optional (P1) | Copy-on-write filesystem isolation for a session. | Discovery-resolved `GET /api/v1/sandboxes/{id}/workspace` today; no shared typed resolver exists yet. A resolved root is pinned as the kernel cwd. Safety from accidents, not from adversaries. |
-| `meta-optimization-manager` | consumer, not a dependency | Reads the Act denominator and numerator this scenario owns. The arrow points inward: it pulls, this scenario never pushes. | `space --projection act --json` plus the binding-registry RPC. |
+| Scenario | Enabled | Required | Startup policy | Declared purpose | Degraded behavior |
+|---|---:|---:|---|---|---|
+| vrooli-events | yes | no | try_start | Optional typed telemetry bus for program lifecycle events. | Program execution remains available; events persist in the local outbox and are retried until vrooli-events returns, with aged failures dead-lettered. |
+| workspace-sandbox | yes | no | try_start | Optional copy-on-write workspace binding for session kernels. | Sessions without a declared workspace continue with a private scratch directory. Declared workspace identifiers are rejected while workspace-sandbox is unavailable; explicit absolute paths use local validation only and do not provide copy-on-write isolation. |
+| ai-gateway | yes | no | try_start | Optional typed inference provider for governed classify, extract, and judge calls. | Program execution and non-inference bindings remain available; inference calls fail closed with an explicit provider-unavailable error. |
+| agent-manager | yes | no | try_start | Optional delegated-agent workflow provider for bounded program handles. | Direct governed bindings remain available; delegated runs fail closed with an explicit agent-manager-unavailable error. |
+| search-hub | yes | no | try_start | Optional intent-search provider for discovering governed bindings. | Intent resolution falls back to the local manifest registry and reports the fallback provenance. |
+| vrooli-memory | yes | no | try_start | Optional outcome-linked learning store for the learn.* verbs, task capture delivery, and the improve setpoint's memory rows. | Programs run; recall reports unavailable, capture receipts queue for later delivery, and learn.feedback reports failed with the reason. |
+| web-console | not set | no | try_start | Native thread and goal state for explicitly selected research subjects. | The research supervision read reports native thread state as unavailable or partial and preserves other selected evidence. |
+| notification-hub | not set | no | try_start | Owner of operator asks and notification delivery receipts. | Research decision delivery remains unknown when Notification Hub is unavailable. |
+| visited-tracker | not set | no | try_start | Revision-aware attention candidates for the improvement evidence program. | The improvement evidence program preserves the unavailable attention child as partial evidence and does not authorize a claim. |
+| prompt-manager | not set | no | try_start | Owning skill content for preparing a selected reusable program. | Program preparation exposes missing or unavailable owning skill content instead of presenting it as a complete read. |
+| swarm-manager | not set | no | try_start | Auto-detected dependency via program_binding | Availability is inferred from source evidence; verify this scenario's capability contract before relying on it. |
+| client-rehearsal | yes | no | ignore | Program Runtime calls persisted F9 coding-job operations through governed Connect bindings. | bounty-replay returns unavailable for job persistence and never reports a completed replay without an owner receipt. |
+| test-genie | yes | no | ignore | Program Runtime submits and reads immutable frozen three-way Test Genie replay receipts. | bounty-replay returns unavailable for evaluation and does not store a score without a Test Genie receipt. |
+| flow-verifier | yes | no | ignore | Optional owner reads for the weekly debt ledger | The weekly debt ledger emits a partial report with this owner source marked unknown. |
+| code-facts | yes | no | ignore | Optional owner reads for the weekly debt ledger | The weekly debt ledger emits a partial report with this owner source marked unknown. |
+| template-manager | yes | no | ignore | Optional owner reads for the weekly debt ledger | The weekly debt ledger emits a partial report with this owner source marked unknown. |
+| source-ledger | yes | no | ignore | Optional owner reads for the weekly debt ledger | The weekly debt ledger emits a partial report with this owner source marked unknown. |
+| audio-tools | yes | no | ignore | Route declared Audio Tools programs through governed Connect bindings, including same-variant Audio Tools lab reads | Program execution remains available; Audio Tools reads report an explicit unavailable or partial source result when the selected variant is stopped or unreachable. |
+
+All 18 declared scenario dependencies have `required: false`; the table preserves each entry’s declared enabled and startup-policy values, including omitted values. `meta-optimization-manager` is an inward consumer of this scenario’s ACT and registry output, not an outbound dependency.
 
 ## Live contract snapshots
 

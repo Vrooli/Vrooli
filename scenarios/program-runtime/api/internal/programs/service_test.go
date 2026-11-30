@@ -609,6 +609,56 @@ func TestPortfolioStatsReportsUnavailableContractIndex(t *testing.T) { // [REQ:P
 	}
 }
 
+func TestPortfolioStatsRequestCanScopeAdoptionToExactProgram(t *testing.T) {
+	for _, exactProgram := range []string{"test-genie.run-evidence"} {
+		t.Run(exactProgram, func(t *testing.T) {
+			service := NewService(Options{})
+			service.repo = newMemoryRepository()
+			clock := time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)
+			service.clock = func() time.Time { return clock }
+			for _, item := range []*programsv1.Program{
+				{Id: "target-verified", ProgramName: exactProgram, Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerRunId: "run-target", CallerIdentityVerified: true, CreatedAt: "2026-11-10T00:00:00Z"},
+				{Id: "target-absent", ProgramName: exactProgram, Provenance: programsv1.Provenance_PROVENANCE_AGENT, CreatedAt: "2026-11-10T00:01:00Z"},
+				{Id: "target-unverified", ProgramName: exactProgram, Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerSkillId: "claimed", CreatedAt: "2026-11-10T00:02:00Z"},
+				{Id: "target-inconsistent", ProgramName: exactProgram, Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerIdentityVerified: true, CreatedAt: "2026-11-10T00:03:00Z"},
+				{Id: "target-operator", ProgramName: exactProgram, Provenance: programsv1.Provenance_PROVENANCE_OPERATOR, CreatedAt: "2026-11-10T00:04:00Z"},
+				{Id: "target-test", ProgramName: exactProgram, Provenance: programsv1.Provenance_PROVENANCE_TEST, CreatedAt: "2026-11-10T00:05:00Z"},
+				{Id: "target-replay", ProgramName: exactProgram, Provenance: programsv1.Provenance_PROVENANCE_REPLAY, CreatedAt: "2026-11-10T00:06:00Z"},
+				{Id: "target-unknown", ProgramName: exactProgram, Provenance: programsv1.Provenance(99), CreatedAt: "2026-11-10T00:07:00Z"},
+				{Id: "other-verified", ProgramName: "test-genie.iterate", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerRunId: "run-other", CallerIdentityVerified: true, CreatedAt: "2026-11-10T00:08:00Z"},
+				{Id: "target-old", ProgramName: exactProgram, Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerRunId: "run-old", CallerIdentityVerified: true, CreatedAt: "2026-10-10T00:00:00Z"},
+			} {
+				if err := service.repo.Save(context.Background(), item); err != nil {
+					t.Fatal(err)
+				}
+			}
+			response, err := service.PortfolioStats(context.Background(), &programsv1.PortfolioStatsRequest{WindowDays: 30, ProgramName: exactProgram})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(response.GetRows()) != 1 || response.GetRows()[0].GetName() != exactProgram {
+				t.Fatalf("rows=%v", response.GetRows())
+			}
+			if response.GetProgramsExecuted() != 8 || response.GetPortfolioRunCount() != 8 || response.GetEligibleRunDenominator() != 5 || response.GetVerifiedAgentRuns() != 1 || response.GetAgentIdentityAbsentRuns() != 1 || response.GetAgentIdentityPresentUnverifiedRuns() != 1 || response.GetAgentIdentityVerifiedRuns() != 1 || response.GetAgentIdentityInconsistentRuns() != 1 {
+				t.Fatalf("adoption counts=%v", response)
+			}
+			if response.GetWindowStart() != "2026-10-26T12:00:00Z" || response.GetWindowEnd() != "2026-11-25T12:00:00Z" {
+				t.Fatalf("window=%s..%s", response.GetWindowStart(), response.GetWindowEnd())
+			}
+			exclusions := map[string]int64{}
+			for _, item := range response.GetEligibilityExclusions() {
+				exclusions[item.GetReason()] = item.GetRuns()
+			}
+			if exclusions["ad_hoc"] != 0 || exclusions["test"] != 1 || exclusions["replay"] != 1 || exclusions["unknown_provenance"] != 1 {
+				t.Fatalf("exclusions=%v", exclusions)
+			}
+			if !strings.Contains(response.GetEligibilityScope(), "program name") {
+				t.Fatalf("scope does not state exact program filter: %q", response.GetEligibilityScope())
+			}
+		})
+	}
+}
+
 func TestProtectedNameMisuseGetsTypedFailureCause(t *testing.T) {
 	service := NewService(Options{
 		Preflight: func(string) []*programsv1.Diagnostic {

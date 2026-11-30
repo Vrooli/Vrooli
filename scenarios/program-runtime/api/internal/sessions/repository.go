@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -33,7 +35,10 @@ type Repository interface {
 	SaveDelegation(context.Context, *Delegation) error
 	SettleDelegationUsage(context.Context, string, string, string, int64, bool, string) (bool, error)
 	GetDelegation(context.Context, string, string) (*Delegation, error)
-	AdoptDelegation(context.Context, string, string, string, string, string) error
+	ReserveDelegationLaunch(context.Context, DelegationLaunch) (DelegationLaunch, error)
+	GetDelegationLaunch(context.Context, string) (DelegationLaunch, error)
+	GetLaunchedDelegation(context.Context, string) (*Delegation, error)
+	SettleRecoveredDelegation(context.Context, DelegationLaunch, string, string, string, int64, bool, string) (bool, error)
 	ListDelegations(context.Context) ([]*Delegation, error)
 	CountDelegations(context.Context) (int, error)
 	RecordExecutionUsage(context.Context, string, time.Duration, time.Duration, time.Time) error
@@ -257,12 +262,16 @@ func (r *sqliteRepository) MarkAccountingUnknown(ctx context.Context, id string)
 // SettleDelegationUsage atomically records the child terminal receipt and its
 // contribution to the parent session meter. The row flag is the durable guard.
 func (r *sqliteRepository) SettleDelegationUsage(ctx context.Context, sessionID, executionID, status string, costMicros int64, measured bool, note string) (bool, error) {
+	return r.settleDelegation(ctx, sessionID, sessionID, executionID, status, costMicros, measured, note, -1)
+}
+
+func (r *sqliteRepository) settleDelegation(ctx context.Context, originSessionID, replacementSessionID, executionID, status string, costMicros int64, measured bool, note string, remainingMicros int64) (bool, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return false, fmt.Errorf("begin delegation settlement: %w", err)
 	}
 	defer tx.Rollback()
-	result, err := tx.ExecContext(ctx, `UPDATE session_delegations SET last_status = ?, usage_settled = 1 WHERE session_id = ? AND execution_id = ? AND usage_settled = 0`, status, sessionID, executionID)
+	result, err := tx.ExecContext(ctx, `UPDATE session_delegations SET last_status = ?, usage_settled = 1 WHERE session_id = ? AND execution_id = ? AND usage_settled = 0`, status, originSessionID, executionID)
 	if err != nil {
 		return false, fmt.Errorf("claim delegation settlement for %q: %w", executionID, err)
 	}
@@ -271,9 +280,29 @@ func (r *sqliteRepository) SettleDelegationUsage(ctx context.Context, sessionID,
 		return false, fmt.Errorf("inspect delegation settlement for %q: %w", executionID, err)
 	}
 	if changed == 0 {
+		var exists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM session_delegations WHERE session_id = ? AND execution_id = ?)`, originSessionID, executionID).Scan(&exists); err != nil {
+			return false, err
+		}
+		if !exists {
+			return false, ErrDelegationNotFound
+		}
 		return false, nil
 	}
-	result, err = tx.ExecContext(ctx, `UPDATE sessions SET delegation_cost_micros = delegation_cost_micros + ?, delegation_spend_measured = CASE WHEN delegation_usage_observed = 1 THEN delegation_spend_measured AND ? ELSE ? END, delegation_usage_observed = 1, delegation_spend_note = ?, last_activity_at = ? WHERE id = ? AND (? = 0 OR delegation_ceiling_micros = 0 OR delegation_cost_micros + ? <= delegation_ceiling_micros)`, costMicros, boolInt(measured), boolInt(measured), note, formatTime(time.Now().UTC()), sessionID, boolInt(measured), costMicros)
+	sessionID := originSessionID
+	if originSessionID != replacementSessionID {
+		var exists bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM sessions WHERE id = ?)`, originSessionID).Scan(&exists); err != nil {
+			return false, err
+		}
+		if !exists {
+			sessionID = replacementSessionID
+		}
+	}
+	if measured && remainingMicros >= 0 && costMicros > remainingMicros {
+		return false, &SpendExceededError{Kind: "delegated_run", Ceiling: remainingMicros}
+	}
+	result, err = tx.ExecContext(ctx, `UPDATE sessions SET delegation_cost_micros = delegation_cost_micros + ?, delegation_spend_measured = CASE WHEN delegation_usage_observed = 1 THEN delegation_spend_measured AND ? ELSE ? END, delegation_usage_observed = 1, delegation_spend_note = ?, last_activity_at = ? WHERE id = ? AND ? <= 9223372036854775807 - delegation_cost_micros AND (? = 0 OR delegation_ceiling_micros = 0 OR ? <= delegation_ceiling_micros - delegation_cost_micros)`, costMicros, boolInt(measured), boolInt(measured), note, formatTime(time.Now().UTC()), sessionID, costMicros, boolInt(measured), costMicros)
 	if err != nil {
 		return false, fmt.Errorf("record delegation usage for %q: %w", sessionID, err)
 	}
@@ -284,7 +313,13 @@ func (r *sqliteRepository) SettleDelegationUsage(ctx context.Context, sessionID,
 	if changed == 0 {
 		var ceiling, accumulated int64
 		if err := tx.QueryRowContext(ctx, `SELECT delegation_ceiling_micros, delegation_cost_micros FROM sessions WHERE id = ?`, sessionID).Scan(&ceiling, &accumulated); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return false, ErrNotFound
+			}
 			return false, err
+		}
+		if ceiling == 0 {
+			return false, errors.New("delegation cost exceeds the supported accounting range")
 		}
 		return false, &SpendExceededError{Kind: "delegated_run", Ceiling: ceiling, Accumulated: accumulated}
 	}
@@ -309,10 +344,10 @@ func (r *sqliteRepository) SaveDelegation(ctx context.Context, delegation *Deleg
 	if currentSession != delegation.SessionID || owner != delegation.Owner || workflow != delegation.WorkflowKey || idempotency != delegation.IdempotencyKey {
 		return ErrDelegationNotOwned
 	}
-	if settled != 0 || terminalDelegationStatus(status) {
+	if settled != 0 || IsTerminalDelegationStatus(status) {
 		return nil
 	}
-	_, err := r.db.ExecContext(ctx, `UPDATE session_delegations SET last_status = ? WHERE execution_id = ? AND session_id = ? AND owner = ? AND workflow_key = ? AND idempotency_key = ? AND usage_settled = 0 AND last_status NOT IN ('succeeded','failed','cancelled')`, delegation.LastStatus, delegation.ExecutionID, delegation.SessionID, delegation.Owner, delegation.WorkflowKey, delegation.IdempotencyKey)
+	_, err := r.db.ExecContext(ctx, `UPDATE session_delegations SET last_status = ? WHERE execution_id = ? AND session_id = ? AND owner = ? AND workflow_key = ? AND idempotency_key = ? AND usage_settled = 0 AND last_status = ?`, delegation.LastStatus, delegation.ExecutionID, delegation.SessionID, delegation.Owner, delegation.WorkflowKey, delegation.IdempotencyKey, status)
 	return err
 }
 
@@ -336,22 +371,6 @@ func (r *sqliteRepository) GetDelegation(ctx context.Context, sessionID, executi
 	}
 	d.UsageSettled = settled != 0
 	return &d, nil
-}
-
-// AdoptDelegation transfers a durable execution record to a new wrapper
-// session only when the caller presents the exact stable idempotency identity
-// used to start it. Ordinary session-scoped lookups remain strict; adoption
-// is the explicit crash/restart recovery path for a wrapper that lost its
-// session while the owner execution remained durable.
-func (r *sqliteRepository) AdoptDelegation(ctx context.Context, sessionID, executionID, owner, workflowKey, idempotencyKey string) error {
-	result, err := r.db.ExecContext(ctx, `UPDATE session_delegations SET session_id = ? WHERE execution_id = ? AND owner = ? AND workflow_key = ? AND idempotency_key = ? AND session_id <> ?`, sessionID, executionID, owner, workflowKey, idempotencyKey, sessionID)
-	if err != nil {
-		return err
-	}
-	if affected, _ := result.RowsAffected(); affected == 0 {
-		return ErrDelegationNotOwned
-	}
-	return nil
 }
 
 func (r *sqliteRepository) CountDelegations(ctx context.Context) (int, error) {
@@ -480,11 +499,12 @@ type memoryRepository struct {
 	sessions    map[string]*Session
 	reasons     []string
 	delegations map[string]*Delegation
+	launches    map[string]DelegationLaunch
 	oneShot     map[string]bool // map membership seals; value records consumption
 }
 
 func newMemoryRepository() *memoryRepository {
-	return &memoryRepository{sessions: make(map[string]*Session), delegations: make(map[string]*Delegation), oneShot: make(map[string]bool)}
+	return &memoryRepository{sessions: make(map[string]*Session), delegations: make(map[string]*Delegation), launches: make(map[string]DelegationLaunch), oneShot: make(map[string]bool)}
 }
 
 func (r *memoryRepository) Create(_ context.Context, s *Session) error {
@@ -553,21 +573,34 @@ func (r *memoryRepository) MarkAccountingUnknown(_ context.Context, id string) e
 }
 
 func (r *memoryRepository) SettleDelegationUsage(_ context.Context, sessionID, executionID, status string, costMicros int64, measured bool, note string) (bool, error) {
+	return r.settleDelegation(sessionID, sessionID, executionID, status, costMicros, measured, note, -1)
+}
+
+func (r *memoryRepository) settleDelegation(originSessionID, replacementSessionID, executionID, status string, costMicros int64, measured bool, note string, remainingMicros int64) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	d := r.delegations[executionID]
-	if d == nil || d.SessionID != sessionID {
+	if d == nil || d.SessionID != originSessionID {
 		return false, ErrDelegationNotFound
 	}
 	if d.UsageSettled {
 		return false, nil
 	}
-	s := r.sessions[sessionID]
+	s := r.sessions[originSessionID]
+	if s == nil {
+		s = r.sessions[replacementSessionID]
+	}
 	if s == nil {
 		return false, ErrNotFound
 	}
-	if measured && s.DelegationCeilingMicros > 0 && s.DelegationCostMicros+costMicros > s.DelegationCeilingMicros {
+	if measured && remainingMicros >= 0 && costMicros > remainingMicros {
+		return false, &SpendExceededError{Kind: "delegated_run", Ceiling: remainingMicros}
+	}
+	if measured && s.DelegationCeilingMicros > 0 && costMicros > s.DelegationCeilingMicros-s.DelegationCostMicros {
 		return false, &SpendExceededError{Kind: "delegated_run", Ceiling: s.DelegationCeilingMicros, Accumulated: s.DelegationCostMicros}
+	}
+	if costMicros > math.MaxInt64-s.DelegationCostMicros {
+		return false, errors.New("delegation cost exceeds the supported accounting range")
 	}
 	s.DelegationCostMicros += costMicros
 	if s.DelegationUsageObserved {
@@ -586,18 +619,16 @@ func (r *memoryRepository) SettleDelegationUsage(_ context.Context, sessionID, e
 func (r *memoryRepository) SaveDelegation(_ context.Context, delegation *Delegation) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.sessions[delegation.SessionID]; !ok {
-		return ErrNotFound
+	if strings.HasPrefix(delegation.IdempotencyKey, DelegationLaunchKeyPrefix) {
+		if existing := r.findLaunchedDelegation(delegation.IdempotencyKey); existing != nil && existing.ExecutionID != delegation.ExecutionID {
+			return ErrDelegationNotOwned
+		}
 	}
 	if current := r.delegations[delegation.ExecutionID]; current != nil {
 		if current.SessionID != delegation.SessionID || current.Owner != delegation.Owner || current.WorkflowKey != delegation.WorkflowKey || current.IdempotencyKey != delegation.IdempotencyKey {
 			return ErrDelegationNotOwned
 		}
-		if current.UsageSettled {
-			return nil
-		}
-		switch current.LastStatus {
-		case "succeeded", "failed", "cancelled":
+		if current.UsageSettled || IsTerminalDelegationStatus(current.LastStatus) {
 			return nil
 		}
 	}
@@ -616,20 +647,6 @@ func (r *memoryRepository) GetDelegation(_ context.Context, sessionID, execution
 		return nil, ErrDelegationNotOwned
 	}
 	return cloneDelegation(delegation), nil
-}
-
-func (r *memoryRepository) AdoptDelegation(_ context.Context, sessionID, executionID, owner, workflowKey, idempotencyKey string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if _, ok := r.sessions[sessionID]; !ok {
-		return ErrNotFound
-	}
-	delegation, ok := r.delegations[executionID]
-	if !ok || delegation.Owner != owner || delegation.WorkflowKey != workflowKey || delegation.IdempotencyKey == "" || delegation.IdempotencyKey != idempotencyKey || delegation.SessionID == sessionID {
-		return ErrDelegationNotOwned
-	}
-	delegation.SessionID = sessionID
-	return nil
 }
 
 func (r *memoryRepository) CountDelegations(_ context.Context) (int, error) {

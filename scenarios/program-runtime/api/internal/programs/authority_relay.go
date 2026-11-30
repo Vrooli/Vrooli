@@ -284,6 +284,13 @@ func (a *authorityRelay) serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "owner route not allowed", http.StatusForbidden)
 		return
 	}
+	delegationRoute := strings.HasPrefix(path, "/internal/program-runtime/agent/")
+	if delegationRoute && provenance.OperationProofOffered(a.owner) && provenance.ForwardedOperationToken(a.owner) == "" {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `{"error":"delegation requires valid offered agent operation authority","class":"no_grant","status":"refused","effect":"none"}`)
+		return
+	}
 	ownerCtx, cancel := context.WithCancel(a.owner)
 	stop := context.AfterFunc(r.Context(), cancel)
 	defer func() { stop(); cancel() }()
@@ -349,7 +356,7 @@ func (a *authorityRelay) serve(w http.ResponseWriter, r *http.Request) {
 	if token := provenance.ForwardedIdentityToken(a.owner); token != "" {
 		request.Header.Set(cliutil.HeaderAgentIdentityToken, token)
 	}
-	if strings.HasPrefix(path, "/internal/program-runtime/agent/") {
+	if delegationRoute {
 		if token := provenance.ForwardedOperationToken(a.owner); token != "" {
 			request.Header.Set(cliutil.HeaderAgentOperationToken, token)
 		}
@@ -372,14 +379,21 @@ func (a *authorityRelay) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !readOnly && (response.StatusCode < 200 || response.StatusCode >= 300) {
-		// Only this exact owner-produced resolve disposition is proven before
-		// any task or declaration write. All other errors remain uncertain.
+		// Only explicit owner dispositions establish that a forwarded error
+		// was returned before effects. Other errors remain uncertain.
 		var noEffect struct {
 			Reason string `json:"reason"`
 			Effect string `json:"effect"`
 		}
-		provenAbsent := path == "/internal/program-runtime/tasks/resolve" && response.StatusCode == http.StatusConflict && json.Unmarshal(data, &noEffect) == nil && noEffect.Reason == "operation_not_registered" && noEffect.Effect == "none"
-		uncertain = !provenAbsent
+		validProof := json.Unmarshal(data, &noEffect) == nil && noEffect.Effect == "none"
+		switch {
+		case path == "/internal/program-runtime/tasks/resolve":
+			uncertain = response.StatusCode != http.StatusConflict || !validProof || noEffect.Reason != "operation_not_registered"
+		case delegationRoute:
+			uncertain = !validProof
+		default:
+			uncertain = true
+		}
 	}
 	w.WriteHeader(response.StatusCode)
 	if _, err := w.Write(data); err != nil || r.Context().Err() != nil {

@@ -112,6 +112,55 @@ func TestDelegationOwnerDenialRemainsUncertain(t *testing.T) {
 	require.ErrorIs(t, relay.close(), ErrAuthorityEffectUncertain)
 }
 
+func TestDelegationAdmissionRefusalRetainsNoEffectDisposition(t *testing.T) {
+	owner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusConflict)
+		_, _ = io.WriteString(w, `{"effect":"none","error":"owner admission unavailable"}`)
+	}))
+	t.Cleanup(owner.Close)
+	relay, err := newAuthorityRelay(t.Context(), owner.URL+"/internal/program-runtime/bindings/execute", "s", "p")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = relay.close() })
+	require.NoError(t, relay.start(os.Getpid()))
+	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", relay.path)
+	}}}
+	response, err := client.Post("http://local/internal/program-runtime/agent/start", "application/json", strings.NewReader(`{"session_id":"s","program_id":"p"}`))
+	require.NoError(t, err)
+	_ = response.Body.Close()
+	require.Equal(t, http.StatusConflict, response.StatusCode)
+	require.NoError(t, relay.close())
+}
+
+func TestSealedDelegationRejectsInvalidOfferedOperationProofBeforeForwarding(t *testing.T) {
+	verifier := bridgePairVerifier{allowed: &atomic.Bool{}}
+	request := httptest.NewRequest(http.MethodPost, "/", nil)
+	request.Header.Set(cliutil.HeaderAgentIdentityToken, "baseline")
+	request.Header.Set(cliutil.HeaderAgentOperationToken, "operation")
+	var callerCtx context.Context
+	provenance.Middleware(verifier)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { callerCtx = r.Context() })).ServeHTTP(httptest.NewRecorder(), request)
+	require.NotEmpty(t, provenance.ForwardedIdentityToken(callerCtx))
+	require.True(t, provenance.OperationProofOffered(callerCtx))
+	require.Empty(t, provenance.ForwardedOperationToken(callerCtx))
+	owner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		t.Error("relay forwarded a delegation with invalid offered proof")
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(owner.Close)
+	relay, err := newAuthorityRelay(callerCtx, owner.URL+"/internal/program-runtime/bindings/execute", "s", "p")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = relay.close() })
+	require.NoError(t, relay.start(os.Getpid()))
+	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", relay.path)
+	}}}
+	response, err := client.Post("http://local/internal/program-runtime/agent/start", "application/json", strings.NewReader(`{"session_id":"s","program_id":"p"}`))
+	require.NoError(t, err)
+	_ = response.Body.Close()
+	require.Equal(t, http.StatusForbidden, response.StatusCode)
+	require.NoError(t, relay.close())
+}
+
 func TestNativeReadFailureDoesNotReportUncertainCheckpoint(t *testing.T) {
 	owner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "denied", http.StatusUnauthorized)

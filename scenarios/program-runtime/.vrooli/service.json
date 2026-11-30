@@ -165,6 +165,16 @@
         "description": "Optional delegated-agent workflow provider for bounded program handles.",
         "degraded_behavior": "Direct governed bindings remain available; delegated runs fail closed with an explicit agent-manager-unavailable error."
       },
+      "math-research": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "runtime_only": true,
+        "runtime_only_rationale": "The Math Research programs use governed Connect bindings. Declaring the provider allows isolated instances to pin those bindings to the same research variant.",
+        "startup_policy": "ignore",
+        "description": "Optional provider for the formal proof, prior-work, and peer-review programs.",
+        "degraded_behavior": "Math Research programs report unavailable evidence when their provider is down. Other programs remain available."
+      },
       "search-hub": {
         "type": "scenario",
         "enabled": true,
@@ -311,7 +321,10 @@
           "{{bin.api}}"
         ],
         "port": "api",
-        "cwd": "api"
+        "cwd": "api",
+        "env": {
+          "GOMEMLIMIT": "2GiB"
+        }
       }
     },
     "ui": {
@@ -336,6 +349,10 @@
       "ports": ["api", "ui"]
     },
     "lab": {
+      "components": ["api"],
+      "ports": ["api"]
+    },
+    "research-maturity": {
       "components": ["api"],
       "ports": ["api"]
     }

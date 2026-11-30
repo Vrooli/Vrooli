@@ -245,6 +245,123 @@ func TestPortfolioStatsPublishesEligibleDenominatorAndCallerIdentityPartitions(t
 	}
 }
 
+func TestPortfolioStatsScopesAdoptionAndExclusionsToExactProgram(t *testing.T) {
+	ctx := context.Background()
+	inside := "2026-11-10T14:00:00Z"
+	outOfWindow := "2026-10-10T14:00:00Z"
+	fixture := []*programsv1.Program{
+		{Id: "absent", ProgramName: "test-genie.run-evidence", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CreatedAt: inside},
+		{Id: "present-unverified", ProgramName: "test-genie.run-evidence", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerRunId: "claimed-run", CallerSkillId: "claimed-skill", CreatedAt: inside},
+		{Id: "verified", ProgramName: "test-genie.run-evidence", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerRunId: "verified-run", CallerIdentityVerified: true, CreatedAt: inside},
+		{Id: "inconsistent", ProgramName: "test-genie.run-evidence", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerIdentityVerified: true, CreatedAt: inside},
+		{Id: "operator", ProgramName: "test-genie.run-evidence", Provenance: programsv1.Provenance_PROVENANCE_OPERATOR, CreatedAt: inside},
+		{Id: "test", ProgramName: "test-genie.run-evidence", Provenance: programsv1.Provenance_PROVENANCE_TEST, CreatedAt: inside},
+		{Id: "replay", ProgramName: "test-genie.run-evidence", Provenance: programsv1.Provenance_PROVENANCE_REPLAY, CreatedAt: inside},
+		{Id: "unknown", ProgramName: "test-genie.run-evidence", CreatedAt: inside},
+		{Id: "old", ProgramName: "test-genie.run-evidence", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerRunId: "old-run", CallerIdentityVerified: true, CreatedAt: outOfWindow},
+		{Id: "other-agent", ProgramName: "test-genie.iterate", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerRunId: "other-run", CallerIdentityVerified: true, CreatedAt: inside},
+		{Id: "other-operator", ProgramName: "test-genie.iterate", Provenance: programsv1.Provenance_PROVENANCE_OPERATOR, CreatedAt: inside},
+		{Id: "other-test", ProgramName: "test-genie.iterate", Provenance: programsv1.Provenance_PROVENANCE_TEST, CreatedAt: inside},
+		{Id: "ad-hoc", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CreatedAt: inside},
+	}
+	since := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	until := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for name, repo := range map[string]Repository{"sqlite": NewRepository(newProgramsTestDB(t)), "memory": newMemoryRepository()} {
+		t.Run(name, func(t *testing.T) {
+			for _, item := range fixture {
+				require.NoError(t, repo.Save(ctx, clone(item)))
+			}
+			got, err := repo.PortfolioStats(ctx, PortfolioFilter{Since: since, Until: until, Scenario: "test-genie", ProgramName: "test-genie.run-evidence"})
+			require.NoError(t, err)
+			require.Len(t, got.Groups, 1)
+			require.Equal(t, "test-genie.run-evidence", got.Groups[0].Row.GetName())
+			require.EqualValues(t, 8, got.Groups[0].Row.GetRuns())
+			require.EqualValues(t, 8, got.PortfolioRunCount)
+			require.EqualValues(t, 5, got.EligibleRunDenominator)
+			require.EqualValues(t, 1, got.VerifiedAgentRuns)
+			require.EqualValues(t, 1, got.AgentIdentityAbsentRuns)
+			require.EqualValues(t, 1, got.AgentIdentityPresentUnverifiedRuns)
+			require.EqualValues(t, 1, got.AgentIdentityVerifiedRuns)
+			require.EqualValues(t, 1, got.AgentIdentityInconsistentRuns)
+			require.EqualValues(t, 0, got.EligibilityExclusions["ad_hoc"])
+			require.EqualValues(t, 1, got.EligibilityExclusions["test"])
+			require.EqualValues(t, 1, got.EligibilityExclusions["replay"])
+			require.EqualValues(t, 1, got.EligibilityExclusions["unknown_provenance"])
+		})
+	}
+}
+
+func TestPortfolioStatsExactPR4RoutesReconcileWithPortfolioTotals(t *testing.T) {
+	// The current strict discovery artifact has eight Exact rows and they all
+	// bind this one program. Keep the list explicit so later Exact routes must
+	// be included before their adoption portfolios are relied on.
+	exactPrograms := []string{"test-genie.run-evidence"}
+	ctx := context.Background()
+	since := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	until := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	base := []*programsv1.Program{
+		{Id: "verified", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerRunId: "run-v", CallerIdentityVerified: true, CreatedAt: "2026-11-10T00:00:00Z"},
+		{Id: "absent", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CreatedAt: "2026-11-10T00:01:00Z"},
+		{Id: "unverified", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerSkillId: "claimed", CreatedAt: "2026-11-10T00:02:00Z"},
+		{Id: "inconsistent", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerIdentityVerified: true, CreatedAt: "2026-11-10T00:03:00Z"},
+		{Id: "operator", Provenance: programsv1.Provenance_PROVENANCE_OPERATOR, CreatedAt: "2026-11-10T00:04:00Z"},
+		{Id: "test", Provenance: programsv1.Provenance_PROVENANCE_TEST, CreatedAt: "2026-11-10T00:05:00Z"},
+		{Id: "replay", Provenance: programsv1.Provenance_PROVENANCE_REPLAY, CreatedAt: "2026-11-10T00:06:00Z"},
+		{Id: "unknown", Provenance: programsv1.Provenance(99), CreatedAt: "2026-11-10T00:07:00Z"},
+	}
+	fixture := make([]*programsv1.Program, 0, len(exactPrograms)*9+1)
+	for programIndex, name := range exactPrograms {
+		for _, source := range base {
+			p := clone(source)
+			p.Id = "exact-" + strconv.Itoa(programIndex) + "-" + source.Id
+			p.ProgramName = name
+			fixture = append(fixture, p)
+		}
+		fixture = append(fixture, &programsv1.Program{Id: "old-" + strconv.Itoa(programIndex), ProgramName: name, Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerRunId: "old", CallerIdentityVerified: true, CreatedAt: "2026-10-10T00:00:00Z"})
+	}
+	fixture = append(fixture, &programsv1.Program{Id: "other", ProgramName: "test-genie.iterate", Provenance: programsv1.Provenance_PROVENANCE_AGENT, CallerRunId: "other", CallerIdentityVerified: true, CreatedAt: "2026-11-10T00:08:00Z"})
+	for label, repo := range map[string]Repository{"sqlite": NewRepository(newProgramsTestDB(t)), "memory": newMemoryRepository()} {
+		t.Run(label, func(t *testing.T) {
+			for _, p := range fixture {
+				require.NoError(t, repo.Save(ctx, clone(p)))
+			}
+			all, err := repo.PortfolioStats(ctx, PortfolioFilter{Since: since, Until: until})
+			require.NoError(t, err)
+			var rowRuns, eligible, verified, excluded int64
+			for _, group := range all.Groups {
+				rowRuns += group.Row.GetRuns()
+			}
+			for _, name := range exactPrograms {
+				got, err := repo.PortfolioStats(ctx, PortfolioFilter{Since: since, Until: until, ProgramName: name})
+				require.NoError(t, err)
+				require.Len(t, got.Groups, 1)
+				require.Equal(t, name, got.Groups[0].Row.GetName())
+				require.EqualValues(t, 8, got.Groups[0].Row.GetRuns())
+				require.EqualValues(t, 8, got.PortfolioRunCount)
+				require.EqualValues(t, 5, got.EligibleRunDenominator)
+				require.EqualValues(t, 1, got.VerifiedAgentRuns)
+				require.EqualValues(t, 1, got.AgentIdentityAbsentRuns)
+				require.EqualValues(t, 1, got.AgentIdentityPresentUnverifiedRuns)
+				require.EqualValues(t, 1, got.AgentIdentityVerifiedRuns)
+				require.EqualValues(t, 1, got.AgentIdentityInconsistentRuns)
+				require.EqualValues(t, 0, got.EligibilityExclusions["ad_hoc"])
+				require.EqualValues(t, 1, got.EligibilityExclusions["test"])
+				require.EqualValues(t, 1, got.EligibilityExclusions["replay"])
+				require.EqualValues(t, 1, got.EligibilityExclusions["unknown_provenance"])
+				eligible += got.EligibleRunDenominator
+				verified += got.VerifiedAgentRuns
+				for _, count := range got.EligibilityExclusions {
+					excluded += count
+				}
+			}
+			require.EqualValues(t, all.ProgramsExecuted, rowRuns, "group rows reconcile to aggregate run count")
+			require.EqualValues(t, int64(len(exactPrograms))*5, eligible)
+			require.EqualValues(t, int64(len(exactPrograms)), verified)
+			require.EqualValues(t, int64(len(exactPrograms))*3, excluded)
+		})
+	}
+}
+
 // The library search corpus ranks by usage on every Search Hub query, so the
 // usage read must agree with PortfolioStats without paying for its full scan.
 func TestSQLiteRepositoryUsageByNameMatchesPortfolioStatsRuns(t *testing.T) {

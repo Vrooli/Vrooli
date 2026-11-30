@@ -1231,6 +1231,7 @@
           "flags": [
             {"name":"window-days","description":"Look back this many days; zero means all time."},
             {"name":"scenario","description":"Filter by owning scenario."},
+            {"name":"program-name","description":"Filter grouped adoption counts to one exact declared program name (scenario.program)."},
             {"name":"provenance","description":"Filter by agent, operator, test, or replay."},
             {"name":"include-ad-hoc","bool":true,"description":"Include unnamed submissions under <ad-hoc>."}
           ],

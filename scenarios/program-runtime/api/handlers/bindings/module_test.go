@@ -168,7 +168,7 @@ func (collectDelegatorFixture) Start(context.Context, programs.DelegationRequest
 	return nil, nil
 }
 func (collectDelegatorFixture) Collect(context.Context, string, string, int) (map[string]any, error) {
-	return map[string]any{"status": "succeeded", "usage": map[string]any{"cost_micros": 5}}, nil
+	return map[string]any{"status": "WORKFLOW_EXECUTION_STATUS_BUDGET_EXHAUSTED", "usage": map[string]any{"cost_micros": 5}}, nil
 }
 
 type fastTerminalDelegator struct{}
@@ -257,7 +257,7 @@ func TestAgentCollectBridgeRetainsTerminalDelegationStatus(t *testing.T) {
 	}
 	delegation, err := manager.GetDelegation(t.Context(), session.ID, "child-1")
 	require.NoError(t, err)
-	require.Equal(t, "succeeded", delegation.LastStatus)
+	require.Equal(t, "budget_exhausted", delegation.LastStatus)
 	settled, err := manager.Get(t.Context(), session.ID)
 	require.NoError(t, err)
 	require.EqualValues(t, 5, settled.DelegationCostMicros, "repeated collection must not settle child usage twice")

@@ -54,8 +54,8 @@ ROUTES = {
     ("fragment-cache-hit-rate", "*"): "learning-fragment-eligibility",
     ("governance-share", "*"): "governance-curation-mine-unresolved",
     ("act-coverage", "*"): "act-w1-or-blocked-note",
-    ("binding-condition", "*"): "condition-report-bug",
-    ("delegation-live", "*"): "delegation-w3-and-report-bug",
+    ("binding-condition", "*"): "condition-defect-observation",
+    ("delegation-live", "*"): "delegation-w3-and-defect-observation",
     ("uncovered-recurring-shapes", "*"): "shapes-nomination",
 }
 SHAPE_ROWS = {"agent-failure-rate"}  # rows whose sub-route is chosen by the board's failure shapes

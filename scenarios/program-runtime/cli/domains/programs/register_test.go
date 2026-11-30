@@ -1,12 +1,18 @@
 package programs
 
 import (
+	"context"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
+	"github.com/vrooli/cli-core/cliapp"
+
 	programsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/programs"
+	programsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/program-runtime/v1/programs/programs_v1connect"
 )
 
 func TestProgramListReportHasOneRowPerProgram(t *testing.T) {
@@ -24,6 +30,8 @@ func TestPortfolioReportShowsVerifiedShareAndEveryExclusion(t *testing.T) {
 		EligibilityExclusions: []*programsv1.PortfolioEligibilityExclusion{
 			{Reason: "test", Runs: 3}, {Reason: "ad_hoc", Runs: 2},
 		},
+		Rows:        []*programsv1.ProgramPortfolioRow{{Name: "test-genie.run-evidence", Runs: 5, AgentRuns: 3, OperatorRuns: 2}},
+		WindowStart: "2026-10-26T00:00:00Z", WindowEnd: "2026-11-25T00:00:00Z",
 		EligibilityScope: "frozen portfolio window",
 	})
 
@@ -33,10 +41,69 @@ func TestPortfolioReportShowsVerifiedShareAndEveryExclusion(t *testing.T) {
 		"Agent caller identity: absent=2 present-but-unverified=1 verified=1 inconsistent=1.",
 		"Eligibility exclusions: ad_hoc=2, test=3",
 		"Eligibility scope: frozen portfolio window",
+		"Window: 2026-10-26T00:00:00Z to 2026-11-25T00:00:00Z.",
 	} {
 		if !strings.Contains(joined, expected) {
 			t.Fatalf("summary missing %q: %s", expected, joined)
 		}
+	}
+	if len(report.Results) != 1 || !strings.Contains(report.Results[0], "test-genie.run-evidence") {
+		t.Fatalf("program-scoped portfolio row=%v", report.Results)
+	}
+}
+
+type portfolioRequestCapture struct {
+	programsconnect.UnimplementedProgramServiceHandler
+	request  *programsv1.PortfolioStatsRequest
+	response *programsv1.PortfolioStatsResponse
+}
+
+func (s *portfolioRequestCapture) PortfolioStats(_ context.Context, req *connect.Request[programsv1.PortfolioStatsRequest]) (*connect.Response[programsv1.PortfolioStatsResponse], error) {
+	s.request = req.Msg
+	return connect.NewResponse(s.response), nil
+}
+
+func TestPortfolioPassesExactProgramFilterToReadOnlyService(t *testing.T) {
+	for _, exactProgram := range []string{"test-genie.run-evidence"} {
+		t.Run(exactProgram, func(t *testing.T) {
+			service := &portfolioRequestCapture{response: &programsv1.PortfolioStatsResponse{
+				ProgramsExecuted: 8, PortfolioRunCount: 8, EligibleRunDenominator: 5, VerifiedAgentRuns: 1,
+				AgentIdentityAbsentRuns: 1, AgentIdentityPresentUnverifiedRuns: 1,
+				AgentIdentityVerifiedRuns: 1, AgentIdentityInconsistentRuns: 1,
+				EligibilityExclusions: []*programsv1.PortfolioEligibilityExclusion{{Reason: "ad_hoc", Runs: 0}, {Reason: "test", Runs: 1}, {Reason: "replay", Runs: 1}, {Reason: "unknown_provenance", Runs: 1}},
+				Rows:                  []*programsv1.ProgramPortfolioRow{{Name: exactProgram, Runs: 8}},
+				WindowStart:           "2026-10-26T12:00:00Z", WindowEnd: "2026-11-25T12:00:00Z",
+			}}
+			_, handler := programsconnect.NewProgramServiceHandler(service)
+			server := httptest.NewServer(handler)
+			t.Cleanup(server.Close)
+			client := programsconnect.NewProgramServiceClient(server.Client(), server.URL)
+			h := &handlers{client: client}
+			ctx, err := cliapp.NewTestRunContextFromArgs(
+				cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "window-days"}, {Name: "scenario"}, {Name: "program-name"}, {Name: "provenance"}, {Name: "include-ad-hoc", Bool: true}}},
+				[]string{"--program-name", exactProgram, "--window-days", "30"}, nil, nil, nil,
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			response, err := h.portfolio(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if service.request == nil || service.request.GetProgramName() != exactProgram || service.request.GetWindowDays() != 30 {
+				t.Fatalf("request=%v", service.request)
+			}
+			if response.GetEligibleRunDenominator() != 5 || response.GetVerifiedAgentRuns() != 1 || len(response.GetRows()) != 1 || response.GetRows()[0].GetName() != exactProgram {
+				t.Fatalf("program-scoped response=%v", response)
+			}
+			report := h.portfolioReport(nil, response)
+			joined := strings.Join(report.Summary, "\n")
+			for _, expected := range []string{"Window: 2026-10-26T12:00:00Z to 2026-11-25T12:00:00Z.", "Verified agent share: 1/5 eligible program invocations", "ad_hoc=0, replay=1, test=1, unknown_provenance=1"} {
+				if !strings.Contains(joined, expected) {
+					t.Fatalf("CLI summary missing %q: %s", expected, joined)
+				}
+			}
+		})
 	}
 }
 

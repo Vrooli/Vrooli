@@ -1173,9 +1173,16 @@ class _DelegationSurface:
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode(errors="replace")
             try:
-                detail = json.loads(detail).get("error", detail)
+                failure = json.loads(detail)
             except json.JSONDecodeError:
-                pass
+                failure = None
+            if isinstance(failure, dict):
+                detail = failure.get("error", detail)
+                if failure.get("class"):
+                    raise exception_for(
+                        failure["class"], detail, binding_id=failure.get("binding_id", ""),
+                        status=failure.get("status", ""), http_status=failure.get("http_status") or exc.code,
+                    ) from exc
             raise RuntimeError(str(detail)) from exc
         except (urllib.error.URLError, TimeoutError) as exc:
             raise RuntimeError(f"agent-manager delegation unavailable: {exc}") from exc
@@ -1195,7 +1202,14 @@ class _DelegationSurface:
         if not rows or not isinstance(rows[0], dict) or not rows[0].get("execution_id"):
             raise ValueError("agent.collect requires a Handle returned by agent.start")
         seconds = max(0, min(int(wait_seconds), 300))
-        request = {"session_id": self._session_id, "execution_id": rows[0]["execution_id"], "owner": rows[0].get("owner", ""), "workflow_key": rows[0].get("workflow_key", ""), "idempotency_key": rows[0].get("idempotency_key", ""), "wait_seconds": seconds}
+        row = rows[0]
+        request = {
+            "session_id": self._session_id,
+            "execution_id": row["execution_id"],
+            "recoverable": row.get("recoverable", False),
+            "idempotency_key": row.get("idempotency_key", ""),
+            "wait_seconds": seconds,
+        }
         request["program_id"] = _INVOCATION_CONTEXT.get({}).get("program_id", "")
         payload = self._request(self._bridge_url.rsplit("/", 1)[0] + "/collect", request, max(15, seconds + 15))
         self._invocations.append({"binding_id": "agent/collect", "effect": "read"})

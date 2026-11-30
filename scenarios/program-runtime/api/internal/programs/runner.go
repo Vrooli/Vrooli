@@ -111,6 +111,8 @@ type AsyncDelegator interface {
 }
 
 type DelegationRequest struct {
+	ProgramID        string         `json:"program_id"`
+	Recoverable      bool           `json:"recoverable,omitempty"`
 	SessionID        string         `json:"session_id"`
 	Owner            string         `json:"owner"`
 	WorkflowKey      string         `json:"workflow_key"`

@@ -100,7 +100,7 @@ func (e *Engine) Advance(ctx context.Context, runID string) (Record, error) {
 	if stage == StageEvaluate && (!hasReceipt(record, StageAcquire) || !hasFreshAllow(record, StagePreflightRights, e.now()) || !hasFreshAllow(record, StagePreflightDisk, e.now())) {
 		return e.refuse(ctx, record, "evaluation requires acquisition and current preflight rights and disk proofs")
 	}
-	if stage == StageRights && (!hasReceipt(record, StageAcquire) || !hasValidEvaluation(record)) {
+	if stage == StageRights && (!hasReceipt(record, StageAcquire) || !hasValidEvaluation(record, e.now())) {
 		return e.refuse(ctx, record, "complete fixed-suite evaluation receipt is required before rights checks")
 	}
 	if stage == StageDisk && !hasFreshAllow(record, StageRights, e.now()) {
@@ -174,7 +174,7 @@ func (e *Engine) Advance(ctx context.Context, runID string) (Record, error) {
 		}
 	}
 	if stage == StageEvaluate {
-		if !evaluationCovers(record.Request, evidence) {
+		if !evaluationCovers(record.Request, evidence, record.Evidence, e.now()) {
 			return e.refuse(ctx, record, "evaluation receipt does not prove the pinned suite and case denominator")
 		}
 	}
@@ -304,10 +304,10 @@ func hasReceipt(record Record, stage Stage) bool {
 	return false
 }
 
-func hasValidEvaluation(record Record) bool {
+func hasValidEvaluation(record Record, now time.Time) bool {
 	for i := len(record.Evidence) - 1; i >= 0; i-- {
 		if record.Evidence[i].Stage == StageEvaluate {
-			return evaluationCovers(record.Request, record.Evidence[i])
+			return evaluationCovers(record.Request, record.Evidence[i], record.Evidence[:i], now)
 		}
 	}
 	return false
@@ -398,8 +398,15 @@ func cleanupCovers(request Request, winnerID string, evidence Evidence) bool {
 	return true
 }
 
-func evaluationCovers(request Request, evidence Evidence) bool {
+func evaluationCovers(request Request, evidence Evidence, prior []Evidence, now time.Time) bool {
 	if evidence.Details == nil || evidence.Details["suite_id"] != request.SuiteID {
+		return false
+	}
+	// A model score is not promotion evidence unless the broader model-eval
+	// readiness census was complete when this evaluation ran. Keep this gate in
+	// Program Runtime (the mutation owner); the readiness producer remains the
+	// AI Gateway / Search Hub contract.
+	if !evaluationAttemptCovers(request, evidence, prior) || !modelEvalReadinessCovers(evidence.Details["readiness"], evidence.Details["readiness_sha256"], now) {
 		return false
 	}
 	count, ok := integerFromAny(evidence.Details["case_count"])
@@ -419,7 +426,11 @@ func evaluationCovers(request Request, evidence Evidence) bool {
 		if !ok || caseCount < count {
 			return false
 		}
-		if result["case_digest"] != digestCases(request.CaseIDs) || !isFiniteNumber(result["score"]) {
+		if result["case_digest"] != digestCases(request.CaseIDs) || !isFiniteNumber(result["score"]) || result["quality_passed"] != true {
+			return false
+		}
+		artifactDigest := acquiredDigests(prior)[candidate.ID]
+		if artifactDigest == "" || result["artifact_digest"] != artifactDigest {
 			return false
 		}
 	}

@@ -26,7 +26,7 @@ func TestSpawnsAgentManagerRunAndCollectsEvidence(t *testing.T) { // [REQ:PRT-P1
 			if request["workflowKey"] != "fixture/delegated" || request["owner"] != "fixture" || request["idempotencyKey"] != "fixture-idempotency" {
 				t.Fatalf("start request=%v", request)
 			}
-			body = `{"execution":{"id":"` + executionID + `","status":"running"}}`
+			body = `{"execution":{"id":"` + executionID + `","status":"WORKFLOW_EXECUTION_STATUS_RUNNING"}}`
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/wait"):
 			var request map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
@@ -37,7 +37,7 @@ func TestSpawnsAgentManagerRunAndCollectsEvidence(t *testing.T) { // [REQ:PRT-P1
 			}
 			body = `{"execution":{"id":"` + executionID + `","status":"succeeded"}}`
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/result"):
-			body = `{"execution":{"id":"` + executionID + `","status":"succeeded","output":{"summary":"delegated evidence"},"observations":[{"kind":"run","status":"succeeded"}],"charge_receipt":{"amount_micro_usd":42,"currency":"USD","metering_basis":"agent-manager.run.billing.metered_charge_micro_usd","measured":true,"note":"metered child charge"}}}`
+			body = `{"execution":{"id":"` + executionID + `","status":"WORKFLOW_EXECUTION_STATUS_SUCCEEDED","output":{"summary":"delegated evidence"},"observations":[{"kind":"run","status":"succeeded"}],"terminalReason":{"code":"completed"},"charge_receipt":{"amount_micro_usd":42,"currency":"USD","metering_basis":"agent-manager.run.billing.metered_charge_micro_usd","measured":true,"note":"metered child charge"}}}`
 		default:
 			return nil, errors.New("unexpected request " + r.Method + " " + r.URL.Path)
 		}
@@ -54,7 +54,7 @@ func TestSpawnsAgentManagerRunAndCollectsEvidence(t *testing.T) { // [REQ:PRT-P1
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result["execution_id"] != executionID || result["status"] != "succeeded" {
+	if result["execution_id"] != executionID || result["status"] != "WORKFLOW_EXECUTION_STATUS_SUCCEEDED" {
 		t.Fatalf("result=%v", result)
 	}
 	if result["idempotency_key"] != "fixture-idempotency" || result["owner"] != "fixture" || result["workflow_key"] != "fixture/delegated" {
@@ -66,6 +66,9 @@ func TestSpawnsAgentManagerRunAndCollectsEvidence(t *testing.T) { // [REQ:PRT-P1
 	evidence, ok := result["evidence"].(map[string]any)
 	if !ok || evidence["summary"] != "delegated evidence" {
 		t.Fatalf("evidence=%v", result["evidence"])
+	}
+	if reason, ok := result["terminal_reason"].(map[string]any); !ok || reason["code"] != "completed" {
+		t.Fatalf("terminal reason=%v", result["terminal_reason"])
 	}
 }
 

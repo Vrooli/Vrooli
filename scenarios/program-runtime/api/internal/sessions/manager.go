@@ -317,10 +317,10 @@ func (m *Manager) SaveDelegation(ctx context.Context, delegation *Delegation) er
 
 // SettleDelegationUsage records one terminal child's charge at most once.
 func (m *Manager) SettleDelegationUsage(ctx context.Context, sessionID, executionID, status string, costMicros int64, measured bool, note string) (bool, error) {
-	if !terminalDelegationStatus(status) {
+	if !IsTerminalDelegationStatus(status) {
 		return false, fmt.Errorf("delegation usage requires a terminal status")
 	}
-	applied, err := m.repo.SettleDelegationUsage(ctx, sessionID, executionID, strings.ToLower(strings.TrimSpace(status)), costMicros, measured, note)
+	applied, err := m.repo.SettleDelegationUsage(ctx, sessionID, executionID, normalizeDelegationStatus(status), costMicros, measured, note)
 	if err != nil {
 		if markErr := m.MarkAccountingUnknown(ctx, sessionID); markErr != nil {
 			return false, fmt.Errorf("settle delegation: %v; preserve accounting uncertainty: %w", err, markErr)
@@ -329,13 +329,17 @@ func (m *Manager) SettleDelegationUsage(ctx context.Context, sessionID, executio
 	return applied, err
 }
 
-func terminalDelegationStatus(status string) bool {
-	switch strings.ToLower(strings.TrimSpace(status)) {
-	case "succeeded", "failed", "cancelled":
+func IsTerminalDelegationStatus(status string) bool {
+	switch normalizeDelegationStatus(status) {
+	case "succeeded", "failed", "cancelled", "blocked", "abstained", "budget_exhausted":
 		return true
 	default:
 		return false
 	}
+}
+
+func normalizeDelegationStatus(status string) string {
+	return strings.TrimPrefix(strings.ToLower(strings.TrimSpace(status)), "workflow_execution_status_")
 }
 
 func (m *Manager) GetDelegation(ctx context.Context, sessionID, executionID string) (*Delegation, error) {
@@ -343,16 +347,6 @@ func (m *Manager) GetDelegation(ctx context.Context, sessionID, executionID stri
 		return nil, errors.New("session_id and execution_id are required")
 	}
 	return m.repo.GetDelegation(ctx, sessionID, executionID)
-}
-
-func (m *Manager) AdoptDelegation(ctx context.Context, sessionID, executionID, owner, workflowKey, idempotencyKey string) error {
-	if strings.TrimSpace(sessionID) == "" || strings.TrimSpace(executionID) == "" || strings.TrimSpace(owner) == "" || strings.TrimSpace(workflowKey) == "" || strings.TrimSpace(idempotencyKey) == "" {
-		return ErrDelegationNotOwned
-	}
-	if _, err := m.Get(ctx, sessionID); err != nil {
-		return err
-	}
-	return m.repo.AdoptDelegation(ctx, sessionID, executionID, owner, workflowKey, idempotencyKey)
 }
 
 // CountDelegations returns the retained delegation records used by the

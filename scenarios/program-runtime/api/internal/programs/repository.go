@@ -54,11 +54,11 @@ type ListFilter struct {
 }
 
 type PortfolioFilter struct {
-	Since        time.Time
-	Until        time.Time
-	Scenario     string
-	Provenance   string
-	IncludeAdHoc bool
+	Since                 time.Time
+	Until                 time.Time
+	Scenario, ProgramName string
+	Provenance            string
+	IncludeAdHoc          bool
 }
 
 type PortfolioGroup struct {
@@ -258,9 +258,9 @@ func (r *sqliteRepository) PortfolioStats(ctx context.Context, filter PortfolioF
 		where = append(where, "provenance = ?")
 		args = append(args, filter.Provenance)
 	}
-	if filter.Scenario != "" {
-		where = append(where, "CASE WHEN instr(program_name, '.') > 0 THEN substr(program_name, 1, instr(program_name, '.') - 1) ELSE program_name END = ?")
-		args = append(args, filter.Scenario)
+	if filter.Scenario != "" || filter.ProgramName != "" {
+		where = append(where, "(? = '' OR CASE WHEN instr(program_name, '.') > 0 THEN substr(program_name, 1, instr(program_name, '.') - 1) ELSE program_name END = ?) AND (? = '' OR program_name = ?)")
+		args = append(args, filter.Scenario, filter.Scenario, filter.ProgramName, filter.ProgramName)
 	}
 	whereSQL := strings.Join(where, " AND ")
 	identityClause := "program_name != ''"
@@ -338,9 +338,9 @@ func (r *sqliteRepository) PortfolioStats(ctx context.Context, filter PortfolioF
 		eligibilityWhere = append(eligibilityWhere, "created_at <= ?")
 		eligibilityArgs = append(eligibilityArgs, filter.Until.UTC().Format(time.RFC3339Nano))
 	}
-	if filter.Scenario != "" {
-		eligibilityWhere = append(eligibilityWhere, "CASE WHEN instr(program_name, '.') > 0 THEN substr(program_name, 1, instr(program_name, '.') - 1) ELSE program_name END = ?")
-		eligibilityArgs = append(eligibilityArgs, filter.Scenario)
+	if filter.Scenario != "" || filter.ProgramName != "" {
+		eligibilityWhere = append(eligibilityWhere, "(? = '' OR CASE WHEN instr(program_name, '.') > 0 THEN substr(program_name, 1, instr(program_name, '.') - 1) ELSE program_name END = ?) AND (? = '' OR program_name = ?)")
+		eligibilityArgs = append(eligibilityArgs, filter.Scenario, filter.Scenario, filter.ProgramName, filter.ProgramName)
 	}
 	eligibilityQuery := `SELECT COUNT(*),
 		SUM(CASE WHEN program_name != '' AND provenance IN ('1', '2') THEN 1 ELSE 0 END),
@@ -762,7 +762,7 @@ func (r *memoryRepository) PortfolioStats(_ context.Context, filter PortfolioFil
 		if dot := strings.IndexByte(name, '.'); dot >= 0 {
 			scenario = name[:dot]
 		}
-		if filter.Scenario != "" && scenario != filter.Scenario {
+		if filter.Scenario != "" && scenario != filter.Scenario || filter.ProgramName != "" && name != filter.ProgramName {
 			continue
 		}
 		eligibilityItems = append(eligibilityItems, clone(p))

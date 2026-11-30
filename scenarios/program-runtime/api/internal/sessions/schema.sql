@@ -65,3 +65,18 @@ CREATE TABLE IF NOT EXISTS session_delegations (
 );
 
 CREATE INDEX IF NOT EXISTS idx_session_delegations_session ON session_delegations(session_id, created_at);
+
+-- A recoverable async delegation reserves a private Agent Manager
+-- idempotency key before any remote launch. Neither claim nor execution
+-- ownership depends on the lifetime of the wrapper session.
+CREATE TABLE IF NOT EXISTS delegation_launches (
+  request_key TEXT PRIMARY KEY,
+  authority TEXT NOT NULL,
+  intent_digest TEXT NOT NULL,
+  owner_key TEXT NOT NULL UNIQUE,
+  origin_session_id TEXT NOT NULL,
+  remaining_micros INTEGER NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_session_recoverable_delegation_key ON session_delegations(idempotency_key)
+  WHERE idempotency_key GLOB 'program-runtime/launch/*';

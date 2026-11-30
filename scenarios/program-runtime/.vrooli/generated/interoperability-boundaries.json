@@ -1,42 +1,43 @@
 {
   "version": 1,
   "provenance": "program-runtime-admitted-capability",
-  "input_digest": "sha256:2a97815f336d75437802cb9076fb4c8816307cf261eea9944b938e98c7cd58f0",
-  "rows_digest": "sha256:91ddd762a532e7a900d4447f01fdcc37b980dd8f5f34b3cc3155198a1829b8eb",
+  "input_digest": "sha256:318814557d724f1ba6c9998833b6cd328e345c594d6eabfcfc11d8fa7008573e",
+  "rows_digest": "sha256:399a4cd23adf4b8f88f86f0ac914edc79bd427eb486c6ae58655ff5a65483ccf",
   "source_digests": {
-    "cli/manifest.json": "sha256:8f3e63a2dd04b4649866b856a854ba3b9ffced5dfecab4aa8e7dbce2dc5e172b",
-    "packages/proto/gen/descriptor/image.binpb": "sha256:7e9e7ea40895c9fc2679bb59ec96e7eab067f3cb4a4b5d8de22956348bb2eac3",
+    "cli/manifest.json": "sha256:27e75f3d06e045737163a7cf9ee00cb5ee9f841d5efc78043aacffa9eac6b0b2",
+    "packages/proto/gen/descriptor/image.binpb": "sha256:a499f5e84539d6da5316ca82a61ea86e97d70f538222c6f3735abdf463d2a6af",
     "scenarios/agent-buyer-range/cli/manifest.json": "sha256:6361e623af9167a82da642995af7e9296a20ab55d6ebddb548006efc9522fd1f",
     "scenarios/agent-inbox/cli/manifest.json": "missing",
     "scenarios/agent-manager/.vrooli/generated/runtime-measures.json": "sha256:b3d1462b76c5d808bdb7e80835037ee9ea70b3a0396b3ac4ffd4e33bf2285bb0",
     "scenarios/agent-manager/api/internal/measures/measures.go": "sha256:9ae9761a529f72ef797d99caf13a849a40c3aec2ac093b96ecb0199fef15fd58",
-    "scenarios/agent-manager/cli/manifest.json": "sha256:bbe0a3add01257dfad06f924e48a4a42a2c82135e04bca5e888106cffe74cbc1",
+    "scenarios/agent-manager/cli/manifest.json": "sha256:47436a4322f17c2ce7f4706ddc0c96ef97e8d7733518eb5b16f390ef860bdbd1",
     "scenarios/agent-metareasoning-manager/cli/manifest.json": "missing",
     "scenarios/ai-chatbot-manager/cli/manifest.json": "missing",
-    "scenarios/ai-gateway/cli/manifest.json": "sha256:940cc94678805289c56e2f93506ddcc4e33658a0f99e567890945eb5d57f64ed",
+    "scenarios/ai-gateway/cli/manifest.json": "sha256:a4b758a3ed81db1cecdfe6b07e8909d3e9a20a80cce3e781ecacb9e78aae9a03",
     "scenarios/algorithm-library/cli/manifest.json": "missing",
     "scenarios/api-health/cli/manifest.json": "sha256:09c727bb50e7136426e953d16fc60bba787f5582b4ebf519659eed3573e41b59",
     "scenarios/api-library/cli/manifest.json": "missing",
     "scenarios/app-monitor/cli/manifest.json": "missing",
-    "scenarios/architecture-cartographer/cli/manifest.json": "sha256:45a2c7494811bb9de1e369eb25b30fe0e539958b4c3ac691137871918030fd52",
+    "scenarios/architecture-cartographer/cli/manifest.json": "sha256:bd4e2fa672778e5e7642ce6e7da8246d4287e1736cd4c6876a05cdebbe309f53",
     "scenarios/asset-studio/cli/manifest.json": "sha256:bd208046cf60f81ac65c764c7a59b4af10471a8f26588ef6f81fc8f1598c550c",
-    "scenarios/audio-tools/cli/manifest.json": "sha256:8fec446b79dfdd0848981f73cf6db8d0d16f6cab1e8dc9d18eb8cf21caf3a234",
+    "scenarios/audio-tools/cli/manifest.json": "sha256:a9c467e7ca9f435cfe06792d7354b2e4586214b9ee3633c8501702eca61c9d33",
     "scenarios/backdrop-studio/cli/manifest.json": "sha256:0708afaec419bc45320571c36262cba832bb1d15d7c3f419fe931c2c0738a6a5",
     "scenarios/bedtime-story-generator/cli/manifest.json": "missing",
     "scenarios/brand-manager/cli/manifest.json": "sha256:b20c5501c745ee1efcb2976169b2370680831bd2053058d2b242e64c16d743c4",
-    "scenarios/browser-automation-studio/cli/manifest.json": "sha256:cdab13d157eae9955c3fd1b54414b8fa4f9fc3733c08b80fc70de694216f7699",
+    "scenarios/browser-automation-studio/cli/manifest.json": "sha256:6fe6db87b4fc4add908143959b99aeeac150fe0c007af41d0015a624d0cace53",
     "scenarios/business-health/cli/manifest.json": "sha256:fbfb21bb6bc2800d481cf0daa141c2e0d8ac936e5f4158dc164b41b54826534e",
-    "scenarios/chain-forensics/cli/manifest.json": "sha256:811c96196b4b2c2a78d38efd7b8a01215f6e3b0a2cbe8f45f1d7e9857a0d60f4",
+    "scenarios/chain-forensics/cli/manifest.json": "sha256:668bfb760257681c4613e1360afe7b2248da65c3c39bba2f1cc60bdbe80ccce8",
     "scenarios/channel-manager/cli/manifest.json": "sha256:703d5efb7b1834abd9d2a8f54f53b14026da63afbd83001ccdd077814409b9ff",
     "scenarios/chart-generator/cli/manifest.json": "missing",
-    "scenarios/cli-health/cli/manifest.json": "sha256:d9b9b83fe92fd79e3236bd71e26d28f95c8d8337a1e1b962c627892ec79528e7",
+    "scenarios/cli-health/cli/manifest.json": "sha256:50c7c444350878ca94a701c434ca9d8b956cced7c58029b95ad7c50064e393ca",
     "scenarios/client-rehearsal/cli/manifest.json": "sha256:3ceedd61dcfa607bcbaa4001698c1528b0b79be6a06845e4544dfe425b713018",
-    "scenarios/code-facts/cli/manifest.json": "sha256:51addccc1138d1a0353ed7d2536b734f4e8850b5fafdc99f08c2e298d7d49bdd",
+    "scenarios/code-facts/cli/manifest.json": "sha256:4218756103311022ff602c8d980ba58a4c3288885090b8b9966c791edafc72d7",
     "scenarios/command-center/cli/manifest.json": "sha256:5124bb024b1c475b7fd3153e771acbc43939875879c7a63728718c1a92010435",
-    "scenarios/compute-manager/cli/manifest.json": "sha256:0e0a027fe959981845c71883f54d8148364a7cc048147fce779f8b0b39f0866a",
-    "scenarios/content-desk/cli/manifest.json": "sha256:45411f818d0f28a5b56c091515098d7dbc63f49f34af632909d58c2a02d5acf8",
-    "scenarios/data-backup-manager/cli/manifest.json": "sha256:46874d3897f8b03b1bd97263112d4d04b54005cad26b7cecccae26b34e6c2a05",
+    "scenarios/compute-manager/cli/manifest.json": "sha256:af3c692cdf126380ca2efb158c7ea0d3db77b1d6742bc21d00f73248b336cce1",
+    "scenarios/content-desk/cli/manifest.json": "sha256:22fd9b1730d2c0507ebaa324f98b2edcf0130f952a6e2c157f6a790fc3448aa8",
+    "scenarios/data-backup-manager/cli/manifest.json": "sha256:a6de228364b7f4a6b9dbee17edd62f0d273265a2412a95543ce9f26b3a9d5f1b",
     "scenarios/data-tools/cli/manifest.json": "missing",
+    "scenarios/decentralized-deploy/cli/manifest.json": "sha256:e795e3ca9fa24f272b1afef1e3501dff55cf2883cf680f73c7714e188bd15b1f",
     "scenarios/deployment-manager/cli/manifest.json": "sha256:f516eccfdf91fbeeec5ec699408fdb4c86934c4b559f5af5a42122485684a7cd",
     "scenarios/development-toolchain-validator/cli/manifest.json": "sha256:ad2d5145c58ddc5314c57debec7f6abbc5b0b30466556ca470d7406a6597d60f",
     "scenarios/device-control/cli/manifest.json": "sha256:39717cc03e057c20c6be4266562742f9ab84b82f52fe15951a688e697bbea981",
@@ -49,14 +50,14 @@
     "scenarios/file-tools/cli/manifest.json": "missing",
     "scenarios/flow-verifier/cli/manifest.json": "sha256:00cebe252aab731578a549866d9f0d0883b1153c0094b4231669d973c356859b",
     "scenarios/funnel-builder/cli/manifest.json": "missing",
-    "scenarios/git-control-tower/cli/manifest.json": "sha256:03840b8bf5b9b226c32069f1262eee5df8112e5814264e1aab9dc33dac67c51e",
+    "scenarios/git-control-tower/cli/manifest.json": "sha256:6c594036e0d3337d3a23fd16e81b32f075db5a56c5fc9416f578422749d7ec18",
     "scenarios/go-code-graph/cli/manifest.json": "sha256:a431c355486c9cc45d5c4d779f381a678746124d427b045d3e6f16f78650951e",
     "scenarios/graph-studio/cli/manifest.json": "missing",
     "scenarios/hello-desktop/cli/manifest.json": "missing",
     "scenarios/hello-mobile/cli/manifest.json": "sha256:8ea76c4524ba112432246e140e2b008b7c732650bd78849591d0ff5196d72232",
     "scenarios/hello-plugin/cli/manifest.json": "sha256:e1b1b36fdd3345a85d57db77e86ca8f30e82ceabd024b3f7413e8adb6ac393c2",
     "scenarios/hello-python/cli/manifest.json": "sha256:460b0acd3fc92de66bc86216c24a12de225d31ac161d487ac1ce9cdec45cb471",
-    "scenarios/image-tools/cli/manifest.json": "sha256:ca020e8c1ce4d9a923a4b50da46bb7bb301637203c090e012a4f16f574a08cfe",
+    "scenarios/image-tools/cli/manifest.json": "sha256:509292c220beb89998fe42f58a56676cb30fadbeca1636f6754ee601c3b010e9",
     "scenarios/infrastructure-manager/cli/manifest.json": "sha256:073c388843e1ed9984161e46108c5874fbec8361c88014afa7bb7d5c4437de5b",
     "scenarios/integration-hub/cli/manifest.json": "missing",
     "scenarios/knowledge-observatory/cli/manifest.json": "sha256:7538027190a621adbbf350b26e2f7cafeff7f6fa75a868b22ad1f4767690ad96",
@@ -71,62 +72,62 @@
     "scenarios/music-tools/cli/manifest.json": "sha256:ca357dd05f582c6d70f2fd637dcc66f73a78d4d47dd54cb68427af89e6c35f53",
     "scenarios/network-manager/cli/manifest.json": "sha256:34535770565b460500cc605bec47c994181934d57208d2ec026a23116fa2b346",
     "scenarios/notes/cli/manifest.json": "missing",
-    "scenarios/notification-hub/cli/manifest.json": "sha256:43d75f4aefd7bb08291c19578c1fb9d782ccd257ebdbf4d4db90293c0dea0d5b",
+    "scenarios/notification-hub/cli/manifest.json": "sha256:79e9cae7b7c9c2eb2a0ade120ab64f5ccceebe7028a4bf4993a7b2036e86a14e",
     "scenarios/nutrition-planner/cli/manifest.json": "sha256:0a087b8a6b974c3a4b4ab048e74f0bcd46fcf6e72e223715f1cd3e86fc78c91f",
-    "scenarios/offer-desk/cli/manifest.json": "sha256:3af3b249c98b57651e80384422ec878dd63bf852b7b281ab2a1a46ca274c0a2d",
-    "scenarios/performance-health/cli/manifest.json": "sha256:8079a568867c4d358c9334aad8bea5cc7403abf2ac429a5277d5fc1fe4fcb06d",
+    "scenarios/offer-desk/cli/manifest.json": "sha256:f3f6c2d0211dd10d40ec2ed557f9be48ddd0a996342322f235d535449ca7ae93",
+    "scenarios/performance-health/cli/manifest.json": "sha256:bbbba46ce38b8ae6943692e6dfece833b073bbbf4522b7156d69501dec9dc1b8",
     "scenarios/persona/cli/manifest.json": "sha256:49bcb4287b6e47f8462cc5209c5a0c4183e1f61b85519373dddfe1099e1936c8",
     "scenarios/personal-planner/cli/manifest.json": "sha256:bd944b5e99977c9c39ec733ccc7f22d690a56f66f7229389a7040e004aa18f03",
     "scenarios/picker-wheel/cli/manifest.json": "missing",
-    "scenarios/plan-manager/cli/manifest.json": "sha256:e47490be647122c8b2c7ebf3aa2683394fdcae015fd1b0e10a4698d04e1c55ef",
-    "scenarios/portal/cli/manifest.json": "sha256:32f1a991e8f173655177aaa889cc0b342703a9cf5f21a78d781e640d7dadef22",
+    "scenarios/plan-manager/cli/manifest.json": "sha256:4ec42a52aa24e58bf090467858e73bcb3f42c4fc3ea5450abbb5ad5b2fa10caa",
+    "scenarios/portal/cli/manifest.json": "sha256:073be13418673a8cdb2559bdc24a6b2e18270724496beaa5166af2b0ad3146de",
     "scenarios/product-manager-agent/cli/manifest.json": "missing",
-    "scenarios/program-runtime/cli/manifest.json": "sha256:fcbfe2e0092209f25e09ac26051d6762fc1866a58b4b845a8833a401dfae897d",
+    "scenarios/program-runtime/cli/manifest.json": "sha256:7735ab10f354aade3ac83134a9f37653a52366c4b9a05a9c90ac16059cea8e06",
     "scenarios/prompt-injection-arena/cli/manifest.json": "missing",
-    "scenarios/prompt-manager/cli/manifest.json": "sha256:ff2de4baf7265ad75e7993fbf7f45bc286d49f89dd8dcd5e3e3ac04bd044944d",
-    "scenarios/prose-studio/cli/manifest.json": "sha256:6d204f5d3df0a1625cebb166bd2109975c9386ef5f1d7ed3d11b1aee342b16b7",
+    "scenarios/prompt-manager/cli/manifest.json": "sha256:695f49708687858b07ce729081be55a2cbd1d13d0643351f2dced1b21a176788",
+    "scenarios/prose-studio/cli/manifest.json": "sha256:d0576c3233f5d351d5b416b13764b5b22670dc3d600fd4d4de6ff02173c23872",
     "scenarios/proto-health/cli/manifest.json": "sha256:6c6bd208deb4aabae3486f4864883cb52c6d937459aa26c9df370c5cd058ebd4",
     "scenarios/quality-health/cli/manifest.json": "sha256:3c290b376245a61ba9c874c5f1efc6898c8478f20d856542bfbf516d3273b710",
-    "scenarios/react-component-library/cli/manifest.json": "sha256:21887364e612d0d20d86d279bfe6fb972889fee1948a4661a375dc2f40f9956b",
-    "scenarios/research-desk/cli/manifest.json": "sha256:56a832f5428eb9956fcdae46a081bbe4ee721ff99e1a4295d9692169cce078b2",
+    "scenarios/react-component-library/cli/manifest.json": "sha256:8d63ea27ef4caeae46e195bd483440764cfd1f5f11c027a68b57dc80e0da92ed",
+    "scenarios/research-desk/cli/manifest.json": "sha256:9158cd3a65fa3a998087f5bf9fe59b93d7778bc3cde0eadf85f61f9d841b79ec",
     "scenarios/scalable-app-cookbook/cli/manifest.json": "missing",
     "scenarios/scenario-auditor/cli/manifest.json": "missing",
-    "scenarios/scenario-authenticator/cli/manifest.json": "sha256:afc0c398a3a417fdbc54254d12f1d66c854a0f1a8b82c984d5ab2511218af8e4",
-    "scenarios/scenario-completeness-scoring/cli/manifest.json": "sha256:0b0634e3a315029d554c9ae9a10c48a1eaae5f466433024213cce64c2fb9c64c",
-    "scenarios/scenario-dependency-analyzer/cli/manifest.json": "sha256:d3b2fdb055e02ec72c5bad10b8854886cde2174dc5181113e86cd871ffd6b231",
+    "scenarios/scenario-authenticator/cli/manifest.json": "sha256:2636a88870eb7c48b6c93ea32328757eb462bb6f10eeaad3ad2d7133f632cf40",
+    "scenarios/scenario-completeness-scoring/cli/manifest.json": "sha256:098e1d10b61e93b0f64502b7c7c723212a065d0f5276f79afb8592efb79ec90d",
+    "scenarios/scenario-dependency-analyzer/cli/manifest.json": "sha256:347af169ccc34ff7b4be97d9722c6b036805f2a2fbe0f2a29fe3d91f6314fe73",
     "scenarios/scenario-stack-governor/cli/manifest.json": "missing",
     "scenarios/scenario-to-android/cli/manifest.json": "sha256:82ef1e61fb059cc5dfa43d1e698cb0f2ae59fd8ef0ae3fe2f9e0fad923bcff51",
-    "scenarios/scenario-to-cloud/cli/manifest.json": "sha256:5f64214a0d24bf22d09085c7b6a15a4f9ba6e6646a9d532df07010c2659169d0",
-    "scenarios/scenario-to-desktop/cli/manifest.json": "sha256:5887ce2f3d06f1d009f10a78d13125245e1920912352c15752c619656cf3962c",
+    "scenarios/scenario-to-cloud/cli/manifest.json": "sha256:5772e90d9a8fedd97ff86b2c251c72002e300f72a75f743e679c5f8243a4fad1",
+    "scenarios/scenario-to-desktop/cli/manifest.json": "sha256:6d5b03653c4bd0d33d60f266312565bac285ddd3d1f5470fecf768597aaa5548",
     "scenarios/scenario-to-extension/cli/manifest.json": "missing",
     "scenarios/scenario-to-ios/cli/manifest.json": "sha256:8b1c3f6f5eaab38e9db1f6dc324e46f137003b118b623f68e770b040778ca118",
     "scenarios/scenario-to-plugin/cli/manifest.json": "sha256:478e072df20a855a38e562e044421dc9b994203f6817bd7d46185ef6bb9bc5df",
     "scenarios/scenario-to-repository/cli/manifest.json": "sha256:cd0a55a75a72bc2401c738aa6881a958b42fa1f0e4ad09640e8f979b2e1b8595",
-    "scenarios/search-hub/cli/manifest.json": "sha256:0df0788db33f436c86360bc45bad00b191a65a0f0111de1a80e288f29d8a991b",
+    "scenarios/search-hub/cli/manifest.json": "sha256:f03d8a7d1f4d33a99f4baaa87908a960341e1be517c832b80c2090be3eeae91e",
     "scenarios/secrets-manager/cli/manifest.json": "sha256:8b695297ce88d391f3356f0eb8cfb7c7f774cb3b16bbdbd40e86ddb675afbb3c",
     "scenarios/security-health/cli/manifest.json": "sha256:332b1eac18c72ea412fc9153ca197b149092145820031b59251a5a2bf55db501",
     "scenarios/seo-optimizer/cli/manifest.json": "missing",
-    "scenarios/signal-inbox/cli/manifest.json": "sha256:8d5f10f53ef2dfba33d033e26b15936c935fc4bb573affaf75a74cfcf73f8bfa",
+    "scenarios/signal-inbox/cli/manifest.json": "sha256:c09e28f548feeb4815f97b7b6318a11f42f03a507933a74cc443b420bf628825",
     "scenarios/simple-test/cli/manifest.json": "missing",
-    "scenarios/source-ledger/cli/manifest.json": "sha256:b41f5d30ea9d089a7756c6ec66e9697452bfd0fc60e23035e5a5d2aeff30d2e4",
-    "scenarios/storage-manager/cli/manifest.json": "sha256:738ba89930aa87d8c7a8d4ece1a72e7ae1c9b16a31b0870748abd6c161620487",
+    "scenarios/source-ledger/cli/manifest.json": "sha256:d04c481f9f140b3a96a39d45003120024951b593cc8e57221deb91147e1014ca",
+    "scenarios/storage-manager/cli/manifest.json": "sha256:17e34373b160a923af57f75c5c8ec74e33e8737a0e8c42c43f89596507e6524c",
     "scenarios/stream-of-consciousness-analyzer/cli/manifest.json": "missing",
     "scenarios/structure-health/cli/manifest.json": "sha256:e01769362cb349610a7f91082895f0f27dc18420f2ce46877b4e7cc113e517ef",
-    "scenarios/swarm-manager/cli/manifest.json": "sha256:aba73b86a8b231a475ace6babc27b42f2f61020b0efa9420a8788d98ac7cf459",
+    "scenarios/swarm-manager/cli/manifest.json": "sha256:3d2481a4d4c29757339339adc9ad233aae91d3b1b7104f50df89247e556bf8b4",
     "scenarios/switchboard/cli/manifest.json": "sha256:8b52d4279141a1003f375866a35b27b66cbe27c3a33b33daea23864aed1096ee",
     "scenarios/system-monitor/cli/manifest.json": "sha256:918c28a3221f0e5c2c15f9c9f16956d05bd93b8bf7e4341646b1071385324da0",
     "scenarios/tech-tree-designer/cli/manifest.json": "sha256:0219165a5dcabbf822090b5e3ba23bc1d0c41acd31cede7252778b0fd3a45352",
     "scenarios/template-manager/cli/manifest.json": "sha256:497f0ee00a4eafe75dedcba358212312afb8671fb66ff3f349489499abd5c70f",
     "scenarios/test-data-generator/cli/manifest.json": "missing",
-    "scenarios/test-genie/cli/manifest.json": "sha256:6b2e1a06db17a54406087157c1176b3b79f890049fe0917284bd0f1bc2c7056a",
+    "scenarios/test-genie/cli/manifest.json": "sha256:4903e4a3858e2abf9d4b9fc4eec919cfa7a76e0d6e58da1c67182d4a2d71ed50",
     "scenarios/test-scenario/cli/manifest.json": "missing",
     "scenarios/text-tools/cli/manifest.json": "missing",
     "scenarios/tidiness-manager/cli/manifest.json": "missing",
     "scenarios/token-economy/cli/manifest.json": "sha256:a3771df43f4963812c7456b998b6921e023eac55fceaafc7b065a7a4429f68bc",
-    "scenarios/treasury/cli/manifest.json": "sha256:2ecd98613f46da6861eea3bf142f739c592afac89505f4be5a79a0c8f1844a80",
+    "scenarios/treasury/cli/manifest.json": "sha256:7325274265bf3ec2e76f3bfbbf072c139c1adddef736e53b43bc5d8281bada73",
     "scenarios/tunnel-manager/cli/manifest.json": "sha256:8665ae74a3a2b9584a80e0035f208968dcfd40821c02a39abc73c8632ab2a1db",
     "scenarios/typescript-code-graph/cli/manifest.json": "sha256:9c338b4e2307ab4976f7a425b195c259a3bdb472fc5d65e2a91945ca58e82ff1",
-    "scenarios/ui-health/cli/manifest.json": "sha256:c56f387db599d29205925860b7070d9bcc24df8f1b504dca47c9043cc00c412a",
+    "scenarios/ui-health/cli/manifest.json": "sha256:633f831a8f38539c65b5b8ef63db1013f37d5ec200b78df546b20b062de79892",
     "scenarios/unit-health/cli/manifest.json": "sha256:26671b6e4fb3bc6762a4a14c53d20ae422755519f030c9d2a8fff43b70133acc",
     "scenarios/visited-tracker/cli/manifest.json": "sha256:e8d0cf7354226ceedbb4132e2da93e3362fd9aad7466a1f5c67a8cd0d818b424",
     "scenarios/vrooli-assistant/cli/manifest.json": "missing",
@@ -134,12 +135,12 @@
     "scenarios/vrooli-bridge/cli/manifest.json": "sha256:660672232b5a689c13aed89731d99304f5e411a8e0818b573550629b08a75963",
     "scenarios/vrooli-emulator/cli/manifest.json": "missing",
     "scenarios/vrooli-events/cli/manifest.json": "sha256:cf6d382dfa77799f55213dcde7845cc7183184bc208da86489b8730490467c76",
-    "scenarios/vrooli-memory/cli/manifest.json": "sha256:c0d0caf9352c487cee242ad7ce61d9448abe3b3d0b4580b38179e14054bfb991",
+    "scenarios/vrooli-memory/cli/manifest.json": "sha256:47418642e96e0ff3e679268aca3acafc265072cc87eaca4395a7b1b6ab4c83ec",
     "scenarios/vrooli-onboarding/cli/manifest.json": "sha256:98a755903499260ec157da22286bbb0d30224b02b39b847e7bd7619ef662d93a",
     "scenarios/vrooli-orchestrator/cli/manifest.json": "missing",
-    "scenarios/web-console/cli/manifest.json": "sha256:c1021081c348cc7e690aedd69ea183e4aa960e982971c34ef5ab464fc7895216",
+    "scenarios/web-console/cli/manifest.json": "sha256:21eb8b31387264ed4cd99bb49d85b2610c5a3be204dbf842d02f9a6593124e58",
     "scenarios/web-search/cli/manifest.json": "sha256:be8d68460f006beed1bb1662bc16028afd53b1f849df327af54ba7bba7985f25",
-    "scenarios/workflow-health/cli/manifest.json": "sha256:247ca3ae70d455fffa1fa3a663eaa1f18efbc066febf85215af44f4d713fdf95",
+    "scenarios/workflow-health/cli/manifest.json": "sha256:d335e68fbc8bc4938d81aacafeca90b5661acd061873560b8817809ff25efcf8",
     "scenarios/workspace-sandbox/cli/manifest.json": "sha256:1cab733bfee66b83353e78870fd857df1e0c8469708541c2b21ab6f774ff43dd"
   },
   "targets": [
@@ -163,6 +164,12 @@
     },
     {
       "kind": "package",
+      "id": "a-season-we-can-hold",
+      "root": "packages/a-season-we-can-hold",
+      "runtime_name": "a-season-we-can-hold"
+    },
+    {
+      "kind": "package",
       "id": "agentbrief-go",
       "root": "packages/agentbrief-go",
       "runtime_name": "agentbrief-go"
@@ -172,6 +179,18 @@
       "id": "agentharness",
       "root": "packages/agentharness",
       "runtime_name": "agentharness"
+    },
+    {
+      "kind": "package",
+      "id": "agentmanager-client-go",
+      "root": "packages/agentmanager-client-go",
+      "runtime_name": "agentmanager-client-go"
+    },
+    {
+      "kind": "package",
+      "id": "ai-gateway-client-go",
+      "root": "packages/ai-gateway-client-go",
+      "runtime_name": "ai-gateway-client-go"
     },
     {
       "kind": "package",
@@ -232,6 +251,12 @@
       "id": "binaryfetch",
       "root": "packages/binaryfetch",
       "runtime_name": "binaryfetch"
+    },
+    {
+      "kind": "package",
+      "id": "birding-field-notes",
+      "root": "packages/birding-field-notes",
+      "runtime_name": "birding-field-notes"
     },
     {
       "kind": "package",
@@ -355,6 +380,12 @@
     },
     {
       "kind": "package",
+      "id": "five-minutes-of-noticing",
+      "root": "packages/five-minutes-of-noticing",
+      "runtime_name": "five-minutes-of-noticing"
+    },
+    {
+      "kind": "package",
       "id": "flow-runtime",
       "root": "packages/flow-runtime",
       "runtime_name": "flow-runtime"
@@ -364,6 +395,12 @@
       "id": "freshness-go",
       "root": "packages/freshness-go",
       "runtime_name": "freshness-go"
+    },
+    {
+      "kind": "package",
+      "id": "goal-brief",
+      "root": "packages/goal-brief",
+      "runtime_name": "goal-brief"
     },
     {
       "kind": "package",
@@ -445,6 +482,12 @@
     },
     {
       "kind": "package",
+      "id": "provider-effect-gate",
+      "root": "packages/provider-effect-gate",
+      "runtime_name": "provider-effect-gate"
+    },
+    {
+      "kind": "package",
       "id": "pyenv-go",
       "root": "packages/pyenv-go",
       "runtime_name": "pyenv-go"
@@ -484,6 +527,12 @@
       "id": "resource-port",
       "root": "packages/resource-port",
       "runtime_name": "resource-port"
+    },
+    {
+      "kind": "package",
+      "id": "say-it-clearly-at-work",
+      "root": "packages/say-it-clearly-at-work",
+      "runtime_name": "say-it-clearly-at-work"
     },
     {
       "kind": "package",
@@ -601,6 +650,12 @@
     },
     {
       "kind": "resource",
+      "id": "bahmni-lite",
+      "root": "resources/bahmni-lite",
+      "runtime_name": "bahmni-lite"
+    },
+    {
+      "kind": "resource",
       "id": "claude-code",
       "root": "resources/claude-code",
       "runtime_name": "claude-code"
@@ -673,6 +728,12 @@
     },
     {
       "kind": "resource",
+      "id": "llama-cpp-server",
+      "root": "resources/llama-cpp-server",
+      "runtime_name": "llama-cpp-server"
+    },
+    {
+      "kind": "resource",
       "id": "minio",
       "root": "resources/minio",
       "runtime_name": "minio"
@@ -709,6 +770,12 @@
     },
     {
       "kind": "resource",
+      "id": "openemr",
+      "root": "resources/openemr",
+      "runtime_name": "openemr"
+    },
+    {
+      "kind": "resource",
       "id": "openrgb",
       "root": "resources/openrgb",
       "runtime_name": "openrgb"
@@ -736,6 +803,12 @@
       "id": "postgres",
       "root": "resources/postgres",
       "runtime_name": "postgres"
+    },
+    {
+      "kind": "resource",
+      "id": "pumpkin",
+      "root": "resources/pumpkin",
+      "runtime_name": "pumpkin"
     },
     {
       "kind": "resource",
@@ -1228,6 +1301,12 @@
       "id": "data-tools",
       "root": "scenarios/data-tools",
       "runtime_name": "data-tools"
+    },
+    {
+      "kind": "scenario",
+      "id": "decentralized-deploy",
+      "root": "scenarios/decentralized-deploy",
+      "runtime_name": "decentralized-deploy"
     },
     {
       "kind": "scenario",
@@ -2377,7 +2456,7 @@
     }
   ],
   "contract_digest": "sha256:22ae897c28a5327e0d6dbf1f1aac85a21f0b0a0b9d01e4afa10e26f539230af4",
-  "target_digest": "sha256:dc7b44d386dd541854c537ec6c78c7e7ee1c2a7a8614a1f9d5ea6cc7930576da",
+  "target_digest": "sha256:9c3d3b45db46841555282472ad24eddb097f8457f3ad5bde630912f90b985b78",
   "rows": [
     {
       "id": "agent-buyer-range/notes/count",
@@ -4140,6 +4219,83 @@
       "signature": "HealthStatusService.GetProviderHealth(vrooli.audio_tools.v1.health_status.GetProviderHealthRequest) -\u003e vrooli.audio_tools.v1.health_status.GetProviderHealthResponse"
     },
     {
+      "id": "audio-tools/measure/byok-credentials-created",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "audio-tools",
+      "service": "MeasuresService",
+      "method": "CountBYOKCredentials",
+      "request_type": "vrooli.audio_tools.v1.measures.CountBYOKCredentialsRequest",
+      "response_type": "vrooli.audio_tools.v1.measures.CountBYOKCredentialsResponse",
+      "signature": "MeasuresService.CountBYOKCredentials(vrooli.audio_tools.v1.measures.CountBYOKCredentialsRequest) -\u003e vrooli.audio_tools.v1.measures.CountBYOKCredentialsResponse"
+    },
+    {
+      "id": "audio-tools/measure/corpus-clips-created",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "audio-tools",
+      "service": "MeasuresService",
+      "method": "CountCorpusClips",
+      "request_type": "vrooli.audio_tools.v1.measures.CountCorpusClipsRequest",
+      "response_type": "vrooli.audio_tools.v1.measures.CountCorpusClipsResponse",
+      "signature": "MeasuresService.CountCorpusClips(vrooli.audio_tools.v1.measures.CountCorpusClipsRequest) -\u003e vrooli.audio_tools.v1.measures.CountCorpusClipsResponse"
+    },
+    {
+      "id": "audio-tools/measure/duplex-accounting-operations-created",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "audio-tools",
+      "service": "MeasuresService",
+      "method": "CountDuplexAccountingOperations",
+      "request_type": "vrooli.audio_tools.v1.measures.CountDuplexAccountingOperationsRequest",
+      "response_type": "vrooli.audio_tools.v1.measures.CountDuplexAccountingOperationsResponse",
+      "signature": "MeasuresService.CountDuplexAccountingOperations(vrooli.audio_tools.v1.measures.CountDuplexAccountingOperationsRequest) -\u003e vrooli.audio_tools.v1.measures.CountDuplexAccountingOperationsResponse"
+    },
+    {
+      "id": "audio-tools/measure/experiment-runs-created",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "audio-tools",
+      "service": "MeasuresService",
+      "method": "CountExperimentRuns",
+      "request_type": "vrooli.audio_tools.v1.measures.CountExperimentRunsRequest",
+      "response_type": "vrooli.audio_tools.v1.measures.CountExperimentRunsResponse",
+      "signature": "MeasuresService.CountExperimentRuns(vrooli.audio_tools.v1.measures.CountExperimentRunsRequest) -\u003e vrooli.audio_tools.v1.measures.CountExperimentRunsResponse"
+    },
+    {
+      "id": "audio-tools/measure/experiments-created",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "audio-tools",
+      "service": "MeasuresService",
+      "method": "CountExperiments",
+      "request_type": "vrooli.audio_tools.v1.measures.CountExperimentsRequest",
+      "response_type": "vrooli.audio_tools.v1.measures.CountExperimentsResponse",
+      "signature": "MeasuresService.CountExperiments(vrooli.audio_tools.v1.measures.CountExperimentsRequest) -\u003e vrooli.audio_tools.v1.measures.CountExperimentsResponse"
+    },
+    {
+      "id": "audio-tools/measure/speaker-profiles-created",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "audio-tools",
+      "service": "MeasuresService",
+      "method": "CountSpeakerProfiles",
+      "request_type": "vrooli.audio_tools.v1.measures.CountSpeakerProfilesRequest",
+      "response_type": "vrooli.audio_tools.v1.measures.CountSpeakerProfilesResponse",
+      "signature": "MeasuresService.CountSpeakerProfiles(vrooli.audio_tools.v1.measures.CountSpeakerProfilesRequest) -\u003e vrooli.audio_tools.v1.measures.CountSpeakerProfilesResponse"
+    },
+    {
+      "id": "audio-tools/measure/wakeword-templates-created",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "audio-tools",
+      "service": "MeasuresService",
+      "method": "CountWakewordTemplates",
+      "request_type": "vrooli.audio_tools.v1.measures.CountWakewordTemplatesRequest",
+      "response_type": "vrooli.audio_tools.v1.measures.CountWakewordTemplatesResponse",
+      "signature": "MeasuresService.CountWakewordTemplates(vrooli.audio_tools.v1.measures.CountWakewordTemplatesRequest) -\u003e vrooli.audio_tools.v1.measures.CountWakewordTemplatesResponse"
+    },
+    {
       "id": "audio-tools/model/list",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -5845,6 +6001,17 @@
       "signature": "BrowserSessionService.CloseSession(browser_automation_studio.v1.agentaccess.CloseSessionRequest) -\u003e browser_automation_studio.v1.agentaccess.CloseSessionResponse"
     },
     {
+      "id": "browser-automation-studio/session/draft-trace",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "browser-automation-studio",
+      "service": "BrowserSessionService",
+      "method": "DraftTrace",
+      "request_type": "browser_automation_studio.v1.agentaccess.DraftTraceRequest",
+      "response_type": "browser_automation_studio.v1.agentaccess.DraftTraceResponse",
+      "signature": "BrowserSessionService.DraftTrace(browser_automation_studio.v1.agentaccess.DraftTraceRequest) -\u003e browser_automation_studio.v1.agentaccess.DraftTraceResponse"
+    },
+    {
       "id": "browser-automation-studio/session/observe",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -6571,6 +6738,28 @@
       "signature": "CodeFactsService.GetCacheStatus(vrooli.code_facts.v1.facts.GetCacheStatusRequest) -\u003e vrooli.code_facts.v1.facts.CacheStatus"
     },
     {
+      "id": "code-facts/facts/composition",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "code-facts",
+      "service": "CodeFactsService",
+      "method": "DescribeComposition",
+      "request_type": "vrooli.code_facts.v1.facts.DescribeCompositionRequest",
+      "response_type": "vrooli.code_facts.v1.facts.CompositionReport",
+      "signature": "CodeFactsService.DescribeComposition(vrooli.code_facts.v1.facts.DescribeCompositionRequest) -\u003e vrooli.code_facts.v1.facts.CompositionReport"
+    },
+    {
+      "id": "code-facts/facts/composition-search",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "code-facts",
+      "service": "CodeFactsService",
+      "method": "SearchComposition",
+      "request_type": "vrooli.code_facts.v1.facts.SearchCompositionRequest",
+      "response_type": "vrooli.code_facts.v1.facts.SearchResponse",
+      "signature": "CodeFactsService.SearchComposition(vrooli.code_facts.v1.facts.SearchCompositionRequest) -\u003e vrooli.code_facts.v1.facts.SearchResponse"
+    },
+    {
       "id": "code-facts/facts/describe",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -6591,6 +6780,17 @@
       "request_type": "vrooli.code_facts.v1.facts.CheckEndpointProofRequest",
       "response_type": "vrooli.code_facts.v1.facts.ProofReport",
       "signature": "CodeFactsService.CheckEndpointProof(vrooli.code_facts.v1.facts.CheckEndpointProofRequest) -\u003e vrooli.code_facts.v1.facts.ProofReport"
+    },
+    {
+      "id": "code-facts/facts/invariant-candidates",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "code-facts",
+      "service": "CodeFactsService",
+      "method": "SearchInvariantCandidates",
+      "request_type": "vrooli.code_facts.v1.facts.SearchInvariantCandidatesRequest",
+      "response_type": "vrooli.code_facts.v1.facts.SearchInvariantCandidatesResponse",
+      "signature": "CodeFactsService.SearchInvariantCandidates(vrooli.code_facts.v1.facts.SearchInvariantCandidatesRequest) -\u003e vrooli.code_facts.v1.facts.SearchInvariantCandidatesResponse"
     },
     {
       "id": "code-facts/facts/proto-adoption",
@@ -6800,17 +7000,6 @@
       "request_type": "vrooli.compute_manager.v1.reconcile.ListFindingsRequest",
       "response_type": "vrooli.compute_manager.v1.reconcile.ListFindingsResponse",
       "signature": "ReconcileService.ListFindings(vrooli.compute_manager.v1.reconcile.ListFindingsRequest) -\u003e vrooli.compute_manager.v1.reconcile.ListFindingsResponse"
-    },
-    {
-      "id": "content-desk/artifacts/approve",
-      "provenance": "program-runtime-admitted-capability",
-      "caller": "program-runtime",
-      "target": "content-desk",
-      "service": "ArtifactsService",
-      "method": "ApproveDraft",
-      "request_type": "vrooli.content_desk.v1.artifacts.ApproveDraftRequest",
-      "response_type": "vrooli.content_desk.v1.artifacts.ApproveDraftResponse",
-      "signature": "ArtifactsService.ApproveDraft(vrooli.content_desk.v1.artifacts.ApproveDraftRequest) -\u003e vrooli.content_desk.v1.artifacts.ApproveDraftResponse"
     },
     {
       "id": "content-desk/artifacts/create",
@@ -7130,6 +7319,17 @@
       "request_type": "vrooli.content_desk.v1.review.ListReviewRunsRequest",
       "response_type": "vrooli.content_desk.v1.review.ListReviewRunsResponse",
       "signature": "ReviewService.ListReviewRuns(vrooli.content_desk.v1.review.ListReviewRunsRequest) -\u003e vrooli.content_desk.v1.review.ListReviewRunsResponse"
+    },
+    {
+      "id": "content-desk/review/modes",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "content-desk",
+      "service": "ReviewService",
+      "method": "ListRequiredReviewModes",
+      "request_type": "vrooli.content_desk.v1.review.ListRequiredReviewModesRequest",
+      "response_type": "vrooli.content_desk.v1.review.ListRequiredReviewModesResponse",
+      "signature": "ReviewService.ListRequiredReviewModes(vrooli.content_desk.v1.review.ListRequiredReviewModesRequest) -\u003e vrooli.content_desk.v1.review.ListRequiredReviewModesResponse"
     },
     {
       "id": "content-desk/review/record",
@@ -7713,6 +7913,105 @@
       "request_type": "vrooli.data_backup_manager.v1.targets.RegisterTargetRequest",
       "response_type": "vrooli.data_backup_manager.v1.targets.RegisterTargetResponse",
       "signature": "TargetsService.RegisterTarget(vrooli.data_backup_manager.v1.targets.RegisterTargetRequest) -\u003e vrooli.data_backup_manager.v1.targets.RegisterTargetResponse"
+    },
+    {
+      "id": "decentralized-deploy/deployment/deploy",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "decentralized-deploy",
+      "service": "vrooli.decentralized_deploy.v1.deployment.DeploymentService",
+      "method": "Deploy",
+      "request_type": "vrooli.decentralized_deploy.v1.deployment.DeployRequest",
+      "response_type": "vrooli.decentralized_deploy.v1.deployment.DeployResponse",
+      "signature": "vrooli.decentralized_deploy.v1.deployment.DeploymentService.Deploy(vrooli.decentralized_deploy.v1.deployment.DeployRequest) -\u003e vrooli.decentralized_deploy.v1.deployment.DeployResponse"
+    },
+    {
+      "id": "decentralized-deploy/deployment/get",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "decentralized-deploy",
+      "service": "vrooli.decentralized_deploy.v1.deployment.DeploymentService",
+      "method": "Get",
+      "request_type": "vrooli.decentralized_deploy.v1.deployment.GetRequest",
+      "response_type": "vrooli.decentralized_deploy.v1.deployment.GetResponse",
+      "signature": "vrooli.decentralized_deploy.v1.deployment.DeploymentService.Get(vrooli.decentralized_deploy.v1.deployment.GetRequest) -\u003e vrooli.decentralized_deploy.v1.deployment.GetResponse"
+    },
+    {
+      "id": "decentralized-deploy/deployment/renew",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "decentralized-deploy",
+      "service": "vrooli.decentralized_deploy.v1.deployment.DeploymentService",
+      "method": "Renew",
+      "request_type": "vrooli.decentralized_deploy.v1.deployment.RenewRequest",
+      "response_type": "vrooli.decentralized_deploy.v1.deployment.RenewResponse",
+      "signature": "vrooli.decentralized_deploy.v1.deployment.DeploymentService.Renew(vrooli.decentralized_deploy.v1.deployment.RenewRequest) -\u003e vrooli.decentralized_deploy.v1.deployment.RenewResponse"
+    },
+    {
+      "id": "decentralized-deploy/deployment/resolve",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "decentralized-deploy",
+      "service": "vrooli.decentralized_deploy.v1.deployment.DeploymentService",
+      "method": "Resolve",
+      "request_type": "vrooli.decentralized_deploy.v1.deployment.ResolveRequest",
+      "response_type": "vrooli.decentralized_deploy.v1.deployment.ResolveResponse",
+      "signature": "vrooli.decentralized_deploy.v1.deployment.DeploymentService.Resolve(vrooli.decentralized_deploy.v1.deployment.ResolveRequest) -\u003e vrooli.decentralized_deploy.v1.deployment.ResolveResponse"
+    },
+    {
+      "id": "decentralized-deploy/deployment/teardown",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "decentralized-deploy",
+      "service": "vrooli.decentralized_deploy.v1.deployment.DeploymentService",
+      "method": "Teardown",
+      "request_type": "vrooli.decentralized_deploy.v1.deployment.TeardownRequest",
+      "response_type": "vrooli.decentralized_deploy.v1.deployment.TeardownResponse",
+      "signature": "vrooli.decentralized_deploy.v1.deployment.DeploymentService.Teardown(vrooli.decentralized_deploy.v1.deployment.TeardownRequest) -\u003e vrooli.decentralized_deploy.v1.deployment.TeardownResponse"
+    },
+    {
+      "id": "decentralized-deploy/notes/count",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "decentralized-deploy",
+      "service": "vrooli.decentralized_deploy.v1.notes.NotesService",
+      "method": "CountNotes",
+      "request_type": "vrooli.decentralized_deploy.v1.notes.CountNotesRequest",
+      "response_type": "vrooli.decentralized_deploy.v1.notes.CountNotesResponse",
+      "signature": "vrooli.decentralized_deploy.v1.notes.NotesService.CountNotes(vrooli.decentralized_deploy.v1.notes.CountNotesRequest) -\u003e vrooli.decentralized_deploy.v1.notes.CountNotesResponse"
+    },
+    {
+      "id": "decentralized-deploy/notes/create",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "decentralized-deploy",
+      "service": "vrooli.decentralized_deploy.v1.notes.NotesService",
+      "method": "CreateNote",
+      "request_type": "vrooli.decentralized_deploy.v1.notes.CreateNoteRequest",
+      "response_type": "vrooli.decentralized_deploy.v1.notes.CreateNoteResponse",
+      "signature": "vrooli.decentralized_deploy.v1.notes.NotesService.CreateNote(vrooli.decentralized_deploy.v1.notes.CreateNoteRequest) -\u003e vrooli.decentralized_deploy.v1.notes.CreateNoteResponse"
+    },
+    {
+      "id": "decentralized-deploy/notes/get",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "decentralized-deploy",
+      "service": "vrooli.decentralized_deploy.v1.notes.NotesService",
+      "method": "GetNote",
+      "request_type": "vrooli.decentralized_deploy.v1.notes.GetNoteRequest",
+      "response_type": "vrooli.decentralized_deploy.v1.notes.GetNoteResponse",
+      "signature": "vrooli.decentralized_deploy.v1.notes.NotesService.GetNote(vrooli.decentralized_deploy.v1.notes.GetNoteRequest) -\u003e vrooli.decentralized_deploy.v1.notes.GetNoteResponse"
+    },
+    {
+      "id": "decentralized-deploy/notes/list",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "decentralized-deploy",
+      "service": "vrooli.decentralized_deploy.v1.notes.NotesService",
+      "method": "ListNotes",
+      "request_type": "vrooli.decentralized_deploy.v1.notes.ListNotesRequest",
+      "response_type": "vrooli.decentralized_deploy.v1.notes.ListNotesResponse",
+      "signature": "vrooli.decentralized_deploy.v1.notes.NotesService.ListNotes(vrooli.decentralized_deploy.v1.notes.ListNotesRequest) -\u003e vrooli.decentralized_deploy.v1.notes.ListNotesResponse"
     },
     {
       "id": "deployment-manager/evidence/list",
@@ -9860,6 +10159,17 @@
       "signature": "AdvisoryService.ReadStagedMessageEvidence(vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceRequest) -\u003e vrooli.git_control_tower.v1.advisory.ReadStagedMessageEvidenceResponse"
     },
     {
+      "id": "git-control-tower/message/metrics",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "git-control-tower",
+      "service": "AdvisoryService",
+      "method": "GetStagedMessageMetrics",
+      "request_type": "vrooli.git_control_tower.v1.advisory.GetStagedMessageMetricsRequest",
+      "response_type": "vrooli.git_control_tower.v1.advisory.StagedMessageMetrics",
+      "signature": "AdvisoryService.GetStagedMessageMetrics(vrooli.git_control_tower.v1.advisory.GetStagedMessageMetricsRequest) -\u003e vrooli.git_control_tower.v1.advisory.StagedMessageMetrics"
+    },
+    {
       "id": "git-control-tower/message/retry",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -10531,6 +10841,39 @@
       "signature": "JobsService.ListJobs(vrooli.image_tools.v1.jobs.ListJobsRequest) -\u003e vrooli.image_tools.v1.jobs.ListJobsResponse"
     },
     {
+      "id": "image-tools/jobs/rate",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "JobsService",
+      "method": "RateJob",
+      "request_type": "vrooli.image_tools.v1.jobs.RateJobRequest",
+      "response_type": "vrooli.image_tools.v1.jobs.RateJobResponse",
+      "signature": "JobsService.RateJob(vrooli.image_tools.v1.jobs.RateJobRequest) -\u003e vrooli.image_tools.v1.jobs.RateJobResponse"
+    },
+    {
+      "id": "image-tools/jobs/ratings",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "JobsService",
+      "method": "ListJobRatings",
+      "request_type": "vrooli.image_tools.v1.jobs.ListJobRatingsRequest",
+      "response_type": "vrooli.image_tools.v1.jobs.ListJobRatingsResponse",
+      "signature": "JobsService.ListJobRatings(vrooli.image_tools.v1.jobs.ListJobRatingsRequest) -\u003e vrooli.image_tools.v1.jobs.ListJobRatingsResponse"
+    },
+    {
+      "id": "image-tools/jobs/unrate",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "JobsService",
+      "method": "ClearJobRating",
+      "request_type": "vrooli.image_tools.v1.jobs.ClearJobRatingRequest",
+      "response_type": "vrooli.image_tools.v1.jobs.ClearJobRatingResponse",
+      "signature": "JobsService.ClearJobRating(vrooli.image_tools.v1.jobs.ClearJobRatingRequest) -\u003e vrooli.image_tools.v1.jobs.ClearJobRatingResponse"
+    },
+    {
       "id": "image-tools/jobs/wait",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -10718,6 +11061,17 @@
       "signature": "ModelsService.InstallModel(vrooli.image_tools.v1.models.InstallModelRequest) -\u003e vrooli.image_tools.v1.models.InstallModelResponse"
     },
     {
+      "id": "image-tools/models/keep",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "ModelsService",
+      "method": "SetModelKeep",
+      "request_type": "vrooli.image_tools.v1.models.SetModelKeepRequest",
+      "response_type": "vrooli.image_tools.v1.models.SetModelKeepResponse",
+      "signature": "ModelsService.SetModelKeep(vrooli.image_tools.v1.models.SetModelKeepRequest) -\u003e vrooli.image_tools.v1.models.SetModelKeepResponse"
+    },
+    {
       "id": "image-tools/models/list",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -10727,6 +11081,17 @@
       "request_type": "vrooli.image_tools.v1.models.ListModelsRequest",
       "response_type": "vrooli.image_tools.v1.models.ListModelsResponse",
       "signature": "ModelsService.ListModels(vrooli.image_tools.v1.models.ListModelsRequest) -\u003e vrooli.image_tools.v1.models.ListModelsResponse"
+    },
+    {
+      "id": "image-tools/models/offload",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "ModelsService",
+      "method": "OffloadModels",
+      "request_type": "vrooli.image_tools.v1.models.OffloadModelsRequest",
+      "response_type": "vrooli.image_tools.v1.models.OffloadModelsResponse",
+      "signature": "ModelsService.OffloadModels(vrooli.image_tools.v1.models.OffloadModelsRequest) -\u003e vrooli.image_tools.v1.models.OffloadModelsResponse"
     },
     {
       "id": "image-tools/models/operations",
@@ -10762,6 +11127,17 @@
       "signature": "ModelsService.RemoveModel(vrooli.image_tools.v1.models.RemoveModelRequest) -\u003e vrooli.image_tools.v1.models.RemoveModelResponse"
     },
     {
+      "id": "image-tools/models/reset",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "ModelsService",
+      "method": "ClearModelOverride",
+      "request_type": "vrooli.image_tools.v1.models.ClearModelOverrideRequest",
+      "response_type": "vrooli.image_tools.v1.models.ClearModelOverrideResponse",
+      "signature": "ModelsService.ClearModelOverride(vrooli.image_tools.v1.models.ClearModelOverrideRequest) -\u003e vrooli.image_tools.v1.models.ClearModelOverrideResponse"
+    },
+    {
       "id": "image-tools/models/select",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -10771,6 +11147,17 @@
       "request_type": "vrooli.image_tools.v1.models.SelectModelRequest",
       "response_type": "vrooli.image_tools.v1.models.SelectModelResponse",
       "signature": "ModelsService.SelectModel(vrooli.image_tools.v1.models.SelectModelRequest) -\u003e vrooli.image_tools.v1.models.SelectModelResponse"
+    },
+    {
+      "id": "image-tools/models/storage",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "ModelsService",
+      "method": "GetModelStorage",
+      "request_type": "vrooli.image_tools.v1.models.GetModelStorageRequest",
+      "response_type": "vrooli.image_tools.v1.models.GetModelStorageResponse",
+      "signature": "ModelsService.GetModelStorage(vrooli.image_tools.v1.models.GetModelStorageRequest) -\u003e vrooli.image_tools.v1.models.GetModelStorageResponse"
     },
     {
       "id": "image-tools/ops/list",
@@ -10850,6 +11237,50 @@
       "signature": "QualityService.ListQualityProfiles(vrooli.image_tools.v1.quality.ListQualityProfilesRequest) -\u003e vrooli.image_tools.v1.quality.ListQualityProfilesResponse"
     },
     {
+      "id": "image-tools/safety/corpus",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "SafetyService",
+      "method": "ExportSafetyCorpus",
+      "request_type": "vrooli.image_tools.v1.safety.ExportSafetyCorpusRequest",
+      "response_type": "vrooli.image_tools.v1.safety.SafetyCorpus",
+      "signature": "SafetyService.ExportSafetyCorpus(vrooli.image_tools.v1.safety.ExportSafetyCorpusRequest) -\u003e vrooli.image_tools.v1.safety.SafetyCorpus"
+    },
+    {
+      "id": "image-tools/safety/feedback",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "SafetyService",
+      "method": "RecordSafetyFeedback",
+      "request_type": "vrooli.image_tools.v1.safety.RecordSafetyFeedbackRequest",
+      "response_type": "vrooli.image_tools.v1.safety.SafetyFeedbackCase",
+      "signature": "SafetyService.RecordSafetyFeedback(vrooli.image_tools.v1.safety.RecordSafetyFeedbackRequest) -\u003e vrooli.image_tools.v1.safety.SafetyFeedbackCase"
+    },
+    {
+      "id": "image-tools/safety/feedback-list",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "SafetyService",
+      "method": "ListSafetyFeedback",
+      "request_type": "vrooli.image_tools.v1.safety.ListSafetyFeedbackRequest",
+      "response_type": "vrooli.image_tools.v1.safety.ListSafetyFeedbackResponse",
+      "signature": "SafetyService.ListSafetyFeedback(vrooli.image_tools.v1.safety.ListSafetyFeedbackRequest) -\u003e vrooli.image_tools.v1.safety.ListSafetyFeedbackResponse"
+    },
+    {
+      "id": "image-tools/safety/feedback-stats",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "SafetyService",
+      "method": "GetSafetyFeedbackStats",
+      "request_type": "vrooli.image_tools.v1.safety.GetSafetyFeedbackStatsRequest",
+      "response_type": "vrooli.image_tools.v1.safety.SafetyFeedbackStats",
+      "signature": "SafetyService.GetSafetyFeedbackStats(vrooli.image_tools.v1.safety.GetSafetyFeedbackStatsRequest) -\u003e vrooli.image_tools.v1.safety.SafetyFeedbackStats"
+    },
+    {
       "id": "image-tools/safety/policy",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -10859,6 +11290,28 @@
       "request_type": "vrooli.image_tools.v1.safety.GetPolicyRequest",
       "response_type": "vrooli.image_tools.v1.safety.SafetyPolicy",
       "signature": "SafetyService.GetPolicy(vrooli.image_tools.v1.safety.GetPolicyRequest) -\u003e vrooli.image_tools.v1.safety.SafetyPolicy"
+    },
+    {
+      "id": "image-tools/safety/quarantine",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "SafetyService",
+      "method": "ListQuarantinedOutputs",
+      "request_type": "vrooli.image_tools.v1.safety.ListQuarantinedOutputsRequest",
+      "response_type": "vrooli.image_tools.v1.safety.ListQuarantinedOutputsResponse",
+      "signature": "SafetyService.ListQuarantinedOutputs(vrooli.image_tools.v1.safety.ListQuarantinedOutputsRequest) -\u003e vrooli.image_tools.v1.safety.ListQuarantinedOutputsResponse"
+    },
+    {
+      "id": "image-tools/safety/unmark",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "image-tools",
+      "service": "SafetyService",
+      "method": "ClearSafetyFeedback",
+      "request_type": "vrooli.image_tools.v1.safety.ClearSafetyFeedbackRequest",
+      "response_type": "vrooli.image_tools.v1.safety.ClearSafetyFeedbackResponse",
+      "signature": "SafetyService.ClearSafetyFeedback(vrooli.image_tools.v1.safety.ClearSafetyFeedbackRequest) -\u003e vrooli.image_tools.v1.safety.ClearSafetyFeedbackResponse"
     },
     {
       "id": "image-tools/select/classes",
@@ -12786,6 +13239,17 @@
       "signature": "BoardService.GetBoard(vrooli.offer_desk.v1.offers.ProjectionRequest) -\u003e vrooli.offer_desk.v1.offers.BoardResponse"
     },
     {
+      "id": "offer-desk/offers/catalog-audit",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "offer-desk",
+      "service": "CatalogService",
+      "method": "ListAudit",
+      "request_type": "vrooli.offer_desk.v1.offers.ListAuditRequest",
+      "response_type": "vrooli.offer_desk.v1.offers.ListAuditResponse",
+      "signature": "CatalogService.ListAudit(vrooli.offer_desk.v1.offers.ListAuditRequest) -\u003e vrooli.offer_desk.v1.offers.ListAuditResponse"
+    },
+    {
       "id": "offer-desk/offers/catalog-create",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -12951,6 +13415,17 @@
       "signature": "GatesService.AddFact(vrooli.offer_desk.v1.offers.AddFactRequest) -\u003e vrooli.offer_desk.v1.offers.AddFactResponse"
     },
     {
+      "id": "offer-desk/offers/gates-facts",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "offer-desk",
+      "service": "GatesService",
+      "method": "ListFacts",
+      "request_type": "vrooli.offer_desk.v1.offers.ListFactsRequest",
+      "response_type": "vrooli.offer_desk.v1.offers.ListFactsResponse",
+      "signature": "GatesService.ListFacts(vrooli.offer_desk.v1.offers.ListFactsRequest) -\u003e vrooli.offer_desk.v1.offers.ListFactsResponse"
+    },
+    {
       "id": "offer-desk/offers/gates-promote",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -12982,6 +13457,17 @@
       "request_type": "vrooli.offer_desk.v1.offers.DeclareTriggerRequest",
       "response_type": "vrooli.offer_desk.v1.offers.DeclareTriggerResponse",
       "signature": "GatesService.DeclareTrigger(vrooli.offer_desk.v1.offers.DeclareTriggerRequest) -\u003e vrooli.offer_desk.v1.offers.DeclareTriggerResponse"
+    },
+    {
+      "id": "offer-desk/offers/gates-triggers",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "offer-desk",
+      "service": "GatesService",
+      "method": "ListTriggers",
+      "request_type": "vrooli.offer_desk.v1.offers.ListTriggersRequest",
+      "response_type": "vrooli.offer_desk.v1.offers.ListTriggersResponse",
+      "signature": "GatesService.ListTriggers(vrooli.offer_desk.v1.offers.ListTriggersRequest) -\u003e vrooli.offer_desk.v1.offers.ListTriggersResponse"
     },
     {
       "id": "offer-desk/offers/meters",
@@ -15602,28 +16088,6 @@
       "signature": "TeamsService.AddMember(vrooli.prompt_manager.v1.teams.AddMemberRequest) -\u003e vrooli.prompt_manager.v1.teams.Member"
     },
     {
-      "id": "prompt-manager/team/bug-capture",
-      "provenance": "program-runtime-admitted-capability",
-      "caller": "program-runtime",
-      "target": "prompt-manager",
-      "service": "HeartbeatService",
-      "method": "CaptureBug",
-      "request_type": "vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest",
-      "response_type": "vrooli.prompt_manager.v1.heartbeat.JsonResponse",
-      "signature": "HeartbeatService.CaptureBug(vrooli.prompt_manager.v1.heartbeat.TeamMutationRequest) -\u003e vrooli.prompt_manager.v1.heartbeat.JsonResponse"
-    },
-    {
-      "id": "prompt-manager/team/bug-repair",
-      "provenance": "program-runtime-admitted-capability",
-      "caller": "program-runtime",
-      "target": "prompt-manager",
-      "service": "HeartbeatService",
-      "method": "RepairBug",
-      "request_type": "vrooli.prompt_manager.v1.heartbeat.BugMutationRequest",
-      "response_type": "vrooli.prompt_manager.v1.heartbeat.JsonResponse",
-      "signature": "HeartbeatService.RepairBug(vrooli.prompt_manager.v1.heartbeat.BugMutationRequest) -\u003e vrooli.prompt_manager.v1.heartbeat.JsonResponse"
-    },
-    {
       "id": "prompt-manager/team/create",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -16141,6 +16605,17 @@
       "signature": "ProseStudioService.CreateDocument(vrooli.prose_studio.v1.prose.CreateDocumentRequest) -\u003e vrooli.prose_studio.v1.prose.CreateDocumentResponse"
     },
     {
+      "id": "prose-studio/prose/document-export-book-source",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "prose-studio",
+      "service": "ProseStudioService",
+      "method": "ExportBookSource",
+      "request_type": "vrooli.prose_studio.v1.prose.ExportBookSourceRequest",
+      "response_type": "vrooli.prose_studio.v1.prose.ExportBookSourceResponse",
+      "signature": "ProseStudioService.ExportBookSource(vrooli.prose_studio.v1.prose.ExportBookSourceRequest) -\u003e vrooli.prose_studio.v1.prose.ExportBookSourceResponse"
+    },
+    {
       "id": "prose-studio/prose/document-list",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -16183,6 +16658,17 @@
       "request_type": "vrooli.prose_studio.v1.prose.GenerateRequest",
       "response_type": "vrooli.prose_studio.v1.prose.GenerateResponse",
       "signature": "ProseStudioService.Generate(vrooli.prose_studio.v1.prose.GenerateRequest) -\u003e vrooli.prose_studio.v1.prose.GenerateResponse"
+    },
+    {
+      "id": "prose-studio/prose/generate-application-document",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "prose-studio",
+      "service": "ProseStudioService",
+      "method": "GenerateApplicationDocument",
+      "request_type": "vrooli.prose_studio.v1.prose.GenerateApplicationDocumentRequest",
+      "response_type": "vrooli.prose_studio.v1.prose.GenerateApplicationDocumentResponse",
+      "signature": "ProseStudioService.GenerateApplicationDocument(vrooli.prose_studio.v1.prose.GenerateApplicationDocumentRequest) -\u003e vrooli.prose_studio.v1.prose.GenerateApplicationDocumentResponse"
     },
     {
       "id": "prose-studio/prose/profile-resolve",
@@ -16442,44 +16928,66 @@
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "ComponentsService",
+      "service": "ComponentAuthoringService",
       "method": "CheckComponentVersion",
       "request_type": "vrooli.react_component_library.v1.components.CheckComponentVersionRequest",
       "response_type": "vrooli.react_component_library.v1.components.CheckComponentVersionResponse",
-      "signature": "ComponentsService.CheckComponentVersion(vrooli.react_component_library.v1.components.CheckComponentVersionRequest) -\u003e vrooli.react_component_library.v1.components.CheckComponentVersionResponse"
+      "signature": "ComponentAuthoringService.CheckComponentVersion(vrooli.react_component_library.v1.components.CheckComponentVersionRequest) -\u003e vrooli.react_component_library.v1.components.CheckComponentVersionResponse"
+    },
+    {
+      "id": "react-component-library/components/content-delete",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "react-component-library",
+      "service": "ComponentAuthoringService",
+      "method": "DeleteComponentContent",
+      "request_type": "vrooli.react_component_library.v1.components.DeleteComponentContentRequest",
+      "response_type": "vrooli.react_component_library.v1.components.DeleteComponentContentResponse",
+      "signature": "ComponentAuthoringService.DeleteComponentContent(vrooli.react_component_library.v1.components.DeleteComponentContentRequest) -\u003e vrooli.react_component_library.v1.components.DeleteComponentContentResponse"
     },
     {
       "id": "react-component-library/components/content-set",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "ComponentsService",
+      "service": "ComponentAuthoringService",
       "method": "UpdateComponentContent",
       "request_type": "vrooli.react_component_library.v1.components.UpdateComponentContentRequest",
       "response_type": "vrooli.react_component_library.v1.components.UpdateComponentContentResponse",
-      "signature": "ComponentsService.UpdateComponentContent(vrooli.react_component_library.v1.components.UpdateComponentContentRequest) -\u003e vrooli.react_component_library.v1.components.UpdateComponentContentResponse"
+      "signature": "ComponentAuthoringService.UpdateComponentContent(vrooli.react_component_library.v1.components.UpdateComponentContentRequest) -\u003e vrooli.react_component_library.v1.components.UpdateComponentContentResponse"
     },
     {
       "id": "react-component-library/components/draft-begin",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "ComponentsService",
+      "service": "ComponentAuthoringService",
       "method": "BeginComponentVersion",
       "request_type": "vrooli.react_component_library.v1.components.BeginComponentVersionRequest",
       "response_type": "vrooli.react_component_library.v1.components.BeginComponentVersionResponse",
-      "signature": "ComponentsService.BeginComponentVersion(vrooli.react_component_library.v1.components.BeginComponentVersionRequest) -\u003e vrooli.react_component_library.v1.components.BeginComponentVersionResponse"
+      "signature": "ComponentAuthoringService.BeginComponentVersion(vrooli.react_component_library.v1.components.BeginComponentVersionRequest) -\u003e vrooli.react_component_library.v1.components.BeginComponentVersionResponse"
+    },
+    {
+      "id": "react-component-library/components/draft-discard",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "react-component-library",
+      "service": "VersionLifecycleService",
+      "method": "CleanupDraft",
+      "request_type": "vrooli.react_component_library.v1.versions.CleanupDraftRequest",
+      "response_type": "vrooli.react_component_library.v1.versions.CleanupDraftResponse",
+      "signature": "VersionLifecycleService.CleanupDraft(vrooli.react_component_library.v1.versions.CleanupDraftRequest) -\u003e vrooli.react_component_library.v1.versions.CleanupDraftResponse"
     },
     {
       "id": "react-component-library/components/draft-publish",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "ComponentsService",
+      "service": "ComponentAuthoringService",
       "method": "PublishComponentVersion",
       "request_type": "vrooli.react_component_library.v1.components.PublishComponentVersionRequest",
       "response_type": "vrooli.react_component_library.v1.components.PublishComponentVersionResponse",
-      "signature": "ComponentsService.PublishComponentVersion(vrooli.react_component_library.v1.components.PublishComponentVersionRequest) -\u003e vrooli.react_component_library.v1.components.PublishComponentVersionResponse"
+      "signature": "ComponentAuthoringService.PublishComponentVersion(vrooli.react_component_library.v1.components.PublishComponentVersionRequest) -\u003e vrooli.react_component_library.v1.components.PublishComponentVersionResponse"
     },
     {
       "id": "react-component-library/components/get",
@@ -16497,11 +17005,11 @@
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "ComponentsService",
+      "service": "ComponentAuthoringService",
       "method": "IngestComponent",
       "request_type": "vrooli.react_component_library.v1.components.IngestComponentRequest",
       "response_type": "vrooli.react_component_library.v1.components.IngestComponentResponse",
-      "signature": "ComponentsService.IngestComponent(vrooli.react_component_library.v1.components.IngestComponentRequest) -\u003e vrooli.react_component_library.v1.components.IngestComponentResponse"
+      "signature": "ComponentAuthoringService.IngestComponent(vrooli.react_component_library.v1.components.IngestComponentRequest) -\u003e vrooli.react_component_library.v1.components.IngestComponentResponse"
     },
     {
       "id": "react-component-library/components/list",
@@ -16519,22 +17027,22 @@
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "ComponentsService",
+      "service": "ComponentAuthoringService",
       "method": "UpdateComponentManifest",
       "request_type": "vrooli.react_component_library.v1.components.UpdateComponentManifestRequest",
       "response_type": "vrooli.react_component_library.v1.components.UpdateComponentManifestResponse",
-      "signature": "ComponentsService.UpdateComponentManifest(vrooli.react_component_library.v1.components.UpdateComponentManifestRequest) -\u003e vrooli.react_component_library.v1.components.UpdateComponentManifestResponse"
+      "signature": "ComponentAuthoringService.UpdateComponentManifest(vrooli.react_component_library.v1.components.UpdateComponentManifestRequest) -\u003e vrooli.react_component_library.v1.components.UpdateComponentManifestResponse"
     },
     {
       "id": "react-component-library/components/retire",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "ComponentsService",
+      "service": "ComponentAuthoringService",
       "method": "RetireComponent",
       "request_type": "vrooli.react_component_library.v1.components.RetireComponentRequest",
       "response_type": "vrooli.react_component_library.v1.components.RetireComponentResponse",
-      "signature": "ComponentsService.RetireComponent(vrooli.react_component_library.v1.components.RetireComponentRequest) -\u003e vrooli.react_component_library.v1.components.RetireComponentResponse"
+      "signature": "ComponentAuthoringService.RetireComponent(vrooli.react_component_library.v1.components.RetireComponentRequest) -\u003e vrooli.react_component_library.v1.components.RetireComponentResponse"
     },
     {
       "id": "react-component-library/components/sweep",
@@ -16546,6 +17054,28 @@
       "request_type": "vrooli.react_component_library.v1.componenttests.SweepComponentTestsRequest",
       "response_type": "vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse",
       "signature": "ComponentTestsService.SweepComponentTests(vrooli.react_component_library.v1.componenttests.SweepComponentTestsRequest) -\u003e vrooli.react_component_library.v1.componenttests.SweepComponentTestsResponse"
+    },
+    {
+      "id": "react-component-library/components/sweep-cancel",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "react-component-library",
+      "service": "ComponentTestsService",
+      "method": "CancelComponentTestSweep",
+      "request_type": "vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepRequest",
+      "response_type": "vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepResponse",
+      "signature": "ComponentTestsService.CancelComponentTestSweep(vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepRequest) -\u003e vrooli.react_component_library.v1.componenttests.CancelComponentTestSweepResponse"
+    },
+    {
+      "id": "react-component-library/components/sweep-status",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "react-component-library",
+      "service": "ComponentTestsService",
+      "method": "GetComponentTestSweep",
+      "request_type": "vrooli.react_component_library.v1.componenttests.GetComponentTestSweepRequest",
+      "response_type": "vrooli.react_component_library.v1.componenttests.GetComponentTestSweepResponse",
+      "signature": "ComponentTestsService.GetComponentTestSweep(vrooli.react_component_library.v1.componenttests.GetComponentTestSweepRequest) -\u003e vrooli.react_component_library.v1.componenttests.GetComponentTestSweepResponse"
     },
     {
       "id": "react-component-library/components/test",
@@ -16590,6 +17120,39 @@
       "request_type": "vrooli.react_component_library.v1.preview.GetPreviewBundleRequest",
       "response_type": "vrooli.react_component_library.v1.preview.GetPreviewBundleResponse",
       "signature": "PreviewService.GetPreviewBundle(vrooli.react_component_library.v1.preview.GetPreviewBundleRequest) -\u003e vrooli.react_component_library.v1.preview.GetPreviewBundleResponse"
+    },
+    {
+      "id": "react-component-library/review/accept",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "react-component-library",
+      "service": "ReviewService",
+      "method": "AcceptCandidate",
+      "request_type": "vrooli.react_component_library.v1.review.AcceptCandidateRequest",
+      "response_type": "vrooli.react_component_library.v1.review.AcceptanceDecision",
+      "signature": "ReviewService.AcceptCandidate(vrooli.react_component_library.v1.review.AcceptCandidateRequest) -\u003e vrooli.react_component_library.v1.review.AcceptanceDecision"
+    },
+    {
+      "id": "react-component-library/review/acceptance",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "react-component-library",
+      "service": "ReviewService",
+      "method": "GetAcceptance",
+      "request_type": "vrooli.react_component_library.v1.review.GetAcceptanceRequest",
+      "response_type": "vrooli.react_component_library.v1.review.AcceptanceDecision",
+      "signature": "ReviewService.GetAcceptance(vrooli.react_component_library.v1.review.GetAcceptanceRequest) -\u003e vrooli.react_component_library.v1.review.AcceptanceDecision"
+    },
+    {
+      "id": "react-component-library/review/acceptance-check",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "react-component-library",
+      "service": "ReviewService",
+      "method": "CheckCandidateAcceptance",
+      "request_type": "vrooli.react_component_library.v1.review.CheckCandidateAcceptanceRequest",
+      "response_type": "vrooli.react_component_library.v1.review.CandidateAcceptanceCheck",
+      "signature": "ReviewService.CheckCandidateAcceptance(vrooli.react_component_library.v1.review.CheckCandidateAcceptanceRequest) -\u003e vrooli.react_component_library.v1.review.CandidateAcceptanceCheck"
     },
     {
       "id": "react-component-library/review/assign",
@@ -16691,213 +17254,180 @@
       "signature": "SearchService.Suggest(vrooli.react_component_library.v1.search.SuggestRequest) -\u003e vrooli.react_component_library.v1.search.SuggestResponse"
     },
     {
-      "id": "react-component-library/sketch/accept",
-      "provenance": "program-runtime-admitted-capability",
-      "caller": "program-runtime",
-      "target": "react-component-library",
-      "service": "SketchService",
-      "method": "AcceptCandidate",
-      "request_type": "vrooli.react_component_library.v1.sketch.AcceptCandidateRequest",
-      "response_type": "vrooli.react_component_library.v1.sketch.AcceptanceDecision",
-      "signature": "SketchService.AcceptCandidate(vrooli.react_component_library.v1.sketch.AcceptCandidateRequest) -\u003e vrooli.react_component_library.v1.sketch.AcceptanceDecision"
-    },
-    {
-      "id": "react-component-library/sketch/acceptance",
-      "provenance": "program-runtime-admitted-capability",
-      "caller": "program-runtime",
-      "target": "react-component-library",
-      "service": "SketchService",
-      "method": "GetAcceptance",
-      "request_type": "vrooli.react_component_library.v1.sketch.GetAcceptanceRequest",
-      "response_type": "vrooli.react_component_library.v1.sketch.AcceptanceDecision",
-      "signature": "SketchService.GetAcceptance(vrooli.react_component_library.v1.sketch.GetAcceptanceRequest) -\u003e vrooli.react_component_library.v1.sketch.AcceptanceDecision"
-    },
-    {
-      "id": "react-component-library/sketch/acceptance-check",
-      "provenance": "program-runtime-admitted-capability",
-      "caller": "program-runtime",
-      "target": "react-component-library",
-      "service": "SketchService",
-      "method": "CheckCandidateAcceptance",
-      "request_type": "vrooli.react_component_library.v1.sketch.CheckCandidateAcceptanceRequest",
-      "response_type": "vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck",
-      "signature": "SketchService.CheckCandidateAcceptance(vrooli.react_component_library.v1.sketch.CheckCandidateAcceptanceRequest) -\u003e vrooli.react_component_library.v1.sketch.CandidateAcceptanceCheck"
-    },
-    {
       "id": "react-component-library/sketch/brief",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "BuildBrief",
       "request_type": "vrooli.react_component_library.v1.sketch.BuildBriefRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.BuildBriefResponse",
-      "signature": "SketchService.BuildBrief(vrooli.react_component_library.v1.sketch.BuildBriefRequest) -\u003e vrooli.react_component_library.v1.sketch.BuildBriefResponse"
+      "signature": "ExperienceService.BuildBrief(vrooli.react_component_library.v1.sketch.BuildBriefRequest) -\u003e vrooli.react_component_library.v1.sketch.BuildBriefResponse"
     },
     {
       "id": "react-component-library/sketch/get",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "GetSketch",
       "request_type": "vrooli.react_component_library.v1.sketch.GetSketchRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.GetSketchResponse",
-      "signature": "SketchService.GetSketch(vrooli.react_component_library.v1.sketch.GetSketchRequest) -\u003e vrooli.react_component_library.v1.sketch.GetSketchResponse"
+      "signature": "ExperienceService.GetSketch(vrooli.react_component_library.v1.sketch.GetSketchRequest) -\u003e vrooli.react_component_library.v1.sketch.GetSketchResponse"
     },
     {
       "id": "react-component-library/sketch/history",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "GetHistory",
       "request_type": "vrooli.react_component_library.v1.sketch.GetHistoryRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.GetHistoryResponse",
-      "signature": "SketchService.GetHistory(vrooli.react_component_library.v1.sketch.GetHistoryRequest) -\u003e vrooli.react_component_library.v1.sketch.GetHistoryResponse"
+      "signature": "ExperienceService.GetHistory(vrooli.react_component_library.v1.sketch.GetHistoryRequest) -\u003e vrooli.react_component_library.v1.sketch.GetHistoryResponse"
     },
     {
       "id": "react-component-library/sketch/import",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "ImportPage",
       "request_type": "vrooli.react_component_library.v1.sketch.ImportPageRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.ImportPageResponse",
-      "signature": "SketchService.ImportPage(vrooli.react_component_library.v1.sketch.ImportPageRequest) -\u003e vrooli.react_component_library.v1.sketch.ImportPageResponse"
+      "signature": "ExperienceService.ImportPage(vrooli.react_component_library.v1.sketch.ImportPageRequest) -\u003e vrooli.react_component_library.v1.sketch.ImportPageResponse"
     },
     {
       "id": "react-component-library/sketch/infer",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "WorkspaceAssistService",
       "method": "InferSketch",
       "request_type": "vrooli.react_component_library.v1.sketch.InferSketchRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.SketchInferenceOperation",
-      "signature": "SketchService.InferSketch(vrooli.react_component_library.v1.sketch.InferSketchRequest) -\u003e vrooli.react_component_library.v1.sketch.SketchInferenceOperation"
+      "signature": "WorkspaceAssistService.InferSketch(vrooli.react_component_library.v1.sketch.InferSketchRequest) -\u003e vrooli.react_component_library.v1.sketch.SketchInferenceOperation"
     },
     {
       "id": "react-component-library/sketch/inference",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "WorkspaceAssistService",
       "method": "GetSketchInference",
       "request_type": "vrooli.react_component_library.v1.sketch.GetSketchInferenceRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.SketchInferenceOperation",
-      "signature": "SketchService.GetSketchInference(vrooli.react_component_library.v1.sketch.GetSketchInferenceRequest) -\u003e vrooli.react_component_library.v1.sketch.SketchInferenceOperation"
+      "signature": "WorkspaceAssistService.GetSketchInference(vrooli.react_component_library.v1.sketch.GetSketchInferenceRequest) -\u003e vrooli.react_component_library.v1.sketch.SketchInferenceOperation"
     },
     {
       "id": "react-component-library/sketch/note",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "AddNote",
       "request_type": "vrooli.react_component_library.v1.sketch.AddNoteRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.PutSketchResponse",
-      "signature": "SketchService.AddNote(vrooli.react_component_library.v1.sketch.AddNoteRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
+      "signature": "ExperienceService.AddNote(vrooli.react_component_library.v1.sketch.AddNoteRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
     },
     {
       "id": "react-component-library/sketch/place",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "Place",
       "request_type": "vrooli.react_component_library.v1.sketch.PlaceRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.PutSketchResponse",
-      "signature": "SketchService.Place(vrooli.react_component_library.v1.sketch.PlaceRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
+      "signature": "ExperienceService.Place(vrooli.react_component_library.v1.sketch.PlaceRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
     },
     {
       "id": "react-component-library/sketch/placeholder",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "Placeholder",
       "request_type": "vrooli.react_component_library.v1.sketch.PlaceholderRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.PutSketchResponse",
-      "signature": "SketchService.Placeholder(vrooli.react_component_library.v1.sketch.PlaceholderRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
+      "signature": "ExperienceService.Placeholder(vrooli.react_component_library.v1.sketch.PlaceholderRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
     },
     {
       "id": "react-component-library/sketch/propose",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "WorkspaceAssistService",
       "method": "ProposeSketch",
-      "request_type": "vrooli.react_component_library.v1.sketch.ProposeSketchRequest",
-      "response_type": "vrooli.react_component_library.v1.sketch.ProposeSketchResponse",
-      "signature": "SketchService.ProposeSketch(vrooli.react_component_library.v1.sketch.ProposeSketchRequest) -\u003e vrooli.react_component_library.v1.sketch.ProposeSketchResponse"
+      "request_type": "vrooli.react_component_library.v1.shared.ProposeSketchRequest",
+      "response_type": "vrooli.react_component_library.v1.shared.ProposeSketchResponse",
+      "signature": "WorkspaceAssistService.ProposeSketch(vrooli.react_component_library.v1.shared.ProposeSketchRequest) -\u003e vrooli.react_component_library.v1.shared.ProposeSketchResponse"
     },
     {
       "id": "react-component-library/sketch/recover",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "RecoverSketch",
       "request_type": "vrooli.react_component_library.v1.sketch.RecoverSketchRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.PutSketchResponse",
-      "signature": "SketchService.RecoverSketch(vrooli.react_component_library.v1.sketch.RecoverSketchRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
+      "signature": "ExperienceService.RecoverSketch(vrooli.react_component_library.v1.sketch.RecoverSketchRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
     },
     {
       "id": "react-component-library/sketch/render-candidate",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "WorkspaceCandidateService",
       "method": "RenderCandidate",
-      "request_type": "vrooli.react_component_library.v1.sketch.RenderCandidateRequest",
-      "response_type": "vrooli.react_component_library.v1.preview.RenderCompositionResponse",
-      "signature": "SketchService.RenderCandidate(vrooli.react_component_library.v1.sketch.RenderCandidateRequest) -\u003e vrooli.react_component_library.v1.preview.RenderCompositionResponse"
+      "request_type": "vrooli.react_component_library.v1.shared.RenderCandidateRequest",
+      "response_type": "vrooli.react_component_library.v1.shared.RenderCompositionResponse",
+      "signature": "WorkspaceCandidateService.RenderCandidate(vrooli.react_component_library.v1.shared.RenderCandidateRequest) -\u003e vrooli.react_component_library.v1.shared.RenderCompositionResponse"
     },
     {
       "id": "react-component-library/sketch/set",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "PutSketch",
       "request_type": "vrooli.react_component_library.v1.sketch.PutSketchRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.PutSketchResponse",
-      "signature": "SketchService.PutSketch(vrooli.react_component_library.v1.sketch.PutSketchRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
+      "signature": "ExperienceService.PutSketch(vrooli.react_component_library.v1.sketch.PutSketchRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
     },
     {
       "id": "react-component-library/sketch/template",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "SetTemplate",
       "request_type": "vrooli.react_component_library.v1.sketch.SetTemplateRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.SetTemplateResponse",
-      "signature": "SketchService.SetTemplate(vrooli.react_component_library.v1.sketch.SetTemplateRequest) -\u003e vrooli.react_component_library.v1.sketch.SetTemplateResponse"
+      "signature": "ExperienceService.SetTemplate(vrooli.react_component_library.v1.sketch.SetTemplateRequest) -\u003e vrooli.react_component_library.v1.sketch.SetTemplateResponse"
     },
     {
       "id": "react-component-library/sketch/unplace",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "Unplace",
       "request_type": "vrooli.react_component_library.v1.sketch.UnplaceRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.PutSketchResponse",
-      "signature": "SketchService.Unplace(vrooli.react_component_library.v1.sketch.UnplaceRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
+      "signature": "ExperienceService.Unplace(vrooli.react_component_library.v1.sketch.UnplaceRequest) -\u003e vrooli.react_component_library.v1.sketch.PutSketchResponse"
     },
     {
       "id": "react-component-library/sketch/verify",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
       "target": "react-component-library",
-      "service": "SketchService",
+      "service": "ExperienceService",
       "method": "VerifySketch",
       "request_type": "vrooli.react_component_library.v1.sketch.VerifySketchRequest",
       "response_type": "vrooli.react_component_library.v1.sketch.VerifySketchResponse",
-      "signature": "SketchService.VerifySketch(vrooli.react_component_library.v1.sketch.VerifySketchRequest) -\u003e vrooli.react_component_library.v1.sketch.VerifySketchResponse"
+      "signature": "ExperienceService.VerifySketch(vrooli.react_component_library.v1.sketch.VerifySketchRequest) -\u003e vrooli.react_component_library.v1.sketch.VerifySketchResponse"
     },
     {
       "id": "react-component-library/versions/diff",
@@ -17261,6 +17791,17 @@
       "request_type": "vrooli.research_desk.v1.operator.ListReviewsRequest",
       "response_type": "vrooli.research_desk.v1.operator.ListReviewsResponse",
       "signature": "vrooli.research_desk.v1.operator.OperatorService.ListReviews(vrooli.research_desk.v1.operator.ListReviewsRequest) -\u003e vrooli.research_desk.v1.operator.ListReviewsResponse"
+    },
+    {
+      "id": "research-desk/operator/say",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "research-desk",
+      "service": "vrooli.research_desk.v1.operator.OperatorService",
+      "method": "AddEntry",
+      "request_type": "vrooli.research_desk.v1.operator.AddEntryRequest",
+      "response_type": "vrooli.research_desk.v1.operator.AddEntryResponse",
+      "signature": "vrooli.research_desk.v1.operator.OperatorService.AddEntry(vrooli.research_desk.v1.operator.AddEntryRequest) -\u003e vrooli.research_desk.v1.operator.AddEntryResponse"
     },
     {
       "id": "research-desk/operator/settle-historical-state",
@@ -17769,6 +18310,39 @@
       "signature": "EvidenceService.GetPublication(vrooli.scenario_to_cloud.v1.evidence.GetPublicationRequest) -\u003e vrooli.scenario_to_cloud.v1.evidence.Publication"
     },
     {
+      "id": "scenario-to-cloud/qemu/acquire",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "scenario-to-cloud",
+      "service": "QEMUService",
+      "method": "Acquire",
+      "request_type": "vrooli.scenario_to_cloud.v1.qemu.AcquireRequest",
+      "response_type": "vrooli.scenario_to_cloud.v1.qemu.InstanceReference",
+      "signature": "QEMUService.Acquire(vrooli.scenario_to_cloud.v1.qemu.AcquireRequest) -\u003e vrooli.scenario_to_cloud.v1.qemu.InstanceReference"
+    },
+    {
+      "id": "scenario-to-cloud/qemu/get",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "scenario-to-cloud",
+      "service": "QEMUService",
+      "method": "Get",
+      "request_type": "vrooli.scenario_to_cloud.v1.qemu.GetRequest",
+      "response_type": "vrooli.scenario_to_cloud.v1.qemu.InstanceReference",
+      "signature": "QEMUService.Get(vrooli.scenario_to_cloud.v1.qemu.GetRequest) -\u003e vrooli.scenario_to_cloud.v1.qemu.InstanceReference"
+    },
+    {
+      "id": "scenario-to-cloud/qemu/release",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "scenario-to-cloud",
+      "service": "QEMUService",
+      "method": "Release",
+      "request_type": "vrooli.scenario_to_cloud.v1.qemu.ReleaseRequest",
+      "response_type": "vrooli.scenario_to_cloud.v1.qemu.ReleaseResponse",
+      "signature": "QEMUService.Release(vrooli.scenario_to_cloud.v1.qemu.ReleaseRequest) -\u003e vrooli.scenario_to_cloud.v1.qemu.ReleaseResponse"
+    },
+    {
       "id": "scenario-to-desktop/build/get",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -18042,6 +18616,17 @@
       "request_type": "vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest",
       "response_type": "vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse",
       "signature": "PipelineService.List(vrooli.scenario_to_desktop.v1.pipeline.PipelineListRequest) -\u003e vrooli.scenario_to_desktop.v1.pipeline.PipelineListResponse"
+    },
+    {
+      "id": "scenario-to-desktop/pipeline/logs",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "scenario-to-desktop",
+      "service": "PipelineService",
+      "method": "Get",
+      "request_type": "vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest",
+      "response_type": "vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus",
+      "signature": "PipelineService.Get(vrooli.scenario_to_desktop.v1.pipeline.PipelineGetRequest) -\u003e vrooli.scenario_to_desktop.v1.pipeline.PipelineStatus"
     },
     {
       "id": "scenario-to-desktop/pipeline/reset",
@@ -18537,6 +19122,17 @@
       "request_type": "vrooli.search_hub.v1.eval.GetLatestCorpusValidationRequest",
       "response_type": "vrooli.search_hub.v1.eval.GetLatestCorpusValidationResponse",
       "signature": "EvalService.GetLatestCorpusValidation(vrooli.search_hub.v1.eval.GetLatestCorpusValidationRequest) -\u003e vrooli.search_hub.v1.eval.GetLatestCorpusValidationResponse"
+    },
+    {
+      "id": "search-hub/federation/provider-status",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "search-hub",
+      "service": "RoutingService",
+      "method": "ProviderStatus",
+      "request_type": "vrooli.search_hub.v1.routing.ProviderStatusRequest",
+      "response_type": "vrooli.search_hub.v1.routing.ProviderStatusResponse",
+      "signature": "RoutingService.ProviderStatus(vrooli.search_hub.v1.routing.ProviderStatusRequest) -\u003e vrooli.search_hub.v1.routing.ProviderStatusResponse"
     },
     {
       "id": "search-hub/federation/repromote",
@@ -22444,6 +23040,17 @@
       "signature": "SearchService.Status(vrooli.ui_health.v1.search.StatusRequest) -\u003e vrooli.ui_health.v1.search.StatusResponse"
     },
     {
+      "id": "ui-health/search/substrate",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "ui-health",
+      "service": "UISubstrateService",
+      "method": "SearchUISubstrate",
+      "request_type": "vrooli.ui_health.v1.search.SearchUISubstrateRequest",
+      "response_type": "vrooli.ui_health.v1.search.SearchUISubstrateResponse",
+      "signature": "UISubstrateService.SearchUISubstrate(vrooli.ui_health.v1.search.SearchUISubstrateRequest) -\u003e vrooli.ui_health.v1.search.SearchUISubstrateResponse"
+    },
+    {
       "id": "ui-health/validate/scenario",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -23148,6 +23755,17 @@
       "signature": "vrooli.vrooli_events.v1.domain.ReceiptAggregateService.AggregateReceipts(vrooli.vrooli_events.v1.domain.ReceiptAggregateRequest) -\u003e vrooli.vrooli_events.v1.domain.ReceiptAggregateResponse"
     },
     {
+      "id": "vrooli-memory/capture/remember",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "vrooli-memory",
+      "service": "JournalService",
+      "method": "Remember",
+      "request_type": "vrooli.vrooli_memory.v1.journal.RememberRequest",
+      "response_type": "vrooli.vrooli_memory.v1.journal.RememberResponse",
+      "signature": "JournalService.Remember(vrooli.vrooli_memory.v1.journal.RememberRequest) -\u003e vrooli.vrooli_memory.v1.journal.RememberResponse"
+    },
+    {
       "id": "vrooli-memory/facets/candidates",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -23335,6 +23953,17 @@
       "signature": "JournalService.AppendEntry(vrooli.vrooli_memory.v1.journal.AppendEntryRequest) -\u003e vrooli.vrooli_memory.v1.journal.AppendEntryResponse"
     },
     {
+      "id": "vrooli-memory/journal/notices",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "vrooli-memory",
+      "service": "JournalService",
+      "method": "ListClassificationNotices",
+      "request_type": "vrooli.vrooli_memory.v1.journal.ListClassificationNoticesRequest",
+      "response_type": "vrooli.vrooli_memory.v1.journal.ListClassificationNoticesResponse",
+      "signature": "JournalService.ListClassificationNotices(vrooli.vrooli_memory.v1.journal.ListClassificationNoticesRequest) -\u003e vrooli.vrooli_memory.v1.journal.ListClassificationNoticesResponse"
+    },
+    {
       "id": "vrooli-memory/journal/retry-classifications",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -23421,6 +24050,17 @@
       "request_type": "vrooli.vrooli_memory.v1.recall.WakeRequest",
       "response_type": "vrooli.vrooli_memory.v1.recall.WakeResponse",
       "signature": "RecallService.Wake(vrooli.vrooli_memory.v1.recall.WakeRequest) -\u003e vrooli.vrooli_memory.v1.recall.WakeResponse"
+    },
+    {
+      "id": "vrooli-memory/recall/zoom",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "vrooli-memory",
+      "service": "RecallService",
+      "method": "Zoom",
+      "request_type": "vrooli.vrooli_memory.v1.recall.ZoomRequest",
+      "response_type": "vrooli.vrooli_memory.v1.recall.ZoomResponse",
+      "signature": "RecallService.Zoom(vrooli.vrooli_memory.v1.recall.ZoomRequest) -\u003e vrooli.vrooli_memory.v1.recall.ZoomResponse"
     },
     {
       "id": "vrooli-memory/rules/create",
@@ -23808,6 +24448,17 @@
       "signature": "SessionService.GetSession(vrooli.vrooli_onboarding.v1.session.GetSessionRequest) -\u003e vrooli.vrooli_onboarding.v1.session.GetSessionResponse"
     },
     {
+      "id": "vrooli/scenario/deploy-report",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "vrooli",
+      "service": "ScenarioControlPlaneService",
+      "method": "GetScenarioDeployReport",
+      "request_type": "vrooli.cli.v1.GetScenarioDeployReportRequest",
+      "response_type": "vrooli.cli.v1.ScenarioDeployReportResponse",
+      "signature": "ScenarioControlPlaneService.GetScenarioDeployReport(vrooli.cli.v1.GetScenarioDeployReportRequest) -\u003e vrooli.cli.v1.ScenarioDeployReportResponse"
+    },
+    {
       "id": "vrooli/scenario/freshness",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -23896,6 +24547,17 @@
       "signature": "ScenarioControlPlaneService.StopScenario(vrooli.cli.v1.StopScenarioRequest) -\u003e vrooli.cli.v1.ScenarioLifecycleResponse"
     },
     {
+      "id": "vrooli/scenario/wait",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "vrooli",
+      "service": "ScenarioControlPlaneService",
+      "method": "WaitScenario",
+      "request_type": "vrooli.cli.v1.WaitScenarioRequest",
+      "response_type": "vrooli.cli.v1.ScenarioWaitResponse",
+      "signature": "ScenarioControlPlaneService.WaitScenario(vrooli.cli.v1.WaitScenarioRequest) -\u003e vrooli.cli.v1.ScenarioWaitResponse"
+    },
+    {
       "id": "web-console/ai/config-get",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -23940,6 +24602,17 @@
       "signature": "ContinuityService.ListCatalog(vrooli.web_console.v1.continuity.ListCatalogRequest) -\u003e vrooli.web_console.v1.continuity.ListCatalogResponse"
     },
     {
+      "id": "web-console/continuity/health",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "web-console",
+      "service": "ContinuityService",
+      "method": "Health",
+      "request_type": "vrooli.web_console.v1.continuity.HealthRequest",
+      "response_type": "vrooli.web_console.v1.continuity.HealthResponse",
+      "signature": "ContinuityService.Health(vrooli.web_console.v1.continuity.HealthRequest) -\u003e vrooli.web_console.v1.continuity.HealthResponse"
+    },
+    {
       "id": "web-console/continuity/integrity",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
@@ -23982,6 +24655,17 @@
       "request_type": "vrooli.web_console.v1.conversation.GetRequest",
       "response_type": "vrooli.web_console.v1.conversation.GetResponse",
       "signature": "ConversationService.Get(vrooli.web_console.v1.conversation.GetRequest) -\u003e vrooli.web_console.v1.conversation.GetResponse"
+    },
+    {
+      "id": "web-console/conversation/search-archived",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "web-console",
+      "service": "ConversationService",
+      "method": "SearchArchived",
+      "request_type": "vrooli.web_console.v1.conversation.SearchArchivedRequest",
+      "response_type": "vrooli.web_console.v1.conversation.SearchArchivedResponse",
+      "signature": "ConversationService.SearchArchived(vrooli.web_console.v1.conversation.SearchArchivedRequest) -\u003e vrooli.web_console.v1.conversation.SearchArchivedResponse"
     },
     {
       "id": "web-console/events/events",
@@ -24125,6 +24809,17 @@
       "request_type": "vrooli.web_console.v1.sessions.ListRequest",
       "response_type": "vrooli.web_console.v1.sessions.ListResponse",
       "signature": "SessionsService.List(vrooli.web_console.v1.sessions.ListRequest) -\u003e vrooli.web_console.v1.sessions.ListResponse"
+    },
+    {
+      "id": "web-console/session/list-archived",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "web-console",
+      "service": "SessionsService",
+      "method": "ListArchived",
+      "request_type": "vrooli.web_console.v1.sessions.ListArchivedRequest",
+      "response_type": "vrooli.web_console.v1.sessions.ListArchivedResponse",
+      "signature": "SessionsService.ListArchived(vrooli.web_console.v1.sessions.ListArchivedRequest) -\u003e vrooli.web_console.v1.sessions.ListArchivedResponse"
     },
     {
       "id": "web-console/session/list-recoverable",
@@ -24741,6 +25436,17 @@
       "request_type": "vrooli.workflow_health.v1.workflows.SearchWorkflowsRequest",
       "response_type": "vrooli.workflow_health.v1.workflows.SearchWorkflowsResponse",
       "signature": "WorkflowSearchService.SearchWorkflows(vrooli.workflow_health.v1.workflows.SearchWorkflowsRequest) -\u003e vrooli.workflow_health.v1.workflows.SearchWorkflowsResponse"
+    },
+    {
+      "id": "workflow-health/workflows/test-setup",
+      "provenance": "program-runtime-admitted-capability",
+      "caller": "program-runtime",
+      "target": "workflow-health",
+      "service": "WorkflowSearchService",
+      "method": "SearchTestSetup",
+      "request_type": "vrooli.workflow_health.v1.workflows.SearchTestSetupRequest",
+      "response_type": "vrooli.workflow_health.v1.workflows.SearchTestSetupResponse",
+      "signature": "WorkflowSearchService.SearchTestSetup(vrooli.workflow_health.v1.workflows.SearchTestSetupRequest) -\u003e vrooli.workflow_health.v1.workflows.SearchTestSetupResponse"
     },
     {
       "id": "workspace-sandbox/change/diff",

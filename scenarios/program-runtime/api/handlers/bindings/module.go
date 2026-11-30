@@ -714,6 +714,10 @@ func AgentBridge(manager *sessions.Manager, delegator programs.Delegator) http.H
 			writeBridgeError(w, http.StatusNotFound, err.Error())
 			return
 		}
+		if request.Recoverable || reservedDelegationKey(request.IdempotencyKey) {
+			writeBridgeError(w, http.StatusBadRequest, "recoverable delegation requires agent.start and agent.collect")
+			return
+		}
 		if delegator == nil {
 			writeBridgeError(w, http.StatusServiceUnavailable, "agent-manager delegation is not configured")
 			return
@@ -750,13 +754,22 @@ func AgentStartBridge(manager *sessions.Manager, delegator programs.Delegator) h
 			writeBridgeError(w, http.StatusBadRequest, fmt.Sprintf("decode delegation request: %v", err))
 			return
 		}
-		if _, err := manager.Get(r.Context(), request.SessionID); err != nil {
+		_, err := manager.Get(r.Context(), request.SessionID)
+		if err != nil {
 			writeBridgeError(w, http.StatusNotFound, err.Error())
 			return
 		}
 		asyncDelegator, ok := delegator.(programs.AsyncDelegator)
 		if !ok {
 			writeBridgeError(w, http.StatusServiceUnavailable, "asynchronous agent-manager delegation is not configured")
+			return
+		}
+		if reservedDelegationKey(request.IdempotencyKey) {
+			writeBridgeError(w, http.StatusBadRequest, "reserved delegation idempotency key")
+			return
+		}
+		if request.Recoverable {
+			startRecoverableDelegation(w, r, manager, asyncDelegator, request)
 			return
 		}
 		result, err := asyncDelegator.Start(r.Context(), request)
@@ -784,8 +797,7 @@ func AgentCollectBridge(manager *sessions.Manager, delegator programs.Delegator)
 		var request struct {
 			SessionID      string `json:"session_id"`
 			ExecutionID    string `json:"execution_id"`
-			Owner          string `json:"owner"`
-			WorkflowKey    string `json:"workflow_key"`
+			Recoverable    bool   `json:"recoverable"`
 			IdempotencyKey string `json:"idempotency_key"`
 			WaitSeconds    int    `json:"wait_seconds"`
 		}
@@ -793,29 +805,26 @@ func AgentCollectBridge(manager *sessions.Manager, delegator programs.Delegator)
 			writeBridgeError(w, http.StatusBadRequest, fmt.Sprintf("decode collect request: %v", err))
 			return
 		}
-		delegation, err := manager.GetDelegation(r.Context(), request.SessionID, request.ExecutionID)
-		if err != nil {
-			if errors.Is(err, sessions.ErrDelegationNotOwned) && request.Owner != "" && request.WorkflowKey != "" && request.IdempotencyKey != "" {
-				err = manager.AdoptDelegation(r.Context(), request.SessionID, request.ExecutionID, request.Owner, request.WorkflowKey, request.IdempotencyKey)
-				if err == nil {
-					delegation, err = manager.GetDelegation(r.Context(), request.SessionID, request.ExecutionID)
-				}
-			}
-			if err == nil {
-				// The exact stable idempotency identity authorized a crash/restart
-				// adoption; continue with the normal bounded collect path.
-			} else {
-				status := http.StatusNotFound
-				if errors.Is(err, sessions.ErrDelegationNotOwned) {
-					status = http.StatusForbidden
-				}
-				writeBridgeError(w, status, err.Error())
-				return
-			}
-		}
 		asyncDelegator, ok := delegator.(programs.AsyncDelegator)
 		if !ok {
 			writeBridgeError(w, http.StatusServiceUnavailable, "asynchronous agent-manager delegation is not configured")
+			return
+		}
+		if request.Recoverable {
+			collectRecoverableDelegation(w, r, manager, asyncDelegator, request.SessionID, request.ExecutionID, request.IdempotencyKey, request.WaitSeconds)
+			return
+		}
+		delegation, err := manager.GetDelegation(r.Context(), request.SessionID, request.ExecutionID)
+		if err != nil {
+			status := http.StatusNotFound
+			if errors.Is(err, sessions.ErrDelegationNotOwned) {
+				status = http.StatusForbidden
+			}
+			writeBridgeError(w, status, err.Error())
+			return
+		}
+		if reservedDelegationKey(delegation.IdempotencyKey) {
+			writeBridgeError(w, http.StatusForbidden, "recoverable delegation requires its verified caller")
 			return
 		}
 		result, err := asyncDelegator.Collect(r.Context(), request.SessionID, request.ExecutionID, request.WaitSeconds)
@@ -824,7 +833,7 @@ func AgentCollectBridge(manager *sessions.Manager, delegator programs.Delegator)
 			return
 		}
 		status := fmt.Sprint(result["status"])
-		if terminalDelegationStatus(status) {
+		if sessions.IsTerminalDelegationStatus(status) {
 			cost, measured, note := programs.DelegationCharge(result)
 			if _, err := manager.SettleDelegationUsage(r.Context(), request.SessionID, request.ExecutionID, status, cost, measured, note); err != nil {
 				var exceeded *sessions.SpendExceededError
@@ -871,7 +880,7 @@ func retainDelegationResult(manager *sessions.Manager, ctx context.Context, requ
 	if err := manager.SaveDelegation(ctx, child); err != nil {
 		return markDelegationUncertain(manager, ctx, request.SessionID, err)
 	}
-	if terminalDelegationStatus(status) {
+	if sessions.IsTerminalDelegationStatus(status) {
 		cost, measured, note := programs.DelegationCharge(result)
 		if _, err := manager.SettleDelegationUsage(ctx, request.SessionID, executionID, status, cost, measured, note); err != nil {
 			return err
@@ -885,15 +894,6 @@ func markDelegationUncertain(manager *sessions.Manager, ctx context.Context, ses
 		return fmt.Errorf("%v; preserve accounting uncertainty: %w", cause, err)
 	}
 	return cause
-}
-
-func terminalDelegationStatus(status string) bool {
-	switch strings.ToLower(strings.TrimSpace(status)) {
-	case "succeeded", "failed", "cancelled":
-		return true
-	default:
-		return false
-	}
 }
 
 func mapKeys(values map[string]struct{}) []string {
@@ -913,16 +913,23 @@ func writeBridgeError(w http.ResponseWriter, status int, message string) {
 // bindings.ClassifyFailure, the binding, and the target's own HTTP status when
 // it answered. The `error` key is kept so an older kernel still reads the text.
 func writeBridgeFailure(w http.ResponseWriter, status int, bindingID string, err error) {
-	failure := bindings.ClassifyFailure(err)
+	writeBridgeFailureResult(w, status, bindingID, err, bindings.ClassifyFailure(err), "")
+}
+
+func writeBridgeFailureResult(w http.ResponseWriter, status int, bindingID string, err error, failure bindings.Failure, effect string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	body := map[string]any{
 		"error":       err.Error(),
 		"class":       failure.Class,
 		"status":      failure.Status,
 		"binding_id":  bindingID,
 		"http_status": failure.HTTPStatus,
-	})
+	}
+	if effect != "" {
+		body["effect"] = effect
+	}
+	_ = json.NewEncoder(w).Encode(body)
 }
 
 func (s *service) ListBindings(ctx context.Context, req *connect.Request[bindingsv1.ListBindingsRequest]) (*connect.Response[bindingsv1.ListBindingsResponse], error) {

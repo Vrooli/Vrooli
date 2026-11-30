@@ -2,6 +2,9 @@ package optimization
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -89,6 +92,7 @@ type fakeAdapter struct {
 	winner       string
 	target       string
 	evalFailures int
+	evalIDs      []string
 }
 
 type rejectingValidationAdapter struct{ Adapter }
@@ -142,17 +146,66 @@ func (a *fakeAdapter) Acquire(_ context.Context, id string, r Request) (Evidence
 	return Evidence{Stage: StageAcquire, ReceiptID: id + "/acquire", Details: map[string]any{"candidate_artifact_digests": digests}}, nil
 }
 
-func (a *fakeAdapter) Evaluate(_ context.Context, id string, r Request, _ []Evidence) (Evidence, error) {
+func (a *fakeAdapter) Evaluate(_ context.Context, id string, r Request, prior []Evidence) (Evidence, error) {
 	a.calls = append(a.calls, StageEvaluate)
+	a.evalIDs = append(a.evalIDs, id+":"+string(StageEvaluate))
 	if a.evalFailures > 0 {
 		a.evalFailures--
 		return Evidence{}, errors.New("temporary evaluation owner failure")
 	}
 	results := map[string]any{}
+	digests := acquiredDigests(prior)
 	for _, c := range r.Candidates {
-		results[c.ID] = map[string]any{"case_count": len(r.CaseIDs), "case_digest": digestCases(r.CaseIDs), "score": 1.0}
+		results[c.ID] = map[string]any{"case_count": len(r.CaseIDs), "case_digest": digestCases(r.CaseIDs), "score": 1.0, "quality_passed": true, "artifact_digest": digests[c.ID]}
 	}
-	return Evidence{Stage: StageEvaluate, ReceiptID: id + "/eval", Details: map[string]any{"suite_id": r.SuiteID, "case_count": len(r.CaseIDs), "case_digest": digestCases(r.CaseIDs), "candidate_results": results}}, nil
+	readiness := readyModelEvalFixture()
+	encoded, _ := json.Marshal(readiness)
+	sum := sha256.Sum256(encoded)
+	acquire := findStageEvidence(prior, StageAcquire)
+	acquired := acquiredDigests(prior)
+	attempt := map[string]any{"schema_version": "program-runtime.evaluation-attempt.v1", "run_id": r.RunID, "attempt_id": r.RunID + ":evaluate", "suite_id": r.SuiteID, "case_digest": digestCases(r.CaseIDs), "acquisition_receipt_id": acquire.ReceiptID, "candidate_artifact_digests": acquired, "scope_sha256": evaluationScopeDigest(r, acquired)}
+	return Evidence{Stage: StageEvaluate, ReceiptID: id + "/eval", Details: map[string]any{"suite_id": r.SuiteID, "case_count": len(r.CaseIDs), "case_digest": digestCases(r.CaseIDs), "candidate_results": results, "evaluation_attempt": attempt, "readiness": readiness, "readiness_sha256": hex.EncodeToString(sum[:])}}, nil
+}
+
+func TestEvaluationRetryReusesStableAttemptIdentityAndPersistsReceipt(t *testing.T) {
+	store := newMemoryStore()
+	adapter := &fakeAdapter{rights: "allow", disk: "allow", winner: "m2", evalFailures: 1}
+	engine := &Engine{Store: store, Adapters: map[string]Adapter{"ollama-role": adapter}, RetryDelay: func(int) time.Duration { return 0 }}
+	record, err := engine.Start(context.Background(), sampleRequest())
+	require.NoError(t, err)
+	for range 3 {
+		record, err = engine.Advance(context.Background(), record.Request.RunID)
+		require.NoError(t, err)
+	}
+	record, err = engine.Advance(context.Background(), record.Request.RunID)
+	require.Error(t, err, "first owner evaluation attempt is interrupted")
+	require.Equal(t, StageEvaluate, record.Stage)
+	record, err = engine.Advance(context.Background(), record.Request.RunID)
+	require.NoError(t, err)
+	require.Equal(t, StageRights, record.Stage)
+	require.Equal(t, []string{"r-1:evaluate", "r-1:evaluate"}, adapter.evalIDs)
+	receipt := findStageEvidence(record.Evidence, StageEvaluate)
+	require.NotNil(t, receipt)
+	require.Equal(t, "r-1:evaluate", receipt.Details["evaluation_attempt"].(map[string]any)["attempt_id"])
+}
+
+func readyModelEvalFixture() map[string]any {
+	coverage := func(key, name string) []any {
+		return []any{map[string]any{key: name, "accepted_cases": 20, "required_cases": 20, "deficient": false}}
+	}
+	corpus := make([]any, 35)
+	for i := range corpus {
+		corpus[i] = map[string]any{"suite_id": "suite-" + strconv.Itoa(i), "validated_at": time.Now().UTC().Format(time.RFC3339Nano), "positives": 1, "live": 1, "hard": 0, "stale": 0, "inconclusive": 0, "provider_errors": 0}
+	}
+	return map[string]any{
+		"schema_version": "1.0.0", "ready": true, "registered_suites": 35, "required_retrieval_suites": 35, "suite_inventory_deficit": 0,
+		"fixed_denominator_set_sha256":  strings.Repeat("a", 64),
+		"corpus_validation":             corpus,
+		"missing_denominator_suite_ids": []any{}, "invalid_denominator_suite_ids": []any{},
+		"missing_corpus_validation_suite_ids": []any{}, "invalid_corpus_validation_suite_ids": []any{}, "missing_coverage_inventories": []any{},
+		"role_coverage": coverage("role", "chat.default"), "task_role_coverage": coverage("role", "chat.default"), "consumer_coverage": coverage("role", "scenario-x"),
+		"caller_shape_coverage": []any{map[string]any{"shape_id": "shape-1", "accepted_cases": 1}},
+	}
 }
 
 func (a *fakeAdapter) CheckRights(_ context.Context, id string, stage Stage, r Request, evidence []Evidence) (Evidence, error) {
@@ -384,6 +437,73 @@ func TestInvalidEvaluationDenominatorRefusesBeforeFinalRightsOrMutation(t *testi
 	require.NoError(t, err)
 	require.Equal(t, StageRefused, record.Stage)
 	require.Equal(t, []Stage{StagePreflightRights, StagePreflightDisk, StageAcquire, StageEvaluate}, adapter.calls)
+}
+
+type invalidEvalEvidenceAdapter struct {
+	*fakeAdapter
+	mutate func(map[string]any)
+}
+
+func (a *invalidEvalEvidenceAdapter) Evaluate(ctx context.Context, id string, request Request, prior []Evidence) (Evidence, error) {
+	evidence, err := a.fakeAdapter.Evaluate(ctx, id, request, prior)
+	if err == nil {
+		a.mutate(evidence.Details)
+	}
+	return evidence, err
+}
+
+func TestIncompleteReadinessOrQualityRefusesDurablyBeforePromotionAndCleanup(t *testing.T) {
+	cases := []struct {
+		name   string
+		mutate func(map[string]any)
+	}{
+		{"readiness_not_ready", func(details map[string]any) { details["readiness"].(map[string]any)["ready"] = false }},
+		{"readiness_hash_mismatch", func(details map[string]any) { details["readiness_sha256"] = strings.Repeat("0", 64) }},
+		{"readiness_version_mismatch", func(details map[string]any) {
+			details["readiness"].(map[string]any)["schema_version"] = "9.9.9"
+			rehashReadiness(details)
+		}},
+		{"stale_readiness", func(details map[string]any) {
+			details["readiness"].(map[string]any)["corpus_validation"].([]any)[0].(map[string]any)["validated_at"] = time.Now().UTC().Add(-31 * 24 * time.Hour).Format(time.RFC3339Nano)
+			rehashReadiness(details)
+		}},
+		{"incomplete_readiness", func(details map[string]any) {
+			details["readiness"].(map[string]any)["corpus_validation"] = []any{}
+			rehashReadiness(details)
+		}},
+		{"evaluation_attempt_scope_mismatch", func(details map[string]any) {
+			details["evaluation_attempt"].(map[string]any)["scope_sha256"] = strings.Repeat("0", 64)
+		}},
+		{"quality_not_passed", func(details map[string]any) {
+			details["candidate_results"].(map[string]any)["m1"].(map[string]any)["quality_passed"] = false
+		}},
+		{"artifact_not_bound", func(details map[string]any) {
+			details["candidate_results"].(map[string]any)["m1"].(map[string]any)["artifact_digest"] = "other"
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			base := &fakeAdapter{rights: "allow", disk: "allow", winner: "m2"}
+			adapter := &invalidEvalEvidenceAdapter{fakeAdapter: base, mutate: tc.mutate}
+			engine := &Engine{Store: newMemoryStore(), Adapters: map[string]Adapter{"ollama-role": adapter}}
+			record, err := engine.Run(context.Background(), sampleRequest())
+			require.NoError(t, err)
+			require.Equal(t, StageRefused, record.Stage)
+			require.Contains(t, record.Failure, "evaluation receipt")
+			require.NotContains(t, base.calls, StageRights)
+			require.NotContains(t, base.calls, StagePromote)
+			require.NotContains(t, base.calls, StageCleanup)
+			persisted, loadErr := engine.Store.Load(context.Background(), record.Request.RunID)
+			require.NoError(t, loadErr)
+			require.Equal(t, record.Failure, persisted.Failure)
+		})
+	}
+}
+
+func rehashReadiness(details map[string]any) {
+	encoded, _ := json.Marshal(details["readiness"])
+	sum := sha256.Sum256(encoded)
+	details["readiness_sha256"] = hex.EncodeToString(sum[:])
 }
 
 type badEvalAdapter struct{ *fakeAdapter }

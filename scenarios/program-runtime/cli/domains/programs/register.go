@@ -39,7 +39,7 @@ func (h *handlers) portfolio(ctx cliapp.OperationContext) (*programsv1.Portfolio
 		}
 		days = parsed
 	}
-	r, err := h.client.PortfolioStats(context.Background(), connect.NewRequest(&programsv1.PortfolioStatsRequest{WindowDays: int32(days), Scenario: ctx.Flag("scenario"), Provenance: ctx.Flag("provenance"), IncludeAdHoc: ctx.BoolFlag("include-ad-hoc")}))
+	r, err := h.client.PortfolioStats(context.Background(), connect.NewRequest(&programsv1.PortfolioStatsRequest{WindowDays: int32(days), Scenario: ctx.Flag("scenario"), ProgramName: ctx.Flag("program-name"), Provenance: ctx.Flag("provenance"), IncludeAdHoc: ctx.BoolFlag("include-ad-hoc")}))
 	if err != nil {
 		return nil, cliapp.WrapAPIError("portfolio stats", err, nil)
 	}
@@ -52,6 +52,7 @@ func (*handlers) portfolioReport(_ cliapp.OperationContext, r *programsv1.Portfo
 		results = append(results, fmt.Sprintf("%s runs=%d success=%.3f p50=%dms p95=%dms pressure=%.3f agent=%d operator=%d test=%d callers=%d days=%d", row.GetName(), row.GetRuns(), row.GetSuccessRate(), row.GetP50Millis(), row.GetP95Millis(), row.GetBudgetPressure(), row.GetAgentRuns(), row.GetOperatorRuns(), row.GetTestRuns(), row.GetDistinctCallers(), row.GetDistinctDays()))
 	}
 	summary := []string{fmt.Sprintf("%d portfolio row(s), %d declared, %d executed.", len(r.GetRows()), r.GetProgramsDeclared(), r.GetProgramsExecuted())}
+	summary = append(summary, "Window: "+r.GetWindowStart()+" to "+r.GetWindowEnd()+".")
 	share := 0.0
 	if r.GetEligibleRunDenominator() > 0 {
 		share = float64(r.GetVerifiedAgentRuns()) / float64(r.GetEligibleRunDenominator())

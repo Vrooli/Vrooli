@@ -33,22 +33,41 @@ func TestDelegationsSurviveSessionReclaim(t *testing.T) {
 	require.Equal(t, "exec-1", got[0].ExecutionID)
 }
 
-func TestDelegationCanBeAdoptedOnlyByExactStableIdentity(t *testing.T) {
+func TestDelegationLaunchRetainsOriginalBudgetAndVerifiedRequestAcrossReclaim(t *testing.T) {
 	ctx := context.Background()
 	d := newSessionTestDB(t)
-	repo := NewRepository(d)
-	now := time.Now().UTC()
-	for _, id := range []string{"sess_original", "sess_recovered"} {
-		require.NoError(t, repo.Create(ctx, &Session{ID: id, State: "running", CreatedAt: now, LastActivityAt: now, Grants: map[string]struct{}{}}))
-	}
-	require.NoError(t, repo.SaveDelegation(ctx, &Delegation{SessionID: "sess_original", ExecutionID: "exec-adopt", Owner: "owner", WorkflowKey: "owner/workflow", IdempotencyKey: "caller-1", CreatedAt: now, LastStatus: "running"}))
-	require.ErrorIs(t, repo.AdoptDelegation(ctx, "sess_recovered", "exec-adopt", "owner", "owner/workflow", "wrong-key"), ErrDelegationNotOwned)
-	require.NoError(t, repo.AdoptDelegation(ctx, "sess_recovered", "exec-adopt", "owner", "owner/workflow", "caller-1"))
-	got, err := repo.GetDelegation(ctx, "sess_recovered", "exec-adopt")
+	first := NewManager(Options{Store: d})
+	origin, err := first.CreateWithBudgets(ctx, "origin", "", nil, 0, 8)
 	require.NoError(t, err)
-	require.Equal(t, "caller-1", got.IdempotencyKey)
-	_, err = repo.GetDelegation(ctx, "sess_original", "exec-adopt")
+	launch, err := first.ReserveDelegationLaunch(ctx, origin.ID, "attempt", "verified-run", "intent")
+	require.NoError(t, err)
+	require.EqualValues(t, 8, launch.RemainingMicros)
+	_, err = first.Delete(ctx, origin.ID, "test restart")
+	require.NoError(t, err)
+
+	restarted := NewManager(Options{Store: d})
+	replacement, err := restarted.CreateWithBudgets(ctx, "replacement", "", nil, 0, 50)
+	require.NoError(t, err)
+	got, err := restarted.ReserveDelegationLaunch(ctx, replacement.ID, "attempt", "verified-run", "intent")
+	require.NoError(t, err)
+	require.Equal(t, launch, got)
+	_, err = restarted.ReserveDelegationLaunch(ctx, replacement.ID, "attempt", "different-run", "intent")
 	require.ErrorIs(t, err, ErrDelegationNotOwned)
+	_, err = restarted.ReserveDelegationLaunch(ctx, replacement.ID, "attempt", "verified-run", "changed")
+	require.ErrorIs(t, err, ErrDelegationNotOwned)
+	require.NoError(t, restarted.RecordLaunchedDelegation(ctx, launch, "exec-1", "owner", "owner/workflow", "running"))
+	_, err = restarted.GetDelegation(ctx, replacement.ID, "exec-1")
+	require.ErrorIs(t, err, ErrDelegationNotOwned)
+	applied, err := restarted.SettleRecoveredDelegation(ctx, launch, replacement.ID, "exec-1", "cancelled", 9, true, "over original ceiling")
+	require.ErrorContains(t, err, "delegated_run_spend_exceeded")
+	require.False(t, applied)
+	child, err := restarted.GetLaunchedDelegation(ctx, launch)
+	require.NoError(t, err)
+	require.False(t, child.UsageSettled)
+	meter, err := restarted.Get(ctx, replacement.ID)
+	require.NoError(t, err)
+	require.Zero(t, meter.DelegationCostMicros)
+	require.False(t, meter.DelegationSpendMeasured)
 }
 
 func TestSQLiteRepositoryPersistsSessionAndGrants(t *testing.T) { // [REQ:PRT-P2-003]

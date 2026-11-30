@@ -4,14 +4,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/provenance"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 // DelegationCharge extracts only an explicitly per-run monetary charge. The
@@ -139,6 +144,13 @@ func nonnegativeMicros(value any) (int64, bool) {
 			parsed = int64(f)
 		}
 		n = parsed
+	case string:
+		// Protobuf JSON renders int64 fields (including charge receipts) as strings.
+		parsed, err := strconv.ParseInt(v, 10, 64)
+		if err != nil {
+			return 0, false
+		}
+		n = parsed
 	default:
 		return 0, false
 	}
@@ -155,19 +167,73 @@ type HTTPDelegator struct {
 
 const delegationHTTPTimeout = 6 * time.Minute
 
+type delegationHTTPError struct {
+	status int
+	detail string
+}
+
+func (e *delegationHTTPError) Error() string {
+	return fmt.Sprintf("remote status %d: %s", e.status, e.detail)
+}
+
+// DelegationAdmissionError preserves the owner's definite refusal of a Start.
+// Agent Manager returns an accepted execution once admission is durable, even
+// if advancing its first node fails. An ambiguous transport error has no receipt.
+type DelegationAdmissionError struct {
+	StatusCode int
+	Detail     string
+}
+
+func (e *DelegationAdmissionError) Error() string { return e.Detail }
+
+func startDelegationError(err error) error {
+	var remote *delegationHTTPError
+	if errors.As(err, &remote) {
+		var refusal struct {
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		}
+		switch remote.status {
+		case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound, http.StatusConflict, http.StatusTooManyRequests, http.StatusServiceUnavailable:
+			// Require the owner's error shape for admission errors. A generic
+			// proxy 503, for instance, may have dropped an accepted response.
+			if json.Unmarshal([]byte(remote.detail), &refusal) == nil && refusal.Code != "" && refusal.Message != "" &&
+				(remote.status != http.StatusServiceUnavailable || strings.HasPrefix(refusal.Code, "CAPACITY_")) {
+				return &DelegationAdmissionError{StatusCode: remote.status, Detail: "Agent Manager refused delegation admission: " + refusal.Message}
+			}
+		}
+	}
+	return fmt.Errorf("start delegated run: %w", err)
+}
+
 func NewHTTPDelegator(baseURL string) *HTTPDelegator {
-	return &HTTPDelegator{baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"), client: &http.Client{Timeout: delegationHTTPTimeout}}
+	d := NewDiscoveryDelegator(nil)
+	d.baseURL = strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	return d
 }
 
 func NewDiscoveryDelegator(client *http.Client) *HTTPDelegator {
 	if client == nil {
-		client = &http.Client{Timeout: delegationHTTPTimeout}
-	} else if client.Timeout == 0 {
-		copy := *client
-		copy.Timeout = delegationHTTPTimeout
-		client = &copy
+		client = &http.Client{}
 	}
-	return &HTTPDelegator{client: client}
+	bounded := *client
+	if bounded.Timeout == 0 {
+		bounded.Timeout = delegationHTTPTimeout
+	}
+	// Never forward verified caller authority to a redirect target.
+	bounded.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &HTTPDelegator{client: &bounded}
+}
+
+func (d *HTTPDelegator) ownerURL(ctx context.Context) (string, error) {
+	if d.baseURL != "" {
+		return d.baseURL, nil
+	}
+	base, err := discovery.ResolveScenarioURLDefault(ctx, "agent-manager")
+	if err != nil {
+		return "", fmt.Errorf("resolve agent-manager: %w", err)
+	}
+	return strings.TrimRight(base, "/"), nil
 }
 
 func (d *HTTPDelegator) Delegate(ctx context.Context, request DelegationRequest) (map[string]any, error) {
@@ -196,14 +262,9 @@ func (d *HTTPDelegator) Start(ctx context.Context, request DelegationRequest) (m
 	if strings.TrimSpace(request.Owner) == "" || strings.TrimSpace(request.WorkflowKey) == "" {
 		return nil, fmt.Errorf("delegation owner and workflow_key are required")
 	}
-	base := d.baseURL
-	if base == "" {
-		var err error
-		base, err = discovery.ResolveScenarioURLDefault(ctx, "agent-manager")
-		if err != nil {
-			return nil, fmt.Errorf("resolve agent-manager: %w", err)
-		}
-		base = strings.TrimRight(base, "/")
+	base, err := d.ownerURL(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	payload := map[string]any{
@@ -224,24 +285,76 @@ func (d *HTTPDelegator) Start(ctx context.Context, request DelegationRequest) (m
 	payload["idempotencyKey"] = idempotencyKey
 	start, err := d.post(ctx, base+"/api/v1/workflow-executions", payload)
 	if err != nil {
+		if request.Recoverable {
+			return nil, startDelegationError(err)
+		}
 		return nil, fmt.Errorf("start delegated run: %w", err)
 	}
 	execution, ok := start["execution"].(map[string]any)
 	if !ok {
 		return nil, fmt.Errorf("start delegated run: response did not contain execution")
 	}
+	if request.Recoverable && !matchesDelegationExecution(execution, request) {
+		return nil, fmt.Errorf("start delegated run: execution identity did not match the reserved request")
+	}
 	executionID, _ := execution["id"].(string)
 	if strings.TrimSpace(executionID) == "" {
 		return nil, fmt.Errorf("start delegated run: response did not contain execution id")
 	}
-
 	return map[string]any{
 		"execution_id":    executionID,
 		"status":          valueOr(execution, "status", ""),
+		"charge_receipt":  valueOr(execution, "charge_receipt", valueOr(execution, "chargeReceipt", nil)),
 		"owner":           request.Owner,
 		"workflow_key":    request.WorkflowKey,
 		"idempotency_key": idempotencyKey,
 	}, nil
+}
+
+// LookupDelegation reads the retained execution metadata by its exact owner
+// idempotency key. It never drives the workflow or requests result payloads.
+func (d *HTTPDelegator) LookupDelegation(ctx context.Context, request DelegationRequest) (map[string]any, error) {
+	base, err := d.ownerURL(ctx)
+	if err != nil {
+		return nil, err
+	}
+	query := url.Values{"idempotency_key": {request.IdempotencyKey}}
+	result, err := d.get(ctx, base+"/api/v1/workflow-executions?"+query.Encode())
+	if err != nil {
+		return nil, fmt.Errorf("look up delegated execution: %w", err)
+	}
+	raw, present := result["executions"]
+	if !present {
+		// Proto JSON omits an empty repeated field.
+		return nil, nil
+	}
+	rows, ok := raw.([]any)
+	if !ok || len(rows) > 1 {
+		return nil, fmt.Errorf("look up delegated execution: invalid owner response")
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	execution, ok := rows[0].(map[string]any)
+	if !ok || !matchesDelegationExecution(execution, request) {
+		return nil, fmt.Errorf("look up delegated execution: execution identity did not match the requested key")
+	}
+	id, _ := execution["id"].(string)
+	if strings.TrimSpace(id) == "" {
+		return nil, fmt.Errorf("look up delegated execution: owner omitted the execution id")
+	}
+	return map[string]any{
+		"execution_id":   id,
+		"status":         valueOr(execution, "status", ""),
+		"charge_receipt": valueOr(execution, "charge_receipt", valueOr(execution, "chargeReceipt", nil)),
+	}, nil
+}
+
+func matchesDelegationExecution(execution map[string]any, request DelegationRequest) bool {
+	return valueOr(execution, "idempotencyKey", execution["idempotency_key"]) == request.IdempotencyKey &&
+		(request.Owner == "" || execution["owner"] == request.Owner) &&
+		(request.WorkflowKey == "" || valueOr(execution, "workflowKey", execution["workflow_key"]) == request.WorkflowKey) &&
+		(request.DefinitionDigest == "" || valueOr(execution, "definitionDigest", execution["definition_digest"]) == request.DefinitionDigest)
 }
 
 // Collect optionally waits for a bounded number of seconds, then returns the
@@ -250,40 +363,35 @@ func (d *HTTPDelegator) Collect(ctx context.Context, sessionID, executionID stri
 	if strings.TrimSpace(sessionID) == "" || strings.TrimSpace(executionID) == "" {
 		return nil, fmt.Errorf("delegation session_id and execution_id are required")
 	}
-	base := d.baseURL
-	if base == "" {
-		var err error
-		base, err = discovery.ResolveScenarioURLDefault(ctx, "agent-manager")
-		if err != nil {
-			return nil, fmt.Errorf("resolve agent-manager: %w", err)
-		}
-		base = strings.TrimRight(base, "/")
+	base, err := d.ownerURL(ctx)
+	if err != nil {
+		return nil, err
 	}
-	waitExecution := map[string]any{}
+	executionURL := base + "/api/v1/workflow-executions/" + url.PathEscape(executionID)
 	if waitSeconds > 0 {
 		if waitSeconds > 300 {
 			waitSeconds = 300
 		}
-		wait, err := d.post(ctx, base+"/api/v1/workflow-executions/"+executionID+"/wait", map[string]any{"executionId": executionID, "timeoutSeconds": waitSeconds})
+		_, err := d.post(ctx, executionURL+"/wait", map[string]any{"executionId": executionID, "timeoutSeconds": waitSeconds})
 		if err != nil {
 			return nil, fmt.Errorf("wait delegated run %s: %w", executionID, err)
 		}
-		waitExecution, _ = wait["execution"].(map[string]any)
 	}
-	result, err := d.get(ctx, base+"/api/v1/workflow-executions/"+executionID+"/result?explicitly_authorized=true")
+	result, err := d.get(ctx, executionURL+"/result?explicitly_authorized=true")
 	if err != nil {
 		return nil, fmt.Errorf("collect delegated run %s evidence: %w", executionID, err)
 	}
 	resultExecution, _ := result["execution"].(map[string]any)
-	if resultExecution == nil {
-		resultExecution = waitExecution
+	if id, _ := resultExecution["id"].(string); id != executionID {
+		return nil, fmt.Errorf("collect delegated run: owner did not return the requested execution id")
 	}
 	return map[string]any{
-		"execution_id":   executionID,
-		"status":         valueOr(resultExecution, "status", ""),
-		"evidence":       resultExecution["output"],
-		"observations":   resultExecution["observations"],
-		"charge_receipt": valueOr(resultExecution, "charge_receipt", valueOr(resultExecution, "chargeReceipt", nil)),
+		"execution_id":    executionID,
+		"status":          valueOr(resultExecution, "status", ""),
+		"evidence":        resultExecution["output"],
+		"observations":    resultExecution["observations"],
+		"charge_receipt":  valueOr(resultExecution, "charge_receipt", valueOr(resultExecution, "chargeReceipt", nil)),
+		"terminal_reason": valueOr(resultExecution, "terminal_reason", valueOr(resultExecution, "terminalReason", nil)),
 	}, nil
 }
 
@@ -311,6 +419,12 @@ func (d *HTTPDelegator) do(ctx context.Context, method, url string, payload map[
 	if payload != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	if token := provenance.ForwardedIdentityToken(ctx); token != "" {
+		req.Header.Set(cliutil.HeaderAgentIdentityToken, token)
+	}
+	if token := provenance.ForwardedOperationToken(ctx); token != "" {
+		req.Header.Set(cliutil.HeaderAgentOperationToken, token)
+	}
 	resp, err := d.client.Do(req)
 	if err != nil {
 		return nil, err
@@ -321,7 +435,7 @@ func (d *HTTPDelegator) do(ctx context.Context, method, url string, payload map[
 		return nil, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("remote status %s: %s", resp.Status, strings.TrimSpace(string(data)))
+		return nil, &delegationHTTPError{status: resp.StatusCode, detail: strings.TrimSpace(string(data))}
 	}
 	var result map[string]any
 	if err := json.Unmarshal(data, &result); err != nil {

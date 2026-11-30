@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import select
@@ -73,6 +74,43 @@ def test_bridge_transport_strips_copied_credentials_from_all_destinations():
                 forwarded = opened.call_args.args[0]
             assert forwarded.get_header("X-agent-identity-token") is None
             assert forwarded.get_header("X-agent-operation-token") is None
+
+
+def test_recoverable_agent_handle_carries_attempt_identity_through_collect():
+    calls = []
+
+    def opened(request, **_kwargs):
+        calls.append(json.loads(request.data))
+        if request.full_url.endswith("/start"):
+            return Response({"recoverable": True, "idempotency_key": "attempt", "execution_id": "execution"})
+        return Response({"status": "cancelled", "execution_id": "execution"})
+
+    kernel = SessionKernel(session_id="wrapper", agent_bridge_url="http://localhost/internal/program-runtime/agent/execute")
+    with patch("host.engine._open_bridge_request", side_effect=opened):
+        result = kernel.execute('''h = agent.start(owner="fixture", workflow_key="fixture/prove", idempotency_key="attempt", recoverable=True)
+print(agent.collect(h, wait_seconds=5).head(1)[0]["status"])
+''', program_id="wrapper-program")
+    assert result["ok"], result
+    assert result["stdout"].strip() == "cancelled"
+    assert calls[0]["recoverable"] is True
+    assert calls[1] == {
+        "session_id": "wrapper", "program_id": "wrapper-program", "execution_id": "execution",
+        "idempotency_key": "attempt", "recoverable": True, "wait_seconds": 5,
+    }
+
+
+def test_agent_surface_preserves_typed_admission_refusal():
+    body = io.BytesIO(b'{"error":"owner maintenance","class":"no_grant","status":"refused","http_status":409}')
+    refusal = urllib.error.HTTPError("http://localhost/agent/start", 409, "Conflict", {}, body)
+    kernel = SessionKernel(session_id="wrapper", agent_bridge_url="http://localhost/agent/execute")
+    with patch("host.engine._open_bridge_request", side_effect=refusal):
+        result = kernel.execute('''try:
+    agent.start(owner="fixture", workflow_key="fixture/prove", idempotency_key="attempt", recoverable=True)
+except program.Refused as exc:
+    print(program.classify(exc), exc.http_status)
+''')
+    assert result["ok"], result
+    assert result["stdout"].strip() == "('refused', 'no_grant') 409"
 
 
 def test_local_bridge_calls_disable_redirects_and_ambient_proxies():
