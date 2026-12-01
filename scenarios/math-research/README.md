@@ -51,6 +51,8 @@ The preview also reports `github_priority_check` for public GitHub issues, pull 
 
 To check a public file, pass `--priority-query 'github-file:https://github.com/OWNER/REPO/blob/COMMIT/PATH#BLOB_SHA'`. Substitute the complete 40-hex-digit commit and Git blob SHA. Percent-encode characters such as spaces in the file path. The preview sends this lead only to GitHub's Contents API and reports the source as a `repository_file` candidate when the returned path, object type and blob SHA match. Each file lead counts toward the four-lead limit and allows up to 1,024 UTF-8 bytes. [GitHub Contents API](https://docs.github.com/en/rest/repos/contents)
 
+Use `math-research catalog search-priority SNAPSHOT_ID --json` for live Palomar and GitHub searches against the saved source. Repeat `--public-query` for public leads, including `github-pr:https://github.com/OWNER/REPO/pull/NUMBER` for a public pull request and its current head and status.
+
 With `candidate_matches`, compare each relevant record's statement, hypotheses, and definitions with the catalog entry. `no_matches` reports an empty result for the queries performed. Establishing that a problem is open also takes a literature and source review. `incomplete` and `unavailable` report gaps in the search. A candidate can also accompany incomplete coverage, which appears in the per-query issues. Preview reads the first results page for each query. Import and offline retrieval use the publisher snapshot hash independently of the live search.
 
 The review records who checked the correspondence, their notes, and the hashes of the exact registered statement and target. For sources outside the supported catalogs, omit `--snapshot` and give the source and interpretation in the notes.
@@ -89,9 +91,33 @@ math-research claim get CLAIM_ID --json
 
 The claim records the catalog's reference, the exact primary-source locator and version, the document SHA-256, the selected question, and its scope and exclusions. Include dated observations about active work, published results, and primary sources. Advise callers of any search limits in the observations. Refresh the prior-work review before allocating more research, and use the new claim ID when it changes.
 
+Use [exact-claim priority discovery and review](docs/priority-workflow.md) to collect and compare Palomar, GitHub, web, arXiv, OpenAlex, and Delphi candidates. The workflow validates public query scope, distinguishes earlier independent results from an own submission, and records both candidate comparisons and provider coverage through the claim owner.
+
+Use the read-only Program Runtime preflight before allocating exploratory compute or drafting a submission.
+
+```bash
+program-runtime library run math-research.priority-preflight --input claim_id=CLAIM_ID
+```
+
+`prior_work_found` identifies a documented direct match, including when other search observations have aged. `refresh_required` identifies missing, incomplete or stale observations. `reviewed_search` means the bounded searches were reviewed and recorded no direct match. The program reports the exact claim and source digest and uses a default freshness window of 48 hours, adjustable with `--input max_age_hours=HOURS`.
+
 Use the claim ID as `claim_id` in each replay observation. A replay records the formal proof, exact computation, or simulation checker, its version and SHA-256, the fixed inputs and report hashes, the command, the result, and the coverage limits. The record preserves the reporter's observation. Commands and artifact locations are stored as text. The `proof status` command continues to track Math Research proof receipts and their external events.
 
 Identical record requests return the same ID and original recording time. The saved records and catalog snapshot are readable offline. Follow `next_after_claim_id` or `next_after_replay_id` with `--after` to read the next page.
+
+## Review an exact draft revision
+
+Use the [PeerReviewInput contract](../../packages/proto/schemas/math-research/v1/research/research.proto) to record a review. Supply the claim ID, SHA-256 of the exact reviewed target, SHA-256 of the draft bytes, author and reviewer, evidence kind, reviewed scope, coverage limits and verdict. Author and reviewer labels are declarations. Governed workflows keep independent execution receipts for the identities they observed.
+
+```bash
+math-research claim record-peer-review --input peer-review.json --json
+math-research claim peer-reviews CLAIM_ID --target-sha256 TARGET_SHA --draft-sha256 DRAFT_SHA --json
+math-research claim peer-reviews CLAIM_ID --json
+```
+
+An exact read reports dispositions for manuscript, formal proof, exact computation and simulation separately. A missing evidence kind has no review for the selected pins. An open finding prevents acceptance, and any current changes-required or inconclusive review for the same evidence kind prevents an accepted aggregate. A reported Lean pass covers the facts stated in its replay. For ARXP-30076, the narrow formal replay can be accepted while the draft still needs a manuscript review of the further analytic results.
+
+Record a new review under the new digests when the draft or target changes. Within one revision, the same reviewer may supersede an earlier record by carrying forward every open finding and giving reasons for any resolution. The old record and its original timestamp remain readable. The `current` field applies within the record's own revision. Use `--after` with `next_after_review_id` to read the next page. The exact revision's dispositions reflect all pages.
 
 ## Export a proof and inspect its status
 
@@ -106,6 +132,8 @@ Export requires a verified receipt and the recorded statement review. The ZIP co
 The proof status shows the kernel verdict, the statement review, and locally recorded events from external destinations. After a separately authorized submission, `math-research proof record-provenance PROBLEM_ID RECEIPT_ID --destination DESTINATION --state submitted --evidence EVIDENCE` records the submission reference. Use `--state upstream-accepted` with the acceptance reference after the same destination accepts it.
 
 For a reader-facing paper, use the [proof manuscript template and PDF build](manuscript/README.md).
+The [peer-review workflow](docs/peer-review.md) runs a separate author and
+reviewer against an exact claim and retains the findings for each draft.
 
 ## Ownership
 

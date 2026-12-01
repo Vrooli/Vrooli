@@ -44,12 +44,16 @@ const (
 )
 
 type PriorWorkObservation struct {
-	Kind           PriorWorkKind    `json:"kind"`
-	Outcome        PriorWorkOutcome `json:"outcome"`
-	ReferenceURL   string           `json:"reference_url"`
-	CheckedAt      time.Time        `json:"checked_at"`
-	Notes          string           `json:"notes"`
-	EvidenceSHA256 string           `json:"evidence_sha256,omitempty"`
+	Kind               PriorWorkKind    `json:"kind"`
+	Outcome            PriorWorkOutcome `json:"outcome"`
+	ReferenceURL       string           `json:"reference_url"`
+	CheckedAt          time.Time        `json:"checked_at"`
+	Notes              string           `json:"notes"`
+	EvidenceSHA256     string           `json:"evidence_sha256,omitempty"`
+	Source             string           `json:"source,omitempty"`
+	SearchPacketSHA256 string           `json:"search_packet_sha256,omitempty"`
+	CandidateID        string           `json:"candidate_id,omitempty"`
+	Attribution        string           `json:"attribution,omitempty"`
 }
 
 type ReviewedClaim struct {
@@ -114,6 +118,7 @@ type ReviewedClaimsRepository interface {
 	GetReviewedClaim(context.Context, string) (ReviewedClaim, error)
 	ListReviewedClaims(context.Context, string, string, int) ([]ReviewedClaim, error)
 	InsertResearchReplay(context.Context, ResearchReplayInput, time.Time) (ResearchReplay, error)
+	GetResearchReplay(context.Context, string, string) (ResearchReplay, error)
 	ListResearchReplays(context.Context, string, string, int) ([]ResearchReplay, error)
 }
 
@@ -246,7 +251,39 @@ func validatePriorWork(observation PriorWorkObservation, now time.Time) error {
 		return err
 	}
 	if observation.EvidenceSHA256 != "" {
-		return requireDigest("prior-work evidence SHA-256", observation.EvidenceSHA256)
+		if err := requireDigest("prior-work evidence SHA-256", observation.EvidenceSHA256); err != nil {
+			return err
+		}
+	}
+	return validatePriorityProvenance(observation)
+}
+
+func validatePriorityProvenance(observation PriorWorkObservation) error {
+	if observation.Source == "" && observation.SearchPacketSHA256 == "" && observation.CandidateID == "" && observation.Attribution == "" {
+		return nil
+	}
+	if err := requireID("prior-work search source", observation.Source); err != nil {
+		return err
+	}
+	if err := requireDigest("prior-work search packet SHA-256", observation.SearchPacketSHA256); err != nil {
+		return err
+	}
+	if observation.CandidateID == "" {
+		if observation.Attribution != "" || observation.Outcome == PriorDirectMatch {
+			return fmt.Errorf("%w: direct matches and attribution require a candidate ID", ErrInvalid)
+		}
+		return nil
+	}
+	if err := requireDigest("prior-work candidate ID", observation.CandidateID); err != nil {
+		return err
+	}
+	switch observation.Attribution {
+	case "external", "own_submission", "unknown":
+	default:
+		return fmt.Errorf("%w: prior-work candidate attribution must be external, own_submission or unknown", ErrInvalid)
+	}
+	if observation.Outcome == PriorDirectMatch && (observation.Attribution != "external" || observation.EvidenceSHA256 == "") {
+		return fmt.Errorf("%w: a direct match requires external attribution and an evidence SHA-256", ErrInvalid)
 	}
 	return nil
 }

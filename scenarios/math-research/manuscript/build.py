@@ -22,13 +22,40 @@ FINAL_LOG_ERRORS = re.compile(
 )
 
 
-def build(source, output, tectonic, fetch):
+def embed_attachment(pdf, attachment, build_dir):
+    if (not attachment.is_file() or attachment.is_symlink()
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", attachment.name)):
+        raise ValueError("Attach a regular file with a simple ASCII filename.")
+    try:
+        from pypdf import PdfReader, PdfWriter
+        from pypdf.errors import PyPdfError
+    except ImportError as error:
+        raise ValueError("Install pypdf to build a PDF with replay evidence attached.") from error
+    workspace = build_dir / "pdf-attachment"
+    workspace.mkdir()
+    attached = workspace / "with-attachment.pdf"
+    original = attachment.read_bytes()
+    try:
+        writer = PdfWriter(clone_from=pdf)
+        writer.add_attachment(attachment.name, original)
+        writer.write(attached)
+        with attached.open("rb") as stream:
+            if dict(PdfReader(stream).attachments) != {attachment.name: [original]}:
+                raise ValueError("The rendered PDF attachment differs from the named source file.")
+    except PyPdfError as error:
+        raise ValueError(f"Could not embed and verify the PDF attachment: {error}") from error
+    return attached
+
+
+def build(source, output, tectonic, fetch, aux=None, *, attachment=None):
     command = [
         tectonic, "--untrusted", "--keep-logs", "--color", "never",
         "-Z", "deterministic-mode", "--web-bundle", SUPPORT_BUNDLE,
     ]
     if not fetch:
         command.append("--only-cached")
+    if aux is not None:
+        command.append("--keep-intermediates")
 
     output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=".manuscript-", dir=output.parent) as directory:
@@ -59,9 +86,13 @@ def build(source, output, tectonic, fetch):
             if line.startswith("warning:"):
                 print(line, file=sys.stderr)
 
+        if attachment is not None:
+            pdf = embed_attachment(pdf, attachment, build_dir)
         data = pdf.read_bytes()
         if not data.startswith(b"%PDF-"):
             raise ValueError("Tectonic did not produce a valid PDF header.")
+        if aux is not None:
+            aux.extend(path.read_text(encoding="utf-8") for path in sorted(build_dir.rglob("*.aux")))
         pdf.replace(output)
         return hashlib.sha256(data).hexdigest()
 
@@ -72,6 +103,7 @@ def main():
     parser.add_argument("output", type=Path, help="destination PDF")
     parser.add_argument("--tectonic", default="tectonic", help="Tectonic executable")
     parser.add_argument("--fetch", action="store_true", help="allow support downloads")
+    parser.add_argument("--attachment", type=Path, help="embed and verify a local file using pypdf")
     args = parser.parse_args()
 
     source = args.source.expanduser().resolve()
@@ -85,8 +117,9 @@ def main():
         parser.error("Tectonic was not found. Install it or pass --tectonic /path/to/tectonic.")
 
     try:
-        digest = build(source, output, str(Path(tectonic).resolve()), args.fetch)
-    except (OSError, ValueError) as error:
+        attachment = args.attachment.expanduser().absolute() if args.attachment else None
+        digest = build(source, output, str(Path(tectonic).resolve()), args.fetch, attachment=attachment)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"manuscript build failed: {error}\n")
     print(f"{digest}  {output}")
 

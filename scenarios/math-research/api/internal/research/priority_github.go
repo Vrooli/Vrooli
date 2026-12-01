@@ -6,15 +6,17 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
 const (
-	githubAPIHost = "api.github.com"
-	githubSearch  = "https://" + githubAPIHost + "/search"
-	githubAPIRev  = "2022-11-28"
+	githubAPIHost         = "api.github.com"
+	githubSearch          = "https://" + githubAPIHost + "/search"
+	githubAPIRev          = "2022-11-28"
+	githubPullQueryPrefix = "github-pr:"
 )
 
 type githubSearchQuota struct {
@@ -50,6 +52,28 @@ type githubSearchQuery struct {
 	text  string
 }
 
+type githubPriorityPull struct {
+	owner, repository, number string
+}
+
+func parseGitHubPriorityPull(location string) (githubPriorityPull, bool) {
+	parsed, err := url.Parse(location)
+	if err != nil || parsed.Scheme != "https" || parsed.Host != "github.com" ||
+		parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.EscapedPath() != parsed.Path {
+		return githubPriorityPull{}, false
+	}
+	parts := strings.Split(strings.TrimPrefix(parsed.Path, "/"), "/")
+	if len(parts) != 4 || parts[2] != "pull" || !recordID.MatchString(parts[0]) ||
+		!recordID.MatchString(parts[1]) || parts[0] == "." || parts[0] == ".." || parts[1] == "." || parts[1] == ".." {
+		return githubPriorityPull{}, false
+	}
+	number, err := strconv.ParseUint(parts[3], 10, 32)
+	if err != nil || number < 1 || parts[3] != strconv.FormatUint(number, 10) {
+		return githubPriorityPull{}, false
+	}
+	return githubPriorityPull{parts[0], parts[1], parts[3]}, true
+}
+
 func githubPriorityQueries(source CatalogSource) []githubSearchQuery {
 	// Without an explicit text-field qualifier, GitHub interprets a bare
 	// numeric term as an issue number and returns unrelated issue #N results.
@@ -75,6 +99,19 @@ func githubPriorityQueries(source CatalogSource) []githubSearchQuery {
 	return queries
 }
 
+func githubVenueQueries(source CatalogSource, publicPhrases []string) []githubSearchQuery {
+	if source.Catalog != catalogUnsolvedScience {
+		return nil
+	}
+	const pullRequests = " repo:Okidoki9903/unsolved-science is:pr in:title,body,comments"
+	base := fmt.Sprintf("%q", source.ExternalID) + pullRequests
+	queries := []githubSearchQuery{{scope: "issues", text: base}}
+	for _, phrase := range publicPhrases {
+		queries = append(queries, githubSearchQuery{scope: "issues", text: fmt.Sprintf("%q", phrase) + pullRequests})
+	}
+	return queries
+}
+
 type githubSearchPage struct {
 	TotalCount        *int               `json:"total_count"`
 	IncompleteResults *bool              `json:"incomplete_results"`
@@ -86,6 +123,7 @@ type githubSearchItem struct {
 	Title     string `json:"title"`
 	Body      string `json:"body"`
 	CreatedAt string `json:"created_at"`
+	State     string `json:"state"`
 	Commit    struct {
 		Message   string `json:"message"`
 		Committer struct {
@@ -98,9 +136,13 @@ type githubSearchItem struct {
 }
 
 func (r catalogReader) checkGitHubPriority(ctx context.Context, source CatalogSource, additionalFiles ...githubPriorityFile) CatalogPriorityCheck {
+	return r.collectGitHubPriority(ctx, source, nil, additionalFiles, nil)
+}
+
+func (r catalogReader) collectGitHubPriority(ctx context.Context, source CatalogSource, venueQueries []githubSearchQuery, additionalFiles []githubPriorityFile, additionalPulls []githubPriorityPull) CatalogPriorityCheck {
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	queries := githubPriorityQueries(source)
+	queries := append(venueQueries, githubPriorityQueries(source)...)
 	check := CatalogPriorityCheck{SearchURL: githubSearch, Complete: true}
 	var wowiiID *regexp.Regexp
 	if source.Catalog == catalogWOWII {
@@ -108,6 +150,20 @@ func (r catalogReader) checkGitHubPriority(ctx context.Context, source CatalogSo
 	}
 	seen := make(map[string]int)
 	usableQueries := 0
+	checkedPulls := make(map[githubPriorityPull]bool)
+	for _, pull := range additionalPulls {
+		if checkedPulls[pull] {
+			continue
+		}
+		checkedPulls[pull] = true
+		result, candidate := r.checkGitHubPriorityPull(ctx, pull)
+		if result.Complete {
+			usableQueries++
+			check.addCandidate(seen, result.Text, candidate)
+		}
+		check.Complete = check.Complete && result.Complete
+		check.Queries = append(check.Queries, result)
+	}
 	checkedFiles := make(map[githubPriorityFile]bool)
 	for _, file := range append(githubPriorityFiles(source), additionalFiles...) {
 		if checkedFiles[file] {
@@ -144,6 +200,36 @@ func (r catalogReader) checkGitHubPriority(ctx context.Context, source CatalogSo
 	}
 	check.setStatus(usableQueries)
 	return check
+}
+
+func (r catalogReader) checkGitHubPriorityPull(ctx context.Context, pull githubPriorityPull) (CatalogPriorityQuery, CatalogPriorityCandidate) {
+	identity := pull.owner + "/" + pull.repository
+	endpoint := "https://" + githubAPIHost + "/repos/" + identity + "/pulls/" + pull.number
+	query := CatalogPriorityQuery{Text: endpoint, Kind: "pull_request"}
+	var row struct {
+		githubSearchItem
+		Number uint32 `json:"number"`
+		Merged bool   `json:"merged"`
+		Head   struct {
+			SHA string `json:"sha"`
+		} `json:"head"`
+	}
+	if _, err := r.getPublicJSON(ctx, endpoint, &row, map[string]string{"X-GitHub-Api-Version": githubAPIRev}); err != nil {
+		query.Issue = err.Error()
+		return query, CatalogPriorityCandidate{}
+	}
+	candidate, valid := row.candidate("issues")
+	expected := "https://github.com/" + identity + "/pull/" + pull.number
+	if !valid || !strings.EqualFold(candidate.RecordURL, expected) || strconv.FormatUint(uint64(row.Number), 10) != pull.number {
+		query.Issue = "GitHub returned a different pull request"
+		return query, CatalogPriorityCandidate{}
+	}
+	if row.Merged {
+		candidate.PublicationStatus = "merged"
+	}
+	candidate.Version = row.Head.SHA
+	query.Complete = true
+	return query, candidate
 }
 
 func (r catalogReader) searchGitHub(ctx context.Context, query githubSearchQuery) (CatalogPriorityQuery, *githubSearchPage) {
@@ -201,9 +287,11 @@ func (item githubSearchItem) candidate(scope string) (CatalogPriorityCandidate, 
 	case scope == "issues" && parts[2] == "pull":
 		candidate.Kind = "pull_request"
 		candidate.Title, candidate.PublishedAt = item.Title, item.CreatedAt
+		candidate.PublicationStatus = item.State
 	case scope == "issues" && parts[2] == "issues":
 		candidate.Kind = "issue"
 		candidate.Title, candidate.PublishedAt = item.Title, item.CreatedAt
+		candidate.PublicationStatus = item.State
 	default:
 		return CatalogPriorityCandidate{}, false
 	}

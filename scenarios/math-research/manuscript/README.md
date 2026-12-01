@@ -56,6 +56,59 @@ python3 manuscript/package.py STUDY_ID /path/to/manuscript/main.tex /tmp/study-r
 
 The packager copies the replay script and supporting files into `evidence/` by filename. The enclosed README gives the replay command, which starts in that directory. Run the checks separately to verify their results. The local workflow needs Python and Tectonic to package the manuscript, and outputs the ZIP and PDF digests as JSON.
 
+### Deliver a standalone replay PDF
+
+Add `--embed-replay` to a review package command. The PDF then contains `replay-evidence.zip` with the checker, its supporting evidence and a checksum manifest. The outer ZIP also carries the same attachment for rebuilding. The build uses the installed `pypdf` version and records the version needed for a byte-identical rebuild. The attachment path is tested with `pypdf==5.9.0`.
+
+Use a PDF reader's attachments pane or `pdfdetach -save 1 manuscript.pdf` to save the archive. Extract it, verify `SHA256SUMS`, and follow the enclosed README. State the attachment filename and checker scope in the paper so a reader who receives the PDF alone can find and run the evidence.
+
+## Prepare a venue submission package
+
+Add `--publication publication.json` to either package command. Start with a dedicated manuscript source directory and place the release manifest outside it. Give each theorem, lemma, proposition, corollary, or conjecture a unique `\label`. Assign every compiled citation to at least one claim and give each citation a source URL that appears in its bibliography entry. Use a literal `\input` or `\include` for any separate LaTeX source containing claim statements.
+
+```json
+{
+  "format_version": 1,
+  "venue": {"name": "Example venue", "url": "https://example.org/submission"},
+  "citations": {"source": ["https://example.org/article"]},
+  "replay_inputs": ["evidence/model.py"],
+  "replay_setup": "evidence/setup.md",
+  "claims": [{
+    "label": "thm:example",
+    "claim_id": "CLAIM_ID",
+    "statement": "Exact result stated in the manuscript.",
+    "coverage": "The replay checks the two named finite instances.",
+    "evidence_kind": "exact_computation",
+    "citations": ["source"],
+    "artifacts": ["evidence/model.py"],
+    "replay_id": "REPLAY_ID"
+  }]
+}
+```
+
+Use `manuscript` for claims supported by analytic prose, `formal_proof` for Lean checks, `exact_computation` for exact finite checks, and `simulation` for model runs. Explain partial coverage explicitly. For a formal check, add `"theorems": [{"name": "Namespace.theorem", "artifact": "evidence/Proof.lean"}]` and include the same Lean module in `artifacts`. For a portable Math Research receipt, `MathResearchAudit.result` is the audited theorem built from `proof/Proof.lean` against `proof/Target.lean`. Portable receipts supply their own replay inputs. For local replay, list every supporting replay input in `replay_inputs`. The script is included automatically. Register a passing same-claim replay that binds the exact script and inputs and identify its optional setup file with `replay_setup`. Mark each replay input as `REPLAY_ARTIFACT_ROLE_INPUT` when recording it for the governed reviewer.
+
+Set `"replay_delivery": "embedded_pdf"` in the manifest when the paper advertises a replay attachment. This freezes the delivery choice in the reviewed draft and makes the publication check extract and run the embedded evidence. Use the same manifest for the review and package commands.
+
+Generate the review pins and the exact inputs for the independent reviewer before packaging:
+
+```bash
+python3 manuscript/publication.py PAPER/main.tex publication.json \
+  --replay replay.sh --evidence model.py --evidence setup.md \
+  --review-input-dir /tmp/publication-review-input
+```
+
+For a portable receipt, export the receipt ZIP and pass `--proof-bundle receipt.zip` in place of `--replay`. The draft pin includes the source tree, the claim and citation mappings, and linked artifact digests. The target pin uses the exact Lean target or the local replay input digests. Supply `draft.txt`, `target.txt`, and `package-sources.json` as `draft`, `target`, and `package_sources` in the governed `math-research.peer-review` program. Preserve the text files' trailing newlines when encoding them, for example with `jq -Rs . draft.txt`. The program requires UTF-8 manuscript inputs and bounded review context. Manual full-package review can use the pins for larger or binary source trees. [Peer-review workflow](../skills/math-research-peer-review/SKILL.md)
+
+Each claim needs a current `manuscript` acceptance for the exact pins, with method attribution and novelty scope assessed against the actual source. Claims using a checker also need a current acceptance for their evidence kind, with central replay coverage and portability assessed from the reviewed source. A local check's accepted review must cite the matching replay ID. Run the package with the same inputs, including any environment settings needed by the checked local replay:
+
+```bash
+python3 manuscript/package.py STUDY_ID PAPER/main.tex /tmp/study-publication.zip \
+  --publication publication.json --replay replay.sh --evidence model.py --evidence setup.md
+```
+
+The generated PDF appends a claim-level verification section. The ZIP preserves the original source and includes the build entry point with that section, the exact review inputs, linked artifacts, and a venue checklist. Packaging checks the compiled labels and citations, extracts a fresh ZIP, verifies its checksums, rebuilds the PDF byte-for-byte, and reruns the proof or local checker from the extracted files. The toolchain and its pinned dependencies must already be provisioned. Fresh checker diagnostics are recorded and can change the outer ZIP digest between runs. Inspect the rendered paper and finish the venue-specific checklist before submission. [Vrooli agent rule R6](../../../docs/agent-system/RULES.md#the-ten-rules)
+
 ## Test the workflow
 
 Run the build tests after caching the template's support files:

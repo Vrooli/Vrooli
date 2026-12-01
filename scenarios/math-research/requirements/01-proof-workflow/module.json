@@ -52,6 +52,22 @@
           "notes": "TestResearchExamples replays both positive fixtures. TestOfflineVerifier plants the two negative cases."
         }
       ]
+    },
+    {
+      "id": "MATH-P1-001",
+      "title": "Review priority for one exact catalog subproblem",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "description": "When a reviewer supplies an exact claim and candidate comparisons, the workflow shall preserve source versions, dated coverage, evidence digests, and own-submission attribution. Preflight shall report independently matched prior work and incomplete search coverage.",
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "ref": ".vrooli/program-runtime/tests/test_priority_workflow.py",
+          "status": "implemented",
+          "notes": "Replays WOWII 268 and Dinov 3.12 through collection, review, and preflight. It plants a different subproblem, an own submission, and incomplete provider coverage."
+        }
+      ]
     }
   ]
 }

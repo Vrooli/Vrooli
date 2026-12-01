@@ -2,12 +2,13 @@
   "schemaVersion": "agent-workflow/v1",
   "owner": "math-research",
   "key": "math-research/prove",
-  "version": "1.0.1",
+  "version": "1.0.3",
   "description": "Develop one Lean candidate or a checkpoint that can seed a later proof attempt.",
   "trigger": {"initiators": ["programmatic", "agent"], "selfTrigger": {"mode": "deny"}},
   "inputSchema": {
     "type": "object",
     "properties": {
+      "attemptId": {"type": "string", "minLength": 1, "maxLength": 128},
       "problemId": {"type": "string", "minLength": 1, "maxLength": 128},
       "sourceUrl": {"type": "string", "minLength": 1, "maxLength": 4096},
       "statement": {"type": "string", "minLength": 1, "maxLength": 32768},
@@ -37,6 +38,7 @@
           "version": "result-spec/v1",
           "kind": "json_schema",
           "extractionMode": "deterministic_only",
+          "schemaRepairAttempts": 0,
           "schema": {
             "type": "object",
             "properties": {
@@ -80,6 +82,7 @@
   ],
   "edges": [{"from": "prove", "to": "complete"}],
   "budgets": {
+    "enforcement": "metered-cancellation",
     "wallTimeSeconds": 240,
     "maxTurns": 16,
     "maxTokens": 100000,

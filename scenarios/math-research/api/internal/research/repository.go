@@ -64,6 +64,9 @@ type Repository interface {
 	PrepareAttempt(context.Context, Attempt) (Attempt, error)
 	GetAttempt(context.Context, string, string) (Attempt, error)
 	FinishAttempt(context.Context, Attempt, *ProofReceipt) (Attempt, error)
+	GetProverHandoff(context.Context, string, string) (ProverHandoff, error)
+	RetainProverHandoff(context.Context, string, string, ProverHandoff) (ProverHandoff, error)
 	ProofProvenanceRepository
 	ReviewedClaimsRepository
+	PeerReviewsRepository
 }

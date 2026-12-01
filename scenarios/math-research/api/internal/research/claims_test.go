@@ -72,6 +72,39 @@ func TestReviewedClaimPreservesSourceScopeAndDatedEvidence(t *testing.T) {
 	}
 }
 
+func TestReviewedClaimRejectsUnpinnedOrOwnDirectMatch(t *testing.T) {
+	service, _, _, input := claimFixture(t)
+	ctx := t.Context()
+	legacy, err := service.RecordReviewedClaim(ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input.PriorWork[1].Source = "palomar"
+	input.PriorWork[1].SearchPacketSHA256 = digest("packet")
+	input.PriorWork[1].CandidateID = digest("source+url")
+	input.PriorWork[1].Attribution = "own_submission"
+	input.PriorWork[1].Outcome = PriorDirectMatch
+	if _, err := service.RecordReviewedClaim(ctx, input); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("own submission recorded as direct prior work: %v", err)
+	}
+	input.PriorWork[1].Attribution = "external"
+	if _, err := service.RecordReviewedClaim(ctx, input); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("unhashed external direct match recorded: %v", err)
+	}
+	input.PriorWork[1].EvidenceSHA256 = digest("exact public result bytes")
+	saved, err := service.RecordReviewedClaim(ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.ID == legacy.ID || !reflect.DeepEqual(saved.Input.PriorWork, input.PriorWork) {
+		t.Fatalf("provenance was omitted from the immutable claim: %#v", saved)
+	}
+	original, _, _, err := service.GetReviewedClaim(ctx, legacy.ID, "")
+	if err != nil || !reflect.DeepEqual(original, legacy) {
+		t.Fatalf("legacy record no longer reads unchanged: %#v, %v", original, err)
+	}
+}
+
 func TestResearchReplayEvidenceRetainsCoverageAndPaginates(t *testing.T) {
 	service, clock, snapshot, input := claimFixture(t)
 	ctx := t.Context()
@@ -155,6 +188,12 @@ func claimFixture(t *testing.T) (*Service, *schedule.Fake, CatalogSnapshot, Revi
 	now := time.Date(2026, 11, 30, 5, 0, 0, 0, time.UTC)
 	clock := schedule.NewFake(now)
 	service := newTestResearchService(t, nil, clock)
+	snapshot, input := seedReviewedClaimFixture(t, service, now)
+	return service, clock, snapshot, input
+}
+
+func seedReviewedClaimFixture(t *testing.T, service *Service, now time.Time) (CatalogSnapshot, ReviewedClaimInput) {
+	t.Helper()
 	const source = "https://example.org/paper/v1"
 	snapshot, err := newCatalogSnapshot(CatalogSource{
 		Catalog: catalogUnsolvedScience, ExternalID: "ARXP-30076", Statement: "A broad catalog abstract.",
@@ -177,5 +216,5 @@ func claimFixture(t *testing.T) (*Service, *schedule.Fake, CatalogSnapshot, Revi
 			{Kind: PriorPrimaryReference, Outcome: PriorRelated, ReferenceURL: source, CheckedAt: now, Notes: "The preceding theorem gives a weaker bound."},
 		},
 	}
-	return service, clock, snapshot, input
+	return snapshot, input
 }

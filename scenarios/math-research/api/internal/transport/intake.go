@@ -2,6 +2,7 @@ package transport
 
 import (
 	"context"
+	"fmt"
 
 	"connectrpc.com/connect"
 	researchv1 "github.com/vrooli/vrooli/packages/proto/gen/go/math-research/v1/research"
@@ -12,6 +13,16 @@ import (
 
 func (h Handler) PreviewCatalogEntry(ctx context.Context, req *connect.Request[researchv1.PreviewCatalogEntryRequest]) (*connect.Response[researchv1.PreviewCatalogEntryResponse], error) {
 	input := req.Msg
+	if input.GetSkipPriority() {
+		if len(input.GetAdditionalPriorityQueries()) != 0 {
+			return nil, connectError(fmt.Errorf("%w: priority queries require the priority preview", research.ErrInvalid))
+		}
+		snapshot, err := h.Service.PreviewCatalogEntry(ctx, input.Catalog, input.ExternalId, input.AdditionalDefinitionIds)
+		if err != nil {
+			return nil, connectError(err)
+		}
+		return connect.NewResponse(&researchv1.PreviewCatalogEntryResponse{Snapshot: snapshotProto(snapshot)}), nil
+	}
 	snapshot, priority, err := h.Service.PreviewCatalogEntryWithPriority(ctx, input.Catalog, input.ExternalId, input.AdditionalDefinitionIds, input.AdditionalPriorityQueries)
 	if err != nil {
 		return nil, connectError(err)
@@ -37,6 +48,17 @@ func (h Handler) GetCatalogSnapshot(ctx context.Context, req *connect.Request[re
 		return nil, connectError(err)
 	}
 	return connect.NewResponse(&researchv1.GetCatalogSnapshotResponse{Snapshot: snapshotProto(snapshot)}), nil
+}
+
+func (h Handler) SearchCatalogPriority(ctx context.Context, req *connect.Request[researchv1.SearchCatalogPriorityRequest]) (*connect.Response[researchv1.SearchCatalogPriorityResponse], error) {
+	snapshot, priority, err := h.Service.SearchCatalogPriority(ctx, req.Msg.GetSnapshotId(), req.Msg.GetPublicQueries())
+	if err != nil {
+		return nil, connectError(err)
+	}
+	response := snapshotProto(snapshot)
+	response.PriorityCheck = priorityCheckProto(priority.Palomar)
+	response.GithubPriorityCheck = priorityCheckProto(priority.GitHub)
+	return connect.NewResponse(&researchv1.SearchCatalogPriorityResponse{Snapshot: response}), nil
 }
 
 func (h Handler) RecordStatementReview(ctx context.Context, req *connect.Request[researchv1.RecordStatementReviewRequest]) (*connect.Response[researchv1.RecordStatementReviewResponse], error) {
@@ -101,6 +123,7 @@ func priorityCheckProto(check research.CatalogPriorityCheck) *researchv1.Catalog
 			Id: hit.ID, RecordUrl: hit.RecordURL, Title: hit.Title, Abstract: hit.Abstract,
 			RegistryStatus: hit.RegistryStatus, PublishedAt: hit.PublishedAt,
 			TheoremNames: hit.TheoremNames, MatchedQueries: hit.MatchedQueries, Kind: hit.Kind,
+			Version: hit.Version, PublicationStatus: hit.PublicationStatus,
 		})
 	}
 	return &researchv1.CatalogPriorityCheck{

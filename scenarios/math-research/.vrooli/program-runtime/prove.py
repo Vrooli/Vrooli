@@ -16,7 +16,9 @@ envelope = {
     "status": "failed",
     "phase": "validate",
     "inputs": {"problem_id": problem_id, "attempt_id": attempt_id, "resume_from": resume_from},
-    "signals": {"attempt_status": "", "execution_id": "", "execution_status": "", "proof_receipt_id": "", "verdict": ""},
+    "signals": {"attempt_status": "", "execution_id": "", "execution_status": "", "proof_receipt_id": "", "verdict": "",
+                "run_id": "", "sandbox_id": "", "definition_digest": "", "proof_source": "", "proof_sha256": "",
+                "checkpoint_source": "", "checkpoint_sha256": "", "accounting": {}},
     "errors": [],
     "evidence": [],
 }
@@ -61,18 +63,57 @@ def save_result(execution_id, proof, checkpoint):
     return envelope["signals"]["attempt_status"] == "finished"
 
 
-def save_infrastructure_checkpoint(row, previous_checkpoint, klass, detail):
+def terminal_detail(row, detail):
     reason = row.get("terminal_reason")
     if isinstance(reason, dict):
-        diagnostic = ": ".join(str(reason[key])[:512] for key in ("code", "message") if reason.get(key))
+        diagnostic = ": ".join(str(reason[key])[:512] for key in ("code", "budgetName", "budget_name", "message") if reason.get(key))
         if diagnostic:
             detail += ". " + diagnostic
+    return detail
+
+
+def bounded_checkpoint(checkpoint):
+    return checkpoint.encode("utf-8")[:16384].decode("utf-8", errors="ignore")
+
+
+def collect_handoff(row, execution_status, previous_checkpoint):
     execution_id = row["execution_id"]
+    handoff = math_research.attempt.prover_handoff(problem_id=problem_id, attempt_id=attempt_id, execution_id=execution_id).raw()
+    if not isinstance(handoff, dict) or handoff.get("executionId") != execution_id:
+        return fail("invalid_response", "Math Research did not retain the requested execution's handoff")
+    proof, checkpoint = handoff.get("proof", ""), handoff.get("checkpoint", "")
+    for field, value in (("proof", proof), ("checkpoint", checkpoint)):
+        if not isinstance(value, str) or (value and hashlib.sha256(value.encode("utf-8")).hexdigest() != handoff.get(field + "Sha256")):
+            return fail("invalid_response", "Retained " + field + " does not match Math Research's digest")
+    for signal, key in (("run_id", "runId"), ("sandbox_id", "sandboxId"), ("definition_digest", "definitionDigest"),
+                        ("proof_source", "proofSource"), ("proof_sha256", "proofSha256"),
+                        ("checkpoint_source", "checkpointSource"), ("checkpoint_sha256", "checkpointSha256")):
+        envelope["signals"][signal] = handoff.get(key, "")
+    envelope["signals"]["accounting"] = handoff.get("accounting", {})
+    envelope["evidence"].extend(handoff[key] for key in ("runId", "sandboxId") if handoff.get(key))
+
+    detail = terminal_detail(row, "Proof workflow status was " + execution_status)
+    if proof or checkpoint:
+        if not checkpoint:
+            checkpoint = "The retained prover candidate is awaiting independent checking."
+            if previous_checkpoint:
+                checkpoint += "\n\nPrior checkpoint from " + resume_from + ":\n" + previous_checkpoint
+        if execution_status != "succeeded":
+            checkpoint = detail + "\n\n" + checkpoint
+        if save_result(execution_id, proof, bounded_checkpoint(checkpoint)) and execution_status != "succeeded":
+            envelope["phase"] = "collect"
+            fail("workflow_failed", detail, envelope["status"])
+        return None
+
+    klass = "workflow_failed"
+    if execution_status == "succeeded":
+        klass = "invalid_response"
+        detail = "Proof workflow did not return a usable candidate or checkpoint"
     checkpoint = "Agent Manager execution " + execution_id + " ended without usable proof progress. " + detail
     checkpoint += "\nNext step: review the execution result, address its terminal cause, then use a new attempt ID."
     if previous_checkpoint:
         checkpoint += "\n\nPrior checkpoint from " + resume_from + ":\n" + previous_checkpoint
-    if save_result(execution_id, "", checkpoint[:16384]):
+    if save_result(execution_id, "", bounded_checkpoint(checkpoint)):
         envelope["phase"] = "collect"
         fail(klass, detail)
 
@@ -102,6 +143,7 @@ def run():
     envelope["phase"] = "delegate"
     proof_input = {
         "problemId": problem_id,
+        "attemptId": attempt_id,
         "sourceUrl": problem["sourceUrl"],
         "statement": problem["statement"],
         "target": problem["target"],
@@ -137,20 +179,9 @@ def run():
         envelope["status"] = "partial"
         envelope["phase"] = "report"
         return None
-    if execution_status in ("blocked", "abstained", "budget_exhausted", "failed", "cancelled"):
-        return save_infrastructure_checkpoint(row, proof_input["checkpoint"], "workflow_failed", "Proof workflow status was " + execution_status)
-    if execution_status != "succeeded":
+    if execution_status not in ("succeeded", "blocked", "abstained", "budget_exhausted", "failed", "cancelled"):
         return fail("invalid_response", "Unrecognized proof workflow status " + execution_status)
-    output = row.get("evidence")
-    result = output.get("result") if isinstance(output, dict) else None
-    if not isinstance(result, dict):
-        return save_infrastructure_checkpoint(row, proof_input["checkpoint"], "invalid_response", "Proof workflow did not return a structured result")
-    outcome, proof, checkpoint = (result.get(key) for key in ("outcome", "proof", "checkpoint"))
-    if not isinstance(proof, str) or not isinstance(checkpoint, str) or not checkpoint.strip():
-        return save_infrastructure_checkpoint(row, proof_input["checkpoint"], "invalid_response", "Proof workflow did not return a complete checkpoint")
-    if (outcome == "candidate" and not proof.strip()) or (outcome == "checkpoint" and proof) or outcome not in ("candidate", "checkpoint"):
-        return save_infrastructure_checkpoint(row, proof_input["checkpoint"], "invalid_response", "Proof workflow returned inconsistent proof and outcome values")
-    return save_result(execution_id, proof, checkpoint)
+    return collect_handoff(row, execution_status, proof_input["checkpoint"])
 
 
 try:

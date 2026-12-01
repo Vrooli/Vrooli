@@ -58,9 +58,13 @@ func (s *SQLiteRepository) InsertResearchReplay(ctx context.Context, input Resea
 	if err != nil {
 		return ResearchReplay{}, err
 	}
+	return s.GetResearchReplay(ctx, input.ClaimID, id)
+}
+
+func (s *SQLiteRepository) GetResearchReplay(ctx context.Context, claimID, id string) (ResearchReplay, error) {
 	return scanResearchReplay(s.db.QueryRowContext(ctx, `
 		SELECT id, claim_id, input_json, recorded_at FROM research_replays
-		WHERE claim_id = ? AND id = ?`, input.ClaimID, id))
+		WHERE claim_id = ? AND id = ?`, claimID, id))
 }
 
 func (s *SQLiteRepository) ListResearchReplays(ctx context.Context, claimID, afterID string, limit int) ([]ResearchReplay, error) {
@@ -104,10 +108,10 @@ func scanResearchReplay(row claimRow) (ResearchReplay, error) {
 	return replay, err
 }
 
-func scanClaimRecord(row claimRow, kind string, input any, id *string, recordedAt *time.Time) (string, error) {
+func scanClaimRecord(row claimRow, kind string, input any, id *string, recordedAt *time.Time, additional ...any) (string, error) {
 	var relationID, payload string
 	var nanos int64
-	if err := row.Scan(id, &relationID, &payload, &nanos); err != nil {
+	if err := row.Scan(append([]any{id, &relationID, &payload, &nanos}, additional...)...); err != nil {
 		return "", notFound(err)
 	}
 	if err := json.Unmarshal([]byte(payload), input); err != nil {

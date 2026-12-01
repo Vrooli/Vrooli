@@ -69,8 +69,16 @@ func renderReviewedClaim(_ cliapp.OperationContext, response *researchv1.GetRevi
 		"Out of scope: " + catalogDisplayText(input.GetOutOfScope()),
 	}}
 	for _, observation := range input.GetPriorWork() {
+		source := observation.GetSource()
+		if attribution := observation.GetAttribution(); attribution != "" {
+			source += " · " + strings.ReplaceAll(attribution, "_", " ")
+		}
+		label := readableClaimEnum("PRIOR_WORK_KIND_", observation.GetKind().String())
+		if source != "" {
+			label += " · " + catalogDisplayText(source)
+		}
 		report.Results = append(report.Results, fmt.Sprintf("%s / %s (%s): %s",
-			readableClaimEnum("PRIOR_WORK_KIND_", observation.GetKind().String()),
+			label,
 			readableClaimEnum("PRIOR_WORK_OUTCOME_", observation.GetOutcome().String()),
 			catalogDisplayText(observation.GetReferenceUrl()), catalogDisplayText(observation.GetNotes())))
 	}

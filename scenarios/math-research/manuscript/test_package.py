@@ -1,6 +1,9 @@
 import hashlib
+from importlib.util import find_spec
+from io import BytesIO
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -193,6 +196,54 @@ outdir = Path(sys.argv[sys.argv.index("--outdir") + 1])
         result = self.run_local_package(script)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("must start with an interpreter shebang", result.stderr)
+        self.assertFalse(self.output.exists())
+
+    def test_pdf_alone_supplies_the_exact_replay_archive(self):
+        if not find_spec("pypdf") or not shutil.which("pdfdetach"):
+            self.skipTest("Install pypdf and pdfdetach to test real PDF attachments.")
+        from pypdf import PdfWriter
+
+        rendered = self.root / "rendered.pdf"
+        writer = PdfWriter()
+        writer.add_blank_page(width=612, height=792)
+        writer.write(rendered)
+        self.tectonic.write_text(self.tectonic.read_text().replace(
+            'b"%PDF-fixture"', f'Path({str(rendered)!r}).read_bytes()',
+        ))
+        script = self.executable("replay.py", "from pathlib import Path\nassert Path('review.md').is_file()\n")
+        result = self.run_local_package(script, None, "--embed-replay")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        receipt = json.loads(result.stdout)["pdf_attachment"]
+        standalone = self.root / "standalone.pdf"
+        with ZipFile(self.output) as archive:
+            standalone.write_bytes(archive.read("manuscript.pdf"))
+            attachment = archive.read(receipt["name"])
+            self.assertIn("--attachment replay-evidence.zip", archive.read("README.md").decode())
+        extracted = self.root / "detached.zip"
+        subprocess.run(["pdfdetach", "-save", "1", "-o", str(extracted), str(standalone)], check=True)
+        self.assertEqual(extracted.read_bytes(), attachment)
+        self.assertEqual(receipt["sha256"], hashlib.sha256(attachment).hexdigest())
+        with ZipFile(BytesIO(attachment)) as replay:
+            self.assertEqual(replay.read("evidence/replay.py"), script.read_bytes())
+            self.assertEqual(replay.read("evidence/review.md"), self.evidence.read_bytes())
+            self.assertIn(f"{hashlib.sha256(script.read_bytes()).hexdigest()}  evidence/replay.py",
+                          replay.read("SHA256SUMS").decode())
+            replay.extractall(self.root / "replay")
+        subprocess.run([sys.executable, "-I", "-B", "replay.py"], cwd=self.root / "replay/evidence", check=True)
+
+        second = self.output.with_name("embedded-again.zip")
+        repeated = self.run_local_package(script, second, "--embed-replay")
+        self.assertEqual(repeated.returncode, 0, repeated.stderr)
+        self.assertEqual(self.output.read_bytes(), second.read_bytes())
+
+    def test_embed_failure_leaves_no_package(self):
+        if not find_spec("pypdf"):
+            self.skipTest("Install pypdf to test attachment failure.")
+        script = self.executable("replay.py", "pass\n")
+        result = self.run_local_package(script, None, "--embed-replay")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Could not embed and verify the PDF attachment", result.stderr)
         self.assertFalse(self.output.exists())
 
 

@@ -14,11 +14,11 @@
 
 ### 🟠 P1 – Should have post-launch
 
-The first release covers the local proof and checkpoint workflow.
+- [ ] OT-P1-001 | Review exact claim priority | When a caller evaluates prior work for a pinned subproblem, Math Research shall retain the dated source coverage, exact candidate comparisons, and provenance on an immutable reviewed claim. Preflight shall surface independent direct matches and coverage gaps.
 
 ### 🟢 P2 – Future / expansion
 
-Later integrations can import catalog records and prepare reviewed local exports.
+Additional research sources can enter through the typed search owners and be reviewed against the same immutable claim pins.
 
 ## 🧱 Tech Direction Snapshot
 

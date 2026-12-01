@@ -31,6 +31,19 @@ CREATE TABLE IF NOT EXISTS research_replays (
     PRIMARY KEY (claim_id, id)
 );
 
+CREATE TABLE IF NOT EXISTS peer_reviews (
+    id TEXT PRIMARY KEY NOT NULL,
+    claim_id TEXT NOT NULL REFERENCES reviewed_claims(id),
+    target_sha256 TEXT NOT NULL,
+    draft_sha256 TEXT NOT NULL,
+    input_json TEXT NOT NULL,
+    recorded_at INTEGER NOT NULL,
+    supersedes_review_id TEXT UNIQUE REFERENCES peer_reviews(id)
+);
+
+CREATE INDEX IF NOT EXISTS peer_reviews_claim ON peer_reviews(claim_id, id);
+CREATE INDEX IF NOT EXISTS peer_reviews_revision ON peer_reviews(claim_id, target_sha256, draft_sha256, id);
+
 CREATE TABLE IF NOT EXISTS statement_reviews (
     problem_id TEXT PRIMARY KEY NOT NULL REFERENCES problems(id),
     source_snapshot_id TEXT REFERENCES catalog_snapshots(id),
@@ -77,6 +90,15 @@ CREATE TABLE IF NOT EXISTS attempt_results (
     FOREIGN KEY (problem_id, attempt_id) REFERENCES attempts(problem_id, attempt_id),
     FOREIGN KEY (problem_id, proof_receipt_id) REFERENCES proof_receipts(problem_id, receipt_id)
         DEFERRABLE INITIALLY DEFERRED
+);
+
+CREATE TABLE IF NOT EXISTS prover_handoffs (
+    problem_id TEXT NOT NULL,
+    attempt_id TEXT NOT NULL,
+    execution_id TEXT NOT NULL UNIQUE,
+    handoff_json TEXT NOT NULL,
+    PRIMARY KEY (problem_id, attempt_id),
+    FOREIGN KEY (problem_id, attempt_id) REFERENCES attempts(problem_id, attempt_id)
 );
 
 CREATE TABLE IF NOT EXISTS proof_provenance_events (

@@ -111,9 +111,24 @@
           "declarations": {
             "reconcile": true,
             "profileMode": "update_if_unmodified",
-            "sources": [".vrooli/agent-manager/prover.json", ".vrooli/agent-manager/prove-workflow.json"]
+            "sources": [
+              ".vrooli/agent-manager/prover.json",
+              ".vrooli/agent-manager/prove-workflow.json",
+              ".vrooli/agent-manager/research-author.json",
+              ".vrooli/agent-manager/research-reviewer.json",
+              ".vrooli/agent-manager/research-author-workflow.json",
+              ".vrooli/agent-manager/research-reviewer-workflow.json"
+            ]
           }
         }
+      },
+      "workspace-sandbox": {
+        "type": "scenario",
+        "enabled": true,
+        "required": false,
+        "startup_policy": "ignore",
+        "description": "Recovers exact proof or checkpoint bytes from a terminal prover's protected workspace.",
+        "degraded_behavior": "Attempts whose handoff requires the protected workspace remain pending until its evidence is readable."
       }
     }
   },

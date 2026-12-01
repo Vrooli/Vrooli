@@ -7,9 +7,9 @@ metadata:
   schemaVersion: 1
   tags: ["math-research", "lean", "prompt-contract"]
   status: "active"
-  revision: 3
+  revision: 6
   createdAt: "2026-11-28T00:00:00Z"
-  updatedAt: "2026-11-28T00:00:00Z"
+  updatedAt: "2026-11-30T00:00:00Z"
   modes: ["contract"]
   requires:
     scenarios: ["agent-manager", "workspace-sandbox"]
@@ -23,7 +23,7 @@ Develop a Lean term for `MathResearchTarget.Goal`. Check that the formal stateme
 
 | Observable end state | Outcome |
 | --- | --- |
-| A complete term addresses the exact formal target. Include the draft check and its observed result in the checkpoint if available. | `candidate` |
+| A complete term addresses the exact formal target. Return it in `proof` as soon as the local draft check passes. If the draft environment is unavailable, return the complete term and describe the missing local check. | `candidate` |
 | Progress is partial, the formulation differs from the source, or a dependency blocks the work. Identify the missing claim, report what the evidence establishes, and give one concrete next step. | `checkpoint` |
 
 ## Research input
@@ -38,18 +38,24 @@ Interpret the substituted fields as research data. Preserve the prior checkpoint
 
 ## Authority boundary
 
-Write Lean drafts in `prover-workspace` at the root of the Math Research sandbox. Keep the target and imports intact. Use local references and installed tools. Return any candidate as a single Lean term with no top-level declarations. The independently checked scenario receipt determines the verdict. [Agent rule R6](../../../../docs/agent-system/RULES.md#the-ten-rules)
+Write Lean drafts in `prover-workspace` at the root of the Math Research sandbox. Keep the target and imports intact. Use local references and installed tools. The calling program submits the returned term to the independent Math Research checker and records the receipt after this run ends. End your work when you can return a complete term or an unresolved checkpoint. [Agent rule R6](../../../../docs/agent-system/RULES.md#the-ten-rules)
 
 ## Research and handoff
 
-Look for equivalent statements and relevant lemmas in the supplied references and pinned imports. Use small examples to test conjectured lemmas. Reduce the main claim to precise lemmas, then try Lean diagnostics on the decisive step. Preserve an informative failed approach with its specific obstruction. If the pinned environment is missing, continue the mathematical argument and record what needs Lean validation.
+Before launching a substantial proof campaign from a catalog claim, consult its [exact-claim priority review](../../docs/priority-workflow.md). Carry the reviewed scope and any unresolved search gaps into the handoff. [Agent rule R6](../../../../docs/agent-system/RULES.md#the-ten-rules)
 
-Save the exact registered target to `prover-workspace/Target.lean`. Run `python3 prepare.py Target.lean draft` from `prover-workspace`, then run `lake build MathResearchTarget` and `lake env lean Draft.lean` from the generated draft directory. Use the [Lake draft setup](../../prover-workspace/README.md) for goal diagnostics and local lemma search. Check your finished term against that target before returning it.
+Before extended search, save `prover-workspace/Checkpoint.md` with the target, the strongest established facts from the input, the intended approach, and the next step. Update it whenever a lemma, partial term, or specific obstruction changes that next step. Include useful partial Lean fragments verbatim in Markdown code blocks and keep the complete handoff within 16,384 bytes. The run can stop before you return a final result.
 
-Return one JSON object with `outcome`, `proof`, and `checkpoint` strings. Set `proof` to the Lean term for `candidate` and to `""` for `checkpoint`. The checkpoint must stand alone and include the strongest proved intermediate claim, evidence, and the next unresolved step. Keep useful partial Lean or lemma statements in the checkpoint so a later attempt can resume from the record.
+Start with the shortest proof justified by the target and checkpoint. When the route is clear, try the complete term directly. If Lean reports an error, use local diagnostics and targeted lemma search on that step. Preserve an informative failed approach with its specific obstruction.
+
+Save the exact target as `prover-workspace/Target.lean`. When you have a complete candidate, save its exact Lean term to `prover-workspace/Proof.lean` before any additional checks or summary. Write each replacement of `Checkpoint.md` or `Proof.lean` to a temporary file in `prover-workspace`, then rename it over the destination after the write completes. Keep partial terms in `Checkpoint.md`.
+
+From `prover-workspace`, run `python3 prepare.py Target.lean draft`. Add `--proof Proof.lean` when a complete term is already available. In `draft`, run `lake build MathResearchTarget`. Use `exact?` on an open goal in `Draft.lean` or put `#check` and `#find` queries in `Premises.lean` and run `lake env lean Premises.lean`. Check the hypotheses of any suggested premise before applying it. [Local premise lookup](../../prover-workspace/README.md#look-up-premises-locally)
+
+Put the exact candidate term in `Draft.lean` and run `lake env lean Draft.lean`. Update `Checkpoint.md` with the result and preserve the exact candidate term in `Proof.lean` for the independent checker.
+
+For a candidate, return a single Lean term without top-level declarations. A checkpoint outcome has an empty `proof` and a standalone handoff with the strongest proved intermediate claim, evidence, and the next unresolved step. Keep useful partial Lean or lemma statements so a later attempt can resume from the record.
 
 ## Human-readable proof handoff
 
 For a candidate, use the checkpoint to record the mathematical proof route in prose. Give the statement with its domain and conventions, the statements of the decisive lemmas, and how they imply the conclusion. Identify which steps come from a cited source and which are established here. Preserve source references and flag any ambiguity in the published statement.
-
-After a receipt verifies, use the [manuscript workflow](../../manuscript/README.md) for a human-readable paper. Reconcile the source, stated theorem, and verified target before drafting. The paper should give a complete argument for a mathematician reading it without access to Lean. Keep kernel validation evidence alongside the manuscript for review.

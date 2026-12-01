@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+from importlib.metadata import version as installed_version
 import json
 import os
 from pathlib import Path
@@ -14,10 +15,12 @@ from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile, ZipInfo
 
 from build import SUPPORT_BUNDLE, build
+import publication
 
 
 PROOF_FILES = {"manifest.json", "Statement.md", "Target.lean", "Proof.lean", "replay.sh"}
 PROOF_LIMIT = 10 << 20  # Math Research portable proof limit.
+REPLAY_ATTACHMENT = "replay-evidence.zip"
 
 
 def run(command):
@@ -89,16 +92,10 @@ def export_receipt(command, problem, receipt, destination):
     return digest
 
 
-def write_readme(root, args, source, tectonic_version, proof_digest, pdf_digest):
+def replay_instructions(args, proof_digest):
     if args.replay is None:
-        title = "Proof manuscript"
-        pdf_contents = "the mathematical argument and citations"
         receipt = args.receipt
-        evidence_contents = f"""- `proof/` contains the exact registered statement, Lean target and proof term,
-  verification receipt `{receipt}`, and statement review. `proof/receipt.zip`
-  is the byte-for-byte portable Math Research proof export.
-- `evidence/`, when present, contains supporting files selected by the packager."""
-        replay_instructions = f"""## Replay the Lean proof
+        return f"""## Replay the Lean proof
 
 Use a Math Research instance on Linux with working Bubblewrap namespaces and
 the Lean, Mathlib, and checker pins in `proof/manifest.json`. The portable
@@ -114,12 +111,8 @@ The receipt covers the Lean target and proof term. The statement review records
 their correspondence to the published problem. Read the manuscript and its
 citations to review the prose argument.
 """
-    else:
-        title = "Manuscript"
-        pdf_contents = "the argument and citations"
-        evidence_contents = "- `evidence/` contains the local replay script and supporting files."
-        command = shlex.quote("./" + args.replay.name)
-        replay_instructions = f"""## Replay the supporting checks
+    command = shlex.quote("./" + args.replay.name)
+    return f"""## Replay the supporting checks
 
 After inspecting the script, run it with the interpreter named on its first line.
 Read the manuscript and the supporting files to review the conclusion and the
@@ -130,11 +123,34 @@ cd evidence && {command}
 ```
 """
 
+
+def write_readme(root, args, source, tectonic_version, proof_digest, pdf_digest):
+    title = "Proof manuscript" if args.replay is None else "Manuscript"
+    if args.replay is None:
+        evidence_contents = f"""- `proof/` contains the exact registered statement, Lean target and proof term,
+  verification receipt `{args.receipt}`, and statement review. `proof/receipt.zip`
+  is the byte-for-byte portable Math Research proof export.
+- `evidence/`, when present, contains supporting files selected by the packager."""
+    else:
+        evidence_contents = "- `evidence/` contains the local replay script and supporting files."
+
+    attachment_entry = ""
+    rebuild_flag = ""
+    build_note = ""
+    if args.embed_replay:
+        attachment_entry = f"\n- `{REPLAY_ATTACHMENT}` contains the replay files embedded in `manuscript.pdf`."
+        rebuild_flag = f" --attachment {REPLAY_ATTACHMENT}"
+        build_note = f"Rebuild the attachment with `pypdf=={installed_version('pypdf')}`.\n"
+    publication_link = ""
+    if args.publication:
+        publication_link = """
+- [Claim-level verification](VERIFICATION.md) records the reviewed scope, pins, and checks.
+- [Submission checklist](VENUE-CHECKLIST.md) records the completed and pending steps."""
     (root / "README.md").write_text(f"""# {title} for {args.problem}
 
-- `manuscript.pdf` contains {pdf_contents}.
+- `manuscript.pdf` contains the argument and citations.
 - `manuscript/` contains the LaTeX source and its local inputs.
-{evidence_contents}
+{evidence_contents}{attachment_entry}{publication_link}
 
 ## Verify the packaged files
 
@@ -146,19 +162,21 @@ sha256sum -c SHA256SUMS
 
 Use Python 3 and Tectonic {tectonic_version} with `{SUPPORT_BUNDLE}`.
 Add `--fetch` to the first command if the support bundle needs to be cached.
+{build_note}
 
 ```sh
-python3 build.py {shlex.quote('manuscript/' + source)} rebuilt.pdf
+python3 build.py {shlex.quote('manuscript/' + source)} rebuilt.pdf{rebuild_flag}
 cmp manuscript.pdf rebuilt.pdf
 ```
 
 The PDF SHA-256 is `{pdf_digest}`.
 
-{replay_instructions}""", encoding="utf-8")
+{replay_instructions(args, proof_digest)}""", encoding="utf-8")
 
 
-def write_archive(root, output, replay_path):
-    files = sorted(path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_file())
+def write_archive(root, output, replay_path, verify=False):
+    files = sorted(path.relative_to(root).as_posix() for path in root.rglob("*")
+                   if path.is_file() and path != root / "SHA256SUMS")
     checksums = "".join(f"{sha256(root / name)}  {name}\n" for name in files)
     (root / "SHA256SUMS").write_text(checksums, encoding="utf-8")
 
@@ -174,9 +192,25 @@ def write_archive(root, output, replay_path):
                 entry.external_attr = mode << 16
                 with (root / name).open("rb") as source, archive.open(entry, "w") as destination:
                     shutil.copyfileobj(source, destination)
+        if verify:
+            publication.verify_checksums(staged)
         digest = sha256(staged)
         os.link(staged, output)
     return digest
+
+
+def write_replay_attachment(root, args, proof_digest, replay_path):
+    with TemporaryDirectory(prefix="math-research-attachment-") as directory:
+        staging = Path(directory)
+        if (root / "evidence").is_dir():
+            shutil.copytree(root / "evidence", staging / "evidence")
+        if args.replay is None:
+            copy_input(root / "proof/receipt.zip", staging / "proof/receipt.zip")
+        (staging / "README.md").write_text(
+            "# Manuscript replay\n\nVerify the extracted files with `sha256sum -c SHA256SUMS`.\n\n"
+            + replay_instructions(args, proof_digest), encoding="utf-8",
+        )
+        return write_archive(staging, root / REPLAY_ATTACHMENT, replay_path, verify=True)
 
 
 def package(source, output, tectonic, cli, args):
@@ -208,13 +242,37 @@ def package(source, output, tectonic, cli, args):
         version = re.search(r"\btectonic\s+(\d+\.\d+\.\d+(?:[-+]\S+)?)", version_output, re.IGNORECASE)
         if version is None:
             raise ValueError(f"unrecognized Tectonic version: {version_output!r}")
-        pdf_digest = build(root / "manuscript" / source.name, root / "manuscript.pdf", tectonic, args.fetch)
+        entry_point = root / "manuscript" / source.name
+        if args.publication:
+            specification = publication.read_spec(args.publication)
+            embedded_delivery = specification.get("replay_delivery") == "embedded_pdf"
+            if args.embed_replay and not embedded_delivery:
+                raise ValueError("Declare replay_delivery as embedded_pdf in the reviewed publication manifest.")
+            args.embed_replay = embedded_delivery
+            report, replay = publication.prepare(root, entry_point, specification, cli, replay_path, proof_digest)
+            entry_point = root / "manuscript" / "publication.tex"
+        attachment = root / REPLAY_ATTACHMENT if args.embed_replay else None
+        attachment_digest = write_replay_attachment(root, args, proof_digest, replay_path) if attachment else None
+        pdf_digest = build(entry_point, root / "manuscript.pdf", tectonic, args.fetch, attachment=attachment)
         shutil.copyfile(Path(__file__).with_name("build.py"), root / "build.py")
-        write_readme(root, args, source.name, version[1], proof_digest, pdf_digest)
-        digest = write_archive(root, output, replay_path)
+        write_readme(root, args, entry_point.name, version[1], proof_digest, pdf_digest)
+        if args.publication:
+            with TemporaryDirectory(prefix="math-research-publication-draft-") as check_directory:
+                draft = Path(check_directory) / "draft.zip"
+                write_archive(root, draft, replay_path)
+                replay_result = publication.cold_checks(
+                    draft, tectonic, cli, report, replay, replay_path, pdf_digest,
+                    attachment_name=attachment.name if attachment else None,
+                )
+            publication.finish(root, report, replay_result, version[1], pdf_digest)
+        digest = write_archive(root, output, replay_path, verify=bool(args.publication))
     result = {"output": str(output), "sha256": digest, "pdf_sha256": pdf_digest}
     if proof_digest is not None:
         result["proof_sha256"] = proof_digest
+    if attachment_digest is not None:
+        result["pdf_attachment"] = {"name": REPLAY_ATTACHMENT, "sha256": attachment_digest}
+    if args.publication:
+        result["publication"] = {**report["pins"], "verification": "verification.json", "checklist": "VENUE-CHECKLIST.md"}
     return result
 
 
@@ -239,10 +297,12 @@ def main():
     parser.add_argument("--evidence", action="append", type=Path, default=[],
                         help="include an additional review or supporting file (repeatable)")
     parser.add_argument("--replay", type=Path, help="include a local replay script in place of a receipt")
+    parser.add_argument("--publication", type=Path, help="generate and check a publication package against exact-revision peer reviews")
+    parser.add_argument("--embed-replay", action="store_true", help="embed the replay evidence ZIP in the PDF using pypdf")
     args = parser.parse_intermixed_args()
     if (args.receipt is None) == (args.replay is None):
         parser.error("specify either a verified proof receipt ID or --replay FILE")
-    if args.replay is not None and any(value is not None for value in (args.math_research, args.instance, args.api_base)):
+    if args.replay is not None and not args.publication and any(value is not None for value in (args.math_research, args.instance, args.api_base)):
         parser.error("--math-research, --instance, and --api-base require a verified receipt ID")
 
     source = args.source.expanduser().absolute()
@@ -255,7 +315,7 @@ def main():
         parser.error(f"output already exists: {output}")
     tectonic = executable(parser, args.tectonic, "tectonic")
     cli = []
-    if args.receipt is not None:
+    if args.receipt is not None or args.publication:
         math_research = "math-research" if args.math_research is None else args.math_research
         cli = [executable(parser, math_research, "math-research")]
         if args.instance:
@@ -265,7 +325,7 @@ def main():
 
     try:
         result = package(source, output, tectonic, cli, args)
-    except (BadZipFile, KeyError, OSError, TypeError, ValueError) as error:
+    except (BadZipFile, KeyError, OSError, TypeError, ValueError, subprocess.TimeoutExpired) as error:
         parser.exit(1, f"manuscript package failed: {error}\n")
     print(json.dumps(result))
 

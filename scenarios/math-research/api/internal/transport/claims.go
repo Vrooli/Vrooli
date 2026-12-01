@@ -26,6 +26,8 @@ func (h Handler) RecordReviewedClaim(ctx context.Context, req *connect.Request[r
 			Outcome:      research.PriorWorkOutcome(claimEnumName("PRIOR_WORK_OUTCOME_", observation.GetOutcome().String())),
 			ReferenceURL: observation.GetReferenceUrl(), CheckedAt: checkedAt,
 			Notes: observation.GetNotes(), EvidenceSHA256: observation.GetEvidenceSha256(),
+			Source: observation.GetSource(), SearchPacketSHA256: observation.GetSearchPacketSha256(),
+			CandidateID: observation.GetCandidateId(), Attribution: observation.GetAttribution(),
 		})
 	}
 	claim, err := h.Service.RecordReviewedClaim(ctx, research.ReviewedClaimInput{
@@ -101,6 +103,8 @@ func claimProto(claim research.ReviewedClaim) *researchv1.ReviewedClaim {
 			Outcome:      researchv1.PriorWorkOutcome(researchv1.PriorWorkOutcome_value["PRIOR_WORK_OUTCOME_"+strings.ToUpper(string(observation.Outcome))]),
 			ReferenceUrl: observation.ReferenceURL, CheckedAt: timestamppb.New(observation.CheckedAt),
 			Notes: observation.Notes, EvidenceSha256: observation.EvidenceSHA256,
+			Source: observation.Source, SearchPacketSha256: observation.SearchPacketSHA256,
+			CandidateId: observation.CandidateID, Attribution: observation.Attribution,
 		})
 	}
 	return &researchv1.ReviewedClaim{

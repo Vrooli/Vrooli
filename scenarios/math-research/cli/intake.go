@@ -18,7 +18,7 @@ func previewCatalogEntry(ctx cliapp.OperationContext) (*researchv1.CatalogSnapsh
 	}
 	response, err := call(ctx, researchconnect.MathResearchServiceClient.PreviewCatalogEntry, &researchv1.PreviewCatalogEntryRequest{
 		Catalog: ctx.Positional("catalog"), ExternalId: ctx.Positional("external-id"), AdditionalDefinitionIds: definitions,
-		AdditionalPriorityQueries: ctx.FlagValues("priority-query"),
+		AdditionalPriorityQueries: ctx.FlagValues("priority-query"), SkipPriority: ctx.BoolFlag("skip-priority"),
 	})
 	return response.GetSnapshot(), err
 }
@@ -38,6 +38,13 @@ func importCatalogEntry(ctx cliapp.OperationContext) (*researchv1.CatalogSnapsho
 func getCatalogSnapshot(ctx cliapp.OperationContext) (*researchv1.CatalogSnapshot, error) {
 	response, err := call(ctx, researchconnect.MathResearchServiceClient.GetCatalogSnapshot, &researchv1.GetCatalogSnapshotRequest{
 		SnapshotId: ctx.Positional("snapshot-id"),
+	})
+	return response.GetSnapshot(), err
+}
+
+func searchCatalogPriority(ctx cliapp.OperationContext) (*researchv1.CatalogSnapshot, error) {
+	response, err := call(ctx, researchconnect.MathResearchServiceClient.SearchCatalogPriority, &researchv1.SearchCatalogPriorityRequest{
+		SnapshotId: ctx.Positional("snapshot-id"), PublicQueries: ctx.FlagValues("public-query"),
 	})
 	return response.GetSnapshot(), err
 }

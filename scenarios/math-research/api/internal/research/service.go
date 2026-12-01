@@ -29,6 +29,7 @@ var (
 	ErrCheckUnavailable   = errors.New("proof checking unavailable")
 	ErrCheckerBusy        = errors.New("proof checker is already running")
 	ErrCatalogUnavailable = errors.New("catalog unavailable")
+	ErrProverUnavailable  = errors.New("prover handoff unavailable")
 )
 
 type Checker interface {
@@ -41,10 +42,11 @@ type Service struct {
 	clock   schedule.NowSource
 	checks  chan struct{}
 	catalog catalogReader
+	prover  proverEvidenceReader
 }
 
 func NewService(repo Repository, checker Checker, clock schedule.NowSource) *Service {
-	return &Service{repo: repo, checker: checker, clock: clock, checks: make(chan struct{}, 1), catalog: newCatalogReader()}
+	return &Service{repo: repo, checker: checker, clock: clock, checks: make(chan struct{}, 1), catalog: newCatalogReader(), prover: newProverEvidenceReader()}
 }
 
 func (s *Service) RegisterProblem(ctx context.Context, p Problem) (Problem, error) {
@@ -201,6 +203,13 @@ func (s *Service) FinishAttempt(ctx context.Context, problemID, attemptID, execu
 	}
 	if !attempt.FinishedAt.IsZero() {
 		return sameAttemptResult(attempt, executionID, checkpoint, proof)
+	}
+	handoff, err := s.repo.GetProverHandoff(ctx, problemID, attemptID)
+	if err == nil && (handoff.ExecutionID != executionID || handoff.Proof != proof) {
+		return Attempt{}, fmt.Errorf("%w: final candidate differs from the retained prover handoff", ErrConflict)
+	}
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return Attempt{}, err
 	}
 
 	var receipt *ProofReceipt

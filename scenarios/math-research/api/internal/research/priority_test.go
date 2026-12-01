@@ -98,7 +98,7 @@ func TestCatalogPreviewReportsWOWII268PriorityDisagreement(t *testing.T) {
 		Title:          "Written on the Wall II, Conjecture 268: total domination and the average distance between centres",
 		Abstract:       "A Lean proof of the total domination bound for connected graphs with at least two vertices.",
 		RegistryStatus: "registered", PublishedAt: "2026-11-28T11:18:16Z", TheoremNames: []string{theorem},
-		MatchedQueries: []string{wantQueries[0], "conjecture268", theorem},
+		MatchedQueries: []string{wantQueries[0], "conjecture268", theorem}, Version: "v1",
 	}}
 	if !reflect.DeepEqual(check.Candidates, wantCandidates) {
 		t.Fatalf("priority candidates = %#v, want %#v", check.Candidates, wantCandidates)
@@ -115,6 +115,64 @@ func TestCatalogPreviewReportsWOWII268PriorityDisagreement(t *testing.T) {
 	}
 	if githubRequests != 6 {
 		t.Fatalf("import contacted GitHub: %d requests", githubRequests)
+	}
+}
+
+func TestSavedPrioritySearchChecksVenueAndPinnedPullRequestWithoutPublisher(t *testing.T) {
+	ctx := t.Context()
+	clock := schedule.NewFake(time.Date(2026, 11, 30, 14, 0, 0, 0, time.UTC))
+	service := newTestResearchService(t, fixtureProofChecker(), clock)
+	snapshot, err := newCatalogSnapshot(CatalogSource{
+		Catalog: catalogUnsolvedScience, ExternalID: "ARXP-30076",
+		PageURL: unsolvedScienceURL + "problems/#ARXP-30076", Title: "Uncertainty in classical mechanics",
+		Statement: "Publisher's saved wording", Status: "open",
+	}, clock.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.repo.InsertCatalogSnapshot(ctx, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	const pull = unsolvedScienceRepo + "/pull/1307"
+	const revision = "3fd3c1d05e224158dc1d4b84fd38ff056593d7a2"
+	var venueQuery bool
+	service.catalog.client.Transport = researchRoundTripper(func(req *http.Request) (*http.Response, error) {
+		switch req.URL.Host {
+		case "data.palomar-registry.org":
+			if strings.Contains(req.URL.Query().Get("q"), pull) {
+				t.Error("GitHub pull request lead reached Palomar")
+			}
+			return priorityTestResponse(http.StatusOK, palomarEmptyResults), nil
+		case "api.github.com":
+			if req.URL.Path == "/repos/Okidoki9903/unsolved-science/pulls/1307" {
+				return priorityTestResponse(http.StatusOK, `{"html_url":"`+pull+`","title":"Problem 3.17 spec audit","number":1307,"state":"closed","merged":false,"head":{"sha":"`+revision+`"}}`), nil
+			}
+			query := req.URL.Query().Get("q")
+			if req.URL.Path == "/search/issues" && strings.Contains(query, "repo:Okidoki9903/unsolved-science is:pr") &&
+				strings.Contains(query, "ARXP-30076") {
+				venueQuery = true
+			}
+			return priorityTestResponse(http.StatusOK, githubEmptyResults), nil
+		default:
+			t.Errorf("saved priority search unexpectedly contacted %s", req.URL)
+			return priorityTestResponse(http.StatusServiceUnavailable, `{}`), nil
+		}
+	})
+	stored, checks, err := service.SearchCatalogPriority(ctx, snapshot.ID, []string{"github-pr:" + pull, "expected-bracket form"})
+	if err != nil || stored.ID != snapshot.ID || stored.SHA256 != snapshot.SHA256 {
+		t.Fatalf("saved priority search changed catalog pins: %#v, %v", stored, err)
+	}
+	if !venueQuery || !checks.GitHub.Complete || len(checks.GitHub.Candidates) != 1 {
+		t.Fatalf("missing venue or pinned evidence: venue=%v %#v", venueQuery, checks.GitHub)
+	}
+	found := checks.GitHub.Candidates[0]
+	if found.RecordURL != pull || found.Kind != "pull_request" || found.Version != revision || found.PublicationStatus != "closed" {
+		t.Fatalf("bad pull request provenance: %#v", found)
+	}
+	for _, invalid := range []string{"https://github.com/../repo/pull/1", "https://example.com/org/repo/pull/1", pull + "?open=1"} {
+		if _, _, err := service.SearchCatalogPriority(ctx, snapshot.ID, []string{"github-pr:" + invalid}); !errors.Is(err, ErrInvalid) {
+			t.Errorf("invalid public PR lead %q returned %v", invalid, err)
+		}
 	}
 }
 

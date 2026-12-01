@@ -41,15 +41,17 @@ type CatalogPriorityQuery struct {
 }
 
 type CatalogPriorityCandidate struct {
-	ID             string
-	RecordURL      string
-	Title          string
-	Abstract       string
-	RegistryStatus string
-	PublishedAt    string
-	TheoremNames   []string
-	MatchedQueries []string
-	Kind           string
+	ID                string
+	RecordURL         string
+	Title             string
+	Abstract          string
+	RegistryStatus    string
+	PublishedAt       string
+	TheoremNames      []string
+	MatchedQueries    []string
+	Kind              string
+	Version           string
+	PublicationStatus string
 }
 
 type palomarSearchPage struct {
@@ -75,6 +77,7 @@ type palomarSearchEntry struct {
 type additionalPriorityQueries struct {
 	palomar     []string
 	githubFiles []githubPriorityFile
+	githubPulls []githubPriorityPull
 }
 
 func parsePriorityQueries(queries []string) (additionalPriorityQueries, error) {
@@ -83,6 +86,14 @@ func parsePriorityQueries(queries []string) (additionalPriorityQueries, error) {
 		return additional, fmt.Errorf("%w: provide at most %d additional priority queries", ErrInvalid, maxAdditionalPriorityQueries)
 	}
 	for _, query := range queries {
+		if location, pullQuery := strings.CutPrefix(strings.TrimSpace(query), githubPullQueryPrefix); pullQuery {
+			pull, ok := parseGitHubPriorityPull(location)
+			if !ok || !validPriorityText(query, maxPriorityQueryBytes) {
+				return additionalPriorityQueries{}, fmt.Errorf("%w: use %shttps://github.com/OWNER/REPO/pull/NUMBER", ErrInvalid, githubPullQueryPrefix)
+			}
+			additional.githubPulls = append(additional.githubPulls, pull)
+			continue
+		}
 		if location, fileQuery := strings.CutPrefix(strings.TrimSpace(query), githubFileQueryPrefix); fileQuery {
 			if !validPriorityText(query, maxPriorityFileQueryBytes) {
 				return additionalPriorityQueries{}, fmt.Errorf("%w: GitHub file queries must be UTF-8 text of at most %d bytes without control characters", ErrInvalid, maxPriorityFileQueryBytes)
@@ -153,7 +164,7 @@ func (r catalogReader) checkPriority(ctx context.Context, source CatalogSource, 
 			check.addCandidate(seen, query, CatalogPriorityCandidate{
 				ID: entry.ID, RecordURL: recordURL, Title: entry.Title, Abstract: entry.Abstract,
 				RegistryStatus: entry.Status, PublishedAt: entry.PublishedAt,
-				TheoremNames: entry.Formalization.TheoremNames,
+				TheoremNames: entry.Formalization.TheoremNames, Version: fmt.Sprintf("v%d", entry.Version),
 			})
 		}
 		check.Complete = check.Complete && result.Complete

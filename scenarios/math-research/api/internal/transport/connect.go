@@ -120,7 +120,7 @@ func connectError(err error) error {
 		return connect.NewError(connect.CodeAlreadyExists, err)
 	case errors.Is(err, research.ErrPrecondition):
 		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, research.ErrCheckUnavailable), errors.Is(err, research.ErrCatalogUnavailable):
+	case errors.Is(err, research.ErrCheckUnavailable), errors.Is(err, research.ErrCatalogUnavailable), errors.Is(err, research.ErrProverUnavailable):
 		return connect.NewError(connect.CodeUnavailable, err)
 	case errors.Is(err, research.ErrCheckerBusy):
 		return connect.NewError(connect.CodeResourceExhausted, err)

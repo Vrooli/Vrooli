@@ -37,7 +37,8 @@ func commandGroups() ([]cliapp.SubcommandGroup, error) {
 			"MathResearchService.ImportCatalogEntry": cliapp.ProtoMutation(importCatalogEntry, func(_ cliapp.OperationContext, snapshot *researchv1.CatalogSnapshot) cliapp.MutationReport {
 				return cliapp.MutationReport{Result: catalogSnapshotSummary(snapshot)}
 			}),
-			"MathResearchService.GetCatalogSnapshot": cliapp.ProtoList(getCatalogSnapshot, renderCatalogSnapshot),
+			"MathResearchService.GetCatalogSnapshot":    cliapp.ProtoList(getCatalogSnapshot, renderCatalogSnapshot),
+			"MathResearchService.SearchCatalogPriority": cliapp.ProtoList(searchCatalogPriority, renderCatalogSnapshot),
 		}},
 		{"claim", map[string]cliapp.PrimitiveHandler{
 			"MathResearchService.RecordReviewedClaim": cliapp.ProtoMutation(recordReviewedClaim, func(_ cliapp.OperationContext, claim *researchv1.ReviewedClaim) cliapp.MutationReport {
@@ -48,6 +49,8 @@ func commandGroups() ([]cliapp.SubcommandGroup, error) {
 			"MathResearchService.RecordResearchReplay": cliapp.ProtoMutation(recordResearchReplay, func(_ cliapp.OperationContext, replay *researchv1.ResearchReplay) cliapp.MutationReport {
 				return cliapp.MutationReport{Result: []string{replay.GetReplayId(), replay.GetInput().GetClaimId(), replay.GetInput().GetOutcome().String()}}
 			}),
+			"MathResearchService.RecordPeerReview": cliapp.ProtoMutation(recordPeerReview, renderRecordedPeerReview),
+			"MathResearchService.GetPeerReviews":   cliapp.ProtoList(getPeerReviews, renderPeerReviews),
 		}},
 		{"proof", map[string]cliapp.PrimitiveHandler{
 			"MathResearchService.CheckProof": cliapp.ProtoMutation(checkProof, func(_ cliapp.OperationContext, r *researchv1.ProofReceipt) cliapp.MutationReport {
@@ -76,6 +79,9 @@ func commandGroups() ([]cliapp.SubcommandGroup, error) {
 			}),
 			"MathResearchService.FinishAttempt": cliapp.ProtoMutation(finishAttempt, func(_ cliapp.OperationContext, a *researchv1.Attempt) cliapp.MutationReport {
 				return cliapp.MutationReport{Result: attemptSummary(a)}
+			}),
+			"MathResearchService.RecoverProverHandoff": cliapp.ProtoMutation(recoverProverHandoff, func(_ cliapp.OperationContext, h *researchv1.RecoverProverHandoffResponse) cliapp.MutationReport {
+				return cliapp.MutationReport{Result: []string{h.GetExecutionId(), h.GetRunId(), h.GetProofSha256(), h.GetCheckpointSha256()}}
 			}),
 		}},
 	}
@@ -160,6 +166,12 @@ func finishAttempt(ctx cliapp.OperationContext) (*researchv1.Attempt, error) {
 		ExecutionId: ctx.Flag("execution-id"), Checkpoint: checkpoint, Proof: proof,
 	})
 	return response.GetAttempt(), err
+}
+
+func recoverProverHandoff(ctx cliapp.OperationContext) (*researchv1.RecoverProverHandoffResponse, error) {
+	return call(ctx, researchconnect.MathResearchServiceClient.RecoverProverHandoff, &researchv1.RecoverProverHandoffRequest{
+		ProblemId: ctx.Positional("problem-id"), AttemptId: ctx.Positional("attempt-id"), ExecutionId: ctx.Flag("execution-id"),
+	})
 }
 
 func call[Req, Resp any](

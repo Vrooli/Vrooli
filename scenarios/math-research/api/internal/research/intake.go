@@ -36,15 +36,33 @@ func (s *Service) PreviewCatalogEntryWithPriority(ctx context.Context, catalog, 
 	if err != nil {
 		return CatalogSnapshot{}, CatalogPriorityChecks{}, err
 	}
+	return snapshot, s.searchCatalogPriority(ctx, snapshot.Source, queries, nil), nil
+}
+
+// SearchCatalogPriority uses the publisher evidence the caller actually pinned.
+// The snapshot itself is read offline even when a publisher has changed.
+func (s *Service) SearchCatalogPriority(ctx context.Context, snapshotID string, publicQueries []string) (CatalogSnapshot, CatalogPriorityChecks, error) {
+	queries, err := parsePriorityQueries(publicQueries)
+	if err != nil {
+		return CatalogSnapshot{}, CatalogPriorityChecks{}, err
+	}
+	snapshot, err := s.GetCatalogSnapshot(ctx, snapshotID)
+	if err != nil {
+		return CatalogSnapshot{}, CatalogPriorityChecks{}, err
+	}
+	return snapshot, s.searchCatalogPriority(ctx, snapshot.Source, queries, githubVenueQueries(snapshot.Source, queries.palomar)), nil
+}
+
+func (s *Service) searchCatalogPriority(ctx context.Context, source CatalogSource, queries additionalPriorityQueries, venueQueries []githubSearchQuery) CatalogPriorityChecks {
 	githubDone := make(chan CatalogPriorityCheck, 1)
 	go func() {
-		check := s.catalog.checkGitHubPriority(ctx, snapshot.Source, queries.githubFiles...)
+		check := s.catalog.collectGitHubPriority(ctx, source, venueQueries, queries.githubFiles, queries.githubPulls)
 		check.CheckedAt = s.clock.Now().UTC()
 		githubDone <- check
 	}()
-	palomar := s.catalog.checkPriority(ctx, snapshot.Source, queries.palomar)
+	palomar := s.catalog.checkPriority(ctx, source, queries.palomar)
 	palomar.CheckedAt = s.clock.Now().UTC()
-	return snapshot, CatalogPriorityChecks{Palomar: palomar, GitHub: <-githubDone}, nil
+	return CatalogPriorityChecks{Palomar: palomar, GitHub: <-githubDone}
 }
 
 func (s *Service) ImportCatalogEntry(ctx context.Context, catalog, externalID string, definitions []int32, expectedSHA256 string) (CatalogSnapshot, error) {

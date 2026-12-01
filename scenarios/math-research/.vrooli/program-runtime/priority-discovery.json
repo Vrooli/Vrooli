@@ -1,0 +1,46 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "math-research.priority-discovery",
+  "version": "1",
+  "purpose": "Collect dated public prior-work candidates and search coverage for one exact pinned research question.",
+  "owner_skill": "math-research-proof-research",
+  "helpers": {"program": "1"},
+  "inputs": {
+    "claim_id": {"type": "string", "default": "", "description": "Existing immutable reviewed claim ID. Supply either this ID or an initial claim."},
+    "claim": {"type": "object", "default": {}, "description": "Nine exact ReviewedClaimInput pins before recording: catalogSnapshotId, catalogReferenceUrl, sourceLocator, sourceVersion, sourceDocumentSha256, subproblem, statement, scope, outOfScope."},
+    "public_queries": {"type": "array", "default": [], "description": "Up to four explicit phrases from published sources or pinned public GitHub leads. Omit private drafts and findings."},
+    "public_scholarly_alias": {"type": "string", "default": "", "description": "Optional second public phrase for the scholarly indexes, for example the same phenomenon described in another discipline. Provider coverage preserves each query separately. Omit private draft text."},
+    "public_citation": {"type": "object", "default": {}, "description": "Optional explicit public citation with url and title. Retained as a candidate for review without contacting the URL."},
+    "arxiv_category": {"type": "string", "default": "", "description": "Optional public category for the arXiv and Delphi searches, such as math.CO."}
+  },
+  "assumptions": ["Math Research owns the immutable public catalog snapshot. Web Search owns external web and scholarly lookup."],
+  "invariants": [
+    "Only saved publisher metadata and caller-supplied public queries enter outbound searches.",
+    "Candidate records, including similarity hits and current submissions, await exact statement review.",
+    "Each planned provider has a dated coverage row, including partial and unavailable sources.",
+    "The digest pins an exact packet and its candidate provenance, coverage and claim scope."
+  ],
+  "bindings": [
+    {"id": "math-research/claim/get", "effect": "read", "optional": true},
+    {"id": "math-research/catalog/get", "effect": "read"},
+    {"id": "math-research/catalog/search-priority", "effect": "read", "optional": true},
+    {"id": "web-search/search/search", "effect": "read", "optional": true},
+    {"id": "web-search/scholarly/papers", "effect": "read", "optional": true}
+  ],
+  "verbs": [],
+  "outputs": {
+    "status": {"enum": ["ok", "partial", "failed", "refused", "unavailable"], "note": "Ok means the bounded collection ran across all planned sources. Partial includes coverage gaps. Neither status settles priority."},
+    "phase": {"enum": ["validate", "collect", "report"]},
+    "signals": {
+      "packet": "Exact claim and catalog pins, dated per-provider coverage, and up to two unreviewed candidates per provider.",
+      "packet_sha256": "SHA-256 of compact UTF-8 packet JSON with recursively sorted keys."
+    },
+    "errors": {"classes": ["invalid_input", "invalid_response", "not_found", "scenario_unreachable", "no_grant", "not_run_eligible", "ambiguous_response", "deadline_exceeded", "binding_error", "kernel_runtime", "remote_error", "no_governed_binding"]},
+    "evidence": "Catalog snapshot, packet SHA-256 and earlier exact claim ID when supplied."
+  },
+  "budget": {"wall_ms": 110000, "inference_calls": 0, "delegated_runs": 0, "materialize_limit": 24, "output_bytes": 65536},
+  "fixtures": [
+    {"id": "missing-exact-claim", "inputs": {}, "expect": {"status": ["failed"], "signals": {"packet_sha256": ""}}}
+  ],
+  "rung": "S3"
+}

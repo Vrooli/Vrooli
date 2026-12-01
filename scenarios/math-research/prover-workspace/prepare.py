@@ -3,6 +3,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,7 +15,10 @@ def read_profile(profile_name: str) -> dict:
     command = ["resource-mathlib", "profile", "inspect", "--json"]
     if profile_name:
         command.extend(("--profile", profile_name))
-    profile = json.loads(subprocess.check_output(command, text=True))
+    # Inspect the installed resource without triggering a source refresh from
+    # a draft whose only writable location is the prover workspace.
+    env = {**os.environ, "VROOLI_CLI_ARTIFACT_MODE": "1"}
+    profile = json.loads(subprocess.check_output(command, text=True, env=env))
     if not profile["ready"]:
         raise ValueError(profile.get("reason") or "the requested Mathlib profile is unavailable")
     return profile
@@ -72,6 +76,12 @@ def create_workspace(directory: Path, target: Path, proof: Optional[Path], profi
         (directory / "MathResearchTarget.lean").write_bytes(target_source)
         (directory / "Draft.lean").write_bytes(
             b"import MathResearchTarget\n\nexample : MathResearchTarget.Goal := " + proof_source,
+        )
+        (directory / "Premises.lean").write_text(
+            "import MathResearchTarget\nimport Mathlib.Tactic.Find\n\n"
+            "-- Add #check NAME or #find SIGNATURE here, then run `lake env lean Premises.lean`.\n"
+            "-- Try `#check MathResearchTarget.Goal` to check the imported declaration.\n",
+            encoding="utf-8",
         )
     except Exception:
         shutil.rmtree(directory)
