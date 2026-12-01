@@ -23,10 +23,12 @@ import (
 )
 
 type handlers struct {
-	core   *cliapp.ScenarioApp
-	client sttconnect.STTServiceClient
-	stream sttconnect.STTServiceClient
-	admin  sttconnect.STTAdminServiceClient
+	core    *cliapp.ScenarioApp
+	client  sttconnect.STTServiceClient
+	stream  sttconnect.STTServiceClient
+	admin   sttconnect.STTAdminServiceClient
+	jobs    sttconnect.RecordingJobsServiceClient
+	uploads sttconnect.RecordingUploadsServiceClient
 }
 
 type streamingHTTPClient struct {
@@ -104,10 +106,12 @@ func (c streamingHTTPClient) rebaseRequest(req *http.Request) error {
 func newHandlers(core *cliapp.ScenarioApp) *handlers {
 	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
 	return &handlers{
-		core:   core,
-		client: sttconnect.NewSTTServiceClient(httpClient, baseURL),
-		stream: NewStreamingSTTClient(core, baseURL),
-		admin:  sttconnect.NewSTTAdminServiceClient(httpClient, baseURL),
+		core:    core,
+		client:  sttconnect.NewSTTServiceClient(httpClient, baseURL),
+		stream:  NewStreamingSTTClient(core, baseURL),
+		admin:   sttconnect.NewSTTAdminServiceClient(httpClient, baseURL),
+		jobs:    sttconnect.NewRecordingJobsServiceClient(httpClient, baseURL),
+		uploads: sttconnect.NewRecordingUploadsServiceClient(httpClient, baseURL),
 	}
 }
 

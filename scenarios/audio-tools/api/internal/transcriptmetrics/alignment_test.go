@@ -1,6 +1,9 @@
 package transcriptmetrics
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestAlignCountsForEmptyAndMixedEdits(t *testing.T) {
 	tests := []struct {
@@ -24,22 +27,28 @@ func TestAlignCountsForEmptyAndMixedEdits(t *testing.T) {
 }
 
 func TestAlignOperationsDeterministicTieBreakAndIndices(t *testing.T) {
-	counts, ops := AlignOperations([]string{"a"}, []string{"b", "a"})
-	if counts != (EditCounts{Insertions: 1}) {
+	counts, ops := AlignOperations([]string{"alpha", "bravo", "charlie", "delta"}, []string{"alpha", "brown", "charlie", "echo", "delta"})
+	if counts != (EditCounts{Substitutions: 1, Insertions: 1}) {
 		t.Fatalf("counts = %+v", counts)
 	}
-	want := []EditOperation{{Kind: "insertion", HypothesisToken: "b", ReferenceIndex: -1, HypothesisIndex: 0}, {Kind: "match", ReferenceToken: "a", HypothesisToken: "a", ReferenceIndex: 0, HypothesisIndex: 1}}
-	if len(ops) != len(want) {
-		t.Fatalf("ops = %#v", ops)
+	want := []EditOperation{
+		{Kind: "match", ReferenceToken: "alpha", HypothesisToken: "alpha", ReferenceIndex: 0, HypothesisIndex: 0},
+		{Kind: "substitution", ReferenceToken: "bravo", HypothesisToken: "brown", ReferenceIndex: 1, HypothesisIndex: 1},
+		{Kind: "match", ReferenceToken: "charlie", HypothesisToken: "charlie", ReferenceIndex: 2, HypothesisIndex: 2},
+		{Kind: "insertion", HypothesisToken: "echo", ReferenceIndex: -1, HypothesisIndex: 3},
+		{Kind: "match", ReferenceToken: "delta", HypothesisToken: "delta", ReferenceIndex: 3, HypothesisIndex: 4},
 	}
-	for i := range want {
-		if ops[i] != want[i] {
-			t.Errorf("ops[%d] = %+v, want %+v", i, ops[i], want[i])
-		}
+	if !slices.Equal(ops, want) {
+		t.Fatalf("ops = %+v, want %+v", ops, want)
 	}
-	_, tied := AlignOperations([]string{"a"}, []string{"b"})
-	if len(tied) != 1 || tied[0].Kind != "substitution" {
-		t.Fatalf("equal-cost tie must prefer substitution: %+v", tied)
+	counts, ops = AlignOperations([]string{"alpha", "bravo"}, []string{"alpha"})
+	deletion := EditOperation{Kind: "deletion", ReferenceToken: "bravo", ReferenceIndex: 1, HypothesisIndex: -1}
+	if counts != (EditCounts{Deletions: 1}) || len(ops) != 2 || ops[1] != deletion {
+		t.Fatalf("deletion = %+v, ops = %+v", counts, ops)
+	}
+	tiedCounts, tied := AlignOperations([]string{"a", "b"}, []string{"b", "a"})
+	if tiedCounts != (EditCounts{Substitutions: 2}) || len(tied) != 2 || tied[0].Kind != "substitution" || tied[1].Kind != "substitution" {
+		t.Fatalf("equal-cost tie must prefer substitution: %+v, %+v", tiedCounts, tied)
 	}
 }
 
@@ -50,8 +59,8 @@ func TestWERRateDefinesEmptyReference(t *testing.T) {
 	if got := WER(nil, []string{"word"}).Rate(); got != 1 {
 		t.Fatalf("empty reference rate = %v", got)
 	}
-	result := WER([]string{"a", "b"}, []string{"a", "x", "c"})
-	if result.RefWords != 2 || result.HypWords != 3 || result.Total() != 2 || result.Rate() != 1 {
+	result := WER([]string{"the", "quick", "fox"}, []string{"the", "quick", "brown", "fox"})
+	if result.RefWords != 3 || result.HypWords != 4 || result.EditCounts != (EditCounts{Insertions: 1}) || result.Rate() != 1.0/3 {
 		t.Fatalf("unexpected WER result: %+v, rate=%v", result, result.Rate())
 	}
 }

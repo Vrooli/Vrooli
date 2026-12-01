@@ -289,6 +289,27 @@ func TestAcceptanceJoinReceiptBindsProviderCellToCompositeDeviceProfile(t *testi
 	require.Equal(t, "composite", cell["strategy"])
 }
 
+func TestSelectCompositeSourcesDoesNotRefreshExpiredSourceThroughComposite(t *testing.T) {
+	now := time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)
+	const row = "dictation-trust"
+	source := compositeSource{
+		ArtifactRef: "primary-run",
+		ObservedAt:  now.Add(-compositeEvidenceMaxAge + time.Minute),
+		Lane:        "native",
+		Claim:       map[string]any{"in_band": true, "negative_controls_passed": true},
+	}
+	machine, _, _, err := acceptanceJoinMachineJSON(map[string]compositeSource{row: source}, nil)
+	require.NoError(t, err)
+	composite := &experimentv1.QualificationEvidence{
+		EngineId: "acceptance-join", Strategy: "composite",
+		Kind: experimentv1.QualificationEvidenceKind_QUALIFICATION_EVIDENCE_KIND_ACCEPTANCE_COMPOSITE,
+		Passed: true, ArtifactRef: "compiled-run", MachineJson: string(machine), ObservedAt: timestamppb.New(now),
+	}
+	selected, missing := selectCompositeSources([]*experimentv1.QualificationEvidence{composite}, now.Add(2*time.Minute))
+	require.Empty(t, selected)
+	require.Contains(t, missing, row)
+}
+
 func keys(values map[string]compositeSource) []string {
 	result := make([]string, 0, len(values))
 	for key := range values {

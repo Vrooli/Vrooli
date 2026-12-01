@@ -12,7 +12,7 @@ import (
 
 func TestMeasureQualityRecordsRecognitionAndPresentationMetrics(t *testing.T) {
 	assertions := conformance.MeasureQuality(conformance.QualityObservation{
-		Reference:             "Hello world.",
+		Reference:             "hello, WORLD",
 		Hypothesis:            "Hello world.",
 		MaxWER:                0,
 		MinPunctuationRate:    0.5,

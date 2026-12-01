@@ -22,6 +22,10 @@ import (
 // action). Everything else keeps the legacy "provider_failure" code for
 // Connect clients.
 func streamErrorCode(err error) string {
+	var mismatch *sttchain.StreamCompositionError
+	if errors.As(err, &mismatch) {
+		return "composition_mismatch"
+	}
 	if err != nil && strings.Contains(err.Error(), "stt_busy") {
 		return "stt_busy"
 	}

@@ -304,7 +304,7 @@ func TestSplitChunkCutsFromProbeDuration(t *testing.T) {
 	require.Equal(t, []float64{0, 2, 4}, []float64{chunks[0].Start, chunks[1].Start, chunks[2].Start})
 	require.Equal(t, []float64{2, 2, 2}, []float64{chunks[0].Duration, chunks[1].Duration, chunks[2].Duration})
 
-	// Second chunk must be the absolute [2,4) window: input -ss 2 plus a
+	// Second chunk must be the absolute [2,4) window: output -ss 2 plus a
 	// 2-second output duration.
 	var secondTrim []string
 	for _, c := range fake.Calls {
@@ -317,7 +317,7 @@ func TestSplitChunkCutsFromProbeDuration(t *testing.T) {
 		}
 	}
 	require.NotNil(t, secondTrim, "no ffmpeg call for the second chunk: %v", fake.Calls)
-	require.True(t, hasSubsequence(secondTrim, "-ss", "2", "-i", "pipe:0", "-t", "2"), "%v", secondTrim)
+	require.True(t, hasSubsequence(secondTrim, "-i", "pipe:0", "-ss", "2", "-t", "2"), "%v", secondTrim)
 }
 
 func TestSplitUnknownDurationReturnsSingleChunk(t *testing.T) {
@@ -468,7 +468,7 @@ func TestTrimClampsEndToKnownDuration(t *testing.T) {
 	_, err := audio.Trim(context.Background(), []byte("X"), "wav", 0.5, 10, "wav")
 	require.NoError(t, err)
 	args := lastFfmpegCall(t, fake).Args
-	require.True(t, hasSubsequence(args, "-ss", "0.5", "-i", "pipe:0", "-t", "1.5"), "%v", args)
+	require.True(t, hasSubsequence(args, "-i", "pipe:0", "-ss", "0.5", "-t", "1.5"), "%v", args)
 }
 
 func TestSplitRejectsBoundaryBeyondKnownDuration(t *testing.T) {

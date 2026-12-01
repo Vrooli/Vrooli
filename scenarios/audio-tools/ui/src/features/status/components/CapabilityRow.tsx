@@ -117,6 +117,14 @@ export function CapabilityRow({ capability, renderProviderActions }: CapabilityR
           {stateLabel(tr, capability.effectiveState)}
         </Badge>
       </header>
+      {capability.dictationStream?.reason && (
+        <div className="space-y-1 text-sm text-app-muted-foreground">
+          <p>{capability.dictationStream.reason}</p>
+          {capability.dictationStream.operatorCommand && (
+            <code className="text-xs">{capability.dictationStream.operatorCommand}</code>
+          )}
+        </div>
+      )}
       {capability.providers.length === 0 ? (
         <p className="text-sm text-app-muted-foreground">{tr(strings.status.noProviders)}</p>
       ) : (

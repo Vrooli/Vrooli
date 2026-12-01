@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "audio-tools",
   "generator": "v1.0.0",
-  "manifest_hash": "a9c467e7ca9f435cfe06792d7354b2e4586214b9ee3633c8501702eca61c9d33",
+  "manifest_hash": "6de29359da3237c07beb7f6009dd8a7d935358edd721eb0b2520288e220b9ade",
   "commands": [
     {
       "path": "audio extract-metadata",
@@ -419,6 +419,46 @@
       "binding": "STTService.GetSupportedFormats",
       "declared_primitive": "action",
       "observed_primitive": "action"
+    },
+    {
+      "path": "stt recording-cancel",
+      "group": "stt",
+      "command": "recording-cancel",
+      "binding": "RecordingJobsService.CancelRecordingJob",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "stt recording-get",
+      "group": "stt",
+      "command": "recording-get",
+      "binding": "RecordingJobsService.GetRecordingJob",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "stt recording-list",
+      "group": "stt",
+      "command": "recording-list",
+      "binding": "RecordingJobsService.ListRecordingJobs",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "stt recording-retry",
+      "group": "stt",
+      "command": "recording-retry",
+      "binding": "RecordingJobsService.RetryRecordingJob",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "stt recording-submit",
+      "group": "stt",
+      "command": "recording-submit",
+      "binding": "RecordingJobsService.SubmitRecordingJob",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
     },
     {
       "path": "stt speaker-clips",

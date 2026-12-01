@@ -141,12 +141,37 @@ func TestSegmenterNormalizesWebMThroughVAD(t *testing.T) {
 	seg := New(Deps{Chain: chain, Selector: selector, Engine: engine})
 	events := make(chan sttchain.StreamEvent, 64)
 	start := sttchain.StreamStart{InputFormat: "webm"}
-	go func() { _ = seg.Run(ctx, start, stt.Defaults(), feed(testaudio.SpeechTonePauseTone3s(), 3), events) }()
+	encoded := feed(testaudio.SpeechTonePauseTone3s(), 3)
+	chunks := make(chan sttchain.AudioChunk, 3)
+	for sequence := uint64(0); sequence < 3; sequence++ {
+		chunk := <-encoded
+		chunk.Sequence = sequence
+		// The declared source timeline intentionally differs from the fake
+		// decoder's frame timeline. Its frame indexes must never reach clients.
+		chunk.StartSample = int64(sequence) * 14
+		chunk.EndSample = chunk.StartSample + 14
+		chunks <- chunk
+	}
+	close(chunks)
+	go func() { _ = seg.Run(ctx, start, stt.Defaults(), chunks, events) }()
+	transcript := make(chan sttchain.StreamEvent, 64)
+	var acknowledgements []*sttchain.AcknowledgementEvent
+	for ev := range events {
+		if ev.Kind == sttchain.StreamEventAcknowledgement {
+			acknowledgements = append(acknowledgements, ev.Acknowledgement)
+			continue
+		}
+		transcript <- ev
+	}
+	close(transcript)
 
-	segments, final, _ := collect(t, events)
+	segments, final, _ := collect(t, transcript)
 	require.Len(t, proc.Calls, 1, "a decode process must be started for webm input")
 	require.NotEmpty(t, segments, "expected at least one transcribed segment")
 	require.Equal(t, "hello", final)
+	require.Equal(t, []*sttchain.AcknowledgementEvent{{
+		ReceivedSequence: 2, ReceivedEndSample: 42, ProcessedSequence: 2, ProcessedEndSample: 42,
+	}}, acknowledgements)
 }
 
 // TestSegmenterPCMFastPathNoDecodeProcess declares PCM, so no ffmpeg

@@ -358,7 +358,7 @@
     },
     {
       "id": "openai-whisper",
-      "name": "OpenAI Whisper (BYOK)",
+      "name": "OpenAI Transcription (BYOK)",
       "description": "BYOK cloud speech-to-text provider",
       "kind": "byok_api",
       "tier": "byok",
@@ -388,7 +388,7 @@
         "label_key": "providers.openai-whisper.label",
         "description_key": "providers.openai-whisper.description"
       },
-      "byok_adapter_id": "stt.openai-whisper-v1"
+      "byok_adapter_id": "stt.openai-transcribe-v1"
     },
     {
       "id": "deepgram",

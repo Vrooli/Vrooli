@@ -23,7 +23,7 @@ var createTempFile = func(pattern string) (*os.File, error) {
 // -select_streams a:0 keeps the result audio-only: containers that also
 // carry video would otherwise put a video stream first and the metadata
 // parser would report its codec/sample-rate instead of the audio stream's.
-func runFfprobeJSON(ctx context.Context, audio []byte) ([]byte, error) {
+func runFfprobeJSON(ctx context.Context, audio []byte, inputFormat string) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -39,14 +39,15 @@ func runFfprobeJSON(ctx context.Context, audio []byte) ([]byte, error) {
 	if err := f.Close(); err != nil {
 		return nil, err
 	}
-	out, err := DefaultRunner.Run(ctx, "ffprobe", nil,
+	args := []string{
 		"-hide_banner",
 		"-v", "error",
 		"-select_streams", "a:0",
 		"-show_streams", "-show_format",
 		"-of", "json",
-		f.Name(),
-	)
+	}
+	args = append(args, rawPCMInputArgs(inputFormat)...)
+	out, err := DefaultRunner.Run(ctx, "ffprobe", nil, append(args, f.Name())...)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, fmt.Errorf("%w: %w", ctxErr, err)

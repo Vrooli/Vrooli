@@ -19,17 +19,6 @@ const (
 	defaultSeed         = int64(1)
 )
 
-// Clip is the subset of corpus/eval clip data needed to assemble an input.
-type Clip struct {
-	ID               string
-	PCM              []byte
-	SampleRate       int
-	Reference        string
-	Format           string
-	TimedReference   []inteval.TimedWord
-	TimingProvenance *inteval.TimingReferenceProvenance
-}
-
 // Spec describes one seeded long-form concatenation.
 type Spec struct {
 	Seed                  int64
@@ -46,7 +35,7 @@ type Realization struct {
 
 // Build concatenates corpus clips with zero-byte silence gaps. The same Spec
 // and same corpus snapshot produce byte-identical PCM and reference text.
-func Build(spec Spec, clips []Clip) (inteval.Clip, Realization, error) {
+func Build(spec Spec, clips []inteval.Clip) (inteval.Clip, Realization, error) {
 	if len(clips) == 0 {
 		return inteval.Clip{}, Realization{}, fmt.Errorf("experiment recipe: no clips to concatenate")
 	}
@@ -64,7 +53,7 @@ func Build(spec Spec, clips []Clip) (inteval.Clip, Realization, error) {
 	}
 
 	rng := rand.New(rand.NewSource(seed)) // #nosec G404 -- seeded math/rand selects deterministic long-form corpus samples.
-	var selected []Clip
+	var selected []inteval.Clip
 	target := time.Duration(spec.TargetDurationSeconds) * time.Second
 	total := time.Duration(0)
 	for len(selected) == 0 || (target > 0 && total < target) {
@@ -74,7 +63,7 @@ func Build(spec Spec, clips []Clip) (inteval.Clip, Realization, error) {
 			if len(selected) > 0 {
 				total += time.Duration(gapMs) * time.Millisecond
 			}
-			total += duration(clip)
+			total += clip.Duration()
 			selected = append(selected, clip)
 			if target > 0 && total >= target {
 				break
@@ -139,8 +128,8 @@ func Build(spec Spec, clips []Clip) (inteval.Clip, Realization, error) {
 	return out, Realization{ClipIDs: ids, Reference: reference, DurationMs: int64(out.Duration() / time.Millisecond)}, nil
 }
 
-func normalizeClips(clips []Clip) ([]Clip, error) {
-	out := make([]Clip, 0, len(clips))
+func normalizeClips(clips []inteval.Clip) ([]inteval.Clip, error) {
+	out := make([]inteval.Clip, 0, len(clips))
 	for _, c := range clips {
 		if c.ID == "" {
 			return nil, fmt.Errorf("experiment recipe: clip id is required")
@@ -161,13 +150,6 @@ func normalizeClips(clips []Clip) ([]Clip, error) {
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
-}
-
-func duration(c Clip) time.Duration {
-	if c.SampleRate <= 0 {
-		return 0
-	}
-	return time.Duration(float64(len(c.PCM)) / float64(c.SampleRate*2) * float64(time.Second))
 }
 
 func silence(ms int) []byte {

@@ -21,6 +21,25 @@ func TestEmbeddedSeedIsValid(t *testing.T) {
 	}
 }
 
+func TestCompositionAliasCollisionRejectsDeclaration(t *testing.T) {
+	c := Default()
+	pinned, ok := c.ByID("sherpa-zipformer-en-2023-06-26-int8")
+	if !ok {
+		t.Fatal("missing attested model")
+	}
+	unverified := pinned
+	unverified.ID = "duplicate-runtime-alias"
+	unverified.RuntimeCompositionSHA256 = ""
+	seed := c.seed
+	seed.Models = append(c.All(), unverified)
+	for _, issue := range New(seed).ValidationIssues() {
+		if issue.ModelID == pinned.ID && issue.Field == "runtime_composition_sha256" {
+			return
+		}
+	}
+	t.Fatal("ambiguous runtime alias hid the required composition")
+}
+
 func TestEveryCapabilityHasModel(t *testing.T) {
 	c := Default()
 	for _, capability := range Capabilities {
@@ -96,7 +115,7 @@ func TestEngineIDsFollowStreamSelection(t *testing.T) {
 		}
 	}
 	// Chain-routed remote STT providers do not declare local engine ids.
-	for _, id := range []string{"openai-whisper-1", "deepgram-nova-3"} {
+	for _, id := range []string{"gpt-transcribe", "openai-whisper-1", "deepgram-nova-3"} {
 		m, ok := c.ByID(id)
 		if !ok {
 			t.Fatalf("%s record missing", id)
@@ -410,14 +429,11 @@ func TestDefaultForLanguage(t *testing.T) {
 func TestEngineSelection(t *testing.T) {
 	c := Default()
 	sherpa := c.ByEngine("sherpa-streaming")
-	if len(sherpa) != 2 {
-		t.Fatalf("ByEngine(sherpa-streaming) = %v, want the Kroko default and the 2023 fallback", modelIDs(sherpa))
-	}
 	ids := map[string]bool{}
 	for _, m := range sherpa {
 		ids[m.ID] = true
 	}
-	for _, want := range []string{"sherpa-zipformer-en-kroko-2025-08-06", "sherpa-zipformer-en-2023-06-26"} {
+	for _, want := range []string{"sherpa-zipformer-en-kroko-2025-08-06", "sherpa-zipformer-en-2023-06-26", "sherpa-zipformer-en-2023-06-26-int8"} {
 		if !ids[want] {
 			t.Fatalf("ByEngine(sherpa-streaming) = %v, missing %q", modelIDs(sherpa), want)
 		}

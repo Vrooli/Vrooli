@@ -5,6 +5,8 @@ package eval
 import (
 	"fmt"
 	"math"
+
+	"audio-tools/internal/transcriptmetrics"
 )
 
 // TimedWord is one normalized-by-the-scorer reference or recognized word,
@@ -77,11 +79,12 @@ func ScoreTimestampDrift(reference, hypothesis []TimedWord) (TimestampDriftResul
 		return result, err
 	}
 	refTokens, hypTokens := make([]string, len(reference)), make([]string, len(hypothesis))
+	norm := transcriptmetrics.DefaultNormalizeOptions()
 	for i := range reference {
-		refTokens[i] = Normalize(reference[i].Word, DefaultNormalizeOptions())
+		refTokens[i] = transcriptmetrics.Normalize(reference[i].Word, norm)
 	}
 	for i := range hypothesis {
-		hypTokens[i] = Normalize(hypothesis[i].Word, DefaultNormalizeOptions())
+		hypTokens[i] = transcriptmetrics.Normalize(hypothesis[i].Word, norm)
 	}
 	var starts, ends, referenceTimes []float64
 	pairs, err := timestampMatches(refTokens, hypTokens)
@@ -311,8 +314,9 @@ func timestampMatchesWindow(reference, hypothesis []string) ([][2]int, error) {
 
 func validateTimedWords(label string, words []TimedWord) error {
 	var previousStart, previousEnd float64
+	norm := transcriptmetrics.DefaultNormalizeOptions()
 	for i, word := range words {
-		if Normalize(word.Word, DefaultNormalizeOptions()) == "" {
+		if transcriptmetrics.Normalize(word.Word, norm) == "" {
 			return fmt.Errorf("%s word %d has empty normalized text", label, i)
 		}
 		if math.IsNaN(word.Start) || math.IsInf(word.Start, 0) || math.IsNaN(word.End) || math.IsInf(word.End, 0) || word.Start < 0 || word.End < word.Start {

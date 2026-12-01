@@ -76,7 +76,7 @@ func (s settleAttemptState) run(audio []byte, audioBytes int) (*sttchain.Result,
 
 // flushOverlapTail performs the last bounded transcription for audio that has
 // not yet been committed when a stream ends or is cancelled. It returns the
-// updated committed text so Run retains ownership of session state.
+// updated committed text and any failure to account for the tail.
 func flushOverlapTail(
 	callCtx context.Context,
 	pcm []byte,
@@ -86,35 +86,28 @@ func flushOverlapTail(
 	hasVoiced bool,
 	transcribe func(context.Context, []byte) (*sttchain.Result, error),
 	events chan<- sttchain.StreamEvent,
-) string {
+) (string, error) {
 	if len(pcm)-committedAudioBytes <= 0 {
-		return committed
+		return committed, nil
 	}
 	tailBytes := append([]byte(nil), pcm[committedAudioBytes:]...)
 	result, err := transcribe(callCtx, tailBytes)
-	if err != nil {
-		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: fmt.Errorf(
-			"overlap-agree: final transcription failed for %d bytes; audio was not committed: %w", len(tailBytes), err)}
-		return committed
+	switch {
+	case err != nil:
+		err = fmt.Errorf("overlap-agree: final transcription failed for %d bytes; audio was not committed: %w", len(tailBytes), err)
+	case result == nil:
+		err = fmt.Errorf("overlap-agree: final transcription returned no result for %d bytes; audio was not committed", len(tailBytes))
+	case hasVoiced && strings.TrimSpace(result.Text) == "":
+		err = fmt.Errorf("overlap-agree: final transcription returned an empty transcript for %d bytes; audio was not committed", len(tailBytes))
 	}
-	if result == nil {
-		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: fmt.Errorf(
-			"overlap-agree: final transcription returned no result for %d bytes; audio was not committed", len(tailBytes))}
-		return committed
+	if err != nil {
+		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: err}
+		return committed, err
 	}
 	text := strings.TrimSpace(result.Text)
-	if text == "" {
-		// Empty output is expected when the remaining tail contains only
-		// silence. Preserve an error when voiced audio remains uncommitted.
-		if hasVoiced {
-			events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: fmt.Errorf(
-				"overlap-agree: final transcription returned an empty transcript for %d bytes; audio was not committed", len(tailBytes))}
-		}
-		return committed
-	}
 	newCommit, tail, _ := appendAfterAdvance(committed, text)
 	if len(newCommit) <= len(committed) || tail == "" {
-		return committed
+		return committed, nil
 	}
 	events <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{
 		Text:         tail,
@@ -125,7 +118,7 @@ func flushOverlapTail(
 		ModelID:      result.ModelID,
 		Confidence:   result.Confidence,
 	}}
-	return newCommit
+	return newCommit, nil
 }
 
 // agreementCommitState carries session state for resolving a local agreement,

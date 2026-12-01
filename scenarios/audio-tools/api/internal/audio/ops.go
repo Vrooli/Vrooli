@@ -24,18 +24,15 @@ type Metadata struct {
 // Trim returns audio[start:end] re-encoded into outFormat (defaults to
 // the input format when outFormat is empty). end==0 means EOF.
 //
-// Seeking semantics: `-ss` sits before `-i`, so it is an input seek
-// (ffmpeg decodes and discards for non-seekable pipes). The remaining
-// window is expressed as an output `-t` *duration* rather than `-to`,
-// because an output `-to` is measured on the output timeline, which is
-// reset by the input seek and would therefore extend the clip instead of
-// ending it at end_seconds.
+// Decode and discard to start using output -ss. Input seeking on a pipe
+// can report success without producing samples because it is not seekable.
+// -t expresses the remaining window as a duration in the output timeline.
 func Trim(ctx context.Context, audio []byte, format string, start, end float64, outFormat string) ([]byte, error) {
 	// A start beyond the real end otherwise yields a header-only WAV with a
 	// successful status. Probe best-effort: when ffprobe is unavailable,
 	// ffmpeg remains the authority and trimming still works.
 	inputDuration := 0.0
-	if meta, err := Probe(ctx, audio); err == nil && isFinitePositive(meta.DurationSeconds) {
+	if meta, err := ProbeWithInput(ctx, audio, format); err == nil && isFinitePositive(meta.DurationSeconds) {
 		inputDuration = meta.DurationSeconds
 	}
 	return trimWithDuration(ctx, audio, format, start, end, outFormat, inputDuration)
@@ -68,7 +65,7 @@ func trimWithDuration(ctx context.Context, audio []byte, format string, start, e
 			end = inputDuration
 		}
 	}
-	args := []string{"-ss", strconv.FormatFloat(start, 'f', -1, 64), "-i", "pipe:0"}
+	args := append(rawPCMInputArgs(format), "-i", "pipe:0", "-ss", strconv.FormatFloat(start, 'f', -1, 64))
 	if end > start {
 		duration := end - start
 		args = append(args, "-t", strconv.FormatFloat(duration, 'f', -1, 64))
@@ -104,7 +101,7 @@ func Fade(ctx context.Context, audio []byte, format string, fadeIn, fadeOut floa
 		filters = append(filters, fmt.Sprintf("afade=t=in:st=0:d=%g", fadeIn))
 	}
 	if fadeOut > 0 {
-		start, ok := fadeOutStart(ctx, audio, fadeOut)
+		start, ok := fadeOutStart(ctx, audio, format, fadeOut)
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -118,7 +115,7 @@ func Fade(ctx context.Context, audio []byte, format string, fadeIn, fadeOut floa
 			)
 		}
 	}
-	args := []string{"-i", "pipe:0"}
+	args := append(rawPCMInputArgs(format), "-i", "pipe:0")
 	if len(filters) > 0 {
 		args = append(args, "-af", strings.Join(filters, ","))
 	}
@@ -130,8 +127,8 @@ func Fade(ctx context.Context, audio []byte, format string, fadeIn, fadeOut floa
 // duration should begin. ok is false when the duration cannot be
 // determined, in which case callers must use a duration-independent
 // fallback instead of misplacing the fade at t=0.
-func fadeOutStart(ctx context.Context, audio []byte, fadeOut float64) (start float64, ok bool) {
-	meta, err := Probe(ctx, audio)
+func fadeOutStart(ctx context.Context, audio []byte, format string, fadeOut float64) (start float64, ok bool) {
+	meta, err := ProbeWithInput(ctx, audio, format)
 	if err != nil || meta.DurationSeconds <= 0 {
 		return 0, false
 	}
@@ -153,11 +150,11 @@ func Volume(ctx context.Context, audio []byte, format string, gainDB float64, ou
 			outFormat = "wav"
 		}
 	}
-	return runFfmpeg(ctx, audio,
-		"-i", "pipe:0",
+	args := append(rawPCMInputArgs(format), "-i", "pipe:0",
 		"-af", fmt.Sprintf("volume=%gdB", gainDB),
 		"-f", muxerFor(outFormat), "pipe:1",
 	)
+	return runFfmpeg(ctx, audio, args...)
 }
 
 // Normalize applies loudnorm (EBU R128 by default) or peak/rms
@@ -170,10 +167,16 @@ func Normalize(ctx context.Context, audio []byte, format, method string, targetL
 
 // Probe runs ffprobe -of json and returns parsed metadata.
 func Probe(ctx context.Context, audio []byte) (Metadata, error) {
+	return ProbeWithInput(ctx, audio, "")
+}
+
+// ProbeWithInput uses the supplied geometry for raw PCM and detects containers
+// from their bytes.
+func ProbeWithInput(ctx context.Context, audio []byte, inputFormat string) (Metadata, error) {
 	if !hasFfprobe() {
 		return Metadata{}, ErrFFmpegMissing
 	}
-	out, err := runFfprobeJSON(ctx, audio)
+	out, err := runFfprobeJSON(ctx, audio, inputFormat)
 	if err != nil {
 		return Metadata{}, err
 	}
@@ -290,7 +293,7 @@ func Split(ctx context.Context, audio []byte, format string, chunkSeconds float6
 	var cuts []float64
 	var inputDuration float64
 	if chunkSeconds > 0 {
-		meta, err := Probe(ctx, audio)
+		meta, err := ProbeWithInput(ctx, audio, format)
 		if err != nil {
 			return nil, fmt.Errorf("probe: %w", err)
 		}
@@ -315,7 +318,7 @@ func Split(ctx context.Context, audio []byte, format string, chunkSeconds float6
 		// must not turn a valid explicit-boundary split into a failure. With
 		// no boundaries the whole input is one chunk, so skip the probe.
 		if len(boundaries) > 0 {
-			if meta, err := Probe(ctx, audio); err == nil && isFinitePositive(meta.DurationSeconds) {
+			if meta, err := ProbeWithInput(ctx, audio, format); err == nil && isFinitePositive(meta.DurationSeconds) {
 				inputDuration = meta.DurationSeconds
 				for i, b := range boundaries {
 					if b >= inputDuration {
@@ -388,6 +391,9 @@ func Split(ctx context.Context, audio []byte, format string, chunkSeconds float6
 // validateBoundaries rejects the boundary sets that would otherwise
 // produce empty, backwards, or negative-start chunks.
 func validateBoundaries(boundaries []float64) error {
+	if len(boundaries) > maxSplitChunks {
+		return fmt.Errorf("%w: too many boundaries_seconds (more than %d)", ErrInvalidArgument, maxSplitChunks)
+	}
 	prev := 0.0
 	for i, v := range boundaries {
 		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
@@ -405,10 +411,14 @@ func validateBoundaries(boundaries []float64) error {
 // known is false when any source cannot be probed or reports no duration, in
 // which case callers must not reject the request: ffmpeg remains the final
 // authority and the empty-output guard reports a failure.
-func shortestSourceDuration(ctx context.Context, sources [][]byte) (float64, bool) {
+func shortestSourceDuration(ctx context.Context, sources [][]byte, formats []string) (float64, bool) {
 	shortest := 0.0
-	for _, src := range sources {
-		meta, err := Probe(ctx, src)
+	for i, src := range sources {
+		format := ""
+		if i < len(formats) {
+			format = formats[i]
+		}
+		meta, err := ProbeWithInput(ctx, src, format)
 		if err != nil || !isFinitePositive(meta.DurationSeconds) {
 			return 0, false
 		}
@@ -455,7 +465,7 @@ func Merge(ctx context.Context, sources [][]byte, formats []string, outFormat st
 		outFormat = "wav"
 	}
 	if crossfade > 0 && len(sources) > 1 {
-		if shortest, known := shortestSourceDuration(ctx, sources); known && crossfade >= shortest {
+		if shortest, known := shortestSourceDuration(ctx, sources, formats); known && crossfade >= shortest {
 			return nil, fmt.Errorf("%w: crossfade_seconds (%g) must be shorter than the shortest source (%g s); ffmpeg otherwise writes an empty stream",
 				ErrInvalidArgument, crossfade, shortest)
 		}
@@ -475,8 +485,8 @@ func Merge(ctx context.Context, sources [][]byte, formats []string, outFormat st
 
 	args := []string{}
 	for i, p := range tmp.paths {
-		if i < len(formats) && formats[i] != "" {
-			args = append(args, "-f", demuxerFor(formats[i]))
+		if i < len(formats) {
+			args = append(args, inputFormatArgs(formats[i])...)
 		}
 		args = append(args, "-i", p)
 	}

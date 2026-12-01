@@ -16,22 +16,23 @@ import (
 
 func hallucinatingChain(seen *sttchain.Request, text string) *sttchain.Chain {
 	return sttchain.NewChain(sttchain.Options{
-		EnableVrooli: true,
-		Vrooli: sttchain.NewVrooliProvider(&sttmocks.FakeVrooliClient{
+		EnableBYOK: true,
+		BYOK: sttchain.NewBYOKProvider(map[string]sttchain.BYOKAdapter{"fixture": &sttmocks.FakeBYOK{
+			IDStr:     "fixture",
 			Available: true,
-			TranscribeFn: func(_ context.Context, _, _ string, req sttchain.Request) (*sttchain.Result, error) {
+			TranscribeFn: func(_ context.Context, _ string, req sttchain.Request) (*sttchain.Result, error) {
 				*seen = req
 				return &sttchain.Result{
 					Text:             text,
 					DetectedLanguage: "en",
-					Tier:             sttchain.TierVrooli,
-					ProviderID:       "lpbs",
+					Tier:             sttchain.TierBYOK,
+					ProviderID:       "fixture",
 					ModelID:          "fake",
 					Latency:          time.Millisecond,
 					Confidence:       &sttchain.Confidence{NoSpeechProb: 0.99, AvgLogProb: -2.5},
 				}, nil
 			},
-		}),
+		}}),
 	})
 }
 
@@ -40,7 +41,8 @@ func TestConnectTranscribe_FiltersKnownHallucinationAndSetsVADFilter(t *testing.
 	chain := hallucinatingChain(&seen, "Thanks for watching!")
 	c := newSTTRuntimeClient(t, Deps{Chain: chain})
 	req := connect.NewRequest(&sttv1.TranscribeRequest{Audio: []byte("x")})
-	req.Header().Set("X-Audio-LPBS-Token", "tok")
+	req.Header().Set("X-Audio-BYOK-Provider", "fixture")
+	req.Header().Set("X-Audio-BYOK-Key", "fixture-key")
 	resp, err := c.Transcribe(context.Background(), req)
 	require.NoError(t, err)
 	require.Equal(t, "", resp.Msg.GetText())
@@ -52,17 +54,19 @@ func TestConnectTranscribe_FiltersKnownHallucinationAndSetsVADFilter(t *testing.
 
 func TestConnectTranscribe_PreservesLegitimateSpeech(t *testing.T) {
 	chain := sttchain.NewChain(sttchain.Options{
-		EnableVrooli: true,
-		Vrooli: sttchain.NewVrooliProvider(&sttmocks.FakeVrooliClient{
+		EnableBYOK: true,
+		BYOK: sttchain.NewBYOKProvider(map[string]sttchain.BYOKAdapter{"fixture": &sttmocks.FakeBYOK{
+			IDStr:     "fixture",
 			Available: true,
 			Result: &sttchain.Result{
-				Text: "hello world", Tier: sttchain.TierVrooli, ProviderID: "lpbs", Latency: time.Millisecond,
+				Text: "hello world", Tier: sttchain.TierBYOK, ProviderID: "fixture", Latency: time.Millisecond,
 			},
-		}),
+		}}),
 	})
 	c := newSTTRuntimeClient(t, Deps{Chain: chain})
 	req := connect.NewRequest(&sttv1.TranscribeRequest{Audio: []byte("x")})
-	req.Header().Set("X-Audio-LPBS-Token", "tok")
+	req.Header().Set("X-Audio-BYOK-Provider", "fixture")
+	req.Header().Set("X-Audio-BYOK-Key", "fixture-key")
 	resp, err := c.Transcribe(context.Background(), req)
 	require.NoError(t, err)
 	require.Equal(t, "hello world", resp.Msg.GetText())

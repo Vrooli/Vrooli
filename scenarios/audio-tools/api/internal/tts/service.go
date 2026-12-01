@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"audio-tools/internal/audio"
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/logx"
 )
@@ -314,6 +315,10 @@ func (s *Service) Synthesize(ctx context.Context, in SynthesizeInput) (Synthesiz
 	// after cancellation merely because the transport delivered all bytes.
 	if ctx.Err() != nil {
 		return SynthesizeResult{}, ctx.Err()
+	}
+	if err := audio.CompleteStreamedWAV(data); err != nil {
+		s.logger().Printf("tts-synthesize: complete WAV: %v", err)
+		return SynthesizeResult{}, fmt.Errorf("%w: synthesis returned incomplete WAV audio", ErrInternal)
 	}
 
 	if normalized.EventID != "" && s.deps.PutCache != nil && len(data) > 0 {

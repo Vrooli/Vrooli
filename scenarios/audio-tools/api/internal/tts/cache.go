@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"audio-tools/internal/audio"
+
 	"github.com/vrooli/api-core/schedule"
 )
 
@@ -261,18 +263,21 @@ func (c *Cache) loadDiskEntryLocked(hash string) (*CacheEntry, bool) {
 		c.removeDiskLocked(hash)
 		return nil, false
 	}
-	audio, err := os.ReadFile(audioPath)
-	if err != nil || len(audio) > c.maxSize {
+	data, err := os.ReadFile(audioPath)
+	if err != nil || len(data) > c.maxSize {
 		c.removeDiskLocked(hash)
 		return nil, false
 	}
-	entry := &CacheEntry{Audio: audio, ContentType: metadata.ContentType, CreatedAt: metadata.CreatedAt, eventID: metadata.EventID}
-	for c.currSize+len(audio) > c.maxSize && len(c.order) > 0 {
+	if err := audio.CompleteStreamedWAV(data); err != nil {
+		return nil, false
+	}
+	entry := &CacheEntry{Audio: data, ContentType: metadata.ContentType, CreatedAt: metadata.CreatedAt, eventID: metadata.EventID}
+	for c.currSize+len(data) > c.maxSize && len(c.order) > 0 {
 		c.evictOldest()
 	}
 	c.entries[hash] = entry
 	c.order = append(c.order, hash)
-	c.currSize += len(audio)
+	c.currSize += len(data)
 	return entry, true
 }
 

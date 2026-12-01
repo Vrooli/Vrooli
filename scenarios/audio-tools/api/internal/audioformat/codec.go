@@ -19,6 +19,8 @@
 package audioformat
 
 import (
+	"audio-tools/internal/audio"
+
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 )
 
@@ -27,7 +29,7 @@ import (
 // PCM at 16 kHz mono. An inbound sample-rate hint describes the bytes the
 // client sends; it never changes this target.
 const (
-	CanonicalSampleRate     = 16000
+	CanonicalSampleRate     = audio.CanonicalPCMSampleRate
 	CanonicalChannels       = 1
 	CanonicalBytesPerSample = 2 // s16le
 )

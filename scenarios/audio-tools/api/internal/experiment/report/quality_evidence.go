@@ -5,6 +5,7 @@ package report
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"audio-tools/internal/acceptance"
@@ -20,9 +21,15 @@ const (
 	qualityMeasurementSchema = "corpus-quality-subgroups-v1"
 )
 
-var requiredQualityAccents = []string{"uk", "us", "south_african"}
+// An empty accent is the aggregate condition, before the required subgroups.
+var qualityAccents = []string{"", "uk", "us", "south_african"}
 
 type qualityCounts struct{ edits, words int }
+
+type qualityGroup struct {
+	condition intcorpus.QualityCondition
+	accent    string
+}
 
 // QualityEvidenceForReport turns a completed report into one persisted
 // transcript-free quality receipt per provider cell. It is deliberately
@@ -111,10 +118,6 @@ func QualityEvidenceForReport(clips []intcorpus.Clip, report inteval.EvalReport,
 }
 
 func measuredCohortClips(clips []intcorpus.Clip, report inteval.EvalReport) []intcorpus.Clip {
-	byID := make(map[string]intcorpus.Clip, len(clips))
-	for _, clip := range clips {
-		byID[clip.ID] = clip
-	}
 	ids := make(map[string]struct{})
 	for _, cell := range report.PerStrategy {
 		for _, measured := range cell.PerClip {
@@ -149,7 +152,7 @@ func assessQualityCell(clips []intcorpus.Clip, cell inteval.StrategyReport, meas
 		byID[clip.ID] = clip
 	}
 	seen := make(map[string]bool, len(cell.PerClip))
-	groups := map[string]qualityCounts{}
+	groups := map[qualityGroup]qualityCounts{}
 	for _, clip := range cell.PerClip {
 		meta, ok := byID[clip.ClipID]
 		if !ok {
@@ -161,52 +164,46 @@ func assessQualityCell(clips []intcorpus.Clip, cell inteval.StrategyReport, meas
 			continue
 		}
 		seen[clip.ClipID] = true
-		condition := qualityConditionGroup(meta)
-		g := groups[condition]
-		g.edits += clip.WER.EditCounts.Total()
-		g.words += clip.WER.RefWords
-		groups[condition] = g
+		condition := meta.QualityCondition()
 		accent := qualityAccent(meta.Tags)
+		keys := []qualityGroup{{condition: condition}, {condition, accent}}
 		if accent == "" {
 			reasons = append(reasons, fmt.Sprintf("clip %q has no recognized accent group", meta.ID))
-			continue
+			keys = keys[:1]
 		}
-		key := "accent_noise:" + accent + ":" + strings.TrimPrefix(condition, "noisy_")
-		g = groups[key]
-		g.edits += clip.WER.EditCounts.Total()
-		g.words += clip.WER.RefWords
-		groups[key] = g
+		for _, key := range keys {
+			g := groups[key]
+			g.edits += clip.WER.EditCounts.Total()
+			g.words += clip.WER.RefWords
+			groups[key] = g
+		}
 	}
 	if len(seen) != len(clips) {
 		reasons = append(reasons, fmt.Sprintf("report covers %d of %d corpus clips", len(seen), len(clips)))
 	}
 	metrics := make([]qualityMetric, 0, 12)
-	for _, spec := range []struct {
-		name string
-		max  float64
-	}{
-		{"clean", maxQualityCleanWER}, {"noisy_20db", maxQualityNoisyWER}, {"noisy_10db", maxQualityNoisyWER},
-	} {
-		appendQualityMetric(&metrics, &reasons, groups, spec.name, "", spec.name, spec.name, spec.max)
-	}
-	for _, accent := range requiredQualityAccents {
+	for _, accent := range qualityAccents {
 		for _, spec := range []struct {
-			condition string
+			condition intcorpus.QualityCondition
 			max       float64
-		}{{"clean", maxQualityCleanWER}, {"noisy_20db", maxQualityNoisyWER}, {"noisy_10db", maxQualityNoisyWER}} {
-			name := "accent_noise:" + accent + ":" + strings.TrimPrefix(spec.condition, "noisy_")
-			appendQualityMetric(&metrics, &reasons, groups, name, accent, name, spec.condition, spec.max)
+		}{{intcorpus.QualityClean, maxQualityCleanWER}, {intcorpus.QualityNoisy20dB, maxQualityNoisyWER}, {intcorpus.QualityNoisy10dB, maxQualityNoisyWER}} {
+			group := qualityGroup{spec.condition, accent}
+			appendQualityMetric(&metrics, &reasons, group, groups[group], spec.max)
 		}
 	}
 	return len(reasons) == 0, metrics, reasons
 }
 
-func appendQualityMetric(metrics *[]qualityMetric, reasons *[]string, groups map[string]qualityCounts, name, accent, key, condition string, max float64) {
-	g, ok := groups[key]
-	metric := qualityMetric{Name: name, Condition: condition, Accent: accent, MaxWER: max, RefWords: g.words, Available: ok && g.words > 0}
-	if strings.HasSuffix(condition, "20db") {
+func appendQualityMetric(metrics *[]qualityMetric, reasons *[]string, group qualityGroup, counts qualityCounts, max float64) {
+	name := string(group.condition)
+	if group.accent != "" {
+		name = "accent_noise:" + group.accent + ":" + strings.TrimPrefix(name, "noisy_")
+	}
+	metric := qualityMetric{Name: name, Condition: string(group.condition), Accent: group.accent, MaxWER: max, RefWords: counts.words, Available: counts.words > 0}
+	switch group.condition {
+	case intcorpus.QualityNoisy20dB:
 		metric.SNRDB = 20
-	} else if strings.HasSuffix(condition, "10db") {
+	case intcorpus.QualityNoisy10dB:
 		metric.SNRDB = 10
 	}
 	if !metric.Available {
@@ -214,7 +211,7 @@ func appendQualityMetric(metrics *[]qualityMetric, reasons *[]string, groups map
 		*metrics = append(*metrics, metric)
 		return
 	}
-	wer := float64(g.edits) / float64(g.words)
+	wer := float64(counts.edits) / float64(counts.words)
 	metric.WER = &wer
 	*metrics = append(*metrics, metric)
 	if wer > max {
@@ -229,7 +226,7 @@ func qualityAccent(tags []string) string {
 			continue
 		}
 		candidate := strings.TrimPrefix(tag, "accent_")
-		if candidate != "uk" && candidate != "us" && candidate != "south_african" {
+		if candidate == "" || !slices.Contains(qualityAccents, candidate) {
 			return ""
 		}
 		if accent != "" && accent != candidate {
@@ -250,32 +247,12 @@ func qualityCellPrerequisiteReasons(reasons []string, cell inteval.StrategyRepor
 	if strings.TrimSpace(cell.EngineID) == "" || strings.TrimSpace(cell.ModelID) == "" || strings.TrimSpace(string(cell.Strategy)) == "" {
 		reasons = append(reasons, "provider cell identity is incomplete")
 	}
-	if !qualitySafetyPassed(cell.Safety) {
+	// An omitted safety observation is also ineligible for promotion.
+	if !cell.Safety.Passed {
 		reasons = append(reasons, "report safety gate failed")
 		reasons = append(reasons, cell.Safety.Reasons...)
 	}
 	return reasons
-}
-
-func qualityConditionGroup(meta intcorpus.Clip) string {
-	group := string(meta.NoiseCondition)
-	if meta.NoiseCondition == intcorpus.NoiseNoisy {
-		if meta.SNRDB == 20 {
-			return "noisy_20db"
-		}
-		if meta.SNRDB == 10 {
-			return "noisy_10db"
-		}
-	}
-	return group
-}
-
-// qualitySafetyPassed requires an explicit evaluated safety result. A quality
-// receipt must not promote a report whose evaluated clips contain a retraction
-// or threshold-sized dropped span, even when subgroup WER is in band; reports
-// that omitted safety observation are also not eligible for promotion.
-func qualitySafetyPassed(safety inteval.SafetyGateReport) bool {
-	return safety.Passed
 }
 
 func qualityDeviceProfile(lane string) string {

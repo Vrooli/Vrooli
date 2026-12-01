@@ -57,7 +57,7 @@ func TestRunEgressSurfacesCaptureFailureBeforeDone(t *testing.T) {
 
 	out := make(chan sttchain.StreamEvent, 4)
 	done := make(chan error, 1)
-	runEgress(context.Background(), nil, nil, inner, out, failures, done)
+	runEgress(context.Background(), nil, nil, inner, out, failures, nil, done)
 	close(out)
 
 	got := drain(out)

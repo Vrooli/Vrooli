@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/identity"
 	_ "modernc.org/sqlite"
@@ -142,8 +143,11 @@ func TestSQLJournalPersistsConfirmedSettlementAndSerializesTransitions(t *testin
 			failures++
 		}
 	}
-	require.Equal(t, 1, successes)
-	require.Equal(t, 1, failures)
+	require.Equal(t, 2, successes)
+	require.Zero(t, failures)
+	conflict := usage
+	conflict.CostMicros++
+	require.Error(t, journal.Transition(ctx, op.OperationID, "settlement_pending", "settled", conflict))
 	recoverable, err := journal.Recoverable(ctx, "owner-1")
 	require.NoError(t, err)
 	require.Empty(t, recoverable)
@@ -202,4 +206,80 @@ func TestReconcileJournalUsesLPBSRecoveryAndKeepsUnknownPending(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, otherRows, 1)
 	require.Equal(t, "op-other-user", otherRows[0].OperationID)
+}
+
+func TestReconcileJournalRetriesOnlyMeasuredSettlementAfterRestart(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "duplex.sqlite")
+	db := openJournalDB(t, path)
+	journal, err := NewSQLJournal(db)
+	require.NoError(t, err)
+	ctx := verifiedUserContext(t)
+	owner, err := verifiedHumanOwnerKey(ctx)
+	require.NoError(t, err)
+	usage := ProviderUsage{ProviderReceiptID: "known-provider-receipt", Provider: "provider", Model: "model", CostMicros: 12, ActiveSeconds: 3, PausedSeconds: 2}
+	for _, id := range []string{"missing-reservation", "measured", "already-settled", "unknown", "mismatched"} {
+		op := JournalOperation{OperationID: id, OwnerKey: owner, ProviderID: usage.Provider, ModelID: usage.Model, BudgetMicros: 100}
+		require.NoError(t, journal.Create(ctx, op))
+		if id == "missing-reservation" {
+			continue
+		}
+		require.NoError(t, journal.Transition(ctx, id, "reserve_pending", "reserved", ProviderUsage{}))
+		require.NoError(t, journal.Transition(ctx, id, "reserved", "dispatch_pending", ProviderUsage{}))
+		require.NoError(t, journal.Transition(ctx, id, "dispatch_pending", "dispatched", ProviderUsage{}))
+		if id != "unknown" {
+			require.NoError(t, journal.Transition(ctx, id, "dispatched", "settlement_pending", usage))
+			require.NoError(t, journal.Transition(ctx, id, "settlement_pending", "uncertain", ProviderUsage{}))
+		}
+	}
+	require.NoError(t, db.Close())
+	reopened := openJournalDB(t, path)
+	recovery, err := NewSQLJournal(reopened)
+	require.NoError(t, err)
+
+	var mu sync.Mutex
+	var settled []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		id, method, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, accountCreditLifecycleBasePath+"/"), "/")
+		if !assert.Equal(t, "Bearer human-access", r.Header.Get("Authorization")) {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if id == "missing-reservation" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		response := lifecycleRecoveryResponse{ReservationID: id, Phase: "uncertain"}
+		if id == "mismatched" {
+			response.ProviderReceiptID = "different-provider-receipt"
+		}
+		if id == "already-settled" {
+			response.Phase, response.ProviderReceiptID = "settled", usage.ProviderReceiptID
+		}
+		if method == "settle-usd-v1" {
+			var body lifecycleSettlement
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+			assert.Equal(t, lifecycleSettlement{ProviderReceiptID: usage.ProviderReceiptID, Model: usage.Model, Provider: usage.Provider, CostMicros: 12, ActiveSeconds: 3, PausedSeconds: 2}, body)
+			settled = append(settled, id)
+			response.Phase = "settled"
+		}
+		_ = json.NewEncoder(w).Encode(response)
+	}))
+	defer server.Close()
+	client, err := NewAccountCreditClient(server.URL, testAccountToken("service-token"), server.Client())
+	require.NoError(t, err)
+	err = client.ReconcileJournal(ctx, recovery)
+	require.ErrorContains(t, err, "missing-reservation")
+	require.ErrorContains(t, err, "mismatched")
+	rows, err := recovery.Recoverable(ctx, owner)
+	require.NoError(t, err)
+	require.Len(t, rows, 3)
+	var complete int
+	require.NoError(t, reopened.QueryRow(`SELECT COUNT(*) FROM duplex_accounting_operations WHERE phase='settled' AND operation_id IN ('measured','already-settled')`).Scan(&complete))
+	require.Equal(t, 2, complete)
+	require.Error(t, client.ReconcileJournal(ctx, recovery))
+	mu.Lock()
+	defer mu.Unlock()
+	require.Equal(t, []string{"measured"}, settled)
 }

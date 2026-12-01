@@ -56,6 +56,7 @@ func (i Issue) String() string {
 }
 
 var languageTagPattern = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
+var runtimeCompositionPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // ValidationIssues returns every finding, in deterministic order. An empty
 // slice means the seed satisfies the registry contract.
@@ -114,6 +115,15 @@ func newIssue(code, modelID, field, format string, args ...any) Issue {
 func (c *Catalog) validateModel(m Model, seenIDs map[string]struct{}, lookups validationLookups) []Issue {
 	issues := validateModelIdentity(m, seenIDs, lookups.capabilities)
 	issues = append(issues, validateModelRuntime(m, lookups, lookups.readinesses)...)
+	if m.RuntimeCompositionSHA256 != "" {
+		for _, engineID := range m.EngineIDs {
+			_, canonical := c.ByEngineModelID(engineID, m.ID)
+			_, runtime := c.ByEngineModelID(engineID, m.RuntimeModelID)
+			if !canonical || !runtime {
+				issues = append(issues, newIssue(IssueInvalidRuntime, m.ID, "runtime_composition_sha256", "composition model identifiers must resolve uniquely for engine %q", engineID))
+			}
+		}
+	}
 	issues = append(issues, validateModelLicense(m)...)
 	issues = append(issues, c.validateModelProviders(m)...)
 	issues = append(issues, validateModelEngines(m)...)
@@ -156,6 +166,10 @@ func validateModelRuntime(m Model, lookups validationLookups, readinesses map[st
 	}
 	if m.RuntimeModelID != "" && strings.TrimSpace(m.RuntimeModelID) != m.RuntimeModelID {
 		issues = append(issues, newIssue(IssueInvalidRuntime, m.ID, "runtime_model_id", "runtime model id must not have surrounding whitespace"))
+	}
+	if m.RuntimeCompositionSHA256 != "" &&
+		(!runtimeCompositionPattern.MatchString(m.RuntimeCompositionSHA256) || m.RuntimeModelID == "" || len(m.EngineIDs) == 0) {
+		issues = append(issues, newIssue(IssueInvalidRuntime, m.ID, "runtime_composition_sha256", "composition requires a lowercase SHA-256, a runtime model ID, and a bound engine"))
 	}
 	if m.BatchAdapterID != "" {
 		knownAdapters := stringSet(BatchAdapterIDs)

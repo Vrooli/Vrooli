@@ -25,6 +25,7 @@ import (
 	"audio-tools/internal/stt/egress"
 	"audio-tools/internal/stt/ingress"
 	"audio-tools/internal/stt/quality"
+	"audio-tools/internal/stt/session"
 	"audio-tools/internal/sttengine"
 )
 
@@ -71,29 +72,16 @@ func New(deps Deps) *Segmenter {
 	return &Segmenter{deps: deps}
 }
 
-// Run drives the session: negotiates a strategy via the selector,
-// invokes Strategy.Run, and closes events when the strategy returns
-// (success or error). The strategy is responsible for emitting a
-// terminal StreamEventDone; Run does not synthesize one.
-//
-// Run respects ctx cancellation: when ctx fires before the strategy
-// returns, the strategy sees it via the same ctx and is expected to
-// drain and exit promptly.
-func (s *Segmenter) Run(
-	ctx context.Context,
-	start sttchain.StreamStart,
-	cfg stt.StreamConfig,
-	chunks <-chan sttchain.AudioChunk,
-	events chan<- sttchain.StreamEvent,
-) error {
-	defer close(events)
+// ObserveRoute resolves admission for an ordinary stream without opening a
+// provider stream or changing local resource lifecycle.
+func (s *Segmenter) ObserveRoute(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig) (stt.Selection, string, error) {
+	return s.selectRoute(ctx, start, cfg, true)
+}
 
+func (s *Segmenter) selectRoute(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig, observe bool) (stt.Selection, string, error) {
 	if s == nil || s.deps.Chain == nil || s.deps.Selector == nil {
-		err := fmt.Errorf("audio-tools/stt/segmenter: Segmenter requires a Chain and Selector")
-		emitTerminal(events, err)
-		return err
+		return stt.Selection{}, "", fmt.Errorf("audio-tools/stt/segmenter: Segmenter requires a Chain and Selector")
 	}
-
 	// Resolve + stamp the active engine id onto the start so the chain can
 	// pick the right Local-tier provider (Whisper vs Kyutai). Both are
 	// Local-tier engines distinguished only by this id; resolving it here
@@ -112,18 +100,36 @@ func (s *Segmenter) Run(
 		if engineID == "" && !resolverRejected {
 			engineID = s.deps.Registry.ResolveEngineID(func(id string) bool {
 				e, ok := s.deps.Registry.Engine(id)
-				return ok && s.deps.Chain.LocalEngineAvailable(ctx, id) && e.Kind == sttengine.KindLocalResource
+				if !ok || e.Kind != sttengine.KindLocalResource {
+					return false
+				}
+				if observe {
+					return s.deps.Chain.LocalEngineServiceable(ctx, id)
+				}
+				return s.deps.Chain.LocalEngineAvailable(ctx, id)
 			})
 		}
 		if engineID == "" {
-			err := sttengine.ErrNoServiceableEngine
-			emitTerminal(events, err)
-			return err
+			for _, engine := range s.deps.Registry.Engines() {
+				if engine.AttachOnly && cfg.Mode != stt.ModeOff {
+					if err := s.deps.Chain.AttachedCompositionFailure(ctx, engine.ID); err != nil {
+						return stt.Selection{}, engine.ID, err
+					}
+				}
+			}
+			return stt.Selection{}, "", sttengine.ErrNoServiceableEngine
 		}
 	}
 	start.EngineID = engineID
+	cfg.EngineID = engineID
 
-	candidates := s.deps.Chain.StreamCandidates(ctx, start)
+	candidates, err := s.deps.Chain.StreamCandidates(ctx, start, observe)
+	if err != nil {
+		var mismatch *sttchain.StreamCompositionError
+		if cfg.Mode != stt.ModeOff || !errors.As(err, &mismatch) {
+			return stt.Selection{}, engineID, err
+		}
+	}
 	eligibility := make([]stt.ProviderEligibility, 0, len(candidates))
 	for _, p := range candidates {
 		eligibility = append(eligibility, stt.ProviderEligibility{
@@ -134,15 +140,52 @@ func (s *Segmenter) Run(
 	}
 
 	selection, err := s.deps.Selector.Select(ctx, cfg, start, eligibility)
-	if err != nil {
-		// Auto/explicit streaming sessions fail closed. A selector error
-		// paired with BufferedFallback is not permission to silently turn
-		// an unlimited dictation into an unbounded whole-turn buffer.
-		// ModeOff has no selector error and is the sole intentional unary
-		// path.
-		emitTerminal(events, err)
-		return err
+	return selection, engineID, err
+}
+
+// Run drives the session: negotiates a strategy via the selector,
+// invokes Strategy.Run, and closes events when the strategy returns
+// (success or error). The strategy is responsible for emitting a
+// terminal StreamEventDone; Run does not synthesize one.
+//
+// Run respects ctx cancellation: when ctx fires before the strategy
+// returns, the strategy sees it via the same ctx and is expected to
+// drain and exit promptly.
+func (s *Segmenter) Run(
+	ctx context.Context,
+	start sttchain.StreamStart,
+	cfg stt.StreamConfig,
+	chunks <-chan sttchain.AudioChunk,
+	events chan<- sttchain.StreamEvent,
+) error {
+	run, _, _ := s.Prepare(ctx, start, cfg)
+	return run(ctx, chunks, events)
+}
+
+// Prepare resolves once and returns a runnable session, even for the legacy
+// failed stream that emits a terminal error. The transport can refuse a
+// permanent attestation failure before acknowledging PCM admission.
+func (s *Segmenter) Prepare(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig) (func(context.Context, <-chan sttchain.AudioChunk, chan<- sttchain.StreamEvent) error, session.NativeRoute, error) {
+	selection, engineID, err := s.selectRoute(ctx, start, cfg, false)
+	var route session.NativeRoute
+	if err == nil && engineID != "" && selection.Tier == sttchain.TierLocal &&
+		selection.Kind == sttchain.StrategyPassthrough && selection.Provider != nil {
+		if modelID := selection.Provider.Model(); modelID != "" {
+			route = session.NativeRoute{EngineID: engineID, ModelID: modelID}
+		}
 	}
+	return func(ctx context.Context, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
+		defer close(events)
+		if err != nil {
+			emitTerminal(events, err)
+			return err
+		}
+		return s.runAdmitted(ctx, start, cfg, selection, engineID, chunks, events)
+	}, route, err
+}
+
+func (s *Segmenter) runAdmitted(ctx context.Context, start sttchain.StreamStart, cfg stt.StreamConfig, selection stt.Selection, engineID string, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
+	start.EngineID = engineID
 	// Native-streaming strategies retain the strict marker for any provider
 	// adapter that re-enters Chain.Stream. The direct Passthrough strategy
 	// already fails explicitly on provider startup errors.
@@ -166,6 +209,20 @@ func (s *Segmenter) Run(
 	// chunk reaching a native streaming provider. Non-canonical formats and
 	// PCM-consuming VAD/overlap strategies still use the normal normalizer.
 	normalizeInput := shouldNormalizeInput(selection.Kind, start.InputFormat, s, engineID)
+	var enhancement *ingress.Pipeline
+	if requiresPCMDecode(selection.Kind) {
+		enhancement = s.buildIngress(cfg)
+	}
+	var coverage *transformedCoverage
+	trackCtx := ctx
+	if normalizeInput || enhancement != nil {
+		var stopTracking context.CancelFunc
+		trackCtx, stopTracking = context.WithCancel(ctx)
+		defer stopTracking()
+		coverage = &transformedCoverage{}
+		chunks, coverage.source = trackChunkDrain(trackCtx, chunks, false)
+		pcmChunks = chunks
+	}
 	if normalizeInput {
 		normalized, nstart, cleanup, nerr := s.normalizeChunks(ctx, start, chunks, events)
 		if nerr != nil {
@@ -182,16 +239,18 @@ func (s *Segmenter) Run(
 	// Passthrough engines are validated separately — and gated on config +
 	// ffmpeg availability inside buildIngress. Wraps the canonical-PCM stream
 	// so both the server-side VAD and Whisper see the cleaned audio.
-	if requiresPCMDecode(selection.Kind) {
-		if pipeline := s.buildIngress(cfg); pipeline != nil {
-			enhanced, cleanup, ierr := pipeline.Process(ctx, pcmChunks)
-			if ierr != nil {
-				emitTerminal(events, ierr)
-				return ierr
-			}
-			defer cleanup()
-			pcmChunks = enhanced
+	if enhancement != nil {
+		pcmChunks, coverage.beforeEnhancement = trackChunkDrain(trackCtx, pcmChunks, false)
+		enhanced, cleanup, ierr := enhancement.Process(ctx, pcmChunks)
+		if ierr != nil {
+			emitTerminal(events, ierr)
+			return ierr
 		}
+		defer cleanup()
+		pcmChunks = enhanced
+	}
+	if coverage != nil {
+		pcmChunks, coverage.strategy = trackChunkDrain(trackCtx, pcmChunks, enhancement != nil)
 	}
 
 	// Stamp the session VAD-filter lever onto the start so every batch call
@@ -205,7 +264,7 @@ func (s *Segmenter) Run(
 	gate := quality.New(cfg, s.deps.Registry, s.deps.SpeakerIsolation).Gate()
 	inner := make(chan sttchain.StreamEvent)
 	forwardDone := make(chan error, 1)
-	go runEgress(ctx, gate, timeline, inner, events, captureFailure, forwardDone)
+	go runEgress(ctx, gate, timeline, inner, events, captureFailure, coverage, forwardDone)
 	cursor := sttchain.NewConsumptionCursor(func(ev sttchain.StreamEvent) {
 		select {
 		case inner <- ev:
@@ -213,10 +272,18 @@ func (s *Segmenter) Run(
 		}
 	}, 1600)
 
-	err = selection.Strategy.Run(ctx, start, pcmChunks, inner, cursor)
+	err := selection.Strategy.Run(ctx, start, pcmChunks, inner, cursor)
 	cursor.Flush()
 	close(inner)
 	captureErr := <-forwardDone
+	if coverage != nil && err == nil && captureErr == nil && ctx.Err() == nil {
+		if ack := coverage.finalAcknowledgement(); ack != nil {
+			select {
+			case events <- sttchain.StreamEvent{Kind: sttchain.StreamEventAcknowledgement, Acknowledgement: ack}:
+			case <-ctx.Done():
+			}
+		}
+	}
 	// Preserve both failures when both happened (for example ctx.Canceled plus
 	// a rejected timeline range) so a caller cannot mistake a truncation for a
 	// clean cancellation. errors.Is still matches either cause.
@@ -285,7 +352,7 @@ func (s *Segmenter) buildIngress(cfg stt.StreamConfig) *ingress.Pipeline {
 // clean end-of-stream, so an Error event is inserted immediately before that
 // Done. runEgress reports the error on done (buffered, so Run can join it into
 // the returned error) after in is drained.
-func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, in <-chan sttchain.StreamEvent, out chan<- sttchain.StreamEvent, captureFailure <-chan error, done chan<- error) {
+func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, in <-chan sttchain.StreamEvent, out chan<- sttchain.StreamEvent, captureFailure <-chan error, coverage *transformedCoverage, done chan<- error) {
 	emit := func(ev sttchain.StreamEvent) {
 		if ctx.Err() != nil {
 			return
@@ -326,6 +393,12 @@ func runEgress(ctx context.Context, gate *egress.Gate, timeline *AudioTimeline, 
 	sawDone := false
 	for ev := range in {
 		switch ev.Kind {
+		case sttchain.StreamEventAcknowledgement:
+			if coverage != nil {
+				coverage.ack = ev.Acknowledgement
+			} else {
+				emit(ev)
+			}
 		case sttchain.StreamEventSegment:
 			seg := ev.Segment
 			if seg == nil {

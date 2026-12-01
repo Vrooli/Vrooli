@@ -7,16 +7,19 @@ sherpa-onnx` still reports `unsupported on linux` by design.
 
 Audio Tools accepts this mode explicitly: when the control plane does not own a
 resource, the provider health probe is the serviceability truth and the engine
-selection reason says `attached: provider health confirmed; lifecycle ownership
-is external`.
+selection reason identifies the externally managed attachment.
 
 ## 1. Fetch the pinned runtime and selected model data
 
 ```bash
-mkdir -p /tmp/sherpa-root /tmp/sherpa-data/{asr,punctuation,kokoro}
-cd /tmp
-curl -sLO https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.2/sherpa-onnx-v1.13.2-linux-x64-shared.tar.bz2
-tar -xjf sherpa-onnx-v1.13.2-linux-x64-shared.tar.bz2 -C /tmp/sherpa-root --strip-components=1
+mkdir -p /tmp/sherpa-root
+archive=/tmp/sherpa-onnx-v1.13.2-linux-x64-shared.tar.bz2
+curl --fail --silent --show-error --location \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.2/sherpa-onnx-v1.13.2-linux-x64-shared.tar.bz2 \
+  -o "$archive" &&
+printf '%s  %s\n' 1ef6741535f7af4d69e394fd440a807108036d26ed4f542660191019da5c0daa "$archive" |
+  sha256sum --check &&
+tar -xjf "$archive" -C /tmp/sherpa-root --strip-components=1
 
 vrooli resource acquisition data sherpa-onnx --group streaming-zipformer-en-2023-06-26
 ```
@@ -82,13 +85,13 @@ is configured.
 
 ## 4. Point Audio Tools at it
 
-`scenarios/audio-tools/.vrooli/service.json` already sets
-`AUDIO_SHERPA_URL=http://localhost:8881`. Restart the scenario, then check the
-engine table:
+`scenarios/audio-tools/.vrooli/service.json` sets
+`AUDIO_SHERPA_URL=http://localhost:8881`. If the scenario is already using this
+endpoint, refresh provider health and check the engine table:
 
 ```bash
-vrooli scenario restart audio-tools
-audio-tools stt engines
+audio-tools health show --refresh
+audio-tools stt engines --json
 ```
 
 Expected: `sherpa-streaming` is `available` and selected with reason
@@ -104,6 +107,28 @@ Stream a file:
 ```bash
 audio-tools stt transcribe-stream --file /path/to/16k-or-any.wav
 ```
+
+### Select the measured INT8 composition
+
+The same Zipformer acquisition group contains the INT8 weights. For an
+isolated attachment using the composition-aware adapter, set the three
+overrides on the resource process. Keep the model directory, tokenizer, and
+punctuation assets from the acquired group.
+
+```bash
+model_dir="$HOME/.local/share/vrooli/resources/sherpa-onnx/models/asr/sherpa-onnx-streaming-zipformer-en-2023-06-26"
+export SHERPA_ONNX_STREAMING_ENCODER="$model_dir/encoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx"
+export SHERPA_ONNX_STREAMING_DECODER="$model_dir/decoder-epoch-99-avg-1-chunk-16-left-128.int8.onnx"
+export SHERPA_ONNX_STREAMING_JOINER="$model_dir/joiner-epoch-99-avg-1-chunk-16-left-128.int8.onnx"
+```
+
+Set `AUDIO_SHERPA_MODEL_ID=sherpa-zipformer-en-2023-06-26-int8` on the
+Audio Tools process. The catalog supplies the expected digest. The resource
+hashes encoder, decoder, joiner, tokens, and punctuation files by role at
+startup. Audio Tools verifies the digest at `/healthz/stt` and again on every
+resource WebSocket before sending PCM. An unmatched or unreported digest
+leaves this candidate unavailable. INT8 has an explicit candidate record and
+requires signed acquisition and supported device receipts for promotion.
 
 ## 5. Optional: Kokoro TTS, speaker verification, Kroko, and Kale
 

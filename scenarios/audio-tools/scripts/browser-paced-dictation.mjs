@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Browser-paced Dictation Studio qualification using Chrome's WAV-backed fake
+// Browser-paced dictation qualification using Chrome's WAV-backed fake
 // microphone and the product's metadata-only stream diagnostic global.
 // No npm dependencies are required (Node 21+ provides WebSocket).
 // Example: node scripts/browser-paced-dictation.mjs --attempts 30 --url http://127.0.0.1:23345/dictation-studio
@@ -40,6 +40,45 @@ if (offlineAttempt !== 'all' && (!Number.isInteger(offlineAttempt) || offlineAtt
 }
 const injectOfflineOnAttempt = (index) => offlineAttempt === 'all' || offlineAttempt === index;
 const interruptAfterPartial = args.has('interrupt-after-partial');
+const captureAtLeastMs = Number(get('capture-at-least-ms', '0'));
+const interruptAtCaptureMs = Number(get('interrupt-at-capture-ms', '0'));
+if (![captureAtLeastMs, interruptAtCaptureMs].every((value) => Number.isSafeInteger(value) && value >= 0)) {
+  throw new Error('capture timing must be a nonnegative integer in milliseconds');
+}
+if (interruptAtCaptureMs > 0 && (interruptAtCaptureMs >= captureAtLeastMs || (!offlineDurationMs && !interruptAfterPartial))) {
+  throw new Error('interrupt timing must precede the requested capture length and have an interruption configured');
+}
+const consumer = get('consumer', 'audio-tools');
+const surfaces = {
+  'audio-tools': {
+    name: 'Audio Tools Dictation Studio',
+    button: '[data-testid="dictation-record-start"]',
+    interim: '[data-testid="dictation-interim-transcript"]',
+    final: '[data-testid="dictation-final-transcript"]',
+    error: '[data-testid="dictation-record-error"]',
+  },
+  'web-console': {
+    name: 'Web Console composer',
+    button: '[role="dialog"] [data-testid="voice-mic-btn"]',
+    interim: '[data-testid="composer-interim-overlay"]',
+    final: '[data-testid="composer-input"]',
+  },
+};
+if (!Object.hasOwn(surfaces, consumer)) throw new Error('--consumer must be audio-tools or web-console');
+const surface = surfaces[consumer];
+if (consumer === 'web-console' && !args.has('url')) throw new Error('Web Console requires --url');
+if (args.has('expected-text') && args.has('expected-text-file')) throw new Error('provide one expected transcript');
+const expectedTextFile = get('expected-text-file', '');
+if (typeof expectedTextFile !== 'string') throw new Error('--expected-text-file requires a path');
+const expectedText = expectedTextFile ? await readFile(expectedTextFile, 'utf8') : get('expected-text', '');
+if (typeof expectedText !== 'string') throw new Error('--expected-text requires a value');
+const transcriptWords = (text) => text.toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(' ') ?? '';
+const expectedWords = transcriptWords(expectedText);
+const readFinal = (sessionId) => evaluate(`(() => {
+  const element = document.querySelector(${JSON.stringify(surface.final)});
+  return element?.value ?? element?.textContent ?? '';
+})()`, sessionId);
+const clickRecord = (sessionId) => evaluate(`document.querySelector(${JSON.stringify(surface.button)}).click()`, sessionId);
 const baseUrl = get('url', process.env.AUDIO_TOOLS_UI_URL ?? 'http://127.0.0.1:23345/dictation-studio');
 const fixture = path.resolve(get('fixture', fileURLToPath(new URL('../bas/fixtures/dictation-reference.wav', import.meta.url))));
 const expectedProvider = get('provider', 'sherpa-stt');
@@ -97,13 +136,32 @@ async function waitForChrome() {
   throw new Error(`isolated Chrome did not open its debugging endpoint within 15 seconds${chromeStderr ? `: ${chromeStderr.trim()}` : ''}`);
 }
 
+async function waitForCapture(sessionId, turnId, targetMs) {
+  return evaluate(`(async (turnId, targetMs) => {
+    const deadline = performance.now() + targetMs + 15000;
+    while (performance.now() < deadline) {
+      const diag = globalThis.__VROOLI_AUDIO_STREAM_DIAGNOSTIC__?.latest;
+      if (diag?.sessionId === turnId) {
+        const captureMs = diag.capturedSamples * 1000 / diag.streamSampleRateHz;
+        if (['completed', 'failed', 'cancelled'].includes(diag.state)) {
+          throw new Error('turn ended before the capture target: ' + diag.state + ' at ' + Math.round(captureMs) + ' ms');
+        }
+        if (captureMs >= targetMs) return captureMs;
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    throw new Error('timed out before capturing ' + targetMs + ' ms');
+  })(${JSON.stringify(turnId)}, ${targetMs})`, sessionId, targetMs + 20000);
+}
+
 async function runTurn(sessionId, index) {
   const isOfflineAttempt = injectOfflineOnAttempt(index);
   const turnOfflineDurationMs = isOfflineAttempt ? offlineDurationMs : 0;
   const startedAt = new Date().toISOString();
   const started = await evaluate('performance.now()', sessionId);
   const previousSession = await evaluate('globalThis.__VROOLI_AUDIO_STREAM_DIAGNOSTIC__?.latest?.sessionId ?? null', sessionId);
-  await evaluate(`document.querySelector('[data-testid="dictation-record-start"]').click()`, sessionId);
+  const priorText = consumer === 'web-console' ? await readFinal(sessionId) : '';
+  await clickRecord(sessionId);
   const observed = await evaluate(`(async (previousSession) => {
     const deadline = performance.now() + 15000;
     let firstVisibleAtMs = null;
@@ -111,12 +169,20 @@ async function runTurn(sessionId, index) {
     while (performance.now() < deadline) {
       const diag = globalThis.__VROOLI_AUDIO_STREAM_DIAGNOSTIC__?.latest;
       if (!diag || diag.sessionId === previousSession) { await new Promise(resolve => setTimeout(resolve, 20)); continue; }
-      const text = document.querySelector('[data-testid="dictation-interim-transcript"]')?.textContent?.trim() ?? '';
+      const preview = document.querySelector(${JSON.stringify(surface.interim)})?.textContent ?? '';
+      const existing = ${JSON.stringify(priorText)};
+      const text = (existing && preview.startsWith(existing) ? preview.slice(existing.length) : preview).trim();
       if (text) { visible = true; firstVisibleAtMs ??= performance.now(); }
       if (diag?.firstPartialAtMs != null && visible && diag.visibleRevisionCount >= 2) {
-        return { firstVisibleAtMs, firstSignalAtMs: diag.firstSignalAtMs ?? null, visibleRevisionCount: diag.visibleRevisionCount, sessionId: diag.sessionId };
+        return {
+          firstVisibleAtMs, firstSignalAtMs: diag.firstSignalAtMs ?? null,
+          visibleRevisionCount: diag.visibleRevisionCount, sessionId: diag.sessionId,
+          providerId: diag.providerId, modelId: diag.modelId, providerTier: diag.providerTier,
+        };
       }
-      if (document.querySelector('[data-testid="dictation-record-error"]')) throw new Error('recorder error: ' + document.querySelector('[data-testid="dictation-record-error"]').textContent);
+      const errorSelector = ${JSON.stringify(surface.error ?? '')};
+      const error = errorSelector && document.querySelector(errorSelector)?.textContent;
+      if (error) throw new Error('recorder error: ' + error);
       await new Promise(resolve => setTimeout(resolve, 20));
     }
     throw new Error('timed out before first visible partial and second rendered revision');
@@ -127,6 +193,9 @@ async function runTurn(sessionId, index) {
       socket.close(4001, 'audio-tools deterministic recovery probe');
       return true;
     })()`, sessionId);
+  const interruptedAtCaptureMs = interruptAtCaptureMs > 0 && (turnOfflineDurationMs > 0 || interruptAfterPartial)
+    ? await waitForCapture(sessionId, observed.sessionId, interruptAtCaptureMs)
+    : null;
   let socketClosed = false;
   if (turnOfflineDurationMs > 0) {
     await cdp('Network.enable', {}, sessionId);
@@ -148,11 +217,14 @@ async function runTurn(sessionId, index) {
     socketClosed = await closeProductSocket();
     if (!socketClosed) throw new Error('could not close the active product WebSocket after the first visible partial');
   }
-  // Let the fake microphone continue at 1x for a short, fixed window after
-  // two rendered revisions. This keeps tail accounting exercised without
-  // requiring the whole looping fixture on every attempt.
-  await delay(1200);
-  await evaluate(`document.querySelector('[data-testid="dictation-record-start"]').click()`, sessionId);
+  // The short canary stops after two revisions and a fixed tail. Longer turns
+  // use the actual captured sample clock.
+  if (captureAtLeastMs > 0) {
+    await waitForCapture(sessionId, observed.sessionId, captureAtLeastMs);
+  } else {
+    await delay(1200);
+  }
+  await clickRecord(sessionId);
   const terminal = await evaluate(`(async (sessionId) => {
     const deadline = performance.now() + 15000;
     while (performance.now() < deadline) {
@@ -162,20 +234,28 @@ async function runTurn(sessionId, index) {
     }
     throw new Error('timed out awaiting terminal stream diagnostic');
   })(${JSON.stringify(observed.sessionId)})`, sessionId, 20000);
-  const visibleFinal = await evaluate(`Boolean(document.querySelector('[data-testid="dictation-final-transcript"]')?.textContent?.trim())`, sessionId);
+  const finalText = await readFinal(sessionId);
+  const added = finalText.startsWith(priorText) ? finalText.slice(priorText.length).trim() : '';
+  const visibleFinal = added.length > 0;
+  const finalWords = transcriptWords(added);
+  const textMatches = !expectedText || finalWords === expectedWords;
   const complete = terminal.state === 'completed' && terminal.terminalReason === 'final';
-  const accounted = terminal.capturedSamples === terminal.committedSamples
+  const accounted = terminal.capturedSamples === terminal.processedEndSample
     && terminal.capturedSequence === terminal.sentSequence
     && terminal.sentSequence === terminal.processedSequence
     && terminal.doneSent;
   const visibleGapsComplete = Array.isArray(terminal.visibleUpdateGapsMs)
     && terminal.visibleUpdateGapsMs.length === terminal.visibleRevisionCount - 1
     && terminal.visibleUpdateGapsMs.every((gap) => Number.isFinite(gap) && gap >= 0);
-  const recoveryStatuses = ['reconnecting', 'replaying', 'reconnect_exhausted', 'buffered_recovery', 'buffered_recovery_completed'];
   const interruptionInjected = socketClosed;
-  const injectedInterruptionObserved = !interruptionInjected
-    || (terminal.statusCodes ?? []).some((code) => recoveryStatuses.includes(code));
-  const ok = complete && accounted && observed.visibleRevisionCount >= 2 && visibleGapsComplete && visibleFinal && !terminal.errorCodes?.length && injectedInterruptionObserved;
+  const injectedInterruptionObserved = !interruptionInjected || (terminal.statusCodes ?? []).includes('replaying');
+  const routePreserved = Boolean(observed.providerId && observed.modelId && observed.providerTier)
+    && observed.providerId === terminal.providerId
+    && observed.modelId === terminal.modelId
+    && observed.providerTier === terminal.providerTier;
+  const transportPassed = complete && accounted && routePreserved && observed.visibleRevisionCount >= 2
+    && visibleGapsComplete && visibleFinal && !terminal.errorCodes?.length && injectedInterruptionObserved
+    && (expectedProvider === 'any' || terminal.providerId === expectedProvider);
   return {
     attempt: index,
     startedAt,
@@ -197,29 +277,46 @@ async function runTurn(sessionId, index) {
     processedSequence: terminal.processedSequence,
     capturedSamples: terminal.capturedSamples,
     committedSamples: terminal.committedSamples,
+    processedEndSample: terminal.processedEndSample,
     retainedBytes: terminal.retainedBytes,
     durability: terminal.durability,
     visibleRevisionCount: terminal.visibleRevisionCount,
     visibleUpdateGapsMs: terminal.visibleUpdateGapsMs,
     visibleGapsComplete,
     injectedOfflineDurationMs: turnOfflineDurationMs,
+    interruptedAtCaptureMs,
     injectedOfflineAttempt: isOfflineAttempt && turnOfflineDurationMs > 0,
     injectedWebSocketClose: socketClosed,
     injectedInterruptionObserved,
     visiblePartialObserved: true,
     visibleFinalObserved: visibleFinal,
+    expectedTextMatches: expectedText ? textMatches : null,
+    lexicalEvidence: expectedText ? {
+      referenceWords: expectedWords ? expectedWords.split(' ').length : 0,
+      finalWords: finalWords ? finalWords.split(' ').length : 0,
+      normalizedReferenceSha256: createHash('sha256').update(expectedWords).digest('hex'),
+      normalizedFinalSha256: createHash('sha256').update(finalWords).digest('hex'),
+    } : null,
+    routePreserved,
     doneSent: terminal.doneSent,
     statusCodes: terminal.statusCodes,
     errorCodes: terminal.errorCodes,
     clickToFirstVisiblePartialMs: observed.firstVisibleAtMs - started,
     startedAtMs: started,
-    passed: ok && (expectedProvider === 'any' || terminal.providerId === expectedProvider),
+    transportPassed,
+    passed: transportPassed && textMatches,
     failure: !complete
       ? `terminal ${terminal.state} (${terminal.terminalReason ?? 'no terminal reason'})`
+      : !textMatches
+        ? 'the final text differed from the fixture transcript'
+      : !accounted
+        ? 'the server did not confirm the full capture sample and sequence'
+      : !routePreserved
+        ? 'could not confirm the same provider, tier and model from first partial to completion'
       : expectedProvider !== 'any' && terminal.providerId !== expectedProvider
       ? `expected provider ${expectedProvider}, received ${terminal.providerId ?? 'unknown'}`
-      : turnOfflineDurationMs > 0 && !injectedInterruptionObserved
-        ? 'Chrome offline emulation did not produce a provider reconnect or replay transition'
+      : !injectedInterruptionObserved
+        ? 'the injected interruption did not produce a replay transition'
       : undefined,
   };
 }
@@ -270,12 +367,18 @@ try {
   const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
   await cdp('Runtime.enable', {}, sessionId);
   await cdp('Page.enable', {}, sessionId);
+  if (consumer === 'web-console') await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }, sessionId);
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+    if (${JSON.stringify(consumer)} === 'web-console') {
+      localStorage.setItem('wc-workspace', JSON.stringify({
+        version: 24, state: { agentVoiceMode: 'dictation', agentVoiceConfigured: true },
+      }));
+    }
     const NativeWebSocket = window.WebSocket;
     window.WebSocket = new Proxy(NativeWebSocket, {
       construct(target, args) {
         const socket = Reflect.construct(target, args, target);
-        if (String(args[0]).includes('/ws/stt/transcribe-stream-v2')) {
+        if (String(args[0]).includes('/transcribe-stream-v2')) {
           globalThis.__AUDIO_TOOLS_TEST_WEBSOCKET__ = socket;
         }
         return socket;
@@ -286,10 +389,14 @@ try {
   await evaluate(`(async () => {
     const end = performance.now() + 30000;
     while (performance.now() < end) {
-      if (document.querySelector('[data-testid="dictation-record-start"]')) return true;
+      const mic = document.querySelector(${JSON.stringify(surface.button)});
+      if (mic && mic.getAttribute('data-state') !== 'unavailable') return true;
+      if (${JSON.stringify(consumer)} === 'web-console' && !mic && document.querySelector('[data-rcl-voice-input]')) {
+        window.dispatchEvent(new KeyboardEvent('keydown', {key: 'K', ctrlKey: true, shiftKey: true}));
+      }
       await new Promise(resolve => setTimeout(resolve, 50));
     }
-    throw new Error('Dictation Studio recorder did not render at ' + location.href);
+    throw new Error('Recorder did not render for ' + ${JSON.stringify(surface.name)} + ' at ' + location.href);
   })()`, sessionId, 35000);
   const startedAt = new Date().toISOString();
   let apiHealth = null;
@@ -304,14 +411,15 @@ try {
     if (i < attempts) await delay(250);
   }
   const successes = runs.filter((run) => run.passed);
-  const allAccounted = successes.filter((run) => run.capturedSamples === run.committedSamples).length;
-  const allProcessed = successes.filter((run) => run.capturedSequence === run.sentSequence && run.sentSequence === run.processedSequence).length;
-  const doneSent = successes.filter((run) => run.doneSent).length;
-  const revisionsCovered = successes.filter((run) => run.visibleRevisionCount >= 2).length;
-  const gapsCovered = successes.filter((run) => run.visibleGapsComplete).length;
-  const firstPartials = successes.filter((run) => run.visiblePartialObserved).length;
-  const finalPartials = successes.filter((run) => run.visibleFinalObserved).length;
-  const updateGaps = successes.flatMap((run) => run.visibleUpdateGapsMs ?? []);
+  const transportRuns = runs.filter((run) => run.transportPassed);
+  const allAccounted = runs.filter((run) => run.capturedSamples > 0 && run.capturedSamples === run.processedEndSample).length;
+  const allProcessed = runs.filter((run) => run.capturedSequence >= 0 && run.capturedSequence === run.sentSequence && run.sentSequence === run.processedSequence).length;
+  const doneSent = runs.filter((run) => run.doneSent).length;
+  const revisionsCovered = runs.filter((run) => run.visibleRevisionCount >= 2).length;
+  const gapsCovered = runs.filter((run) => run.visibleGapsComplete).length;
+  const firstPartials = runs.filter((run) => run.visiblePartialObserved).length;
+  const finalPartials = runs.filter((run) => run.visibleFinalObserved).length;
+  const updateGaps = transportRuns.flatMap((run) => run.visibleUpdateGapsMs ?? []);
   const finishedAt = new Date().toISOString();
   const fixtureEvidence = path.relative(scenarioRoot, fixture);
   const report = {
@@ -320,16 +428,18 @@ try {
     observedAt: { startedAt, finishedAt },
     qualification: 'diagnostic_only',
     cohort: {
-      consumer: 'audio-tools Dictation Studio',
+      consumer: surface.name,
       profile: 'synthetic browser fake microphone',
       browser: version.Browser,
       host: `${os.platform()}-${os.arch()}`,
       capture: 'Chrome file-backed fake microphone, paced by browser media device',
+      minimumCaptureMs: captureAtLeastMs || null,
+      interruptionCaptureTargetMs: interruptAtCaptureMs || null,
       injectedInterruption: offlineDurationMs > 0 && offlineAttempt !== 0
         ? `Product WebSocket closed with code 4001 while Chrome was offline for ${offlineDurationMs} ms after the first visible partial on ${offlineAttempt === 'all' ? 'every attempt' : `attempt ${offlineAttempt}`}`
       : interruptAfterPartial ? 'Product WebSocket closed with code 4001 after the first visible partial' : null,
       route: baseUrl,
-      providerId: successes[0]?.providerId ?? null,
+      providerId: transportRuns[0]?.providerId ?? null,
       fixture: path.basename(fixture),
       fixturePath: fixtureEvidence.startsWith('..') ? fixture : fixtureEvidence,
       fixtureSha256,
@@ -338,30 +448,34 @@ try {
     attemptCount: attempts,
     completedFinalCount: successes.filter((run) => run.state === 'completed' && run.terminalReason === 'final').length,
     failedOrIncompleteCount: attempts - successes.length,
+    transportCompleteCount: transportRuns.length,
+    lexicalMatchCount: expectedText ? runs.filter((run) => run.expectedTextMatches).length : null,
     latencyMs: {
-      signalToFirstVisiblePartial: summary(successes.map((run) => run.signalToFirstVisiblePartialMs)),
-      signalToPartialDiagnostic: summary(successes.map((run) => run.signalToPartialDiagnosticMs)),
-      clickToFirstVisiblePartial: summary(successes.map((run) => run.clickToFirstVisiblePartialMs)),
-      postOnsetAudioAvailableAtFirstPartial: summary(successes.map((run) => run.firstPartialAvailableAudioMs)),
-      excessAfterAvailableAudio: summary(successes.map((run) => run.firstPartialExcessLatencyMs)),
-      clickToCaptureReady: summary(successes.map((run) => run.startToCaptureReadyMs)),
-      stopToFinalTail: summary(successes.map((run) => run.stopToFinalTailMs)),
+      signalToFirstVisiblePartial: summary(transportRuns.map((run) => run.signalToFirstVisiblePartialMs)),
+      signalToPartialDiagnostic: summary(transportRuns.map((run) => run.signalToPartialDiagnosticMs)),
+      clickToFirstVisiblePartial: summary(transportRuns.map((run) => run.clickToFirstVisiblePartialMs)),
+      postOnsetAudioAvailableAtFirstPartial: summary(transportRuns.map((run) => run.firstPartialAvailableAudioMs)),
+      excessAfterAvailableAudio: summary(transportRuns.map((run) => run.firstPartialExcessLatencyMs)),
+      clickToCaptureReady: summary(transportRuns.map((run) => run.startToCaptureReadyMs)),
+      stopToFinalTail: summary(transportRuns.map((run) => run.stopToFinalTailMs)),
       visibleUpdateGap: summary(updateGaps),
     },
     accounting: {
-      attemptsWithCapturedSamplesEqualCommittedSamples: allAccounted,
+      attemptsWithCapturedSamplesEqualProcessedEndSample: allAccounted,
       attemptsWithAllSentSequenceProcessed: allProcessed,
       attemptsWithDoneSent: doneSent,
       attemptsWithAtLeastTwoVisibleRevisions: revisionsCovered,
       attemptsWithCompleteVisibleUpdateGaps: gapsCovered,
       attemptsWithFirstVisiblePartial: firstPartials,
       attemptsWithVisibleFinal: finalPartials,
-      maxVisibleRevisionCount: Math.max(0, ...successes.map((run) => run.visibleRevisionCount ?? 0)),
+      maxVisibleRevisionCount: Math.max(0, ...runs.map((run) => run.visibleRevisionCount ?? 0)),
       allPageErrors: pageErrors,
     },
     limitations: [
       'Synthetic media browser run; not a physical microphone/device qualification.',
-      'Repeated WAV fixture supports timing and cursor accounting only; no independent speech-quality score was calculated.',
+      expectedText
+        ? 'Expected text is checked on this single fixture, without a general speech-quality verdict.'
+        : 'Repeated WAV fixture supports timing and cursor accounting only; no independent speech-quality score was calculated.',
       'One cohort does not establish performance on other hosts, profiles, cold starts, or routes.',
       ...(interruptAfterPartial ? ['The active product WebSocket is closed with code 4001 after the first visible partial. This exercises client reconnect/replay behavior but is not a physical network or browser/device recovery qualification.'] : []),
       ...(offlineDurationMs > 0 ? ['The product WebSocket is explicitly closed while Chrome is offline because CDP offline emulation alone does not interrupt an established WebSocket. Reconnect/replay must be observed after connectivity returns. This is not a physical network or browser/device recovery qualification.'] : []),

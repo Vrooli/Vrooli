@@ -179,6 +179,10 @@ type Model struct {
 	Benchmarks   Benchmarks        `json:"benchmarks"`
 	Pricing      *Pricing          `json:"pricing,omitempty"`
 	Notes        string            `json:"notes"`
+
+	// RuntimeCompositionSHA256 binds the protocol-facing model name to the
+	// selected runtime assets for resources that attest their composition.
+	RuntimeCompositionSHA256 string `json:"runtime_composition_sha256,omitempty"`
 }
 
 // PromotionEvidence references the existing owner-produced receipts for each

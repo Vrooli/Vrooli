@@ -583,6 +583,35 @@ func TestLiveResolverAcceptsAttachedProvider(t *testing.T) {
 	require.Contains(t, resolution.Candidates[0].Reason, "attached")
 }
 
+func TestLiveResolverAdmitsLiveExplicitAttachmentWithoutInventory(t *testing.T) {
+	var attached, probeCalled atomic.Bool
+	r := NewLiveResolver(func(context.Context, ...string) ([]byte, error) {
+		probeCalled.Store(true)
+		return nil, errors.New("control-plane inventory unavailable")
+	}, time.Minute)
+	r.SetAvailability(func(ctx context.Context, id string) bool {
+		_, hasDeadline := ctx.Deadline()
+		return hasDeadline && id == "external" && attached.Load()
+	})
+	registry := New(Manifest{Engines: []Engine{{
+		ID: "external", Kind: KindLocalResource, Resource: "external",
+		AttachOnly: true, Strategies: []string{"passthrough"},
+	}}})
+
+	attached.Store(true)
+	resolution, err := r.ResolveForAdmission(context.Background(), registry)
+	require.NoError(t, err)
+	require.Equal(t, "external", resolution.Selected)
+	resolution, err = r.Resolve(context.Background(), registry)
+	require.NoError(t, err)
+	require.Equal(t, "external", resolution.Selected)
+	require.False(t, probeCalled.Load())
+
+	attached.Store(false)
+	_, err = r.ResolveForAdmission(context.Background(), registry)
+	require.ErrorIs(t, err, ErrNoServiceableEngine)
+}
+
 // TestLiveResolverRejectsUnhealthyAttachedProvider proves the other side of
 // attach-only: a control-plane record alone cannot keep a dead server
 // serviceable when the provider health probe fails.

@@ -16,6 +16,7 @@ type contractStreaming struct{}
 
 func (contractStreaming) NewStream() (STTStream, error) { return contractStream{}, nil }
 func (contractStreaming) Close()                        {}
+func (contractStreaming) CompositionSHA256() string     { return "contract-fixture-digest" }
 
 type contractStream struct{}
 
@@ -31,7 +32,8 @@ func (contractStream) Finish() ([]STTEvent, error) {
 func (contractStream) Close() {}
 
 func TestStreamingWebSocketContract(t *testing.T) {
-	server := httptest.NewServer(newHandlerWithEncoderAndStreaming(fakeTTS{}, fakeEncoder{}, contractStreaming{}))
+	engine := limitStreaming(contractStreaming{}, 1)
+	server := httptest.NewServer(newHandlerWithEncoderAndStreaming(fakeTTS{}, fakeEncoder{}, engine))
 	defer server.Close()
 	addr := strings.TrimPrefix(server.URL, "http://")
 	conn, err := net.Dial("tcp", addr)
@@ -48,8 +50,8 @@ func TestStreamingWebSocketContract(t *testing.T) {
 	if !strings.HasPrefix(handshake, "HTTP/1.1 101") {
 		t.Fatalf("handshake = %q", handshake)
 	}
-	writeMaskedFrame(t, conn, 0x1, []byte(`{"type":"start","sample_rate":16000,"language":"en"}`))
-	if got := readJSONFrame(t, reader); !strings.Contains(got, `"type":"ready"`) {
+	writeMaskedFrame(t, conn, 0x1, []byte(`{"type":"start","sample_rate":16000,"language":"en","composition_sha256":"contract-fixture-digest"}`))
+	if got := readJSONFrame(t, reader); !strings.Contains(got, `"type":"ready"`) || !strings.Contains(got, `"composition_sha256":"contract-fixture-digest"`) {
 		t.Fatalf("ready = %s", got)
 	}
 	writeMaskedFrame(t, conn, 0x2, []byte{0, 0})

@@ -15,7 +15,7 @@ import { FieldMaskSchema } from "@bufbuild/protobuf/wkt";
 import { getActiveAudioToolsClient, useAudioToolsClient, type AudioToolsClient } from "../client";
 import type { RetainedTranscriptionRoute } from "@vrooli/audio-capture-browser";
 import type { WakeWordTemplate } from "../hooks/voice/wakeword/types";
-import { openWebSocketVoiceStream, safeSampleNumber, type VoiceWebSocketCodec, type VoiceStreamConnection, type VoiceStreamHandlers, type VoiceStreamStart } from "@vrooli/audio-capture-browser";
+import { openWebSocketVoiceStream, voiceProtobufEvent, type VoiceWebSocketCodec, type VoiceStreamConnection, type VoiceStreamHandlers, type VoiceStreamStart } from "@vrooli/audio-capture-browser";
 import {
   audioFormatFromString,
   rejectBehaviorFromString,
@@ -26,16 +26,12 @@ import {
   strategyPreferenceLabel,
   streamingModeFromString,
   strategyPreferenceFromString,
-  providerTierLabel,
   timestampToISO,
   type StreamingModeLabel,
   type StrategyPreferenceLabel,
 } from "@vrooli/audio-capture-browser";
 
 import type { SpeakerConfig, SpeakerProfile, StreamConfig as StreamConfigMsg, WakeWordConfig as WakeWordConfigMsg, WakeWordTemplate as WakeWordTemplateMsg } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
-
-interface SegmentOrdinalState { readonly byID: Map<string, number>; next: number; }
-const segmentOrdinals = new Map<string, SegmentOrdinalState>();
 
 const voiceWebSocketCodec: VoiceWebSocketCodec<TranscribeStreamRequest, TranscribeStreamEvent> = {
   start: (start) => {
@@ -53,42 +49,7 @@ const voiceWebSocketCodec: VoiceWebSocketCodec<TranscribeStreamRequest, Transcri
   encode: (request) => toBinary(TranscribeStreamRequestSchema, request),
   decode: (event) => fromBinary(TranscribeStreamEventSchema, event),
   isReady: (response) => response.event.case === "sessionStatus" && response.event.value.state === "accepted",
-  event: (event, start) => {
-    const key = `${start.sessionId}:${start.generation}`;
-    const ordinal = segmentOrdinals.get(key) ?? { byID: new Map<string, number>(), next: 0 };
-    segmentOrdinals.set(key, ordinal);
-    switch (event.event.case) {
-      case "partial": return { type: "partial", text: event.event.value.text };
-      case "segment": {
-        const segment = event.event.value;
-        const segmentId = segment.segmentId || `${segment.startSample}:${segment.endSample}`;
-        let segmentIndex = ordinal.byID.get(segmentId);
-        if (segmentIndex === undefined) { segmentIndex = ordinal.next++; ordinal.byID.set(segmentId, segmentIndex); }
-        return { type: "segment-final", text: segment.text, segmentId, segmentIndex, endSample: safeSampleNumber(segment.endSample), speakerPolicy: segment.speakerPolicy,
-          modelId: segment.modelId, providerTier: providerTierLabel(segment.providerTier) };
-      }
-      case "speakerRejection": return { type: "segment-rejected", score: event.event.value.score, threshold: event.event.value.threshold, segmentIndex: ordinal.next };
-      case "error": return { type: "error", code: event.event.value.code, text: event.event.value.message };
-      case "vadState": return { type: "vad-state", voiced: event.event.value.voiced, silenceElapsedMs: Number(event.event.value.silenceElapsedMs), silenceTimeoutMs: Number(event.event.value.silenceTimeoutMs), tickSeq: Number(event.event.value.tickSeq), silenceTimedOut: event.event.value.silenceTimedOut };
-      case "acknowledgement": {
-        const sequence = event.event.value.processedSequence;
-        return { type: "status", code: "processed_acknowledgement", ...(sequence >= 0n && sequence <= BigInt(Number.MAX_SAFE_INTEGER) ? { processedSequence: Number(sequence) } : {}) };
-      }
-      case "sessionStatus": return { type: "status", code: `session_${event.event.value.state}`, text: event.event.value.recoveryGuidance,
-        providerId: event.event.value.providerId, modelId: event.event.value.modelId,
-        providerTier: providerTierLabel(event.event.value.providerTier) };
-      case "done": {
-        segmentOrdinals.delete(key);
-        if (event.event.value.terminalReason && event.event.value.terminalReason !== "completed") {
-          return { type: "error", code: event.event.value.terminalReason, text: "The speech stream did not complete all captured audio." };
-        }
-        return { type: "final", text: event.event.value.finalText, providerId: event.event.value.providerId,
-          modelId: event.event.value.modelId, providerTier: providerTierLabel(event.event.value.providerTier) };
-      }
-      case "wakeWord": return null;
-      default: return null;
-    }
-  },
+  event: voiceProtobufEvent,
 };
 
 function openBrowserVoiceStream(client: AudioToolsClient, start: VoiceStreamStart, handlers: VoiceStreamHandlers): VoiceStreamConnection {

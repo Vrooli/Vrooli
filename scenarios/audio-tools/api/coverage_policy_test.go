@@ -1,12 +1,13 @@
+//go:build !audio_lab
+
 package main
 
 import (
 	"testing"
 )
 
-// TestCoverageFloors keeps the historical per-package coverage contract in the
-// normal Go test suite. Keeping this policy in Go, rather than an unmanaged
-// shell script, makes it visible to Test Genie and portable across platforms.
+// TestCoverageFloors checks the product per-package coverage contract in the
+// Go test suite run by Test Genie. The lab profile runs its own coverage floors.
 func TestCoverageFloors(t *testing.T) {
 	floors := map[string]int{
 		"audio-tools/internal/byok/envelope":      90,

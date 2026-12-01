@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"audio-tools/internal/eval"
+	"audio-tools/internal/transcriptmetrics"
 )
 
 // QualityObservation is the transcript-quality portion of one conformance
@@ -25,10 +26,10 @@ type QualityObservation struct {
 // cannot hide an unpunctuated or uncased engine behind a good recognition
 // score.
 func MeasureQuality(observation QualityObservation) []Assertion {
-	options := eval.DefaultNormalizeOptions()
-	referenceTokens := eval.Tokenize(observation.Reference, options)
-	hypothesisTokens := eval.Tokenize(observation.Hypothesis, options)
-	wer := eval.WER(referenceTokens, hypothesisTokens)
+	options := transcriptmetrics.DefaultNormalizeOptions()
+	referenceTokens := transcriptmetrics.Tokenize(observation.Reference, options)
+	hypothesisTokens := transcriptmetrics.Tokenize(observation.Hypothesis, options)
+	wer := transcriptmetrics.WER(referenceTokens, hypothesisTokens)
 	presentation := eval.MeasurePresentation(observation.Hypothesis)
 	detail := fmt.Sprintf("wer=%.4f ref_words=%d hyp_words=%d substitutions=%d insertions=%d deletions=%d punctuation_rate=%.4f capitalisation_rate=%.4f",
 		wer.Rate(), len(referenceTokens), len(hypothesisTokens), wer.Substitutions, wer.Insertions, wer.Deletions, presentation.PunctuationRate, presentation.CapitalisationRate)

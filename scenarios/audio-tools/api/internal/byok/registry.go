@@ -30,12 +30,14 @@ type protocolFactories struct {
 func defaultProtocolFactories() protocolFactories {
 	return protocolFactories{
 		stt: map[string]func(string) sttchain.BYOKAdapter{
-			"stt.openai-whisper-v1": func(id string) sttchain.BYOKAdapter { a := NewOpenAIWhisperSTT(); a.ProviderID = id; return a },
-			"stt.deepgram-v1":       func(id string) sttchain.BYOKAdapter { a := NewDeepgramSTT(); a.ProviderID = id; return a },
+			"stt.openai-transcribe-v1": func(id string) sttchain.BYOKAdapter { a := NewOpenAITranscribeSTT(); a.ProviderID = id; return a },
+			"stt.openai-whisper-v1":    func(id string) sttchain.BYOKAdapter { a := NewOpenAIWhisperSTT(); a.ProviderID = id; return a },
+			"stt.deepgram-v1":          func(id string) sttchain.BYOKAdapter { a := NewDeepgramSTT(); a.ProviderID = id; return a },
 		},
 		tts: map[string]func(string) ttschain.BYOKAdapter{
-			"tts.openai-speech-v1": func(id string) ttschain.BYOKAdapter { a := NewOpenAITTS(); a.ProviderID = id; return a },
-			"tts.elevenlabs-v1":    func(id string) ttschain.BYOKAdapter { a := NewElevenLabsTTS(); a.ProviderID = id; return a },
+			"tts.openai-realtime-v1": func(id string) ttschain.BYOKAdapter { a := NewOpenAIRealtimeTTS(); a.ProviderID = id; return a },
+			"tts.openai-speech-v1":   func(id string) ttschain.BYOKAdapter { a := NewOpenAITTS(); a.ProviderID = id; return a },
+			"tts.elevenlabs-v1":      func(id string) ttschain.BYOKAdapter { a := NewElevenLabsTTS(); a.ProviderID = id; return a },
 		},
 		summarize: map[string]func(string) summarizechain.BYOKAdapter{
 			"summarize.openrouter-cli-v1": func(id string) summarizechain.BYOKAdapter { a := NewOpenRouterSummarize(); a.ProviderID = id; return a },

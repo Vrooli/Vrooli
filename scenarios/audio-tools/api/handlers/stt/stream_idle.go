@@ -37,7 +37,7 @@ func (t *wallStreamIdleTimer) Reset(d time.Duration) {
 // synchronous and cannot be canceled directly, so timeout must cancel the
 // pipeline and let the handler return; Connect then tears down the transport.
 func watchStreamIdle(ctx context.Context, timer StreamIdleTimer, timeout time.Duration, activity <-chan struct{}, inputDone <-chan struct{}, onExpire func()) <-chan struct{} {
-	expired := make(chan struct{}, 1)
+	expired := make(chan struct{})
 	go func() {
 		defer timer.Stop()
 		for {
@@ -49,8 +49,9 @@ func watchStreamIdle(ctx context.Context, timer StreamIdleTimer, timeout time.Du
 			case <-activity:
 				timer.Reset(timeout)
 			case <-timer.C():
+				// Publish the reason before cancellation wakes the handler.
+				close(expired)
 				onExpire()
-				expired <- struct{}{}
 				return
 			}
 		}

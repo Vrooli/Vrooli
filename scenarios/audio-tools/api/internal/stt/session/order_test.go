@@ -41,7 +41,7 @@ func TestCommittedSegmentsAreSnapshottedInSampleOrder(t *testing.T) {
 	}
 
 	assertSampleOrder("Snapshot", ledger.Snapshot().Committed)
-	assertSampleOrder("PersistedState", ledger.PersistedState().Committed)
+	assertSampleOrder("persistedState", ledger.persistedState().Committed)
 	assertSampleOrder("CommittedSegments", ledger.CommittedSegments())
 	// Two snapshots must agree, not merely be individually ordered.
 	first := ledger.Snapshot().Committed
@@ -93,5 +93,5 @@ func TestCommittedSegmentsWithoutSampleCursorsKeepCommitOrder(t *testing.T) {
 	}
 
 	assertOrder("Snapshot", ledger.Snapshot().Committed)
-	assertOrder("PersistedState", ledger.PersistedState().Committed)
+	assertOrder("persistedState", ledger.persistedState().Committed)
 }

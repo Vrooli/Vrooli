@@ -31,7 +31,7 @@ func TestLoadClipsMapsCorpusMetadataAndDefaultsSampleRate(t *testing.T) {
 	repo := &fakeClipRepo{
 		order: []string{"a", "b"},
 		clips: map[string]intcorpus.Clip{
-			"a": {ID: "a", BlobKey: "blob-a", SampleRateHz: 0, ReferenceText: "hello", Format: "wav", TimedReference: &intcorpus.TimedReference{
+			"a": {ID: "a", BlobKey: "blob-a", SampleRateHz: 0, ReferenceText: "hello", Format: "wav", Tags: []string{"reviewed_reference"}, TimedReference: &intcorpus.TimedReference{
 				Words:      []intcorpus.TimedWord{{Word: "hello", StartSeconds: 0.1, EndSeconds: 0.4}},
 				Provenance: intcorpus.TimingProvenance{Status: "human_reviewed", SourceReference: "ref-a", AlignmentTool: "aligner", AlignmentModel: "model-a", Reviewer: "reviewer-a", ReviewMethod: "listen", ReviewedAt: "2026-11-20T12:00:00Z"},
 			}},
@@ -53,16 +53,25 @@ func TestLoadClipsMapsCorpusMetadataAndDefaultsSampleRate(t *testing.T) {
 	require.Equal(t, &inteval.TimingReferenceProvenance{Status: "human_reviewed", SourceReference: "ref-a", AlignmentTool: "aligner", AlignmentModel: "model-a", Reviewer: "reviewer-a", ReviewMethod: "listen", ReviewedAt: "2026-11-20T12:00:00Z"}, all[0].TimingProvenance)
 	require.Equal(t, 22050, all[1].SampleRate, "an explicit corpus sample rate is preserved")
 
+	repo.gets = nil
 	subset, err := deps.LoadClips(ctx, []string{"b"})
 	require.NoError(t, err)
 	require.Len(t, subset, 1)
 	require.Equal(t, "b", subset[0].ID, "explicit clip ids select only that clip")
 	require.Equal(t, []byte{4, 5}, subset[0].PCM)
+	require.Equal(t, []string{"b"}, repo.gets, "audio and metadata require one lookup")
+
+	repo.gets = nil
+	selected, err := LoadClips(ctx, nil, service, []string{"b", "a"}, "reviewed")
+	require.NoError(t, err)
+	require.Equal(t, all[:1], selected)
+	require.Equal(t, []string{"b", "a", "a"}, repo.gets, "the excluded clip is filtered before audio loading")
 }
 
 type fakeClipRepo struct {
 	order []string
 	clips map[string]intcorpus.Clip
+	gets  []string
 }
 
 var errFakeRepoUnused = errors.New("fake repository: method not used by this test")
@@ -72,6 +81,7 @@ func (r *fakeClipRepo) Create(context.Context, intcorpus.Clip) (intcorpus.Clip, 
 }
 
 func (r *fakeClipRepo) Get(_ context.Context, id string) (intcorpus.Clip, error) {
+	r.gets = append(r.gets, id)
 	clip, ok := r.clips[id]
 	if !ok {
 		return intcorpus.Clip{}, intcorpus.ErrClipNotFound{ID: id}

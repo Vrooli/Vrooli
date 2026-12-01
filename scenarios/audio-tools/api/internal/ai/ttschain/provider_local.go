@@ -204,9 +204,20 @@ func localBackendReady(ctx context.Context, provider *LocalProvider) bool {
 }
 
 func (p *LocalProvider) synthesize(ctx context.Context, req Request) (tts.SynthesizeResult, string, error) {
+	voice := req.Voice
+	if voice == "" && p.adapterID == tts.AdapterLocalKale {
+		cfg, err := p.svc.GetConfig(ctx)
+		if err != nil {
+			return tts.SynthesizeResult{}, "", err
+		}
+		voice = cfg.KokoroVoice
+		if voice == "" {
+			voice = tts.DefaultConfig().KokoroVoice
+		}
+	}
 	in := tts.SynthesizeInput{
 		Input:          req.Text,
-		Voice:          resolveLocalVoiceWith(req.Voice, req.VoiceOverrides, p.adapterID, p.voiceMap),
+		Voice:          resolveLocalVoiceWith(voice, req.VoiceOverrides, p.adapterID, p.voiceMap),
 		ResponseFormat: req.ResponseFormat,
 		Speed:          req.Speed,
 		EventID:        req.EventID,
@@ -247,6 +258,11 @@ func resolveLocalVoiceWith(canonical string, overrides map[string]string, adapte
 		if v, ok := overrides[tts.LegacyAdapterLocalKokoro]; ok && v != "" {
 			return v
 		}
+	}
+	if adapterID == tts.AdapterLocalKale && canonical == tts.DefaultConfig().KokoroVoice {
+		// Web Console and older Audio Tools settings store Kokoro's default
+		// runtime voice. Kale uses its catalog's warm feminine preset.
+		canonical = "voice.feminine.warm"
 	}
 	if v, ok := mapping[canonical]; ok && v != "" {
 		return v

@@ -2,6 +2,7 @@ package strategy
 
 import (
 	"context"
+	"errors"
 
 	"audio-tools/internal/ai/sttchain"
 )
@@ -18,6 +19,7 @@ func forwardProviderEvents(
 ) error {
 	sawDone := false
 	forwardedDone := false
+	var providerErr error
 	terminateOnCancel := func() error {
 		cancel()
 		<-trackedDone
@@ -38,7 +40,10 @@ func forwardProviderEvents(
 			return terminateOnCancel()
 		}
 		if ev.Kind == sttchain.StreamEventDone {
-			sawDone = true
+			sawDone = ev.Done != nil
+		}
+		if ev.Kind == sttchain.StreamEventError && providerErr == nil {
+			providerErr = ev.Error
 		}
 		select {
 		case events <- ev:
@@ -59,6 +64,9 @@ vendorDrained:
 		case <-ctx.Done():
 			return ctx.Err()
 		}
+		if providerErr == nil {
+			providerErr = errors.New("STT provider closed without a completion event")
+		}
 	}
-	return nil
+	return providerErr
 }

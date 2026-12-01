@@ -111,7 +111,7 @@ var generatedKnown = []Def{
 	},
 	{
 		ID:              "openai-whisper",
-		Name:            "OpenAI Whisper (BYOK)",
+		Name:            "OpenAI Transcription (BYOK)",
 		Description:     "BYOK cloud speech-to-text provider",
 		DependencyKind:  DependencyScenario,
 		DependencySlug:  "audio-tools",

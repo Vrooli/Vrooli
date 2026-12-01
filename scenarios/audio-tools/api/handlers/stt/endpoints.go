@@ -3,6 +3,11 @@ package stt
 import "audio-tools/internal/modulekit"
 
 var Endpoints = []modulekit.EndpointDescriptor{
+	{ID: "stt.submit_recording_job", Path: "/vrooli.audio_tools.v1.stt.RecordingJobsService/SubmitRecordingJob", Method: "POST", Category: "stt"},
+	{ID: "stt.get_recording_job", Path: "/vrooli.audio_tools.v1.stt.RecordingJobsService/GetRecordingJob", Method: "POST", Category: "stt"},
+	{ID: "stt.list_recording_jobs", Path: "/vrooli.audio_tools.v1.stt.RecordingJobsService/ListRecordingJobs", Method: "POST", Category: "stt"},
+	{ID: "stt.cancel_recording_job", Path: "/vrooli.audio_tools.v1.stt.RecordingJobsService/CancelRecordingJob", Method: "POST", Category: "stt"},
+	{ID: "stt.retry_recording_job", Path: "/vrooli.audio_tools.v1.stt.RecordingJobsService/RetryRecordingJob", Method: "POST", Category: "stt"},
 	{
 		ID: "stt.transcribe", Path: "/vrooli.audio_tools.v1.stt.STTService/Transcribe",
 		Method: "POST", Summary: "Transcribe audio via STT provider chain (Connect-RPC)",

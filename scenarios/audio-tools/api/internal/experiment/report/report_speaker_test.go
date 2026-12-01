@@ -147,22 +147,6 @@ func TestRunSpeakerConditionReportsWithOptions_AllSkippedReturnsWarningReport(t 
 	}
 }
 
-func TestAppendUniqueReportWarnings_DeduplicatesRepeatedConditionWarnings(t *testing.T) {
-	warning := inteval.ReportWarning{Severity: "warning", Code: "tiny_corpus", Message: "Only 1 clips were evaluated"}
-	got := appendUniqueReportWarnings([]inteval.ReportWarning{warning}, warning, inteval.ReportWarning{
-		Severity: "warning",
-		Code:     "short_audio",
-		Message:  "The evaluated audio totals 2.7 seconds",
-	})
-
-	if len(got) != 2 {
-		t.Fatalf("warning count = %d, want 2: %#v", len(got), got)
-	}
-	if got[0].Code != "tiny_corpus" || got[1].Code != "short_audio" {
-		t.Fatalf("warnings = %#v", got)
-	}
-}
-
 func TestExperimentRunsForReportStoresPerCellConditions(t *testing.T) {
 	report := inteval.EvalReport{PerStrategy: []inteval.StrategyReport{
 		{
@@ -227,7 +211,7 @@ func evalDepsNoop() evalH.Deps {
 func TestLongFormSourceDurationWarning_WhenTargetExceedsUniqueSourceAudio(t *testing.T) {
 	warning, ok := longFormSourceDurationWarning(&experimentv1.LongFormRecipe{
 		TargetDurationSeconds: 10,
-	}, []exprecipe.Clip{{
+	}, []inteval.Clip{{
 		ID:         "clip-1",
 		PCM:        make([]byte, exprecipe.CanonicalSampleRate*2*2),
 		SampleRate: exprecipe.CanonicalSampleRate,
@@ -247,7 +231,7 @@ func TestLongFormSourceDurationWarning_WhenTargetExceedsUniqueSourceAudio(t *tes
 func TestLongFormSourceDurationWarning_SuppressedWhenSourceCoversTarget(t *testing.T) {
 	_, ok := longFormSourceDurationWarning(&experimentv1.LongFormRecipe{
 		SweepDurationsSeconds: []int32{1, 2},
-	}, []exprecipe.Clip{{
+	}, []inteval.Clip{{
 		ID:         "clip-1",
 		PCM:        make([]byte, exprecipe.CanonicalSampleRate*2*3),
 		SampleRate: exprecipe.CanonicalSampleRate,

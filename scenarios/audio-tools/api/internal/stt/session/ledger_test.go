@@ -246,6 +246,22 @@ func TestDiskRegistryRestoresReplayAfterProcessRestart(t *testing.T) {
 	if err := first.Persist(ledger); err != nil {
 		t.Fatal(err)
 	}
+	route := NativeRoute{EngineID: "sherpa-streaming", ModelID: "attested-int8"}
+	if bound, err := ledger.BindNativeRoute(route); err != nil || !bound {
+		t.Fatalf("bind recognizer = %t, %v", bound, err)
+	}
+	if err := first.Persist(ledger); err != nil {
+		t.Fatal(err)
+	}
+	for sequence := 1; sequence <= 2; sequence++ {
+		start := int64(sequence * 2)
+		if _, err := ledger.Receive(Chunk{Sequence: uint64(sequence), StartSample: start, EndSample: start + 2, Audio: []byte{byte(sequence), 0}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := first.Persist(ledger); err != nil {
+		t.Fatal(err)
+	}
 	second, err := NewDiskRegistry(dir, 8)
 	if err != nil {
 		t.Fatal(err)
@@ -254,8 +270,34 @@ func TestDiskRegistryRestoresReplayAfterProcessRestart(t *testing.T) {
 	if err != nil || !resumed {
 		t.Fatalf("reopen = %v, %t, %v", recovered, resumed, err)
 	}
-	if state := recovered.Snapshot(); len(state.Replay) != 1 || state.Replay[0].Sequence != 0 {
+	if state := recovered.Snapshot(); len(state.Replay) != 3 || state.Replay[0].Sequence != 0 || state.Replay[1].Sequence != 1 || state.Replay[2].Sequence != 2 {
 		t.Fatalf("missing restart replay coverage: %#v", state)
+	}
+	if got := recovered.NativeRoute(); got != route {
+		t.Fatalf("recovered route = %+v, want %+v", got, route)
+	}
+	if _, err := recovered.BindNativeRoute(NativeRoute{EngineID: route.EngineID, ModelID: "other-model"}); !errors.Is(err, ErrRouteConflict) {
+		t.Fatalf("changing the resumed model = %v, want route conflict", err)
+	}
+	if err := recovered.AcknowledgeProcessed(2); err != nil {
+		t.Fatal(err)
+	}
+	if err := recovered.Complete(); err != nil {
+		t.Fatal(err)
+	}
+	if err := second.Persist(recovered); err != nil {
+		t.Fatal(err)
+	}
+	third, err := NewDiskRegistry(dir, 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	completed, resumed, err := third.Open("session-a", "token-a")
+	if err != nil || !resumed {
+		t.Fatalf("reopen completed session = %v, %t, %v", completed, resumed, err)
+	}
+	if state := completed.MetadataSnapshot(); state.ProcessedSequence != 2 || state.ProcessedEndSample != 6 || state.ReceivedEndSample != 6 || state.TerminalReason != TerminalCompleted {
+		t.Fatalf("missing completed sample coverage after restart: %#v", state)
 	}
 }
 

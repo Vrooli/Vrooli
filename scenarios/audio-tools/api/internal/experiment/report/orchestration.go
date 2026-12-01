@@ -9,6 +9,7 @@ import (
 	"audio-tools/internal/audioformat"
 	intcorpus "audio-tools/internal/corpus"
 	inteval "audio-tools/internal/eval"
+	"audio-tools/internal/experiment/evaldeps"
 	exprecipe "audio-tools/internal/experiment/recipe"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	inttts "audio-tools/internal/tts"
@@ -76,7 +77,7 @@ func runDefaultExperimentReport(ctx context.Context, evalDeps inteval.RunnerDeps
 }
 
 type experimentMaterialization struct {
-	clips               []exprecipe.Clip
+	clips               []inteval.Clip
 	evalClips           []inteval.Clip
 	realized            map[string]any
 	augGroups           []exprecipe.ConditionGroup
@@ -89,7 +90,7 @@ func materializeExperimentInputs(ctx context.Context, corpusSvc *intcorpus.Servi
 	if longForm != nil {
 		tagContains = longForm.GetTagContains()
 	}
-	clips, err := loadRecipeClips(ctx, corpusSvc, recipe.GetClipIds(), tagContains)
+	clips, err := evaldeps.LoadClips(ctx, nil, corpusSvc, recipe.GetClipIds(), tagContains)
 	if err != nil {
 		return nil, err
 	}
@@ -106,15 +107,11 @@ func materializeExperimentInputs(ctx context.Context, corpusSvc *intcorpus.Servi
 	return &experimentMaterialization{clips: clips, evalClips: evalClips, realized: realized, augGroups: augGroups, speakerConditions: conditions, realtimeConcurrency: realtimeConcurrency}, nil
 }
 
-func materializeBaseInputs(clips []exprecipe.Clip, recipe *experimentv1.ExperimentRecipe, longForm *experimentv1.LongFormRecipe, enabled bool) ([]inteval.Clip, map[string]any, int, error) {
-	evalClips := make([]inteval.Clip, 0, len(clips))
+func materializeBaseInputs(clips []inteval.Clip, recipe *experimentv1.ExperimentRecipe, longForm *experimentv1.LongFormRecipe, enabled bool) ([]inteval.Clip, map[string]any, int, error) {
 	realized := map[string]any{"phase": "materialized", "long_form": false}
 	if !enabled {
-		for _, c := range clips {
-			evalClips = append(evalClips, inteval.Clip{ID: c.ID, PCM: c.PCM, SampleRate: c.SampleRate, Reference: c.Reference, Format: c.Format, TimedReference: c.TimedReference, TimingProvenance: c.TimingProvenance})
-		}
-		realized["clip_count"] = len(evalClips)
-		return evalClips, realized, 0, nil
+		realized["clip_count"] = len(clips)
+		return clips, realized, 0, nil
 	}
 	if longForm.GapMs <= 0 {
 		longForm.GapMs = exprecipe.DefaultGapMs
@@ -130,6 +127,7 @@ func materializeBaseInputs(clips []exprecipe.Clip, recipe *experimentv1.Experime
 		durations = []int32{longForm.GetTargetDurationSeconds()}
 	}
 	recipe.RealizedClipIds = recipe.RealizedClipIds[:0]
+	evalClips := make([]inteval.Clip, 0, len(durations))
 	var totalDurationMs int64
 	sweepRealized := make([]map[string]any, 0, len(durations))
 	for _, durSec := range durations {
@@ -201,17 +199,17 @@ func runMaterializedExperimentReport(ctx context.Context, evalDeps inteval.Runne
 		report, err := inteval.RunReportForCells(ctx, evalDeps, materialized.evalClips, recipe.GetCells(), recipe.GetChunkMs(), opts)
 		if err == nil {
 			if warning, ok := longFormSourceDurationWarning(longForm, materialized.clips); ok {
-				report.Warnings = appendUniqueReportWarnings(report.Warnings, warning)
+				report.AddWarning(warning)
 			}
 		}
 		materialized.realized["provider_cells"] = true
 		return report, materialized.realized, err
 	}
-	progress := newExperimentProgress(experimentWorkUnits(materialized.evalClips, materialized.augGroups, recipe.GetStrategies(), recipe.GetRealtimeRepeats(), materialized.speakerConditions, speakerConfigured(recipe.GetSpeaker())), emit)
-	report, err := runAugmentationSpeakerConditionReports(ctx, evalDeps, materialized.evalClips, materialized.augGroups, recipe.GetStrategies(), recipe.GetRealtimeRepeats(), recipe.GetChunkMs(), recipe.GetLatencyTailSeconds(), safetyThreshold(recipe), materialized.realtimeConcurrency, materialized.speakerConditions, speakerConfigured(recipe.GetSpeaker()), progress)
+	progress := newExperimentProgress(experimentWorkUnits(materialized.evalClips, materialized.augGroups, recipe.GetStrategies(), recipe.GetRealtimeRepeats(), materialized.speakerConditions, speakerEnabled), emit)
+	report, err := runAugmentationSpeakerConditionReports(ctx, evalDeps, materialized.evalClips, materialized.augGroups, recipe.GetStrategies(), recipe.GetRealtimeRepeats(), recipe.GetChunkMs(), recipe.GetLatencyTailSeconds(), safetyThreshold(recipe), materialized.realtimeConcurrency, materialized.speakerConditions, speakerEnabled, progress)
 	if err == nil {
 		if warning, ok := longFormSourceDurationWarning(longForm, materialized.clips); ok {
-			report.Warnings = appendUniqueReportWarnings(report.Warnings, warning)
+			report.AddWarning(warning)
 		}
 		// Attribution runs once, after all condition rows have been assembled.
 		inteval.AttributeIngressByAblation(&report)

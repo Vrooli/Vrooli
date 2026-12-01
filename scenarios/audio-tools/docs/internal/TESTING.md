@@ -48,9 +48,11 @@ composition crossings, and no lab packages in the product build — is documente
 and enforced by `api/internal/lab`. Run their tests with:
 
 ```bash
-cd scenarios/audio-tools && make lab-test
-cd api && go test ./internal/lab/... -count=1
+make -C scenarios/audio-tools lab-test
 ```
+
+`lab-test` includes the dependency-graph checks and lab per-package coverage
+floors. The normal Test Genie unit phase owns the product coverage floors.
 
 The evaluation package exposes `ScoreTimestampDrift` for a supplied, versioned
 timed reference and provider word intervals. Its result reports exact
@@ -146,6 +148,23 @@ transcription. The stream must produce partial output and a final segment.
 audio-tools diagnostics run
 audio-tools stt transcribe-stream --file "<smoke-fixture>"
 ```
+
+The [paced browser runner](../../scripts/browser-paced-dictation.mjs) can
+keep a turn open until a captured sample target. Use the fixture's sample
+timeline to place the interruption and stop before the fake microphone loops.
+
+```bash
+node scripts/browser-paced-dictation.mjs --attempts 1 \
+  --url http://127.0.0.1:23345/dictation-studio \
+  --fixture "$fixture_wav" --expected-text-file "$reference_text" \
+  --capture-at-least-ms 62743 --interrupt-at-capture-ms 30000 \
+  --offline-after-partial-ms 1200
+```
+
+The strict exit gate includes lexical equality. The receipt also records
+transport completion, route continuity, observed samples and sequences,
+latency, and the normalized final digest. An incorrect final still contributes
+its measured transport and timing evidence.
 
 For the complete scenario contract, see `.vrooli/testing.json`,
 [`SEAMS.md`](SEAMS.md), and [`../concepts/ARCHITECTURE.md`](../concepts/ARCHITECTURE.md).
@@ -297,8 +316,9 @@ commercial acceptance contract beyond what the inventory states.
 
 ### Outcome evidence inventory
 
-Inventory revision `portable-voice-v1`, bands approved by the operator on
-2026-09-13. Row IDs are the `audio-tools.setpoint-read` row IDs. A row is in
+Inventory revision `portable-voice-v2` follows the current PRD. The original
+numeric bands were approved on 2026-09-13. Row IDs are the
+`audio-tools.setpoint-read` row IDs. A row is in
 band only when it reads from a current owner-backed receipt that matches this
 revision, method, cohort, build, device, policy, and corpus identity.
 
@@ -310,7 +330,7 @@ board receipts. Each qualification artifact may carry an `acceptance` object in
 
 ```json
 {
-  "target_revision": "portable-voice-v1",
+  "target_revision": "portable-voice-v2",
   "method": "audio-tools-acceptance-v2",
   "cohort": "voice-pilot-en-v1",
   "build": "audio-tools-api:<immutable-build>",
@@ -346,10 +366,12 @@ After all required owner producers have fresh passing rows, run
 only composite producer: it validates the target/method/cohort/policy/corpus
 identity and 24-hour freshness of each source, persists every source artifact
 and execution lane in `details`, and emits one composite acceptance identity
-for the strict board join. Composite evidence is not native evidence:
+for the strict board join. Each rebuild starts from primary owner receipts,
+using their original observation times. Composite evidence is not native evidence:
 simulated rows remain labelled `simulated`, native rows remain labelled
-`native`, and `simulated_as_native` is always false. The command fails with the
-missing row names when a prerequisite is absent.
+`native`, and `simulated_as_native` is always false. For incomplete evidence,
+the command persists a partial receipt with `acceptance_complete=false` and
+reports the missing row names.
 
 **Grant scope.** Required evidence is local and simulated: real local engines on
 this Linux host as device profile D1, plus D2 as a 2-vCPU/4-GiB constrained

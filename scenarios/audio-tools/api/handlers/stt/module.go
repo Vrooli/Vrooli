@@ -34,6 +34,13 @@ func moduleWithReadLimit(d Deps, maxRequestBytes int) modulekit.Module {
 	opts := []connect.HandlerOption{connect.WithReadMaxBytes(maxRequestBytes)}
 	runtimePath, runtimeHandler := sttconnect.NewSTTServiceHandler(h, opts...)
 	adminPath, adminHandler := sttconnect.NewSTTAdminServiceHandler(h, opts...)
+	recordings := d.RecordingJobs
+	if recordings != nil {
+		recordings.Start(h.transcribeRecordingJob, func(err error) {
+			d.Logger.Printf("recording job repository failed: %T", err)
+		})
+	}
+	recordingPath, recordingHandler := sttconnect.NewRecordingJobsServiceHandler(recordingJobHandler{runtime: recordings, chain: d.Chain}, opts...)
 	return modulekit.Module{
 		Name: "stt",
 		Mount: func(r *mux.Router) {
@@ -41,6 +48,7 @@ func moduleWithReadLimit(d Deps, maxRequestBytes int) modulekit.Module {
 			connectx.RegisterServices(r,
 				connectx.ServiceMount{Path: runtimePath, Handler: runtimeHandler},
 				connectx.ServiceMount{Path: adminPath, Handler: adminHandler},
+				connectx.ServiceMount{Path: recordingPath, Handler: recordingHandler},
 			)
 		},
 		Endpoints: Endpoints,

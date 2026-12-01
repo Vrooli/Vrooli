@@ -71,7 +71,7 @@ func (s *overlapAgreeSession) run() error {
 			if len(s.pcm)-s.committedAudioBytes > 0 {
 				if flushCtx, cancel, ok := bestEffortTailContext(s.ctx); ok {
 					absoluteStartSample := s.baseSample + int64(s.committedAudioBytes/overlapSampleBytes)
-					s.committed = flushOverlapTail(flushCtx, s.pcm, s.committedAudioBytes, absoluteStartSample, s.committed, s.vadScan.hasVoiced, s.transcribeWith, s.events)
+					s.committed, _ = flushOverlapTail(flushCtx, s.pcm, s.committedAudioBytes, absoluteStartSample, s.committed, s.vadScan.hasVoiced, s.transcribeWith, s.events)
 					cancel()
 				}
 			}
@@ -80,9 +80,10 @@ func (s *overlapAgreeSession) run() error {
 		case ch, ok := <-s.chunks:
 			if !ok {
 				absoluteStartSample := s.baseSample + int64(s.committedAudioBytes/overlapSampleBytes)
-				s.committed = flushOverlapTail(s.ctx, s.pcm, s.committedAudioBytes, absoluteStartSample, s.committed, s.vadScan.hasVoiced, s.transcribeWith, s.events)
+				var err error
+				s.committed, err = flushOverlapTail(s.ctx, s.pcm, s.committedAudioBytes, absoluteStartSample, s.committed, s.vadScan.hasVoiced, s.transcribeWith, s.events)
 				s.emitDone()
-				return nil
+				return err
 			}
 			s.cursor.Observe(ch)
 			if !s.hasAudioBase {

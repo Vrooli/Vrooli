@@ -24,13 +24,13 @@ type WhisperChecker struct {
 }
 
 // generateSilentWAV builds a minimal 16kHz mono 16-bit PCM WAV file
-// containing ~0.1s of silence (1600 samples = 3200 bytes of audio data).
+// containing 200 ms of silence, above whisper.cpp's minimum after trimming.
 func generateSilentWAV() []byte {
 	const (
 		sampleRate  = 16000
 		numChannels = 1
 		bitsPerSamp = 16
-		numSamples  = 1600
+		numSamples  = 3200
 		dataSize    = numSamples * numChannels * (bitsPerSamp / 8)
 	)
 
@@ -70,26 +70,21 @@ func (c *WhisperChecker) Check(ctx context.Context) (Status, string) {
 		return StatusUnavailable, "resource returned unexpected status"
 	}
 
-	wav := generateSilentWAV()
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("audio_file", "health.wav")
+	if err != nil {
+		return StatusUnavailable, "failed to prepare transcription fixture: " + err.Error()
+	}
+	if _, err := part.Write(generateSilentWAV()); err != nil {
+		return StatusUnavailable, "failed to write transcription fixture: " + err.Error()
+	}
+	if err := writer.Close(); err != nil {
+		return StatusUnavailable, "failed to finalize transcription fixture: " + err.Error()
+	}
 
-	pr, pw := io.Pipe()
-	writer := multipart.NewWriter(pw)
-	go func() {
-		defer pw.Close()
-		part, err := writer.CreateFormFile("audio_file", "health.wav")
-		if err != nil {
-			pw.CloseWithError(err)
-			return
-		}
-		if _, err := part.Write(wav); err != nil {
-			pw.CloseWithError(err)
-			return
-		}
-		writer.Close()
-	}()
-
-	asrURL := c.BaseURL + "/asr?output=json"
-	asrReq, err := http.NewRequestWithContext(ctx, "POST", asrURL, pr)
+	asrURL := c.BaseURL + "/asr?output=json&language=en"
+	asrReq, err := http.NewRequestWithContext(ctx, "POST", asrURL, &body)
 	if err != nil {
 		return StatusUnavailable, "failed to create transcription request: " + err.Error()
 	}
@@ -106,10 +101,13 @@ func (c *WhisperChecker) Check(ctx context.Context) (Status, string) {
 	}
 
 	var result struct {
-		Text string `json:"text"`
+		Text *string `json:"text"`
 	}
 	if err := json.NewDecoder(asrResp.Body).Decode(&result); err != nil {
 		return StatusUnavailable, "transcription response is not valid JSON"
+	}
+	if result.Text == nil {
+		return StatusUnavailable, "transcription response is missing text"
 	}
 
 	return StatusAvailable, "resource is healthy and ASR readiness verified; transcript quality not assessed"

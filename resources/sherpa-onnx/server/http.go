@@ -39,11 +39,12 @@ type speechRequest struct {
 }
 
 type speechHandler struct {
-	engine    TTS
-	encoder   Encoder
-	streaming StreamingSTT
-	speaker   SpeakerRuntime
-	mu        sync.Mutex
+	engine      TTS
+	encoder     Encoder
+	streaming   StreamingSTT
+	composition string
+	speaker     SpeakerRuntime
+	mu          sync.Mutex
 }
 
 func newHandler(engine TTS) http.Handler {
@@ -60,6 +61,9 @@ func newHandlerWithEncoderAndStreaming(engine TTS, encoder Encoder, streaming St
 
 func newHandlerWithEncoderStreamingAndSpeaker(engine TTS, encoder Encoder, streaming StreamingSTT, speaker SpeakerRuntime) http.Handler {
 	h := &speechHandler{engine: engine, encoder: encoder, streaming: streaming, speaker: speaker}
+	if streaming != nil {
+		h.composition = streaming.CompositionSHA256()
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", h.health)
 	mux.HandleFunc("/healthz/", h.health)
@@ -108,7 +112,14 @@ func (h *speechHandler) health(w http.ResponseWriter, r *http.Request) {
 	if !ready {
 		status = "unavailable"
 	}
-	_, _ = fmt.Fprintf(w, `{"status":%q,"tts_model_loaded":%t,"encoder_ready":%t,"streaming_model_loaded":%t,"speaker_model_loaded":%t}`, status, ttsLoaded, encoderReady, streamingLoaded, speakerLoaded)
+	_ = json.NewEncoder(w).Encode(struct {
+		Status               string `json:"status"`
+		TTSModelLoaded       bool   `json:"tts_model_loaded"`
+		EncoderReady         bool   `json:"encoder_ready"`
+		StreamingModelLoaded bool   `json:"streaming_model_loaded"`
+		SpeakerModelLoaded   bool   `json:"speaker_model_loaded"`
+		StreamingComposition string `json:"streaming_composition_sha256,omitempty"`
+	}{status, ttsLoaded, encoderReady, streamingLoaded, speakerLoaded, h.composition})
 }
 
 func (h *speechHandler) encoderReady() bool {
@@ -183,9 +194,10 @@ func (h *speechHandler) speech(w http.ResponseWriter, r *http.Request) {
 }
 
 type streamStartRequest struct {
-	Type       string `json:"type"`
-	SampleRate int    `json:"sample_rate"`
-	Language   string `json:"language"`
+	Type        string `json:"type"`
+	SampleRate  int    `json:"sample_rate"`
+	Language    string `json:"language"`
+	Composition string `json:"composition_sha256,omitempty"`
 }
 
 type streamControlMessage struct {
@@ -218,13 +230,24 @@ func (h *speechHandler) stream(w http.ResponseWriter, r *http.Request) {
 		_ = conn.writeJSON([]byte(`{"type":"error","message":"start requires sample_rate 16000"}`))
 		return
 	}
+	if start.Composition != "" && start.Composition != h.composition {
+		_ = conn.writeJSON([]byte(`{"type":"error","code":"composition_mismatch","message":"configured recognizer composition differs from the requested model"}`))
+		return
+	}
 	stream, err := h.streaming.NewStream()
 	if err != nil {
 		_ = conn.writeJSON([]byte(fmt.Sprintf(`{"type":"error","message":%q}`, err.Error())))
 		return
 	}
 	defer stream.Close()
-	if err := conn.writeJSON([]byte(`{"type":"ready","sample_rate":16000,"encoding":"s16le","channels":1}`)); err != nil {
+	ready, _ := json.Marshal(struct {
+		Type        string `json:"type"`
+		SampleRate  int    `json:"sample_rate"`
+		Encoding    string `json:"encoding"`
+		Channels    int    `json:"channels"`
+		Composition string `json:"composition_sha256,omitempty"`
+	}{"ready", streamingSampleRate, "s16le", 1, h.composition})
+	if err := conn.writeJSON(ready); err != nil {
 		return
 	}
 

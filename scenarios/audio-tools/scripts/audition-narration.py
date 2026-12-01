@@ -21,12 +21,17 @@ def render(recipe, output, cli):
     lines = recipe["lines"]
     plans = []
     for variant in variants:
+        unsupported = variant.keys() - {"id", "voice", "hypothesis", "adapter_voice", "delivery", "expect"}
+        if unsupported:
+            raise ValueError(f"Unsupported preset variant fields in {variant['id']}: {sorted(unsupported)}")
         delivery = variant.get("delivery", {})
         if delivery.keys() - lines.keys():
             raise ValueError(f"Unknown line in {variant['id']}")
         plan = []
         for name, text in lines.items():
             controls = delivery.get(name, {})
+            if controls.keys() - {"speed", "pause_ms"}:
+                raise ValueError(f"Preset delivery for {name} supports speed and pause_ms")
             speed = controls.get("speed", 1)
             pause_ms = controls.get("pause_ms", 0)
             if not text.strip() or not .5 <= speed <= 4 or not 0 <= pause_ms <= 5000:
@@ -64,8 +69,8 @@ def render(recipe, output, cli):
                             "ffmpeg", "-nostdin", "-v", "error", "-i", str(raw), "-f", "s16le",
                             "-ac", "1", "-ar", str(SAMPLE_RATE), "-",
                         ], timeout=30)
-                        if not pcm:
-                            raise ValueError(f"No decoded speech for {name}")
+                        if not pcm.strip(b"\x00"):
+                            raise ValueError(f"No nonzero PCM samples for {name}")
                         cache[key] = (json.loads(response), pcm)
                     provider, pcm = cache[key]
                     for field in ("provider_id", "model_id", "voice_used"):

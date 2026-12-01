@@ -91,6 +91,66 @@ func TestOpenAILiveProviderRequiresRegistrySelectedModel(t *testing.T) {
 	}
 }
 
+func TestOpenAILiveHeartbeatDistinguishesSilenceFromDeadPeer(t *testing.T) {
+	for _, responsive := range []bool{true, false} {
+		name := "unresponsive peer"
+		if responsive {
+			name = "quiet peer"
+		}
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				up := websocket.Upgrader{}
+				ws, err := up.Upgrade(w, r, nil)
+				if err != nil {
+					return
+				}
+				defer ws.Close()
+				defaultPing := ws.PingHandler()
+				pings := 0
+				ws.SetPingHandler(func(payload string) error {
+					if !responsive {
+						return nil
+					}
+					if err := defaultPing(payload); err != nil {
+						return err
+					}
+					pings++
+					if pings == 5 {
+						return ws.WriteJSON(liveEvent{Type: "session.input_transcript.delta", Delta: "still connected"})
+					}
+					return nil
+				})
+				for {
+					if _, _, err := ws.ReadMessage(); err != nil {
+						return
+					}
+				}
+			}))
+			defer srv.Close()
+			ws, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer ws.Close()
+			sink := &eventSink{events: make(chan Event, 2)}
+			conn := &openAILiveConn{ws: ws, sink: sink, done: make(chan struct{})}
+			go conn.readLoop(context.Background(), 30*time.Millisecond)
+			select {
+			case event := <-sink.events:
+				if responsive {
+					if event.Err != nil || event.Value.TranscriptDelta == nil || event.Value.TranscriptDelta.Text != "still connected" {
+						t.Fatalf("responsive peer did not survive the quiet interval: %+v", event)
+					}
+				} else if event.Err == nil || !strings.Contains(event.Err.Error(), "disconnected") {
+					t.Fatalf("unresponsive peer did not disconnect: %+v", event)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("heartbeat did not finish the probe")
+			}
+		})
+	}
+}
+
 func TestOpenAILiveContractAndFinalCost(t *testing.T) {
 	const secret = "do-not-print-this-key"
 	commands := make(chan map[string]any, 8)
@@ -161,7 +221,7 @@ func TestOpenAILiveContractAndFinalCost(t *testing.T) {
 	url := "ws" + strings.TrimPrefix(srv.URL, "http")
 	sink := &eventSink{events: make(chan Event, 8)}
 	p := &OpenAILiveProvider{Keys: testKey{secret}, URL: url}
-	conn, err := p.Open(context.Background(), Request{Model: "gpt-live-1.1", Voice: "marin"}, sink)
+	conn, err := p.Open(context.Background(), Request{Model: "gpt-live-1.1", BudgetMicros: 20000, Voice: "marin"}, sink)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +280,7 @@ func TestOpenAILiveContractAndFinalCost(t *testing.T) {
 		t.Fatal(err)
 	}
 	usage, ok := conn.(FinalUsage).FinalProviderUsage()
-	if !ok || usage.CostMicros != 2000 || usage.ActiveSeconds != 2 || usage.PausedSeconds != 1 || usage.ProviderReceiptID != "live-test-session" || usage.Model != "gpt-live-1.1" || usage.Provider != openAILiveProviderID {
+	if !ok || usage.CostMicros != 2500 || usage.ActiveSeconds != 3 || usage.PausedSeconds != 0 || usage.ProviderReceiptID != "live-test-session" || usage.Model != "gpt-live-1.1" || usage.Provider != openAILiveProviderID {
 		t.Fatalf("usage=%+v confirmed=%v", usage, ok)
 	}
 	gotTypes := map[string]bool{}
@@ -289,7 +349,7 @@ func TestOpenAILiveUnsolicitedClosedCleansUpAndClosesSocket(t *testing.T) {
 	defer srv.Close()
 	sink := &eventSink{events: make(chan Event, 2)}
 	p := &OpenAILiveProvider{Keys: testKey{"unused"}, URL: "ws" + strings.TrimPrefix(srv.URL, "http")}
-	conn, err := p.Open(context.Background(), Request{Model: "gpt-live-1.1"}, sink)
+	conn, err := p.Open(context.Background(), Request{Model: "gpt-live-1.1", BudgetMicros: 20000}, sink)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,32 +382,44 @@ func TestOpenAILiveTextInputIsExplicitlyUnsupported(t *testing.T) {
 	}
 }
 
-func TestOpenAILiveDoesNotConfirmUsageWithoutSessionReference(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		up := websocket.Upgrader{}
-		ws, err := up.Upgrade(w, r, nil)
-		if err != nil {
-			return
-		}
-		defer ws.Close()
-		_, _, _ = ws.ReadMessage()
-		_ = ws.WriteJSON(map[string]any{"type": "session.started"})
-		if _, _, err := ws.ReadMessage(); err != nil {
-			return
-		}
-		_ = ws.WriteJSON(map[string]any{"type": "session.closed", "event_id": "closed-without-session-id", "reason": "close_requested", "usage": map[string]any{"seconds": 2}})
-	}))
-	defer srv.Close()
-	p := &OpenAILiveProvider{Keys: testKey{"unused"}, URL: "ws" + strings.TrimPrefix(srv.URL, "http")}
-	conn, err := p.Open(context.Background(), Request{Model: "gpt-live-1.1"}, &eventSink{events: make(chan Event, 1)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := conn.Close(); err == nil {
-		t.Fatal("terminal usage without provider session reference was accepted")
-	}
-	if _, ok := conn.(FinalUsage).FinalProviderUsage(); ok {
-		t.Fatal("usage without provider session reference was confirmed")
+func TestOpenAILiveConfirmsOnlyCompleteTerminalUsage(t *testing.T) {
+	for _, test := range []struct {
+		name, sessionID string
+		usage           map[string]any
+		confirmed       bool
+	}{
+		{name: "missing provider session", usage: map[string]any{"seconds": 2}},
+		{name: "missing duration", sessionID: "session", usage: map[string]any{"active_seconds": 2}},
+		{name: "explicitly free finalization", sessionID: "session", usage: map[string]any{"seconds": 0}, confirmed: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				up := websocket.Upgrader{}
+				ws, err := up.Upgrade(w, r, nil)
+				if err != nil {
+					return
+				}
+				defer ws.Close()
+				_, _, _ = ws.ReadMessage()
+				_ = ws.WriteJSON(map[string]any{"type": "session.started"})
+				if _, _, err := ws.ReadMessage(); err != nil {
+					return
+				}
+				_ = ws.WriteJSON(map[string]any{"type": "session.closed", "reason": "close_requested", "session": map[string]string{"id": test.sessionID}, "usage": test.usage})
+			}))
+			defer srv.Close()
+			p := &OpenAILiveProvider{Keys: testKey{"unused"}, URL: "ws" + strings.TrimPrefix(srv.URL, "http")}
+			conn, err := p.Open(context.Background(), Request{Model: "gpt-live-1.1", BudgetMicros: 20000}, &eventSink{events: make(chan Event, 1)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := conn.Close(); (err == nil) != test.confirmed {
+				t.Fatalf("Close error=%v, want confirmed=%v", err, test.confirmed)
+			}
+			if usage, ok := conn.(FinalUsage).FinalProviderUsage(); ok != test.confirmed || usage.CostMicros != 0 {
+				t.Fatalf("usage=%+v confirmed=%v, want confirmed=%v", usage, ok, test.confirmed)
+			}
+		})
 	}
 }
 
@@ -397,6 +469,71 @@ func TestCoordinatorSettlesOnlyConfirmedFinalProviderUsage(t *testing.T) {
 	}
 	if got := budget.Snapshot(); got.SpentMicros != 2000 || got.ReservedMicros != 0 {
 		t.Fatalf("confirmed cost not settled: %+v", got)
+	}
+}
+
+func TestCoordinatorOpenAILiveCloseDrainsUsageAfterContextCancellation(t *testing.T) {
+	for _, closeFrom := range []string{"client close", "request cancellation"} {
+		t.Run(closeFrom, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			closeCommands := make(chan string, 1)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				up := websocket.Upgrader{}
+				ws, err := up.Upgrade(w, r, nil)
+				if err != nil {
+					return
+				}
+				defer ws.Close()
+				var start, closeCommand liveEvent
+				if ws.ReadJSON(&start) != nil || start.Type != "session.start" || ws.WriteJSON(liveEvent{Type: "session.started"}) != nil {
+					return
+				}
+				if err := ws.ReadJSON(&closeCommand); err != nil {
+					return
+				}
+				closeCommands <- closeCommand.Type
+				// Receipt arrives after cancellation, as it does when a provider
+				// needs time to account for the final delivered audio.
+				<-ctx.Done()
+				_ = ws.WriteJSON(map[string]any{"type": "session.closed", "reason": "close_requested", "session": map[string]any{"id": "live-test-session"}, "usage": map[string]any{"seconds": 2}})
+			}))
+			defer srv.Close()
+			budget := NewBudget(20000)
+			reservation, err := budget.Reserve(20000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			provider := &OpenAILiveProvider{Keys: testKey{"fixture"}, URL: "ws" + strings.TrimPrefix(srv.URL, "http")}
+			coordinator, err := NewCoordinator(provider, reserveAdmissionStub{reservation: reservation})
+			if err != nil {
+				t.Fatal(err)
+			}
+			handle, err := coordinator.Open(ctx, Request{Model: "gpt-live-1.1", BudgetMicros: 20000})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if closeFrom == "request cancellation" {
+				cancel()
+			} else {
+				// The request also ends once the downstream socket is closing.
+				context.AfterFunc(handle.ctx, cancel)
+			}
+			if err := handle.Close(closeFrom); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case got := <-closeCommands:
+				if got != "session.close" {
+					t.Fatalf("provider received %q, want session.close", got)
+				}
+			default:
+				t.Fatal("provider did not receive a close command")
+			}
+			if got := budget.Snapshot(); got.SpentMicros != 1667 || got.ReservedMicros != 0 {
+				t.Fatalf("provider receipt did not settle the hold: %+v", got)
+			}
+		})
 	}
 }
 
@@ -470,7 +607,7 @@ func TestOpenAILiveDisconnectHasNoFinalUsageAndSanitizedErrors(t *testing.T) {
 	defer srv.Close()
 	p := &OpenAILiveProvider{Keys: testKey{secret}, URL: "ws" + strings.TrimPrefix(srv.URL, "http")}
 	sink := &eventSink{events: make(chan Event, 2)}
-	conn, err := p.Open(context.Background(), Request{Model: "gpt-live-1.1"}, sink)
+	conn, err := p.Open(context.Background(), Request{Model: "gpt-live-1.1", BudgetMicros: 20000}, sink)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,11 +630,11 @@ func TestOpenAILiveDisconnectHasNoFinalUsageAndSanitizedErrors(t *testing.T) {
 }
 
 func TestLiveCostConservativeRoundingAndAudioBounds(t *testing.T) {
-	if got, ok := liveCostMicros("gpt-live-1.1", 1, 0); !ok || got != 834 {
+	if got, ok := liveWebSocketCostMicros("gpt-live-1.1", 1); !ok || got != 834 {
 		t.Fatalf("rounding=%d", got)
 	}
-	if got, ok := liveCostMicros("gpt-live-1.1", 0, 1); !ok || got != 334 {
-		t.Fatalf("standby rounding=%d", got)
+	if got, ok := liveWebSocketCostMicros("gpt-live-1.1", ^uint64(0)); !ok || got != ^uint64(0) {
+		t.Fatalf("overflow bound=%d", got)
 	}
 	c := &openAILiveConn{}
 	if err := c.SendAudio(context.Background(), session.AudioFrame{Bytes: []byte{0}, Format: "pcm_s16le", SampleRate: 24000}); err == nil {

@@ -69,27 +69,6 @@ func MeasurePresentation(text string) PresentationMetrics {
 	return metrics
 }
 
-// Align computes the minimum-edit alignment between two already-tokenized
-// sequences via Wagner-Fischer dynamic programming, returning the S/I/D
-// breakdown of a minimum-cost path. Ties (equal total cost) are broken
-// deterministically in substitution > deletion > insertion order, so the
-// breakdown is reproducible run-to-run.
-func Align(ref, hyp []string) EditCounts {
-	return transcriptmetrics.Align(ref, hyp)
-}
-
-// AlignOperations returns the same deterministic minimum-edit alignment as
-// Align, but includes the operation path needed by report drilldowns.
-func AlignOperations(ref, hyp []string) (EditCounts, []EditOperation) {
-	return transcriptmetrics.AlignOperations(ref, hyp)
-}
-
-// WER aligns ref against hyp (both pre-tokenized via Tokenize) and returns
-// the rate plus breakdown and lengths.
-func WER(ref, hyp []string) WERResult {
-	return transcriptmetrics.WER(ref, hyp)
-}
-
 // CER is the character-error-rate analogue: it aligns the reference and
 // hypothesis as rune sequences. Useful as a secondary metric when word
 // boundaries are themselves contested (the punctuation/spacing the v1
@@ -106,11 +85,7 @@ func CER(ref, hyp string) WERResult {
 	for i, r := range hr {
 		hypTok[i] = string(r)
 	}
-	return WERResult{
-		EditCounts: Align(refTok, hypTok),
-		RefWords:   len(refTok),
-		HypWords:   len(hypTok),
-	}
+	return transcriptmetrics.WER(refTok, hypTok)
 }
 
 // RTF (real-time factor) is processing wall-time divided by audio

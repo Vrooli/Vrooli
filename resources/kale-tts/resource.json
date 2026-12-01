@@ -656,6 +656,19 @@
       "signal": "terminate"
     }
   },
+  "acceleration": {
+    "backends": ["cpu"],
+    "require": "none",
+    "cpu": {},
+    "claim": {
+      "resource_kind": "ram",
+      "default_preferred_bytes": 536870912,
+      "floor_bytes": 536870912,
+      "default_priority": "service",
+      "confidence": "measured",
+      "yield_when_idle": false
+    }
+  },
   "category": "ai",
   "requirements": {
     "ram_mb": 512,

@@ -24,6 +24,7 @@ import (
 	measuresH "audio-tools/handlers/measures"
 	modelsH "audio-tools/handlers/models"
 	plH "audio-tools/handlers/provider_lifecycle"
+	uploadH "audio-tools/handlers/recordinguploads"
 	sessionH "audio-tools/handlers/session"
 	settingsH "audio-tools/handlers/settings"
 	sttH "audio-tools/handlers/stt"
@@ -34,6 +35,8 @@ import (
 	localdb "audio-tools/internal/database"
 	"audio-tools/internal/duplex"
 	trustfloor "audio-tools/internal/qualification"
+	"audio-tools/internal/recordingjobs"
+	"audio-tools/internal/recordinguploads"
 	intsettings "audio-tools/internal/settings"
 	intstt "audio-tools/internal/stt"
 	inttts "audio-tools/internal/tts"
@@ -67,6 +70,7 @@ func AllEndpoints() []modulekit.EndpointDescriptor {
 	out = append(out, sessionH.Endpoints...)
 	out = append(out, settingsH.Endpoints...)
 	out = append(out, sttH.Endpoints...)
+	out = append(out, uploadH.Endpoints...)
 	out = append(out, summarizeH.Endpoints...)
 	out = append(out, ttsH.Endpoints...)
 	out = append(out, usageH.Endpoints...)
@@ -124,6 +128,8 @@ func AllProtoFiles() []ProtoFileEntry {
 		{Module: "session", File: sessv1.File_audio_tools_v1_session_session_proto},
 		{Module: "settings", File: settv1.File_audio_tools_v1_settings_settings_proto},
 		{Module: "stt", File: sttv1.File_audio_tools_v1_stt_stt_proto},
+		{Module: "stt", File: sttv1.File_audio_tools_v1_stt_recording_jobs_proto},
+		{Module: "stt", File: sttv1.File_audio_tools_v1_stt_recording_uploads_proto},
 		{Module: "summarize", File: summv1.File_audio_tools_v1_summarize_summarize_proto},
 		{Module: "tts", File: ttsv1.File_audio_tools_v1_tts_tts_proto},
 		{Module: "usage", File: usagev1.File_audio_tools_v1_usage_usage_proto},
@@ -141,6 +147,8 @@ func ProductSchemas() []apidb.SchemaProvider {
 		apidb.SchemaProviderFunc(intsettings.Schema),
 		apidb.SchemaProviderFunc(usagereport.Schema),
 		apidb.SchemaProviderFunc(intstt.Schema),
+		apidb.SchemaProviderFunc(recordingjobs.Schema),
+		apidb.SchemaProviderFunc(recordinguploads.Schema),
 		apidb.SchemaProviderFunc(inttts.Schema),
 		apidb.SchemaProviderFunc(trustfloor.Schema),
 		apidb.SchemaProviderFunc(healthH.Schema),

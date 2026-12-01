@@ -148,7 +148,10 @@ func TestParseLoudnormReportFromNoisyStderr(t *testing.T) {
 }
 
 func TestNormalizeMeasuredTwoPassArgvAndResult(t *testing.T) {
-	fake := &captureRunner{respond: func(_ string, args []string) ([]byte, []byte, error) {
+	fake := &captureRunner{respond: func(name string, args []string) ([]byte, []byte, error) {
+		if name == "ffprobe" {
+			return []byte(`{"streams":[{"sample_rate":"16000"}]}`), nil, nil
+		}
 		if hasNullOutput(args) {
 			return nil, []byte(probeReport), nil
 		}
@@ -160,9 +163,9 @@ func TestNormalizeMeasuredTwoPassArgvAndResult(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []byte("ENCODED"), out)
 	require.InDelta(t, -16.10, measured, 0.001)
-	require.Len(t, fake.calls, 2)
+	require.Len(t, fake.calls, 3)
 
-	analysis, encode := fake.calls[0], fake.calls[1]
+	analysis, encode := fake.calls[1], fake.calls[2]
 	require.Equal(t, "ffmpeg", analysis.name)
 	require.Equal(t, []byte("INPUT"), analysis.stdin)
 	analysisFilter, ok := argAfter(analysis.args, "-af")
@@ -187,6 +190,7 @@ func TestNormalizeMeasuredTwoPassArgvAndResult(t *testing.T) {
 		require.Contains(t, encodeFilter, want)
 	}
 	require.True(t, hasAll(encode.args, "-f", "wav", "pipe:1"))
+	require.Equal(t, "16000", valueAfter(encode.args, "-ar"), "WAV should retain the source sample rate")
 }
 
 func valueAfter(args []string, flag string) string {
@@ -228,9 +232,9 @@ func TestNormalizeMeasuredFallsBackWhenAnalysisFails(t *testing.T) {
 			require.NoError(t, err, "measurement failure must not fail a producible transform")
 			require.Equal(t, []byte("SINGLEPASS"), out)
 			require.Zero(t, measured, "unknown loudness must not be reported as the target")
-			require.Len(t, fake.calls, 2)
+			require.Len(t, fake.calls, 3)
 
-			filter, ok := argAfter(fake.calls[1].args, "-af")
+			filter, ok := argAfter(fake.calls[2].args, "-af")
 			require.True(t, ok)
 			require.Equal(t, "loudnorm=I=-16", filter, "fallback keeps the single-pass filter")
 		})
@@ -251,7 +255,7 @@ func TestNormalizeMeasuredPass2WithoutOutputReport(t *testing.T) {
 	require.Equal(t, []byte("ENCODED"), out)
 	require.Zero(t, measured)
 	// Default target when the request omits one.
-	filter, _ := argAfter(fake.calls[1].args, "-af")
+	filter, _ := argAfter(fake.calls[2].args, "-af")
 	require.Contains(t, filter, "loudnorm=I=-16")
 }
 

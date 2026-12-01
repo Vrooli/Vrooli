@@ -47,6 +47,11 @@ func newSTTClient(t *testing.T, d Deps) sttconnect.STTAdminServiceClient {
 
 func newSTTRuntimeClient(t *testing.T, d Deps) sttconnect.STTServiceClient {
 	t.Helper()
+	return newSTTRuntimeClientWithMiddleware(t, d, func(h http.Handler) http.Handler { return h })
+}
+
+func newSTTRuntimeClientWithMiddleware(t *testing.T, d Deps, middleware func(http.Handler) http.Handler) sttconnect.STTServiceClient {
+	t.Helper()
 	if d.Logger == nil {
 		d.Logger = logx.Std{}
 	}
@@ -56,7 +61,7 @@ func newSTTRuntimeClient(t *testing.T, d Deps) sttconnect.STTServiceClient {
 	mod := Module(d)
 	r := mux.NewRouter()
 	mod.Mount(r)
-	srv := httptest.NewServer(r)
+	srv := httptest.NewServer(middleware(r))
 	t.Cleanup(srv.Close)
 	return sttconnect.NewSTTServiceClient(http.DefaultClient, srv.URL)
 }

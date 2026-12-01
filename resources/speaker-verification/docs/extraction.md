@@ -1,9 +1,8 @@
 # Target-Speaker Extraction
 
-Target-speaker extraction isolates **one enrolled speaker's voice** from a
-mixture so downstream speech-to-text transcribes only that person — even when a
-second voice or background speech overlaps. It is exposed at `POST /v1/extract`
-and consumed by audio-tools as a pre-recognition (ingress) audio stage.
+Target-speaker extraction estimates **one enrolled speaker's waveform** from a
+mixture with overlapping speech. Audio Tools uses `POST /v1/extract` as a
+pre-recognition stage and checks the extracted candidate before replacing audio.
 
 ## Approach: separation + ECAPA target-selection
 
@@ -16,6 +15,13 @@ embedding, it cannot split a mixture. Extraction therefore composes two steps:
    ECAPA model and compared (cosine similarity) to the enrolled profile
    embedding. The best-matching source is returned as the cleaned audio, and its
    similarity is reported as `X-Speaker-Score`.
+
+The extraction match header comes from this candidate-selection score. The
+legacy `verify` form field is reserved, so sending it does not run the
+speech-trimmed verification route. Audio Tools verifies the selected waveform
+with `/v1/verify`, using the same profile and its configured policy threshold,
+before it substitutes the waveform. An advisory request keeps the original
+audio when the candidate fails that check and reports degraded extraction.
 
 This reuses the embedding model already loaded for verification — no new
 identity/conditioning model is required. Alternatives considered: VoiceFilter

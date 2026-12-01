@@ -16,13 +16,11 @@ var (
 	ErrUnaryModelUnconfigured = errors.New("sttchain: unary model is not configured")
 	ErrUnaryModelUnavailable  = errors.New("sttchain: unary model is not serviceable")
 	ErrLocalModelDisabled     = errors.New("sttchain: local model is disabled")
+	ErrHostedBatchUnavailable = errors.New("sttchain: hosted transcription is unavailable")
 )
 
-// Chain composes Local + BYOK + Vrooli providers. Production speech routing
-// prefers Local, then BYOK, then Vrooli. Unary Execute, Reconfigure, Probe,
-// Eligible, and availability caching are inherited from the embedded
-// *tiered.Coordinator; streaming (Stream, StreamCandidates) lives in
-// stream.go and reaches the typed provider pointers directly.
+// Chain composes automatic local/BYOK routing and explicit hosted batch
+// routing. The embedded coordinator owns tier configuration and availability.
 type Chain struct {
 	*tiered.Coordinator[Request, *Result]
 
@@ -34,8 +32,8 @@ type Chain struct {
 	// provider that serves it on the STREAMING path. Whisper, Kyutai, and
 	// sherpa-onnx are Local-tier engines; StreamCandidates resolves the right one from
 	// StreamStart.EngineID. The UNARY path (Execute) always uses `local`
-	// (Whisper) — only Whisper is batch-capable. Empty/unknown ids fall back
-	// to `local`. The map is supplied by bootstrap (which owns both the
+	// (Whisper) when no explicit batch model is requested. An empty streaming
+	// engine ID falls back to `local`. The map is supplied by bootstrap (which owns both the
 	// providers and the engine ids) so this package never imports sttengine
 	// — that would cycle via egress.
 	localEngines map[string]Provider
@@ -64,7 +62,7 @@ type Options struct {
 	EnableLocal  bool
 	EnableBYOK   bool
 	EnableVrooli bool
-	// LocalFirst selects Local -> BYOK -> Vrooli for production speech
+	// LocalFirst selects Local -> BYOK for production speech
 	// routing. It is explicit so test and evaluation chains can retain their
 	// historical order when needed.
 	LocalFirst bool
@@ -102,11 +100,13 @@ func NewChain(opts Options) *Chain {
 		localFirst:   opts.LocalFirst,
 	}
 	c.Coordinator = tiered.NewCredentialChain(tiered.CredentialSet[Request, *Result]{
-		BYOK:        tiered.TierFor(c.byok, (*BYOKProvider).Transcribe, (*BYOKProvider).IsAvailable),
-		Vrooli:      tiered.TierFor(c.vrooli, (*VrooliProvider).Transcribe, (*VrooliProvider).IsAvailable),
-		Local:       tiered.TierFor(c.local, (*LocalProvider).Transcribe, (*LocalProvider).IsAvailable),
-		HasBYOK:     func(req Request) bool { return req.BYOKKey != "" },
-		HasVrooli:   func(req Request) bool { return req.LPBSToken != "" },
+		BYOK:    tiered.TierFor(c.byok, (*BYOKProvider).Transcribe, (*BYOKProvider).IsAvailable),
+		Vrooli:  tiered.TierFor(c.vrooli, (*VrooliProvider).Transcribe, (*VrooliProvider).IsAvailable),
+		Local:   tiered.TierFor(c.local, (*LocalProvider).Transcribe, (*LocalProvider).IsAvailable),
+		HasBYOK: func(req Request) bool { return req.BYOKKey != "" },
+		HasVrooli: func(req Request) bool {
+			return req.HostedBatch && req.OperationID != "" && req.LPBSToken != ""
+		},
 		UnknownBYOK: ErrUnknownBYOKProvider, MissingBYOK: ErrMissingBYOKProvider,
 		InsufficientCredits: ErrInsufficientCredits, AllFailed: ErrAllProvidersFailed,
 		Redact: opts.Redact,
@@ -123,10 +123,15 @@ func NewChain(opts Options) *Chain {
 	return c
 }
 
-// Execute routes an explicitly selected batch model directly. Empty selection
-// retains the existing BYOK/Vrooli/local tier order with Whisper as Local.
-// Explicit routes fail closed and never silently substitute another engine.
+// Execute pins explicit hosted requests and local model selections.
+// Automatic routing retains the existing Local/BYOK order.
 func (c *Chain) Execute(ctx context.Context, req Request) (*Result, error) {
+	if req.HostedBatch {
+		if !c.Eligible(ctx, tiered.SlotVrooli, req) {
+			return nil, ErrHostedBatchUnavailable
+		}
+		return c.vrooli.Transcribe(ctx, req)
+	}
 	if req.Model == "" {
 		return c.Coordinator.Execute(ctx, req)
 	}
@@ -141,4 +146,17 @@ func (c *Chain) Execute(ctx context.Context, req Request) (*Result, error) {
 		return nil, fmt.Errorf("%w: %q", ErrUnaryModelUnavailable, req.Model)
 	}
 	return provider.Transcribe(ctx, req)
+}
+
+// SupportsLocalBatchModel checks the configured binding without contacting a
+// provider or depending on current readiness.
+func (c *Chain) SupportsLocalBatchModel(id string) bool {
+	return c != nil && c.enableLocal && c.batchModels[id] != nil
+}
+
+func (c *Chain) DefaultLocalBatchModel() string {
+	if c == nil || c.local == nil {
+		return ""
+	}
+	return c.local.Model()
 }

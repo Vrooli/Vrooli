@@ -132,9 +132,10 @@ func TestTranscribeStream_RequiresProtocolV2Identity(t *testing.T) {
 func TestTranscribeStreamAcknowledgesAdmissionBeforeAudio(t *testing.T) {
 	sessions := session.NewRegistry(0)
 	client := newBidiServiceClient(t, Deps{
-		Chain: sttchain.NewChain(sttchain.Options{}),
-		Selector: sttpkg.NewSelector(newFakeBatchExecutor("hello")),
-		Sessions: sessions,
+		Chain:        sttchain.NewChain(sttchain.Options{}),
+		Selector:     sttpkg.NewSelector(newFakeBatchExecutor("hello")),
+		StreamConfig: staticStreamConfig{raw: `{"streaming_mode":"off"}`},
+		Sessions:     sessions,
 	})
 	stream := client.TranscribeStream(context.Background())
 	require.NoError(t, sendStream(t, stream, startMsg("admission-session", "admission-token")))
@@ -147,10 +148,18 @@ func TestTranscribeStreamAcknowledgesAdmissionBeforeAudio(t *testing.T) {
 	require.Equal(t, "admission-session", status.GetSessionId())
 	require.Equal(t, uint64(0), status.GetGeneration())
 
-	require.NoError(t, sendStream(t, stream, &sttv1.TranscribeStreamRequest{Payload: &sttv1.TranscribeStreamRequest_End{End: &sttv1.StreamEnd{}}}))
+	require.NoError(t, sendStream(t, stream, chunkMsg(0, testaudio.SpeechTonePauseTone3s()),
+		&sttv1.TranscribeStreamRequest{Payload: &sttv1.TranscribeStreamRequest_End{End: &sttv1.StreamEnd{}}}))
 	events, err := receiveEvents(t, stream)
 	require.NoError(t, err)
-	require.NotEmpty(t, events)
+	var final *sttv1.StreamDone
+	for _, event := range events {
+		if done := event.GetDone(); done != nil {
+			final = done
+		}
+	}
+	require.NotNil(t, final)
+	require.Equal(t, "completed", final.GetTerminalReason())
 }
 
 func TestTranscribeStream_RejectsUnknownEngineSelection(t *testing.T) {
@@ -214,6 +223,28 @@ func TestTranscribeStream_QuietInputTimesOutAndPersistsFailure(t *testing.T) {
 	snapshot, ok := sessions.Snapshot("quiet-session")
 	require.True(t, ok)
 	require.Equal(t, session.TerminalReason("input_idle_timeout"), snapshot.TerminalReason)
+}
+
+func TestStreamIdlePublishesTimeoutBeforeCancelingPipeline(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	defer close(release)
+	expired := watchStreamIdle(ctx, newWallStreamIdleTimer(time.Millisecond), time.Millisecond, nil, nil, func() {
+		close(entered)
+		<-release
+	})
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("idle timer did not fire")
+	}
+	select {
+	case <-expired:
+	default:
+		t.Fatal("the idle reason is still hidden when pipeline cancellation begins")
+	}
 }
 
 func TestTranscribeStream_AudioActivityExtendsIdleWindow(t *testing.T) {

@@ -30,8 +30,10 @@ func TestApplyBatchSpeakerPolicyReportsAppliedVerification(t *testing.T) {
 	require.InDelta(t, 0.9, outcome.Score, 1e-6)
 }
 
-func TestApplyBatchSpeakerPolicyFailsClosedOnNonMatch(t *testing.T) {
-	setBatchSpeakerConfig(t, pastWarmupCfg("profile-1"))
+func TestApplyBatchSpeakerPolicyRejectsTerminalNonMatchBelowStreamingWarmup(t *testing.T) {
+	cfg := pastWarmupCfg("profile-1")
+	cfg.MinDecisionSeconds = 10
+	setBatchSpeakerConfig(t, cfg)
 	h := &connectHandler{deps: Deps{SpeakerResource: fakeSpeakerResourceWithScore(t, 0.1)}}
 	_, outcome, err := h.applyBatchSpeakerPolicy(context.Background(), make([]byte, 32_000), speakerCodec("pcm_s16le"))
 	require.NoError(t, err)

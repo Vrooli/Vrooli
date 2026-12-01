@@ -186,7 +186,13 @@ Use Connect-RPC by default:
 
 `vrooli.audio_tools.v1.health_status.HealthStatusService` is the typed
 contract for per-capability provider availability. It mirrors the
-in-process `capabilities.Registry` rollup; the existing `/health` REST
+in-process `capabilities.Registry` rollup. The effective state describes
+server providers and excludes browser providers and speaker checks from
+STT availability. Provider rows still expose their declared features and
+operator commands. The STT capability also reports readiness for the
+default browser stream, observing the configured engine and strategy
+through the same selection path used at session start. The health read
+does not start models or open a provider stream. The existing `/health` REST
 endpoint stays as an ops-probe (now with a non-Critical `providers`
 dependency so load balancers see degradation without losing readiness).
 The UI `/status` page consumes `GetProviderHealth` through React Query

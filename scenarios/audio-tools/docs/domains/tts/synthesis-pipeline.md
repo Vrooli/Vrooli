@@ -72,12 +72,12 @@ this narrowly permits a planned provider's commercially usable candidate
 fast/edge model to be tried when available, without promoting either provider
 or model. Kale Nano declares this conditional policy ahead of Kokoro, so auto
 tries Kale first and falls through to Kokoro on resource start or availability
-failure. An unsuccessful synthesis error still surfaces. Each unavailable
-runtime receives one bounded, single-flighted, cooldown-guarded `vrooli
-resource start` attempt on request, followed by a liveness check. Explicit
-backend pins remain direct routes and do not auto-fallback. Sherpa remains an
-explicit shared-runtime route. Explicit readiness sweeps still exercise
-synthesis.
+failure. An unsuccessful synthesis error still surfaces. On demand, each
+unavailable runtime receives one bounded, single-flighted, cooldown-guarded
+`vrooli resource start <resource> --no-reclaim` attempt, followed by a liveness
+check. Explicit backend pins remain direct routes and do not auto-fallback.
+Sherpa remains an explicit shared-runtime route. Explicit readiness sweeps
+still exercise synthesis.
 Cache keys and writes
 remain at the audio-tools service/RPC boundary. Event cache identity includes
 the configured runtime/model, canonical voice, speed, output format, version,
@@ -108,6 +108,9 @@ When no tier declares streaming, the buffered fallback
 (`api/internal/ai/ttschain/chain.go:164`) calls `Execute` once and
 emits a single `is_final=true` frame carrying the full audio. Consumer
 code does not need to branch on streaming capability.
+Local WAV synthesis finalizes open-ended streaming lengths before returning
+buffered audio. Existing on-disk WAVs with streaming lengths are repaired
+when loaded for replay.
 
 ## Internal Chain
 

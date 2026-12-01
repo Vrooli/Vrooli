@@ -5,6 +5,8 @@ package speaker
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"audio-tools/internal/audioformat"
 	"audio-tools/internal/logx"
@@ -55,41 +57,81 @@ func (s *verification) AllowMissingAudio() bool {
 	return s.cfg.Mode == "advisory" || s.cfg.FallbackWithoutVerification
 }
 
-type extraction struct {
-	cfg    sttpipeline.SpeakerConfig
-	client *sttpipeline.SpeakerClient
+// EvaluateBatch applies the verifier's terminal verdict to a complete upload.
+// The streaming accumulator can wait for more voiced audio; a batch cannot.
+func EvaluateBatch(ctx context.Context, cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient, audio []byte) egress.SpeakerVerdict {
+	decision := sttpipeline.EvaluateSpeaker(ctx, cfg, client, audio)
+	verdict := egress.SpeakerVerdict{
+		Allowed: decision.Allowed, Applied: decision.Applied,
+		Score: decision.Score, Threshold: cfg.Threshold,
+	}
+	if !decision.Sufficient {
+		verdict.Allowed = cfg.Mode == "advisory" || cfg.FallbackWithoutVerification
+		verdict.Reason = "insufficient voiced audio for speaker verification"
+	} else if !decision.Allowed {
+		verdict.Reason = sttpipeline.FormatSpeakerDecisionError(decision)
+		if decision.Applied {
+			verdict.Reason = "speaker score below threshold for uploaded audio"
+		}
+	}
+	verdict.FallbackUsed = verdict.Allowed && !verdict.Applied
+	return verdict
 }
+
+type extraction struct {
+	profileIDs []string
+	threshold  float64
+	client     *sttpipeline.SpeakerClient
+}
+
+var errNoMatchedSpeaker = errors.New("no enrolled speaker matched the extracted audio")
 
 // NewExtraction builds the target-speaker ingress stage for one session.
 func NewExtraction(cfg sttpipeline.SpeakerConfig, client *sttpipeline.SpeakerClient) ingress.TargetExtractor {
 	if !cfg.Enabled || cfg.Mode == "off" || !cfg.ExtractionEnabled || len(cfg.ProfileIDs) == 0 || client == nil {
 		return nil
 	}
-	return extraction{cfg: sttpipeline.SpeakerConfig{ProfileIDs: cfg.ProfileIDs, Threshold: cfg.Threshold, Mode: cfg.Mode}, client: client}
+	return extraction{profileIDs: cfg.ProfileIDs, threshold: cfg.Threshold, client: client}
 }
 
 func (s extraction) Extract(ctx context.Context, pcm []byte) ([]byte, error) {
-	if s.client == nil || len(s.cfg.ProfileIDs) == 0 {
-		return pcm, nil
-	}
 	wav := audioformat.WAVFromCanonicalPCM(pcm)
-	var best []byte
-	var bestScore float64
-	found := false
-	for _, profileID := range s.cfg.ProfileIDs {
+	var unavailable error
+	for _, profileID := range s.profileIDs {
 		result, err := s.client.Extract(ctx, wav, profileID, true)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		if err != nil {
+			unavailable = err
 			continue
 		}
-		if result.Matched {
-			return result.Audio, nil
+		if !result.Matched {
+			continue
 		}
-		if !found || result.Score > bestScore {
-			bestScore, best, found = result.Score, result.Audio, true
+		if len(result.Audio) != len(pcm) {
+			unavailable = fmt.Errorf("speaker extraction returned %d PCM bytes for a %d-byte window", len(result.Audio), len(pcm))
+			continue
 		}
+		// Extraction ranks separated sources with a backend-specific heuristic.
+		// Verify the exact candidate against the same profile at the configured
+		// policy threshold before replacing any of the caller's audio.
+		proof, err := s.client.Verify(ctx, audioformat.WAVFromCanonicalPCM(result.Audio), profileID, s.threshold)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err != nil {
+			unavailable = fmt.Errorf("verify extracted speaker: %w", err)
+			continue
+		}
+		if !proof.Sufficient || !proof.Matched || proof.Score < s.threshold ||
+			(proof.ProfileID != "" && proof.ProfileID != profileID) {
+			continue
+		}
+		return result.Audio, nil
 	}
-	if !found || len(best) == 0 {
-		return pcm, nil
+	if unavailable != nil {
+		return nil, unavailable
 	}
-	return best, nil
+	return nil, errNoMatchedSpeaker
 }

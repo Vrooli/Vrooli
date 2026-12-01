@@ -37,6 +37,7 @@ type nativeStreamingEngine struct {
 	punct            *C.SherpaOnnxOfflinePunctuation
 	streams          map[*nativeSTTStream]struct{}
 	concurrentDecode bool
+	composition      string
 }
 
 type nativeSTTStream struct {
@@ -138,9 +139,10 @@ func newStreamingEngineFromEnv() (StreamingSTT, error) {
 		punctDir = filepath.Join(dataDir, "models", "punctuation", "sherpa-onnx-punct-ct-transformer-zh-en-vocab272727-2024-04-12-int8")
 	}
 	punctModel := filepath.Join(punctDir, "model.int8.onnx")
-	if _, err := os.Stat(punctModel); err != nil {
+	composition, err := streamingComposition(encoder, decoder, joiner, tokens, punctModel)
+	if err != nil {
 		C.SherpaOnnxDestroyOnlineRecognizer(recognizer)
-		return nil, fmt.Errorf("punctuation model %q is unavailable: %w", punctModel, err)
+		return nil, err
 	}
 	punctModelC := C.CString(punctModel)
 	providerPunctC := C.CString(provider)
@@ -160,8 +162,11 @@ func newStreamingEngineFromEnv() (StreamingSTT, error) {
 		punct:            punct,
 		streams:          make(map[*nativeSTTStream]struct{}),
 		concurrentDecode: provider == "cpu",
+		composition:      composition,
 	}, nil
 }
+
+func (e *nativeStreamingEngine) CompositionSHA256() string { return e.composition }
 
 func (e *nativeStreamingEngine) NewStream() (STTStream, error) {
 	e.mu.RLock()

@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { transcriptWebVtt } from "./captions";
+
+function span(word: string, startSeconds: number, endSeconds: number) {
+  return { word, startSeconds, endSeconds };
+}
+
+describe("caption export", () => {
+  it("keeps provider cue offsets through gaps and beyond an hour", () => {
+    expect(transcriptWebVtt("First entry. Second entry.", [
+      span("First", 1.2, 1.6), span("entry.", 1.6, 2),
+      span("Second", 3661.5, 3662), span("entry.", 3662, 3662.3),
+    ], 3663)).toBe(
+      "WEBVTT\n\n00:00:01.200 --> 00:00:02.000\nFirst entry.\n\n01:01:01.500 --> 01:01:02.300\nSecond entry.\n",
+    );
+  });
+
+  it("keeps zero-length continuation tokens with nearby timed words", () => {
+    expect(transcriptWebVtt("A cross wind blew.", [
+      span(" A", 60, 60), span(" cross", 60, 60.45),
+      span("wind", 60.45, 60.8), span(" blew", 60.8, 61.2), span(".", 61.2, 61.2),
+    ], 70)).toContain("00:01:00.000 --> 00:01:01.200\nA crosswind blew.");
+    expect(transcriptWebVtt("We returned.", [
+      span("We", 111, 111), span(" returned.", 112.21, 112.23),
+    ], 138)).toContain("00:01:51.000 --> 00:01:52.230\nWe returned.");
+    expect(transcriptWebVtt("The green cart waited.", [
+      span("The", 20, 20), span(" green", 20, 20), span(" cart", 20, 20.07),
+      span(" waited.", 21.22, 23.47),
+    ], 138)).toContain("00:00:20.000 --> 00:00:23.470\nThe green cart waited.");
+  });
+
+  it("rejects missing, incomplete, backward and out-of-range timings", () => {
+    expect(transcriptWebVtt("Two words", [], 4)).toBeNull();
+    expect(transcriptWebVtt("Two words", [span("Two", 1, 2)], 4)).toBeNull();
+    expect(transcriptWebVtt("Two words", [span("Two", 2, 3), span("words", 1, 2)], 4)).toBeNull();
+    expect(transcriptWebVtt("Two words", [span("Two", 2, 3), span("words", 3, 5)], 4)).toBeNull();
+    expect(transcriptWebVtt("Two words", [span("Two", 1, 1), span("words", 3, 4)], 4)).toBeNull();
+    expect(transcriptWebVtt("Two words", [span("Two", 1, 1), span("words", 1, 1)], 4)).toBeNull();
+  });
+
+  it("escapes subtitle markup and coalesces overlapping timing ranges", () => {
+    expect(transcriptWebVtt("Use <value> & check.", [
+      span("Use", 1, 2.1), span(" <value>", 1.9, 2.4),
+      span(" &", 2.4, 2.4), span(" check.", 2.4, 3),
+    ], 4)).toContain("00:00:01.000 --> 00:00:03.000\nUse &lt;value&gt; &amp; check.");
+  });
+});

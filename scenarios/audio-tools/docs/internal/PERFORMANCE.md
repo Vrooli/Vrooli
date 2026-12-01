@@ -165,14 +165,22 @@ bounded summary, not a per-frame trace.
 5. Compare like-for-like receipts. Preserve unresolved findings in
    [PROBLEMS.md](PROBLEMS.md); do not copy every experiment into a prose ledger.
 
-The browser-paced harness supports a deterministic client WebSocket close with
-code 4001 after the first visible partial (`--interrupt-after-partial`). The
-probe passes only when reconnect/replay is observed and the turn finishes with
-complete audio and sequence accounting. This exercises the product reconnect
-path but is not a physical network interruption or device qualification. The
-earlier Chrome offline-emulation probe did not interrupt its established
-WebSocket and remains a negative control:
-[receipt](../../coverage/browser-offline-emulation-no-reconnect-2026-11-24.json).
+The [browser-paced harness](../../scripts/browser-paced-dictation.mjs) runs
+against Dictation Studio by default. Use `--consumer web-console --url <UI_URL>`
+to exercise the Web Console composer on an isolated instance with a session.
+Pass `--expected-text` with a single-utterance fixture to catch omitted or
+duplicated words. Give Chrome a brief leading silence and enough trailing silence
+to avoid looping the utterance before the turn stops.
+
+The gate compares the server's confirmed final sample and sequence with the
+capture cursors, checks visible partial and final text, and verifies the provider,
+model, and tier from the first visible partial through completion. Use
+`--interrupt-after-partial` to close the socket with code 4001, or
+`--offline-after-partial-ms 500 --offline-attempt all` to close it during
+simulated offline operation. Interrupted turns must report actual replay.
+Physical microphone, network, and device qualification use separate cohorts.
+CDP offline emulation without a socket close is a
+[negative control](../../coverage/browser-offline-emulation-no-reconnect-2026-11-24.json).
 
 The first injected run did reconnect and replay, then failed because the client
 had not received an exact provider/model identity before the first finalized

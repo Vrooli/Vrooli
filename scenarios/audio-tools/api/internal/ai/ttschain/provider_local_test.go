@@ -99,6 +99,17 @@ func TestLocalProviderLegacyKokoroOverrideIsKokoroOnly(t *testing.T) {
 	require.Equal(t, "legacy-voice", kokoroOut.VoiceUsed)
 }
 
+func TestKaleSynthesisAcceptsTheLegacyDefaultVoice(t *testing.T) {
+	svc, seen := newLocalTTSService(t, "available", nil)
+	provider := ttschain.NewConfiguredLocalProvider(svc, nil, "kale-tts", "kale-tts-1-nano", tts.AdapterLocalKale, tts.LocalKaleMapping)
+	for _, voice := range []string{"", "af_heart", "voice.feminine.warm", "kenzie"} {
+		out, err := provider.Synthesize(context.Background(), ttschain.Request{Text: "hello", Voice: voice})
+		require.NoError(t, err)
+		require.Equal(t, "kenzie", seen.Voice, "requested %q", voice)
+		require.Equal(t, "kenzie", out.VoiceUsed)
+	}
+}
+
 func TestLocalProvider_ReportsBackendReadiness(t *testing.T) {
 	down, _ := newLocalTTSService(t, "unavailable", nil)
 	p := ttschain.NewLocalProvider(down)

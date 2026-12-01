@@ -183,23 +183,8 @@ func fakeProv(text string, latency time.Duration) *sttmocks.FakeProvider {
 	return p
 }
 
-// controlledSession drains the replayed chunks, makes ONE metered backend
-// call over the concatenated audio (so the meter records calls +
-// audio-seconds), then emits a single Segment + terminal Done carrying a
-// caller-controlled final text. It isolates the harness's metric/report
-// wiring from any strategy's commit quirks.
 func controlledSession(meter *MeteredProvider, finalText string) Session {
-	return func(ctx context.Context, chunks <-chan sttchain.AudioChunk, events chan<- sttchain.StreamEvent) error {
-		var audio []byte
-		for ch := range chunks {
-			audio = append(audio, ch.Audio...)
-		}
-		_, _ = meter.Transcribe(ctx, sttchain.Request{Audio: audio})
-		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{Text: finalText}}
-		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: finalText}}
-		close(events)
-		return nil
-	}
+	return scriptedSession(meter, []string{finalText}, finalText)
 }
 
 func TestRunReport_AggregatesQualityAndCompute(t *testing.T) {

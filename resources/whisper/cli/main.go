@@ -57,7 +57,7 @@ func newApp() (*cliapp.ResourceApp, error) {
 		return nil, err
 	}
 	edge.Wake = func(ctx context.Context) error {
-		cmd := exec.CommandContext(ctx, "vrooli", "resource", "start", appName)
+		cmd := exec.CommandContext(ctx, "vrooli", "resource", "start", appName, "--no-reclaim")
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		return cmd.Run()

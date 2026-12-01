@@ -20,11 +20,14 @@ import (
 	"audio-tools/internal/capabilities"
 	"audio-tools/internal/logx"
 	"audio-tools/internal/protomap"
+	"audio-tools/internal/recordingjobs"
+	"audio-tools/internal/recordinguploads"
 	"audio-tools/internal/store"
 	sttpkg "audio-tools/internal/stt"
 	sttpipeline "audio-tools/internal/stt/pipeline"
 	"audio-tools/internal/stt/quality"
 	"audio-tools/internal/stt/session"
+	sttspeaker "audio-tools/internal/stt/speaker"
 	"audio-tools/internal/sttcapacity"
 	"audio-tools/internal/sttengine"
 
@@ -57,7 +60,9 @@ type Deps struct {
 	DefaultCredential DefaultCredentialResolver
 	EngineResolver    *sttengine.LiveResolver
 	// Sessions is the server-owned replay ledger registry for Connect streams.
-	Sessions *session.Registry
+	Sessions         *session.Registry
+	RecordingJobs    *recordingjobs.Runtime
+	RecordingUploads *recordinguploads.Service
 	// StreamIdleTimeout bounds periods with no inbound audio after the stream
 	// handshake. Zero selects the conservative default.
 	StreamIdleTimeout time.Duration
@@ -136,8 +141,29 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 	}
 	env := envelope.FromConnectRequest(req)
 	modelID := strings.TrimSpace(req.Header().Get("X-Audio-Model-ID"))
-	if modelID == "" {
+	opID := req.Header().Get("X-Audio-Operation-ID")
+	hostedBatch := false
+	switch req.Header().Get(envelope.HeaderProcessingDestination) {
+	case "":
+		env.LPBSToken = ""
+	case "vrooli":
+		hostedBatch = true
+		if modelID != "" || env.Provider != "" || env.Key != "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("hosted transcription cannot be combined with a local model or BYOK provider"))
+		}
+		var err error
+		env.LPBSToken, env.UserIdentity, err = envelope.HostedBatchIdentity(ctx, req.Header(), opID)
+		if err != nil {
+			return nil, err
+		}
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown transcription processing destination"))
+	}
+	if modelID == "" && !hostedBatch {
 		env.Provider, env.Key = h.applyDefaultCredential(ctx, "stt", env.Provider, env.Key)
+	}
+	if opID == "" {
+		opID = uuid.NewString()
 	}
 	cfg := h.resolveStreamPipelineConfig(ctx)
 	chainReq := sttchain.Request{
@@ -152,6 +178,8 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 		BYOKKey:                 env.Key,
 		LPBSToken:               env.LPBSToken,
 		UserIdentity:            env.UserIdentity,
+		HostedBatch:             hostedBatch,
+		OperationID:             opID,
 	}
 	var speakerBatch *batchSpeakerOutcome
 	if !req.Msg.SkipSpeakerVerification {
@@ -168,10 +196,6 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 			h.addBatchSpeakerPolicy(response.Msg, speakerBatch)
 			return response, nil
 		}
-	}
-	opID := req.Header().Get("X-Audio-Operation-ID")
-	if opID == "" {
-		opID = uuid.NewString()
 	}
 	start := h.deps.Clock.Now()
 	resp := connect.NewResponse(&sttv1.TranscribeResponse{})
@@ -191,9 +215,15 @@ func (h *connectHandler) Transcribe(ctx context.Context, req *connect.Request[st
 		UserIdentity: chainReq.UserIdentity,
 	}
 	if err != nil {
+		if hostedBatch {
+			err = envelope.MapHostedBatchError(err, sttchain.ErrInsufficientCredits)
+		}
 		row.Error = err.Error()
 		if h.deps.Usage != nil {
 			h.deps.Usage.Enqueue(row)
+		}
+		if hostedBatch {
+			return nil, err
 		}
 		return nil, mapChainError(err)
 	}
@@ -250,11 +280,11 @@ type batchSpeakerOutcome struct {
 }
 
 func (h *connectHandler) applyBatchSpeakerPolicy(ctx context.Context, audio []byte, format audioformat.Codec) ([]byte, *batchSpeakerOutcome, error) {
-	isolation := currentSpeakerIsolation(h.deps)
-	extractor := currentSpeakerExtraction(h.deps)
-	if isolation == nil && extractor == nil {
+	cfg := currentSpeakerPolicyConfig()
+	if !cfg.Enabled || cfg.Mode == "off" {
 		return audio, nil, nil
 	}
+	extractor := sttspeaker.NewExtraction(cfg, h.deps.SpeakerResource)
 	engine := h.deps.Engine
 	if engine == nil {
 		engine = audioformat.New()
@@ -270,20 +300,21 @@ func (h *connectHandler) applyBatchSpeakerPolicy(ctx context.Context, audio []by
 			// Extraction is a degraded-but-recoverable path; verification below
 			// still decides whether required policy can emit text.
 			out.Reason = "speaker extraction degraded: " + extractErr.Error()
+			out.FallbackUsed = true
 		} else if len(cleaned) > 0 {
 			out.Extracted = !bytes.Equal(cleaned, pcm)
 			pcm = cleaned
 		}
 	}
-	if isolation != nil {
-		verdict := isolation.Evaluate(ctx, pcm)
-		out.Allowed = verdict.Allowed
-		out.Applied = verdict.Applied
-		out.FallbackUsed = verdict.FallbackUsed
+	verdict := sttspeaker.EvaluateBatch(ctx, cfg, h.deps.SpeakerResource, pcm)
+	out.Allowed = verdict.Allowed
+	out.Applied = verdict.Applied
+	out.FallbackUsed = verdict.Allowed && (out.FallbackUsed || verdict.FallbackUsed)
+	if verdict.Reason != "" && (out.Reason == "" || !verdict.Allowed) {
 		out.Reason = verdict.Reason
-		out.Score = verdict.Score
-		out.Threshold = verdict.Threshold
 	}
+	out.Score = verdict.Score
+	out.Threshold = verdict.Threshold
 	// Once the batch has been normalized, keep the canonical PCM fast path for
 	// recognition. This is also the format the extraction and verification
 	// adapters measure, avoiding a second decode or a container mismatch.
@@ -396,7 +427,10 @@ func mapChainError(err error) error {
 	}
 	// errors.Is, not ==, so a provider that wraps a sentinel keeps its
 	// actionable code instead of flattening to Internal.
+	var mismatch *sttchain.StreamCompositionError
 	switch {
+	case errors.As(err, &mismatch):
+		return connect.NewError(connect.CodeFailedPrecondition, mismatch)
 	case errors.Is(err, sttchain.ErrInsufficientCredits):
 		return connect.NewError(connect.CodeResourceExhausted, err)
 	case errors.Is(err, sttchain.ErrUnknownBYOKProvider), errors.Is(err, sttchain.ErrMissingBYOKProvider):

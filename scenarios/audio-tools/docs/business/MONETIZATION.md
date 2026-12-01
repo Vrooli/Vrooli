@@ -114,10 +114,20 @@ boundary. Live provider calls need an explicit spending grant.
 
 ## Current Status
 
-Source inspected on 2026-11-24: the summarization client sends an authenticated,
-idempotent request to the LPBS feature endpoint. STT and TTS clients still return
-unavailable until their shared gateway endpoints ship, so hosted voice is not a
-completed capability. The local usage recorder stores analytics in Audio Tools'
+The summarization client sends an authenticated, idempotent request to the
+LPBS feature endpoint. As of 2026-11-30, the batch STT and preset TTS handlers accept
+`X-Audio-Processing-Destination: vrooli` with a caller-stable canonical UUIDv4
+in `X-Audio-Operation-ID` and a verified LPBS session. A hosted attempt stays
+on that destination. Automatic speech keeps local and BYOK routing, and
+streaming excludes hosted batch routing. The production LPBS STT and TTS
+clients remain unavailable in regular bootstrap. Joined fixtures cross Audio
+Tools, LPBS and AI Gateway with deterministic providers, synthetic entitlements
+and an isolated wallet. STT settles acknowledged samples. Preset TTS uses a
+separate synthetic text meter and settles only a complete acknowledged WAV.
+Both exercise lost responses, cancellation and exact retry settlement. The
+batch endpoints are mounted by the fixtures.
+
+The local usage recorder stores analytics in Audio Tools'
 SQLite database through a bounded in-memory queue; it is not a durable billing
 outbox or a shared usage reporter. The hosted summarization request path and LPBS
 journey fixtures do not by themselves establish production availability or

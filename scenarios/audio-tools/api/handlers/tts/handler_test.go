@@ -17,6 +17,7 @@ import (
 	"audio-tools/internal/byok/envelope"
 	"audio-tools/internal/logx"
 
+	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/schedule"
 
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
@@ -25,6 +26,11 @@ import (
 )
 
 func newServer(t *testing.T, deps ttsH.Deps) ttsconnect.TTSServiceClient {
+	t.Helper()
+	return newServerWithMiddleware(t, deps, func(next http.Handler) http.Handler { return next })
+}
+
+func newServerWithMiddleware(t *testing.T, deps ttsH.Deps, wrap func(http.Handler) http.Handler) ttsconnect.TTSServiceClient {
 	t.Helper()
 	if deps.Logger == nil {
 		deps.Logger = logx.Std{}
@@ -35,9 +41,43 @@ func newServer(t *testing.T, deps ttsH.Deps) ttsconnect.TTSServiceClient {
 	mod := ttsH.Module(deps)
 	r := mux.NewRouter()
 	mod.Mount(r)
-	srv := httptest.NewServer(r)
+	srv := httptest.NewServer(wrap(r))
 	t.Cleanup(srv.Close)
 	return ttsconnect.NewTTSServiceClient(http.DefaultClient, srv.URL)
+}
+
+func newHostedFixtureServer(t *testing.T, deps ttsH.Deps) ttsconnect.TTSServiceClient {
+	t.Helper()
+	return newServerWithMiddleware(t, deps, func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Authorization") == "Bearer fixture-bearer" {
+				r = r.WithContext(identity.WithPrincipal(r.Context(), identity.Principal{
+					Kind: identity.ActorHuman, Subject: "fixture-actor", Source: identity.SourceConsumerAccessToken, Verified: true,
+				}))
+			}
+			next.ServeHTTP(w, r)
+		})
+	})
+}
+
+func setHostedFixture(req *connect.Request[ttsv1.SynthesizeRequest]) {
+	req.Header().Set("Authorization", "Bearer fixture-bearer")
+	req.Header().Set(envelope.HeaderProcessingDestination, "vrooli")
+	req.Header().Set("X-Audio-Operation-ID", "3d17ac53-055c-4e4d-9769-561f2c8cad68")
+}
+
+func byokFixtureChain(result *ttschain.Result, err error) *ttschain.Chain {
+	return ttschain.NewChain(ttschain.Options{
+		EnableBYOK: true,
+		BYOK: ttschain.NewBYOKProvider(map[string]ttschain.BYOKAdapter{
+			"fixture": &ttsmocks.FakeBYOK{IDStr: "fixture", Available: true, Result: result, Err: err},
+		}),
+	})
+}
+
+func setBYOKFixture(req *connect.Request[ttsv1.SynthesizeRequest]) {
+	req.Header().Set(envelope.HeaderProvider, "fixture")
+	req.Header().Set(envelope.HeaderBYOKKey, "fixture-key")
 }
 
 func TestTTS_Synthesize_HappyPathViaVrooli(t *testing.T) {
@@ -48,9 +88,9 @@ func TestTTS_Synthesize_HappyPathViaVrooli(t *testing.T) {
 			Result:    &ttschain.Result{Audio: []byte("PCM"), ContentType: "audio/mpeg", ProviderID: "lpbs", ModelID: "tts-model", Latency: 1500 * time.Microsecond},
 		}),
 	})
-	c := newServer(t, ttsH.Deps{Chain: chain})
+	c := newHostedFixtureServer(t, ttsH.Deps{Chain: chain})
 	req := connect.NewRequest(&ttsv1.SynthesizeRequest{Text: "hello", Voice: "voice.feminine.warm"})
-	req.Header().Set(envelope.HeaderLPBSToken, "tok")
+	setHostedFixture(req)
 	res, err := c.Synthesize(context.Background(), req)
 	require.NoError(t, err)
 	require.Equal(t, []byte("PCM"), res.Msg.GetAudio())
@@ -94,9 +134,9 @@ func TestTTS_Synthesize_InsufficientCreditsMapsToResourceExhausted(t *testing.T)
 			Err:       ttschain.ErrInsufficientCredits,
 		}),
 	})
-	c := newServer(t, ttsH.Deps{Chain: chain})
+	c := newHostedFixtureServer(t, ttsH.Deps{Chain: chain})
 	req := connect.NewRequest(&ttsv1.SynthesizeRequest{Text: "x"})
-	req.Header().Set(envelope.HeaderLPBSToken, "tok")
+	setHostedFixture(req)
 	_, err := c.Synthesize(context.Background(), req)
 	require.Error(t, err)
 	require.Equal(t, connect.CodeResourceExhausted, connect.CodeOf(err))

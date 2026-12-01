@@ -19,6 +19,29 @@ const (
 	RequiredQualityCorpusSplit = SplitHeldOut
 )
 
+type QualityCondition string
+
+const (
+	QualityClean     QualityCondition = "clean"
+	QualityNoisy20dB QualityCondition = "noisy_20db"
+	QualityNoisy10dB QualityCondition = "noisy_10db"
+)
+
+// QualityCondition classifies a clip into a qualified condition. The empty
+// result means its noise metadata is outside the held-out cohort contract.
+func (c Clip) QualityCondition() QualityCondition {
+	switch {
+	case c.NoiseCondition == NoiseClean:
+		return QualityClean
+	case c.NoiseCondition == NoiseNoisy && math.Abs(c.SNRDB-20) < 0.01:
+		return QualityNoisy20dB
+	case c.NoiseCondition == NoiseNoisy && math.Abs(c.SNRDB-10) < 0.01:
+		return QualityNoisy10dB
+	default:
+		return ""
+	}
+}
+
 // QualityCohortReport is the provenance-only qualification of a corpus
 // cohort. It does not grade WER; it proves that a later report is entitled to
 // make a clean/noisy held-out quality claim.
@@ -77,20 +100,19 @@ func AssessQualityCohort(clips []Clip, revision string) QualityCohortReport {
 		if clip.ContentSHA256 == "" {
 			report.Reasons = appendUnique(report.Reasons, fmt.Sprintf("clip %q has no content hash", clip.ID))
 		}
-		switch clip.NoiseCondition {
-		case NoiseClean:
+		switch clip.QualityCondition() {
+		case QualityClean:
 			report.CleanCount++
-		case NoiseNoisy:
-			switch {
-			case math.Abs(clip.SNRDB-20) < 0.01:
-				report.Noisy20dBCount++
-			case math.Abs(clip.SNRDB-10) < 0.01:
-				report.Noisy10dBCount++
-			default:
-				report.Reasons = appendUnique(report.Reasons, fmt.Sprintf("clip %q has noisy condition without 20 or 10 dB SNR", clip.ID))
-			}
+		case QualityNoisy20dB:
+			report.Noisy20dBCount++
+		case QualityNoisy10dB:
+			report.Noisy10dBCount++
 		default:
-			report.Reasons = appendUnique(report.Reasons, fmt.Sprintf("clip %q has no clean/noisy condition", clip.ID))
+			if clip.NoiseCondition == NoiseNoisy {
+				report.Reasons = appendUnique(report.Reasons, fmt.Sprintf("clip %q has noisy condition without 20 or 10 dB SNR", clip.ID))
+			} else {
+				report.Reasons = appendUnique(report.Reasons, fmt.Sprintf("clip %q has no clean/noisy condition", clip.ID))
+			}
 		}
 	}
 	report.SpeakerCount = len(speakers)

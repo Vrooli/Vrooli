@@ -46,11 +46,11 @@ func NormalizeMeasured(ctx context.Context, audio []byte, format, method string,
 		if method == "rms" {
 			filter = "dynaudnorm=g=15"
 		}
-		out, err := runFfmpeg(ctx, audio,
-			"-i", "pipe:0",
+		args := append(rawPCMInputArgs(format), "-i", "pipe:0",
 			"-af", filter,
 			"-f", muxerFor(outFormat), "pipe:1",
 		)
+		out, err := runFfmpeg(ctx, audio, args...)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -68,24 +68,31 @@ func NormalizeMeasured(ctx context.Context, audio []byte, format, method string,
 		if lufs < -70 || lufs > -5 {
 			return nil, 0, fmt.Errorf("%w: target_lufs must be between -70 and -5", ErrInvalidArgument)
 		}
-		return normalizeTwoPass(ctx, audio, lufs, outFormat)
+		return normalizeTwoPass(ctx, audio, lufs, format, outFormat)
 	}
 }
 
 // normalizeTwoPass performs EBU R128 normalisation. Measurement failure
 // degrades to the single-pass dynamic filter: producing correctly decodable
 // audio is the request's primary contract, and accuracy is secondary to it.
-func normalizeTwoPass(ctx context.Context, audio []byte, target float64, outFormat string) ([]byte, float64, error) {
-	report, err := measureInputLoudness(ctx, audio)
+func normalizeTwoPass(ctx context.Context, audio []byte, target float64, inputFormat, outFormat string) ([]byte, float64, error) {
+	var outputArgs []string
+	// Dynamic loudnorm works at 192 kHz internally. PCM WAV supports the
+	// input rate directly, so retain it on egress rather than inflating clips.
+	if outFormat == "wav" {
+		if meta, err := ProbeWithInput(ctx, audio, inputFormat); err == nil && meta.SampleRate > 0 {
+			outputArgs = append(outputArgs, "-ar", strconv.Itoa(int(meta.SampleRate)))
+		}
+	}
+	outputArgs = append(outputArgs, "-f", muxerFor(outFormat), "pipe:1")
+	inputArgs := append(rawPCMInputArgs(inputFormat), "-i", "pipe:0")
+	report, err := measureInputLoudness(ctx, audio, inputFormat)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, 0, fmt.Errorf("%w: %w", ctxErr, err)
 		}
-		out, runErr := runFfmpeg(ctx, audio,
-			"-i", "pipe:0",
-			"-af", fmt.Sprintf("loudnorm=I=%g", target),
-			"-f", muxerFor(outFormat), "pipe:1",
-		)
+		args := append(inputArgs, "-af", fmt.Sprintf("loudnorm=I=%g", target))
+		out, runErr := runFfmpeg(ctx, audio, append(args, outputArgs...)...)
 		if runErr != nil {
 			return nil, 0, runErr
 		}
@@ -96,13 +103,13 @@ func normalizeTwoPass(ctx context.Context, audio []byte, target float64, outForm
 		"loudnorm=I=%g:measured_I=%s:measured_TP=%s:measured_LRA=%s:measured_thresh=%s:offset=%s:linear=true:print_format=json",
 		target, report.InputI, report.InputTP, report.InputLRA, report.InputThresh, report.TargetOffset,
 	)
-	out, stderr, err := runFfmpegCapture(ctx, audio,
-		"-i", "pipe:0",
-		"-af", filter,
-		"-f", muxerFor(outFormat), "pipe:1",
-	)
+	args := append(inputArgs, "-af", filter)
+	out, stderr, err := runFfmpegCapture(ctx, audio, append(args, outputArgs...)...)
 	if err != nil {
 		return nil, 0, err
+	}
+	if len(out) == 0 {
+		return nil, 0, fmt.Errorf("%w: ffmpeg produced empty normalized audio", ErrFfmpegExec)
 	}
 	// The produced audio is already in hand; an unreadable report only
 	// costs us the measurement, not the response.
@@ -117,12 +124,12 @@ func normalizeTwoPass(ctx context.Context, audio []byte, target float64, outForm
 // measureInputLoudness runs loudnorm's analysis pass over audio and returns
 // the measured input figures. Any failure is returned so callers can fall
 // back to a path that does not need the measurement.
-func measureInputLoudness(ctx context.Context, audio []byte) (loudnormReport, error) {
-	_, stderr, err := runFfmpegCapture(ctx, audio,
-		"-i", "pipe:0",
+func measureInputLoudness(ctx context.Context, audio []byte, inputFormat string) (loudnormReport, error) {
+	args := append(rawPCMInputArgs(inputFormat), "-i", "pipe:0",
 		"-af", "loudnorm=print_format=json",
 		"-f", "null", "-",
 	)
+	_, stderr, err := runFfmpegCapture(ctx, audio, args...)
 	if err != nil {
 		return loudnormReport{}, err
 	}
@@ -158,7 +165,7 @@ func validateLoudnormReport(report loudnormReport) error {
 // audio, or 0 when it cannot be measured. Never fails a caller: the audio
 // it measures has already been produced successfully.
 func measureIntegratedLoudness(ctx context.Context, audio []byte) float64 {
-	report, err := measureInputLoudness(ctx, audio)
+	report, err := measureInputLoudness(ctx, audio, "")
 	if err != nil {
 		return 0
 	}

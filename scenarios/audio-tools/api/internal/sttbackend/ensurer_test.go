@@ -3,6 +3,7 @@ package sttbackend
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -34,6 +35,9 @@ func TestEnsureRunningSingleFlight(t *testing.T) {
 	entered := make(chan struct{})
 	release := make(chan struct{})
 	run := func(_ context.Context, _ string, args ...string) error {
+		if !slices.Equal(args, []string{"resource", "start", "whisper", "--no-reclaim"}) {
+			t.Errorf("automatic start argv = %v, want no-reclaim startup", args)
+		}
 		mu.Lock()
 		calls++
 		mu.Unlock()

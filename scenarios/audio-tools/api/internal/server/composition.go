@@ -11,6 +11,7 @@ import (
 	measuresH "audio-tools/handlers/measures"
 	modelsH "audio-tools/handlers/models"
 	plH "audio-tools/handlers/provider_lifecycle"
+	uploadH "audio-tools/handlers/recordinguploads"
 	sessionH "audio-tools/handlers/session"
 	settingsH "audio-tools/handlers/settings"
 	sttH "audio-tools/handlers/stt"
@@ -34,6 +35,8 @@ import (
 	"audio-tools/internal/modelcatalog"
 	"audio-tools/internal/modelpromotion"
 	"audio-tools/internal/modulekit"
+	"audio-tools/internal/recordingjobs"
+	"audio-tools/internal/recordinguploads"
 	intsession "audio-tools/internal/session"
 	"audio-tools/internal/store"
 	sttpkg "audio-tools/internal/stt"
@@ -91,6 +94,8 @@ type (
 		Stores                    CompositionStores
 		Sessions                  *intsession.Registry
 		StreamLedgers             *sttsession.Registry
+		RecordingJobs             *recordingjobs.Runtime
+		RecordingUploads          *recordinguploads.Service
 		Cache                     *inttts.Cache
 		SummarizeConfig           *intsumm.SummarizeConfig
 		CorpusCounter             measuresH.CorpusCounter
@@ -162,6 +167,8 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		Speaker:           stores.Speaker,
 		Capacity:          sttcapacity.NewCLIReporter(),
 		Sessions:          streamLedgers,
+		RecordingJobs:     d.RecordingJobs,
+		RecordingUploads:  d.RecordingUploads,
 		DefaultCredential: defaultCredential,
 	}
 	diagnostics := diagcore.New(diagcore.Deps{
@@ -182,7 +189,7 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 			BuildTime:      buildidentity.RuntimeBuildTime(),
 			SourceIdentity: buildidentity.SourceIdentity,
 		}),
-		hsH.Module(hsH.Deps{Registry: capsRegistry, Logger: logger, Clock: schedule.System(), Latency: d.CapabilityLivenessLatency}),
+		hsH.Module(hsH.Deps{Registry: capsRegistry, Logger: logger, Clock: schedule.System(), Latency: d.CapabilityLivenessLatency, DictationStream: sttH.DictationStreamReadiness(sttDeps)}),
 		plH.Module(plH.Deps{Registry: capsRegistry, Controller: capabilities.NewCLIController(), Logger: logger, Clock: schedule.System(), InvalidateEngineCache: engineResolver.Invalidate}),
 		// The model registry is static, validated data: one embedded seed, one
 		// projection. It is mounted here so the CLI, UI, and operators read the
@@ -193,6 +200,7 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 		sessionH.Module(sessions, logger, schedule.System()),
 		settingsH.Module(settingsH.Deps{Logger: logger, ProviderConfig: stores.ProviderConfig, BYOK: stores.BYOK, VoiceOverrides: stores.VoiceOverrides, Coordinator: chains.Coordinator, ProviderRoutingLimits: d.ProviderRoutingLimits}),
 		sttH.Module(sttDeps),
+		uploadH.Module(d.RecordingUploads),
 		summarizeH.Module(chains.Summarize, func() intsumm.SummarizeConfig { return *summarizeConfig }, func(c intsumm.SummarizeConfig) { *summarizeConfig = c }, func(ctx context.Context) ([]intsumm.SummarizeModelInfo, error) {
 			return intsumm.ListSummarizeModels(ctx)
 		}, logger, schedule.System(), usage),
@@ -209,20 +217,30 @@ func compose(d CompositionDeps, labModules []modulekit.Module) *Server {
 	// The websocket route is mounted only when the durable spend, consent,
 	// catalog eligibility, and journal dependencies are all explicit. A missing
 	// owner seam therefore leaves the route absent instead of weakening admission.
-	if canComposeGPTLive(d) {
+	if minBudget, ok := duplex.MinimumOpenAILiveBudgetMicros(duplexProductModel); ok && canComposeGPTLive(d) {
 		credits := d.DuplexAccountCredits.WithJournal(stores.DuplexJournal)
 		policy := duplex.NewAdmissionPolicy(
 			duplex.NewBudget(d.DuplexMaxSessionBudgetMicros),
 			d.DuplexMaxSessionBudgetMicros,
 			d.DuplexProviderEligibility,
 		).WithConsentVerifier(d.DuplexConsentVerifier)
-		coordinator, err := duplex.NewCoordinator(composed.duplexProvider, &duplex.AccountCreditAdmission{Policy: policy, Client: credits})
+		coordinator, err := duplex.NewCoordinator(composed.duplexProvider, &duplex.AccountCreditAdmission{Policy: policy, Client: credits, Logger: logger})
 		if err == nil && coordinator != nil {
-			duplex.HTTPModule(coordinator)(composed.router)
+			duplex.ProductModule(coordinator, duplex.ProductReadiness{
+				ProviderID:      duplexProductProvider,
+				Model:           duplexProductModel,
+				MinBudgetMicros: minBudget,
+				MaxBudgetMicros: d.DuplexMaxSessionBudgetMicros,
+			})(composed.router)
 		}
 	}
 	return composed
 }
+
+const (
+	duplexProductProvider = "openai-gpt-live"
+	duplexProductModel    = "gpt-live-1.1"
+)
 
 // canComposeGPTLive keeps the active catalog as an independent route-mount
 // fence. An injected eligibility callback can add deployment-specific
@@ -233,6 +251,6 @@ func canComposeGPTLive(d CompositionDeps) bool {
 		d.DuplexConsentVerifier != nil &&
 		d.DuplexProviderEligibility != nil &&
 		d.DuplexMaxSessionBudgetMicros > 0 &&
-		duplex.CatalogEligibility("openai-gpt-live", "gpt-live-1.1") &&
-		d.DuplexProviderEligibility("openai-gpt-live", "gpt-live-1.1")
+		duplex.CatalogEligibility(duplexProductProvider, duplexProductModel) &&
+		d.DuplexProviderEligibility(duplexProductProvider, duplexProductModel)
 }

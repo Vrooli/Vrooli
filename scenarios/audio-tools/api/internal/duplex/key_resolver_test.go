@@ -22,7 +22,7 @@ type resolverAuthority struct {
 func TestAuthorityProviderErrorIsRedacted(t *testing.T) {
 	const secret = "sk-never-include-this"
 	provider := &OpenAILiveProvider{Keys: errorKeyResolver{err: errors.New("store failure: " + secret)}}
-	_, openErr := provider.Open(context.Background(), Request{Model: "gpt-live-1.1"}, &eventSink{})
+	_, openErr := provider.Open(context.Background(), Request{Model: "gpt-live-1.1", BudgetMicros: 20000}, &eventSink{})
 	require.Error(t, openErr)
 	require.False(t, strings.Contains(openErr.Error(), secret))
 	require.EqualError(t, openErr, "duplex: OpenAI credential resolution failed")

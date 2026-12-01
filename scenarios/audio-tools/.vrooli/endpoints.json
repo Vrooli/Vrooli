@@ -409,6 +409,46 @@
       "category": "settings"
     },
     {
+      "id": "stt.submit_recording_job",
+      "path": "/vrooli.audio_tools.v1.stt.RecordingJobsService/SubmitRecordingJob",
+      "method": "POST",
+      "summary": "",
+      "description": "",
+      "category": "stt"
+    },
+    {
+      "id": "stt.get_recording_job",
+      "path": "/vrooli.audio_tools.v1.stt.RecordingJobsService/GetRecordingJob",
+      "method": "POST",
+      "summary": "",
+      "description": "",
+      "category": "stt"
+    },
+    {
+      "id": "stt.list_recording_jobs",
+      "path": "/vrooli.audio_tools.v1.stt.RecordingJobsService/ListRecordingJobs",
+      "method": "POST",
+      "summary": "",
+      "description": "",
+      "category": "stt"
+    },
+    {
+      "id": "stt.cancel_recording_job",
+      "path": "/vrooli.audio_tools.v1.stt.RecordingJobsService/CancelRecordingJob",
+      "method": "POST",
+      "summary": "",
+      "description": "",
+      "category": "stt"
+    },
+    {
+      "id": "stt.retry_recording_job",
+      "path": "/vrooli.audio_tools.v1.stt.RecordingJobsService/RetryRecordingJob",
+      "method": "POST",
+      "summary": "",
+      "description": "",
+      "category": "stt"
+    },
+    {
       "id": "stt.transcribe",
       "path": "/vrooli.audio_tools.v1.stt.STTService/Transcribe",
       "method": "POST",
@@ -592,6 +632,46 @@
     {
       "id": "stt.delete_speaker_profile_clip",
       "path": "/vrooli.audio_tools.v1.stt.STTAdminService/DeleteSpeakerProfileClip",
+      "method": "POST",
+      "summary": "",
+      "description": "",
+      "category": "stt"
+    },
+    {
+      "id": "stt.begin_recording_upload",
+      "path": "/vrooli.audio_tools.v1.stt.RecordingUploadsService/BeginRecordingUpload",
+      "method": "POST",
+      "summary": "",
+      "description": "",
+      "category": "stt"
+    },
+    {
+      "id": "stt.get_recording_upload",
+      "path": "/vrooli.audio_tools.v1.stt.RecordingUploadsService/GetRecordingUpload",
+      "method": "POST",
+      "summary": "",
+      "description": "",
+      "category": "stt"
+    },
+    {
+      "id": "stt.append_recording_upload_chunk",
+      "path": "/vrooli.audio_tools.v1.stt.RecordingUploadsService/AppendRecordingUploadChunk",
+      "method": "POST",
+      "summary": "",
+      "description": "",
+      "category": "stt"
+    },
+    {
+      "id": "stt.seal_recording_upload",
+      "path": "/vrooli.audio_tools.v1.stt.RecordingUploadsService/SealRecordingUpload",
+      "method": "POST",
+      "summary": "",
+      "description": "",
+      "category": "stt"
+    },
+    {
+      "id": "stt.delete_recording_upload",
+      "path": "/vrooli.audio_tools.v1.stt.RecordingUploadsService/DeleteRecordingUpload",
       "method": "POST",
       "summary": "",
       "description": "",

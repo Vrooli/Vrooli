@@ -5,9 +5,8 @@
 // cli/manifest.json — the single source of truth. Register loads the
 // "stt" group and wires each binding to a handler in handlers.go.
 //
-// Bindings span two proto services: STTService (transcription, formats,
-// engine + speaker config) and STTAdminService (engine-switch impact and
-// per-clip speaker-profile management). `speaker-config` reads
+// Bindings span STTService, STTAdminService, and RecordingJobsService.
+// `speaker-config` reads
 // GetSpeakerConfig internally to merge unspecified fields before issuing
 // UpdateSpeakerConfig, so GetSpeakerConfig is omitted in the manifest
 // rather than bound to its own command.
@@ -15,6 +14,7 @@ package stt
 
 import (
 	"github.com/vrooli/cli-core/cliapp"
+	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 
 	"audio-tools/cli/internal/climanifest"
 )
@@ -37,6 +37,13 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 	speakerEnroll := h.speakerEnrollPrimitive()
 	speakerClips := h.speakerClipsPrimitive()
 	speakerDeleteClip := h.speakerDeleteClipPrimitive()
+	recordingSubmit := h.recordingSubmitPrimitive()
+	recordingGet := h.recordingGetPrimitive()
+	recordingList := h.recordingListPrimitive()
+	recordingCancel := cliapp.ProtoMutation(recordingByID("recording-cancel", h.jobs.CancelRecordingJob,
+		func(id string) *sttv1.CancelRecordingJobRequest { return &sttv1.CancelRecordingJobRequest{JobId: id} }), recordingMutationReport)
+	recordingRetry := cliapp.ProtoMutation(recordingByID("recording-retry", h.jobs.RetryRecordingJob,
+		func(id string) *sttv1.RetryRecordingJobRequest { return &sttv1.RetryRecordingJobRequest{JobId: id} }), recordingMutationReport)
 	streaming := cliapp.Streaming(h.transcribeStream)
 	bindings := map[string]func(cliapp.RunContext) error{
 		"STTService.Transcribe":          transcribe.Run,
@@ -52,6 +59,12 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 		"STTAdminService.EnrollSpeakerProfile":     speakerEnroll.Run,
 		"STTAdminService.ListSpeakerProfileClips":  speakerClips.Run,
 		"STTAdminService.DeleteSpeakerProfileClip": speakerDeleteClip.Run,
+
+		"RecordingJobsService.SubmitRecordingJob": recordingSubmit.Run,
+		"RecordingJobsService.GetRecordingJob":    recordingGet.Run,
+		"RecordingJobsService.ListRecordingJobs":  recordingList.Run,
+		"RecordingJobsService.CancelRecordingJob": recordingCancel.Run,
+		"RecordingJobsService.RetryRecordingJob":  recordingRetry.Run,
 	}
 	group, err := climanifest.LoadGroup(manifest, GroupName, bindings)
 	if err != nil {
@@ -83,6 +96,16 @@ func Register(core *cliapp.ScenarioApp, manifest []byte) (cliapp.SubcommandGroup
 			group.Subcommands[i] = group.Subcommands[i].WithPrimitive(speakerClips)
 		case "speaker-delete-clip":
 			group.Subcommands[i] = group.Subcommands[i].WithPrimitive(speakerDeleteClip)
+		case "recording-submit":
+			group.Subcommands[i] = group.Subcommands[i].WithPrimitive(recordingSubmit)
+		case "recording-get":
+			group.Subcommands[i] = group.Subcommands[i].WithPrimitive(recordingGet)
+		case "recording-list":
+			group.Subcommands[i] = group.Subcommands[i].WithPrimitive(recordingList)
+		case "recording-cancel":
+			group.Subcommands[i] = group.Subcommands[i].WithPrimitive(recordingCancel)
+		case "recording-retry":
+			group.Subcommands[i] = group.Subcommands[i].WithPrimitive(recordingRetry)
 		}
 	}
 	return group, nil

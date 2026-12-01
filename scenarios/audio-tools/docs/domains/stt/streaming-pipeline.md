@@ -286,19 +286,18 @@ typed fields. The handler verifies the digest before the server session ledger
 accepts the chunk. A stream close or empty final is **not** evidence that
 audio was processed.
 
-The server ledger persists received coverage and advances its processed cursor
-from the strategy consumption cursor, not from text commits. This matters for
-continuous speech: a recognizer can consume audio for many seconds while its
-silence-based segmenter has not committed a segment. The cursor emits at most
-one durable acknowledgement per roughly 100 ms of canonical audio, and the
-server ledger compacts that coverage immediately into a bounded replay tail.
-It returns a durable `processed_acknowledgement` status with both cursors before
-terminal `final` and `done`.
+The server ledger persists received PCM independently of transcript commits.
+Decoder acknowledgements can advance the browser's journal even while the
+recognizer is still working on a continuous utterance. The server keeps its
+copy until terminal processed acknowledgement so that a restarted recognizer
+can reconstruct its state from audio. An attested local native turn binds the
+engine and model to that ledger when it first accepts PCM. If the recognizer
+connection fails, the client can resume on the bound route using retained
+audio. A different configured engine cannot take over that turn.
 
 The browser stores the same ordered batched chunks and digests in a bounded turn
-journal before releasing a request. Worklet quanta are combined into approximately
-100 ms batches (at most 15 audio messages per second),
-and IndexedDB uses append records with periodic snapshot compaction rather than
+journal before releasing a request. Small capture frames are combined into
+batches, and IndexedDB uses append records with periodic snapshot compaction rather than
 rewriting the entire retained turn for every frame. The server uses the same
 append-log-plus-compaction pattern for receive, acknowledgement, commit, and
 terminal mutations. Both sides surface reduced durability or quota failure
@@ -340,9 +339,9 @@ the last words were silently lost. The Connect stream uses an
 
 - **Idle deadline, reset per frame.** Each inbound audio frame arms a
   read deadline of `SessionIdleTimeoutMs` (see below). A session ends
-  only after that many milliseconds with *no* audio — not on a fixed
-  wall-clock cap. A user can dictate continuously for as long as they
-  like.
+  after that many milliseconds without audio. Retained session PCM has its
+  own quota. At 16 kHz mono, the default 64 MiB covers about 35 minutes of
+  continuous PCM before terminal processing releases it.
 - **Every stream end drains before it closes.** Idle-timeout, an explicit
   client end request, and request-context cancel all route through the same
   graceful-end path: the segmenter is signalled to end, the provider

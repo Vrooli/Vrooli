@@ -75,6 +75,13 @@ func (c *Coordinator) Open(ctx context.Context, request Request) (*Handle, error
 			return nil, err
 		}
 	}
+	// Duration-priced adapters can reject an unworkably small hold before
+	// reservation, dispatch authorization, or provider contact.
+	if preflight, ok := provider.(interface{ validateSessionBudget(Request) error }); ok {
+		if err := preflight.validateSessionBudget(request); err != nil {
+			return nil, err
+		}
+	}
 	revalidateConsent := false
 	if requirement, ok := c.admission.(ActiveConsentRequirement); ok && requirement.RequiresActiveConsentRevalidation(request) {
 		if _, available := c.admission.(ActiveConsentAdmission); !available {
@@ -166,6 +173,9 @@ func (c *Coordinator) Open(ctx context.Context, request Request) (*Handle, error
 	if revalidateConsent {
 		revalidator := c.admission.(ActiveConsentAdmission)
 		go monitorActiveConsent(providerCtx, h, revalidator, request, c.consentRecheckInterval)
+	}
+	if recovery, ok := c.admission.(interface{ runRecovery(context.Context) }); ok {
+		go recovery.runRecovery(providerCtx)
 	}
 	return h, nil
 }
@@ -279,7 +289,7 @@ func (h *Handle) SendAudio(ctx context.Context, frame session.AudioFrame) error 
 	err = conn.SendAudio(ctx, cloneAudio(frame))
 	h.ioMu.RUnlock()
 	if err != nil {
-		if errors.Is(err, ErrLiveInputDropped) {
+		if errors.Is(err, ErrLiveInputDropped) || errors.Is(err, ErrLiveSpendCutoff) {
 			return err
 		}
 		_ = h.fail("audio-send-failed", err)
@@ -304,7 +314,7 @@ func (h *Handle) SendText(ctx context.Context, text string) error {
 	err = conn.SendText(ctx, text)
 	h.ioMu.RUnlock()
 	if err != nil {
-		if errors.Is(err, ErrTextInputUnsupported) {
+		if errors.Is(err, ErrTextInputUnsupported) || errors.Is(err, ErrLiveSpendCutoff) {
 			return err
 		}
 		_ = h.fail("text-send-failed", err)
@@ -314,13 +324,14 @@ func (h *Handle) SendText(ctx context.Context, text string) error {
 }
 
 func (h *Handle) connectionForIO() (Connection, error) {
-	h.ioMu.RLock()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed || h.connection == nil {
-		h.ioMu.RUnlock()
 		return nil, ErrClosed
 	}
+	// Close marks the handle closed under mu before taking the write
+	// gate, so new sends can fail while final usage is still draining.
+	h.ioMu.RLock()
 	return h.connection, nil
 }
 
@@ -380,7 +391,7 @@ func (h *Handle) cancelAssistant(reason session.BargeInReason, eventID string) {
 	}
 	err = conn.Cancel(h.ctx, reason, eventID)
 	h.ioMu.RUnlock()
-	if err != nil {
+	if err != nil && !errors.Is(err, ErrLiveSpendCutoff) {
 		_ = h.fail("cancel-failed", err)
 	}
 }

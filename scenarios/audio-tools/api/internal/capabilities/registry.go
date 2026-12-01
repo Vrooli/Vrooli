@@ -19,8 +19,18 @@ import (
 type CapabilityServiceability struct {
 	Capability           diagv1.Capability
 	Providers            []State
+	ServerProviders      []State
 	Serviceable          bool
 	UnavailableProviders []string
+}
+
+// DictationStream describes the standing readiness of the default browser
+// WebSocket's server-side inference path.
+type DictationStream struct {
+	Status          Status
+	ProviderID      string
+	Reason          string
+	OperatorCommand string
 }
 
 // Serviceability groups catalogue states by their declared feature mapping.
@@ -44,14 +54,39 @@ func Serviceability(states []State) []CapabilityServiceability {
 			continue
 		}
 		capability := diagv1.Capability(capabilityValue)
+		server := make([]State, 0, len(group.Providers))
+		var unavailable []string
+		for _, provider := range group.Providers {
+			if !servesOnServer(provider, capability) {
+				continue
+			}
+			server = append(server, provider)
+			if provider.Status == StatusUnavailable {
+				unavailable = append(unavailable, provider.ID)
+			}
+		}
 		out = append(out, CapabilityServiceability{
 			Capability:           capability,
 			Providers:            group.Providers,
-			Serviceable:          group.Serviceable,
-			UnavailableProviders: group.UnavailableProviders,
+			ServerProviders:      server,
+			Serviceable:          capabilityregistry.Serviceable(server),
+			UnavailableProviders: unavailable,
 		})
 	}
 	return out
+}
+
+func servesOnServer(provider State, capability diagv1.Capability) bool {
+	if providercatalog.TierForProviderID(provider.ID) == providercatalog.TierBrowser {
+		return false
+	}
+	for _, feature := range provider.Features {
+		declared, ok := providercatalog.CapabilityForFeature(feature)
+		if ok && declared != providercatalog.CapabilitySpeaker && protoCapability(declared) == capability {
+			return true
+		}
+	}
+	return false
 }
 
 // RequiredCapability reports whether the audio service must have at least

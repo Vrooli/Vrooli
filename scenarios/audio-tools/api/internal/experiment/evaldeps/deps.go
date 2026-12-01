@@ -7,6 +7,8 @@ package evaldeps
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"audio-tools/internal/ai/sttchain"
 	intcorpus "audio-tools/internal/corpus"
@@ -23,68 +25,7 @@ import (
 func New(logger logx.Logger, corpusSvc *intcorpus.Service, providerForEngine func(string) sttchain.Provider, defaults sttpkg.StreamConfig, speakerClient *sttpipeline.SpeakerClient) inteval.RunnerDeps {
 	return inteval.RunnerDeps{
 		LoadClips: func(ctx context.Context, ids []string) ([]inteval.Clip, error) {
-			if corpusSvc == nil {
-				return nil, fmt.Errorf("eval corpus service is not configured")
-			}
-			if logger != nil {
-				logger.Printf("experiment corpus load started: requested_clip_count=%d", len(ids))
-			}
-			metas := make([]intcorpus.Clip, 0, len(ids))
-			if len(ids) == 0 {
-				all, err := corpusSvc.ListClips(ctx, intcorpus.ListFilter{})
-				if err != nil {
-					return nil, err
-				}
-				metas = all
-				if logger != nil {
-					logger.Printf("experiment corpus metadata loaded: clip_count=%d", len(metas))
-				}
-			} else {
-				for _, id := range ids {
-					clip, err := corpusSvc.GetClip(ctx, id)
-					if err != nil {
-						return nil, err
-					}
-					metas = append(metas, clip)
-				}
-			}
-			clips := make([]inteval.Clip, 0, len(metas))
-			for index, meta := range metas {
-				if err := ctx.Err(); err != nil {
-					return nil, fmt.Errorf("load corpus canceled before clip %q (%d/%d): %w", meta.ID, index+1, len(metas), err)
-				}
-				audio, loadedMeta, err := corpusSvc.GetClipAudio(ctx, meta.ID)
-				if err != nil {
-					return nil, fmt.Errorf("load audio for clip %q: %w", meta.ID, err)
-				}
-				rate := meta.SampleRateHz
-				if rate <= 0 {
-					rate = 16000
-				}
-				evalClip := inteval.Clip{ID: meta.ID, PCM: audio, SampleRate: rate, Reference: meta.ReferenceText, Format: meta.Format}
-				if timed := loadedMeta.TimedReference; timed != nil {
-					evalClip.TimedReference = make([]inteval.TimedWord, len(timed.Words))
-					for i, word := range timed.Words {
-						evalClip.TimedReference[i] = inteval.TimedWord{Word: word.Word, Start: word.StartSeconds, End: word.EndSeconds}
-					}
-					provenance := timed.Provenance
-					evalClip.TimingProvenance = &inteval.TimingReferenceProvenance{
-						Status: provenance.Status, SourceReference: provenance.SourceReference,
-						AlignmentTool: provenance.AlignmentTool, AlignmentModel: provenance.AlignmentModel,
-						Reviewer: provenance.Reviewer, ReviewMethod: provenance.ReviewMethod, ReviewedAt: provenance.ReviewedAt,
-					}
-				}
-				clips = append(clips, evalClip)
-				if (index+1)%10 == 0 || index+1 == len(metas) {
-					if logger != nil {
-						logger.Printf("experiment corpus audio loaded: clip_count=%d/%d", index+1, len(metas))
-					}
-				}
-			}
-			if logger != nil {
-				logger.Printf("experiment corpus load completed: clip_count=%d", len(clips))
-			}
-			return clips, nil
+			return LoadClips(ctx, logger, corpusSvc, ids, "")
 		},
 		NewProvider:          func() sttchain.Provider { return providerForEngine("whisper-local") },
 		NewProviderForEngine: providerForEngine,
@@ -99,4 +40,76 @@ func New(logger logx.Logger, corpusSvc *intcorpus.Service, providerForEngine fun
 			return sttspeaker.NewExtraction(cfg, client)
 		},
 	}
+}
+
+// LoadClips selects and loads the same corpus inputs for direct replay and
+// materialized recipes. Explicit tag selection checks metadata before audio.
+func LoadClips(ctx context.Context, logger logx.Logger, corpusSvc *intcorpus.Service, ids []string, tagContains string) ([]inteval.Clip, error) {
+	if corpusSvc == nil {
+		return nil, fmt.Errorf("eval corpus service is not configured")
+	}
+	if logger != nil {
+		logger.Printf("experiment corpus load started: requested_clip_count=%d", len(ids))
+	}
+	filterExplicit := len(ids) != 0 && tagContains != ""
+	if len(ids) == 0 {
+		all, err := corpusSvc.ListClips(ctx, intcorpus.ListFilter{TagContains: tagContains})
+		if err != nil {
+			return nil, err
+		}
+		ids = make([]string, 0, len(all))
+		for _, clip := range all {
+			ids = append(ids, clip.ID)
+		}
+		if logger != nil {
+			logger.Printf("experiment corpus metadata loaded: clip_count=%d", len(ids))
+		}
+	}
+	clips := make([]inteval.Clip, 0, len(ids))
+	for index, id := range ids {
+		if err := ctx.Err(); err != nil {
+			return nil, fmt.Errorf("load corpus canceled before clip %q (%d/%d): %w", id, index+1, len(ids), err)
+		}
+		if filterExplicit {
+			meta, err := corpusSvc.GetClip(ctx, id)
+			if err != nil {
+				return nil, err
+			}
+			if !slices.ContainsFunc(meta.Tags, func(tag string) bool { return strings.Contains(tag, tagContains) }) {
+				continue
+			}
+		}
+		audio, meta, err := corpusSvc.GetClipAudio(ctx, id)
+		if err != nil {
+			return nil, fmt.Errorf("load audio for clip %q: %w", id, err)
+		}
+		clips = append(clips, evalClip(audio, meta))
+		if logger != nil && ((index+1)%10 == 0 || index+1 == len(ids)) {
+			logger.Printf("experiment corpus audio loaded: clip_count=%d/%d", index+1, len(ids))
+		}
+	}
+	if logger != nil {
+		logger.Printf("experiment corpus load completed: clip_count=%d", len(clips))
+	}
+	return clips, nil
+}
+
+func evalClip(audio []byte, meta intcorpus.Clip) inteval.Clip {
+	rate := meta.SampleRateHz
+	if rate <= 0 {
+		rate = 16000
+	}
+	clip := inteval.Clip{ID: meta.ID, PCM: audio, SampleRate: rate, Reference: meta.ReferenceText, Format: meta.Format}
+	if timed := meta.TimedReference; timed != nil {
+		clip.TimedReference = make([]inteval.TimedWord, len(timed.Words))
+		for i, word := range timed.Words {
+			clip.TimedReference[i] = inteval.TimedWord{Word: word.Word, Start: word.StartSeconds, End: word.EndSeconds}
+		}
+		p := timed.Provenance
+		clip.TimingProvenance = &inteval.TimingReferenceProvenance{
+			Status: p.Status, SourceReference: p.SourceReference, AlignmentTool: p.AlignmentTool, AlignmentModel: p.AlignmentModel,
+			Reviewer: p.Reviewer, ReviewMethod: p.ReviewMethod, ReviewedAt: p.ReviewedAt,
+		}
+	}
+	return clip
 }

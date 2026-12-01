@@ -15,8 +15,19 @@ import { strings } from "../../../consts/strings";
 import { selectors } from "../../../consts/selectors";
 import { useMicPermission } from "../../diagnostics/useMicPermission";
 import { extractPcm16FromWav, pcm16DurationMs } from "../audioWav";
-import { joinTranscriptText, type StreamTurnDiagnostic } from "@vrooli/audio-capture-browser";
+import {
+  armIdleSuspend,
+  installVoicePageLifecycle,
+  joinTranscriptText,
+  loadWakeWordTemplate,
+  PassiveListener,
+  suspendSharedAudioContext,
+  type MicReleaseReason,
+  type StreamTurnDiagnostic,
+  type WakeWordCaptureHandoff,
+} from "@vrooli/audio-capture-browser";
 import { registerVoiceTransport } from "../../../audio-integration/registerVoiceTransport";
+import { voiceCoreServices } from "../../../audio-integration/voiceCoreServices";
 
 registerVoiceTransport();
 
@@ -114,6 +125,23 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
   const committedTextRef = useRef("");
   const visibleTranscriptRef = useRef("");
   const micPermission = useMicPermission();
+  const wakeAttempt = useRef<{ listener: PassiveListener | null } | null>(null);
+  const wakeTurn = useRef(false);
+  const [wakeStatus, setWakeStatus] = useState<"off" | "starting" | "listening">("off");
+
+  const disarmWake = (reason: MicReleaseReason) => {
+    const attempt = wakeAttempt.current;
+    wakeAttempt.current = null;
+    attempt?.listener?.dispose(reason);
+    if (attempt) armIdleSuspend();
+    if (reason !== "unmount") setWakeStatus("off");
+  };
+
+  const finishWakeTurn = () => {
+    if (!wakeTurn.current) return;
+    wakeTurn.current = false;
+    armIdleSuspend();
+  };
 
   const stopLevelMonitor = () => {
     cancelAnimationFrame(rafRef.current);
@@ -145,7 +173,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
     if (!stream || !AudioContextCtor || virtualCaptureConfig()) return;
 
     try {
-      const ctx = new AudioContextCtor();
+      const ctx = wakeTurn.current ? getSharedAudioContext() : new AudioContextCtor();
       void ctx.resume().catch(() => undefined);
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
@@ -229,6 +257,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
       } : { wireBatchSamples: 800 });
       p.onResult = (text) => {
         if (providerRef.current !== p) return;
+        finishWakeTurn();
         setPartial("");
         // Passthrough providers may commit durable segments before sending
         // the terminal envelope. The envelope's final text is intentionally
@@ -247,6 +276,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
       };
       p.onError = (msg) => {
         if (providerRef.current !== p) return;
+        finishWakeTurn();
         setError(msg);
         setState("failed");
         stopLevelMonitor();
@@ -276,7 +306,27 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
   }
 
   useEffect(() => {
+    const uninstall = installVoicePageLifecycle({
+      onVisibilityChange: () => {},
+      cancelPendingStarts: (reason) => {
+        if (!wakeAttempt.current && !wakeTurn.current) return;
+        disarmWake(reason);
+        suspendSharedAudioContext();
+      },
+      isActiveRecording: () => wakeTurn.current,
+      stopActiveRecording: () => {
+        finishWakeTurn();
+        providerRef.current?.dispose();
+        providerRef.current = null;
+        stopLevelMonitor();
+        setPartial("");
+        setState("cancelled");
+      },
+      suspendAudio: () => {},
+    });
     return () => {
+      uninstall();
+      disarmWake("unmount");
       providerRef.current?.dispose();
       providerRef.current = null;
       stopLevelMonitor();
@@ -297,8 +347,13 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
     if (micPermission === "granted") ensureProviderRef.current().preConnect("en");
   }, [micPermission]);
 
-  const start = async () => {
-    if (state === "preparing" || state === "recording" || state === "transcribing") return;
+  const start = async (handoff?: WakeWordCaptureHandoff) => {
+    if (state === "preparing" || state === "recording" || state === "transcribing") {
+      handoff?.cancel();
+      return;
+    }
+    if (!handoff) disarmWake("owner-replaced");
+    wakeTurn.current = !!handoff;
     setError("");
     // Surface the attempt immediately. Some backends emit their first status
     // only after media negotiation, but the UI must not look inert while that
@@ -327,8 +382,9 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
       // Capture still has the ScriptProcessor fallback when the browser does
       // not expose AudioContext or AudioWorklet.
     }
+    let provider: PcmVoiceStreamProvider | undefined;
     try {
-      const provider = ensureProvider();
+      provider = ensureProvider();
       // Permission may still be unknown on the first press, so the readiness
       // effect above cannot always warm the transport in time. Start the
       // handshake in parallel with getUserMedia; preConnect only admits the
@@ -341,13 +397,77 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
       if (typeof provider.isStreamConnected !== "function" || !provider.isStreamConnected()) {
         setStreamStatus("Connecting to speech stream…");
       }
-      await provider.start();
+      if (handoff) await provider.start(handoff);
+      else await provider.start();
+      if (providerRef.current !== provider) return;
+      if (provider.getDiagnostic?.().terminalReason === "composition_mismatch") return;
       startLevelMonitor(provider.getStream());
       setState("recording");
     } catch (e) {
-      setError((e as Error).message || t(strings.dictationStudio.saveError));
+      handoff?.cancel();
+      if (provider && providerRef.current !== provider) return;
+      if (handoff) {
+        provider?.dispose();
+        providerRef.current = null;
+        finishWakeTurn();
+      }
+      const permissionDenied = e instanceof DOMException &&
+        (e.name === "NotAllowedError" || e.name === "PermissionDeniedError");
+      setError(permissionDenied
+        ? t(strings.dictationStudio.micPermissionDenied)
+        : (e as Error).message || t(strings.dictationStudio.saveError));
       setState("failed");
       stopLevelMonitor();
+    }
+  };
+
+  const toggleWake = async () => {
+    if (wakeAttempt.current) {
+      disarmWake("manual-stop");
+      return;
+    }
+    setError("");
+    setWakeStatus("starting");
+    const attempt: { listener: PassiveListener | null } = { listener: null };
+    wakeAttempt.current = attempt;
+    try {
+      keepAudioContextAwake();
+      const context = getSharedAudioContext();
+      if (context.state !== "running") void context.resume().catch(() => undefined);
+      const { engine, template } = await loadWakeWordTemplate(voiceCoreServices, null, undefined, () => {});
+      if (wakeAttempt.current !== attempt) return;
+      if (!engine || !template) {
+        disarmWake("manual-stop");
+        setError(t(strings.wakeWordAdmin.noTemplate));
+        return;
+      }
+      attempt.listener = new PassiveListener({
+        engine,
+        template,
+        audioContext: context,
+        captureCommand: true,
+        onWakeWordDetected: (_stream, handoff) => {
+          if (wakeAttempt.current !== attempt || !handoff) return;
+          wakeAttempt.current = null;
+          setWakeStatus("off");
+          void start(handoff);
+        },
+        onError: () => {
+          if (wakeAttempt.current !== attempt) return;
+          disarmWake("setup-error");
+          setError(t(strings.dictationStudio.wakeUnavailable));
+        },
+        onMicReleased: () => {
+          if (wakeAttempt.current === attempt) disarmWake("manual-stop");
+        },
+      });
+      await attempt.listener.start();
+      if (wakeAttempt.current !== attempt) return;
+      setWakeStatus("listening");
+    } catch {
+      if (wakeAttempt.current !== attempt) return;
+      disarmWake("setup-error");
+      setError(t(strings.dictationStudio.wakeUnavailable));
     }
   };
 
@@ -375,6 +495,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
     if (state !== "transcribing") return;
     providerRef.current?.dispose();
     providerRef.current = null;
+    finishWakeTurn();
     setPartial("");
     setState("cancelled");
     stopLevelMonitor();
@@ -419,6 +540,17 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
           onStart={() => void start()}
           onStop={stop}
         />
+        {!virtualCaptureConfig() ? (
+          <Button
+            type="button"
+            variant="outline"
+            aria-pressed={wakeStatus !== "off"}
+            disabled={state === "preparing" || state === "recording" || state === "transcribing"}
+            onClick={() => void toggleWake()}
+          >
+            {t(wakeStatus !== "off" ? strings.dictationStudio.wakeDisarm : strings.dictationStudio.wakeArm)}
+          </Button>
+        ) : null}
         {state === "transcribing" ? (
           <Button
             type="button"
@@ -438,6 +570,7 @@ export function DictationRecorder({ onCaptured, onTranscript }: Props) {
         ) : null}
         <MicReadinessIndicator state={micPermission} />
       </div>
+      {wakeStatus === "listening" ? <p role="status" className="text-sm text-app-muted-foreground">{t(strings.dictationStudio.wakeListening)}</p> : null}
 
       <div className="flex flex-col gap-1" data-testid={selectors.dictationStudio.recordState} data-recorder-state={state}>
         <p className="text-sm text-app-muted-foreground">{stateLabel}</p>

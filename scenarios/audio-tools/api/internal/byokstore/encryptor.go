@@ -40,23 +40,31 @@ func NewEncryptor(key []byte) (*Encryptor, error) {
 
 // Seal returns ciphertext = nonce || gcm(plaintext).
 func (e *Encryptor) Seal(plaintext []byte) ([]byte, error) {
+	return e.SealWithAAD(plaintext, nil)
+}
+
+func (e *Encryptor) SealWithAAD(plaintext, associatedData []byte) ([]byte, error) {
 	nonce := make([]byte, e.aead.NonceSize())
 	if _, err := rand.Read(nonce); err != nil {
 		return nil, err
 	}
-	ct := e.aead.Seal(nil, nonce, plaintext, nil)
+	ct := e.aead.Seal(nil, nonce, plaintext, associatedData)
 	return append(nonce, ct...), nil
 }
 
 // Open reverses Seal. Returns ErrInvalidCiphertext when the input is
 // malformed.
 func (e *Encryptor) Open(ciphertext []byte) ([]byte, error) {
+	return e.OpenWithAAD(ciphertext, nil)
+}
+
+func (e *Encryptor) OpenWithAAD(ciphertext, associatedData []byte) ([]byte, error) {
 	ns := e.aead.NonceSize()
 	if len(ciphertext) < ns+e.aead.Overhead() {
 		return nil, ErrInvalidCiphertext
 	}
 	nonce, ct := ciphertext[:ns], ciphertext[ns:]
-	return e.aead.Open(nil, nonce, ct, nil)
+	return e.aead.Open(nil, nonce, ct, associatedData)
 }
 
 // ErrInvalidCiphertext indicates the input is shorter than the AEAD

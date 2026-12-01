@@ -10,7 +10,7 @@ import (
 )
 
 func TestBuildDeterministicFromSeedAndCorpus(t *testing.T) {
-	clips := []Clip{
+	clips := []inteval.Clip{
 		{ID: "b", PCM: bytes.Repeat([]byte{2, 0}, 1600), SampleRate: CanonicalSampleRate, Reference: "bravo", Format: "pcm_s16le"},
 		{ID: "a", PCM: bytes.Repeat([]byte{1, 0}, 1600), SampleRate: CanonicalSampleRate, Reference: "alpha", Format: "pcm_s16le"},
 	}
@@ -19,7 +19,7 @@ func TestBuildDeterministicFromSeedAndCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, secondPlan, err := Build(Spec{Seed: 42, TargetDurationSeconds: 1, GapMs: 250}, []Clip{clips[1], clips[0]})
+	second, secondPlan, err := Build(Spec{Seed: 42, TargetDurationSeconds: 1, GapMs: 250}, []inteval.Clip{clips[1], clips[0]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestBuildDeterministicFromSeedAndCorpus(t *testing.T) {
 func TestBuildInsertsZeroGapAndReferenceSpaces(t *testing.T) {
 	clipA := []byte{1, 0, 1, 0}
 	clipB := []byte{2, 0, 2, 0}
-	got, plan, err := Build(Spec{Seed: 1, GapMs: 100}, []Clip{
+	got, plan, err := Build(Spec{Seed: 1, GapMs: 100}, []inteval.Clip{
 		{ID: "a", PCM: clipA, SampleRate: CanonicalSampleRate, Reference: "alpha"},
 		{ID: "b", PCM: clipB, SampleRate: CanonicalSampleRate, Reference: "bravo"},
 	})
@@ -60,7 +60,7 @@ func TestBuildInsertsZeroGapAndReferenceSpaces(t *testing.T) {
 func TestBuildShiftsReviewedTimingReferencesAcrossSilenceGaps(t *testing.T) {
 	// Direct human timing review does not need aligner metadata.
 	provenance := &inteval.TimingReferenceProvenance{Status: "human_reviewed", SourceReference: "source", Reviewer: "reviewer", ReviewMethod: "listen", ReviewedAt: "2026-11-20T12:00:00Z"}
-	clips := []Clip{
+	clips := []inteval.Clip{
 		{ID: "a", PCM: bytes.Repeat([]byte{1, 0}, CanonicalSampleRate), SampleRate: CanonicalSampleRate, Reference: "alpha", TimedReference: []inteval.TimedWord{{Word: "alpha", Start: .1, End: .2}}, TimingProvenance: provenance},
 		{ID: "b", PCM: bytes.Repeat([]byte{2, 0}, CanonicalSampleRate), SampleRate: CanonicalSampleRate, Reference: "bravo", TimedReference: []inteval.TimedWord{{Word: "bravo", Start: .3, End: .4}}, TimingProvenance: provenance},
 	}

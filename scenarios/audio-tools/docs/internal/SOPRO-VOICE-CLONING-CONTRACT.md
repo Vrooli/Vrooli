@@ -13,9 +13,16 @@ its full repository contents. The pinned model card says current artifacts
 require `sopro>=2.2.0` (or the browser package `@soprotts/onnx-web>=0.3.0`),
 and describes CPU inference and 5–20 second reference audio. These upstream
 claims do not measure Audio Tools peak memory, latency, or output quality.
-The Python package's transitive runtime licenses and full reproducible
-environment have not been audited. The separate browser implementation is
-not an Audio Tools runtime and is not implicitly approved by this contract.
+An isolated Linux CPU canary using `sopro==2.2.0`, PyTorch and TorchAudio
+`2.11.0+cpu`, and two generated formant voices rendered all six held-out
+English samples in both FP32 and autoregressive int8. FP32 prepared the
+references and stream state in 567–584 ms and produced its first warm
+non-silent chunk in 709–872 ms, with 1,305 MiB peak RSS. The int8
+autoregressive stage reduced peak RSS to 1,169 MiB and took 1,115–1,187 ms
+to first warm output. The same synthetic voice was closer by independent
+MFCC distance for all six examples in each composition. Listener evaluation,
+multilingual quality, and a transitive redistribution audit remain open.
+The browser implementation remains outside this runtime contract.
 
 Upstream references:
 

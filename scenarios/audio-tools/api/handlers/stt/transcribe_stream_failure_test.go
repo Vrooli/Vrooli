@@ -5,18 +5,102 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/ai/sttchain"
+	sttmocks "audio-tools/internal/ai/sttchain/mocks"
+	sttpkg "audio-tools/internal/stt"
 	"audio-tools/internal/stt/session"
 	"audio-tools/internal/testutil/mocks"
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
 type captureStreamTransport struct {
 	events []*sttv1.TranscribeStreamEvent
+}
+
+func TestConnectStreamRequiresVerifiedTailAndProviderCompletion(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		ackSequence   int64
+		ackEnd        int64
+		providerError bool
+		omitDone      bool
+		wantReason    string
+	}{
+		{name: "full coverage", ackSequence: 1, ackEnd: 6, wantReason: "completed"},
+		{name: "missing tail despite final text", ackSequence: 0, ackEnd: 4, wantReason: "incomplete_coverage"},
+		{name: "mismatched tail sample", ackSequence: 1, ackEnd: 10, wantReason: "incomplete_coverage"},
+		{name: "provider error after coverage", ackSequence: 1, ackEnd: 6, providerError: true, wantReason: "pipeline_failed"},
+		{name: "provider closes without done", ackSequence: 1, ackEnd: 6, omitDone: true, wantReason: "pipeline_failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			prov := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Stream: true, BackendAcknowledgements: true})
+			prov.StreamFn = func(_ context.Context, _ sttchain.StreamStart, chunks <-chan sttchain.AudioChunk) (<-chan sttchain.StreamEvent, error) {
+				out := make(chan sttchain.StreamEvent, 3)
+				go func() {
+					defer close(out)
+					for range chunks {
+					}
+					out <- sttchain.StreamEvent{Kind: sttchain.StreamEventAcknowledgement, Acknowledgement: &sttchain.AcknowledgementEvent{
+						ReceivedSequence: tc.ackSequence, ReceivedEndSample: tc.ackEnd,
+						ProcessedSequence: tc.ackSequence, ProcessedEndSample: tc.ackEnd,
+					}}
+					if tc.providerError {
+						out <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: errors.New("backend failed to finalize")}
+					}
+					if !tc.omitDone {
+						out <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: "first words"}}
+					}
+				}()
+				return out, nil
+			}
+			sessions := session.NewRegistry(0)
+			chain := sttchain.NewChain(sttchain.Options{LocalEngines: map[string]sttchain.Provider{"test-native": prov}, EnableLocal: true})
+			client := newBidiServiceClient(t, Deps{Chain: chain, Selector: sttpkg.NewSelector(newFakeBatchExecutor("unused")), Sessions: sessions,
+				StreamConfig: staticStreamConfig{raw: `{"strategy_preference":"passthrough"}`},
+			})
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			stream := client.TranscribeStream(ctx)
+			start := startMsg("coverage-session", "coverage-token")
+			start.GetStart().InputFormat = commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE
+			start.GetStart().Config = &sttv1.StreamConfig{EngineId: "test-native"}
+			first := chunkMsg(0, make([]byte, 8))
+			tail := chunkMsg(1, make([]byte, 4))
+			tail.GetAudioChunk().StartSample, tail.GetAudioChunk().EndSample = 4, 6
+			end := &sttv1.TranscribeStreamRequest{Payload: &sttv1.TranscribeStreamRequest_End{End: &sttv1.StreamEnd{}}}
+			require.NoError(t, sendStream(t, stream, start, first, tail, end))
+			require.NoError(t, stream.CloseRequest())
+			events, err := receiveEvents(t, stream)
+			require.NoError(t, err)
+			require.GreaterOrEqual(t, len(events), 2)
+			ack, done := events[len(events)-2].GetAcknowledgement(), events[len(events)-1].GetDone()
+			require.NotNil(t, ack)
+			require.NotNil(t, done)
+			require.Equal(t, int64(1), ack.GetReceivedSequence())
+			require.Equal(t, int64(6), ack.GetReceivedEndSample())
+			require.Equal(t, tc.wantReason, done.GetTerminalReason())
+			ledger, resumed, err := sessions.Open("coverage-session", "coverage-token")
+			require.NoError(t, err)
+			require.True(t, resumed)
+			if tc.wantReason == "completed" {
+				require.Equal(t, int64(1), done.GetProcessedSequence())
+				require.Equal(t, int64(6), done.GetProcessedEndSample())
+				require.Empty(t, ledger.Snapshot().Replay)
+			} else {
+				require.Equal(t, int64(-1), done.GetProcessedSequence())
+				require.Zero(t, done.GetProcessedEndSample())
+				require.Len(t, ledger.Snapshot().Replay, 2)
+			}
+			require.Equal(t, done.GetProcessedSequence(), ack.GetProcessedSequence())
+			require.Equal(t, done.GetProcessedEndSample(), ack.GetProcessedEndSample())
+		})
+	}
 }
 
 func (s *captureStreamTransport) Receive() (*sttv1.TranscribeStreamRequest, error) { return nil, nil }
@@ -30,9 +114,9 @@ func TestLogStreamPumpFailureEmitsSafeStructuredMetadata(t *testing.T) {
 	lg := mocks.NewFakeLogger()
 	secretMarker := "caller-data-must-not-be-logged"
 	err := &streamPumpError{stage: "receive", cause: connect.NewError(connect.CodeUnavailable, errors.New(secretMarker))}
-	state := session.Snapshot{
+	state := session.MetadataSnapshot{
 		ReceivedSequence: 567, ProcessedSequence: -1, RetainedBytes: 18_612_180,
-		Replay: []session.Chunk{{EndSample: 9_306_090}}, Committed: make([]session.Segment, 60),
+		ReceivedEndSample: 9_306_090, CommittedCount: 60,
 	}
 
 	logStreamPumpFailure(lg, err, state)
@@ -84,11 +168,9 @@ func TestResumedStreamPreservesPriorCommitWhenReplayMovesVADBoundary(t *testing.
 	segment := &sttchain.SegmentEvent{SegmentID: existing.ID, Text: "a revised transcript", StartSample: 0, EndSample: 3, SpeakerPolicy: "revised"}
 	start := &sttchain.StreamStart{SessionID: "resume-segment"}
 
-	err = commitStreamSegment(context.Background(), registry, ledger, start, segment, 0, true)
+	committed, err := commitStreamSegment(context.Background(), registry, ledger, start, segment, 0, true)
 	require.NoError(t, err)
-	require.Equal(t, existing.Text, segment.Text, "replay must preserve the already committed wording for the same stable segment identity")
-	require.Equal(t, existing.EndSample, segment.EndSample, "replay must preserve the original committed range when VAD boundaries move")
-	require.Empty(t, segment.SpeakerPolicy)
+	require.False(t, committed, "the backfilled segment already owns this identity")
 	state := ledger.Snapshot()
 	require.Equal(t, session.TerminalNone, state.TerminalReason)
 	require.Equal(t, []session.Segment{existing}, state.Committed)
@@ -105,8 +187,9 @@ func TestResumedStreamBackfillsCommittedSegmentsWithoutChangingCursors(t *testin
 	before := ledger.Snapshot()
 
 	stream := &captureStreamTransport{}
-	start := &sttv1.StreamStart{SessionId: "backfill-session", Generation: 3}
-	require.NoError(t, replayCommittedSegments(stream, ledger, start))
+	delivered := make(map[string]struct{})
+	_, err = replayCommittedSegments(stream, ledger, 3, delivered)
+	require.NoError(t, err)
 	require.Len(t, stream.events, 1)
 	segment := stream.events[0].GetSegment()
 	require.Equal(t, "stable-segment", segment.GetSegmentId())
@@ -118,4 +201,11 @@ func TestResumedStreamBackfillsCommittedSegmentsWithoutChangingCursors(t *testin
 	require.Equal(t, before.ReceivedSequence, after.ReceivedSequence)
 	require.Equal(t, before.Committed, after.Committed, "replay must not create duplicate durable commits")
 	require.Empty(t, after.Replay, "acknowledged PCM remains compacted")
+
+	_, err = ledger.Commit(session.Segment{ID: "late-segment", Text: "finished during handoff", StartSample: 1600, EndSample: 1700})
+	require.NoError(t, err)
+	_, err = replayCommittedSegments(stream, ledger, 3, delivered)
+	require.NoError(t, err)
+	require.Len(t, stream.events, 2, "a new backfill only sends segments not yet delivered on this transport")
+	require.Equal(t, "late-segment", stream.events[1].GetSegment().GetSegmentId())
 }

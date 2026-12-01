@@ -29,6 +29,8 @@ type Request struct {
 	BYOKKey      string
 	LPBSToken    string
 	UserIdentity string
+	HostedBatch  bool
+	OperationID  string
 
 	Model string
 
@@ -91,9 +93,10 @@ type AudioFrame struct {
 }
 
 var (
-	ErrInsufficientCredits   = errors.New("audio-tools: insufficient credits for Vrooli tier")
-	ErrAllProvidersFailed    = errors.New("audio-tools: all providers failed")
-	ErrUnknownBYOKProvider   = errors.New("audio-tools: unknown BYOK provider")
-	ErrMissingBYOKProvider   = errors.New("audio-tools: BYOK key set without BYOK provider")
-	ErrUnknownCanonicalVoice = errors.New("audio-tools: canonical voice has no mapping for active adapter")
+	ErrInsufficientCredits    = errors.New("audio-tools: insufficient credits for Vrooli tier")
+	ErrHostedBatchUnavailable = errors.New("audio-tools: hosted batch synthesis is unavailable")
+	ErrAllProvidersFailed     = errors.New("audio-tools: all providers failed")
+	ErrUnknownBYOKProvider    = errors.New("audio-tools: unknown BYOK provider")
+	ErrMissingBYOKProvider    = errors.New("audio-tools: BYOK key set without BYOK provider")
+	ErrUnknownCanonicalVoice  = errors.New("audio-tools: canonical voice has no mapping for active adapter")
 )

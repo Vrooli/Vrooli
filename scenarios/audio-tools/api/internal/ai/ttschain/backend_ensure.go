@@ -47,11 +47,14 @@ type ensureCall struct {
 }
 
 func NewCLIBackendEnsurer(allowedResources ...string) *CLIBackendEnsurer {
-	c := controlplane.New()
+	return newCLIBackendEnsurer(controlplane.New(), allowedResources...)
+}
+
+func newCLIBackendEnsurer(c *controlplane.Client, allowedResources ...string) *CLIBackendEnsurer {
 	return &CLIBackendEnsurer{
 		control: c, allowed: resourceSet(allowedResources), inflight: map[string]*ensureCall{}, last: map[string]ensureResult{}, startSlot: make(chan struct{}, 1), now: time.Now,
 		start: func(ctx context.Context, resource string) error {
-			_, err := c.Run(ctx, "resource", "start", resource)
+			_, err := c.Run(ctx, "resource", "start", resource, "--no-reclaim")
 			return err
 		},
 	}

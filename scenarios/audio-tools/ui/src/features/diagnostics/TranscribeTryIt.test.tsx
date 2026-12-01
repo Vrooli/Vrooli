@@ -24,8 +24,7 @@ vi.mock("../../audio-integration", () => ({
   ),
 }));
 
-// transcribe() hits the multipart REST endpoint; stub the service so the
-// test doesn't need msw + a running audio-tools API.
+// Stub the service with a transcript-only response.
 vi.mock("../../services/diagnostics", () => ({
   transcribe: vi.fn().mockResolvedValue({
     ok: true,
@@ -77,6 +76,8 @@ describe("TranscribeTryIt", () => {
 
     await user.click(screen.getByRole("button", { name: strings.diagnostics.transcribeAction }));
     expect(await screen.findByText(/hello world/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.diagnostics.downloadTranscript })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: strings.diagnostics.downloadCaptions })).not.toBeInTheDocument();
     expect(onTrace).toHaveBeenCalledWith(
       expect.objectContaining({ providerTier: "local", providerId: "whisper" }),
     );

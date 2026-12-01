@@ -89,9 +89,7 @@ func (b *BufferedFallback) Run(
 	for {
 		select {
 		case <-ctx.Done():
-			events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: ctx.Err()}
-			events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FellBackToUnary: true}}
-			return ctx.Err()
+			goto run
 		case ch, ok := <-chunks:
 			if !ok {
 				goto run
@@ -107,6 +105,11 @@ func (b *BufferedFallback) Run(
 		}
 	}
 run:
+	if err := ctx.Err(); err != nil {
+		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventError, Error: err}
+		events <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FellBackToUnary: true}}
+		return err
+	}
 	req := sttchain.Request{
 		Audio:                   buf,
 		Format:                  start.InputFormat,

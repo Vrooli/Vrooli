@@ -219,6 +219,51 @@
           }
         },
         {
+          "name": "recording-submit",
+          "description": "Queue a recording for local transcription and return its durable job ID",
+          "flags": [
+            {"name": "file", "required": true, "local_only": true, "description": "Audio file path up to 256 MiB. Larger than 10 MiB uses a resumable upload and checkpointed local Whisper transcription."},
+            {"name": "request-key", "required": true, "description": "Nonzero UUID to reuse with the same file and settings if submission must be repeated", "bind": {"field": "request_key"}},
+            {"name": "format", "local_only": true, "description": "Audio format: wav, mp3, flac, ogg, webm, or opus (default wav)"},
+            {"name": "language", "local_only": true, "description": "Language hint (empty = auto-detect)"},
+            {"name": "model", "description": "Local batch model ID (empty uses the local default)", "bind": {"field": "local_model_id"}}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "RecordingJobsService", "method": "SubmitRecordingJob"},
+          "governance": {"effect": "write", "run_eligible": false, "permissions": ["filesystem:read", "network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "recording-get",
+          "description": "Show a recording job and its transcript when complete",
+          "positionals": [{"name": "job-id", "required": true, "description": "Recording job ID", "bind": {"field": "job_id"}}],
+          "binding": {"kind": "connect-rpc", "service": "RecordingJobsService", "method": "GetRecordingJob"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "action"}
+        },
+        {
+          "name": "recording-list",
+          "description": "List your recording jobs and their statuses",
+          "binding": {"kind": "connect-rpc", "service": "RecordingJobsService", "method": "ListRecordingJobs"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "recording-cancel",
+          "description": "Cancel a local recording transcription job",
+          "positionals": [{"name": "job-id", "required": true, "description": "Recording job ID", "bind": {"field": "job_id"}}],
+          "binding": {"kind": "connect-rpc", "service": "RecordingJobsService", "method": "CancelRecordingJob"},
+          "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "recording-retry",
+          "description": "Retry a failed or canceled recording job with its saved input and local model",
+          "positionals": [{"name": "job-id", "required": true, "description": "Recording job ID", "bind": {"field": "job_id"}}],
+          "binding": {"kind": "connect-rpc", "service": "RecordingJobsService", "method": "RetryRecordingJob"},
+          "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
           "name": "transcribe-stream",
           "description": "Stream-transcribe an audio file (emits one line per stream event; --json emits proto JSON Lines)",
           "flags": [
@@ -2517,6 +2562,31 @@
     }
   ],
   "omitted": [
+    {
+      "service": "RecordingUploadsService",
+      "method": "BeginRecordingUpload",
+      "reason": "Used internally by stt recording-submit to begin or resume a large file. The CLI manifest binds the command to its final SubmitRecordingJob RPC."
+    },
+    {
+      "service": "RecordingUploadsService",
+      "method": "GetRecordingUpload",
+      "reason": "The recording-submit command gets resumable progress from BeginRecordingUpload. This lookup has no standalone CLI command."
+    },
+    {
+      "service": "RecordingUploadsService",
+      "method": "AppendRecordingUploadChunk",
+      "reason": "Used internally by stt recording-submit to transfer large files. The CLI manifest binds the command to its final SubmitRecordingJob RPC."
+    },
+    {
+      "service": "RecordingUploadsService",
+      "method": "SealRecordingUpload",
+      "reason": "Used internally by stt recording-submit to seal large files. The CLI manifest binds the command to its final SubmitRecordingJob RPC."
+    },
+    {
+      "service": "RecordingUploadsService",
+      "method": "DeleteRecordingUpload",
+      "reason": "Low-level upload management remains available to API clients. The recording CLI cancels admitted jobs with recording-cancel."
+    },
     {
       "service": "ScenarioValidationService",
       "method": "ValidateScenario",

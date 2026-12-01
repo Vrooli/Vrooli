@@ -34,7 +34,7 @@ const app = createScenarioServer({
   distDir: DIST_DIR,
   serviceName: 'audio-tools',
   proxyTimeoutMs: CONNECT_RPC_PROXY_TIMEOUT_MS,
-  wsPathPrefix: '/ws',
+  wsPathPrefix: ['/ws', '/api/v1/duplex/sessions'],
 })
 
 // The shared server serves static assets and API proxies but does not install

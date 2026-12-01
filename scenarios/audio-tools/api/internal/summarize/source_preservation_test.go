@@ -29,6 +29,50 @@ func TestPreserveExplicitAssignmentsSupportsResponsibilityCue(t *testing.T) {
 	}
 }
 
+func TestPreserveExplicitAssignmentsRecognizesEquivalentDeadlines(t *testing.T) {
+	const source = "Mina owns the checksum audit due June 14."
+	tests := []struct {
+		summary string
+		rescues bool
+	}{
+		{"Public access remains disabled until Mina completes her checksum audit by June 14.", false},
+		{"Mina is responsible for checksum audit by June 14.", false},
+		{"Mina owns the checksum audit due on June 14.", false},
+		{"Mina completes her checksum audit by June 15.", true},
+		{"Mina monitors while Luna completes her checksum audit by June 14.", true},
+		{"Mina does not complete her checksum audit by June 14.", true},
+		{"Armina completes her checksum audit by June 14.", true},
+		{"Mina completes her checksum audit by June 140.", true},
+	}
+	for _, test := range tests {
+		t.Run(test.summary, func(t *testing.T) {
+			want := test.summary
+			if test.rescues {
+				want += "\n\n" + source
+			}
+			if got := PreserveExplicitAssignments(source, test.summary); got != want {
+				t.Fatalf("preservation = %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+func TestPreserveExplicitAssignmentsRecognizesSpokenMonthShortening(t *testing.T) {
+	const source = "Asha owns the scanner calibration due October 11."
+	const summary = "Asha owns scanner calibration due Oct 11."
+	if got := PreserveExplicitAssignments(source, summary); got != summary {
+		t.Fatalf("preservation = %q, want %q", got, summary)
+	}
+}
+
+func TestPreserveExplicitAssignmentsRecognizesEquivalentArticles(t *testing.T) {
+	const source = "Omar owns a radio inventory due April 26."
+	const summary = "Omar manages radio inventory by April 26."
+	if got := PreserveExplicitAssignments(source, summary); got != summary {
+		t.Fatalf("preservation = %q, want %q", got, summary)
+	}
+}
+
 func TestPreserveExplicitAssignmentsDoesNotCombineSeparateSummarySentences(t *testing.T) {
 	const source = "Marcus owns legal approval."
 	summary := "Marcus leads the review. Legal approval is pending."

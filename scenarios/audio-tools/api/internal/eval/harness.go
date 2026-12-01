@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/transcriptmetrics"
 )
 
 // Clip is one corpus item the harness replays: canonical s16le mono PCM
@@ -292,13 +293,13 @@ func EvalClip(ctx context.Context, clip Clip, meter *MeteredProvider, opts Repla
 	}
 	res := Replay(ctx, clip, opts, session)
 
-	norm := DefaultNormalizeOptions()
-	normalizedReference := Normalize(clip.Reference, norm)
-	normalizedHypothesis := Normalize(res.FinalText, norm)
-	refTokens := Tokenize(clip.Reference, norm)
-	hypTokens := Tokenize(res.FinalText, norm)
-	_, editOperations := AlignOperations(refTokens, hypTokens)
-	wer := WER(refTokens, hypTokens)
+	norm := transcriptmetrics.DefaultNormalizeOptions()
+	normalizedReference := transcriptmetrics.Normalize(clip.Reference, norm)
+	normalizedHypothesis := transcriptmetrics.Normalize(res.FinalText, norm)
+	refTokens := transcriptmetrics.Tokenize(normalizedReference, transcriptmetrics.NormalizeOptions{})
+	hypTokens := transcriptmetrics.Tokenize(normalizedHypothesis, transcriptmetrics.NormalizeOptions{})
+	counts, editOperations := transcriptmetrics.AlignOperations(refTokens, hypTokens)
+	wer := WERResult{EditCounts: counts, RefWords: len(refTokens), HypWords: len(hypTokens)}
 
 	cr := ClipResult{
 		ClipID:                            clip.ID,
@@ -391,13 +392,13 @@ func timedReferenceMatchesTranscript(words []TimedWord, transcript string) bool 
 	if len(words) == 0 {
 		return false
 	}
-	options := DefaultNormalizeOptions()
-	transcriptWords := Tokenize(transcript, options)
+	options := transcriptmetrics.DefaultNormalizeOptions()
+	transcriptWords := transcriptmetrics.Tokenize(transcript, options)
 	if len(words) != len(transcriptWords) {
 		return false
 	}
 	for i, word := range words {
-		if Normalize(word.Word, options) != transcriptWords[i] {
+		if transcriptmetrics.Normalize(word.Word, options) != transcriptWords[i] {
 			return false
 		}
 	}
@@ -587,7 +588,14 @@ func CombineReports(reports ...EvalReport) EvalReport {
 		combined.QualityMeasured = combined.QualityMeasured || report.QualityMeasured
 		combined.LatencyMeasured = combined.LatencyMeasured || report.LatencyMeasured
 		combined.PerStrategy = append(combined.PerStrategy, report.PerStrategy...)
-		combined.Warnings = append(combined.Warnings, report.Warnings...)
+		for _, warning := range report.Warnings {
+			switch warning.Code {
+			case warningTinyCorpus, warningShortAudio, warningLatencyNotMeasured:
+				// The combined winner and measured modes determine these warnings.
+				continue
+			}
+			combined.AddWarning(warning)
+		}
 	}
 	return explainReport(combined)
 }

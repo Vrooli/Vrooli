@@ -58,7 +58,11 @@ func TestTranscribeStream_CloseBeforeDoneCancelsBatchProvider(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	stream := client.TranscribeStream(ctx)
-	require.NoError(t, sendStream(t, stream, startMsg("close-before-done", "close-before-done-token"), chunkMsg(0, []byte{0, 0})))
+	require.NoError(t, sendStream(t, stream,
+		startMsg("close-before-done", "close-before-done-token"),
+		chunkMsg(0, []byte{0, 0}),
+		&sttv1.TranscribeStreamRequest{Payload: &sttv1.TranscribeStreamRequest_End{End: &sttv1.StreamEnd{}}},
+	))
 	require.NoError(t, stream.CloseRequest())
 
 	select {
@@ -82,7 +86,9 @@ func TestTranscribeStream_CloseBeforeDoneCancelsBatchProvider(t *testing.T) {
 	ledger, resumed, err := sessions.Open("close-before-done", "close-before-done-token")
 	require.NoError(t, err)
 	require.True(t, resumed)
-	require.Equal(t, session.TerminalNone, ledger.Snapshot().TerminalReason, "request half-close without StreamEnd must not complete or fail the turn")
+	state := ledger.Snapshot()
+	require.Equal(t, session.TerminalNone, state.TerminalReason, "client cancellation before Done leaves the turn resumable")
+	require.Len(t, state.Replay, 1)
 }
 
 // A pipeline failure before StreamEnd must terminate the response even when

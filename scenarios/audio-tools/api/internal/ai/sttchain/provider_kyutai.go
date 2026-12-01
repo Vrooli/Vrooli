@@ -3,8 +3,10 @@ package sttchain
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -14,6 +16,8 @@ import (
 	"github.com/gorilla/websocket"
 
 	"audio-tools/internal/httpc"
+	"audio-tools/internal/modelcatalog"
+	"audio-tools/internal/providercatalog"
 
 	"github.com/vrooli/api-core/schedule"
 )
@@ -67,10 +71,11 @@ type KyutaiProvider struct {
 	ModelID string
 	// ProviderID lets this stable WS adapter serve another native streaming
 	// resource without duplicating its bounded backpressure implementation.
-	ProviderID string
-	HealthPath string
-	Doer       httpc.Doer
-	Clock      schedule.Clock
+	ProviderID        string
+	HealthPath        string
+	Doer              httpc.Doer
+	Clock             schedule.Clock
+	compositionSHA256 string
 }
 
 // sentChunkQueue maps the resource's absolute processed-batches cursor back to
@@ -124,13 +129,26 @@ func NewKyutaiProvider(baseURL string) *KyutaiProvider {
 // native sherpa-onnx resource. Only resource identity, health path, and model
 // provenance vary; the wire contract remains the same Vrooli stream contract.
 func NewSherpaProvider(baseURL string) *KyutaiProvider {
+	const engineID = "sherpa-streaming"
 	model := strings.TrimSpace(os.Getenv("AUDIO_SHERPA_MODEL_ID"))
 	if model == "" {
 		model = "sherpa-onnx/streaming-zipformer-en-2023-06-26"
 	}
+	var composition string
+	if declared, ok := modelcatalog.Default().ByEngineModelID(engineID, model); ok && declared.RuntimeCompositionSHA256 != "" {
+		model = declared.RuntimeModelID
+		composition = declared.RuntimeCompositionSHA256
+	}
+	id, _ := providercatalog.ProviderIDForEngine(engineID)
+	provider, _ := providercatalog.ByID(id)
+	var healthPath string
+	if provider.HealthProbe != nil {
+		healthPath = provider.HealthProbe.LivenessPath
+	}
 	return &KyutaiProvider{
-		BaseURL: baseURL, ModelID: model, ProviderID: "sherpa-streaming",
-		HealthPath: "/healthz", Doer: httpc.DefaultDoer(), Clock: schedule.System(),
+		BaseURL: baseURL, ModelID: model, ProviderID: engineID,
+		HealthPath: healthPath, Doer: httpc.DefaultDoer(), Clock: schedule.System(),
+		compositionSHA256: composition,
 	}
 }
 
@@ -166,12 +184,33 @@ func (p *KyutaiProvider) Model() string {
 	return p.ModelID
 }
 
-// IsAvailable probes the resource health endpoint. Kyutai is unavailable
-// (engine hidden from the picker / not selectable) when the resource is down
-// or its model has not finished loading — graceful degradation, never an error.
+// StreamCompositionError means an attached recognizer is reachable and has
+// loaded a model, but cannot serve the attested model selected by Audio Tools.
+type StreamCompositionError struct {
+	ModelID            string
+	MissingAttestation bool
+}
+
+func (e *StreamCompositionError) Error() string {
+	if e.MissingAttestation {
+		return fmt.Sprintf("The attached recognizer has a model loaded but did not report the required composition for %s. Use an attachment that reports the selected model composition.", e.ModelID)
+	}
+	return fmt.Sprintf("The attached recognizer loaded a different model composition than %s. Attach the selected model or configure Audio Tools for the loaded model.", e.ModelID)
+}
+
+func (p *KyutaiProvider) compositionError(observed string) error {
+	return &StreamCompositionError{ModelID: p.Model(), MissingAttestation: observed == ""}
+}
+
 func (p *KyutaiProvider) IsAvailable(ctx context.Context) bool {
+	return p.streamReadiness(ctx) == nil
+}
+
+// streamReadiness uses the same read-only resource probe for availability and
+// attestation. Only the catalog-selected model name can leave the probe.
+func (p *KyutaiProvider) streamReadiness(ctx context.Context) error {
 	if p == nil || p.BaseURL == "" || p.Doer == nil {
-		return false
+		return ErrStreamingUnavailable
 	}
 	healthPath := p.HealthPath
 	if healthPath == "" {
@@ -179,29 +218,42 @@ func (p *KyutaiProvider) IsAvailable(ctx context.Context) bool {
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, p.endpoint(healthPath), nil)
 	if err != nil {
-		return false
+		return ErrStreamingUnavailable
 	}
 	resp, err := p.Doer.Do(req)
 	if err != nil {
-		return false
+		return ErrStreamingUnavailable
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return false
+		return ErrStreamingUnavailable
 	}
 	var body struct {
 		Status               string `json:"status"`
 		ModelLoaded          bool   `json:"model_loaded"`
 		StreamingModelLoaded bool   `json:"streaming_model_loaded"`
+		StreamingComposition string `json:"streaming_composition_sha256"`
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, kyutaiMaxHealthResponseBytes+1))
 	if err != nil || len(data) > kyutaiMaxHealthResponseBytes {
-		return false
+		return ErrStreamingUnavailable
 	}
 	if err := json.Unmarshal(data, &body); err != nil {
-		return false
+		return ErrStreamingUnavailable
 	}
-	return body.ModelLoaded || body.StreamingModelLoaded
+	if p.compositionSHA256 != "" {
+		if !body.StreamingModelLoaded {
+			return ErrStreamingUnavailable
+		}
+		if body.StreamingComposition != p.compositionSHA256 {
+			return p.compositionError(body.StreamingComposition)
+		}
+		return nil
+	}
+	if !body.StreamingModelLoaded && !body.ModelLoaded {
+		return ErrStreamingUnavailable
+	}
+	return nil
 }
 
 // IsServiceable is the read-only liveness probe used by inventory and engine
@@ -276,7 +328,7 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		conn, _, err := websocket.DefaultDialer.DialContext(dialCtx, streamURL, nil)
 		dialCancel()
 		if err != nil {
-			events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: ws dial: %w", err)}
+			events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: ws dial: %w", p.classifyRecognizerIO(ctx, err))}
 			events <- StreamEvent{Kind: StreamEventDone, Done: &DoneEvent{
 				LockedTier: TierLocal, ProviderID: providerID, ModelID: model,
 			}}
@@ -289,14 +341,15 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		// has already normalized the inbound chunks to canonical PCM before they
 		// reach this adapter, so the wire rate is always 16000 regardless of the
 		// session's original input rate hint.
-		startMsg, _ := json.Marshal(map[string]any{
-			"type":        "start",
-			"sample_rate": 16000,
-			"language":    start.Language,
-		})
+		startMsg, _ := json.Marshal(struct {
+			Type        string `json:"type"`
+			SampleRate  int    `json:"sample_rate"`
+			Language    string `json:"language"`
+			Composition string `json:"composition_sha256,omitempty"`
+		}{"start", 16000, start.Language, p.compositionSHA256})
 		if err := conn.WriteMessage(websocket.TextMessage, startMsg); err != nil {
 			_ = conn.Close()
-			events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: write start: %w", err)}
+			events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: write start: %w", p.classifyRecognizerIO(ctx, err))}
 			events <- StreamEvent{Kind: StreamEventDone, Done: &DoneEvent{
 				LockedTier: TierLocal, ProviderID: providerID, ModelID: model,
 			}}
@@ -396,21 +449,29 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 			}
 		}()
 
-		// Pump: forward the first chunk as soon as the validated start header is
+		// Legacy backends can receive the first chunk once the start header is
 		// on the wire. The resource reads it from its bounded websocket receive
 		// buffer while it completes admission, removing a readiness round-trip
 		// from first-token latency. Hold all subsequent chunks until ready so a
 		// queued session never accumulates unbounded audio at the resource.
+		waitForReady := func() bool {
+			select {
+			case <-readyForAudio:
+				return true
+			case <-ctx.Done():
+			case <-streamDone:
+			}
+			return false
+		}
 		go func(ctx context.Context) {
+			if p.compositionSHA256 != "" && !waitForReady() {
+				return
+			}
 			recordAudio(first)
 			if !send(websocket.BinaryMessage, first.Audio, true) {
 				return
 			}
-			select {
-			case <-readyForAudio:
-			case <-ctx.Done():
-				return
-			case <-streamDone:
+			if !waitForReady() {
 				return
 			}
 			for {
@@ -438,7 +499,12 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		defer close(events)
 		defer close(streamDone)
 		defer conn.Close()
+		verified := p.compositionSHA256 == ""
+		if !verified {
+			_ = conn.SetReadDeadline(time.Now().Add(kyutaiDrainTimeout))
+		}
 		var finalText strings.Builder
+		var resourceRefused bool
 		segmentOrdinal := 0
 		var processedBatches int64
 		grantProcessedBatches := func(processed int64) {
@@ -472,6 +538,9 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		for {
 			_, data, err := conn.ReadMessage()
 			if err != nil {
+				if !resourceRefused {
+					err = p.classifyRecognizerIO(ctx, err)
+				}
 				events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: unexpected websocket close before done: %w", err)}
 				events <- StreamEvent{Kind: StreamEventDone, Done: &DoneEvent{
 					FinalText: strings.TrimSpace(finalText.String()), LockedTier: TierLocal,
@@ -488,9 +557,14 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 				Code             string `json:"code"`
 				Position         int32  `json:"position"`
 				ProcessedBatches int64  `json:"processed_batches"`
+				Composition      string `json:"composition_sha256"`
 			}
 			if err := json.Unmarshal(data, &msg); err != nil {
 				continue
+			}
+			if !verified && msg.Type != "ready" && msg.Type != "queued" && msg.Type != "error" {
+				events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("%s: recognizer emitted %q before composition verification", providerID, msg.Type)}
+				return
 			}
 			switch msg.Type {
 			case "processed":
@@ -502,6 +576,14 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 					RecoveryGuidance: "Audio is retained while waiting for the local decoder.",
 				}}
 			case "ready":
+				if p.compositionSHA256 != "" && msg.Composition != p.compositionSHA256 {
+					events <- StreamEvent{Kind: StreamEventError, Error: p.compositionError(msg.Composition)}
+					return
+				}
+				if !verified {
+					verified = true
+					_ = conn.SetReadDeadline(time.Time{})
+				}
 				readyOnce.Do(func() { close(readyForAudio) })
 				events <- StreamEvent{Kind: StreamEventSessionStatus, SessionStatus: &SessionStatusEvent{
 					SessionID: start.SessionID, Generation: start.Generation, State: "ready",
@@ -543,12 +625,21 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 					LatencyMs:        requestLatencyMs(),
 				}}
 			case "error":
+				resourceRefused = true
+				if p.compositionSHA256 != "" && msg.Code == "composition_mismatch" {
+					events <- StreamEvent{Kind: StreamEventError, Error: &StreamCompositionError{ModelID: p.Model()}}
+					return
+				}
 				if msg.Code != "" {
 					events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: %s: %s", msg.Code, msg.Message)}
 				} else {
 					events <- StreamEvent{Kind: StreamEventError, Error: fmt.Errorf("kyutai: %s", msg.Message)}
 				}
+				if !verified {
+					return
+				}
 			case "timed_out", "rejected":
+				resourceRefused = true
 				events <- StreamEvent{Kind: StreamEventSessionStatus, SessionStatus: &SessionStatusEvent{
 					SessionID: start.SessionID, Generation: start.Generation, State: msg.Type,
 					RecoveryGuidance: "Retained audio can be replayed through the configured recovery engine.",
@@ -564,6 +655,18 @@ func (p *KyutaiProvider) TranscribeStreaming(ctx context.Context, start StreamSt
 		}
 	}()
 	return events, nil
+}
+
+func (p *KyutaiProvider) classifyRecognizerIO(ctx context.Context, err error) error {
+	if p.compositionSHA256 == "" || ctx.Err() != nil {
+		return err
+	}
+	var networkError *net.OpError
+	if errors.As(err, &networkError) || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		websocket.IsCloseError(err, websocket.CloseAbnormalClosure, websocket.CloseGoingAway, websocket.CloseServiceRestart) {
+		return errors.Join(ErrNativeRecognizerInterrupted, err)
+	}
+	return err
 }
 
 func awaitFirstAudioChunk(ctx context.Context, chunks <-chan AudioChunk) (AudioChunk, bool) {

@@ -65,12 +65,13 @@ bundle-native-macos-arm64:
 bundle-native-windows-amd64:
 	$(MAKE) bundle-native PLATFORM=windows-amd64 GOOS=windows GOARCH=amd64 RPATH_FLAGS=''
 
+# The Go build ID reflects absolute CGO include and library paths.
 bundle-native:
 	@test -n "$(ROOT)" || (echo 'SHERPA_ONNX_ROOT is required' >&2; exit 1)
 	@test -n "$(OUT)" || (echo 'OUT is required' >&2; exit 1)
 	@test "$(HOST_GOOS)" = "$(GOOS)" -a "$(HOST_GOARCH)" = "$(GOARCH)" || (echo "native bundle requires host $(GOOS)/$(GOARCH), found $(HOST_GOOS)/$(HOST_GOARCH)" >&2; exit 1)
 	@test -d "$(ROOT)/include" -a -d "$(ROOT)/lib" || (echo 'SHERPA_ONNX_ROOT must contain include/ and lib/' >&2; exit 1)
 	mkdir -p "$(OUT)/server" "$(OUT)/lib"
-	CGO_CFLAGS="-I$(ROOT)/include" CGO_LDFLAGS="-L$(ROOT)/lib $(RPATH_FLAGS)" CGO_ENABLED=1 GOOS=$(GOOS) GOARCH=$(GOARCH) GOWORK=off $(GO) build -trimpath -buildvcs=false -tags sherpa_onnx -o "$(OUT)/server/sherpa-onnx-server" .
+	CGO_CFLAGS="-I$(ROOT)/include" CGO_LDFLAGS="-L$(ROOT)/lib $(RPATH_FLAGS)" CGO_ENABLED=1 GOOS=$(GOOS) GOARCH=$(GOARCH) GOWORK=off $(GO) build -trimpath -buildvcs=false -ldflags=-buildid= -tags sherpa_onnx -o "$(OUT)/server/sherpa-onnx-server" .
 	cp -a "$(ROOT)/lib/." "$(OUT)/lib/"
 	@if [ "$(GOOS)" != "windows" ]; then chmod 0755 "$(OUT)/server/sherpa-onnx-server"; fi

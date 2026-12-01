@@ -383,9 +383,12 @@ func (s *vadRunState) run() error {
 		case ch, ok := <-s.chunks:
 			if !ok {
 				s.scan()
-				s.flushSegment(s.ctx, len(s.buf))
+				flushed := s.flushSegment(s.ctx, len(s.buf))
 				s.drainPreviews()
 				s.emitDone()
+				if !flushed {
+					return fmt.Errorf("stt-vad: final audio remains uncommitted")
+				}
 				return nil
 			}
 			s.chunkCount++

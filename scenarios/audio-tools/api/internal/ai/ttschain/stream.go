@@ -13,6 +13,9 @@ import (
 //
 // The returned channel is closed after the final frame.
 func (c *Chain) Stream(ctx context.Context, req Request) (<-chan AudioFrame, error) {
+	if req.HostedBatch {
+		return nil, ErrHostedBatchUnavailable
+	}
 	for _, slot := range tiered.Order(c.localFirst) {
 		if c.Coordinator == nil {
 			return c.bufferedFallback(ctx, req), nil
@@ -31,18 +34,6 @@ func (c *Chain) Stream(ctx context.Context, req Request) (<-chan AudioFrame, err
 				continue
 			}
 			out, err := c.BYOK.SynthesizeStreaming(ctx, req)
-			if err != nil && tiered.StreamingTerminal(slot, err, ErrUnknownBYOKProvider, ErrMissingBYOKProvider, ErrInsufficientCredits) {
-				return nil, err
-			}
-			if err == nil && out != nil {
-				return out, nil
-			}
-		case tiered.SlotVrooli:
-			if c.Vrooli == nil || !c.Eligible(ctx, slot, req) || !c.Vrooli.StreamingCapability() {
-				continue
-			}
-			out, err := c.Vrooli.SynthesizeStreaming(ctx, req)
-			// Credit exhaustion must not be masked by buffered fallback.
 			if err != nil && tiered.StreamingTerminal(slot, err, ErrUnknownBYOKProvider, ErrMissingBYOKProvider, ErrInsufficientCredits) {
 				return nil, err
 			}

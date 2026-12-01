@@ -71,9 +71,8 @@ func (r *LiveResolver) Resolve(ctx context.Context, registry *Registry) (Resolut
 }
 
 // ResolveForAdmission never waits for a cold control-plane inventory read.
-// It admits only from a fresh snapshot or a bounded-liveness-validated stale
-// snapshot; otherwise it starts a coalesced background refresh and fails
-// closed until host support and installation facts are known.
+// Managed engines require a fresh or bounded stale inventory snapshot.
+// Explicit attachments use bounded provider liveness.
 func (r *LiveResolver) ResolveForAdmission(ctx context.Context, registry *Registry) (Resolution, error) {
 	return r.resolve(ctx, registry, false)
 }
@@ -110,21 +109,21 @@ func (r *LiveResolver) resolve(ctx context.Context, registry *Registry, allowCol
 	var err error
 	switch {
 	case fresh:
-		facts = r.validateCached(ctx, registry, cached)
+		facts = r.refreshLiveness(ctx, registry, cached, false)
 	case canUseStale:
 		r.refreshAsync(ctx, registry)
-		facts = r.validateCached(ctx, registry, cached)
+		facts = r.refreshLiveness(ctx, registry, cached, false)
 	case cached != nil:
 		// An over-age snapshot cannot prove that host policy and resource
 		// installation facts still apply. Do not turn that uncertainty into a
-		// synchronous control-plane wait (or admit from stale facts): refresh
-		// asynchronously and fail closed until a fresh snapshot is published.
+		// synchronous control-plane wait. Refresh asynchronously and use
+		// provider liveness only for explicit attachments.
 		r.refreshAsync(ctx, registry)
-		facts = expiredInventoryFacts(registry)
+		facts = r.refreshLiveness(ctx, registry, expiredInventoryFacts(registry), true)
 	default:
 		if !allowColdProbe {
 			r.refreshAsync(ctx, registry)
-			facts = expiredInventoryFacts(registry)
+			facts = r.refreshLiveness(ctx, registry, expiredInventoryFacts(registry), true)
 			break
 		}
 		facts, err = r.observe(ctx, registry)
@@ -161,23 +160,21 @@ func expiredInventoryFacts(registry *Registry) map[string]EngineFacts {
 	return facts
 }
 
-// validateCached refreshes the fast provider-owned liveness signal for cached
-// inventory. The control plane remains authoritative for host support and
-// installation facts; provider liveness prevents a stopped model from being
-// admitted from a still-fresh snapshot.
-func (r *LiveResolver) validateCached(ctx context.Context, registry *Registry, cached map[string]EngineFacts) map[string]EngineFacts {
+// refreshLiveness updates a request-owned snapshot. With no current inventory,
+// only an explicit attachment can establish serviceability.
+func (r *LiveResolver) refreshLiveness(ctx context.Context, registry *Registry, snapshot map[string]EngineFacts, attachmentsOnly bool) map[string]EngineFacts {
 	available := r.currentAvailability()
 	if available == nil {
-		return cached
+		return snapshot
 	}
 	type liveness struct {
-		id          string
+		engine      Engine
 		serviceable bool
 	}
 	results := make(chan liveness, len(registry.Engines()))
 	var wg sync.WaitGroup
 	for _, engine := range registry.Engines() {
-		if engine.Kind != KindLocalResource {
+		if engine.Kind != KindLocalResource || (attachmentsOnly && !engine.AttachOnly) {
 			continue
 		}
 		engine := engine
@@ -186,14 +183,18 @@ func (r *LiveResolver) validateCached(ctx context.Context, registry *Registry, c
 			defer wg.Done()
 			probeCtx, cancel := context.WithTimeout(ctx, staleLivenessBudget)
 			defer cancel()
-			results <- liveness{id: engine.ID, serviceable: available(probeCtx, engine.ID)}
+			results <- liveness{engine: engine, serviceable: available(probeCtx, engine.ID)}
 		}()
 	}
 	wg.Wait()
 	close(results)
-	validated := cloneFacts(cached)
 	for result := range results {
-		facts := validated[result.id]
+		id := result.engine.ID
+		if result.engine.AttachOnly {
+			snapshot[id] = attachmentFacts(result.engine, result.serviceable)
+			continue
+		}
+		facts := snapshot[id]
 		facts.ServiceabilityObserved = true
 		facts.Serviceable = result.serviceable
 		facts.Running = result.serviceable
@@ -201,9 +202,21 @@ func (r *LiveResolver) validateCached(ctx context.Context, registry *Registry, c
 		if !result.serviceable {
 			facts.Reason = "provider liveness unavailable; cached inventory not admitted"
 		}
-		validated[result.id] = facts
+		snapshot[id] = facts
 	}
-	return validated
+	return snapshot
+}
+
+func attachmentFacts(engine Engine, serviceable bool) EngineFacts {
+	reason := "configured attachment did not confirm provider liveness"
+	if serviceable {
+		reason = "provider liveness confirmed for externally managed endpoint"
+	}
+	return EngineFacts{
+		PlatformSupported: true, ServiceabilityObserved: true, Serviceable: serviceable,
+		Running: serviceable, Healthy: serviceable, Attached: serviceable,
+		WorkloadCapable: len(engine.Strategies) > 0, Reason: reason,
+	}
 }
 
 // refreshAsync coalesces expired-inventory refreshes. A bounded control-plane
@@ -251,9 +264,13 @@ func (r *LiveResolver) observe(ctx context.Context, registry *Registry) (map[str
 		for _, engine := range registry.Engines() {
 			facts[engine.ID] = EngineFacts{SignalUnavailable: true, Reason: "control-plane unavailable"}
 		}
+		if r != nil {
+			facts = r.refreshLiveness(ctx, registry, facts, true)
+		}
 		return facts, fmt.Errorf("sttengine: control-plane unavailable")
 	}
 	facts := make(map[string]EngineFacts, len(registry.Engines()))
+	available := r.currentAvailability()
 	runProbe := func(args ...string) ([]byte, error) {
 		probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
@@ -278,6 +295,12 @@ func (r *LiveResolver) observe(ctx context.Context, registry *Registry) (map[str
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			if engine.AttachOnly && available != nil {
+				probeCtx, cancel := context.WithTimeout(ctx, staleLivenessBudget)
+				defer cancel()
+				observations <- observation{id: engine.ID, facts: attachmentFacts(engine, available(probeCtx, engine.ID))}
+				return
+			}
 			type probeResult struct {
 				body []byte
 				err  error
@@ -320,7 +343,6 @@ func (r *LiveResolver) observe(ctx context.Context, registry *Registry) (map[str
 			// control-plane "unsupported" platform verdict is about the managed
 			// artifact, not about a server the operator deliberately attached.
 			attached := false
-			available := r.currentAvailability()
 			if available != nil {
 				livenessCtx, cancel := context.WithTimeout(ctx, staleLivenessBudget)
 				serviceable := available(livenessCtx, engine.ID)

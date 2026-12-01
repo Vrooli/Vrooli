@@ -26,11 +26,9 @@ const DefaultInitialExtractionWindowBytes = 16000 * 2 * 500 / 1000
 // the SAME format. It is the audio-domain identity primitive backing the
 // ingress ExtractionEnhancer.
 //
-// Contract: an implementation that cannot run (resource down, no enrolled
-// profile, no match under the active mode) returns the INPUT bytes unchanged
-// with a nil error, so the stream degrades to passthrough rather than dropping
-// audio. A non-nil error means the window could not be processed at all; the
-// enhancer then passes the original window through unmodified.
+// If no enrolled speaker matches or the resource cannot serve the window,
+// return an error so callers can report degradation. The stream enhancer
+// passes the original window through unmodified in that case.
 type TargetExtractor interface {
 	Extract(ctx context.Context, pcm []byte) ([]byte, error)
 }

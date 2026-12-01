@@ -109,17 +109,16 @@ func TestTrimArgvIncludesStartAndEnd(t *testing.T) {
 		t.Fatalf("Trim: %v", err)
 	}
 	args := lastFfmpegCall(t, fake).Args
-	// -ss is an input seek (before -i); the window length is expressed as
-	// an output -t duration. An output -to would be measured on the
-	// post-seek output timeline and would not stop at end_seconds.
+	// A pipe cannot seek. Output -ss decodes and discards samples up to the
+	// requested start, and -t limits the length after that cut.
 	if !containsAll(args, "-ss", "1.5", "-t", "2.5") {
 		t.Fatalf("missing -ss/-t in argv: %v", args)
 	}
 	if containsAny(args, "-to") {
 		t.Fatalf("output -to is relative to the post-seek timeline; got %v", args)
 	}
-	if indexOf(args, "-ss") > indexOf(args, "-i") {
-		t.Fatalf("-ss must precede -i (input seek): %v", args)
+	if indexOf(args, "-ss") < indexOf(args, "-i") {
+		t.Fatalf("-ss must follow the non-seekable input: %v", args)
 	}
 	if !containsAll(args, "-f", "mp3") {
 		t.Fatalf("expected outFormat default to input format mp3, got %v", args)

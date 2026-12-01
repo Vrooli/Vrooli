@@ -14,7 +14,7 @@ func (h *connectHandler) ExtractMetadata(ctx context.Context, req *connect.Reque
 	if err := requireBytes(req.Msg.Audio); err != nil {
 		return nil, err
 	}
-	m, err := intaudio.Probe(ctx, req.Msg.Audio)
+	m, err := intaudio.ProbeWithInput(ctx, req.Msg.Audio, audioFormatString(req.Msg.GetFormat()))
 	if err != nil {
 		return nil, mapAudioErr(err)
 	}

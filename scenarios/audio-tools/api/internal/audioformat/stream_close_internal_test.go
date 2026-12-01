@@ -1,12 +1,40 @@
 package audioformat
 
 import (
+	"context"
 	"errors"
 	"io"
+	"os"
+	"os/exec"
 	"sync"
 	"testing"
 	"time"
 )
+
+func TestProcessDecoderReportsFailedExitAfterPCM(t *testing.T) {
+	const subprocess = "VROOLI_AUDIO_TEST_PCM_PREFIX_FAILURE"
+	if os.Getenv(subprocess) == "1" {
+		_, _ = os.Stdout.Write([]byte{1, 2})
+		os.Exit(7)
+	}
+	t.Setenv(subprocess, "1")
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	proc, err := (execProcessRunner{}).Start(ctx, os.Args[0], []string{"-test.run=^TestProcessDecoderReportsFailedExitAfterPCM$"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dec := newProcessDecoder(proc)
+	defer dec.Close()
+	var size int
+	for frame := range dec.Frames() {
+		size += len(frame)
+	}
+	var exit *exec.ExitError
+	if size != 2 || !errors.As(dec.Err(), &exit) || exit.ExitCode() != 7 {
+		t.Fatalf("decoder returned %d bytes and error %v, want a two-byte prefix and exit status 7", size, dec.Err())
+	}
+}
 
 // blockingProcess returns whole int16 frames forever and signals when it has
 // produced enough reads to fill the decoder's frame buffer. It never closes

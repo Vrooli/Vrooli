@@ -3,8 +3,8 @@ package transcriptmetrics
 import "testing"
 
 func TestNormalizeDefaultPolicy(t *testing.T) {
-	got := Normalize("  HéLLo,  世界! $42—ok?\n", DefaultNormalizeOptions())
-	if want := "héllo 世界 42ok"; got != want {
+	got := Normalize("  HéLLo,  世界! $42—ok?\nDon't\tlose well-known words.", DefaultNormalizeOptions())
+	if want := "héllo 世界 42ok dont lose wellknown words"; got != want {
 		t.Fatalf("Normalize() = %q, want %q", got, want)
 	}
 }

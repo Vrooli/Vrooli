@@ -1,9 +1,7 @@
 // Package sttchain implements the speech-to-text provider chain.
 //
-// Production routing precedence: Local -> BYOK -> Vrooli/LPBS.
-// ErrInsufficientCredits from the Vrooli tier short-circuits and does NOT
-// fall through to Local — credit exhaustion is a billing failure, not a
-// capability failure. Per-request credentials travel through Request.
+// Automatic speech routing prefers Local, then BYOK. Hosted batch speech
+// requires an explicit request and stays on the hosted destination.
 //
 // Mirrors the BAS chain pattern at scenarios/browser-automation-studio/api/services/ai/.
 package sttchain
@@ -50,6 +48,11 @@ type Request struct {
 	BYOKKey      string
 	LPBSToken    string
 	UserIdentity string
+
+	// HostedBatch identifies an explicitly selected, retryable hosted batch.
+	// An LPBS token alone never enables this destination.
+	HostedBatch bool
+	OperationID string
 
 	// Explicit unary batch model selection (catalog model id). Empty keeps the
 	// legacy tier route and Whisper local default. Remote tiers may use this as
@@ -522,3 +525,7 @@ var ErrMissingBYOKProvider = errors.New("audio-tools: BYOK key set without BYOK 
 // ErrStreamingUnavailable is returned when a caller explicitly requires a
 // native streaming provider but none can accept the session.
 var ErrStreamingUnavailable = errors.New("audio-tools: native streaming unavailable")
+
+// ErrNativeRecognizerInterrupted allows the transport to retain a verified
+// route and reopen it with the same audio ledger.
+var ErrNativeRecognizerInterrupted = errors.New("The local speech recognizer disconnected. Reconnecting to the same model.")

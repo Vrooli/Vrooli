@@ -8,14 +8,18 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"audio-tools/internal/ai/sttchain"
+	sttmocks "audio-tools/internal/ai/sttchain/mocks"
+	"audio-tools/internal/capabilities"
 	"audio-tools/internal/logx"
 	sttpkg "audio-tools/internal/stt"
 	"audio-tools/internal/stt/segmenter/testaudio"
 	"audio-tools/internal/stt/session"
+	"audio-tools/internal/sttengine"
 
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
@@ -23,6 +27,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 	"google.golang.org/protobuf/proto"
 
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
@@ -77,6 +82,54 @@ func TestBrowserTranscribeStreamWebSocketRejectsCrossOrigin(t *testing.T) {
 	require.Error(t, err)
 	require.NotNil(t, response)
 	require.Equal(t, http.StatusForbidden, response.StatusCode)
+}
+
+func TestDictationCompositionMismatchRefusesAdmissionWithReadinessReason(t *testing.T) {
+	const model = "sherpa-onnx/streaming-zipformer-en-2023-06-26-int8-composition"
+	const attachedDigest = "7f0b7ab5d33f37b3066a8697b5a21575c440bd73acbc47aa03f5bc34c550ac90"
+	t.Setenv("AUDIO_SHERPA_MODEL_ID", model)
+	var streamRequests atomic.Int32
+	native := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/healthz/stt" {
+			_, _ = fmt.Fprintf(w, `{"streaming_model_loaded":true,"streaming_composition_sha256":%q}`, attachedDigest)
+			return
+		}
+		streamRequests.Add(1)
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(native.Close)
+	chain := sttchain.NewChain(sttchain.Options{EnableLocal: true, LocalEngines: map[string]sttchain.Provider{
+		"sherpa-streaming": sttchain.NewSherpaProvider(native.URL),
+		"whisper-local":    observableSTTProvider{sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Batch: true})},
+	}})
+	registry := sttengine.Default()
+	deps := Deps{Chain: chain, Selector: sttpkg.NewSelectorWithRegistry(chain, nil, registry), Registry: registry,
+		Sessions: session.NewRegistry(0), Logger: logx.Std{}, Clock: schedule.System(),
+		StreamConfig: staticStreamConfig{raw: `{"engine_id":"sherpa-streaming"}`}}
+	readiness := DictationStreamReadiness(deps)(context.Background(), nil)
+	require.Equal(t, capabilities.StatusUnavailable, readiness.Status)
+	require.Equal(t, "sherpa-stt", readiness.ProviderID)
+	require.Contains(t, readiness.Reason, model)
+	require.Contains(t, readiness.Reason, "Attach the selected model or configure Audio Tools for the loaded model.")
+	require.NotContains(t, readiness.Reason, attachedDigest)
+	require.Empty(t, readiness.OperatorCommand)
+
+	router := mux.NewRouter()
+	router.HandleFunc(BrowserTranscribeStreamWebSocketPath, NewConnectHandler(deps).serveTranscribeStreamWebSocket).Methods(http.MethodGet)
+	server := httptest.NewServer(router)
+	t.Cleanup(server.Close)
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+server.URL[len("http"):]+BrowserTranscribeStreamWebSocketPath, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+	writeProtoFrame(t, conn, &sttv1.TranscribeStreamRequest{Payload: &sttv1.TranscribeStreamRequest_Start{Start: &sttv1.StreamStart{
+		ProtocolVersion: 2, SessionId: "mismatch-session", ResumeToken: "mismatch-token",
+	}}})
+	first := readProtoEvent(t, conn)
+	require.Equal(t, "composition_mismatch", first.GetError().GetCode())
+	require.Equal(t, readiness.Reason, first.GetError().GetMessage())
+	_, _, err = conn.ReadMessage()
+	require.Error(t, err)
+	require.Zero(t, streamRequests.Load())
 }
 
 func TestBrowserTranscribeStreamWebSocketCloseIsNotCleanInputEOF(t *testing.T) {
@@ -183,9 +236,142 @@ func TestBrowserTranscribeStreamWebSocketResumesInterruptedInput(t *testing.T) {
 	require.Equal(t, "recovered transcript", done.GetFinalText())
 	recoveredMu.Lock()
 	defer recoveredMu.Unlock()
-	require.Len(t, recoveredAudio, 2, "the interrupted attempt and its recovery retry must each reach recognition once")
-	require.True(t, bytes.Equal(audio, recoveredAudio[0]), "the interrupted attempt must receive the complete interval")
-	require.True(t, bytes.Equal(audio, recoveredAudio[1]), "resume must recover the complete interval without doubling a client retry")
+	require.Len(t, recoveredAudio, 1, "only the explicitly ended attempt may run batch recognition")
+	require.True(t, bytes.Equal(audio, recoveredAudio[0]), "resume must recover the complete interval without doubling a client retry")
+}
+
+func TestBrowserTranscribeStreamWebSocketResumesNativeSpeechWithoutCommittingAbortedTail(t *testing.T) {
+	sessions := session.NewRegistry(0)
+	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Stream: true, BackendAcknowledgements: true})
+	var nativeCalls atomic.Int32
+	provider.StreamFn = func(_ context.Context, start sttchain.StreamStart, chunks <-chan sttchain.AudioChunk) (<-chan sttchain.StreamEvent, error) {
+		nativeCalls.Add(1)
+		out := make(chan sttchain.StreamEvent, 16)
+		go func() {
+			defer close(out)
+			var last sttchain.AudioChunk
+			for chunk := range chunks {
+				last = chunk
+				if chunk.Sequence == 0 {
+					text := "First sentence."
+					if start.Generation > 0 {
+						text = "Recomputed first sentence."
+					}
+					out <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{
+						SegmentID: "first-endpoint", Text: text, StartSample: 0, EndSample: 2,
+					}}
+				}
+				if chunk.Sequence == 1 {
+					out <- sttchain.StreamEvent{Kind: sttchain.StreamEventPartial, Partial: &sttchain.PartialEvent{Text: "The quick brown"}}
+				}
+				out <- sttchain.StreamEvent{Kind: sttchain.StreamEventAcknowledgement, Acknowledgement: &sttchain.AcknowledgementEvent{
+					ReceivedSequence: int64(chunk.Sequence), ProcessedSequence: int64(chunk.Sequence),
+					ReceivedEndSample: chunk.EndSample, ProcessedEndSample: chunk.EndSample,
+				}}
+			}
+			tail, final := "The quick brown, flash.", "First sentence. The quick brown, flash."
+			if last.Sequence == 2 {
+				tail, final = "The quick brown fox jumps.", "Recomputed first sentence. The quick brown fox jumps."
+			}
+			// Like the native adapter, this worker can still finish the partial
+			// prefix when its input closes during teardown.
+			out <- sttchain.StreamEvent{Kind: sttchain.StreamEventSegment, Segment: &sttchain.SegmentEvent{
+				SegmentID: "tail-endpoint", Text: tail, StartSample: 2, EndSample: last.EndSample,
+			}}
+			out <- sttchain.StreamEvent{Kind: sttchain.StreamEventDone, Done: &sttchain.DoneEvent{FinalText: final}}
+		}()
+		return out, nil
+	}
+	alternate := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{Stream: true})
+	var alternateCalls atomic.Int32
+	alternate.StreamFn = func(context.Context, sttchain.StreamStart, <-chan sttchain.AudioChunk) (<-chan sttchain.StreamEvent, error) {
+		alternateCalls.Add(1)
+		return nil, fmt.Errorf("resume selected an unrelated recognizer")
+	}
+	chain := sttchain.NewChain(sttchain.Options{LocalEngines: map[string]sttchain.Provider{
+		"test-native": provider, "alternate-native": alternate,
+	}, EnableLocal: true})
+	h := NewConnectHandler(Deps{
+		Chain: chain, Selector: sttpkg.NewSelector(newFakeBatchExecutor("unused")), Sessions: sessions,
+		StreamConfig: staticStreamConfig{raw: `{"strategy_preference":"passthrough"}`}, Logger: logx.Std{}, Clock: schedule.System(),
+	})
+	closed := make(chan struct{}, 2)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		h.serveTranscribeStreamWebSocket(w, req)
+		closed <- struct{}{}
+	}))
+	t.Cleanup(server.Close)
+	open := func(generation uint64) *websocket.Conn {
+		t.Helper()
+		conn, _, err := websocket.DefaultDialer.Dial("ws"+server.URL[len("http"):], nil)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = conn.Close() })
+		require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+		start := startMsg("native-replay", "replay-token")
+		start.GetStart().InputFormat = commonv1.AudioFormat_AUDIO_FORMAT_PCM_S16LE
+		start.GetStart().Config = &sttv1.StreamConfig{EngineId: "test-native"}
+		if generation > 0 {
+			start.GetStart().Config.EngineId = "alternate-native"
+		}
+		start.GetStart().Generation = generation
+		writeProtoFrame(t, conn, start)
+		require.Equal(t, "accepted", readProtoEvent(t, conn).GetSessionStatus().GetState())
+		return conn
+	}
+	writeChunk := func(conn *websocket.Conn, sequence uint64) {
+		t.Helper()
+		chunk := chunkMsg(sequence, make([]byte, 4))
+		chunk.GetAudioChunk().StartSample, chunk.GetAudioChunk().EndSample = int64(sequence)*2, int64(sequence+1)*2
+		writeProtoFrame(t, conn, chunk)
+	}
+	first := open(0)
+	writeChunk(first, 0)
+	writeChunk(first, 1)
+	require.Equal(t, "First sentence.", readProtoEvent(t, first).GetSegment().GetText())
+	require.NotNil(t, readProtoEvent(t, first).GetAcknowledgement())
+	require.Equal(t, "The quick brown", readProtoEvent(t, first).GetPartial().GetText())
+	require.Equal(t, int64(1), readProtoEvent(t, first).GetAcknowledgement().GetProcessedSequence())
+	require.NoError(t, first.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(4001, "test interruption"), time.Now().Add(time.Second)))
+	_ = first.Close()
+	select {
+	case <-closed:
+	case <-time.After(5 * time.Second):
+		t.Fatal("interrupted stream handler did not release the transport")
+	}
+	ledger, _, err := sessions.Open("native-replay", "replay-token")
+	require.NoError(t, err)
+	require.Equal(t, []session.Segment{{ID: "first-endpoint", Text: "First sentence.", EndSample: 2}}, ledger.CommittedSegments())
+
+	second := open(1)
+	backfill := readProtoEvent(t, second).GetSegment()
+	require.Equal(t, "first-endpoint", backfill.GetSegmentId())
+	require.Equal(t, "First sentence.", backfill.GetText())
+	writeChunk(second, 2)
+	writeProtoFrame(t, second, &sttv1.TranscribeStreamRequest{Payload: &sttv1.TranscribeStreamRequest_End{End: &sttv1.StreamEnd{}}})
+	var segments []string
+	for {
+		frame := readProtoEvent(t, second)
+		if segment := frame.GetSegment(); segment != nil {
+			segments = append(segments, segment.GetText())
+		}
+		if done := frame.GetDone(); done != nil {
+			require.Equal(t, "completed", done.GetTerminalReason())
+			require.Equal(t, int64(6), done.GetProcessedEndSample())
+			require.Equal(t, "First sentence. The quick brown fox jumps.", done.GetFinalText())
+			break
+		}
+	}
+	require.Equal(t, []string{"The quick brown fox jumps."}, segments, "only the new endpoint is emitted after backfill")
+
+	// The client can lose the final response after the ledger completes.
+	// A later socket should get the saved response without a decoder call.
+	third := open(2)
+	require.Equal(t, "First sentence.", readProtoEvent(t, third).GetSegment().GetText())
+	require.Equal(t, "The quick brown fox jumps.", readProtoEvent(t, third).GetSegment().GetText())
+	require.Equal(t, int64(6), readProtoEvent(t, third).GetAcknowledgement().GetProcessedEndSample())
+	require.Equal(t, "First sentence. The quick brown fox jumps.", readProtoEvent(t, third).GetDone().GetFinalText())
+	require.Equal(t, int32(2), nativeCalls.Load())
+	require.Zero(t, alternateCalls.Load(), "a reconnect must preserve the native route")
 }
 
 func TestBrowserTranscribeStreamWebSocketBackfillsCommittedSegmentBeforeAudio(t *testing.T) {

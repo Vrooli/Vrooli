@@ -401,11 +401,13 @@ the *audio* of the enrolled speaker is the separate ingress stage below.)
 
 ### Target-speaker extraction ("pull my voice out") — ingress stage
 
-Where verification (above) DROPS a finished segment's text when it doesn't match
-the enrolled speaker, **extraction removes the interfering voice from the audio
-itself, BEFORE recognition** — so the recognizer only ever hears the enrolled
-speaker. It is a pre-recognition ingress stage (source separation + ECAPA
-target-selection in the `sherpa-onnx` resource), gated by config:
+Extraction attempts to isolate an enrolled speaker's audio before recognition.
+The resource separates source candidates and scores their embeddings against
+the enrolled profile. The default `sherpa-onnx` adapter combines Spleeter
+vocal/accompaniment separation with a 3D-Speaker embedding model. The
+SpeechBrain resource implements the same contract with a SepFormer
+two-speaker separator and ECAPA embeddings. Verification separately scores
+speaker identity for transcript filtering.
 
 | Lever | Type | Default | Audience | Trade-off |
 |---|---|---|---|---|
@@ -416,11 +418,11 @@ target-selection in the `sherpa-onnx` resource), gated by config:
 audio-tools stt speaker-config --extraction-enabled true
 ```
 
-Like denoise, extraction is gated on config + resource availability (no manifest
-flag), and currently runs on the Whisper PCM path; if the resource is down or no
-target is found in the mixture, it degrades to passing the original audio
-through rather than dropping it. Extraction (isolates audio) and verification
-(filters text) are complementary and may both be enabled.
+Extraction runs on the batch and Whisper PCM ingress paths. If the resource
+fails, reports no match, or returns a different PCM window length, extraction
+keeps the original audio. Batch responses report `speaker_extraction_applied`
+and the degradation reason. The independent verification stage still decides
+whether the configured policy permits recognition and text output.
 
 **Default posture: OFF.** Verification ships disabled (`speaker.enabled=false`,
 effectively `mode=off`) so the gate adds zero overhead until an operator opts

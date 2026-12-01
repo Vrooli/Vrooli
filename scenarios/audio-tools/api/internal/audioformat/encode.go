@@ -70,11 +70,13 @@ func WAVFromCanonicalPCM(pcm []byte) []byte { return encodeWAV(pcm) }
 
 // encodeWAV prepends a canonical 44-byte PCM WAV header to raw s16le bytes.
 func encodeWAV(pcm []byte) []byte {
-	const (
-		bitsPerSample = CanonicalBytesPerSample * 8
-		byteRate      = CanonicalSampleRate * CanonicalChannels * CanonicalBytesPerSample
-		blockAlign    = CanonicalChannels * CanonicalBytesPerSample
-	)
+	return WAVFromPCM16Mono(pcm, CanonicalSampleRate)
+}
+
+// WAVFromPCM16Mono wraps complete signed little-endian samples at sampleRate.
+func WAVFromPCM16Mono(pcm []byte, sampleRate uint32) []byte {
+	const bitsPerSample = 16
+	const blockAlign = bitsPerSample / 8
 	dataLen := protoint.FromIntToUint32(len(pcm))
 	out := make([]byte, 0, 44+len(pcm))
 	out = append(out, "RIFF"...)
@@ -84,8 +86,8 @@ func encodeWAV(pcm []byte) []byte {
 	out = binary.LittleEndian.AppendUint32(out, 16) // fmt chunk size
 	out = binary.LittleEndian.AppendUint16(out, 1)  // PCM
 	out = binary.LittleEndian.AppendUint16(out, CanonicalChannels)
-	out = binary.LittleEndian.AppendUint32(out, CanonicalSampleRate)
-	out = binary.LittleEndian.AppendUint32(out, byteRate)
+	out = binary.LittleEndian.AppendUint32(out, sampleRate)
+	out = binary.LittleEndian.AppendUint32(out, sampleRate*blockAlign)
 	out = binary.LittleEndian.AppendUint16(out, blockAlign)
 	out = binary.LittleEndian.AppendUint16(out, bitsPerSample)
 	out = append(out, "data"...)

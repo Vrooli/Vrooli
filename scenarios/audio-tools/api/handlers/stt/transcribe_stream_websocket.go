@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"audio-tools/internal/ai/sttchain"
 	"audio-tools/internal/httporigin"
 
 	"connectrpc.com/connect"
@@ -39,6 +40,10 @@ func (h *connectHandler) serveTranscribeStreamWebSocket(w http.ResponseWriter, r
 	if err := h.transcribeStream(req.Context(), stream); err != nil && req.Context().Err() == nil {
 		h.deps.Logger.Printf("event=stt_stream_websocket_handler_failure code=%s error_type=%T", connect.CodeOf(err), err)
 		_ = stream.Send(webSocketAdmissionFailure(err))
+	}
+	if req.Context().Err() == nil {
+		_ = conn.WriteControl(websocket.CloseMessage,
+			websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
 	}
 }
 
@@ -81,6 +86,15 @@ func (s *webSocketTranscribeStream) Send(event *sttv1.TranscribeStreamEvent) err
 func (s *webSocketTranscribeStream) RequestHeader() http.Header { return s.header }
 
 func webSocketAdmissionFailure(err error) *sttv1.TranscribeStreamEvent {
+	if errors.Is(err, sttchain.ErrNativeRecognizerInterrupted) {
+		return &sttv1.TranscribeStreamEvent{Event: &sttv1.TranscribeStreamEvent_Error{Error: &sttv1.StreamError{
+			Code: "backend_restart", Message: sttchain.ErrNativeRecognizerInterrupted.Error(),
+		}}}
+	}
+	var mismatch *sttchain.StreamCompositionError
+	if errors.As(err, &mismatch) {
+		return protoStreamError(mismatch)
+	}
 	code := connect.CodeOf(err)
 	message := "stream request failed"
 	switch code {

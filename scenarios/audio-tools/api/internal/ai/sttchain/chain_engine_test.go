@@ -57,10 +57,10 @@ func TestResolveLocalEngine_ByEngineID(t *testing.T) {
 
 	require.Equal(t, Provider(kyutai), c.resolveLocalEngine("kyutai"))
 	require.Equal(t, Provider(whisper), c.resolveLocalEngine("whisper-local"))
-	// Unknown / empty id falls back to the default local provider (c.local).
+	// Only an empty ID selects the default local provider.
 	c.local = NewLocalProvider(nil)
 	require.Equal(t, Provider(c.local), c.resolveLocalEngine(""))
-	require.Equal(t, Provider(c.local), c.resolveLocalEngine("does-not-exist"))
+	require.Nil(t, c.resolveLocalEngine("does-not-exist"))
 }
 
 func TestStreamCandidates_PicksEngineSpecificLocalProvider(t *testing.T) {
@@ -71,11 +71,17 @@ func TestStreamCandidates_PicksEngineSpecificLocalProvider(t *testing.T) {
 		enableLocal:  true,
 	}
 
-	got := c.StreamCandidates(context.Background(), StreamStart{EngineID: "kyutai"})
+	got, err := c.StreamCandidates(context.Background(), StreamStart{EngineID: "kyutai"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
 	require.Len(t, got, 1)
 	require.Equal(t, "kyutai", got[0].Model())
 
-	got = c.StreamCandidates(context.Background(), StreamStart{EngineID: "whisper-local"})
+	got, err = c.StreamCandidates(context.Background(), StreamStart{EngineID: "whisper-local"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
 	require.Len(t, got, 1)
 	require.Equal(t, "whisper-local", got[0].Model())
 }
@@ -86,7 +92,10 @@ func TestStreamCandidates_DropsUnavailableEngine(t *testing.T) {
 		localEngines: map[string]Provider{"kyutai": kyutai},
 		enableLocal:  true,
 	}
-	got := c.StreamCandidates(context.Background(), StreamStart{EngineID: "kyutai"})
+	got, err := c.StreamCandidates(context.Background(), StreamStart{EngineID: "kyutai"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
 	require.Empty(t, got, "an unavailable engine must not be a candidate")
 }
 

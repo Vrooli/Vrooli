@@ -42,30 +42,31 @@ type registryLock struct {
 }
 
 type persistenceDelta struct {
-	Kind     string          `json:"kind"`
-	Snapshot *PersistedState `json:"snapshot,omitempty"`
-	Chunk    *Chunk          `json:"chunk,omitempty"`
-	Sequence int64           `json:"sequence,omitempty"`
-	Segment  *Segment        `json:"segment,omitempty"`
-	Terminal TerminalReason  `json:"terminal,omitempty"`
+	Kind      string          `json:"kind"`
+	Snapshot  *PersistedState `json:"snapshot,omitempty"`
+	Chunk     *Chunk          `json:"chunk,omitempty"`
+	Sequence  int64           `json:"sequence,omitempty"`
+	EndSample int64           `json:"end_sample,omitempty"`
+	Segment   *Segment        `json:"segment,omitempty"`
+	Terminal  TerminalReason  `json:"terminal,omitempty"`
 }
 
 func persistenceDeltas(previous, next PersistedState) []persistenceDelta {
-	var deltas []persistenceDelta
-	previousChunks := make(map[uint64]struct{}, len(previous.Received))
-	for _, chunk := range previous.Received {
-		previousChunks[chunk.Sequence] = struct{}{}
+	if previous.NativeRoute == nil && next.NativeRoute != nil {
+		return []persistenceDelta{{Kind: "snapshot", Snapshot: &next}}
 	}
-	for index := range next.Received {
-		chunk := next.Received[index]
-		if _, ok := previousChunks[chunk.Sequence]; !ok {
-			copyChunk := chunk
-			copyChunk.Audio = append([]byte(nil), chunk.Audio...)
-			deltas = append(deltas, persistenceDelta{Kind: "receive", Chunk: &copyChunk})
-		}
+	var deltas []persistenceDelta
+	// Receive enforces contiguous, increasing sequences. Anything at or below
+	// the last persisted sequence is already represented in the disk journal.
+	start := len(next.Received)
+	for start > 0 && int64(next.Received[start-1].Sequence) > previous.ReceivedSequence {
+		start--
+	}
+	for index := start; index < len(next.Received); index++ {
+		deltas = append(deltas, persistenceDelta{Kind: "receive", Chunk: &next.Received[index]})
 	}
 	if next.ProcessedSequence > previous.ProcessedSequence {
-		deltas = append(deltas, persistenceDelta{Kind: "ack", Sequence: next.ProcessedSequence})
+		deltas = append(deltas, persistenceDelta{Kind: "ack", Sequence: next.ProcessedSequence, EndSample: next.ProcessedEndSample})
 	}
 	previousSegments := make(map[string]struct{}, len(previous.Committed))
 	for _, segment := range previous.Committed {
@@ -102,6 +103,7 @@ func applyPersistenceDelta(state *PersistedState, delta persistenceDelta) *Persi
 		}
 	case "ack":
 		state.ProcessedSequence = delta.Sequence
+		state.ProcessedEndSample = delta.EndSample
 		retained := state.Received[:0]
 		for _, chunk := range state.Received {
 			if int64(chunk.Sequence) > delta.Sequence {
@@ -390,7 +392,7 @@ func (r *Registry) persistLocked(ctx context.Context, ledger *Ledger) error {
 	if err != nil {
 		return err
 	}
-	persisted := ledger.PersistedState()
+	persisted := ledger.persistedState()
 	r.mu.Lock()
 	previous, ok := r.persisted[persisted.SessionID]
 	r.mu.Unlock()

@@ -18,14 +18,9 @@ const streamHarness = vi.hoisted<StreamHarness>(() => ({
   requests: [],
 }));
 
-// Keep this consumer codec test independent of stale installed package output;
-// the adapter under test still runs its real protobuf request/event mappers.
-vi.mock("@vrooli/audio-capture-browser", async () => {
-  const [{ safeSampleNumber }, { providerTierLabel }] = await Promise.all([
-    import("../../../../../../packages/audio-capture-browser/src/streamMessages"),
-    import("../../../../../../packages/audio-capture-browser/src/api/protomap"),
-  ]);
+vi.mock("@vrooli/audio-capture-browser", async (importOriginal) => {
   return {
+    ...(await importOriginal<typeof import("@vrooli/audio-capture-browser")>()),
     openWebSocketVoiceStream: (_url: string, codec: TestCodec, start: VoiceStreamStart, handlers: VoiceStreamHandlers) => {
       streamHarness.codec = codec;
       streamHarness.start = start;
@@ -37,8 +32,6 @@ vi.mock("@vrooli/audio-capture-browser", async () => {
         isOpen: () => true,
       };
     },
-    safeSampleNumber,
-    providerTierLabel,
   };
 });
 

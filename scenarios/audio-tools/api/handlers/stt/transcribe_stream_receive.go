@@ -18,6 +18,7 @@ import (
 // pumpStreamChunks receives and validates client audio while the Segmenter runs.
 func (h *connectHandler) pumpStreamChunks(
 	ctx context.Context,
+	cancel context.CancelFunc,
 	stream transcribeStreamTransport,
 	registry *session.Registry,
 	ledger *session.Ledger,
@@ -34,10 +35,7 @@ func (h *connectHandler) pumpStreamChunks(
 			// handler closes the transport and releases an in-flight Receive.
 			select {
 			case <-ctx.Done():
-				select {
-				case pumpErr <- ctx.Err():
-				default:
-				}
+				pumpErr <- ctx.Err()
 				return
 			default:
 			}
@@ -51,12 +49,14 @@ func (h *connectHandler) pumpStreamChunks(
 				default:
 				}
 			}
-			if err != nil && !errors.Is(err, io.EOF) {
-				logStreamPumpFailure(h.deps.Logger, err, ledger.Snapshot())
+			pumpErr <- err
+			if isStreamTransportInterruption(err) {
+				// Cancel before closing the input channel. A recognizer may
+				// flush incomplete speech into a segment on normal EOF.
+				cancel()
 			}
-			select {
-			case pumpErr <- err:
-			case <-ctx.Done():
+			if err != nil && !errors.Is(err, io.EOF) {
+				logStreamPumpFailure(h.deps.Logger, err, ledger.MetadataSnapshot())
 			}
 			return
 		}

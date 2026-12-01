@@ -22,6 +22,9 @@ const (
 	HeaderKey          = HeaderBYOKKey
 	HeaderLPBSToken    = "X-Audio-LPBS-Token" // #nosec G101 -- this is a public wire-header name, not a credential value.
 	HeaderUserIdentity = "X-Audio-User-Identity"
+
+	// HeaderProcessingDestination is the explicit hosted audio destination.
+	HeaderProcessingDestination = "X-Audio-Processing-Destination"
 )
 
 // Envelope is the per-request operator/BYOK context parsed from the wire

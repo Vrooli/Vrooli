@@ -3,6 +3,7 @@ package tts
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -98,6 +99,9 @@ func (h *connectHandler) SynthesizeStream(ctx context.Context, req *connect.Requ
 	if h.deps.Chain == nil {
 		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("tts chain not configured"))
 	}
+	if req.Header().Get(envelope.HeaderProcessingDestination) != "" {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("an explicit synthesis destination requires the batch operation"))
+	}
 	env := envelope.FromConnectRequest(req)
 	env.Provider, env.Key = h.applyDefaultCredential(ctx, "tts", env.Provider, env.Key)
 	chainReq := ttschain.Request{
@@ -108,7 +112,6 @@ func (h *connectHandler) SynthesizeStream(ctx context.Context, req *connect.Requ
 		ResponseFormat: h.effectiveResponseFormat(ctx, protomap.ResponseFormatFromProto(req.Msg.GetResponseFormat())),
 		BYOKProvider:   env.Provider,
 		BYOKKey:        env.Key,
-		LPBSToken:      env.LPBSToken,
 		UserIdentity:   env.UserIdentity,
 		EventID:        req.Msg.EventId,
 		Version:        req.Msg.Version,
@@ -147,23 +150,45 @@ func (h *connectHandler) Synthesize(ctx context.Context, req *connect.Request[tt
 		return nil, connect.NewError(connect.CodeUnavailable, fmt.Errorf("tts chain not configured"))
 	}
 	env := envelope.FromConnectRequest(req)
-	env.Provider, env.Key = h.applyDefaultCredential(ctx, "tts", env.Provider, env.Key)
+	opID := req.Header().Get("X-Audio-Operation-ID")
+	var hosted bool
+	format := protomap.ResponseFormatFromProto(req.Msg.GetResponseFormat())
+	switch req.Header().Get(envelope.HeaderProcessingDestination) {
+	case "":
+		env.LPBSToken = ""
+		env.Provider, env.Key = h.applyDefaultCredential(ctx, "tts", env.Provider, env.Key)
+		format = h.effectiveResponseFormat(ctx, format)
+	case "vrooli":
+		hosted = true
+		if env.Provider != "" || env.Key != "" || len(req.Msg.GetVoiceOverrides()) != 0 || (format != "" && format != "wav") {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("hosted synthesis requires a preset voice and WAV without BYOK or voice overrides"))
+		}
+		format = "wav"
+		var err error
+		env.LPBSToken, env.UserIdentity, err = envelope.HostedBatchIdentity(ctx, req.Header(), opID)
+		if err != nil {
+			return nil, err
+		}
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unknown synthesis processing destination"))
+	}
+	if opID == "" {
+		opID = uuid.NewString()
+	}
 	chainReq := ttschain.Request{
 		Text:           req.Msg.Text,
 		Voice:          req.Msg.Voice,
 		VoiceOverrides: voiceOverridesFromProto(req.Msg.GetVoiceOverrides()),
 		Speed:          req.Msg.Speed,
-		ResponseFormat: h.effectiveResponseFormat(ctx, protomap.ResponseFormatFromProto(req.Msg.GetResponseFormat())),
+		ResponseFormat: format,
 		BYOKProvider:   env.Provider,
 		BYOKKey:        env.Key,
 		LPBSToken:      env.LPBSToken,
 		UserIdentity:   env.UserIdentity,
+		HostedBatch:    hosted,
+		OperationID:    opID,
 		EventID:        req.Msg.EventId,
 		Version:        req.Msg.Version,
-	}
-	opID := req.Header().Get("X-Audio-Operation-ID")
-	if opID == "" {
-		opID = uuid.NewString()
 	}
 	start := h.deps.Clock.Now()
 	resp := connect.NewResponse(&ttsv1.SynthesizeResponse{})
@@ -183,9 +208,19 @@ func (h *connectHandler) Synthesize(ctx context.Context, req *connect.Request[tt
 		UserIdentity: chainReq.UserIdentity,
 	}
 	if err != nil {
+		if hosted {
+			if errors.Is(err, ttschain.ErrUnknownCanonicalVoice) {
+				err = connect.NewError(connect.CodeInvalidArgument, ttschain.ErrUnknownCanonicalVoice)
+			} else {
+				err = envelope.MapHostedBatchError(err, ttschain.ErrInsufficientCredits)
+			}
+		}
 		row.Error = err.Error()
 		if h.deps.Usage != nil {
 			h.deps.Usage.Enqueue(row)
+		}
+		if hosted {
+			return nil, err
 		}
 		return nil, mapChainError(err)
 	}
@@ -211,7 +246,7 @@ func (h *connectHandler) Synthesize(ctx context.Context, req *connect.Request[tt
 	// serves from cache instead of re-synthesizing. Keyed symmetrically with
 	// GetCache (event_id + request voice/speed + version + chunk_index); the
 	// chain path never wrote this cache before, so replays always missed.
-	if h.deps.Cache != nil && req.Msg.GetEventId() != "" && len(res.Audio) > 0 {
+	if !hosted && h.deps.Cache != nil && req.Msg.GetEventId() != "" && len(res.Audio) > 0 {
 		version := req.Msg.GetVersion()
 		if version == "" {
 			version = "active"

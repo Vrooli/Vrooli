@@ -90,17 +90,19 @@ macOS arm64 managed-service smoke run.
 
 ## Capacity residency and wake ownership
 
-The CPU rung starts the managed server with `--no-gpu`; it is CPU execution,
-not an unloaded model. The public `activity-edge` companion is a required
-resource-owned process and owns both the `/asr` demand boundary and the local
-request endpoint. `/detect-language` is a compatibility probe, not
-transcription demand.
+The CPU rung starts the managed server with `--no-gpu` and keeps the model
+resident in host memory. A fresh `vrooli resource start whisper --no-reclaim`
+uses this rung if the broker refuses the preferred VRAM placement. Set
+`VROOLI_GPU=off` on the start invocation to select CPU directly. The resource
+status reports the resulting CPU placement alongside the Vulkan preference.
+The required `activity-edge` companion owns the local endpoint and tracks
+transcription demand for `/asr`. `/detect-language` is a compatibility probe.
 
 The activity edge now owns a private Unix control socket beside its runtime-home
 companion record. The managed-service restart path drains accepted work through
 that socket, waits for the sequenced idle report, and keeps the edge alive while
 the server is replaced. If a matched `/asr` request finds its private Unix
-bridge absent, the edge requests a normal `vrooli resource start whisper` before
+bridge absent, the edge requests `vrooli resource start whisper --no-reclaim` before
 forwarding the body; the start still passes through capacity admission, health
 checks, and observed placement. Health and language-detection probes do not
 wake the model.

@@ -21,7 +21,7 @@ func TestChain_WiresCredentialProviders(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "byok-audio", string(byok.Audio))
 
-	vrooli, err := chain.Execute(context.Background(), ttschain.Request{Text: "hello", LPBSToken: "tok"})
+	vrooli, err := chain.Execute(context.Background(), ttschain.Request{Text: "hello", LPBSToken: "tok", HostedBatch: true, OperationID: "fixture-operation"})
 	require.NoError(t, err)
 	require.Equal(t, "vrooli-audio", string(vrooli.Audio))
 }

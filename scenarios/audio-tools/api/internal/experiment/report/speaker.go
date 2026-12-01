@@ -132,11 +132,10 @@ func runSpeakerConditionReportsWithOptions(ctx context.Context, evalDeps inteval
 		}
 		return inteval.RunReportForClipsWithOptions(ctx, evalDeps, clips, strategies, realtimeRepeats, chunkMs, opts)
 	}
-	var combined inteval.EvalReport
-	haveMetadata := false
+	reports := make([]inteval.EvalReport, 0, len(conditions))
 	for _, cond := range conditions {
 		if cond.Skipped {
-			combined.Warnings = appendUniqueReportWarnings(combined.Warnings, speakerConditionSkippedWarning(cond))
+			reports = append(reports, inteval.EvalReport{Warnings: []inteval.ReportWarning{speakerConditionSkippedWarning(cond)}})
 			continue
 		}
 		condOpts := opts
@@ -148,16 +147,8 @@ func runSpeakerConditionReportsWithOptions(ctx context.Context, evalDeps inteval
 		if err != nil {
 			return inteval.EvalReport{}, err
 		}
-		if !haveMetadata {
-			combined = report
-			combined.PerStrategy = nil
-			haveMetadata = true
-		} else {
-			combined.QualityMeasured = combined.QualityMeasured || report.QualityMeasured
-			combined.LatencyMeasured = combined.LatencyMeasured || report.LatencyMeasured
-			combined.Warnings = appendUniqueReportWarnings(combined.Warnings, report.Warnings...)
-		}
-		for _, row := range report.PerStrategy {
+		for i := range report.PerStrategy {
+			row := &report.PerStrategy[i]
 			row.BaseStrategy = row.Strategy
 			row.ExtractionEnabled = cond.ExtractionEnabled
 			row.VerificationEnabled = cond.VerificationEnabled
@@ -167,16 +158,16 @@ func runSpeakerConditionReportsWithOptions(ctx context.Context, evalDeps inteval
 			} else {
 				row.Label = fmt.Sprintf("%s / %s", row.Label, cond.ID)
 			}
-			combined.PerStrategy = append(combined.PerStrategy, row)
 		}
+		reports = append(reports, report)
 	}
+	combined := inteval.CombineReports(reports...)
 	if len(combined.PerStrategy) == 0 {
 		combined.Summary = inteval.EvalReportSummary{
 			Recommendation:  "No speaker experiment conditions were evaluated.",
 			Confidence:      "low",
 			ConfidenceNotes: []string{"Every requested speaker condition was skipped before evaluation."},
 		}
-		return combined, nil
 	}
 	return combined, nil
 }

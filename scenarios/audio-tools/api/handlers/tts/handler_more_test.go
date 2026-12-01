@@ -171,13 +171,7 @@ func TestTTS_Synthesize_PopulatesCachePerChunk(t *testing.T) {
 	// missed. Synthesize with an event_id must now populate the cache under the
 	// (event_id, runtime, voice, speed, format, version, chunk_index) key so GetCache hits — and
 	// each chunk index is a distinct slot.
-	chain := ttschain.NewChain(ttschain.Options{
-		EnableVrooli: true,
-		Vrooli: ttschain.NewVrooliProvider(&ttsmocks.FakeVrooliClient{
-			Available: true,
-			Result:    &ttschain.Result{Audio: []byte("PCM"), ContentType: "audio/mpeg"},
-		}),
-	})
+	chain := byokFixtureChain(&ttschain.Result{Audio: []byte("PCM"), ContentType: "audio/mpeg"}, nil)
 	cache := inttts.NewCache(1024 * 1024)
 	c := newServer(t, ttsH.Deps{Chain: chain, Cache: cache})
 
@@ -185,7 +179,7 @@ func TestTTS_Synthesize_PopulatesCachePerChunk(t *testing.T) {
 		req := connect.NewRequest(&ttsv1.SynthesizeRequest{
 			Text: "hello", Voice: "voice.feminine.warm", EventId: "e1", ChunkIndex: chunk,
 		})
-		req.Header().Set(envelope.HeaderLPBSToken, "tok")
+		setBYOKFixture(req)
 		_, err := c.Synthesize(context.Background(), req)
 		require.NoError(t, err)
 	}
@@ -209,18 +203,12 @@ func TestTTS_Synthesize_PopulatesCachePerChunk(t *testing.T) {
 }
 
 func TestTTS_Synthesize_EmptyEventIdDoesNotPopulateCache(t *testing.T) {
-	chain := ttschain.NewChain(ttschain.Options{
-		EnableVrooli: true,
-		Vrooli: ttschain.NewVrooliProvider(&ttsmocks.FakeVrooliClient{
-			Available: true,
-			Result:    &ttschain.Result{Audio: []byte("PCM"), ContentType: "audio/mpeg"},
-		}),
-	})
+	chain := byokFixtureChain(&ttschain.Result{Audio: []byte("PCM"), ContentType: "audio/mpeg"}, nil)
 	cache := inttts.NewCache(1024 * 1024)
 	c := newServer(t, ttsH.Deps{Chain: chain, Cache: cache})
 
 	req := connect.NewRequest(&ttsv1.SynthesizeRequest{Text: "hello", Voice: "voice.feminine.warm"})
-	req.Header().Set(envelope.HeaderLPBSToken, "tok")
+	setBYOKFixture(req)
 	_, err := c.Synthesize(context.Background(), req)
 	require.NoError(t, err)
 	require.Equal(t, 0, cache.Stats().EntryCount, "no event_id → nothing cached")
@@ -360,16 +348,10 @@ func TestTTS_Synthesize_AllProvidersFailedMapsUnavailable(t *testing.T) {
 // TestTTS_Synthesize_UnknownErrorMapsInternal covers the default branch
 // of mapChainError.
 func TestTTS_Synthesize_UnknownErrorMapsInternal(t *testing.T) {
-	chain := ttschain.NewChain(ttschain.Options{
-		EnableVrooli: true,
-		Vrooli: ttschain.NewVrooliProvider(&ttsmocks.FakeVrooliClient{
-			Available: true,
-			Err:       errors.New("synth boom"),
-		}),
-	})
+	chain := byokFixtureChain(nil, errors.New("synth boom"))
 	c := newServer2(t, ttsH.Deps{Chain: chain})
 	req := connect.NewRequest(&ttsv1.SynthesizeRequest{Text: "x"})
-	req.Header().Set(envelope.HeaderLPBSToken, "tok")
+	setBYOKFixture(req)
 	_, err := c.Synthesize(context.Background(), req)
 	require.Error(t, err)
 	require.Equal(t, connect.CodeInternal, connect.CodeOf(err))

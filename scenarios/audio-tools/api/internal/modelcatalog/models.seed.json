@@ -521,6 +521,43 @@
       "notes": "The sherpa streaming runtime default: 310 MB extracted. It is roughly 7x smaller than Kyutai 1B and works end to end. Upstream quality on the JFK sample is imperfect (\"And so\" -> \"and saw\"), so this is a low-footprint tier, not a dictation-quality claim. The upstream model card declares Apache-2.0 for the weights; see license notes for training-data provenance."
     },
     {
+      "id": "sherpa-zipformer-en-2023-06-26-int8",
+      "name": "sherpa-onnx Zipformer English INT8 (2023-06-26, streaming)",
+      "provider_ids": ["sherpa-stt"],
+      "engine_ids": ["sherpa-streaming"],
+      "capability": "stt",
+      "runtime": "sherpa-onnx",
+      "runtime_model_id": "sherpa-onnx/streaming-zipformer-en-2023-06-26-int8-composition",
+      "runtime_composition_sha256": "8b097ea5889b47bc62ccf6f31e5d088156a24a922d03242385e37964dd2cc0a8",
+      "artifact": {
+        "resource": "sherpa-onnx",
+        "name": "streaming-zipformer-en-2023-06-26"
+      },
+      "languages": ["en"],
+      "size_mb_approx": 71,
+      "params": "unknown",
+      "license": "Apache-2.0",
+      "commercial_use": "yes",
+      "license_notes": "The upstream Zipformer model archive carries the published Apache-2.0 model licensing. This composition uses the publisher's INT8 encoder, decoder and joiner together with the shared tokens and resource-owned punctuation model.",
+      "source": {
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models",
+        "repo": "https://github.com/k2-fsa/sherpa-onnx"
+      },
+      "readiness": "candidate",
+      "roles": ["fast", "edge"],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 2,
+        "os_arch": ["linux/amd64"]
+      },
+      "benchmarks": {
+        "notes": "CPU product-path comparison in isolated Chromium: 30 exact turns with 798 ms first-visible p95. In paired native English corpus replay, aggregate word error matched the FP32 export on all three reported conditions and native process peak fell from 489 to 283 MiB."
+      },
+      "notes": "Explicit local attachment candidate. The running adapter must confirm the declared digest before audio. Fresh signed acquisition, device qualification, and human review remain open."
+    },
+    {
       "id": "sherpa-zipformer-en-20m-2023-02-17",
       "name": "sherpa-onnx Zipformer English 20M (2023-02-17, streaming)",
       "provider_ids": [
@@ -654,6 +691,44 @@
       "batch_adapter_id": "vllm-openai-chat-audio"
     },
     {
+      "id": "gpt-transcribe",
+      "name": "OpenAI GPT-Transcribe (BYOK)",
+      "provider_ids": [
+        "openai-whisper"
+      ],
+      "engine_ids": [],
+      "capability": "stt",
+      "runtime": "byok",
+      "languages": [
+        "en",
+        "mul"
+      ],
+      "size_mb_approx": 0,
+      "params": "vendor-managed",
+      "license": "Proprietary service terms",
+      "commercial_use": "yes",
+      "license_notes": "Vendor-hosted service under OpenAI terms; usage is billed by the provider. No self-hosted weights.",
+      "source": {
+        "url": "https://developers.openai.com/api/docs/models/gpt-transcribe",
+        "repo": ""
+      },
+      "readiness": "available",
+      "roles": [
+        "quality"
+      ],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 0,
+        "os_arch": []
+      },
+      "benchmarks": {
+        "notes": "The file adapter has a local protocol fixture. Live quality and latency remain unqualified."
+      },
+      "notes": "Requires a BYOK credential in settings. No engine_ids: this provider is chain-routed and does not participate in StreamConfig.EngineID selection."
+    },
+    {
       "id": "openai-whisper-1",
       "name": "OpenAI Whisper (BYOK)",
       "provider_ids": [
@@ -672,10 +747,10 @@
       "commercial_use": "yes",
       "license_notes": "Vendor-hosted service under OpenAI terms; usage is billed by the provider. No self-hosted weights.",
       "source": {
-        "url": "https://platform.openai.com/docs/guides/speech-to-text",
+        "url": "https://developers.openai.com/api/docs/deprecations",
         "repo": ""
       },
-      "readiness": "available",
+      "readiness": "watch",
       "roles": [
         "quality"
       ],
@@ -689,7 +764,7 @@
       "benchmarks": {
         "notes": "Quality and latency depend on the vendor endpoint. No audio-tools receipt is pinned."
       },
-      "notes": "Requires a BYOK credential in settings. No engine_ids: this provider is chain-routed and does not participate in StreamConfig.EngineID selection."
+      "notes": "OpenAI announced shutdown on 2027-02-26. Historical model identity; GPT-Transcribe owns the shipped provider declaration."
     },
     {
       "id": "deepgram-nova-3",
@@ -1167,7 +1242,45 @@
       "benchmarks": {
         "notes": "Vendor quality tier. No audio-tools latency or naturalness receipt."
       },
-      "notes": "Requires a BYOK credential in settings. Voices are vendor-defined and are not part of the local voice catalogue."
+      "notes": "Requires a BYOK credential in settings. OpenAI announced shutdown on 2027-01-06. The Realtime candidate has a different protocol and voice list."
+    },
+    {
+      "id": "gpt-realtime-2.1-mini",
+      "name": "OpenAI Realtime TTS (BYOK candidate)",
+      "provider_ids": [
+        "openai-tts"
+      ],
+      "engine_ids": [],
+      "capability": "tts",
+      "runtime": "byok",
+      "languages": [
+        "en",
+        "mul"
+      ],
+      "size_mb_approx": 0,
+      "params": "vendor-managed",
+      "license": "Proprietary service terms",
+      "commercial_use": "yes",
+      "license_notes": "Vendor-hosted service under OpenAI terms; usage is billed by the provider. No self-hosted weights.",
+      "source": {
+        "url": "https://developers.openai.com/api/docs/models/gpt-realtime-2.1-mini",
+        "repo": ""
+      },
+      "readiness": "candidate",
+      "roles": [
+        "quality"
+      ],
+      "hardware": {
+        "cpu_capable": true,
+        "gpu_required": false,
+        "min_vram_gb": 0,
+        "min_ram_gb": 0,
+        "os_arch": []
+      },
+      "benchmarks": {
+        "notes": "Completed unary synthesis, cancellation, formats and speed are verified against a loopback WebSocket. No live speech quality or latency receipt."
+      },
+      "notes": "Available in an alternate provider catalog for qualification only. The shipped adapter still selects legacy Speech API. The Realtime vendor voice list excludes nova and onyx used by current presets."
     },
     {
       "id": "elevenlabs-multilingual-v2",

@@ -33,6 +33,35 @@ func HTTPModule(coordinator *Coordinator) func(*mux.Router) {
 	}
 }
 
+// ProductReadiness describes the route and configured spending range.
+type ProductReadiness struct {
+	ProviderID      string `json:"provider_id"`
+	Model           string `json:"model"`
+	MinBudgetMicros uint64 `json:"min_budget_micros"`
+	MaxBudgetMicros uint64 `json:"max_budget_micros"`
+}
+
+// ProductModule describes the mounted route without opening a session or
+// contacting consent, billing, or the provider.
+func ProductModule(coordinator *Coordinator, readiness ProductReadiness) func(*mux.Router) {
+	return func(r *mux.Router) {
+		if coordinator == nil || readiness.ProviderID == "" || readiness.Model == "" ||
+			readiness.MinBudgetMicros == 0 || readiness.MaxBudgetMicros < readiness.MinBudgetMicros {
+			return
+		}
+		HTTPModule(coordinator)(r)
+		r.HandleFunc("/api/v1/duplex/readiness", func(w http.ResponseWriter, req *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			if _, err := verifiedWebSocketContext(req); err != nil {
+				http.Error(w, "verified human identity required", http.StatusUnauthorized)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(readiness)
+		}).Methods(http.MethodGet)
+	}
+}
+
 type openMessage struct {
 	Type           string `json:"type"`
 	Voice          string `json:"voice"`

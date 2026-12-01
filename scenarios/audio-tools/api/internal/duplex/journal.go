@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -116,6 +117,19 @@ func (j *SQLJournal) Transition(ctx context.Context, id, from, to string, usage 
 		return err
 	}
 	if n != 1 {
+		// Automatic recovery and the closing session may both observe the
+		// same LPBS settlement. Accept only an exact local replay.
+		if to == "settled" && strings.TrimSpace(usage.ProviderReceiptID) != "" {
+			var identical bool
+			err := j.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM duplex_accounting_operations
+				WHERE operation_id=? AND phase='settled' AND TRIM(provider_receipt_id)=?
+				AND provider_id=? AND model_id=? AND cost_micros=? AND active_seconds=? AND paused_seconds=?)`,
+				id, strings.TrimSpace(usage.ProviderReceiptID), usage.Provider, usage.Model, usage.CostMicros,
+				usage.ActiveSeconds, usage.PausedSeconds).Scan(&identical)
+			if err != nil || identical {
+				return err
+			}
+		}
 		return errors.New("duplex: accounting journal phase changed or operation missing")
 	}
 	return nil
@@ -140,6 +154,15 @@ func (j *SQLJournal) MarkRecovered(ctx context.Context, op JournalOperation, pha
 		return err
 	}
 	if n != 1 {
+		if phase == "settled" && receipt != "" {
+			var identical bool
+			err := j.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM duplex_accounting_operations
+				WHERE operation_id=? AND owner_key=? AND phase='settled' AND TRIM(provider_receipt_id)=?)`,
+				op.OperationID, op.OwnerKey, receipt).Scan(&identical)
+			if err != nil || identical {
+				return err
+			}
+		}
 		return errors.New("duplex: recovery journal phase changed or operation missing")
 	}
 	return nil
@@ -163,10 +186,32 @@ func validJournalTransition(from, to string) bool {
 }
 
 func (j *SQLJournal) Recoverable(ctx context.Context, ownerKey string) ([]JournalOperation, error) {
+	return j.readRecoverable(ctx, ownerKey, `AND phase NOT IN ('settled','released','expired') ORDER BY created_at`)
+}
+
+func (j *SQLJournal) pendingSettlements(ctx context.Context, ownerKey string, limit int) ([]JournalOperation, error) {
+	return j.readRecoverable(ctx, ownerKey, `AND phase IN ('settlement_pending','uncertain')
+		AND provider_receipt_id<>'' ORDER BY updated_at,operation_id LIMIT ?`, limit)
+}
+
+func (j *SQLJournal) noteSettlementRecoveryAttempt(ctx context.Context, op JournalOperation) (bool, error) {
+	result, err := j.db.ExecContext(ctx, `UPDATE duplex_accounting_operations SET updated_at=?
+		WHERE operation_id=? AND owner_key=? AND phase=? AND provider_receipt_id=?`,
+		time.Now().UTC().Format(time.RFC3339Nano), op.OperationID, op.OwnerKey, op.Phase, op.ProviderReceiptID)
+	if err != nil {
+		return false, err
+	}
+	rows, err := result.RowsAffected()
+	return rows == 1, err
+}
+
+func (j *SQLJournal) readRecoverable(ctx context.Context, ownerKey, tail string, args ...any) ([]JournalOperation, error) {
 	if ctx == nil || ownerKey == "" {
 		return nil, errors.New("duplex: verified owner key required for recovery listing")
 	}
-	rows, err := j.db.QueryContext(ctx, `SELECT operation_id,owner_key,provider_id,model_id,budget_micros,phase,provider_receipt_id,cost_micros,active_seconds,paused_seconds,created_at,updated_at FROM duplex_accounting_operations WHERE owner_key=? AND phase NOT IN ('settled','released','expired') ORDER BY created_at`, ownerKey)
+	rows, err := j.db.QueryContext(ctx, `SELECT operation_id,owner_key,provider_id,model_id,budget_micros,phase,
+		provider_receipt_id,cost_micros,active_seconds,paused_seconds,created_at,updated_at
+		FROM duplex_accounting_operations WHERE owner_key=? `+tail, append([]any{ownerKey}, args...)...)
 	if err != nil {
 		return nil, err
 	}

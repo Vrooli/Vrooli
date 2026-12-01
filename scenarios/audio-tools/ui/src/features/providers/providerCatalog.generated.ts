@@ -191,7 +191,7 @@ export const PROVIDERS: Readonly<Record<string, ProviderMeta>> = {
   },
   "openai-whisper": {
     id: "openai-whisper",
-    name: "OpenAI Whisper (BYOK)",
+    name: "OpenAI Transcription (BYOK)",
     description: "BYOK cloud speech-to-text provider",
     kind: "byok_api",
     tier: "byok",
@@ -204,7 +204,7 @@ export const PROVIDERS: Readonly<Record<string, ProviderMeta>> = {
     platformSupport: "supported",
     docsUrl: "docs/reference/configuration.md",
     operatorCommand: "audio-tools settings providers",
-    byokAdapterId: "stt.openai-whisper-v1",
+    byokAdapterId: "stt.openai-transcribe-v1",
     labelKey: "providers.openai-whisper.label",
     descriptionKey: "providers.openai-whisper.description",
   },

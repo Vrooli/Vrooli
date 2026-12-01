@@ -10,7 +10,9 @@ The script uses the Audio Tools CLI and FFmpeg. Supply ordered `lines` (a JSON o
 
 The result is a mono WAV per variant at 24 kHz and a `takes.json` receipt with line timing and provider traces. Synthesis is reused for identical inputs within a batch. The pause is added after the provider's audio for each line, including any tail already emitted by the provider. Keep the words fixed when testing delivery, compare at matched listening levels, and choose the take against the picture.
 
-This workflow controls voice choice, line pace and silence. Natural-language emotion and prosody require a model and adapter with native direction support. Qualify that support with the same text in multiple requested deliveries and blind review of intelligibility, character consistency, and audible adherence before using it in production.
+This workflow controls voice choice, line pace and silence. The preset recipe rejects unsupported delivery fields. Use the native-direction trial for natural-language emotion and prosody requests. Qualify that support with the same text in multiple requested deliveries and blind review of intelligibility, character consistency, and audible adherence before using it in production.
+
+Use the [shared production workflow](../../../../tools/media-production/README.md#align-a-dry-take-and-mix-its-scene) to select individual lines from the audition, align captions, and render a scene with separate dialogue and background stems.
 
 To audition a single backend voice:
 
@@ -27,6 +29,8 @@ Qwen3-TTS 1.7B CustomVoice checkpoint directory, a JSON recipe, and an output
 directory. The recipe supplies optional `seed` and ordered `lines` with
 `id`, `text`, and `direction`. Set a default recipe `speaker`, or set
 `speaker` per line to audition several characters with one checkpoint load.
+Set the same per-line `seed` when comparing two directions for identical text
+and speaker. The aligner retains native direction and seed on selected lines.
 The checkpoint receives
 direction separately from transcript text. The runner emits individual PCM
 takes and a shared receipt with the speaker, timing, and audio hash for each

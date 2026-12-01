@@ -67,6 +67,10 @@ func TestRunExperimentReport_LongFormMaterializesAndEvaluates(t *testing.T) {
 	clip, err := corpus.CreateClip(ctx, intcorpus.CreateClipInput{
 		Audio: make([]byte, exprecipe.CanonicalSampleRate*2), ReferenceText: "expected", DurationMs: 1_000,
 		SampleRateHz: exprecipe.CanonicalSampleRate, Format: "pcm_s16le", Source: intcorpus.SourceScripted,
+		TimedReference: &intcorpus.TimedReference{
+			Words:      []intcorpus.TimedWord{{Word: "expected", StartSeconds: .1, EndSeconds: .5}},
+			Provenance: intcorpus.TimingProvenance{Status: "human_reviewed", SourceReference: "fixture", Reviewer: "reviewer", ReviewMethod: "listen", ReviewedAt: "2026-11-20T12:00:00Z"},
+		},
 	})
 	if err != nil {
 		t.Fatalf("create clip: %v", err)
@@ -85,8 +89,12 @@ func TestRunExperimentReport_LongFormMaterializesAndEvaluates(t *testing.T) {
 	if realized["phase"] != "long_form" || !realized["long_form"].(bool) || recipe.RealizedDurationMs == 0 || len(recipe.RealizedClipIds) == 0 {
 		t.Fatalf("long-form realization = %#v recipe=%#v", realized, recipe)
 	}
-	if len(report.PerStrategy) != 1 || report.PerStrategy[0].WER != 0 {
+	if len(report.PerStrategy) != 1 || report.PerStrategy[0].WER != 0 || len(report.PerStrategy[0].PerClip) != 1 {
 		t.Fatalf("long-form report = %#v", report)
+	}
+	measured := report.PerStrategy[0].PerClip[0]
+	if !measured.TimestampReference.ReviewReady() || measured.TimestampDriftSkipReason != "hypothesis_word_timestamps_absent" {
+		t.Fatalf("long-form report should retain the reviewed reference without inventing provider timing: %+v", measured)
 	}
 }
 
@@ -117,6 +125,25 @@ func TestRunExperimentReport_AugmentationEvaluatesEveryCondition(t *testing.T) {
 	}
 	if len(report.PerStrategy) != 2 {
 		t.Fatalf("augmented report rows = %#v", report.PerStrategy)
+	}
+	if report.Summary.WinnerStrategy != string(sttchain.StrategyBuffered)+"/clean" {
+		t.Fatalf("augmented report winner %q does not identify the clean condition row", report.Summary.WinnerStrategy)
+	}
+}
+
+func TestRunSpeakerConditionReportsRetainsEarlySkippedWarning(t *testing.T) {
+	provider := sttmocks.NewFakeProvider(sttchain.TierLocal, sttchain.ProviderTraits{})
+	provider.Result = &sttchain.Result{Text: "expected", Tier: sttchain.TierLocal}
+	deps := evaldeps.New(nil, nil, func(string) sttchain.Provider { return provider }, sttpkg.Defaults(), nil)
+	conditions := []speakerEvalCondition{{ID: "missing_resource", Skipped: true}, {ID: "baseline"}}
+	clips := []inteval.Clip{{ID: "clip", PCM: make([]byte, 3200), SampleRate: 16000, Reference: "expected"}}
+	strategies := []*evalv1.EvalStrategy{{Kind: "batch"}}
+	report, err := runSpeakerConditionReportsWithOptions(context.Background(), deps, clips, strategies, 0, 100, inteval.EvalOptions{}, conditions, "", nil)
+	if err != nil {
+		t.Fatalf("evaluate speaker conditions: %v", err)
+	}
+	if len(report.Warnings) == 0 || report.Warnings[0].Code != "speaker_condition_skipped" {
+		t.Fatalf("early skipped condition missing from warnings: %#v", report.Warnings)
 	}
 }
 
@@ -226,7 +253,7 @@ func TestExperimentHelperEdgesAreExplicit(t *testing.T) {
 	if warning, ok := longFormSourceDurationWarning(nil, nil); ok || warning.Code != "" {
 		t.Fatalf("nil long form = %#v, %t", warning, ok)
 	}
-	if got := sourceDurationMs([]exprecipe.Clip{{PCM: make([]byte, exprecipe.CanonicalSampleRate*2)}}); got != 1000 {
+	if got := sourceDurationMs([]inteval.Clip{{PCM: make([]byte, exprecipe.CanonicalSampleRate*2)}}); got != 1000 {
 		t.Fatalf("default-rate source duration = %d, want 1000", got)
 	}
 	if _, err := synthesizeCanonicalVoice(nil, nil)(context.Background(), "voice", "text"); err == nil {

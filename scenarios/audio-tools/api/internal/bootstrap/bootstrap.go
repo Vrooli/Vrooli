@@ -9,6 +9,7 @@ import (
 	"audio-tools/internal/capabilities"
 	"audio-tools/internal/duplex"
 	"audio-tools/internal/logx"
+	"audio-tools/internal/recordingjobs"
 	"audio-tools/internal/server"
 	intsession "audio-tools/internal/session"
 	sttsession "audio-tools/internal/stt/session"
@@ -101,14 +102,11 @@ func BuildWithDeps(ctx context.Context) (*server.Server, *Deps, func() error, er
 		return nil, nil, nil, fmt.Errorf("load persisted provider routing: %w", err)
 	}
 
-	// BYOK provider health reports credential presence without exposing the
-	// encrypted value. Browser providers are always available in the client;
-	// they remain the labelled last-resort tier rather than a server probe.
+	// BYOK health reports credential presence without exposing its value.
+	// Browser availability is observed by the client that owns that capability.
 	for id, checker := range byokCheckers {
 		livenessCheckers[id] = checker
 	}
-	livenessCheckers["browser-stt"] = &capabilities.StaticChecker{Available: func() (bool, string) { return true, "browser speech input is available as a last resort" }}
-	livenessCheckers["browser-tts"] = &capabilities.StaticChecker{Available: func() (bool, string) { return true, "browser speech output is available as a last resort" }}
 	// Time the liveness checks at the registry seam so the health response can
 	// report a measured latency instead of a permanent zero. Readiness checks
 	// keep their own path; only the liveness tier feeds Get/Refresh/Stream.
@@ -162,6 +160,12 @@ func BuildWithDeps(ctx context.Context) (*server.Server, *Deps, func() error, er
 		CorpusCounter:     experiments.corpusCounter,
 		ExperimentCounter: experiments.experimentCounter, QualificationEvidence: experiments.qualificationEvidence,
 	}
+	recordingRuntime := recordingjobs.NewRuntime(ctx, stores.Recordings)
+	compositionDeps.RecordingJobs = recordingRuntime
+	compositionDeps.RecordingUploads = stores.RecordingUploads
+	stopUploadSweep := stores.RecordingUploads.StartExpirySweep(ctx, func(err error) {
+		logger.Printf("recording upload retention sweep failed: %T", err)
+	})
 	if env.LPBSBaseURL != "" && env.GPTLiveMaxSessionBudgetMicros > 0 {
 		tokens, tokenErr := duplex.NewAccountCreditServiceTokensWithResolver(accountCreditCredentials{}, func(callCtx context.Context) (string, error) {
 			return discovery.ResolveScenarioURLDefault(callCtx, "scenario-authenticator")
@@ -181,6 +185,8 @@ func BuildWithDeps(ctx context.Context) (*server.Server, *Deps, func() error, er
 	srv := composeAPI(compositionDeps, experiments.labRuntime)
 
 	cleanup := func() error {
+		stopUploadSweep()
+		recordingRuntime.Close()
 		closeExperimentSubsystem(experiments)
 		return db.Close()
 	}

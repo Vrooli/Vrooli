@@ -57,8 +57,8 @@ type Ensurer interface {
 }
 
 // CLIEnsurer is the production Ensurer. It shells the sanctioned
-// `vrooli resource start <resource>` (consistent with how sttcapacity shells
-// `vrooli capacity …`) so audio-tools never couples to lifecycle internals.
+// `vrooli resource start <resource> --no-reclaim` so a transcription cannot
+// reclaim capacity from other workloads.
 type CLIEnsurer struct {
 	controlPlane     *controlplane.Client
 	allowedResources map[string]struct{}
@@ -151,7 +151,7 @@ func (e *CLIEnsurer) EnsureRunning(ctx context.Context, resource string) error {
 func (e *CLIEnsurer) runStart(ctx context.Context, resource string) error {
 	cctx, cancel := context.WithTimeout(ctx, e.timeout)
 	defer cancel()
-	if _, err := e.controlPlane.Run(cctx, "resource", "start", resource); err != nil {
+	if _, err := e.controlPlane.Run(cctx, "resource", "start", resource, "--no-reclaim"); err != nil {
 		return fmt.Errorf("vrooli resource start %s: %w", resource, err)
 	}
 	return nil

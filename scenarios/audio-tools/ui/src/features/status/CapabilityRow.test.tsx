@@ -1,7 +1,8 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { cleanup, screen } from "@testing-library/react";
 import { Capability } from "@vrooli/proto-types/audio-tools/v1/diagnostics/diagnostics_pb";
-import { type CapabilityHealth } from "@vrooli/proto-types/audio-tools/v1/health_status/health_status_pb";
+import { create } from "@bufbuild/protobuf";
+import { DictationStreamReadinessSchema, type CapabilityHealth } from "@vrooli/proto-types/audio-tools/v1/health_status/health_status_pb";
 import { ProviderState } from "@vrooli/proto-types/audio-tools/v1/shared/shared_pb";
 import { ProviderTier } from "@vrooli/proto-types/audio-tools/v1/common/common_pb";
 
@@ -41,6 +42,16 @@ describe("CapabilityRow", () => {
   it("renders empty-providers copy when the capability has none registered", () => {
     render(<CapabilityRow capability={makeCap()} />);
     expect(screen.getByText(strings.status.noProviders)).toBeInTheDocument();
+  });
+
+  it("renders an unavailable dictation route alongside available batch speech recognition", () => {
+    const reason = "The attached recognizer loaded a different model composition.";
+    render(<CapabilityRow capability={makeCap({
+      dictationStream: create(DictationStreamReadinessSchema, { state: ProviderState.UNAVAILABLE, reason }),
+    })} />);
+
+    expect(screen.getByText(strings.status.stateAvailable)).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
   });
 
   it("renders each provider's id, state, tier badge, and error message", () => {

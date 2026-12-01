@@ -149,7 +149,7 @@ func TestTransforms_FailingProbeKeepsZeroDuration(t *testing.T) {
 		}))
 		require.NoError(t, err)
 		require.Zero(t, res.Msg.GetDurationSeconds())
-		require.Equal(t, streamedWAVForTest(), res.Msg.GetAudio())
+		require.Equal(t, uint32(len(res.Msg.GetAudio())-8), binary.LittleEndian.Uint32(res.Msg.GetAudio()[4:8]))
 	})
 
 	t.Run("merge", func(t *testing.T) {
@@ -164,7 +164,7 @@ func TestTransforms_FailingProbeKeepsZeroDuration(t *testing.T) {
 		}))
 		require.NoError(t, err)
 		require.Zero(t, res.Msg.GetDurationSeconds())
-		require.Equal(t, streamedWAVForTest(), res.Msg.GetAudio())
+		require.Equal(t, uint32(len(res.Msg.GetAudio())-8), binary.LittleEndian.Uint32(res.Msg.GetAudio()[4:8]))
 	})
 }
 

@@ -6,6 +6,7 @@
 package health_status
 
 import (
+	"context"
 	"net/http"
 
 	"audio-tools/internal/capabilities"
@@ -30,6 +31,9 @@ type Deps struct {
 	// Latency is optional. When wired, provider health reports the last
 	// measured liveness-check duration instead of a permanent zero.
 	Latency *capabilities.LatencyRecorder
+	// DictationStream observes the default browser stream's engine and
+	// strategy admission using the provider observations in this snapshot.
+	DictationStream func(context.Context, []capabilities.State) capabilities.DictationStream
 }
 
 // Module returns the health_status module contribution.

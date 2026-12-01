@@ -31,8 +31,8 @@ func (r *stderrHandlerRunner) RunWithStderr(_ context.Context, name string, stdi
 }
 
 func argValueIn(args []string, flag string) string {
-	for i, a := range args {
-		if a == flag && i+1 < len(args) {
+	for i := len(args) - 2; i >= 0; i-- {
+		if args[i] == flag {
 			return args[i+1]
 		}
 	}
@@ -94,7 +94,7 @@ func TestNormalize_MeasuredLufsComesFromFfmpeg(t *testing.T) {
 	require.InDelta(t, -14.8, res.Msg.GetMeasuredLufs(), 1e-9)
 	require.NotEqual(t, float64(-9), res.Msg.GetMeasuredLufs(), "measured_lufs must not echo the request target")
 	require.Equal(t, []byte("NORM"), res.Msg.GetAudio())
-	require.Equal(t, 2, runner.calls)
+	require.Equal(t, 3, runner.calls)
 }
 
 func TestNormalize_UnreportedLoudnessIsZero(t *testing.T) {

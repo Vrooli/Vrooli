@@ -2,45 +2,50 @@ package sttchain
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"audio-tools/internal/ai/chains/tiered"
 )
 
-// StreamCandidates returns the precedence-ordered list of providers
-// eligible for a streaming session given the per-request StreamStart
-// and the chain's enable flags + cached availability. Does NOT filter
-// by Traits().Stream; the StrategySelector applies that filter once it
-// knows which strategy is being negotiated.
-//
-// Returned slice is freshly allocated each call.
-func (c *Chain) StreamCandidates(ctx context.Context, start StreamStart) []Provider {
+// StreamCandidates returns precedence-ordered available providers. Observation
+// uses read-only local probes. A selected attested model with a mismatched
+// attachment fails closed before the selector can substitute another tier.
+func (c *Chain) StreamCandidates(ctx context.Context, start StreamStart, observe bool) ([]Provider, error) {
 	out := make([]Provider, 0, 3)
-	req := Request{BYOKKey: start.BYOKKey, LPBSToken: start.LPBSToken}
-	appendLocal := func() {
-		if local := c.resolveLocalEngine(start.EngineID); local != nil && c.enableLocal && local.IsAvailable(ctx) {
-			out = append(out, local)
-		}
-	}
+	req := Request{BYOKKey: start.BYOKKey}
+	local := c.resolveLocalEngine(start.EngineID)
 	for _, slot := range tiered.Order(c.localFirst) {
 		switch slot {
 		case tiered.SlotLocal:
 			// Resolve the engine-specific provider (Whisper vs Kyutai), then
 			// use that provider's availability; the coordinator knows only
 			// the unary Whisper provider.
-			appendLocal()
+			if native, ok := local.(*KyutaiProvider); ok && c.enableLocal && native.compositionSHA256 != "" {
+				err := native.streamReadiness(ctx)
+				var mismatch *StreamCompositionError
+				if errors.As(err, &mismatch) {
+					if len(out) == 0 {
+						return nil, err
+					}
+					continue
+				}
+				if err == nil {
+					out = append(out, local)
+				}
+				continue
+			}
+			if c.localEngineAvailable(ctx, local, observe) {
+				out = append(out, local)
+			}
 		case tiered.SlotBYOK:
 			if c.byok != nil && c.Eligible(ctx, slot, req) {
 				out = append(out, c.byok)
 			}
-		case tiered.SlotVrooli:
-			if c.vrooli != nil && c.Eligible(ctx, slot, req) {
-				out = append(out, c.vrooli)
-			}
 		}
 	}
-	return out
+	return out, nil
 }
 
 // LocalEngineAvailable reports whether the Local-tier engine with the given
@@ -48,21 +53,26 @@ func (c *Chain) StreamCandidates(ctx context.Context, start StreamStart) []Provi
 // the admin engine picker's per-engine availability without the handler having
 // to know which resource an engine maps to — the chain owns the providers.
 func (c *Chain) LocalEngineAvailable(ctx context.Context, engineID string) bool {
-	if !c.enableLocal {
+	return c.localEngineAvailable(ctx, c.resolveLocalEngine(engineID), false)
+}
+
+func (c *Chain) localEngineAvailable(ctx context.Context, provider Provider, observe bool) bool {
+	if provider == nil || !c.enableLocal {
 		return false
 	}
-	p := c.resolveLocalEngine(engineID)
-	return p != nil && p.IsAvailable(ctx)
+	if observe {
+		observer, ok := provider.(serviceabilityObserver)
+		return ok && observer.IsServiceable(ctx)
+	}
+	return provider.IsAvailable(ctx)
 }
 
 // resolveLocalEngine returns the Local-tier provider that serves the given
-// engine id on the streaming path. Unknown/empty ids fall back to the default
-// Local provider (Whisper). Returns nil only when no Local provider exists.
+// engine id on the streaming path. A configured engine map resolves explicit
+// IDs exactly. Chains without a map expose only the default Local provider.
 func (c *Chain) resolveLocalEngine(engineID string) Provider {
-	if engineID != "" {
-		if p, ok := c.localEngines[engineID]; ok && p != nil {
-			return p
-		}
+	if engineID != "" && len(c.localEngines) > 0 {
+		return c.localEngines[engineID]
 	}
 	if c.local == nil {
 		return nil
@@ -81,7 +91,7 @@ func (c *Chain) resolveLocalEngine(engineID string) Provider {
 //
 // The returned channel is closed after the final Done. Caller must drain.
 func (c *Chain) Stream(ctx context.Context, start StreamStart, chunks <-chan AudioChunk) (<-chan StreamEvent, error) {
-	req := Request{BYOKKey: start.BYOKKey, LPBSToken: start.LPBSToken}
+	req := Request{BYOKKey: start.BYOKKey}
 
 	// attemptLocal runs the Local tier once. It returns (out, nil) on
 	// success, (nil, nil) when negotiation should continue, and
@@ -117,10 +127,6 @@ func (c *Chain) Stream(ctx context.Context, start StreamStart, chunks <-chan Aud
 		case tiered.SlotBYOK:
 			if c.byok != nil {
 				out, err = c.attemptRemoteStream(ctx, slot, c.byok, req, start, chunks)
-			}
-		case tiered.SlotVrooli:
-			if c.vrooli != nil {
-				out, err = c.attemptRemoteStream(ctx, slot, c.vrooli, req, start, chunks)
 			}
 		}
 		if out != nil || err != nil {
@@ -205,7 +211,6 @@ func (c *Chain) bufferedFallback(ctx context.Context, start StreamStart, chunks 
 			SkipSpeakerVerification: start.SkipSpeakerVerification,
 			BYOKProvider:            start.BYOKProvider,
 			BYOKKey:                 start.BYOKKey,
-			LPBSToken:               start.LPBSToken,
 			UserIdentity:            start.UserIdentity,
 		}
 		res, err := c.Execute(ctx, req)

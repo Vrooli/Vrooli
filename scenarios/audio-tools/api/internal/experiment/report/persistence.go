@@ -85,7 +85,7 @@ func experimentRunConditionJSON(row inteval.StrategyReport, realized map[string]
 	})
 }
 
-func longFormSourceDurationWarning(longForm *experimentv1.LongFormRecipe, clips []exprecipe.Clip) (inteval.ReportWarning, bool) {
+func longFormSourceDurationWarning(longForm *experimentv1.LongFormRecipe, clips []inteval.Clip) (inteval.ReportWarning, bool) {
 	if longForm == nil {
 		return inteval.ReportWarning{}, false
 	}
@@ -114,7 +114,7 @@ func longFormSourceDurationWarning(longForm *experimentv1.LongFormRecipe, clips 
 	}, true
 }
 
-func sourceDurationMs(clips []exprecipe.Clip) int64 {
+func sourceDurationMs(clips []inteval.Clip) int64 {
 	var total int64
 	for _, clip := range clips {
 		sampleRate := clip.SampleRate

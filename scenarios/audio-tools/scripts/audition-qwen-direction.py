@@ -44,6 +44,8 @@ def render(recipe, checkpoint, output, device, threads, decoder_device=None):
     cursor = 0
     for item, speaker in zip(lines, speakers, strict=True):
         name, text, direction = item["id"], item["text"], item["direction"]
+        if "seed" in item:
+            torch.manual_seed(item["seed"])
         started = time.monotonic()
         wavs, sample_rate = model.generate_custom_voice(
             text=text, language="English", speaker=speaker, instruct=direction,
@@ -52,7 +54,7 @@ def render(recipe, checkpoint, output, device, threads, decoder_device=None):
             raise ValueError("Model changed sample rate between lines")
         rate = sample_rate
         wave = np.asarray(wavs[0], dtype=np.float32)
-        if not wave.size or not np.isfinite(wave).all():
+        if not wave.size or not np.isfinite(wave).all() or not np.any(wave):
             raise ValueError(f"Invalid synthesis for {name}")
         active = np.flatnonzero(np.abs(wave) > .008)
         if active.size:
@@ -63,9 +65,12 @@ def render(recipe, checkpoint, output, device, threads, decoder_device=None):
         end = cursor + len(wave)
         line_file = output / f"{name}.wav"
         sf.write(line_file, wave, rate, subtype="PCM_16")
-        segments.append(dict(line=name, start=cursor/rate, end=end/rate, text=text,
-                             direction=direction, provider=provider, file=line_file.name,
-                             sha256=hashlib.sha256(line_file.read_bytes()).hexdigest()))
+        segment = dict(line=name, start=cursor/rate, end=end/rate, text=text,
+                       direction=direction, provider=provider, file=line_file.name,
+                       sha256=hashlib.sha256(line_file.read_bytes()).hexdigest())
+        if "seed" in item:
+            segment["seed"] = item["seed"]
+        segments.append(segment)
         cursor = end
         print(f"{name}: {len(wave)/rate:.2f}s in {provider['latency_ms']/1000:.1f}s", flush=True)
     filename = f"{take_id}.wav"

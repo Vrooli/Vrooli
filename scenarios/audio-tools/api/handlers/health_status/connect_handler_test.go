@@ -111,6 +111,45 @@ func TestGetProviderHealth_GroupsByCapabilityAndSkipsRollup(t *testing.T) {
 	require.Equal(t, int32(60), resp.Msg.GetCacheTtlSeconds())
 }
 
+func TestGetProviderHealthReportsServerOutageAlongsideClientAndSpeakerAvailability(t *testing.T) {
+	available := capabilities.StatusAvailable
+	unavailable := capabilities.StatusUnavailable
+	checkers := map[string]capabilities.Checker{
+		"whisper-stt":          capmocks.NewFakeChecker(unavailable, "offline"),
+		"kokoro-tts":           capmocks.NewFakeChecker(unavailable, "offline"),
+		"speaker-verification": capmocks.NewFakeChecker(available, "speaker only"),
+		"browser-stt":          capmocks.NewFakeChecker(available, "client only"),
+		"browser-tts":          capmocks.NewFakeChecker(available, "client only"),
+	}
+	registry := capabilities.NewRegistry(capabilities.Known, checkers, time.Minute)
+	registry.SetLivenessCheckers(checkers)
+	handler := health_status.NewConnectHandler(health_status.Deps{
+		Registry: registry, Clock: scheduletest.New(canonicalNow), Logger: mocks.NewFakeLogger(),
+		DictationStream: func(context.Context, []capabilities.State) capabilities.DictationStream {
+			return capabilities.DictationStream{Status: unavailable, ProviderID: "sherpa-stt", Reason: "stream pin unavailable"}
+		},
+	})
+	result, err := handler.GetProviderHealth(context.Background(), connect.NewRequest(&hsv1.GetProviderHealthRequest{}))
+	require.NoError(t, err)
+	byCap := make(map[diagv1.Capability]*hsv1.CapabilityHealth)
+	for _, capability := range result.Msg.GetCapabilities() {
+		byCap[capability.GetCapability()] = capability
+	}
+	stt := byCap[diagv1.Capability_CAPABILITY_STT]
+	require.Equal(t, sharedv1.ProviderState_PROVIDER_STATE_UNAVAILABLE, stt.GetEffectiveState())
+	require.Equal(t, sharedv1.ProviderState_PROVIDER_STATE_UNAVAILABLE, stt.GetDictationStream().GetState())
+	require.Equal(t, "sherpa-stt", stt.GetDictationStream().GetProviderId())
+	require.Equal(t, []string{"voice-streaming"}, stt.GetProviderFeatures()["sherpa-stt"].GetFeatures())
+	require.Equal(t, "vrooli resource start sherpa-onnx", stt.GetProviderFeatures()["sherpa-stt"].GetOperatorCommand())
+	for _, p := range stt.GetProviders() {
+		if p.GetProviderId() == "browser-stt" || p.GetProviderId() == "speaker-verification" {
+			require.Equal(t, sharedv1.ProviderState_PROVIDER_STATE_AVAILABLE, p.GetState())
+		}
+	}
+	tts := byCap[diagv1.Capability_CAPABILITY_TTS]
+	require.Equal(t, sharedv1.ProviderState_PROVIDER_STATE_UNAVAILABLE, tts.GetEffectiveState())
+}
+
 func TestRefreshProviderHealth_BustsCacheAndUsesFakeClock(t *testing.T) {
 	whisper := capmocks.NewFakeChecker(capabilities.StatusAvailable, "ok")
 	checkers := map[string]capabilities.Checker{"whisper-stt": whisper}

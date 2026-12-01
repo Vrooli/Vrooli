@@ -24,6 +24,7 @@ type TTS interface {
 // and WebSocket layers remain usable in the fail-closed non-cgo build.
 type StreamingSTT interface {
 	NewStream() (STTStream, error)
+	CompositionSHA256() string
 	Close()
 }
 
@@ -83,6 +84,8 @@ func (e *limitedStreaming) release() {
 
 func (e *limitedStreaming) Close() { e.inner.Close() }
 
+func (e *limitedStreaming) CompositionSHA256() string { return e.inner.CompositionSHA256() }
+
 type limitedSTTStream struct {
 	STTStream
 	once    sync.Once
@@ -121,6 +124,8 @@ func (UnsupportedStreaming) NewStream() (STTStream, error) {
 }
 
 func (UnsupportedStreaming) Close() {}
+
+func (UnsupportedStreaming) CompositionSHA256() string { return "" }
 
 func envOr(name, fallback string) string {
 	if value := os.Getenv(name); value != "" {

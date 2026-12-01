@@ -3,6 +3,7 @@ package summarize
 import (
 	"regexp"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -73,13 +74,42 @@ func PreserveSourceAssignments(facts []SourceAssignment, summary string) string 
 func assignmentCovered(summary string, fact SourceAssignment) bool {
 	actor := strings.ToLower(fact.Actor)
 	action := strings.ToLower(fact.Action)
+	deadline := assignmentDeadlinePattern(actor, action)
 	for _, sentence := range splitSourceSentences(summary) {
-		lowerSentence := strings.ToLower(sentence)
+		lowerSentence := strings.ToLower(strings.Join(strings.Fields(sentence), " "))
 		if strings.Contains(lowerSentence, actor) && strings.Contains(lowerSentence, action) {
+			return true
+		}
+		if deadline != nil && deadline.MatchString(lowerSentence) {
 			return true
 		}
 	}
 	return false
+}
+
+// Match common spoken phrasings of a dated assignment. Keep the actor,
+// responsibility, action and exact date in the same clause.
+func assignmentDeadlinePattern(actor, action string) *regexp.Regexp {
+	task, date, hasDeadline := strings.Cut(action, " due ")
+	if !hasDeadline {
+		return nil
+	}
+	for _, article := range []string{"the ", "a ", "an "} {
+		task = strings.TrimPrefix(task, article)
+	}
+	date = strings.TrimPrefix(date, "on ")
+	datePattern := regexp.QuoteMeta(date)
+	month, rest, hasDay := strings.Cut(date, " ")
+	if fullMonth, err := time.Parse("January", month); err == nil && hasDay {
+		datePattern = "(?:" + month + "|" + strings.ToLower(fullMonth.Format("Jan")) + ") " + regexp.QuoteMeta(rest)
+	}
+	pattern, err := regexp.Compile(`(?:^|[^\pL\pN_-])` + regexp.QuoteMeta(actor) +
+		` (?:owns|handles|completes|manages|(?:will|must) (?:handle|complete)|(?:is|are) responsible for) (?:the |a |an |her |his |their )?` +
+		regexp.QuoteMeta(task) + ` (?:due(?: on)?|by) ` + datePattern + `(?:$|[^\pL\pN_-])`)
+	if err != nil {
+		return nil
+	}
+	return pattern
 }
 
 func plausibleNamedActor(actor string) bool {

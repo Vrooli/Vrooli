@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/consumeridentity"
 	"github.com/vrooli/api-core/identity"
 	"github.com/vrooli/api-core/lpbsidentity"
@@ -186,6 +187,35 @@ type lifecycleFixture struct {
 	userAuth    []string
 	serviceAuth []string
 }
+
+func TestAccountCreditAdmissionRechecksConsentAfterDispatchFence(t *testing.T) {
+	verifier := &revocableConsentVerifier{source: declaredOpenAIConsentSource()}
+	policy := NewAdmissionPolicy(nil, 4000, eligibleTestProvider).WithConsentVerifier(verifier)
+	upstream := &lifecycleFixture{dispatch: true}
+	client, err := NewAccountCreditClient("http://lpbs.test", testAccountToken("service-access"), accountCreditDoerFunc(func(r *http.Request) (*http.Response, error) {
+		if strings.HasSuffix(r.URL.Path, "/dispatch") {
+			verifier.mu.Lock()
+			verifier.revoked = true
+			verifier.mu.Unlock()
+		}
+		return upstream.Do(r)
+	}))
+	require.NoError(t, err)
+	provider := &httpProvider{}
+	coordinator, err := NewCoordinator(provider, &AccountCreditAdmission{Policy: policy, Client: client})
+	require.NoError(t, err)
+	ctx, err := WithVerifiedHumanBearer(validHumanContext(), "Bearer human-access")
+	require.NoError(t, err)
+	_, err = coordinator.Open(ctx, validAdmissionRequest())
+	require.ErrorIs(t, err, ErrConsentInvalid)
+	require.Zero(t, provider.opens.Load(), "revoked consent must fence provider contact after the wallet round trip")
+	require.Len(t, upstream.paths, 3)
+	require.True(t, strings.HasSuffix(upstream.paths[2], "/retain-uncertain"))
+}
+
+type accountCreditDoerFunc func(*http.Request) (*http.Response, error)
+
+func (fn accountCreditDoerFunc) Do(r *http.Request) (*http.Response, error) { return fn(r) }
 
 func (f *lifecycleFixture) Do(r *http.Request) (*http.Response, error) {
 	f.paths = append(f.paths, r.URL.Path)

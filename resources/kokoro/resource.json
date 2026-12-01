@@ -266,6 +266,9 @@
       "PYTHONPATH": "${RESOURCE_ARTIFACT_DIR}/source:${RESOURCE_ARTIFACT_DIR}/wheels",
       "PYTHONNOUSERSITE": "1",
       "PYTHONDONTWRITEBYTECODE": "1",
+      "OMP_NUM_THREADS": "2",
+      "MKL_NUM_THREADS": "2",
+      "OPENBLAS_NUM_THREADS": "2",
       "MODEL_DIR": "${RESOURCE_DATA_DIR}/models",
       "VOICES_DIR": "${RESOURCE_ARTIFACT_DIR}/source/api/src/voices/v1_0",
       "PHONEMIZER_ESPEAK_PATH": "/usr/bin",
@@ -312,7 +315,12 @@
     ],
     "require": "preferred",
     "cuda": {},
-    "cpu": {},
+    "cpu": {
+      "env": {
+        "USE_GPU": "false",
+        "DEVICE": "cpu"
+      }
+    },
     "claim": {
       "resource_kind": "vram",
       "default_preferred_bytes": 4294967296,

@@ -220,7 +220,7 @@ func TestImportGraphFindsDirectAndTransitiveLabImports(t *testing.T) {
 			files: map[string]string{
 				"handlers/stt/handler.go": `package stt
 import "audio-tools/internal/eval"
-var _ = eval.DefaultNormalizeOptions`,
+var _ = eval.MeasurePresentation`,
 			},
 			want: []string{"audio-tools/handlers/stt", "audio-tools/internal/eval"},
 		},

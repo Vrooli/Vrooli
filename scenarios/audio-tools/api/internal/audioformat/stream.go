@@ -73,6 +73,7 @@ func (e *Engine) NewStreamDecoder(ctx context.Context, codec Codec) (StreamDecod
 	}
 	args := []string{
 		"-nostdin", "-hide_banner", "-loglevel", "error",
+		"-protocol_whitelist", "pipe",
 		"-i", "pipe:0",
 		"-f", "s16le",
 		"-ar", fmt.Sprint(CanonicalSampleRate),
@@ -306,19 +307,36 @@ func (execProcessRunner) Start(ctx context.Context, name string, args []string) 
 }
 
 type execProcess struct {
-	cmd    *exec.Cmd
-	stdin  io.WriteCloser
-	stdout io.ReadCloser
+	cmd      *exec.Cmd
+	stdin    io.WriteCloser
+	stdout   io.ReadCloser
+	waitOnce sync.Once
+	waitErr  error
 }
 
 func (p *execProcess) Write(b []byte) (int, error) { return p.stdin.Write(b) }
-func (p *execProcess) Read(b []byte) (int, error)  { return p.stdout.Read(b) }
-func (p *execProcess) CloseInput() error           { return p.stdin.Close() }
+func (p *execProcess) Read(b []byte) (int, error) {
+	n, err := p.stdout.Read(b)
+	if err == io.EOF {
+		// ffmpeg can write a valid PCM prefix before rejecting the remaining
+		// input. Only a successful process exit makes stdout EOF conclusive.
+		if waitErr := p.wait(); waitErr != nil {
+			return n, waitErr
+		}
+	}
+	return n, err
+}
+func (p *execProcess) CloseInput() error { return p.stdin.Close() }
 
 func (p *execProcess) Close() error {
 	_ = p.stdin.Close()
 	if p.cmd.Process != nil {
 		_ = p.cmd.Process.Kill()
 	}
-	return p.cmd.Wait()
+	return p.wait()
+}
+
+func (p *execProcess) wait() error {
+	p.waitOnce.Do(func() { p.waitErr = p.cmd.Wait() })
+	return p.waitErr
 }

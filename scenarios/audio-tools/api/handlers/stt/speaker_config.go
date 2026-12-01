@@ -85,19 +85,11 @@ func appendUnique(list []string, v string) []string {
 	return append(append([]string{}, list...), v)
 }
 
-// currentSpeakerIsolation builds the per-session audio-domain isolation from
-// the live speaker-config cell + the resource client. Returns nil when speaker
-// isolation is disabled or off, so the Segmenter omits the audio-domain egress
-// stage entirely. Read once at session start — the stage never retunes mid-
-// session (mirrors how StreamConfig is snapshotted per session).
-func currentSpeakerIsolation(d Deps) egress.SpeakerIsolation {
+func currentSpeakerPolicyConfig() sttpipeline.SpeakerConfig {
 	speakerCfgMu.Lock()
 	doc := speakerCfg
 	speakerCfgMu.Unlock()
-	if !doc.Enabled || doc.Mode == "off" {
-		return nil
-	}
-	cfg := sttpipeline.SpeakerConfig{
+	return sttpipeline.SpeakerConfig{
 		Enabled:                     doc.Enabled,
 		ProfileIDs:                  doc.ProfileIDs,
 		Threshold:                   doc.Threshold,
@@ -108,7 +100,12 @@ func currentSpeakerIsolation(d Deps) egress.SpeakerIsolation {
 		MinDecisionSeconds:          doc.MinDecisionSeconds,
 		ScoreSmoothing:              doc.ScoreSmoothing,
 	}
-	return sttspeaker.NewIsolation(cfg, d.SpeakerResource, d.Logger)
+}
+
+// currentSpeakerIsolation captures the streaming verification policy when
+// the session starts.
+func currentSpeakerIsolation(d Deps) egress.SpeakerIsolation {
+	return sttspeaker.NewIsolation(currentSpeakerPolicyConfig(), d.SpeakerResource, d.Logger)
 }
 
 // currentSpeakerExtraction builds the per-session ingress extractor from the
@@ -118,19 +115,7 @@ func currentSpeakerIsolation(d Deps) egress.SpeakerIsolation {
 // currentSpeakerIsolation, and is independent of it (extraction is ingress,
 // verification is egress; they may both run).
 func currentSpeakerExtraction(d Deps) ingress.TargetExtractor {
-	speakerCfgMu.Lock()
-	doc := speakerCfg
-	speakerCfgMu.Unlock()
-	if !doc.Enabled || doc.Mode == "off" || !doc.ExtractionEnabled || len(doc.ProfileIDs) == 0 {
-		return nil
-	}
-	return sttspeaker.NewExtraction(sttpipeline.SpeakerConfig{
-		Enabled:           doc.Enabled,
-		ProfileIDs:        doc.ProfileIDs,
-		Threshold:         doc.Threshold,
-		Mode:              doc.Mode,
-		ExtractionEnabled: doc.ExtractionEnabled,
-	}, d.SpeakerResource)
+	return sttspeaker.NewExtraction(currentSpeakerPolicyConfig(), d.SpeakerResource)
 }
 
 func (h *connectHandler) GetSpeakerConfig(_ context.Context, _ *connect.Request[sttv1.GetSpeakerConfigRequest]) (*connect.Response[sttv1.GetSpeakerConfigResponse], error) {

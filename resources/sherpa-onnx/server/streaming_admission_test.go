@@ -20,6 +20,8 @@ func (e *admissionTestEngine) NewStream() (STTStream, error) {
 }
 func (*admissionTestEngine) Close() {}
 
+func (*admissionTestEngine) CompositionSHA256() string { return "" }
+
 type admissionTestStream struct{ closes int }
 
 func (*admissionTestStream) AcceptPCM([]byte) ([]STTEvent, error) { return nil, nil }

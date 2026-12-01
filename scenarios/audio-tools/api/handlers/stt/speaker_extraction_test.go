@@ -2,6 +2,8 @@ package stt
 
 import (
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -13,41 +15,47 @@ import (
 	sttspeaker "audio-tools/internal/stt/speaker"
 )
 
-// fakeExtractResource serves /v1/extract returning `cleaned` as the body plus
-// the score/matched headers the Go client parses. It records the uploaded bytes
-// so a test can assert the window was WAV-wrapped before sending.
-func fakeExtractResource(t *testing.T, cleaned []byte, matched bool) (*sttpipeline.SpeakerClient, *[]byte) {
+type extractionUploads struct {
+	input, candidate   []byte
+	profile, threshold string
+}
+
+// fakeExtractResource records the original upload and the verification request
+// so assertions can bind the proof to the exact separated audio.
+func fakeExtractResource(t *testing.T, cleaned []byte, matched bool, proof sttpipeline.SpeakerVerifyResult) (*sttpipeline.SpeakerClient, *extractionUploads) {
 	t.Helper()
-	var gotUpload []byte
+	got := &extractionUploads{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/extract" && r.Method == http.MethodPost {
-			_ = r.ParseMultipartForm(1 << 20)
-			if f, _, err := r.FormFile("audio"); err == nil {
-				buf := make([]byte, 0, 256)
-				tmp := make([]byte, 256)
-				for {
-					n, rerr := f.Read(tmp)
-					buf = append(buf, tmp[:n]...)
-					if rerr != nil {
-						break
-					}
-				}
-				_ = f.Close()
-				gotUpload = buf
-			}
+		f, _, err := r.FormFile("audio")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		defer f.Close()
+		upload, err := io.ReadAll(f)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		switch r.URL.Path {
+		case "/v1/extract":
+			got.input = upload
 			w.Header().Set("X-Speaker-Score", "0.91")
 			if matched {
 				w.Header().Set("X-Speaker-Matched", "true")
 			}
 			w.Header().Set("Content-Type", "application/octet-stream")
-			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write(cleaned)
-			return
+		case "/v1/verify":
+			got.candidate, got.profile, got.threshold = upload, r.FormValue("profile_id"), r.FormValue("threshold")
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(proof)
+		default:
+			w.WriteHeader(http.StatusNotFound)
 		}
-		w.WriteHeader(http.StatusNotFound)
 	}))
 	t.Cleanup(srv.Close)
-	return &sttpipeline.SpeakerClient{BaseURL: srv.URL, Doer: http.DefaultClient}, &gotUpload
+	return &sttpipeline.SpeakerClient{BaseURL: srv.URL, Doer: http.DefaultClient}, got
 }
 
 // TestCurrentSpeakerExtraction_NilUnlessEnabled proves the ingress extractor is
@@ -56,7 +64,7 @@ func TestCurrentSpeakerExtraction_NilUnlessEnabled(t *testing.T) {
 	resetSpeakerCfg()
 	t.Cleanup(resetSpeakerCfg)
 
-	client, _ := fakeExtractResource(t, []byte("x"), true)
+	client, _ := fakeExtractResource(t, []byte("x"), true, sttpipeline.SpeakerVerifyResult{})
 
 	// Default config (disabled) -> nil.
 	require.Nil(t, currentSpeakerExtraction(Deps{SpeakerResource: client}))
@@ -87,21 +95,63 @@ func TestCurrentSpeakerExtraction_NilUnlessEnabled(t *testing.T) {
 // PCM window for the resource and returns the cleaned canonical PCM on a match.
 func TestSpeakerExtraction_ReturnsCleanedOnMatch(t *testing.T) {
 	cleaned := []byte{9, 9, 9, 9}
-	client, upload := fakeExtractResource(t, cleaned, true)
+	client, uploads := fakeExtractResource(t, cleaned, true, sttpipeline.SpeakerVerifyResult{ProfileID: "p1", Sufficient: true, Matched: true, Score: 0.88})
 	ext := sttspeaker.NewExtraction(sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Threshold: 0.35, Mode: "filter"}, client)
 	out, err := ext.Extract(context.Background(), []byte{1, 2, 3, 4})
 	require.NoError(t, err)
 	require.Equal(t, cleaned, out, "matched profile returns the resource's cleaned audio")
 
 	// The resource received WAV-wrapped audio, not the raw PCM window.
-	require.GreaterOrEqual(t, len(*upload), 4)
-	require.Equal(t, "RIFF", string((*upload)[:4]), "PCM window is WAV-wrapped before extraction")
-	// Sanity: a freestanding WAV-wrap of the same PCM matches what was sent.
-	require.Equal(t, audioformat.WAVFromCanonicalPCM([]byte{1, 2, 3, 4}), *upload)
+	require.Equal(t, audioformat.WAVFromCanonicalPCM([]byte{1, 2, 3, 4}), uploads.input)
+	require.Equal(t, audioformat.WAVFromCanonicalPCM(cleaned), uploads.candidate)
+	require.Equal(t, "p1", uploads.profile)
+	require.Equal(t, "0.350000", uploads.threshold)
 }
 
-// TestSpeakerExtraction_PassthroughWhenNothingToDo proves the adapter degrades
-// to passthrough (returns the input) when it has nothing to isolate against.
+// A high numerical score cannot override the resource's no-match verdict, and
+// a malformed response cannot shorten the recognizer's timeline.
+func TestSpeakerExtraction_RejectsUnmatchedAndTruncatedAudio(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		cleaned []byte
+		matched bool
+		reason  string
+	}{
+		{name: "no match", cleaned: []byte{9, 9, 9, 9}, reason: "no enrolled speaker matched"},
+		{name: "truncated", cleaned: []byte{9, 9}, matched: true, reason: "2 PCM bytes for a 4-byte window"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, uploads := fakeExtractResource(t, tc.cleaned, tc.matched, sttpipeline.SpeakerVerifyResult{})
+			ext := sttspeaker.NewExtraction(sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Mode: "filter"}, client)
+			out, err := ext.Extract(t.Context(), []byte{1, 2, 3, 4})
+			require.ErrorContains(t, err, tc.reason)
+			require.Nil(t, out)
+			require.Empty(t, uploads.candidate)
+		})
+	}
+}
+
+func TestSpeakerExtraction_RequiresSufficientIdentityProof(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		proof sttpipeline.SpeakerVerifyResult
+	}{
+		{name: "candidate rejected", proof: sttpipeline.SpeakerVerifyResult{Sufficient: true, Score: .42}},
+		{name: "insufficient speech", proof: sttpipeline.SpeakerVerifyResult{Matched: true, Score: .9}},
+		{name: "verdict below policy threshold", proof: sttpipeline.SpeakerVerifyResult{Sufficient: true, Matched: true, Score: .42}},
+		{name: "different profile", proof: sttpipeline.SpeakerVerifyResult{ProfileID: "p2", Sufficient: true, Matched: true, Score: .9}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, _ := fakeExtractResource(t, []byte{9, 9, 9, 9}, true, tc.proof)
+			ext := sttspeaker.NewExtraction(sttpipeline.SpeakerConfig{Enabled: true, ExtractionEnabled: true, ProfileIDs: []string{"p1"}, Threshold: .5, Mode: "advisory"}, client)
+			out, err := ext.Extract(t.Context(), []byte{1, 2, 3, 4})
+			require.ErrorContains(t, err, "no enrolled speaker matched")
+			require.Nil(t, out)
+		})
+	}
+}
+
+// TestSpeakerExtraction_PassthroughWhenNothingToDo covers disabled extraction.
 func TestSpeakerExtraction_PassthroughWhenNothingToDo(t *testing.T) {
 	require.Nil(t, sttspeaker.NewExtraction(sttpipeline.SpeakerConfig{}, nil))
 }

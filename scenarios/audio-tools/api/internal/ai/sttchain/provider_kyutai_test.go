@@ -13,8 +13,108 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/modelcatalog"
 	"audio-tools/internal/testutil/vendorws"
 )
+
+func TestSherpaVerifiesDeclaredCompositionBeforePCM(t *testing.T) {
+	const modelID = "sherpa-zipformer-en-2023-06-26-int8"
+	model, found := modelcatalog.Default().ByID(modelID)
+	require.True(t, found)
+	require.NotEmpty(t, model.RuntimeCompositionSHA256)
+	t.Setenv("AUDIO_SHERPA_MODEL_ID", modelID)
+
+	for _, test := range []struct {
+		name, digest string
+		initialFrame string
+		accept       bool
+	}{
+		{"matches", model.RuntimeCompositionSHA256, "ready", true},
+		{"changed after health probe", strings.Repeat("0", 64), "ready", false},
+		{"legacy unverified socket", "", "ready", false},
+		{"premature transcript", "", "partial", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			type received struct {
+				digest   string
+				earlyPCM bool
+				pcm      bool
+			}
+			seen := make(chan received, 1)
+			up := websocket.Upgrader{}
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/healthz/stt" {
+					_, _ = w.Write([]byte(vendorws.EncodeJSON(map[string]any{
+						"streaming_model_loaded": true, "streaming_composition_sha256": model.RuntimeCompositionSHA256,
+					})))
+					return
+				}
+				conn, err := up.Upgrade(w, r, nil)
+				if err != nil {
+					return
+				}
+				defer conn.Close()
+				var result received
+				defer func() { seen <- result }()
+				_ = conn.SetReadDeadline(time.Now().Add(time.Second))
+				var start struct {
+					Composition string `json:"composition_sha256"`
+				}
+				if conn.ReadJSON(&start) != nil {
+					return
+				}
+				result.digest = start.Composition
+				wire := make(chan bool, 1)
+				go func() {
+					kind, _, err := conn.ReadMessage()
+					wire <- err == nil && kind == websocket.BinaryMessage
+				}()
+				select {
+				case result.earlyPCM = <-wire:
+					return
+				case <-time.After(30 * time.Millisecond):
+				}
+				if conn.WriteJSON(map[string]any{"type": test.initialFrame, "composition_sha256": test.digest, "text": "unverified"}) != nil {
+					return
+				}
+				result.pcm = <-wire
+				if result.pcm {
+					_ = conn.WriteJSON(map[string]string{"type": "done"})
+				}
+			}))
+			defer srv.Close()
+			provider := sttchain.NewSherpaProvider(srv.URL)
+			require.Equal(t, model.RuntimeModelID, provider.Model())
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			require.True(t, provider.IsServiceable(ctx))
+			chunks := make(chan sttchain.AudioChunk, 1)
+			chunks <- sttchain.AudioChunk{Audio: []byte{1, 2}}
+			close(chunks)
+			events, err := provider.TranscribeStreaming(ctx, sttchain.StreamStart{}, chunks)
+			require.NoError(t, err)
+			var ready, done, refused bool
+			for event := range events {
+				ready = ready || (event.SessionStatus != nil && event.SessionStatus.State == "ready")
+				done = done || event.Done != nil
+				refused = refused || event.Error != nil
+				require.Nil(t, event.Partial)
+			}
+			var result received
+			select {
+			case result = <-seen:
+			case <-ctx.Done():
+				t.Fatal("resource WebSocket did not report its observed frames")
+			}
+			require.Equal(t, model.RuntimeCompositionSHA256, result.digest)
+			require.False(t, result.earlyPCM)
+			require.Equal(t, test.accept, result.pcm)
+			require.Equal(t, test.accept, ready)
+			require.Equal(t, test.accept, done)
+			require.Equal(t, !test.accept, refused)
+		})
+	}
+}
 
 // wsURL rewrites an httptest http:// URL to ws:// so the gorilla dialer accepts it.
 func wsURL(httpURL string) string {

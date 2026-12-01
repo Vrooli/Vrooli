@@ -1,9 +1,13 @@
 package ttschain
 
-import "audio-tools/internal/ai/chains/tiered"
+import (
+	"context"
 
-// Chain composes Local -> BYOK -> Vrooli TTS providers when LocalFirst is
-// enabled (the production speech policy). Streaming remains
+	"audio-tools/internal/ai/chains/tiered"
+)
+
+// Chain composes automatic Local/BYOK and explicit hosted batch synthesis.
+// Streaming remains
 // capability-specific in stream.go and uses the embedded typed providers.
 type Chain struct {
 	*tiered.CredentialProviderChain[Request, *Result, LocalProvider, BYOKProvider, VrooliProvider]
@@ -48,6 +52,16 @@ func NewChain(opts Options) *Chain {
 		(*LocalProvider).Synthesize, (*LocalProvider).IsAvailable,
 		(*BYOKProvider).Synthesize, (*BYOKProvider).IsAvailable,
 		(*VrooliProvider).Synthesize, (*VrooliProvider).IsAvailable,
-		func(req Request) bool { return req.BYOKKey != "" }, func(req Request) bool { return req.LPBSToken != "" },
+		func(req Request) bool { return req.BYOKKey != "" }, func(req Request) bool { return req.HostedBatch && req.OperationID != "" && req.LPBSToken != "" },
 		ErrUnknownBYOKProvider, ErrMissingBYOKProvider, ErrInsufficientCredits, ErrAllProvidersFailed, "tts"), localFirst: opts.LocalFirst}
+}
+
+func (c *Chain) Execute(ctx context.Context, req Request) (*Result, error) {
+	if req.HostedBatch {
+		if !c.Eligible(ctx, tiered.SlotVrooli, req) {
+			return nil, ErrHostedBatchUnavailable
+		}
+		return c.Vrooli.Synthesize(ctx, req)
+	}
+	return c.Coordinator.Execute(ctx, req)
 }

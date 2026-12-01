@@ -4,7 +4,7 @@
 //   createAudioFilterChain (AudioContext wiring),
 //   createPassiveCapturePipeline (AudioContext wiring + ring-buffer write).
 
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   AudioRingBuffer,
@@ -342,6 +342,8 @@ describe("createPassiveCapturePipeline", () => {
     ringBuffer = new AudioRingBuffer(3, 16000);
   });
 
+  afterEach(() => vi.unstubAllGlobals());
+
   it("returns analyser and nodes array", async () => {
     const result = await createPassiveCapturePipeline(
       ctx as unknown as AudioContext,
@@ -352,13 +354,23 @@ describe("createPassiveCapturePipeline", () => {
     expect(result).toHaveProperty("nodes");
   });
 
-  it("creates a ScriptProcessorNode for PCM capture", async () => {
+  it.each(["unavailable", "blocked"])("uses 1024-sample mono fallback when AudioWorklet is %s", async (mode) => {
+    const addModule = vi.fn().mockRejectedValue(new Error("Worklet module blocked"));
+    if (mode === "blocked") {
+      Object.assign(ctx, { audioWorklet: { addModule } });
+      vi.stubGlobal("AudioWorkletNode", vi.fn());
+      vi.stubGlobal("URL", class extends URL {
+        static createObjectURL() { return "blob:passive-wake-test"; }
+        static revokeObjectURL() {}
+      });
+    }
     await createPassiveCapturePipeline(
       ctx as unknown as AudioContext,
       source as unknown as MediaStreamAudioSourceNode,
       ringBuffer,
     );
-    expect(ctx.createScriptProcessor).toHaveBeenCalledWith(4096, 1, 1);
+    if (mode === "blocked") expect(addModule).toHaveBeenCalledOnce();
+    expect(ctx.createScriptProcessor).toHaveBeenCalledExactlyOnceWith(1024, 1, 1);
   });
 
   it("returns 5 nodes in the nodes array", async () => {
@@ -400,11 +412,13 @@ describe("createPassiveCapturePipeline", () => {
     expect(out[2]).toBeCloseTo(0.3, 5);
   });
 
-  it("pass-through copies input to output buffer", async () => {
+  it("hands each PCM frame to the sink once and keeps microphone playback muted", async () => {
+    const sink = vi.fn();
     await createPassiveCapturePipeline(
       ctx as unknown as AudioContext,
       source as unknown as MediaStreamAudioSourceNode,
       ringBuffer,
+      sink,
     );
     const processor = ctx.createScriptProcessor.mock.results[0]!.value;
 
@@ -417,8 +431,13 @@ describe("createPassiveCapturePipeline", () => {
     } as unknown as AudioProcessingEvent;
 
     processor.onaudioprocess(fakeEvent);
-    // Float32Array precision — use closeTo
-    expect(outputData[0]).toBeCloseTo(0.5, 5);
-    expect(outputData[1]).toBeCloseTo(0.6, 5);
+    expect(sink).toHaveBeenCalledExactlyOnceWith(inputData);
+    expect(ringBuffer.totalWritten).toBe(0);
+    expect(outputData).toEqual(inputData);
+    const silentGain = ctx.createGain.mock.results[0]?.value;
+    expect(silentGain.gain.value).toBe(0);
+    expect(processor.connect).toHaveBeenCalledWith(silentGain);
+    expect(silentGain.connect).toHaveBeenCalledWith(ctx.destination);
+    expect(ctx.createMediaStreamDestination).not.toHaveBeenCalled();
   });
 });

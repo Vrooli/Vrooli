@@ -2,11 +2,29 @@ package ttschain
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"audio-tools/internal/controlplane"
 )
+
+func TestCLIBackendEnsurerCannotReclaimOtherWorkloads(t *testing.T) {
+	var got []string
+	client := controlplane.NewForTest("vrooli", func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		got = args
+		return nil, nil
+	})
+	if err := newCLIBackendEnsurer(client, "kale-tts").EnsureRunning(context.Background(), "kale-tts"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"resource", "start", "kale-tts", "--no-reclaim"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("startup arguments = %v, want %v", got, want)
+	}
+}
 
 func TestBackendEnsurerSingleFlightsConcurrentStartsAndCachesResult(t *testing.T) {
 	var starts atomic.Int32

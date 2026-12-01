@@ -6,7 +6,7 @@ import {
   SuiteOverall_Status,
 } from "@vrooli/proto-types/audio-tools/v1/diagnostics/diagnostics_pb";
 import { SummarizeService, SummarizeLevel } from "@vrooli/proto-types/audio-tools/v1/summarize/summarize_pb";
-import { STTService } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
+import { STTService, type TranscribeResponse, type WordTimestamp } from "@vrooli/proto-types/audio-tools/v1/stt/stt_pb";
 import { transport } from "../api/client";
 import { tryCall, type Result } from "./result";
 import { normalizeConnectError } from "./settings";
@@ -103,6 +103,26 @@ export async function summarize(
 export interface TranscribeResult {
   text: string;
   trace: ProviderTrace;
+  durationSeconds?: number;
+  wordTimestamps?: WordTimestamp[];
+}
+
+export async function recordingTranscriptionInput(file: File) {
+  return { audio: new Uint8Array(await file.arrayBuffer()), format: AudioFormat.WAV };
+}
+
+export function transcriptionResult(response: TranscribeResponse): TranscribeResult {
+  return {
+    text: response.text,
+    durationSeconds: response.durationSeconds,
+    wordTimestamps: response.wordTimestamps,
+    trace: {
+      providerTier: providerTierLabel(response.providerTier),
+      providerId: response.providerId,
+      modelId: response.modelId,
+      latencyMs: response.latencyMs,
+    },
+  };
 }
 
 /**
@@ -342,7 +362,7 @@ export async function transcribe(file: File): Promise<Result<TranscribeResult>> 
     let resp;
     try {
       resp = await sttClient.transcribe(
-        { audio: new Uint8Array(await file.arrayBuffer()), format: AudioFormat.WAV },
+        await recordingTranscriptionInput(file),
         { signal: controller.signal },
       );
     } catch (e) {
@@ -350,14 +370,6 @@ export async function transcribe(file: File): Promise<Result<TranscribeResult>> 
     } finally {
       clearTimeout(timeout);
     }
-    return {
-      text: resp.text,
-      trace: {
-        providerTier: providerTierLabel(resp.providerTier),
-        providerId: resp.providerId,
-        modelId: resp.modelId,
-        latencyMs: resp.latencyMs,
-      },
-    };
+    return transcriptionResult(resp);
   });
 }

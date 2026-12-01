@@ -11,6 +11,7 @@ import (
 	"audio-tools/internal/protoint"
 
 	capabilityregistry "github.com/vrooli/vrooli/packages/capability-registry-go"
+	diagv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/diagnostics"
 	hsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/health_status"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/shared"
 )
@@ -73,7 +74,7 @@ func (h *connectHandler) snapshot(ctx context.Context, force bool) (healthSnapsh
 		states = h.deps.Registry.ResolveLiveness(ctx)
 	}
 	return healthSnapshot{
-		capabilities:    buildCapabilities(states, h.deps.Latency),
+		capabilities:    h.buildCapabilities(ctx, states),
 		generatedAt:     h.deps.Clock.Now().UTC().Format(time.RFC3339),
 		cacheTTLSeconds: ttlSeconds(h.deps.Registry.CacheTTL()),
 	}, nil
@@ -98,13 +99,33 @@ func (h *connectHandler) StreamProviderHealth(ctx context.Context, _ *connect.Re
 			states := h.deps.Registry.ResolveLiveness(ctx)
 			event := &hsv1.ProviderHealthEvent{
 				GeneratedAt:  h.deps.Clock.Now().UTC().Format(time.RFC3339),
-				Capabilities: buildCapabilities(states, h.deps.Latency),
+				Capabilities: h.buildCapabilities(ctx, states),
 			}
 			if err := stream.Send(event); err != nil {
 				return err
 			}
 		}
 	}
+}
+
+func (h *connectHandler) buildCapabilities(ctx context.Context, states []capabilities.State) []*hsv1.CapabilityHealth {
+	groups := buildCapabilities(states, h.deps.Latency)
+	if h.deps.DictationStream == nil {
+		return groups
+	}
+	for _, group := range groups {
+		if group.GetCapability() == diagv1.Capability_CAPABILITY_STT {
+			readiness := h.deps.DictationStream(ctx, states)
+			group.DictationStream = &hsv1.DictationStreamReadiness{
+				State:           stateToProto(readiness.Status),
+				ProviderId:      readiness.ProviderID,
+				Reason:          readiness.Reason,
+				OperatorCommand: readiness.OperatorCommand,
+			}
+			break
+		}
+	}
+	return groups
 }
 
 func ttlSeconds(d time.Duration) int32 {
@@ -128,7 +149,12 @@ func buildCapabilities(states []capabilities.State, latency *capabilities.Latenc
 	out := make([]*hsv1.CapabilityHealth, 0, len(groups))
 	for _, group := range groups {
 		providers := make([]*sharedv1.ProviderHealth, 0, len(group.Providers))
+		features := make(map[string]*hsv1.ProviderFeatures, len(group.Providers))
 		for _, st := range group.Providers {
+			features[st.ID] = &hsv1.ProviderFeatures{
+				Features:        st.Features,
+				OperatorCommand: st.OperatorCommand,
+			}
 			row := &sharedv1.ProviderHealth{
 				Capability:    group.Capability,
 				Tier:          capabilities.TierForProviderID(st.Def.ID),
@@ -152,9 +178,10 @@ func buildCapabilities(states []capabilities.State, latency *capabilities.Latenc
 			providers = append(providers, row)
 		}
 		out = append(out, &hsv1.CapabilityHealth{
-			Capability:     group.Capability,
-			Providers:      providers,
-			EffectiveState: effectiveState(group.Providers),
+			Capability:       group.Capability,
+			Providers:        providers,
+			EffectiveState:   effectiveState(group.ServerProviders),
+			ProviderFeatures: features,
 		})
 	}
 	return out
@@ -180,7 +207,7 @@ func effectiveState(states []capabilities.State) sharedv1.ProviderState {
 	if hasUnknown {
 		return sharedv1.ProviderState_PROVIDER_STATE_UNKNOWN
 	}
-	return sharedv1.ProviderState_PROVIDER_STATE_UNSPECIFIED
+	return sharedv1.ProviderState_PROVIDER_STATE_UNKNOWN
 }
 
 func stateToProto(s capabilities.Status) sharedv1.ProviderState {

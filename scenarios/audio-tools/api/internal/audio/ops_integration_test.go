@@ -106,20 +106,27 @@ func probeDuration(t *testing.T, audio []byte) float64 {
 	return meta.DurationSeconds
 }
 
-// TestIntegrationTrimUsesAbsoluteEnd is the regression for the -to
-// placement bug: with an input -ss, an output -to was measured on the
-// post-seek timeline, so Trim(2,5) produced 5 seconds instead of 3.
+// Nonzero pipe cuts must preserve the requested PCM range and finish the WAV.
 func TestIntegrationTrimUsesAbsoluteEnd(t *testing.T) {
 	requireRealFFmpeg(t)
 	src := sineWAV(t, 4, 8000)
 
-	out, err := Trim(context.Background(), src, "wav", 1, 2, "")
+	out, err := Trim(context.Background(), src, "wav", 0.31, 1.02, "")
 	if err != nil {
 		t.Fatalf("Trim: %v", err)
 	}
-	got := probeDuration(t, out)
-	if math.Abs(got-1) > 0.1 {
-		t.Fatalf("trimmed duration = %.3fs, want ~1.0s", got)
+	if binary.LittleEndian.Uint32(out[4:8]) != uint32(len(out)-8) {
+		t.Fatal("trimmed WAV has an unfinished RIFF length")
+	}
+	got := wavSamples(t, out)
+	want := wavSamples(t, src)[2480:8160]
+	if len(got) != len(want) {
+		t.Fatalf("trimmed %d samples, want %d", len(got), len(want))
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("trimmed sample %d = %d, want %d", i, got[i], want[i])
+		}
 	}
 }
 

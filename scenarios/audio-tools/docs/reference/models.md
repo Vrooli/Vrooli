@@ -3,7 +3,7 @@
 <!-- Generated from api/internal/modelcatalog/models.seed.json. Do not edit by hand.
      Regenerate from api/ with: go run ./internal/modelcatalog/cmd/render-models -->
 
-Generated 2026-11-20 from `api/internal/modelcatalog/models.seed.json` (schema `1.0.0`, 35 records).
+Generated 2026-11-20 from `api/internal/modelcatalog/models.seed.json` (schema `1.0.0`, 38 records).
 
 Model choice is data plus evidence. This is the audio-tools analogue of image-tools' `models/registry.seed.json`: one record per model or voice family, carrying stable provider ids, STT engine ids, licence and commercial eligibility, readiness, the hardware envelope, and benchmark evidence. Consumers ask `api/internal/modelcatalog` instead of hardcoding engine ids.
 
@@ -39,10 +39,12 @@ Entry points: `All`, `ByCapability`, `ByProvider`, `ByEngine`, `CandidatesFor`, 
 | `kyutai-stt-1b-en-fr` | kyutai-stt | kyutai | — | kyutai |  |  | `kyutai-stt/moshi-weights` | 1B | 2000 MB | en, fr | CC-BY-4.0 | yes | available | — | — | fast | not promoted |
 | `kyutai-stt-2.6b-en` | kyutai-stt | kyutai | — | kyutai |  |  | — | 2.6B | 5200 MB | en | CC-BY-4.0 | yes | candidate | — | — | quality | not promoted |
 | `sherpa-zipformer-en-2023-06-26` | sherpa-stt | sherpa-streaming | sherpa-streaming | sherpa-onnx | sherpa-onnx/streaming-zipformer-en-2023-06-26 |  | `sherpa-onnx/streaming-zipformer-en-2023-06-26` | unknown | 310 MB | en | Apache-2.0 | yes | available | — | — | fast, edge | legacy exception |
+| `sherpa-zipformer-en-2023-06-26-int8` | sherpa-stt | sherpa-streaming | — | sherpa-onnx | sherpa-onnx/streaming-zipformer-en-2023-06-26-int8-composition |  | `sherpa-onnx/streaming-zipformer-en-2023-06-26` | unknown | 71 MB | en | Apache-2.0 | yes | candidate | — | — | fast, edge | not promoted |
 | `sherpa-zipformer-en-20m-2023-02-17` | sherpa-stt | — | — | sherpa-onnx | sherpa-onnx/streaming-zipformer-en-20M-2023-02-17 |  | — | 20M | 44 MB | en | Apache-2.0 | yes | candidate | — | — | fast, edge | not promoted |
 | `sherpa-zipformer-en-kroko-2025-08-06` | sherpa-stt | sherpa-streaming | — | sherpa-onnx |  |  | `sherpa-onnx/streaming-zipformer-en-kroko-2025-08-06` | unknown | 68 MB | en | CC-BY-SA-4.0 (community model) | unknown | available | — | — | edge | not promoted |
 | `rumble-2-flash` | rumble-stt | — | — | vllm | Reson8/Rumble-2-Flash | vllm-openai-chat-audio | — | 0.5B | 1390 MB | en, mul | Apache-2.0 | yes | candidate | — | — | quality | not promoted |
-| `openai-whisper-1` | openai-whisper | — | — | byok |  |  | — | vendor-managed | — | en, mul | Proprietary service terms | yes | available | — | — | quality | not promoted |
+| `gpt-transcribe` | openai-whisper | — | — | byok |  |  | — | vendor-managed | — | en, mul | Proprietary service terms | yes | available | — | — | quality | not promoted |
+| `openai-whisper-1` | openai-whisper | — | — | byok |  |  | — | vendor-managed | — | en, mul | Proprietary service terms | yes | watch | — | — | quality | not promoted |
 | `deepgram-nova-3` | deepgram | — | — | byok |  |  | — | vendor-managed | — | en, mul | Proprietary service terms | yes | available | — | — | fast | not promoted |
 
 ## Text to speech (tts)
@@ -59,6 +61,7 @@ Entry points: `All`, `ByCapability`, `ByProvider`, `ByEngine`, `CandidatesFor`, 
 | `sopro-v2-turbo-voice-cloning` | sopro-tts | — | — | pytorch | samuel-vitorino/sopro-v2-turbo |  | — | 120M | 952 MB | en, pt, fr, de | Apache-2.0 | yes | candidate | — | — | edge | not promoted |
 | `verba-tts-indic-zero` | verba-tts | — | — | browser |  |  | — | 1.8M | 7.6 MB | en, hi, bn, ta, te, mr, gu, kn, ml, pa, or, as | unknown | unknown | watch | — | — | edge | not promoted |
 | `openai-tts-1` | openai-tts | — | — | byok |  |  | — | vendor-managed | — | en, mul | Proprietary service terms | yes | available | — | — | quality | not promoted |
+| `gpt-realtime-2.1-mini` | openai-tts | — | — | byok |  |  | — | vendor-managed | — | en, mul | Proprietary service terms | yes | candidate | — | — | quality | not promoted |
 | `elevenlabs-multilingual-v2` | elevenlabs | — | — | byok |  |  | — | vendor-managed | — | mul | Proprietary service terms | yes | available | — | — | quality | not promoted |
 
 ## Summarization (summarize)
@@ -128,9 +131,11 @@ Records that are not both available and commercially clear. A caution is not a s
 
 - `whisper-large-v3` — readiness `candidate`, commercial `yes`. ~3.1 GB ggml artifact. The 6 GB VRAM figure is an operational comfort estimate, not a measured floor; CPU inference works but is slow.
 - `kyutai-stt-2.6b-en` — readiness `candidate`, commercial `yes`. Candidate quality tier. The 16 GB VRAM figure is an estimate for the 2.6B checkpoint plus decoder overhead and is not measured on this host.
+- `sherpa-zipformer-en-2023-06-26-int8` — readiness `candidate`, commercial `yes`. Explicit local attachment candidate. The running adapter must confirm the declared digest before audio. Fresh signed acquisition, device qualification, and human review remain open.
 - `sherpa-zipformer-en-20m-2023-02-17` — readiness `candidate`, commercial `yes`. Registry-only candidate. The existing sherpa-onnx online Zipformer runtime is protocol-compatible with this model's encoder/decoder/joiner layout, but the managed resource pins and loads the 310 MB 2023-06-26 model and has no selectable model-dir route. No artifact is declared or acquired for this candidate, and no model default changes. Add a separately pinned resource artifact and runtime selection only after checksum, corpus quality, latency, memory, and platform qualification.
 - `sherpa-zipformer-en-kroko-2025-08-06` — readiness `available`, commercial `unknown`. The Kroko community model is CC-BY-SA-4.0: commercial use is permitted but derivative distributions carry share-alike and attribution obligations. Kroko sells a separate commercial/OEM licence. Treat a commercial deployment as requiring a licence review until the operator confirms one.
 - `rumble-2-flash` — readiness `candidate`, commercial `yes`. Batch ASR, not native streaming. The public model repository is 1.39 GB (1.02 GB main safetensors plus a 357 MB CTC head). Exact runtime RAM/VRAM requirements are unmeasured; the 2 GB VRAM value is only a registry lower-bound estimate, not a qualification. The upstream model card documents vLLM and Transformers GPU-oriented paths. This is not a default: the opt-in endpoint adapter exists; explicit unary selection remains unavailable unless the configured endpoint serves this model. No managed resource exists and quality/runtime qualification remains open.
+- `openai-whisper-1` — readiness `watch`, commercial `yes`. OpenAI announced shutdown on 2027-02-26. Historical model identity; GPT-Transcribe owns the shipped provider declaration.
 - `kokoro-82m-v1.0-sherpa-int8` — readiness `candidate`, commercial `yes`. Explicit Sherpa-hosted quantized Kokoro route. Candidate status reflects incomplete runtime lifecycle and quality qualification; it is not the default model.
 - `kale-tts-1-nano` — readiness `candidate`, commercial `yes`. Conditional product auto route: Kale Nano is tried before Kokoro when the Kale runtime is healthy; this does not promote Kale or change model resolve's Kokoro default. The pinned public, non-gated Hugging Face revision b6ce1887268c3667994fc3b0b2c82887c069915c declares Apache-2.0 in card metadata (last modified 2026-11-19); the training dataset is CC BY 4.0 and third-party frontend notices remain applicable. The int8 CPU ONNX artifact is 14.77 MB with upstream SHA256 4d5269974de4fba7a66f947608a9a5381b4e39c1a8a6073df6001ab7e7f76288; the complete installed model bundle is about 20 MB including voice assets. A checksum-pinned Linux/amd64 CPU runtime and product route exist, but joined multi-voice quality, lifecycle reliability, latency, memory, platform, and license receipts are incomplete. Keep candidate.
 - `kale-tts-1-tiny` — readiness `candidate`, commercial `yes`. Public weights are available at upstream revision 69011009e3380f1cc8fe990cbb55b799bde8455a, but its model card still says DRAFT, NOT PUBLISHED. The int8 CPU ONNX artifact is about 79.9 MB. The graph requires Kale's own ONNX Runtime frontend/server; it is not compatible with sherpa's current Kokoro adapter. Keep candidate until the scenario pins the full runtime bundle and qualifies output quality, latency, licensing notices, and resource use.
@@ -139,6 +144,7 @@ Records that are not both available and commercially clear. A caution is not a s
 - `reverb-tts` — readiness `experimental`, commercial `no`. Weights are CC BY-NC 4.0: non-commercial use only, with attribution. Commercial use requires a negotiated licence from Software Mansion. Runtime code is Apache-2.0.
 - `sopro-v2-turbo-voice-cloning` — readiness `candidate`, commercial `yes`. Compact voice-cloning candidate only; not selectable or default-eligible. Audio Tools must implement source-bound permission and revocation, transient reference-audio handling with bounded deletion, an isolated adapter/runtime, dependency-license review, and held-out quality/resource qualification before routing.
 - `verba-tts-indic-zero` — readiness `watch`, commercial `unknown`. No confirmed licence or public release was found. Treat every use as unlicensed until the owner publishes terms.
+- `gpt-realtime-2.1-mini` — readiness `candidate`, commercial `yes`. Available in an alternate provider catalog for qualification only. The shipped adapter still selects legacy Speech API. The Realtime vendor voice list excludes nova and onyx used by current presets.
 - `gemma3:4b` — readiness `candidate`, commercial `yes`. 3.3 GB is the quantized pull size. Do not pull without operator approval.
 - `phi4-mini:3.8b` — readiness `candidate`, commercial `yes`. 2.5 GB is the quantized pull size. Lower-latency fallback role candidate.
 - `gpt-live-1.1` — readiness `candidate`, commercial `yes`. Hosted full-duplex multilingual voice model. Catalogued for source, readiness, and published rate visibility; Audio Tools integration and qualification are incomplete, so this model is not runnable or qualified.

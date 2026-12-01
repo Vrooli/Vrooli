@@ -20,6 +20,7 @@ const SpeakerVerificationPage = lazy(() => import("./features/admin/SpeakerVerif
 const WakeWordPage = lazy(() => import("./features/admin/WakeWordPage").then((m) => ({ default: m.WakeWordPage })));
 const StreamConfigPage = lazy(() => import("./features/admin/StreamConfigPage").then((m) => ({ default: m.StreamConfigPage })));
 const DictationStudioPage = lazy(() => import("./features/dictation-studio/DictationStudioPage").then((m) => ({ default: m.DictationStudioPage })));
+const ConversationPage = lazy(() => import("./features/conversation/ConversationPage").then((m) => ({ default: m.ConversationPage })));
 const NotFoundPage = lazy(() => import("./features/not-found/NotFoundPage").then((m) => ({ default: m.NotFoundPage })));
 const AudioIntegrationRoute = lazy(() => import("./routes/AudioIntegrationRoute").then((m) => ({ default: m.AudioIntegrationRoute })));
 
@@ -41,6 +42,7 @@ export default function App() {
               <Route index element={<OverviewPage />} />
               <Route path="diagnostics" element={<AudioIntegrationRoute><DiagnosticsPage /></AudioIntegrationRoute>} />
               <Route path="dictation-studio" element={<AudioIntegrationRoute><DictationStudioPage /></AudioIntegrationRoute>} />
+              <Route path="conversation" element={<ConversationPage />} />
               <Route path="status" element={<StatusPage />} />
               <Route path="configuration" element={<ConfigurationPage />} />
               <Route path="voices" element={<VoicesPage />} />

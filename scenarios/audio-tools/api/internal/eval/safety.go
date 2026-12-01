@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	sttchain "audio-tools/internal/ai/sttchain"
+	"audio-tools/internal/transcriptmetrics"
 )
 
 // EvaluateSafety computes the phase-7 hard gates for one clip. WER remains
@@ -43,11 +44,11 @@ func detectRetractions(timeline []CommitState) []RetractionEvent {
 	if len(timeline) < 2 {
 		return out
 	}
-	norm := DefaultNormalizeOptions()
+	norm := transcriptmetrics.DefaultNormalizeOptions()
 	prevText := timeline[0].Text
-	prev := Tokenize(prevText, norm)
+	prev := transcriptmetrics.Tokenize(prevText, norm)
 	for _, state := range timeline[1:] {
-		current := Tokenize(state.Text, norm)
+		current := transcriptmetrics.Tokenize(state.Text, norm)
 		if !tokensPrefix(prev, current) {
 			out = append(out, RetractionEvent{
 				PreviousText: prevText,

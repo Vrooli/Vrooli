@@ -227,6 +227,9 @@ func runFfmpegAt(ctx context.Context, input []byte, logLevel string, args ...str
 		// instead of a bare Internal error.
 		return nil, stderr, fmt.Errorf("%w: %w", ErrFfmpegExec, err)
 	}
+	if err := CompleteStreamedWAV(stdout); err != nil {
+		return nil, stderr, err
+	}
 	return stdout, stderr, nil
 }
 
@@ -247,20 +250,13 @@ func ffmpegBaseArgsAt(level string) []string {
 // Transcode pipes audio through ffmpeg to produce the requested
 // sample rate / channels / format. Sensible defaults: 16 kHz mono WAV.
 func Transcode(ctx context.Context, audio []byte) ([]byte, error) {
-	out, err := runFfmpeg(ctx, audio,
+	return runFfmpeg(ctx, audio,
 		"-i", "pipe:0",
 		"-ar", "16000",
 		"-ac", "1",
 		"-f", "wav",
 		"pipe:1",
 	)
-	if err != nil {
-		return nil, err
-	}
-	if err := finalizeStreamedWAV(out); err != nil {
-		return nil, err
-	}
-	return out, nil
 }
 
 // TranscodeOpts lets handlers parameterise sample-rate/channels/bitrate.
@@ -287,11 +283,7 @@ func TranscodeWithInput(ctx context.Context, audio []byte, inFormat, outFormat s
 	if outFormat == "" {
 		outFormat = "wav"
 	}
-	args := make([]string, 0, 12)
-	if inFormat != "" {
-		args = append(args, "-f", demuxerFor(inFormat))
-	}
-	args = append(args, "-i", "pipe:0")
+	args := append(inputFormatArgs(inFormat), "-i", "pipe:0")
 	if sampleRate > 0 {
 		args = append(args, "-ar", fmt.Sprint(sampleRate))
 	}
@@ -302,16 +294,7 @@ func TranscodeWithInput(ctx context.Context, audio []byte, inFormat, outFormat s
 		args = append(args, "-b:a", fmt.Sprint(bitrate))
 	}
 	args = append(args, "-f", muxerFor(outFormat), "pipe:1")
-	out, err := runFfmpeg(ctx, audio, args...)
-	if err != nil {
-		return nil, err
-	}
-	if muxerFor(outFormat) == "wav" {
-		if err := finalizeStreamedWAV(out); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	return runFfmpeg(ctx, audio, args...)
 }
 
 // ChangeSpeed applies pitch-preserving audio tempo adjustment and returns WAV.
@@ -330,42 +313,38 @@ func ChangeSpeed(ctx context.Context, audio []byte, speed float64) ([]byte, erro
 		remaining /= 2
 	}
 	filters = append(filters, "atempo="+strconv.FormatFloat(remaining, 'f', -1, 64))
-	output, err := runFfmpeg(ctx, audio,
+	return runFfmpeg(ctx, audio,
 		"-i", "pipe:0",
 		"-map", "0:a:0",
 		"-filter:a", strings.Join(filters, ","),
 		"-f", "wav",
 		"pipe:1",
 	)
-	if err != nil {
-		return nil, err
-	}
-	if err := finalizeStreamedWAV(output); err != nil {
-		return nil, err
-	}
-	return output, nil
 }
 
-// ffmpeg writes 0xffffffff sizes when streaming WAV to stdout. Those sentinels
-// work for a live pipe but not for a cached, finite response; replace them with
-// the captured byte lengths before returning the synthesized audio.
-func finalizeStreamedWAV(wav []byte) error {
-	if len(wav) < 12 || string(wav[:4]) != "RIFF" || string(wav[8:12]) != "WAVE" {
-		return fmt.Errorf("%w: ffmpeg speed transform did not return RIFF/WAVE", ErrFfmpegExec)
+// CompleteStreamedWAV replaces the open-ended RIFF lengths ffmpeg and PyAV
+// use for pipes. Other formats and finite WAV files pass through.
+func CompleteStreamedWAV(wav []byte) error {
+	if len(wav) < 12 || string(wav[:4]) != "RIFF" || string(wav[8:12]) != "WAVE" || binary.LittleEndian.Uint32(wav[4:8]) != math.MaxUint32 {
+		return nil
 	}
 	if uint64(len(wav)-8) > math.MaxUint32 {
 		return fmt.Errorf("%w: transformed WAV exceeds RIFF size limit", ErrFfmpegExec)
 	}
-	binary.LittleEndian.PutUint32(wav[4:8], uint32(len(wav)-8))
 	for offset := 12; offset+8 <= len(wav); {
 		tag := string(wav[offset : offset+4])
 		chunkSize := binary.LittleEndian.Uint32(wav[offset+4 : offset+8])
 		if tag == "data" {
-			dataSize := len(wav) - offset - 8
-			if uint64(dataSize) > math.MaxUint32 {
-				return fmt.Errorf("%w: transformed WAV data exceeds RIFF size limit", ErrFfmpegExec)
+			available := uint64(len(wav) - offset - 8)
+			if available == 0 || chunkSize == 0 {
+				return fmt.Errorf("%w: WAV has no audio samples", ErrFfmpegExec)
 			}
-			binary.LittleEndian.PutUint32(wav[offset+4:offset+8], uint32(dataSize))
+			if chunkSize == math.MaxUint32 {
+				binary.LittleEndian.PutUint32(wav[offset+4:offset+8], uint32(available))
+			} else if uint64(chunkSize) > available {
+				return fmt.Errorf("%w: invalid WAV data chunk size", ErrFfmpegExec)
+			}
+			binary.LittleEndian.PutUint32(wav[4:8], uint32(len(wav)-8))
 			return nil
 		}
 		if chunkSize == math.MaxUint32 {

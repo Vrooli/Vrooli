@@ -126,7 +126,7 @@ func acceptanceJoinMachineJSON(sources map[string]compositeSource, missing []str
 func selectCompositeSources(items []*experimentv1.QualificationEvidence, now time.Time) (map[string]compositeSource, []string) {
 	selected := make(map[string]compositeSource)
 	for _, item := range items {
-		if item == nil || !item.GetPassed() || strings.TrimSpace(item.GetArtifactRef()) == "" {
+		if item == nil || !item.GetPassed() || strings.TrimSpace(item.GetArtifactRef()) == "" || item.GetEngineId() == "acceptance-join" {
 			continue
 		}
 		observed := item.GetObservedAt()
@@ -152,6 +152,11 @@ func selectCompositeSources(items []*experimentv1.QualificationEvidence, now tim
 			if details, ok := envelope["details"].(map[string]any); ok {
 				lane, _ = details["execution_lane"].(string)
 			}
+		}
+		// The join's observation time is when it was assembled. Using it as a
+		// source would renew expired evidence and discard its original lane.
+		if lane == "composite" {
+			continue
 		}
 		if lane == "" {
 			lane = "owner-unspecified"

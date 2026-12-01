@@ -38,6 +38,7 @@ export const voiceCoreServices: VoiceCoreServices = {
         ? {
             label: config.template.label,
             updatedAt: config.template.updatedAt,
+            threshold: config.template.threshold > 0 ? config.template.threshold : undefined,
             samples: config.template.samples as unknown as Array<{ audio: Uint8Array }>,
           }
         : null,

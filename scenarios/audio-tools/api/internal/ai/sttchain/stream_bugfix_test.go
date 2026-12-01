@@ -68,21 +68,20 @@ func TestChain_FallbackReasonRedactsCredentials(t *testing.T) {
 			Err: fmt.Errorf("adapter rejected api key %s", key),
 		},
 	})
-	vrooli := sttchain.NewVrooliProvider(&sttmocks.FakeVrooliClient{
-		Available: true,
-		Result:    &sttchain.Result{Text: "vrooli-text"},
-	})
+	local := &sttchain.LocalProvider{BatchProvider: *sttchain.NewBatchProvider("fixture-local", &batchBackendStub{
+		result: sttchain.BatchResult{Text: "local-text"},
+	}, nil)}
 	c := sttchain.NewChain(sttchain.Options{
-		EnableBYOK: true, EnableVrooli: true, BYOK: byok, Vrooli: vrooli,
+		EnableBYOK: true, EnableLocal: true, BYOK: byok, Local: local,
 	})
 
 	var event tiered.FallbackEvent
 	ctx := tiered.WithOnFallback(context.Background(), func(ev tiered.FallbackEvent) { event = ev })
 	res, err := c.Execute(ctx, sttchain.Request{BYOKProvider: "x", BYOKKey: key, LPBSToken: "lpbs-token"})
 	require.NoError(t, err)
-	require.Equal(t, "vrooli-text", res.Text)
+	require.Equal(t, "local-text", res.Text)
 	require.Equal(t, tiered.SlotBYOK, event.From)
-	require.Equal(t, tiered.SlotVrooli, event.To)
+	require.Equal(t, tiered.SlotLocal, event.To)
 	require.NotContains(t, event.Reason, key)
 	require.Contains(t, event.Reason, "[redacted]")
 }

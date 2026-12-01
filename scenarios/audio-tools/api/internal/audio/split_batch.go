@@ -64,10 +64,7 @@ func splitUniformBatch(ctx context.Context, input []byte, format, outFormat stri
 		fmt.Fprintf(&graph, ",asetpts=PTS-STARTPTS[out%d]", i)
 	}
 
-	args := []string{}
-	if format != "" {
-		args = append(args, "-f", demuxerFor(format))
-	}
+	args := inputFormatArgs(format)
 	args = append(args, "-i", tmpInput.paths[0], "-filter_complex", graph.String())
 	for i, path := range outputPaths {
 		args = append(args, "-map", fmt.Sprintf("[out%d]", i), "-f", muxerFor(outFormat), path)

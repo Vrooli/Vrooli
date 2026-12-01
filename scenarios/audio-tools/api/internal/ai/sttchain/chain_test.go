@@ -37,13 +37,13 @@ func TestChain_Execute_PrecedenceAndShortCircuits(t *testing.T) {
 			wantTier: sttchain.TierBYOK,
 		},
 		{
-			name: "vrooli_used_when_no_byok_key",
+			name: "explicit_hosted_batch_uses_vrooli",
 			opts: sttchain.Options{
 				EnableBYOK: true, EnableVrooli: true,
 				BYOK:   sttchain.NewBYOKProvider(map[string]sttchain.BYOKAdapter{"x": &sttmocks.FakeBYOK{IDStr: "x", Available: true}}),
 				Vrooli: sttchain.NewVrooliProvider(&sttmocks.FakeVrooliClient{Available: true, Result: &sttchain.Result{Text: "vrooli-text"}}),
 			},
-			req:      sttchain.Request{LPBSToken: "t"},
+			req:      sttchain.Request{HostedBatch: true, OperationID: "op", LPBSToken: "t", BYOKProvider: "x", BYOKKey: "k"},
 			wantText: "vrooli-text",
 			wantTier: sttchain.TierVrooli,
 		},
@@ -58,7 +58,7 @@ func TestChain_Execute_PrecedenceAndShortCircuits(t *testing.T) {
 					},
 				}),
 			},
-			req:     sttchain.Request{LPBSToken: "t"},
+			req:     sttchain.Request{HostedBatch: true, OperationID: "op", LPBSToken: "t"},
 			wantErr: sttchain.ErrInsufficientCredits,
 		},
 		{
@@ -80,15 +80,14 @@ func TestChain_Execute_PrecedenceAndShortCircuits(t *testing.T) {
 			wantErr: sttchain.ErrMissingBYOKProvider,
 		},
 		{
-			name: "byok_error_falls_through_to_vrooli",
+			name: "byok_error_never_falls_through_to_vrooli",
 			opts: sttchain.Options{
 				EnableBYOK: true, EnableVrooli: true,
 				BYOK:   sttchain.NewBYOKProvider(map[string]sttchain.BYOKAdapter{"x": &sttmocks.FakeBYOK{IDStr: "x", Available: true, Err: errors.New("transport")}}),
 				Vrooli: sttchain.NewVrooliProvider(&sttmocks.FakeVrooliClient{Available: true, Result: &sttchain.Result{Text: "vrooli-text"}}),
 			},
-			req:      sttchain.Request{BYOKProvider: "x", BYOKKey: "k", LPBSToken: "t"},
-			wantText: "vrooli-text",
-			wantTier: sttchain.TierVrooli,
+			req:     sttchain.Request{BYOKProvider: "x", BYOKKey: "k", LPBSToken: "t"},
+			wantErr: errors.New("transport"),
 		},
 		{
 			name:    "all_disabled_yields_all_providers_failed",
@@ -97,13 +96,13 @@ func TestChain_Execute_PrecedenceAndShortCircuits(t *testing.T) {
 			wantErr: sttchain.ErrAllProvidersFailed,
 		},
 		{
-			name: "all_providers_errored_returns_last_err",
+			name: "hosted_batch_failure_never_falls_through_to_byok",
 			opts: sttchain.Options{
 				EnableBYOK: true, EnableVrooli: true,
-				BYOK:   sttchain.NewBYOKProvider(map[string]sttchain.BYOKAdapter{"x": &sttmocks.FakeBYOK{IDStr: "x", Available: true, Err: errors.New("byokfail")}}),
+				BYOK:   sttchain.NewBYOKProvider(map[string]sttchain.BYOKAdapter{"x": &sttmocks.FakeBYOK{IDStr: "x", Available: true, Result: &sttchain.Result{Text: "wrong-destination"}}}),
 				Vrooli: sttchain.NewVrooliProvider(&sttmocks.FakeVrooliClient{Available: true, Err: errors.New("vroolifail")}),
 			},
-			req:     sttchain.Request{BYOKProvider: "x", BYOKKey: "k", LPBSToken: "t"},
+			req:     sttchain.Request{HostedBatch: true, OperationID: "op", BYOKProvider: "x", BYOKKey: "k", LPBSToken: "t"},
 			wantErr: errors.New("vroolifail"),
 		},
 	}
@@ -120,6 +119,8 @@ func TestChain_Execute_PrecedenceAndShortCircuits(t *testing.T) {
 					errors.Is(tc.wantErr, sttchain.ErrMissingBYOKProvider) ||
 					errors.Is(tc.wantErr, sttchain.ErrAllProvidersFailed) {
 					require.True(t, errors.Is(err, tc.wantErr), "want %v, got %v", tc.wantErr, err)
+				} else {
+					require.ErrorContains(t, err, tc.wantErr.Error())
 				}
 				return
 			}
@@ -190,13 +191,17 @@ func TestChain_StreamCandidates(t *testing.T) {
 	byok := sttchain.NewBYOKProvider(map[string]sttchain.BYOKAdapter{"x": &sttmocks.FakeBYOK{IDStr: "x", Available: true, Streaming: true}})
 	vrooli := sttchain.NewVrooliProvider(&sttmocks.FakeVrooliClient{Available: true})
 	c := sttchain.NewChain(sttchain.Options{EnableBYOK: true, EnableVrooli: true, BYOK: byok, Vrooli: vrooli})
-	got := c.StreamCandidates(context.Background(), sttchain.StreamStart{BYOKKey: "k", LPBSToken: "t"})
-	require.Len(t, got, 2)
+	got, err := c.StreamCandidates(context.Background(), sttchain.StreamStart{BYOKKey: "k", LPBSToken: "t"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	require.Len(t, got, 1)
 	require.Equal(t, sttchain.TierBYOK, got[0].Type())
-	require.Equal(t, sttchain.TierVrooli, got[1].Type())
 
 	// No creds -> no candidates.
-	require.Empty(t, c.StreamCandidates(context.Background(), sttchain.StreamStart{}))
+	got, err = c.StreamCandidates(context.Background(), sttchain.StreamStart{}, false)
+	require.NoError(t, err)
+	require.Empty(t, got)
 }
 
 func TestChain_Stream_BYOKStreamingAdapterPath(t *testing.T) {

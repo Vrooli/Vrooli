@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"audio-tools/internal/transcriptmetrics"
 )
 
 func TestScoreTimestampDrift_ReportsMatchedWordBoundaryErrors(t *testing.T) {
@@ -108,7 +110,7 @@ func TestTimestampMatchesPreservesCanonicalMinimumEditPath(t *testing.T) {
 		for i := range hyp {
 			hyp[i] = string(rune('a' + rng.Intn(4)))
 		}
-		_, operations := AlignOperations(ref, hyp)
+		_, operations := transcriptmetrics.AlignOperations(ref, hyp)
 		want := make([][2]int, 0)
 		for _, operation := range operations {
 			if operation.Kind == "match" {

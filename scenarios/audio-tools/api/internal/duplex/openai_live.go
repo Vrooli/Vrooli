@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"math/bits"
 	"net/http"
 	"strings"
 	"sync"
@@ -21,12 +23,18 @@ const (
 	openAILiveURL     = "wss://api.openai.com/v1/live/sessions"
 	maxLiveMessage    = 4 << 20
 	maxLiveAudioFrame = 1 << 20
+	livePingInterval  = 15 * time.Second
+	liveCloseDrain    = 3 * time.Second
+	liveBillGuard     = time.Second
+	liveCloseReserve  = liveCloseDrain + liveBillGuard
 )
 
 var (
 	ErrLiveFixtureActive    = errors.New("duplex: a GPT-Live output fixture is already active")
 	ErrTextInputUnsupported = errors.New("duplex: GPT-Live client delegation does not document user text input")
 	ErrUnsupportedLiveModel = errors.New("duplex: selected model has no sourced OpenAI GPT-Live pricing")
+	ErrLiveBudgetTooSmall   = errors.New("duplex: GPT-Live budget cannot fund an input window and graceful close")
+	ErrLiveSpendCutoff      = errors.New("duplex: GPT-Live session reached its reserved elapsed-time limit")
 	liveCatalogOnce         sync.Once
 	liveCatalog             *modelcatalog.Catalog
 )
@@ -51,15 +59,10 @@ func (p *OpenAILiveProvider) Open(ctx context.Context, req Request, sink Sink) (
 	if ctx == nil || sink == nil || p == nil || p.Keys == nil {
 		return nil, errors.New("duplex: invalid OpenAI Live provider configuration")
 	}
-	// Model choice belongs to the model registry and the caller. A silent
-	// provider-local default can bypass future catalog policy and make a stale
-	// model ID look like an intentional selection.
 	model := strings.TrimSpace(req.Model)
-	if model == "" {
-		return nil, ErrUnsupportedLiveModel
-	}
-	if !validLiveModel(model) {
-		return nil, ErrUnsupportedLiveModel
+	window, err := liveInputWindow(model, req.BudgetMicros)
+	if err != nil {
+		return nil, err
 	}
 	key, err := p.Keys.ResolveOpenAIKey(ctx)
 	if err != nil {
@@ -78,16 +81,38 @@ func (p *OpenAILiveProvider) Open(ctx context.Context, req Request, sink Sink) (
 	}
 	h := http.Header{}
 	h.Set("Authorization", "Bearer "+key)
-	c, _, err := d.DialContext(ctx, url, h)
+	// Start counting before the upgrade. Provider startup consumes the same
+	// funded window as speech; it never resets the close time.
+	cutoff := time.Now().Add(window)
+	inputCtx, stopInput := context.WithDeadlineCause(ctx, cutoff, ErrLiveSpendCutoff)
+	c, _, err := d.DialContext(inputCtx, url, h)
 	if err != nil {
+		cause := context.Cause(inputCtx)
+		stopInput()
+		if cause != nil {
+			return nil, cause
+		}
 		return nil, errors.New("duplex: OpenAI Live WebSocket connection failed")
 	}
 	c.SetReadLimit(maxLiveMessage)
-	conn := &openAILiveConn{ws: c, sink: sink, model: model, done: make(chan struct{}), closeSignal: make(chan struct{}), closeComplete: make(chan struct{})}
-	if err := startOpenAILiveSession(ctx, conn, req.Voice); err != nil {
+	conn := &openAILiveConn{ws: c, sink: sink, model: model, inputDeadline: cutoff,
+		closeDeadline: cutoff.Add(liveCloseDrain), done: make(chan struct{}), closeSignal: make(chan struct{}), closeComplete: make(chan struct{})}
+	if err := startOpenAILiveSession(inputCtx, conn, req.Voice); err != nil {
+		cause := context.Cause(inputCtx)
+		stopInput()
+		if cause != nil {
+			return nil, cause
+		}
 		return nil, err
 	}
-	go conn.readLoop(ctx)
+	// Transport shutdown must not wait for an application callback or an
+	// operation lock if the graceful drain cannot finish.
+	hardClose := time.AfterFunc(time.Until(conn.closeDeadline), func() { _ = c.Close() })
+	go func() {
+		defer stopInput()
+		defer hardClose.Stop()
+		conn.readLoop(inputCtx, livePingInterval)
+	}()
 	return conn, nil
 }
 
@@ -103,11 +128,16 @@ func startOpenAILiveSession(ctx context.Context, conn *openAILiveConn, voice str
 		_ = conn.ws.Close()
 		return errors.New("duplex: OpenAI Live start command failed")
 	}
-	startupCtx, startupCancel := context.WithTimeout(ctx, 15*time.Second)
-	defer startupCancel()
+	deadline := time.Now().Add(15 * time.Second)
+	if contextDeadline, ok := ctx.Deadline(); ok && contextDeadline.Before(deadline) {
+		deadline = contextDeadline
+	}
+	_ = conn.ws.SetReadDeadline(deadline)
+	stopCloseOnCancel := context.AfterFunc(ctx, func() { _ = conn.ws.Close() })
+	defer stopCloseOnCancel()
 	for {
 		var ev liveEvent
-		if err := conn.read(startupCtx, &ev); err != nil {
+		if err := conn.read(&ev); err != nil {
 			_ = conn.ws.Close()
 			return errors.New("duplex: OpenAI Live startup handshake failed")
 		}
@@ -144,9 +174,7 @@ type liveEvent struct {
 		ID string `json:"id"`
 	} `json:"session"`
 	Usage *struct {
-		Seconds uint64  `json:"seconds"`
-		Active  *uint64 `json:"active_seconds"`
-		Paused  *uint64 `json:"paused_seconds"`
+		Seconds *uint64 `json:"seconds"`
 	} `json:"usage"`
 }
 
@@ -154,6 +182,8 @@ type openAILiveConn struct {
 	ws             *websocket.Conn
 	sink           Sink
 	model          string
+	inputDeadline  time.Time
+	closeDeadline  time.Time
 	writeMu        sync.Mutex
 	opMu           sync.RWMutex
 	outputMu       sync.RWMutex
@@ -172,6 +202,15 @@ type openAILiveConn struct {
 	closeComplete  chan struct{}
 }
 
+// The provider's active window and the caller's deadline both constrain a
+// send already in progress when admission expires.
+func (c *openAILiveConn) inputContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if c.inputDeadline.IsZero() {
+		return ctx, func() {}
+	}
+	return context.WithDeadlineCause(ctx, c.inputDeadline, ErrLiveSpendCutoff)
+}
+
 func (c *openAILiveConn) write(ctx context.Context, v any) error {
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -182,21 +221,18 @@ func (c *openAILiveConn) write(ctx context.Context, v any) error {
 	}
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
-	if err := ctx.Err(); err != nil {
+	if err := context.Cause(ctx); err != nil {
 		return err
 	}
-	_ = c.ws.SetWriteDeadline(time.Now().Add(10 * time.Second))
+	deadline := time.Now().Add(10 * time.Second)
+	if contextDeadline, ok := ctx.Deadline(); ok && contextDeadline.Before(deadline) {
+		deadline = contextDeadline
+	}
+	_ = c.ws.SetWriteDeadline(deadline)
 	return c.ws.WriteMessage(websocket.TextMessage, data)
 }
 
-func (c *openAILiveConn) read(ctx context.Context, out *liveEvent) error {
-	if deadline, ok := ctx.Deadline(); ok {
-		_ = c.ws.SetReadDeadline(deadline)
-	} else if ctx.Done() != nil {
-		_ = c.ws.SetReadDeadline(time.Now().Add(15 * time.Second))
-	} else {
-		_ = c.ws.SetReadDeadline(time.Time{})
-	}
+func (c *openAILiveConn) read(out *liveEvent) error {
 	_, data, err := c.ws.ReadMessage()
 	if err != nil {
 		return err
@@ -207,13 +243,26 @@ func (c *openAILiveConn) read(ctx context.Context, out *liveEvent) error {
 	return json.Unmarshal(data, out)
 }
 
-func (c *openAILiveConn) readLoop(ctx context.Context) {
+func (c *openAILiveConn) readLoop(ctx context.Context, pingInterval time.Duration) {
 	defer close(c.done)
-	stopCloseOnCancel := context.AfterFunc(ctx, func() { _ = c.ws.Close() })
+	// Canceling a caller stops input immediately. Keep the provider reader
+	// alive through Close's bounded drain so it can confirm final usage.
+	stopCloseOnCancel := context.AfterFunc(ctx, func() {
+		if errors.Is(context.Cause(ctx), ErrLiveSpendCutoff) {
+			c.sink.Emit(Event{Err: ErrLiveSpendCutoff})
+		}
+		_ = c.Close()
+	})
 	defer stopCloseOnCancel()
+	// Application events can be silent while a user listens or pauses. Only a
+	// peer that stops answering WebSocket pings should lose its read deadline.
+	refreshDeadline := func() error { return c.ws.SetReadDeadline(time.Now().Add(3 * pingInterval)) }
+	_ = refreshDeadline()
+	c.ws.SetPongHandler(func(string) error { return refreshDeadline() })
+	go c.pingPeer(ctx, pingInterval)
 	for {
 		var ev liveEvent
-		if err := c.read(ctx, &ev); err != nil {
+		if err := c.read(&ev); err != nil {
 			if ctx.Err() != nil {
 				return
 			}
@@ -227,22 +276,15 @@ func (c *openAILiveConn) readLoop(ctx context.Context) {
 			c.fixtureActive = false
 			c.fixtureID = ""
 			c.fixtureWaiters = nil
-			if ev.Usage != nil && strings.TrimSpace(ev.Session.ID) != "" {
-				active, paused := ev.Usage.Seconds, uint64(0)
-				if ev.Usage.Active != nil {
-					active = *ev.Usage.Active
-				}
-				if ev.Usage.Paused != nil {
-					paused = *ev.Usage.Paused
-				}
-				if cost, ok := liveCostMicros(c.model, active, paused); ok {
+			if ev.Usage != nil && ev.Usage.Seconds != nil && strings.TrimSpace(ev.Session.ID) != "" {
+				seconds := *ev.Usage.Seconds
+				if cost, ok := liveWebSocketCostMicros(c.model, seconds); ok {
 					c.confirmed = true
 					c.finalUsage = ProviderUsage{
 						ProviderReceiptID: strings.TrimSpace(ev.Session.ID),
 						Model:             c.model,
 						Provider:          openAILiveProviderID,
-						ActiveSeconds:     active,
-						PausedSeconds:     paused,
+						ActiveSeconds:     seconds,
 						CostMicros:        cost,
 					}
 				}
@@ -255,7 +297,27 @@ func (c *openAILiveConn) readLoop(ctx context.Context) {
 			}
 			return
 		}
-		c.mapEvent(ev)
+		if ctx.Err() == nil {
+			c.mapEvent(ev)
+		}
+	}
+}
+
+func (c *openAILiveConn) pingPeer(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-c.done:
+			return
+		case <-ticker.C:
+			if err := c.ws.WriteControl(websocket.PingMessage, nil, time.Now().Add(interval)); err != nil {
+				_ = c.ws.Close()
+				return
+			}
+		}
 	}
 }
 
@@ -326,6 +388,8 @@ func (c *openAILiveConn) SendAudio(ctx context.Context, f session.AudioFrame) er
 	if ctx == nil {
 		return ErrNilContext
 	}
+	ctx, cancel := c.inputContext(ctx)
+	defer cancel()
 	if len(f.Bytes) == 0 || len(f.Bytes) > maxLiveAudioFrame || len(f.Bytes)%2 != 0 || f.Format != "pcm_s16le" || f.SampleRate != 24000 {
 		return errors.New("duplex: expected bounded mono PCM16LE 24kHz audio frame")
 	}
@@ -334,7 +398,7 @@ func (c *openAILiveConn) SendAudio(ctx context.Context, f session.AudioFrame) er
 	c.mu.Unlock()
 	c.opMu.RLock()
 	defer c.opMu.RUnlock()
-	if err := ctx.Err(); err != nil {
+	if err := context.Cause(ctx); err != nil {
 		return err
 	}
 	c.mu.Lock()
@@ -347,14 +411,20 @@ func (c *openAILiveConn) SendAudio(ctx context.Context, f session.AudioFrame) er
 	if terminal {
 		return ErrClosed
 	}
-	return c.write(ctx, map[string]any{"type": "session.input_audio.append", "event_id": uuid.NewString(), "audio": base64.StdEncoding.EncodeToString(f.Bytes)})
+	err := c.write(ctx, map[string]any{"type": "session.input_audio.append", "event_id": uuid.NewString(), "audio": base64.StdEncoding.EncodeToString(f.Bytes)})
+	if err != nil && !c.inputDeadline.IsZero() && !time.Now().Before(c.inputDeadline) {
+		return ErrLiveSpendCutoff
+	}
+	return err
 }
 
 func (c *openAILiveConn) SendText(ctx context.Context, text string) error {
 	if ctx == nil {
 		return ErrNilContext
 	}
-	if err := ctx.Err(); err != nil {
+	ctx, cancel := c.inputContext(ctx)
+	defer cancel()
+	if err := context.Cause(ctx); err != nil {
 		return err
 	}
 	return ErrTextInputUnsupported
@@ -364,7 +434,9 @@ func (c *openAILiveConn) Cancel(ctx context.Context, _ session.BargeInReason, _ 
 	if ctx == nil {
 		return ErrNilContext
 	}
-	if err := ctx.Err(); err != nil {
+	ctx, cancel := c.inputContext(ctx)
+	defer cancel()
+	if err := context.Cause(ctx); err != nil {
 		return err
 	}
 	c.opMu.Lock()
@@ -416,7 +488,7 @@ func (c *openAILiveConn) Cancel(ctx context.Context, _ session.BargeInReason, _ 
 		c.mu.Lock()
 		delete(c.fixtureWaiters, eventID)
 		c.mu.Unlock()
-		return ctx.Err()
+		return context.Cause(ctx)
 	case <-c.closeSignal:
 		c.mu.Lock()
 		delete(c.fixtureWaiters, eventID)
@@ -461,16 +533,19 @@ func (c *openAILiveConn) Close() error {
 		c.mu.Unlock()
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	deadline := time.Now().Add(liveCloseDrain)
+	if !c.closeDeadline.IsZero() && c.closeDeadline.Before(deadline) {
+		deadline = c.closeDeadline
+	}
+	ctx, cancel := context.WithDeadline(context.Background(), deadline)
 	defer cancel()
 	err := c.write(ctx, map[string]any{"type": "session.close", "event_id": uuid.NewString()})
 	if err == nil {
 		select {
-		case <-c.closeSignal:
+		case <-c.done:
 			if _, confirmed := c.FinalProviderUsage(); !confirmed {
 				err = errors.New("duplex: Live session closed without final usage")
 			}
-			<-c.done
 		case <-ctx.Done():
 			err = fmt.Errorf("duplex: Live close was not confirmed")
 		}
@@ -478,6 +553,11 @@ func (c *openAILiveConn) Close() error {
 	if err != nil {
 		_ = c.ws.Close()
 		<-c.done
+		// The timeout and a terminal event already read from the socket
+		// can race. Let a confirmed receipt take precedence after join.
+		if _, confirmed := c.FinalProviderUsage(); confirmed {
+			err = nil
+		}
 	}
 	c.mu.Lock()
 	c.closeErr = err
@@ -491,33 +571,67 @@ func (c *openAILiveConn) FinalProviderUsage() (ProviderUsage, bool) {
 	return c.finalUsage, c.confirmed
 }
 
-// OpenAI's published per-second prices are fractional in micros. Ceiling the
-// combined exact numerator avoids undercharging due to integer truncation.
-func liveCostMicros(modelID string, active, paused uint64) (uint64, bool) {
-	liveCatalogOnce.Do(func() { liveCatalog = modelcatalog.Default() })
-	model, ok := liveCatalog.ByID(modelID)
-	if !ok || !validLiveModelRecord(model) {
-		return 0, false
-	}
-	if *model.Pricing.ActiveMicrosPerMinute < 0 || *model.Pricing.StandbyMicrosPerMinute < 0 {
-		return 0, false
-	}
-	activeRate, standbyRate := uint64(*model.Pricing.ActiveMicrosPerMinute), uint64(*model.Pricing.StandbyMicrosPerMinute)
-	max := ^uint64(0)
-	if activeRate > 0 && active > max/activeRate || standbyRate > 0 && paused > max/standbyRate {
-		return max, true
-	}
-	activeCost, standbyCost := activeRate*active, standbyRate*paused
-	if standbyCost > max-activeCost || activeCost+standbyCost > max-59 {
-		return max, true
-	}
-	return (activeCost + standbyCost + 59) / 60, true
+func (p *OpenAILiveProvider) validateSessionBudget(req Request) error {
+	_, err := liveInputWindow(strings.TrimSpace(req.Model), req.BudgetMicros)
+	return err
 }
 
-func validLiveModel(modelID string) bool {
+// Convert the hold to whole supplier seconds without rounding it up. Leave
+// a second of estimation headroom as well as the full shutdown drain.
+func liveInputWindow(modelID string, budget uint64) (time.Duration, error) {
+	rate, ok := liveActiveRate(modelID)
+	if !ok {
+		return 0, ErrUnsupportedLiveModel
+	}
+	wholeSeconds := uint64(math.MaxInt64 / int64(time.Second))
+	if high, low := bits.Mul64(budget, 60); high < rate {
+		affordable, _ := bits.Div64(high, low, rate)
+		wholeSeconds = min(wholeSeconds, affordable)
+	}
+	available := time.Duration(wholeSeconds)*time.Second - liveCloseReserve
+	if available <= 0 {
+		return 0, ErrLiveBudgetTooSmall
+	}
+	return available, nil
+}
+
+// MinimumOpenAILiveBudgetMicros includes the shutdown allowance and at least
+// one whole second of input at the catalog's active rate.
+func MinimumOpenAILiveBudgetMicros(modelID string) (uint64, bool) {
+	rate, ok := liveActiveRate(modelID)
+	if !ok {
+		return 0, false
+	}
+	seconds := uint64(liveCloseReserve/time.Second) + 1
+	high, low := bits.Mul64(rate, seconds)
+	minimum, remainder := bits.Div64(high, low, 60)
+	if remainder != 0 {
+		minimum++
+	}
+	return minimum, true
+}
+
+// Primary WebSocket time is billed at the active rate. Standby rates apply to
+// separately configured WebRTC sessions. Round fractional micros up once.
+func liveWebSocketCostMicros(modelID string, seconds uint64) (uint64, bool) {
+	activeRate, ok := liveActiveRate(modelID)
+	if !ok {
+		return 0, false
+	}
+	max := ^uint64(0)
+	if activeRate > 0 && seconds > (max-59)/activeRate {
+		return max, true
+	}
+	return (seconds*activeRate + 59) / 60, true
+}
+
+func liveActiveRate(modelID string) (uint64, bool) {
 	liveCatalogOnce.Do(func() { liveCatalog = modelcatalog.Default() })
 	model, ok := liveCatalog.ByID(modelID)
-	return ok && validLiveModelRecord(model)
+	if !ok || !validLiveModelRecord(model) || *model.Pricing.ActiveMicrosPerMinute == 0 {
+		return 0, false
+	}
+	return uint64(*model.Pricing.ActiveMicrosPerMinute), true
 }
 
 func validLiveModelRecord(model modelcatalog.Model) bool {

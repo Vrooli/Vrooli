@@ -10,6 +10,22 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestCombineReportsExplainsAllRowsAndKeepsDistinctWarnings(t *testing.T) {
+	skipped := ReportWarning{Code: "speaker_condition_skipped", Severity: "warning", Message: "speaker A unavailable"}
+	otherSkipped := ReportWarning{Code: skipped.Code, Severity: skipped.Severity, Message: "speaker B unavailable"}
+	quality := explainReport(EvalReport{QualityMeasured: true, Warnings: []ReportWarning{skipped},
+		PerStrategy: []StrategyReport{{Strategy: "first", WER: .2}},
+	})
+	paced := explainReport(EvalReport{LatencyMeasured: true, Warnings: []ReportWarning{skipped, otherSkipped},
+		PerStrategy: []StrategyReport{{Strategy: "second", WER: .1, PerClip: make([]ClipResult, 10)}},
+	})
+	combined := CombineReports(quality, paced)
+	require.True(t, combined.QualityMeasured && combined.LatencyMeasured)
+	require.Equal(t, "second", combined.Summary.WinnerStrategy)
+	require.InDelta(t, .1, combined.PerStrategy[0].WERDeltaVsWinner, 1e-9)
+	require.Equal(t, []ReportWarning{skipped, otherSkipped}, combined.Warnings)
+}
+
 func TestExplainReport_RecommendsVADForSampleShape(t *testing.T) {
 	report := EvalReport{
 		QualityMeasured: true,

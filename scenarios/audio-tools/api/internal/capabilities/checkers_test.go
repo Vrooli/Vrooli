@@ -410,6 +410,16 @@ func TestWhisperChecker_LiveButTranscriptionFails(t *testing.T) {
 	}
 }
 
+func TestWhisperChecker_LiveButMissingTranscriptionResult(t *testing.T) {
+	srv := fakeWhisperServer(t, http.StatusOK, map[string]string{"error": "failed to process audio"})
+	defer srv.Close()
+
+	checker := &WhisperChecker{BaseURL: srv.URL, Doer: srv.Client()}
+	if status, message := checker.Check(t.Context()); status != StatusUnavailable || message != "transcription response is missing text" {
+		t.Fatalf("readiness = (%s, %q), want unavailable with missing text", status, message)
+	}
+}
+
 func TestWhisperChecker_LiveButInvalidJSON(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
@@ -612,5 +622,8 @@ func TestGenerateSilentWAV(t *testing.T) {
 	}
 	if string(wav[12:16]) != "fmt " {
 		t.Errorf("missing fmt chunk")
+	}
+	if len(wav)-44 != 3200*2 {
+		t.Fatalf("payload size = %d, want 200 ms of 16 kHz PCM16", len(wav)-44)
 	}
 }

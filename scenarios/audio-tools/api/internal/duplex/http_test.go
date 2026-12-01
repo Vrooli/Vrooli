@@ -2,6 +2,7 @@ package duplex
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,7 @@ import (
 	"audio-tools/internal/session"
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
+	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/identity"
 )
 
@@ -78,6 +80,47 @@ func TestWebSocketRequiresVerifiedHumanBeforeUpgrade(t *testing.T) {
 	if recorder.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want unauthorized", recorder.Code)
 	}
+}
+
+func TestProductReadinessUsesTheFundedRangeAndVerifiedIdentity(t *testing.T) {
+	provider := &httpProvider{}
+	coordinator, err := NewCoordinator(provider, httpAdmission{err: ErrConsentRequired})
+	require.NoError(t, err)
+	const model = "gpt-live-1.1"
+	minimum, known := MinimumOpenAILiveBudgetMicros(model)
+	require.True(t, known)
+	_, err = liveInputWindow(model, minimum-1)
+	require.ErrorIs(t, err, ErrLiveBudgetTooSmall)
+	_, err = liveInputWindow(model, minimum)
+	require.NoError(t, err)
+	readiness := ProductReadiness{
+		ProviderID: "openai-gpt-live", Model: model, MinBudgetMicros: minimum, MaxBudgetMicros: minimum,
+	}
+	router := mux.NewRouter()
+	ProductModule(coordinator, readiness)(router)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/duplex/readiness", nil)
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+
+	req.AddCookie(&http.Cookie{Name: "access_token", Value: "fixture-token"})
+	principal := identity.Principal{Kind: identity.ActorHuman, Subject: "human", Source: identity.SourceConsumerAccessToken, Verified: true}
+	req = req.WithContext(identity.WithPrincipal(req.Context(), principal))
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
+	var got ProductReadiness
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
+	require.Equal(t, readiness, got)
+
+	router = mux.NewRouter()
+	readiness.MaxBudgetMicros--
+	ProductModule(coordinator, readiness)(router)
+	rec = httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusNotFound, rec.Code)
+	require.Zero(t, provider.opens.Load())
 }
 
 func TestWebSocketAdmissionDenialNeverContactsProvider(t *testing.T) {

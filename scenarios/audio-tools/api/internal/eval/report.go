@@ -4,6 +4,7 @@ package eval
 
 import (
 	"fmt"
+	"slices"
 
 	"audio-tools/internal/ai/sttchain"
 )
@@ -136,6 +137,9 @@ type NormalizationPolicy struct {
 const (
 	DefaultDroppedSpanThresholdWords = 4
 	reportWERTieThreshold            = 0.0005
+	warningTinyCorpus                = "tiny_corpus"
+	warningShortAudio                = "short_audio"
+	warningLatencyNotMeasured        = "latency_not_measured"
 )
 
 // CommitState is one committed-text snapshot emitted by the strategy or
@@ -244,6 +248,13 @@ type EvalReport struct {
 	PromotionVerdicts   []PromotionVerdict
 }
 
+// AddWarning preserves the first occurrence of a warning.
+func (r *EvalReport) AddWarning(warning ReportWarning) {
+	if !slices.Contains(r.Warnings, warning) {
+		r.Warnings = append(r.Warnings, warning)
+	}
+}
+
 // PromotionVerdict is separate from strategy ranking: a locally preferred
 // strategy is not necessarily eligible for stable provider promotion.
 type PromotionVerdict struct {
@@ -310,21 +321,21 @@ func explainReport(report EvalReport) EvalReport {
 	confidence, notes := corpusConfidence(totalClips, totalAudio, report.LatencyMeasured)
 	if totalClips < 10 {
 		report.Warnings = append(report.Warnings, ReportWarning{
-			Code:     "tiny_corpus",
+			Code:     warningTinyCorpus,
 			Severity: "warning",
 			Message:  fmt.Sprintf("Only %d clips were evaluated; use the recommendation as a direction, not a promotion decision.", totalClips),
 		})
 	}
 	if totalAudio > 0 && totalAudio < 120 {
 		report.Warnings = append(report.Warnings, ReportWarning{
-			Code:     "short_audio",
+			Code:     warningShortAudio,
 			Severity: "warning",
 			Message:  fmt.Sprintf("The evaluated audio totals %.1f seconds; at least 120 seconds gives a more stable comparison.", totalAudio),
 		})
 	}
 	if !report.LatencyMeasured {
 		report.Warnings = append(report.Warnings, ReportWarning{
-			Code:     "latency_not_measured",
+			Code:     warningLatencyNotMeasured,
 			Severity: "info",
 			Message:  "Latency columns were not measured because real-time repeats were disabled.",
 		})

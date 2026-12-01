@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"audio-tools/internal/httpc"
+	"audio-tools/internal/logx"
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/consumeridentity"
 	"github.com/vrooli/api-core/identity"
@@ -125,10 +126,11 @@ func humanBearer(ctx context.Context) (string, bool) {
 }
 
 type AccountCreditClient struct {
-	baseURL string
-	tokens  AccountCreditTokenSource
-	doer    httpc.Doer
-	journal Journal
+	baseURL    string
+	tokens     AccountCreditTokenSource
+	doer       httpc.Doer
+	journal    Journal
+	recovering sync.Map
 }
 
 // WithJournal enables crash-recovery correlation for every durable LPBS hold.
@@ -172,9 +174,9 @@ type lifecycleRecoveryResponse struct {
 	ProviderReceiptID string `json:"provider_receipt_id"`
 }
 
-// ReconcileJournal queries LPBS for every locally pending operation using the
-// current verified human bearer. It never guesses usage: only owner-confirmed
-// settled/released/expired phases close local recovery records.
+// ReconcileJournal reads LPBS state with the current verified human bearer.
+// It can replay a saved measurement, and only owner-confirmed terminal phases
+// close local recovery records.
 func (c *AccountCreditClient) ReconcileJournal(ctx context.Context, journal RecoveryJournal) error {
 	if ctx == nil || journal == nil {
 		return errors.New("duplex: recovery context and journal are required")
@@ -190,28 +192,55 @@ func (c *AccountCreditClient) ReconcileJournal(ctx context.Context, journal Reco
 	if err != nil {
 		return fmt.Errorf("list duplex recovery operations: %w", err)
 	}
+	var failures []error
 	for _, op := range operations {
-		var response lifecycleRecoveryResponse
-		path := accountCreditLifecycleBasePath + "/" + op.OperationID + "/recovery"
-		if err := c.call(ctx, http.MethodGet, path, nil, &response); err != nil {
-			return fmt.Errorf("recover duplex operation %s: %w", op.OperationID, err)
+		if err := ctx.Err(); err != nil {
+			return errors.Join(append(failures, err)...)
 		}
-		if response.ReservationID != op.OperationID {
-			return errors.New("duplex: LPBS recovery returned a mismatched operation")
-		}
-		switch response.Phase {
-		case "settled", "released", "expired":
-			if err := journal.MarkRecovered(ctx, op, response.Phase, response.ProviderReceiptID); err != nil {
-				return err
-			}
-		case "reserved", "dispatched", "settling", "uncertain":
-			// Still owned by LPBS. Keep the durable local record pending. In
-			// particular, uncertain is not interchangeable with zero-cost.
-		default:
-			return errors.New("duplex: LPBS recovery returned an unknown lifecycle phase")
+		if err := c.reconcileOperation(ctx, journal, op); err != nil {
+			failures = append(failures, fmt.Errorf("recover duplex operation %s: %w", op.OperationID, err))
 		}
 	}
-	return nil
+	return errors.Join(failures...)
+}
+
+func (c *AccountCreditClient) reconcileOperation(ctx context.Context, journal RecoveryJournal, op JournalOperation) error {
+	var owner lifecycleRecoveryResponse
+	path := accountCreditLifecycleBasePath + "/" + op.OperationID + "/recovery"
+	if err := c.call(ctx, http.MethodGet, path, nil, &owner); err != nil {
+		return err
+	}
+	if owner.ReservationID != op.OperationID {
+		return errors.New("duplex: LPBS recovery returned a different operation")
+	}
+	receipt := strings.TrimSpace(op.ProviderReceiptID)
+	if receipt != "" && ((owner.ProviderReceiptID != "" && owner.ProviderReceiptID != receipt) ||
+		(owner.Phase == "settled" && owner.ProviderReceiptID == "")) {
+		return errors.New("duplex: LPBS recovery returned a different provider receipt")
+	}
+	switch owner.Phase {
+	case "settled", "released", "expired":
+		return journal.MarkRecovered(ctx, op, owner.Phase, owner.ProviderReceiptID)
+	case "reserved":
+		return nil
+	case "dispatched", "settling", "uncertain":
+		if receipt == "" || (op.Phase != "settlement_pending" && op.Phase != "uncertain") {
+			return nil
+		}
+		if op.CostMicros <= 0 || op.CostMicros > op.BudgetMicros || op.ActiveSeconds < 0 || op.PausedSeconds < 0 ||
+			strings.TrimSpace(op.ModelID) == "" || strings.TrimSpace(op.ProviderID) == "" {
+			return errors.New("duplex: persisted settlement measurement is invalid")
+		}
+		if err := c.settleMeasuredUsage(ctx, op.OperationID, lifecycleSettlement{
+			CostMicros: op.CostMicros, ActiveSeconds: op.ActiveSeconds, PausedSeconds: op.PausedSeconds,
+			Model: op.ModelID, Provider: op.ProviderID, ProviderReceiptID: receipt,
+		}); err != nil {
+			return err
+		}
+		return journal.MarkRecovered(ctx, op, "settled", receipt)
+	default:
+		return errors.New("duplex: LPBS recovery returned an unknown lifecycle phase")
+	}
 }
 
 type lifecycleSettlement struct {
@@ -223,6 +252,17 @@ type lifecycleSettlement struct {
 	Model             string `json:"model"`
 	Provider          string `json:"provider"`
 	ProviderReceiptID string `json:"provider_receipt_id"`
+}
+
+func (c *AccountCreditClient) settleMeasuredUsage(ctx context.Context, operationID string, usage lifecycleSettlement) error {
+	var response lifecycleReservationResponse
+	if err := c.call(ctx, http.MethodPost, accountCreditLifecycleBasePath+"/"+operationID+"/settle-usd-v1", usage, &response); err != nil {
+		return err
+	}
+	if response.ReservationID != operationID || response.Phase != "settled" {
+		return errors.New("duplex: LPBS did not confirm account-credit settlement")
+	}
+	return nil
 }
 
 // AccountCreditReservation is backed by LPBS's durable account-credit
@@ -248,6 +288,17 @@ type AccountCreditReservation struct {
 type AccountCreditAdmission struct {
 	Policy *AdmissionPolicy
 	Client *AccountCreditClient
+	Logger logx.Logger
+
+	recoveryInterval time.Duration
+}
+
+func (a *AccountCreditAdmission) RequiresActiveConsentRevalidation(request Request) bool {
+	return a != nil && a.Policy.RequiresActiveConsentRevalidation(request)
+}
+
+func (a *AccountCreditAdmission) RevalidateConsent(ctx context.Context, request Request) error {
+	return a.Authorize(ctx, request)
 }
 
 func (a *AccountCreditAdmission) Authorize(ctx context.Context, request Request) error {
@@ -264,7 +315,14 @@ func (a *AccountCreditAdmission) Reserve(ctx context.Context, request Request) (
 	if err := a.Policy.Authorize(ctx, request); err != nil {
 		return nil, err
 	}
-	return a.Client.Reserve(ctx, request.BudgetMicros, request.Model, request.ProviderID)
+	a.recoverSettlements(ctx)
+	reservation, err := a.Client.Reserve(ctx, request.BudgetMicros, request.Model, request.ProviderID)
+	if err != nil {
+		// Preserve a nil interface on reservation refusal. A typed nil would
+		// look like a hold to the coordinator and trigger release on no hold.
+		return nil, err
+	}
+	return reservation, nil
 }
 
 func (c *AccountCreditClient) Reserve(ctx context.Context, budgetMicros uint64, model, provider string) (*AccountCreditReservation, error) {
@@ -337,22 +395,20 @@ func (r *AccountCreditReservation) SettleProviderUsage(ctx context.Context, usag
 	if err := r.journalTransition(ctx, "settlement_pending", usage); err != nil {
 		return err
 	}
-	var response lifecycleReservationResponse
 	// #nosec G115 -- validateSettlementAmounts proves each uint64 fits int64 before these conversions.
-	err = r.client.call(ctx, http.MethodPost, accountCreditLifecycleBasePath+"/"+r.operationID+"/settle-usd-v1", lifecycleSettlement{
+	err = r.client.settleMeasuredUsage(ctx, r.operationID, lifecycleSettlement{
 		CostMicros: int64(usage.CostMicros), ActiveSeconds: int64(usage.ActiveSeconds), PausedSeconds: int64(usage.PausedSeconds), Model: r.model, Provider: r.provider,
 		ProviderReceiptID: strings.TrimSpace(usage.ProviderReceiptID),
-	}, &response)
-	if err == nil && response.ReservationID == r.operationID && response.Phase == "settled" {
-		if transitionErr := r.journalTransition(ctx, "settled", usage); transitionErr != nil {
-			return transitionErr
-		}
-		r.finalized = true
-		r.userBearer = ""
-	} else if err == nil {
-		err = errors.New("duplex: LPBS did not confirm account-credit settlement")
+	})
+	if err != nil {
+		return err
 	}
-	return err
+	if err := r.journalTransition(ctx, "settled", usage); err != nil {
+		return err
+	}
+	r.finalized = true
+	r.userBearer = ""
+	return nil
 }
 
 func (r *AccountCreditReservation) validateSettlementEligibility(usage ProviderUsage) error {

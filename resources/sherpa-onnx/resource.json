@@ -102,12 +102,12 @@
     },
     "artifact": {
       "path": "server/sherpa-onnx-server",
-      "version": "1.13.2-vrooli.6",
+      "version": "1.13.2-vrooli.8",
       "layout": "dir",
       "entry_path": "server/sherpa-onnx-server",
       "bundle_artifact": "sherpa-onnx-server_${os}_${arch}",
       "sha256_by_platform": {
-        "linux-amd64": "96f3606d500423e7213e4f7494368ae0527d49fba21ac4074e1172720096f2d5"
+        "linux-amd64": "bef2d7264b11f15f2063c75df8e053930a77766e196df9012956a1cb114d9cc0"
       }
     },
     "acquisition": {

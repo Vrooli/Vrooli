@@ -10,15 +10,13 @@ import (
 	sttv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/stt"
 )
 
-// TestSTTManifestCoversServices asserts every RPC on both STTService and
-// STTAdminService is bound or omitted in cli/manifest.json. The stt domain
-// binds methods from both services (transcription + read config on
-// STTService; engine-switch impact + per-clip speaker-profile management on
-// STTAdminService).
+// TestSTTManifestCoversServices checks the STT domain against its three services.
 func TestSTTManifestCoversServices(t *testing.T) {
 	raw := cliapptest.ReadManifest(t)
 	cliapp.RequireProtoServiceCoverage(t, raw, sttv1.File_audio_tools_v1_stt_stt_proto, "STTService")
 	cliapp.RequireProtoServiceCoverage(t, raw, sttv1.File_audio_tools_v1_stt_stt_admin_proto, "STTAdminService")
+	cliapp.RequireProtoServiceCoverage(t, raw, sttv1.File_audio_tools_v1_stt_recording_jobs_proto, "RecordingJobsService")
+	cliapp.RequireProtoServiceCoverage(t, raw, sttv1.File_audio_tools_v1_stt_recording_uploads_proto, "RecordingUploadsService")
 }
 
 func TestTranscribeModelFlagIsDeclaredAsHeaderControl(t *testing.T) {

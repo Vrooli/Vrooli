@@ -79,7 +79,8 @@ string derived from `contentTypeFor` (`api/internal/audio/ops.go`):
 | `mp3` | `mp3` | `audio/mpeg` |
 | `flac` | `flac` | `audio/flac` |
 | `aac` | `adts` (there is no `aac` muxer) | `audio/aac` |
-| `ogg` / `opus` | `ogg` | `audio/ogg` |
+| `ogg` | `ogg` | `audio/ogg` |
+| `opus` | `opus` | `audio/opus` |
 | `webm` | `webm` | `audio/webm` |
 | `pcm_s16le` | `s16le` | `application/octet-stream` |
 
@@ -125,7 +126,8 @@ Two operations break the pure pipe-in/pipe-out shape:
    so the implementation writes to a temp file (`runFfprobeJSON`) and
    invokes ffprobe on the path. The temp file is removed on every exit
    path; `-select_streams a:0` keeps the result audio-only when a
-   container also carries video.
+   container also carries video. Declared raw PCM uses 16 kHz mono input
+   geometry.
 2. **`Merge`** — concat / crossfade filter graphs need seekable
    per-source input, so every source is written to a temp file via
    `writeTempInputs`. Paths are recorded immediately after creation and
@@ -134,22 +136,19 @@ Two operations break the pure pipe-in/pipe-out shape:
 
 Operation semantics that are easy to get wrong:
 
-- **Trim** uses input `-ss` plus an output `-t (end-start)` *duration*.
-  An output `-to` is measured on the post-seek timeline and would
-  extend the clip instead of ending it at `end_seconds`.
+- **Trim** decodes a non-seekable pipe up to output `-ss`, then keeps
+  `-t (end-start)` seconds. The same cut path handles explicit split points.
 - **Fade** anchors a fade-out at `duration - fadeOut` using the probed
   duration. When duration is unavailable (ffprobe missing or no
   duration metadata) it falls back to the dependency-free
   `areverse,afade=t=in,areverse` chain rather than misplacing the fade
   at `t=0`.
-- **Split** with `chunk_seconds` probes duration once and issues N
-  `Trim` calls sequentially. Explicit `boundaries_seconds` skip the
-  probe; boundaries past EOF produce an empty final chunk rather than
-  an out-of-range cut.
-- **Normalize** currently reports the requested target in
-  `measured_lufs`; a true measured value requires parsing
-  `loudnorm`/`ebur128` output and is tracked in
-  [PROBLEMS.md](../../internal/PROBLEMS.md).
+- **Split** probes duration before cutting. Explicit boundaries use a
+  best-effort probe and reject cuts at or past a known end of input.
+- **Normalize** uses the FFmpeg loudness measurement for `measured_lufs`
+  when available. EBU R128 WAV output retains the known input sample rate.
+- **WAV outputs** complete stream length fields before the API returns
+  buffered audio. A streamed WAV with no samples fails the transform.
 
 `Transcode` has two entry points: the canonical
 `Transcode(ctx, audio)` hard-codes 16 kHz mono WAV (the STT-pipeline
@@ -255,10 +254,8 @@ concurrently; the host's `ulimit -n` is the practical ceiling. Sources
 are expected to share a compatible sample rate/layout; mismatches
 fail at ffmpeg rather than being silently resampled.
 
-The Connect path has no explicit upload cap of its own and inherits
-whatever limit the upstream gateway enforces. The old multipart
-`ParseMultipartForm` cap no longer applies because the REST mount was
-retired.
+The Connect transform module limits each unary request to 256 MiB before
+decoding. Both explicit and uniform splits cap computed cuts at 10,000.
 
 ## Cross-References
 

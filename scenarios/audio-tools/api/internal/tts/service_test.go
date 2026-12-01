@@ -1,7 +1,9 @@
 package tts
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -195,6 +197,44 @@ func TestServiceSynthesizeNormalizesAndCaches(t *testing.T) {
 	}
 	if string(cached.Audio) != "audio" || cached.ContentType != "audio/mpeg" {
 		t.Fatalf("unexpected cached result: %#v", cached)
+	}
+}
+
+func TestBufferedSynthesisCompletesStreamedWAVForPlaybackAndReplay(t *testing.T) {
+	// A producer can stream a LIST chunk before the open-ended PCM data.
+	streamed := []byte("RIFF\xff\xff\xff\xffWAVELIST\x02\x00\x00\x00xxdata\xff\xff\xff\xff\x01\x00\x02\x00")
+	want := bytes.Clone(streamed)
+	binary.LittleEndian.PutUint32(want[4:8], uint32(len(want)-8))
+	binary.LittleEndian.PutUint32(want[26:30], 4)
+	dir := t.TempDir()
+	cache, err := NewPersistentCache(1024, dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldKey := CacheKey{EventID: "old", Voice: "af_heart", Speed: 1, ResponseFormat: "wav", Version: "active"}
+	cache.Put(oldKey, streamed, "audio/wav")
+	cache, err = NewPersistentCache(1024, dir, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy, hit := cache.Get(oldKey)
+	if !hit || !bytes.Equal(legacy.Audio, want) {
+		t.Fatalf("legacy WAV should replay with finite lengths: %+v", legacy)
+	}
+	deps := testDeps()
+	deps.SynthesizeAudio = func(context.Context, SynthesizeInput) (io.ReadCloser, string, error) {
+		return io.NopCloser(bytes.NewReader(streamed)), "audio/wav", nil
+	}
+	deps.PutCache = cache.Put
+	result, err := NewService(deps).Synthesize(t.Context(), SynthesizeInput{Input: "hello", EventID: "new", ResponseFormat: "wav"})
+	if err != nil || !bytes.Equal(result.Audio, want) {
+		t.Fatalf("buffered WAV has incomplete lengths: %x, %v", result.Audio, err)
+	}
+	newKey := oldKey
+	newKey.EventID = "new"
+	entry, hit := cache.Get(newKey)
+	if !hit || !bytes.Equal(entry.Audio, want) {
+		t.Fatalf("synthesized WAV reached the cache before completion: %+v", entry)
 	}
 }
 

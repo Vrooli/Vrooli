@@ -618,6 +618,20 @@ describe("DictationRecorder", () => {
     expect(screen.getByTestId(selectors.dictationStudio.recordState)).toHaveAttribute("data-recorder-state", "failed");
   });
 
+  it("shows browser settings guidance and allows retry after permission denial", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<DictationRecorder onCaptured={() => {}} />);
+    await waitFor(() => expect(constructed[0]).toBeTruthy());
+    constructed[0]!.start.mockRejectedValueOnce(new DOMException("Permission denied", "NotAllowedError"));
+
+    await user.click(screen.getByTestId(selectors.dictationStudio.recordStart));
+    expect(await screen.findByTestId(selectors.dictationStudio.recordError))
+      .toHaveTextContent(strings.dictationStudio.micPermissionDenied);
+    await user.click(screen.getByRole("button", { name: strings.dictationStudio.retryRecording }));
+    expect(screen.getByTestId(selectors.dictationStudio.recordState)).toHaveAttribute("data-recorder-state", "recording");
+    expect(screen.queryByTestId(selectors.dictationStudio.recordError)).not.toBeInTheDocument();
+  });
+
   it("ignores retained audio that resolves after the user cancels", async () => {
     let resolveAudio!: (value: ArrayBuffer) => void;
     const onCaptured = vi.fn();

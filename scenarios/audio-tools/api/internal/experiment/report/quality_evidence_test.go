@@ -59,9 +59,14 @@ func qualityFixtureReport(clips []intcorpus.Clip) inteval.EvalReport {
 
 func TestQualityEvidenceForReportPassesOnlyCompleteQualifiedCell(t *testing.T) {
 	clips := qualityFixtureClips(intcorpus.RequiredQualityClips)
+	for i := range clips {
+		if clips[i].NoiseCondition == intcorpus.NoiseNoisy {
+			clips[i].SNRDB += 0.005 // Inside the corpus owner's tolerance, away from exact equality.
+		}
+	}
 	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "build-1")
 	require.Len(t, evidence, 1)
-	require.True(t, evidence[0].Passed)
+	require.True(t, evidence[0].Passed, "%s", evidence[0].MachineJSON)
 	var machine map[string]any
 	require.NoError(t, json.Unmarshal(evidence[0].MachineJSON, &machine))
 	acceptance := machine["acceptance"].(map[string]any)
@@ -84,11 +89,20 @@ func TestQualityEvidenceForReportPassesOnlyCompleteQualifiedCell(t *testing.T) {
 	}, names)
 }
 
+func TestQualityEvidenceRejectsOutOfBandNoiseMetadata(t *testing.T) {
+	clips := qualityFixtureClips(intcorpus.RequiredQualityClips)
+	clips[1].SNRDB = 20.02
+	evidence := QualityEvidenceForReport(clips, qualityFixtureReport(clips), "build-1")
+	require.Len(t, evidence, 1)
+	require.False(t, evidence[0].Passed)
+	require.Contains(t, string(evidence[0].MachineJSON), "has noisy condition without 20 or 10 dB SNR")
+}
+
 func TestQualityEvidenceFailsAccentSubgroupWhileAggregateNoisePasses(t *testing.T) {
 	clips := qualityFixtureClips(intcorpus.RequiredQualityClips)
 	report := qualityFixtureReport(clips)
 	for i, clip := range clips {
-		if (i/3)%3 == 0 && qualityConditionGroup(clip) == "clean" {
+		if (i/3)%3 == 0 && clip.NoiseCondition == intcorpus.NoiseClean {
 			report.PerStrategy[0].PerClip[i].WER.EditCounts.Substitutions = 15
 			break
 		}
@@ -113,7 +127,7 @@ func TestQualityEvidenceFailsAccentSubgroupWhileAggregateNoisePasses(t *testing.
 func TestQualityEvidenceFailsClosedWhenAccentNoiseSubgroupIsMissing(t *testing.T) {
 	clips := qualityFixtureClips(intcorpus.RequiredQualityClips)
 	for i := range clips {
-		if (i/3)%3 == 0 && qualityConditionGroup(clips[i]) == "clean" {
+		if (i/3)%3 == 0 && clips[i].NoiseCondition == intcorpus.NoiseClean {
 			clips[i].Tags = nil
 		}
 	}
