@@ -4,7 +4,6 @@ import {
   type VoiceCapabilityProbe,
 } from "@vrooli/react-component-library/useVoiceInput/3";
 import { voiceCoreServices } from "../voiceCoreServices";
-export { useScenarioVoiceInput, probeWhisperHealth } from "./useScenarioVoiceInput";
 
 // HOST DIFFERENCE: web-console additionally exposes its scenario health probe;
 // capture core and ownership policy remain package-owned.

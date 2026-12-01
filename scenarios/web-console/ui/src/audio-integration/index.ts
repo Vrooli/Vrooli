@@ -95,7 +95,7 @@ export type {
 
 export { useScenarioVoiceCore as useVoiceCore } from "./hooks/useVoiceCore";
 export type { UseVoiceCoreOptions, VoiceCapabilityProbe } from "./hooks/useVoiceCore";
-export { useScenarioVoiceInput, probeWhisperHealth } from "./hooks/useVoiceCore";
+export { useScenarioVoiceInput, probeWhisperHealth } from "./hooks/useScenarioVoiceInput";
 
 export { useTextToSpeechCore } from "@vrooli/audio-capture-browser";
 export type {

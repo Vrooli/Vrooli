@@ -89,7 +89,7 @@ All archive-retention limits are opt-in. Inspect them with `web-console session 
 | `WC_ARCHIVE_AGENT_HOME_AGE_DAYS` | `0` (unlimited) | 0–36,500 days | Prunes exact session-owned agent history after this age. The conversation stays searchable and its restore state becomes `Read-only`. |
 | `WC_ARCHIVE_MAX_BYTES` | `0` (unlimited) | 0–2^62 bytes | Soft ceiling across measured archive transcript and agent-history bytes. Size pressure prunes agent history before any eligible message-less transcript. |
 | `WC_CONVERSATION_RETENTION_DAYS` | `180` | 0–36,500 days | Automatically removes conversation events older than this age. Zero disables age-based retention. The sweep is bounded per cycle. |
-| `WC_CONVERSATION_MAX_EVENTS_PER_SESSION` | `5000` | 0–1,000,000 events | Retains the newest events per session up to this limit. Zero disables the per-session cap. |
+| `WC_CONVERSATION_MAX_EVENTS_PER_SESSION` | `0` | 0–1,000,000 events | Retains the newest events per session up to this limit. Zero disables the per-session cap. |
 
 ---
 

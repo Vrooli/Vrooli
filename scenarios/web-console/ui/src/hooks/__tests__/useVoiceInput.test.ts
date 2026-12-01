@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { apiBaseMock } from "../../test-utils";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { registerVoiceTransport as registerBrowserVoiceTransport, type VoiceStreamHandlers } from "@vrooli/audio-capture-browser";
+import { forgetUnfinishedSession, registerVoiceTransport as registerBrowserVoiceTransport, type VoiceStreamHandlers } from "@vrooli/audio-capture-browser";
 import {
   _resetMicOwnershipForTesting,
   getActiveMicLeases,
@@ -10,6 +10,26 @@ import {
 } from "../../audio-integration";
 
 vi.mock("@vrooli/api-base", () => apiBaseMock());
+
+beforeEach(() => forgetUnfinishedSession());
+
+vi.mock("../../audio-integration/hooks/voice/PcmVoiceStreamProvider", async () => {
+  const { MemoryTurnJournalStore, PcmVoiceStreamProvider, TurnJournal, loadUnfinishedSession } = await import("@vrooli/audio-capture-browser");
+  const journalStore = new MemoryTurnJournalStore();
+  return {
+    PcmVoiceStreamProvider: class extends PcmVoiceStreamProvider {
+      constructor() {
+        super({
+          journalFactory: () => new TurnJournal(journalStore, loadUnfinishedSession()?.sessionId ?? "voice-input-test", 0n, 64 * 1024, "persistent"),
+          captureFactory: (_stream, onFrame) => {
+            const timer = setTimeout(() => onFrame(new Float32Array(1600).fill(0.2), 16000), 0);
+            return { stop: () => clearTimeout(timer) };
+          },
+        });
+      }
+    },
+  };
+});
 
 const fetchCapabilitiesMock = vi.fn();
 const fetchCapabilitiesLivenessCachedMock = vi.fn();
@@ -75,15 +95,16 @@ function removeSpeechRecognition() {
 
 describe("useVoiceInput", () => {
   let originalFetch: typeof globalThis.fetch;
+  const openStream = vi.fn((_start: unknown, handlers: VoiceStreamHandlers) => {
+    queueMicrotask(() => handlers.onReady());
+    return { isOpen: () => true, sendAudio: () => {}, end: () => {}, close: () => {} };
+  });
 
   beforeEach(() => {
     originalFetch = globalThis.fetch;
     vi.clearAllMocks();
     registerBrowserVoiceTransport({
-      openStream: (_start, handlers) => {
-        queueMicrotask(() => handlers.onReady());
-        return { isOpen: () => true, sendAudio: () => {}, end: () => {}, close: () => {} };
-      },
+      openStream,
       transcribeRetained: async () => "",
     });
     removeSpeechRecognition();
@@ -109,6 +130,7 @@ describe("useVoiceInput", () => {
 
     expect(result.current.backend).toBe("none");
     expect(result.current.supported).toBe(false);
+    expect(openStream).not.toHaveBeenCalled();
     // Readiness only, and deliberately silent: nobody has asked for
     // audio at mount, so the probe records what it found and raises
     // nothing. It used to set `error` AND `fallbackNotice` here, which
@@ -133,6 +155,41 @@ describe("useVoiceInput", () => {
 
     expect(result.current.backend).toBe("whisper");
     expect(result.current.supported).toBe(true);
+    expect(openStream).toHaveBeenCalledOnce();
+  });
+
+  it("allows server dictation when the selected stream is ready and batch input is unavailable", async () => {
+    fetchCapabilitiesMock.mockResolvedValue({
+      capabilities: [{
+        id: "audio-tools",
+        status: "available",
+        featureStatus: { "voice-input": "unavailable", "voice-streaming": "available" },
+      }],
+    });
+
+    const { probeWhisperHealth } = await import("../../audio-integration/hooks/useScenarioVoiceInput");
+    await expect(probeWhisperHealth()).resolves.toMatchObject({
+      whisperHealthy: true,
+      streamingAvailable: true,
+    });
+  });
+
+  it("surfaces the selected streaming model problem without borrowing the batch start command", async () => {
+    const reason = "The attached recognizer loaded a different model composition.";
+    fetchCapabilitiesMock.mockResolvedValue({ capabilities: [{
+      id: "audio-tools",
+      status: "available",
+      featureStatus: { "voice-input": "unavailable", "voice-streaming": "unavailable" },
+      featureReason: { "voice-streaming": reason },
+      featureOperatorCommand: { "voice-input": "vrooli resource start sherpa-onnx" },
+    }] });
+    removeSpeechRecognition();
+
+    const { useScenarioVoiceInput } = await import("../../audio-integration/hooks/useScenarioVoiceInput");
+    const { result } = renderHook(() => useScenarioVoiceInput(vi.fn()));
+    await waitFor(() => expect(result.current.capabilityReason).toBe(reason));
+    expect(result.current.operatorCommand).toBeUndefined();
+    expect(openStream).not.toHaveBeenCalled();
   });
 
   it("reports unsupported when no backend available", async () => {
@@ -362,13 +419,14 @@ describe("voice capture lifecycle server-final wedge", () => {
     mockCapabilities(true);
     const browser = installConnectBrowserFakes();
     const streams: VoiceStreamHandlers[] = [];
+    const sendAudio = vi.fn();
     registerBrowserVoiceTransport({
       openStream: (_start, handlers) => {
         streams.push(handlers);
         queueMicrotask(() => handlers.onReady());
         return {
           isOpen: () => true,
-          sendAudio: () => {},
+          sendAudio,
           end: () => {},
           close: () => handlers.onClose(),
         };
@@ -386,8 +444,9 @@ describe("voice capture lifecycle server-final wedge", () => {
     await waitFor(() => expect(result.current.voiceState).toBe("recording"));
     expect(getActiveMicLeases()).toHaveLength(1);
     const firstStream = streams.at(-1);
-    if (!firstStream) throw new Error("expected Connect stream fake to exist");
+    if (!firstStream) throw new Error("expected voice transport fake to exist");
     expect(browser.tracks[0]?.readyState).toBe("live");
+    await waitFor(() => expect(sendAudio).toHaveBeenCalled());
 
     await act(async () => {
       firstStream.onEvent({ type: "final", text: "server finished" });

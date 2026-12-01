@@ -10,7 +10,7 @@ is lost or recreate it manually.
 There are three continuity modes:
 
 - **Normal restart recovery (automatic).** API restarts but the host and tmux server stay alive. `Recover()` re-attaches to surviving `wc-<id>` tmux sessions, status stays `live`, the user sees no interruption.
-- **Crash recovery (one CLI call).** Host reboot, tmux scope kill, OOM, or manual `tmux -L wc kill-server`. The tmux session is gone but the DB row is preserved with `status='awaiting_recovery'`, agent identity (`agent_type`, `agent_session_id`, `cwd`, `last_rollout_path`), and `orphaned_at`. Run `web-console session recover <id>` to spawn a fresh persistent pane, copy the per-session `CODEX_HOME`, carry over the prior conversation history, and submit the resume command.
+- **Crash recovery (one CLI call).** After a host reboot or tmux server loss, the tmux session is gone but its DB row is preserved with `status='awaiting_recovery'`, agent identity (`agent_type`, `agent_session_id`, `cwd`, `last_rollout_path`), and `orphaned_at`. Run `web-console session recover <id>` to spawn a fresh persistent pane, copy the per-session `CODEX_HOME`, carry over the prior conversation history, and submit the resume command. This does not restore an interrupted turn or prove the provider accepted the command; inspect the new pane.
 - **Deliberate archive and reopen.** Closing a pane sets `archived_at`, stops its process, and preserves its row, pane identity, and conversation. The archive drawer searches retained messages and shows whether the entry is `Reopenable`, `Read-only`, or has `Nothing to restore`. Reopen uses the same recovery workflow and idempotency contract as crash recovery.
 
 This guide covers the supported (CLI-driven) flow. The legacy manual procedure lives in the appendix for the case where the API itself is broken.
@@ -157,12 +157,12 @@ changed.
 
 | Data | Path |
 |------|------|
-| SQLite database | `~/.local/share/vrooli/web-console/web-console.db` |
-| Per-pane `CODEX_HOME` | `~/.local/state/vrooli/web-console/sessions/codex/<web-console-session-id>/` |
-| Per-pane Claude state, when present | `~/.local/state/vrooli/web-console/sessions/claude/<web-console-session-id>/` |
+| SQLite database (default host) | `~/.vrooli/data/vrooli/web-console/web-console.db` |
+| Per-pane `CODEX_HOME` (default host) | `~/.vrooli/state/vrooli/web-console/sessions/codex/<web-console-session-id>/` |
+| Per-pane Claude state, when present (default host) | `~/.vrooli/state/vrooli/web-console/sessions/claude/<web-console-session-id>/` |
 | Claude project history | `~/.claude/projects/<project-key>/*.jsonl` |
 | API startup log | `~/.vrooli/logs/scenarios/web-console/vrooli.develop.web-console.start-api.log` |
-| Web-console tmux socket | `tmux -L wc ...` |
+| Web-console tmux socket (default host) | `~/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock` |
 | Tmux session name | `wc-<web-console-session-id>` |
 
 ## Session lifecycle
@@ -331,8 +331,8 @@ ws.close()
 If the lost pane had assistant messages already captured by the server, copy them into the new pane's session id:
 
 ```bash
-db="$HOME/.local/share/vrooli/web-console/web-console.db"
-cp "$db" "$db.pre-session-recovery-$(date -u +%Y%m%dT%H%M%SZ).bak"
+db="$HOME/.vrooli/data/vrooli/web-console/web-console.db"
+sqlite3 "$db" ".backup '$db.pre-session-recovery-$(date -u +%Y%m%dT%H%M%SZ).bak'"
 
 sqlite3 "$db" <<SQL
 BEGIN;
@@ -357,8 +357,9 @@ SQL
 
 ```bash
 web-console session list                    # new pane appears
-tmux -L wc list-sessions                    # wc-<new-id> alive
-tmux -L wc capture-pane -pt "wc-<new-id>" -S -80
+socket="$HOME/.vrooli/state/vrooli/web-console/sessions/tmux/wc.sock"
+tmux -S "$socket" list-sessions             # wc-<new-id> alive
+tmux -S "$socket" capture-pane -pt "wc-<new-id>" -S -80
 ```
 
 ## Incident Pattern From 2026-05-01

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/common"
 	diagnosticsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/diagnostics"
 	healthstatusv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/health_status"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/shared"
@@ -20,8 +21,8 @@ func TestAudioToolsChecker_ProjectsFeatureSpecificHealth(t *testing.T) {
 		Features: []string{"voice-input", "voice-output"},
 		ProviderHealth: func(context.Context) (*healthstatusv1.GetProviderHealthResponse, error) {
 			return &healthstatusv1.GetProviderHealthResponse{Capabilities: []*healthstatusv1.CapabilityHealth{
-				{Capability: diagnosticsv1.Capability_CAPABILITY_STT, EffectiveState: sharedv1.ProviderState_PROVIDER_STATE_AVAILABLE},
-				{Capability: diagnosticsv1.Capability_CAPABILITY_TTS, EffectiveState: sharedv1.ProviderState_PROVIDER_STATE_UNAVAILABLE},
+				{Capability: diagnosticsv1.Capability_CAPABILITY_STT, Providers: []*sharedv1.ProviderHealth{{ProviderId: "whisper-stt", State: sharedv1.ProviderState_PROVIDER_STATE_AVAILABLE}}, ProviderFeatures: map[string]*healthstatusv1.ProviderFeatures{"whisper-stt": {Features: []string{"voice-input"}}}},
+				{Capability: diagnosticsv1.Capability_CAPABILITY_TTS, Providers: []*sharedv1.ProviderHealth{{ProviderId: "kokoro-tts", State: sharedv1.ProviderState_PROVIDER_STATE_UNAVAILABLE}}, ProviderFeatures: map[string]*healthstatusv1.ProviderFeatures{"kokoro-tts": {Features: []string{"voice-output"}}}},
 			}}, nil
 		},
 	}
@@ -51,8 +52,8 @@ func TestAudioToolsChecker_EnrichesReachableDegradedScenario(t *testing.T) {
 		Features: []string{"voice-input", "voice-output"},
 		ProviderHealth: func(context.Context) (*healthstatusv1.GetProviderHealthResponse, error) {
 			return &healthstatusv1.GetProviderHealthResponse{Capabilities: []*healthstatusv1.CapabilityHealth{
-				{Capability: diagnosticsv1.Capability_CAPABILITY_STT, EffectiveState: sharedv1.ProviderState_PROVIDER_STATE_AVAILABLE},
-				{Capability: diagnosticsv1.Capability_CAPABILITY_TTS, EffectiveState: sharedv1.ProviderState_PROVIDER_STATE_UNAVAILABLE},
+				{Capability: diagnosticsv1.Capability_CAPABILITY_STT, Providers: []*sharedv1.ProviderHealth{{ProviderId: "whisper-stt", State: sharedv1.ProviderState_PROVIDER_STATE_AVAILABLE}}, ProviderFeatures: map[string]*healthstatusv1.ProviderFeatures{"whisper-stt": {Features: []string{"voice-input"}}}},
+				{Capability: diagnosticsv1.Capability_CAPABILITY_TTS, Providers: []*sharedv1.ProviderHealth{{ProviderId: "kokoro-tts", State: sharedv1.ProviderState_PROVIDER_STATE_UNAVAILABLE}}, ProviderFeatures: map[string]*healthstatusv1.ProviderFeatures{"kokoro-tts": {Features: []string{"voice-output"}}}},
 			}}, nil
 		},
 	}
@@ -62,38 +63,74 @@ func TestAudioToolsChecker_EnrichesReachableDegradedScenario(t *testing.T) {
 	}
 }
 
-func TestAudioToolsCheckerKeepsProviderFeaturesIndependent(t *testing.T) {
+func TestAudioToolsCheckerProjectsServerReadinessFromOwner(t *testing.T) {
 	checker := &AudioToolsChecker{
 		Scenario: scenarioHealthChecker(t, http.StatusOK, `{"status":"healthy"}`),
-		Features: []string{"voice-input", "voice-speaker-verification", "voice-enrollment"},
-		ProviderHealth: func(context.Context) (*healthstatusv1.GetProviderHealthResponse, error) {
-			return &healthstatusv1.GetProviderHealthResponse{Capabilities: []*healthstatusv1.CapabilityHealth{
-				{Capability: diagnosticsv1.Capability_CAPABILITY_STT, EffectiveState: sharedv1.ProviderState_PROVIDER_STATE_AVAILABLE, Providers: []*sharedv1.ProviderHealth{
-					{ProviderId: "whisper-stt", State: sharedv1.ProviderState_PROVIDER_STATE_AVAILABLE},
-					{ProviderId: "speaker-verification", State: sharedv1.ProviderState_PROVIDER_STATE_UNAVAILABLE},
-					{ProviderId: "browser-stt", State: sharedv1.ProviderState_PROVIDER_STATE_AVAILABLE},
-				}},
-			}}, nil
-		},
+		Features: []string{"voice-input", "voice-streaming", "voice-output", "voice-speaker-verification", "voice-enrollment"},
 	}
-	result := checker.CheckResult(context.Background())
-	if result.FeatureStatus["voice-input"] != string(StatusAvailable) {
-		t.Fatalf("voice-input = %q, want available", result.FeatureStatus["voice-input"])
+	providers := func(id string, tier commonv1.ProviderTier, state sharedv1.ProviderState) *sharedv1.ProviderHealth {
+		return &sharedv1.ProviderHealth{ProviderId: id, Tier: tier, State: state}
 	}
-	if result.ProviderStatus["whisper-stt"] != string(StatusAvailable) || result.ProviderStatus["speaker-verification"] != string(StatusUnavailable) {
-		t.Fatalf("provider statuses = %#v, want individual provider verdicts", result.ProviderStatus)
-	}
-	if _, ok := result.ProviderStatus["browser-stt"]; ok {
-		t.Fatalf("client-owned browser provider leaked into server provider statuses: %#v", result.ProviderStatus)
-	}
-	if result.FeatureStatus["voice-speaker-verification"] != string(StatusUnavailable) || result.FeatureStatus["voice-enrollment"] != string(StatusUnavailable) {
-		t.Fatalf("speaker features = %#v, want unavailable", result.FeatureStatus)
-	}
-	if result.FeatureStatus["voice-input"] != string(StatusAvailable) {
-		t.Fatalf("browser provider should remain part of feature serviceability: %#v", result.FeatureStatus)
-	}
-	if result.FeatureReason["voice-speaker-verification"] == "" || result.FeatureOperatorCommand["voice-speaker-verification"] != "vrooli resource status sherpa-onnx --json" {
-		t.Fatalf("speaker remediation = reason %q command %q", result.FeatureReason["voice-speaker-verification"], result.FeatureOperatorCommand["voice-speaker-verification"])
+	local := commonv1.ProviderTier_PROVIDER_TIER_LOCAL
+	browser := commonv1.ProviderTier_PROVIDER_TIER_BROWSER
+	up := sharedv1.ProviderState_PROVIDER_STATE_AVAILABLE
+	down := sharedv1.ProviderState_PROVIDER_STATE_UNAVAILABLE
+	available, unavailable := string(StatusAvailable), string(StatusUnavailable)
+	for _, tc := range []struct {
+		name                   string
+		stream, kale           sharedv1.ProviderState
+		wantStream, wantOutput string
+	}{
+		{"browser fallback only", down, down, unavailable, unavailable},
+		{"active sherpa stream and configured kale route", up, up, available, available},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checker.ProviderHealth = func(context.Context) (*healthstatusv1.GetProviderHealthResponse, error) {
+				return &healthstatusv1.GetProviderHealthResponse{Capabilities: []*healthstatusv1.CapabilityHealth{
+					{Capability: diagnosticsv1.Capability_CAPABILITY_STT,
+						Providers: []*sharedv1.ProviderHealth{
+							providers("sherpa-stt", local, up),
+							providers("whisper-stt", local, down),
+							providers("speaker-verification", local, down),
+							providers("browser-stt", browser, up),
+						},
+						ProviderFeatures: map[string]*healthstatusv1.ProviderFeatures{
+							"whisper-stt":          {Features: []string{"voice-input"}},
+							"speaker-verification": {Features: []string{"voice-speaker-verification", "voice-enrollment"}, OperatorCommand: "owner-declared remediation"},
+							"browser-stt":          {Features: []string{"voice-input", "voice-streaming"}},
+							"sherpa-stt":           {Features: []string{"voice-streaming"}},
+						},
+						DictationStream: &healthstatusv1.DictationStreamReadiness{State: tc.stream, ProviderId: "sherpa-stt"},
+					},
+					{Capability: diagnosticsv1.Capability_CAPABILITY_TTS,
+						Providers: []*sharedv1.ProviderHealth{
+							providers("kale-tts", local, tc.kale),
+							providers("kokoro-tts", local, down),
+							providers("browser-tts", browser, up),
+						},
+						ProviderFeatures: map[string]*healthstatusv1.ProviderFeatures{
+							"kale-tts":    {Features: []string{"voice-output"}},
+							"kokoro-tts":  {Features: []string{"voice-output"}},
+							"browser-tts": {Features: []string{"voice-output"}},
+						},
+					},
+				}}, nil
+			}
+			result := checker.CheckResult(context.Background())
+			if result.FeatureStatus["voice-input"] != unavailable || result.FeatureStatus["voice-streaming"] != tc.wantStream || result.FeatureStatus["voice-output"] != tc.wantOutput {
+				t.Fatalf("feature statuses = %#v", result.FeatureStatus)
+			}
+			if result.ProviderStatus["sherpa-stt"] != available || result.ProviderFeatures["kale-tts"] != "voice-output" {
+				t.Fatalf("provider projection = %+v", result)
+			}
+			if _, ok := result.ProviderStatus["browser-stt"]; ok {
+				t.Fatalf("client-owned browser provider leaked into server state: %#v", result.ProviderStatus)
+			}
+			if result.FeatureStatus["voice-speaker-verification"] != unavailable || result.FeatureStatus["voice-enrollment"] != unavailable ||
+				result.FeatureOperatorCommand["voice-speaker-verification"] != "owner-declared remediation" {
+				t.Fatalf("speaker feature statuses or remediation = %+v", result)
+			}
+		})
 	}
 }
 

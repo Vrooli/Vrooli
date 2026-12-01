@@ -344,11 +344,13 @@ func TestProductionAudioHealthMissingFeaturesStayUnknown(t *testing.T) {
 		{"empty", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			checkers := newCapabilityCheckers("", "", "", "", "", func(context.Context) (*healthstatusv1.GetProviderHealthResponse, error) {
-				return &healthstatusv1.GetProviderHealthResponse{}, tc.err
+			checkers := newCapabilityCheckers("", "", "", "", "", audioCapabilityProbe{
+				Health: func(context.Context) (*healthstatusv1.GetProviderHealthResponse, error) {
+					return &healthstatusv1.GetProviderHealthResponse{}, tc.err
+				},
+				ResolveURL: func(context.Context, string) (string, error) { return server.URL, nil },
 			})
 			audio := checkers["audio-tools"].(*capabilities.AudioToolsChecker)
-			audio.Scenario.ResolveURL = func(context.Context, string) (string, error) { return server.URL, nil }
 			result := audio.CheckResult(context.Background())
 			if result.Status != capabilities.StatusAvailable {
 				t.Fatalf("scenario reachability was lost: %+v", result)

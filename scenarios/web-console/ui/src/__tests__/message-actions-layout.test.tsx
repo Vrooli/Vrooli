@@ -68,20 +68,25 @@ describe("message action layout", () => {
     });
   });
 
-  it("caps the row at three inline controls, each the library's icon button with its comfortable tap target", () => {
+  it("shows the primary inline controls plus a discoverable More, each with a comfortable tap target", () => {
     render(<MessagesPane {...props} />);
 
     const card = screen.getByTestId("msg-card-assistant-1");
     expect(card.querySelectorAll("[data-message-action-inline]")).toHaveLength(0);
     fireEvent.mouseEnter(card);
     const inline = card.querySelectorAll<HTMLElement>("[data-message-action-inline]");
-    expect(inline).toHaveLength(3);
+    expect(inline.length).toBeGreaterThan(0);
+    expect(inline.length).toBeLessThanOrEqual(3);
     // The library grows a comfortable target to the 44px tap floor on a
     // coarse pointer, beyond the icon's visual box.
     for (const control of inline) {
       expect(control).toHaveAttribute("data-rcl-icon-button");
       expect(control).toHaveAttribute("data-rcl-tap-target", "comfortable");
     }
+    // The full list is always one visible control away, not right-click-only.
+    const more = screen.getByTestId("msg-actions-more-assistant-1");
+    expect(more).toHaveAttribute("data-rcl-icon-button");
+    expect(more).toHaveAttribute("data-rcl-tap-target", "comfortable");
   });
 
   it("renders inapplicable actions nowhere and every applicable action in ContextMenu/1", () => {

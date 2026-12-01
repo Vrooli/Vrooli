@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -11,6 +13,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	healthstatusv1 "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/health_status"
+	"google.golang.org/protobuf/proto"
 )
 
 type resolverFunc func() (string, error)
@@ -53,6 +57,35 @@ func TestResolverClientAndCredentials(t *testing.T) {
 	}
 	if err := c.PingContext(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestProviderHealthFollowsCurrentAudioTransportResolver(t *testing.T) {
+	server := func(stamp string) *httptest.Server {
+		body, err := proto.Marshal(&healthstatusv1.GetProviderHealthResponse{GeneratedAt: stamp})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/proto")
+			_, _ = w.Write(body)
+		}))
+	}
+	first, current := server("first"), server("current")
+	defer first.Close()
+	defer current.Close()
+	t.Setenv("AUDIO_TOOLS_URL", first.URL)
+	client, err := New(EnvResolver{EnvVar: "AUDIO_TOOLS_URL"}, Policy{Required: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AUDIO_TOOLS_URL", current.URL)
+	health, err := client.ProviderHealth(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if health.GetGeneratedAt() != "current" {
+		t.Fatalf("probe used the prior endpoint: %v", health)
 	}
 }
 

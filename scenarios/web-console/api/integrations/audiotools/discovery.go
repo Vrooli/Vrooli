@@ -21,11 +21,15 @@ type ScenarioResolver struct {
 }
 
 func (r ScenarioResolver) Resolve() (string, error) {
+	return r.ResolveContext(context.Background())
+}
+
+func (r ScenarioResolver) ResolveContext(ctx context.Context) (string, error) {
 	timeout := r.Timeout
 	if timeout == 0 {
 		timeout = 5 * time.Second
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	slug := r.Slug
 	if slug == "" {
@@ -52,6 +56,13 @@ func (r EnvResolver) Resolve() (string, error) {
 	return "", fmt.Errorf("audiotools: %s not set and no default provided", r.EnvVar)
 }
 
+func (r EnvResolver) ResolveContext(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	return r.Resolve()
+}
+
 // CachedResolver wraps another resolver with a TTL cache; on transport
 // failure callers invoke Invalidate to force the next Resolve to re-query.
 // Matches interoperability-steer §12 (short-lived captured URLs).
@@ -62,17 +73,44 @@ type CachedResolver struct {
 	mu        sync.Mutex
 	value     string
 	expiresAt time.Time
+	revision  uint64
 }
 
 func (r *CachedResolver) Resolve() (string, error) {
+	return r.ResolveContext(context.Background())
+}
+
+// ResolveContext uses the same cached peer as the audio transport while
+// allowing health probes to cancel their discovery call.
+func (r *CachedResolver) ResolveContext(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	r.mu.Lock()
+	if r.value != "" && time.Now().Before(r.expiresAt) {
+		value := r.value
+		r.mu.Unlock()
+		return value, nil
+	}
+	revision := r.revision
+	r.mu.Unlock()
+	var v string
+	var err error
+	if inner, ok := r.Inner.(ContextURLResolver); ok {
+		v, err = inner.ResolveContext(ctx)
+	} else {
+		v, err = r.Inner.Resolve()
+	}
+	if err != nil {
+		return "", err
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.value != "" && time.Now().Before(r.expiresAt) {
 		return r.value, nil
 	}
-	v, err := r.Inner.Resolve()
-	if err != nil {
-		return "", err
+	if r.revision != revision {
+		return v, nil
 	}
 	r.value = v
 	ttl := r.TTL
@@ -88,6 +126,7 @@ func (r *CachedResolver) Invalidate() {
 	defer r.mu.Unlock()
 	r.value = ""
 	r.expiresAt = time.Time{}
+	r.revision++
 }
 
 // PingContext is a lightweight readiness probe over the resolver, useful for

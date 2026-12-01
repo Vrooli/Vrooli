@@ -793,11 +793,7 @@ describe("Workspace", () => {
     await waitFor(() => expect(globe).toHaveFocus());
     expect(useMessagesViewStore.getState().viewModes[mockSession.id]).toBe("terminal");
 
-    fireEvent.click(globe);
-    const conversationViews = await screen.findByRole("navigation", { name: "Conversation views" });
-    const messages = within(conversationViews).getByRole("button", { name: "Messages" });
-    await waitFor(() => expect(messages).toBeEnabled());
-    fireEvent.click(messages);
+    fireEvent.click(screen.getByTestId("workspace-toggle-view"));
     expect(useMessagesViewStore.getState().viewModes[mockSession.id]).toBe("messages");
     expect(screen.queryByTestId("managed-browser-workspace")).not.toBeInTheDocument();
   });

@@ -33,7 +33,7 @@ func TestDefault(t *testing.T) {
 	if cfg.ArchiveMessageLessAgeDays != 0 || cfg.ArchiveAgentHomeAgeDays != 0 || cfg.ArchiveMaxBytes != 0 {
 		t.Errorf("archive retention defaults must be unlimited: %+v", cfg)
 	}
-	if cfg.ConversationRetentionDays != 180 || cfg.ConversationMaxEventsPerSession != 5000 {
+	if cfg.ConversationRetentionDays != 180 || cfg.ConversationMaxEventsPerSession != 0 {
 		t.Errorf("conversation retention defaults are wrong: %+v", cfg)
 	}
 	if cfg.ClientChannelBuffer != 256 {

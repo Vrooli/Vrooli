@@ -254,6 +254,26 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
   --wc-accent-active: 14 116 144 / 0.4;
 }
 
+/* Messages is a reading surface, not a terminal chrome. Pin its semantic
+ * palette to the app's stable slate identity so a terminal theme's detected
+ * background cannot wash the transcript, sidebar, composer or top bar in a
+ * different hue. The Terminal view keeps adaptive chrome. */
+[data-wc-view-mode="messages"] {
+  --wc-chrome-color: #0f172a;
+  --wc-chrome-fg: rgb(var(--wc-text-secondary));
+  --color-background: rgb(var(--wc-surface-base));
+  --color-foreground: rgb(var(--wc-text-secondary));
+  --color-surface: rgb(var(--wc-surface-input));
+  --color-surface-raised: rgb(var(--wc-surface-raised));
+  --color-surface-muted: rgb(var(--wc-surface-base));
+  --color-border: rgb(var(--wc-border-default));
+  --color-field: rgb(var(--wc-surface-input));
+  --color-muted-foreground: rgb(var(--wc-text-muted));
+  --color-primary: rgb(var(--wc-accent));
+  --color-primary-foreground: rgb(var(--wc-accent-fg));
+  --color-focus: rgb(var(--wc-accent));
+}
+
 /* Top-chrome banners are the library's — react-component-library:Banner owns
  * the visual base, the tone palettes, and the safe-area strip's tint. Nothing
  * here emits `data-wc-banner*` any more, so the local copies of those rules
@@ -532,7 +552,7 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
   inset-block: 0;
   inset-inline-start: 9px;
   width: 1px;
-  background: rgb(var(--wc-border-default) / 0.55);
+  background: rgb(var(--wc-text-faint) / 0.55);
   pointer-events: none;
 }
 .wc-timeline-row::after {
@@ -548,13 +568,25 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
   box-shadow: 0 0 0 3px rgb(var(--wc-surface-base));
   pointer-events: none;
 }
+.wc-timeline-row[data-timeline-first]::before {
+  top: calc(0.85rem + 4.5px);
+}
+.wc-timeline-row[data-timeline-first][data-timeline-kind="work"]::before {
+  top: calc(0.8rem + 3px);
+}
+.wc-timeline-row[data-timeline-first][data-timeline-kind="notice"]::before {
+  top: calc(0.7rem + 3.5px);
+}
+.wc-timeline-row[data-timeline-kind="user"]::before {
+  background: rgb(var(--wc-accent));
+}
 .wc-timeline-row[data-timeline-kind="user"]::after {
   border-color: rgb(var(--wc-accent));
   background: rgb(var(--wc-accent));
 }
 .wc-timeline-row[data-timeline-kind="assistant"]::after {
-  border-color: rgb(var(--wc-success));
-  background: rgb(var(--wc-success) / 0.18);
+  border-color: rgb(var(--wc-text-secondary));
+  background: rgb(var(--wc-surface-base));
 }
 .wc-timeline-row[data-timeline-kind="work"]::after {
   top: 0.8rem;

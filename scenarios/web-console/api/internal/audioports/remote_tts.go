@@ -68,7 +68,11 @@ func (r *RemoteTextToSpeech) Synthesize(ctx context.Context, in TTSRequest) (TTS
 	if resp == nil || resp.Msg == nil {
 		return TTSResult{}, errors.New("audiotools: empty synthesize response")
 	}
-	return TTSResult{Audio: resp.Msg.Audio, ContentType: resp.Msg.ContentType}, nil
+	return TTSResult{
+		Audio: resp.Msg.GetAudio(), ContentType: resp.Msg.GetContentType(), ContentHash: resp.Msg.GetContentHash(),
+		ProviderTier: int32(resp.Msg.GetProviderTier()), ProviderID: resp.Msg.GetProviderId(),
+		ModelID: resp.Msg.GetModelId(), VoiceUsed: resp.Msg.GetVoiceUsed(), LatencyMS: resp.Msg.GetLatencyMs(),
+	}, nil
 }
 
 func (r *RemoteTextToSpeech) ListVoices(ctx context.Context) ([]Voice, error) {

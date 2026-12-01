@@ -49,6 +49,29 @@ describe("live rows fold into the projection", () => {
     expect(merged.added.map((event) => event.id)).toEqual(["e4"]);
     expect(mergeProjectedRows(merged.events, [server]).events).toBe(merged.events);
   });
+
+  it("reconciles live fragments when a server span fills a sequence gap", () => {
+    const first = foldLiveRow([row(1, { kind: "message" })], row(2, { kind: "tool_call" }));
+    const fragmented = foldLiveRow(first, row(4, { kind: "tool_call" }));
+    const work = first[1]?.work;
+    if (!work) throw new Error("expected a live work row");
+    const server = { ...first[1]!, sequence: 4, work: { ...work, toSequence: 4, toolCalls: 2, toolResults: 1 } };
+    const merged = mergeProjectedRows(fragmented, [server]);
+    expect(merged.events.map((event) => event.id)).toEqual(["e1", "work::2"]);
+    expect(merged.events[1]?.work).toMatchObject({ fromSequence: 2, toSequence: 4, toolCalls: 2, toolResults: 1 });
+    expect(mergeProjectedRows(merged.events, [fragmented[2]!]).events).toBe(merged.events);
+  });
+
+  it("does not shrink a live span when an older server response arrives", () => {
+    let live = foldLiveRow([row(1, { kind: "message" })], row(2, { kind: "tool_call" }));
+    const stale = live[1]!;
+    live = foldLiveRow(live, row(3, { kind: "tool_result" }));
+    live = foldLiveRow(live, row(4, { kind: "tool_call" }));
+
+    const merged = mergeProjectedRows(live, [stale]);
+    expect(merged.events).toBe(live);
+    expect(merged.events[1]?.work).toMatchObject({ fromSequence: 2, toSequence: 4, toolCalls: 2, toolResults: 1 });
+  });
 });
 
 describe("the store keeps the projection", () => {

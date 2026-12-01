@@ -23,6 +23,9 @@ import (
 // command still has durable state to consume. It never mutates that state.
 func archivedAgentHistoryPresent(meta sessionstore.Metadata) bool {
 	path, recursive := archivedAgentHistoryPath(meta)
+	if path == "" || path == "." {
+		return false
+	}
 	info, err := os.Stat(path)
 	return err == nil && (!recursive || info.IsDir())
 }

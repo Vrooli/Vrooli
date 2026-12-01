@@ -11,26 +11,21 @@
 //   - voice-command parsing via the local commandParser
 
 import { useCallback, useEffect, useMemo } from "react";
-import {
-  getVoiceStreamConfig,
-  useVoiceCore,
-  AUDIO_TOOLS_CAPABILITY_SLUG,
-  featureSlug,
-  AudioToolsFeature,
-} from "../index";
-import type { VoiceCapabilityProbe } from "../index";
+import type { CommandSuggestion } from "@vrooli/audio-capture-browser";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { parseCommandDirect } from "../../hooks/voice/commandParser";
-import type { CommandSuggestion } from "../index";
+import { getVoiceStreamConfig } from "../api/voice";
+import { AUDIO_TOOLS_CAPABILITY_SLUG, featureSlug, AudioToolsFeature } from "../features";
+import { useScenarioVoiceCore, type VoiceCapabilityProbe } from "./useVoiceCore";
 
 // Re-export public types and utilities for consumers and tests
-export type { TranscriptionProvider, VoiceBackend, VoiceState, VoiceMode, VoiceInputState, VoiceSegment, VoiceRejection, LastTurnAudio, CommandSuggestion, StartRecordingOpts, VoiceActivitySnapshot, VoiceActivityPhase } from "../index";
-export { WHISPER_FAILED_SENTINEL, AUDIO_BITRATE, computeFinalTimeout } from "../index";
-export { createAudioFilterChain } from "../index";
-export type { VadState, VadRefs, VadAction, CachedNoiseFloor } from "../index";
-export { VAD_FALLBACK_SILENCE_TIMEOUT_MS, VAD_FALLBACK_SEGMENT_SILENCE_MS, VAD_FLOOR_CACHE_MAX_AGE_MS, createVadRefs, createVadRefsFromCache, extractCacheableFloor, loadNoiseFloorCache, saveNoiseFloorCache, computeSlidingNoiseFloor, vadTick } from "../index";
-export { buildVoiceActivitySnapshot, VAD_AUTO_STOP_VISUAL_GRACE_MS } from "../index";
-export { getSharedAudioContext, closeSharedAudioContext } from "../index";
+export type { TranscriptionProvider, VoiceBackend, VoiceState, VoiceMode, VoiceInputState, VoiceSegment, VoiceRejection, LastTurnAudio, CommandSuggestion, StartRecordingOpts, VoiceActivitySnapshot, VoiceActivityPhase } from "@vrooli/audio-capture-browser";
+export { WHISPER_FAILED_SENTINEL, AUDIO_BITRATE, computeFinalTimeout } from "@vrooli/audio-capture-browser";
+export { createAudioFilterChain } from "@vrooli/audio-capture-browser";
+export type { VadState, VadRefs, VadAction, CachedNoiseFloor } from "@vrooli/audio-capture-browser";
+export { VAD_FALLBACK_SILENCE_TIMEOUT_MS, VAD_FALLBACK_SEGMENT_SILENCE_MS, VAD_FLOOR_CACHE_MAX_AGE_MS, createVadRefs, createVadRefsFromCache, extractCacheableFloor, loadNoiseFloorCache, saveNoiseFloorCache, computeSlidingNoiseFloor, vadTick } from "@vrooli/audio-capture-browser";
+export { buildVoiceActivitySnapshot, VAD_AUTO_STOP_VISUAL_GRACE_MS } from "@vrooli/audio-capture-browser";
+export { getSharedAudioContext, closeSharedAudioContext } from "@vrooli/audio-capture-browser";
 
 export interface UseVoiceInputCallbacks {
   /** Called when a completed transcript is available (both one-shot and persistent). */
@@ -49,7 +44,7 @@ function loadCapabilitiesApi(): Promise<CapabilitiesApi> {
 }
 
 /**
- * Probe the web-console capabilities surface for Whisper health. The
+ * Probe the Web Console capabilities surface for server dictation. The
  * synchronous liveness snapshot is preferred when available; otherwise we
  * fall back to the full capabilities fetch on the first probe and let the
  * background refresh interval keep the snapshot warm.
@@ -78,11 +73,16 @@ export async function probeWhisperHealth(): Promise<VoiceCapabilityProbe> {
     if (audio.status !== "available" && audio.reasonCode !== "scenario_degraded") return unavailable(audio);
     const input = audio.featureStatus?.[voiceInputSlug] ?? "unknown";
     const streaming = audio.featureStatus?.[voiceStreamingSlug] ?? "unknown";
+    const serverReady = input === "available" || streaming === "available";
+    const streamReason = audio.featureReason?.[voiceStreamingSlug];
+    const command = streamReason
+      ? audio.featureOperatorCommand?.[voiceStreamingSlug]
+      : audio.featureOperatorCommand?.[voiceInputSlug] || audio.operatorCommand;
     return {
-      whisperHealthy: input === "available",
+      whisperHealthy: serverReady,
       streamingAvailable: streaming === "available",
-      capabilityReason: input === "available" ? undefined : audio.featureReason?.[voiceInputSlug] || `voice input is ${input}`,
-      operatorCommand: input === "available" ? undefined : audio.featureOperatorCommand?.[voiceInputSlug] || audio.operatorCommand,
+      capabilityReason: serverReady ? undefined : streamReason || audio.featureReason?.[voiceInputSlug] || `voice input is ${input}`,
+      operatorCommand: serverReady ? undefined : command,
     };
   };
 
@@ -168,7 +168,7 @@ export function useScenarioVoiceInput(onTranscript: (text: string) => void) {
   const capabilityCheck = useCallback(probeWhisperHealth, []);
   const parseCommand = useCallback(buildSuggestion, []);
 
-  return useVoiceCore(useMemo(() => ({
+  return useScenarioVoiceCore(useMemo(() => ({
     voiceEnabled,
     voiceLanguage,
     vadSilenceTimeoutMs,
@@ -190,7 +190,7 @@ export function useScenarioVoiceInput(onTranscript: (text: string) => void) {
     capabilityCheck,
     parseCommand,
     onTranscript,
-  ])) as ReturnType<typeof useVoiceCore> & {
+  ])) as ReturnType<typeof useScenarioVoiceCore> & {
     capabilityReason?: string;
     operatorCommand?: string;
   };

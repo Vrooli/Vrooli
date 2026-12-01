@@ -49,10 +49,7 @@ async function probeServerTTSAvailable(): Promise<boolean> {
     return caps.capabilities.some((c) => {
       if (c.status !== "available" && c.reasonCode !== "scenario_degraded") return false;
       if (c.id !== AUDIO_TOOLS_CAPABILITY_SLUG) return false;
-      // Feature status is an any-provider rollup: browser-tts can keep
-      // voice-output available while Kokoro is down. Auto/Kokoro selection
-      // must inspect the preferred provider itself or it will synthesize
-      // through a stopped local service instead of using the browser fallback.
+      // Audio Tools supplies the feature and backing server provider states.
       if (c.featureStatus?.[voiceOutputSlug] !== "available") return false;
       return Object.entries(c.providerStatus ?? {}).some(([provider, status]) =>
         status === "available" && c.providerFeatures?.[provider]?.includes(voiceOutputSlug),

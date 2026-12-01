@@ -988,7 +988,7 @@ export default function MessageJumpList({
           data-testid="msg-export-footer"
           className="shrink-0 border-t border-wc-default/60 bg-wc-surface-raised px-3 pt-2 pb-3"
         >
-          <div className="flex flex-wrap items-center gap-1 pb-2">
+          <div className="flex items-center gap-1 overflow-x-auto whitespace-nowrap pb-2">
             <button
               type="button"
               data-testid="msg-export-select-all"
@@ -1020,7 +1020,7 @@ export default function MessageJumpList({
               {t(strings.messageExport.hiddenSelected, { count: hiddenSelectedCount })}
             </div>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 overflow-x-auto whitespace-nowrap">
             <span data-testid="msg-export-count" className="text-[11px] font-medium text-wc-text-primary">
               {t(strings.messageExport.selectedCount, { count: selectedIds?.size ?? 0 })}
             </span>

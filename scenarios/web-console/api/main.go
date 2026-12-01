@@ -472,14 +472,47 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 		log.Printf("bridge endpoint warning: %s", warning)
 	}
 
-	var audioToolsClient *audiotoolsint.Client
+	// audio-tools powers voice (STT/TTS/wake-word/speaker) but NOT the core
+	// terminal workspace. Resolve it lazily and wire the audioports.Remote*
+	// adapters: web-console must not refuse to boot (log.Fatal) just because a
+	// voice dependency is momentarily unavailable — e.g. audio-tools is still
+	// starting, or temporarily failing its own build. With Required:false the
+	// client resolves on demand, so voice features report unavailable via the
+	// capabilities surface (and fall back to Web Speech / disabled in the UI)
+	// and recover automatically once audio-tools is reachable, no restart
+	// needed. The lifecycle still declares audio-tools a dependency and starts
+	// it first in the normal case. AUDIO_TOOLS_URL pins an explicit URL for
+	// dev/test override.
+	var atResolver audiotoolsint.ContextURLResolver
+	if explicit := strings.TrimSpace(os.Getenv("AUDIO_TOOLS_URL")); explicit != "" {
+		atResolver = audiotoolsint.EnvResolver{EnvVar: "AUDIO_TOOLS_URL", Default: explicit}
+	} else {
+		atResolver = &audiotoolsint.CachedResolver{
+			Inner: audiotoolsint.ScenarioResolver{Slug: "audio-tools"},
+			TTL:   30 * time.Second,
+		}
+	}
+	atClient, err := audiotoolsint.New(atResolver, audiotoolsint.Policy{
+		Required:       false,
+		PerCallTimeout: 150 * time.Second,
+	})
+	if err != nil {
+		// Required:false never returns an error today (lazy resolution), but keep
+		// this non-fatal so a future change can't silently reintroduce a
+		// boot-blocking dependency on a voice add-on.
+		log.Printf("audio-tools adoption: not reachable yet (%v); voice features degraded until it is up", err)
+	}
+	srv.audioToolsResolver = atResolver
 	audioProviderHealth := func(ctx context.Context) (*healthstatusv1.GetProviderHealthResponse, error) {
-		if audioToolsClient == nil {
+		if atClient == nil {
 			return nil, fmt.Errorf("audio-tools client is not initialized")
 		}
-		return audioToolsClient.ProviderHealth(ctx)
+		return atClient.ProviderHealth(ctx)
 	}
-	checkers := newCapabilityCheckers(ollamaURL, openrouterKey, bridgeURL, bridgeOwnerToken, bridgeReauthToken, audioProviderHealth)
+	checkers := newCapabilityCheckers(ollamaURL, openrouterKey, bridgeURL, bridgeOwnerToken, bridgeReauthToken, audioCapabilityProbe{
+		Health:     audioProviderHealth,
+		ResolveURL: func(ctx context.Context, _ string) (string, error) { return atResolver.ResolveContext(ctx) },
+	})
 	srv.capabilities = capabilities.NewRegistry(capabilities.Known, checkers, 30*time.Second)
 	srv.capabilities.SetLivenessCheckers(map[string]capabilities.Checker{
 		"ollama": &capabilities.ResourceChecker{
@@ -504,37 +537,6 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 		log.Println("capabilities: initial check complete")
 	}()
 
-	// audio-tools powers voice (STT/TTS/wake-word/speaker) but NOT the core
-	// terminal workspace. Resolve it lazily and wire the audioports.Remote*
-	// adapters: web-console must not refuse to boot (log.Fatal) just because a
-	// voice dependency is momentarily unavailable — e.g. audio-tools is still
-	// starting, or temporarily failing its own build. With Required:false the
-	// client resolves on demand, so voice features report unavailable via the
-	// capabilities surface (and fall back to Web Speech / disabled in the UI)
-	// and recover automatically once audio-tools is reachable, no restart
-	// needed. The lifecycle still declares audio-tools a dependency and starts
-	// it first in the normal case. AUDIO_TOOLS_URL pins an explicit URL for
-	// dev/test override.
-	var atResolver audiotoolsint.URLResolver
-	if explicit := strings.TrimSpace(os.Getenv("AUDIO_TOOLS_URL")); explicit != "" {
-		atResolver = audiotoolsint.EnvResolver{EnvVar: "AUDIO_TOOLS_URL", Default: explicit}
-	} else {
-		atResolver = &audiotoolsint.CachedResolver{
-			Inner: audiotoolsint.ScenarioResolver{Slug: "audio-tools"},
-			TTL:   30 * time.Second,
-		}
-	}
-	atClient, err := audiotoolsint.New(atResolver, audiotoolsint.Policy{
-		Required:       false,
-		PerCallTimeout: 150 * time.Second,
-	})
-	audioToolsClient = atClient
-	if err != nil {
-		// Required:false never returns an error today (lazy resolution), but keep
-		// this non-fatal so a future change can't silently reintroduce a
-		// boot-blocking dependency on a voice add-on.
-		log.Printf("audio-tools adoption: not reachable yet (%v); voice features degraded until it is up", err)
-	}
 	audioCredentials := func(ctx context.Context) audiotoolsint.Credentials {
 		creds := audiotoolsint.Credentials{BYOKProvider: "openrouter"}
 		if srv.credentialClient != nil {
@@ -562,7 +564,6 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 	srv.ttsConfigAdmin = &audioports.RemoteTTSConfigAdmin{Client: atClient, Credentials: audioCredentials}
 	srv.summarizeConfigAdmin = &audioports.RemoteSummarizeConfigAdmin{Client: atClient, Credentials: audioCredentials}
 	srv.playbackRecorder = &audioports.RemotePlaybackEventRecorder{Client: atClient, Credentials: audioCredentials}
-	srv.audioToolsResolver = atResolver
 	log.Printf("audio-tools adoption: STT/TTS/processor/summarize + admin/runtime ports wired to %s", atClient.BaseURL())
 
 	srv.sweeper.Start()
@@ -660,14 +661,19 @@ func bridgeURLSecurityWarning(raw string) string {
 	return "a non-loopback Bridge URL uses http; owner credentials and shell traffic are not encrypted (use https/wss)"
 }
 
+type audioCapabilityProbe struct {
+	Health     func(context.Context) (*healthstatusv1.GetProviderHealthResponse, error)
+	ResolveURL func(context.Context, string) (string, error)
+}
+
 // newCapabilityCheckers is the production checker map kept separate from
 // server construction so tests can assert that every catalogue entry has a
 // real status producer. The integrations panel must never silently fall back
 // to a fixture or an unregistered capability.
-func newCapabilityCheckers(ollamaURL, openrouterKey, bridgeURL, bridgeOwnerToken, bridgeReauthToken string, audioClient ...func(context.Context) (*healthstatusv1.GetProviderHealthResponse, error)) map[string]capabilities.Checker {
-	var providerHealth func(context.Context) (*healthstatusv1.GetProviderHealthResponse, error)
+func newCapabilityCheckers(ollamaURL, openrouterKey, bridgeURL, bridgeOwnerToken, bridgeReauthToken string, audioClient ...audioCapabilityProbe) map[string]capabilities.Checker {
+	var audio audioCapabilityProbe
 	if len(audioClient) > 0 {
-		providerHealth = audioClient[0]
+		audio = audioClient[0]
 	}
 	var audioFeatures []string
 	for _, definition := range capabilities.Known {
@@ -690,7 +696,7 @@ func newCapabilityCheckers(ollamaURL, openrouterKey, bridgeURL, bridgeOwnerToken
 		// render real status. Scenario-to-scenario calls use their owned
 		// API clients and api-core discovery; host capability checks may still
 		// use the control-plane CLI where no scenario API exists.
-		"audio-tools":                &capabilities.AudioToolsChecker{Scenario: capabilities.ScenarioChecker{Slug: "audio-tools"}, ProviderHealth: providerHealth, Features: audioFeatures, Timeout: time.Second},
+		"audio-tools":                &capabilities.AudioToolsChecker{Scenario: capabilities.ScenarioChecker{Slug: "audio-tools", ResolveURL: audio.ResolveURL}, ProviderHealth: audio.Health, Features: audioFeatures, Timeout: time.Second},
 		"session-backend-standard":   &capabilities.StaticChecker{Available: probeStandard},
 		"session-backend-persistent": &capabilities.StaticChecker{Available: backend.CheckTmuxAvailable},
 		"vrooli-bridge": &capabilities.BridgeChecker{

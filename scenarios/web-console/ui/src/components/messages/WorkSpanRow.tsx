@@ -95,13 +95,13 @@ function WorkSpanRowImpl({ sessionId, event, previousAt, nextAt, expanded, onTog
         aria-controls={regionId}
         aria-label={`${summary.join(" · ")}. ${t(expanded ? strings.messagesPane.work.hideAria : strings.messagesPane.work.showAria)}`}
         onClick={() => { onToggle(event.id); }}
-        className="inline-flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-wc-default/70 bg-wc-surface-input/20 px-2.5 py-1 text-start text-[12px] text-wc-text-faint transition-colors hover:border-wc-default hover:bg-wc-surface-input/40 hover:text-wc-text-secondary"
+        className="inline-flex min-h-8 max-w-full min-w-0 items-center gap-1.5 rounded-full bg-wc-surface-input/30 px-2.5 py-1 text-start text-[12px] text-wc-text-faint transition-colors hover:bg-wc-surface-input/50 hover:text-wc-text-secondary"
       >
         <ChevronRight aria-hidden="true" className={cn("h-3.5 w-3.5 shrink-0 transition-transform rtl:-scale-x-100", expanded && "rotate-90 rtl:rotate-90")} />
         <span data-testid={`work-summary-${event.id}`} className="truncate">
           {summary.map((part, index) => (
             <span key={part}>
-              {index > 0 && <span className="mx-1 text-wc-text-faint/70">·</span>}
+              {index > 0 && <span className="text-wc-text-faint/70"> · </span>}
               <span className={index === 0 ? "font-medium text-wc-text-secondary" : undefined}>{part}</span>
             </span>
           ))}

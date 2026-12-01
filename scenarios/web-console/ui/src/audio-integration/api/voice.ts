@@ -1,17 +1,15 @@
 // Voice (STT) API client for audio-integration.
 //
-// Calls web-console's own AudioAdminService + AudioRuntimeService via
-// the same-origin Connect transport. The UI never talks to audio-tools
-// directly — web-console's API owns the inter-scenario hop.
-// HOST DIFFERENCE: this adapter uses web-console's Connect transport and
-// generated scenario proto package; the browser substrate is shared below it.
+// HOST DIFFERENCE: Web Console owns the same-origin dictation WebSocket
+// and its Connect clients for admin and unary requests.
 
-import { create } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { createClient as createConnectClient } from "@connectrpc/connect";
 import { FieldMaskSchema } from "@bufbuild/protobuf/wkt";
-import { openConnectVoiceStream, safeSampleNumber, type VoiceConnectCodec, type VoiceStreamConnection, type VoiceStreamHandlers, type VoiceStreamStart } from "@vrooli/audio-capture-browser";
+import { buildWsUrl } from "@vrooli/api-base";
+import { openWebSocketVoiceStream, voiceProtobufEvent, type VoiceWebSocketCodec, type VoiceStreamConnection, type VoiceStreamHandlers, type VoiceStreamStart } from "@vrooli/audio-capture-browser";
 
-import { transport, API_BASE } from "../../api/client";
+import { transport, API_BASE, API_BASE_WITH_SUFFIX } from "../../api/client";
 import {
   audioFormatFromString,
   audioFormatToMime,
@@ -35,7 +33,7 @@ import {
   WakeWordTemplateSchema,
 } from "@vrooli/proto-types/web-console/v1/audio_admin/audio_admin_pb";
 import { AudioFormat } from "@vrooli/proto-types/web-console/v1/audio_common/audio_common_pb";
-import { AudioRuntimeService, TranscribeStreamRequestSchema, type TranscribeStreamEvent, type TranscribeStreamRequest } from "@vrooli/proto-types/web-console/v1/audio_runtime/audio_runtime_pb";
+import { AudioRuntimeService, TranscribeStreamEventSchema, TranscribeStreamRequestSchema, type TranscribeStreamEvent, type TranscribeStreamRequest } from "@vrooli/proto-types/web-console/v1/audio_runtime/audio_runtime_pb";
 import type { RetainedTranscriptionRoute } from "@vrooli/audio-capture-browser";
 import type {
   SpeakerConfig,
@@ -49,11 +47,7 @@ import type {
 // overlapCommitRuns) are the authoritative source for client-side VAD
 // timing — the mic-button ring and segment-boundary emission must derive
 // from vadSilenceMs, not from any local default.
-const sttClient = createConnectClient(AudioRuntimeService, transport);
-
-interface VoiceSegmentOrdinals { byID: Map<string, number>; next: number; }
-const voiceSegmentOrdinals = new Map<string, VoiceSegmentOrdinals>();
-const connectVoiceCodec: VoiceConnectCodec<TranscribeStreamRequest, TranscribeStreamEvent> = {
+const voiceCodec: VoiceWebSocketCodec<TranscribeStreamRequest, TranscribeStreamEvent> = {
   isReady: (event) => event.event.case === "sessionStatus" && event.event.value.state === "accepted",
   start: (start) => create(TranscribeStreamRequestSchema, { payload: { case: "start", value: {
     language: start.language,
@@ -68,40 +62,15 @@ const connectVoiceCodec: VoiceConnectCodec<TranscribeStreamRequest, TranscribeSt
   } } }),
   audio: (chunk) => create(TranscribeStreamRequestSchema, { payload: { case: "audioChunk", value: chunk } }),
   end: () => create(TranscribeStreamRequestSchema, { payload: { case: "end", value: {} } }),
-  isStart: (request) => request.payload.case === "start",
-  event: (event, start) => {
-    const ordinalKey = `${start.sessionId}:${start.generation}`;
-    const ordinal = voiceSegmentOrdinals.get(ordinalKey) ?? { byID: new Map<string, number>(), next: 0 };
-    voiceSegmentOrdinals.set(ordinalKey, ordinal);
-    switch (event.event.case) {
-      case "partial": return { type: "partial", text: event.event.value.text };
-      case "segment": {
-        const segment = event.event.value;
-        const segmentId = segment.segmentId || `${segment.startSample}:${segment.endSample}`;
-        let segmentIndex = ordinal.byID.get(segmentId);
-        if (segmentIndex === undefined) { segmentIndex = ordinal.next++; ordinal.byID.set(segmentId, segmentIndex); }
-        return { type: "segment-final", text: segment.text, segmentId, segmentIndex, endSample: safeSampleNumber(segment.endSample), speakerPolicy: segment.speakerPolicy };
-      }
-      case "speakerRejection": return { type: "segment-rejected", score: event.event.value.score, threshold: event.event.value.threshold, segmentIndex: ordinal.next };
-      case "error": return { type: "error", code: event.event.value.code, text: event.event.value.message };
-      case "vadState": return { type: "vad-state", voiced: event.event.value.voiced, silenceElapsedMs: Number(event.event.value.silenceElapsedMs), silenceTimeoutMs: Number(event.event.value.silenceTimeoutMs), tickSeq: Number(event.event.value.tickSeq), silenceTimedOut: event.event.value.silenceTimedOut };
-      case "acknowledgement": {
-        const sequence = event.event.value.processedSequence;
-        return { type: "status", code: "processed_acknowledgement", ...(sequence >= 0n && sequence <= BigInt(Number.MAX_SAFE_INTEGER) ? { processedSequence: Number(sequence) } : {}) };
-      }
-      case "sessionStatus": return { type: "status", code: `session_${event.event.value.state}`, text: event.event.value.recoveryGuidance };
-      case "done": {
-        voiceSegmentOrdinals.delete(ordinalKey);
-        return { type: "final", text: event.event.value.finalText, providerId: event.event.value.providerId, modelId: event.event.value.modelId };
-      }
-      case "wakeWord": return null;
-      default: return null;
-    }
-  },
+  encode: (request) => toBinary(TranscribeStreamRequestSchema, request),
+  decode: (event) => fromBinary(TranscribeStreamEventSchema, event),
+  event: voiceProtobufEvent,
 };
 
 export function openVoiceStream(start: VoiceStreamStart, handlers: VoiceStreamHandlers): VoiceStreamConnection {
-  return openConnectVoiceStream(sttClient, connectVoiceCodec, start, handlers);
+  const baseUrl = API_BASE_WITH_SUFFIX.replace(/^http/, "ws");
+  const url = buildWsUrl("/voice/transcribe-stream-v2", { baseUrl });
+  return openWebSocketVoiceStream(url, voiceCodec, start, handlers);
 }
 
 export interface VoiceStreamConfig {

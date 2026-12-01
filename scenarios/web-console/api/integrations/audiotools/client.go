@@ -66,6 +66,13 @@ type URLResolver interface {
 	Resolve() (string, error)
 }
 
+// ContextURLResolver lets bounded readiness requests select the same peer
+// as the transport without waiting on a longer background resolution.
+type ContextURLResolver interface {
+	URLResolver
+	ResolveContext(context.Context) (string, error)
+}
+
 // Policy is the retry/timeout/required-vs-optional policy the integration
 // adapter enforces.
 type Policy struct {
@@ -154,11 +161,20 @@ func (c *Client) ReplaceClients(clients ClientSet) {
 // ProviderHealth returns audio-tools' authoritative per-capability liveness
 // rollup. The caller supplies the short liveness context budget.
 func (c *Client) ProviderHealth(ctx context.Context) (*healthstatusv1.GetProviderHealthResponse, error) {
-	if err := c.Ensure(); err != nil {
-		return nil, err
+	var client healthstatusconnect.HealthStatusServiceClient
+	if resolver, ok := c.resolver.(ContextURLResolver); ok {
+		base, err := resolver.ResolveContext(ctx)
+		if err != nil {
+			return nil, err
+		}
+		client = healthstatusconnect.NewHealthStatusServiceClient(c.http, base)
+	} else {
+		if err := c.Ensure(); err != nil {
+			return nil, err
+		}
+		client = c.Clients().HealthStatus
 	}
-	clients := c.Clients()
-	resp, err := clients.HealthStatus.GetProviderHealth(ctx, connect.NewRequest(&healthstatusv1.GetProviderHealthRequest{}))
+	resp, err := client.GetProviderHealth(ctx, connect.NewRequest(&healthstatusv1.GetProviderHealthRequest{}))
 	if err != nil {
 		return nil, err
 	}

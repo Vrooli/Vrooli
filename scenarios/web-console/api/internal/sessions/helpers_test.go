@@ -133,3 +133,12 @@ func TestFromSessionProjectsCachedResponse(t *testing.T) {
 		t.Fatal("standard sessions must not be marked restart-surviving")
 	}
 }
+
+func TestResumeCommandQuotesProviderSessionID(t *testing.T) {
+	for _, agent := range []sessionstore.Agent{sessionstore.AgentCodex, sessionstore.AgentClaude, sessionstore.AgentOpenCode, sessionstore.AgentGrok} {
+		command := BuildResumeCommand(sessionstore.Metadata{AgentType: agent, AgentSessionID: "session'; touch /tmp/should-not-run; echo '"})
+		if !strings.Contains(command, "'session'\\''; touch /tmp/should-not-run; echo '\\'''") {
+			t.Errorf("%s did not quote session ID: %q", agent, command)
+		}
+	}
+}

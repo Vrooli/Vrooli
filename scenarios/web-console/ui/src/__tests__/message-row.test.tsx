@@ -196,8 +196,8 @@ describe("message row", () => {
     expect(within(cluster).getByTestId("msg-copy-a2")).toBeInTheDocument();
 
     // Tapping a revealed control runs it; the row stays revealed.
-    tap(within(cluster).getByTestId("msg-actions-more-a2"), 12);
-    fireEvent.click(within(cluster).getByTestId("msg-actions-more-a2"));
+    tap(screen.getByTestId("msg-actions-more-a2"), 12);
+    fireEvent.click(screen.getByTestId("msg-actions-more-a2"));
     expect(screen.getByTestId("msg-action-sheet")).toBeInTheDocument();
     fireEvent.keyDown(screen.getByTestId("msg-action-sheet"), { key: "Escape" });
 

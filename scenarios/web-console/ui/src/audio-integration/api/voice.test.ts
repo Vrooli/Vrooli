@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 
-import { create, toBinary } from "@bufbuild/protobuf";
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 
 import {
   streamingModeLabel,
@@ -22,17 +22,15 @@ import {
 } from "@vrooli/proto-types/web-console/v1/audio_admin/audio_admin_pb";
 import {
   TranscribeStreamEventSchema,
+  TranscribeStreamRequestSchema,
 } from "@vrooli/proto-types/web-console/v1/audio_runtime/audio_runtime_pb";
-
-const connectStreamState = vi.hoisted(() => ({ event: undefined as unknown }));
-
-afterEach(() => { connectStreamState.event = undefined; });
 
 const initialLocation = globalThis.location.href;
 
 vi.mock("../../api/client", () => ({
   transport: {},
   API_BASE: "http://test",
+  API_BASE_WITH_SUFFIX: "http://test/api/v1",
 }));
 
 interface UpdateStreamConfigArg {
@@ -81,12 +79,6 @@ vi.mock("@connectrpc/connect", async (importOriginal) => {
   return {
     ...actual,
     createClient: () => ({
-      transcribeStream: async function* () {
-        yield create(TranscribeStreamEventSchema, {
-          event: { case: "sessionStatus", value: { state: "accepted" } },
-        });
-        if (connectStreamState.event) yield connectStreamState.event;
-      },
       getStreamConfig: getMock,
       updateStreamConfig: updateMock,
       getWakeWordConfig: wwGetMock,
@@ -96,24 +88,65 @@ vi.mock("@connectrpc/connect", async (importOriginal) => {
   };
 });
 
-describe("voice stream segment coverage codec", () => {
-  it("preserves the committed end-sample cursor", async () => {
-    connectStreamState.event = create(TranscribeStreamEventSchema, {
-      event: { case: "segment", value: { text: "hello", segmentId: "segment-1", startSample: 160n, endSample: 320n } },
-    });
+describe("browser dictation", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens the same-origin binary route and waits for admission before sending audio", async () => {
+    const sockets: BrowserSocket[] = [];
+    class BrowserSocket {
+      static OPEN = 1;
+      readyState = BrowserSocket.OPEN;
+      bufferedAmount = 0;
+      url: string;
+      send = vi.fn<(bytes: Uint8Array) => void>();
+      close = vi.fn();
+      onopen?: () => void;
+      onmessage?: (message: { data: Uint8Array }) => void;
+      constructor(url: string) { this.url = url; sockets.push(this); }
+    }
+    vi.stubGlobal("WebSocket", BrowserSocket);
     const { openVoiceStream } = await import("./voice");
     const onEvent = vi.fn();
     const onReady = vi.fn();
     const connection = openVoiceStream({
-      language: "en", sessionId: "codec-test", resumeToken: "", protocolVersion: 2,
+      language: "en", sessionId: "codec-test", resumeToken: "resume", protocolVersion: 2,
       generation: 0n, inputFormat: "pcm_s16le", sampleRateHz: 16000,
     }, { onReady, onEvent, onClose: vi.fn() });
-    await vi.waitFor(() => expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({
-      type: "segment-final", endSample: 320,
-    })));
+
+    const connectedSocket = sockets[0];
+    if (!connectedSocket) throw new Error("browser WebSocket was not opened");
+    expect(connectedSocket.url).toBe("ws://test/api/v1/voice/transcribe-stream-v2");
+    connectedSocket.onopen?.();
+    const endSample = 9_007_199_254_741_000n;
+    const chunk = { sequence: 4n, startSample: endSample - 1600n, endSample, audio: new Uint8Array([1, 2]), sha256: new Uint8Array(32) };
+    const frame = (index: number) => {
+      const bytes = connectedSocket.send.mock.calls[index]?.[0];
+      if (!bytes) throw new Error("missing outgoing frame " + index);
+      return fromBinary(TranscribeStreamRequestSchema, bytes).payload;
+    };
+    const emit = (event: Parameters<typeof create<typeof TranscribeStreamEventSchema>>[1]) =>
+      connectedSocket.onmessage?.({ data: toBinary(TranscribeStreamEventSchema, create(TranscribeStreamEventSchema, event)) });
+    connection.sendAudio(chunk);
+    expect(connectedSocket.send).toHaveBeenCalledTimes(1);
+    expect(frame(0)).toMatchObject({ case: "start", value: { protocolVersion: 2, sessionId: "codec-test", resumeToken: "resume" } });
+
+    emit({ event: { case: "sessionStatus", value: { state: "accepted", providerId: "sherpa", modelId: "zipformer", providerTier: 1 } } });
     expect(onReady).toHaveBeenCalledOnce();
+    expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({ type: "status", providerTier: "local", modelId: "zipformer" }));
+    connection.sendAudio(chunk);
+    connection.end();
+    expect(frame(1)).toMatchObject({ case: "audioChunk", value: { endSample } });
+    expect(frame(2).case).toBe("end");
+
+    for (const [index, sample] of [320n, -1n, BigInt(Number.MAX_SAFE_INTEGER) + 1n].entries()) {
+      emit({ event: { case: "segment", value: { text: "hello", segmentId: "segment-" + index, endSample: sample } } });
+      expect(onEvent).toHaveBeenLastCalledWith(expect.objectContaining({
+        type: "segment-final", endSample: index === 0 ? 320 : undefined,
+      }));
+    }
+    emit({ event: { case: "done", value: { finalText: "incomplete", terminalReason: "input_failed" } } });
+    expect(onEvent).toHaveBeenLastCalledWith(expect.objectContaining({ type: "error", code: "input_failed" }));
     connection.close();
-    connectStreamState.event = undefined;
   });
 });
 

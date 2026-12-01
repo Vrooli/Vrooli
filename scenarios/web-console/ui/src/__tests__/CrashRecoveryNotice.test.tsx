@@ -1,5 +1,5 @@
 import { renderWithProviders as render } from "../test-utils";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import BannerRegion from "../components/banners/BannerRegion";
@@ -40,4 +40,16 @@ describe("crash recovery banner", () => {
     fireEvent.click(screen.getByTestId("crash-recovery-notice-view-archive"));
     expect(onOpenArchive).toHaveBeenCalledOnce();
   });
+
+  it("keeps the latest archive refresh when requests finish out of order", async () => {
+    let resolveInitial!: (rows: unknown[]) => void;
+    listMock.mockReturnValueOnce(new Promise((resolve) => { resolveInitial = resolve; }));
+    listMock.mockResolvedValueOnce([{ id: "one" }]);
+    render(<Host onOpenArchive={vi.fn()} />);
+    act(() => window.dispatchEvent(new Event("web-console:recoverable-changed")));
+    expect(await screen.findByTestId("crash-recovery-notice")).toBeInTheDocument();
+    await act(async () => { resolveInitial([]); });
+    expect(screen.getByTestId("crash-recovery-notice")).toBeInTheDocument();
+  });
+
 });

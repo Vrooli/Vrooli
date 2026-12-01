@@ -2338,9 +2338,13 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
   // See src/hooks/useAppViewport.ts for the full design rationale.
   return (
     <div
-      className="flex flex-col bg-wc-surface-base text-wc-text-primary h-wc-app"
+      className={cn(
+        "flex flex-col bg-wc-surface-base text-wc-text-primary h-wc-app",
+        activeViewMode === "messages" && "wc-stable-theme",
+      )}
       data-testid="workspace-root"
       data-display-mode={workspace.displayMode}
+      data-wc-view-mode={activeViewMode}
     >
       {/* Floating toolbar — hidden on mobile tab mode where TabBar
        * already provides the plus button and we move settings there. */}
@@ -2363,6 +2367,7 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
         onOpenSettings={() => { workspace.setSettingsModalOpen(true); }}
         onOpenApprovals={openApprovals}
         approvalsPendingCount={approvalsPendingCount}
+        showApprovals={workspace.displayMode !== "sidebar"}
         onOpenAi={() => { workspace.setAiModalOpen(true); }}
         onNewTerminal={handleNewTerminal}
         onOpenLauncher={openLauncher}
@@ -2533,6 +2538,8 @@ export default function Workspace({ appBanners = [] }: WorkspaceProps = {}) {
               onCloseMobile={() => { setMobileSidebarOpen(false); }}
               onOpenBrowserWorkspace={openBrowserWorkspace}
               browserWorkspaceActive={Boolean(browserWorkspace)}
+              onOpenApprovals={openApprovals}
+              approvalsPendingCount={approvalsPendingCount}
               onOpenMobile={() => { setMobileSidebarOpen(true); }}
               onActivatePane={activatePane}
               onClosePane={requestClosePane}

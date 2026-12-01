@@ -16,6 +16,7 @@ import (
 	"web-console/integrations/audiotools"
 	"web-console/internal/audioports"
 
+	audiocommonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/audio_common"
 	audioruntimev1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/audio_runtime"
 )
 
@@ -139,8 +140,9 @@ func (h *connectHandler) Synthesize(ctx context.Context, req *connect.Request[au
 		return nil, mapErr(err)
 	}
 	return connect.NewResponse(&audioruntimev1.SynthesizeResponse{
-		Audio:       out.Audio,
-		ContentType: out.ContentType,
+		Audio: out.Audio, ContentType: out.ContentType, ContentHash: out.ContentHash,
+		ProviderTier: audiocommonv1.ProviderTier(out.ProviderTier), ProviderId: out.ProviderID,
+		ModelId: out.ModelID, VoiceUsed: out.VoiceUsed, LatencyMs: out.LatencyMS,
 	}), nil
 }
 

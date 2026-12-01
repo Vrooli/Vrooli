@@ -69,8 +69,14 @@ type TTSRequest struct {
 
 // TTSResult is what Synthesize / GetCached return.
 type TTSResult struct {
-	Audio       []byte
-	ContentType string
+	Audio        []byte
+	ContentType  string
+	ContentHash  string
+	ProviderTier int32
+	ProviderID   string
+	ModelID      string
+	VoiceUsed    string
+	LatencyMS    float64
 }
 
 // CacheLookup is the GetCached request shape.

@@ -126,7 +126,7 @@ func BuildResumeCommand(m sessionstore.Metadata) string {
 		}
 		flags := codexResumeFlags(m.LaunchCommand)
 		if m.AgentSessionID != "" {
-			return "codex --yolo " + format.ResumeCommand + " " + flags + m.AgentSessionID + "\n"
+			return "codex --yolo " + format.ResumeCommand + " " + flags + shellArgument(m.AgentSessionID) + "\n"
 		}
 		return "codex --yolo " + format.ResumeCommand + " " + flags + "--last\n"
 	case sessionstore.AgentClaude:
@@ -134,14 +134,14 @@ func BuildResumeCommand(m sessionstore.Metadata) string {
 		if !ok {
 			return "echo 'shared Claude resume format missing'\n"
 		}
-		return "claude " + format.ResumeFlag + " " + m.AgentSessionID + " --dangerously-skip-permissions\n"
+		return "claude " + format.ResumeFlag + " " + shellArgument(m.AgentSessionID) + " --dangerously-skip-permissions\n"
 	case sessionstore.AgentOpenCode:
 		format, ok := agenttranscript.FormatFor("opencode")
 		if !ok {
 			return "echo 'shared OpenCode resume format missing'\n"
 		}
 		if m.AgentSessionID != "" {
-			return "opencode " + format.ResumeFlag + " " + m.AgentSessionID + "\n"
+			return "opencode " + format.ResumeFlag + " " + shellArgument(m.AgentSessionID) + "\n"
 		}
 		return "echo 'opencode session id missing; nothing to resume'\n"
 	case sessionstore.AgentGrok:
@@ -150,11 +150,20 @@ func BuildResumeCommand(m sessionstore.Metadata) string {
 			return "echo 'shared Grok resume format missing'\n"
 		}
 		if m.AgentSessionID != "" {
-			return "grok " + format.ResumeFlag + " " + m.AgentSessionID + "\n"
+			return "grok " + format.ResumeFlag + " " + shellArgument(m.AgentSessionID) + "\n"
 		}
 		return "echo 'grok session id missing; nothing to resume'\n"
 	}
 	return "echo 'no agent identity recorded; nothing to resume'\n"
+}
+
+// shellArgument preserves ordinary provider IDs while preventing stored IDs from
+// being interpreted as shell syntax when pasted into the recovery terminal.
+func shellArgument(value string) string {
+	if codexFlagValue.MatchString(value) && !strings.HasPrefix(value, "-") {
+		return value
+	}
+	return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'"
 }
 
 // codexFlagValue is a model, profile or reasoning-effort value safe to paste

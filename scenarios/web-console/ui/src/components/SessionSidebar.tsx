@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Archive, ArrowDownUp, ArrowLeft, ChevronRight, Circle, Globe, GripVertical, MessageSquareText, Pencil, Plus, Settings, TerminalSquare, X } from "lucide-react";
+import { Archive, ArrowDownUp, ArrowLeft, ChevronRight, Circle, Globe, GripVertical, MessageSquareText, Pencil, Plus, Settings, ShieldCheck, TerminalSquare, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
 import { cn } from "../lib/classnames";
@@ -62,6 +62,9 @@ interface SessionSidebarProps {
   onOpenArchiveDrawer?: (sessionId?: string) => void;
   onOpenBrowserWorkspace?: () => void;
   browserWorkspaceActive?: boolean;
+  /** Desktop navbar access to the approvals inbox, mirroring the mobile top bar. */
+  onOpenApprovals?: () => void;
+  approvalsPendingCount?: number;
 }
 
 function modeLabel(viewMode: string): string {
@@ -100,6 +103,8 @@ export default function SessionSidebar({
   onOpenArchiveDrawer,
   onOpenBrowserWorkspace,
   browserWorkspaceActive,
+  onOpenApprovals,
+  approvalsPendingCount = 0,
 }: SessionSidebarProps) {
   const { t } = useTranslation();
   const sidebarRef = useRef<HTMLDivElement>(null);
@@ -383,6 +388,27 @@ export default function SessionSidebar({
             onClick={() => useWorkspaceStore.getState().setSettingsModalOpen(true)}>
             <Settings className="h-4 w-4" />
           </Button>
+        )}
+        {!isMobile && onOpenApprovals && (
+          <div className="relative inline-flex">
+            <Button
+              data-testid="sidebar-approvals"
+              variant="ghost"
+              size="icon"
+              shape="square"
+              className={cn("h-8 w-8", approvalsPendingCount > 0 ? "text-wc-accent" : "text-wc-text-muted")}
+              onClick={onOpenApprovals}
+              aria-label={approvalsPendingCount > 0 ? t(strings.approvals.badgeAria, { count: approvalsPendingCount }) : t(strings.approvals.toolbarTitle)}
+              title={t(strings.approvals.toolbarTitle)}
+            >
+              <ShieldCheck className="h-4 w-4" />
+            </Button>
+            {approvalsPendingCount > 0 && (
+              <span data-testid="sidebar-approvals-badge" className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-wc-accent px-1 text-[10px] font-semibold text-wc-accent-fg">
+                {approvalsPendingCount > 99 ? "99+" : approvalsPendingCount}
+              </span>
+            )}
+          </div>
         )}
         {isMobile && (
           <Button

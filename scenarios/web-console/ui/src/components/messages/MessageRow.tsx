@@ -35,7 +35,7 @@ import { isHumanMessage } from "../../lib/conversationRows";
  * height is known up front and the list never jumps when it is measured.
  */
 export const COLLAPSE_THRESHOLD_PX = 400;
-/** At most this many controls render inline, the overflow trigger included. */
+/** At most this many primary controls render inline; the full list is the persistent More. */
 const MAX_INLINE_CONTROLS = 3;
 
 export interface PressHandlers {
@@ -141,7 +141,7 @@ function MessageRowImpl({
 
   const { ctx: resolvedContext, actions, composites } = useMessageActions(actionContext, rowRef, isTall);
   const primary = actions.filter((action) => actionPlacement(action, resolvedContext) === "primary");
-  const inline = primary.slice(0, MAX_INLINE_CONTROLS - 1);
+  const inline = primary.slice(0, MAX_INLINE_CONTROLS);
   // Hover and focus reveal on a fine pointer; on touch, a tap does (the pane
   // keeps it to one row).
   const showCluster = !selectionMode && (coarsePointer ? tapRevealed : revealed) && !actionsOpen;
@@ -163,6 +163,7 @@ function MessageRowImpl({
       tabIndex={-1}
       className={cn(
         "relative px-3 py-2.5 transition-colors",
+        fromHuman && "rounded-lg bg-wc-accent/10",
         isSpeaking && "border-l-2 border-l-wc-accent",
         isFocused && "bg-wc-accent/5",
         selectionMode && selected && "bg-wc-accent/10",
@@ -223,7 +224,7 @@ function MessageRowImpl({
           <span
             aria-hidden="true"
             data-testid={`msg-mark-${event.id}`}
-            className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[7px] border border-wc-default bg-wc-surface-input/40 text-[10px] font-bold text-wc-success"
+            className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[7px] bg-wc-surface-input/40 text-[10px] font-bold text-wc-text-secondary"
           >
             {agentMark}
           </span>
@@ -287,35 +288,32 @@ function MessageRowImpl({
                 </IconButton>
               );
             })}
-            {actions.length > inline.length && (
-              <IconButton
-                ref={moreButtonRef}
-                data-message-action-inline
-                data-testid={`msg-actions-more-${event.id}`}
-                size="xs"
-                surface="ghost"
-                aria-label={t(strings.messageActions.more)}
-                aria-haspopup="menu"
-                onClick={openFromMoreButton}
-              >
-                <MoreHorizontal />
-              </IconButton>
-            )}
           </div>
+        )}
+        {!selectionMode && (
+          <IconButton
+            ref={moreButtonRef}
+            data-testid={`msg-actions-more-${event.id}`}
+            size="xs"
+            surface="ghost"
+            className="ms-auto opacity-60 hover:opacity-100 focus-visible:opacity-100"
+            aria-label={t(strings.messageActions.more)}
+            aria-haspopup="menu"
+            onClick={openFromMoreButton}
+          >
+            <MoreHorizontal />
+          </IconButton>
         )}
       </div>
 
       <div
-        className={cn(
-          "relative max-h-[400px] overflow-hidden",
-          fromHuman && "max-w-[72ch] rounded-e-[10px] border-s-2 border-wc-accent bg-wc-accent/10 px-3 py-2",
-        )}
+        className="relative max-h-[400px] overflow-hidden"
       >
         <div
           ref={contentRef}
           data-testid={`msg-markdown-${event.id}`}
           style={{ fontSize: `${String(fontSize)}px` }}
-          className="max-w-[72ch] text-wc-text-primary"
+          className="text-wc-text-primary"
         >
           {isPlaintext ? (
             <pre

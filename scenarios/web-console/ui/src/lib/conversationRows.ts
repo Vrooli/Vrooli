@@ -181,6 +181,24 @@ export function mergeProjectedRows(existing: ConversationEvent[], incoming: read
   const added: ConversationEvent[] = [];
   let replaced = false;
   for (const event of incoming) {
+    if (isWorkRow(event)) {
+      // A live gap can split one server span into several temporary rows.
+      // Replace every fully covered fragment when the authoritative page
+      // arrives, and ignore an older, narrower page after a wider one.
+      const covering = [...byId.values()].find((candidate) => isWorkRow(candidate)
+        && candidate.work.fromSequence <= event.work.fromSequence
+        && candidate.sequence >= event.sequence
+        && (candidate.id !== event.id || candidate.sequence > event.sequence));
+      if (covering) continue;
+      for (const candidate of byId.values()) {
+        if (candidate.id !== event.id && isWorkRow(candidate)
+          && event.work.fromSequence <= candidate.work.fromSequence
+          && event.sequence >= candidate.sequence) {
+          byId.delete(candidate.id);
+          replaced = true;
+        }
+      }
+    }
     const current = byId.get(event.id);
     if (current == null) {
       byId.set(event.id, event);

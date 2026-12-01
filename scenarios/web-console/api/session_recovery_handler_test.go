@@ -460,3 +460,44 @@ func TestCreateSession_PersistsLaunchCommandAndAgentType(t *testing.T) {
 		t.Errorf("launch_command: got %q", got.LaunchCommand)
 	}
 }
+
+func TestArchivedHistoryRequiresRecordedPath(t *testing.T) {
+	for _, agent := range []sessionstore.Agent{sessionstore.AgentClaude, sessionstore.AgentOpenCode} {
+		meta := sessionstore.Metadata{ID: "archived", AgentType: agent}
+		if archivedAgentHistoryPresent(meta) {
+			t.Errorf("%s without a recorded history path appeared present", agent)
+		}
+	}
+}
+
+func TestHandleRecoverOpenCodePreservesProviderIdentity(t *testing.T) {
+	srv := newRecoveryTestServer(t)
+	saveOrphan(t, srv, "oc-old", sessionstore.AgentOpenCode, "ses_fixture")
+	if err := srv.sessionStore.UpdateAgentInfo(context.Background(), "oc-old", sessionstore.AgentInfo{
+		AgentType: sessionstore.AgentOpenCode, AgentSessionID: "ses_fixture", CWD: t.TempDir(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	old, err := srv.sessionStore.Get(context.Background(), "oc-old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := callRecover(t, srv, "oc-old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resp.GetCommandSent(); got != "opencode --session ses_fixture\n" {
+		t.Fatalf("resume command = %q", got)
+	}
+	newRow, err := srv.sessionStore.Get(context.Background(), resp.GetNewSessionId())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if newRow.AgentType != sessionstore.AgentOpenCode || newRow.AgentSessionID != old.AgentSessionID || newRow.CWD != old.CWD {
+		t.Fatalf("provider identity lost: %+v", newRow)
+	}
+	old, err = srv.sessionStore.Get(context.Background(), "oc-old")
+	if err != nil || old.Status != sessionstore.StatusDismissed || old.RecoveredInto != resp.GetNewSessionId() {
+		t.Fatalf("source not linked to replacement: %+v, %v", old, err)
+	}
+}

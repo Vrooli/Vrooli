@@ -68,56 +68,66 @@ func (c *AudioToolsChecker) CheckResult(ctx context.Context) CheckResult {
 		base.FeatureStatus = featureStatus
 		return base
 	}
-	for _, capHealth := range resp.GetCapabilities() {
-		providers := capHealth.GetProviders()
-		if len(providers) == 0 {
-			status := providerStateStatus(capHealth.GetEffectiveState())
-			for _, feature := range featuresForCapability(capHealth.GetCapability()) {
-				featureStatus[feature] = status
-			}
-			continue
+	setFeature := func(feature, status, reason, command string) {
+		if _, wanted := featureStatus[feature]; !wanted {
+			return
 		}
-		for _, provider := range providers {
-			status := providerStateStatus(provider.GetState())
-			features := featuresForProvider(provider.GetProviderId())
-			if len(features) > 0 {
-				providerFeatures[provider.GetProviderId()] = strings.Join(features, ",")
-			}
-			// Browser speech is client-owned. Keep it in the feature rollup so
-			// consumers can describe the last-resort path, but do not publish it
-			// as a server provider that a server-TTS gate could select.
-			if provider.GetProviderId() != "browser-stt" && provider.GetProviderId() != "browser-tts" {
-				providerStatus[provider.GetProviderId()] = status
-			}
-			for _, feature := range featuresForProvider(provider.GetProviderId()) {
-				featureStatus[feature] = status
-				if status == string(StatusUnavailable) {
-					reason := provider.GetErrorMessage()
-					if reason == "" {
-						reason = "provider " + provider.GetProviderId() + " is unavailable"
-					}
-					featureReason[feature] = reason
-					featureOperatorCommand[feature] = operatorCommandForProvider(provider.GetProviderId())
-				} else if status == string(StatusAvailable) {
-					delete(featureReason, feature)
-					delete(featureOperatorCommand, feature)
-				}
-			}
-		}
-	}
-	for feature := range featureReason {
-		if featureStatus[feature] != string(StatusUnavailable) {
+		featureStatus[feature] = status
+		if reason == "" {
 			delete(featureReason, feature)
+			delete(featureOperatorCommand, feature)
+			return
+		}
+		featureReason[feature] = reason
+		if command != "" {
+			featureOperatorCommand[feature] = command
+		} else {
 			delete(featureOperatorCommand, feature)
 		}
 	}
+	voiceStreaming := audiotools.FeatureSlug(commonv1.AudioToolsFeature_AUDIO_TOOLS_FEATURE_VOICE_STREAMING)
+	for _, capHealth := range resp.GetCapabilities() {
+		for _, provider := range capHealth.GetProviders() {
+			if provider.GetTier() == commonv1.ProviderTier_PROVIDER_TIER_BROWSER {
+				continue
+			}
+			id := provider.GetProviderId()
+			manifest := capHealth.GetProviderFeatures()[id]
+			if len(manifest.GetFeatures()) == 0 {
+				continue
+			}
+			status := providerStateStatus(provider.GetState())
+			providerStatus[id] = status
+			providerFeatures[id] = strings.Join(manifest.GetFeatures(), ",")
+			for _, feature := range manifest.GetFeatures() {
+				if feature == voiceStreaming || featureStatus[feature] == string(StatusAvailable) || status == string(StatusUnknown) {
+					continue
+				}
+				if status == string(StatusAvailable) {
+					setFeature(feature, status, "", "")
+				} else if featureStatus[feature] != string(StatusUnavailable) {
+					reason := provider.GetErrorMessage()
+					if reason == "" {
+						reason = "provider " + id + " is unavailable"
+					}
+					setFeature(feature, status, reason, manifest.GetOperatorCommand())
+				}
+			}
+		}
+		if route := capHealth.GetDictationStream(); route != nil {
+			setFeature(voiceStreaming, providerStateStatus(route.GetState()), route.GetReason(), route.GetOperatorCommand())
+		}
+		if capHealth.GetCapability() == diagv1.Capability_CAPABILITY_SUMMARIZE {
+			summarize := audiotools.FeatureSlug(commonv1.AudioToolsFeature_AUDIO_TOOLS_FEATURE_TTS_SUMMARIZATION)
+			setFeature(summarize, providerStateStatus(capHealth.GetEffectiveState()), "", "")
+		}
+	}
+
 	base.FeatureStatus = featureStatus
 	base.ProviderStatus = providerStatus
 	base.ProviderFeatures = providerFeatures
-	if len(featureReason) > 0 {
-		base.FeatureReason = featureReason
-		base.FeatureOperatorCommand = featureOperatorCommand
-	}
+	base.FeatureReason = featureReason
+	base.FeatureOperatorCommand = featureOperatorCommand
 	return base
 }
 
@@ -130,48 +140,6 @@ func providerStateStatus(state sharedv1.ProviderState) string {
 	default:
 		return string(StatusUnknown)
 	}
-}
-
-func featuresForProvider(providerID string) []string {
-	features := map[string][]string{
-		"whisper-stt":          {"voice-input"},
-		"openai-whisper":       {"voice-input"},
-		"browser-stt":          {"voice-input", "voice-streaming"},
-		"kyutai-stt":           {"voice-streaming"},
-		"deepgram":             {"voice-streaming"},
-		"kokoro-tts":           {"voice-output"},
-		"openai-tts":           {"voice-output"},
-		"elevenlabs":           {"voice-output"},
-		"browser-tts":          {"voice-output"},
-		"speaker-verification": {"voice-speaker-verification", "voice-enrollment"},
-	}
-	return features[providerID]
-}
-
-func operatorCommandForProvider(providerID string) string {
-	commands := map[string]string{
-		"whisper-stt":          "vrooli resource start whisper",
-		"kyutai-stt":           "vrooli resource start kyutai-stt",
-		"kokoro-tts":           "vrooli resource start kokoro",
-		"speaker-verification": "vrooli resource status sherpa-onnx --json",
-	}
-	if command, ok := commands[providerID]; ok {
-		return command
-	}
-	return "audio-tools settings providers"
-}
-
-func featuresForCapability(capability diagv1.Capability) []string {
-	features := map[diagv1.Capability][]commonv1.AudioToolsFeature{
-		diagv1.Capability_CAPABILITY_STT:       {commonv1.AudioToolsFeature_AUDIO_TOOLS_FEATURE_VOICE_INPUT, commonv1.AudioToolsFeature_AUDIO_TOOLS_FEATURE_VOICE_STREAMING, commonv1.AudioToolsFeature_AUDIO_TOOLS_FEATURE_VOICE_SPEAKER_VERIFICATION, commonv1.AudioToolsFeature_AUDIO_TOOLS_FEATURE_VOICE_ENROLLMENT},
-		diagv1.Capability_CAPABILITY_TTS:       {commonv1.AudioToolsFeature_AUDIO_TOOLS_FEATURE_VOICE_OUTPUT},
-		diagv1.Capability_CAPABILITY_SUMMARIZE: {commonv1.AudioToolsFeature_AUDIO_TOOLS_FEATURE_TTS_SUMMARIZATION},
-	}
-	out := make([]string, 0, len(features[capability]))
-	for _, feature := range features[capability] {
-		out = append(out, audiotools.FeatureSlug(feature))
-	}
-	return out
 }
 
 // StaticChecker adapts a host probe to the capability registry without

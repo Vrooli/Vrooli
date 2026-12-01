@@ -123,13 +123,20 @@ func TestRecordPlaybackEvent_PassesFields(t *testing.T) {
 }
 
 func TestRuntimeTTSCacheAndSummarize(t *testing.T) {
-	tts := &fakeTTS{result: audioports.TTSResult{Audio: []byte{1, 2}, ContentType: "audio/wav"}, voices: []audioports.Voice{{ID: "v1", Name: "Voice"}}, hit: true}
+	tts := &fakeTTS{result: audioports.TTSResult{
+		Audio: []byte{1, 2}, ContentType: "audio/wav", ProviderTier: 1,
+		ProviderID: "kale-tts", ModelID: "kale-tts-1-nano", VoiceUsed: "kenzie",
+	}, voices: []audioports.Voice{{ID: "v1", Name: "Voice"}}, hit: true}
 	summ := &fakeSumm{result: audioports.SummarizeOutput{Text: "short", PromptTokens: 2, OutputTokens: 3}}
 	h := NewConnectHandler(Deps{TTS: tts, Summ: summ})
 	ctx := context.Background()
 	resp, err := h.Synthesize(ctx, connect.NewRequest(&audioruntimev1.SynthesizeRequest{Text: "hello", Voice: "v1", Speed: 1.1, ResponseFormat: audiocommonv1.ResponseFormat_RESPONSE_FORMAT_WAV, EventId: "e", Version: "1", ChunkIndex: 2}))
 	if err != nil || string(resp.Msg.Audio) != string([]byte{1, 2}) || tts.last.ResponseFormat != "wav" || tts.last.ChunkIndex != 2 {
 		t.Fatalf("synthesize: %#v %v req=%+v", resp, err, tts.last)
+	}
+	if resp.Msg.GetProviderId() != "kale-tts" || resp.Msg.GetModelId() != "kale-tts-1-nano" ||
+		resp.Msg.GetProviderTier() != audiocommonv1.ProviderTier_PROVIDER_TIER_LOCAL || resp.Msg.GetVoiceUsed() != "kenzie" {
+		t.Fatalf("synthesis route: %v", resp.Msg)
 	}
 	voices, err := h.ListVoices(ctx, connect.NewRequest(&audioruntimev1.ListVoicesRequest{}))
 	if err != nil || len(voices.Msg.Voices) != 1 || voices.Msg.Voices[0].Id != "v1" {

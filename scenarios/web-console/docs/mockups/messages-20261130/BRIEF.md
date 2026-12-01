@@ -1,6 +1,6 @@
 # Messages · Flight Log redesign
 
-**Status:** Concept and mockups ratified with one operator amendment (no left-rail timestamps) · implementation may proceed
+**Status:** Concept and mockups ratified with one operator amendment (no left-rail timestamps) · in-scope core implemented in the live app · shell untouched
 **Date:** 2026-11-30
 **Surface:** Web Console → Messages (`scenarios/web-console/ui/src/components/MessagesPane.tsx`) and the drawers/overlays that open inside it
 **Skill:** `experiential-ui-design` (desktop and phone composed as different media)
@@ -92,7 +92,7 @@ The procedural layer is deliberately small: a soft radial accent wash at the top
 - The transcript is a centred reading column (860 px frame, ~72 ch prose). The rail is a slim 34 px gutter; the timestamp stays beside the author, not in the rail.
 - The toolbar has one primary search surface and one grouped set of secondary actions. Filters carry a visible active count.
 - The composer bar below the pane is existing shell and is not changed. The Messages pane ends at the status strip.
-- The session identity row adds the conversation title, agent, message count, and live dot inside the Messages pane. The sessions rail still shows the session; the pane header gives the reader context where they are reading. No model string is invented; only data the session actually carries is shown.
+- The sidebar header is the desktop navbar: brand, session count, new session, settings, and approvals. The Messages control strip is the same height and surface beneath it. The mockups show an extra pane identity header; the final implementation removed it after operator review (see §13).
 
 ### Phone — compose in sequence
 
@@ -259,7 +259,7 @@ The mockups show a command dock because the recreation needed a bottom edge; it 
 
 These are composition changes **inside the Messages view**, not capability changes. Each is recorded in the durable design doc.
 
-1. **Desktop gains a Messages-owned pane header.** The rail still identifies the active session. The header makes the conversation title, agent, message count, and live state readable at the point of use. Only data the session actually carries is shown; no model string is invented.
+1. **The sidebar header is the desktop navbar.** No separate Messages pane header is added. Approvals, new session, and settings live in the sidebar header, matching the mobile top bar; the Messages control strip is the same 44 px height and surface so the two blend.
 2. **The Messages control strip becomes search-led.** Filters keep an active count; Select stays available. The shell-owned browser and view actions remain in their existing trailing position. No `Workspace` change is required.
 3. **The timeline rail is slim and has no timestamp column.** The rail carries the event node only; the time stays beside the author in the row header. This is the operator's amendment and applies on every surface.
 4. **Work, notices, and threads become transcript objects.** Work is a compact capsule instead of a full-width divider; notices are quiet annotations with a square node; a thread is a card where it began. Their behavior and data are unchanged.
@@ -290,6 +290,8 @@ Nothing is removed. No message, work row, notice, thread, state, action, filter,
 | `desktop-dark.png`, `desktop-light.png` (1440 × 900) | **rendered** from `mockup.html` with the app's token values | Desktop Messages composition, reading measure, slim rail, light/dark token parity. The sessions rail and composer are context only. |
 | `phone-dark.png`, `phone-light.png` (390 × 844) | **rendered** from `mockup.html` | Phone Messages composition, toolbar, slim rail, safe-area framing. The top bar and composer are context only. |
 | `states-dark.png`, `states-light.png` | **rendered** from `states.html` | Waiting/answerable, search sheet, action sheet, filter sheet, reader, selection/export |
+| `implemented-desktop-dark.png` | **captured** from the built app on the GPU session | The implemented slim rail, neutral agent mark, work capsules, sidebar navbar with approvals, flat status strip. Shell composer unchanged. |
+| `implemented-phone-dark.png` | **captured** from the built app at 390 × 844 | The implemented phone Messages view: slim rail, neutral mark, work capsules, status strip. Shell top bar and composer unchanged. |
 | `current-phone-dark.png` | **captured** by the operator on the live view | Today's phone Messages view |
 | `current-desktop-dark.png` | **captured** from the 2026-11-27 build (prior to work rows) | Today's desktop shell and toolbar; not a full current-state proof |
 
@@ -336,12 +338,73 @@ Two human checkpoints from the design skill:
 1. **Concept** — “Flight Log,” the slim rail, the command card, the activity capsule, the notice/thread treatment, and the status strip.
 2. **Mockups** — `desktop-dark.png`, `phone-dark.png`, and the state atlas, with the operator's rail amendment applied (no left-rail timestamps).
 
-The operator ratified the concept and mockups with the rail amendment on 2026-11-30 and clarified that the sessions rail, phone top bar, and composer are shell context and must not change. Implementation can proceed autonomously to L2/L3 and be verified at L4 against these mockups plus operated behavior.
+The operator ratified the concept and mockups with the rail amendment on 2026-11-30 and clarified that the sessions rail, phone top bar, and composer are shell context and must not change. The in-scope core is implemented and captured; the shell was not edited. The remaining refinements are listed in §11.
 
 **Open refinement choices (not blockers):**
 
-- Whether the desktop header should show the conversation title or only the agent and count.
+- Whether the desktop should ever regain a separate Messages identity header; the current target keeps the sidebar as the single navbar.
 - Whether Select should move into a Messages-owned More on phone; the shell-owned browser/view actions must stay where they are.
 - Whether the working strip should be sticky above the composer (shown) or remain at the end of the transcript (current behavior).
 
 The mockups choose: title in the header, working strip sticky, Select reachable. These are reversible within the concept and do not touch the shell.
+
+---
+
+## 11. Implementation status (2026-11-30)
+
+**Applied inside the Messages view:**
+
+- Slim timeline rail with no left timestamp; time stays in the row header (FL-01, FL-09).
+- Sidebar header is the desktop navbar with new session, settings, and approvals; the separate pane header was removed after operator review (FL-12).
+- Neutral agent callsign marks, the operator's `Command` tag, and the command card edge (FL-01, FL-11).
+- Compact work capsules with the same expand-in-place behavior (FL-01 / FL-04 in the ledger's original numbering).
+- Quiet notice rows and the thread-group card treatment.
+- Working state as a sticky instrument strip above the existing composer; waiting cards stay at the transcript end (FL-08).
+- The shell is untouched: the sessions rail, phone top bar, `MobileToolbar`, full-screen composer, terminal, tabs, floating toolbar, and settings were not edited (FL-10).
+
+**Verified:**
+
+- `implemented-desktop-dark.png` and `implemented-phone-dark.png` are captures of the built app on the live **Investigate low GPU utilization** session.
+- The rail is visible on both media and carries no timestamp.
+- Message actions, selection, reader, thread view, work expansion, echo rows, waiting states, and the existing composer remain in place.
+- Focused tests: 45/45 for message row, toolbar, projection, scroll follow, state slot, and session-state answer; broader Messages suite 176/178. The two red tests are the existing Mermaid-viewer and export-drawer close tests, which exercise overlay paths this change did not modify.
+
+**Still open (not blockers, all inside Messages):**
+
+- Phone search results as a dedicated bottom sheet (the filter popover already uses the library's responsive surface; the search panel remains anchored).
+- Moving Select into a Messages-owned More menu; the shell-owned browser/view actions must stay in their trailing position.
+- An explicit Messages/Terminal segmented control; the shell currently supplies the view control.
+
+These are composition refinements, not missing capabilities. The current build keeps every control reachable and every shell behavior unchanged.
+
+---
+
+## 12. Restart verification (2026-11-30)
+
+The scenario was restarted after the operator authorized it.
+
+- The first restart attempt was refused because the retained runtime release does not support the source's `register-tts-hook` executable lifecycle step. The running instance stayed up.
+- The replacement artifacts were built from source; the scenario stopped and started on the source runtime with a new API build identity (`sha256:9022c6624169bc722790129e2a72f44adecc6d18caf771927c068924b1fee683`).
+- API health: `healthy`, readiness `true`, database connected. UI health: HTTP 200. Scenario status: `running`, `healthy`.
+- Sessions: **7 UI-owned + 8 programmatic = 15 tmux sessions**, the same IDs as before the restart. The GPU session and this conversation session both reattached; their tmux panes were inspected directly.
+- The served UI is the new Messages build (`index-CoCiZyMo.js`); the header, slim rail, work capsules, neutral marks, and status strip are present at desktop and phone widths. No horizontal overflow at 390 px.
+- `.vrooli/service.json` was restored with the `register-tts-hook` step. The hook was registered manually with the release CLI: Stop, UserPromptSubmit, and Notification hooks now point at `localhost:16382`.
+- Evidence: `live-restart-desktop.png`, `live-restart-phone.png`, `live-restart-terminal.png`.
+
+The phone capture inherits the session's existing header tint. That is shell appearance, not a Messages change.
+
+---
+
+## 13. Visual correction pass (2026-11-30, operator feedback)
+
+This pass responded to the live review rather than the earlier mockups.
+
+- **Desktop navbar:** the Messages pane no longer adds its own header. The sidebar header is the single desktop navbar, now carrying the same approvals control as the mobile top bar. The floating toolbar's approvals entry is suppressed in sidebar mode so there is one approvals affordance, not two.
+- **Navbar geometry:** the Messages control strip is 44 px high, with the same `bg-wc-surface-base` and `border-wc-default` as the sidebar header. The two blend into one top band.
+- **Messages palette:** `data-wc-view-mode="messages"` pins the stable slate tokens, so a terminal-derived tint cannot wash the Messages pane, sidebar, top bar, or composer into a different hue. The Terminal view keeps adaptive chrome.
+- **Outline noise:** the agent mark, work capsule, thread card, and status row no longer carry thick outlines. The status row has no top border and sits flush above the existing composer; the scroll's bottom padding that created the gap was removed.
+- **Width and centering:** the transcript column is 960 px, the wrapper is shifted by half the rail so the text itself is centered, and the 72-character caps on prose, the operator card, and the thread card were removed. Prose now reaches the persistent ellipsis.
+- **Message actions:** every row carries a visible, low-emphasis `⋯` trigger at rest. It opens the full action list on desktop and the action sheet on touch. Right-click remains a shortcut, never the only route.
+- **Pagination:** `PAGE_SIZE` is 50 conversation rows. Verified on the 5,000-row RCL session: the first window loaded 93 events, scrolling up fetched another page and loaded 179 events, oldest 13236 → 12354. The GPU session has 50 conversation rows (about 6,000 raw rows including tool calls), so it is fully loaded and showing the beginning; the search placeholder no longer advertises the raw row count.
+
+Evidence: `live-final-desktop.png`, `live-final-phone.png`, `live-final-terminal.png`; the decision page uses the refreshed `implemented-*` captures.

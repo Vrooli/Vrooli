@@ -162,6 +162,25 @@
   <section class="section">
     <div class="section-head">
       <div>
+        <h2>Implemented in the live app</h2>
+        <p>The in-scope Messages changes are in the built app and captured on the live GPU session. The sessions rail, phone top bar, composer, and other shell surfaces are unchanged. The phone capture inherits the session's existing header tint.</p>
+      </div>
+    </div>
+    <figure class="shot desktop-shot">
+      <div class="label">Built Messages view · desktop <span class="fid captured">captured</span></div>
+      <div class="frame"><img src="implemented-desktop-dark.png" alt="Implemented desktop Messages view"></div>
+      <figcaption class="caption">Slim rail, no left timestamps, neutral agent mark, compact work capsules, centered full-width column, flat status strip. The sidebar header is the navbar; composer is existing shell.</figcaption>
+    </figure>
+    <figure class="shot" style="max-width:390px;margin:18px auto 0">
+      <div class="label">Built Messages view · phone <span class="fid captured">captured</span></div>
+      <div class="frame"><img src="implemented-phone-dark.png" alt="Implemented phone Messages view"></div>
+      <figcaption class="caption">390 × 844. The rail is slim, the message column uses the reclaimed width, the status row is flush, and the shell top bar and composer are untouched.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
         <h2>What changes, in one read</h2>
         <p>Each change removes competing weight without removing a control.</p>
       </div>
@@ -203,13 +222,14 @@
       <div class="panel">
         <h2>Deliberate moves</h2>
         <ul class="list warn">
-          <li>Desktop gains a session identity header; the rail still shows the session.</li>
+          <li>The sidebar header is the desktop navbar; no separate Messages header.</li>
           <li>Messages / Terminal becomes a labelled segmented control.</li>
           <li>Messages control strip becomes search-led; shell-owned trailing actions stay put.</li>
           <li>Phone Select may move to a Messages-owned More; the shell top bar and composer do not change.</li>
           <li>Phone search and filters become bottom sheets.</li>
           <li>Working becomes a persistent strip; waiting stays a card.</li>
         </ul>
+        <p style="margin-top:12px;color:var(--faint);font-size:11.5px">Applied in this pass: header, slim rail, neutral marks, command cards, work capsules, notice/thread treatment, status strip. Open Message-view refinements: phone search sheet, Select-in-More, explicit view control. The shell stays untouched.</p>
       </div>
     </div>
   </section>

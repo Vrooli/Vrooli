@@ -335,6 +335,9 @@ func TestRemoteTTS_RoundTrip(t *testing.T) {
 	if res.ContentType != "audio/mpeg" {
 		t.Errorf("content_type = %q; want audio/mpeg", res.ContentType)
 	}
+	if res.ProviderID != "fake" || res.ModelID != "fake-tts" || res.ProviderTier != int32(commonv1.ProviderTier_PROVIDER_TIER_LOCAL) || res.VoiceUsed != "voice.feminine.warm" {
+		t.Errorf("synthesis route not propagated: %+v", res)
+	}
 	if tts.lastReq == nil || tts.lastReq.Voice != "voice.feminine.warm" {
 		t.Errorf("voice not propagated: %+v", tts.lastReq)
 	}

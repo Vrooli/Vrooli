@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listRecoverableSessions } from "../../api/sessions";
 import { useSessionRecovery } from "../../hooks/useSessionRecovery";
@@ -28,17 +28,22 @@ export function useCrashRecoveryBanner(onOpenArchive: () => void): MaybeBanner {
   const { t } = useTranslation();
   const [count, setCount] = useState(0);
 
-  const refresh = useCallback(() => {
-    void listRecoverableSessions()
-      .then((rows) => { setCount(rows.length); })
-      .catch(() => { setCount(0); });
-  }, []);
-
   useEffect(() => {
+    let generation = 0;
+    let active = true;
+    const refresh = () => {
+      const request = ++generation;
+      void listRecoverableSessions()
+        .then((rows) => { if (active && request === generation) setCount(rows.length); })
+        .catch(() => { if (active && request === generation) setCount(0); });
+    };
     refresh();
     window.addEventListener("web-console:recoverable-changed", refresh);
-    return () => { window.removeEventListener("web-console:recoverable-changed", refresh); };
-  }, [refresh]);
+    return () => {
+      active = false;
+      window.removeEventListener("web-console:recoverable-changed", refresh);
+    };
+  }, []);
 
   if (count === 0) return null;
   return crashRecoveryBanner(t, count, onOpenArchive);

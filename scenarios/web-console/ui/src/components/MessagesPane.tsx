@@ -12,7 +12,7 @@ import { captureTopPosition } from "./messages/scrollPosition";
 import { useLiveStreamNotice } from "../hooks/useLiveStreamNotice";
 import { writeText } from "../lib/clipboard";
 import { CONVERSATION_SEARCH_KINDS, executeConversationControl, getAllConversationEvents, getConversationRange, preflightConversationControl, resolveConversationEvents, searchConversation, type ConversationControlPreflight, type ConversationEvent, type ConversationSearchMatch, type ConversationThreadSummary } from "../api/conversation";
-import { coversSequence, isAgentReply, isConversationRow, isEmptyWork, isWorkRow } from "../lib/conversationRows";
+import { coversSequence, isAgentReply, isConversationRow, isEmptyWork, isHumanMessage, isWorkRow } from "../lib/conversationRows";
 import { cn } from "../lib/classnames";
 import { IconButton } from "@vrooli/react-component-library/IconButton";
 import { Button } from "@vrooli/react-component-library/Button/2";
@@ -241,6 +241,8 @@ export default function MessagesPane({
     () => filterAndSortEvents(events, filters).filter((event) => !isWorkRow(event) || !isEmptyWork(event.work) || threadsByAnchor.has(event.id)),
     [events, filters, threadsByAnchor],
   );
+  const visibleEventsRef = useRef(visibleEvents);
+  visibleEventsRef.current = visibleEvents;
   // Work rows open in place; which are open survives the rows virtualising.
   const [expandedWork, setExpandedWork] = useState<ReadonlySet<string>>(new Set());
   const toggleWork = useCallback((eventId: string) => {
@@ -303,6 +305,7 @@ export default function MessagesPane({
   // anchor besides the virtualizer's resize compensation: it keeps the visible
   // row fixed through the insertion so paging reads as continuous scrolling.
   const prependScrollAnchorRef = useRef<PrependScrollAnchor | null>(null);
+  const olderPagePendingRef = useRef(false);
 
   // --- Session activity: the one slot under the last row ---
   const activity = useSessionActivityStore((state) => state.activities[sessionId]);
@@ -442,6 +445,22 @@ export default function MessagesPane({
     const el = scrollContainerRef.current;
     if (!el) return;
 
+    const loadOlder = () => {
+      if (olderPagePendingRef.current) return;
+      const containerTop = el.getBoundingClientRect().top;
+      const anchor = [...el.querySelectorAll<HTMLElement>("[data-event-id]")]
+        .find((row) => row.getBoundingClientRect().bottom > containerTop);
+      if (anchor?.dataset.eventId && !prependScrollAnchorRef.current) {
+        prependScrollAnchorRef.current = {
+          eventId: anchor.dataset.eventId,
+          offsetFromViewportTop: anchor.getBoundingClientRect().top - containerTop,
+        };
+      }
+      olderPagePendingRef.current = true;
+      void loadOlderConversationPage(sessionId).then((loaded) => {
+        if (!loaded) prependScrollAnchorRef.current = null;
+      }).finally(() => { olderPagePendingRef.current = false; });
+    };
     const onScroll = () => {
       // A programmatic scroll never decides follow; the user's scrolling does.
       if (!programmaticScrollRef.current) {
@@ -449,27 +468,40 @@ export default function MessagesPane({
         setFollow(remaining <= FOLLOW_THRESHOLD_PX);
         schedulePositionSave();
       }
-      // In list coordinates: mid-fling the rows may still carry a correction.
-      if (listScrollTop() <= el.clientHeight * 2 && !prependScrollAnchorRef.current) {
-        const containerTop = el.getBoundingClientRect().top;
-        const anchor = [...el.querySelectorAll<HTMLElement>("[data-event-id]")]
-          .find((row) => row.getBoundingClientRect().bottom > containerTop);
-        if (anchor?.dataset.eventId) {
-          prependScrollAnchorRef.current = {
-            eventId: anchor.dataset.eventId,
-            offsetFromViewportTop: anchor.getBoundingClientRect().top - containerTop,
-          };
-        }
-        void loadOlderConversationPage(sessionId).then((loaded) => {
-          // A failed/no-op request never causes a render where the layout
-          // effect can consume this anchor.
-          if (!loaded) prependScrollAnchorRef.current = null;
-        });
+      // The raw scroll position decides when to fetch. `listScrollTop()` adds
+      // the virtualizer's in-flight correction, which can be large enough to
+      // hide a genuinely-at-the-top viewport and stop pagination. A stale
+      // anchor (its event no longer exists after a page merge) must not block
+      // the next fetch either.
+      const staleAnchor = prependScrollAnchorRef.current;
+      if (staleAnchor && !visibleEventsRef.current.some((event) => event.id === staleAnchor.eventId)) {
+        prependScrollAnchorRef.current = null;
+      }
+      if (!programmaticScrollRef.current && el.scrollTop <= el.clientHeight * 2) {
+        loadOlder();
       }
     };
 
+    // At the top there may be no scroll event at all (for example when the
+    // current page fits in the viewport). An upward wheel still requests history.
+    const onWheel = (event: WheelEvent) => {
+      if (event.deltaY < 0 && el.scrollTop <= 0) loadOlder();
+    };
+    let touchStartY: number | null = null;
+    const onTouchStart = (event: TouchEvent) => { touchStartY = event.touches[0]?.clientY ?? null; };
+    const onTouchMove = (event: TouchEvent) => {
+      if (touchStartY != null && (event.touches[0]?.clientY ?? touchStartY) > touchStartY + 10 && el.scrollTop <= 0) loadOlder();
+    };
     el.addEventListener("scroll", onScroll, { passive: true });
-    return () => { el.removeEventListener("scroll", onScroll); };
+    el.addEventListener("wheel", onWheel, { passive: true });
+    el.addEventListener("touchstart", onTouchStart, { passive: true });
+    el.addEventListener("touchmove", onTouchMove, { passive: true });
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("touchstart", onTouchStart);
+      el.removeEventListener("touchmove", onTouchMove);
+    };
   }, [listScrollTop, sessionId, setFollow, schedulePositionSave]);
 
   // A user gesture ends any programmatic scroll in flight, so the scroll
@@ -1157,14 +1189,19 @@ export default function MessagesPane({
   return (
     <div
       data-testid={`messages-pane-${sessionId}`}
+      data-messages-has-older={String(sessionSlice?.hasOlder ?? false)}
+      data-messages-oldest={String(sessionSlice?.windowOldestSequence ?? "")}
+      data-messages-loaded={String(events.length)}
+      data-messages-visible={String(visibleEvents.length)}
+      data-messages-total={String(totalCount)}
       aria-readonly={readOnly}
       onKeyDown={handleListKeyDown}
-      className="relative flex h-full flex-col bg-wc-surface-base px-2 pb-4 select-text"
+      className="relative flex h-full flex-col bg-wc-surface-base px-2 select-text"
     >
       <div
         ref={controlStripRef}
         data-testid="messages-control-strip"
-        className="z-wc-chrome flex h-[53px] shrink-0 items-center justify-start gap-1.5 border-b border-transparent bg-wc-surface-base/80 py-1.5 backdrop-blur-sm"
+        className="z-wc-chrome flex min-h-12 shrink-0 items-center justify-start gap-1.5 border-b border-wc-default bg-wc-surface-base px-1 md:gap-2"
       >
         <div ref={searchFieldRef} className="min-w-0 flex-1">
           <SearchField
@@ -1178,7 +1215,7 @@ export default function MessagesPane({
               setFocusedEventId(null);
               setSearchOpen(true);
             }}
-            placeholder={t(strings.messagesPane.searchField, { count: totalCount })}
+            placeholder={t("messagesPane.searchShort", { defaultValue: "Search messages" })}
             label={t(strings.messageJumpList.searchAriaLabel)}
             clearLabel={t(strings.messageJumpList.clearSearch)}
             onFocus={openSearchResults}
@@ -1316,7 +1353,17 @@ export default function MessagesPane({
                   ref={itemRef(index)}
                   data-event-id={event.id}
                   data-sequence={event.sequence}
-                  className="absolute left-0 right-0"
+                  data-timeline-first={index === 0 || undefined}
+                  data-timeline-kind={
+                    isWorkRow(event)
+                      ? "work"
+                      : event.kind === "notice" || event.kind === "attachment"
+                        ? "notice"
+                        : isHumanMessage(event)
+                          ? "user"
+                          : "assistant"
+                  }
+                  className="wc-timeline-row absolute left-1/2 w-full max-w-[960px] -translate-x-1/2 md:-translate-x-[calc(50%+14px)]"
                   style={{ top: `${String(start)}px` }}
                 >
                   {isWorkRow(event) ? (
@@ -1380,16 +1427,27 @@ export default function MessagesPane({
         )}
         {/* Outside the virtual list: the slot is live state, not a message,
             and it never takes part in row measurement or compensation. */}
-        {echoes.map((echo) => (
-          <EchoRow
-            key={echo.id}
-            echo={echo}
-            onPressEnter={handlePressEnter}
-            onOpenTerminal={onOpenTerminal}
-            onExpire={expireEcho}
-          />
+        {echoes.map((echo, index) => (
+          <div key={echo.id} className="wc-timeline-row relative mx-auto w-full max-w-[960px]" data-timeline-kind="echo" data-timeline-first={visibleEvents.length === 0 && index === 0 || undefined}>
+            <EchoRow
+              echo={echo}
+              onPressEnter={handlePressEnter}
+              onOpenTerminal={onOpenTerminal}
+              onExpire={expireEcho}
+            />
+          </div>
         ))}
-        <SessionStateSlot slot={stateSlot} onOpenTerminal={onOpenTerminal} onAnswer={answerSlotPrompt} />
+        {stateSlot && stateSlot.kind !== "working" && (
+          <div className="wc-timeline-row relative mx-auto w-full max-w-[960px]" data-timeline-kind="notice" data-timeline-first={visibleEvents.length === 0 && echoes.length === 0 || undefined}>
+            <SessionStateSlot slot={stateSlot} onOpenTerminal={onOpenTerminal} onAnswer={answerSlotPrompt} />
+          </div>
+        )}
+        <SessionStateSlot
+          slot={stateSlot}
+          onOpenTerminal={onOpenTerminal}
+          onAnswer={answerSlotPrompt}
+          variant="strip"
+        />
       </div>
 
       {selectionMode && (
@@ -1397,15 +1455,16 @@ export default function MessagesPane({
           data-testid="messages-selection-bar"
           className="pointer-events-none absolute inset-x-3 bottom-[max(0.75rem,var(--wc-safe-bottom,0px))] z-wc-chrome-raised flex justify-center"
         >
-          <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-full border border-wc-default bg-wc-surface-raised/95 px-2 py-1.5 shadow-xl backdrop-blur-md">
-            <span className="px-2 text-xs text-wc-text-secondary">
+          <div className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto whitespace-nowrap rounded-full border border-wc-default bg-wc-surface-raised/95 px-1 py-1 shadow-xl backdrop-blur-md sm:gap-1.5 sm:px-2 sm:py-1.5">
+            <span className="shrink-0 px-1 text-xs text-wc-text-secondary sm:px-2">
               <b className="text-wc-text-primary">{exportSelection.selectedIds.size}</b> selected
-              <span className="ms-1 text-[10px] text-wc-text-faint">· ~{selectionTokenEstimate.toLocaleString()} tokens</span>
+              <span className="ms-1 hidden text-[10px] text-wc-text-faint sm:inline">· ~{selectionTokenEstimate.toLocaleString()} tokens</span>
             </span>
             <Button
               type="button"
               variant="ghost"
               size="sm"
+              className="shrink-0 px-2 sm:px-3"
               data-testid="messages-select-all"
               onClick={() => { exportSelection.onSelectAll(); }}
             >
@@ -1416,6 +1475,7 @@ export default function MessagesPane({
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="shrink-0 px-2 sm:px-3"
                 data-testid="messages-select-clear"
                 onClick={() => { exportSelection.onClear(); selectionAnchorRef.current = null; }}
               >
@@ -1426,6 +1486,7 @@ export default function MessagesPane({
               type="button"
               variant="secondary"
               size="sm"
+              className="shrink-0 px-2 sm:px-3"
               data-testid="messages-select-cancel"
               onClick={exitSelection}
             >
@@ -1437,7 +1498,7 @@ export default function MessagesPane({
               size="sm"
               data-testid="messages-select-export"
               disabled={exportSelection.selectedIds.size === 0 || !exportSelection.canContinue}
-              className={exportSelection.selectedIds.size === 0 ? "opacity-60" : undefined}
+              className={cn("shrink-0 px-2 sm:px-3", exportSelection.selectedIds.size === 0 && "opacity-60")}
               onClick={() => { exportSelection.onContinue(); }}
             >
               Export

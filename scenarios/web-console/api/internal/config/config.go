@@ -93,7 +93,7 @@ type Config struct {
 
 	// ConversationMaxEventsPerSession bounds retained events per session. The
 	// newest events are preserved. Zero means unlimited.
-	// Env: WC_CONVERSATION_MAX_EVENTS_PER_SESSION | Default: 5000 | Range: 0–1000000
+	// Env: WC_CONVERSATION_MAX_EVENTS_PER_SESSION | Default: 0 | Range: 0–1000000
 	ConversationMaxEventsPerSession int
 
 	// ClientChannelBuffer is the capacity of the per-client output channel.
@@ -147,7 +147,7 @@ func Default() Config {
 		ArchiveAgentHomeAgeDays:         0,
 		ArchiveMaxBytes:                 0,
 		ConversationRetentionDays:       180,
-		ConversationMaxEventsPerSession: 5000,
+		ConversationMaxEventsPerSession: 0,
 		ClientChannelBuffer:             256,
 		CoalesceNotifyThreshold:         5,
 		InputQueueSize:                  256,

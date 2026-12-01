@@ -14,6 +14,14 @@
 | `states-light.png` | 900 × auto | light | `states.html?theme=light` |
 | `current-phone-dark.png` | operator device | dark | Operator capture, 2026-11-30 |
 | `current-desktop-dark.png` | 1440 × 900 | dark | Prior 2026-11-27 build capture (`../browser-device-workspace-20261127/integration/messages-desktop-dark.png`) |
+| `implemented-desktop-dark.png` | 1440 × 900 | dark | Built app, live **Investigate low GPU utilization** session, served from the source `ui/dist` on a local lifecycle-managed port |
+| `implemented-phone-dark.png` | 390 × 844 | dark | Same built app at phone width; shell top bar and composer unchanged |
+| `live-restart-desktop.png` | 1440 × 900 | dark | Post-restart running scenario; 7 UI-owned + 8 programmatic sessions, new Messages build |
+| `live-restart-phone.png` | 390 × 844 | dark | Post-restart phone view; session header tint is shell appearance, composer unchanged |
+| `live-restart-terminal.png` | 1440 × 900 | dark | Post-restart terminal reattachment on the GPU session |
+| `live-final-desktop.png` | 1440 × 900 | dark | Final correction pass: sidebar navbar with approvals, 44 px Messages strip, centered 960 column, flat status row, visible rail |
+| `live-final-phone.png` | 390 × 844 | dark | Final phone view; shell top bar and composer unchanged |
+| `live-final-terminal.png` | 1440 × 900 | dark | Final terminal view; sidebar approvals reachable |
 
 The phone captures set the transcript to a stable 9:05 anchor so the proposal, not an accidental scroll position, is compared. The state atlas uses the same rail, dock and token set as the default captures.
 

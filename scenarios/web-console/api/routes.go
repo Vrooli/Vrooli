@@ -31,6 +31,7 @@ import (
 	"web-console/internal/workspaceactor"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/nodereach"
@@ -324,6 +325,13 @@ func (s *Server) setupRoutes() {
 		Summ:        s.summarizer,
 		VoiceStream: newVoiceConnectProxy(s.audioToolsResolver),
 	}).Mount(s.router)
+	var resolveAudioTools func() (string, error)
+	if s.audioToolsResolver != nil {
+		resolveAudioTools = s.audioToolsResolver.Resolve
+	}
+	s.router.Handle("/api/v1/voice/transcribe-stream-v2",
+		apihttp.NewFixedWebSocketProxy(resolveAudioTools, "/ws/stt/transcribe-stream-v2", apihttp.MatchesWebSocketOrigin),
+	).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/events/stream", s.handleEventStream).Methods("GET")
 	hooksH.Module(hooksH.Deps{Stop: s.handleHookStop, PromptSubmit: s.handleHookPromptSubmit, Notification: s.handleHookNotification}).Mount(s.router)
 	s.registerTTSHookRoutes()

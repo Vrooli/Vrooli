@@ -806,6 +806,22 @@ describe("MessagesPane", () => {
       }
     });
 
+    it("loads older messages near the top even when the viewport is near the bottom", async () => {
+      Object.defineProperty(HTMLElement.prototype, "scrollHeight", { configurable: true, get() { return 600; } });
+      Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get() { return 500; } });
+      Object.defineProperty(HTMLElement.prototype, "scrollTop", { configurable: true, get() { return 0; }, set() {} });
+      seedManyEvents(10);
+      render(<MessagesPane {...defaultProps} />);
+      mockLoadOlderConversationPage.mockClear();
+      const container = screen.getByTestId("messages-scroll");
+      fireEvent.pointerDown(container);
+      fireEvent.scroll(container);
+      await waitFor(() => expect(mockLoadOlderConversationPage).toHaveBeenCalledTimes(1));
+      mockLoadOlderConversationPage.mockClear();
+      fireEvent.wheel(container, { deltaY: -100 });
+      await waitFor(() => expect(mockLoadOlderConversationPage).toHaveBeenCalledTimes(1));
+    });
+
     it("keeps the visible message fixed while an older page is prepended", async () => {
       let scrollTop = 50;
       let prepended = false;
@@ -845,12 +861,13 @@ describe("MessagesPane", () => {
         });
 
         const container = document.querySelector(".relative.min-h-0.flex-1.overflow-auto") as Element;
+        fireEvent.wheel(container, { deltaY: -100 });
         await act(async () => fireEvent.scroll(container));
 
         // e101 was 0px from the viewport top before prepend. It is moved to
         // its new virtual index rather than leaving the user at the top of
         // the newly inserted page.
-		expect(scrollTop).toBeGreaterThan(10 * 1000);
+		await waitFor(() => expect(scrollTop).toBeGreaterThan(10 * 1000));
       } finally {
         Element.prototype.getBoundingClientRect = originalGetBoundingClientRect;
       }

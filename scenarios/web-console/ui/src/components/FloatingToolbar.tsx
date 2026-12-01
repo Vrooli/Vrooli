@@ -53,6 +53,8 @@ interface FloatingToolbarProps {
   onOpenApprovals?: () => void;
   /** Count of pending approvals; drives the inbox button's badge. 0 hides it. */
   approvalsPendingCount?: number;
+  /** The sidebar navbar owns approvals in sidebar mode; keep this off then. */
+  showApprovals?: boolean;
   onOpenAi: () => void;
   onNewTerminal: () => void;
   onOpenLauncher: () => void;
@@ -102,6 +104,7 @@ export default function FloatingToolbar({
   onOpenSettings,
   onOpenApprovals,
   approvalsPendingCount = 0,
+  showApprovals = true,
   onOpenAi,
   onNewTerminal,
   onOpenLauncher,
@@ -298,7 +301,7 @@ export default function FloatingToolbar({
           reach when the bar tucks to an edge would silently strand pending
           decisions. The badge is driven by the pending count (TabUnreadBadge
           pattern). Rendered only when the host wires onOpenApprovals. */}
-      {onOpenApprovals && (
+      {onOpenApprovals && showApprovals && (
         <div className="relative inline-flex">
           <Button
             data-testid="toolbar-approvals"

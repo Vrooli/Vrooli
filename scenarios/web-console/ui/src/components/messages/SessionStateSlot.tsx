@@ -60,6 +60,12 @@ interface SessionStateSlotProps {
   onOpenTerminal?: () => void;
   /** Answers the answerable prompt with an option key, or dismisses it with null; rejects with the reason it could not. */
   onAnswer?: (optionKey: string | null) => Promise<void>;
+  /**
+   * The working state has two compositions: the transcript card (legacy) and
+   * the pane-level instrument strip above the composer. The pane renders the
+   * strip; the list renders only waiting cards.
+   */
+  variant?: "card" | "strip";
 }
 
 /**
@@ -68,7 +74,7 @@ interface SessionStateSlotProps {
  * (level 1), with the prompt read (level 2), or answerable (level 3: its
  * option buttons answer through onAnswer, and Cancel when the prompt allows it).
  */
-export function SessionStateSlot({ slot, onOpenTerminal, onAnswer }: SessionStateSlotProps) {
+export function SessionStateSlot({ slot, onOpenTerminal, onAnswer, variant = "card" }: SessionStateSlotProps) {
   const { t } = useTranslation();
   // Computed keys (speaker, source, duration units) all name string entries.
   const say = t as unknown as Say;
@@ -83,13 +89,15 @@ export function SessionStateSlot({ slot, onOpenTerminal, onAnswer }: SessionStat
   if (slot.kind === "working") {
     const elapsed = secondsSince(slot.elapsedFrom, now) ?? 0;
     const lastOutput = secondsSince(slot.lastOutputAt, now);
+    if (variant === "card") return null;
     return (
       <div
         data-testid="messages-state-slot"
         data-kind="working"
+        data-variant="strip"
         role="status"
         aria-label={t(labels.label)}
-        className={cn(frame, "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-3 py-2 text-xs text-wc-text-secondary")}
+        className="sticky bottom-0 z-wc-chrome flex min-h-8 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 bg-wc-surface-base px-3 text-[11px] text-wc-text-secondary [overflow-anchor:none]"
       >
         <span aria-hidden className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-wc-accent" />
         <span className="font-medium text-wc-text-primary">{t(labels.working, { elapsed: formatDuration(elapsed, say) })}</span>
@@ -97,6 +105,7 @@ export function SessionStateSlot({ slot, onOpenTerminal, onAnswer }: SessionStat
       </div>
     );
   }
+  if (variant === "strip") return null;
 
   const promptHash = "prompt" in slot ? slot.prompt.hash ?? "" : "";
   const settled = answered?.hash === promptHash ? answered : null;
